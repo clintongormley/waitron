@@ -1979,6 +1979,7 @@ file alone is in `docs/superpowers/specs/`.
 ### Status badges and count badges
 
 - **Use:** `wt-lozenge` for a status word (soft tint, text in its meaning's colour, no border: grey, blue, green, amber, red by what it says); `wt-count-badge` for a number, except a kitchen column's count (Patterns, "The kitchen column heading").
+- **The Rota's Month:** Published (green) or Draft (grey) stands over each week that has a rota, on its own line above the week's first day; a week without one has no badge. A published week being changed has Draft and, 8 px after it in grey, "Staff still see the published week" («El equipo sigue viendo la semana publicada»), which may wrap under the badge on a phone; the last line of the day box says the same. Only people who can manage the rota see the badges and that line. "N unfilled" is amber in the day, also outside the month; zero is left out of the day and of the day box, and a closed day shows no count. (Drawings `2b`–`2d`, owner, 30 Dec 2026 17:55, A2681, #7959.)
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 4; count badges kept separate was a call the owner left unchanged.
 
 ### Selection bar
@@ -5259,7 +5260,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   previous week), `2b`–`2d` (Published and Draft in the Rota's Month), `3b`–`3d` (one Save in Edit
   user), `4b` (Staff roles in Add user), `5b`–`5c` (Staff roles in Users), `6b`–`6e` (a permission
   that needs another), `7b`–`7c` (a role on a phone). Owner, 30 Dec 2026 17:55, "Yes, all seven
-  (Recommended)" (A2681). Not built yet.
+  (Recommended)" (A2681). `2b`–`2d` are built; the others are not built yet.
 - **Ways to order:** the list and Collection's window are gone; each department's Online collection
   and Online table orders tabs replace them (A2523, #7726, #7729), and with them
   `mockups/2026-12-22-online-ordering/` `b6` (top half) and `d1`. The period editor's Online
