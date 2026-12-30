@@ -5,8 +5,7 @@ import { survivingParty } from "./party-allergy.js";
 import { ensureToday } from "./floor-today-store.js";
 import {
   prepaidRound,
-  firstRoundSeat,
-  bookingPaid,
+  roundSeat,
   abandonUnusedSeat,
   awaitingReview,
 } from "./guest-reservations.js";
@@ -14,7 +13,7 @@ import { approvalTables, closeEndedOrders, recentTableOrders } from "./guest-app
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import { seatGuests } from "./guest-seat.js";
 import { totalBeforeEdit, refuseOrderOverSimplifiedLimit } from "./stored-order-lines.js";
-import { desc, inArray, and, eq, isNull, or } from "drizzle-orm";
+import { inArray, and, eq, isNull, or } from "drizzle-orm";
 import { refreshSharedWarnings } from "./kitchen-allergy.js";
 import { listCourses } from "./kitchen.js";
 import { readCurrentOrders, readGroups } from "./order-group-reads.js";
@@ -23,7 +22,6 @@ import {
   departments,
   floorZones,
   guestTableOrders,
-  workingOrders,
   parties,
   withTransaction,
   type Transaction,
@@ -776,12 +774,7 @@ export async function reserveApprovedOrder(
   const partyId = row.pending.partyId && (await survivingParty(tx, row.pending.partyId));
   if (!partyId || visit.partyId !== partyId || visit.tableId !== row.tableId)
     refuse(410, "visit.ended", {});
-  const seat = await tx
-    .select({ id: workingOrders.id })
-    .from(workingOrders)
-    .where(firstRoundSeat(tx, partyId, row.pending))
-    .orderBy(desc(bookingPaid(tx)), workingOrders.billNumber)
-    .get();
+  const seat = await roundSeat(tx, partyId, row.pending);
   const billId =
     seat?.id ??
     (await insertPartyBill(
