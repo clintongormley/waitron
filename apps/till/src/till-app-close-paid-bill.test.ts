@@ -111,6 +111,7 @@ const EMAILED: InvoiceDeliveryStatus["history"][number] = {
   printerHold: null,
   lateSuccess: false,
 };
+const UNSURE = { ...EMAILED, status: "unknown" as const };
 const paid = { outstanding: "0.00", hasPayments: true };
 const toEmail = { medium: "email" as const, recipient: ANA };
 const acme = {
@@ -1101,9 +1102,17 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
     expect(api.printReceipt).not.toHaveBeenCalled();
   });
 
-  it.each(["F1", "R4"] as const)(
-    "prints the original of a full invoice (%s) that never printed, on the printer picked, where nothing was filed",
-    async (invoiceType) => {
+  it.each([
+    ["F1", "never sent", NOT_DELIVERED],
+    ["R4", "never sent", NOT_DELIVERED],
+    [
+      "F1",
+      "whose email may not have arrived",
+      { ...NOT_DELIVERED, current: UNSURE, history: [UNSURE] },
+    ],
+  ] as const)(
+    "prints the original of a full invoice (%s) %s, on the printer picked, where nothing was filed",
+    async (invoiceType, _, deliveries) => {
       const invoicesOn = (printer: typeof BAR_PRINTER | null) => ({
         roles: [...noPrinter.roles, roleOf("invoice", printer, [BAR_PRINTER])],
       });
@@ -1126,7 +1135,7 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
             setDeviceEquipment,
             getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "failed" }),
             getInvoiceDeliveries: vi.fn(async () => ({
-              ...NOT_DELIVERED,
+              ...deliveries,
               actions: { ...actions, print: print() },
             })),
           },
@@ -1157,8 +1166,16 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
     },
   );
 
-  it.each([
+  type Filed = Parameters<typeof openOwing>[2];
+  it.each<[string, object, InvoiceDeliveryStatus | null, "printReceipt" | "reprint", Filed?]>([
     ["no printer was ever sent", { status: "not_queued" }, null, "printReceipt"],
+    [
+      "no printer was ever sent, correcting an earlier one",
+      { status: "not_queued" },
+      null,
+      "reprint",
+      { ...invoiceOf("120.00"), corrects: { invoiceNumber: "A/11", issuedAt: EMAILED.requestedAt } },
+    ],
     ["whose print failed", { status: "failed", canRetry: false }, null, "reprint"],
     [
       "emailed, never printed",
@@ -1168,7 +1185,7 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
     ],
   ])(
     "prints a receipt %s from Customer document, where nothing was filed",
-    async (_, status, deliveries, by) => {
+    async (_, status, deliveries, by, filed) => {
       const reprint = vi.fn().mockResolvedValue(undefined);
       const { el, api } = await openOwing(
         {
@@ -1181,7 +1198,7 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
           },
         },
         [],
-        "nothing filed",
+        filed ?? "nothing filed",
       );
       await openStep(el);
       stepButton(el).click();

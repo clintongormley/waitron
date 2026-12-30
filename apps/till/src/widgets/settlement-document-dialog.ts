@@ -845,7 +845,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     const status = this.originalReceiptPrint?.status;
     if (
       !correction &&
-      (originalMayHaveArrived(this.deliveries) ||
+      (originalMayHaveArrived(this.deliveries, full) ||
         (status !== undefined && status !== "not_queued" && status !== "failed"))
     )
       return { why: "", controls: nothing };
