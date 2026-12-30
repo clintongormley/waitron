@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-banner.js";
@@ -14,6 +14,7 @@ import {
 } from "@waitron/dashboard-kit";
 import { remaining } from "./certificate-card.js";
 import { certificateAccess, TAX_WINDOW } from "./certificate-dialog.js";
+import { VALIDATE_WINDOW } from "./certificate-validate.js";
 import type { AeatCertificateClient, CertificateCardView } from "./client.js";
 import { day } from "./dates.js";
 import { certificateFault } from "./go-live-cause.js";
@@ -52,6 +53,15 @@ function unusable({ revision, timeZone, installed: c }: Card, state: State): str
   if (certificateRevision !== revision) return;
   if (fault === "not_for_tax_id" && taxId !== state.taxId) return;
   return t(`aeat_certificate.go_live.${fault}`, { taxId });
+}
+
+/** Whether it was the agency that refused a certificate it could accept by now. */
+function askableAgain(card: Card, state: State): boolean {
+  const c = card.installed;
+  if (c?.stage === "expired" || c?.notYetValid || c?.taxIdMatches === false) return false;
+  if (c?.notAcceptedAt !== undefined) return true;
+  const { error } = state.failure ?? {};
+  return !!error && certificateFault(error) === "not_for_tax_id";
 }
 
 export function certificateNeeded(state: State): string | undefined {
@@ -104,6 +114,9 @@ export class GoLiveCertificateRowElement extends LitElement implements GoLiveCer
     details: boolean;
     edits?: Partial<TaxDetails>;
   };
+  @state() private validating = false;
+  /** What the Validate window is about: a new object takes its answer away. */
+  #validated?: CertificateCardView;
   #opener?: HTMLElement;
   /** What a Save in the open window did, for the reading at its close. */
   #changed?: { installed: boolean };
@@ -119,7 +132,15 @@ export class GoLiveCertificateRowElement extends LitElement implements GoLiveCer
     super.disconnectedCallback();
   }
 
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    const held = this.view.certificate as Card | null;
+    if (!changed.has("view") || changed.get("view")?.certificate === held) return;
+    this.#validated = held?.revision ? { ...held, filing: true, practice: true } : undefined;
+    if (!this.#validated) this.validating = false;
+  }
+
   protected override firstUpdated(): void {
+    if (this.permissionContinuation?.takeHandOver(VALIDATE_WINDOW)) this.#validate();
     const resume = this.permissionContinuation?.takeHandOver(TAX_WINDOW) as
       "file" | { step: Step; edits: Partial<TaxDetails> } | undefined;
     if (resume === undefined) return;
@@ -152,8 +173,17 @@ export class GoLiveCertificateRowElement extends LitElement implements GoLiveCer
     await this.updateComplete;
   }
 
+  #validate(button?: HTMLElement): void {
+    if (this.opening || !this.#validated) return;
+    this.#opener = button;
+    this.#changed = { installed: false };
+    this.validating = true;
+    this.view.opened();
+  }
+
   async #closed(): Promise<void> {
     this.dialog = undefined;
+    this.validating = false;
     const changed = this.#changed;
     this.#changed = undefined;
     if (changed) await this.view.readAgain(changed.installed);
@@ -184,6 +214,24 @@ export class GoLiveCertificateRowElement extends LitElement implements GoLiveCer
     ></dashboard-aeat-certificate-dialog>`;
   }
 
+  #check(): TemplateResult | typeof nothing {
+    if (!this.validating) return nothing;
+    return html`<dashboard-aeat-certificate-validate
+      .client=${this.client}
+      .card=${this.#validated!}
+      .permissionContinuation=${this.permissionContinuation}
+      @aeat-certificate-changed=${() => void this.view.readAgain(false)}
+      @aeat-certificate-replace=${async () => {
+        await this.#closed();
+        if (this.isConnected) await this.#open("file");
+      }}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        void this.#closed();
+      }}
+    ></dashboard-aeat-certificate-validate>`;
+  }
+
   /** The date it ends, red when that is near. */
   #until(c: Installed, zone: string): TemplateResult {
     const date = day(c.validUntil, zone);
@@ -196,14 +244,19 @@ export class GoLiveCertificateRowElement extends LitElement implements GoLiveCer
     return html`<span class="bad">${unbroken(ends, date)}</span>`;
   }
 
-  #row(value: unknown, action = false, long = false, under: unknown = nothing): TemplateResult {
+  #row(
+    value: unknown,
+    action?: "replace" | "validate",
+    long = false,
+    under: unknown = nothing,
+  ): TemplateResult {
     return html`<div class="action-row next ${long ? "long" : ""}">
       <div class="fact">
         <div class="caption">${t("aeat_certificate.title")}</div>
         <div class="value">${value}</div>
       </div>
       ${
-        action
+        action === "replace"
           ? html`<wt-button
               data-test="certificate-replace"
               variant="secondary"
@@ -212,7 +265,15 @@ export class GoLiveCertificateRowElement extends LitElement implements GoLiveCer
               @click=${(event: Event) => void this.open("file", event.currentTarget as HTMLElement)}
               >${t("aeat_certificate.replace")}</wt-button
             >`
-          : nothing
+          : action === "validate"
+            ? html`<wt-button
+                data-test="certificate-validate"
+                variant="secondary"
+                ?disabled=${this.view.busy}
+                @click=${(event: Event) => this.#validate(event.currentTarget as HTMLElement)}
+                >${t("aeat_certificate.validate.title")}</wt-button
+              >`
+            : nothing
       }
       ${under}
     </div>`;
@@ -221,9 +282,12 @@ export class GoLiveCertificateRowElement extends LitElement implements GoLiveCer
   #certificate(card: Card): TemplateResult {
     if (card.revision === null) return this.#row(t("aeat_certificate.go_live.none"));
     const fault = unusable(card, this.view);
-    if (fault) return this.#row(html`<span class="bad">${fault}</span>`);
+    if (fault) {
+      const action = askableAgain(card, this.view) ? "validate" : undefined;
+      return this.#row(html`<span class="bad">${fault}</span>`, action, action !== undefined);
+    }
     const c = card.installed;
-    if (c === null) return this.#row(t("aeat_certificate.not_recorded"), true);
+    if (c === null) return this.#row(t("aeat_certificate.not_recorded"), "replace");
     const holder = (c.nameDiffers && c.holder?.legalName) || "";
     const person = holder !== "" && c.holder!.kind === "person";
     const urgent = c.stage === "urgent";
@@ -237,7 +301,7 @@ export class GoLiveCertificateRowElement extends LitElement implements GoLiveCer
             </div>`
           : nothing
       }`,
-      true,
+      "replace",
       urgent || person,
       html`${urgent ? html`<p class="under">${t("aeat_certificate.go_live.after_expiry")}</p>` : nothing}
         <div class="under ${accepted ? "" : "empty"}" role="status">
@@ -257,7 +321,7 @@ export class GoLiveCertificateRowElement extends LitElement implements GoLiveCer
 
   override render(): TemplateResult {
     const card = this.view.certificate as Card | null;
-    return html`${card === null ? nothing : this.#certificate(card)}${this.#window()}`;
+    return html`${card === null ? nothing : this.#certificate(card)}${this.#window()}${this.#check()}`;
   }
 }
 

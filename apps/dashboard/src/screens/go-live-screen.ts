@@ -342,7 +342,8 @@ export class GoLiveScreen extends LitElement {
       }
       const { api } = this;
       const page =
-        answer ?? (await (reread ? api.getGoLivePage(false, true) : api.getGoLivePage(pressed)));
+        answer ??
+        (await (pressed || reread ? api.getGoLivePage(pressed, true) : api.getGoLivePage(false)));
       if (generation !== this.#generation) return;
       if ("running" in page) return this.#follow({ ...run, status: "running" });
       if ("live" in page) return await this.#opened(pressed);

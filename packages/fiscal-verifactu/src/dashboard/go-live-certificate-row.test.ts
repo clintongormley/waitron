@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { html, nothing, render, type LitElement } from "lit";
 import { createRef } from "lit/directives/ref.js";
 import { applyTokens } from "@waitron/ui";
@@ -13,6 +13,7 @@ import {
 import { held, permission, taxWindow } from "../../test/certificate-window-fixtures.js";
 import type { CertificateCardView } from "./client.js";
 import { TAX_WINDOW } from "./certificate-dialog.js";
+import { VALIDATE_WINDOW } from "./certificate-validate.js";
 import { VERIFACTU_DASHBOARD } from "./index.js";
 
 type Installed = NonNullable<CertificateCardView["installed"]>;
@@ -518,6 +519,153 @@ it.each([
   expect(drawn.window()!.resumedEdits).toEqual(edits);
   await close(drawn);
   await vi.waitFor(() => expect(drawn.part.shadowRoot!.activeElement).toBe(drawn.replace()));
+});
+
+const validate = ({ find }: Drawn) =>
+  find<HTMLElementTagNameMap["wt-button"]>("[data-test=certificate-validate]");
+const checking = ({ find }: Drawn) =>
+  find<HTMLElementTagNameMap["dashboard-aeat-certificate-validate"]>(
+    "dashboard-aeat-certificate-validate",
+  );
+const inCheck = (drawn: Drawn, name: string) =>
+  checking(drawn)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    `[data-test=${name}]`,
+  );
+const leaveCheck = (drawn: Drawn) =>
+  checking(drawn)!.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
+
+it.each([
+  ["the certificate", card(refused), undefined],
+  ["the certificate for this tax ID", card(), { error: fiscalTest("4112"), pressed }],
+  ["one the box has no record of", noRecord, { error: fiscalTest("4112"), pressed }],
+])("offers to ask the tax agency again when it refused %s", async (_what, certificate, failure) => {
+  const drawn = await draw({ certificate, failure });
+  expect(text(validate(drawn))).toBe("Validate certificate");
+  expect(validate(drawn)!.variant).toBe("secondary");
+  expect(drawn.needed()).toBe("Replace certificate");
+  await drawn.again({ busy: true });
+  expect(validate(drawn)!.disabled).toBe(true);
+});
+
+it.each([
+  ["it has expired", card({ ...expired, ...refused }), undefined],
+  ["it is not valid yet", card({ ...refused, notYetValid: true }), undefined],
+  ["it is another taxpayer's", card({ ...refused, ...otherTaxId }), undefined],
+  ["the box cannot read it", card(), { error: unreadable, pressed }],
+  ["it works", card(), undefined],
+  ["there is none", none, undefined],
+])("does not offer to ask again when %s", async (_why, certificate, failure) => {
+  expect(validate(await draw({ certificate, failure }))).toBeNull();
+});
+
+it("puts the refusal under the label and the button on a phone, at full width", async () => {
+  const size = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(390, 844);
+  try {
+    const drawn = await draw({ certificate: card(refused) });
+    const [label, button, line, row] = [".caption", "wt-button", ".value", ".action-row"].map(
+      (selector) => drawn.find(selector)!.getBoundingClientRect(),
+    );
+    expect(button!.top).toBeLessThan(label!.bottom);
+    expect(line!.top).toBeGreaterThanOrEqual(button!.bottom);
+    expect(line!.width).toBe(row!.width);
+  } finally {
+    await page.viewport(size.width, size.height);
+  }
+});
+
+it("asks about the installed certificate, and the page reads once when the window closes", async () => {
+  const request = vi.fn(async () => ({ reason: "valid" }));
+  const drawn: Drawn = await draw(
+    { certificate: card(refused), readAgain: () => drawn.again({ certificate: card() }) },
+    { request: request as never },
+  );
+  const read = vi.spyOn(drawn.part.view, "readAgain");
+  await userEvent.click(validate(drawn)!);
+  await vi.waitFor(() => expect(inCheck(drawn, "validate")).not.toBeNull());
+  await userEvent.click(inCheck(drawn, "validate")!);
+  await vi.waitFor(() =>
+    expect(text(checking(drawn)!.shadowRoot!.querySelector(".word"))).toBe("Valid"),
+  );
+  expect(request).toHaveBeenCalledExactlyOnceWith(
+    "/management-api/fiscal-certificate/validate",
+    "POST",
+    { expectedRevision: "1" },
+    expect.anything(),
+  );
+  expect(read).not.toHaveBeenCalled();
+  // Drawing the page again must not take the answer away.
+  await drawn.again();
+  expect(text(checking(drawn)!.shadowRoot!.querySelector(".word"))).toBe("Valid");
+  leaveCheck(drawn);
+  await vi.waitFor(() => expect(value(drawn)).toBe("Valid until 14 Mar 2028"));
+  expect(read).toHaveBeenCalledExactlyOnceWith(false);
+  expect(checking(drawn)).toBeNull();
+  expect(validate(drawn)).toBeNull();
+  await vi.waitFor(() =>
+    expect(text(drawn.part.shadowRoot!.activeElement)).toBe("Replace certificate"),
+  );
+});
+
+it("gives the focus back to Validate certificate while the refusal stands", async () => {
+  const drawn = await draw({ certificate: card(refused) });
+  await userEvent.click(validate(drawn)!);
+  await vi.waitFor(() => expect(checking(drawn)).not.toBeNull());
+  leaveCheck(drawn);
+  await vi.waitFor(() => expect(drawn.readAgain).toHaveBeenCalledExactlyOnceWith(false));
+  await vi.waitFor(() => expect(drawn.part.shadowRoot!.activeElement).toBe(validate(drawn)));
+});
+
+it("opens the certificate's window from the check's own Replace certificate", async () => {
+  const request = vi.fn(async () => ({ reason: "not_accepted" }));
+  const drawn = await draw({ certificate: card(refused) }, { request: request as never });
+  await userEvent.click(validate(drawn)!);
+  await vi.waitFor(() => expect(inCheck(drawn, "validate")).not.toBeNull());
+  await userEvent.click(inCheck(drawn, "validate")!);
+  await vi.waitFor(() => expect(text(inCheck(drawn, "validate"))).toBe("Replace certificate"));
+  await userEvent.click(inCheck(drawn, "validate")!);
+  await vi.waitFor(() => expect(drawn.window()).not.toBeNull());
+  expect(checking(drawn)).toBeNull();
+  expect(drawn.window()!.startDetails).toBe(false);
+  expect(drawn.readAgain).toHaveBeenCalledTimes(1);
+});
+
+it("reads again under the open window when the certificate was replaced meanwhile", async () => {
+  const request = vi.fn(async () => Promise.reject({ code: "fiscal.certificate_changed" }));
+  const next = { ...card(), revision: "2" };
+  const drawn: Drawn = await draw(
+    { certificate: card(refused), readAgain: () => drawn.again({ certificate: next }) },
+    { request: request as never },
+  );
+  await userEvent.click(validate(drawn)!);
+  await vi.waitFor(() => expect(inCheck(drawn, "validate")).not.toBeNull());
+  await userEvent.click(inCheck(drawn, "validate")!);
+  await vi.waitFor(() => expect(checking(drawn)!.card.revision).toBe("2"));
+  await checking(drawn)!.updateComplete;
+  expect(checking(drawn)!.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
+    "The installed certificate changed.",
+  );
+});
+
+it("closes the check when the certificate is gone, and does not open it again by itself", async () => {
+  const drawn = await draw({ certificate: card(refused) });
+  await userEvent.click(validate(drawn)!);
+  await vi.waitFor(() => expect(checking(drawn)).not.toBeNull());
+  await drawn.again({ certificate: none });
+  expect(checking(drawn)).toBeNull();
+  await drawn.again({ certificate: card(refused) });
+  expect(checking(drawn)).toBeNull();
+});
+
+it("comes back to the check after a sign-in that started the page again", async () => {
+  const { hook } = permission();
+  hook.takeHandOver = (key) => (key === VALIDATE_WINDOW ? true : undefined);
+  const drawn = await draw({ certificate: card(refused) }, { permissionContinuation: hook });
+  await vi.waitFor(() => expect(checking(drawn)).not.toBeNull());
+  render(nothing, host);
+  const gone = await draw({ certificate: none }, { permissionContinuation: hook });
+  await gone.part.updateComplete;
+  expect(checking(gone)).toBeNull();
 });
 
 const WORDS: Record<string, [none: string, same: string, noId: string, who: string]> = {

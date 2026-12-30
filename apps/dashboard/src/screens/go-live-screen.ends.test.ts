@@ -306,6 +306,23 @@ describe("a run that failed", () => {
   });
 });
 
+it("offers to ask the tax agency again after its refusal of a run, until it accepts", async () => {
+  const m = await mount(failed(agency));
+  await vi.waitFor(() => expect(m.main()?.textContent!.trim()).toBe("Start again"));
+  await userEvent.click(m.main());
+  const row = () => m.find("vf-go-live-certificate-row")?.shadowRoot;
+  const ask = () => row()?.querySelector<WtButton>("[data-test=certificate-validate]");
+  await vi.waitFor(() => expect(ask()).toBeTruthy());
+  await userEvent.click(ask()!);
+  const check = () => row()!.querySelector("dashboard-aeat-certificate-validate");
+  await vi.waitFor(() => expect(check()).not.toBeNull());
+  m.box.run = { ...failed(agency), pressed: { ...pressed, certificateAccepted: true } };
+  check()!.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
+  await vi.waitFor(() => expect(m.find("[data-test=go-live]")).not.toBeNull());
+  expect(ask()).toBeNull();
+  expect(m.api.getGoLivePage).toHaveBeenLastCalledWith(false, true);
+});
+
 describe("a press whose answer is lost", () => {
   const answered = (body: BodyInit, status: number) => () =>
     new DashboardApi("", async () => new Response(body, { status })).goLive({ shown: goLivePage });
@@ -369,6 +386,13 @@ describe("a press whose answer is lost", () => {
       expect(m.api.goLive).toHaveBeenCalledTimes(1);
     },
   );
+
+  it("does not make the next press wait for an invoice code from the start", async () => {
+    const m = await lost(goLiveIdle, goLiveIdle, goLivePage);
+    await vi.waitFor(() => expect(m.line()).toBe(GENERAL));
+    // The box counts the wait from an opening, which the reading after the press is not.
+    expect(m.api.getGoLivePage.mock.calls).toEqual([[false], [true, true]]);
+  });
 
   it.each([
     ["the box answers", goLiveChecking, undefined],

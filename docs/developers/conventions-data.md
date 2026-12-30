@@ -8025,7 +8025,8 @@ practice's own business details as they are at the press. The request says which
 the page showed (`shown`), only to be refused `details_changed` when practice's differ; no other
 detail in it is read. The page takes no certificate file: **Change** and **Replace certificate** open the window of Venue settings
 (`openTaxWindow`, `apps/dashboard/src/tax-window.ts`), and once a window that changed something closes, the page asks
-the box again. `GET /api/box/go-live/page` gives what that page opens with: practice's name
+the box again. After the tax agency's own refusal of the certificate, **Validate certificate** opens the Validate
+window of Venue settings, and the page asks again whenever that one closes. `GET /api/box/go-live/page` gives what that page opens with: practice's name
 and tax ID, the certificate card and whether Stripe is on, or the refusal that a run's first look
 or the press's reading and check of the details would give. It leaves out the look's last question,
 whether files can move between the box's folders (`venue_folder`): asking makes and moves folders, and two at once can collide.
@@ -8065,7 +8066,7 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
   exactly one slot to be added, and for none to be removed".
 - The wait for a new installation name counts from the last opening of the Go live page
   (`GET /api/box/go-live/page`): not from `HEAD`, not from a request during a run or on live, and not
-  from one with `reread`, which the page sends after "details changed" and once the certificate window has closed. With no opening known, as
+  from one with `reread`, which the page sends after "details changed", after a press whose answer was lost, and once the certificate window or the Validate window has closed. With no opening known, as
   after a restart of the server, the whole wait applies. With a time a person confirmed it counts from
   the press. Tests: "the wait for an invoice code counts from the page's last opening", "nothing but
   an opening starts the wait for an invoice code again" and "with a time a person confirmed, the wait

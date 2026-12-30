@@ -350,6 +350,32 @@ it.each([
   expect(said(m)).toBe("");
 });
 
+it("frees Go live once the tax agency accepts the certificate it refused, and reads once", async () => {
+  const refusedOnce = holding({ notAcceptedAt: "2026-12-28T09:00:00.000Z" });
+  const m = await opened(refusedOnce, [async () => goLivePage], {
+    request: async () => ({ reason: "valid" }),
+  });
+  expect([main(m).textContent!.trim(), button(m)]).toEqual(["Replace certificate", null]);
+  inRow(m, "[data-test=certificate-validate]")!.click();
+  const check = () =>
+    inRow<HTMLElementTagNameMap["dashboard-aeat-certificate-validate"]>(
+      m,
+      "dashboard-aeat-certificate-validate",
+    );
+  const inCheck = (name: string) =>
+    check()?.shadowRoot!.querySelector<WtButton>(`[data-test=${name}]`);
+  await vi.waitFor(() => expect(inCheck("validate")).toBeTruthy());
+  inCheck("validate")!.click();
+  await vi.waitFor(() => expect(check()!.shadowRoot!.querySelector(".word")).not.toBeNull());
+  expect(m.read).toHaveBeenCalledTimes(1);
+  inCheck("validate-close")!.click();
+  await vi.waitFor(() => expect(button(m)).not.toBeNull());
+  expect(main(m)).toBeNull();
+  await vi.waitFor(() => expect(focused(m)).toBe(replace(m)));
+  // The box counts the wait for an invoice code from an opening, which this reading is not.
+  expect(m.read.mock.calls).toEqual([[false], [false, true]]);
+});
+
 it("keeps the press's own refusal while the window is open", async () => {
   const goLive = async () => Promise.reject({ ...refused("another_box"), status: 409 });
   const m = await opened(goLivePage, [], { goLive });
