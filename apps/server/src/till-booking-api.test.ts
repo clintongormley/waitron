@@ -1999,7 +1999,13 @@ it("Check again on a partial refund leaves only the confirmed balance to settle"
     expect(reply).toMatchObject({ status: 200, json: { state: "completed" } });
   }
   expect((await read(id)).json.booking).toMatchObject({
-    payments: [{ left: "30.00", originalCard: { tenderId }, cardReturns: ["10.00"] }],
+    payments: [
+      {
+        left: "30.00",
+        originalCard: { tenderId },
+        cardReturns: [{ amount: "10.00", on: venueToday() }],
+      },
+    ],
   });
   expect(await suite.db.select().from(advanceOutcomes)).toMatchObject([
     { amount: 1000, outcome: "given_back" },

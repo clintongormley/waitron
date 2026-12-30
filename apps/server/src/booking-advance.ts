@@ -459,8 +459,8 @@ export async function describeAdvances(
   const due = new Map<string, NonNullable<DescribedAdvance["correctionDue"]>>();
   const { outcomes, cardIds, amounts } = await outcomesOf(tx, saleIds, uncorrected);
   const cardReturns = new Map<string, NonNullable<DescribedAdvance["cardReturns"]>>();
-  const pending = new Set(found.map((row) => row.id));
-  const ids = [...cardIds, ...pending];
+  const unfiledIds = new Set(found.map((row) => row.id));
+  const ids = [...cardIds, ...unfiledIds];
   if (ids.length) {
     const zone = await readIssueZone(tx, cfg);
     const dates = await tx
@@ -491,7 +491,7 @@ export async function describeAdvances(
       const id = row.saleId!;
       const entry = { amount: centsToDecimal(row.amount), on: civilDateOf(new Date(row.at), zone) };
       cardReturns.set(id, [...(cardReturns.get(id) ?? []), entry]);
-      if (pending.has(row.id) && !waiting.has(id)) due.set(id, [...(due.get(id) ?? []), entry]);
+      if (unfiledIds.has(row.id) && !waiting.has(id)) due.set(id, [...(due.get(id) ?? []), entry]);
     }
   }
   const places = await advancePlacesOf(tx, saleIds, Date.now());

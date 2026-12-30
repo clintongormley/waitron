@@ -304,7 +304,13 @@ it("checks a partial card refund before offering Keep or Refund on the remaining
   expect(heading(el)).toBe("Refund waiting");
   expect(words(el.shadowRoot!.querySelector(".body"))).toContain("€10.00 still waiting");
   box.down = false;
-  box.booking.payments = [waitingDeposit({ place: "card", left: "30.00", cardReturns: ["10.00"] })];
+  box.booking.payments = [
+    waitingDeposit({
+      place: "card",
+      left: "30.00",
+      cardReturns: [{ amount: "10.00", on: "2026-06-02" }],
+    }),
+  ];
   await press(el, "check");
   await vi.waitFor(() => expect(words(button(el, "keep"))).toContain("€30.00"));
   expect(words(button(el, "refund"))).toContain("€30.00");
