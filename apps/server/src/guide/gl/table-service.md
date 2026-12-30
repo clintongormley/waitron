@@ -1914,6 +1914,9 @@ Toca unha mesa libre para sentar un grupo. Se ves unha reserva na pantalla, toca
 chegada para abrir o pedido co nome e o número de comensais da reserva. Debaixo da ficha tamén
 podes sentar un grupo sen reserva. A reserva segue asignada á mesa.
 
+Toca **Teñen reserva** ou **Outra reserva** para buscar por nome, teléfono, mesa ou hora.
+Se escolles unha reserva doutra mesa, esa mesa quedará libre cando confirmes a chegada do grupo.
+
 Cando sentas un grupo en varias mesas xuntas, o título amosa o nome completo gardado de cada mesa.
 
 Antes de sentar o grupo, consulta as horas das reservas sobre o número de comensais. Se as mesas

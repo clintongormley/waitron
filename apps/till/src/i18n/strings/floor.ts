@@ -374,6 +374,12 @@ export const catalanFloor = {
   "seat.booked_for": "Reserva a les {time}",
   "seat.booking_guests_one": "1\u00a0comensal",
   "seat.booking_guests_many": "{n}\u00a0comensals",
+  "seat.they": "Tenen reserva",
+  "seat.another": "Una altra reserva",
+  "seat.free": "{table} quedarà lliure.",
+  "seat.which": "Quina reserva?",
+  "seat.search": "Cerca reserves",
+  "seat.empty": "Avui no hi ha reserves.",
   "seat.booking_arrived": "Ha arribat {name} · fes seure {n} comensals",
   "seat.or_walk_in": "o sense reserva",
   "seat.confirm_walk_in": "Fes seure els comensals sense reserva",
@@ -385,6 +391,7 @@ export const catalanFloor = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianFloor = {
+  "seat.search": "Busca reserves",
   "copied_bill.counter": "Ja s’ha pagat esta comanda?",
   "floor.job_receipt_to_correct": "Corregix el tiquet",
   "floor.job_invoice_to_correct": "Corregix la factura",
@@ -795,6 +802,12 @@ export const galicianFloor = {
   "seat.booked_for": "Reserva ás {time}",
   "seat.booking_guests_one": "1\u00a0comensal",
   "seat.booking_guests_many": "{n}\u00a0comensais",
+  "seat.they": "Teñen reserva",
+  "seat.another": "Outra reserva",
+  "seat.free": "{table} quedará libre.",
+  "seat.which": "Que reserva?",
+  "seat.search": "Busca reservas",
+  "seat.empty": "Hoxe non hai reservas.",
   "seat.booking_arrived": "Chegou {name} · senta {n} comensais",
   "seat.or_walk_in": "ou sen reserva",
   "seat.confirm_walk_in": "Senta os comensais sen reserva",

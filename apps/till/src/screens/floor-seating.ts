@@ -1,3 +1,4 @@
+import type { FloorBookingChoice } from "@waitron/module";
 import { html, nothing } from "lit";
 import type { TillApi } from "../api/client.js";
 import type { FloorZone, SeatBookings, TableState } from "../api/floor-api.js";
@@ -13,6 +14,7 @@ export interface FloorSeating {
   booking: SeatBookings["booking"] | undefined;
   warnings?: SeatBookings["warnings"];
   failed?: boolean;
+  choices?: FloorBookingChoice[];
 }
 
 export function seatHeading(table: TableState, members: readonly TableState[] | null) {
@@ -46,6 +48,8 @@ export function floorSeatDialog(
     .api=${api}
     .floor=${{ tables, zones }}
     .tableLabel=${seating.heading}
+    .choices=${seating.choices ?? []}
+    .tableId=${seating.table.id}
     .booking=${seating.booking}
     .warnings=${seating.warnings ?? []}
     .retryBookings=${seating.failed ? () => retry(seating) : undefined}

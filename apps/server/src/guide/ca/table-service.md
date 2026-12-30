@@ -1788,6 +1788,9 @@ Toca una taula lliure per asseure-hi un grup. Si la pantalla mostra una reserva,
 per obrir la comanda amb el nom i el nombre de comensals de la reserva. També hi pots asseure un grup sense reserva a sota
 de la fitxa de la reserva. La reserva continua assignada a la taula.
 
+Toca **Tenen reserva** o **Una altra reserva** per cercar per nom, telèfon, taula o hora.
+Si tries una reserva d’una altra taula, aquella taula quedarà lliure quan confirmis l’arribada del grup.
+
 Si asseus clients en taules ajuntades, el títol mostra el nom complet desat de cada taula.
 
 Abans d’asseure un grup, comprova l’hora de les reserves damunt del nombre de comensals. Si les taules 4 i 6

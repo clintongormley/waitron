@@ -145,9 +145,24 @@ describe("till-app: seating a party", () => {
       partySize: 4,
       note: "Birthday cake",
     };
-    const getSeatBooking = vi
-      .fn()
-      .mockResolvedValue({ booking: { ...booking, tableLabel: "4" }, warnings: [] });
+    const getSeatBooking = vi.fn().mockImplementation(async (_id, _others, mode) =>
+      mode === "choices"
+        ? {
+            choices: [
+              {
+                ...booking,
+                id: "chosen",
+                name: "Mia",
+                paid: "10.00",
+                phone: "5551234",
+                tableId: fromTableId,
+                tableLabel: fromTableId ? "Dining 4" : null,
+              },
+              booking,
+            ],
+          }
+        : { booking: { ...booking, tableLabel: "4" }, warnings: [] },
+    );
     const seatBooking = vi
       .fn()
       .mockRejectedValueOnce({
@@ -191,11 +206,19 @@ describe("till-app: seating a party", () => {
     if (fromTableId === undefined) {
       await userEvent.click(page.getByRole("button", { name: "Garcia has arrived · seat 4" }));
     } else {
-      screen
-        .shadowRoot!.querySelector("till-seat-dialog")!
-        .dispatchEvent(
-          new CustomEvent("seat-confirm", { detail: { bookingId: "chosen", fromTableId } }),
-        );
+      await userEvent.click(page.getByRole("button", { name: "Another booking" }));
+      const search = page.getByRole("searchbox");
+      await expect.element(page.getByRole("button", { name: /Garcia.*21:30/ })).toBeVisible();
+      await search.fill("5551234");
+      await expect
+        .element(page.getByRole("button", { name: /Garcia.*21:30/ }))
+        .not.toBeInTheDocument();
+      await userEvent.click(page.getByRole("button", { name: /Mia.*10.00/ }));
+      expect(seatBooking).not.toHaveBeenCalled();
+      const card = screen.shadowRoot!.querySelector("till-seat-dialog")!.renderRoot;
+      expect(card.textContent?.includes("Dining 4 will be free.")).toBe(Boolean(fromTableId));
+      expect(card.querySelector("till-booking-payment-choice")).toBeNull();
+      await userEvent.click(page.getByRole("button", { name: "Mia has arrived · seat 4" }));
     }
     const modal = () => el.shadowRoot!.querySelector("till-late-send-dialog");
     await expect
@@ -278,6 +301,33 @@ describe("till-app: seating a party", () => {
     );
     await flush(el);
     expect(reopened.renderRoot.querySelector("wt-card")?.textContent).toContain("Garcia");
+  });
+
+  it("retries a failed list without losing a walk-in count and hides an empty list", async () => {
+    const getSeatBooking = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ choices: [] });
+    const { el } = await mountApp({
+      getTill: vi
+        .fn()
+        .mockResolvedValue({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
+      getSeatBooking,
+    });
+    const screen = await toFloor(el);
+    screen.shadowRoot!.querySelector<HTMLElement>('[data-table="t9"]')!.click();
+    await flush(el);
+    const root = screen.shadowRoot!.querySelector("till-seat-dialog")!.renderRoot;
+    expect(root.textContent).toContain("The bookings could not be loaded.");
+    await userEvent.click(root.querySelector<HTMLElement>('[data-count="3"]')!);
+    await userEvent.click(root.querySelector<HTMLElement>("[data-first-read-retry]")!);
+    await flush(el);
+    expect(getSeatBooking).toHaveBeenLastCalledWith("t9", [], "choices");
+    expect(root.textContent).not.toContain("The bookings could not be loaded.");
+    expect(root.querySelector("[data-seat-confirm]")?.hasAttribute("disabled")).toBe(false);
+    expect(root.querySelector("wt-menu-row")).toBeNull();
   });
 
   it("leaves a closed-zone table free on Escape and seats it only after confirmation", async () => {

@@ -1865,6 +1865,9 @@ Toca una mesa libre para sentar a un grupo. Cuando la pantalla muestre una reser
 de llegada para abrir el pedido con el nombre y el número de comensales de la reserva. También
 puedes sentar a un grupo sin reserva debajo de la tarjeta. La reserva sigue asignada a la mesa.
 
+Toca **Tienen reserva** u **Otra reserva** para buscar por nombre, teléfono, mesa u hora.
+Si eliges una reserva de otra mesa, esa mesa quedará libre cuando confirmes la llegada del grupo.
+
 Al sentar a un grupo en mesas unidas, verás en el título el nombre completo guardado de cada mesa.
 
 Antes de sentar a un grupo, comprueba las horas de las reservas encima del número de comensales.

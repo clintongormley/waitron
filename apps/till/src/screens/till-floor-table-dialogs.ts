@@ -153,13 +153,22 @@ export class FloorTableDialogs {
     const { host } = this.options;
     const { api, operatorSession } = host;
     const result = await readSeatBooking(api, seating);
-    if (
+    const current = () =>
       host.isConnected &&
       this.options.seating() === seating &&
       host.api === api &&
-      host.operatorSession === operatorSession
-    )
-      this.options.setSeating({ ...seating, ...result });
+      host.operatorSession === operatorSession;
+    if (!current()) return;
+    if (api && !seating.withTableIds?.length && !("failed" in result)) {
+      try {
+        const list = await api.getSeatBooking(seating.table.id, [], "choices");
+        if (current()) this.options.setSeating({ ...seating, ...result, choices: list?.choices });
+      } catch {
+        if (current()) this.options.setSeating({ ...seating, ...result, failed: true });
+      }
+      return;
+    }
+    this.options.setSeating({ ...seating, ...result });
   }
 
   #onSeatConfirm(detail: SeatConfirmDetail, seating: FloorSeating): void {

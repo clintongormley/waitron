@@ -1784,6 +1784,9 @@ Tap a free table to seat a party. When the seating screen shows a booking, tap i
 to open the order with the name and guest count from the booking. You can also seat a walk-in below
 the booking card. The booking stays assigned to the table.
 
+Tap **They have a booking** or **Another booking** to search by name, phone number, table or time.
+If you choose a booking for another table, that table becomes free when you confirm the guests’ arrival.
+
 When you seat guests at joined tables, the title lists each table by its saved full name.
 
 Before you seat a party, check the booking times above the guest count. If tables 4 and 6

@@ -1880,6 +1880,9 @@ reserva, toca el botó d’arribada per a obrir la comanda amb el nom i el nombr
 reserva. També pots fer seure un grup sense reserva davall de la targeta de la reserva. La reserva
 continua assignada a la taula.
 
+Toca **Tenen reserva** o **Una altra reserva** per a buscar per nom, telèfon, taula o hora.
+Si tries una reserva d’una altra taula, eixa taula quedarà lliure quan confirmes l’arribada del grup.
+
 Quan fas seure clients en taules unides, el títol mostra cada taula pel nom complet guardat.
 
 Abans de fer seure un grup, comprova les hores de les reserves damunt del nombre de comensals. Si les
