@@ -1172,7 +1172,7 @@ export class SpecialDayPainter extends LitElement {
     this.stopMonth?.();
     this.stopMonth = undefined;
   }
-  private toggleAdding() {
+  private async toggleAdding() {
     if (this.adding) {
       this.adding = false;
       this.closeMonth();
@@ -1181,6 +1181,11 @@ export class SpecialDayPainter extends LitElement {
     this.adding = true;
     const first = this.draft.dates[0]?.date ?? this.model.currentBusinessDay ?? browserToday();
     this.showMonth(first.slice(0, 7));
+    if (this.phone.matches) {
+      await this.updateComplete;
+      await this.shadowRoot!.querySelector("wt-disclosure")?.whenSettled();
+      this.shadowRoot!.querySelector("add-dates-calendar")?.scrollIntoView({ block: "nearest" });
+    }
   }
   private addDates(event: CustomEvent<AddDates>) {
     event.stopPropagation();
@@ -1749,7 +1754,7 @@ export class SpecialDayPainter extends LitElement {
           calendar: this.adding && !locked ? this.dateCalendar(dates) : nothing,
           setName: (name) => this.changeDetails({ ...this.draft, name }),
           removeDates: (first, last) => this.removeDates(first, last),
-          toggleAdding: () => this.toggleAdding(),
+          toggleAdding: () => void this.toggleAdding(),
           setRepeatsYearly: (value) => this.setRepeatsYearly(value),
         })}
       </wt-disclosure>

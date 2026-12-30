@@ -1345,10 +1345,10 @@ it("at 390px the side panel sits above the dates and nothing scrolls sideways", 
   }
 });
 
-it("scrolls the painting hint with the phone date picker while keeping Save in view", async () => {
+it("shows the whole date picker while keeping Save in view on a short phone", async () => {
   const previous = [window.innerWidth, window.innerHeight] as const;
   try {
-    await page.viewport(390, 844);
+    await page.viewport(360, 640);
     const { painter } = await mount();
     const details = painter.shadowRoot!.querySelector("wt-disclosure")!;
     await userEvent.click(details.shadowRoot!.querySelector("button")!);
@@ -1356,9 +1356,17 @@ it("scrolls the painting hint with the phone date picker while keeping Save in v
     await expect.poll(() => add.checkVisibility()).toBe(true);
     await userEvent.click(add);
     await settle(painter);
+    await details.whenSettled();
     expect(painter.shadowRoot!.querySelector("add-dates-calendar")).not.toBeNull();
     const hint = part(painter, "hint")!;
     const scroller = painter.shadowRoot!.querySelector<HTMLElement>(".body")!;
+    const calendar = painter.shadowRoot!.querySelector("add-dates-calendar")!;
+    await expect
+      .poll(() => calendar.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(scroller.getBoundingClientRect().bottom + 1);
+    expect(calendar.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      scroller.getBoundingClientRect().top - 1,
+    );
     scroller.scrollTop = 0;
     const top = hint.getBoundingClientRect().top;
     const save = saveButton(painter).getBoundingClientRect().top;
