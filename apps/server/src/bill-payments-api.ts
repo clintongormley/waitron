@@ -82,8 +82,7 @@ import {
   requireRevision,
   submissionIdOf,
 } from "./till-request-fields.js";
-import { runBodyIds } from "./till-api-errors.js";
-import type { Run } from "./till-api-errors.js";
+import { runBodyIds, type Run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { sendingCfg } from "./made-here.js";
 import { requestCfg } from "./request-config.js";
@@ -328,6 +327,11 @@ export function mountBillPaymentsApi(
   >();
   const runBodyLines = runBodyIds("tab.line_not_found");
   const runPayment = runBodyIds("tab.line_not_found", "course.not_found");
+  const refundProviders = () =>
+    refundProvidersOf({
+      simulator: deps.refundSimulator ?? deps.cardProvider,
+      pool: deps.pool,
+    });
   const fiscal = {
     db: deps.db,
     cfg: deps.cfg,
@@ -854,10 +858,7 @@ export function mountBillPaymentsApi(
         {
           ...fiscal,
           cfg: saleCfg,
-          refundProviderFor: refundProvidersOf({
-            simulator: deps.refundSimulator ?? deps.cardProvider,
-            pool: deps.pool,
-          }),
+          refundProviderFor: refundProviders(),
         },
         id,
       );
@@ -940,10 +941,7 @@ export function mountBillPaymentsApi(
           {
             ...fiscal,
             cfg: saleCfg,
-            refundProviderFor: refundProvidersOf({
-              simulator: deps.refundSimulator ?? deps.cardProvider,
-              pool: deps.pool,
-            }),
+            refundProviderFor: refundProviders(),
             clockUnconfirmed: deps.clockUnconfirmed,
           },
           saleCfg,

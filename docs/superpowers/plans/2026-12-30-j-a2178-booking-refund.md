@@ -23,6 +23,8 @@ Both screens preselect an eligible original card between Cash and Outside Waitro
 
 ## PR 2a split cleared by the watcher on 30 December at 04:15
 
+The watcher raised the 2a-1 product allowance to 850 lines at 04:31 on 30 December to keep the shared drawer and refund choices. The test allowance stays at 850.
+
 The completed booking’s **Issue corrected receipt…** or **Issue corrected invoice…** uses Manage bookings (`booking.manage`) and `sale.rectify`. The return is already stored. No money moves, so this action needs no `sale.refund`. Use P’s 03:21 wording.
 
 **2a-1** lets staff cancel on the till with Keep, Cash or Outside Waitron and see what already went back. Use the receipt for the original card. Send this part to P for the screens and L for the money before push.
@@ -45,7 +47,7 @@ For both PRs, make each named test fail first, then pass.
 
 ```
 Land-check:
-product: 430-680
+product: 430-850
 tests: 380-850
 files:
 - apps/server/src/testing/booking-payment-credit.ts

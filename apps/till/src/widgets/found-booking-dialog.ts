@@ -1,3 +1,7 @@
+import { bookingDialogStyles } from "./found-booking-dialog-styles.js";
+import { BookingCancel } from "./booking-cancel.js";
+import { refundResultStyles } from "./give-back-result.js";
+import { wayLinesStyles } from "@waitron/ui/src/bill-money/way-lines.js";
 import { deliveryChoice } from "@waitron/ui/src/components/wt-delivery-choice.js";
 import { deliveryEmailError } from "./delivery-email-error.js";
 import { renderPayInvoiceLine } from "./pay-invoice-line.js";
@@ -37,14 +41,7 @@ import { cardRefusal, typedMoney } from "../state/bill-payment.js";
 import { amountPay, amountPayStyles } from "./amount-pay.js";
 import { AmountFeedback } from "./till-amount-entry.js";
 import { quietPay, quietPayStyles, quietTenderActions } from "./quiet-pay.js";
-import {
-  isValidEmail,
-  addDecimal,
-  decimal,
-  formatMoney,
-  formatWeekdayDate,
-  MAX_GUEST_COUNT,
-} from "@waitron/shared";
+import { isValidEmail, formatMoney, formatWeekdayDate, MAX_GUEST_COUNT } from "@waitron/shared";
 import {
   baseStyles,
   detailListStyles,
@@ -65,7 +62,7 @@ import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { wholeBillSendUnanswered, isNetworkFailure, type TillApi } from "../api/client.js";
 import type { BookingChange, FoundBooking } from "../api/find-bill-types.js";
@@ -122,21 +119,6 @@ function changeOf(booking: FoundBooking, draft: Draft): BookingChange {
 const sameDraft = (a: Draft, b: Draft) =>
   (Object.keys(a) as (keyof Draft)[]).every((key) => a[key] === b[key]);
 
-/** Why a booking cannot be cancelled here, or "" when no payment on it waits. */
-function waitingText({ payments, pendingReaderPayment }: FoundBooking): string {
-  if (pendingReaderPayment)
-    return fill(t("bill_pay.earlier_pending"), {
-      amount: formatMoney(pendingReaderPayment.amount, currentLocale()),
-    });
-  const waiting = payments.filter((payment) => payment.waiting);
-  if (waiting.length === 0) return "";
-  const amount = waiting.reduce(
-    (total, payment) => addDecimal(total, decimal(payment.left ?? payment.total)),
-    decimal("0.00"),
-  );
-  return fill(t("found_booking.has_advance"), { amount: formatMoney(amount, currentLocale()) });
-}
-
 /** A booking found by Find a bill, to read, change or cancel. `found-booking-close` says whether
  * the results it was opened from may be out of date. */
 @customElement("till-found-booking-dialog")
@@ -145,49 +127,15 @@ export class TillFoundBookingDialog extends LitElement {
     baseStyles,
     amountPayStyles,
     quietPayStyles,
+    refundResultStyles,
+    wayLinesStyles,
     cardWaitingStyles,
     detailListStyles,
     bookingText.paymentLineStyles,
     bookingText.alsoBookedStyles,
     firstReadNoticeStyles,
     FirstListRead.styles,
-    css`
-      .body {
-        inline-size: min(
-          var(--wt-form-max-width),
-          calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
-        );
-        max-inline-size: 100%;
-      }
-      .fields {
-        display: grid;
-        gap: var(--wt-space-4);
-        --wt-count-row-inset: 0px;
-      }
-      dl.details {
-        margin-block: 0;
-      }
-      dl.details + [part="booking-payment-line"],
-      .body > .first-read-notice.inline {
-        margin-block-start: var(--wt-space-3);
-      }
-      wt-menu-row {
-        margin-block-start: var(--wt-space-4);
-        border: var(--wt-field-line-width) solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-      }
-      strong {
-        color: var(--wt-color-warning);
-        font-size: var(--wt-font-size-sm);
-      }
-      [data-booking-cancel] {
-        --wt-action-border-color: var(--wt-color-danger);
-        --wt-action-text: var(--wt-color-danger);
-      }
-      wt-form-actions:not([stacked]) [data-booking-cancel] {
-        margin-inline-end: auto;
-      }
-    `,
+    bookingDialogStyles,
   ];
 
   @property({ attribute: false }) api!: TillApi;
@@ -203,6 +151,7 @@ export class TillFoundBookingDialog extends LitElement {
       paymentId: string,
     ): import("./pay-equipment.js").PaymentSlipAction | undefined;
   };
+  @state() private cancelStep?: BookingCancel;
   @state() private payStep?: "amount" | "review";
   @state() private amount = "";
   @state() private waiting?: { card: SentCard; stop: BillReaderStop };
@@ -362,6 +311,10 @@ export class TillFoundBookingDialog extends LitElement {
       if (charging) return;
       if (!this.isConnected) return;
       this.#changed = true;
+      if (this.cancelStep?.done) {
+        this.approval = undefined;
+        return;
+      }
       this.#endDraft();
       this.#close();
     } catch (error) {
@@ -378,7 +331,10 @@ export class TillFoundBookingDialog extends LitElement {
       }
       this.approval = undefined;
       const over = code === "booking.invalid_transition";
-      if (over || code === "booking.payments_changed") await this.#read();
+      if (over || code === "booking.payments_changed") {
+        this.cancelStep = undefined;
+        await this.#read();
+      }
       if (over) this.closed = true;
       if (this.closed) this.#endDraft();
       this.#refuse(code);
@@ -862,7 +818,7 @@ export class TillFoundBookingDialog extends LitElement {
   }
 
   #factActions(booking: FoundBooking | undefined) {
-    const waiting = booking ? waitingText(booking) : "";
+    const waiting = booking?.pendingReaderPayment;
     return html`<wt-form-actions
       slot="footer"
       ?stacked=${this.#phone.matches}
@@ -882,13 +838,21 @@ export class TillFoundBookingDialog extends LitElement {
           : html`<wt-button
                 data-booking-cancel
                 variant="secondary"
-                .unavailable=${waiting !== ""}
+                .unavailable=${!!waiting}
                 ?disabled=${this.busy}
                 ${ignoreEarlyPress()}
                 @click=${() => {
                   this.tableError = undefined;
-                  if (waiting !== "") this.refusal = waiting;
-                  else
+                  if (waiting)
+                    this.refusal = fill(t("bill_pay.earlier_pending"), {
+                      amount: formatMoney(waiting.amount, currentLocale()),
+                    });
+                  else if (booking.payments.some((p) => p.waiting)) {
+                    this.refusal = "";
+                    this.cancelStep = new BookingCancel(booking, this.api, () =>
+                      this.requestUpdate(),
+                    );
+                  } else
                     void this.#send(t("found_booking.cancel"), (override) =>
                       this.api.cancelBooking(booking.id, override),
                     );
@@ -913,6 +877,43 @@ export class TillFoundBookingDialog extends LitElement {
   override render() {
     const { draft } = this;
     const booking = this.found?.booking;
+    const cancel = this.cancelStep;
+    if (cancel) {
+      const back = () => {
+        if (this.busy) return;
+        this.refusal = "";
+        if (cancel.done) this.#close();
+        else if (!cancel.back()) this.cancelStep = undefined;
+      };
+      return html`<wt-dialog
+          ${trackDialog()}
+          open
+          .heading=${cancel.heading}
+          .beforeClose=${this.#mayLeave}
+          @wt-close=${(event: Event) => {
+            event.stopPropagation();
+            if (event.target === event.currentTarget) back();
+          }}
+        >
+          ${cancel.render(
+            this.busy,
+            this.refusal,
+            back,
+            async () => {
+              this.busy = true;
+              this.refusal = "";
+              try {
+                await cancel.refund(this.devices?.equipment);
+              } catch (error) {
+                this.#refuse(asRefusal(error)?.refused ?? "server.internal");
+              } finally {
+                this.busy = false;
+              }
+            },
+            () => void this.#send(cancel.heading, cancel.send),
+          )} </wt-dialog
+        >${this.#pin()}`;
+    }
     if (booking && this.payStep)
       return html`<wt-dialog
           ${trackDialog()}

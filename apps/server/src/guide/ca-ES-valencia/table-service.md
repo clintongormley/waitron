@@ -414,7 +414,7 @@ reserves de hui en avant ixen les primeres, davall de **Pròximes** si la busca 
 anteriors. Prem la reserva per a veure’n les dades.
 
 Tria **Canvia la reserva** per a canviar els comensals, la data, l’hora o la taula i després **Guarda**.
-Tria **Cancel·la la reserva** per a cancel·lar-la al moment. Si no tens **Gestiona les reserves**, la
+Tria **Cancel·la la reserva** per a cancel·lar-la. Si no tens **Gestiona les reserves**, la
 caixa demana el PIN d’algú que tinga este permís.
 Abans de guardar, revisa les altres reserves del dia que apareixen davall de la taula.
 
@@ -425,8 +425,9 @@ Si no tens impressora, introduïx el correu del client.
 Si un pagament amb targeta indica **Encara sense resposta**, prem **Comprova-ho de nou** abans
 de cancel·lar la reserva. Així consultes el pagament original sense tornar-lo a cobrar.
 
-Si la reserva té un pagament pendent d’utilitzar, **Cancel·la la reserva** està en gris.
-Cancel·la-la en **Reserves** del tauler, on un encarregat pot decidir què fer amb els diners
+Si el client ha pagat per avançat, **Cancel·la la reserva** mostra quant queda després de les devolucions.
+Tria **Quedar-se** per a conservar este import o **Fes una devolució…** per a tornar-lo en efectiu
+o registrar una devolució feta fora de Waitron. Si tornes arrere, la reserva no canvia
 ([Registra el pagament d’una reserva](modules.md#booking-payment-record)).
 
 ## Tria un document i una impressora {#invoice-printer}

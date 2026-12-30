@@ -462,7 +462,7 @@ As reservas de hoxe en diante saen as primeiras, baixo **Próximas** se a busca 
 anteriores. Preme a reserva para ver os seus datos.
 
 Escolle **Cambia a reserva** para cambiar os comensais, a data, a hora ou a mesa e despois **Garda**.
-Escolle **Cancela a reserva** para cancelala no momento. Se non tes **Xestiona reservas**, o punto de
+Escolle **Cancela a reserva** para cancelala. Se non tes **Xestiona reservas**, o punto de
 venda pide o PIN de alguén que teña ese permiso.
 Antes de gardar, revisa as outras reservas dese día que aparecen debaixo da mesa.
 
@@ -473,8 +473,9 @@ Se non tes impresora, introduce o correo do cliente.
 Se un pagamento con tarxeta indica **Aínda sen resposta**, preme **Comproba de novo** antes de
 cancelar a reserva. Así consultas o pagamento orixinal sen volver cobralo.
 
-Se a reserva ten un pagamento pendente de usar, **Cancela a reserva** está en gris. Cancélaa en
-**Reservas** do panel de control, onde un responsable pode decidir que facer cos cartos
+Se o cliente pagou por adiantado, **Cancela a reserva** amosa canto queda tras as devolucións.
+Escolle **Quedar con** para conservar ese importe ou **Devolve…** para devolvelo en efectivo
+ou rexistrar unha devolución feita fóra de Waitron. Se volves atrás, a reserva non cambia
 ([Rexistra o pagamento dunha reserva](modules.md#booking-payment-record)).
 
 ## Escoller un documento e unha impresora {#invoice-printer}

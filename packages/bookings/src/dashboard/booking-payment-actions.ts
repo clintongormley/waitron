@@ -1,13 +1,12 @@
-import { namedPayments } from "@waitron/ui/src/booking-refund.js";
+import {
+  bookingRefundDefaults,
+  bookingRefundMethods,
+  namedPayments,
+} from "@waitron/ui/src/booking-refund.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import {
-  cashFrom,
-  readRefundDrawer,
-  rememberRefundDrawer,
-} from "@waitron/ui/src/bill-money/cash-from.js";
-import { outsideNote } from "@waitron/ui/src/bill-money/outside-note.js";
-import { wayLines, wayLinesStyles } from "@waitron/ui/src/bill-money/way-lines.js";
+import { rememberRefundDrawer } from "@waitron/ui/src/bill-money/cash-from.js";
+import { wayLinesStyles } from "@waitron/ui/src/bill-money/way-lines.js";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
@@ -322,17 +321,9 @@ export class BookingPaymentActions extends LitElement {
       if (read !== this.#drawerRead || this.#active !== active || !this.refunding) return;
       this.drawers = drawers;
       const payments = this.#waiting(this.reread ?? active.booking, active);
-      const cash = new Set(
-        payments.flatMap(({ place }) => (typeof place === "object" ? [place.id] : [])),
-      );
-      const outside = payments.some(({ place }) => place === "outside_waitron");
-      const card = payments.some(({ place }) => place === "card");
-      if (!drawers.length) this.method = "outside_waitron";
-      else if (card || (outside && cash.size)) this.method = "";
-      else this.method = cash.size ? "cash" : "outside_waitron";
-      if (cash.size === 1) this.drawer = drawers.find(({ id }) => cash.has(id))?.id ?? "";
-      else if (!cash.size)
-        this.drawer = drawers.length === 1 ? drawers[0]!.id : (readRefundDrawer(drawers) ?? "");
+      const defaults = bookingRefundDefaults(payments, drawers);
+      this.method = defaults.method;
+      this.drawer = defaults.drawer;
       await this.updateComplete;
       this.#focusRefund();
     } catch (error) {
@@ -356,61 +347,24 @@ export class BookingPaymentActions extends LitElement {
   }
 
   #methods(drawers: PaymentDeliveryWays["drawers"]) {
-    const locale = currentLocale();
-    const words = billMoneyWords(locale);
-    const busy = !!(this.sending || this.signingIn);
-    const outside = {
-      id: "outside_waitron",
-      name: words["tender.outside_waitron"],
-      choose: () => {
-        this.method = "outside_waitron";
+    return bookingRefundMethods(
+      currentLocale(),
+      drawers,
+      {
+        method: this.method,
+        note: this.note,
+        drawer: this.drawer,
+        unavailable: this.unavailable,
+        attempted: this.attempted,
       },
-      field:
-        this.method === "outside_waitron"
-          ? outsideNote({
-              name: "note",
-              autocomplete: "",
-              locale,
-              busy,
-              value: this.note,
-              keydown: (event) =>
-                submitOnEnter(
-                  event,
-                  this.renderRoot.querySelector<HTMLElement>("wt-button[variant=primary]"),
-                ),
-              change: (value) => {
-                this.note = value;
-              },
-            })
-          : undefined,
-    };
-    const cash = {
-      id: "cash",
-      name: words["tender.cash"],
-      choose: () => {
-        this.method = "cash";
-      },
-      field:
-        this.method === "cash"
-          ? cashFrom({
-              locale,
-              drawers,
-              value: this.drawer,
-              drawerLabel: words["give_back.cash_from"],
-              busy,
-              attempted: this.attempted,
-              unavailable: this.unavailable,
-              choose: (id) => {
-                this.drawer = id;
-                this.unavailable = false;
-              },
-            })
-          : undefined,
-    };
-    return wayLines(drawers.length ? [cash, outside] : [outside], this.method, locale, {
-      busy,
-      invalid: this.attempted && !this.method,
-    });
+      !!(this.sending || this.signingIn),
+      (patch) => Object.assign(this, patch),
+      (event) =>
+        submitOnEnter(
+          event,
+          this.renderRoot.querySelector<HTMLElement>("wt-button[variant=primary]"),
+        ),
+    );
   }
 
   async #back() {
