@@ -2046,6 +2046,12 @@ escoller outro ou deixar que usen o predeterminado. As mesas consérvanse. Confi
 Se aparece **Non se puideron cargar os planos de sala**, escolle **Téntao de novo** para volver
 cargalos.
 
+## Tipos de mesa {#table-types}
+
+En **Departamentos**, escolle o teu departamento e abre **Planos de sala**. En **Tipos de mesa**, escolle **Engadir tipo de mesa** ou abre un tipo para cambiar todas as mesas que o usan.
+
+Conta as prazas que perdes en cada lado que toca outra mesa. Se unha mesa ten catro prazas e perde unha por lado unido, dúas mesas xuntas teñen seis prazas e tres teñen oito.
+
 ## Restaurar o plano de hoxe dunha zona {#zone-reset}
 
 Ao comezar o seguinte servizo, as mesas libres volven ao sitio que lles corresponde no plano

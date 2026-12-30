@@ -1,3 +1,4 @@
+import "./table-types-section.js";
 import { floorPlanGridStyles } from "./floor-plan-grid.styles.js";
 import { ItemAddress } from "@waitron/ui/src/item-address.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
@@ -617,6 +618,12 @@ export class FloorPlansScreen extends LitElement {
                 </div>`
               : this.grid(department, headingId)
       }
+      <wt-table-types-section
+        .api=${this.api}
+        .departmentId=${department.id}
+        .readOnly=${this.readOnly}
+        .draftParent=${this}
+      ></wt-table-types-section>
     </section>`;
   }
 

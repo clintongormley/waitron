@@ -2015,6 +2015,12 @@ taules es conserven. Confirma **Elimina**.
 Si veus **No s’han pogut carregar els plànols de sala**, tria **Torna-ho a provar** per a tornar a
 carregar els plànols de sala.
 
+## Tipus de taula {#table-types}
+
+A **Departaments**, tria el teu departament i obre **Plànols de sala**. A **Tipus de taula**, tria **Afegir tipus de taula** o obre un tipus per canviar totes les taules que el fan servir.
+
+Compta les places que perds a cada costat que toca una altra taula. Si una taula té quatre places i en perd una per costat unit, dos taules juntes tenen sis places i tres en tenen huit.
+
 ## Restaura una zona al plànol de hui {#zone-reset}
 
 Quan comença el servei següent, el plànol torna a col·locar les taules lliures segons el plànol

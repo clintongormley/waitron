@@ -39,6 +39,7 @@ export class DepartmentViewer extends LitElement {
         view: "view",
         period: "period",
         rename: "rename",
+        "table-type": "table-type",
       },
     },
   });
@@ -93,7 +94,10 @@ export class DepartmentViewer extends LitElement {
     super.disconnectedCallback();
   }
   async #show(department: string | null, view: string | null, replace = false) {
-    await this.#url.write({ department, view, period: null, rename: null }, replace);
+    await this.#url.write(
+      { department, view, period: null, rename: null, "table-type": null },
+      replace,
+    );
     this.requestUpdate();
   }
   private get department() {

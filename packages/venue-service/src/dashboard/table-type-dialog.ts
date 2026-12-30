@@ -44,6 +44,9 @@ export class TableTypeDialog extends LitElement {
         gap: var(--wt-space-4);
         padding-block: var(--wt-space-3);
       }
+      wt-number-stepper {
+        --wt-stepper-field-width: 100%;
+      }
       figure {
         margin: 0;
         text-align: center;

@@ -66,30 +66,32 @@ class App extends LitElement {
   });
   readonly api = new VenueServiceApi(
     vi.fn(async (path: string) =>
-      path.endsWith("/floor-plan-sets")
-        ? casaMarina()
-        : path.endsWith("/period-choices")
-          ? { departments: [] }
-          : path.endsWith("/profiles") || path.endsWith("/painted-in")
-            ? []
-            : path.endsWith("/opening-hours")
-              ? {
-                  ...departmentHoursModel(),
-                  departments: departmentHoursModel().departments.map((d) => ({
-                    ...d,
-                    periods: [
-                      {
-                        id: "p1",
-                        name: "Lunch",
-                        colour: "blue",
-                        menuId: "lunch",
-                        staffMenuIds: [],
-                      },
-                    ],
-                  })),
-                  menus: [{ id: "lunch", name: "Lunch", active: true, includes: [] }],
-                }
-              : { departmentId: "d1", receivingProfileId: null, destinationDepartmentIds: [] },
+      path.endsWith("/table-types")
+        ? [{ id: "booth", name: "Corner booth", seats: 6, lostPerSide: 2, tables: 10 }]
+        : path.endsWith("/floor-plan-sets")
+          ? casaMarina()
+          : path.endsWith("/period-choices")
+            ? { departments: [] }
+            : path.endsWith("/profiles") || path.endsWith("/painted-in")
+              ? []
+              : path.endsWith("/opening-hours")
+                ? {
+                    ...departmentHoursModel(),
+                    departments: departmentHoursModel().departments.map((d) => ({
+                      ...d,
+                      periods: [
+                        {
+                          id: "p1",
+                          name: "Lunch",
+                          colour: "blue",
+                          menuId: "lunch",
+                          staffMenuIds: [],
+                        },
+                      ],
+                    })),
+                    menus: [{ id: "lunch", name: "Lunch", active: true, includes: [] }],
+                  }
+                : { departmentId: "d1", receivingProfileId: null, destinationDepartmentIds: [] },
     ) as DashboardRequest,
   );
   private releaseLinks?: () => void;
@@ -555,4 +557,34 @@ it("shows just the department failure when the first Periods read fails, without
   expect(shell.shadowRoot!.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
   expect(list.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
   expect(list.shadowRoot!.querySelector("wt-data-table")).toBeNull();
+});
+
+it("opens a linked type and asks before leaving its changed name", async () => {
+  const view = structuredClone(model);
+  Object.assign(view.departments[0]!, { id: "bar", name: "Bar" });
+  Object.assign(view.zones[0]!, { departmentId: "bar", serviceMode: "table_tab" });
+  const tab = "/venue-operations/department/bar/view/floor-plans";
+  const { settings } = await mount(tab + "/table-type/booth", view);
+  const dialog = () =>
+    settings
+      .shadowRoot!.querySelector("dashboard-floor-plans-screen")
+      ?.shadowRoot?.querySelector("wt-table-types-section")
+      ?.shadowRoot?.querySelector("wt-table-type-dialog");
+  await expect.poll(() => dialog()?.type?.name).toBe("Corner booth");
+  const root = dialog()!.shadowRoot!;
+  const name = root.querySelector("wt-input")!;
+  name.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Window booth" } }));
+  await dialog()!.updateComplete;
+  expect(name.value).toBe("Window booth");
+  expect(app.leave.coordinator.isDirty()).toBe(true);
+  const modal = root.querySelector("wt-modal")!;
+  const keep = modal.requestClose("escape");
+  await choose("keep");
+  expect(await keep).toBe(false);
+  expect(name.value).toBe("Window booth");
+  const discard = modal.requestClose("escape");
+  await choose("discard");
+  expect(await discard).toBe(true);
+  await expect.poll(() => dialog()).toBeNull();
+  await expect.poll(() => location.pathname).toBe(tab);
 });

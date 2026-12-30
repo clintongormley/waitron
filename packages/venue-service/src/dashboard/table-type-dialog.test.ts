@@ -97,3 +97,14 @@ it("reports Cancel to the editor without creating a type", async () => {
   await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
   expect(request).not.toHaveBeenCalled();
 });
+
+it("gives both steppers the width of the name field", async () => {
+  const { field } = await mount(bench);
+  await document.fonts.ready;
+  const width = field("name").getBoundingClientRect().width;
+  expect(width).toBeGreaterThan(200);
+  for (const key of ["seats", "lostPerSide"]) {
+    const box = field(key).shadowRoot!.querySelector(".field")!;
+    expect(box.getBoundingClientRect().width).toBeCloseTo(width, 0);
+  }
+});

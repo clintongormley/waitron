@@ -49,6 +49,8 @@ see [Primitives](design-system.md#primitives).
 
 ## Fields and forms
 
+- Use `wt-table-type-dialog` to add or edit a department’s table type from Floor plans or its editor. [Table types](design-system.md#table-types)
+
 For an allergy dish choice, `wt-choice-tile round-check` draws an empty circle or the selected tick.
 Use the existing hint for the name of the guest who already has the dish.
 

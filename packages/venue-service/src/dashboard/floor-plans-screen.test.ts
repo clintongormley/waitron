@@ -36,6 +36,7 @@ async function mountScreen(
   options: {
     departmentId?: string;
     readOnly?: boolean;
+    types?: () => unknown;
     model?: FloorPlanSetsModel;
     /** Answers a write; a throw is the request's refusal. */
     write?: (write: Write) => unknown;
@@ -58,6 +59,7 @@ async function mountScreen(
       return options.write?.({ path, method, body });
     }
     paths.push(`${path} ${JSON.stringify(init ?? {})}`);
+    if (path.endsWith("/table-types")) return options.types?.() ?? [];
     if (options.read && path !== FLOOR_PLAN_SETS) return options.read(path);
     return options.page?.() ?? options.model ?? casaMarina();
   }) as DashboardRequest;
@@ -85,7 +87,10 @@ const setHeading = (root: ShadowRoot, id: string) =>
 
 it("compares each set in a column with zone and period row headers", async () => {
   const { root, paths } = await mountScreen();
-  expect(paths).toEqual(['/management-api/venue-service/floor-plan-sets {"passive":true}']);
+  expect(paths).toEqual([
+    '/management-api/venue-service/floor-plan-sets {"passive":true}',
+    '/management-api/departments/restaurant/table-types {"passive":true}',
+  ]);
   expect(root.querySelectorAll("section")).toHaveLength(1);
   expect(
     [...grid(root).querySelectorAll("thead th[scope=col]")].map((heading) =>
@@ -249,7 +254,8 @@ it("shows placeholders during the first read", async () => {
   const pending = new Promise<FloorPlanSetsModel>((resolve) => {
     finish = resolve;
   });
-  screen.api = new VenueServiceApi((() => pending) as DashboardRequest);
+  screen.api = new VenueServiceApi(((path: string) =>
+    path.endsWith("/table-types") ? Promise.resolve([]) : pending) as DashboardRequest);
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   onTestFinished(() => {
     vi.useRealTimers();
@@ -305,7 +311,7 @@ it("keeps the read notice and last counts through Try again, then clears only th
   const reread = vi.spyOn(screen.api, "rereadFloorPlanSets");
   await userEvent.click(page.getByRole("button", { name: "Try again" }));
   expect(reread).toHaveBeenCalledTimes(1);
-  await expect.poll(() => paths.length).toBe(3);
+  await expect.poll(() => paths.length).toBe(6);
   expect(root.querySelector(noticeSelector)).toBe(notice);
   expect(notice.getBoundingClientRect().height).toBeGreaterThan(0);
   finish(casaMarina());
@@ -402,7 +408,7 @@ it("Add set for a department with no set sends no fromSetId, then reads the page
       body: { departmentId: "deli", name: "Standard" },
     },
   ]);
-  await expect.poll(() => paths.length).toBe(2);
+  await expect.poll(() => paths.length).toBe(4);
 });
 
 it("Add set for Restaurant starts from its default set", async () => {
@@ -637,7 +643,7 @@ it("asks before moving followers and saves once on confirmation", async () => {
   expect(writes).toEqual([
     { path: `${FLOOR_PLAN_SETS}/dinner/make-default`, method: "POST", body: undefined },
   ]);
-  await expect.poll(() => paths.length).toBe(2);
+  await expect.poll(() => paths.length).toBe(4);
   await expect.element(page.getByRole("button", { name: "Try again" })).toBeVisible();
   expect(defaultDialog(root)).toBeNull();
   readFails = false;
@@ -1147,4 +1153,95 @@ it("uses the available column width and returns focus to its department when the
   await expect.poll(() => root.activeElement).toBe(heading);
   await frames(2);
   expect(errors).toEqual([]);
+});
+
+const typesPath = "/management-api/departments/restaurant/table-types";
+const booth = { id: "booth", name: "Corner booth", seats: 6, lostPerSide: 2, tables: 10 };
+it("lists the department's types below its sets, linking the row to Edit", async () => {
+  const { root } = await mountScreen({ types: () => [booth] });
+  const section = root.querySelector("wt-table-types-section")?.shadowRoot;
+  await expect
+    .poll(() => section?.querySelector("wt-data-table")?.shadowRoot?.textContent)
+    .toContain("Corner booth");
+  const table = section!.querySelector("wt-data-table")!.shadowRoot!;
+  expect([...table.querySelectorAll("tbody td")].map(text)).toEqual(
+    expect.arrayContaining(["6", "2", "10"]),
+  );
+  const link = table.querySelector<HTMLAnchorElement>('a[href$="/table-type/booth"]')!;
+  expect(link.getAttribute("href")).toBe(floorTab + "/table-type/booth");
+  link.click();
+  await expect.poll(() => location.pathname).toBe(floorTab + "/table-type/booth");
+  await expect.poll(() => section!.querySelector("wt-table-type-dialog")?.type).toEqual(booth);
+});
+
+it("shows the counts without editing controls to a viewer", async () => {
+  const { root } = await mountScreen({ readOnly: true, types: () => [booth] });
+  const section = root.querySelector("wt-table-types-section")?.shadowRoot;
+  await expect
+    .poll(() => section?.querySelector("wt-data-table")?.shadowRoot?.textContent)
+    .toContain("Corner booth");
+  expect(section!.querySelector("wt-button")).toBeNull();
+  expect(
+    section!.querySelector("wt-data-table")!.shadowRoot!.querySelector("wt-row-actions,a"),
+  ).toBeNull();
+});
+
+it("adds a type and reads the saved list again", async () => {
+  const rows: (typeof booth)[] = [];
+  const { root, writes } = await mountScreen({
+    types: () => [...rows],
+    write: () => {
+      rows.push(booth);
+      return { id: "booth" };
+    },
+  });
+  const section = root.querySelector("wt-table-types-section")!.shadowRoot!;
+  section.querySelector<HTMLElement>("wt-button")!.click();
+  await expect.poll(() => section.querySelector("wt-table-type-dialog")).not.toBeNull();
+  const dialog = section.querySelector("wt-table-type-dialog")!.shadowRoot!;
+  for (const [name, value] of [
+    ["name", "Corner booth"],
+    ["seats", "6"],
+    ["lostPerSide", "2"],
+  ]) {
+    const input = dialog
+      .querySelector('[name="' + name + '"]')!
+      .shadowRoot!.querySelector("input")!;
+    input.value = value!;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  await frames(2);
+  dialog.querySelector<HTMLElement>("[data-save]")!.click();
+  await expect
+    .poll(() => section.querySelector("wt-data-table")?.shadowRoot?.textContent)
+    .toContain("Corner booth");
+  expect(writes).toEqual([
+    { path: typesPath, method: "POST", body: { name: "Corner booth", seats: 6, lostPerSide: 2 } },
+  ]);
+  expect(section.querySelector("wt-table-type-dialog")).toBeNull();
+});
+
+it.each([0, 1, 10])("only offers deletion for an unused type (%i tables)", async (tables) => {
+  const { root, writes } = await mountScreen({ types: () => [{ ...booth, tables }] });
+  const section = root.querySelector("wt-table-types-section")!.shadowRoot!;
+  const actions = () =>
+    section.querySelector("wt-data-table")?.shadowRoot?.querySelector("wt-row-actions");
+  await expect.poll(actions).toBeTruthy();
+  actions()!.querySelector<HTMLElement>('[icon="menu-delete"]')!.click();
+  await expect.poll(() => section.querySelector("wt-modal")).toBeTruthy();
+  const dialog = section.querySelector("wt-modal")!;
+  if (tables) {
+    expect(text(dialog)).toContain(
+      tables === 1 ? "1 table uses 'Corner booth'." : "10 tables use 'Corner booth'.",
+    );
+    expect(text(dialog)).toContain("Corner booth");
+    expect([...dialog.querySelectorAll("wt-button")].map(text)).toEqual(["Close"]);
+    expect(writes).toHaveLength(0);
+  } else {
+    dialog.querySelector<HTMLElement>('[variant="danger"]')!.click();
+    await expect.poll(() => section.querySelector("wt-modal")).toBeNull();
+    expect(writes).toEqual([
+      { path: "/management-api/table-types/booth", method: "DELETE", body: undefined },
+    ]);
+  }
 });

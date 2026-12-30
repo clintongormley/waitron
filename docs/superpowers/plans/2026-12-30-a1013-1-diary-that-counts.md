@@ -224,7 +224,7 @@ Pictures 07, 08. **Files.** New in `packages/venue-service/src/dashboard/`: `tab
 - [ ] The list shows each type's seats, seats lost and how many tables use it, and "Add table type".
 - [ ] The dialog's two sentences come from `lineSeats`: for 4 and 1, "2 joined seat 6, 3 joined seat 8". They follow the boxes while typing. The picture says the same to a screen reader.
 - [ ] A new type's Seats lost starts at 0 for 1 or 2 seats and at 1 from 3, and stops following Seats once changed by hand.
-- [ ] Delete… of a type in use says "10 tables are Tables for 4. Give them another type first." with only Close. It uses the saved type name.
+- [ ] Delete… of a type in use says "10 tables use 'Table for 4'." with only Close. It uses the saved type name.
 - [ ] A person without the floor plan permission sees the list read-only. Unsaved changes ask before leaving, as the plan dialog does.
 - [ ] Guide: `table-service.md` gains "Table types" with a shared `{#id}`.
 
