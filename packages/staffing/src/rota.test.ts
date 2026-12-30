@@ -682,6 +682,16 @@ describe("reviewed Rota boundaries", () => {
         .map((p) => p.contractedMinutes);
     expect(await minutes("2026-11-30")).toEqual([1714, 1200]);
     expect(await minutes("2026-12-07")).toEqual([1800, 1800]);
+    await tx(async (t) => {
+      const [contract] = await t.select().from(employments).where(eq(employments.personId, v.marc));
+      await t.insert(employmentTerms).values({
+        employmentId: contract!.id,
+        startsOn: "2026-12-05",
+        fullTime: false,
+        minutesPerWeek: 1800,
+      });
+    });
+    expect(await minutes("2026-11-30")).toEqual([1714, 1500]);
   });
   it("marks a person outside the staff role, distinguishes a first draft and omits an ended contract", async () => {
     const v = await venue();
@@ -698,14 +708,12 @@ describe("reviewed Rota boundaries", () => {
           payRate: 0,
         })
         .returning();
-      await t
-        .insert(employmentTerms)
-        .values({
-          employmentId: ended!.id,
-          startsOn: ended!.startDate,
-          fullTime: false,
-          minutesPerWeek: 1200,
-        });
+      await t.insert(employmentTerms).values({
+        employmentId: ended!.id,
+        startsOn: ended!.startDate,
+        fullTime: false,
+        minutesPerWeek: 1200,
+      });
     });
     const r = await read();
     expect(r.days[6]!.areas[0]!.match.slots[0]!.status).toEqual({

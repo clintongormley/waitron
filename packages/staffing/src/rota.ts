@@ -93,10 +93,14 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
   const period = { start: week, end: addDays(week, 7) };
   function contractedMinutes(personId: string) {
     const parts = contractParts(rules, personId, period);
-    if (parts.length < 2) return parts[0]?.minutesPerWeek ?? null;
-    return Math.round(
-      parts.reduce((sum, part) => sum + part.minutesPerWeek * calendarDays(part), 0) / 7,
-    );
+    let covered = 0;
+    let weighted = 0;
+    for (const part of parts) {
+      const days = calendarDays(part);
+      covered += days;
+      weighted += part.minutesPerWeek * days;
+    }
+    return covered ? Math.round(weighted / covered) : null;
   }
   const leave = await tx
     .select({ personId: absences.personId, startsOn: absences.startsOn, endsOn: absences.endsOn })

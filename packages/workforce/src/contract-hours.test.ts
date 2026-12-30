@@ -100,6 +100,18 @@ describe("contractParts", () => {
     ]);
   });
 
+  it("keeps a contract's own terms when an imported contract overlaps it", () => {
+    const data = rulesData(FORTY);
+    const later = rulesData({ hours: { "2026-01-20": 20 } }).contracts[0]!;
+    data.contracts.push({ ...later, employmentId: "later" });
+    const parts = () => contractParts(data, "ana", month("2026-01"));
+    expect
+      .soft(parts().at(-1))
+      .toMatchObject({ employmentId: "later", termsId: "2026-01-20", minutesPerWeek: 1200 });
+    data.contracts[0]!.terms = [];
+    expect(parts().map((part) => part.minutesPerWeek)).toEqual([1200]);
+  });
+
   it("gives a part the rules of its last day", () => {
     const data = rulesData({ ...FORTY, publicHolidaysUseLeave: true });
     const [profile] = data.profiles;
@@ -229,6 +241,13 @@ describe("contractHours", () => {
       [343],
     ],
     [
+      "the final public holiday when the first part is too small",
+      { hours: { "2026-08-15": 1, "2026-08-16": 40 }, endDate: "2026-08-16" },
+      "2026-08-16",
+      [0, 0],
+      [0, 352],
+    ],
+    [
       "both, when the other part is too small",
       { hours: { "2026-08-15": 40, "2026-08-16": 1 }, endDate: "2026-08-16" },
       "2026-08-15",
@@ -244,6 +263,17 @@ describe("contractHours", () => {
       expect(result.minutes).toBe(minutes.reduce((total, part) => total + part, 0));
     },
   );
+
+  it("accounts for the minute when each deduction rounds to zero", () => {
+    const { minutes, parts } = asked(
+      { hours: { "2026-01-01": 1 / 60 } },
+      "2026-02",
+      [...days("holiday", "2026-02-01", 3), ...days("sick_leave", "2026-02-10", 2)],
+      ["2026-02-20", "2026-02-21"],
+    );
+    expect(minutes).toBe(3);
+    expect(parts[0]!.publicHolidayMinutes).toBe(1);
+  });
 
   it("shows lines that add up to the total", () => {
     let cases = 0;

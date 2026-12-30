@@ -9,6 +9,8 @@ describe("QUERY_DEPENDENCIES", () => {
         "employment_terms",
         "rule_profiles",
         "rule_profile_versions",
+        "taxpayer",
+        "settings.workforce",
       ]),
     );
   });

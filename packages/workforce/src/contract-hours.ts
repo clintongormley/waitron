@@ -21,7 +21,6 @@ export interface LeaveDay {
   date: string;
   kind: AbsenceKind;
 }
-/** Rounded, and the lines of all parts together always explain `minutes`. */
 export interface ContractHours {
   minutes: number;
   parts: {
@@ -53,7 +52,7 @@ export function contractParts(
       const from = latest(startsOn, startDate, period.start);
       const before = earliest(end, starts[index + 1] ?? end);
       if (from >= before) continue;
-      const rules = rulesOn(data, personId, addDay(before, -1))!;
+      const rules = rulesOn({ ...data, contracts: [contract] }, personId, addDay(before, -1))!;
       const { termsId, minutesPerWeek } = rules;
       parts.push({ employmentId, termsId, from, before, minutesPerWeek, rules });
     }
@@ -71,7 +70,6 @@ export function unroundedMinutes(
   publicHolidayDays: number,
   { leave, publicHolidays }: CountryWorkRules,
 ): number {
-  // One division, so that no error of a fraction reaches the rounding.
   return (
     (minutesPerWeek * (days * publicHolidays.weekDivisor - publicHolidayDays * leave.weekDivisor)) /
     (leave.weekDivisor * publicHolidays.weekDivisor)
@@ -129,7 +127,9 @@ function partHours(
   const minutes = rounded(days - leaveDays, publicHolidayDays);
 
   const lines = [...leave, publicHoliday];
-  const last = lines.filter((line) => line.minutes !== 0).at(-1);
+  const last =
+    lines.filter((line) => line.minutes !== 0).at(-1) ??
+    (publicHolidayDays ? publicHoliday : leave.at(-1));
   const shown = lines.reduce((total, line) => total + line.minutes, 0);
   if (last !== undefined) last.minutes += rounded(days, 0) - shown - minutes;
   return { part, minutes, publicHolidayDays, publicHolidayMinutes: publicHoliday.minutes, leave };
