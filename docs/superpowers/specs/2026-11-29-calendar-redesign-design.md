@@ -132,6 +132,11 @@ days in the frames are made up; the built screen reads the real ones. `q1-holida
 
 ### 4.2 Year: header, Today and key (`q2` T1, `q3`)
 
+> **30 December 2026 · A2670.** The owner replaced the opening scroll below and in
+> [Calendar navigation, step 1](../plans/2026-11-30-a1625-calendar-navigation.md).
+> Year and Month open at the top at every width, including when you return from Month to Year.
+> Press **Today** to scroll to the current month in Year or to today’s row in Month.
+
 - Under the view switch (§4.5): ‹ **2026** › then a **Today** button (secondary, 44px), then the line
   "**Today is Sunday 29 November**" (bold) and, muted, "· Autumn" (the current season's name).
 - The page **opens scrolled so the current month's row is in view**, not January. Today returns there
