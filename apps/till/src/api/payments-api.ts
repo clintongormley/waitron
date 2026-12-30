@@ -36,6 +36,7 @@ export interface VatBreakdownEntry {
 }
 type ApproverRight =
   | "adjustment.approve"
+  | "booking.manage"
   | "payment.take"
   | "sale.refund"
   | "sale.rectify"
