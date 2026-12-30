@@ -3,7 +3,9 @@ import { readWaitingCustomers, withIssuanceTransaction } from "@waitron/core";
 import { withTransaction, type Transaction } from "@waitron/db";
 import { authorize, type PinThrottle } from "@waitron/identity";
 import { readRawJsonBody, requireBodyUuid, requireEnum } from "@waitron/server-kit";
-import { AppError } from "@waitron/shared";
+import { AppError, compareDecimal, diskFullIn, isAppError } from "@waitron/shared";
+import { invalid, ZERO } from "./bill-allocation.js";
+import { readBillBalance } from "./bill-balance.js";
 import { asObject } from "./bill-payments-api.js";
 import { reopenBill } from "./bill-reopen.js";
 import {
@@ -29,6 +31,7 @@ import { requestCfg } from "./request-config.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import type { Run } from "./till-api-errors.js";
 import { readBillReopening, readBillsOffTable } from "./reopened-bill-read.js";
+import { reportManualClose } from "./reopened-bill-settle.js";
 import { readTillPartyBills } from "./till-party-bills.js";
 import {
   overridePinAttempts,
@@ -69,14 +72,12 @@ export function mountBillReopenApi(
         const id = requireUuidId(c.req.param("id"), "working_order.not_found").toLowerCase();
         await checkZones(tx, session, [{ orderId: id }]);
         const bill = await readBillReopening(tx, deps, cfg, log, id);
-        if (
-          !bill.reopened &&
-          bill.closedAt &&
-          bill.receipt &&
-          (await maySeeCorrectionAddress(deps, c, session))
-        ) {
+        if (!bill.reopened && bill.closedAt && bill.receipt) {
           const correction = await readClosingCorrection(tx, id);
-          if (correction?.saleId === bill.receipt.saleId) return { ...bill, correction };
+          if (correction?.saleId === bill.receipt.saleId) {
+            if (!(await maySeeCorrectionAddress(deps, c, session))) delete correction.recipient;
+            return { ...bill, correction };
+          }
         }
         return bill;
       });
@@ -143,12 +144,26 @@ export function mountBillReopenApi(
               requestKey: requireBodyUuid(body.requestKey, "requestKey"),
             }
           : undefined;
+      let refused: AppError | undefined;
+      const filing = <T>(close: Promise<T>) =>
+        close.catch((error: unknown) => {
+          if (isAppError(error) && !diskFullIn(error) && !NOT_FILING.has(error.code))
+            refused = error;
+          throw error;
+        });
       const answer = await withIssuanceTransaction(
         deps.db,
         async (tx) => {
           await checkZones(tx, session, [{ orderId: id }]);
           const bill = await requireRevisionOf(tx, id, expectedRevision);
           await refuseClosing(tx, id, session.personId);
+          // Asked before the close, so that a box waiting for its time raises no alert.
+          await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
+          const owes = how !== "unchanged" && (await owesOffTable(tx, id));
+          const closing = (changed: boolean) => {
+            if (changed && owes) throw invalid("amount");
+            return how;
+          };
           const { deviceId } = requested.origin;
           const cfg = {
             ...requested,
@@ -159,7 +174,7 @@ export function mountBillReopenApi(
               ? readClosedCounterOrder(tx, id)
               : readBill(tx, cfg, id, bill.partyId);
           if (how === "printed") {
-            await closeAndPrintReopenedBill(tx, deps, cfg, id, session.personId);
+            await filing(closeAndPrintReopenedBill(tx, deps, cfg, id, session.personId, closing));
             const correction = await readClosingCorrection(tx, id);
             return {
               ...(await answered()),
@@ -171,12 +186,16 @@ export function mountBillReopenApi(
             if (!(await readEmailNow(tx, deps, await ownSaleOf(tx, id))).emailAvailable)
               throw new AppError("invoice_delivery.email_unavailable", {});
             const pressed = { ...cfg, receiptWay: { billId: id, email: email.recipient } };
-            await closeAndDeliverReopenedBill(tx, deps, pressed, id, session.personId, () => how);
+            await filing(
+              closeAndDeliverReopenedBill(tx, deps, pressed, id, session.personId, closing),
+            );
             return answered();
           }
-          const { correctiveSaleId } = await closeReopenedBill(tx, deps, cfg, id, how, {
-            personId: session.personId,
-          });
+          const { correctiveSaleId } = await filing(
+            closeReopenedBill(tx, deps, cfg, id, async (changed) => closing(changed), {
+              personId: session.personId,
+            }),
+          );
           if (email !== undefined) {
             const { owedEarlier } = await billDocumentsOf(
               tx,
@@ -197,7 +216,10 @@ export function mountBillReopenApi(
           return answered();
         },
         log,
-      );
+      ).catch(async (error: unknown) => {
+        if (refused && error === refused) await reportManualClose(deps, id, refused);
+        throw error;
+      });
       return c.json(answer);
     }),
   );
@@ -214,6 +236,22 @@ export function mountBillReopenApi(
     const bills = await readTillPartyBills(tx, deps, cfg, log, partyId);
     return bills.find((bill) => bill.workingOrderId === id)!;
   }
+}
+
+/** What refuses a close before anything is filed, for staff to answer or put right. */
+const NOT_FILING: ReadonlySet<string> = new Set([
+  "bill.changed_since_last_close",
+  "bill.dish_holds_goodwill",
+  "copied_bill.unanswered",
+  "management.request_invalid",
+]);
+
+/** Whether the reopened bill `id` was paid before, is away from its table and now owes: closed
+ * changed, no list would show what it owes. */
+async function owesOffTable(tx: Transaction, id: string): Promise<boolean> {
+  if (!(await readBillsOffTable(tx, [id])).get(id)?.paidAt) return false;
+  const { outstanding } = await readBillBalance(tx, id, { now: null });
+  return compareDecimal(outstanding, ZERO) > 0;
 }
 
 const CLOSE_HOW = {

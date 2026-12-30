@@ -521,7 +521,7 @@ export function warnOfClose(
  * it files. With no customer waiting, it also prints the bill's receipts again when it filed
  * nothing, then the bill's earlier documents still owed. A till that cannot print closes all the
  * same: what it filed and those earlier documents are listed as not delivered. The caller sets
- * `cfg.printsNothing` for one that may not.
+ * `cfg.printsNothing` for one that may not. `howFor` is asked as there.
  */
 export async function closeAndPrintReopenedBill(
   tx: Transaction,
@@ -529,13 +529,14 @@ export async function closeAndPrintReopenedBill(
   cfg: DeviceRequestConfig,
   billId: string,
   personId: string,
+  howFor: (changed: boolean) => ReopenCloseHow,
 ): Promise<void> {
   const waits = (await readWaitingCustomers(tx, [billId])).has(billId);
   const printing = { ...cfg, receiptWay: { billId, email: null } };
   let filed = false;
   await closeAndDeliverReopenedBill(tx, deps, printing, billId, personId, (changed) => {
     filed = changed;
-    return "printed";
+    return howFor(changed);
   });
   if (waits) return;
   const own = await ownSaleOf(tx, billId);

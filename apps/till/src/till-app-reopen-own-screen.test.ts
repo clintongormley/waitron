@@ -418,6 +418,47 @@ it.each([
   },
 );
 
+it.each([
+  ["listed", t("paid.receipt_not_sent") + "."],
+  ["emailed", undefined],
+] as const)(
+  "says a correction was filed on a till that takes orders only, its document %s",
+  async (way, sent) => {
+    box.unchanged = false;
+    // The box leaves the address out for this till.
+    box.correction = { saleId: "sale-r", way, fullInvoice: false };
+    const { el } = await openFromBills({
+      getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["take-orders"] }),
+    });
+    await expect.poll(() => foot(el)).toEqual(CLOSE);
+    await closeChanged(el, way === "emailed" ? "acme@example.com" : undefined);
+
+    await expect.poll(() => said(el)).toBeTruthy();
+    expect(said(el)).toBe([t("close_paid.closed"), sent].filter(Boolean).join(" "));
+  },
+);
+
+it("says why the box refused Close on its page for a bill that owes since, and offers no Close", async () => {
+  box.unchanged = false;
+  const { el } = await openFromBills({
+    closeReopenedBill: vi.fn(async () => {
+      box.bill = { outstanding: "4.00" };
+      box.balance = { received: "56.00", outstanding: "4.00" };
+      throw { code: "management.request_invalid", field: "amount", status: 400 };
+    }),
+    getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["print-receipt", "take-cash"] }),
+  });
+  await expect.poll(() => foot(el)).toEqual(CLOSE);
+  await closeChanged(el);
+
+  await expect.poll(() => closePage(el)).toBeNull();
+  await flush(el);
+  expect(foot(el)).toEqual([["Pay €4.00", "primary"]]);
+  expect(inOwn(el, "[data-order-foot-bar] > .form-message")?.textContent).toBe(
+    codeMessage("bill.allocation_changed"),
+  );
+});
+
 it("Email on Close's page asks for the address and closes with it", async () => {
   box.unchanged = false;
   const { el, api } = await openFromBills();

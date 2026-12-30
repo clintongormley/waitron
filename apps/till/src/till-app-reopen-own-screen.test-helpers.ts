@@ -236,7 +236,8 @@ export async function closeChanged(el: TillApp, recipient?: string) {
       return closePage(el)!.updateComplete;
     };
     await closePage(el)!.updateComplete;
-    await change("wt-segmented-control", "email");
+    // A till that may not print offers email alone.
+    if (inPage(el, "wt-segmented-control")) await change("wt-segmented-control", "email");
     await change(".receipt-way wt-input", recipient);
   }
   pastEarlyPress();

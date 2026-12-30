@@ -205,7 +205,11 @@ describe("the button on a reopened bill that owes nothing", () => {
     onTestFinished(() => void set(was.capabilities));
     const ordersOnly = await read(venue().cookieNoCard);
     expect(ordersOnly).toMatchObject({ status: 200, json: { reopened: false } });
-    expect(ordersOnly.json).not.toHaveProperty("correction");
+    expect(ordersOnly.json.correction).toEqual({
+      saleId: expect.any(String),
+      fullInvoice: false,
+      way: "emailed",
+    });
     const again = await pressClose(venue(), venue().cookieNoCard, tabId);
     expect(correctionIn(again)).toEqual({
       saleId: expect.any(String),

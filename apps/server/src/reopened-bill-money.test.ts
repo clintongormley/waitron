@@ -56,7 +56,12 @@ import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { paperOf } from "./testing/corrected-rows.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
-import { billRevisionOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import {
+  billRevisionOf,
+  finishTable,
+  reopenInPlace,
+  serve,
+} from "./testing/split-after-print-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
 
@@ -910,6 +915,66 @@ describe("the money on a reopened bill", () => {
     expect(await db.$count(refunds)).toBe(before + 2);
     expect(await drawers()).toBe(opened);
   });
+
+  it.each(["at its table", "of a finished table"])(
+    "tells a manager once that Close could not file the money back on a bill %s",
+    async (place) => {
+      const billId = await seated("Salad", "Small plate", "Soup bowl");
+      const saleId = await advance(billId, "20.00");
+      const cashId = await pay(billId, "cash", "5.00");
+      if (place === "of a finished table") {
+        const { partyId } = venue().db.get<{ partyId: string }>(
+          sql`select party_id as partyId from working_orders where id = ${billId}`,
+        )!;
+        const party = { partyId, tabId: billId, tableId: "" };
+        ok(await serve(venue(), party, billId));
+        await finishTable(venue(), party);
+      }
+      ok(await reopenInPlace(venue(), billId));
+      ok(await discountDish(billId, "Salad", "9.00"));
+      ok(await refund(billId, cashId, "5.00", { overpaid: true }));
+      const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
+      ok(await refund(billId, paymentId, "4.00", { overpaid: true }));
+      const alerts = () =>
+        venue()
+          .db.select({ params: incidents.params, handled: incidents.acknowledgedAt })
+          .from(incidents)
+          .where(
+            sql`${incidents.saleId} = ${saleId} and ${incidents.code} = 'invoice_correction.filing_refused'`,
+          );
+      const closeAs = async (how: string) =>
+        send(venue().app, venue().cookie, "POST", `/api/working-orders/${billId}/close-reopened`, {
+          how,
+          expectedRevision: await billRevisionOf(venue(), billId),
+        });
+      const filed = fiscalRecordCount(venue());
+
+      // Not refusals to file: the bill had changed, or the box's time waits to be confirmed.
+      expect((await closeAs("unchanged")).json.code).toBe("bill.changed_since_last_close");
+      const waits = vi
+        .spyOn(venue().backend, "refuseUntilRecordable")
+        .mockRejectedValue(new AppError("clock.unconfirmed", {}));
+      expect((await closeAs("print")).json.code).toBe("clock.unconfirmed");
+      waits.mockRestore();
+      expect(await alerts()).toEqual([]);
+
+      const refusal = vi
+        .spyOn(venue().backend, "recordCorrection")
+        .mockRejectedValue(new AppError("clock.unconfirmed", {}));
+      expect((await closeAs("print")).json.code).toBe("clock.unconfirmed");
+      expect((await closeAs("print")).json.code).toBe("clock.unconfirmed");
+      refusal.mockRestore();
+      expect(await statusOf(venue(), billId)).toBe("open");
+      expect(fiscalRecordCount(venue())).toBe(filed);
+      expect(await alerts()).toMatchObject([
+        { params: { moneyBack: "4.00", refusal: "clock.unconfirmed", saleId }, handled: null },
+      ]);
+
+      ok(await closeAs("print"));
+      expect(fiscalRecordCount(venue())).toBe(filed + 2);
+      expect(await alerts()).toMatchObject([{ handled: expect.any(String) }]);
+    },
+  );
 
   it.each(["print", "email", "unavailable"])(
     "accounts for both documents once after replay (%s)",

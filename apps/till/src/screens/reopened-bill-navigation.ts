@@ -6,7 +6,7 @@ import type { ClosingCorrection, TransactionReceipt } from "../api/payments-api.
 import { clockTime, fill, t } from "../i18n/t.js";
 import { reopenedBillKind, reopenedBillOf } from "../navigation.js";
 import { moneyMoves, overpaidOf } from "../state/bill-state.js";
-import { PaidBillClose, type PaidBillCloseTill } from "../state/close-paid-bill.js";
+import { PaidBillClose, refusalOf, type PaidBillCloseTill } from "../state/close-paid-bill.js";
 import { heldInvoiceOf } from "../state/held-invoice.js";
 import { keepBillTip } from "../state/keep-bill-tip.js";
 import { ReopenedBillSession, type OwnScreenBill } from "../state/reopened-bill-session.js";
@@ -32,9 +32,13 @@ function documentWords({ way, fullInvoice, recipient }: Omit<ClosingCorrection, 
       : t(fullInvoice ? "invoice.corrective_not_delivered" : "paid.receipt_not_sent") + ".";
 }
 
-/** How the box closed the bill, and where its corrected document goes. */
-const closedWords = (correction?: ClosingCorrection) =>
-  `${t("close_paid.closed")} ${correction ? documentWords(correction) : t("close_paid.nothing_changed")}`;
+/** How the box closed the bill, and where its corrected document goes, unless by email to an address
+ * the box keeps from this till. */
+function closedWords(correction?: ClosingCorrection): string {
+  const closed = t("close_paid.closed");
+  if (correction?.way === "emailed" && correction.recipient === undefined) return closed;
+  return `${closed} ${correction ? documentWords(correction) : t("close_paid.nothing_changed")}`;
+}
 
 /** The same after a refund; `why` says what stopped its document. */
 function refundedWords(did: RefundDid, bill: OwnScreenBill["bill"], why?: string): string {
@@ -290,6 +294,8 @@ export class ReopenedBillNavigation {
           if (balance?.status === "settled") return true;
         }
         await session.read();
+        // Close's page goes with Close, and takes the refusal it showed with it.
+        if (!this.#foot(session)) bill.errorKey = refusalOf(cause);
         return false;
       },
       issued() {},
