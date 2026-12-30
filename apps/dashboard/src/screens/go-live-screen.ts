@@ -300,7 +300,7 @@ export class GoLiveScreen extends LitElement {
     this.installed = false;
     this.#feedback.reset();
     await this.#read(false, page);
-    if (!retried && generation === this.#generation && !this.#letters.clash)
+    if (!retried && generation === this.#generation && !(this.form && this.#letters.clash))
       await this.#focusHeading();
   }
 
@@ -498,7 +498,7 @@ export class GoLiveScreen extends LitElement {
     this.clockError = undefined;
     this.refused = undefined;
     this.installed = false;
-    if (this.#letters.blocked() || !this.understood) {
+    if (!this.understood || this.#letters.blocked()) {
       await this.#feedback.focus(this.renderRoot);
       return;
     }
@@ -519,7 +519,7 @@ export class GoLiveScreen extends LitElement {
       const running = paramsOf(error)?.reason === "running";
       if (running || (!cancelled && !answeredByBox(error))) {
         await this.#read(true);
-        if (generation !== this.#generation) return;
+        if (generation !== this.#generation || this.#letters.clash) return;
         if (!this.form) {
           this.#dropForm();
           return await this.#focusHeading();
@@ -531,7 +531,6 @@ export class GoLiveScreen extends LitElement {
       this.busy = false;
       // The person closed the sign-in that the press asked for.
       if (cancelled) return;
-
       this.refused = asRefusal(error);
       if (paramsOf(error)?.reason === "details_changed") await this.#readAgain();
     }

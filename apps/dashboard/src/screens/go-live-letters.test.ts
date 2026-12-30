@@ -237,23 +237,27 @@ it("puts a new refusal from the box under the switch and clears it on editing", 
   expect([m.shared().invalid, m.shared().description, m.foot()]).toEqual([false, "", ""]);
 });
 
-it("returns to the same ticked form when the running check finds a duplicate", async () => {
-  const m = await open(B2);
-  await m.send();
-  await vi.waitFor(() => expect(m.find("dashboard-go-live-progress")).not.toBeNull());
-  m.box.run = {
-    ...failed,
-    error: {
-      code: "go_live.refused",
-      params: { reason: "letters_taken", name: "Bar A", letters: "B2" },
-    },
-  };
-  await vi.waitFor(() => expect(m.letters()?.error).toBe("Bar A already uses B2."), {
-    timeout: 4000,
-  });
-  expect(m.root.activeElement).toBe(m.letters());
-  expect([m.tick().checked, m.button().disabled]).toEqual([true, false]);
-});
+it.each([true, false])(
+  "returns to the ticked form for a duplicate (lost answer: %s)",
+  async (lost) => {
+    const m = await open(B2);
+    m.box.run = {
+      ...failed,
+      error: {
+        code: "go_live.refused",
+        params: { reason: "letters_taken", name: "Bar A", letters: "B2" },
+      },
+    };
+    if (lost) m.box.press.mockRejectedValueOnce(new TypeError("offline"));
+    await m.send();
+    await vi.waitFor(() => expect(m.letters()?.error).toBe("Bar A already uses B2."), {
+      timeout: 4000,
+    });
+    expect(m.foot()).toBe("1 field is not valid.");
+    expect(m.root.activeElement).toBe(m.letters());
+    expect([m.tick().checked, m.button().disabled]).toEqual([true, false]);
+  },
+);
 
 it("keeps the submitted switch when the lookup answers during sign-in", async () => {
   const lookup = deferred<{ name: string; letters: string }[]>();

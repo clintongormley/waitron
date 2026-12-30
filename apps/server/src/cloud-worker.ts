@@ -66,7 +66,7 @@ export function cloudConnectionJob(options: {
           ) {
             // The venue read can refuse while a new start of the business day is pending.
             const venue = await options.liveVenue().catch((error: unknown) => {
-              if (codeOf(error) !== "go_live.refused") throw error;
+              if (!signal.aborted && codeOf(error) !== "go_live.refused") options.onError?.(error);
               return undefined;
             });
             if (

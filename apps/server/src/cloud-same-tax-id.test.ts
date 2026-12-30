@@ -56,23 +56,34 @@ it("sends nothing before pairing", async () => {
   }
 });
 
-it("stops waiting for a silent Cloud after three seconds", async () => {
-  const f = await connected();
-  let release!: () => void;
-  const hold = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  try {
-    await f.client.refresh();
-    f.delay(() => hold);
-    const start = Date.now();
-    expect(await f.client.sameTaxId(taxId)).toBeUndefined();
-    expect(Date.now() - start).toBeGreaterThanOrEqual(2900);
-  } finally {
-    release();
-    await f.close();
-  }
-}, 5000);
+it.each([true, false])(
+  "ends a silent lookup after three seconds or on stop (stop: %s)",
+  async (stop) => {
+    const f = await connected();
+    const controller = new AbortController();
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    try {
+      await f.client.refresh();
+      f.delay(() => {
+        if (stop) controller.abort();
+        return hold;
+      });
+      const start = Date.now();
+      expect(await f.client.sameTaxId(taxId, "B2", controller.signal)).toBeUndefined();
+      expect(controller.signal.aborted).toBe(stop);
+      if (stop) expect(Date.now() - start).toBeLessThan(2500);
+      else expect(Date.now() - start).toBeGreaterThanOrEqual(2900);
+      expect((await f.client.status()).installation?.state).toBe("active");
+    } finally {
+      release();
+      await f.close();
+    }
+  },
+  5000,
+);
 
 it("reports live letters on regular contact, retries a missing answer and then stops", async () => {
   const f = await installationFixture(undefined, {
@@ -84,13 +95,17 @@ it("reports live letters on regular contact, retries a missing answer and then s
   const attempts = () => f.requests.filter((v) => v[7] === sameTaxIdBodies[2]).length;
   const counts: number[] = [];
   const errors: unknown[] = [];
+  const failure = new Error("unreadable venue");
+  const certificates: number[] = [];
   try {
     await runCloudConnectionForTest({
-      connection: f.client,
+      connection: { ...f.client, staffCertificate: async () => true },
+      onStaffCertificate: () => certificates.push(counts.length),
       isPrimary: () => true,
       live: true,
       onError: (error) => errors.push(error),
       liveVenue: async () => {
+        if (counts.length === 2) throw failure;
         if (counts.length === 1) refuseGoLive("business_day_waiting");
         return { taxId, letters: "B2" };
       },
@@ -110,12 +125,13 @@ it("reports live letters on regular contact, retries a missing answer and then s
             async () => {},
           );
         }
-        if (counts.length === 3) f.patch({ sameTaxId: [] });
-        if (counts.length === 5) controller.abort();
+        if (counts.length === 4) f.patch({ sameTaxId: [] });
+        if (counts.length === 6) controller.abort();
       },
     });
-    expect(counts).toEqual([0, 0, 1, 2, 2]);
-    expect(errors).toEqual([]);
+    expect(counts).toEqual([0, 0, 0, 1, 2, 2]);
+    expect(errors).toEqual([failure]);
+    expect(certificates).toContain(2);
     expect((await f.client.status()).installation?.state).toBe("active");
   } finally {
     await f.close();
@@ -140,27 +156,3 @@ it("Preparation makes regular contact without reserving letters", async () => {
     await f.close();
   }
 });
-
-it("stops a pending report when the box stops, keeping the connection", async () => {
-  const f = await connected();
-  const controller = new AbortController();
-  let release!: () => void;
-  const hold = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  try {
-    await f.client.refresh();
-    f.delay(() => {
-      controller.abort();
-      return hold;
-    });
-    const start = Date.now();
-    expect(await f.client.sameTaxId(taxId, "B2", controller.signal)).toBeUndefined();
-    expect(controller.signal.aborted).toBe(true);
-    expect(Date.now() - start).toBeLessThan(2500);
-    expect((await f.client.status()).installation?.state).toBe("active");
-  } finally {
-    release();
-    await f.close();
-  }
-}, 5000);

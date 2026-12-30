@@ -81,6 +81,7 @@ export function createGoLive(deps: GoLiveDeps) {
         letters,
         closing.signal,
       );
+      closing.signal.throwIfAborted();
       const taken = others?.find((other) => other.letters === letters);
       if (taken) refuseGoLive({ reason: "letters_taken", name: taken.name, letters });
     }

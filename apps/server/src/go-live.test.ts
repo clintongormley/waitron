@@ -553,3 +553,14 @@ it.each<[string, string | undefined, string, string | undefined]>([
   expect(codes.sort()).toEqual(wanted.map((code) => `${code}-${minute}`).sort());
   expect(codesIn(source.db)).toEqual(before);
 });
+
+it("a stop during the letters check does not prepare a live slot", async () => {
+  const { box } = await connectedBox();
+  const slot = vi.spyOn(box.deps, "writeDiskMasterSlot");
+  box.deps.cloud.sameTaxId = async () => {
+    void box.goLive.close();
+    return undefined;
+  };
+  await expect(box.run()).rejects.toMatchObject({ name: "AbortError" });
+  expect(slot).not.toHaveBeenCalled();
+});
