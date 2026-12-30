@@ -1649,8 +1649,12 @@ aí **Reabre a conta**. Precisas os mesmos permisos. A conta ábrese nunha panta
 está aberta.
 
 - **Para descontar cartos,** toca un prato e escolle **Aplica un desconto…**, ou abre **⋮** e escolle **Desconto
-  na conta**. O **×** ao lado dun desconto aplicado despois de reabrir a conta retírao, ata que se devolvan
-  cartos.
+  na conta**. O **×** ao lado dun desconto retírao, ata que se devolvan cartos.
+- **Para retirar un prato,** tócao, escolle **Retírao da conta** e indica por que. Pode facer falta o PIN de alguén
+  con **Aproba descontos**.
+- **Para desfacer calquera dos dous cambios,** toca o **×** que ten ao lado. O que estaba no tícket segue na lista
+  ata que se pecha a conta, riscado e con **Retirado** ou **Desconto retirado**, e volve exactamente como estaba. Se
+  non hai **×**, non podes volver poñelo, por exemplo cando xa se devolveron cartos.
 - **Se os comensais pagaron de máis,** o botón de abaixo di **Devolve** e o importe. Cando se devolveu todo ese
   importe, escolle **Imprime o tícket corrixido** ou **Envía o tícket corrixido** para pechar a conta. Cunha factura
   completa, os botóns din factura. A corrección non se emite ata entón.

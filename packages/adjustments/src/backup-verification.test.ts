@@ -17,9 +17,11 @@ const original = useVenueDb({ migrations });
 const restored = useVenueDb({ migrations });
 const absent = useVenueDb({
   migrations: [CORE_MIGRATIONS],
-  // A source from before these tables existed: core's set now creates them, so they are dropped.
+  // A source from before these tables existed: core's set now creates them, so they are dropped, after
+  // the core table that names a record.
   setup: async (db) => {
-    for (const table of [...ADJUSTMENTS_TABLES].reverse()) db.run(sql.raw(`drop table "${table}"`));
+    for (const table of ["reopening_take_offs", ...[...ADJUSTMENTS_TABLES].reverse()])
+      db.run(sql.raw(`drop table "${table}"`));
   },
 });
 beforeEach(async () => {

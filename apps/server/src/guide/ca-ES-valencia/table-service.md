@@ -1600,8 +1600,12 @@ tria allí **Reobri el compte**. Necessites els mateixos permisos. El compte s�
 la seua taula ja no està oberta.
 
 - **Per a descomptar diners,** toca un plat i tria **Aplica un descompte…**, o obri **⋮** i tria **Aplica un
-  descompte al compte**. La **×** del costat d’un descompte aplicat després de reobrir el compte el lleva, fins
-  que es retornen diners.
+  descompte al compte**. La **×** del costat d’un descompte el lleva, fins que es retornen diners.
+- **Per a llevar un plat,** toca’l, tria **Trau-lo del compte** i indica per què. Pot fer falta el PIN d’algú amb
+  **Aprova descomptes**.
+- **Per a desfer qualsevol dels dos canvis,** toca la **×** del costat. El que hi havia en el tiquet es queda en la
+  llista fins que es tanca el compte, ratllat i amb **Tret** o **Descompte tret**, i torna exactament com estava. Si no
+  hi ha cap **×**, no ho pots tornar a posar, per exemple quan ja s’han retornat diners.
 - **Si els clients han pagat de més,** el botó de baix diu **Retorna** i l’import. Quan s’ha retornat tot eixe
   import, tria **Imprimix el tiquet corregit** o **Envia el tiquet corregit** per a tancar el compte. Amb una factura
   completa, els botons diuen factura. La correcció no s’emet fins aleshores.

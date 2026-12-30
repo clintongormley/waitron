@@ -1533,8 +1533,12 @@ choose **Reopen bill** there. You need the same permissions. The bill opens on a
 table is no longer open.
 
 - **To take money off,** tap a dish and choose **Discount…**, or open **⋮** and choose **Discount the bill**.
-  The **×** beside a discount given since you reopened the bill takes it off again, until any money has been
-  refunded.
+  The **×** beside a discount takes it off, until any money has been refunded.
+- **To take a dish off,** tap it, choose **Take it off the bill** and say why. You may need the PIN of someone
+  with **Approve discounts**.
+- **To undo either,** tap the **×** beside it. What was on the receipt stays in the list until the bill closes,
+  crossed out and marked **Taken off** or **Discount removed**, and comes back exactly as it was. Where there is no
+  **×**, you cannot put it back, for example once money has been refunded.
 - **When the guests have paid too much,** the button at the bottom says **Refund** and the amount. Once the whole
   amount has gone back, choose **Print corrected receipt** or **Email corrected receipt** to close the bill. A full
   invoice's buttons say invoice. The correction is issued only then.
