@@ -1174,7 +1174,10 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
       { status: "not_queued" },
       null,
       "reprint",
-      { ...invoiceOf("120.00"), corrects: { invoiceNumber: "A/11", issuedAt: EMAILED.requestedAt } },
+      {
+        ...invoiceOf("120.00"),
+        corrects: { invoiceNumber: "A/11", issuedAt: EMAILED.requestedAt },
+      },
     ],
     ["whose print failed", { status: "failed", canRetry: false }, null, "reprint"],
     [
@@ -1203,9 +1206,7 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
       await openStep(el);
       stepButton(el).click();
       await expect
-        .poll(() =>
-          text(documentWindow(el)?.querySelector("[data-test=invoice-printer-toggle]")),
-        )
+        .poll(() => text(documentWindow(el)?.querySelector("[data-test=invoice-printer-toggle]")))
         .toBe("Receipt printer: None");
       const shown = documentWindow(el)!;
       shown.querySelector<HTMLElement>("[data-test=invoice-printer-toggle]")!.click();
@@ -1218,9 +1219,7 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
         reprint: reprint.mock.calls,
         printReceipt: vi.mocked(api.printReceipt).mock.calls,
       });
-      await expect
-        .poll(calls)
-        .toEqual({ reprint: [], printReceipt: [], [by]: [["wo-4"]] });
+      await expect.poll(calls).toEqual({ reprint: [], printReceipt: [], [by]: [["wo-4"]] });
     },
   );
 

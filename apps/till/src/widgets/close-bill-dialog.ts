@@ -125,7 +125,11 @@ export class TillCloseBillDialog extends LitElement {
     const { offer, customer } = this.step;
     if (!changed.has("step") || offer === null) return;
     const { correctionDue } = offer;
-    const document = JSON.stringify([documentDue(correctionDue), correctionDue.emailedTo, customer]);
+    const document = JSON.stringify([
+      documentDue(correctionDue),
+      correctionDue.emailedTo,
+      customer,
+    ]);
     if (this.#document !== undefined && this.#document !== document) {
       this.#delivery.clear();
       this.#scope?.changed();

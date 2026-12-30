@@ -69,7 +69,8 @@ async function open(offer: Partial<Offer> = {}) {
   const root = page()!.shadowRoot!;
   await root.querySelector("wt-dialog")!.updateComplete;
   pastEarlyPress();
-  const field = () => root.querySelector<HTMLElementTagNameMap["wt-input"]>(".receipt-way wt-input");
+  const field = () =>
+    root.querySelector<HTMLElementTagNameMap["wt-input"]>(".receipt-way wt-input");
   const change = async (from: Element, value: string) => {
     from.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
     await page()!.updateComplete;
