@@ -434,9 +434,9 @@ export async function closedBillMoney(
   );
 }
 
-// The old box may have paid after its last copy. An outright refusal settles only the
-// send it answered, and a recorded full return still blocks. Cancelled collections
-// use canRetryCollection.
+// The exceptions accept the risk that the old box paid after its last copy.
+// An outright refusal can leave no provider status and settles only the send it
+// answered. A recorded full return still blocks. Cancelled collections use canRetryCollection.
 export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
   return new Set(
     tx

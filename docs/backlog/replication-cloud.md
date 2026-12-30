@@ -405,7 +405,7 @@ money go back twice, and a mistaken "made" stops it going back.
 Fourth (A2690), the last copy shows the card company refused the only attempt outright, with no record of a full return.
 Staff can give the money back in cash, by card or outside Waitron without a manager recording “not made”.
 A refusal on a retry does not settle an unanswered first attempt.
-If the old box paid €5 in cash after its last copy, the new box can pay the same €5 again.
+If the old box gave €5 back after its last copy, in cash, by card or outside Waitron, the new box can pay the same €5 again in cash.
 In the review experiment, returning the records left two −€5 corrections and raised `bill.corrected_twice`.
 
 The fifth exception is a declined SumUp refund at collection cancellation. Staff can try the card again on a recorded sale once every emergency source box with
