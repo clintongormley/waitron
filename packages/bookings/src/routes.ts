@@ -58,6 +58,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "booking.invalid": 400,
   "booking.invalid_transition": 409,
   "booking.payments_changed": 409,
+  "tender.refund_in_progress": 409,
   "advance.not_waiting": 409,
   "drawer.assignment_changed": 409,
   "booking.table_required": 400,
@@ -463,7 +464,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
               personId: authorizedBy,
             }),
           core.bookingAdvances.withIssuance,
-          "sale.refund",
+          refund.place === "already_returned" ? undefined : "sale.refund",
         );
         return c.json({ correctives });
       }),

@@ -21,6 +21,14 @@
 
 Both screens preselect an eligible original card between Cash and Outside Waitron. Show the last four digits when known. Match by provider and charge reference. Combined totals allow only Cash or Outside Waitron. For several cards use each payment’s **Refund…** on the Dashboard.
 
+## 30 December estimate for 2a · awaiting watcher decision
+
+The completed booking’s **Issue corrected receipt…** or **Issue corrected invoice…** uses Manage bookings (`booking.manage`) and `sale.rectify`. The return is already stored. No money moves, so this action needs no `sale.refund`. Use P’s 03:21 wording.
+
+I now estimate 900–1,050 added product lines and 1,000–1,200 test lines for the original 2a. About 420 product and 630 test lines already cover stored returns, payment checks, seating and settlement. I estimate another 200–260 product lines for card reservation, replay and recovery, and 280–370 for the till window, shared choices, API and languages.
+
+Proposed split for the watcher to decide. First let staff cancel on the till with Keep, Cash or Outside Waitron and see what already went back. Staff can already return money to the original card from the receipt. Then add the card choice directly to Cancel with Check again and recovery, before Dashboard 2b. Keep the existing landing checks until the watcher settles the split.
+
 ## PR 2a · Box and till Cancel
 
 For both PRs, make each named test fail first, then pass.
