@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import {
   chmodSync,
   cpSync,
@@ -43,6 +44,7 @@ export COPY="$2"; shift 2; exec "$@"`,
   "apt-get": `echo "apt-get net=$NET INITRD=$INITRD $*" >> "$CALLS"
 case "$*" in
  *" update") [ "\${FAIL:-}" != internet ] || exit 100 ;;
+ *" install "*docker-ce=*) [ "$NET $FAIL" != "on docker" ] || { echo "E: Version was not found" >&2; exit 100; } ;;
  *--download-only*) [ "\${FAIL:-}" != packages ] || exit 100 ;;
  *dist-upgrade*)
   [[ "$*" == *--force-confold* && "$DEBIAN_FRONTEND" = noninteractive ]] || exit 98
@@ -67,6 +69,9 @@ echo "image $4" > "$COPY$3"`,
 }))
   writeFileSync(join(bin, name), `#!/bin/bash\n${body}\n`, { mode: 0o700 });
 
+const DOCKER = readFileSync(new URL("./docker-packages.txt", import.meta.url), "utf8")
+  .trimEnd()
+  .replaceAll("\n", " ");
 const LINUX = "linux /$start/vmlinuz root=UUID=disk rootflags=subvol=@rootfs-$start panic=30";
 const startCfg = (options = "") =>
   `${LINUX}${options}\nif initrd /$start/initrd.img; then boot; fi\n`;
@@ -230,18 +235,25 @@ describe("a copy that is made", () => {
       "URIs: https://deb.debian.org/debian-security",
     ]);
     expect(read(`${apt}/preferences`)).toBe(
-      'Package: *\nPin: origin "deb.debian.org"\nPin-Priority: -1\n',
+      'Package: *\nPin: origin "deb.debian.org"\nPin-Priority: -1\n\n' +
+        'Package: *\nPin: origin "download.docker.com"\nPin-Priority: 1\n',
+    );
+    expect(read(`${apt}/sources/3-docker.sources`)).toBe(
+      "Types: deb\nURIs: https://download.docker.com/linux/debian\nSuites: trixie\nComponents: stable\n" +
+        "Signed-By: /usr/share/keyrings/docker.asc\n",
     );
   });
 
   // The stand-in for apt-get fails if a changed settings file could ask something.
   it("installs without internet, lets no package build a start-up image, and empties the boot part's journal last", async () => {
     const { calls } = await prepare();
-    const apt = calls.matchAll(/^apt-get net=(\w+) INITRD=No .* (\S+)$/gm);
+    const apt = calls.matchAll(/^apt-get net=(\w+) INITRD=No .*--force-confold (.+)$/gm);
     expect([...apt].map(([, network, verb]) => `${network} ${verb}`)).toEqual([
       "on update",
-      "on dist-upgrade",
-      "off dist-upgrade",
+      "on --download-only dist-upgrade",
+      `on --download-only --no-install-recommends install ${DOCKER}`,
+      "off --no-download dist-upgrade",
+      `off --no-download --no-install-recommends install ${DOCKER}`,
       "off autoremove",
       "off distclean",
     ]);
@@ -296,6 +308,7 @@ describe("a step that fails leaves the running system and deletes the copy", () 
     ["the copy", { knobs: { FAIL: "copy" } }, "copy"],
     ["no internet", { knobs: { FAIL: "internet" } }, "fetch"],
     ["packages that do not arrive", { knobs: { FAIL: "packages" } }, "fetch"],
+    ["a Docker version that its server no longer has", { knobs: { FAIL: "docker" } }, "fetch"],
     ["a package that fails", { knobs: { FAIL: "install" } }, "install"],
     ["a package left half installed", { knobs: { AUDIT: "broken" } }, "install"],
     ["the start-up image", { knobs: { FAIL: "dracut" } }, "install"],
@@ -311,6 +324,28 @@ describe("a step that fails leaves the running system and deletes the copy", () 
     expect(changeKey).not.toHaveBeenCalled();
     expectOnlyTheRunningSystem();
   });
+});
+
+it.each([
+  ["missing", undefined, "No such file"],
+  ["empty", "\n", "does not name five packages"],
+  ["blank", " \t\n\t \n", "does not name five packages"],
+  ["cut short", DOCKER.split(" ", 1)[0], "does not name five packages"],
+])("stops when the list of Docker versions is %s", (_, list, message) => {
+  const system = join(root, "system");
+  mkdirSync(system);
+  cpSync(new URL("./copy.sh", import.meta.url), join(system, "copy.sh"));
+  if (list !== undefined) writeFileSync(join(system, "docker-packages.txt"), list);
+  cpSync(join(root, RUNNING), join(root, COPY), { recursive: true });
+  for (const step of ["fetch", "install"]) {
+    const { status, stderr } = spawnSync(
+      "bash",
+      [join(system, "copy.sh"), step, "a", "b", root, "2026-12-25"],
+      { encoding: "utf8" },
+    );
+    expect(status, stderr).not.toBe(0);
+    expect(stderr).toContain(message);
+  }
 });
 
 it("unfreezes the boot part when the script stops while it is frozen", async () => {

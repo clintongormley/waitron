@@ -79,7 +79,7 @@ Three parts:
 **Owner, 2026-12-25:** "we don't just need to upgrade Waitron itself, but also the Debian
 installation to keep up with security updates."
 
-- **Update Debian on a second copy of the system**, so that a bad update can go back to the old one.
+- **Update Debian and Docker on a second copy of the system**, so that a bad update can go back to the old one.
   Built: the disk has room for two systems, and starts through Debian's signed files;
   the box updates the second system, tries it once and returns to the old one if a check fails.
   A manager starts it on Box status. On
@@ -87,14 +87,14 @@ installation to keep up with security updates."
   one asked for through the box's socket as the server does it, and the return to the old system:
   when Waitron did not start, when the copy's key, disk entry or kernel was broken, and after a
   power cut. The box's time limits were three times longer there,
-  because the emulator is slow. Open, in the
+  because the emulator is slow. On 2026-12-30 it also showed the way back from a newer Docker
+  (29.9.3 to 29.10.2): the old one ran the same containers again, after an update that was kept and
+  after a power cut during the trial. Open, in the
   [plan](../superpowers/plans/2026-12-26-a-a2412-one-command-update.md): an update on a disk
   that is not locked was never run in the emulator; and one update on a real box, with its real time
   limits and the plug pulled twice, is needed before the first restaurant (on the list for the
   [next session at the real box](printers.md#bundle-one-session-at-the-real-box-printers-paper-tax-qr-the-drawer)),
   which also needs the installer for real machines (B3-REAL).
-- **Update Docker itself**, before the first restaurant. The update above leaves Docker at the
-  version the box was installed with.
 - **Update a spare box's system too**, before the first restaurant with two boxes. Only the main box
   offers an update.
 - **Do that by itself at night**, the spare box first, in the hours and with the switch that automatic
@@ -1306,6 +1306,9 @@ client. No screen calls them yet.
 
 ## Decisions and deliberate limits
 
+- **The box's Docker versions change only when a Docker fix matters to a box, or before a minor version
+  of containerd would be skipped** (watcher, 2026-12-29, A2412).
+  [How](../operations/release.md#change-the-boxs-docker).
 - **A live restaurant that opened after a Go live, and then fails at every start before the box
   has deleted `go-live/swap.json`, cannot be restored from a backup on that box (A2370; watcher,
   2026-12-27).** Practice is

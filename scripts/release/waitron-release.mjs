@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { createInterface } from "node:readline";
+import { URL } from "node:url";
 import { parseArgs } from "node:util";
 import {
   compareReleaseVersions,
@@ -12,6 +14,7 @@ import { isMainScript } from "../is-main-script.mjs";
 import { checkMaintenanceRelease, isMaintenanceBranch } from "./release-source.mjs";
 
 const TAG = /^refs\/tags\/v(.+)$/;
+const DOCKER_PACKAGES = new URL("../box/system/docker-packages.txt", import.meta.url);
 const USAGE =
   "usage: pnpm release prepare <version> --place <place> [--base <branch>]\n       pnpm release tag <version>\n";
 // Preparing the declaration also pushes a branch through the pre-push type checks.
@@ -96,7 +99,10 @@ export async function prepareRelease({ version, place, base = "main", run, ask, 
   const date = madridDate(now);
   print(run("pnpm", declarationArgs("show", version, place, date)));
   const systemDay = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
-  print(`Box system: Debian fixes up to ${systemDay.format(new Date(TESTED_SYSTEM_DATE))}\n`);
+  const [, docker] = /^docker-ce=5:([\d.]+)-/m.exec(readFileSync(DOCKER_PACKAGES, "utf8"));
+  print(
+    `Box system: Debian fixes up to ${systemDay.format(new Date(TESTED_SYSTEM_DATE))}, Docker ${docker}\n`,
+  );
   const answer = await ask(`Type yes to sign the declaration for Waitron ${version}: `);
   if (answer.trim() !== "yes")
     throw new Error("the declaration was not signed; nothing was written");

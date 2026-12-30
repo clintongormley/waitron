@@ -123,7 +123,7 @@ Prepare update runs steps 1 to 6, and Update and restart runs step 7, each in a 
 
 - **Going back later, by hand.** No person was found who needs it (lane P). The old system stays on the disk until the next Prepare update. Without this, a system that is weeks old starts only when the menu falls back, because `usual.env` or the usual system's start files are damaged. The approved page asks us to prove that such a system runs today's Waitron, so the rehearsal still proves it (B2.5, case 5), without product code.
 - **A command in `waitron.sh`.** Nobody can reach one.
-- **Docker** stays at its version: its package source is set aside in the copy. See the backlog.
+- **Docker** stays at its version: its package source is set aside in the copy. See the backlog. **2026-12-29:** replaced by [how a box updates Docker](2026-12-29-a-a2412-docker.md): the update also installs the Docker versions we tested.
 - **New start-up scripts.** The copy keeps the running system's own (`95waitron`), and no Waitron upgrade renews them either (Read: `deploy/waitron.sh:1158-1194`). Nor does one renew the units of the trial and settle services. The first release that must change any of them on a box in use adds one copy step here.
 - **A box that restarts for ever.** If the trial's mark is still there and the usual system's start files no longer load, each start is taken for a trial and never asks for the master key.
 - **A Wi-Fi change made in the ten minutes of a trial that then fails** is lost with the copy.
@@ -449,6 +449,6 @@ The sizes are the watcher's of 29 December: 1,150 product lines (13:31) and 1,32
 
 4. **May B2 and C wait only for K1 and then pieces 2 and 3 of B3-REAL,** which change the same installer, and not for all of B3-REAL? Yes (watcher, 26 December 22:27). A restaurant still needs all of it.
 5. **How does a new release reach a box from the stick?** By automatic installation, now on main (#7431); it must work before the first restaurant.
-6. **Who updates Docker itself?** A backlog line, "before the first restaurant" (`docs/backlog/box.md`, A2412).
+6. **Who updates Docker itself?** A backlog line, "before the first restaurant" (`docs/backlog/box.md`, A2412). **2026-12-29:** now [this plan](2026-12-29-a-a2412-docker.md).
 
 A spare box is already a backlog line, "before the first restaurant with two boxes" (`docs/backlog/box.md`, A2412).

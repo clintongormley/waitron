@@ -867,7 +867,19 @@ The last line should print `APT::Periodic::Unattended-Upgrade "1";`.
 By default these fixes do not restart the box, and a new Debian kernel is used only after a
 restart. So restart the box once a month while the venue is closed, with `sudo systemctl reboot`.
 They do not update the Docker that `waitron.sh` installs, because it comes from Docker's own
-repository.
+repository. Running `waitron.sh install` again does not update it either.
+
+To put Docker's newest version on the box, wait until the venue is closed. Then copy a new backup off
+the box and have its master key ready: the box cannot go back by itself, and we may not have tested
+that version. Do not leave it for many months: containerd, one of the packages below, supports going
+from 2.4 to 2.5, but not straight from 2.4 to 2.6. Docker and Waitron stop while this installs:
+
+```bash
+sudo apt-get update && sudo apt-get install -y --only-upgrade \
+  docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
+
+Then check that Waitron opens on a till. If it does not, reinstall the box and restore its backup.
 
 To move to Debian 14, you reinstall the box, which erases its disk. First copy a backup off the box
 and have its master key ready. Then reinstall the box and

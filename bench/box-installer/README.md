@@ -294,8 +294,8 @@ Eight cases in `system-update.mjs` drive the box's own update: its two services
 from a copy of one installed disk, which the eighth makes.
 
 An update installs something only if the image is older than the day it updates to. So build an image
-with Debian's packages of an earlier day, in a tool container that stays up (its own command
-ends after three hours):
+with Debian's packages of an earlier day and with the oldest Docker still in use on a box, in a tool
+container that stays up (its own command ends after three hours):
 
 ```sh
 docker run -d --name waitron-b3-rehearsal --cpus 4 --memory 8g --memory-swap 8g \
@@ -305,7 +305,18 @@ docker run -d --name waitron-b3-rehearsal --cpus 4 --memory 8g --memory-swap 8g 
 docker exec -w /source waitron-b3-rehearsal sh -c 'printf "%s\n" "[Distribution]" \
   "LocalMirror=https://snapshot.debian.org/archive/debian/20261101T235959Z" \
   > deploy/box/mkosi.local.conf'
+docker exec -i waitron-b3-rehearsal \
+  sh -c 'cat > /source/scripts/box/system/docker-packages.txt' <<'EOF'
+docker-ce=5:29.9.3-1~debian.13~trixie
+docker-ce-cli=5:29.9.3-1~debian.13~trixie
+containerd.io=2.4.2-3~debian.13~trixie
+docker-compose-plugin=5.7.0-1~debian.13~trixie
+docker-buildx-plugin=0.39.0-1~debian.13~trixie
+EOF
 docker exec -w /source waitron-b3-rehearsal bash deploy/box/build.sh /inputs /work/output
+# Put this checkout's Docker versions back: the cases below install them.
+docker cp scripts/box/system/docker-packages.txt \
+  waitron-b3-rehearsal:/source/scripts/box/system/
 ```
 
 Never commit `mkosi.local.conf`. Between 1 November and 25 December 2026 Debian released 13.8 and
@@ -323,12 +334,14 @@ docker exec -w /source -e B3_INSTALLER_IMAGE=/work/output/waitron-install-dev.im
 
 It installs onto a 20 GiB virtual disk, starts the box, loads the archive with its one sale, and
 keeps the disk, the firmware's settings and the emulated chip in `/work/system-base`. Then run any
-case by itself, one at a time, each with a new folder:
+case by itself, one at a time, each with a new folder. `B3_SYSTEM_DATE` is the day in
+`scripts/box/system/tested-date.mjs`. All but `system-update-asked` first give the
+box this checkout's Docker versions, as a Waitron upgrade would:
 
 ```sh
 system_case() {
   docker exec -w /source -e B3_INSTALLER_IMAGE=/work/output/waitron-install-dev.img \
-    -e B3_SYSTEM_BASE=/work/system-base -e B3_SYSTEM_DATE=2026-12-25 \
+    -e B3_SYSTEM_BASE=/work/system-base -e B3_SYSTEM_DATE=2026-12-28 \
     waitron-b3-rehearsal node bench/box-installer/run.mjs --case "$1" --run-dir "/work/$1"
 }
 system_case system-update-accept
@@ -344,19 +357,28 @@ system_case system-update-accept
 - `system-update-stopped`: Waitron is kept stopped in the copy. The box must return within the
   trial's limit, with the reason.
 - `system-update-power-cut`: the power goes while packages are unpacked, once the new disk key's slot
-  is written, and during the trial.
+  is written, and during the trial. That last cut comes only once the new Docker runs every container
+  that ran before. The copy's internet time service is switched off, so its clock check cannot pass
+  and the box cannot keep the update first. The old system must then have its old Docker packages and
+  run the same containers from the same images, with the sale and its fiscal record unchanged. The box
+  starts Waitron with `--pull never`, so it cannot have downloaded an image.
 - `system-update-broken-copy`: a copy with a key for other registers, one with a disk part that does
   not mount, and one without its kernel. Each time the PC must restart by itself, so a question for
   the master key fails the case.
 - `system-update-old-system`: after an accepted update, the offered version 0.0.2 is installed and a
   file in `/usr/local/lib/waitron` changed. The old system, with its older file, must then run 0.0.2.
+  The new system must have this checkout's Docker versions, and the old one those it had before.
   `waitron.sh` does not run: the rehearsal changes that file itself.
 - `system-update-record`: records a start of each system for `scripts/box/system/fixtures/`. Copy
   everything in the run's `evidence` folder there, except `lost+found`, and update the dates and
   versions in its README. One case in `start-record.test.mjs` quotes the start of the boot part's id.
 
-The emulated PC gets 4 processors and keeps the box's own time limits. The passes of 29 December 2026
-did not: a patch that is not committed made those limits three times longer, so the trial had thirty
+`system-update-old-system` and `system-update-power-cut` fail if the image already holds this
+checkout's Docker versions. The passes of 29 December 2026 had one Docker on both
+systems. On 30 December both passed from Docker 29.9.3 to 29.10.2.
+
+The emulated PC gets 4 processors and keeps the box's own time limits. The passes of 29 and
+30 December 2026 did not: a patch that is not committed made those limits three times longer, so the trial had thirty
 minutes instead of ten. The return in `system-update-stopped` took about 25 minutes, so a return
 within the real ten minutes has not been shown. For `system-update-asked` three more limits had to be
 three times longer: the box's 14 seconds for one request (`waitron-box.sh`), the 10 seconds of its

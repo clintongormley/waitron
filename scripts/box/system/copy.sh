@@ -34,7 +34,7 @@ inside() {
   ' wall "$copy" env DEBIAN_FRONTEND=noninteractive INITRD=No LC_ALL=C.UTF-8 "$@" </dev/null
 }
 
-# The copy's own package sources, so a source for Docker or anything else is left out.
+# The copy's own package sources, so any source added to the running system is left out.
 apt() {
   local seconds="$1" network="$2" sources=/etc/apt/waitron-system
   shift 2
@@ -52,6 +52,18 @@ download() {
     echo "copy.sh: attempt $attempt of 3 failed or stalled: apt-get ${*:2}" >&2
   done
   return 1
+}
+
+# Named versions, so that apt fails when one is gone instead of keeping the old Docker.
+install_docker() {
+  local packages line='[^[:space:]=]+=[^[:space:]=]+'
+  packages="$(cat "${0%/*}/docker-packages.txt")"
+  if ! [[ "$packages" =~ ^($line$'\n'){4}$line$ ]]; then
+    echo "copy.sh: docker-packages.txt does not name five packages, each as name=version" >&2
+    exit 1
+  fi
+  # shellcheck disable=SC2086 # One word for each package.
+  "$@" --no-install-recommends install $packages
 }
 
 source_of() {
@@ -83,15 +95,26 @@ case "$step" in
       source_of "$dated/debian-security/$day" trixie-security
       echo 'Check-Valid-Until: no'
     } > "$apt/sources/2-dated.sources"
+    cat > "$apt/sources/3-docker.sources" <<'EOF'
+Types: deb
+URIs: https://download.docker.com/linux/debian
+Suites: trixie
+Components: stable
+Signed-By: /usr/share/keyrings/docker.asc
+EOF
     # Only versions of that day are chosen; the ordinary servers may still deliver those files.
     printf 'Package: *\nPin: origin "deb.debian.org"\nPin-Priority: -1\n' > "$apt/preferences"
+    # Below an installed package's 100, so only a named version comes from Docker's server.
+    printf '\nPackage: *\nPin: origin "download.docker.com"\nPin-Priority: 1\n' >> "$apt/preferences"
     download 300 update
     download 1800 --download-only dist-upgrade
+    install_docker download 600 --download-only
     ;;
   install)
     printf '#!/bin/sh\nexit 101\n' > "$copy/usr/sbin/policy-rc.d"
     chmod 0755 "$copy/usr/sbin/policy-rc.d"
     apt 1800 offline --no-download dist-upgrade
+    install_docker apt 600 offline --no-download
     unfinished="$(inside 60 offline dpkg --audit)"
     if [ -n "$unfinished" ]; then
       printf '%s\n' "$unfinished" >&2

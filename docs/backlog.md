@@ -803,7 +803,7 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   and to give them good reasons not to fall too far behind, so that we don't end up supporting ancient buggy versions." Builds on the automatic upgrades entry below and on the off-box copy that the setup tour offers but never requires. [Detail](backlog/box.md#a1016-keep-every-box-current-and-backed-up)
 
 - **A2412. Security fixes for the box's own system (owner, 2026-12-25).** The box's own
-  Debian. Belongs with A1016.
+  Debian and Docker. Belongs with A1016.
   [Detail](backlog/box.md#a2412-security-fixes-for-the-boxs-own-system)
 
 - **A2511. A box without a security chip (owner, 2026-12-27).** Its disk is not locked, once a person

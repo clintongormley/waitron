@@ -4428,8 +4428,8 @@ The limits chosen:
   The script stops with a message after the third failed attempt, or before the first when neither
   timeout command is installed.
 - In `scripts/box/system/copy.sh`, `download` makes three attempts, each under `timeout`: 300 s for
-  the lists and 1800 s for the packages. The apt-get steps without internet run once, each under a
-  limit.
+  the lists, 1800 s for Debian's packages and 600 s for Docker's. The apt-get steps
+  without internet run once, each under a limit.
 
 The same probe with the bound, run 2026-10-08 in the same containers. If the bound did nothing, the
 trickling case would print nothing more after its `Get:1` line until an outside limit killed it, as
