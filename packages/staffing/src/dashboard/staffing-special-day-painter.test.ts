@@ -1303,3 +1303,19 @@ it("Delete on an inherited block keeps the rest of the date", async () => {
   await settle(painter);
   expect(grid(painter).days.get("day")).toEqual([sous]);
 });
+
+it("Delete targets the named role when an earlier inherited row has no full quarter left", async () => {
+  const data = specialDayStaffing();
+  data.dates[1]!.cutover = "06:10";
+  data.areas[0]!.dates[1]!.seasonBlocks = [
+    { ...sous, startsAt: "06:00", endsAt: "07:00" },
+    headChef,
+    sous,
+  ];
+  const { painter } = await mount({ read: async () => data });
+  grid(painter)
+    .shadowRoot!.querySelector('button.inherited[aria-label*="Head chef"]')!
+    .dispatchEvent(new KeyboardEvent("keydown", { key: "Delete" }));
+  await settle(painter);
+  expect(grid(painter).days.get("day")).toEqual([sous]);
+});

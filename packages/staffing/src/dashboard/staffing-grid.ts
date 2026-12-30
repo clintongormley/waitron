@@ -273,7 +273,8 @@ export class StaffingGrid extends LitElement {
     return this.#value(key) ?? [];
   }
   #shownBlocks(key: string): readonly StaffingBlock[] {
-    return this.#value(key) ?? this.seasonBlocks.get(key) ?? [];
+    // Block buttons and edits must index the same rows after trimming to whole quarters.
+    return this.#value(key) ?? copyBlocks(this.seasonBlocks.get(key) ?? [], this.#cutover(key));
   }
   #emit(key: string, blocks: StaffingBlock[] | null): void {
     this.dispatchEvent(
@@ -326,9 +327,7 @@ export class StaffingGrid extends LitElement {
       const moved = stretch.start === resizing.anchor ? stretch.end : stretch.start;
       return resizeBlock(day, resizing.index, resizing.edge, clockAt(moved, cutover), cutover);
     }
-    const blocks =
-      this.#value(stretch.key) === null ? copyBlocks(this.#shownBlocks(stretch.key), cutover) : day;
-    return addBlock(blocks, {
+    return addBlock(this.#shownBlocks(stretch.key), {
       staffRoleId: this.chosen!,
       headcount: this.headcount,
       startsAt: clockAt(stretch.start, cutover),
@@ -487,10 +486,7 @@ export class StaffingGrid extends LitElement {
     return headcount;
   }
   #deleteAt(key: string, index: number): void {
-    const day = deleteBlock(
-      this.#value(key) ?? copyBlocks(this.#shownBlocks(key), this.#cutover(key)),
-      index,
-    );
+    const day = deleteBlock(this.#shownBlocks(key), index);
     this.#emit(key, day);
     void this.focusAfter(key, Math.min(index, day.length - 1));
   }
