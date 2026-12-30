@@ -2738,7 +2738,7 @@ Who decided each point in the Till entries, and the older drawings they set asid
   - **Discount a set menu…** («Descuento en un menú…», no frame), with the discount icon, stands under the bill's ⋮ after Discount the bill, only when staff can discount a saved set menu. It opens a sheet with the table menu's Back heading (no "…") and one row per saved set menu: its name and price, with its saved dishes on a grey line below in the Items review's order, joined by " · ". Nothing is highlighted until a row is tapped. Two menus with the same name read "Menu of the day 1" and "Menu of the day 2", and the order's Discounts foot names the discounted menu the same way. Choosing a row opens the Discount sheet.
   - **Show QR code** («Mostrar QR») in a table bill's ⋮: lane P's A2457 part 2 frames 1–3, approved 26 Dec. No restaurant can use it yet. The row stands after Print bill, Invoice and Receipt and before New bill, with ›.
     - It shows for a table bill that is open or printed and has a dish, sent or not, or a payment on it, and for a paid bill that staff reopened. It does not show for a bill that is still paid, cancelled or closed without paying, nor for a Counter order, nor where table ordering is Off, nor while the restaurant has no online address.
-    - It opens a `wt-step-sheet` with the same title, the table and the bill in bold, and the code as in "Sharing the bill" (the Customer menu entry): on a white rounded square of 272 px, white in dark too, with a white border four of its squares wide, smaller only where the window is too narrow or too low. It has no button.
+    - It opens a `wt-step-sheet` with the same title, the table and the bill in bold, and the code as in "Sharing the bill" (Guest, box and form pages): on a white rounded square of 272 px, white in dark too, with a white border four of its squares wide, smaller only where the window is too narrow or too low. It has no button.
     - While the box makes the link, a still grey square stands in the code's place, and the slow notice lies on it, 12 px in from its top and sides, its lines starting at the left. A failure takes the square away: the red line "Request unsuccessful, please try again." stands 16 px under the foot's divider and 12 px above **Try again**, not frame 3's 28 and 24 px, and the window becomes shorter.
     - It closes by its bar, a tap outside or Escape, and by itself when the bill is paid, cancelled, merged away or closed, or the table is finished.
 - **Payment (guest's bill, Pay, ways to pay, cash, reader, Paid):** `till/` `o`, `q` 1, 2, 4, `r`, `k` 2–4, `ah`, `ba`, `bb`, `bc`, `bd`; sideways Cash `mockups/2026-12-04-o7c-tip-row/png/D-st-844-*`. Spec: till redesign §7.1–7.11. Approved 26 Nov. Since 4 Dec `ah` 3 has no tip caption, and the Cash keypad is full size, compact sideways.
@@ -3877,1386 +3877,642 @@ Who decided each point in the Till entries, and the older drawings they set asid
 
 ### Guest, box and form pages
 
-- **Emails to guests (receipt, invoice, correction, copy):** `~/waitron-campaign-h/receipts/a2357/`
-  `receipt-light`, `receipt-dark`, `copy-light`, `copy-dark`. Approved 24 Dec 2026. The box drawn
-  for the PDF stands for the mail app's own. The logo's 4 px white edge is as in
-  `edge/guest-wide-es-ESF2-390-dark-true.png`, not the drawings. Patterns, "Emails".
-- **Emails that carry a code to staff:** `~/waitron-campaign-h/receipts/a2357/` `invitation-light`,
-  `invitation-dark`. Approved 24 Dec 2026. The role line reads "Tus roles: …", not the drawing's "Tu
-  rol es …", and the expiry "Caduca: …", not "Caduca el …". Patterns, "Emails".
-- **Warnings, certificate reminders and the test email:** no drawing. They follow the layout of
-  `receipt-light` and `invitation-light` in `~/waitron-campaign-h/receipts/a2357/`, with no main
-  figure. As built: `warnings/final/` in the same folder, such as
-  `es-ES-backup.overdue-390-light-true.png`. Patterns, "Emails".
-- **The daily report by email:** `~/waitron-campaign-h/receipts/a2357/` `report-light`,
-  `report-dark`. Approved 24 Dec 2026. Tips is a row of its own called "Propinas", with its own
-  line, not the drawing's indented "Propinas incluidas" (the watcher, 24 Dec 2026 18:39). Patterns,
-  "Emails".
-- **Hours, missing clock times, bank account, role and account notices to staff:** no drawing. They
-  follow the layout of `invitation-light` in the same folder, with no main figure. As built:
-  `reports5/final/` there, and `reports5/bank-final/` for the bank account. Patterns, "Emails".
-- **A booking's emails to the guest (drawn by `bookingEmail`, not sent yet, A1013 stage 2):** `mockups/2026-12-29-online-booking/pictures/`
-  `19-email-confirmed-390`, `19-email-request-390`, `19-email-declined-390` and
-  `19-email-reminder-390`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher"). Cancelled and
-  changed follow `19-email-confirmed-390`, with the words in `design.md` beside the folder. The
-  reminder says "See you tomorrow" («Nos vemos mañana»); one that goes out on the booking's own day
-  says "See you today" («Nos vemos hoy»), from midnight at the venue at the start of that business
-  day (owner, 30 Dec 2026 10:29, "Yes, land both (Recommended)"; D826, #7883, Cloud #1879).
-  Patterns, "Emails".
-- **Booking a table (the guest's page; not built, A1013 stage 2):** `mockups/2026-12-29-online-booking/pictures/`
-  `20-guest-choose`, `21-guest-book`, `22-guest-change`, `23-guest-cannot`, `24-guest-wide` and
-  `25-guest-spanish`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher"). Spec:
-  `2026-12-29-online-booking-design.md`. States with no picture: "States that are not drawn" in
-  `design.md` beside the folder.
-  When the box cannot be reached, Waitron Cloud answers with its own plain card, as for ordering,
-  not in the venue's colours and with no language button: the venue's name, "Book a table"
-  («Reservar mesa») as a heading, "No online bookings right now." («Ahora no se aceptan reservas en
-  línea.») and Call when the number is known. A booking's private link says "Your booking" («Tu
-  reserva») and "We can't open your booking right now." («Ahora mismo no podemos abrir tu reserva.»)
-  instead. The browser's language chooses English or Spanish; Catalan, Valencian, Galician and
-  Basque get Spanish. A booking address that is not found says "This page is unavailable." («Esta
-  página no está disponible.»). Cloud's part is built, and guests see it once online booking is
-  switched on (owner, 30 Dec 2026 10:29, "Yes, land both (Recommended)"; D826, Cloud #1876).
-- **Customer menu (the guest's phone):** `shots/guest-menu-mock-18.png`; its
-  front page and list of menus, below. Spec: `2026-11-24-customer-menu-design.md`. Approved 24 Nov. On a box with a Cloud address, "Report illegal
-  content" («Denunciar contenido ilegal») is the last line of the menu, of each dish or set menu and
-  of the list of menus: small, muted and underlined, at the left edge, with a 44 px tap height
-  (owner, 22 Dec 2026, D747; built in #6857). On a page with a bar at its foot (the menu, a dish or
-  a set menu), the link comes before the bar and is whole above it at the end of the page. The bar
-  stays at the foot of the screen on a short page, while a long one scrolls, and at its very end
-  (the watcher, 23 Dec 2026 02:07 and 02:33; not an owner decision). **Your order**, the Dashboard's
-  preview and the printed menu leave it out.
-  **The allergy warning** ("Icons show declared allergens. No icon does not
-  mean allergen-free. Tell staff about allergies.") is on the page of every dish and every set menu,
-  once, with the same words and look: small and muted under a thin line, after the choices and the
-  declarations and before the report link. It shows whether or not anything is declared, and with or
-  without ordering. With "Allergies and diets" on, a set menu also keeps "Ask staff about the
-  choices in this set menu." under its price. **Your order** and the printed menu leave the warning
-  out (the watcher, 28 Dec 2026 01:21; not an owner decision; A2556, #7601).
-  **The allergen and diet key:** lane P's `~/waitron-campaign-p/designs/a2556-menu-key/` 1–8. One
-  closed line at the end of the menu; Patterns, "Expand and collapse". In the bar at the foot, "View
-  order (2)" stands at the left and the total at the right. With larger text the words may take two
-  lines, but no word and no amount ever breaks: when the longest word and the total do not fit side
-  by side, the total goes on its own line below the words, inside the button. (Frames 7 and 8 still
-  draw the old broken price. The total below the words: lane P's read, not an owner decision; #7610.)
-  **The restaurant's front page and its list of menus:** `mockups/2026-12-27-department-page/pictures-round-7/19-guest-chooses.png`, frames 21 to 24, except the words "Where will you collect?" and "Collect from" and the arrow on a closed department, which the owner changed on 29 Dec 2026. The restaurant's name and the language button; when collection is on, **Order for collection** («Pedidos para recoger») with one row, **Order to collect** («Pedir para recoger»), or, when several departments take collection orders, one row for each by its Name, in name order; then **Menus** («Cartas»), one row for each online menu by its customer-facing name, in name order in the page's language; then the address with a pin, and "Report illegal content" last. Under Order to collect, or under each department's name, stands "Now · ready about 13:20" («Ahora · listo sobre las 13:20»); or "Ready at 13:20" («Listo a las 13:20»), the first time on offer, when Now is not; or when ordering opens again; or, with no time to give, "No online orders right now" («Ahora no se aceptan pedidos en línea») while staff pause orders and "Online orders are closed" («Los pedidos en línea están cerrados») otherwise. Each row is a `wt-menu-row` in its own border, a link as a whole, ending in ›. A department that takes no orders now, closed or paused, cannot be pressed: no ›, its name and its line in the muted text colour at full strength (Buttons, Disabled), announced as unavailable. The same goes for Order to collect when the only department takes no orders. The menus below stay links. The page asks again every ten seconds, and when the guest comes back to it, so a row can be pressed by itself once its department opens. A department where a guest can order now for later today counts as open (owner, 29 Dec 2026: "we shouldn't be able to click through at that stage"; the single row, paused departments and the details: the watcher, 29 Dec 2026 06:32 and 06:55). With several departments, the ordering address (`/order`, `/pedir`) has the heading **Order from** («Pide en», Catalan and Valencian «Demana a», Galician «Pide en») above the same rows, then the address (owner, 29 Dec 2026: "it's about ordering, not where they will collect"); with one, it opens that department. A direct link or printed code to a closed department still opens its menu, with no +. A department's old or unknown link opens the list, even with one department left; when nobody collects, it opens the page that says "Online orders are closed" (the watcher, 29 Dec 2026 01:20; not an owner decision). When a second department starts to collect, each one without an address word gets one from its Name (the watcher, 29 Dec 2026 00:01 and 00:07; not an owner decision). With no online menu, the Menus heading is left out. The list of menus alone shows at `/menu` or `/carta`, and at the restaurant's own address when collection is off; in both places, an only menu opens directly. Both pages use the venue's default customer menu style, or Waitron's light colours where it sets none, and never the phone's dark setting. Owner, 27 Dec 2026 21:29, "yes, proceed". Name order, the style and "Ready at" are lane P's reads, not owner decisions (A2523, #7592, #7738).
-  **Menu addresses:** the Address field shows the host and the word for menus in the site's default language before the typed word: `/menu/` in English and in languages without their own word, `/carta/` in Spanish, Catalan, Valencian and Galician (owner, 27 Dec 2026: "the /menu/ and /order/ should be in the default language of the site"). Links and QR codes carry no language. Every language's word keeps opening the menu (A2523, #7592).
-  **Ordering:** `mockups/2026-12-22-online-ordering/` `b1` 1, `c1` 3–4, `s1` 2, `s2` 2. Spec:
-  `2026-12-22-online-ordering-design.md` §4. Approved 22 Dec. Built in #6840 for dishes with nothing
-  to choose, in #6864 for the other dishes, and in #6881 and #6910 for set menus, on a test page
-  only; no guest can order yet. The place is an outlined card under the venue's name, and again in
-  **Your order** («Tu pedido»): an icon, the table in bold, its seating area in grey. A counted dish
-  with nothing to choose has a round plus, over the photo's lower corner, or at the right of its row
-  without a photo. One tap adds one and the plus becomes the count; tapping the count opens − n +
-  (`wt-stepper`) under the dish's words. The section strip and its line run to both edges of the
-  screen at every width, with or without photos, so a photo's plus never shows beside it while the
-  menu scrolls; its words start where the page's words start. The read-only menu's strip keeps to
-  the width of the text (the watcher, 23 Dec 2026 01:31 and 02:26; not an owner decision). The bar
-  at the foot (`wt-foot-button-bar`) shows "View order (4)" and the total, and opens **Your order**:
-  each dish as a row to press ("Changing a dish" below), then Total. A menu that never takes orders
-  has no card, plus or bar.
-  Not drawn, and not owner decisions: the open − n + on the menu, a row without a photo, and the
-  wide layout (A2275, A2394).
-  **Changing a dish, in Your order and Our order:** lane P's `~/waitron-campaign-p/designs/a2520/`,
-  second round. Built in #7570 (A2520). No guest can use it yet. A guest changes a dish by tapping
-  its row, the same in both. Every counted row is the name, "× n" (one included) and the price; a
-  weighed dish has its amount. A row that can be changed has a pencil after the number, in the
-  page's main colour (`--wt-color-primary-text`), and is pressed as a whole; one that cannot has
-  none. The dish's page has its choices, − n + and one button: **Save** («Guardar») with the price,
-  or **Remove dish** («Quitar plato») at 0. A weighed dish has its field, with Remove beside Save,
-  and so has a set menu in **Your order**. When the controls at the foot do not fit side by side,
-  they stand one under the other; a word or an amount never breaks. On **Our order** the number can also go up ("Raising the number of a sent dish", below). Owner, 27 Dec 2026 18:16, "Yes, but only the pencil":
-  no sentence says that a row can be tapped.
-  **Raising the number of a sent dish, on Our order:** a guest can raise the number of a counted dish that has a pencil, above what was sent, by up to the menu's maximum for one order. Save shows the price of all of them. The extra portions go as a new order, with the same checks, sheets and waiting for a waiter as any order from the table, and get a row of their own. Dishes the guest has not sent yet stay in **Your order**. One Save does one thing: while a changed choice or time is not saved, + stops at the number sent; while the number is above it, the choices are greyed and "When to bring it" is left out. + also stops at the number sent when the dish or a picked choice is sold out, when orders are closed, and on a table that pays first. If the extra portions can no longer be ordered after the guest raised the number, the page returns to the number sent and its price, with the reason as the red line: "Sold out", "That choice is no longer available.", "The menu has changed", "Online orders are closed", "This bill can no longer be changed.", or "The order has changed." when the phone cannot tell what sold out. The line goes when the guest changes a choice, the time or lowers the number, and is not shown on opening the dish. A changed price, or another order waiting for a waiter, keeps the raised number and shows its red line. Changing the quantity after ordering: owner, 27 Dec 2026 12:16; the rest, lane G's build and lane P's reads, not owner decisions (A2549, #7586).
-  **A dish's own page, when ordering is on:** `b1` 3, the rows and button of `c2` 1, and `s2` 2 for
-  the order's line. A dish with something to choose also has the plus; it opens the dish's page and
-  never becomes a count. Choices are plain rows with a line under each, using the shared mark: a
-  radio where exactly one answer is needed, a tick where several are allowed or one may be left out,
-  and `wt-stepper` at the row's end for an extra that can be taken more than once. The price is at
-  the right, before the stepper where there is one. Beside each question's heading, small, are the
-  till's words for how many to choose ("Choose 1 to 3"), from the rule both share
-  (`packages/shared/src/choice-rule.ts`; the watcher, 22 Dec 2026 22:15 and 22:38; not an owner
-  decision). At the maximum of a list that allows several, the other ticks are greyed, and so is
-  each stepper's +. The foot holds − 1 + and **Add** with the price, on a plain dish too (the
-  watcher, 22 Dec 2026 19:09; not an owner decision). While a choice is missing the button keeps its
-  full colour and names it ("Choose Toppings"); a list named as a question shows the question. A tap
-  adds nothing and moves to that question (the watcher, 22 Dec 2026 22:15; not an owner decision).
-  At the most a guest may order of one dish with the same choices, the button is grey with readable
-  words, "Maximum 10", and does nothing. When dishes come together above that maximum, because a
-  paid order is changed or the order moves to another menu, **Your order** keeps as many as fit and
-  shows "Maximum 50" («Máximo 50») in grey under that dish, until the guest changes it. A set menu
-  shows it on its first row. "Some dishes are no longer available." is never used for this (the
-  watcher, 28 Dec 2026 04:09; not an owner decision). In **Your order** the choices follow in grey
-  under the dish's name, the price is level with the name, and the same dish with different choices
-  is a separate line. A choice with an excluded allergen stays, with its reason, and cannot be
-  taken: a radio or tick row is greyed, and a counted extra has only its − and + greyed. Not drawn,
-  and not owner decisions: variants, the words beside the heading, the stepper in a row, greyed
-  choices, the maximum, and the wide layout.
-  **A dish sold by weight or measure, when ordering is on:** its plus opens the dish's page. Under
-  the price, the description and any sizes is one required field, drawn by `wt-price-input` in the
-  menu's field colour, with the unit in grey straight after the number: **Weight** («Peso») in whole
-  grams for a dish priced by the kilo or the gram, and **Amount** («Cantidad») for anything else, in
-  whole millilitres for a price per litre and in the venue's own unit otherwise. The price above
-  keeps its unit, `€90.00/kg` / `90,00 €/kg`. The foot has no − 1 +: **Add** fills it and shows the
-  price of what is typed, `€18.00` for 200 g, and stays above the phone's keyboard. While the field
-  is empty the button keeps its full colour, shows no price and reads "Enter the weight" («Introduce
-  el peso») or "Enter the amount" («Introduce la cantidad»); a tap moves to the field. A refused
-  amount has its sentence in red under the field, and the button is grey and says only **Add**: over
-  5 kg, "Maximum weight is 5 kg" («El peso máximo es de 5 kg»); over 5 litres, "Maximum 5 l"
-  («Máximo 5 l»); over 50 of a venue's own unit, "Maximum 50" («Máximo 50») and the unit; otherwise
-  the till's sentence ("Number entry"). Every size takes the dish's unit, so choosing another size
-  keeps the amount. Such a dish takes no extras; its options follow the field. Opened from **Your
-  order**, the page shows the amount as typed, with **Remove Ham** («Quitar Ham») and **Save**
-  («Guardar») with the price; "‹ Your order" («‹ Tu pedido»), the phone's own Back, **Save** and
-  **Remove Ham** all return to **Your order**, or to the menu when nothing is left in it. When the
-  live menu changes the dish's unit, its line in **Your order** is marked as sold out. (The guest
-  types the amount: owner, 24 Dec 2026 09:49; the pages as built: owner, 26 Dec 2026 10:28, "Yes,
-  land it (Recommended)", `~/waitron-campaign-shared/desk/done/20261226-0334-g-a2356-weight.md`,
-  #7263. The 5 kg limit: the watcher, 24 Dec 2026 10:13; the 5 litres, the 50, the changed unit and
-  the return to **Your order**: the watcher, 26 Dec 2026 03:47; one unit for every size: the
-  watcher, 26 Dec 2026 03:55; the rest is lane P's read; not owner decisions.) Not drawn: the empty
-  field, the refusals, a changed line and the wide layout.
-  **A set menu, when ordering is on:** `c2` 1 for its page, and `s2` 2 for the order's line. Its
-  card has a pale outline, where the read-only menu's is in the main colour, and the same round plus
-  as a dish, after the price; the plus and the name both open its page. The courses are headings in
-  the venue's own names, a course that takes either of two reads "Dessert or Coffee", and the dishes
-  under them are the rows of a dish's own page: a radio where the course takes one dish,
-  `wt-stepper` at the row's end where it takes more ("Starter × 2"). A supplement is at the right as
-  "+€4.00", on the read-only menu too. A sold-out dish stays in its place, greyed, with **Sold out**
-  («Agotado») under its name, and cannot be taken. The foot is the dish page's: the button names the
-  first course still to choose ("Choose Main") and moves to it, then does the same for any open
-  question, then says **Add** with the set's price plus its supplements and extras, times the count.
-  At the most a guest may order, the card keeps its plus and the page's button is grey, "Maximum 5".
-  In **Your order** every set menu is a line of its own, "× 1", even when two are the same, its
-  dishes in small grey under the name and a repeated dish as "Soup × 2".
-  A set menu with a course that has nothing left to take has no plus and stays readable; when the
-  cause is stock, its card is muted and says **Sold out** under its courses. The course names, the
-  price, the count beside Add and the separate lines: the watcher, 23 Dec 2026 00:47; not owner
-  decisions. Not drawn, and not owner decisions: the plus on the card, the sold-out row, a course
-  that takes more than one, the maximum, and the wide layout.
-  **A dish with options or extras inside a set menu:** no frame shows this; it uses the rows,
-  headings and small rule words of `b1` 3. Once the dish is chosen its questions open under it, one
-  step in, with one full-width line under the last answer. Where the course takes more than one,
-  each portion has its own questions under its own title, "Soup · 1", "Soup · 2", in the text colour
-  and in the size and weight of a dish's name on the menu, so it never looks like a question's
-  heading. A missing answer keeps the set from being added: once every course is chosen, the button
-  names the first open question ("Choose Temperature"; a list named as a question shows the
-  question) and moves to it in the right portion. Choosing another dish drops the answers; taking a
-  portion away drops the last one's. An extra's price reads "€1.20", as on a dish's own page. A dish
-  whose required or already ticked extra has an excluded allergen is greyed with "Contains a
-  selected allergen", and the set's allergen list includes its extras. In **Your order** the answers
-  follow the dish in brackets, "Soup (Hot, Croutons), Steak (Medium)"; portions answered alike read
-  "Soup (Hot) × 2", and the others are listed separately. Separate answers for each portion: the
-  watcher, 23 Dec 2026 00:33; the rest is lane P's read; not owner decisions (#6910).
-  **Sold out, closed and a changed menu, when ordering is on:** `c1` 3 and `c2` 4; built in #6919. A
-  sold-out dish, or one with nothing left to choose, stays in its place: words muted, photo faded,
-  **Sold out** («Agotado») under the price, no plus. Its own page says the same under the price and
-  has no bar. When a picked variant sells out, the button says "Choose one" and moves to the
-  variants. In **Your order** a sold-out line is muted, with **Sold out** in place of its price,
-  level with the name, and is left out of Total and of both figures on View order, which stays even
-  at "(0) €0.00"; a sold-out choice is named in grey ("Oil: Sold out"); on
-  its page the number can only go down, to 0 to remove it. When orders close, the place card turns to a pale outline, keeps the table and
-  its area, and says under them **Online orders are closed** («Los pedidos en línea están
-  cerrados»), on the menu, in **Your order** and on a dish's page; the pluses go, the basket stays
-  and the page returns to its top. When the menu changes, "The menu has changed" («La carta ha
-  cambiado») shows in the text colour under the place card, or under the name on a dish's page
-  (`wt-notice`), until the next press; dishes still sold in the same unit take the new
-  menu's price, and the others are marked as sold out. A set menu's card without its plus has the main-colour outline. One-line
-  notices and keeping the basket: the watcher, 23 Dec 2026 07:01; the count, the total and the new
-  price: the watcher, 23 Dec 2026 07:19; not owner decisions. Not drawn, and not owner decisions:
-  the menu row, the dish's page, the sold-out choice, closed in **Your order** and on a dish's page,
-  the changed-menu line, and the wide layout.
-  **Checking the order, when ordering is on:** `c1` 3 and 4; built in #6928. On the test page,
-  **Your order** has one main button in the bar at its foot (`wt-foot-button-bar`): **Send to the
-  kitchen** («Enviar a cocina») on a table's open, unpaid bill, for a new bill at a seated table, or
-  at a free table in an area set to **On**, where the area takes payment afterwards, and
-  **Pay** on a collection order. A table's order is also checked by itself when it opens or changes
-  (#7099). It checks only the dishes still sold; when none is left there is no button and no line
-  above it (the watcher, 23 Dec 2026 08:22). While the box answers, the button shows its spinner. A
-  dish the box reports sold out, or no longer on the menu, looks exactly as it does when the live update says so, never in red, except that an order refused when a waiter accepts it also shows the red line below. Every dish past the kitchen's last orders is set aside in the same
-  way, with **Sold out** in place of its price and left out of Total (the watcher, 23 Dec 2026
-  09:06), and the red line above the button says "A dish in your order is no longer available." («Un
-  plato de tu pedido ya no está disponible.»), one sentence however many dishes are late. The same
-  red line shows alone when the box cannot name the dish. A dish the box set aside stays so, even
-  when its count goes down, until
-  the guest removes it or the menu changes. Reloading the page or changing its language forgets both
-  the set-aside dishes and the box's prices until the next check. A changed total is the red line
-  "The total has changed to €20.00." («El total ha cambiado a 20,00 €.»); the lines, Total and View
-  order keep the box's prices, through a later refusal too, until the guest changes the order or the
-  menu changes, and the next press sends that total. The changed-total line goes as soon as a live
-  change alters which dishes are still sold. Closed orders and a changed menu use the card and the
-  line above. Not drawn, and not owner decisions: the spinner, the two red sentences, the late
-  dishes' row and the wide layout.
-  **Collecting an order, when ordering is on:** `b1` 1–2, `b2` 1, `c1` 1 and 3–4, `c2` 4. Spec:
-  `2026-12-22-online-ordering-design.md` §5. Approved 22 Dec; the built pages 24 Dec 2026 09:49,
-  once Name and Email took the sand of the drawing (#7033). No guest can use it yet. The place card
-  has a bag, "Collect" and the time with its menu ("13:30 · Lunch menu"); with several departments it says "Order from Deli" («Pide en Deli») until the order is paid, when the order's page says "Collect from Deli" (the watcher, 29 Dec 2026 06:32, from the owner's words on the list). The page's title and the browser tab are the restaurant's name, never the menu's, with one department too; the whole card opens "When
-  will you collect?" (`wt-step-sheet`), with Now and its estimate, then today's times under each
-  menu's name, four equal tiles to a line, and the address with a pin; a full time is left out. When
-  the box does not confirm a chosen time, "Request unsuccessful, please try again." shows in red
-  under the card and there is no Pay. **Your order** asks for Name and Email under Total, and its
-  one button is **Pay** with the total, which checks the order as it sends it; there is no Check
-  order. While it is sent, the button shows its spinner, the pencils go, and the time, the fields
-  and Menu are locked. A
-  lost time shows in red under the card ("13:30 is now full", or "That collection time is no longer
-  available."), the card says "Choose another time", the fields go and the button becomes **Choose a
-  time**; a total that changed with it is the red line under Total. When the box refuses the order
-  itself, the red line above Pay says "Order not accepted." («Pedido no aceptado.») and everything
-  stays; when ordering has closed, the card says so and Pay goes. When no answer comes, the order,
-  its time and the filled-in fields stay, with the red line and **Try again** at the foot. A reload
-  sends the same order again by itself until five minutes after the first press; after that only
-  **Try again** does, and it is still the same order (the watcher, 24 Dec 2026 03:22; not an owner
-  decision). After payment the page shows the venue's name, "Ready at 13:30", the order's number,
-  Received, Preparing and Ready, then, whenever a department other than the order's own takes collection orders, "Collect from Deli" on a line of its own, also after the order's own department is switched off, with the name the department had when the guest ordered (the watcher, 29 Dec 2026 01:47; not an owner decision; A2523, #7738), the address with Map, the dishes, then Total, Tip and Paid, then
-  each payment and each refund as a
-  row of its own, as on **Our order**, and, until preparation is due to start, **Change order** and
-  **Cancel order**. Before payment it says "Waiting for payment",
-  or "Order status unavailable" when it cannot read the order, and asks again every ten seconds.
-  On a paid order **Back to menu** is always the last button in the bar at the foot, except while
-  "Change this order?" or "Cancel this order?" is open. It keeps the order, and the menu shows
-  **Your order** («Tu pedido»), also after a finished order. After a second order the menu also
-  shows **Your order 24** («Tu pedido 24») for the earlier one until it is collected. After Change
-  order the menu shows **Your order 24** at once. (The rows and **Back to menu**: owner, 27 Dec 2026
-  16:02, lane P's `~/waitron-campaign-p/designs/a2510/`,
-  #7570.) A paid order that is cancelled is kept until all its money is returned, as under
-  cancelling below. An order that has expired, or whose key no longer works, is forgotten when
-  **Back to menu** is pressed (the watcher, 24 Dec 2026 10:27; not an owner decision). After a
-  second failed read in a row **Back to menu** shows too, and the order is kept, as under paying
-  below (#7047; not an owner decision). When orders are closed the card keeps its bag and says when
-  they open: "Open
-  today at 19:00", "Open tomorrow at 09:00" or "Open 28 Dec at 09:00". With several departments, the card keeps "Order from Deli" in bold when that department is closed or paused, or is switched off while the page is open, with "Online orders are closed" or "No online orders right now" under it, then the opening line when there is one. On a page opened after the switch-off, the card says only "Online orders are closed". Not drawn, and not owner
-  decisions: waiting for payment, an expired or unavailable order, sending, a refused or unanswered
-  order, an unconfirmed time, "Open today", and the wide layout.
-  **Paying for a collection order, and ordering again:** `b1` 1, `c1` 4, `c2` 3. Spec:
-  `2026-12-22-online-ordering-design.md` §§4, 5, 7 and 12. Approved 22 Dec; the built pages 24 Dec
-  2026 09:49 (#7047). No guest can use it yet. **Pay** keeps its spinner, with the order in view,
-  until SumUp's page opens, after a decline too. After a declined card the guest is back on **Your
-  order** with the time, dishes, total, name and email, the red line "The payment didn't go through"
-  («El pago no se ha completado») and one button, **Pay** with the total, which reopens the same
-  payment. Each dish shows its quantity, choices and price, and Total is bold and larger than the
-  dishes, as `c1` 4 draws. When a department other than the order's own takes collection orders,
-  "Order from Deli" («Pedido en Deli») stands under the time. The page is about ordering until it is
-  paid, then says "Collect from Deli" (the watcher, 29 Dec 2026 06:32, on the owner's words about the
-  list of departments). The same order stays in view when a new try fails, when the box cannot email
-  receipts, when another payment is in progress, and when the guest returns without a saved checkout.
-  Total and **Pay** always show the same amount, and the dishes' prices add up to it (the watcher, 29
-  Dec 2026 07:37). When the box's total is not the amount on the button, the department stays under
-  the time, and the dishes stand without prices, with Total at their size. When the page says the
-  total has changed, or after a stopped payment, the dishes and Total stand the same way, without the
-  department. (Not owner decisions; A2593, #7780.) "‹ Menu" stays at the left above "Your order", in the same place in every state, so
-  nothing moves when Pay is pressed. It is greyed until the box has given the payment a number or
-  refused it, and it stops an open payment and gives the collection time back before the menu opens
-  (the watcher, 24 Dec 2026 07:04; not an owner decision). Until the box says that payment is
-  stopped or paid, no other payment can be started, in another tab either. If the page is reloaded
-  before the box has confirmed the stop, it says "Waiting for payment" («Esperando el pago») with "‹
-  Menu", which asks the box again. When the box cannot email receipts, the order stays with two red
-  lines, "The payment didn't go through" and "Receipt email is unavailable." («No se puede enviar el
-  recibo por correo electrónico.»), and no button at the foot; "‹ Menu" opens the menu with the
-  basket, name and email kept. A changed total is the red line "The total has changed to €8.75.",
-  with the new total in the order and on the button. A stopped payment shows the same page with no
-  message. A request that fails, or gets no answer in ten seconds, keeps the order and says "Request
-  unsuccessful, please try again." above **Try again**. When "‹ Menu" fails after the payment has
-  already been stopped, the same red line stands above **Pay** with the total, and "‹ Menu" can be
-  pressed again. After **Back to menu** from an order the phone keeps, **Your order** («Tu pedido»)
-  at the top of
-  the menu, before the language button, opens that order again. A guest whose phone or tab does not
-  hold the order sees the venue's name and what became of the payment, in one centred sentence, with
-  **Back to menu** at the foot once it is cancelled or refunded. Until the first answer the venue's
-  page shows the grey loading shape, and it keeps asking after a failed check. **Order again**
-  («Repetir pedido») is a pale-outlined card above the first section, on a phone that has paid for
-  an order before and while the basket is empty: the last dishes that can still be ordered ("Roast
-  pepper × 2"), at today's prices. It opens **Your order** for review and never sends or pays by
-  itself; dishes left out are mentioned once, "Some dishes are no longer available." («Algunos
-  platos ya no están disponibles.»). While staff pause collection orders the place card says "No online
-  orders right now" («Ahora no se aceptan pedidos en línea») and "Back at 14:30" («De nuevo a las
-  14:30»), "Back tomorrow at 08:15" («De nuevo mañana a las 08:15»), or the date for a later day
-  (the watcher, 24 Dec 2026 04:11; not an owner decision); with no end set, the first line stands
-  alone. The menu stays readable and the basket is kept. Not drawn, and not owner decisions: the
-  spinner, a stopped payment, a stop not yet confirmed, the changed total, a failed request and the
-  receipt email refusal on this page, the header above "‹ Menu", **Your order** at the top of the
-  menu, the payment page without the order, the missing-dishes line, hiding Order again once a dish
-  is added, a pause with no end or ending another day, and the wide layout.
-  **Following a collection order, and dishes not available online:** `c1` 2. Spec:
-  `2026-12-22-online-ordering-design.md` §5. Approved 22 Dec; the built Ready page 24 Dec 2026 09:49
-  (#7076). No guest can use it yet. The paid order's page changes by itself, within ten seconds of
-  the kitchen's own screens. It says **Preparing** («En preparación») once the first dish is
-  started, and **Ready** («Listo») only when every dish is; then the heading "Ready at 13:30"
-  becomes "Your order is ready" («Tu pedido está listo»). An order with nothing to cook stays
-  **Received** until its promised time, for **Now** too (the watcher, 24 Dec 2026 07:04; not an
-  owner decision). Handing any order over ends the steps at once, whatever the kitchen has marked. A
-  finished step is a circle filled in the main colour with a tick, its label in grey; the current
-  step is a thick ring with its label in bold; a step to come is a pale empty circle. The three
-  circles stay level on their line, also when a label takes two lines. Each change is read out once,
-  and neither the cursor nor the page moves, unless changing or cancelling closes while its question
-  is open, as under cancelling below. Once staff hand the order over, the heading says "Your order
-  has been collected" («Tu pedido se ha recogido») and all three steps are finished ones (the
-  watcher, 27 Dec 2026 04:33; not an owner decision, #7453). The page speaks the language saved with
-  the order, unless the guest picks another. When a pause ends and the chosen time is gone, the red
-  line under the Collect card on the menu says "That collection time is no longer available." («Esa
-  hora de recogida ya no está disponible.»), at every width (the words: the watcher, 24 Dec 2026
-  06:30). A dish sold by weight or measure is ordered online too (the owner, 24 Dec 2026 09:49;
-  A2356), as under "A dish sold by weight or measure" above. "Not available online" («No disponible
-  en línea») shows under the price, in the look of **Sold out** but without fading, only when the
-  published menu does not carry the dish's unit. Not drawn, and not owner decisions: Preparing, the
-  page after handover, the dish not available online, the lost time on the menu, and the wide
-  layout.
-  **Changing or cancelling a collection order, on the guest's phone:** `c1` 1; the cancelled pages
-  take their look from `c2` 5; Change order from
-  `~/waitron-campaign-p/designs/a2521-button/pictures/`, 1 to 13. Spec:
-  `2026-12-22-online-ordering-design.md` §5. Drawing approved 22 Dec; the built pages approved by
-  the owner, 24 Dec 2026 16:06, and money returned in part or both ways 17:38 (#7103). Change order:
-  owner, 28 Dec 2026 00:36, "Yes, this looks good." (A2521, #7625). The owner, 24 Dec 2026 09:52:
-  "customers should be able to cancel their own online orders by following a link in the email,
-  assuming that the order has not yet started preparation." No guest can use it yet. Until
-  preparation is due to start, the paid order's page has **Change order** («Cambiar pedido») with a
-  pencil, then **Cancel order** («Cancelar pedido»), above **Back to menu**, in the bar at the foot
-  of the screen (`wt-foot-button-bar`). All are outlined and lettered in the page's main colour,
-  never filled. An order for **Now** has neither Change order nor Cancel order. Change order is also absent while its department's online orders are closed, paused or switched off, after any refund, after staff cancel a dish, and
-  on orders placed before the box saved their dishes (the last three: the watcher, 28 Dec 2026
-  01:23; not an owner decision). The dishes of a paid order have no pencil, and
-  there is no Add dishes (the owner, 27 Dec 2026 21:36,
-  "One Change order button (Recommended)").
-  An earlier refund made in Waitron does not take **Cancel order** away (the owner, 25 Dec
-  2026 11:12, "Land it, lift both next";
-  #7232).
-  Pressing **Cancel order** asks "Cancel this order?" («¿Cancelar este pedido?») in bold in the same
-  bar, above **Keep order** («Mantener pedido») and then **Yes, cancel order** («Sí, cancelar
-  pedido»), both outlined. While it is sent, **Yes, cancel order** shows its spinner and **Keep
-  order** is faded. When the box refuses because it is too late, or cancelling closes while the
-  question is open, the buttons go and the red line in the bar says "This order can no longer be
-  cancelled." («Ya no se puede cancelar este pedido.») until the order's next step. A request that
-  fails, or gets no answer in ten seconds, says "Request unsuccessful, please try again." above
-  **Cancel order**, until it is pressed again or the order's next step; if cancelling closes first,
-  the line becomes "This order can no longer be cancelled." When the restaurant cannot return money
-  to the card at that moment, nothing is cancelled: the order's page stays as it was, and the red
-  line says "The order could not be cancelled." («No se ha podido cancelar el pedido.») above a
-  filled **Call +34 910 000 000** («Llamar al +34 910 000 000») and then **Cancel order**, or above
-  **Cancel order** alone when there is no telephone number, until **Cancel order** is pressed again
-  or the order's next step; when cancelling closes, only **Cancel order** goes. A step first shown
-  by the check made straight after a refusal removes none of these lines. The focus goes to the
-  question, then to the heading or the first button that is left. **Change order** asks "Change this
-  order?" («¿Cambiar este pedido?») in the same shape, with one sentence under it: "We cancel this
-  order and refund €34.50 to your card. You then change the dishes and pay again." («Cancelamos este
-  pedido y devolvemos 34,50 € a tu tarjeta. Luego cambias los platos y vuelves a pagar.»), above
-  **Keep order** and **Yes, change order** («Sí, cambiar pedido»). Then **Your order** opens with
-  the dishes, choices and time. "Nothing is ordered until you pay." («No hay ningún pedido hasta que
-  pagues.») stands under the place card, or under its red line, until the new order is paid or Your
-  order is empty. The dishes join any already there, up to the maximum. Sold-out dishes and a lost
-  time show at once. A dish that is gone, or has lost a choice or an extra, is left out with "Some
-  dishes are no longer available." The red line "The total has changed to €35.50." compares with the
-  amount paid, only when every dish came back, none is sold out and Your order was empty before.
-  When it is too late, the red line says "This order can no longer be changed." («Ya no se puede
-  cambiar este pedido.») above **Back to menu**. When the card cannot be refunded, it says "The
-  order could not be changed." («No se ha podido cambiar el pedido.») above **Call**, **Change
-  order** and **Back to menu**; after either button is refused for this reason, the other goes. When its department's online orders close or pause, the same line stands above **Cancel order** and **Back to menu**,
-  without **Call**, until orders open again. A request with no answer keeps both buttons. If the
-  order was cancelled but its dishes cannot return yet, because orders have closed or the box is busy, the page says "Order cancelled"; the dishes open in Your order when the page can next bring
-  them back. A paid order that is cancelled has the heading "Order cancelled" («Pedido cancelado»),
-  its number, and **Back to menu** in the bar at the foot. Its sentences about the money stand above
-  its rows, whose
-  dishes are all marked Cancelled. No sentence says anything about money until the card company
-  answers, not even about an earlier refund, which would read as
-  all of it; then "€23.00 refunded to your card" («Se han devuelto 23,00 € a tu tarjeta»), with an
-  earlier refund counted in. When all the money had already gone back, it shows the amount at once.
-  If the card company refuses, it says "The restaurant will return your money." («El restaurante te devolverá el dinero.»), with a filled **Call +34 910 000 000** above
-  **Back to menu**; with no telephone number, the sentence stands alone. When SumUp already shows
-  the whole payment refunded, the page says "€23.00 refunded to your card" instead, with no **Call**
-  (not an owner decision; A1342, #7187). When the restaurant returns
-  all the money another way, it says "€23.00 returned by the restaurant" («El restaurante te ha
-  devuelto 23,00 €»), without **Call**. Money returned both ways has one line for each amount, the
-  card's first: "€13.00 refunded to your card", then "€10.00 returned by the restaurant". When only
-  part has been returned, the line or lines for that part come first, then "The restaurant will
-  return the rest of your money." («El restaurante te devolverá el resto del dinero.»), and **Call**
-  stays. Until all the money is returned, **Back to menu** keeps the order, and **Your order** at
-  the top of the menu opens it again in the same tab (the watcher, 24 Dec 2026 14:36; not an owner
-  decision). A new order does not remove it. Once the new order is paid, its page and the menu have
-  an outlined button at the top with the
-  cancelled order's number, **Your order 24** («Tu pedido 24»). The cancelled order's page then has
-  **Your order** («Tu pedido») at the top, which returns to the new order, and **Back to menu** at
-  the foot.
-  Changing the language keeps the same order open. **Your order 24** goes once that page has shown
-  that all the money was returned (the watcher, 24 Dec 2026 14:52; not an owner decision) and, after Change order, no dishes are still waiting to return to Your order. A day after the collection time the box closes
-  the page of every order, and the phone can no longer show this one. Not drawn: every state of
-  cancelling but **Cancel order** itself, and Change order while online orders are closed or paused.
-  Not owner decisions: sending, the refusal when it is too late, a failed request, the pages without
-  a telephone number, the button for an earlier order, and the wide layout.
-  **The emails of a collection order** (no frame). Spec: `2026-12-22-online-ordering-design.md` §5,
-  "the receipt with a link to the page, and one when ready". The words of both emails approved by
-  the owner, 24 Dec 2026 09:54 (#7092); the second in its look, 24 Dec 2026 17:39 (#7102). No guest
-  can use it yet. The receipt email is the one in Patterns, "Emails", with **View order** («Ver
-  pedido») as its button to the order's page, in the receipt's language, Basque included («Ikusi
-  eskaera»). The venue's own message, where it has written one in that language, stands between the
-  total and the button, on the receipt only and not on a full invoice or a correction, and is left
-  out when the receipt goes to an address other than the order's or the order's link no longer
-  works. With none, there is no message and no gap. The formatted version shows no address; the plain-text version writes it on its own
-  line under the label. The receipt goes without the link when the box has no public address or the
-  order's link no longer works, when it is sent to an address other than the order's, and through
-  Waitron Cloud until Cloud says it accepts these emails. The second email also follows Patterns,
-  "Emails", from the venue's own mail server or from Waitron Cloud. It has no link and no
-  PDF, and is in the language of the menu the guest ordered from. Where neither the venue nor
-  Waitron has words in it, it is in the venue's default language, or in English where Waitron lacks
-  that too.
-  Its subject is "Your order 42 is ready" («Tu pedido 42 está listo»). The formatted version shows
-  the venue's logo (not from Waitron Cloud) and name, "Your order is ready" («Tu pedido está listo»), then "Your number" («Tu
-  número») above a large 42. The plain-text version is the subject's sentence, with the venue's name
-  on its own line. Where the venue has written its own words in that language, they replace the
-  subject, the heading and the plain-text sentence. They need not include the number; the formatted
-  version shows the large 42 either way. Waitron Cloud does not carry the venue's words yet. The
-  number has no "No.", as on the guest's page. It goes about 30 seconds after
-  the whole order is ready to hand over, or after the promised time when there is nothing to cook,
-  once, and never after hand-over or cancelling; Cloud sends it under the same condition as the
-  link. **System → Email** lists one that could not be delivered as "Order ready" («Pedido listo»).
-  Not owner decisions: the languages, a receipt without its link, the 30 seconds and no link in the
-  second email (the watcher, 24 Dec 2026 01:51 and 02:20).
-  **Our order, for a phone that scanned a table:** `mockups/2026-12-22-online-ordering/` `s2` 1,
-  `s1` 4, `s4` 1, 2 and 4, and `s6` 3–4. Spec: `2026-12-22-online-ordering-design.md` §6. Approved
-  22 Dec; the built page approved 24 Dec 2026 (#7010). No guest can use it yet. With several bills,
-  or with a single one after a first order was not sent because the table already had a bill,
-  **Which bill is yours?** («¿Cuál es tu cuenta?») lists each bill's number and name, each ending in
-  ›. Once a bill is open, the table card shows its name, or its number when it has none (the
-  watcher, 24 Dec 2026 09:01; not an owner decision), and ends in ⌄, which does not turn; tapping it
-  opens the same list under the card, with the bill in use ticked and no ›. **Menu** and **Our
-  order** («Nuestro pedido») are `wt-tabs` under the card. View order stays at the foot of **Menu**
-  and is not on **Our order**. Dishes sit under their course, headed as on a set menu's page, with
-  "After Mains" («Después de Principales») in grey at the right of a course still to come, whose
-  waiting dishes have no badge. Dishes, choices, extras, courses and set menus are named in the
-  language the guest chose. A dish ordered on its own, with its choices and extras, takes its name
-  from the menu now on sale, or keeps the name saved when it was ordered if it is no longer on the
-  table's menus. A set menu, and a dish ordered inside it with its choices and extras, take their
-  names from the version of that set menu recorded on the bill, even after it changes or leaves the
-  menu (the watcher, 23 Dec 2026 23:30 and 23:52; not an owner decision). A row is the name, then
-  the amount ("Water × 2", "Ham 350 g"), with a pencil when it can be changed ("Changing a dish"),
-  its choices in grey under it ("Medium"), with the price level with the name and the kitchen's word
-  under the price as
-  a status badge. Each extra follows on a line of its own, 16 px in and grey, with its count or
-  weight over all the dishes on the row and its own price level with it ("Bread × 4",
-  "Butter 120 g"). The dish's price leaves its extras out (the extras: the watcher, 27 Dec 2026
-  14:19, A2527, #7533; not an owner decision). The kitchen's words
-  are Not started, Sent, Being prepared, Ready or
-  Served, or Later when a dish waits and its course cannot say what it follows. A set menu's dish
-  says "In Lunch special" («En Menú del día») in grey and shows no price, or a supplement as
-  "+€2.00"; a paid extra on it shows its own price without a plus, and a free one shows none (as
-  built; not an owner decision); the set follows the dishes with its one price. A cancelled
-  dish that is still charged
-  keeps its price and says "Cancelled, charged" («Cancelado, se cobra») in place of the kitchen's
-  word; when only part of a row is cancelled, "1 cancelled, charged" («Cancelaciones con cargo: 1»)
-  shows above the kitchen's word. A dish taken off stays under its course, in the venue's course
-  order, at €0.00 and marked **Cancelled** («Cancelado»); when only part of a row is taken off, that
-  part is a row
-  of its own directly under what remains. Then
-  **Discount**, when there is one off the whole bill, and **Total**; the rows always add up to Total
-  (the watcher, 23 Dec 2026 22:07; not an owner decision). Once money has been paid or is being paid
-  by card, Total, Tip, Paid, Card payment in progress and
-  Still to pay take the place of Total alone, and each payment and each refund follows as a row of
-  its own; card digits and tip show only on the phone that paid. Money the restaurant still owes is
-  the bold last line **To be returned** («Por devolver»). (The dishes taken off, the payment rows
-  and
-  To be returned: owner, 27 Dec 2026 16:02, lane P's `~/waitron-campaign-p/designs/a2510/`, #7570.
-  Card payment in progress: not an owner decision.) A booking's payment counts as Paid, and its row shows the day and time it was recorded, never a name. Before anything is ordered the bill shows Total and Paid alone, with no To be returned. Where guests pay before the kitchen, the first order shows Total, Paid and Still to pay in the basket, while it waits for a waiter and once accepted, and the button asks for what is left: "Pay €7.50" for a €17.50 order with €10.00 paid. When the booking's payment covers the first order, the button is "Send to the kitchen" and no payment is asked; an €8.00 order shows Total €8.00, Paid €10.00 and To be returned €2.00. The same lines stay while that order waits for a waiter. (Owner, 29 Dec 2026 13:53, the drawing; the covered order: the watcher, 29 Dec 2026 13:43; before ordering and while waiting: the watcher, 30 Dec 2026 00:33; the covered order while it waits: lane P's read; the last three are not owner decisions; A2591.) A bill with nothing on it and nothing paid says "Nothing ordered
-  yet".
-  When the table cannot take orders, the reason shows under the card, the page returns to its top
-  and the bill stays. That includes a zone switched Off while guests are eating. A phone with a bill
-  open keeps, until its visit ends, the table card with the party's list of bills, **Our order**,
-  **Call waiter** when it is normally offered, **Share QR code** while the bill is unpaid (not in a
-  zone switched Off), and **Pay** or **Ask for the bill** while something is owed, except on a
-  printed or reopened bill, where "Paying a table's bill by phone" below says what shows. A bill
-  moved on its own keeps its card without a list, as with ordering on. A phone with no bill open
-  sees the menu only. That covers a phone that scans while the zone is Off, one whose
-  emptied bill staff have closed, and one whose guest has started their own bill but not sent an
-  order (A2417; lane P's reads and the watcher, 26 Dec 2026 01:52 and 02:48; not an owner decision).
-  On a wide screen the bill is as wide as **Your order**. Not drawn or shown to the owner, and not
-  owner decisions: the list opening under the card, a weighed dish, the empty bill and the wide
-  layout.
-  **Starting your own bill, for a phone that scanned a table:**
-  `mockups/2026-12-22-online-ordering/` `s4` 1–3. Spec: `2026-12-22-online-ordering-design.md` §6.
-  Approved 22 Dec; the built pages 24 Dec 2026 10:00 (#7141), as the watcher records. No guest can
-  use it yet. **Start my own bill** («Abrir mi propia cuenta»), an outlined button with a plus, is
-  the last thing under the list of bills. It is there when the list opens from the table card too,
-  even with one bill, and under the question after an order was not sent because the table already
-  had a bill. It is not offered while the table cannot take orders, where guests pay before sending,
-  on a phone following a bill that was moved on its own, or on a phone that sees no bill. It opens a
-  `wt-step-sheet` with the same title, **Your name** («Tu nombre»), required and at most 40 letters,
-  the sentence "Dishes already ordered stay where they are." («Los platos ya pedidos se quedan donde
-  están.») 16 px below the field and 16 px above the button, and **Start bill** («Abrir cuenta»),
-  all on one left edge. The sentence stays because without it a guest could think their earlier
-  dishes came along, and leave them unpaid (lane P's read). The sheet closes by its grab bar, a tap
-  outside or Escape, and stays above the phone's keyboard. No bill exists until the first order is
-  sent. Until then the table card, on the menu and in **Your order**, already shows the guest's
-  name, and the opened list shows that name ticked under the bills. Once the order is sent the card
-  keeps the name, and the list shows the new bill's number with the name under it. The choice stays
-  through a reload, until the guest picks another bill, sends the order or the visit ends. When the
-  guest's bill is paid and another is open, **Your order** asks "Which bill is yours?" and lists
-  only the open bills and **Start my own bill** (the watcher, 24 Dec 2026 06:30, and lane P's read;
-  not an owner decision). Once every bill the phone sees is paid, a new order starts a new bill
-  without asking a name; if another phone has opened a bill meanwhile, the order is not sent and the
-  question is asked under the red line, as in "Sending an order from a table" below (the watcher, 24
-  Dec 2026 21:58; not an owner decision). If the last open bill is paid while an order is on its
-  way, "Order not accepted." shows without Send until the next press; Send then starts a new bill.
-  Not drawn, and not owner decisions: the list opening under the card, the card and the ticked row
-  with the guest's name, the paid cases, the empty-name message and the wide layout.
-  **Calling a waiter and asking for the bill:** `mockups/2026-12-22-online-ordering/` `s1` 2, `s2`
-  1, `s4` 1, 2 and 4, `s6` 3. Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the
-  built page approved 24 Dec 2026 (#7019). No guest can use it yet. **Call waiter** («Llamar al
-  camarero») is at the right of the table card, or under it once a bill is open, because that card
-  is itself a button: beside **Share QR code** ("Sharing the bill" below), or full width when that
-  is not offered. At a table booked soon it is the main button in the bar at the foot. It is not on
-  a dish's page (the watcher, 24 Dec 2026 01:05), except in the allergy sheet when a dish is
-  changed. After a press the card's second line says "Calling a waiter" («Llamando a un camarero»),
-  then "A waiter is on the way" («Un camarero va de camino») for two minutes, and then the button
-  returns. The reply is read out without moving the focus (the watcher, 24 Dec 2026 01:18). It is
-  offered where the area is open, and after menu hours to a seated party in an open area (the
-  watcher, 23 Dec 2026 23:52). **Ask for the bill** («Pedir la cuenta») is the main button in the
-  bar at the foot of **Our order**, where guests cannot pay by phone, while something is owed; then
-  "Bill requested" («Cuenta pedida») takes its place. It is the button for a restaurant with phone
-  payment off (owner, 24 Dec 2026 10:00, "Ask for the bill (Recommended)"); elsewhere
-  **Pay** takes its place, as in "Paying a table's bill by phone" below. A failure is the red line:
-  under the table card or above Call waiter for a call, above the button in the foot bar. Not shown
-  to the owner, and not owner decisions: the calling state, the failures and the wide layout.
-  **Sharing the bill:** lane P's A2457 frames 1–5. Approved by the owner 26 Dec 2026 13:56, "Yes,
-  build it (Recommended)"; built in #7400. No guest can use it yet. **Share QR code** («Compartir
-  QR») is an outlined button under the table card, on **Menu** and **Our order**, while the phone
-  has an unpaid bill open. It stands beside **Call waiter**, 12 px apart. The two are equally wide
-  where each one's words fit half the line, and go one under the other when both do not fit on it;
-  one alone takes the whole line. On a bill moved on its own, **Call waiter** stays in the card and
-  **Share QR code** has the line under it. It stays while the list of bills is open, and shares the
-  ticked bill. It is not offered on a dish's page, in **Your order**, on the paying pages, after the
-  table codes were replaced, or while table ordering is Off in the area where the bill now is
-  (owner, 26 Dec 2026 22:59, "show qr code shouldn't be available if order-from-table is disabled").
-  An area that is only closed for now still offers it. It opens a `wt-step-sheet` with the same
-  title, the table and the bill's name or number in bold, the code, and one main button: **Send
-  link** («Enviar enlace»), which opens the phone's own list of apps, or **Copy link** («Copiar
-  enlace») where there is none, which shows a tick and "Copied" («Copiado») for two seconds. The
-  code stands on a white rounded square of 272 px, on a dark menu too, with a white border four of
-  its squares wide; it is smaller only when the window is under 496 px tall, as on a phone held
-  sideways, and never under 96 px. Failures are the red line above the button: "Could not copy."
-  («No se ha podido copiar.»), or "Request unsuccessful, please try again.", with **Try again** when
-  the code could not be drawn. The link stops opening when the bill is paid, when it is cancelled
-  and its money given back, the table is finished, the table codes are replaced, or twelve hours
-  have passed since the first phone scanned. It does not open while table ordering is Off in the
-  bill's area either (lane N's reading of the owner's words, not an owner decision). A link that
-  does not open shows the menu with "This link is no longer valid." («Este enlace ya no es válido.»)
-  as the red line under the restaurant's name, until the next press. The second guest lands on the
-  shared bill and can also open the table's other bills that the first guest can, as anybody who
-  scans the table's code can (the watcher, 26 Dec 2026 17:53; not an owner decision). Not drawn, and
-  not owner decisions: the button while the list of bills is open, the loading and failed states,
-  the dead link's page and the sideways size.
-  **Sending an order from a table:** `mockups/2026-12-22-online-ordering/` `s1` 2–4 and `s6` 1–2.
-  Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the built pages 24 Dec 2026
-  10:00 (#7099, #7130, #7141), as the watcher records. No guest can use it yet. **Send to the
-  kitchen** («Enviar a cocina») is the main button of **Your order** on a table's open bill, for a
-  new bill at a seated table ("Starting your own bill" above), and at a free table in an area set to
-  **On**, with the replies under checking above. Menu and Our order appear once the phone has an
-  open bill, or while its order waits for a waiter ("An order that waits for a waiter" below). At a
-  free table the first order waits for a waiter; accepting it seats the guests and starts the
-  table's first bill, without a name; looking at the menu and checking prices leave the table free.
-  When the last party still holds the table but is ready to be finished, accepting that order
-  finishes that party first. While a party that has paid is still waiting for food, a phone that
-  scans the table sees no bill, and never the earlier guests' bills or names; Send makes the order
-  wait for a waiter, as at a free table (the watcher, 24 Dec 2026 22:13 and 27 Dec 2026 13:26; not
-  an owner decision). In both cases, when staff have opened one bill meanwhile, accepting puts the
-  order on it; with none open it starts one without a name; with several open the order is refused
-  and the phone asks "Which bill is yours?" (the watcher, 27 Dec 2026 13:54; not an owner decision).
-  Where guests pay before the kitchen cooks, the order keeps its own bill (the watcher, 28 Dec 2026
-  00:20; not an owner decision). It is asked about allergies again, in the sheet below, even when
-  the party has already answered, and the box refuses its order without an answer. The box cannot
-  tell a late arrival from a new party, so the earlier answers stay, and the new guest may be warned
-  about an earlier guest's allergy, until staff finish the table or change the answers (the watcher,
-  24 Dec 2026 22:13 and 22:36; not an owner decision; #7149). A phone that scanned before the table
-  paid still sees its paid bills and can start another. The party's first order opens a
-  `wt-step-sheet`, "Before we send it" («Antes de enviarlo»), over **Your order**. It asks "How many
-  are you?" («¿Cuántos sois?»), ten round `wt-choice-tile` pills of which 10+ opens `wt-stepper`,
-  and "Any allergies?" («¿Alguna alergia?»), the till's two side-by-side tiles, No and Yes. A number
-  staff already gave is not asked again (the watcher, 24 Dec 2026 02:20; not an owner decision).
-  Nothing is picked at first, and the sheet's Send stays pale until both are answered. Yes opens the
-  14 allergens in the same sheet, under "Allergic to" («Alergia a»), with `allergenChoices`, and at
-  least one is needed. Each question is a heading in the phone's question style and names its group.
-  The questions scroll and Send stays in view at the sheet's foot. When a dish declares an allergen
-  given at the table, Send first opens a sheet, "Contains a selected allergen" («Contiene un
-  alérgeno seleccionado»), on every order. It lists only those dishes, then
-  **Send to the kitchen** and **Call waiter**; only Send in the sheet sends them. The box refuses an
-  order when a dish matches an allergy the phone had not shown, and nothing is sent (#7106; the
-  watcher, 24 Dec 2026 16:40; not an owner decision). After a refusal for a new allergy or a new
-  total, the sheet opens by itself while such a dish is in the order, and after a reload once the
-  phone has checked again. A new total is the red line above its Send. After a refusal about the
-  table or the bill it stays closed, and the next press of Send opens it. Each dish is a row with
-  its allergens in red under its name and **Remove** («Quitar») at the right, with a line between
-  rows; the sheet stays open after Remove until no such dish is left or the new price check fails.
-  It never says who has the allergy, and never calls a dish safe. While the order is on its way Send
-  shows its spinner and nothing can be changed; then **Our order** opens, with the dishes on the
-  bill or, when a waiter must accept them first, the waiting order. The focus moves to its tab, back
-  to Send after a refusal that opens no sheet, when a sheet closes or when an order gets no answer,
-  to the next **Remove** while such dishes are left, or to "Which bill is yours?" when the table was
-  already seated. When another phone or a waiter seated the table first,
-  **Your order** stays open at its top, or opens again after an unanswered order, a reload or a
-  refusal when a waiter accepts, with the red line "Order not sent: this table already has a bill."
-  («Pedido no enviado: esta mesa ya tiene una cuenta.») over "Which bill is yours?". The dishes and
-  allergies are kept, and nothing is sent until the guest picks a bill or starts their own, which
-  clears the line, and presses Send again. If the page is reloaded after that refusal, the question
-  is still asked, on the menu, without the line. With no answer after about 30 seconds, the order
-  shows read-only, drawn as **Your order**, with the red line "Request unsuccessful, please try
-  again." and Send in the bar at the foot. Send repeats the same order and never doubles it. After a
-  reload the phone repeats it by itself only within five minutes of the first press (the watcher, 24
-  Dec 2026 02:20; not an owner decision). When the check in **Your order** fails, the same red line
-  shows and Send checks again. When the box refuses the order for a reason other than a new allergy,
-  a new total or a dish, the red line above Send, in the allergen sheet when that is open, says why:
-  a card payment or a refund in progress on the bill, a bill that has reached its limit, or "This
-  bill is ready for payment, so it cannot be changed." («Esta cuenta ya está lista para cobrar, así
-  que no se puede cambiar.»). For anything else about the table or the bill, except a table that
-  already has a bill, another order waiting there, a declined table or a missing number of guests,
-  it says "Order not accepted." («Pedido no aceptado.»), as on a collection order. Where there is no
-  Send, the line shows once, under the table card, or under the venue's name once the visit has
-  ended. The order is kept while the visit lasts. "Order not accepted." goes at the next press; a
-  reason about the bill can stay until the guest changes the order, leaves **Your order** or sends
-  the order again, or until Send goes (the line's place and the reason, the watcher, 24 Dec 2026
-  16:50; not an owner decision). Not drawn, and not owner decisions: the allergens in the same
-  sheet, 10+ opened, the allergens under a dish's name, the spinner, the order not sent, the table
-  that has paid, the unanswered order, the refusals and the wide layout.
-  **An order that waits for a waiter, on the guest's phone:** built in #7279 (A2360). No guest can
-  use it yet. It is every order where the department or zone is set to Every order; otherwise the first order at a table no waiter has seated, an order from a phone that
-  scans once the party has paid but is still waiting for food, and any order that takes the table
-  past its limit of items or money in ten minutes. A waiter accepts or declines it on the till ("A
-  guest's order that waits for a waiter"). While the order waits, the page stays the table's page
-  with **Our order** open, also at a table with no bill yet. Under the tabs, "Waiting for a waiter
-  to accept your order" («Esperando a que un camarero acepte tu pedido») is in the text colour at
-  the size of the dishes. Then come the dishes, in the weight of the bill's rows, each with its
-  amount after its name ("Roast pepper × 2", one dish its name alone), and "This order" («Este
-  pedido»). They have no pencil. When the table has a bill, its name or number ("Bill 1", «Cuenta
-  1») follows as a heading in the course-heading style, about 24 px under "This order", then its
-  rows and its Total. That Total leaves the waiting dishes out. **Change order** («Cambiar pedido»)
-  is an outlined button in the bar at the foot, lettered in the main colour, above Pay or Ask for
-  the bill. The table card keeps the bill's name and its list, with Call waiter under it; at a table
-  with no bill, Call waiter is in the card. **Menu** can be read but has no pluses and no View
-  order, because one order can wait per table. On a wide screen the card, the tabs, the dishes and
-  the buttons share the width of **Your order**. The phone asks the box every ten seconds, and after
-  a reload it shows the same waiting order and never sends it twice. If phone orders are switched
-  Off meanwhile, a phone with a bill also reads "Online orders are closed" under the card, and a
-  phone with no bill keeps the waiting order and Change order without the table card. When a waiter
-  accepts, **Our order** shows the dishes on the bill, with "Sent" («Enviado») under the table card
-  until the next press or the next change to the bill on the phone, whichever comes first. If the
-  first bill the phone reads after that is already paid, or already shows all this phone's dishes as
-  served, as when the phone was locked meanwhile, the line goes at once. While a paying page is
-  open, only a press clears it (the watcher, 29 Dec 2026 05:20 and 05:51, A2592, #7772; not an
-  owner decision). After Decline, "Order declined: phone ordering is closed for this table."
-  («Pedido rechazado: ya no se puede pedir desde el móvil en esta mesa.») is the red line under the
-  table card, whose outline is pale. The dishes stay in the basket, and there are no pluses, no View
-  order and no Send until a waiter seats the table or allows online orders, when the line goes at
-  the guest's next press. Other phones at that table, and this one after a reload, say "Online
-  orders are closed". Change order takes the order back from the waiter at once and opens the menu,
-  with the dishes in the basket and View order at the foot. "Order not sent." («Pedido no
-  enviado.»), in the text colour, is under the table card until the next press, and the focus is on
-  the venue's name. When the box refuses an order as a waiter accepts it, **Your order** opens with
-  the reason in red above Send: "Order not sent: the number of guests is missing." («Pedido no
-  enviado: falta el número de comensales.»), the new total, or "Order not accepted." when it has no
-  sentence of its own. For a dish no longer sold it says "A dish in your order is no longer
-  available." («Un plato de tu pedido ya no está disponible.») until the next press, under the table
-  card when there is no Send. When the visit has ended for new orders but the phone still has its
-  bill, as after staff replace the table's code, it says "Order not sent." in red until the next
-  press. With orders closed that line is under "Online orders are closed", there is no Send, and the
-  dishes stay in the basket. When the area has closed by the time the box refuses the order, for
-  whatever reason, the menu opens with "This area is closed" («Esta zona está cerrada») and that red
-  line under it, until the next press. When the table was seated meanwhile, it asks "Which bill is
-  yours?" with no bill chosen, as in "Sending an order from a table". If the visit ends and the
-  phone has no bill, the menu shows "This visit has ended." under the venue's name. A second phone
-  that sends meanwhile keeps its basket and reads "Another order at this table is waiting for a
-  waiter to accept it." («Otro pedido de esta mesa está esperando a que un camarero lo acepte.»)
-  above Send. The button's words: the owner, 25 Dec 2026 11:20, "use change order or edit order
-  instead of take back. Otherwise good to land.", on pictures of the waiting order, the waiting
-  order at a table with a bill, the declined order and the accepted one. Not owner decisions: the
-  amount after the dish here (the watcher, 25 Dec 2026 11:20), the button's other languages (11:29;
-  «Cambiar pedido» since A2521), "Order not sent." and the closed area (the watcher, 26 Dec 2026
-  04:33 and 06:05), what follows Change order, the refusals and orders switched Off.
-  **Ordering at a table that pays first, on the guest's phone:** lane P's
-  `~/waitron-campaign-p/designs/a2375/` frames 1 to 8, 10, 14 and 16,
-  and `~/waitron-campaign-p/designs/a2375-sold-out/` frames 4 and 5, except that the sum in frame 4
-  includes the tip. Built in #7410 (A2375). No guest can use it yet. **Your order**'s button, and
-  the one in its sheets, is "Pay €34.50" («Pagar 34,50 €»), or **Send order** («Enviar pedido») when
-  a waiter must accept first. The waiting order then says "Waiting for a waiter to accept your
-  order. Then you pay." («Esperando a que un camarero acepte tu pedido. Después, pagas.») After
-  Accept the same place says "Order accepted. Pay to send it to the kitchen." («Pedido aceptado.
-  Paga para enviarlo a cocina.»), with **Change order** above
-  a filled Pay. When staff press Pay on the till and the order has changed since it was accepted, it waits for a waiter again. An open tip page closes, and **Our order** says "Waiting for a waiter to accept your order. Then you pay." with the dishes that are left, their new prices, the new total and **Change order**. Pay returns with the new amount only after Accept. Between that sentence and the dishes, in the look of the Paid page's lists but set left, 16 px above and below, it says "No longer available" («Ya no está disponible», or «Ya no están disponibles» for more than one; one weighed dish is one) in bold, with the names of the dishes that went, as "Roast pepper × 2, Soup". "The total has changed to €8.00." («El total ha cambiado a 8,00 €.») follows in bold, or stands there alone when no dish went, only when a dish that stays has another price than when the guest ordered it and the total differs from the one the guest first sent. When a dish went and the other prices are the same, that line is left out, because the missing dish explains the total. When prices changed but the total did not, nothing is said and the new prices stand beside their dishes. These lines stay after Accept and after a reload, follow a second change, and are read out with the sentence. When a dish now declares an allergen the guest gave and the phone had not shown it, the order closes instead: **Your order** opens with its dishes and the guest's answers kept, and the sheet "Contains a selected allergen" opens by itself. Nothing is sent until the guest presses its button. While an order waits there, a bill with nothing on it is not shown; otherwise it
-  says "Nothing ordered yet". Pay opens the tip and email page of "Paying a table's bill by phone",
-  without the choice of what to pay. On every paying page Back names the page it opens: "‹ Your
-  order", with the dishes kept and no message, or "‹ Our order" after an Accept. When the order
-  cannot be taken back, the tip page stays, with "Request unsuccessful, please try again." above
-  Pay. The box checks the dishes before any money is taken. When one has gone, **Your order** opens
-  with "A dish in your order is no longer available." and Pay for the rest; when only a price has
-  changed, with "The total has changed to €X."; when the menu has changed, with "The menu has
-  changed", the dishes the phone finds on the new menu and Pay with the new total. A dish whose old
-  menu line is gone stays in the order if exactly one line of the new menu sells the same product
-  with the same unit, size and choices; it takes the new price. Two portions that match the same new
-  line are added together, up to the menu's maximum for one order. A dish that cannot be matched, or
-  a portion over that maximum, is left out and named in the text colour (`wt-notice`): "Roast pepper
-  · No longer available" («Roast pepper · Ya no está disponible»), each on its own row. These lines
-  stand under "The menu has changed", or under the refusal that takes its place, in **Your order**
-  and under the place card on the menu, never on a dish's page. They stay after "The menu has
-  changed" goes, until the order or the menu next changes. A set menu, or a dish still on its old
-  line that can no longer be ordered as chosen, stays as a row marked **Sold out**. When dishes were
-  left out and no row remains, there is no Total. When no menu is
-  running, the menu opens with "Order not sent." in red and the dishes are kept. "Phone payment is
-  unavailable." stays on the paying page, above Pay. A refused card says "The payment didn't go
-  through" and "Order not sent." in bold, with Pay; the refusal does not stop the payment, but Back
-  does, and so do Cancel payment on the till, the end of the visit and the end of the business day.
-  Waitron sets no time limit on it (owner, 27 Dec 2026 01:01, "There wasn't supposed to be any
-  timeout on that page. The order simply isn't placed until they pay."; #7466). After the card is charged, "Being paid online" stays, with Back greyed, until the box has said what went to the kitchen; if the visit has ended, **Paid** shows without that. **Paid** adds "Sent to the kitchen" («Enviado a cocina») only when every dish left on the order went, and names the dishes only when one is missing. The box checks the dishes again when the money arrives, at the price paid. When a dish has sold out or its menu has ended, **Paid** keeps the sum charged as its title and shows two blocks, 16 px apart, each a bold heading with its dishes below, as "Lemonade × 2, Hake" or "Hake 200 g": "Sent to the kitchen", then "No longer available" («Ya no está disponible», or «Ya no están disponibles» for more than one; one weighed dish is one). The names are in the menu's language, and follow it when the guest changes language. The second block ends with "The restaurant will return €19.00." («El restaurante te devolverá 19,00 €.»). The first block, names included, is left out when a dish left on the order did not reach the kitchen. A dish whose choice or extra has gone counts as gone, under its own name. A set menu the guest chose goes whole, under its own name, or as its dishes when they were charged separately; one the box grouped loses only the missing dish. The sum is what is held for the missing dishes, without the tip, and its line is left out when nothing is held. The line does not change once staff have returned the money or kept it as a tip. At a table with a booking's payment, when none of the phone's money was needed, it still names the whole charge until there is food on the bill; then the sentence goes, and the guest's bill alone names the sum. (The watcher, 30 Dec 2026 17:01; not an owner decision; A2591, #7930.) That money stays on the bill and counts for later food until staff return it, and the guest's bill then shows what is left as To be returned. (Lane P's read, 30 Dec 2026; not an owner decision; A2591, #7930.) The receipt covers only the dishes left on the order, and its line comes last. When no dish can be sent, or only free ones are left, nothing goes to the kitchen: the title is "Order not sent" («Pedido no enviado»), with every dish the phone ordered under "No longer available", the whole charge with its tip as the sum to return, no receipt, and **Back to menu**. Only the phone's own dishes count; a dish staff added stays on the bill, still to pay. The two blocks and "Order not sent" show again after a reload until the guest leaves the page. Staff return the money with the ordinary **Refund**, from the ordinary Overpaid alert. Each paid order is a bill of its own. Owner, 26 Dec 2026 22:35: "yes
-  but without a time limit. the order is placed when they pay (and if the period has ended and those
-  dishes are no longer available then those dishes are rejected)". Who returns the money: owner,
-  27 Dec 2026 11:03, "Staff, with Refund (Recommended)"; the question also said that a tip stays a
-  tip unless staff give it back. Not owner decisions: the return to a waiter on the phone (the watcher, 27 Dec 2026 21:27), the allergen that closes the order (21:14), the lines that say what went and that the total changed (lane P's read; the watcher, 22:59), and saying nothing when the total is the same (lane P's read); the new
-  sentences (the watcher, 26 Dec 2026), the menu sentence (lane P's read), matching, naming and adding dishes when the menu changes, and the missing Total (the watcher, 28 Dec 2026 01:35 and 01:58), where those lines stand (lane P's read), phone payment that becomes unavailable, the words and layout of the two blocks and of "Order not sent" (lane P), the first block left out and the wait for the box's answer (lane P's read), and these by the watcher on 27 Dec 2026: the check at the price paid, the set menus, and the tip returned when no dish can be sent (13:55), the money line that does not change (14:41), free dishes and dishes staff added (14:48) (A2375, #7538, #7583, #7604).
-  **Changing or cancelling a dish on the table's bill:** `mockups/2026-12-22-online-ordering/` `s2`
-  1 and 3, and `b1` 3 for the choices. Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22
-  Dec; the built page approved 24 Dec 2026 22:09 (#7134). No guest can use it yet. On **Our order**,
-  a dish the kitchen has not started can be changed by tapping its row, whoever ordered it
-  ("Changing a dish" above; owner, 27 Dec 2026 18:16, which replaced the frame's Change, Cancel dish
-  and a row of one without − n +). A row that can be changed has the pencil. It stays when the dish,
-  its
-  choice or one of its extras has since sold out. There is no pencil on a dish that is being
-  prepared,
-  ready, served, partly cancelled, discounted, free or paid for, on a custom item, on a dish the
-  table is no longer offered, on a set menu's dish, on a printed bill, while a card reader payment
-  or a refund is in progress on the bill (a payment from a guest's phone does not take it away),
-  or where the station's **Changes after sending** refuses it, as it does for staff (owner, 24 Dec
-  2026 22:09). Once a dish is sent to a station with no working screen it says **Sent** and has no
-  pencil; a waiting dish needs no screen. **Call waiter** stays on the table page only (the watcher,
-  24 Dec 2026 01:05), except in the allergy sheet below. The row opens the dish's own page with its
-  saved choices and quantity and the price it was ordered at; a choice or extra that has since sold
-  out stays picked and says **Sold out**, and the box accepts it unchanged. The price changes only
-  when a choice the guest changes costs something else, or with the quantity (the watcher, 24 Dec
-  2026 17:39). **When to bring it** («Cuándo traerlo») is under the dish's own questions, on a
-  waiting dish that can be changed, and on such a sent dish while any course at the table is still
-  waiting to be sent, on any of its bills: `s2` 3, drawn there as a joined bar headed "Bring it
-  with". It is a list of radio rows, because the venue names its courses (Patterns, "Choosing one"):
-  **Now** («Ahora») first, then every course with dishes still waiting, in the venue's course order,
-  with no words for how many to choose. A cancelled dish does not count. A waiting dish starts on
-  its own course, or with nothing picked when it has none. A sent dish starts on Now, and its own
-  course is listed only while more of it is waiting. A course already served is offered again when
-  later dishes of it are waiting. With Now picked, Save sends a waiting dish to the kitchen with its
-  extras, all its quantity and the choices just made; the rest of its course stays waiting for the
-  waiter. The dish stays under its course on **Our order**. With a course picked, Save moves the
-  dish with its extras and all its quantity. It then waits with that course, in the first waiting
-  group of it, until the waiter or a guest sends it, even if it had already been sent to a kitchen
-  that had not started it. A course left with no waiting dish is no longer offered, so a guest who
-  moves a dish out of a course already sent cannot move it back unless more of that course is
-  waiting. If the guest picks nothing, or taps back to the row picked at first, the dish stays where
-  the waiter has it. If the guest picks a course, it goes there while that course is still waiting,
-  even if a waiter moved the dish meanwhile. When the course is no longer waiting, nothing is saved
-  and the red line says "That course is no longer waiting." («Ese pase ya no está en espera.»). That
-  course then leaves the list, the row picked at first is picked again, or nothing when a waiting
-  dish has no course, the guest's other changes stay, and Save can be used. For a sent dish with no
-  course left, the heading and rows go too. The red line goes when the guest picks another row. (The
-  rows in place of the bar, a guest's choice coming before a waiter's move, a served course offered
-  again, and the refusal: owner, 25 Dec 2026 09:33, "Yes, land it (Recommended)"; #7146. Now, first
-  in the list, and the heading: owner, 25 Dec 2026 14:21, "Yes, land it (Recommended)"; #7186. The
-  row picked at first, and a sent dish's own course listed only while more of it waits: the watcher,
-  25 Dec 2026 10:18, not owner decisions.) "‹ Our order" («‹ Nuestro pedido») goes back, and so
-  does the phone's own Back. The foot holds − n + and one button, **Save** with the price, or
-  **Remove dish** at 0. The number can go up as well as down ("Raising the number of a sent dish", above). A dish sold by weight or measure has no − n + here: the field of its own page
-  (**Weight** or **Amount**) stands under the price, above the dish's questions, and shows the
-  amount as sent, `200 g`. The guest types the same or less, and both prices follow, worked out from
-  the price per unit it was ordered at. While the field is empty or refused, neither price shows.
-  Empty, the button reads "Enter the weight" («Introduce el peso») or "Enter the amount" («Introduce
-  la cantidad»); refused, **Save** is grey. More than was sent is refused with "Maximum weight is
-  200 g" («El peso máximo es de 200 g»), or "Maximum 500 ml" («Máximo 500 ml») for anything but a
-  weight, the amount written as on **Our order**. The other refusals are the ones on the dish's own
-  page. **Remove dish** stands beside **Save**. (Not drawn; as built, owner, 26 Dec 2026
-  10:28, "Yes, land it (Recommended)", #7263; A2356.) Removing asks nothing first, as in the frame.
-  When a change brings in an allergen given at the table, Save opens the sheet "Contains a
-  selected allergen" («Contiene un alérgeno seleccionado») that sending an order uses: the dish, the
-  new allergens in red under its name, then **Save** and **Call waiter**, with no Remove. Only Save
-  in the sheet saves the change, and the box refuses a change whose new allergen the phone had not
-  shown (the watcher, 24 Dec 2026 21:00). An allergen the dish already had is not warned about
-  again. Closing the sheet saves nothing, keeps the choices and the total as they were, shows no red
-  line and puts the focus back on the page's Save. While the box answers, the pressed button shows
-  its spinner and nothing else can be used; back on **Our order**, that dish's row shows the spinner
-  in place of its pencil, and no row can be pressed. With no answer in ten seconds, the dish
-  page's foot holds only the red line "Request unsuccessful, please try again." above **Try again**,
-  which repeats the same request; the choices stay greyed. On **Our order** and **Menu** the two
-  stand in the same foot, under a thin line below Pay, Ask for the bill or View order, always in
-  view, and Call waiter stays. A refusal is the red line in the foot, above the buttons: "The total
-  has changed to €20.00.", "That choice is no longer available.", "This dish has changed.", "This
-  dish can no longer be changed.", "This dish is no longer on the bill.", "This dish has already
-  been paid for.", "This change would take the bill below what has been paid.", "This bill can no
-  longer be changed.", "That course is no longer waiting." or "Online orders are closed". "This dish
-  has changed." («Este plato ha cambiado.») is for **Save** and **Remove dish** alike, when the
-  quantity, choices
-  or extras on the bill are no longer what the guest saw (the watcher, 24 Dec 2026 20:50). When
-  nothing more can be done from this page, both are greyed. If the guest has already gone
-  back, the same sentence, or "Contains a selected allergen" when the change was not saved for that
-  reason, is the floating red box at the top of the page, 16 px from its edges. After the last dish
-  goes, the bill says "Nothing ordered yet". Not shown to the owner, and not owner decisions: the
-  waiting state, a request with no answer, the refusals other than "This dish can no longer be
-  changed." and "That course is no longer waiting.", and the wide layout.
-  **Paying a table's bill by phone:** `mockups/2026-12-22-online-ordering/` `s3` 1, 3 and 4. Spec:
-  `2026-12-22-online-ordering-design.md` §§6 and 7. Design approved 22 Dec 2026; the built pages
-  approved by the owner 24 Dec 2026 12:55, "Yes, land it (Recommended)" (#7155). No guest can use it
-  yet. A guest who pays online at a table enters their email address to receive the receipt, and it
-  is not printed (owner, 24 Dec 2026, about 10:07); this replaces the frame's Printed. When staff
-  have already printed the bill, that paper is the receipt: the phone asks for no email, and nothing
-  more is emailed or printed (owner, 26 Dec 2026 13:15, "The printed bill is enough (Recommended)").
-  When the day closes a bill with money still owed, its final receipt goes to the email of the guest
-  who made the last phone payment, and is not printed (owner, 25 Dec 2026 09:36, "Guest's email
-  (Recommended)"); a delivery staff chose comes first, and a full invoice, or a last phone payment
-  with no email, prints as before. Where guests can pay by phone, **Pay** («Pagar») takes the place
-  of **Ask for the bill** (owner, 24 Dec 2026 10:00). On **Our order**, under the table card with
-  its bill chooser, **Pay** is the one filled button, in the bar at the foot, with what is owed on
-  the open bill at its right; picking another bill changes the dishes and the amount together.
-  **Call waiter** stays under the table card. **Pay** opens a page with "‹ Our order" at the top
-  left, the title in the menu's heading face with "€53.30 to pay" beside it, and a row each for
-  **Everything**, with its price, and **Another amount**, with the rows for chosen dishes and
-  **Split equally** between them (below). The venue's name, the table card and the bill chooser are not on the paying pages.
-  On a bill whose receipt is waiting for a receipt printer, printing or printed there, a print that
-  will be tried again by itself included, and which staff have never reopened, where guests pay
-  after ordering, the phone takes only everything still owed, with a tip if the guest likes (the
-  watcher, 26 Dec 2026 02:20, 16:47 and 17:02; not an owner decision). **Pay** then opens the next
-  page at once, with the sum as its title, "‹ Our order" at its top and no **Your receipt** (lane
-  P's read; not an owner decision). The next page has "‹ Pay", the sum as its title (for an amount,
-  "Another amount", then the field and "Still to pay after this"), **Add a tip?** and **Your
-  receipt**, and one button at the foot, **Pay** with the total. The fields take the menu's own
-  field colour, sand on a cream menu. The tip is one wrapping row of pills, No, the venue's
-  percentages and Other, the chosen one filled in the text colour, with no sums; it is left out when
-  the venue takes no tips. On a bill not yet printed, for Everything, for chosen dishes, and for an
-  amount that is all that is owed, **Your receipt** is one required field, "Email, for your receipt"
-  («Correo electrónico para el recibo»), with its star and no choice above it. For a smaller amount
-  it is the full-width bar "No receipt | By email" («Sin recibo | Por correo»), starting on No
-  receipt; By email opens the same required field (the question the owner answered 24 Dec 2026
-  12:55). When a typed amount becomes all that is owed, the bar gives way to the field, and the
-  amount, tip and any email already typed stay. A missing amount says "Amount is required.", a
-  missing email "Email is required."; these, and one that is not valid or an amount above what is
-  owed, are said under the field after a press, and Pay is greyed until it is put right. An amount
-  that becomes too much because the bill fell says so at once. When the bill changes, an amount,
-  tip, way of receipt and email already chosen stay, also when the box refuses the press for that
-  reason. "The amount due has changed." then shows above Pay, for Everything with the new sum, and
-  for an amount only after such a refusal. If the bill is closed, moved, printed, reopened or has
-  nothing left to pay, or a waiter starts a card reader payment on it, **Our order** shows again,
-  and the amount, tip, email and chosen dishes are emptied. After a print, **Pay** is there again
-  for what is still owed, when the phone can pay that bill. While one guest pays, the others are
-  offered what is still owed after that. When nothing is left, "Another payment is in progress."
-  takes Pay's place in the bar at the foot of **Our order**. "The bill has been printed." does on a
-  printed bill the phone cannot pay: one reopened and printed again, one where guests pay before
-  sending, or any while phone payment is unavailable. Neither shows on the Menu tab. While a bill is reopened, while a reopened bill its dishes came from is not closed yet, and when its receipt was made without paper from a receipt printer (none was sent, an A4
-  printer was used, or the print has given up), the foot has no **Pay**, no **Ask for the bill** and
-  no line; **Call waiter** stays when it is normally offered (the watcher, 26 Dec 2026 16:38, 16:47
-  and 17:02; not an owner decision). While a waiter's card reader payment is in progress on the
-  bill, Pay is not offered (the watcher, 25 Dec 2026 00:20; not an owner decision); the totals show
-  Card payment in progress, and "Another payment is in progress." takes Pay's place. After a refused
-  card the waiting page's title is "The payment didn't go through", with Pay below. When the box
-  refuses the press as not valid, because this phone already has a payment under way, or, for chosen
-  dishes, because another payment is in progress on the bill, the guest stays on these pages with
-  their choices, and the red line says "Request unsuccessful, please try again." or "Another payment
-  is in progress." For another reason it knows, **Our order** shows again with that reason as the
-  red line above Pay, and the amount, tip and email are emptied: "The restaurant’s clock hasn’t been
-  confirmed.", "The restaurant’s clock is wrong.", "A payment on this bill is being corrected.",
-  "This bill exceeds the limit for a simplified invoice." or "A discount on this bill no longer
-  applies." Whether guests can pay by phone is one choice for the whole restaurant. It starts off,
-  and needs SumUp connected and enabled and a box that can email receipts (the watcher, 24 Dec 2026
-  10:55 and 26 Dec 2026 03:11; not an owner decision). When it stops being available, a guest who
-  has not started a payment goes back to **Our order**, which says "Phone payment is unavailable."
-  («El pago por móvil no está disponible.») in red above **Ask for the bill**, or above "The bill
-  has been printed." on a printed bill, and the amount, tip and email are emptied. When the box
-  cannot send email and the guest presses Pay with an address typed, that line is "We can’t email
-  the receipt." («No podemos enviar el recibo por correo electrónico.») A payment already started
-  can still be finished (built in #7255, A2359). Any other reason it knows, such as a full disk,
-  says "Request unsuccessful, please try again." A payment that was cancelled or ran out of time
-  says "Payment cancelled" there, and one that was returned says "Payment refunded", collection's
-  words. When the box cannot tell what became of a payment, the waiting page stays (the watcher, 25
-  Dec 2026 00:20; not an owner decision). **Paid** shows the menu's own name or logo in the heading
-  face, "Paid €25.50", where an emailed receipt went, nothing about a receipt when none was asked
-  for, "Still to pay at Table 7" while money is owed, after a share also "including a €20.00 tip"
-  under the sum and "People left to pay" with the number, and **Back to our order** in the bar at the
-  foot, outlined and worded in the main colour. Not shown to the owner, and not owner decisions: the
-  errors, the refusals, phone payment that becomes unavailable, the cancelled and refunded lines,
-  the greyed Pay, the changed sum, the two lines in place of Pay, Pay left out during a card reader
-  payment, the waiting page and its refused card, the rows on **Our order** after a part payment,
-  and the wide layout.
-  **Paying for chosen dishes by phone:** `mockups/2026-12-22-online-ordering/` `s3` 1 and 2. Spec:
-  `2026-12-22-online-ordering-design.md` §6. Design approved by the owner 22 Dec 2026; the built
-  pages 24 Dec 2026 16:50, "Yes, land in its turn (Recommended)", and four changes to them 26 Dec
-  2026 12:21, "Yes, land it (Recommended)" (#7213): the guest stays on the list after somebody else
-  pays for a dish; the box works out the sum on a bill with a discount; a changed bill says so;
-  weights read in grams. No guest can use it yet. **Pay** also has a row for **What I ordered** («Lo
-  que he pedido»), with its price and the dishes under it, "Small beer × 2, Sirloin", only on a
-  phone that ordered something still to pay; and one for **Choose dishes** («Elegir platos»). When a
-  discount lowers a dish still to pay, What I ordered shows no price, unless its dishes are all that
-  is owed. Both open **Choose dishes**, with "€53.30 to pay" beside the title: What I ordered with
-  this phone's dishes ticked, Choose dishes with none. Each row is a tick box in line with the
-  title, the name with its amount after it ("Beer × 6", "Hake 350 g"), and the price at the right,
-  ending at the page's edge, with a line under each row, no space between rows and no colour behind
-  a ticked one. In grey under the name are the dish's choices, then "You ordered this" («Lo has
-  pedido tú») or "Being paid" («En proceso de pago»). A dish being paid for is pale and cannot be
-  ticked, a set menu's dishes with it; only "Being paid" keeps the ordinary grey. A paid dish is not
-  listed. A row of several opens "Paying for" («Pagas»), "1 of 6" and that part's price when ticked,
-  starting under the dish's name as on the till; the part's price is left out when a discount lowers
-  the dish's price. The first tick takes all of a row this phone ordered, and one of any other. A
-  weighed dish is paid whole. A set menu has one tick, on its name in bold with its price; its
-  dishes are one step in under it, with a supplement as "+€1.50". **Continue**, with the sum at its
-  right, is greyed while nothing is ticked or the sum is more than is owed, when "That is more than
-  is still to pay." shows above it. When a discount lowers a dish still to pay, the box works out
-  the sum, half a second after the last tick; until it answers **Continue** is greyed with no sum,
-  and nothing moves. If the box is busy or has not answered after three seconds, the phone's own sum
-  shows, which can be a cent or more out. Ticking every dish left is the same as Everything. The
-  next page is the one for Everything, with the dishes' sum as its title and "‹ Choose dishes" at
-  the top. When a chosen dish can no longer be paid for, before or after pressing Pay, the guest is
-  back on the list with it unticked, their other dishes still ticked, their tip and email kept, and
-  "You can no longer pay for a dish you chose." («Ya no puedes pagar un plato que has elegido.»)
-  above **Continue**. When the bill has changed and the same dishes come to another sum, or the box
-  refuses the sum sent, the line is "The amount due has changed." («El importe pendiente ha
-  cambiado.»), **Continue** shows the new sum, and nothing is paid until the guest presses Pay
-  again. A line goes when the guest changes a tick, presses **Continue** or goes back. A change that
-  leaves their dishes and price alone moves nothing. Not drawn, and not owner decisions: "to pay" on
-  this page, a row of several and its first tick, a set menu, a weighed dish paid whole, "‹ Choose
-  dishes", the part's price left out under a discount, the phone's own sum when the box does not
-  answer, and the wide layout.
-  **Splitting a bill equally by phone:** `mockups/2026-12-22-online-ordering/` `s7`. The tip on each
-  guest's page: `~/waitron-campaign-p/designs/a2277-tip/pictures/`, 01 to 12. Spec:
-  `2026-12-22-online-ordering-design.md` §6. Design approved by the owner 22 Dec 2026. **Split
-  equally** («Dividir a partes iguales») is a row on **Pay**, left out when less than €0.02 is owed.
-  The first guest sets the split up: "€120.00 to pay" under the title, "How many people?" with − n +
-  from 2, starting at the guests seated, "Tip for the whole table?" with the tip pills, then **Each
-  share**, **Tip each** and, in bold, **Each pays**, with a line between them, and **Continue**.
-  With No, only **Each share** shows. Everyone then has the same page: "4 left to pay · €120.00"
-  with **Change split** («Cambiar la división») at its right, "How many are you paying for?" from 1
-  to everyone left, and **Your share** or **Your shares** in bold. When the table chose a tip, a row
-  like it follows: "Tip" («Propina») at the left, this guest's tip at the right on the same edge and
-  in the same figures, in regular weight, and **Change** («Cambiar») under the amount, 44 px to tap.
-  That Change puts **Pay** and **Tip included** side by side in place of the row, both of which can
-  be changed. When the table chose none, or there is nothing left of its tip, "Add a tip?"
-  («¿Quieres dejar propina?») asks each guest with the tip pills, none chosen beforehand; **Other**
-  shows Pay and Tip included under them, Tip included empty, and the box with the focus stands clear
-  of the bar with Pay. Pay works without an answer. An answer stays when the table chooses a tip
-  later, and when the guest saves **Change split**. No row ever says "No tip" or €0.00. The button
-  always shows the total with the tip. If the table typed an amount, no guest's tip starts
-  above their equal part of it: with €10.00 for four, if one gives no tip or pays cash, the
-  others' rows still say €2.50; if one gives more, the others' go down, and can come back up to
-  €2.50. **Change split** with another number of people divides the amount again by everybody in the
-  split, those who have paid since it started included. A share refunded in full puts its people
-  back among those left to pay. Pay above the share makes the rest tip; below it, the tip is 0.00
-  and the guest still counts as having paid (owner, 27 Dec 2026 18:17, "Yes, land it (Recommended)",
-  #7547). Changing the tip changes Pay. Changing the number of people puts both back to the
-  suggestion, and keeps No or a percentage the guest chose. When only the share changes, what was
-  typed stays, the other field follows, and the line is "The amount due has changed." A tip the
-  table adds or changes later shows that line only to a guest who has given no answer and typed
-  nothing. Where the venue takes no tips, there is no row and no question, and the **Pay** field
-  stays, and Pay above the share says "Tips aren’t available." An amount typed there stays in its
-  box if the venue starts taking tips. When the venue stops taking tips and a guest's total falls,
-  the line is "The amount due has changed." The receipt choice is the one for an amount, and the
-  email is required when the payment covers all that is owed. **Change split** opens "People left to
-  pay" («Personas que faltan por pagar») with "€90.00 to pay", − n + from 1, the table's tip with
-  the present one filled in, the same sums and **Save**; what others have already paid does not
-  change. While the box answers, the button shows its spinner and the rest is greyed; with no
-  answer, "Request unsuccessful, please try again." shows above
-  **Try again**, with the choices kept. When another guest has split the bill first, their split
-  opens and nothing is said. When the split has ended with money still owed, Pay's choices show
-  with "The bill is no longer split." («La cuenta ya no está dividida.») as plain text above the
-  first choice, with no foot bar. When fewer people are left than the guest was paying for, the
-  number comes down and "Only 2 people are left to pay." («Solo faltan por pagar 2 personas.»)
-  shows in red above **Pay**. Not owner decisions: no line for a split already made, and plain
-  text for one that has ended (the watcher, 27 Dec 2026 18:17); the place of the plain line,
-  the red line, the new words, the pills' natural width and what was typed staying (lane P).
-  Change (now **Change split**), with the table's tip on it: owner, 27 Dec 2026 21:40, "Yes, land it
-  (Recommended)" (#7565). One tip with its Change: owner, 27 Dec 2026 21:41. A tip offered to each
-  guest when the table gave none, and the numbers at the right with Change under them: owner, 28 Dec
-  2026 00:35. The drawing, which states the limit on a typed amount: owner, 28 Dec 2026 02:19, "Yes,
-  as drawn (Recommended)". Built in
-  #7639 (the phone) and #7652 (the till). Not decided by the owner in words of their own: an answer
-  that stays, the name "Change split", only Each share after No (lane P); a typed amount that stays
-  when tips start, an answer that stays after Change split is saved, the line when tips stop, and
-  the people of a refunded share (lane N).
-- **The box's plain pages (waiting, recovery, trust, connection, print agent setup):**
-  `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. For the page of a box that did not start, `~/waitron-campaign-p/designs/a2555-whole/pictures/` takes their place (owner, 29 Dec 2026 21:32), and for its Technical details `~/waitron-campaign-p/designs/a2594/pictures/` (owner, 29 Dec 2026 07:53). Spec: one-of-each
-  round 13. Approved 2 Dec. The restore waiting page's clock check and first setup's comparison of
-  the box's and this device's clocks are the till's Check the time window (`wt-box-time-dialog`, no
-  frame; owner, 13 Dec 2026, "reuse reuse reuse"). While it is open, the page's language links sit
-  inside it at its top right. Both readings show seconds, and Check again appears where the till's
-  correction step offers Close. First setup opens it over Review when Provision this box is pressed
-  and the box's internet time service is not synchronised, shows both readings in the venue's time
-  zone, and asks for no password (frames `4-time-window-*` in
-  `mockups/2026-12-20-first-setup-one-review/`; its language chooser is not in the frames). A
-  development box with only its own reading shows that one row with No and Yes (no frame; the
-  watcher, 21 Dec 2026 22:57; not an owner decision). On the box's own screen, or when the box
-  cannot use this device's reading, the window says the box cannot check its time over the internet,
-  then "To continue, keep this screen open and connect this box to the internet." It offers only
-  Close, at the left, back to Review with every detail kept (no frame; the owner asked on 22 Dec
-  2026 for "It carries on by itself…" to be replaced; the new sentence, the watcher, 22 Dec 2026
-  09:00, and on every device, 11:47; Close, the watcher, 01:03 and 01:26; not owner decisions). The
-  built window: owner approved landing 13 Dec 2026, 23:02 (A2020, #5900); first setup's use: A2030
-  (#5988), then A2158 (#6708).
+Who decided each point in the entries under this heading, and older drawings: [design-decisions.md](docs/developers/design-decisions.md#guest-box-and-form-pages).
+
+- **Emails to guests (receipt, invoice, correction, copy):** `~/waitron-campaign-h/receipts/a2357/` `receipt-light`, `receipt-dark`, `copy-light`, `copy-dark`. Approved 24 Dec. The box drawn for the PDF stands for the mail app's own. The logo's 4 px white edge is as in `edge/guest-wide-es-ESF2-390-dark-true.png`, not the drawings. Patterns, "Emails".
+- **Emails that carry a code to staff:** `~/waitron-campaign-h/receipts/a2357/` `invitation-light`, `invitation-dark`. Approved 24 Dec. The role line reads "Tus roles: …", not the drawing's "Tu rol es …", and the expiry "Caduca: …", not "Caduca el …". Patterns, "Emails".
+- **Warnings, certificate reminders and the test email:** no drawing. They follow the layout of `receipt-light` and `invitation-light` in `~/waitron-campaign-h/receipts/a2357/`, with no main figure. As built: `warnings/final/` in the same folder, such as `es-ES-backup.overdue-390-light-true.png`. Patterns, "Emails".
+- **The daily report by email:** `~/waitron-campaign-h/receipts/a2357/` `report-light`, `report-dark`. Approved 24 Dec. Tips is a row of its own called "Propinas", with its own line, not the drawing's indented "Propinas incluidas". Patterns, "Emails".
+- **Hours, missing clock times, bank account, role and account notices to staff:** no drawing. They follow the layout of `invitation-light` in `~/waitron-campaign-h/receipts/a2357/`, with no main figure. As built: `reports5/final/` there, and `reports5/bank-final/` for the bank account. Patterns, "Emails".
+- **A booking's emails to the guest (drawn by `bookingEmail`, not sent yet, A1013 stage 2):** `mockups/2026-12-29-online-booking/pictures/` `19-email-confirmed-390`, `19-email-request-390`, `19-email-declined-390` and `19-email-reminder-390`. Approved 30 Dec. Cancelled and changed follow `19-email-confirmed-390`, with the words in `design.md` beside the folder. The reminder says "See you tomorrow" («Nos vemos mañana»); one that goes out on the booking's own day says "See you today" («Nos vemos hoy»), from midnight at the venue at the start of that business day. Patterns, "Emails".
+- **Booking a table (the guest's page; not built, A1013 stage 2):** `mockups/2026-12-29-online-booking/pictures/` `20-guest-choose`, `21-guest-book`, `22-guest-change`, `23-guest-cannot`, `24-guest-wide` and `25-guest-spanish`. Approved 30 Dec. Spec: `2026-12-29-online-booking-design.md`. States with no picture: "States that are not drawn" in `design.md` beside the folder.
+  - **When the box cannot be reached,** Waitron Cloud answers with its own plain card, as for ordering, not in the venue's colours and with no language button: the venue's name, "Book a table" («Reservar mesa») as a heading, "No online bookings right now." («Ahora no se aceptan reservas en línea.») and Call when the number is known. A booking's private link says "Your booking" («Tu reserva») and "We can't open your booking right now." («Ahora mismo no podemos abrir tu reserva.») instead.
+  - **A booking address that is not found** says "This page is unavailable." («Esta página no está disponible.»).
+  - **The language of these pages:** the browser's language chooses English or Spanish; Catalan, Valencian, Galician and Basque get Spanish.
+  - **Built so far:** Cloud's part; guests see it once online booking is switched on.
+- **Customer menu (the guest's phone):** `shots/guest-menu-mock-18.png`; its front page and list of menus have their own entry, below. Spec: `2026-11-24-customer-menu-design.md`. Approved 24 Nov.
+  - **"Report illegal content"** («Denunciar contenido ilegal»), on a box with a Cloud address, is the last line of the menu, of each dish or set menu and of the list of menus: small, muted and underlined, at the left edge, with a 44 px tap height. **Your order**, the Dashboard's preview and the printed menu leave it out.
+  - **On a page with a bar at its foot** (the menu, a dish or a set menu), the link comes before the bar and is whole above it at the end of the page. The bar stays at the foot of the screen on a short page, while a long one scrolls, and at its very end.
+  - **The allergy warning** ("Icons show declared allergens. No icon does not mean allergen-free. Tell staff about allergies.") is on the page of every dish and every set menu, once, with the same words and look: small and muted under a thin line, after the choices and the declarations and before the report link. It shows whether or not anything is declared, and with or without ordering. With "Allergies and diets" on, a set menu also keeps "Ask staff about the choices in this set menu." under its price. **Your order** and the printed menu leave the warning out.
+  - **The allergen and diet key:** `~/waitron-campaign-p/designs/a2556-menu-key/` 1–8. One closed line at the end of the menu; Patterns, "Expand and collapse".
+  - **The bar at the foot:** "View order (2)" stands at the left and the total at the right. With larger text the words may take two lines, but no word and no amount ever breaks: when the longest word and the total do not fit side by side, the total goes on its own line below the words, inside the button. (Frames 7 and 8 of the key's folder still draw the old broken price.)
+- **The restaurant's front page and its list of menus:** `mockups/2026-12-27-department-page/pictures-round-7/19-guest-chooses.png`, frames 21 to 24, except the words "Where will you collect?" and "Collect from" and the arrow on a closed department. Approved 27 Dec.
+  - **From the top:** the restaurant's name and the language button; when collection is on, **Order for collection** («Pedidos para recoger») with one row, **Order to collect** («Pedir para recoger»), or, when several departments take collection orders, one row for each by its Name, in name order; then **Menus** («Cartas»), one row for each online menu by its customer-facing name, in name order in the page's language; then the address with a pin, and, on a box with a Cloud address, "Report illegal content" last. With no online menu, the Menus heading is left out.
+  - **The line under Order to collect, or under each department's name:** "Now · ready about 13:20" («Ahora · listo sobre las 13:20»); or "Ready at 13:20" («Listo a las 13:20»), the first time on offer, when Now is not; or when ordering opens again; or, with no time to give, "No online orders right now" («Ahora no se aceptan pedidos en línea») while staff pause orders and "Online orders are closed" («Los pedidos en línea están cerrados») otherwise.
+  - **Each row** is a `wt-menu-row` in its own border, a link as a whole, ending in ›.
+  - **A department that takes no orders now,** closed or paused, cannot be pressed: no ›, its name and its line in the muted text colour at full strength (Buttons, Disabled), announced as unavailable. The same goes for Order to collect when the only department takes no orders. The menus below stay links. A department where a guest can order now for later today counts as open.
+  - **The page asks again** every ten seconds, and when the guest comes back to it, so a row can be pressed by itself once its department opens.
+  - **The ordering address** (`/order`, `/pedir`): with several departments it has the heading **Order from** («Pide en», Catalan and Valencian «Demana a», Galician «Pide en») above the same rows, then the address; with one, it opens that department.
+  - **A department's link:** a direct link or printed code to a closed department still opens its menu, with no +. A department's old or unknown link opens the list, even with one department left; when nobody collects, it opens the page that says "Online orders are closed". When a second department starts to collect, each one without an address word gets one from its Name.
+  - **The list of menus alone** shows at `/menu` or `/carta`, and at the restaurant's own address when collection is off; in both places, an only menu opens directly.
+  - **Colours:** both pages use the venue's default customer menu style, or Waitron's light colours where it sets none, and never the phone's dark setting.
+- **Menu addresses:** the Address field shows the host and the word for menus in the site's default language before the typed word: `/menu/` in English and in languages without their own word, `/carta/` in Spanish, Catalan, Valencian and Galician. Links and QR codes carry no language. Every language's word keeps opening the menu.
+- **Ordering:** `mockups/2026-12-22-online-ordering/` `b1` 1, `c1` 3–4, `s1` 2, `s2` 2. The frames named in the entries from here to "Changing or cancelling a collection order" are in this folder unless another folder is given. Spec: `2026-12-22-online-ordering-design.md` §4. Approved 22 Dec. Built on a test page only; no guest can order yet. No frame: the open − n + on the menu, a row without a photo, and the wide layout.
+  - **The place** is an outlined card under the venue's name, and again in **Your order** («Tu pedido»): an icon, the table in bold, its seating area in grey.
+  - **A counted dish with nothing to choose** has a round plus, over the photo's lower corner, or at the right of its row without a photo. One tap adds one and the plus becomes the count; tapping the count opens − n + (`wt-stepper`) under the dish's words.
+  - **The section strip** and its line run to both edges of the screen at every width, with or without photos, so a photo's plus never shows beside it while the menu scrolls; its words start where the page's words start. The read-only menu's strip keeps to the width of the text.
+  - **The bar at the foot** (`wt-foot-button-bar`) shows "View order (4)" and the total, and opens **Your order**: each dish as a row to press ("Changing a dish" below), then Total.
+  - **A menu that never takes orders** has no card, plus or bar.
+- **Changing a dish, in Your order and Our order:** `~/waitron-campaign-p/designs/a2520/`, second round, approved 27 Dec. No guest can use it yet.
+  - **The rows:** a guest changes a dish by tapping its row, the same in both. Every counted row is the name, "× n" (one included) and the price; a weighed dish has its amount. A row that can be changed has a pencil after the number, in the page's main colour (`--wt-color-primary-text`), and is pressed as a whole; one that cannot has none. No sentence says that a row can be tapped.
+  - **The dish's page** has its choices, − n + and one button: **Save** («Guardar») with the price, or **Remove dish** («Quitar plato») at 0. A weighed dish has its field, with Remove beside Save, and so has a set menu in **Your order**. When the controls at the foot do not fit side by side, they stand one under the other; a word or an amount never breaks. On **Our order** the number can also go up (next entry).
+- **Raising the number of a sent dish, on Our order:** a guest can raise the number of a counted dish that has a pencil, above what was sent, by up to the menu's maximum for one order. Save shows the price of all of them. The extra portions go as a new order, with the same checks, sheets and waiting for a waiter as any order from the table, and get a row of their own. Dishes the guest has not sent yet stay in **Your order**.
+  - **One Save does one thing:** while a changed choice or time is not saved, + stops at the number sent; while the number is above it, the choices are greyed and "When to bring it" is left out. + also stops at the number sent when the dish or a picked choice is sold out, when orders are closed, and on a table that pays first.
+  - **If the extra portions can no longer be ordered after the guest raised the number,** the page returns to the number sent and its price, with the reason as the red line: "Sold out", "That choice is no longer available.", "The menu has changed", "Online orders are closed", "This bill can no longer be changed.", or "The order has changed." when the phone cannot tell what sold out. The line goes when the guest changes a choice, the time or lowers the number, and is not shown on opening the dish.
+  - **A changed price, or another order waiting for a waiter,** keeps the raised number and shows its red line.
+- **A dish's own page, when ordering is on:** `b1` 3, the rows and button of `c2` 1, and `s2` 2 for the order's line. No frame: variants, the words beside the heading, the stepper in a row, greyed choices, the maximum, and the wide layout.
+  - **On the menu,** a dish with something to choose also has the plus; it opens the dish's page and never becomes a count.
+  - **Choices** are plain rows with a line under each, using the shared mark: a radio where exactly one answer is needed, a tick where several are allowed or one may be left out, and `wt-stepper` at the row's end for an extra that can be taken more than once. The price is at the right, before the stepper where there is one. Beside each question's heading, small, are the till's words for how many to choose ("Choose 1 to 3"), from the rule both share (`packages/shared/src/choice-rule.ts`). At the maximum of a list that allows several, the other ticks are greyed, and so is each stepper's +.
+  - **The foot** holds − 1 + and **Add** with the price, on a plain dish too.
+  - **While a choice is missing** the button keeps its full colour and names it ("Choose Toppings"); a list named as a question shows the question. A tap adds nothing and moves to that question.
+  - **The maximum:** at the most a guest may order of one dish with the same choices, the button is grey with readable words, "Maximum 10", and does nothing. When dishes come together above that maximum, because a paid order is changed or the order moves to another menu, **Your order** keeps as many as fit and shows "Maximum 50" («Máximo 50») in grey under that dish, until the guest changes it. A set menu shows it on its first row. "Some dishes are no longer available." is never used for this.
+  - **In Your order** the choices follow in grey under the dish's name, the price is level with the name, and the same dish with different choices is a separate line.
+  - **A choice with an excluded allergen** stays, with its reason, and cannot be taken: a radio or tick row is greyed, and a counted extra has only its − and + greyed.
+- **A dish sold by weight or measure, when ordering is on:** the built pages, approved 26 Dec. No frame: the empty field, the refusals, a changed line and the wide layout.
+  - **The field:** the dish's plus opens its page. Under the price, the description and any sizes is one required field, drawn by `wt-price-input` in the menu's field colour, with the unit in grey straight after the number: **Weight** («Peso») in whole grams for a dish priced by the kilo or the gram, and **Amount** («Cantidad») for anything else, in whole millilitres for a price per litre and in the venue's own unit otherwise. The price above keeps its unit, `€90.00/kg` / `90,00 €/kg`. Every size takes the dish's unit, so choosing another size keeps the amount. Such a dish takes no extras; its options follow the field.
+  - **The foot** has no − 1 +: **Add** fills it and shows the price of what is typed, `€18.00` for 200 g, and stays above the phone's keyboard. While the field is empty the button keeps its full colour, shows no price and reads "Enter the weight" («Introduce el peso») or "Enter the amount" («Introduce la cantidad»); a tap moves to the field.
+  - **A refused amount** has its sentence in red under the field, and the button is grey and says only **Add**: over 5 kg, "Maximum weight is 5 kg" («El peso máximo es de 5 kg»); over 5 litres, "Maximum 5 l" («Máximo 5 l»); over 50 of a venue's own unit, "Maximum 50" («Máximo 50») and the unit; otherwise the till's sentence ("Number entry").
+  - **Opened from Your order,** the page shows the amount as typed, with **Remove Ham** («Quitar Ham») and **Save** («Guardar») with the price; "‹ Your order" («‹ Tu pedido»), the phone's own Back, **Save** and **Remove Ham** all return to **Your order**, or to the menu when nothing is left in it.
+  - **When the live menu changes the dish's unit,** its line in **Your order** is marked as sold out.
+- **A set menu, when ordering is on:** `c2` 1 for its page, and `s2` 2 for the order's line. No frame: the plus on the card, the sold-out row, a course that takes more than one, the maximum, and the wide layout.
+  - **Its card** has a pale outline, where the read-only menu's is in the main colour, and the same round plus as a dish, after the price; the plus and the name both open its page.
+  - **The courses** are headings in the venue's own names, a course that takes either of two reads "Dessert or Coffee", and the dishes under them are the rows of a dish's own page: a radio where the course takes one dish, `wt-stepper` at the row's end where it takes more ("Starter × 2"). A supplement is at the right as "+€4.00", on the read-only menu too.
+  - **The foot** is the dish page's: the button names the first course still to choose ("Choose Main") and moves to it, then does the same for any open question, then says **Add** with the set's price plus its supplements and extras, times the count. At the most a guest may order, the card keeps its plus and the page's button is grey, "Maximum 5".
+  - **In Your order** every set menu is a line of its own, "× 1", even when two are the same, its dishes in small grey under the name and a repeated dish as "Soup × 2".
+  - **A sold-out dish on the set menu's page** stays in its place, greyed, with **Sold out** («Agotado») under its name, and cannot be taken.
+  - **A set menu with a course that has nothing left to take** has no plus and stays readable; when the cause is stock, its card is muted and says **Sold out** under its courses.
+- **A dish with options or extras inside a set menu:** no frame shows this; it uses the rows, headings and small rule words of `b1` 3.
+  - **Its questions:** once the dish is chosen they open under it, one step in, with one full-width line under the last answer. Where the course takes more than one, each portion has its own questions under its own title, "Soup · 1", "Soup · 2", in the text colour and in the size and weight of a dish's name on the menu, so it never looks like a question's heading. Choosing another dish drops the answers; taking a portion away drops the last one's.
+  - **A missing answer** keeps the set from being added: once every course is chosen, the button names the first open question ("Choose Temperature"; a list named as a question shows the question) and moves to it in the right portion.
+  - **An extra's price** reads "€1.20", as on a dish's own page.
+  - **Allergens:** a dish whose required or already ticked extra has an excluded allergen is greyed with "Contains a selected allergen", and the set's allergen list includes its extras.
+  - **In Your order** the answers follow the dish in brackets, "Soup (Hot, Croutons), Steak (Medium)"; portions answered alike read "Soup (Hot) × 2", and the others are listed separately.
+- **Sold out, closed and a changed menu, when ordering is on:** `c1` 3 and `c2` 4. No frame: the menu row, the dish's page, the sold-out choice, closed in **Your order** and on a dish's page, the changed-menu line, and the wide layout.
+  - **A sold-out dish,** or one with nothing left to choose, stays in its place: words muted, photo faded, **Sold out** («Agotado») under the price, no plus. Its own page says the same under the price and has no bar. When a picked variant sells out, the button says "Choose one" and moves to the variants.
+  - **A sold-out line in Your order** is muted, with **Sold out** in place of its price, level with the name, and is left out of Total and of both figures on View order, which stays even at "(0) €0.00"; a sold-out choice is named in grey ("Oil: Sold out"); on its page the number can only go down, to 0 to remove it.
+  - **When orders close,** the place card turns to a pale outline, keeps the table and its area, and says under them **Online orders are closed** («Los pedidos en línea están cerrados»), on the menu, in **Your order** and on a dish's page; the pluses go, the basket stays and the page returns to its top.
+  - **When the menu changes,** "The menu has changed" («La carta ha cambiado») shows in the text colour under the place card, or under the name on a dish's page (`wt-notice`), until the next press; dishes still sold in the same unit take the new menu's price, and the others are marked as sold out.
+  - **A set menu's card without its plus** has the main-colour outline.
+- **Checking the order, when ordering is on:** `c1` 3 and 4. No frame: the spinner, the two red sentences, the late dishes' row and the wide layout.
+  - **The button:** on the test page, **Your order** has one main button in the bar at its foot (`wt-foot-button-bar`): **Send to the kitchen** («Enviar a cocina») on a table's open, unpaid bill, for a new bill at a seated table, or at a free table in an area set to **On**, where the area takes payment afterwards, and **Pay** on a collection order. A table's order is also checked by itself when it opens or changes. It checks only the dishes still sold; when none is left there is no button and no line above it. While the box answers, the button shows its spinner.
+  - **A dish the box reports sold out, or no longer on the menu,** looks exactly as it does when the live update says so, never in red, except that an order refused when a waiter accepts it also shows the red line below.
+  - **Every dish past the kitchen's last orders** is set aside in the same way, with **Sold out** in place of its price and left out of Total, and the red line above the button says "A dish in your order is no longer available." («Un plato de tu pedido ya no está disponible.»), one sentence however many dishes are late. The same red line shows alone when the box cannot name the dish.
+  - **A dish the box set aside** stays so, even when its count goes down, until the guest removes it or the menu changes. Reloading the page or changing its language forgets both the set-aside dishes and the box's prices until the next check.
+  - **A changed total** is the red line "The total has changed to €20.00." («El total ha cambiado a 20,00 €.»); the lines, Total and View order keep the box's prices, through a later refusal too, until the guest changes the order or the menu changes, and the next press sends that total. The changed-total line goes as soon as a live change alters which dishes are still sold.
+  - **Closed orders and a changed menu** use the card and the line of the entry above.
+- **Collecting an order, when ordering is on:** `b1` 1–2, `b2` 1, `c1` 1 and 3–4, `c2` 4. Spec: `2026-12-22-online-ordering-design.md` §5. Approved 22 Dec; the built pages 24 Dec, with Name and Email in the sand of the drawing. No guest can use it yet. No frame: waiting for payment, an expired or unavailable order, sending, a refused or unanswered order, an unconfirmed time, "Open today", and the wide layout.
+  - **The place card** has a bag, "Collect" and the time with its menu ("13:30 · Lunch menu"); with several departments it says "Order from Deli" («Pide en Deli») until the order is paid, when the order's page says "Collect from Deli". The page's title and the browser tab are the restaurant's name, never the menu's, with one department too.
+  - **Choosing the time:** the whole card opens "When will you collect?" (`wt-step-sheet`), with Now and its estimate, then today's times under each menu's name, four equal tiles to a line, and the address with a pin; a full time is left out. When the box does not confirm a chosen time, "Request unsuccessful, please try again." shows in red under the card and there is no Pay.
+  - **Your order** asks for Name and Email under Total, and its one button is **Pay** with the total, which checks the order as it sends it; there is no Check order. While it is sent, the button shows its spinner, the pencils go, and the time, the fields and Menu are locked.
+    - **A lost time** shows in red under the card ("13:30 is now full", or "That collection time is no longer available."), the card says "Choose another time", the fields go and the button becomes **Choose a time**; a total that changed with it is the red line under Total.
+    - **When the box refuses the order itself,** the red line above Pay says "Order not accepted." («Pedido no aceptado.») and everything stays; when ordering has closed, the card says so and Pay goes.
+    - **When no answer comes,** the order, its time and the filled-in fields stay, with the red line and **Try again** at the foot. A reload sends the same order again by itself until five minutes after the first press; after that only **Try again** does, and it is still the same order.
+  - **After payment** the page shows the venue's name, "Ready at 13:30", the order's number, Received, Preparing and Ready, then the department's line (next), the address with Map, the dishes, then Total, Tip and Paid, then each payment and each refund as a row of its own, as on **Our order**, and, until preparation is due to start, **Change order** and **Cancel order**.
+    - **The department's line,** "Collect from Deli", is a line of its own whenever a department other than the order's own takes collection orders, also after the order's own department is switched off, with the name the department had when the guest ordered.
+  - **Before payment** the order's page says "Waiting for payment", or "Order status unavailable" when it cannot read the order, and asks again every ten seconds.
+  - **Back to menu** is always the last button in the bar at the foot on a paid order, except while "Change this order?" or "Cancel this order?" is open. It keeps the order, and the menu shows **Your order** («Tu pedido»), also after a finished order. After a second order the menu also shows **Your order 24** («Tu pedido 24») for the earlier one until it is collected. After Change order the menu shows **Your order 24** at once. Drawings of the rows and this button: `~/waitron-campaign-p/designs/a2510/`, approved 27 Dec.
+    - **A paid order that is cancelled** is kept until all its money is returned (Changing or cancelling a collection order, below). An order that has expired, or whose key no longer works, is forgotten when **Back to menu** is pressed.
+    - **After a second failed read in a row** **Back to menu** shows too, and the order is kept.
+  - **When orders are closed** the card keeps its bag and says when they open: "Open today at 19:00", "Open tomorrow at 09:00" or "Open 28 Dec at 09:00".
+  - **With several departments,** the card keeps "Order from Deli" in bold when that department is closed or paused, or is switched off while the page is open, with "Online orders are closed" or "No online orders right now" under it, then the opening line when there is one. On a page opened after the switch-off, the card says only "Online orders are closed".
+- **Paying for a collection order, and ordering again:** `b1` 1, `c1` 4, `c2` 3. Spec: `2026-12-22-online-ordering-design.md` §§4, 5, 7 and 12. Approved 22 Dec; the built pages 24 Dec. No guest can use it yet. No frame: the spinner, a stopped payment, a stop not yet confirmed, the changed total, a failed request and the receipt email refusal on this page, the header above "‹ Menu", **Your order** at the top of the menu, the payment page without the order, the missing-dishes line, hiding Order again once a dish is added, a pause with no end or ending another day, and the wide layout.
+  - **Pay** keeps its spinner, with the order in view, until SumUp's page opens, after a decline too.
+  - **After a declined card** the guest is back on **Your order** with the time, dishes, total, name and email, the red line "The payment didn't go through" («El pago no se ha completado») and one button, **Pay** with the total, which reopens the same payment. Each dish shows its quantity, choices and price, and Total is bold and larger than the dishes, as `c1` 4 draws.
+  - **Keeping the order in view:** the same order stays in view when a new try fails, when the box cannot email receipts, when another payment is in progress, and when the guest returns without a saved checkout.
+  - **The department:** when one other than the order's own takes collection orders, "Order from Deli" («Pedido en Deli») stands under the time. The page is about ordering until it is paid, then says "Collect from Deli".
+  - **Total and Pay** always show the same amount, and the dishes' prices add up to it. When the box's total is not the amount on the button, the department stays under the time, and the dishes stand without prices, with Total at their size. When the page says the total has changed, or after a stopped payment, the dishes and Total stand the same way, without the department.
+  - **"‹ Menu"** stays at the left above "Your order", in the same place in every state, so nothing moves when Pay is pressed. It is greyed until the box has given the payment a number or refused it, and it stops an open payment and gives the collection time back before the menu opens. Until the box says that payment is stopped or paid, no other payment can be started, in another tab either. If the page is reloaded before the box has confirmed the stop, it says "Waiting for payment" («Esperando el pago») with "‹ Menu", which asks the box again. When "‹ Menu" fails after the payment has already been stopped, the red line of a failed request (below) stands above **Pay** with the total, and "‹ Menu" can be pressed again.
+  - **When the box cannot email receipts,** the order stays with two red lines, "The payment didn't go through" and "Receipt email is unavailable." («No se puede enviar el recibo por correo electrónico.»), and no button at the foot; "‹ Menu" opens the menu with the basket, name and email kept.
+  - **A changed total** is the red line "The total has changed to €8.75.", with the new total in the order and on the button. A stopped payment shows the same page with no message.
+  - **A request that fails,** or gets no answer in ten seconds, keeps the order and says "Request unsuccessful, please try again." above **Try again**.
+  - **After Back to menu from an order the phone keeps,** **Your order** («Tu pedido») at the top of the menu, before the language button, opens that order again.
+  - **A guest whose phone or tab does not hold the order** sees the venue's name and what became of the payment, in one centred sentence, with **Back to menu** at the foot once it is cancelled or refunded. Until the first answer the venue's page shows the grey loading shape, and it keeps asking after a failed check.
+  - **Order again** («Repetir pedido») is a pale-outlined card above the first section, on a phone that has paid for an order before and while the basket is empty: the last dishes that can still be ordered ("Roast pepper × 2"), at today's prices. It opens **Your order** for review and never sends or pays by itself; dishes left out are mentioned once, "Some dishes are no longer available." («Algunos platos ya no están disponibles.»).
+  - **While staff pause collection orders** the place card says "No online orders right now" («Ahora no se aceptan pedidos en línea») and "Back at 14:30" («De nuevo a las 14:30»), "Back tomorrow at 08:15" («De nuevo mañana a las 08:15»), or the date for a later day; with no end set, the first line stands alone. The menu stays readable and the basket is kept.
+- **Following a collection order, and dishes not available online:** `c1` 2. Spec: `2026-12-22-online-ordering-design.md` §5. Approved 22 Dec; the built Ready page 24 Dec. No guest can use it yet. No frame: Preparing, the page after handover, the dish not available online, the lost time on the menu, and the wide layout.
+  - **The steps:** the paid order's page changes by itself, within ten seconds of the kitchen's own screens. It says **Preparing** («En preparación») once the first dish is started, and **Ready** («Listo») only when every dish is; then the heading "Ready at 13:30" becomes "Your order is ready" («Tu pedido está listo»). An order with nothing to cook stays **Received** until its promised time, for **Now** too.
+  - **How they look:** a finished step is a circle filled in the main colour with a tick, its label in grey; the current step is a thick ring with its label in bold; a step to come is a pale empty circle. The three circles stay level on their line, also when a label takes two lines.
+  - **Each change is read out once,** and neither the cursor nor the page moves, unless changing or cancelling closes while its question is open (next entry).
+  - **Handing any order over** ends the steps at once, whatever the kitchen has marked: the heading says "Your order has been collected" («Tu pedido se ha recogido») and all three steps are finished ones.
+  - **The page's language** is the one saved with the order, unless the guest picks another.
+  - **When a pause ends and the chosen time is gone,** the red line under the Collect card on the menu says "That collection time is no longer available." («Esa hora de recogida ya no está disponible.»), at every width.
+  - **A dish sold by weight or measure** is ordered online too ("A dish sold by weight or measure", above). "Not available online" («No disponible en línea») shows under the price, in the look of **Sold out** but without fading, only when the published menu does not carry the dish's unit.
+- **Changing or cancelling a collection order, on the guest's phone:** `c1` 1; the cancelled pages take their look from `c2` 5; Change order from `~/waitron-campaign-p/designs/a2521-button/pictures/`, 1 to 13. Spec: `2026-12-22-online-ordering-design.md` §5. Approved 22 Dec; the built pages 24 Dec; Change order 28 Dec. No guest can use it yet. No frame: every state of cancelling but **Cancel order** itself, and Change order while online orders are closed or paused.
+  - **The buttons:** until preparation is due to start, the paid order's page has **Change order** («Cambiar pedido») with a pencil, then **Cancel order** («Cancelar pedido»), above **Back to menu**, in the bar at the foot of the screen (`wt-foot-button-bar`). All are outlined and lettered in the page's main colour, never filled. The dishes of a paid order have no pencil, and there is no Add dishes.
+    - **An order for Now** has neither Change order nor Cancel order.
+    - **Change order is also absent** while its department's online orders are closed, paused or switched off, after any refund, after staff cancel a dish, and on orders placed before the box saved their dishes. An earlier refund made in Waitron does not take **Cancel order** away.
+  - **Pressing Cancel order** asks "Cancel this order?" («¿Cancelar este pedido?») in bold in the same bar, above **Keep order** («Mantener pedido») and then **Yes, cancel order** («Sí, cancelar pedido»), both outlined. While it is sent, **Yes, cancel order** shows its spinner and **Keep order** is faded.
+    - **Too late:** when the box refuses because it is too late, or cancelling closes while the question is open, the buttons go and the red line in the bar says "This order can no longer be cancelled." («Ya no se puede cancelar este pedido.») until the order's next step.
+    - **A request that fails,** or gets no answer in ten seconds, says "Request unsuccessful, please try again." above **Cancel order**, until it is pressed again or the order's next step; if cancelling closes first, the line becomes "This order can no longer be cancelled."
+    - **When the restaurant cannot return money to the card at that moment,** nothing is cancelled: the order's page stays as it was, and the red line says "The order could not be cancelled." («No se ha podido cancelar el pedido.») above a filled **Call +34 910 000 000** («Llamar al +34 910 000 000») and then **Cancel order**, or above **Cancel order** alone when there is no telephone number, until **Cancel order** is pressed again or the order's next step; when cancelling closes, only **Cancel order** goes.
+    - **A step first shown by the check made straight after a refusal** removes none of these lines.
+    - **The focus** goes to the question, then to the heading or the first button that is left.
+  - **Pressing Change order** asks "Change this order?" («¿Cambiar este pedido?») in the same shape, with one sentence under it: "We cancel this order and refund €34.50 to your card. You then change the dishes and pay again." («Cancelamos este pedido y devolvemos 34,50 € a tu tarjeta. Luego cambias los platos y vuelves a pagar.»), above **Keep order** and **Yes, change order** («Sí, cambiar pedido»).
+    - **Then Your order opens** with the dishes, choices and time. "Nothing is ordered until you pay." («No hay ningún pedido hasta que pagues.») stands under the place card, or under its red line, until the new order is paid or Your order is empty. The dishes join any already there, up to the maximum. Sold-out dishes and a lost time show at once. A dish that is gone, or has lost a choice or an extra, is left out with "Some dishes are no longer available." The red line "The total has changed to €35.50." compares with the amount paid, only when every dish came back, none is sold out and Your order was empty before.
+    - **When it is too late,** the red line says "This order can no longer be changed." («Ya no se puede cambiar este pedido.») above **Back to menu**.
+    - **When the card cannot be refunded,** it says "The order could not be changed." («No se ha podido cambiar el pedido.») above **Call**, **Change order** and **Back to menu**; after either button is refused for this reason, the other goes.
+    - **When the order's department's online orders close or pause,** the same line, "The order could not be changed.", stands above **Cancel order** and **Back to menu**, without **Call**, until orders open again.
+    - **A request with no answer** keeps both **Change order** and **Cancel order**.
+    - **If the order was cancelled but its dishes cannot return yet,** because orders have closed or the box is busy, the page says "Order cancelled"; the dishes open in Your order when the page can next bring them back.
+  - **A paid order that is cancelled** has the heading "Order cancelled" («Pedido cancelado»), its number, and **Back to menu** in the bar at the foot. Its sentences about the money stand above its rows, whose dishes are all marked Cancelled.
+    - **Until the card company answers,** no sentence says anything about money, not even about an earlier refund, which would read as all of it.
+    - **Refunded to the card:** then it says "€23.00 refunded to your card" («Se han devuelto 23,00 € a tu tarjeta»), with an earlier refund counted in. When all the money had already gone back, it shows the amount at once.
+    - **If the card company refuses,** it says "The restaurant will return your money." («El restaurante te devolverá el dinero.»), with a filled **Call +34 910 000 000** above **Back to menu**; with no telephone number, the sentence stands alone. When SumUp already shows the whole payment refunded, the page says "€23.00 refunded to your card" instead, with no **Call**.
+    - **When the restaurant returns all the money another way,** it says "€23.00 returned by the restaurant" («El restaurante te ha devuelto 23,00 €»), without **Call**. Money returned both ways has one line for each amount, the card's first: "€13.00 refunded to your card", then "€10.00 returned by the restaurant".
+    - **When only part has been returned,** the line or lines for that part come first, then "The restaurant will return the rest of your money." («El restaurante te devolverá el resto del dinero.»), and **Call** stays.
+  - **Finding a cancelled order again:** until all the money is returned, **Back to menu** keeps the order, and **Your order** at the top of the menu opens it again in the same tab. A new order does not remove it. Once the new order is paid, its page and the menu have an outlined button at the top with the cancelled order's number, **Your order 24** («Tu pedido 24»). The cancelled order's page then has **Your order** («Tu pedido») at the top, which returns to the new order, and **Back to menu** at the foot. Changing the language keeps the same order open. **Your order 24** goes once that page has shown that all the money was returned and, after Change order, no dishes are still waiting to return to Your order. A day after the collection time the box closes the page of every order, and the phone can no longer show this one.
+- **The emails of a collection order** (no frame). Spec: `2026-12-22-online-ordering-design.md` §5, "the receipt with a link to the page, and one when ready". The words of both emails, and the second in its look, approved 24 Dec. No guest can use it yet.
+  - **The receipt email** is the one in Patterns, "Emails", with **View order** («Ver pedido») as its button to the order's page, in the receipt's language, Basque included («Ikusi eskaera»). The formatted version shows no address; the plain-text version writes it on its own line under the label.
+    - **The venue's own message,** where it has written one in that language, stands between the total and the button, on the receipt only and not on a full invoice or a correction, and is left out when the receipt goes to an address other than the order's or the order's link no longer works. With none, there is no message and no gap.
+    - **The receipt goes without the link** when the box has no public address or the order's link no longer works, when it is sent to an address other than the order's, and through Waitron Cloud until Cloud says it accepts these emails.
+  - **The second email** also follows Patterns, "Emails", from the venue's own mail server or from Waitron Cloud. It has no link and no PDF, and is in the language of the menu the guest ordered from. Where neither the venue nor Waitron has words in it, it is in the venue's default language, or in English where Waitron lacks that too.
+    - **Its words:** the subject is "Your order 42 is ready" («Tu pedido 42 está listo»). The formatted version shows the venue's logo (not from Waitron Cloud) and name, "Your order is ready" («Tu pedido está listo»), then "Your number" («Tu número») above a large 42. The plain-text version is the subject's sentence, with the venue's name on its own line. The number has no "No.", as on the guest's page.
+    - **The venue's own words,** where it has written them in that language, replace the subject, the heading and the plain-text sentence. They need not include the number; the formatted version shows the large 42 either way. Waitron Cloud does not carry the venue's words yet.
+    - **When it goes:** about 30 seconds after the whole order is ready to hand over, or after the promised time when there is nothing to cook, once, and never after hand-over or cancelling; Cloud sends it under the same condition as the link. **System → Email** lists one that could not be delivered as "Order ready" («Pedido listo»).
+- **Our order, for a phone that scanned a table:** `mockups/2026-12-22-online-ordering/` `s2` 1, `s1` 4, `s4` 1, 2 and 4, and `s6` 3–4. The frames named in the entries from here to "Splitting a bill equally by phone" are in this folder unless another folder is given. Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the built page 24 Dec. No guest can use it yet. No frame: the list opening under the card, a weighed dish, the empty bill and the wide layout.
+  - **Which bill:** with several bills, or with a single one after a first order was not sent because the table already had a bill, **Which bill is yours?** («¿Cuál es tu cuenta?») lists each bill's number and name, each ending in ›. Once a bill is open, the table card shows its name, or its number when it has none, and ends in ⌄, which does not turn; tapping it opens the same list under the card, with the bill in use ticked and no ›.
+  - **The page:** **Menu** and **Our order** («Nuestro pedido») are `wt-tabs` under the card. View order stays at the foot of **Menu** and is not on **Our order**. On a wide screen the bill is as wide as **Your order**.
+  - **Courses:** dishes sit under their course, headed as on a set menu's page, with "After Mains" («Después de Principales») in grey at the right of a course still to come, whose waiting dishes have no badge.
+  - **Names:** dishes, choices, extras, courses and set menus are named in the language the guest chose. A dish ordered on its own, with its choices and extras, takes its name from the menu now on sale, or keeps the name saved when it was ordered if it is no longer on the table's menus. A set menu, and a dish ordered inside it with its choices and extras, take their names from the version of that set menu recorded on the bill, even after it changes or leaves the menu.
+  - **A row** is the name, then the amount ("Water × 2", "Ham 350 g"), with a pencil when it can be changed ("Changing a dish, in Your order and Our order"), its choices in grey under it ("Medium"), with the price level with the name and the kitchen's word under the price as a status badge.
+    - **Each extra** follows on a line of its own, 16 px in and grey, with its count or weight over all the dishes on the row and its own price level with it ("Bread × 4", "Butter 120 g"). The dish's price leaves its extras out.
+    - **The kitchen's words** are Not started, Sent, Being prepared, Ready or Served, or Later when a dish waits and its course cannot say what it follows.
+    - **A set menu's dish** says "In Lunch special" («En Menú del día») in grey and shows no price, or a supplement as "+€2.00"; a paid extra on it shows its own price without a plus, and a free one shows none. The set follows the dishes with its one price.
+    - **A cancelled dish that is still charged** keeps its price and says "Cancelled, charged" («Cancelado, se cobra») in place of the kitchen's word; when only part of a row is cancelled, "1 cancelled, charged" («Cancelaciones con cargo: 1») shows above the kitchen's word.
+    - **A dish taken off** stays under its course, in the venue's course order, at €0.00 and marked **Cancelled** («Cancelado»); when only part of a row is taken off, that part is a row of its own directly under what remains.
+  - **The sums:** then **Discount**, when there is one off the whole bill, and **Total**; the rows always add up to Total. Once money has been paid or is being paid by card, Total, Tip, Paid, Card payment in progress and Still to pay take the place of Total alone, and each payment and each refund follows as a row of its own; card digits and tip show only on the phone that paid. Money the restaurant still owes is the bold last line **To be returned** («Por devolver»). The dishes taken off, the payment rows and To be returned: `~/waitron-campaign-p/designs/a2510/`, approved 27 Dec.
+  - **A booking's payment** (drawing approved 29 Dec, A2591) counts as Paid, and its row shows the day and time it was recorded, never a name. Before anything is ordered the bill shows Total and Paid alone, with no To be returned.
+    - **Where guests pay before the kitchen,** the first order shows Total, Paid and Still to pay in the basket, while it waits for a waiter and once accepted, and the button asks for what is left: "Pay €7.50" for a €17.50 order with €10.00 paid. When the booking's payment covers the first order, the button is "Send to the kitchen" and no payment is asked; an €8.00 order shows Total €8.00, Paid €10.00 and To be returned €2.00. The same lines stay while that order waits for a waiter.
+  - **A bill with nothing on it and nothing paid** says "Nothing ordered yet".
+  - **When the table cannot take orders,** the reason shows under the card, the page returns to its top and the bill stays. That includes a zone switched Off while guests are eating.
+    - **A phone with a bill open** keeps, until its visit ends, the table card with the party's list of bills, **Our order**, **Call waiter** when it is normally offered, **Share QR code** while the bill is unpaid (not in a zone switched Off), and **Pay** or **Ask for the bill** while something is owed, except on a printed or reopened bill, where "Paying a table's bill by phone" says what shows. A bill moved on its own keeps its card without a list, as with ordering on.
+    - **A phone with no bill open** sees the menu only. That covers a phone that scans while the zone is Off, one whose emptied bill staff have closed, and one whose guest has started their own bill but not sent an order.
+- **Starting your own bill, for a phone that scanned a table:** `s4` 1–3. Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the built pages 24 Dec. No guest can use it yet. No frame: the list opening under the card, the card and the ticked row with the guest's name, the paid cases, the empty-name message and the wide layout.
+  - **Start my own bill** («Abrir mi propia cuenta»), an outlined button with a plus, is the last thing under the list of bills. It is there when the list opens from the table card too, even with one bill, and under the question after an order was not sent because the table already had a bill. It is not offered while the table cannot take orders, where guests pay before sending, on a phone following a bill that was moved on its own, or on a phone that sees no bill.
+  - **The sheet** is a `wt-step-sheet` with the same title, **Your name** («Tu nombre»), required and at most 40 letters, the sentence "Dishes already ordered stay where they are." («Los platos ya pedidos se quedan donde están.») 16 px below the field and 16 px above the button, and **Start bill** («Abrir cuenta»), all on one left edge. It closes by its grab bar, a tap outside or Escape, and stays above the phone's keyboard.
+  - **No bill exists until the first order is sent.** Until then the table card, on the menu and in **Your order**, already shows the guest's name, and the opened list shows that name ticked under the bills. Once the order is sent the card keeps the name, and the list shows the new bill's number with the name under it. The choice stays through a reload, until the guest picks another bill, sends the order or the visit ends.
+  - **When the guest's bill is paid and another is open,** **Your order** asks "Which bill is yours?" and lists only the open bills and **Start my own bill**.
+  - **Once every bill the phone sees is paid,** a new order starts a new bill without asking a name; if another phone has opened a bill meanwhile, the order is not sent and the question is asked under the red line, as in "Sending an order from a table".
+  - **If the last open bill is paid while an order is on its way,** "Order not accepted." shows without Send until the next press; Send then starts a new bill.
+- **Calling a waiter and asking for the bill:** `s1` 2, `s2` 1, `s4` 1, 2 and 4, `s6` 3. Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the built page 24 Dec. No guest can use it yet. Not shown to the owner: the calling state, the failures and the wide layout.
+  - **Call waiter** («Llamar al camarero») is at the right of the table card, or under it once a bill is open, because that card is itself a button: beside **Share QR code** ("Sharing the bill"), or full width when that is not offered. At a table booked soon it is the main button in the bar at the foot. It is not on a dish's page, except in the allergy sheet when a dish is changed. It is offered where the area is open, and after menu hours to a seated party in an open area.
+  - **After a press** the card's second line says "Calling a waiter" («Llamando a un camarero»), then "A waiter is on the way" («Un camarero va de camino») for two minutes, and then the button returns. The reply is read out without moving the focus.
+  - **Ask for the bill** («Pedir la cuenta») is the main button in the bar at the foot of **Our order**, where guests cannot pay by phone, while something is owed; then "Bill requested" («Cuenta pedida») takes its place. Where guests can pay by phone, **Pay** takes its place ("Paying a table's bill by phone").
+  - **A failure** is the red line: under the table card or above Call waiter for a call, above the button in the foot bar.
+- **Sharing the bill:** `~/waitron-campaign-p/designs/a2457/pictures/`, 1 to 5. Approved 26 Dec. No guest can use it yet. No frame: the button while the list of bills is open, the loading and failed states, the dead link's page and the sideways size.
+  - **Share QR code** («Compartir QR») is an outlined button under the table card, on **Menu** and **Our order**, while the phone has an unpaid bill open. It stands beside **Call waiter**, 12 px apart. The two are equally wide where each one's words fit half the line, and go one under the other when both do not fit on it; one alone takes the whole line. On a bill moved on its own, **Call waiter** stays in the card and **Share QR code** has the line under it. It stays while the list of bills is open, and shares the ticked bill.
+  - **It is not offered** on a dish's page, in **Your order**, on the paying pages, after the table codes were replaced, or while table ordering is Off in the area where the bill now is. An area that is only closed for now still offers it.
+  - **The sheet** is a `wt-step-sheet` with the same title, the table and the bill's name or number in bold, the code, and one main button: **Send link** («Enviar enlace»), which opens the phone's own list of apps, or **Copy link** («Copiar enlace») where there is none, which shows a tick and "Copied" («Copiado») for two seconds.
+  - **The code** stands on a white rounded square of 272 px, on a dark menu too, with a white border four of its squares wide; it is smaller only when the window is under 496 px tall, as on a phone held sideways, and never under 96 px.
+  - **Failures** are the red line above the button: "Could not copy." («No se ha podido copiar.»), or "Request unsuccessful, please try again.", with **Try again** when the code could not be drawn.
+  - **The link stops opening** when the bill is paid, when it is cancelled and its money given back, the table is finished, the table codes are replaced, or twelve hours have passed since the first phone scanned. It does not open while table ordering is Off in the bill's area either. A link that does not open shows the menu with "This link is no longer valid." («Este enlace ya no es válido.») as the red line under the restaurant's name, until the next press.
+  - **The second guest** lands on the shared bill and can also open the table's other bills that the first guest can, as anybody who scans the table's code can.
+- **Sending an order from a table:** `s1` 2–4 and `s6` 1–2. Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the built pages 24 Dec. No guest can use it yet. No frame: the allergens in the same sheet, 10+ opened, the allergens under a dish's name, the spinner, the order not sent, the table that has paid, the unanswered order, the refusals and the wide layout.
+  - **Send to the kitchen** («Enviar a cocina») is the main button of **Your order** on a table's open bill, for a new bill at a seated table ("Starting your own bill"), and at a free table in an area set to **On**, with the replies under "Checking the order". Menu and Our order appear once the phone has an open bill, or while its order waits for a waiter ("An order that waits for a waiter").
+  - **At a free table** the first order waits for a waiter; accepting it seats the guests and starts the table's first bill, without a name; looking at the menu and checking prices leave the table free. When the last party still holds the table but is ready to be finished, accepting that order finishes that party first.
+  - **While a party that has paid is still waiting for food,** a phone that scans the table sees no bill, and never the earlier guests' bills or names; Send makes the order wait for a waiter, as at a free table.
+    - **It is asked about allergies again,** in "Before we send it", even when the party has already answered, and the box refuses its order without an answer. The earlier answers stay, and the new guest may be warned about an earlier guest's allergy, until staff finish the table or change the answers.
+    - **A phone that scanned before the table paid** still sees its paid bills and can start another.
+  - **Which bill an accepted order goes on,** in either of those two cases: the one bill staff have opened meanwhile; with none open, a new one without a name; with several open the order is refused and the phone asks "Which bill is yours?". Where guests pay before the kitchen cooks, the order keeps its own bill.
+  - **The party's first order** opens a `wt-step-sheet`, "Before we send it" («Antes de enviarlo»), over **Your order**. It asks "How many are you?" («¿Cuántos sois?»), ten round `wt-choice-tile` pills of which 10+ opens `wt-stepper`, and "Any allergies?" («¿Alguna alergia?»), the till's two side-by-side tiles, No and Yes. A number staff already gave is not asked again. Nothing is picked at first, and the sheet's Send stays pale until both are answered.
+    - **Yes** opens the 14 allergens in the same sheet, under "Allergic to" («Alergia a»), with `allergenChoices`, and at least one is needed.
+    - **Its layout:** each question is a heading in the phone's question style and names its group. The questions scroll and Send stays in view at the sheet's foot.
+  - **When a dish declares an allergen given at the table,** Send first opens a sheet, "Contains a selected allergen" («Contiene un alérgeno seleccionado»), on every order. It lists only those dishes, then **Send to the kitchen** and **Call waiter**; only Send in the sheet sends them. It never says who has the allergy, and never calls a dish safe.
+    - **Each dish** is a row with its allergens in red under its name and **Remove** («Quitar») at the right, with a line between rows; the sheet stays open after Remove until no such dish is left or the new price check fails.
+    - **The box refuses an order** when a dish matches an allergy the phone had not shown, and nothing is sent.
+    - **After a refusal for a new allergy or a new total,** the sheet opens by itself while such a dish is in the order, and after a reload once the phone has checked again. A new total is the red line above its Send. After a refusal about the table or the bill it stays closed, and the next press of Send opens it.
+  - **While the order is on its way** Send shows its spinner and nothing can be changed; then **Our order** opens, with the dishes on the bill or, when a waiter must accept them first, the waiting order.
+  - **The focus** moves to Our order's tab once the order is sent, back to Send after a refusal that opens no sheet, when a sheet closes or when an order gets no answer, to the next **Remove** while such dishes are left, or to "Which bill is yours?" when the table was already seated.
+  - **When another phone or a waiter seated the table first,** **Your order** stays open at its top, or opens again after an unanswered order, a reload or a refusal when a waiter accepts, with the red line "Order not sent: this table already has a bill." («Pedido no enviado: esta mesa ya tiene una cuenta.») over "Which bill is yours?". The dishes and allergies are kept, and nothing is sent until the guest picks a bill or starts their own, which clears the line, and presses Send again. If the page is reloaded after that refusal, the question is still asked, on the menu, without the line.
+  - **With no answer after about 30 seconds,** the order shows read-only, drawn as **Your order**, with the red line "Request unsuccessful, please try again." and Send in the bar at the foot. Send repeats the same order and never doubles it. After a reload the phone repeats it by itself only within five minutes of the first press.
+  - **When the check in Your order fails,** the same red line shows and Send checks again.
+  - **When the box refuses the order for a reason other than a new allergy, a new total or a dish,** the red line above Send, in the allergen sheet when that is open, says why: a card payment or a refund in progress on the bill, a bill that has reached its limit, or "This bill is ready for payment, so it cannot be changed." («Esta cuenta ya está lista para cobrar, así que no se puede cambiar.»). For anything else about the table or the bill, except a table that already has a bill, another order waiting there, a declined table or a missing number of guests, it says "Order not accepted." («Pedido no aceptado.»), as on a collection order. The order is kept while the visit lasts.
+    - **Where there is no Send,** the line shows once, under the table card, or under the venue's name once the visit has ended.
+    - **How long it stays:** "Order not accepted." goes at the next press; a reason about the bill can stay until the guest changes the order, leaves **Your order** or sends the order again, or until Send goes.
+- **An order that waits for a waiter, on the guest's phone** (A2360; pictures approved 25 Dec). No guest can use it yet.
+  - **Which orders wait:** every order where the department or zone is set to Every order; otherwise the first order at a table no waiter has seated, an order from a phone that scans once the party has paid but is still waiting for food, and any order that takes the table past its limit of items or money in ten minutes. A waiter accepts or declines it on the till ("A guest's order that waits for a waiter").
+  - **While the order waits,** the page stays the table's page with **Our order** open, also at a table with no bill yet. Under the tabs, "Waiting for a waiter to accept your order" («Esperando a que un camarero acepte tu pedido») is in the text colour at the size of the dishes. Then come the dishes, in the weight of the bill's rows, each with its amount after its name ("Roast pepper × 2", one dish its name alone), and "This order" («Este pedido»). They have no pencil.
+    - **When the table has a bill,** its name or number ("Bill 1", «Cuenta 1») follows as a heading in the course-heading style, about 24 px under "This order", then its rows and its Total. That Total leaves the waiting dishes out.
+    - **Change order** («Cambiar pedido») is an outlined button in the bar at the foot, lettered in the main colour, above Pay or Ask for the bill.
+    - **The table card** keeps the bill's name and its list, with Call waiter under it; at a table with no bill, Call waiter is in the card.
+    - **Menu** can be read but has no pluses and no View order, because one order can wait per table.
+    - **On a wide screen** the card, the tabs, the dishes and the buttons share the width of **Your order**.
+    - **The phone asks the box** every ten seconds, and after a reload it shows the same waiting order and never sends it twice.
+    - **If phone orders are switched Off meanwhile,** a phone with a bill also reads "Online orders are closed" under the card, and a phone with no bill keeps the waiting order and Change order without the table card.
+  - **When a waiter accepts,** **Our order** shows the dishes on the bill, with "Sent" («Enviado») under the table card until the next press or the next change to the bill on the phone, whichever comes first. If the first bill the phone reads after that is already paid, or already shows all this phone's dishes as served, as when the phone was locked meanwhile, the line goes at once. While a paying page is open, only a press clears it.
+  - **After Decline,** "Order declined: phone ordering is closed for this table." («Pedido rechazado: ya no se puede pedir desde el móvil en esta mesa.») is the red line under the table card, whose outline is pale. The dishes stay in the basket, and there are no pluses, no View order and no Send until a waiter seats the table or allows online orders, when the line goes at the guest's next press. Other phones at that table, and this one after a reload, say "Online orders are closed".
+  - **Change order** takes the order back from the waiter at once and opens the menu, with the dishes in the basket and View order at the foot. "Order not sent." («Pedido no enviado.»), in the text colour, is under the table card until the next press, and the focus is on the venue's name.
+  - **When the box refuses an order as a waiter accepts it,** **Your order** opens with the reason in red above Send: "Order not sent: the number of guests is missing." («Pedido no enviado: falta el número de comensales.»), the new total, or "Order not accepted." when it has no sentence of its own.
+    - **A dish no longer sold:** "A dish in your order is no longer available." («Un plato de tu pedido ya no está disponible.») until the next press, under the table card when there is no Send.
+    - **When the area has closed** by the time the box refuses the order, for whatever reason, the menu opens with "This area is closed" («Esta zona está cerrada») and "Order not sent." in red under it, until the next press.
+    - **When the table was seated meanwhile,** it asks "Which bill is yours?" with no bill chosen, as in "Sending an order from a table".
+  - **When the visit has ended for new orders but the phone still has its bill,** as after staff replace the table's code, the phone says "Order not sent." in red until the next press. With orders closed that line is under "Online orders are closed", there is no Send, and the dishes stay in the basket.
+  - **If the visit ends and the phone has no bill,** the menu shows "This visit has ended." under the venue's name.
+  - **A second phone that sends meanwhile** keeps its basket and reads "Another order at this table is waiting for a waiter to accept it." («Otro pedido de esta mesa está esperando a que un camarero lo acepte.») above Send.
+- **Ordering at a table that pays first, on the guest's phone:** lane P's `~/waitron-campaign-p/designs/a2375/` frames 1 to 8, 10, 14 and 16, and `~/waitron-campaign-p/designs/a2375-sold-out/` frames 4 and 5, except that the sum in frame 4 includes the tip. No guest can use it yet.
+  - **The button of Your order,** and the one in its sheets, is "Pay €34.50" («Pagar 34,50 €»), or **Send order** («Enviar pedido») when a waiter must accept first. The waiting order then says "Waiting for a waiter to accept your order. Then you pay." («Esperando a que un camarero acepte tu pedido. Después, pagas.») After Accept the same place says "Order accepted. Pay to send it to the kitchen." («Pedido aceptado. Paga para enviarlo a cocina.»), with **Change order** above a filled Pay. While an order waits there, a bill with nothing on it is not shown; otherwise it says "Nothing ordered yet".
+  - **When staff press Pay on the till and the order has changed since it was accepted,** it waits for a waiter again. An open tip page closes, and **Our order** says "Waiting for a waiter to accept your order. Then you pay." with the dishes that are left, their new prices, the new total and **Change order**. Pay returns with the new amount only after Accept.
+    - **What changed** stands between that sentence and the dishes, in the look of the Paid page's lists but set left, 16 px above and below: "No longer available" («Ya no está disponible», or «Ya no están disponibles» for more than one; one weighed dish is one) in bold, with the names of the dishes that went, as "Roast pepper × 2, Soup".
+    - **"The total has changed to €8.00."** («El total ha cambiado a 8,00 €.») follows in bold, or stands there alone when no dish went, only when a dish that stays has another price than when the guest ordered it and the total differs from the one the guest first sent. When a dish went and the other prices are the same, that line is left out. When prices changed but the total did not, nothing is said and the new prices stand beside their dishes.
+    - **These lines** stay after Accept and after a reload, follow a second change, and are read out with the sentence.
+    - **When a dish now declares an allergen the guest gave** and the phone had not shown it, the order closes instead: **Your order** opens with its dishes and the guest's answers kept, and the sheet "Contains a selected allergen" opens by itself. Nothing is sent until the guest presses its button.
+  - **Pay** opens the tip and email page of "Paying a table's bill by phone", without the choice of what to pay. On every paying page Back names the page it opens: "‹ Your order", with the dishes kept and no message, or "‹ Our order" after an Accept. When the order cannot be taken back, the tip page stays, with "Request unsuccessful, please try again." above Pay.
+  - **The box checks the dishes before any money is taken.** When one has gone, **Your order** opens with "A dish in your order is no longer available." and Pay for the rest; when only a price has changed, with "The total has changed to €X."; when the menu has changed, with "The menu has changed", the dishes the phone finds on the new menu and Pay with the new total.
+    - **A dish whose old menu line is gone** stays in the order if exactly one line of the new menu sells the same product with the same unit, size and choices; it takes the new price. Two portions that match the same new line are added together, up to the menu's maximum for one order.
+    - **A dish that cannot be matched, or a portion over that maximum,** is left out and named in the text colour (`wt-notice`): "Roast pepper · No longer available" («Roast pepper · Ya no está disponible»), each on its own row. These lines stand under "The menu has changed", or under the refusal that takes its place, in **Your order** and under the place card on the menu, never on a dish's page. They stay after "The menu has changed" goes, until the order or the menu next changes.
+    - **A set menu, or a dish still on its old line that can no longer be ordered as chosen,** stays as a row marked **Sold out**.
+    - **When dishes were left out and no row remains,** there is no Total.
+    - **When no menu is running,** the menu opens with "Order not sent." in red and the dishes are kept.
+  - **"Phone payment is unavailable."** stays on the paying page, above Pay.
+  - **A refused card** says "The payment didn't go through" and "Order not sent." in bold, with Pay. The refusal does not stop the payment, but Back does, and so do Cancel payment on the till, the end of the visit and the end of the business day. Waitron sets no time limit on it.
+  - **After the card is charged,** "Being paid online" stays, with Back greyed, until the box has said what went to the kitchen; if the visit has ended, **Paid** shows without that. **Paid** adds "Sent to the kitchen" («Enviado a cocina») only when every dish left on the order went, and names the dishes only when one is missing.
+  - **The box checks the dishes again when the money arrives,** at the price paid. When a dish has sold out or its menu has ended, **Paid** keeps the sum charged as its title and shows two blocks, 16 px apart, each a bold heading with its dishes below, as "Lemonade × 2, Hake" or "Hake 200 g": "Sent to the kitchen", then "No longer available" («Ya no está disponible», or «Ya no están disponibles» for more than one; one weighed dish is one). The names are in the menu's language, and follow it when the guest changes language.
+    - **The first block,** names included, is left out when a dish left on the order did not reach the kitchen.
+    - **The second block** ends with "The restaurant will return €19.00." («El restaurante te devolverá 19,00 €.»): what is held for the missing dishes, without the tip, left out when nothing is held. The line does not change once staff have returned the money or kept it as a tip.
+    - **At a table with a booking's payment,** when none of the phone's money was needed, "The restaurant will return €19.00." still names the whole charge until there is food on the bill; then the sentence goes, and the guest's bill alone names the sum. That money stays on the bill and counts for later food until staff return it, and the guest's bill then shows what is left as To be returned.
+    - **What counts as gone:** a dish whose choice or extra has gone counts as gone, under its own name. A set menu the guest chose goes whole, under its own name, or as its dishes when they were charged separately; one the box grouped loses only the missing dish.
+    - **The receipt** covers only the dishes left on the order, and its line comes last.
+  - **When no dish can be sent, or only free ones are left,** nothing goes to the kitchen: the title is "Order not sent" («Pedido no enviado»), with every dish the phone ordered under "No longer available", the whole charge with its tip as the sum to return, no receipt, and **Back to menu**. Only the phone's own dishes count; a dish staff added stays on the bill, still to pay.
+  - **The two blocks and "Order not sent"** show again after a reload until the guest leaves the page.
+  - **Staff return the money** with the ordinary **Refund**, from the ordinary Overpaid alert. A tip stays a tip unless staff give it back.
+  - **Each paid order** is a bill of its own.
+- **Changing or cancelling a dish on the table's bill:** `s2` 1 and 3, and `b1` 3 for the choices. Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the built page 24 Dec. No guest can use it yet. Not shown to the owner: the waiting state, a request with no answer, the refusals other than "This dish can no longer be changed." and "That course is no longer waiting.", and the wide layout.
+  - **On Our order,** a dish the kitchen has not started can be changed by tapping its row, whoever ordered it ("Changing a dish, in Your order and Our order"), not with the frame's Change, Cancel dish and row of one without − n +. A row that can be changed has the pencil. It stays when the dish, its choice or one of its extras has since sold out.
+  - **There is no pencil** on a dish that is being prepared, ready, served, partly cancelled, discounted, free or paid for, on a custom item, on a dish the table is no longer offered, on a set menu's dish, on a printed bill, while a card reader payment or a refund is in progress on the bill (a payment from a guest's phone does not take it away), or where the station's **Changes after sending** refuses it, as it does for staff. Once a dish is sent to a station with no working screen it says **Sent** and has no pencil; a waiting dish needs no screen.
+  - **Call waiter** stays on the table page only, except in the allergy sheet below.
+  - **The dish's own page** opens with its saved choices and quantity and the price it was ordered at; a choice or extra that has since sold out stays picked and says **Sold out**, and the box accepts it unchanged. The price changes only when a choice the guest changes costs something else, or with the quantity. "‹ Our order" («‹ Nuestro pedido») goes back, and so does the phone's own Back.
+  - **When to bring it** («Cuándo traerlo») is under the dish's own questions, on a waiting dish that can be changed, and on a sent dish that can be changed while any course at the table is still waiting to be sent, on any of its bills: `s2` 3, but not its joined bar headed "Bring it with". It is a list of radio rows (Patterns, "Choosing one"): **Now** («Ahora») first, then every course with dishes still waiting, in the venue's course order, with no words for how many to choose. A cancelled dish does not count.
+    - **At first** a waiting dish starts on its own course, or with nothing picked when it has none. A sent dish starts on Now, and its own course is listed only while more of it is waiting. A course already served is offered again when later dishes of it are waiting.
+    - **With Now picked,** Save sends a waiting dish to the kitchen with its extras, all its quantity and the choices just made; the rest of its course stays waiting for the waiter. The dish stays under its course on **Our order**.
+    - **With a course picked,** Save moves the dish with its extras and all its quantity. It then waits with that course, in the first waiting group of it, until the waiter or a guest sends it, even if it had already been sent to a kitchen that had not started it. A course left with no waiting dish is no longer offered, so a guest who moves a dish out of a course already sent cannot move it back unless more of that course is waiting.
+    - **Where the dish goes:** if the guest picks nothing, or taps back to the row picked at first, the dish stays where the waiter has it. If the guest picks a course, it goes there while that course is still waiting, even if a waiter moved the dish meanwhile.
+    - **When the course is no longer waiting,** nothing is saved and the red line says "That course is no longer waiting." («Ese pase ya no está en espera.»). That course then leaves the list, the row picked at first is picked again, or nothing when a waiting dish has no course, the guest's other changes stay, and Save can be used. For a sent dish with no course left, the heading and rows go too. The red line goes when the guest picks another row.
+  - **The foot** holds − n + and one button, **Save** with the price, or **Remove dish** at 0. The number can go up as well as down ("Raising the number of a sent dish").
+  - **A dish sold by weight or measure** (no frame; as built, approved 26 Dec) has no − n + here: the field of its own page (**Weight** or **Amount**) stands under the price, above the dish's questions, and shows the amount as sent, `200 g`. The guest types the same or less, and both prices follow, worked out from the price per unit it was ordered at. **Remove dish** stands beside **Save**.
+    - **While the field is empty or refused,** neither price shows. Empty, the button reads "Enter the weight" («Introduce el peso») or "Enter the amount" («Introduce la cantidad»); refused, **Save** is grey.
+    - **More than was sent** is refused with "Maximum weight is 200 g" («El peso máximo es de 200 g»), or "Maximum 500 ml" («Máximo 500 ml») for anything but a weight, the amount written as on **Our order**. The other refusals are the ones on the dish's own page.
+  - **Removing a dish** asks nothing first, as in the frame.
+  - **When a change brings in an allergen given at the table,** Save opens the sheet "Contains a selected allergen" («Contiene un alérgeno seleccionado») that sending an order uses: the dish, the new allergens in red under its name, then **Save** and **Call waiter**, with no Remove. Only Save in the sheet saves the change, and the box refuses a change whose new allergen the phone had not shown. An allergen the dish already had is not warned about again. Closing the sheet saves nothing, keeps the choices and the total as they were, shows no red line and puts the focus back on the page's Save.
+  - **While the box answers,** the pressed button shows its spinner and nothing else can be used; back on **Our order**, that dish's row shows the spinner in place of its pencil, and no row can be pressed.
+  - **With no answer in ten seconds,** the dish page's foot holds only the red line "Request unsuccessful, please try again." above **Try again**, which repeats the same request; the choices stay greyed. On **Our order** and **Menu** the two stand in the same foot, under a thin line below Pay, Ask for the bill or View order, always in view, and Call waiter stays.
+  - **A refusal** is the red line in the foot, above the buttons: "The total has changed to €20.00.", "That choice is no longer available.", "This dish has changed.", "This dish can no longer be changed.", "This dish is no longer on the bill.", "This dish has already been paid for.", "This change would take the bill below what has been paid.", "This bill can no longer be changed.", "That course is no longer waiting." or "Online orders are closed".
+    - **"This dish has changed."** («Este plato ha cambiado.») is for **Save** and **Remove dish** alike, when the quantity, choices or extras on the bill are no longer what the guest saw.
+    - **When nothing more can be done from this page,** **Save** and **Remove dish** are both greyed.
+    - **If the guest has already gone back,** the same sentence, or "Contains a selected allergen" when the change was not saved for that reason, is the floating red box at the top of the page, 16 px from its edges.
+  - **After the last dish goes,** the bill says "Nothing ordered yet".
+- **Paying a table's bill by phone:** `s3` 1, 3 and 4. Spec: `2026-12-22-online-ordering-design.md` §§6 and 7. Approved 22 Dec; the built pages 24 Dec. No guest can use it yet. Not shown to the owner: the errors, the refusals, phone payment that becomes unavailable, the cancelled and refunded lines, the greyed Pay, the changed sum, the two lines in place of Pay, Pay left out during a card reader payment, the waiting page and its refused card, the rows on **Our order** after a part payment, and the wide layout.
+  - **The receipt:** a guest who pays online at a table enters their email address to receive it, and it is not printed, unlike the frame's Printed. When staff have already printed the bill, that paper is the receipt: the phone asks for no email, and nothing more is emailed or printed. When the day closes a bill with money still owed, its final receipt goes to the email of the guest who made the last phone payment, and is not printed; a delivery staff chose comes first, and a full invoice, or a last phone payment with no email, prints as before.
+  - **Pay on Our order:** where guests can pay by phone, **Pay** («Pagar») takes the place of **Ask for the bill**. Under the table card with its bill chooser, it is the one filled button, in the bar at the foot, with what is owed on the open bill at its right; picking another bill changes the dishes and the amount together. **Call waiter** stays under the table card.
+  - **What to pay:** **Pay** opens a page with "‹ Our order" at the top left, the title in the menu's heading face with "€53.30 to pay" beside it, and a row each for **Everything**, with its price, and **Another amount**, with the rows for chosen dishes and **Split equally** between them (next two entries). The venue's name, the table card and the bill chooser are not on the paying pages.
+  - **On a printed bill:** where guests pay after ordering, on a bill whose receipt is waiting for a receipt printer, printing or printed there, a print that will be tried again by itself included, and which staff have never reopened, the phone takes only everything still owed, with a tip if the guest likes. **Pay** then opens the tip and receipt page at once, with the sum as its title, "‹ Our order" at its top and no **Your receipt**.
+  - **The tip and receipt page** has "‹ Pay", the sum as its title (for an amount, "Another amount", then the field and "Still to pay after this"), **Add a tip?** and **Your receipt**, and one button at the foot, **Pay** with the total. The fields take the menu's own field colour, sand on a cream menu.
+    - **The tip** is one wrapping row of pills, No, the venue's percentages and Other, the chosen one filled in the text colour, with no sums; it is left out when the venue takes no tips.
+    - **Your receipt,** on a bill not yet printed: for Everything, for chosen dishes, and for an amount that is all that is owed, it is one required field, "Email, for your receipt" («Correo electrónico para el recibo»), with its star and no choice above it. For a smaller amount it is the full-width bar "No receipt | By email" («Sin recibo | Por correo»), starting on No receipt; By email opens the same required field. When a typed amount becomes all that is owed, the bar gives way to the field, and the amount, tip and any email already typed stay.
+    - **Errors:** a missing amount says "Amount is required.", a missing email "Email is required."; these, and one that is not valid or an amount above what is owed, are said under the field after a press, and Pay is greyed until it is put right. An amount that becomes too much because the bill fell says so at once.
+  - **When the bill changes,** an amount, tip, way of receipt and email already chosen stay, also when the box refuses the press for that reason. "The amount due has changed." then shows above Pay, for Everything with the new sum, and for an amount only after such a refusal.
+  - **If the bill is closed, moved, printed, reopened or has nothing left to pay, or a waiter starts a card reader payment on it,** **Our order** shows again, and the amount, tip, email and chosen dishes are emptied. After a print, **Pay** is there again for what is still owed, when the phone can pay that bill.
+  - **While one guest pays,** the others are offered what is still owed after that. When nothing is left, "Another payment is in progress." takes Pay's place in the bar at the foot of **Our order**.
+  - **While a waiter's card reader payment is in progress on the bill,** Pay is not offered; the totals show Card payment in progress, and "Another payment is in progress." takes Pay's place.
+  - **"The bill has been printed."** takes Pay's place on a printed bill the phone cannot pay: one reopened and printed again, one where guests pay before sending, or any while phone payment is unavailable. Neither this line nor "Another payment is in progress." shows on the Menu tab.
+  - **With nothing at the foot:** while a bill is reopened, while a reopened bill its dishes came from is not closed yet, and when its receipt was made without paper from a receipt printer (none was sent, an A4 printer was used, or the print has given up), the foot has no **Pay**, no **Ask for the bill** and no line; **Call waiter** stays when it is normally offered.
+  - **After a refused card** the waiting page's title is "The payment didn't go through", with Pay below.
+  - **When the box refuses the press** as not valid, because this phone already has a payment under way, or, for chosen dishes, because another payment is in progress on the bill, the guest stays on these pages with their choices, and the red line says "Request unsuccessful, please try again." or "Another payment is in progress."
+    - **For another reason it knows,** **Our order** shows again with that reason as the red line above Pay, and the amount, tip and email are emptied: "The restaurant’s clock hasn’t been confirmed.", "The restaurant’s clock is wrong.", "A payment on this bill is being corrected.", "This bill exceeds the limit for a simplified invoice." or "A discount on this bill no longer applies." Any other reason it knows, such as a full disk, says "Request unsuccessful, please try again."
+  - **Whether guests can pay by phone** is one choice for the whole restaurant. It starts off, and needs SumUp connected and enabled and a box that can email receipts.
+    - **When it stops being available,** a guest who has not started a payment goes back to **Our order**, which says "Phone payment is unavailable." («El pago por móvil no está disponible.») in red above **Ask for the bill**, or above "The bill has been printed." on a printed bill, and the amount, tip and email are emptied. When the box cannot send email and the guest presses Pay with an address typed, that line is "We can’t email the receipt." («No podemos enviar el recibo por correo electrónico.») A payment already started can still be finished.
+  - **A payment that was cancelled or ran out of time** says "Payment cancelled" on **Our order**, and one that was returned says "Payment refunded", collection's words. When the box cannot tell what became of a payment, the waiting page stays.
+  - **Paid** shows the menu's own name or logo in the heading face, "Paid €25.50", where an emailed receipt went, nothing about a receipt when none was asked for, "Still to pay at Table 7" while money is owed, after a share also "including a €20.00 tip" under the sum and "People left to pay" with the number, and **Back to our order** in the bar at the foot, outlined and worded in the main colour.
+- **Paying for chosen dishes by phone:** `s3` 1 and 2. Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the built pages 24 and 26 Dec. No guest can use it yet. No frame: "to pay" on this page, a row of several and its first tick, a set menu, a weighed dish paid whole, "‹ Choose dishes", the part's price left out under a discount, the phone's own sum when the box does not answer, and the wide layout.
+  - **On Pay** there is also a row for **What I ordered** («Lo que he pedido»), with its price and the dishes under it, "Small beer × 2, Sirloin", only on a phone that ordered something still to pay; and one for **Choose dishes** («Elegir platos»). When a discount lowers a dish still to pay, What I ordered shows no price, unless its dishes are all that is owed. Both open **Choose dishes**, with "€53.30 to pay" beside the title: What I ordered with this phone's dishes ticked, Choose dishes with none.
+  - **Each row** is a tick box in line with the title, the name with its amount after it ("Beer × 6", "Hake 350 g"), and the price at the right, ending at the page's edge, with a line under each row, no space between rows and no colour behind a ticked one. In grey under the name are the dish's choices, then "You ordered this" («Lo has pedido tú») or "Being paid" («En proceso de pago»). A dish being paid for is pale and cannot be ticked, a set menu's dishes with it; only "Being paid" keeps the ordinary grey. A paid dish is not listed.
+    - **A row of several** opens "Paying for" («Pagas»), "1 of 6" and that part's price when ticked, starting under the dish's name as on the till; the part's price is left out when a discount lowers the dish's price. The first tick takes all of a row this phone ordered, and one of any other.
+    - **A weighed dish** is paid whole.
+    - **A set menu** has one tick, on its name in bold with its price; its dishes are one step in under it, with a supplement as "+€1.50".
+  - **Continue,** with the sum at its right, is greyed while nothing is ticked or the sum is more than is owed, when "That is more than is still to pay." shows above it. Ticking every dish left is the same as Everything.
+    - **When a discount lowers a dish still to pay,** the box works out the sum, half a second after the last tick; until it answers **Continue** is greyed with no sum, and nothing moves. If the box is busy or has not answered after three seconds, the phone's own sum shows, which can be a cent or more out.
+  - **The next page** is the one for Everything, with the dishes' sum as its title and "‹ Choose dishes" at the top.
+  - **When a chosen dish can no longer be paid for,** before or after pressing Pay, the guest is back on the list with it unticked, their other dishes still ticked, their tip and email kept, and "You can no longer pay for a dish you chose." («Ya no puedes pagar un plato que has elegido.») above **Continue**.
+  - **When the bill has changed and the same dishes come to another sum, or the box refuses the sum sent,** the line is "The amount due has changed." («El importe pendiente ha cambiado.»), **Continue** shows the new sum, and nothing is paid until the guest presses Pay again.
+  - **A line goes** when the guest changes a tick, presses **Continue** or goes back. A change that leaves their dishes and price alone moves nothing.
+- **Splitting a bill equally by phone:** `s7`, approved 22 Dec. The tip on each guest's page: `~/waitron-campaign-p/designs/a2277-tip/pictures/`, 01 to 12, approved 28 Dec. Spec: `2026-12-22-online-ordering-design.md` §6.
+  - **Split equally** («Dividir a partes iguales») is a row on **Pay**, left out when less than €0.02 is owed.
+  - **The first guest sets the split up:** "€120.00 to pay" under the title, "How many people?" with − n + from 2, starting at the guests seated, "Tip for the whole table?" with the tip pills, each at its natural width, then **Each share**, **Tip each** and, in bold, **Each pays**, with a line between them, and **Continue**. With No, only **Each share** shows.
+  - **Everyone then has the same page:** "4 left to pay · €120.00" with **Change split** («Cambiar la división») at its right, "How many are you paying for?" from 1 to everyone left, and **Your share** or **Your shares** in bold. The button always shows the total with the tip. The receipt choice is the one for an amount, and the email is required when the payment covers all that is owed.
+    - **When the table chose a tip,** a row like it follows: "Tip" («Propina») at the left, this guest's tip at the right on the same edge and in the same figures, in regular weight, and **Change** («Cambiar») under the amount, 44 px to tap. That Change puts **Pay** and **Tip included** side by side in place of the row, both of which can be changed.
+    - **When the table chose none, or there is nothing left of its tip,** "Add a tip?" («¿Quieres dejar propina?») asks each guest with the tip pills, each at its natural width and none chosen beforehand; **Other** shows Pay and Tip included under them, Tip included empty, and the box with the focus stands clear of the bar with Pay. Pay works without an answer. An answer stays when the table chooses a tip later, and when the guest saves **Change split**.
+    - **No row ever says** "No tip" or €0.00.
+  - **If the table typed an amount,** no guest's tip starts above their equal part of it: with €10.00 for four, if one gives no tip or pays cash, the others' rows still say €2.50; if one gives more, the others' go down, and can come back up to €2.50. **Change split** with another number of people divides the amount again by everybody in the split, those who have paid since it started included.
+  - **A share refunded in full** puts its people back among those left to pay.
+  - **Pay and the tip together:** Pay above the share makes the rest tip; below it, the tip is 0.00 and the guest still counts as having paid. Changing the tip changes Pay. Changing the number of people puts both back to the suggestion, and keeps No or a percentage the guest chose.
+    - **When only the share changes,** what was typed stays, the other field follows, and the line is "The amount due has changed."
+    - **When the table adds or changes its tip later,** the same line shows only to a guest who has given no answer and typed nothing.
+  - **Where the venue takes no tips,** there is no row and no question, and the **Pay** field stays, and Pay above the share says "Tips aren’t available." An amount typed there stays in its box if the venue starts taking tips. When the venue stops taking tips and a guest's total falls, the line is "The amount due has changed."
+  - **Change split** opens "People left to pay" («Personas que faltan por pagar») with "€90.00 to pay", − n + from 1, the table's tip with the present one filled in, the same sums and **Save**; what others have already paid does not change.
+  - **While the box answers,** the button shows its spinner and the rest is greyed; with no answer, "Request unsuccessful, please try again." shows above **Try again**, with the choices kept.
+  - **When another guest has split the bill first,** their split opens and nothing is said.
+  - **When the split has ended with money still owed,** Pay's choices show with "The bill is no longer split." («La cuenta ya no está dividida.») as plain text above the first choice, with no foot bar.
+  - **When fewer people are left than the guest was paying for,** the number comes down and "Only 2 people are left to pay." («Solo faltan por pagar 2 personas.») shows in red above **Pay**.
+- **The box's plain pages (waiting, recovery, trust, connection, print agent setup):** `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Approved 2 Dec. Spec: one-of-each round 13.
+  - **The page of a box that did not start:** `~/waitron-campaign-p/designs/a2555-whole/pictures/` takes their place, and `~/waitron-campaign-p/designs/a2594/pictures/` for its Technical details. Both approved 29 Dec.
+  - **Checking the time:** the restore waiting page's clock check and first setup's comparison of the box's and this device's clocks are the till's Check the time window (`wt-box-time-dialog`, no frame; landing the built window approved 13 Dec). While it is open, the page's language links sit inside it at its top right. Both readings show seconds, and Check again appears where the till's correction step offers Close.
+    - **First setup** opens it over Review when Provision this box is pressed and the box's internet time service is not synchronised, shows both readings in the venue's time zone, and asks for no password (frames `4-time-window-*` in `mockups/2026-12-20-first-setup-one-review/`; its language chooser is not in the frames).
+      - **A development box with only its own reading** shows that one row with No and Yes (no frame).
+      - **On the box's own screen, or when the box cannot use this device's reading** (no frame), the window says the box cannot check its time over the internet, then "To continue, keep this screen open and connect this box to the internet." It offers only Close, at the left, back to Review with every detail kept.
 - **The box's own screen before setup:** `~/waitron-campaign-f/receipts/a2481/chooser/lane-p/pictures/`, frames 1 to 4. Lane P's frames; the owner has not seen them yet. Euskara is in the frames and not yet on the screen.
-- **The USB installer's screen:** `~/waitron-campaign-p/designs/a2486-2/pictures/`; its words are in `source/words.mts` beside them. Approved 27 Dec 2026 11:37.
-- **First setup's Review (live box):** `mockups/2026-12-20-first-setup-one-review/` `1-review-*`,
-  `2-review-refused-*`, `3-review-unreachable-*`, `3b-review-unclear-*`. Spec:
-  `2026-12-20-a2158-first-setup-one-review-design.md`. Approved 20 Dec 2026; built in #6708. AEAT
-  certificate is the last row of Business, spaced like the other rows, with its own Edit, which the
-  frames omit. A refused AEAT test is the red line above Back and Provision this box; its wording
-  and rows (Refusal line, "Which look") win over `2-review-refused-*`. A reply that cannot be read is
-  shown in `wt-text-preview` above the red line, under the muted label "AEAT's reply" («Respuesta de
-  la AEAT»), and scrolls inside its own rounded box when long. First setup shows no invoice series.
-  A venue that shares its tax ID has one more row after Tax ID, "Invoice numbers start with" (A2627).
-  Nothing describes the page or a group: the lines that the frames draw under those headings are left
-  out, and the facts start right under each group's heading (Don't, small grey sentences; owner, 23
-  Dec 2026, 14:39, "Yes, keep the accountant's (Recommended)"; that the rule wins over these four
-  lines, the watcher, 23 Dec 2026 19:16, not an owner decision; A2325, #6988). The tick for
-  automatic error reports starts on, where the frames show it empty (owner, 26 Dec 2026 23:13,
-  "respect the switch, but turn it on by default"; A2478). In Prepare and Live, Back and Provision
-  this box are not held at the foot of the screen: they follow that tick and its example, so a
-  person passes it before Provision. When a refusal comes back to Review, the page shows the red
-  line and both buttons. A demo's Review has no tick, and its buttons stay held (the watcher, 27 Dec
-  2026 00:23, on lane P's read; the refusal, lane P's read 2; not owner decisions; A2478, #7419).
-- **Another venue with the same tax ID:** `~/waitron-campaign-p/designs/a2627/pictures/`, `01` to
-  `07f`; the switch in `01` to `07c` has older words, and those here hold. Directly under the tax
-  ID, on Your venue in first setup (not Demo) and on Go live, a `wt-switch`: "Another venue uses
-  this same tax ID" («Otro local usa este mismo NIF»). In first setup it starts off, or on with the
-  letters filled in when an imported configuration has them. Off, nothing more shows. On, one muted
-  line, "Each venue's invoices must start differently. Cannot be changed once live." («Las facturas
-  de cada local deben empezar distinto. En vivo ya no se puede cambiar.»), and one required field,
-  "Invoice numbers start with" («Tus facturas empiezan por»), with "Up to 6 letters or digits, e.g.
-  B2" inside it while empty. The line is small on both pages; on Go live `switchWithHint` draws it
-  under the switch's name, not at the card's edge as in the pictures. 1 to 6 letters A to Z or
-  digits; small letters become capitals and spaces go. The box suggests no letters. Go live starts
-  with what Preparation holds or, after a failed run, with what was pressed; once the box has
-  restarted, a newly opened page shows Preparation's again. Off at the press, the live venue has no
-  such letters, even if Preparation has. Without a certificate that works, Go live shows neither
-  switch nor field. Enter in the field does not press Go live. Pictures `07d` to `07f` show the
-  refusals that come from Waitron Cloud, on Go live only. There the switch turns on by itself when
-  Waitron Cloud knows another venue of the same account with this tax ID, unless the person has
-  already touched the switch or the field, or pressed Go live with the tick set; the focus does not
-  move, and this does not count as an unsaved change. A press with the tick empty does not check the
-  other venues. When such a venue already uses the letters, the press is refused under the field:
-  "Bar Sol already uses B2." («Bar Sol ya usa B2.»), or "Another venue already uses B2." when it has
-  no name. With the switch off, when such a venue has no letters either, the refusal stands under
-  the switch, from the card's edge, and the switch's name turns red: "Bar Sol uses this same tax
-  ID." («Bar Sol usa este mismo NIF.»), or "Another venue in your Waitron Cloud account uses this
-  same tax ID." The focus goes to what was refused. The tick stays, Go live stays available, and the
-  next press asks the box again. When the box finds the refusal after the press, the form comes back
-  with it in the same place. Until the box restarts, a page opened later shows it too, with the
-  letters as pressed and the tick empty, while the name and tax ID are the same and nothing else
-  stops Go live; Go live then waits for the tick. With another name or tax ID the page opens without
-  the refusal, and when something else stops Go live it says that instead. Both refusals go when the
-  switch, the letters or the tax ID change. Without an answer from Waitron Cloud, the page asks as
-  it does without it.
-- **First setup's recovery pack (live box):** `5-done-pack-*` in the same folder. Approved 20 Dec
-  2026; built in #6708. The pack's sentence, amber strip and label ("Master key · made on
-  14 Dec 2026") are those of the Dashboard's window, without the sentence about an earlier pack. The
-  file is the recovery pack; Master key is only the label of the code on it. After Download,
-  "Download started." stands where "Copied." does. Continue appears after Download, Print or Copy,
-  and is drawn in `~/waitron-campaign-p/designs/a2370-8/pictures/` `29` (approved 28 Dec 2026,
-  recorded 20:08; #7742). The Setup complete page after it has no frame. After a lost reply, the waiting page, the password step and a failed sign-out
-  have no frame. The owner asked on 22 Dec 2026 for the pack to "always happen here"; the steps are
-  the watcher's, 22 Dec 2026 10:18 and 11:27.
-- **Setup's restore check, waiting and cannot-restore pages:**
-  `~/waitron-campaign/receipts/a1612/drawings/`. Approved 13 Dec 2026. The same frames serve the
-  location and Cloud. `old-box-live-*`, `old-box-unchecked-*` and `a-live-newer-old-box-*` are
-  replaced by `~/waitron-campaign-p/designs/a1159-6/`, frames 10 to 13 (owner, 28 Dec 2026 00:23;
-  #7643). The third tick on the older frames is gone, and the time sentence on frame 12 is replaced
-  by the one in Main box or spare (setup). Later words
-  win on `before-cloud-*`: "Back", no first sentence (A2332, #7011), no sentence under the list (D766,
-  #7027), and the list's rows (#6259). `before-location-*` is replaced by
-  `~/waitron-campaign-p/designs/a1612/`, frames `1-storage` to `6-review` (owner, 26 Dec 2026 13:05;
-  #7369).
-  `a-live-newer-*` and `location-from-file-*` are built in #6924; the two lines about missing sales win
-  over the single line they draw.
-  The Waitron Cloud list and its check page: `~/waitron-campaign-p/designs/a2330/pictures/`, 15, 16,
-  18, 19 and 20 (owner, 27 Dec 2026 16:20; A2330, #7648). "Live backup" wins over "Continuous copy"
-  in every older frame here (A2596). 17 is struck out (the watcher, 28 Dec 2026 11:47).
-- **Setup when a restaurant cannot be opened, and Main box or spare:**
-  `~/waitron-campaign-p/designs/a1159-6/`, frames 07, 08 and 10 to 14 (owner, 28 Dec 2026 00:23;
-  #7506, #7511, #7643). The sentence for invoice records on the spare row has no frame.
-  When the box's own settings cannot be read: `~/waitron-campaign-p/designs/a2561/round-3/`, 01 to 08
-  (owner, 28 Dec 2026 13:06 and 13:08; #7673). The sentence that 06 draws under "The box is
-  restarting" is left out, and "Restarting is taking longer than expected." wins over frame 15 of
-  `a1159-6` (the watcher, 28 Dec 2026 16:48). The sentences about invoice records with a spare box, and
-  the page over plain HTTP, have no frame.
-- **Setup's Join or recover:** `~/waitron-campaign-c/receipts/a2309/built-4/`, `role-*`, as built in
-  #6960. Lane P's read, 23 Dec 2026, not an owner decision. `0-recover-*` in
-  `~/waitron-campaign-p/designs/a1612/` wins for the line under Restore from my backup location.
-  Both sets still show the old title of the third row; "Add a spare box" (#7448) wins.
-- **Setup's restore check page, the lines under the date, and the finish page after a restore:**
-  `~/waitron-campaign-c/receipts/a2309/built/`, `check-*` and `done-*`. Owner, 23 Dec 2026 11:58, on
-  `check-en-390-light` and `done-open-en-390-light`; built in #6912. They win over `a-check-*` for
-  the lines under the date only. The grey lines that `done-*` draw under Dashboard and Point of Sale,
-  and under Box after a failed start, are left out (A2332, #7011).
-- **The recovery pack's paper:** `~/waitron-campaign-c/receipts/a2309/drawings-3/`, `pack-*`; as
-  built in #6987, in five languages, `built-3/` and `built-3b/`. One A4 page, in this order: the
-  master key, its QR code and, when there is one, the Waitron Cloud one, "If the box has failed or
-  is lost" with five steps, then "Where your copies were on" the date. The live backup is the
-  first row, as on Join or recover. Every row has a label. A copy that can be opened says which
-  button to choose; the box's own folder says its copies are lost with the box. The scheduled
-  copies' own storage is called "off-box storage" («almacenamiento fuera del servidor»). Labels are
-  in the ordinary font and storage values in the equal-width one. With no address the line is
-  "Storage: Amazon S3". A folder with spaces at its ends prints with a slash on each side ("/ shop
-  /"), which the restore page accepts as printed. Places print at 9.5 points and steps at 10.5; to
-  fit, the page's text shrinks together, never under 8, while the master key stays at 14. A value is
-  never cut or changed. When the places cannot be printed, one sentence stands in their place and
-  the key, codes and steps stay: "The places could not be read when this pack was made.", "The
-  places are too long to print." or "The places have characters that cannot be printed here." With
-  no copies it says "No copies were set up when this pack was made. Once they are, print a new pack
-  from Backups." When the only copies are in the box's folder, it also says "There is no copy away
-  from the box." It never holds a storage password or access key. Owner, 23 Dec 2026 16:03, on
-  `pack-both-en` and `pack-setup-en`: "Yes, build it (Recommended)". The built paper: owner, 24 Dec
-  2026 13:26, "Yes, land it (Recommended)". The sizes, the slashes and the exact words of the
-  sentences for places that cannot be printed: lane P's reads, not an owner decision (A2309).
-- **Box status:** `~/waitron-campaign-p/designs/box-status-2/pictures/`. Owner, 28 Dec 2026 22:14, "Yes, as drawn (Recommended)". Built in parts (A2586): #7727, part 1b (#7743), Mark as not needed (#7745) and the end of the tax agency's clock warning (#7755). Still to come: Going live's card with Free after a failed Go live (A2370). Picture `14` is not built: a spare box serves its own page at that address (the watcher, 29 Dec 2026 02:00). How it shows a failed load: Patterns, "Couldn't load"; its tabs' dots: "A page's tabs that carry a state" under Patterns, "The kitchen device header".
+- **The USB installer's screen:** `~/waitron-campaign-p/designs/a2486-2/pictures/`; its words are in `source/words.mts` beside them. Approved 27 Dec.
+- **First setup's Review (live box):** `mockups/2026-12-20-first-setup-one-review/` `1-review-*`, `2-review-refused-*`, `3-review-unreachable-*`, `3b-review-unclear-*`. Spec: `2026-12-20-a2158-first-setup-one-review-design.md`. Approved 20 Dec.
+  - **AEAT certificate** is the last row of Business, spaced like the other rows, with its own Edit, which the frames omit.
+  - **A refused AEAT test** is the red line above Back and Provision this box; its wording and rows (Refusal line, "Which look") win over `2-review-refused-*`. A reply that cannot be read is shown in `wt-text-preview` above the red line, under the muted label "AEAT's reply" («Respuesta de la AEAT»), and scrolls inside its own rounded box when long.
+  - **Invoice numbers:** first setup shows no invoice series. A venue that shares its tax ID has one more row after Tax ID, "Invoice numbers start with".
+  - **Nothing describes the page or a group:** the lines that the frames draw under those headings are left out, and the facts start right under each group's heading (Don't, small grey sentences).
+  - **The tick for automatic error reports** starts on, where the frames show it empty.
+  - **Back and Provision this box, in Prepare and Live,** are not held at the foot of the screen: they follow that tick and its example, so a person passes it before Provision. A demo's Review has no tick, and its buttons stay held.
+  - **When a refusal comes back to Review,** the page shows the red line and both buttons.
+- **Another venue with the same tax ID:** `~/waitron-campaign-p/designs/a2627/pictures/`, `01` to `07f`; the switch in `01` to `07c` has older words, and those here hold.
+  - **The switch** (`wt-switch`) is directly under the tax ID, on Your venue in first setup (not Demo) and on Go live: "Another venue uses this same tax ID" («Otro local usa este mismo NIF»). In first setup it starts off, or on with the letters filled in when an imported configuration has them. Off, nothing more shows.
+  - **On,** it shows one muted line, "Each venue's invoices must start differently. Cannot be changed once live." («Las facturas de cada local deben empezar distinto. En vivo ya no se puede cambiar.»), and one required field, "Invoice numbers start with" («Tus facturas empiezan por»), with "Up to 6 letters or digits, e.g. B2" inside it while empty. The line is small on both pages; on Go live `switchWithHint` draws it under the switch's name, not at the card's edge as in the pictures.
+  - **The letters:** 1 to 6 letters A to Z or digits; small letters become capitals and spaces go. The box suggests no letters.
+  - **Go live** starts with what Preparation holds or, after a failed run, with what was pressed; once the box has restarted, a newly opened page shows Preparation's again. Off at the press, the live venue has no such letters, even if Preparation has. Without a certificate that works, Go live shows neither switch nor field. Enter in the field does not press Go live.
+  - **When Waitron Cloud knows another venue of the same account with this tax ID** (`07d` to `07f`, on Go live only), the switch turns on by itself, unless the person has already touched the switch or the field, or pressed Go live with the tick set; the focus does not move, and this does not count as an unsaved change. Without an answer from Waitron Cloud, the page asks as it does without it.
+  - **The refusals that come from Waitron Cloud,** on Go live only:
+    - **The letters are taken:** when such a venue already uses them, the press is refused under the field: "Bar Sol already uses B2." («Bar Sol ya usa B2.»), or "Another venue already uses B2." when it has no name.
+    - **No letters on either:** with the switch off, when such a venue has no letters either, the refusal stands under the switch, from the card's edge, and the switch's name turns red: "Bar Sol uses this same tax ID." («Bar Sol usa este mismo NIF.»), or "Another venue in your Waitron Cloud account uses this same tax ID."
+    - **After a refusal,** the focus goes to what was refused. The tick stays, Go live stays available, and the next press asks the box again. A press with the tick empty does not check the other venues.
+    - **Found after the press:** the form comes back with the refusal in the same place. Until the box restarts, a page opened later shows it too, with the letters as pressed and the tick empty, while the name and tax ID are the same and nothing else stops Go live; Go live then waits for the tick. With another name or tax ID the page opens without the refusal, and when something else stops Go live it says that instead.
+    - **Both go** when the switch, the letters or the tax ID change.
+- **First setup's recovery pack (live box):** `5-done-pack-*` in `mockups/2026-12-20-first-setup-one-review/`. Approved 20 Dec. First setup always shows the pack here. No frame: the Setup complete page after Continue, and, after a lost reply, the waiting page, the password step and a failed sign-out.
+  - **The pack's** sentence, amber strip and label ("Master key · made on 14 Dec 2026") are those of the Dashboard's window, without the sentence about an earlier pack. The file is the recovery pack; Master key is only the label of the code on it.
+  - **After Download,** "Download started." stands where "Copied." does.
+  - **Continue** appears after Download, Print or Copy, and is drawn in `~/waitron-campaign-p/designs/a2370-8/pictures/` `29` (approved 28 Dec).
+- **Setup's restore check, waiting and cannot-restore pages:** `~/waitron-campaign/receipts/a1612/drawings/`. Approved 13 Dec. The same frames serve the location and Cloud.
+  - **Replaced frames:** `old-box-live-*`, `old-box-unchecked-*` and `a-live-newer-old-box-*` by `~/waitron-campaign-p/designs/a1159-6/`, frames 10 to 13 (approved 28 Dec); `before-location-*` by `~/waitron-campaign-p/designs/a1612/`, frames `1-storage` to `6-review` (approved 26 Dec).
+  - **Where the build differs:** the third tick on the older frames is gone, and the time sentence on frame 12 of `a1159-6` is replaced by the one in Main box or spare (setup). Later words win on `before-cloud-*`: "Back", no first sentence, no sentence under the list, and the list's rows (#6259). On `a-live-newer-*` and `location-from-file-*`, the two lines about missing sales win over the single line they draw. "Live backup" wins over "Continuous copy" in every older frame here.
+  - **The Waitron Cloud list and its check page:** `~/waitron-campaign-p/designs/a2330/pictures/`, 15, 16, 18, 19 and 20 (approved 27 Dec). 17 is struck out.
+- **Setup when a restaurant cannot be opened, and Main box or spare:** `~/waitron-campaign-p/designs/a1159-6/`, frames 07, 08 and 10 to 14 (approved 28 Dec). No frame: the sentence for invoice records on the spare row.
+  - **When the box's own settings cannot be read:** `~/waitron-campaign-p/designs/a2561/round-3/`, 01 to 08 (approved 28 Dec). The sentence that 06 draws under "The box is restarting" is left out, and "Restarting is taking longer than expected." wins over frame 15 of `a1159-6`. No frame: the sentences about invoice records with a spare box, and the page over plain HTTP.
+- **Setup's Join or recover:** `~/waitron-campaign-c/receipts/a2309/built-4/`, `role-*`. Lane P's read, 23 Dec, not an owner decision. `0-recover-*` in `~/waitron-campaign-p/designs/a1612/` wins for the line under Restore from my backup location. Both sets still show the old title of the third row; "Add a spare box" wins.
+- **Setup's restore check page, the lines under the date, and the finish page after a restore:** `~/waitron-campaign-c/receipts/a2309/built/`, `check-*` and `done-*`. Approved 23 Dec. They win over `a-check-*` for the lines under the date only. The grey lines that `done-*` draw under Dashboard and Point of Sale, and under Box after a failed start, are left out.
+- **The recovery pack's paper:** `~/waitron-campaign-c/receipts/a2309/drawings-3/`, `pack-*`, approved 23 Dec; as built, in five languages, `built-3/` and `built-3b/`, approved 24 Dec.
+  - **One A4 page, in this order:** the master key, its QR code and, when there is one, the Waitron Cloud one, "If the box has failed or is lost" with five steps, then "Where your copies were on" the date.
+  - **The places:** the live backup is the first row, as on Join or recover. Every row has a label. A copy that can be opened says which button to choose; the box's own folder says its copies are lost with the box. The scheduled copies' own storage is called "off-box storage" («almacenamiento fuera del servidor»). With no address the line is "Storage: Amazon S3". A folder with spaces at its ends prints with a slash on each side ("/ shop /"), which the restore page accepts as printed.
+  - **The type:** labels are in the ordinary font and storage values in the equal-width one. Places print at 9.5 points and steps at 10.5; to fit, the page's text shrinks together, never under 8, while the master key stays at 14. A value is never cut or changed.
+  - **When the places cannot be printed,** one sentence stands in their place and the key, codes and steps stay: "The places could not be read when this pack was made.", "The places are too long to print." or "The places have characters that cannot be printed here."
+  - **With no copies** it says "No copies were set up when this pack was made. Once they are, print a new pack from Backups." When the only copies are in the box's folder, it also says "There is no copy away from the box."
+  - **It never holds** a storage password or access key.
+- **Box status:** `~/waitron-campaign-p/designs/box-status-2/pictures/`. Approved 28 Dec. Still to come: Going live's card with Free after a failed Go live (A2370). Picture `14` is not built: a spare box serves its own page at that address. How it shows a failed load: Patterns, "Couldn't load"; its tabs' dots: "A page's tabs that carry a state" under Patterns, "The kitchen device header".
   - **Tabs:** Selling (Sales, Tax agency, Printers, Card readers), Box (Backups, Spare box when one is paired, Clock, Disk space, Network, then Restart the box and Shut down this box) and Upgrades (Waitron version, Automatic upgrades, then Box system while it has something to show), always in this order. The sidebar opens Selling. A link to a row opens its tab and puts the focus on the row's name. What speaks for the whole page stands above the tabs. A tab whose rows all have no dot is green.
   - **Rows on a wide page:** each row has its own columns, with one fixed width for the names, so words start at the same place on every tab, and its buttons stand at the right on the words' line. Where the page itself is 601 to 880 px wide, the buttons stand under the words and start level with them. Up to 1100 px the same holds for the Clock while it offers its check, and for Waitron version and the shutdown card when they have more than one button.
   - **Network** is a row: how the box is connected, its address and the saved Wi-Fi. A fact the box does not know is left out. Not connected, or a Wi-Fi the box may not join after a restart, is amber. Connect to Wi-Fi has a Help badge with the Wi-Fi warning and the guide link.
   - **A shutdown in progress:** a card above the tabs, Shutting down, in the rows' own look, with a spinner while the box works, a red dot while it is paused or stuck, else no dot. Everybody who can open the page sees it; its buttons are for people who may shut the box down, and only they are told to download the backup. Others read that it was checked. Restart, Shut down and the row Sales are hidden meanwhile. Selling then has no dot, and is red while the shutdown is paused or stuck. The card never shows for a stop that belongs to Going live. After a restart is accepted, "The box is restarting." stands in place of Restart and Shut down until the box is back.
   - **While the box is stopped,** the buttons it would refuse are absent, not greyed; Automatic upgrades keeps its row, dot and hours, without Change. The card's buttons stay, and those that only open a page or read again.
   - **With a paired spare,** the link Hand over to the spare stands beside Check and shut down, for people who may open Servers; where it does not fit, the whole link goes 8 px under the buttons.
-  - **A disk that is not locked** (no frame): while the box reports that its disk is not locked, the Disk space row ends with one grey line, "Disk not locked: anybody who steals it can read everything on it." («Disco sin bloquear: quien lo robe podrá leer todo lo que hay en él.»), after any alert or other note in the row; it changes no dot and raises no alert or email. That a box without a working security chip may be installed after a warning: owner, 27 Dec 2026 11:37; this line's words, colour and place: lane P, not an owner decision (A2511, #7541).
-  - **An upgrade warning before the first result** (no frame): while the box has no result from an offered upgrade, the Waitron version row («Versión de Waitron») shows only while an upgrade alert is open. It is the first row of Upgrades, with the amber dot; the alert's sentence is the row's headline, said once, with no date line and no button except those of a version that waits for a backup (next entry). With two alerts, the one that is not about a waiting version leads and the other stands under it. Without an alert there is no row. Once there is a result, the result leads and the waiting version stands under it. That the row shows: the watcher, 28 Dec 2026 12:59; its name and look: lane P, not an owner decision (A2566, #7689).
-  - **An upgrade that waits for a backup:** `~/waitron-campaign-p/designs/a2566-3/pictures/`, `01` to `06` and `08` to `11`; `07` is not used. Before the first automatic upgrade has finished, the Waitron version row shows only while there is a warning about an upgrade or a manager's permission is held. While a version waits because an up-to-date backup outside the box could not be confirmed, one grey line under the warning names that version and when the last backup outside the box was made: "Version 1.5.0 · Last backup outside this box · 26 Dec 23:40" («Versión 1.5.0 · Última copia fuera de este servidor · 26 dic 23:40»), the time as Day and time. The time is one up to which sales are known to be safe outside the box, never the time of a try or of the box's own copy; it can be earlier than the one on the Backups row. When the box does not know the time, the line shows the version alone, and nothing says that there is no backup. The buttons are Go to Backups, small, then Upgrade without a new backup («Actualizar sin una copia nueva»), outlined. With automatic installation off or without hours, the line and both buttons go at once. The question is the window Restart the box uses: when the box upgrades, and that sales made since the last backup outside it may be lost, with that time when it is known; Stop, and Allow upgrade («Permitir la actualización») in red, as Shut down without making another backup. After the yes the row has no dot: "Upgrade to 1.5.0 allowed without a new backup" («Actualización a la versión 1.5.0 permitida sin una copia nueva»), then in grey, after a night without an upgrade, what was in the way, then the hours, who allowed it and when. Its one button, Wait for a backup («Esperar a una copia»), takes the yes back without asking and is not there once the upgrade has started. After an earlier upgrade its result and date stay first, and the warning or the yes follows in the small text size. A yes counts for one version, once, and ends when automatic installation is switched off or has no hours. If it is held for 14 days, the bell's warning and the amber dot return above it. A refusal is the red line, in the window or in the row: "Request unsuccessful, please try again."; "Version 1.5.0 is no longer offered.", with Allow upgrade off; or, when the request cannot be written in the activity log, "Your request could not be recorded, so nothing was changed." («No se ha podido registrar tu solicitud, así que no se ha cambiado nada.»). The drawing: owner, 28 Dec 2026 14:03, "Yes, as drawn (Recommended)". Not owner decisions: the row before the first upgrade, the watcher, 28 Dec 2026 12:59, its name and look lane P; another try the same night after an open bill, the watcher, 14:22; the time shown and leaving out `07`, the watcher, 19:43 and 19:51; recording the request first and always taking a yes back, the watcher, 20:38; the words of the last refusal, lane P's read (A2566, #7706, #7716).
+  - **A disk that is not locked** (no frame): while the box reports that its disk is not locked, the Disk space row ends with one grey line, "Disk not locked: anybody who steals it can read everything on it." («Disco sin bloquear: quien lo robe podrá leer todo lo que hay en él.»), after any alert or other note in the row; it changes no dot and raises no alert or email.
+  - **An upgrade warning before the first result** (no frame): while the box has no result from an offered upgrade, the Waitron version row («Versión de Waitron») shows only while an upgrade alert is open. It is the first row of Upgrades, with the amber dot; the alert's sentence is the row's headline, said once, with no date line and no button except those of a version that waits for a backup (next entry). With two alerts, the one that is not about a waiting version leads and the other stands under it. Without an alert there is no row. Once there is a result, the result leads and the waiting version stands under it.
+  - **An upgrade that waits for a backup:** `~/waitron-campaign-p/designs/a2566-3/pictures/`, `01` to `06` and `08` to `11`; `07` is not used. Approved 28 Dec.
+    - **When the row shows:** before the first automatic upgrade has finished, the Waitron version row shows only while there is a warning about an upgrade or a manager's permission is held. After an earlier upgrade its result and date stay first, and the warning or the yes follows in the small text size.
+    - **While a version waits because an up-to-date backup outside the box could not be confirmed,** one grey line under the warning names that version and when the last backup outside the box was made: "Version 1.5.0 · Last backup outside this box · 26 Dec 23:40" («Versión 1.5.0 · Última copia fuera de este servidor · 26 dic 23:40»), the time as Day and time. The time is one up to which sales are known to be safe outside the box, never the time of a try or of the box's own copy; it can be earlier than the one on the Backups row. When the box does not know the time, the line shows the version alone, and nothing says that there is no backup.
+    - **The buttons** are Go to Backups, small, then Upgrade without a new backup («Actualizar sin una copia nueva»), outlined. With automatic installation off or without hours, the grey line and both buttons go at once.
+    - **The question** is the window Restart the box uses: when the box upgrades, and that sales made since the last backup outside it may be lost, with that time when it is known; Stop, and Allow upgrade («Permitir la actualización») in red, as Shut down without making another backup.
+    - **After the yes** the row has no dot: "Upgrade to 1.5.0 allowed without a new backup" («Actualización a la versión 1.5.0 permitida sin una copia nueva»), then in grey, after a night without an upgrade, what was in the way, then the hours, who allowed it and when. Its one button, Wait for a backup («Esperar a una copia»), takes the yes back without asking, also when that cannot be written in the activity log, and is not there once the upgrade has started.
+    - **After an open bill** stopped the allowed upgrade, the box tries again the same night.
+    - **A yes** is recorded in the activity log before it takes effect. It counts for one version, once, and ends when automatic installation is switched off or has no hours. If it is held for 14 days, the bell's warning and the amber dot return above it.
+    - **A refusal** is the red line, in the window or in the row: "Request unsuccessful, please try again."; "Version 1.5.0 is no longer offered.", with Allow upgrade off; or, when the request cannot be written in the activity log, "Your request could not be recorded, so nothing was changed." («No se ha podido registrar tu solicitud, así que no se ha cambiado nada.»).
   - **Dots:** green: set up, and works. Amber: not set up, or needs a look; the restaurant can still sell. Red: sales or payments have stopped. No dot: nothing to check, a fact or a choice, or a row that could not be read. The row's words say what is the matter; no legend. While the owner stops the sales by shutting down, the tab Selling has no dot; it is red when the shutdown is paused or stuck. The same in Preparation and Live. A row that is only amber because nothing is set up raises no alert, email or number on the bell.
   - **A row's words and button:** a row says each fault once. Where its own line tells a fault, the bell's sentence for the same fault is left out. Several grey facts stand each on its own line; what takes up the disk is one fact, and the Clock's sentences are one paragraph. "Go to …", to the row's own page, shows only when the row is amber or red, or is marked Not needed.
-  - **Mark as not needed** («Marcar como no necesario»): picture `22`. Only on Printers and Card readers, and only while nothing is set up there. A small outlined button after "Go to …". Once pressed, the row says "Not needed" («No necesario») without a dot, keeps "Go to …", and the button is Mark as needed («Marcar como necesario»). When both rows are marked and Sales is well, the tab Selling is green. The choice is the restaurant's, one for each row, and ends when somebody presses Mark as needed or adds a printer, a card reader or another card machine. A fault on a marked row shows as on any row, without the button. While the box is stopped, by a shutdown or by going live, both buttons are absent and "Not needed" stays. While it saves, the button keeps its label and its place for the keyboard, with the spinner, until the row has changed; the other row's button is off. A failed save is the red line in the row. If somebody has added a printer or a reader meanwhile, the row shows it and says nothing about the press. The button's spoken name adds the row's name ("Mark as not needed: Printers"), and the row's new words are read out. When card payments are turned off the Card readers row goes, and the choice is kept. Backups never has this button. (Who decided: the button and picture `22`, the owner, 28 Dec 2026 22:14, "Yes, add it (Recommended)". That faults stay visible, and that the buttons are absent during a shutdown and Going live: the plan the watcher cleared, 28 Dec 2026 22:46. That the choice outlasts card payments being turned off, and that nothing is said when equipment was added meanwhile: lane I's build. The spoken name, the read-out and the keyboard's place: lane P's read. None but the first is an owner decision. A2586, #7745.)
-  - **Backups** is one row for the scheduled backups and the live backup: the Backups page's own first line for the worst fault. The other faults, and why the copy or a backup stopped, follow in grey, naming every place that is affected; "Last backup", the later of the two, comes last. When the saved backup settings cannot be used, the row says so and never that there is no backup. With a paired spare, the row Spare box shows the copy on it and Backups speaks for the scheduled ones. It is amber even where the Backups page is red, because red here means that sales have stopped. In Demo, backups only on this box are normal. (The other faults in grey: lane I's build after its own review, not in the approved drawing. Nothing about missing backups when the settings cannot be used: lane P's read. Neither is an owner decision.)
+  - **Mark as not needed** («Marcar como no necesario»): picture `22`, approved 28 Dec. Only on Printers and Card readers, never on Backups, and only while nothing is set up there. A small outlined button after "Go to …".
+    - **Once pressed,** the row says "Not needed" («No necesario») without a dot, keeps "Go to …", and the button is Mark as needed («Marcar como necesario»). When both rows are marked and Sales is well, the tab Selling is green. The choice is the restaurant's, one for each row, and ends when somebody presses Mark as needed or adds a printer, a card reader or another card machine. When card payments are turned off the Card readers row goes, and the choice is kept.
+    - **A fault on a marked row** shows as on any row, without the button.
+    - **While the box is stopped,** by a shutdown or by going live, both buttons are absent and "Not needed" stays.
+    - **While it saves,** the button keeps its label and its place for the keyboard, with the spinner, until the row has changed; the other row's button is off. A failed save is the red line in the row. If somebody has added a printer or a reader meanwhile, the row shows it and says nothing about the press.
+    - **The button's spoken name** adds the row's name ("Mark as not needed: Printers"), and the row's new words are read out.
+  - **Backups** is one row for the scheduled backups and the live backup: the Backups page's own first line for the worst fault. The other faults, and why the copy or a backup stopped, follow in grey, naming every place that is affected; "Last backup", the later of the two, comes last. When the saved backup settings cannot be used, the row says so and never that there is no backup. With a paired spare, the row Spare box shows the copy on it and Backups speaks for the scheduled ones. It is amber even where the Backups page is red, because red here means that sales have stopped. In Demo, backups only on this box are normal.
   - **Tax agency:** Retry now shows only while there is something to retry (a send has failed, records wait and the certificate is installed), or while a press is running or awaiting its answer; never greyed because there is nothing to retry, and not during a shutdown. Without a certificate, in Live, the row says "Nothing can be sent until your certificate for the tax agency is installed.", in amber. In Preparation and Demo it says "Practice sales are not sent" («Las ventas de práctica no se envían»), without a dot, with or without a certificate; a tax agency alert there is counted with the other alerts above the tabs.
   - **Clock** says whether the box is in sync with internet time. The box does not compare its clock with the tax agency's, and no row, alert, email or guide says that it does. A warning that devices or the other box show another time turns the row amber. When it is not, the row also says what the box's clock says and, on a box that sells, that you can keep selling. While payments wait, it says so in red, with what the box's clock says and how many devices agree. That number is left out after the tax agency's refusal of a date and for a new software producer. A clock the box cannot read is amber in production and has no dot on a test machine. Nothing says that sales go on while the box waits.
   - **Disk space, full:** the free and total figures stay, in grey, on their own line under "The disk is full: nothing can be saved"; what takes the space stands on the next line.
   - **Free** (Disk space, every box that sells, but not during a shutdown): while there is something to free, one muted line under the figures says what the button deletes: "Deletes old crash reports and logs, and files left by an interrupted backup." With Help on, the bubble keeps only what is not deleted. With nothing to free there is no line and no button; if the disk is low or full, the row says "The box has nothing it can delete by itself."
   - **Automatic upgrades** is a row: "On, between 03:00 and 05:00" in green, with Change; "Off", without a dot, with Change; "Off while there is a spare box", without a dot or a button. It is read again with the page while its window is closed.
-  - **Box system** («Sistema del servidor»): `~/waitron-campaign-p/designs/a2412/pictures/`, `1` to `9`, placed as in `box-status-2` `06`. The third row of Upgrades, 8 px under Automatic upgrades, for people who may restart the box, only while there is an update of the box's own system to show, or its result; never on a spare or a replaced box. (The drawing: owner, 26 Dec 2026 22:38; its place and the amber dot: owner, 28 Dec 2026 22:14; A2412, #7812.)
+  - **Box system** («Sistema del servidor»): `~/waitron-campaign-p/designs/a2412/pictures/`, `1` to `9`, placed as in `box-status-2` `06`. Drawing approved 26 Dec, its place and the amber dot 28 Dec. The third row of Upgrades, 8 px under Automatic upgrades, for people who may restart the box, only while there is an update of the box's own system to show, or its result; never on a spare or a replaced box.
     - **Its words:** the first line says the state, the grey line the day the fixes go up to: "Security fixes up to 25 Dec 2026". The result, "Updated", stays until the end of the next day.
     - **Two presses:** Prepare update, outlined, asks nothing, because the tills keep selling; the row then counts its four steps. Update and restart asks in the window Restart the box uses, with Stop, and a refusal the box gives at once is the red line in that window. If the box accepts and then cannot go on, the window is already closed: the row gives the reason and Prepare update, which prepares the update afresh.
     - **While the box restarts,** the row says "Updating" and, in grey, "The box is restarting.", and is not greyed when the box cannot be reached. The Box tab says the same sentence, and "Can't reach the box." floats over the first row as after any failed read. While the box checks the update there is no button, Restart the box and Shut down this box are greyed, and an open question of either closes. While the box is stopped the row has no button.
     - **When it fails:** a failed or undone update has an amber dot, and so has the tab; the other states have none, also while the bell has an alert about the update. What failed is a red line: first in the row when the box went back, followed by "The box is running the system it had before."; under the date when the update could not be prepared or the box could not be restarted.
     - **The bell** warns when an update is available and, in its place, once 14 days have passed since the end of the day on the row. Both lead to this row and show no time, because the box does not know when the update first became available.
-    - **Not owner decisions:** the day the 14 days count from: the watcher, 29 Dec 2026 13:31. The reason in the row after an accepted press, and the questions that close: lane A's build. The alerts' words and missing time, the sentence while the box restarts and the words for a failed restart: lane P's reads.
-  - **A replaced box:** no tabs. "Last checked"; then, when the bell has alerts about anything but Clock and Disk space, their number, "1 other alert", with See all alerts; then one sentence in normal text; then Clock, Disk space and Network, 8 px apart, then Restart the box. No Shut down, Free, Connect to Wi-Fi or Forget saved Wi-Fi. A low or full disk there is amber. A removed box is the same, with the word "Removed". (The number of alerts: lane I's build after its own review; not an owner decision.)
-  - **Who decided:** the owner, 28 Dec 2026, in the evening: amber for what is not connected, the clock against internet time, tabs; that Preparation does not send sales; 22:14: the page, "Yes, as drawn (Recommended)", and the end of the warning from the tax agency's replies, "Yes, remove it (Recommended)". The watcher, 28 Dec 22:46: an unknown clock is amber only in production, and nothing says that sales go on while the box waits; 23:02: what stays when the first load fails; 29 Dec 02:00: no view of its own for a spare, the upgrade hours read again with the page, and the last backup answer kept after one failed read. The rest: lane P's reads, not owner decisions.
-- **Backups:** `~/waitron-campaign-p/designs/a2450/`, without the `cloud-*` pictures; where
-  `round-2/pictures/dash-*` draws the same state, it wins for the row's name. The live backup
-  has its own block, first; the backups' block is under it, then the recovery pack, then **More**
-  with the keys, the configuration export and the guide. The first two blocks each open with one
-  line: all right, or that block's worst fault, red before amber. At most one button on the page is
-  filled, the one for the worst fault: red before amber, then the copy, the backups, the pack. While
-  a fault is red, an amber one's button stays outlined. Go to Alerts, Go to Box status, and Keys and
-  backup check are never filled. The copy's row is "Last confirmed copy" with a time, or
-  when the copy goes to a spare box, otherwise "Live backup"; it has its reason but no badge. A copy that is not configured is grey, with Set
-  up and no row. A starting copy is grey, or amber while backups are off. The backups' row is "Last
-  backup" when it shows a time and nothing has the Failed badge, otherwise "Scheduled backup"; a
-  faulty place has its badge and reason. While Waitron Cloud gets a weekly backup, the row always lists each place, also on the Scheduled backup page: "Waitron Cloud · weekly" («Waitron Cloud · semanal»), and under each last time "Next backup" («Próxima copia») with its time, both in grey. The switch on the Scheduled backup page says "weekly" too, also before it is turned on. A place with a badge has no next time, nor has one that has no backup yet, or whose next time has passed or is not known, nor any place while a backup runs. Once the live backup has not been well for an hour, Cloud gets one every night: "weekly" goes and its next time is the next ordinary run. With one schedule for every place there is no next time, and one line while all is well. The drawings: `~/waitron-campaign-p/designs/a2330-weekly/pictures/`, owner, 29 Dec 2026 06:41, "Yes". "Last confirmed copy" says how long ago ("2 min ago", «hace 2 min»), here and on the Live backup page, in bold; every other time on these pages keeps Day and time: owner, 29 Dec 2026 06:48, "Y". The exact time is on the Live backup page, or, on a spare box's row, which opens nothing, on the words themselves. No next time for a place with no backup yet, and where the exact time stands: lane P's reads, not an owner decision (A2330).
-  A place both overdue and failed has one badge, Overdue,
-  with the failure's reason. Beside a live backup or a copy on the spare box, the line is
-  "Scheduled backups off" («Copias programadas desactivadas»), in grey, because a live backup is a
-  backup too. It is "Backups off", in amber, when there is no such copy, it is off, or it waits for a
-  restore's first start (lane P's read, 29 Dec 2026, not an owner decision; A2596). When the copy stopped for want of a
-  backup key, its block says so in red, and the backups say "Backups off" in red if the key stopped
-  them too. Otherwise the backups' block names the key: amber while they still run, red once it has
-  stopped them. Download is left out when the box has no key it can use. An old or missing pack, or
-  no master key, is an amber badge in the pack's block, with Print or Make a new master key there.
-  The pack's date, and the date in "Older backups open only with the packs from before", carry the
-  year, which the drawings leave out (the watcher, 27 Dec 2026 07:20). Demo, and a box that is not
-  the main one, have no block for the copy; in Demo its faults are said in the backups' block. A
-  refusal shows in the block whose button was pressed. Each row's › opens its page; a spare box's
-  row opens nothing. Opening a page puts the keyboard on its title; returning puts it on that page's
-  row, or, with no such row, on the button that opens the page, or on the title. The copy in its own
-  block: owner, 26 Dec 2026 10:08, "continuous copy should be in a block above backups"; the
-  drawings: owner, 26 Dec 2026 13:22, "Yes, build it (Recommended)". The rest of the layout: owner,
-  25 Dec 2026 11:15, "Layout 1 (Recommended)". The warning for copies only on this box, on this page
-  alone: owner, 24 Dec 2026 21:13, "Yes, warn on page (Recommended)". "Last backup": the watcher, 26
-  Dec 2026 13:29. The exact words, and the states not drawn: lane P's reads, not an owner decision
-  (A2372, #7241; A2450, #7416). A live backup in Waitron Cloud uses this page as it is, with Cloud's own words: `~/waitron-campaign-p/designs/a2330/pictures/`, `1` to `8`. Its faults never lead to storage settings. When the box is no longer connected to Waitron Cloud, the copy's block says so and has the one button, Connect again, filled; the backups' block says "Backups are not reaching Waitron Cloud" («Las copias no llegan a Waitron Cloud»), in red and without a button. When only the scheduled backups go to Waitron Cloud, their block names the ended connection and has the button. When Waitron Cloud refuses the box, when another box may be writing the copy, or when this restaurant went live on another box, the button is Go to Cloud services, outlined. Start the copy again shows only where the box can try again. The copy is "Starting" from the moment the box contacts Waitron Cloud, never "off". While the connection has ended, the bell and Box status name only that, and Box status has one button, Go to Cloud services, without Go to Diagnostics. The drawings, and that the copy starts by itself: owner, 27 Dec 2026 16:20, "Yes to both (Recommended)". "Starting" while Cloud is being contacted, the one cause on the bell and Box status, and the states not drawn: lane P's reads, not an owner decision (A2330).
-- **Backups in Waitron Cloud, on their own page:** `~/waitron-campaign-p/designs/a2450/round-2/pictures/`, `1-list`, `2-show-more` and `7` to `12`, and for selecting `~/waitron-campaign-p/designs/select-bar/pictures/`, `cloud-1` to `cloud-5`; the dark bar in the older pictures is replaced. Backups has its own page under the venue, with a link back to the venue and one round Refresh. The live backup is a row on the venue's page (next entry), not here. The page has one list, newest first, daily and monthly together. A row has its date and time (Day and time), a badge: Checked («Comprobada»), Checking («Comprobando») or Failed its check («Comprobación fallida»), and Download, and does not say where the backup came from. From 1 January a row from last year shows its year, and on a phone its badge drops under the date. The list shows seven, or as many as it takes to reach the newest checked one; Show more then shows the rest at once and puts the keyboard on the first row it adds. "No backups" stands in the list's place when there are none. Trouble with backups is said on the venue's page, in the next-step card and by an amber dot on the Backups row, and not repeated here. When the newest checked backup is too old, Venue details says under the dates "This checked backup is more than two days old." («Esta copia comprobada tiene más de dos días.») or "This checked backup is more than eight days old." («Esta copia comprobada tiene más de ocho días.»). The weekly sentences say what is wrong and never what to do. The sentence in Venue details does not show while scheduled backups are "Off" («Desactivadas»), as after the plan ends or before a new box is set up; the old backups stay in the list. The watcher, 29 Dec 2026 05:32, not an owner decision (A2330, Cloud #1858). A backup being deleted keeps its place, says "Deleting" («Eliminando») and has no Download. Preparation backups stay in their own folded group under the list, with "Kept until" and the date. In Venue details the newest backup's date is "Latest backup" («Última copia»). With large text, Download takes a line of its own at the right when it does not fit beside the date. **Select** («Seleccionar»), in teal words at the top right of the list's card, opens the whole list and the preparation backups, hides Download and gives every backup a tick box, the shared one (`tickBox`), as in the bar. The selection bar stands at the top of the card, under any notice, straight above the first row, and stays at the top while the list moves. The bar and the rows run to the card's edges, and ticked rows take the bar's colour. While selecting, the preparation backups stay open and their heading has no arrow. A preparation backup in use by a recovery then says "Protected by an active recovery." («Protegida por una recuperación activa.»), as the others do. A backup being deleted or in use by a recovery has a faded box, and the box for all leaves it out. Cancel folds back only what Select opened; after Delete the lists stay open. Select is not shown while a backup downloads or when nothing can be ticked, and no real restaurant sees it until deleting is switched on. The bar: owner, 26 Dec 2026 23:02, "Yes, everywhere (Recommended)". The shared box, Download's own line, the faded box and the group held open without its arrow: lane B's build and lane P's reads, not an owner decision (D780, Cloud #1833). The live backup as a row on the venue's page, no longer a card of its own: owner, 28 Dec 2026 18:06, "y", to the Cloud portal design (D814). One list by date, without the origin: owner, 26 Dec 2026 13:29 and 13:30. The drawings, with seven and Show more: owner, 26 Dec 2026 13:54, "Yes". Preparation backups in their own group: the watcher, 26 Dec 2026 13:30. The row being deleted and the year: as built, not an owner decision. The amber line in picture `8-newest-not-verified` is replaced by the next-step card and the dot (D813). A weekly backup warned about when one day late: the watcher, 28 Dec 2026 16:17. The weekly words: lane H's plan, cleared by the watcher, 28 Dec 2026 18:43, not an owner decision (A2330, Cloud #1841). (A2450, D780, Cloud #1812; the page of its own: owner, 30 Dec 2026, "Yes, land it (Recommended)", D814, Cloud #1883).
-- **Venues and their problems in Waitron Cloud:** each venue has its name and, under it, one line: its worst problem with an amber dot, or "No problems" («Sin problemas») without one. With several businesses, each has a small heading above its own card. The business with the worst problem comes first, then by name; inside it the same. The order of problems: Cloud access stopped; Guest menu blocked by Waitron; Not connected since…, or Not connected yet; Remote access not working; Live backup not working; Status out of date; the latest backup failed its check, the last checked backup is too old, or none has passed a check a day after the first was made; No backups, or "Backups off" («Copias desactivadas») when old ones are kept. Three lines have no dot and show only when nothing is wrong: "Checking first backup" («Comprobando la primera copia») while that check is due, then "Remote access status not known" («No se sabe el estado del acceso remoto»), then "Live backup status not known" («No se sabe el estado de la copia en directo»). "No problems" never stands beside something Cloud does not know. Until a venue's box has sent its first report, Cloud's own check of the guest address counts as known; once a box has reported, a report more than five minutes old reads "Not known" («No se sabe»). "Since" is followed by today or yesterday in lower case, and in Spanish by "el" before a date. Cloud opens on the only venue, on the list when there are several, or on three steps for connecting one when there is none. The menu is Venue or Venues («Local», «Locales»), Account, Activity history, and Billing for those who see it today; Remote access is reached from its venue. The owner's venue page is one card of four rows, always in this order: Connection («Conexión»), Remote access, Live backup, Backups. Each has a muted label with its value under it in bold, 16 px; Remote access and Backups open their own pages. Connected has no dot. Live backup reads "Up to 16:24" («Hasta las 16:24»), "Off" («Desactivada»), "Setting up" («Configurando»), "Not known" («No se sabe»), "Not working" («No funciona») with a dot, or "Stopped" («Detenida») without a dot once Cloud access has stopped. It gives a time only while Cloud has recorded a new live backup in the last five minutes, and never once downloads have ended; a box that is not connected therefore reads "Not known". While the list is being read it has no value, unless it is Stopped or Not working. Backups reads the time of the newest checked one, "None" («Ninguna») or its problem. Under the card, More holds the other pages and ends with "Remove [venue]" («Quitar [local]»). A business offered to the person stands above all this, on the first page only, with Accept and Refuse. A venue with a problem has one card above the rows, for the worst problem only: the first sentence in bold, 16 px, then what follows in ordinary text, and Contact Waitron, except where the venue has no backups, or has them off, and needs a plan; where a trial can start, that card has the price before VAT and Start free trial. Any other problem is an amber dot on that service's row. Remote access and Live backup say "Not working" («No funciona») beside it; a blocked menu says "Blocked by Waitron" («Bloqueado por Waitron») on Remote access. The dot stands before the value. Venue details uses the same words for Remote access when it has a problem; otherwise it says how each service is set up, such as "Configured" («Configurado») or "Off" («Desactivado», «Desactivada»), and adds the box's report only while that is under five minutes old. A menu switched off in the Dashboard is not a problem. When Cloud finds no menu at the restaurant's address, Remote access says "Guest menu off" («Carta para clientes desactivada») on its row and in Venue details, without a dot, and the list still says "No problems". In Venue details, Scheduled backups says "Configured" («Configuradas») once the restaurant has a backup, and "Setting up" («Configurando») only before the first. Owner, 28 Dec 2026 18:06, "y", to the Cloud portal design. The switched-off menu, the watcher, 29 Dec 2026 09:48; the first day, the watcher, 09:11; the order of businesses, "Backups off", "Checking first backup" and the unknown remote status, the watcher, 10:39; Cloud's own check before the first report, and "Configured" alone, the watcher, 11:19; the unknown live backup, as built; Venue details' words for a problem, lane P's read. None of these is an owner decision. Landed: owner, 29 Dec 2026 15:52, "Yes, and land it (Recommended)" (D813, Cloud #1865). The first page, the four rows and the menu: owner, 30 Dec 2026, "Yes, land it (Recommended)" (D814, Cloud #1883). When a domain's record has moved, that is the only reason shown. Where Venue details already says there is no checked backup from the last 48 hours, the sentence under the dates is left out. A venue that Cloud knows to be in Preparation is marked "Preparation" («Preparación») and any other test venue "Test venue" («Local de pruebas»), in grey: under its name when connecting, and first in Venue details. An ordinary venue has no mark.
-- **Deleting backups in Waitron Cloud:** one shared Delete window, "Delete 2 backups?" («¿Eliminar 2 copias de seguridad?»), or with one ticked "Delete the backup from 23 Dec 03:50?" («¿Eliminar la copia del 23 dic 03:50?»). When the newest checked backup is ticked it adds "This deletes the newest checked backup. The newest one left will be from 22 Dec 03:50." («Se eliminará la copia comprobada más reciente. La más reciente que quedará es la del 22 dic 03:50.»), or "No checked backup will be left in Waitron Cloud." («No quedará ninguna copia comprobada en Waitron Cloud.»). The identity check is the step after Delete, "Verify it's you to delete backups" («Verifica que eres tú para eliminar copias de seguridad»), and is not asked again within 10 minutes. A backup in use by a recovery is left out, and the red line names it: "The backup from 23 Dec 03:50 is protected by an active recovery." («La copia del 23 dic 03:50 está protegida por una recuperación activa.»). When nothing is left to delete, or the account has no passkey or app, Delete is off and "This can't be undone." is left out. The window: owner, 25 Dec 2026 22:43. The 10 minutes: owner, 26 Dec 2026 23:01, "Not again for 10 minutes". The check as its own step: owner, 29 Dec 2026 14:13. The refusals and their places: lane P's reads, not an owner decision (D780).
-- **Changing how you sign in to Waitron Cloud:** removing a passkey, removing the authenticator app and replacing recovery codes each ask first, in one window of the compact width (`--wt-modal-compact-width`), with Cancel at the left and the action at the right. The titles are "Remove the passkey Windows Hello?" («¿Quitar la llave de acceso Windows Hello?»), "Remove your authenticator?" («¿Quitar tu autenticador?») and "Replace your recovery codes?" («¿Reemplazar tus códigos de recuperación?»), or "Add recovery codes?" («¿Añadir códigos de recuperación?») when none are left. When two passkeys share a name, the title adds the date: "Remove the passkey Windows Hello, added 25 Oct?" («¿Quitar la llave de acceso Windows Hello, añadida el 25 oct?»), with the year only when it is not this one. A passkey without a name is "Passkey 2" («Llave de acceso 2»), its place in the list. The two removals are red; "Replace codes" («Reemplazar códigos») and "Add codes" («Añadir códigos») are teal. The window says only what will be true afterwards: how the person will sign in, that old or remaining recovery codes will stop working, "You will be signed out on every device." («Se cerrarán todas tus sesiones.») where that happens, and "Your pending transfer will be cancelled." («Se cancelará tu traspaso pendiente.») when one is pending. It reads those facts again as it opens, shows "Please wait…" («Espera un momento…») with the action off until they arrive, and leaves out any it could not read. The identity check is the step after the action's button, and is not asked again within 10 minutes. The keyboard starts on Cancel. A refusal is the red line above the buttons and says only what failed. The windows: owner, 28 Dec 2026 18:06, the portal layout design. The check as its own step: owner, 29 Dec 2026 14:13. The date for passkeys that share a name: the watcher, 29 Dec 2026 08:10. The words: lane P's read, not an owner decision (D812, Cloud #1862).
-- **Adding a sign-in method, or changing the password or email, in Waitron Cloud:** Account has no identity section of its own. Add a passkey («Añadir una llave de acceso»), Set up authenticator («Configurar autenticador»), Replace authenticator («Cambiar autenticador»), Save new password («Guardar nueva contraseña») and Send verification link («Enviar enlace de verificación») act at once when the person proved who they are in the last 10 minutes. Otherwise the identity check opens as its own step, and the action finishes after it. A password under 15 characters, one that is too long or that has appeared in a data leak, and an address that is not valid are the field's own error, before any window opens where the page can tell, and what was typed stays. A password Cloud refuses without saying why says "Request unsuccessful, please try again." and stays in the field. After setup starts, the keyboard goes to the new app's code field. When a transfer is pending, the page says so beside each change that would cancel it: "Changing either will cancel your pending transfer." («Cambiar cualquiera de los dos cancelará tu traspaso pendiente.») under Password and email, "Adding a passkey will cancel your pending transfer." («Añadir una llave de acceso cancelará tu traspaso pendiente.») and "Changing your authenticator will cancel your pending transfer." («Cambiar el autenticador cancelará tu traspaso pendiente.»). The last two are left out for somebody who was offered a business, has no passkey or app yet and has sent no transfer of their own, because their first one keeps the offer. After a lost or unreadable reply to a new password the page checks once whether the person is still signed in, and after a lost reply to a new passkey it reads the list once. It says "Request unsuccessful, please try again." when nothing changed, and "Your passkey was added." when the list shows it. A lost reply to starting the authenticator setup also says "Request unsuccessful, please try again.", because starting changes nothing. Where the page cannot tell, as after a lost reply to the verification link or to finishing the authenticator setup, it says only "We could not confirm the change." («No hemos podido confirmar el cambio.»), or "We could not confirm the passkey change." («No hemos podido confirmar el cambio de la llave de acceso.»); if the session has ended, Sign in says it. When Cloud refuses the request itself, adding, changing or removing a passkey or the authenticator says "Your request could not be verified." («No hemos podido verificar la solicitud.»), the same in a window and on the page. The window asks for the identity check again only when Cloud says the check has run out. No failure sentence tells the person what to do instead, beyond the house words for an unknown cause. A passkey that is already there says "This passkey is already on your account." («Esta llave de acceso ya está en tu cuenta.»), and a setup key that is too old says "This setup is no longer available." («Esta configuración ya no está disponible.»). The check as its own step after the action: owner, 29 Dec 2026 14:13. The transfer warning under Password and email: the watcher, 29 Dec 2026 07:32. The warnings for a passkey and the authenticator, Send a new code, the one read after a lost reply and no instructions in a failure: the watcher, 29 Dec 2026 12:27. All the words: the plan and lane P's reads, not an owner decision (D812, part 3).
+  - **A replaced box:** no tabs. "Last checked"; then, when the bell has alerts about anything but Clock and Disk space, their number, "1 other alert", with See all alerts; then one sentence in normal text; then Clock, Disk space and Network, 8 px apart, then Restart the box. No Shut down, Free, Connect to Wi-Fi or Forget saved Wi-Fi. A low or full disk there is amber. A removed box is the same, with the word "Removed".
+- **Backups:** `~/waitron-campaign-p/designs/a2450/`, without the `cloud-*` pictures; where `round-2/pictures/dash-*` draws the same state, it wins for the row's name. Layout approved 25 Dec, the drawings 26 Dec.
+  - **The page, from the top:** the live backup in its own block, then the backups' block, then the recovery pack, then **More** with the keys, the configuration export and the guide. The first two blocks each open with one line: all right, or that block's worst fault, red before amber. Demo, and a box that is not the main one, have no block for the copy; in Demo its faults are said in the backups' block.
+  - **At most one button on the page is filled,** the one for the worst fault: red before amber, then the copy, the backups, the pack. While a fault is red, an amber one's button stays outlined. Go to Alerts, Go to Box status, and Keys and backup check are never filled.
+  - **The copy's row** is "Last confirmed copy" with a time, or when the copy goes to a spare box, otherwise "Live backup"; it has its reason but no badge. A copy that is not configured is grey, with Set up and no row. A starting copy is grey, or amber while backups are off.
+    - **"Last confirmed copy"** says how long ago ("2 min ago", «hace 2 min»), here and on the Live backup page, in bold; every other time on these pages keeps Day and time. The exact time is on the Live backup page, or, on a spare box's row, which opens nothing, on the words themselves.
+  - **The backups' row** is "Last backup" when it shows a time and nothing has the Failed badge, otherwise "Scheduled backup"; a faulty place has its badge and reason. A place both overdue and failed has one badge, Overdue, with the failure's reason.
+    - **While Waitron Cloud gets a weekly backup** (`~/waitron-campaign-p/designs/a2330-weekly/pictures/`, approved 29 Dec), the row always lists each place, also on the Scheduled backup page: "Waitron Cloud · weekly" («Waitron Cloud · semanal»), and under each last time "Next backup" («Próxima copia») with its time, both in grey. The switch on the Scheduled backup page says "weekly" too, also before it is turned on. A place with a badge has no next time, nor has one that has no backup yet, or whose next time has passed or is not known, nor any place while a backup runs. Once the live backup has not been well for an hour, Cloud gets one every night: "weekly" goes and its next time is the next ordinary run.
+    - **With one schedule for every place** there is no next time, and one line while all is well.
+  - **Backups off:** beside a live backup or a copy on the spare box, the line is "Scheduled backups off" («Copias programadas desactivadas»), in grey. It is "Backups off", in amber, when there is no such copy, it is off, or it waits for a restore's first start.
+  - **The keys:** when the copy stopped for want of a backup key, its block says so in red, and the backups say "Backups off" in red if the key stopped them too. Otherwise the backups' block names the key: amber while they still run, red once it has stopped them. Download is left out when the box has no key it can use.
+  - **The recovery pack:** an old or missing pack, or no master key, is an amber badge in the pack's block, with Print or Make a new master key there. The pack's date, and the date in "Older backups open only with the packs from before", carry the year, which the drawings leave out.
+  - **Copies only on this box** are warned about on this page alone.
+  - **A refusal** shows in the block whose button was pressed.
+  - **Each row's ›** opens its page; a spare box's row opens nothing. Opening a page puts the keyboard on its title; returning puts it on that page's row, or, with no such row, on the button that opens the page, or on the title.
+  - **A live backup in Waitron Cloud** uses this page as it is, with Cloud's own words: `~/waitron-campaign-p/designs/a2330/pictures/`, `1` to `8`, approved 27 Dec. Its faults never lead to storage settings.
+    - **When the box is no longer connected to Waitron Cloud,** the copy's block says so and has the one button, Connect again, filled; the backups' block says "Backups are not reaching Waitron Cloud" («Las copias no llegan a Waitron Cloud»), in red and without a button. When only the scheduled backups go to Waitron Cloud, their block names the ended connection and has the button. While the connection has ended, the bell and Box status name only that, and Box status has one button, Go to Cloud services, without Go to Diagnostics.
+    - **When Waitron Cloud refuses the box, when another box may be writing the copy, or when this restaurant went live on another box,** the button is Go to Cloud services, outlined.
+    - **Start the copy again** shows only where the box can try again.
+    - **The copy starts by itself.** It is "Starting" from the moment the box contacts Waitron Cloud, never "off".
+- **Backups in Waitron Cloud, on their own page:** the page of its own approved 30 Dec. `~/waitron-campaign-p/designs/a2450/round-2/pictures/`, `1-list`, `2-show-more` and `7` to `12`, approved 26 Dec, and for selecting `~/waitron-campaign-p/designs/select-bar/pictures/`, `cloud-1` to `cloud-5`, the bar approved 26 Dec; the dark bar in the older pictures is replaced. The next-step card and the dot on the venue's page replace the amber line in `8-newest-not-verified`.
+  - **The page:** Backups has its own page under the venue, with a link back to the venue and one round Refresh. The live backup is a row on the venue's page (next entry), not here.
+  - **One list,** newest first, daily and monthly together. A row has its date and time (Day and time), a badge: Checked («Comprobada»), Checking («Comprobando») or Failed its check («Comprobación fallida»), and Download, and does not say where the backup came from. From 1 January a row from last year shows its year, and on a phone its badge drops under the date. With large text, Download takes a line of its own at the right when it does not fit beside the date.
+  - **How many:** the list shows seven, or as many as it takes to reach the newest checked one; Show more then shows the rest at once and puts the keyboard on the first row it adds. "No backups" stands in the list's place when there are none.
+  - **Trouble with backups** is said on the venue's page, in the next-step card and by an amber dot on the Backups row, and not repeated here.
+  - **A weekly backup** is warned about when it is one day late, on the venue's page and in Venue details. The weekly sentences say what is wrong and never what to do.
+  - **In Venue details,** the newest backup's date is "Latest backup" («Última copia»). When the newest checked backup is too old, it says under the dates "This checked backup is more than two days old." («Esta copia comprobada tiene más de dos días.») or, for weekly backups, "This checked backup is more than eight days old." («Esta copia comprobada tiene más de ocho días.»). The sentence does not show while scheduled backups are "Off" («Desactivadas»), as after the plan ends or before a new box is set up; the old backups stay in the list.
+  - **A backup being deleted** keeps its place, says "Deleting" («Eliminando») and has no Download.
+  - **Preparation backups** stay in their own folded group under the list, with "Kept until" and the date.
+  - **Select** («Seleccionar»), in teal words at the top right of the list's card, opens the whole list and the preparation backups, hides Download and gives every backup a tick box, the shared one (`tickBox`), as in the bar.
+    - **The selection bar** stands at the top of the card, under any notice, straight above the first row, and stays at the top while the list moves. The bar and the rows run to the card's edges, and ticked rows take the bar's colour.
+    - **While selecting,** the preparation backups stay open and their heading has no arrow. A preparation backup in use by a recovery then says "Protected by an active recovery." («Protegida por una recuperación activa.»), as the others do. A backup being deleted or in use by a recovery has a faded box, and the box for all leaves it out.
+    - **Cancel** folds back only what Select opened; after Delete the lists stay open.
+    - **Select is not shown** while a backup downloads or when nothing can be ticked, and no real restaurant sees it until deleting is switched on.
+- **Venues and their problems in Waitron Cloud:** the design approved 28 Dec, the built pages 29 Dec, and the first page, the four rows and the menu 30 Dec.
+  - **Each venue** has its name and, under it, one line: its worst problem with an amber dot, or "No problems" («Sin problemas») without one. "No problems" never stands beside something Cloud does not know. With several businesses, each has a small heading above its own card. The business with the worst problem comes first, then by name; inside it the same.
+  - **The order of problems:** Cloud access stopped; Guest menu blocked by Waitron; Not connected since…, or Not connected yet; Remote access not working; Live backup not working; Status out of date; the latest backup failed its check, the last checked backup is too old, or none has passed a check a day after the first was made; No backups, or "Backups off" («Copias desactivadas») when old ones are kept.
+  - **Three lines have no dot** and show only when nothing is wrong: "Checking first backup" («Comprobando la primera copia») while that check is due, then "Remote access status not known" («No se sabe el estado del acceso remoto»), then "Live backup status not known" («No se sabe el estado de la copia en directo»).
+  - **How old a report may be:** until a venue's box has sent its first report, Cloud's own check of the guest address counts as known; once a box has reported, a report more than five minutes old reads "Not known" («No se sabe»).
+  - **"Since"** is followed by today or yesterday in lower case, and in Spanish by "el" before a date.
+  - **Cloud opens** on the only venue, on the list when there are several, or on three steps for connecting one when there is none. A business offered to the person stands above all this, on the first page only, with Accept and Refuse.
+  - **The menu** is Venue or Venues («Local», «Locales»), Account, Activity history, and Billing for those who see it today; Remote access is reached from its venue.
+  - **The owner's venue page** is one card of four rows, always in this order: Connection («Conexión»), Remote access, Live backup, Backups. Each has a muted label with its value under it in bold, 16 px; Remote access and Backups open their own pages. Only a problem has a dot, and it stands before the value; Connected has none. Under the card, More holds the other pages and ends with "Remove [venue]" («Quitar [local]»).
+    - **Live backup** reads "Up to 16:24" («Hasta las 16:24»), "Off" («Desactivada»), "Setting up" («Configurando»), "Not known" («No se sabe»), "Not working" («No funciona») with a dot, or "Stopped" («Detenida») without a dot once Cloud access has stopped. It gives a time only while Cloud has recorded a new live backup in the last five minutes, and never once downloads have ended; a box that is not connected therefore reads "Not known". While the list is being read it has no value, unless it is Stopped or Not working.
+    - **Backups** reads the time of the newest checked one, "None" («Ninguna») or its problem.
+  - **A venue with a problem** has one card above the rows, for the worst problem only: the first sentence in bold, 16 px, then what follows in ordinary text, and Contact Waitron, except where the venue has no backups, or has them off, and needs a plan; where a trial can start, that card has the price before VAT and Start free trial.
+    - **Any other problem** is an amber dot on that service's row. Remote access and Live backup say "Not working" («No funciona») beside it; a blocked menu says "Blocked by Waitron" («Bloqueado por Waitron») on Remote access.
+  - **When a domain's record has moved,** that is the only reason shown.
+  - **Venue details** uses the words of the venue page's row for Remote access when it has a problem; otherwise it says how each service is set up, such as "Configured" («Configurado») or "Off" («Desactivado», «Desactivada»), and adds the box's report only while that is under five minutes old.
+    - **Scheduled backups** there says "Configured" («Configuradas») once the restaurant has a backup, and "Setting up" («Configurando») only before the first.
+    - **Where it already says there is no checked backup from the last 48 hours,** the sentence under the dates is left out.
+  - **A menu switched off in the Dashboard** is not a problem. When Cloud finds no menu at the restaurant's address, Remote access says "Guest menu off" («Carta para clientes desactivada») on its row and in Venue details, without a dot, and the list still says "No problems".
+  - **Test venues:** a venue that Cloud knows to be in Preparation is marked "Preparation" («Preparación») and any other test venue "Test venue" («Local de pruebas»), in grey: under its name when connecting, and first in Venue details. An ordinary venue has no mark.
+- **Deleting backups in Waitron Cloud:** the window approved 25 Dec.
+  - **One shared Delete window,** "Delete 2 backups?" («¿Eliminar 2 copias de seguridad?»), or with one ticked "Delete the backup from 23 Dec 03:50?" («¿Eliminar la copia del 23 dic 03:50?»).
+  - **When the newest checked backup is ticked** it adds "This deletes the newest checked backup. The newest one left will be from 22 Dec 03:50." («Se eliminará la copia comprobada más reciente. La más reciente que quedará es la del 22 dic 03:50.»), or "No checked backup will be left in Waitron Cloud." («No quedará ninguna copia comprobada en Waitron Cloud.»).
+  - **The identity check** is the step after Delete, "Verify it's you to delete backups" («Verifica que eres tú para eliminar copias de seguridad»), and is not asked again within 10 minutes.
+  - **A backup in use by a recovery** is left out, and the red line names it: "The backup from 23 Dec 03:50 is protected by an active recovery." («La copia del 23 dic 03:50 está protegida por una recuperación activa.»).
+  - **When nothing is left to delete, or the account has no passkey or app,** Delete is off and "This can't be undone." is left out.
+- **Changing how you sign in to Waitron Cloud:** the windows approved 28 Dec. Removing a passkey, removing the authenticator app and replacing recovery codes each ask first, in one window of the compact width (`--wt-modal-compact-width`), with Cancel at the left and the action at the right.
+  - **The titles** are "Remove the passkey Windows Hello?" («¿Quitar la llave de acceso Windows Hello?»), "Remove your authenticator?" («¿Quitar tu autenticador?») and "Replace your recovery codes?" («¿Reemplazar tus códigos de recuperación?»), or "Add recovery codes?" («¿Añadir códigos de recuperación?») when none are left. When two passkeys share a name, the title adds the date: "Remove the passkey Windows Hello, added 25 Oct?" («¿Quitar la llave de acceso Windows Hello, añadida el 25 oct?»), with the year only when it is not this one. A passkey without a name is "Passkey 2" («Llave de acceso 2»), its place in the list.
+  - **The buttons:** the two removals are red; "Replace codes" («Reemplazar códigos») and "Add codes" («Añadir códigos») are teal. The keyboard starts on Cancel.
+  - **The window says only what will be true afterwards:** how the person will sign in, that old or remaining recovery codes will stop working, "You will be signed out on every device." («Se cerrarán todas tus sesiones.») where that happens, and "Your pending transfer will be cancelled." («Se cancelará tu traspaso pendiente.») when one is pending. It reads those facts again as it opens, shows "Please wait…" («Espera un momento…») with the action off until they arrive, and leaves out any it could not read.
+  - **The identity check** is the step after the action's button, and is not asked again within 10 minutes.
+  - **A refusal** is the red line above the buttons and says only what failed.
+- **Adding a sign-in method, or changing the password or email, in Waitron Cloud:** Account has no identity section of its own.
+  - **When the identity check comes:** Add a passkey («Añadir una llave de acceso»), Set up authenticator («Configurar autenticador»), Replace authenticator («Cambiar autenticador»), Save new password («Guardar nueva contraseña») and Send verification link («Enviar enlace de verificación») act at once when the person proved who they are in the last 10 minutes. Otherwise the identity check opens as its own step, and the action finishes after it.
+  - **The field's own error:** a password under 15 characters, one that is too long or that has appeared in a data leak, and an address that is not valid are the field's own error, before any window opens where the page can tell, and what was typed stays. A password Cloud refuses without saying why says "Request unsuccessful, please try again." and stays in the field.
+  - **After setup starts,** the keyboard goes to the new app's code field.
+  - **When a transfer is pending,** the page says so beside each change that would cancel it: "Changing either will cancel your pending transfer." («Cambiar cualquiera de los dos cancelará tu traspaso pendiente.») under Password and email, "Adding a passkey will cancel your pending transfer." («Añadir una llave de acceso cancelará tu traspaso pendiente.») and "Changing your authenticator will cancel your pending transfer." («Cambiar el autenticador cancelará tu traspaso pendiente.»). The last two are left out for somebody who was offered a business, has no passkey or app yet and has sent no transfer of their own, because their first one keeps the offer.
+  - **After a lost reply:**
+    - **A new password,** its reply lost or unreadable: the page checks once whether the person is still signed in.
+    - **A new passkey:** the page reads the list once.
+    - **What either then says:** "Request unsuccessful, please try again." when nothing changed; for a passkey, "Your passkey was added." when the list shows it.
+    - **Starting the authenticator setup** also says "Request unsuccessful, please try again.", because starting changes nothing.
+  - **Where the page cannot tell what happened,** as after a lost reply to the verification link or to finishing the authenticator setup, it says only "We could not confirm the change." («No hemos podido confirmar el cambio.»), or "We could not confirm the passkey change." («No hemos podido confirmar el cambio de la llave de acceso.»); if the session has ended, Sign in says it.
+  - **When Cloud refuses the request itself,** adding, changing or removing a passkey or the authenticator says "Your request could not be verified." («No hemos podido verificar la solicitud.»), the same in a window and on the page. The window asks for the identity check again only when Cloud says the check has run out.
+  - **A passkey that is already there** says "This passkey is already on your account." («Esta llave de acceso ya está en tu cuenta.»), and a setup key that is too old says "This setup is no longer available." («Esta configuración ya no está disponible.»).
+  - **No failure sentence** tells the person what to do instead, beyond the house words for an unknown cause.
 - **Signed-in devices in Waitron Cloud, on Your account:** the device in use reads "This device" («Este dispositivo»), with its own name under it. Every other one is named by browser and device, "Safari on an iPhone" («Safari en un iPhone»), or "Unknown device" («Dispositivo desconocido»). No place is shown. A thin line divides them. Each has Sign out («Cerrar sesión»), which acts at once. When two buttons would sound the same, each adds when that device signed in.
-- **Transferring a business and removing a venue in Waitron Cloud:** each asks first in the same window as changing how you sign in: the compact width, the way out at the left, the action at the right, and the keyboard starting on the way out; the identity check is the step after the action's button. The titles name what is affected: "Transfer to ana@example.test?" («¿Traspasar a ana@example.test?»), "Accept Gift Co SL from ana@example.test?" («¿Aceptar Gift Co SL de ana@example.test?»), "Refuse Gift Co SL from ana@example.test?" («¿Rechazar Gift Co SL de ana@example.test?»), "Cancel the transfer of Sol SL to ana@example.test?" («¿Cancelar el traspaso de Sol SL a ana@example.test?») and "Remove Market Square?" («¿Quitar Market Square?»). Send transfer («Enviar traspaso»), Refuse («Rechazar»), Cancel transfer («Cancelar traspaso») and Remove («Quitar») are red; Accept («Aceptar») is teal. The way out says Cancel, or Back («Volver») where the action is itself Cancel transfer. The sending window lists every business in bold with its venues under it, a removed one marked "(removed)" («(quitado)»), then "They have 24 hours to accept. When they accept, you will lose access and each venue's email settings will be cleared." It reads both lists again as it opens. Send transfer stays off until they arrive, and while a venue has no listed business; a list that fails shows the red line and Try again. The accepting window says "You will own every business and venue in this transfer. The sender will lose access." and that the email settings will be cleared. If what the window names changes behind it, it closes and sends nothing. After a lost reply the window reads the list before saying anything: it closes if the change was made, says "Request unsuccessful, please try again." if it was not, and says that the result is unknown only when the list could not be read. A transfer already accepted or cancelled by the other person says so under the section's heading. Removing a venue asks for no code; when the account may not do it, the window says "This account cannot remove this venue." («Esta cuenta no puede quitar este local.») and offers Account and Sign out. On the page, offers to you come first, above the form. The windows: owner, 28 Dec 2026 18:06, the portal layout design. The check as its own step: owner, 29 Dec 2026 14:13. Removed venues marked, the unmatched venue and the read after a lost removal: the watcher, 29 Dec 2026 09:48. Short refusals: the watcher, 29 Dec 2026 09:59. The words: the plan and lane P's read, not an owner decision (D812, Cloud #1864). The Remove window says: "The venue disappears from your venues. Remote access, the online menu, printed QR codes and new Cloud backups stop working. You can keep selling. Backups already in Cloud are kept." On a paid plan that is neither cancelled nor lapsed it adds "Charges for this venue continue." On a trial it adds "This venue will still be charged when its trial ends.", only when the business has a payment method and either the plan was chosen for this venue or the business pays for another one. In Preparation it adds neither. The window reads the venue list as it opens, with Remove off until the answer, and again when Remove is pressed. If that read fails or the charges have changed, nothing is removed.
-- **Refusals on Waitron Cloud's Account, Billing and Remote access pages:** a press that fails answers on the red line of that button's own row (`wt-form-actions class="in-place"`), in one place only, with the exceptions in "Waitron Cloud's identity check", and it goes at the next press. A field's own error stays with the field and is not repeated on the red line. On Account, a list that could not be read has its red line above Try again. On Billing, a page that could not be read shows the shared panel. On a phone, two buttons whose words do not fit side by side stack, Cancel or the lesser one on top. (The reason in red beside the button that was pressed: owner, on the built screens, 30 Dec 2026 00:29. The rest is lane G's build and lane P's reads, not owner decisions; D812, Cloud #1872.)
-- **Billing in Waitron Cloud:** `~/waitron-campaign-p/designs/d825-2/pictures/`. One round Refresh beside the title. The venue's name stands once under it, or the venue chooser when there are several. **Plan** comes first, its answer in bold at the right of the heading, and it is the only frame. One sentence names all four things: "Includes remote access, backups, guest menus and menu translation." («Incluye acceso remoto, copias de seguridad, carta para clientes y traducción de la carta.»). The page never speaks of tests. Dates are the last whole day, without a time or "UTC". On Billing, in Spanish, the trial is «periodo gratuito», never «prueba». Until payments are switched on, there is no button to a paid plan and no backup days, and in the last week Plan says that all this stops after the last day. (Owner, 30 Dec 2026 13:18, "Yes, build it, payments off (Recommended)"; what is left out until then, the watcher, 13:34; Cloud #1888.) Not built yet: the paid plan, its payment method, tax details and invoices.
-- **Downloading a backup that failed its check, in Waitron Cloud:** Download, Download database and Download manifest on it first open a compact window: "Download a backup that failed its check?" («¿Descargar una copia que no superó la comprobación?»), "It may not restore." («Puede que no se pueda restaurar.»), Cancel at the left and Download («Descargar») in teal at the right. A good backup downloads without a question. (Owner, the design 28 Dec 2026 18:06 and the built screen 30 Dec 2026 00:29; the details are lane P's reads, not owner decisions; D812, Cloud #1872.)
-- **Public address in Waitron Cloud, on Remote access:** `~/waitron-campaign-p/designs/d800/pictures/`. Every address is listed once under what it does: "On new links and QR codes" («En enlaces y códigos QR nuevos»), then "Also works" («También funciona») or, for two, "Also work" («También funcionan»), each a link once Cloud's check has opened it. A restaurant chooses its own name once: a field with the suggested name, the whole address under it and Check address; then, in the same place, "Choose {address}?", what new links and codes will do, "You cannot change it later." in bold as the last line, Cancel and Choose address, then the identity check as its own step, "Verify it's you to choose your public address" («Verifica que eres tú para elegir tu dirección pública»). When Cloud does not answer the choice, the question stays, with "Waitron Cloud did not answer. The address may already be yours." on the red line and Check again as the main button. A chosen name that is not open yet has a hollow dot and "Setting up" («Configurando»). One switched off has a red dot and "Blocked by Waitron" («Bloqueada por Waitron»), with Since, Reason and How to challenge this under it, as a blocked menu has. After the choice the field never returns. The restaurant's own domain is folded under one line, and stays on new links and codes. "Stop using {domain}" asks first, in the form's place: the address that takes over in bold, "Links and QR codes with {domain} will stop working.", Cancel and Stop using it («Dejar de usarlo»). Both questions' headings are 16 px. A demo has no choice. Owner, 28 Dec 2026 02:25, "Yes, as drawn (Recommended)" (D800, Cloud #1835). An empty name turns the field red with nothing written under it, in place of the drawing's "Enter a name.": Inputs, "Required" (owner, 28 Dec 2026 09:54, A2565), applied here by lane P. The first line of Remote access is the state word used on the venue's page, with one reason under it when it is "Not working" and Cloud knows why. After a change it is left out until the venue list has been read again. The addresses are "Guests" («Clientes») and "Staff" («Personal»). A live venue, or one in Preparation, shows Staff only while an own staff domain is in use; Waitron's own test venues show both. Venue details and alert emails say "Guest address" («Dirección para clientes») and "Staff address" («Dirección del personal»). "Address on your domain" («Dirección en tu dominio») is empty until an own domain is in use. Only then is there a button to stop using it: "Stop using {domain}" for a customer's guest address, "Use the Waitron address" elsewhere. Both go straight to the question. The "Waitron address" («Dirección de Waitron») row shows only beside a different address in use.
-- **"Confirm the new address" on Remote access, in Waitron Cloud:** Cancel at the left keeps the typed name, sends nothing and returns the keyboard to the button that opened the question; the teal button at the right is "Use this address" («Usar esta dirección»), or "Use the Waitron address" («Usar la dirección de Waitron») when going back to it. On a phone the two buttons stack, Cancel on top. (Owner, the design 28 Dec 2026 18:06 and the built screen 30 Dec 2026 00:29; the details are lane P's reads, not owner decisions; D812, Cloud #1872.)
-- **Activity history in Waitron Cloud:** `~/waitron-campaign-p/designs/d813-history/pictures/`, `1` to `12`. One round Refresh beside the title, as on Venues, once a list has been read. The business's name is in the top bar; a person with several has a chooser above the card instead, named "Show activity for" («Mostrar actividad de»), and Refresh reads the one chosen. Each entry is a sentence, normal weight, with the restaurant's present name in bold; when no restaurant is involved it has the business's name in bold, alone. Under it is one 12 px grey line, Day and time · who (You, A previous owner, The box, Waitron; «Tú», «Un titular anterior», «El servidor», «Waitron»). "A previous owner" replaces "Another owner" («Otro propietario»), because a business has one owner at a time; in Spanish the owner is «titular» on this page. A new kind of entry gets a sentence that says what happened to whom, never the program's name for it. No day headings, no second label. The box renewing its permission is recorded and stays in the export, but is not listed here. With nothing to list: "No recorded activity yet." («Todavía no hay actividad registrada.»). Show more is at the right under the list and puts the keyboard on the first entry it adds. A failed refresh floats the shared panel over the greyed list. When Show more fails, the panel takes its place and the list is not greyed; it says "More activity could not be loaded." («No se pudo cargar más actividad.»), or "Can't reach Waitron Cloud." («No se puede conectar con Waitron Cloud.») when no answer came. While Cloud makes the person wait after too many requests, the panel has no Try again. An account that may not see the history reads "Only the owner can view this history." («Solo el titular puede ver este historial.»), with Account and Sign out and no Try again. One Refresh at the top right: owner, 29 Dec 2026 13:42. Leaving out the renewals: the watcher, 29 Dec 2026 14:24 and 15:18, not an owner decision. The business's name alone, never "organisation", and the pages as built: owner, 29 Dec 2026 15:52, "Yes, and land it (Recommended)" (D813, Cloud #1865).
-- **Sent reports in Waitron Cloud:** opens from More straight onto the list. One round Refresh beside the title reads the reports again and returns to the newest; it spins while it reads, and the list stays in place. The way back is the venue's name above the title, with no Close. Older reports («Informes anteriores») stands under the list only when there are more. With none: "No sent reports for this venue." («No hay informes enviados para este local.»). Waiting and a failed read follow Loading and Couldn't load, as on Activity history: the first failure is the panel alone, with no card round it; a failed Refresh floats the panel over the greyed list. Both say "Sent reports could not be loaded." («No se pudieron cargar los informes enviados.»). When Older reports fails, the panel takes its place and the list is not greyed: "Older reports could not be loaded." («No se pudieron cargar los informes anteriores.»). When one report cannot be opened, the panel floats over the greyed list and the keyboard moves to its Try again: "The report could not be loaded." («No se pudo cargar el informe.»). When no answer came, each says "Can't reach Waitron Cloud." («No se puede conectar con Waitron Cloud.») instead. Try again repeats the read that failed, and the venue list too when that also failed. While Cloud makes the person wait, the panel has no Try again. (Lane P's reads, not an owner decision; D834, Cloud #1889.)
-- **Cloud services:** `~/waitron-campaign-p/designs/a2461/pictures/`. The Backups page's layout, width and rows: a state line with the last contact and Refresh status as a text button; `wt-switch` rows with the name as the label and no On or Off beside them (`~/waitron-campaign-p/designs/a2461-2/pictures/`); a line under a switch says only what the switch cannot: trouble, an address, or why it is greyed. Remote access that is on, with no report in the last five minutes that it works, says "Not working" («No funciona») under its switch; in the first minute after it is turned on, while the connection waits for approval, when the plan does not include it, and on a box that is not the main one, that sentence is left out (the watcher, 30 Dec 2026 16:33 and 17:11; D835, #7951; not an owner decision). A switch that asks first moves only once the person has confirmed; one that works at once shows its new position while saving, locked, with a spinner at the right, and goes back if it fails (owner, 27 Dec 2026, of Automatic error reports: "surely Automatic error reports should be a toggle?"; the other two switches, the watcher, 27 Dec 2026 18:44; the greyed switch's line and the spinner, lane P's; not owner decisions); Backups as a link; the rest under **More**. No button is filled while the box is connected. Plan and prices and Emergency start are rows under Backups, only once Cloud offers them, and each opens a window; a failing payment or a lapsed plan is red in its row. What a switch stops is said in the question before turning it off, never on the page. How the backups are doing is said on Backups only. While the box is not connected, Automatic error reports stands above Connect to Cloud, the one filled button, and there is no More. When Cloud's details are old, Emergency start keeps its last value and its window says "These details may have changed." first. When the box itself cannot be reached, the row has no value, and its open window holds one "Can't reach the box." panel, whose Try again repeats every failed read in it, then the Cloud address and Last checked when they were already known, and the link to print the recovery pack (the address, the watcher, 27 Dec 2026 16:09, not an owner decision). Owner, 26 Dec 2026 22:59, "Yes, with that change (Recommended)" (A2461, #7539); the change is the line "Can't reach Waitron Cloud". Reports above Connect: the watcher, 27 Dec 2026 00:23, not an owner decision. The old details' place, the window when the box cannot be reached and the states not drawn: lane P's, not an owner decision. **Dashboard outside the restaurant** (A2407, #7575) is the switch under Remote access, on the main box only, with its address as a link under it while it is on. While Remote access is off it is greyed, with "Remote access is off." under it. While there is no address, the row has no switch and says "The address for logging in from outside is not available."; if it is already on, the switch stays and the line stands in the address's place (the watcher, 27 Dec 2026 18:19; the words, lane P's; not an owner decision). Turning it on asks first: "People with a Dashboard password can then log in from anywhere, with that password and a code from an authenticator app or an email." On a box that cannot send email: "People with a Dashboard password and an authenticator app can then log in from anywhere. This box cannot send a code by email." It names nobody (the first sentence is in the drawing the owner approved, 28 Dec 2026 10:09; the second, lane P's). Turning it off asks only when you are outside. Turning off Remote access turns it off too, and it stays off when Remote access comes back. Only an administrator changes it (owner, 26 Dec 2026 13:56). From outside, the questions for Remote access and Stop Cloud access end with "This page will lose its connection."; when the reply is lost, the red line says only "The connection has closed." (the watcher, 27 Dec 2026 17:05; the words, lane P's; not an owner decision).
-- **Backups: the Scheduled backup page:** `~/waitron-campaign-o/receipts/a2372/round-3/drawings/`,
-  `scheduled-page-*`; the states not drawn, `~/waitron-campaign-o/receipts/a2372/built-part3/`. The
-  top card has one row for each place that holds backups, off-box storage first, then Waitron Cloud,
-  then this box, with the time of its last backup. A place with a fault has its badge and reason
-  under its name; old backups that could not be removed are said there with no badge. When the last
-  backup was not made at all, the card's first line says so with the badge Failed. Under it the form
-  is always open: Where, When and how many backups to keep. Save changes is quiet until something
-  changes; Cancel shows only then and puts the saved values back. When the box's settings change
-  while the page is open, every part nobody has changed follows them, and what was typed stays. Turn
-  off stands last and asks once more, "Turn off scheduled backups?", with its own Cancel; while it
-  asks, the form cannot be saved and its own Cancel is left out. With backups off, the filled button
-  is Turn on backups and there is no Turn off. A box never set up opens with the folder
-  `/var/lib/waitron/backups`, 7 backups and 30 days filled in, and sends nothing until the press.
-  When the saved settings cannot be used, an amber notice says so above What the box recorded, the
-  same folder is suggested and both limits are empty, because a guess could delete backups; when the
-  box has no backup key it can use, the notice says that instead. A box that is not the main one
-  shows one sentence and no form. After Save, Turn on backups or Turn off, the keyboard goes back to
-  the pressed button, or to the first field when that button can no longer be pressed; when a
-  refusal marks a field, it goes to that field. The form's Cancel puts it on the first field, and
-  Turn off's own Cancel on Turn off. Somebody already in another field stays there. Drawings: owner,
-  25 Dec 2026 19:24, "Yes, build it (Recommended)". The empty limits: the watcher, 25 Dec 2026
-  21:12. No line about the limits after a restore: the watcher, 25 Dec 2026 17:32. The states not
-  drawn, "Backup not made" and the missing key: lane P's read, not an owner decision (A2372, #7275). While the live backup goes to Waitron Cloud, Turn off also ends it, and its first sentence names both: "Scheduled backups and the live backup to Waitron Cloud stop." («Las copias programadas y la copia en directo en Waitron Cloud se detienen.»). With own storage or a spare box the sentence names only the scheduled backups. That it is said: the watcher, 28 Dec 2026 13:10; the words: lane P, 28 Dec 2026 13:20. Neither is an owner decision (A2330). While the live backup goes to Waitron Cloud, switching the saved Waitron Cloud off shows one line before Save, in ordinary ink, 12 px under the switch: "Saving also stops the live backup to Waitron Cloud." («Al guardar, también se detiene la copia en directo en Waitron Cloud.»). It is read out when it appears and goes when the switch is on again. When Cloud is unavailable and Remove Waitron Cloud was pressed, the line takes that button's place. With own storage or a spare box there is no line. That it is said: the watcher, 28 Dec 2026 14:40; the words and the place: lane P, 28 Dec 2026. Neither is an owner decision. (A2330)
-- **Backups: the Live backup page:** `~/waitron-campaign-o/receipts/a2372/round-3/drawings/`,
-  `continuous-page-*`; the first row is "Last confirmed copy", not "Last copy" as drawn. The top
-  card has that row and "Changes still to copy". A fault has its red badge, Stopped, Failed, Paused
-  or Behind, with the front's words beside it, under the last confirmed copy; the time is left out
-  when the box does not know it. A location check that fails has the badge Failed and its exact
-  cause. A stopped copy shows no waiting changes, except when its settings or its folder cannot be
-  used. A copy that is starting has one row, "Live backup", with "Starting" in ordinary weight,
-  unless the bell says it is behind; then it has the badge Behind. Start the copy again is the
-  filled button, only where the box can try again and the form is closed; a refused start is the red
-  line directly above it. Go to Diagnostics shows when the copy has stopped, but not when it needs a
-  new backup key or when its settings or folder cannot be used. The second card has the backup
-  location's name, an outlined Change location, and Turn off last. Change location opens the form in
-  that card's place, under the status; Cancel puts the saved location back. The secret access key is
-  always typed again. A copy never set up shows the form alone, with no Cancel. Turn off asks once
-  more, "Turn off this copy?", with its own Cancel at the left, and then the empty form shows. A box
-  that is not the main one shows one sentence in a card. Change location puts the keyboard on the
-  first field; the form's Cancel, a Save that worked, and Start the copy again put it on Change
-  location; Turn off puts it on the first field, and its own Cancel on Turn off; a refusal puts it
-  on the field it marks, or back on the pressed button. Drawings: owner, 25 Dec 2026 19:24, "Yes,
-  build it (Recommended)". "Last confirmed copy", Go to Diagnostics, the keyboard and the states not
-  drawn: lanes O's and P's, not an owner decision (A2372, #7471). With the copy in Waitron Cloud: `~/waitron-campaign-p/designs/a2330/pictures/`, `9` to `14`. Beside the badge for an ended connection or a refusal stands the front's first line, not its reason. The location card says Waitron Cloud. While the scheduled backups go to Waitron Cloud, Change location opens with one list, "Backup location" («Ubicación de la copia de seguridad»), with Waitron Cloud first, then S3-compatible storage, and the saved place chosen; the storage fields, Test and the sentence about the storage's settings show only for S3-compatible storage. It is a list, not joined buttons, like Where on the Scheduled backup page. Save is quiet until the place or a field changes, so it is filled as soon as another place is chosen, unlike `14`. Saving Waitron Cloud first asks Cloud for access. Only when Cloud accepts does the copy to the restaurant's own storage end and its saved settings go; what was already copied stays there. When Cloud does not accept, the own copy keeps running, its place stands in the top card as the saved location, the list keeps Waitron Cloud, and the red line is above Save, which can be pressed again. There is no Turn off while the list shows, whichever place is saved: the copy to Waitron Cloud ends with the Cloud backups. Without Cloud backups there is no list, and Turn off stays. The last confirmed copy to Waitron Cloud is kept when the box is switched off normally and shows with its own date after the next start; it changes no word and starts or stops nothing. The drawings, and no Turn off of its own: owner, 27 Dec 2026 16:20, "Yes to both (Recommended)". Cloud asked first, and the kept time: the watcher, 28 Dec 2026 13:10 and 13:14. The saved place after a refusal, Save's look after a change, and the states not drawn: lane P's reads. None of these last is an owner decision (A2330).
-- **Backups: the Recovery pack page:** `~/waitron-campaign-o/receipts/a2372/round-3/drawings/`,
-  `pack-page-*`; the dates carry the year, and after Print only the second sentence drawn is used.
-  One card has the rows Made, Made by and Pack number; Made by is left out when the box does not
-  know the name. A pack that is out of date has the amber badge Out of date under Made, with the
-  front's reason: it does not say where the copies are now, it has no Waitron Cloud QR code, or
-  both. When the box cannot read its backup settings, "The box cannot read where your copies are
-  now." stands there with no badge; when the Cloud code is missing too, only the Cloud reason shows,
-  with the badge. With no copies set up now, the copies are never a reason. Once somebody has
-  changed the master key in the Dashboard, "Older backups open only with the packs from before" the
-  day of the last change stands under the rows. With no pack yet the card says "Not made yet". With
-  no master key, an amber dot and "No master key" come first, and Make a new master key is the only
-  button. Otherwise Print is the only button, filled when no pack has been made or the pack is out
-  of date, and outlined in every other case, also when the box cannot read where the copies are.
-  After either button has made a pack, the card shows that pack's rows, "Print it twice and keep
-  each one locked away in a different place, off the box.", then the sentence about older backups
-  when there is one, and Download PDF and Open to print, both outlined, in the button's place. Print
-  comes back when a newer pack replaces that one, when it goes out of date, or when the person
-  leaves the page. The first load shows the shared loading shapes and no button; a failed read shows
-  the red panel alone, or above a pack just made. No standing sentence mentions a second pack.
-  Drawings: owner, 25 Dec 2026 19:24, "Yes, build it (Recommended)". Why a pack is out of date:
-  owner, 24 Dec 2026 13:26, "Yes, land it (Recommended)" (A2309). That the box suggests printing it
-  twice: owner, 24 Dec 2026 18:01, "No spare (Recommended)" (A2380). The year and the return to
-  Print: the watcher, 27 Dec 2026 07:13 and 07:20. The words and the states not drawn: lane P's
-  reads, not an owner decision (A2372, #7474).
-- **Backups: the Keys and backup check page:** `keys-page-*` in the same folder; the dates carry the
-  year. The first card has Last backup check with its date, and an outlined Check a backup. The date
-  is that of the last check that worked, and shows only when that check used the current master key
-  and was in the past 30 days; otherwise the row is left out and the button stays. With no scheduled
-  backup place set up, the button is left out, and with no date either, so is the card. The second
-  card, Keys, has the master key's name with the pack that holds it, and the backup key's number and
-  fingerprint, each with its name above it at every width. Under them, when it is so, the shared
-  amber notice says that backups still use an older backup key. Make a new master key and Change the
-  backup key come last, both outlined, one to a line on a phone. With no master key, Make a new
-  master key is filled and Change the backup key is left out. After Make a new master key, the
-  Recovery pack page's card stands above the others, with the heading Recovery pack, the new pack's
-  rows and its two buttons. The first load and a failed read are as on the Recovery pack page, but
-  the red panel says "The backup status could not be loaded." Drawing: owner, 25 Dec 2026 19:24,
-  "Yes, build it (Recommended)". The missing date row and the new pack's card: the watcher, 27 Dec
-  2026 07:13; only the current master key's check: the watcher, 27 Dec 2026 07:45. The states not
-  drawn: lane P's reads, not an owner decision (A2372, #7474).
-- **Backups: Download:** `~/waitron-campaign-c/receipts/a2323/drawings-3/`, without the `month-*`
-  pictures, which are the next entry's.
-  Download is the outlined second button beside Back up now, for administrators on the main box. It
-  opens "Confirm it is you" when the sign-in is more than 15 minutes old. One press is enough: the
-  button reads "Preparing the file…" with its spinner, then the browser downloads the file by
-  itself, once, in the tab where Download was pressed, on whichever Dashboard page it shows. No
-  button, line or notice says "save", and nothing says the file was downloaded. While it is
-  prepared, one line under the buttons says "The file downloads by itself when ready, if the
-  Dashboard is still open.", with a plain Cancel at its end. For the hour the box keeps the file,
-  the button reads "Download (1.2 GB)" for every administrator, and the line says "The box keeps the
-  file until 14:26." with Delete the file, which asks first. While the file is prepared, another
-  administrator, and the same person in another tab or on another device, sees only the spinner
-  button. On a phone the two buttons share the row while their words fit; otherwise each takes a
-  full line, Back up now first. A refusal is the red line directly above the two buttons, shown only
-  to the person who pressed, until they press again or the hour ends. While the box has no backup
-  key it can use, the page's first line gives that reason as soon as it loads, unless a worse fault
-  comes first, until a key works again. A full disk found before the start gives both figures, "4.4
-  GB needed, 1.3 GB free", counting the space the box keeps free; a disk that fills part-way, or two
-  figures that round to the same, gives none. After a full disk, changed settings, a restart or an
-  unknown cause the button reads Try again, with no icon. Over 4 GB, for the person who pressed, and
-  while the box has no backup key it can use, for every administrator, there is no Download button,
-  and Back up now, where the page shows it, takes the full line on a phone; if the keyboard was on
-  Download, focus goes to the message, with no ring. A manager who is not an administrator sees Back
-  up now alone. A notice tells the person who pressed, on any Dashboard page, Backups included, "The
-  backup file has not been downloaded yet." with "Download (1.2 GB)", only when no browser of theirs
-  asked the box for it. A refusal's notice gives the reason with Go to Backups, and does not show
-  where the red line is on the screen. Owner, 25 Dec 2026 16:57, to the changed design: "Yes, change
-  it (Recommended)". Which refusals say Try again, the hour's button and the one tab that downloads:
-  the watcher, 25 Dec 2026 17:01. The drawings, with no Download button while the box has no backup
-  key it can use: the owner, 25 Dec 2026 19:24, "Yes, land it when ready (Recommended)". Showing
-  that reason as soon as the page loads: the watcher, 25 Dec 2026 19:55. The exact words, and no
-  button over 4 GB: lane C's drawings and lane P's reads, not an owner decision (A2323, #7224).
-- **Invoices: the month's file:** `~/waitron-campaign-c/receipts/a2323/drawings-3/`, `month-*`. It
-  works as Download on Backups does: one press on Download November 2026, "Preparing November 2026…"
-  with its spinner, then the browser downloads the file by itself, once, in the tab where it was
-  pressed, on whichever Dashboard page it shows. While it is prepared, the line under the guide link
-  says "The file downloads by itself when ready, if the Dashboard is still open.", with no Cancel;
-  the same person in another tab or on another device sees only the spinner button. Once the
-  download starts, the page looks as at rest, and the box deletes the file when it has been sent in
-  full. If no browser is taking the file ten seconds after it is ready, or after a download breaks
-  off, the page says "The invoices for November 2026 are ready until 14:26." with an outlined
-  "Download (346 MB)", and a notice on any Dashboard page says "The invoices for November 2026 have
-  not been downloaded yet." with the same button. Closing the notice leaves the page's line. The
-  file, its line and its notice are only for the person who asked for it, in any of their tabs. When
-  the file could not be prepared, the reason is the red line under the guide link, with Go to
-  Backups, or an administrator's sign-in, 12 px under it when the disk ran short. The floating red
-  box gives the same reason and action on any other page, and on Invoices only while the line is out
-  of sight. Pressing the reason's own button takes the box away too. Backups does it differently: its
-  box does not come back once the page has shown the reason. The box stands under the page's
-  heading, search and filters, and under an administrator sign-in (lane P's reads, 29 Dec 2026; the
-  button, the watcher, 29 Dec 2026 15:52; not owner decisions; A2608, #7819). The button still names the month,
-  never Try again. "The box restarted before the invoices for November 2026 were ready." shows only
-  as a notice, in the tab that pressed. The drawings: the owner, 25 Dec 2026 19:24, "Yes, land it
-  when ready (Recommended)". The same way of working as Backups: the watcher, 25 Dec 2026 17:01. The
-  exact words, and the restart notice only in the tab that pressed: lane C's drawings and build and
-  lane P's reads, not an owner decision (A2323, #7233).
-- **Form fields:** `mockups/2026-11-29-field-look/1-underlines.png` column b,
-  `2-fill-variants.png` variant 3. Spec: `2026-11-29-field-look-design.md`. Approved 29 Nov.
-- **Report a problem, saved on the box, and Problem reports on Diagnostics:**
-  `~/waitron-campaign-k/receipts/a982-s2/drawings-final/`. Owner, 22 Dec 2026 17:41, "Yes, fold it
-  away (Recommended)", on `before-390`, `cloud-saved-390`, `diagnostics-1440` and `opened-1440`;
-  built in #6848 and #6863. The frames show the technical file open; the decision wins: it sits behind
-  **Technical details** («Detalles técnicos»), a `wt-disclosure` closed on entry whose heading and
-  contents keep the window's own edges, and Download report still holds the whole file. Each window
-  is as tall as its content, grows when the fold opens, and then scrolls above its buttons.
-  - **On the till and the Dashboard, signed in and online:** the window says that Report a problem saves the report on
-    the box and who can read it, then shows the privacy warning, the description and Technical
-    details. Cancel is at the left, Download report is outlined, and Report a problem is the one
-    teal button; only it saves. Where Waitron Cloud is offered, a sentence under the description
-    says what can be sent after saving, and Technical details shows the Cloud attachment first, then
-    the report, each under its own label.
-  - **After saving:** the title is "Report saved" («Informe guardado»), with "Managers and
-    administrators can read it." («Los encargados y administradores pueden leerlo.») and the
-    person's own words, and no file. Close is at the left and Download report at the right; Send to
-    Waitron Cloud, where offered, is outlined too, and appears only here. Once the report is sent or
-    queued, the result shows under the person's words and Send goes, also after losing and regaining
-    the connection. Three buttons stack on an upright phone; two sit
-    side by side. Without Send, this window takes the compact width.
-  - **Download only:** signed out, offline, or on the Dashboard with access only to inspect invoices,
-    the window only downloads.
-  - **The Dashboard's windows** have no frame of their own: they are the till's, with the Dashboard's
-    44 px buttons.
-  - **On Diagnostics:** Problem reports sits above the log's filters, with Refresh reports at the
-    right of its heading, or under it where both do not fit. One `wt-data-table`, newest first:
-    Description (two lines at most; "No description" in grey), Device ("Dashboard" in every language for
-    a report saved there), Saved, and a › on every row. A report the box makes by itself looks the
-    same: Device is "This box" («Este servidor») and the description is one fixed sentence in the
-    reader's language, saying only what failed: "Waitron could not read all of an answer from the
-    tax agency (AEAT)." («Waitron no ha podido leer por completo una respuesta de la AEAT.»). One
-    row for each kind of fault and Waitron version.
-    The standard column control can hide Device and Saved. On a phone the device and time sit under
-    the description. A report opens in a window with the person's words, the device and time in
-    grey, and Technical details; Close and red Delete… are at the left and Download report,
-    outlined, at the right. A report that has gone is the floating red box.
-  - **Not owner decisions:** the till's device name, no file after saving, and Cloud descriptions kept
-    in their own list (the watcher, 22 Dec 2026 14:16); Send outlined (the watcher, 14:29); the column
-    control (the watcher, 20:18); saving from the Dashboard, with "Dashboard" as the device and no
-    person's name (the watcher, 21:09); download only for an invoices-only inspector, and no second
-    Send after reconnecting (the watcher, 21:34); window heights and the fold's edges (lane P's read of #6848); the
-    look and words of the box's own report (lane L's build and lane P's read, A2475). The owner asked
-    for the report itself, 26 Dec 2026: "if it is in a form that we can't read then it should report
-    a bug so we can fix it", and landed it, 27 Dec 2026 21:33 (#7414).
+- **Transferring a business and removing a venue in Waitron Cloud:** the windows approved 28 Dec. Each asks first in the same window as changing how you sign in: the compact width, the way out at the left, the action at the right, and the keyboard starting on the way out; the identity check is the step after the action's button.
+  - **The titles name what is affected:** "Transfer to ana@example.test?" («¿Traspasar a ana@example.test?»), "Accept Gift Co SL from ana@example.test?" («¿Aceptar Gift Co SL de ana@example.test?»), "Refuse Gift Co SL from ana@example.test?" («¿Rechazar Gift Co SL de ana@example.test?»), "Cancel the transfer of Sol SL to ana@example.test?" («¿Cancelar el traspaso de Sol SL a ana@example.test?») and "Remove Market Square?" («¿Quitar Market Square?»).
+  - **The buttons:** Send transfer («Enviar traspaso»), Refuse («Rechazar»), Cancel transfer («Cancelar traspaso») and Remove («Quitar») are red; Accept («Aceptar») is teal. The way out says Cancel, or Back («Volver») where the action is itself Cancel transfer.
+  - **If what the window names changes behind it,** it closes and sends nothing.
+  - **After a lost reply** the window reads the list before saying anything: it closes if the change was made, says "Request unsuccessful, please try again." if it was not, and says that the result is unknown only when the list could not be read.
+  - **The sending window** lists every business in bold with its venues under it, a removed one marked "(removed)" («(quitado)»), then "They have 24 hours to accept. When they accept, you will lose access and each venue's email settings will be cleared." It reads both lists again as it opens. Send transfer stays off until they arrive, and while a venue has no listed business; a list that fails shows the red line and Try again.
+  - **The accepting window** says "You will own every business and venue in this transfer. The sender will lose access." and that the email settings will be cleared.
+  - **On the page,** offers to you come first, above the form. A transfer already accepted or cancelled by the other person says so under the section's heading.
+  - **The Remove window** says: "The venue disappears from your venues. Remote access, the online menu, printed QR codes and new Cloud backups stop working. You can keep selling. Backups already in Cloud are kept."
+    - **What it adds about charges:** on a paid plan that is neither cancelled nor lapsed, "Charges for this venue continue."; on a trial, "This venue will still be charged when its trial ends.", only when the business has a payment method and either the plan was chosen for this venue or the business pays for another one. In Preparation it adds neither.
+    - **It reads the venue list** as it opens, with Remove off until the answer, and again when Remove is pressed. If that read fails or the charges have changed, nothing is removed.
+    - **It asks for no code.** When the account may not remove a venue, the window says "This account cannot remove this venue." («Esta cuenta no puede quitar este local.») and offers Account and Sign out.
+- **Refusals on Waitron Cloud's Account, Billing and Remote access pages:** a press that fails answers on the red line of that button's own row (`wt-form-actions class="in-place"`), in one place only, with the exceptions in "Waitron Cloud's identity check", and it goes at the next press. A field's own error stays with the field and is not repeated on the red line. On Account, a list that could not be read has its red line above Try again. On Billing, a page that could not be read shows the shared panel. On a phone, two buttons whose words do not fit side by side stack, Cancel or the lesser one on top. The reason in red beside the pressed button approved 30 Dec.
+- **Billing in Waitron Cloud:** `~/waitron-campaign-p/designs/d825-2/pictures/`, approved 30 Dec.
+  - **The top:** one round Refresh beside the title. The venue's name stands once under it, or the venue chooser when there are several.
+  - **Plan** comes first, its answer in bold at the right of the heading, and it is the only frame. One sentence names all four things: "Includes remote access, backups, guest menus and menu translation." («Incluye acceso remoto, copias de seguridad, carta para clientes y traducción de la carta.»).
+  - **Words and dates:** the page never speaks of tests. Dates are the last whole day, without a time or "UTC". On Billing, in Spanish, the trial is «periodo gratuito», never «prueba».
+  - **Until payments are switched on,** there is no button to a paid plan and no backup days, and in the last week Plan says that all this stops after the last day. Not built yet: the paid plan, its payment method, tax details and invoices.
+- **Downloading a backup that failed its check, in Waitron Cloud:** the design approved 28 Dec, the built screen 30 Dec. Download, Download database and Download manifest on it first open a compact window: "Download a backup that failed its check?" («¿Descargar una copia que no superó la comprobación?»), "It may not restore." («Puede que no se pueda restaurar.»), Cancel at the left and Download («Descargar») in teal at the right. A good backup downloads without a question.
+- **Public address in Waitron Cloud, on Remote access:** `~/waitron-campaign-p/designs/d800/pictures/`, approved 28 Dec.
+  - **Every address** is listed once under what it does: "On new links and QR codes" («En enlaces y códigos QR nuevos»), then "Also works" («También funciona») or, for two, "Also work" («También funcionan»), each a link once Cloud's check has opened it.
+  - **A restaurant chooses its own name once:** a field with the suggested name, the whole address under it and Check address; then, in the same place, "Choose {address}?", what new links and codes will do, "You cannot change it later." in bold as the last line, Cancel and Choose address, then the identity check as its own step, "Verify it's you to choose your public address" («Verifica que eres tú para elegir tu dirección pública»). After the choice the field never returns. A demo has no choice.
+    - **An empty name** turns the field red with nothing written under it, in place of the drawing's "Enter a name.": Inputs, "Required".
+    - **When Cloud does not answer the choice,** the question stays, with "Waitron Cloud did not answer. The address may already be yours." on the red line and Check again as the main button.
+    - **A chosen name that is not open yet** has a hollow dot and "Setting up" («Configurando»). One switched off has a red dot and "Blocked by Waitron" («Bloqueada por Waitron»), with Since, Reason and How to challenge this under it, as a blocked menu has.
+  - **The restaurant's own domain** is folded under one line, and stays on new links and codes. "Stop using {domain}" asks first, in the form's place: the address that takes over in bold, "Links and QR codes with {domain} will stop working.", Cancel and Stop using it («Dejar de usarlo»).
+  - **The headings of the two questions,** choosing a name and Stop using {domain}, are 16 px.
+  - **The first line of Remote access** is the state word used on the venue's page, with one reason under it when it is "Not working" and Cloud knows why. After a change it is left out until the venue list has been read again.
+  - **The addresses' names** are "Guests" («Clientes») and "Staff" («Personal»). A live venue, or one in Preparation, shows Staff only while an own staff domain is in use; Waitron's own test venues show both. Venue details and alert emails say "Guest address" («Dirección para clientes») and "Staff address" («Dirección del personal»).
+  - **"Address on your domain"** («Dirección en tu dominio») is empty until an own domain is in use. Only then is there a button to stop using it: "Stop using {domain}" for a customer's guest address, "Use the Waitron address" elsewhere. Both go straight to the question. The "Waitron address" («Dirección de Waitron») row shows only beside a different address in use.
+- **"Confirm the new address" on Remote access, in Waitron Cloud:** the design approved 28 Dec, the built screen 30 Dec. Cancel at the left keeps the typed name, sends nothing and returns the keyboard to the button that opened the question; the teal button at the right is "Use this address" («Usar esta dirección»), or "Use the Waitron address" («Usar la dirección de Waitron») when going back to it. On a phone the two buttons stack, Cancel on top.
+- **Activity history in Waitron Cloud:** `~/waitron-campaign-p/designs/d813-history/pictures/`, `1` to `12`; the pages as built approved 29 Dec.
+  - **The top:** one round Refresh at the top right, beside the title, as on Venues, once a list has been read. The business's name is in the top bar; a person with several has a chooser above the card instead, named "Show activity for" («Mostrar actividad de»), and Refresh reads the one chosen.
+  - **Each entry** is a sentence, normal weight, with the restaurant's present name in bold; when no restaurant is involved it has the business's name in bold, alone, never "organisation". Under it is one 12 px grey line, Day and time · who (You, A previous owner, The box, Waitron; «Tú», «Un titular anterior», «El servidor», «Waitron»). A new kind of entry gets a sentence that says what happened to whom, never the program's name for it. No day headings, no second label.
+  - **"A previous owner"** replaces "Another owner" («Otro propietario»), because a business has one owner at a time; in Spanish the owner is «titular» on this page.
+  - **The box renewing its permission** is recorded and stays in the export, but is not listed here.
+  - **With nothing to list:** "No recorded activity yet." («Todavía no hay actividad registrada.»).
+  - **Show more** is at the right under the list and puts the keyboard on the first entry it adds. When it fails, the panel takes its place and the list is not greyed; it says "More activity could not be loaded." («No se pudo cargar más actividad.»), or "Can't reach Waitron Cloud." («No se puede conectar con Waitron Cloud.») when no answer came.
+  - **A failed refresh** floats the shared panel over the greyed list.
+  - **While Cloud makes the person wait** after too many requests, the panel has no Try again.
+  - **An account that may not see the history** reads "Only the owner can view this history." («Solo el titular puede ver este historial.»), with Account and Sign out and no Try again.
+- **Sent reports in Waitron Cloud:** opens from More straight onto the list.
+  - **The top:** one round Refresh beside the title reads the reports again and returns to the newest; it spins while it reads, and the list stays in place. The way back is the venue's name above the title, with no Close.
+  - **Older reports** («Informes anteriores») stands under the list only when there are more.
+  - **With none:** "No sent reports for this venue." («No hay informes enviados para este local.»).
+  - **Waiting and a failed read** follow Loading and Couldn't load, as on Activity history: the first failure is the panel alone, with no card round it; a failed Refresh floats the panel over the greyed list. Both say "Sent reports could not be loaded." («No se pudieron cargar los informes enviados.»).
+  - **When Older reports fails,** the panel takes its place and the list is not greyed: "Older reports could not be loaded." («No se pudieron cargar los informes anteriores.»).
+  - **When one report cannot be opened,** the panel floats over the greyed list and the keyboard moves to its Try again: "The report could not be loaded." («No se pudo cargar el informe.»).
+  - **For every one of these failures:** when no answer came, it says "Can't reach Waitron Cloud." («No se puede conectar con Waitron Cloud.») instead. Try again repeats the read that failed, and the venue list too when that also failed. While Cloud makes the person wait, the panel has no Try again.
+- **Cloud services:** `~/waitron-campaign-p/designs/a2461/pictures/`, approved 26 Dec with one change, the line "Can't reach Waitron Cloud", and for the switches `~/waitron-campaign-p/designs/a2461-2/pictures/`.
+  - **The page** has the Backups page's layout, width and rows: a state line with the last contact and Refresh status as a text button; the switches; Backups as a link; the rest under **More**. No button is filled while the box is connected. How the backups are doing is said on Backups only.
+  - **The switches** are `wt-switch` rows with the name as the label and no On or Off beside them. A line under a switch says only what the switch cannot: trouble, an address, or why it is greyed. What a switch stops is said in the question before turning it off, never on the page.
+    - **When a switch moves:** one that asks first moves only once the person has confirmed; one that works at once shows its new position while saving, locked, with a spinner at the right, and goes back if it fails.
+    - **Remote access** that is on, with no report in the last five minutes that it works, says "Not working" («No funciona») under its switch. That sentence is left out in the first minute after it is turned on, while the connection waits for approval, when the plan does not include it, and on a box that is not the main one.
+  - **Plan and prices and Emergency start** are rows under Backups, only once Cloud offers them, and each opens a window; a failing payment or a lapsed plan is red in its row.
+  - **While the box is not connected,** Automatic error reports stands above Connect to Cloud, the one filled button, and there is no More.
+  - **When Cloud's details are old,** Emergency start keeps its last value and its window says "These details may have changed." first.
+  - **When the box itself cannot be reached,** the Emergency start row has no value, and its open window holds one "Can't reach the box." panel, whose Try again repeats every failed read in it, then the Cloud address and Last checked when they were already known, and the link to print the recovery pack.
+  - **Dashboard outside the restaurant** is the switch under Remote access, on the main box only, with its address as a link under it while it is on. Only an administrator changes it.
+    - **While Remote access is off** it is greyed, with "Remote access is off." under it. Turning off Remote access turns it off too, and it stays off when Remote access comes back.
+    - **While there is no address,** the row has no switch and says "The address for logging in from outside is not available."; if it is already on, the switch stays and the line stands in the address's place.
+    - **Turning it on** asks first: "People with a Dashboard password can then log in from anywhere, with that password and a code from an authenticator app or an email." On a box that cannot send email: "People with a Dashboard password and an authenticator app can then log in from anywhere. This box cannot send a code by email." It names nobody.
+    - **Turning it off** asks only when you are outside.
+  - **From outside,** the questions for Remote access and Stop Cloud access end with "This page will lose its connection."; when the reply is lost, the red line says only "The connection has closed."
+- **Backups: the Scheduled backup page:** `~/waitron-campaign-o/receipts/a2372/round-3/drawings/`, `scheduled-page-*`, approved 25 Dec; the states not drawn, `~/waitron-campaign-o/receipts/a2372/built-part3/`.
+  - **The top card** has one row for each place that holds backups, off-box storage first, then Waitron Cloud, then this box, with the time of its last backup. A place with a fault has its badge and reason under its name; old backups that could not be removed are said there with no badge. When the last backup was not made at all, the card's first line says so with the badge Failed.
+  - **The form** under it is always open: Where, When and how many backups to keep. Save changes is quiet until something changes; Cancel shows only then and puts the saved values back. When the box's settings change while the page is open, every part nobody has changed follows them, and what was typed stays.
+  - **Turn off** stands last and asks once more, "Turn off scheduled backups?", with its own Cancel; while it asks, the form cannot be saved and its own Cancel is left out. With backups off, the filled button is Turn on backups and there is no Turn off.
+  - **A box never set up** opens with the folder `/var/lib/waitron/backups`, 7 backups and 30 days filled in, and sends nothing until the press.
+  - **When the saved settings cannot be used,** an amber notice says so above What the box recorded, the same folder is suggested and both limits are empty, because a guess could delete backups; when the box has no backup key it can use, the notice says that instead.
+  - **After a restore,** the page has no line about the limits.
+  - **A box that is not the main one** shows one sentence and no form.
+  - **The keyboard:** after Save, Turn on backups or Turn off, it goes back to the pressed button, or to the first field when that button can no longer be pressed; when a refusal marks a field, it goes to that field. The form's Cancel puts it on the first field, and Turn off's own Cancel on Turn off. Somebody already in another field stays there.
+  - **While the live backup goes to Waitron Cloud:**
+    - **Turn off** also ends it, and its first sentence names both: "Scheduled backups and the live backup to Waitron Cloud stop." («Las copias programadas y la copia en directo en Waitron Cloud se detienen.»). When the live backup goes to own storage or a spare box instead, the sentence names only the scheduled backups.
+    - **Switching the saved Waitron Cloud off** shows one line before Save, in ordinary ink, 12 px under the switch: "Saving also stops the live backup to Waitron Cloud." («Al guardar, también se detiene la copia en directo en Waitron Cloud.»). It is read out when it appears and goes when the switch is on again. When Cloud is unavailable and Remove Waitron Cloud was pressed, the line takes that button's place. When the live backup goes to own storage or a spare box instead, there is no line.
+- **Backups: the Live backup page:** `~/waitron-campaign-o/receipts/a2372/round-3/drawings/`, `continuous-page-*`, approved 25 Dec; the first row is "Last confirmed copy", not "Last copy" as drawn.
+  - **The top card** has that row and "Changes still to copy". A fault has its red badge, Stopped, Failed, Paused or Behind, with the front's words beside it, under the last confirmed copy; the time is left out when the box does not know it. A location check that fails has the badge Failed and its exact cause. A stopped copy shows no waiting changes, except when its settings or its folder cannot be used.
+  - **A copy that is starting** has one row, "Live backup", with "Starting" in ordinary weight, unless the bell says it is behind; then it has the badge Behind.
+  - **Start the copy again** is the filled button, only where the box can try again and the form is closed; a refused start is the red line directly above it.
+  - **Go to Diagnostics** shows when the copy has stopped, but not when it needs a new backup key or when its settings or folder cannot be used.
+  - **The second card** has the backup location's name, an outlined Change location, and Turn off last. Change location opens the form in that card's place, under the status; Cancel puts the saved location back. The secret access key is always typed again. Turn off asks once more, "Turn off this copy?", with its own Cancel at the left, and then the empty form shows.
+  - **A copy never set up** shows the form alone, with no Cancel.
+  - **A box that is not the main one** shows one sentence in a card.
+  - **The keyboard:** Change location puts it on the first field; the form's Cancel, a Save that worked, and Start the copy again put it on Change location; Turn off puts it on the first field, and its own Cancel on Turn off; a refusal puts it on the field it marks, or back on the pressed button.
+  - **With the copy in Waitron Cloud:** `~/waitron-campaign-p/designs/a2330/pictures/`, `9` to `14`, approved 27 Dec. Beside the badge for an ended connection or a refusal stands the front's first line, not its reason. The location card says Waitron Cloud. The last confirmed copy to Waitron Cloud is kept when the box is switched off normally and shows with its own date after the next start; it changes no word and starts or stops nothing.
+  - **While the scheduled backups go to Waitron Cloud,** Change location opens with one list, "Backup location" («Ubicación de la copia de seguridad»), with Waitron Cloud first, then S3-compatible storage, and the saved place chosen; the storage fields, Test and the sentence about the storage's settings show only for S3-compatible storage. It is a list, not joined buttons, like Where on the Scheduled backup page.
+    - **Save** is quiet until the place or a field changes, so it is filled as soon as another place is chosen, unlike `14` in `~/waitron-campaign-p/designs/a2330/pictures/`.
+    - **Saving Waitron Cloud** first asks Cloud for access. Only when Cloud accepts does the copy to the restaurant's own storage end and its saved settings go; what was already copied stays there. When Cloud does not accept, the own copy keeps running, its place stands in the top card as the saved location, the list keeps Waitron Cloud, and the red line is above Save, which can be pressed again.
+    - **There is no Turn off while the list shows,** whichever place is saved: the copy to Waitron Cloud ends with the Cloud backups.
+  - **Without Cloud backups** there is no list, and Turn off stays.
+- **Backups: the Recovery pack page:** `~/waitron-campaign-o/receipts/a2372/round-3/drawings/`, `pack-page-*`, approved 25 Dec; the dates carry the year, and after Print only the second sentence drawn is used.
+  - **One card** has the rows Made, Made by and Pack number; Made by is left out when the box does not know the name. With no pack yet the card says "Not made yet". No standing sentence mentions a second pack.
+  - **A pack that is out of date** has the amber badge Out of date under Made, with the front's reason: it does not say where the copies are now, it has no Waitron Cloud QR code, or both. With no copies set up now, the copies are never a reason.
+  - **When the box cannot read its backup settings,** "The box cannot read where your copies are now." stands under Made with no badge; when the Cloud code is missing too, only the Cloud reason shows, with the badge.
+  - **Once somebody has changed the master key in the Dashboard,** "Older backups open only with the packs from before" the day of the last change stands under the rows.
+  - **With no master key,** an amber dot and "No master key" come first, and Make a new master key is the only button.
+  - **Otherwise Print is the only button,** filled when no pack has been made or the pack is out of date, and outlined in every other case, also when the box cannot read where the copies are.
+  - **After either button has made a pack,** the card shows that pack's rows, "Print it twice and keep each one locked away in a different place, off the box.", then the sentence about older backups when there is one, and Download PDF and Open to print, both outlined, in the button's place. Print comes back when a newer pack replaces that one, when it goes out of date, or when the person leaves the page.
+  - **The first load** shows the shared loading shapes and no button; a failed read shows the red panel alone, or above a pack just made.
+- **Backups: the Keys and backup check page:** `~/waitron-campaign-o/receipts/a2372/round-3/drawings/`, `keys-page-*`, approved 25 Dec; the dates carry the year.
+  - **The first card** has Last backup check with its date, and an outlined Check a backup. The date is that of the last check that worked, and shows only when that check used the current master key and was in the past 30 days; otherwise the row is left out and the button stays. With no scheduled backup place set up, the button is left out, and with no date either, so is the card.
+  - **The second card, Keys,** has the master key's name with the pack that holds it, and the backup key's number and fingerprint, each with its name above it at every width. Under them, when it is so, the shared amber notice says that backups still use an older backup key. Make a new master key and Change the backup key come last, both outlined, one to a line on a phone. With no master key, Make a new master key is filled and Change the backup key is left out.
+  - **After Make a new master key,** the Recovery pack page's card stands above the others, with the heading Recovery pack, the new pack's rows and its two buttons.
+  - **The first load and a failed read** are as on the Recovery pack page, but the red panel says "The backup status could not be loaded."
+- **Backups: Download:** `~/waitron-campaign-c/receipts/a2323/drawings-3/`, without the `month-*` pictures, which are the next entry's. Approved 25 Dec.
+  - **The button:** Download is the outlined second button beside Back up now, for administrators on the main box. It opens "Confirm it is you" when the sign-in is more than 15 minutes old. On a phone the two buttons share the row while their words fit; otherwise each takes a full line, Back up now first. A manager who is not an administrator sees Back up now alone.
+  - **One press is enough:** the button reads "Preparing the file…" with its spinner, then the browser downloads the file by itself, once, in the tab where Download was pressed, on whichever Dashboard page it shows. No button, line or notice says "save", and nothing says the file was downloaded.
+  - **While it is prepared,** one line under the buttons says "The file downloads by itself when ready, if the Dashboard is still open.", with a plain Cancel at its end. Another administrator, and the same person in another tab or on another device, sees only the spinner button.
+  - **For the hour the box keeps the file,** the button reads "Download (1.2 GB)" for every administrator, and the line says "The box keeps the file until 14:26." with Delete the file, which asks first.
+  - **A refusal** is the red line directly above the two buttons, shown only to the person who pressed, until they press again or the hour ends. After a full disk, changed settings, a restart or an unknown cause the button reads Try again, with no icon.
+    - **A full disk** found before the start gives both figures, "4.4 GB needed, 1.3 GB free", counting the space the box keeps free; a disk that fills part-way, or two figures that round to the same, gives none.
+  - **While the box has no backup key it can use,** the page's first line gives that reason as soon as it loads, unless a worse fault comes first, until a key works again.
+  - **There is no Download button** over 4 GB, for the person who pressed, and while the box has no backup key it can use, for every administrator. Back up now, where the page shows it, then takes the full line on a phone; if the keyboard was on Download, focus goes to the message, with no ring.
+  - **Notices:** one tells the person who pressed, on any Dashboard page, Backups included, "The backup file has not been downloaded yet." with "Download (1.2 GB)", only when no browser of theirs asked the box for it. A refusal's notice gives the reason with Go to Backups, and does not show where the red line is on the screen.
+- **Invoices: the month's file:** `~/waitron-campaign-c/receipts/a2323/drawings-3/`, `month-*`, approved 25 Dec. It works as Download on Backups does.
+  - **One press** on Download November 2026, "Preparing November 2026…" with its spinner, then the browser downloads the file by itself, once, in the tab where it was pressed, on whichever Dashboard page it shows.
+  - **While it is prepared,** the line under the guide link says "The file downloads by itself when ready, if the Dashboard is still open.", with no Cancel; the same person in another tab or on another device sees only the spinner button.
+  - **Once the download starts,** the page looks as at rest, and the box deletes the file when it has been sent in full.
+  - **If no browser is taking the file** ten seconds after it is ready, or after a download breaks off, the page says "The invoices for November 2026 are ready until 14:26." with an outlined "Download (346 MB)", and a notice on any Dashboard page says "The invoices for November 2026 have not been downloaded yet." with the same button. Closing the notice leaves the page's line.
+  - **Who sees them:** the file, its line and its notice are only for the person who asked for it, in any of their tabs.
+  - **When the file could not be prepared,** the reason is the red line under the guide link, with Go to Backups, or an administrator's sign-in, 12 px under it when the disk ran short. The button still names the month, never Try again.
+    - **The floating red box** gives the same reason and action on any other page, and on Invoices only while the line is out of sight. Pressing the reason's own button takes the box away too. Backups does it differently: its box does not come back once the page has shown the reason. The box stands under the page's heading, search and filters, and under an administrator sign-in.
+  - **"The box restarted before the invoices for November 2026 were ready."** shows only as a notice, in the tab that pressed.
+- **Form fields:** `mockups/2026-11-29-field-look/1-underlines.png` column b, `2-fill-variants.png` variant 3. Spec: `2026-11-29-field-look-design.md`. Approved 29 Nov.
+- **Report a problem, saved on the box, and Problem reports on Diagnostics:** `~/waitron-campaign-k/receipts/a982-s2/drawings-final/`; the closed Technical details approved 22 Dec, on `before-390`, `cloud-saved-390`, `diagnostics-1440` and `opened-1440`.
+  - **Technical details** («Detalles técnicos»): the frames show the technical file open; instead it sits behind this `wt-disclosure`, closed on entry, whose heading and contents keep the window's own edges, and Download report still holds the whole file. Each window is as tall as its content, grows when the fold opens, and then scrolls above its buttons.
+  - **On the till and the Dashboard, signed in and online:** the window says that Report a problem saves the report on the box and who can read it, then shows the privacy warning, the description and Technical details. Cancel is at the left, Download report is outlined, and Report a problem is the one teal button; only it saves. Where Waitron Cloud is offered, a sentence under the description says what can be sent after saving, and Technical details shows the Cloud attachment first, then the report, each under its own label.
+  - **After saving:** the title is "Report saved" («Informe guardado»), with "Managers and administrators can read it." («Los encargados y administradores pueden leerlo.») and the person's own words, and no file. Close is at the left and Download report at the right; Send to Waitron Cloud, where offered, is outlined too, and appears only here. Once the report is sent or queued, the result shows under the person's words and Send goes, also after losing and regaining the connection. Three buttons stack on an upright phone; two sit side by side. Without Send, this window takes the compact width.
+  - **Download only:** signed out, offline, or on the Dashboard with access only to inspect invoices, the window only downloads.
+  - **The Dashboard's windows** have no frame of their own: they are the till's, with the Dashboard's 44 px buttons.
+  - **On Diagnostics:** Problem reports sits above the log's filters, with Refresh reports at the right of its heading, or under it where both do not fit.
+    - **One `wt-data-table`,** newest first: Description (two lines at most; "No description" in grey), Device (the till's device name, or "Dashboard" in every language for a report saved there, with no person's name), Saved, and a › on every row. The standard column control can hide Device and Saved. On a phone the device and time sit under the description.
+    - **A report the box makes by itself** looks the same: Device is "This box" («Este servidor») and the description is one fixed sentence in the reader's language, saying only what failed: "Waitron could not read all of an answer from the tax agency (AEAT)." («Waitron no ha podido leer por completo una respuesta de la AEAT.»). One row for each kind of fault and Waitron version.
+    - **A report opens** in a window with the person's words, the device and time in grey, and Technical details; Close and red Delete… are at the left and Download report, outlined, at the right. A report that has gone is the floating red box.
+    - **Descriptions waiting to be sent to Waitron Cloud** are not in this table. They keep their own list on Diagnostics, "Problem descriptions awaiting review".
 
 ### Shared pieces on every screen
 
