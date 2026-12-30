@@ -6421,16 +6421,18 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   person passes it before Provision. When a refusal comes back to Review, the page shows the red
   line and both buttons. A demo's Review has no tick, and its buttons stay held (the watcher, 27 Dec
   2026 00:23, on lane P's read; the refusal, lane P's read 2; not owner decisions; A2478, #7419).
-- **Another venue with the same tax ID:** `~/waitron-campaign-p/designs/a2627/pictures/`. Directly
-  under the tax ID, on Your venue in first setup (not Demo), a `wt-switch`, off: "Another venue uses
-  this same tax ID" («Otro local usa este mismo NIF»). Off, nothing more shows. On, one muted line,
-  "Each venue's invoices must start differently. Cannot be changed once live." («Las facturas de cada
-  local deben empezar distinto. En vivo ya no se puede cambiar.»), and one required field, "Invoice
-  numbers start with", with "Up to 6 letters or digits, e.g. B2" inside it while empty. The line
-  stays because it prevents two venues from choosing the same letters, and letters chosen without
-  knowing that they are fixed. 1 to 6 letters A to Z or digits; small letters become capitals and
-  spaces go. The box suggests no letters: two venues can have the same name. Owner, 30 Dec 2026,
-  10:39 (rest as drawn, Review row included).
+- **Another venue with the same tax ID:** `~/waitron-campaign-p/designs/a2627/pictures/`, `01` to
+  `04c`; their switch has older words, and those here hold. Directly under the tax ID, on Your venue
+  in first setup (not Demo), a `wt-switch`: "Another venue uses this same tax ID" («Otro local usa
+  este mismo NIF»). It starts off, or on with the letters filled in when an imported configuration
+  has them. Off, nothing more shows. On, one muted line, "Each venue's invoices must start
+  differently. Cannot be changed once live." («Las facturas de cada local deben empezar distinto. En
+  vivo ya no se puede cambiar.»), and one required field, "Invoice numbers start with", with "Up to
+  6 letters or digits, e.g. B2" inside it while empty. The line stays because it prevents two venues
+  from choosing the same letters, and letters chosen without knowing that they are fixed. 1 to 6
+  letters A to Z or digits; small letters become capitals and spaces go. The box suggests no
+  letters: two venues can have the same name. Owner, 30 Dec 2026, 10:39 (rest as drawn, Review row
+  included).
 - **First setup's recovery pack (live box):** `5-done-pack-*` in the same folder. Approved 20 Dec
   2026; built in #6708. The pack's sentence, amber strip and label ("Master key · made on
   14 Dec 2026") are those of the Dashboard's window, without the sentence about an earlier pack. The
