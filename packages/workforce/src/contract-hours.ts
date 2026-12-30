@@ -70,6 +70,7 @@ export function unroundedMinutes(
   publicHolidayDays: number,
   { leave, publicHolidays }: CountryWorkRules,
 ): number {
+  // Keep the two deductions over a common denominator until the final division.
   return (
     (minutesPerWeek * (days * publicHolidays.weekDivisor - publicHolidayDays * leave.weekDivisor)) /
     (leave.weekDivisor * publicHolidays.weekDivisor)

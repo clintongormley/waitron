@@ -692,6 +692,13 @@ describe("reviewed Rota boundaries", () => {
       });
     });
     expect(await minutes("2026-11-30")).toEqual([1714, 1500]);
+    await tx((t) =>
+      t
+        .update(employments)
+        .set({ endDate: "2026-12-01" })
+        .where(eq(employments.endDate, "2026-12-02")),
+    );
+    expect(await minutes("2026-11-30")).toEqual([1600, 1500]);
   });
   it("marks a person outside the staff role, distinguishes a first draft and omits an ended contract", async () => {
     const v = await venue();
