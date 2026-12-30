@@ -15,6 +15,7 @@ import {
   payments,
   recordRefund,
   type PaymentProvider,
+  type CompletedRefunds,
   type RefundAnswer,
   type RefundLookup,
   type RefundOutcome,
@@ -49,6 +50,7 @@ import {
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { failedRefundReturned } from "./closed-bill-money.js";
 import { toTenderRefundView, type TenderRefundDeps } from "./tender-refunds.js";
+import { newProviderRefunds, storeFoundRefunds, type ListedRefund } from "./found-refunds.js";
 import "./errors.js";
 
 type RefundRow = typeof refunds.$inferSelect;
@@ -548,25 +550,23 @@ async function lookup(
     return { kind: "unreachable" };
   }
 }
-/** `null` when the provider gives no clear answer; a clear one that does not show the whole payment
- * returned is false. */
-async function returnedInFull(
+async function returnedRefunds(
   provider: PaymentProvider,
   payment: typeof payments.$inferSelect,
   signal: AbortSignal,
-): Promise<boolean | null> {
-  if (provider.lookupCompletedRefunds === undefined) return false;
+  snapshot?: CompletedRefunds,
+): Promise<true | ListedRefund[] | null> {
   const processorRef = payment.externalRef ?? payment.paymentRef;
   try {
-    const found = await providerResult(signal, () =>
-      provider.lookupCompletedRefunds!(processorRef),
-    );
+    const found =
+      snapshot ??
+      (await providerResult(signal, () => provider.lookupCompletedRefunds!(processorRef)));
     if (found.kind === "unknown") return null;
-    return (
-      found.processorRef === processorRef &&
-      decimalToCents(found.captured) === payment.amount &&
-      found.refunds.reduce((sum, row) => sum + decimalToCents(row.amount), 0) === payment.amount
-    );
+    if (found.processorRef !== processorRef || decimalToCents(found.captured) !== payment.amount)
+      return [];
+    if (found.refunds.reduce((sum, row) => sum + decimalToCents(row.amount), 0) === payment.amount)
+      return true;
+    return found.refunds.map((row) => ({ ...row, at: row.at ?? new Date() }));
   } catch {
     return null;
   }
@@ -581,9 +581,12 @@ async function send(
   signal.throwIfAborted();
   const payment = await capture(deps.db, refund);
   const asks = refund.sentAt === null && provider.existingRefundRefs !== undefined;
+  let snapshot: CompletedRefunds | undefined;
   const refs = asks
     ? await providerResult(signal, () =>
-        provider.existingRefundRefs!(payment.externalRef ?? payment.paymentRef),
+        provider.existingRefundRefs!(payment.externalRef ?? payment.paymentRef, (result) => {
+          snapshot = result;
+        }),
       ).catch(() => {
         signal.throwIfAborted();
         return null;
@@ -591,8 +594,10 @@ async function send(
     : null;
   signal.throwIfAborted();
   const returned =
-    asks && refs?.length !== 0 ? await returnedInFull(provider, payment, signal) : false;
-  if (returned)
+    asks && (snapshot || (refs?.length !== 0 && provider.lookupCompletedRefunds))
+      ? await returnedRefunds(provider, payment, signal, snapshot)
+      : [];
+  if (returned === true)
     return recordOutcome(deps, refund.id, { kind: "never_sent", returned: true }, resolution);
   // Money already returned at the provider could go out again, so no clear answer sends nothing.
   if ((asks && refs === null) || returned === null)
@@ -607,6 +612,20 @@ async function send(
     const reading = deps.clock.now();
     if (await clockStopsRefund(tx, deps, null, reading)) return null;
     if (await refundRefused(tx, deps)) return null;
+    if (returned.length && (await newProviderRefunds(tx, payment, returned, current.id)).length) {
+      const failed = await recordOutcomeIn(
+        tx,
+        deps,
+        current.id,
+        { kind: "never_sent" },
+        signal,
+        resolution.raisedBy,
+      );
+      if (failed.state !== "failed") return null;
+      const box = { nodeId: deps.cfg.nodeId, now: reading.instant };
+      await storeFoundRefunds(tx, box, payment.id, returned);
+      return failed;
+    }
     const [row] = await tx
       .update(refunds)
       .set({
@@ -619,7 +638,7 @@ async function send(
     return row!;
   });
   if (stamped === null) return read(deps.db, refund.id);
-  if (expired()) return stamped;
+  if (stamped.state !== "pending" || expired()) return stamped;
   let answer: RefundAnswer;
   try {
     answer = await providerResult(signal, () =>
@@ -638,7 +657,11 @@ async function send(
     answer.kind === "accepted"
       ? { kind: "lookup", lookup: await lookup(deps, provider, stamped, signal) }
       : { kind: "answer", answer, sendCount: stamped.sendCount };
-  if (refundOutcome(evidence) === "failed" && (await returnedInFull(provider, payment, signal)))
+  if (
+    refundOutcome(evidence) === "failed" &&
+    provider.lookupCompletedRefunds &&
+    (await returnedRefunds(provider, payment, signal)) === true
+  )
     evidence.returned = true;
   const answered = { ...resolution, signal: new AbortController().signal };
   const recorded = await recordOutcome(deps, refund.id, evidence, answered);

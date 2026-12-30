@@ -1,6 +1,17 @@
+import { captureAlerts } from "@waitron/payments/test/capture-alerts.js";
+import { listAdjustmentReasons } from "@waitron/adjustments";
+import { decimal } from "@waitron/shared";
+import { SumUpCloudProvider } from "@waitron/payments-sumup";
+import { FakeSumUp } from "@waitron/payments-sumup/src/testing/fake-sumup.js";
+import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
+import { ask, adminTillCookie, giveBackBody } from "./testing/full-invoice-give-back.js";
+import { attestTenderRefund } from "./tender-refund-sends.js";
+import { recoverTenderRefunds } from "./tender-refund-recovery.js";
+import { closedBillMoney } from "./closed-bill-money.js";
+import type { GiveBackLine } from "./give-back-read.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi, onTestFinished } from "vitest";
 import { loadKeyRing, putCredential } from "@waitron/credentials";
 import { incidents, refunds } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -14,7 +25,7 @@ import {
 import { DEFAULT_DUTY_TIMINGS } from "./config.js";
 import { paymentCheckPass } from "./payment-check-duties.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
-import { fiscalRecordCount, inTx } from "./testing/bill-venue.js";
+import { fiscalRecordCount, inTx, send } from "./testing/bill-venue.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -318,3 +329,123 @@ it("raises the alert a found refund came back without, and not one already handl
   expect(flagsOf(handledId)).toMatchObject([{ acknowledgedAt: at(2).toISOString() }]);
   expect(flagsOf((json.refund as { id: string }).id)).toEqual([]);
 });
+
+it.each(["before", "after"])(
+  "finds the outside refund visible %s sending for the same dish",
+  async (timing) => {
+    const v = venue();
+    const bill = await seated("Small plate", "Wine", "Wine");
+    const paid = (
+      (await cash(bill, "25.00", { method: "card", entry: "reader", tendered: undefined })).json
+        .payment as { id: string }
+    ).id;
+    const tender = await steps.tenderOf(paid);
+    const client = new FakeSumUp();
+    const key = client.hold({
+      foreignTransactionId: paid,
+      amount: decimal("25.00"),
+      status: "SUCCESSFUL",
+      refundEvents: [],
+    });
+    const read = () => client.findTransaction({ clientTransactionId: key });
+    const id = (await read())!.id;
+    v.db.update(payments).set({ externalRef: id }).where(eq(payments.billPaymentId, paid)).run();
+    const event = {
+      id: randomUUID(),
+      status: "REFUNDED",
+      amount: decimal("5.00"),
+      timestamp: new Date(Date.now() - 60000).toISOString(),
+    };
+    client.addRefundEvent(id, event);
+    const provider = new SumUpCloudProvider({
+      client,
+      db: v.db,
+      incidents: async () => true,
+      captureAlerts,
+    });
+    const find = client.findTransaction.bind(client);
+    const reads = vi.spyOn(client, "findTransaction").mockImplementation(async (q) => {
+      const t = await find(q);
+      if (t && timing === "after" && !client.sendRefundCalls.length) t.refundEvents = [];
+      return t;
+    });
+    const methods = {
+      existingRefundRefs: provider.existingRefundRefs.bind(provider),
+      lookupCompletedRefunds: provider.lookupCompletedRefunds.bind(provider),
+      sendRefund: provider.sendRefund.bind(provider),
+      lookupRefund: provider.lookupRefund.bind(provider),
+    };
+    Object.assign(v.card, methods);
+    onTestFinished(() => {
+      for (const name of Object.keys(methods)) Reflect.deleteProperty(v.card, name);
+    });
+    const cookie = await inTx(v, (tx) => adminTillCookie(tx, v));
+    const reason = await inTx(v, async (tx) => (await listAdjustmentReasons(tx))[0]!.id);
+    const url = "/api/transactions/" + tender.saleId + "/give-back";
+    const get = await send(v.app, cookie, "GET", url);
+    const line = (get.json.lines as GiveBackLine[]).find((l) => l.gross === "5.00")!;
+    const request = ask("dishes", "5.00", { way: tender.id, lineIds: [line.id] });
+    const press = async () =>
+      send(
+        v.app,
+        cookie,
+        "POST",
+        url,
+        await giveBackBody(v, cookie, tender.saleId, request, reason),
+      );
+    const filed = fiscalRecordCount(v);
+    const reply = await press();
+    if (timing === "before") {
+      expect(reply).toMatchObject({ status: 409, json: { code: "give_back.changed" } });
+      expect(client.sendRefundCalls).toEqual([]);
+      expect(reads).toHaveBeenCalledTimes(1);
+      expect(fiscalRecordCount(v)).toBe(filed);
+      expect(
+        v.db
+          .select()
+          .from(paymentRefunds)
+          .where(eq(paymentRefunds.providerRefundRef, event.id))
+          .get(),
+      ).toMatchObject({ createdAt: event.timestamp });
+      expect(amounts(paid)).toEqual([500]);
+      return;
+    }
+    expect(reply.json.parts).toMatchObject([{ state: "pending" }]);
+    const after = await read();
+    answer = [
+      {
+        processorRef: id,
+        events: after!.refundEvents!.map((e) => ({ id: e.id, amount: e.amount, at: e.timestamp })),
+      },
+    ];
+    const deps = { ...v, admission: testTradingAdmission(), refundProviderFor: async () => v.card };
+    const pending = v.db.select().from(refunds).where(eq(refunds.state, "pending")).get()!;
+    await check(2);
+    expect(amounts(paid)).toEqual([]);
+    const hourLater = clockAt(Date.parse(pending.createdAt) + 3600001);
+    expect(await recoverTenderRefunds({ ...deps, clock: hourLater })).toMatchObject({ pending: 1 });
+    expect(
+      v.db
+        .select()
+        .from(incidents)
+        .where(eq(incidents.code, "payment.tender_refund_unresolved"))
+        .all(),
+    ).toContainEqual(
+      expect.objectContaining({ params: expect.objectContaining({ refundId: pending.id }) }),
+    );
+    await attestTenderRefund(deps, pending.id, "completed", {
+      attestedBy: v.adminId,
+      note: "Both refunds confirmed",
+    });
+    await recoverTenderRefunds(deps);
+    answer = [];
+    await check(3);
+    expect(fiscalRecordCount(v)).toBe(filed + 1);
+    expect(
+      await inTx(v, async (tx) => (await closedBillMoney(tx, [bill])).get(bill)),
+    ).toMatchObject({ kept: 1500, owed: 500 });
+    expect(amounts(paid)).toEqual([500]);
+    expect(flagsOf(foundOn(paid)[0]!.id)).toHaveLength(1);
+    expect(client.sendRefundCalls).toHaveLength(1);
+  },
+);

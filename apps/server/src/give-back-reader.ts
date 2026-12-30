@@ -165,6 +165,10 @@ async function runReaderParts(
         });
       });
     }
+    if (index === 0 && settled.state === "failed" && ask.request.cancelCollectionId === undefined)
+      await withTransaction(deps.db, (tx) =>
+        refuseUnseenRefunds(tx, saleId, [...ask.refundsSeen, settled.id]),
+      );
     if (settled.state !== "completed") break;
   }
   const outcome = await withTransaction(deps.db, (tx) =>

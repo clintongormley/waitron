@@ -38,6 +38,7 @@ export async function newProviderRefunds(
   tx: Transaction,
   payment: Pick<typeof payments.$inferSelect, "id" | "provider" | "paymentRef" | "billPaymentId">,
   listed: readonly ListedRefund[],
+  unsentId?: string,
 ): Promise<ListedRefund[]> {
   const fresh = listedRefundsById(payment.id, listed);
   const ours = await tx
@@ -50,13 +51,14 @@ export async function newProviderRefunds(
       ),
     )
     .orderBy(refunds.sentAt);
-  if (ours.some((refund) => refund.state === "pending")) return [];
+  if (ours.some((refund) => refund.state === "pending" && refund.id !== unsentId)) return [];
   const unlisted = ours.filter(
     (refund) => refund.state === "completed" && !fresh.has(refund.providerRefundRef ?? ""),
   );
   for (const refund of ours) fresh.delete(refund.providerRefundRef ?? "");
-  for (const ref of await recordedRefundRefs(tx, payment.billPaymentId!)) fresh.delete(ref);
-  const outside = (await refundsOfPayments(tx, [payment.billPaymentId!])).filter(
+  if (payment.billPaymentId === null) return [...fresh.values()];
+  for (const ref of await recordedRefundRefs(tx, payment.billPaymentId)) fresh.delete(ref);
+  const outside = (await refundsOfPayments(tx, [payment.billPaymentId])).filter(
     (refund) => refund.method === "outside_waitron" && refund.state === "completed",
   );
   for (const own of [...unlisted, ...outside]) {

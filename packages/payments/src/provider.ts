@@ -193,7 +193,7 @@ export type CompletedRefunds =
       kind: "known";
       processorRef: string;
       captured: Decimal;
-      refunds: readonly { providerRefundRef: string; amount: Decimal }[];
+      refunds: readonly { providerRefundRef: string; amount: Decimal; at?: Date }[];
     };
 
 export interface RefundLookupQuery {
@@ -310,7 +310,10 @@ export interface PaymentProvider {
    * before a refund's first send; rejects when the processor cannot say. Present where a refund
    * cannot carry `RefundSend.refundId`, so `lookupRefund` needs it to tell an earlier refund from
    * the one sent. */
-  existingRefundRefs?(processorRef: string): Promise<string[]>;
+  existingRefundRefs?(
+    processorRef: string,
+    report?: (completed: CompletedRefunds) => void,
+  ): Promise<string[]>;
 
   /** How long after the first send a resend with the same key is still answered with the first
    * request's result rather than refunding again; null when a resend is never safe. Read only where
