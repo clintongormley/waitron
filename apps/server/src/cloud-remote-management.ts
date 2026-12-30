@@ -15,7 +15,7 @@ departments/:id/table-types
 absences access-roles adjustments/reasons adjustments/reasons/:reasonId/delete-impact
 adjustments/report adjustments/report/entries adjustments/settings alerts alerts/handled
 attendance/commands/:commandId attendance/day attendance/export attendance/hours
-attendance/lookups attendance/queue bookings bookings/:id bookings/:id/payment-delivery categories
+attendance/lookups attendance/month-close attendance/queue bookings bookings/:id bookings/:id/payment-delivery categories
 categories/:id cloud/billing cloud/customer-menu cloud/emergency cloud/emergency/people
 cloud/outside-dashboard/mail cloud/status content-language-rules content-languages content-suggestions content-translation-gaps
 content-translations content-translations/cells courses courses/:id/delete-impact

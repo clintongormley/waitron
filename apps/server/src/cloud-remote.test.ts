@@ -285,6 +285,7 @@ it("forwards only listed management paths with their Dashboard methods", async (
     ["GET", "new-operation", 404],
     ["GET", "session", 404],
     ["PATCH", "session/me", 404],
+    ["GET", "attendance/month-close", 200],
     ["POST", "me/attendance/inbox", 404],
     ["GET", "reports/unlisted", 404],
     ["POST", "orders/one/unlisted", 404],
