@@ -195,7 +195,7 @@ const refusedPage = (reason: string) => ({
 const running = refused(409, "go_live.refused", { reason: "running" });
 const JSON_TYPE = { "Content-Type": "application/json" };
 const pressed = (cookie: string, details: object = DETAILS): RequestInit => ({
-  ...{ method: "POST", body: JSON.stringify(details).padEnd(200_000) }, // a 100 KiB certificate needs 137,000
+  ...{ method: "POST", body: JSON.stringify(details) },
   headers: { cookie, ...JSON_TYPE },
 });
 const read = (cookie: string) => box.answer(PATH, { headers: { cookie } });

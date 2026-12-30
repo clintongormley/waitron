@@ -149,8 +149,7 @@ export function mountGoLiveApi(
   app.post(GO_LIVE_PATH, (c) =>
     run(c, log, async () => {
       const { personId, sessionRowId } = await proven(c);
-      // Room for a page opened before an upgrade, which still sends its certificate.
-      const details = await parseDetails(await readFirstFiscalBody(c, 256 * 1024), goLive.look);
+      const details = await parseDetails(await readFirstFiscalBody(c), goLive.look);
       // Stopping practice waits for this request to be answered.
       goLive.start({ personId, sessionId: sessionRowId, ...details });
       return c.json(goLive.view(), 202);
