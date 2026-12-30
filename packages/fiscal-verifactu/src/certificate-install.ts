@@ -24,7 +24,7 @@ import {
   parseCandidate,
   refused,
 } from "./certificate-candidate.js";
-import type { CertificateDetails } from "./certificate-file.js";
+import { normaliseTaxId, type CertificateDetails } from "./certificate-file.js";
 import { latestInstall, recordInstall } from "./certificate-record.js";
 import "./errors.js";
 
@@ -76,7 +76,7 @@ interface InstallBody {
   expectedRevision: string | null;
 }
 
-function parseBody(raw: unknown): InstallBody {
+export function parseInstallBody(raw: unknown): InstallBody {
   const { body, pfxBase64, passphrase } = parseCandidate(raw);
   const { expectedRevision } = body;
   if (expectedRevision !== null && typeof expectedRevision !== "string") {
@@ -104,16 +104,17 @@ type Local =
   | { ok: true; details: CertificateDetails; pfxBase64: string; material: CertMaterial }
   | { ok: false; answer: InstallAnswer };
 
-async function checkLocally(
-  body: InstallBody,
+export async function checkLocally(
+  body: Pick<InstallBody, "pfxBase64" | "passphrase">,
   read: { taxId: string; timeZone: string; installedFingerprint: string | null },
   now: Date,
+  signal?: AbortSignal,
 ): Promise<Local> {
   const checked = await checkCandidate(
     body,
     { taxId: read.taxId, timeZone: read.timeZone, notFingerprint: read.installedFingerprint },
     now,
-    { prepare: true },
+    { prepare: true, ...(signal === undefined ? {} : { signal }) },
   );
   if (!checked.ok) return checked;
   const { details, pfx } = checked;
@@ -122,6 +123,61 @@ async function checkLocally(
   const material = { pfx, passphrase: body.passphrase, certKind: details.kind };
   prepareCandidate(material, checked.identity, details.fingerprint);
   return { ok: true, details, pfxBase64, material };
+}
+
+interface CheckedInstall {
+  local: Extract<Local, { ok: true }>;
+  timeZone: string;
+  expectedRevision: string | null;
+  /** The AEAT address that accepted the file, and when. */
+  checkedEndpoint: string;
+  checkedAt: Date;
+}
+
+/** Stores a checked file and its install record. A file that has expired meanwhile is answered,
+ * with nothing written: a caller that wrote something before must throw then. */
+export async function writeInstall(
+  tx: Transaction,
+  deps: { ring: KeyRing; nodeId: string; clock: () => Date },
+  { local, timeZone, expectedRevision, checkedEndpoint, checkedAt }: CheckedInstall,
+  personId: string,
+) {
+  const { details, pfxBase64, material } = local;
+  const writtenAt = deps.clock();
+  const tooLate = expiredBy(details, timeZone, writtenAt);
+  if (tooLate !== null) return tooLate;
+  const current = await credentialRevision(tx, { purpose: "fiscal.aeat" });
+  if (current !== expectedRevision) throw new AppError("fiscal.certificate_changed", {});
+  await putCredential(tx, deps.ring, {
+    personId,
+    purpose: "fiscal.aeat",
+    value: { pfxBase64, passphrase: material.passphrase, certKind: details.kind },
+  });
+  await recordInstall(tx, {
+    nodeId: deps.nodeId,
+    installedAt: writtenAt,
+    source: "dashboard",
+    personId,
+    ...details,
+    checkedEndpoint,
+    checkedAt,
+  });
+  return { revision: await credentialRevision(tx, { purpose: "fiscal.aeat" }) };
+}
+
+/** Only once `writeInstall`'s transaction has committed. */
+export function finishInstall(
+  deps: { db: Database; log?: FiscalDutyLog },
+  { local: { details, material }, checkedEndpoint }: CheckedInstall,
+  revision: string | null,
+): void {
+  if (revision !== null) rememberInstalled(deps.db, revision, material);
+  deps.log?.("info", "fiscal.certificate_installed", {
+    fingerprint: details.fingerprint,
+    validFrom: details.validFrom.toISOString(),
+    validUntil: details.validUntil.toISOString(),
+    endpoint: checkedEndpoint,
+  });
 }
 
 /**
@@ -134,7 +190,7 @@ export async function installCertificate(
   rawBody: unknown,
   now: Date,
 ): Promise<InstallAnswer> {
-  const body = parseBody(rawBody);
+  const body = parseInstallBody(rawBody);
   const clock = deps.clock ?? (() => new Date());
   const refuse = (answer: InstallAnswer): InstallAnswer => {
     deps.log?.("info", "fiscal.certificate_refused", {
@@ -149,7 +205,8 @@ export async function installCertificate(
   // (./certificate-install.concurrency.test.ts records one). One read transaction authorises and
   // reads what the checks need; the checks and the live check run with none; one short write
   // transaction authorises again, since a session may have ended meanwhile, and refuses if the
-  // vault changed after the card was read, or if the certificate has expired since the local check.
+  // vault changed after the card was read, if the certificate has expired since the local check, or if
+  // the tax ID is no longer the one that was checked.
   const read = await withTransaction(deps.db, async (tx) => {
     await deps.authorize(tx);
     const taxpayer = await readTaxpayer(tx);
@@ -171,7 +228,6 @@ export async function installCertificate(
     now,
   );
   if (!local.ok) return refuse(local.answer);
-  const { details, pfxBase64 } = local;
 
   const checked = await checkWithAuthority({
     material: local.material,
@@ -188,44 +244,29 @@ export async function installCertificate(
 
   const checkedAt = clock();
 
+  const install = {
+    local,
+    timeZone: read.timeZone,
+    expectedRevision: body.expectedRevision,
+    checkedEndpoint: checked.endpoint,
+    checkedAt,
+  };
   const result = await withTransaction(deps.db, async (tx) => {
     const { personId } = await deps.authorize(tx);
-    const writtenAt = clock();
-    const tooLate = expiredBy(details, read.timeZone, writtenAt);
-    if (tooLate !== null) return refused(tooLate.reason, "file", { date: tooLate.date }).answer;
-    const current = await credentialRevision(tx, { purpose: "fiscal.aeat" });
-    if (current !== body.expectedRevision) throw new AppError("fiscal.certificate_changed", {});
-    await putCredential(tx, deps.ring, {
-      personId,
-      purpose: "fiscal.aeat",
-      value: { pfxBase64, passphrase: body.passphrase, certKind: details.kind },
-    });
-    await recordInstall(tx, {
-      nodeId: deps.nodeId,
-      installedAt: writtenAt,
-      source: "dashboard",
-      personId,
-      kind: details.kind,
-      fingerprint: details.fingerprint,
-      organisation: details.organisation,
-      taxId: details.taxId,
-      issuer: details.issuer,
-      validFrom: details.validFrom,
-      validUntil: details.validUntil,
-      checkedEndpoint: checked.endpoint,
-      checkedAt,
-    });
-    return { revision: await credentialRevision(tx, { purpose: "fiscal.aeat" }) };
+    const checkedFor = normaliseTaxId(read.taxpayer.taxId);
+    const taxpayerNif = normaliseTaxId((await readTaxpayer(tx))?.taxId ?? "");
+    if (taxpayerNif !== checkedFor)
+      return refused("other_taxpayer", "file", {
+        nif: local.details.taxId ?? checkedFor,
+        taxpayerNif,
+      });
+    return writeInstall(tx, { ...deps, clock }, install, personId);
   });
-  if (!("revision" in result)) return refuse(result);
-  if (result.revision !== null) rememberInstalled(deps.db, result.revision, local.material);
+  if ("answer" in result) return refuse(result.answer);
+  if (!("revision" in result))
+    return refuse(refused(result.reason, "file", { date: result.date }).answer);
+  finishInstall(deps, install, result.revision);
 
-  deps.log?.("info", "fiscal.certificate_installed", {
-    fingerprint: details.fingerprint,
-    validFrom: details.validFrom.toISOString(),
-    validUntil: details.validUntil.toISOString(),
-    endpoint: checked.endpoint,
-  });
   return {
     outcome: "installed",
     reason: "installed",
