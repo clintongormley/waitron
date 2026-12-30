@@ -1,0 +1,221 @@
+import { it, expect } from "vitest";
+import { first, original, planned, show } from "./contract-window.fixture.js";
+
+const url = "/management-api/contracts/ana";
+it("changes Ana's hours from the chosen date without rewriting January or losing her rules", async () => {
+  const { root, request, type, save, apply, ready } = await show();
+  await type("hours", "20");
+  await save();
+  await ready();
+  expect(request).not.toHaveBeenCalled();
+  expect(root.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="applies"]')!.value).toBe(
+    "2026-01-10",
+  );
+  await type("applies", "2026-01-15");
+  await apply();
+  expect(request).toHaveBeenCalledWith(url, "PUT", {
+    revision: 1,
+    contracts: [
+      {
+        ...original,
+        terms: [first, { ...first, id: null, minutesPerWeek: 1200, startsOn: "2026-01-15" }],
+      },
+    ],
+  });
+});
+it("names the next change and its rest until the selected day reaches that change", async () => {
+  const { root, type, save, ready } = await show([{ ...original, terms: [first, planned] }]);
+  await type("hours", "20");
+  await save();
+  await ready();
+  expect(root.textContent).toContain("36 h");
+  expect(root.textContent).toMatch(/12 h.*rest|Rest.*12 h/i);
+  await type("applies", planned.startsOn);
+  expect(root.textContent).not.toContain("already planned");
+});
+it.each([
+  ["starts", "2025-12-01"],
+  ["ends", "2026-01-31"],
+])("saves %s directly and shows the dated rows before saving", async (name, date) => {
+  const { root, request, type, save } = await show([{ ...original, terms: [first, planned] }]);
+  await type(name, date);
+  const startDate = name === "starts" ? date : first.startsOn;
+  const terms = name === "starts" ? [{ ...first, startsOn: date }, planned] : [first];
+  expect(root.querySelectorAll("wt-menu-row")).toHaveLength(terms.length);
+  await save();
+  expect(request).toHaveBeenCalledWith(url, "PUT", {
+    revision: 1,
+    contracts: [{ ...original, startDate, endDate: name === "ends" ? date : null, terms }],
+  });
+});
+it("corrects only March and waits for Save", async () => {
+  const march = { ...planned, id: "march", startsOn: "2026-03-01", minutesPerWeek: 1440 };
+  const { root, press, type, save, ready, request } = await show([
+    { ...original, terms: [first, planned, march] },
+  ]);
+  await press("wt-menu-row");
+  await ready();
+  expect(
+    [...root.querySelectorAll("wt-modal")].at(-1)!.querySelector('[name="starts"]'),
+  ).toBeNull();
+  await type("hours", "24.5");
+  await press("[data-done]");
+  expect(request).not.toHaveBeenCalled();
+  await save();
+  expect(request).toHaveBeenCalledWith(url, "PUT", {
+    revision: 1,
+    contracts: [{ ...original, terms: [first, planned, { ...march, minutesPerWeek: 1470 }] }],
+  });
+});
+it("keeps a removed future change local until Save", async () => {
+  const { root, press, ready, request } = await show([{ ...original, terms: [first, planned] }]);
+  await press("wt-menu-row");
+  await ready();
+  await press("[data-remove]");
+  expect(root.querySelectorAll("wt-menu-row")).toHaveLength(1);
+  await press("[data-cancel]");
+  expect(request).not.toHaveBeenCalled();
+});
+it("adds a contract after January without losing the one that ended", async () => {
+  const ended = { ...original, endDate: "2026-01-31" };
+  const { root, press, type, request, save } = await show([ended]);
+  await press("[data-add]");
+  await type("starts", "2026-02-01");
+  await type("hours", "37.5");
+  root.querySelector("wt-segmented-control")!.shadowRoot!.querySelectorAll("button")[1]!.click();
+  await save();
+  expect(request).toHaveBeenCalledWith(url, "PUT", {
+    revision: 1,
+    contracts: [
+      ended,
+      {
+        id: null,
+        startDate: "2026-02-01",
+        endDate: null,
+        terms: [
+          {
+            id: null,
+            startsOn: "2026-02-01",
+            minutesPerWeek: 2250,
+            fullTime: false,
+            profileId: null,
+            differences: {},
+          },
+        ],
+      },
+    ],
+  });
+});
+it("keeps refused hours until Reload reads the new revision", async () => {
+  const { root, press, type, request, save, apply, data, ready } = await show();
+  request
+    .mockRejectedValueOnce({ code: "contract.changed" })
+    .mockResolvedValueOnce({ ...data, revision: 3 });
+  await type("hours", "20");
+  await save();
+  await ready();
+  await apply();
+  expect(root.querySelector("wt-number-stepper")!.value).toBe("20");
+  expect(root.querySelector("wt-form-actions")!.error).toContain("Someone changed");
+  await press("[data-reload]");
+  expect(request).toHaveBeenLastCalledWith(url, "GET");
+  expect(root.querySelector("wt-number-stepper")!.value).toBe("40");
+});
+it("shows the other contract's dates beside Start date on overlap", async () => {
+  const { root, type, save, request } = await show();
+  request.mockRejectedValueOnce({
+    code: "contract.overlaps",
+    params: { startDate: "2025-11-01", endDate: "2025-12-31" },
+  });
+  await type("starts", "2025-12-01");
+  await save();
+  expect(root.querySelector("wt-input")!.error).toMatch(/1\sNov.*31\sDec/);
+  expect(root.querySelector("wt-modal")!.open).toBe(true);
+});
+it("starts empty today and marks working time and hours after a save attempt", async () => {
+  const { root, type, save, request } = await show([]);
+  expect(root.querySelector("wt-input")!.value).toBe("2026-01-10");
+  expect(root.querySelector("wt-number-stepper")!.value).toBe("");
+  expect(root.querySelector("wt-combobox")!.options[0]?.value).toBe("");
+  await type("starts", "2026-01-09");
+  await save();
+  expect(root.querySelector("wt-form-actions")!.error).toBe("2 fields are not valid.");
+  expect(request).not.toHaveBeenCalled();
+});
+it("corrects a future contract directly, without marking ended terms as current", async () => {
+  const future = { ...original, id: "next", startDate: planned.startsOn, terms: [planned] };
+  const { root, type, save, request } = await show([
+    { ...original, endDate: "2026-01-09" },
+    future,
+  ]);
+  expect(root.querySelector("wt-number-stepper")!.value).toBe("36");
+  expect([...root.querySelectorAll("wt-menu-row")].map((r) => r.value)).toEqual(["", ""]);
+  await type("hours", "0");
+  await save();
+  expect(request).toHaveBeenCalledWith(url, "PUT", {
+    revision: 1,
+    contracts: [
+      { ...original, endDate: "2026-01-09" },
+      { ...future, terms: [{ ...planned, minutesPerWeek: 0 }] },
+    ],
+  });
+});
+it("removes the first future change by moving the start to the next terms", async () => {
+  const next = { ...planned, id: "next", startsOn: "2026-03-01" };
+  const future = { ...original, startDate: planned.startsOn, terms: [planned, next] };
+  const { root, press, ready, save, request, el } = await show([future]);
+  root.querySelectorAll("wt-menu-row")[1]!.shadowRoot!.querySelector("button")!.click();
+  await el.updateComplete;
+  await ready();
+  await press("[data-remove]");
+  await save();
+  expect(request).toHaveBeenCalledWith(url, "PUT", {
+    revision: 1,
+    contracts: [{ ...future, startDate: next.startsOn, terms: [next] }],
+  });
+});
+it("removes a sole future contract without saving a blank replacement", async () => {
+  const future = { ...original, startDate: planned.startsOn, terms: [planned] };
+  const { press, ready, save, request } = await show([future]);
+  await press("wt-menu-row");
+  await ready();
+  await press("[data-remove]");
+  await save();
+  expect(request).toHaveBeenCalledWith(url, "PUT", { revision: 1, contracts: [] });
+});
+it("keeps the original terms id when correcting a moved first day", async () => {
+  const { press, ready, type, save, request } = await show();
+  await type("starts", "2025-12-01");
+  await press("wt-menu-row");
+  await ready();
+  await type("hours", "30");
+  await press("[data-done]");
+  await save();
+  expect(request).toHaveBeenCalledWith(url, "PUT", {
+    revision: 1,
+    contracts: [
+      {
+        ...original,
+        startDate: "2025-12-01",
+        terms: [{ ...first, startsOn: "2025-12-01", minutesPerWeek: 1800 }],
+      },
+    ],
+  });
+});
+it("uses the standard contract window and shows split shift differences for the planned period", async () => {
+  const split = {
+    allowed: false,
+    minPartMinutes: null,
+    maxPartMinutes: null,
+    minGapMinutes: null,
+    maxGapMinutes: null,
+  };
+  const { root, type, save, ready } = await show([
+    { ...original, terms: [first, { ...planned, differences: { split } }] },
+  ]);
+  await type("hours", "20");
+  await save();
+  await ready();
+  expect(root.textContent).toMatch(/Split shifts.*Not allowed/);
+  expect(root.querySelector("wt-modal")!.size).toBe("standard");
+});
