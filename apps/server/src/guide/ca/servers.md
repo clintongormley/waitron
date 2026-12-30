@@ -285,7 +285,8 @@ Si substitueixes el principal abans que s’esborri l’antic, l’ordre no hi a
 **Treu del local** i **Treu de la llista** no cancel·len un esborrament que ja has demanat. Un cop retirat el servidor anterior, el servidor principal ja no n’accepta els registres, ni tan sols en l’últim intent abans de l’esborrament. Si el servidor retirat no ha rebut la confirmació del lliurament dels registres i l’esborrament l’exigia, restableix-lo des d’un terminal. Si encara consta com a retirat, tria **Treu de la llista**.
 
 Si no has demanat l’esborrament, pots retirar l’antic sense esborrar-lo. Tria **Treu del local** al menú de la fila.
-Si encara no ha retornat els registres i les hores, marca que ja l’has esborrat o que no
+
+Tant si has demanat l’esborrament com si no, si el servidor antic encara no ha retornat els registres i les hores, marca que ja l’has esborrat o que no
 el tornaràs a encendre. Si torna, esborra’l des d’un terminal. No hi triïs mai
 **Continua com a servidor principal**.
 

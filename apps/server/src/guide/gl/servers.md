@@ -129,7 +129,9 @@ Cando os rexistros de facturación e as horas traballadas xa volveron, **Borra e
 
 **Retira do local** e **Quita da lista** non cancelan un borrado xa solicitado. Unha vez retirado o servidor anterior, o servidor principal xa non acepta os seus rexistros, nin sequera no último intento antes do borrado. Se o servidor retirado non recibiu a confirmación da entrega dos rexistros e o borrado a esixía, restabléceo desde un terminal. Se aínda figura como retirado, escolle **Quita da lista**.
 
-Se non solicitaches o borrado, podes retirar o servidor principal anterior sen borrar os datos. Escolle **Retira do local** no menú da súa fila. Se aínda non devolveu os rexistros de facturación e as horas traballadas, marca que xa o borraches ou que non volverás acendelo. Se chega a volver, bórralle os datos desde un terminal e nunca escollas **Continúa como servidor principal** nel.
+Se non solicitaches o borrado, podes retirar o servidor principal anterior sen borrar os datos. Escolle **Retira do local** no menú da súa fila.
+
+Solicitases ou non o borrado, se o servidor anterior aínda non devolveu os rexistros de facturación e as horas traballadas, marca que xa o borraches ou que non volverás acendelo. Se chega a volver, bórralle os datos desde un terminal e nunca escollas **Continúa como servidor principal** nel.
 
 ## Traspasa o local a un servidor de reserva {#hand-over}
 

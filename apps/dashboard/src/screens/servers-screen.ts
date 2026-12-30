@@ -1235,7 +1235,9 @@ export class ServersScreen extends LitElement {
             ${t(keys.explanation)}
             ${
               target.reset === "ordered"
-                ? t("servers.wipe_stands")
+                ? this.#statingReset(action, target)
+                  ? nothing
+                  : t("servers.wipe_stands")
                 : action === "remove"
                   ? t("servers.remove_unchanged")
                   : nothing

@@ -942,6 +942,25 @@ describe("servers screen clearing", () => {
     },
   );
 
+  it("keeps the reset statement without promising what an ordered wipe will do", async () => {
+    const nodes = listing.nodes.map((row) =>
+      row.nodeId === FORMER
+        ? { ...row, removable: true, needsResetStatement: true, reset: "ordered" as const }
+        : row,
+    );
+    const el = await mount(
+      stubApi({ listServers: vi.fn().mockResolvedValue({ ...listing, nodes }) }),
+    );
+    await openRemove(el, FORMER);
+    const dialog = deletion(el, "remove");
+    const body = dialog.textContent!;
+    expect(dialog.querySelector("[data-test=reset-statement]")?.getAttribute("label")).toBe(
+      t("servers.reset_statement"),
+    );
+    expect(body).not.toContain(t("servers.wipe_stands"));
+    expect(body).not.toContain(t("servers.remove_unchanged"));
+  });
+
   it("offers Clear, in a row menu, only on the rows the server marks clearable", async () => {
     const el = await mount(clearApi());
     expect(rowMenu(el, REMOVED)!.querySelector(`[data-test="clear-${REMOVED}"]`)).not.toBeNull();
