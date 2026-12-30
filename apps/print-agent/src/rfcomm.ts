@@ -49,7 +49,7 @@ export class RfcommTransport implements Transport {
   }
 
   private lookupChannel(address: string): Promise<number> {
-    return new Promise((resolve) => {
+    return new Promise<number>((resolve) => {
       execFile(
         this.sdptool,
         ["search", "--bdaddr", address, "SP"],
@@ -69,7 +69,7 @@ export class RfcommTransport implements Transport {
           resolve(channels.size === 1 ? channels.values().next().value! : RFCOMM_CHANNEL);
         },
       );
-    });
+    }).catch(() => RFCOMM_CHANNEL);
   }
 
   async send(printer: PrinterTarget, bytes: Uint8Array): Promise<void> {
@@ -93,14 +93,14 @@ export class RfcommTransport implements Transport {
             this.channels.set(address, channel);
             return resolve();
           }
-          // Only a failure to start the interpreter names the system call.
-          if (error.syscall !== undefined) {
+          if (error.syscall === "kill") {
             return reject(
               new Error(
-                `bluetooth printer ${printer.id}: could not run ${this.python}: ${error.message}`,
+                `bluetooth printer ${printer.id}: the Bluetooth helper could not be stopped: ${error.message}`,
               ),
             );
           }
+          if (error.syscall !== undefined) return reject(error);
           if (error.killed) {
             return reject(new Error(`bluetooth printer ${printer.id} timed out after ${limit}ms`));
           }
@@ -121,8 +121,17 @@ export class RfcommTransport implements Transport {
       // A helper that exits before reading everything breaks the pipe; its exit status reports why.
       child.stdin?.on("error", () => {});
       child.stdin?.end(Buffer.from(bytes));
-    }).catch((error: unknown) => {
+    }).catch((error: NodeJS.ErrnoException) => {
       this.channels.delete(address);
+      // Checked here because execFile throws some start failures instead of calling back.
+      if (error.syscall?.startsWith("spawn")) {
+        throw new PrintSendError(
+          "print_job.could_not_connect",
+          new Error(
+            `bluetooth printer ${printer.id}: could not run ${this.python}: ${error.message}`,
+          ),
+        );
+      }
       throw error;
     });
   }

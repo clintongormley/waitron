@@ -5,43 +5,46 @@
 Lane D’s A2618 walk recorded €2.60 after Save in Products and €2.50 on the till until
 Publish. [The menu spec §11.1](../specs/2026-09-20-menus-categories-and-home-layouts-design.md#111-a-published-menu-snapshot-plus-live-availability) puts prices in the published edition. A menu can also change for reasons unrelated to price.
 
-Searching `apps/dashboard/src` for `listMenus`, `getMenuStatuses` and `menuReviewPath`
-found both live reads and the Preview link. Follow [Menus](../../../apps/dashboard/src/screens/menus-screen.ts)
-in `products-screen.ts`. Use `DashboardQueries` to watch both reads. Take each active
-menu’s `id` and `name` from `listMenus()`, skip `kind === "set_menu"` and keep only
-`statuses?.[menu.id]?.state === "changed"` from [getMenuStatuses()](../../../apps/dashboard/src/api/menu-api.ts).
+Searching `apps/dashboard/src/screens` for `listMenus`, `getMenuStatuses` and `menuReviewPath` found both live reads and the Preview link.
+In `products-screen.ts`, use `DashboardQueries` as [Menus](../../../apps/dashboard/src/screens/menus-screen.ts) does to watch
+`listMenus()` and [getMenuStatuses()](../../../apps/dashboard/src/api/menu-api.ts). Count only active menus with
+`statuses?.[menu.id]?.state === "changed"`. Skip `kind === "set_menu"`.
 
 ## Current design
 
 Keep the [Products List, Tree and phone rows](../../../DESIGN.md#current-drawings)
 (`products-mock-b2-list.png`, `products-mock-b2-tree.png` and the right half of
-`products-today-vs-rows.png`). The owner approved [List and Tree](../specs/2026-11-24-products-list-redesign-design.md#2-the-row-the-same-in-both-views) on 24 Nov and the phone rows on 7 Dec 2026. The watcher cleared the strip alone on 30 Dec at 00:33.
-**Lane P draws it and shows the owner before the build.**
+`products-today-vs-rows.png`). The owner approved [List and Tree](../specs/2026-11-24-products-list-redesign-design.md#2-the-row-the-same-in-both-views) on 24 Nov and the phone rows on 7 Dec 2026.
+The watcher cleared the strip alone on 30 Dec at 00:33. **Lane P’s drawing awaits the owner’s
+approval before the build.** See `design.md` and `builder-notes.md` in `~/waitron-campaign-p/designs/a2624/`.
 
 ## Pieces used
 
-Put one amber [`wt-banner`](../../../DESIGN.md#page-banner-and-notices) with
-`tone="warning"` above `dashboard-product-browser` in both views. Translate the
-sentences in all five staff languages and Basque. Use `action-label` and `action-href` for one link.
+Put one amber [`wt-banner`](../../../DESIGN.md#page-banner-and-notices) (`tone="warning"`) under the title in List and Tree.
+Use `action-label`, `action-href` and `action-variant="secondary"` for an outlined button.
+Only **Add product** stays filled. Translate all three sentences into the five staff languages and Basque.
 
-- “Carta has changes that are not on the till yet.” **Review and publish**
+- **One** — “Carta has unpublished changes that are not on the till yet.” **Review and publish**
   (`menus.review_publish`) opens Carta’s Preview via [menuReviewPath(menu.id)](../../../apps/dashboard/src/screens/configuration-export.ts).
-- “Carta and Lunch have changes that are not on the till yet.” Join all changed names
-  with `Intl.ListFormat(currentLocale())`. **Menus** (`nav.menus`) opens `/menus`.
-- Keep Products usable while either read loads or fails. Hide the strip when no menu qualifies.
+- **Two** — “Carta and Lunch have unpublished changes that are not on the till yet.”
+  Join the names with `conjunctionList(names)` from `i18n/list.ts`.
+- **Three or more** — “3 menus have unpublished changes that are not on the till yet.”
+  Give the count without names.
 
-Leave prices in the rows and editor unchanged. Skip per-dish comparisons, Preview reads
-from Products and all server work.
+For two or more, **Go to Menus** (`goToLabel("menus")`) opens `/menus`.
+Hide the strip if no menu qualifies or either read is loading or fails. Keep Products usable.
+Leave rows, prices and the editor alone. Skip per-dish comparisons, Preview reads and server changes.
 
 ## Focused tests
 
-In `products-screen.test.ts`, run these cases before and after adding the strip.
+Run `products-screen.test.ts` before and after the change. Check one strip with an outlined button in List and Tree.
 
-- **Save and publish** — change Carta from `current` to `changed` after Save. Check the
-  sentence and `/menus/menu/carta/view/preview`. Returning to `current` clears the strip.
-- **Several menus** — check one strip, both names and `/menus` in List and Tree.
-  Exclude inactive menus, set menus and menus with state `unpublished`.
-- **Status unavailable** — Products stays usable without the strip when the read fails.
+- **Save and publish** — switch Carta from `current` to `changed` after Save. Check the sentence,
+  **Review and publish** and `/menus/menu/carta/view/preview`. Returning to `current` clears the strip.
+- **Two menus** — check the sentence names both and **Go to Menus** links to `/menus`.
+- **Exactly three** — check the full “3 menus” sentence, no names and the same **Go to Menus** link.
+- **No strip** — exclude inactive menus, set menus and menus with state `unpublished`.
+  Check that Products still works while either read loads or fails.
 
 `pnpm --filter @waitron/dashboard exec vitest run src/screens/products-screen.test.ts --maxWorkers=2`
 
