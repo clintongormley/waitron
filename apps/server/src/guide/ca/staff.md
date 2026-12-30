@@ -474,6 +474,8 @@ descans no té final abans de la sortida del torn, omple el seu **Final del desc
 marcada amb **(+1)** és de l’endemà. Pots canviar-ne la data a la mateixa fila. Comprova el total nou,
 escriu el **Motiu** i després tria **Desa i envia a** la persona treballadora.
 
+Abans d’aprovar una sol·licitud, compara **Demana**, **Fitxat** i **Previst**. Revisa les pauses sota cada torn. Si l’entrada i la sortida coincideixen, una pausa diferent pot explicar la diferència d’hores.
+
 Si el local té diversos departaments, quan revises un torn acabat pots canviar **Departament** per a tot el torn o prémer
 **Afegeix un canvi de departament** i indicar l’hora del canvi. Pots triar diversos departaments.
 Si només canvies els departaments, **Desa** conserva els fitxatges i no envia res a la persona. Si també canvies les hores,

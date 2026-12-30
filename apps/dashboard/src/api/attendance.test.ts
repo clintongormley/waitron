@@ -220,6 +220,8 @@ describe("dashboard attendance wire and live reads", () => {
       "settings.business_day",
       "settings.venue",
       "day_cutover_changes",
+      "shifts",
+      "roster_versions",
     ].map((type) => ({ type }));
     expect(lookup.dependencies).toEqual([{ type: "persons" }]);
     expect(queue.dependencies).toEqual(expected);
@@ -308,6 +310,8 @@ it.each([
   "settings.business_day",
   "settings.venue",
   "day_cutover_changes",
+  "shifts",
+  "roster_versions",
 ])("a %s event refreshes mounted record reads passively", async (type) => {
   const cache = new LiveData();
   caches.push(cache);

@@ -41,8 +41,24 @@ const requested = attendanceItem({
     { target: { entryId: "original-out" }, at: "2026-10-13T23:15:00.000Z", offsetMinutes: 120 },
   ],
 });
+const times = [
+  { kind: "in", at: "2026-10-13T08:00:00.000Z", offsetMinutes: 120, automatic: false },
+  { kind: "out", at: "2026-10-13T15:00:00.000Z", offsetMinutes: 120, automatic: true },
+] as const;
 const disputed = attendanceItem({
   id: "disputed",
+  comparison: {
+    clocked: { times: [...times], minutes: [420] },
+    requested: {
+      times: [times[0], { ...times[1], automatic: false, at: "2026-10-13T16:00:00Z" }],
+      minutes: [480],
+    },
+    worker: {
+      times: [times[0], { ...times[1], automatic: false, at: requested.changes[0]!.at }],
+      minutes: [915],
+    },
+    rota: [],
+  },
   date: other.date,
   status: "disputed",
   workerVersion: { changes: requested.changes },
@@ -57,10 +73,6 @@ const disputed = attendanceItem({
     }),
   ],
 });
-const times = [
-  { kind: "in", at: "2026-10-13T08:00:00.000Z", offsetMinutes: 120, automatic: false },
-  { kind: "out", at: "2026-10-13T15:00:00.000Z", offsetMinutes: 120, automatic: true },
-] as const;
 const clockEntries = times.map((time, index) => {
   const entry = attendanceEntry({
     entryId: index === 0 ? "original-in" : "original-out",

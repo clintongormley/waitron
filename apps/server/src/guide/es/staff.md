@@ -494,6 +494,8 @@ hora con
 **(+1)** es del día siguiente. Puedes cambiar su fecha en la misma fila. Comprueba el nuevo total,
 indica el **Motivo** y pulsa **Guardar y enviar a** la persona.
 
+Antes de aprobar una solicitud, compara **Pide**, **Fichado** y **Cuadrante**. Revisa los descansos debajo de cada turno. Si la entrada y la salida coinciden, un descanso distinto puede explicar la diferencia de horas.
+
 Si el local tiene varios departamentos, al revisar un turno terminado puedes cambiar **Departamento** para todo el turno o pulsar
 **Añadir un cambio de departamento** e indicar la hora del cambio. Puedes elegir varios departamentos.
 Si solo cambias los departamentos, **Guardar** conserva los fichajes y no envía nada a la persona. Si también cambias las horas,

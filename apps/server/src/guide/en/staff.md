@@ -467,6 +467,8 @@ break has no end before its shift's clock-out, fill in its empty **Break ended**
 marked **(+1)** is on the next day. You can change its date in the same row. Check the new total,
 enter **Why**, then choose **Save and send to** the worker.
 
+Before you approve a request, compare **Asks for**, **Clocked** and **Rota**. Check the breaks under each shift. If the times look the same, a different break can explain the change in hours.
+
 If your venue has several departments, you can review a finished shift and change **Department** for the whole shift or choose
 **Add a change of department** and enter the time you moved. You can select several departments.
 If you change only departments, **Save** leaves the clocked times alone and sends nothing to the worker. If you also change times,

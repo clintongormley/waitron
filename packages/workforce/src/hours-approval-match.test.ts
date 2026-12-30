@@ -1,10 +1,11 @@
+import { sql } from "drizzle-orm";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { beforeEach, expect, it } from "vitest";
 import { CORE_MIGRATIONS, newId, withTransaction, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { jobOrigin } from "@waitron/shared";
-import { seedFixtureVenue } from "../test/fixtures.js";
+import { insertDraftShift, insertRosterVersion, seedFixtureVenue } from "../test/fixtures.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import { WorkforceBackend } from "./clocking.js";
 import { readAttendanceRevision } from "./attendance-responses.js";
@@ -94,7 +95,8 @@ it("matches every request the queue read lists against its own day read", async 
     disputer,
   );
 
-  const queue = await run((tx) => readAttendanceManagerQueue(tx));
+  const paidBreakPolicy = { thresholdMinutes: 360, allowanceMinutes: 15, splitGapMinutes: 60 };
+  const queue = await run((tx) => readAttendanceManagerQueue(tx, { paidBreakPolicy }));
   expect(queue.items.map(({ personId, status }) => ({ personId, status }))).toEqual(
     expect.arrayContaining([
       { personId: asker, status: "waiting-manager" },
@@ -104,11 +106,38 @@ it("matches every request the queue read lists against its own day read", async 
   expect(queue.items).toHaveLength(2);
   for (const item of queue.items) {
     const day = await run((tx) =>
-      readAttendanceDay(tx, { personId: item.personId, date: workerDate(item) }),
+      readAttendanceDay(tx, { personId: item.personId, date: workerDate(item) }, paidBreakPolicy),
     );
     expect(currentItem(day, item), `${item.status} request ${item.id}`).toEqual(
       day.items.find(({ id }) => id === item.id),
     );
     expect(currentItem(day, item)).toBeDefined();
+    if (item.status === "disputed")
+      expect(item.comparison).toMatchObject({
+        requested: { minutes: [405] },
+        clocked: { minutes: [480] },
+        worker: { minutes: [480] },
+      });
   }
+  const rosterVersionId = await insertRosterVersion(suite.db, {});
+  await insertDraftShift(suite.db, {
+    personId: asker,
+    rosterVersionId,
+    startsAt: "2026-01-05T09:00:00Z",
+    endsAt: "2026-01-05T15:00:00Z",
+    startsOffsetMinutes: 0,
+    endsOffsetMinutes: 0,
+  });
+  await suite.db.run(
+    sql`update roster_versions set status='published', published_at='2026-01-01T00:00:00Z' where id=${rosterVersionId}`,
+  );
+  const changed = await run((tx) =>
+    readAttendanceDay(tx, { personId: asker, date: "2026-01-05" }, paidBreakPolicy),
+  );
+  expect(
+    currentItem(
+      changed,
+      queue.items.find((i) => i.personId === asker)!,
+    ),
+  ).toBeUndefined();
 });

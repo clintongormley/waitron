@@ -730,6 +730,12 @@ it("reads the day's rota shifts, leaving out another day's, and has none on a da
       endsOffsetMinutes: 60,
     },
   ]);
+  await shift(personId, "2026-01-04");
+  const { end } = await shift();
+  expect((await queue()).finishedDays[0]?.plannedMinutes).toBe(390);
+  await request(end);
+  expect((await queue()).items[0]?.comparison?.clocked.minutes).toEqual([480]);
+  expect((await queue()).items[0]?.comparison?.rota).toEqual((await day()).rotaShifts);
   expect(await day("2026-01-07")).not.toHaveProperty("rotaShifts");
 });
 
@@ -1024,3 +1030,182 @@ it("lists a manager's proposal by the time of its earliest entry, not that time'
   const { prompts } = projectAttendanceInboxWork(personId, recorded, inputs);
   expect(prompts.map((p) => p.id)).toEqual([proposed.entryIds[0], question!.id]);
 });
+
+it("compares a break-only request across split shifts with a paid break and overnight finish", async () => {
+  for (const [kind, at] of [
+    ["clockIn", "05T09:00"],
+    ["clockOut", "05T12:00"],
+    ["clockIn", "05T18:00"],
+    ["breakStart", "05T21:00"],
+    ["breakEnd", "05T21:30"],
+    ["clockOut", "06T01:00"],
+  ] as const)
+    await run((tx) =>
+      backend[kind](tx, {
+        nodeId,
+        personId,
+        at: `2026-01-${at}:00Z`,
+        offsetMinutes: 0,
+        origin,
+      }),
+    );
+  const end = (await readRecordedEntries(suite.db, { personId })).find(
+    (e) => e.entryKind === "break_end",
+  )!;
+  await request(end.entryId, "2026-01-05T21:20:00Z");
+  const { items } = await run((tx) =>
+    api.readAttendanceManagerQueue(tx, {
+      paidBreakPolicy: { thresholdMinutes: 360, allowanceMinutes: 15, splitGapMinutes: 60 },
+    }),
+  );
+  expect(items[0]?.comparison).toMatchObject({
+    clocked: { minutes: [180, 405] },
+    requested: { minutes: [180, 415] },
+    rota: [],
+  });
+  const facts = items[0]!.comparison!;
+  expect(facts.requested.times.map((t) => t.at.slice(8, 16))).toEqual([
+    "05T09:00",
+    "05T12:00",
+    "05T18:00",
+    "05T21:00",
+    "05T21:20",
+    "06T01:00",
+  ]);
+  expect(facts.clocked.times[4]?.at).toContain("21:30");
+});
+
+it.each(["start", "end"])(
+  "keeps the disputed day after a later change to its %s",
+  async (which) => {
+    const { start, end } = await shift();
+    const proposal = await send(
+      {
+        action: "propose",
+        personId,
+        changes: [{ target: { entryId: end }, at: "2026-01-05T16:00:00Z", offsetMinutes: 0 }],
+        reason: "Left early",
+      },
+      manager,
+      manager,
+    );
+    await send({ action: "disagree", itemId: proposal.entryIds[0]!, reason: "I closed" });
+    const later =
+      which === "end"
+        ? await request(end, "2026-01-05T17:30:00Z")
+        : await request(start, "2026-01-05T08:30:00Z");
+    await send({ action: "approve", itemId: later.entryIds[0]! }, manager, manager);
+    expect((await queue()).items[0]?.comparison).toMatchObject({
+      clocked: { minutes: [510] },
+      requested: { minutes: [420] },
+    });
+  },
+);
+
+it("marks only the automatic time, not the approved replacement", async () => {
+  const input = { nodeId, personId, offsetMinutes: 0, origin };
+  await run((tx) => backend.clockIn(tx, { ...input, at: "2026-01-05T09:00:00Z" }));
+  const openEntryId = (await readRecordedEntries(suite.db, { personId }))[0]!.entryId;
+  const out = await run((tx) =>
+    backend.recordAutomaticClose(tx, { ...input, openEntryId, at: "2026-01-05T23:48:00Z" }),
+  );
+  const earlier = await request(out, "2026-01-05T17:00:00Z");
+  expect((await queue()).items[0]?.comparison?.clocked.times[1]?.automatic).toBe(true);
+  await send({ action: "approve", itemId: earlier.entryIds[0]! }, manager, manager);
+  await request(openEntryId, "2026-01-05T08:30:00Z");
+  expect((await queue()).items[0]?.comparison?.clocked.times[1]?.automatic).toBe(false);
+});
+
+it.each([true, false])(
+  "keeps proposed missing times after approval (whole shift: %s)",
+  async (whole) => {
+    if (!whole)
+      await run((tx) =>
+        backend.clockIn(tx, {
+          personId,
+          nodeId,
+          origin,
+          offsetMinutes: 0,
+          at: "2026-01-05T09:00:00Z",
+        }),
+      );
+    const changes = (hour: number) => [
+      ...(whole
+        ? [{ target: { missingKind: "in" as const }, at: "2026-01-05T09:00:00Z", offsetMinutes: 0 }]
+        : []),
+      {
+        target: { missingKind: "out" as const },
+        at: `2026-01-05T${hour}:00:00Z`,
+        offsetMinutes: 0,
+      },
+    ];
+    const proposal = await send(
+      { action: "propose", personId, changes: changes(19), reason: "Dinner service" },
+      manager,
+      manager,
+    );
+    await send({
+      action: "disagree",
+      itemId: whole ? proposal.commandId : proposal.entryIds[0]!,
+      reason: "I left early",
+    });
+    const later = await send({
+      action: "request",
+      questionId: null,
+      changes: changes(18),
+      reason: "Left at six",
+    });
+    await send(
+      { action: "approve", itemId: whole ? later.commandId : later.entryIds[0]! },
+      manager,
+      manager,
+    );
+    const comparison = (await queue()).items[0]?.comparison;
+    expect(comparison?.clocked.minutes).toEqual([540]);
+    expect(comparison?.requested.minutes).toEqual([600]);
+    expect(comparison?.requested.times.map((t) => t.at.slice(11, 16))).toEqual(["09:00", "19:00"]);
+  },
+);
+
+it.each([false, true])(
+  "includes later clocking in the disputed proposal (split shift: %s)",
+  async (split) => {
+    const input = { nodeId, personId, offsetMinutes: 0, origin };
+    await run((tx) => backend.clockIn(tx, { ...input, at: "2026-01-05T12:00:00Z" }));
+    if (split) await run((tx) => backend.clockOut(tx, { ...input, at: "2026-01-05T16:30:00Z" }));
+    const entryId = (await readRecordedEntries(suite.db, { personId })).find(
+      (entry) => entry.entryKind === (split ? "out" : "in"),
+    )!.entryId;
+    const proposal = await send(
+      {
+        action: "propose",
+        personId,
+        reason: "Changed by half an hour",
+        changes: [
+          {
+            target: { entryId },
+            at: split ? "2026-01-05T16:00:00Z" : "2026-01-05T11:30:00Z",
+            offsetMinutes: 0,
+          },
+        ],
+      },
+      manager,
+      manager,
+    );
+    if (split) await run((tx) => backend.clockIn(tx, { ...input, at: "2026-01-05T20:00:00Z" }));
+    await run((tx) =>
+      backend.clockOut(tx, {
+        ...input,
+        at: split ? "2026-01-05T23:30:00Z" : "2026-01-05T16:30:00Z",
+      }),
+    );
+    await send({
+      action: "disagree",
+      itemId: proposal.entryIds[0]!,
+      reason: "My times were right",
+    });
+    const comparison = (await queue()).items[0]?.comparison;
+    expect(comparison?.clocked.minutes).toEqual(split ? [270, 210] : [270]);
+    expect(comparison?.requested.minutes).toEqual(split ? [240, 210] : [300]);
+  },
+);
