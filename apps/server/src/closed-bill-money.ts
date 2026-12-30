@@ -125,6 +125,15 @@ export function deductedBySql(sale: SQL): SQL {
        where dl.sale_id = ${sale} and dl.deducts_sale_id is not null)`;
 }
 
+/** Filed corrections already reduced the advance credit. */
+export function lateAdvanceSql(sale: SQL) {
+  return sql`(select coalesce(sum(lr.applied_amount),0) from refunds lr
+    where lr.sale_id = ${sale} and lr.state = 'completed' and lr.failed_at is not null
+      and not exists(select 1 from invoice_correction_refunds link
+        join invoice_corrections ic on ic.id = link.invoice_correction_id
+        where link.tender_refund_id = lr.id and ic.state = 'filed'))`;
+}
+
 /**
  * The applied money, in cents, the bill `bill` has kept on its sale `sale`: the sale's tenders
  * less their tips; less what the sale's filed corrections gave back, from its own tenders or from
@@ -159,10 +168,13 @@ export function keptCentsSql(sale: SQL, bill: SQL, advancesOf = bill, counted = 
       indexed by refunds_sale_submission_key
       where kr.sale_id = ${sale} and +kr.state = 'completed'
         and not exists(select 1 from invoice_correction_refunds kl where kl.tender_refund_id = kr.id))
+    - (select coalesce(sum(${lateAdvanceSql(sql`la.advance_sale_id`)}),0)
+       from bill_advances la join bill_payments lp on lp.id = la.bill_payment_id
+       where lp.working_order_id = ${advancesOf})
     - (select coalesce(sum(ar.applied_amount), 0) from bill_payments ab
       join bill_advances aa on aa.bill_payment_id = ab.id
       join refunds ar on ar.sale_id = aa.advance_sale_id
-      where ab.working_order_id = ${advancesOf} and +ar.state = 'completed'
+      where ab.working_order_id = ${advancesOf} and +ar.state = 'completed' and ar.failed_at is null
         and (+ar.source = 'payment_check' or exists(select 1 from invoice_corrections ac
           join invoice_correction_refunds af on af.invoice_correction_id = ac.id
           join refunds prior on prior.id = af.tender_refund_id

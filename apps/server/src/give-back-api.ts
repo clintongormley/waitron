@@ -1,3 +1,4 @@
+import { checkBeforeRefund } from "./counted-refunds.js";
 import type { Hono } from "hono";
 import { withTransaction } from "@waitron/db";
 import { readPersonAuthority, type PinThrottle } from "@waitron/identity";
@@ -157,6 +158,12 @@ export function mountGiveBackApi(
       const cfg = requestCfg(deps.cfg, session),
         opened = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const body = asObject(await readRawJsonBody<unknown>(c));
+      const saleId = await withTransaction(deps.db, async (tx) => {
+        const id = await correctionSaleOf(tx, opened);
+        await checkAccess(tx, session, id);
+        return id;
+      });
+      await checkBeforeRefund(filingDeps, { saleId }, body.way !== "cash" && !body.cashInstead);
       const override = overrideOf(body);
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
       // Checked whoever is signed in: the rights needed are known only inside the transaction.

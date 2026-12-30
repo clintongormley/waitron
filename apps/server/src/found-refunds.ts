@@ -1,3 +1,4 @@
+import { countedOpen, week } from "./counted-refunds.js";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { billPayments, receivedBeforeTip, refunds, type Transaction } from "@waitron/db";
@@ -38,6 +39,7 @@ export async function newProviderRefunds(
   tx: Transaction,
   payment: Pick<typeof payments.$inferSelect, "id" | "provider" | "paymentRef" | "billPaymentId">,
   listed: readonly ListedRefund[],
+  now = new Date(),
 ): Promise<ListedRefund[]> {
   const fresh = listedRefundsById(payment.id, listed);
   const ours = await tx
@@ -50,7 +52,14 @@ export async function newProviderRefunds(
       ),
     )
     .orderBy(refunds.sentAt);
-  if (ours.some((refund) => refund.state === "pending")) return [];
+  if (
+    ours.some(
+      (refund) =>
+        refund.state === "pending" ||
+        (countedOpen(refund) && now.getTime() - Date.parse(refund.sentAt!) < week),
+    )
+  )
+    return [];
   const unlisted = ours.filter(
     (refund) => refund.state === "completed" && !fresh.has(refund.providerRefundRef ?? ""),
   );
@@ -93,7 +102,7 @@ export async function storeFoundRefunds(
   if (found === undefined) return [];
   const { payment, bill } = found;
   const stored: string[] = [];
-  for (const refund of await newProviderRefunds(tx, payment, listed)) {
+  for (const refund of await newProviderRefunds(tx, payment, listed, box.now)) {
     // Reports count it when it entered Waitron, so a day already over never changes. When the
     // money went back is kept beside it in `payment_refunds`, which refuses a later correction.
     const reportedAt = box.now.toISOString();
