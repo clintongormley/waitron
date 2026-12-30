@@ -312,7 +312,7 @@ Escolle unha persoa e unha data ou busca o día na lista de horas traballadas. P
 
 Se a túa conta ten enderezo de correo e [o correo está configurado](email.md#set-up), recibirás un aviso a véspera do peche se faltan horas por comprobar ou hai solicitudes pendentes de revisión. Abre **Horas** desde o correo e escolle o mes que indica.
 
-Se tes o permiso **Xestiona as copias de seguridade, as actualizacións e os certificados**, usa − ou + para cambiar **Días laborables antes do peche** ou escribe o número e preme **Garda**. De partida tes tres días laborables para comprobar as horas. As fins de semana e os festivos do calendario do local non contan. Pon cero para pechar cando cambie o día do local o primeiro día do mes seguinte.
+Se tes o permiso **Xestiona as copias de seguridade, as actualizacións e os certificados**, preme **Cambia** a carón da data de peche. En **Axustes do local**, abre **Local** e preme **Edita** en **Horas do persoal**. Usa − ou + para cambiar **Días laborables antes de pechar o mes** ou escribe o número e preme **Garda**. De partida tes tres días laborables para comprobar as horas. As fins de semana e os festivos do calendario do local non contan. Pon cero para pechar cando cambie o día do local o primeiro día do mes seguinte.
 
 Tras o peche, usa **Total ao pechar** para ese mes. Se corrixes horas despois, **Cambio posterior ao peche** amosa o total ao pechar, o actual e a diferenza.
 

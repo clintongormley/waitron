@@ -1,4 +1,3 @@
-import { EMPTY_REQUIRED, FormFeedback } from "@waitron/ui";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { dashboardReadError, dashboardReadNoticeStyles } from "../widgets/dashboard-read-notice.js";
@@ -28,14 +27,10 @@ import type {
 import {
   baseStyles,
   ChangeObserver,
-  draftScopeFor,
   pageTitleStyles,
   periodStepper,
   periodStepperStyles,
   periodTitlePlaceholder,
-  saveActionState,
-  submitOnEnter,
-  type DraftScope,
 } from "@waitron/ui";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import "@waitron/ui/src/components/wt-card.js";
@@ -88,11 +83,7 @@ import {
   settleCommand,
   type ApprovalDecision,
 } from "@waitron/dashboard-modules/hours-ui";
-import "@waitron/ui/src/components/wt-number-stepper.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
-
-const validCloseGrace = (value: string) => /^(?:[0-9]|10)$/.test(value);
 
 type Entry = AttendanceDayView["record"]["entries"][number]["entry"];
 type HoursDay = {
@@ -126,11 +117,6 @@ export class AttendanceCorrectionsScreen extends LitElement {
   @state() private personId = "";
   @state() private date = "";
   @state() private hours: ManagerHours | null = null;
-  @state() private closeGraceDraft: string | null = null;
-  @state() private closeGraceError = "";
-  @state() private savingCloseGrace = false;
-  readonly #graceFeedback = new FormFeedback(this);
-  #closeGraceScope?: DraftScope<string>;
   @state() private periodDate = "";
   @state() private periodFrom: ManagerHours["period"] | null = null;
   @state() private hoursReading = false;
@@ -229,7 +215,6 @@ export class AttendanceCorrectionsScreen extends LitElement {
   override disconnectedCallback(): void {
     this.#generation++;
     this.#exportRead++;
-    this.#resetCloseGrace();
     this.exportOpen = false;
     this.exportOptions = null;
     this.#initialized = false;
@@ -267,7 +252,6 @@ export class AttendanceCorrectionsScreen extends LitElement {
   async #start(): Promise<void> {
     this.#initialized = true;
     this.#generation++;
-    this.#resetCloseGrace();
     void this.#loadExportOptions();
     this.#commands.reset();
     for (const slot of ["lookups", "hours"]) this.#queries.release(slot);
@@ -361,129 +345,19 @@ export class AttendanceCorrectionsScreen extends LitElement {
     this.#dropDay();
     void this.#watchHours().catch(() => undefined);
   }
-  #resetCloseGrace(): void {
-    this.#graceFeedback.reset();
-    this.#closeGraceScope?.dispose();
-    this.#closeGraceScope = undefined;
-    this.closeGraceDraft = null;
-    this.closeGraceError = "";
-    this.savingCloseGrace = false;
-  }
-  #editCloseGrace(value: string, saved: number): void {
-    if (this.closeGraceDraft === null) {
-      this.#closeGraceScope?.dispose();
-      const initial = String(saved);
-      this.#closeGraceScope = draftScopeFor(this, {
-        id: this,
-        current: () => this.closeGraceDraft ?? initial,
-        snapshot: (draft) => draft,
-        equal: (a, b) => a === b,
-        restore: () => {
-          this.#graceFeedback.reset();
-          this.closeGraceDraft = null;
-          this.closeGraceError = "";
-        },
-      }).scope;
-    }
-    this.#graceFeedback.editNumber("days");
-    this.closeGraceDraft = value;
-    this.closeGraceError = "";
-    this.#closeGraceScope?.changed();
-  }
-  async #saveCloseGrace(): Promise<void> {
-    const draft = this.closeGraceDraft;
-    const hours = this.hours;
-    if (
-      !hours?.monthClose?.canEdit ||
-      this.#blocked ||
-      this.#editor.open ||
-      this.savingCloseGrace ||
-      draft === null ||
-      saveActionState(this.#closeGraceScope).unchanged
-    )
-      return;
-    this.#graceFeedback.press();
-    if (!validCloseGrace(draft)) {
-      await this.#graceFeedback.focus(this.renderRoot.querySelector(".close-grace")!);
-      return;
-    }
-    const api = this.#hoursApi!;
-    const generation = this.#generation;
-    const graceDays = Number(draft);
-    this.savingCloseGrace = true;
-    this.closeGraceError = "";
-    try {
-      await api.saveCloseGraceDays(graceDays);
-    } catch (error) {
-      if (generation === this.#generation) {
-        this.closeGraceError = codeMessage(codeOf(error));
-        this.savingCloseGrace = false;
-      }
-      return;
-    }
-    if (generation !== this.#generation) return;
-    this.#closeGraceScope?.commit(draft);
-    if (this.hours?.monthClose)
-      this.hours = { ...this.hours, monthClose: { ...this.hours.monthClose, graceDays } };
-    this.#resetCloseGrace();
-    await this.#watchHours().catch(() => undefined);
-  }
-  #monthlyClose(disabled: boolean) {
+  #monthlyClose() {
     const close = this.hours?.monthClose;
     if (!close) return nothing;
     const instant = close.closedAt ?? close.scheduledCloseAt;
     if (instant === null && close.holidayCoverageComplete && !close.canEdit) return nothing;
     const at =
       instant && formatRecentMinute(instant, currentLocale(), { timeZone: close.timeZone });
-    const grace = this.closeGraceDraft ?? String(close.graceDays);
-    const check = grace ? this.#graceFeedback.checksNumber("days") : this.#graceFeedback.attempted;
-    const invalid = check && !validCloseGrace(grace);
-    const error = !invalid ? "" : grace ? t("hours.close_grace_invalid") : EMPTY_REQUIRED;
-    const action = saveActionState(this.#closeGraceScope);
     return html`<section data-month-close aria-label=${t("hours.month_close")}>
-      ${at ? html`<p>${fill(close.closedAt ? "hours.closed_at" : "hours.closes_at", { at })}</p>` : nothing}
+      <p>
+        ${at ? fill(close.closedAt ? "hours.closed_at" : "hours.closes_at", { at }) : nothing}
+        ${close.canEdit ? html`<a href="/venue-settings/view/venue" aria-label=${t("hours.change_close")}>${t("action.change")}</a>` : nothing}
+      </p>
       ${close.holidayCoverageComplete ? nothing : html`<p>${t("hours.close_holiday_coverage")}</p>`}
-      ${
-        !close.canEdit
-          ? nothing
-          : html`<div
-              class="close-grace"
-              @keydown=${(event: KeyboardEvent) =>
-                submitOnEnter(
-                  event,
-                  this.renderRoot.querySelector<HTMLElement>("[data-save-close-grace]"),
-                )}
-            >
-              <wt-number-stepper
-                name="closeGraceDays"
-                min="0"
-                max="10"
-                unit=${t("hours.close_grace_unit")}
-                .decreaseLabel=${(label: string) => fill("action.decrease", { label })}
-                .increaseLabel=${(label: string) => fill("action.increase", { label })}
-                required
-                .label=${t("hours.close_grace")}
-                .value=${grace}
-                @focusout=${() => this.#graceFeedback.leaveNumber("days")}
-                .error=${error}
-                .disabled=${disabled || this.savingCloseGrace}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                  event.stopPropagation();
-                  this.#editCloseGrace(event.detail.value, close.graceDays);
-                }}
-              ></wt-number-stepper>
-              <wt-form-actions .error=${this.closeGraceError}>
-                <wt-button
-                  data-save-close-grace
-                  variant=${action.variant}
-                  .disabled=${disabled || this.savingCloseGrace || action.unchanged || !!error}
-                  .loading=${this.savingCloseGrace}
-                  @click=${() => void this.#saveCloseGrace()}
-                  >${t("action.save")}</wt-button
-                >
-              </wt-form-actions>
-            </div>`
-      }
     </section>`;
   }
   #periodControls(disabled: boolean) {
@@ -509,7 +383,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
           onToday: () => this.#currentPeriod(),
         })}
       </div>
-      ${this.#monthlyClose(disabled)}
+      ${this.#monthlyClose()}
       <div class="actions">
         ${
           this.exportOptions?.available && this.exportOptions.canExportAll

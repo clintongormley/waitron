@@ -40,10 +40,9 @@ export const attendanceCorrectionsStyles = css`
   .screen[hidden] {
     display: none;
   }
-  .close-grace {
-    display: grid;
-    max-width: var(--wt-form-max-width);
-    gap: var(--wt-space-2);
+  [data-month-close] a {
+    color: var(--wt-color-primary);
+    margin-inline-start: var(--wt-space-2);
   }
   .actions {
     display: flex;

@@ -2,10 +2,13 @@ import { html, type TemplateResult } from "lit";
 import type { DashboardApi } from "../api/client.js";
 import type { StringKey } from "../i18n/strings.js";
 import type {
+  DashboardRequest,
   VenueConnectionFailure,
   DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
 import type { VenueSettingsTab } from "./venue-settings-screen.js";
+import { HoursApi } from "../api/hours.js";
+import "./venue-staff-hours-panel.js";
 import "./venue-details-panel.js";
 import "./venue-defaults-panel.js";
 import "./venue-languages-panel.js";
@@ -21,6 +24,7 @@ interface CoreSettingsPanel {
     canConfigure: boolean,
     lateRefusalFor: (key: StringKey) => () => void,
     canTranslate: boolean,
+    request: DashboardRequest,
     onConnectionFailure?: VenueConnectionFailure,
     continuation?: DashboardPermissionContinuation,
     changeTaxDetails?: () => void,
@@ -37,6 +41,7 @@ export const CORE_SETTINGS_PANELS: readonly CoreSettingsPanel[] = [
       canConfigure,
       lateRefusalFor,
       _canTranslate,
+      _request,
       onConnectionFailure,
       continuation,
       changeTaxDetails,
@@ -55,7 +60,7 @@ export const CORE_SETTINGS_PANELS: readonly CoreSettingsPanel[] = [
     key: "defaults",
     tab: "venue",
     requiresPermission: "venue.view",
-    render: (api, canConfigure, _lateRefusalFor, _canTranslate, onConnectionFailure) =>
+    render: (api, canConfigure, _lateRefusalFor, _canTranslate, _request, onConnectionFailure) =>
       html`<dashboard-venue-defaults-panel
         .api=${api}
         .readOnly=${!canConfigure}
@@ -66,7 +71,7 @@ export const CORE_SETTINGS_PANELS: readonly CoreSettingsPanel[] = [
     key: "payments",
     tab: "venue",
     requiresPermission: "hardware.manage",
-    render: (api, canConfigure, _lateRefusalFor, _canTranslate, onConnectionFailure) =>
+    render: (api, canConfigure, _lateRefusalFor, _canTranslate, _request, onConnectionFailure) =>
       html`<dashboard-venue-payments-panel
         .canConfigure=${canConfigure}
         .api=${api}
@@ -74,10 +79,20 @@ export const CORE_SETTINGS_PANELS: readonly CoreSettingsPanel[] = [
       ></dashboard-venue-payments-panel>`,
   },
   {
+    key: "staff-hours",
+    tab: "venue",
+    requiresPermission: "system.manage",
+    render: (api, _configure, _late, _translate, request, onConnectionFailure) =>
+      html`<dashboard-venue-staff-hours-panel
+        .api=${new HoursApi(request, api.liveData)}
+        .onConnectionFailure=${onConnectionFailure}
+      ></dashboard-venue-staff-hours-panel>`,
+  },
+  {
     key: "privacy",
     tab: "venue",
     requiresPermission: "venue.view",
-    render: (api, canConfigure, _lateRefusalFor, _canTranslate, onConnectionFailure) =>
+    render: (api, canConfigure, _lateRefusalFor, _canTranslate, _request, onConnectionFailure) =>
       html`<dashboard-venue-privacy-panel
         .api=${api}
         .readOnly=${!canConfigure}

@@ -7,6 +7,8 @@ import type {
   PersonHours,
 } from "@waitron/dashboard-modules";
 
+export type MonthCloseSettings = { graceDays: number; holidayCoverageComplete: boolean };
+
 export class HoursApi {
   constructor(
     private readonly request: DashboardRequest,
@@ -35,6 +37,16 @@ export class HoursApi {
       "GET",
       undefined,
       { passive: true },
+    );
+  }
+  monthCloseQuery(): ResourceQuery<MonthCloseSettings | null> {
+    return this.#query("hours", ["month-close"], () =>
+      this.request<MonthCloseSettings | null>(
+        "/management-api/attendance/month-close",
+        "GET",
+        undefined,
+        { passive: true },
+      ),
     );
   }
   async saveCloseGraceDays(graceDays: number): Promise<void> {

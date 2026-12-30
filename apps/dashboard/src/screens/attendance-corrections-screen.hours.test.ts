@@ -1,4 +1,3 @@
-import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, streamsOver } from "../widgets/test-helpers.js";
@@ -52,7 +51,7 @@ it("opens the configured pay period, counted automatic hours and retained worker
   expect(m.root.querySelector("[data-edit-day]")).toBeTruthy();
 });
 
-it("shows the monthly close date and saves a changed whole number of working days", async () => {
+it("links the monthly close date to Venue settings for an editor", async () => {
   const m = await mountManagerHours({
     monthClose: {
       graceDays: 3,
@@ -65,36 +64,12 @@ it("shows the monthly close date and saves a changed whole number of working day
   });
   await record(m.root);
   expect(m.root.querySelector("[data-month-close]")?.textContent).toContain("5 Feb 05:00");
-  const save = () => m.root.querySelector("[data-save-close-grace]")!;
-  expect(save()).toHaveProperty("disabled", true);
-  await change(m.root, "closeGraceDays", "15");
-  const days = m.root.querySelector("wt-number-stepper")!;
-  days.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
-  await m.el.updateComplete;
-  expect(days.error).toBe("Enter a whole number from 0 to 10.");
-  await change(m.root, "closeGraceDays", "");
-  await m.el.updateComplete;
-  expect(save()).toHaveProperty("disabled", false);
-  await click(m.root, "[data-save-close-grace]");
-  await expect.poll(() => m.root.activeElement).toBe(m.root.querySelector("[name=closeGraceDays]"));
-  expect(m.root.querySelector("wt-number-stepper")!.error).toBe(EMPTY_REQUIRED);
-  expect(save()).toHaveProperty("disabled", true);
-  expect(m.graceWrites).toEqual([]);
-  await change(m.root, "closeGraceDays", "1.5");
-  await m.el.updateComplete;
-  expect(save()).toHaveProperty("disabled", true);
-  const field =
-    m.root.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>('[name="closeGraceDays"]')!;
-  expect(field.error).not.toBe("");
-  expect(field.error).not.toBe(EMPTY_REQUIRED);
-  expect(save().closest("wt-form-actions")?.error).toBe("");
-  expect(field.shadowRoot?.querySelector('[part="unit"]')?.textContent?.trim()).toBe("days");
-  await change(m.root, "closeGraceDays", "0");
-  await m.el.updateComplete;
-  expect(save()).toHaveProperty("disabled", false);
-  await click(m.root, "[data-save-close-grace]");
-  await expect.poll(() => m.graceWrites).toEqual([0]);
-  await expect.poll(() => save()).toHaveProperty("disabled", true);
+  expect(m.root.textContent).toContain("Month closes");
+  expect(m.root.textContent).toContain("The holiday calendar is incomplete.");
+  expect(m.root.querySelector("[name=closeGraceDays]")).toBeNull();
+  expect(m.root.querySelector("[data-month-close] a")?.getAttribute("href")).toBe(
+    "/venue-settings/view/venue",
+  );
 });
 
 it("puts a newly opened day's shapes below the loaded hours", async () => {
@@ -203,6 +178,7 @@ it("keeps the existing unresolved hours view beside the read-only close date", a
   await record(m.root);
   expect(m.root.querySelector("[data-month-close]")?.textContent).toContain("5 Feb 05:00");
   expect(m.root.querySelector("[data-save-close-grace]")).toBeNull();
+  expect(m.root.querySelector("[data-month-close] a")).toBeNull();
   expect(m.root.textContent).toContain("Old pending hours");
   expect(m.root.querySelector("[data-month-issues]")).toBeNull();
 });

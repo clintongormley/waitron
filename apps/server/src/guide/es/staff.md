@@ -544,7 +544,7 @@ Si tu cuenta tiene una dirección de correo y [el correo está configurado](emai
 un recordatorio el día anterior al cierre si faltan fichajes por revisar o hay solicitudes
 pendientes. Abre **Horas** desde el correo y elige el mes indicado.
 
-Si tienes **Gestionar copias de seguridad, actualizaciones y certificados**, cambia **Días laborables antes del cierre** con − o +, o escribe el número, y pulsa **Guardar**. Por defecto tienes tres días laborables para revisar las horas. Los fines
+Si tienes **Gestionar copias de seguridad, actualizaciones y certificados**, pulsa **Cambiar** junto a la fecha de cierre. En **Ajustes del local**, abre **Local** y pulsa **Editar** en **Horas del personal**. Cambia **Días laborables antes de cerrar el mes** con − o +, o escribe el número, y pulsa **Guardar**. Por defecto tienes tres días laborables para revisar las horas. Los fines
 de semana y los festivos del calendario del local no consumen ese plazo. Elige cero para
 cerrar a la hora de cambio de día del local el primer día del mes siguiente.
 

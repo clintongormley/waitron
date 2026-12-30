@@ -329,7 +329,12 @@ const NAV_GROUPS: NavGroup[] = [
     headerKey: "nav.group.operations",
     icon: "section-operations",
     items: [
-      { screen: "venue-settings", labelKey: "nav.venue_settings", order: 100 },
+      {
+        screen: "venue-settings",
+        labelKey: "nav.venue_settings",
+        order: 100,
+        orPermission: "system.manage",
+      },
       {
         screen: "appearance",
         labelKey: "nav.appearance",
@@ -2825,7 +2830,11 @@ export class DashboardApp extends LitElement {
   }
 
   #settingsPanels(): (VenueSettingsPanel & { order: number })[] {
-    const core = CORE_SETTINGS_PANELS.filter((panel) => this.#mayOpen(panel)).map((panel) => ({
+    const core = CORE_SETTINGS_PANELS.filter(
+      (panel) =>
+        this.#mayOpen(panel) &&
+        (panel.key !== "staff-hours" || this.#enabledModules.includes("workforce")),
+    ).map((panel) => ({
       key: panel.key,
       tab: panel.tab,
       order: 0,
@@ -2835,6 +2844,7 @@ export class DashboardApp extends LitElement {
           this.#sessionPermissions.includes("venue.configure"),
           this.#lateRefusalFor,
           this.#sessionPermissions.includes("menu.manage"),
+          this.request,
           onConnectionFailure,
           this.#permissionContinuation,
           this.#activePanels.find(

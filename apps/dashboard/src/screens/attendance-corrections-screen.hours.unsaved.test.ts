@@ -1,16 +1,12 @@
+import { HoursApi } from "../api/hours.js";
+import "./venue-settings-panels.js";
 import { LitElement, html } from "lit";
 import { afterEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { LeaveController } from "@waitron/ui";
+import { EMPTY_REQUIRED, LeaveController } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import {
-  change,
-  click,
-  mountManagerHours,
-  openDay,
-  record,
-} from "../../test/manager-hours-fixtures.js";
+import { change, click, mountManagerHours, openDay } from "../../test/manager-hours-fixtures.js";
 class ManagerHoursLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
   override render() {
@@ -113,20 +109,71 @@ it("retains the manager draft and baseline across a language change", async () =
   expect(m.editor.shadowRoot!.querySelector("wt-top-bar")!.backLabel).toBe("Horas");
 });
 
-it("keeps an edited monthly grace on cancelled leave and restores it on discard", async () => {
-  const m = await mountManagerHours({
-    monthClose: {
-      graceDays: 3,
-      canEdit: true,
-      scheduledCloseAt: "2026-02-05T04:00:00.000Z",
-      closedAt: null,
-      holidayCoverageComplete: true,
-      timeZone: "Europe/Madrid",
-    },
+async function staffHours(monthly = true) {
+  setLocale("en-GB");
+  const graceWrites: number[] = [];
+  let graceDays = 3;
+  const api = new HoursApi(async <T>(_path: string, method: string, body?: unknown) => {
+    if (method === "POST") {
+      graceDays = (body as { graceDays: number }).graceDays;
+      graceWrites.push(graceDays);
+      return undefined as T;
+    }
+    return (monthly ? { graceDays, holidayCoverageComplete: true } : null) as T;
   });
   const { el: app } = await mountWidget<ManagerHoursLeaveApp>("manager-hours-leave-app", {});
-  app.append(m.host);
-  await record(m.root);
+  const el = document.createElement("dashboard-venue-staff-hours-panel");
+  el.api = api;
+  app.append(el);
+  await expect.poll(() => (monthly ? !!el.shadowRoot?.querySelector("dd") : el.hidden)).toBe(true);
+  const root = el.shadowRoot!;
+  if (monthly) await click(root, "[data-test=edit]");
+  return { el, root, app, graceWrites };
+}
+
+it("hides Staff hours for weekly venues", async () => {
+  const m = await staffHours(false);
+  expect(m.root.querySelector(".settings-card")).toBeNull();
+});
+
+it("saves a changed whole number of working days in Venue settings", async () => {
+  const m = await staffHours();
+  const save = () => m.root.querySelector("[data-save-close-grace]")!;
+  expect(save()).toHaveProperty("disabled", true);
+  await change(m.root, "closeGraceDays", "15");
+  const days = m.root.querySelector("wt-number-stepper")!;
+  days.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+  await m.el.updateComplete;
+  expect(days.error).toBe("Enter a whole number from 0 to 10.");
+  await change(m.root, "closeGraceDays", "");
+  await m.el.updateComplete;
+  expect(save()).toHaveProperty("disabled", false);
+  await click(m.root, "[data-save-close-grace]");
+  await expect.poll(() => m.root.activeElement).toBe(m.root.querySelector("[name=closeGraceDays]"));
+  expect(m.root.querySelector("wt-number-stepper")!.error).toBe(EMPTY_REQUIRED);
+  expect(save()).toHaveProperty("disabled", true);
+  expect(m.graceWrites).toEqual([]);
+  await change(m.root, "closeGraceDays", "1.5");
+  await m.el.updateComplete;
+  expect(save()).toHaveProperty("disabled", true);
+  const field =
+    m.root.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>('[name="closeGraceDays"]')!;
+  expect(field.error).not.toBe("");
+  expect(field.error).not.toBe(EMPTY_REQUIRED);
+  expect(save().closest("wt-form-actions")?.error).toBe("");
+  expect(field.shadowRoot?.querySelector('[part="unit"]')?.textContent?.trim()).toBe("days");
+  await change(m.root, "closeGraceDays", "0");
+  await m.el.updateComplete;
+  expect(save()).toHaveProperty("disabled", false);
+  await click(m.root, "[data-save-close-grace]");
+  await expect.poll(() => m.graceWrites).toEqual([0]);
+  await expect.poll(() => m.root.querySelector("dd")?.textContent?.trim()).toBe("0 days");
+  expect(save()).toBeNull();
+});
+
+it("keeps an edited monthly grace on cancelled leave and restores it on discard", async () => {
+  const m = await staffHours();
+  const { app } = m;
   const field = m.root.querySelector<HTMLElement>('[name="closeGraceDays"]')!;
   const input = field.shadowRoot!.querySelector("input")!;
   await userEvent.fill(page.elementLocator(input), "5");
@@ -146,7 +193,8 @@ it("keeps an edited monthly grace on cancelled leave and restores it on discard"
   const second = leave();
   await choose(app, "discard");
   expect(await second).toBe("proceeded");
-  await expect.poll(() => input.value).toBe("3");
+  await expect.poll(() => m.root.querySelector("dd")?.textContent?.trim()).toBe("3 days");
+  expect(m.root.querySelector("wt-number-stepper")).toBeNull();
   expect(app.leave.coordinator.isDirty()).toBe(false);
   expect(m.graceWrites).toEqual([]);
 });
