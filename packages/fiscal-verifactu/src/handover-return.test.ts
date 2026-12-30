@@ -3289,6 +3289,27 @@ it("reports a failed copy completed on the sending box", async () => {
   expect(receiver.db.all(sql`select state from refunds`)).toEqual([{ state: "failed" }]);
 });
 
+it.each([
+  ["completed", true],
+  ["pending", true],
+  ["completed", false],
+] as const)(
+  "matches a %s refund the sending box sent after its copy, amount unchanged: %s",
+  async (state, same) => {
+    const { refund, read, send } = await keptReturn();
+    await suite.db.insert(refunds).values({ ...refund, state: "pending", completedAt: null });
+    expect(await send(await read())).toEqual({ complete: true });
+    const sentAt = refund.createdAt;
+    const completedAt = state === "completed" ? sentAt : null;
+    const sent = { sentAt, sendCount: 1, refsBeforeSend: ["earlier"] };
+    await suite.db.update(refunds).set({ state, completedAt, ...sent });
+    await receiver.db.update(refunds).set({ state: "completed", completedAt: sentAt });
+    const batch = await read();
+    if (!same) batch.refunds[0]!.tip_amount = 900;
+    expect(await send(batch)).toEqual({ complete: same });
+  },
+);
+
 it("keeps local completion and lookup times for the same completed refund", async () => {
   const { refund, read, send } = await keptReturn();
   await suite.db.insert(refunds).values(refund);

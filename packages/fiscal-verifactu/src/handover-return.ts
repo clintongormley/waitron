@@ -840,6 +840,8 @@ function salesInFilingOrder(sales: ReturnRow[], records: ReturnRow[]): ReturnRow
 }
 
 function normalized(table: string, row: ReturnRow, pendingRefund = false): ReturnRow {
+  // The sending box may have sent a refund after the copy that shows it unsent.
+  const unsent = { sent_at: null, send_count: null, refs_before_send: null };
   if (pendingRefund) {
     // Recovery may advance the receiver's outcome before a lost return answer is retried.
     const progress = [
@@ -853,10 +855,11 @@ function normalized(table: string, row: ReturnRow, pendingRefund = false): Retur
       "attested_by",
       "attestation_note",
     ];
-    return Object.fromEntries(Object.entries(row).filter(([key]) => !progress.includes(key)));
+    const rest = Object.entries(row).filter(([key]) => !progress.includes(key));
+    return { ...Object.fromEntries(rest), ...unsent };
   }
   if (table === "refunds" && row.state === "completed")
-    return { ...row, completed_at: null, last_lookup_at: null };
+    return { ...row, completed_at: null, last_lookup_at: null, ...unsent };
   if (table === "sales") return { ...row, working_order_id: null, paper: null, lines: null };
   if (table === "tenders") return { ...row, bill_payment_id: null };
   if (table === "payments")

@@ -115,8 +115,8 @@ export function mountPaymentsRefundRoutes(
   );
 
   // Looks the refund up at its provider and records what that settles; for a provider whose key
-  // is still kept, a refund it has no record of is sent again under the same key. Never records a
-  // failure from an empty lookup.
+  // is still kept, a refund it has no record of is sent again under the same key. An empty lookup
+  // fails only a refund that the copy of a box replaced in an emergency shows unsent.
   app.post("/management-api/payments/bill-refunds/:id/resolve", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
