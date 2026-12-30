@@ -1,6 +1,6 @@
-import { afterAll, beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { choiceButton } from "../testing/dashboard-choices.js";
-import { page, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { setLocale, type CalendarViewHost, type DashboardRequest } from "@waitron/dashboard-kit";
 import { applyTokens, captureAppLinks, LeaveController, NavigationGuard } from "@waitron/ui";
@@ -10,16 +10,17 @@ import type { OpeningHoursYear } from "../opening-hours-calendar.js";
 import { OpeningHoursApi } from "./opening-hours-client.js";
 import type { SeasonPainter } from "./season-painter.js";
 import { monthModel } from "../testing/opening-hours-month-fixture.js";
-import { drag, frame, grid, settle, withBar } from "../testing/season-painter-fixture.js";
+import {
+  drag,
+  frame,
+  grid,
+  settle,
+  withBar,
+  useSeasonGrid,
+} from "../testing/season-painter-fixture.js";
 import "./opening-hours-screen.js";
 
-const initialViewport = [window.innerWidth, window.innerHeight] as const;
-beforeAll(async () => {
-  await page.viewport(1280, 900);
-});
-afterAll(async () => {
-  await page.viewport(...initialViewport);
-});
+useSeasonGrid();
 
 type Screen = HTMLElementTagNameMap["dashboard-opening-hours-screen"];
 

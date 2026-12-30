@@ -11,8 +11,11 @@ import {
   slot,
   withDays,
   type Write,
+  useSeasonGrid,
 } from "../testing/season-painter-fixture.js";
 import "./season-painter.js";
+
+useSeasonGrid();
 
 const hosts: HTMLElement[] = [];
 afterEach(() => {

@@ -28,11 +28,13 @@ describe.each(["light", "dark"] as const)("season painter (%s)", (theme) => {
     "period dialog",
     "read-only",
     "read-only zone",
+    "editable phone",
+    "editable sideways",
     "read-only phone",
     "read-only sideways",
   ])("%s", async (state) => {
-    const phone = state === "read-only phone";
-    const sideways = state === "read-only sideways";
+    const phone = state.endsWith("phone");
+    const sideways = state.endsWith("sideways");
     await page.viewport(phone ? 360 : sideways ? 844 : 1280, phone ? 800 : sideways ? 390 : 900);
     await mountThemed(`<season-painter></season-painter>`, theme);
     const painter = host.querySelector<SeasonPainter>("season-painter")!;

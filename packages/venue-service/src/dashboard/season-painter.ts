@@ -199,7 +199,6 @@ export class SeasonPainter extends LitElement {
   @property() zoneId = "";
   @property() initialPeriodId = "";
   private savedPeriodId?: string;
-  private revealSavedBrush = false;
   /** For a person who may only look: no paint row, no Save, and a grid that cannot change. */
   @property({ type: Boolean }) readOnly = false;
   @property({ attribute: false }) otherView?: PainterAlternate;
@@ -240,13 +239,15 @@ export class SeasonPainter extends LitElement {
     const zone = this.zone(department);
     return zone ? zoneKey(zone.id) : departmentKey(department.id);
   }
-  private readonly changeHours = (day: string, startsAt: string) => {
+  private readonly changeHours = (day: string, startsAt: string, addition?: Paint) => {
     const owner = this.currentOwner();
     if (!owner || this.readOnly || this.saving || this.editing) return;
-    const block = this.draft
-      .get(owner)
-      ?.get(day)
-      ?.find((p) => p.startsAt === startsAt);
+    const block =
+      addition ??
+      this.draft
+        .get(owner)
+        ?.get(day)
+        ?.find((p) => p.startsAt === startsAt);
     if (block)
       this.editing = new HoursEdit(
         this,
@@ -256,6 +257,7 @@ export class SeasonPainter extends LitElement {
         block,
         this.model.dayCutover,
         () => this.closeHours(),
+        !!addition,
       );
   };
   private closeHours() {
@@ -275,7 +277,6 @@ export class SeasonPainter extends LitElement {
     if (changes.has("initialPeriodId") && this.initialPeriodId) {
       this.chosen = this.initialPeriodId;
       this.savedPeriodId = this.initialPeriodId;
-      this.revealSavedBrush = true;
     }
     if (!this.model) return;
     const previous = (changes.get("model") as Model | undefined) ?? this.model;
@@ -317,10 +318,11 @@ export class SeasonPainter extends LitElement {
         this.readOnly ||
         edit.target !== this.seasonId + "/" + owner ||
         edit.cutover !== this.model.dayCutover ||
-        !this.draft
-          .get(owner)
-          ?.get(edit.key)
-          ?.some((p) => samePaint([p], [edit.original]))
+        (!edit.adding &&
+          !this.draft
+            .get(owner)
+            ?.get(edit.key)
+            ?.some((p) => samePaint([p], [edit.original])))
       )
         this.closeHours();
     }
@@ -357,23 +359,6 @@ export class SeasonPainter extends LitElement {
     const { departments, zones } = this.edited();
     return departments.length + zones.length > 0;
   }
-  protected override updated() {
-    if (!this.revealSavedBrush || !this.renderRoot.querySelector(".period-saved")) return;
-    this.revealSavedBrush = false;
-    const brush = this.renderRoot.querySelector<HTMLElement>(
-      ".pot wt-choice-tile[selected]",
-    )?.parentElement;
-    const strip = brush?.parentElement;
-    if (!brush || !strip) return;
-    requestAnimationFrame(() => {
-      if (strip.scrollWidth <= strip.clientWidth) return;
-      const bounds = strip.getBoundingClientRect();
-      const { left, right } = brush.getBoundingClientRect();
-      if (left < bounds.left || right > bounds.right)
-        strip.scrollLeft += (left + right - bounds.left - bounds.right) / 2;
-    });
-  }
-
   private commitBaseline(baseline: Draft) {
     this.baseline = baseline;
     this.scope?.commit(copyDraft(baseline));
@@ -807,7 +792,7 @@ export class SeasonPainter extends LitElement {
       from: formatMonthDay(season.startsOn),
       to: formatMonthDay(seasonLastDay(this.model.seasons, season.startsOn)),
     };
-    const phoneList = this.readOnly && this.phone.matches;
+    const phoneList = this.phone.matches;
     return html`<painter-frame
         .open=${this.open}
         phoneFooter
@@ -829,12 +814,19 @@ export class SeasonPainter extends LitElement {
           this.forget();
         }}
       >
-        ${this.readOnly ? nothing : paintKeyboardHint()}
+        ${this.readOnly || phoneList ? nothing : paintKeyboardHint()}
         ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
         ${this.seasonChip()}
+        ${
+          !this.readOnly && saved
+            ? html`<p slot="row" class="period-saved" data-test="period-saved">
+                ${format("period.saved_in_week", { name: saved.name })}
+              </p>`
+            : nothing
+        }
         ${phoneList ? nothing : html`<p slot="summary" data-test="week-summary">${format("painter.week_shows", range)}</p>`}
         ${
-          this.readOnly
+          this.readOnly || phoneList
             ? nothing
             : html`<p slot="coverage" data-test="covers">
                 ${format("painter.week_covers", {
@@ -852,19 +844,21 @@ export class SeasonPainter extends LitElement {
                 days: (owner, id) => this.weekDays(owner, id),
                 pick: (value) => this.pick(value),
                 selected: this.selectedDay,
+                edit:
+                  this.readOnly || this.saving
+                    ? undefined
+                    : (startsAt, endsAt) =>
+                        this.changeHours(
+                          this.selectedDay,
+                          startsAt,
+                          endsAt ? { startsAt, endsAt, periodId: chosen } : undefined,
+                        ),
                 select: (day) => {
                   this.selectedDay = day;
                 },
               })
             : html` ${this.picker(department)}
                 ${this.readOnly ? nothing : this.paintRow(department, chosen, zone)}
-                ${
-                  !this.readOnly && saved
-                    ? html`<p slot="row" class="period-saved" data-test="period-saved">
-                        ${format("period.saved_in_week", { name: saved.name })}
-                      </p>`
-                    : nothing
-                }
                 <paint-grid
                   .target=${`${this.seasonId}/${key}`}
                   .columns=${this.columns()}

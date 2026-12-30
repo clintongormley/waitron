@@ -18,12 +18,15 @@ import {
   withBar,
   withDays,
   type Write,
+  useSeasonGrid,
 } from "../testing/season-painter-fixture.js";
 import "./season-painter.js";
 import {
   clockChangeConflict,
   clockChangeConflictSentence,
 } from "../testing/clock-change-conflict.js";
+
+useSeasonGrid();
 
 let painter: SeasonPainter | undefined;
 beforeEach(() => setLocale("en"));

@@ -21,6 +21,7 @@ export class HoursEdit {
     readonly original: Paint,
     readonly cutover: string,
     private close: () => void,
+    readonly adding = false,
   ) {
     this.draft = { ...original };
     this.leave = draftScopeFor(host, {
@@ -64,14 +65,20 @@ export class HoursEdit {
     const changes: string[] = [];
     for (const block of day) {
       const [a, b] = span(block);
-      if (a === from || block.periodId === this.draft.periodId || a >= end || b <= start) continue;
+      if (
+        (!this.adding && a === from) ||
+        block.periodId === this.draft.periodId ||
+        a >= end ||
+        b <= start
+      )
+        continue;
       const name = periods.find((p) => p.id === block.periodId)?.name;
       const text = format("paint.replaces", {
         names: `${name} ${time(Math.max(start, a), Math.min(end, b))}`,
       });
       changes.push(text.charAt(0).toUpperCase() + text.slice(1));
     }
-    if (this.original.periodId !== null) {
+    if (!this.adding && this.original.periodId !== null) {
       if (start > from) changes.push(`${t("hours.closed")} ${time(from, Math.min(start, to))}`);
       if (end < to) changes.push(`${t("hours.closed")} ${time(Math.max(end, from), to)}`);
     }
@@ -91,18 +98,18 @@ export class HoursEdit {
     const { scope } = this.leave;
     const disabled =
       !!error ||
-      !scope.isDirty() ||
+      (!this.adding && !scope.isDirty()) ||
       (this.draft.periodId !== null && !periods.some((p) => p.id === this.draft.periodId));
     const submit = (remove: boolean) => {
-      if (index < 0 || (!remove && disabled)) return;
-      const rest = deleteBlock(day, index);
+      if ((!this.adding && index < 0) || (!remove && disabled)) return;
+      const rest = this.adding ? [...day] : deleteBlock(day, index);
       apply(remove ? rest : paintStretch(rest, this.draft, this.cutover, !zone));
       this.close();
     };
     return html`<wt-modal
       open
       size="compact"
-      heading=${format(zone ? "paint.change_closed" : "paint.change_on_day", { day: hoursDay(label) })}
+      heading=${this.adding ? (zone ? t("paint.add_closed") : format("paint.add_on_day", { day: hoursDay(label) })) : format(zone ? "paint.change_closed" : "paint.change_on_day", { day: hoursDay(label) })}
       .beforeClose=${this.beforeClose}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
@@ -133,15 +140,19 @@ export class HoursEdit {
           @click=${(e: Event) => void (e.currentTarget as HTMLElement).closest("wt-modal")!.requestClose("cancel")}
           >${t("hours.cancel")}</wt-button
         >
-        <wt-button variant="danger" data-test="delete-hours" @click=${() => submit(true)}
-          >${t("paint.delete")}</wt-button
-        >
+        ${
+          this.adding
+            ? nothing
+            : html`<wt-button variant="danger" data-test="delete-hours" @click=${() => submit(true)}
+                >${t("paint.delete")}</wt-button
+              >`
+        }
         <wt-button
           variant=${disabled ? "secondary" : "primary"}
           ?disabled=${disabled}
           data-test="apply-hours"
           @click=${() => submit(false)}
-          >${t("hours.save")}</wt-button
+          >${t(this.adding ? "paint.add" : "hours.save")}</wt-button
         >
       </wt-form-actions>
     </wt-modal>`;

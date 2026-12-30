@@ -1,9 +1,11 @@
-import { css, html } from "lit";
+import { css, html, nothing } from "lit";
 import { formatTimeRange } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-combobox.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import { WEEK_DISPLAY_ORDER } from "../hours-types.js";
-import { zoneOwnHours } from "../zone-own-hours.js";
+import { clockAt } from "../day-paint.js";
+import { quarterSteps } from "./paint-grid-add-hours.js";
+import { placeOnDay, zoneOwnHours } from "../zone-own-hours.js";
 import { zoneCaption, type ZoneDay } from "./painter-zone-picker.js";
 import { weekdayLabel } from "./season-week-view.js";
 import { t } from "./strings.js";
@@ -24,6 +26,12 @@ export const phoneStyles = css`
   .phone-week {
     overflow-y: auto;
   }
+  .day-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wt-space-1);
+  }
   .phone-week h3 {
     margin: 0 0 var(--wt-space-2);
   }
@@ -34,11 +42,19 @@ export const phoneStyles = css`
   }
 `;
 
-function phoneDay(day: ZoneDay, department: Department, weekday: number, zone: boolean) {
-  const { ranges, closed } = zoneOwnHours(day.ranges, day.closures, {
+type Edit = (startsAt: string, endsAt?: string) => void;
+function phoneDay(
+  day: ZoneDay,
+  department: Department,
+  weekday: number,
+  zone: boolean,
+  edit?: Edit,
+) {
+  const bounds = {
     dayCutover: day.dayCutover,
     endMinute: 1440,
-  });
+  };
+  const { ranges, closed } = zoneOwnHours(day.ranges, day.closures, bounds);
   const hours = [...ranges, ...closed].sort((a, b) => a.start - b.start);
   const rows: PainterDayRow[] = [];
   const blocks = [];
@@ -49,6 +65,7 @@ function phoneDay(day: ZoneDay, department: Department, weekday: number, zone: b
       rows.push({
         name: shut,
         times: formatTimeRange(previous.endsAt, hour.startsAt),
+        open: !zone && edit ? () => edit(previous.endsAt, hour.startsAt) : undefined,
         muted: true,
       });
     }
@@ -56,13 +73,39 @@ function phoneDay(day: ZoneDay, department: Department, weekday: number, zone: b
     const period = department.periods.find(({ id }) => "periodId" in hour && id === hour.periodId);
     if (period) {
       blocks.push({ start: hour.start, end: hour.end, colour: period.colour });
-      rows.push({ name: period.name, times, colour: period.colour, muted: zone });
-    } else rows.push({ name: shut, times, striped: true });
+      rows.push({
+        name: period.name,
+        times,
+        colour: period.colour,
+        muted: zone,
+        open: !zone && edit ? () => edit(hour.startsAt) : undefined,
+      });
+    } else {
+      const original = day.closures.find((c) => {
+        const placed = placeOnDay(bounds)(c);
+        return placed.start <= hour.start && placed.end >= hour.end;
+      });
+      rows.push({
+        name: shut,
+        times,
+        striped: true,
+        open: edit && original ? () => edit(original.startsAt) : undefined,
+      });
+    }
   }
   if (!rows.length) rows.push({ name: shut, muted: true });
   const title = weekdayLabel(weekday);
   const name = [title, ...rows.map((row) => [row.name, row.times].join(" ").trim())].join(", ");
-  return { key: String(weekday), label: title[0]!, name, blocks, rows, title };
+  const first = zone ? day.ranges[0] : undefined;
+  const add =
+    edit && (!zone || first)
+      ? () =>
+          edit(
+            first?.startsAt ?? day.dayCutover,
+            first?.endsAt ?? clockAt(quarterSteps(day.dayCutover)[1]!, day.dayCutover),
+          )
+      : undefined;
+  return { add, key: String(weekday), label: title[0]!, name, blocks, rows, title };
 }
 
 export function phoneWeek(options: {
@@ -72,6 +115,7 @@ export function phoneWeek(options: {
   days: (department: Department, zone?: string) => ZoneDay[];
   pick: (value: string) => void;
   selected: string;
+  edit?: Edit;
   select: (key: string) => void;
 }) {
   const { department, zoneId, days, selected } = options;
@@ -86,7 +130,7 @@ export function phoneWeek(options: {
       })),
     ]);
   const week = days(department, zoneId).map((day, i) =>
-    phoneDay(day, department, WEEK_DISPLAY_ORDER[i]!, zoneId !== undefined),
+    phoneDay(day, department, WEEK_DISPLAY_ORDER[i]!, zoneId !== undefined, options.edit),
   );
   const day = week.find((d) => d.key === selected)!;
   return html`<div class="phone-week">
@@ -110,7 +154,10 @@ export function phoneWeek(options: {
       ></painter-day-strip>
     </div>
     <div>
-      <h3>${day.title}</h3>
+      <div class="day-heading">
+        <h3>${day.title}</h3>
+        ${day.add ? html`<wt-button variant="secondary" data-test="add-hours" @click=${day.add}>${t(zoneId ? "paint.add_closed" : "paint.add_hours")}</wt-button>` : nothing}
+      </div>
       <painter-day-list .rows=${day.rows}></painter-day-list>
     </div>
   </div>`;

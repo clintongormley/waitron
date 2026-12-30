@@ -9,7 +9,9 @@ import { VenueServiceApi } from "./client.js";
 import "./department-settings.js";
 import "./venue-departments-shell.js";
 import "./opening-hours-screen.js";
-import { drag, frame, settle } from "../testing/season-painter-fixture.js";
+import { drag, frame, settle, useSeasonGrid } from "../testing/season-painter-fixture.js";
+
+useSeasonGrid();
 
 const originalUrl = location.href;
 class App extends LitElement {

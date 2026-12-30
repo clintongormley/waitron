@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { choiceButton } from "../testing/dashboard-choices.js";
 import { page, userEvent } from "vitest/browser";
 import { applyTokens, captureAppLinks, setHelpMode } from "@waitron/ui";
@@ -18,18 +18,13 @@ import {
   withBar,
   withDays,
   type Write,
+  useSeasonGrid,
 } from "../testing/season-painter-fixture.js";
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
 import "./season-painter.js";
 
 let painter: SeasonPainter | undefined;
-const initialViewport = [window.innerWidth, window.innerHeight] as const;
-beforeAll(async () => {
-  await page.viewport(1280, 900);
-});
-afterAll(async () => {
-  await page.viewport(...initialViewport);
-});
+useSeasonGrid();
 beforeEach(() => setLocale("en"));
 afterEach(() => {
   setHelpMode(false);
@@ -92,9 +87,9 @@ it("shows keyboard instructions and keeps the longer painting explanation in hel
   expect(help!.guideHref).toBe("/help/es/opening-hours#select-days");
   expect(chip(painter, "hint")?.textContent).toContain("Teclado:");
 });
-it("reveals a late-arriving brush on a phone and clears its saved notice on the first paint", async () => {
+it("reveals a late-arriving brush on a narrow grid and clears its saved notice on the first paint", async () => {
   const previous = [window.innerWidth, window.innerHeight] as const;
-  await page.viewport(390, 900);
+  await page.viewport(720, 900);
   try {
     const { painter } = await mount({ initialPeriodId: "brunch" });
     expect(grid(painter).chosen).toBe("p1");
@@ -122,10 +117,10 @@ it("reveals a late-arriving brush on a phone and clears its saved notice on the 
     painter.requestUpdate();
     await painter.updateComplete;
     const brush = chip(painter, "paint-brunch")!;
-    const strip = brush.closest(".pots")!;
+    const strip = brush.closest(".paint")!;
     await expect
-      .poll(() => brush.getBoundingClientRect().right)
-      .toBeLessThanOrEqual(strip.getBoundingClientRect().right + 1);
+      .poll(() => brush.getBoundingClientRect().right - strip.getBoundingClientRect().right)
+      .toBeLessThanOrEqual(1);
     expect(brush.getBoundingClientRect().left).toBeGreaterThanOrEqual(
       strip.getBoundingClientRect().left - 1,
     );
@@ -989,7 +984,7 @@ it("a refresh that removes the open season of a clean painter moves on without a
   expect(frame(painter).dirty).toBe(false);
 });
 
-/** Restaurant as the demo venue has it: a long name, four zones and four periods. */
+/** Restaurant as the demo venue has it: a long name, six zones and four periods. */
 function busyRestaurant() {
   const model = painterModel();
   const restaurant = model.departments[0]!;
@@ -1003,6 +998,8 @@ function busyRestaurant() {
         name: "Restaurant and bar",
         zones: [
           ...restaurant.zones,
+          { ...zone, id: "z5", name: "Garden terrace" },
+          { ...zone, id: "z6", name: "Courtyard tables" },
           { ...zone, id: "z3", name: "Downstairs bar" },
           { ...zone, id: "z4", name: "Upstairs bar" },
         ],
@@ -1026,10 +1023,39 @@ const overlap = (a: DOMRect, b: DOMRect) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 describe.each(["en", "es"] as const)("the bar (%s)", (locale) => {
-  it("at 390px fits the controls and gives the grid the space below the new rows", async () => {
-    const old = [window.innerWidth, window.innerHeight];
+  it("keeps the day list above Save and the controls on screen at 390px", async () => {
+    setLocale(locale);
+    const { painter } = await mount({ model: busyRestaurant() });
     try {
       await page.viewport(390, 844);
+      const root = painter.shadowRoot!;
+      await expect.poll(() => root.querySelector("painter-day-list")).toBeTruthy();
+      const bar = frame(painter).shadowRoot!;
+      const body = bar.querySelector("wt-modal")!.shadowRoot!.querySelector(".body")!;
+      expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth);
+      const save = bar.querySelector("[data-test=save]")!.getBoundingClientRect();
+      expect(save.top).toBeGreaterThanOrEqual(
+        root.querySelector("painter-day-list")!.getBoundingClientRect().bottom,
+      );
+      for (const control of [
+        chip(painter, "season"),
+        picker(painter),
+        chip(painter, "add-hours"),
+        ...bar.querySelectorAll("[data-test=cancel],[data-test=save],[data-test=dismiss]"),
+      ]) {
+        const bounds = control!.getBoundingClientRect();
+        expect(bounds.left).toBeGreaterThanOrEqual(0);
+        expect(bounds.right).toBeLessThanOrEqual(390);
+      }
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it("at 720px fits the controls and gives the grid the space below the new rows", async () => {
+    const old = [window.innerWidth, window.innerHeight];
+    try {
+      await page.viewport(720, 844);
       setLocale(locale);
       const { painter } = await mount({ model: busyRestaurant() });
       for (const zone of [undefined, "zone:z2"]) {
@@ -1044,14 +1070,14 @@ describe.each(["en", "es"] as const)("the bar (%s)", (locale) => {
         for (const test of ["dismiss", "cancel", "save"]) {
           const box = bar.querySelector(`[data-test=${test}]`)!.getBoundingClientRect();
           expect(box.left, test).toBeGreaterThanOrEqual(0);
-          expect(box.right, test).toBeLessThanOrEqual(390);
+          expect(box.right, test).toBeLessThanOrEqual(720);
         }
         const shown = [chip(painter, "season")!, picker(painter), chip(painter, "covers")!].map(
           (el) => el.getBoundingClientRect(),
         );
         for (const [i, box] of shown.entries()) {
           expect(box.left, `item ${i}`).toBeGreaterThanOrEqual(0);
-          expect(box.right, `item ${i}`).toBeLessThanOrEqual(390);
+          expect(box.right, `item ${i}`).toBeLessThanOrEqual(720);
           for (const other of shown.slice(i + 1))
             expect(overlap(box, other), `item ${i} overlaps another`).toBe(false);
         }
@@ -1062,13 +1088,13 @@ describe.each(["en", "es"] as const)("the bar (%s)", (locale) => {
         picker(painter).focus();
         lastZone.focus();
         expect(painter.shadowRoot!.activeElement).toBe(lastZone);
-        expect(lastZone.getBoundingClientRect().right).toBeLessThanOrEqual(
-          zoneStrip.getBoundingClientRect().right,
-        );
+        await expect
+          .poll(() => lastZone.getBoundingClientRect().right)
+          .toBeLessThanOrEqual(zoneStrip.getBoundingClientRect().right);
         const gridBox = grid(painter).getBoundingClientRect();
         expect(gridBox.top).toBeGreaterThan(ownerRows.getBoundingClientRect().bottom);
         const save = bar.querySelector('[data-test="save"]')!.getBoundingClientRect();
-        expect(save.top).toBeGreaterThanOrEqual(gridBox.bottom);
+        expect(save.bottom).toBeLessThanOrEqual(gridBox.top);
         expect(gridBox.height + ownerRows.getBoundingClientRect().height).toBeGreaterThan(
           body.clientHeight / 2,
         );
@@ -1099,10 +1125,10 @@ describe.each(["en", "es"] as const)("the bar (%s)", (locale) => {
   });
 });
 
-it("on a phone reveals the chosen zone and signals more zones at the edge", async () => {
+it("on a narrow grid reveals the chosen zone and signals more zones at the edge", async () => {
   const old = [window.innerWidth, window.innerHeight];
   try {
-    await page.viewport(390, 844);
+    await page.viewport(720, 844);
     const { painter } = await mount({ model: busyRestaurant(), zoneId: "z3" });
     const strip = chip(painter, "zone-z3")!.parentElement!;
     const visible = () => {
@@ -1123,7 +1149,7 @@ it("on a phone reveals the chosen zone and signals more zones at the edge", asyn
 it("keeps a manually scrolled zone row in place when paint changes a caption", async () => {
   const old = [window.innerWidth, window.innerHeight];
   try {
-    await page.viewport(390, 844);
+    await page.viewport(720, 844);
     const { painter } = await mount({ model: busyRestaurant(), zoneId: "z3" });
     const zone = chip(painter, "zone-z3")!;
     const strip = zone.parentElement!;
@@ -1534,4 +1560,82 @@ it("changes a zone closure without offering a department period", async () => {
   expect(grid(painter).days.get("2")).toEqual([
     { periodId: null, startsAt: "16:00", endsAt: "17:00" },
   ]);
+});
+
+it("fills a phone gap with the selected period and keeps edits local until Save", async () => {
+  const { painter, writes } = await mount({
+    initialPeriodId: "p2",
+    model: withDays(painterModel(), "d1", {
+      1: [slot("p1", "13:00", "16:00"), slot("p2", "19:00", "01:00")],
+    }),
+  });
+  try {
+    await page.viewport(390, 844);
+    const root = painter.shadowRoot!;
+    const rows = () =>
+      root.querySelector("painter-day-list")?.shadowRoot?.querySelectorAll("button");
+    await expect.poll(() => rows()?.length).toBe(3);
+    expect(chip(painter, "period-saved")?.textContent).toContain("Dinner is saved.");
+    rows()![1]!.click();
+    await painter.updateComplete;
+    const modal = root.querySelector("wt-modal")!;
+    expect(modal.heading).toBe("Add hours on Monday");
+    expect([...modal.querySelectorAll("wt-combobox")].map((c) => c.value)).toEqual([
+      "p2",
+      "16:00",
+      "19:00",
+    ]);
+    expect(chip(painter, "delete-hours")).toBeNull();
+    chip(painter, "apply-hours")!.click();
+    await painter.updateComplete;
+    expect(rows()![1]!.textContent).toContain("16:00–01:00");
+    expect(chip(painter, "period-saved")).toBeNull();
+    rows()![0]!.click();
+    await painter.updateComplete;
+    expect(root.querySelector("wt-modal")!.heading).toBe("Change hours on Monday");
+    chip(painter, "delete-hours")!.click();
+    await painter.updateComplete;
+    expect(rows()?.length).toBe(1);
+    expect(writes).toEqual([]);
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});
+
+it("opens the whole zone closure from a clipped phone row and offers Add only on open days", async () => {
+  const { painter } = await mount({
+    zoneId: "z2",
+    model: withDays(painterModel(), "d1", { 1: [], 2: [slot("p1", "16:00", "18:00")] }),
+  });
+  try {
+    await page.viewport(360, 800);
+    const root = painter.shadowRoot!;
+    await expect.poll(() => root.querySelector("painter-day-strip")?.selected).toBe("1");
+    expect(chip(painter, "add-hours")).toBeNull();
+    root
+      .querySelector("painter-day-strip")!
+      .shadowRoot!.querySelectorAll("wt-choice-tile")[1]!
+      .click();
+    await painter.updateComplete;
+    expect(chip(painter, "add-hours")?.textContent).toContain("Add closed hours");
+    const rows = root.querySelector("painter-day-list")!.shadowRoot!.querySelectorAll("button");
+    expect(rows.length).toBe(1);
+    expect(rows[0]!.textContent).toContain("16:00–17:00");
+    rows[0]!.click();
+    await painter.updateComplete;
+    expect(root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=from]")!.value).toBe(
+      "15:00",
+    );
+    chip(painter, "delete-hours")!.click();
+    await painter.updateComplete;
+    chip(painter, "add-hours")!.click();
+    await painter.updateComplete;
+    expect(root.querySelector("wt-modal")!.heading).toBe("Add closed hours");
+    expect(root.querySelector("[name=period]")).toBeNull();
+    chip(painter, "apply-hours")!.click();
+    await painter.updateComplete;
+    expect(root.querySelector("painter-day-list")!.rows[0]!.striped).toBe(true);
+  } finally {
+    await page.viewport(1280, 900);
+  }
 });

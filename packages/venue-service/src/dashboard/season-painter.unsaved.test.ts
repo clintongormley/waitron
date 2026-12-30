@@ -13,8 +13,11 @@ import {
   settle,
   slot,
   withDays,
+  useSeasonGrid,
 } from "../testing/season-painter-fixture.js";
 import "./season-painter.js";
+
+useSeasonGrid();
 
 class PainterApp extends LitElement {
   readonly leave = new LeaveController(this);
