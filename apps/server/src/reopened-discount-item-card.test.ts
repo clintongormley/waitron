@@ -1,3 +1,4 @@
+import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { ask, giveBackBody } from "./testing/full-invoice-give-back.js";
 import { takeReaderBillPayment } from "./testing/bill-payment-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
@@ -10,7 +11,14 @@ import { captureAttempting, payments } from "@waitron/payments";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
-import { partyRevisionOf, refundAsManager, send, type BillVenue } from "./testing/bill-venue.js";
+import { readTransactionReceipt } from "./transaction-receipt.js";
+import {
+  fiscalRecordCount,
+  partyRevisionOf,
+  refundAsManager,
+  send,
+  type BillVenue,
+} from "./testing/bill-venue.js";
 import {
   correctedBills,
   setupCorrectedBills,
@@ -164,27 +172,104 @@ it.each(["whole", "counted", "one of two", "added"])(
   },
 );
 
+async function reader(bill: Bill, applied: string) {
+  await takeReaderBillPayment(
+    { ...specDeps(corrected.spec), provider: corrected.card },
+    venue().cfg,
+    bill.tabId,
+    {
+      submissionId: randomUUID(),
+      kind: "share",
+      shareOf: 1,
+      method: "card",
+      entry: "reader",
+      simulationOutcome: "captured",
+      applied,
+      tip: "0.00",
+    },
+    venue().operator,
+  );
+}
+
+async function refundCard(saleId: string, way: string, amount: string) {
+  const body = await giveBackBody(
+    corrected,
+    corrected.cookie,
+    saleId,
+    ask("goodwill", amount, { way }),
+    corrected.reasonId,
+  );
+  const answer = await send(
+    corrected.app,
+    corrected.cookie,
+    "POST",
+    `/api/transactions/${saleId}/give-back`,
+    body,
+  );
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+}
+
+it.each(["3.85", "1.00"])(
+  "keeps the later payment on the receipt and deducts %s on the full invoice",
+  async (amount) => {
+    const bill = await reopenedWithTenOff();
+    await steps.removeDiscounts(bill);
+    await reader(bill, "3.85");
+    const { saleId, payments: paid } = await balanceOf(bill.tabId);
+    await refundCard(saleId!, paid[1]!.id, amount);
+    const count = fiscalRecordCount(venue());
+    await steps.reopen(bill);
+    expect(await print(bill)).toMatchObject({ status: 200 });
+    expect(fiscalRecordCount(venue())).toBe(count);
+    const total = amount === "3.85" ? "34.65" : "37.50";
+    expect(await balanceOf(bill.tabId)).toMatchObject({ outstanding: "0.00", received: total });
+    const ticket = (id: string) =>
+      inTx(venue(), (tx) => readTransactionReceipt(venue().backend, tx, venue().cfg, id));
+    expect
+      .soft((await ticket(saleId!)).payments)
+      .toMatchObject([{ amount: "34.65" }, { amount: "3.85" }]);
+    const invoice = await steps.makeFullInvoice(saleId!);
+    expect(await ticket(invoice)).toMatchObject({
+      total,
+      payments: [
+        { amount: "34.65" },
+        ...(amount === "1.00" ? [{ amount: "2.85", refunds: [{ amount }] }] : []),
+      ],
+    });
+  },
+);
+
+it.each(["cash", "card"])(
+  "refunds the extra %s payment without reversing the deposit",
+  async (method) => {
+    const bill = await steps.bill(
+      ["Paella", TORTE, "Lemonade"].map((name) => ({ name, quantity: "1" })),
+      "takeaway",
+    );
+    await steps.payOnAccount(bill, "36.00");
+    expect(await steps.payRest(bill)).toBe("2.50");
+    await steps.reopen(bill);
+    await steps.order(bill, [{ name: "Paella", quantity: "1" }]);
+    if (method === "cash") expect(await steps.payRest(bill)).toBe("20.00");
+    else await reader(bill, "20.00");
+    const { saleId, payments: paid } = await balanceOf(bill.tabId);
+    if (method === "cash") await steps.giveBack(saleId!, "20.00");
+    else await refundCard(saleId!, paid.at(-1)!.id, "20.00");
+    expect((await balanceOf(bill.tabId)).outstanding).toBe("0.00");
+    expect(ledger().kept).toBe("38.50");
+    const rows = venue().db.all<{ id: string; total: number }>(
+      sql`select id,total from sales where corrects_sale_id = ${saleId} order by rowid`,
+    );
+    expect(rows.map((row) => row.total)).toEqual([2000, -2000]);
+    expect(filedInvoiceOf(venue().db, rows[1]!.id)).toMatchObject({ kind: "R5", total: "2.50" });
+  },
+);
+
 it.each(["cash", "card"])("offers the later %s payment for dishes and goodwill", async (method) => {
   const bill = await reopenedWithTenOff();
   await steps.removeDiscounts(bill);
   if (method === "cash") expect(await steps.payRest(bill)).toBe("3.85");
-  else
-    await takeReaderBillPayment(
-      { ...specDeps(corrected.spec), provider: corrected.card },
-      venue().cfg,
-      bill.tabId,
-      {
-        submissionId: randomUUID(),
-        kind: "share",
-        shareOf: 1,
-        method: "card",
-        entry: "reader",
-        simulationOutcome: "captured",
-        applied: "3.85",
-        tip: "0.00",
-      },
-      venue().operator,
-    );
+  else await reader(bill, "3.85");
   const { saleId, payments: paid } = await balanceOf(bill.tabId);
 
   const route = `/api/transactions/${saleId}/give-back`;

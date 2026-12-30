@@ -171,7 +171,8 @@ export function keptCentsSql(sale: SQL, bill: SQL, advancesOf = bill, counted = 
         and not exists(select 1 from invoice_correction_refunds al where al.tender_refund_id = ar.id))
     + (select coalesce(sum(kp.applied - coalesce((
       select sum(kb.applied_amount) from refunds kb
-      where kb.bill_payment_id = kp.id and +kb.state = 'completed'), 0)), 0)
+      where kb.bill_payment_id = kp.id and +kb.state = 'completed'
+        and not exists(select 1 from invoice_correction_refunds bl where bl.tender_refund_id = kb.id)), 0)), 0)
     from bill_payments kp where kp.working_order_id = ${bill} and kp.state = 'received' and kp.held = 0
       and not exists(select 1 from tenders kn where kn.bill_payment_id = kp.id)
       and not exists(select 1 from bill_advances ka where ka.bill_payment_id = kp.id)))`;

@@ -94,6 +94,7 @@ async function refundsListedOnReissue(
 ): Promise<TenderRefund[]> {
   return tx
     .select({
+      refundId: refunds.id,
       tenderId: refunds.tenderId,
       method: refunds.method,
       appliedAmount: refunds.appliedAmount,
