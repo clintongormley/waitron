@@ -304,20 +304,23 @@ export class TillFoundBookingDialog extends LitElement {
       if (charging || !this.isConnected) return;
       this.#changed = true;
       if (this.cancelStep?.pending) {
+        this.refusal = this.cancelStep.refusal;
         this.approval = undefined;
+        if (this.cancelStep.unanswered) return this.cancelStep.focus("[data-booking-check]");
         await this.#refresh();
         const booking = this.found!.booking;
         this.cancelStep =
           !this.closed && needsSettlement(booking) ? new BookingCancel(booking, this) : undefined;
+        this.cancelStep?.focus("[data-booking-keep]");
         return;
       }
       if (this.cancelStep?.refusal) {
         this.approval = undefined;
         this.refusal = this.cancelStep.refusal;
-        return;
+        if (!this.cancelStep.done) return;
       }
       if (result?.receiptFailed) {
-        (this.cancelStep ??= new BookingCancel(this.found!.booking, this)).receiptFailed();
+        (this.cancelStep ??= new BookingCancel(this.found!.booking, this)).finish();
         this.refusal = t("paid.receipt_failed");
       }
       if (this.cancelStep?.done) {
@@ -866,7 +869,16 @@ export class TillFoundBookingDialog extends LitElement {
               if (close)
                 void this.#send(
                   t("found_booking.cancel"),
-                  (override) => this.api.cancelBooking(booking.id, override, close.settlement),
+                  async (override) => {
+                    const reply = await this.api.cancelBooking(
+                      booking.id,
+                      override,
+                      close.settlement,
+                    );
+                    if (booking.payments.some((p) => p.pendingRefund))
+                      (this.cancelStep = new BookingCancel(booking, this)).finish();
+                    return reply;
+                  },
                   undefined,
                   close.rights,
                 );

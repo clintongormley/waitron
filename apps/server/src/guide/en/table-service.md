@@ -431,7 +431,8 @@ If a card payment shows **No answer yet**, press **Check again** before you canc
 This checks the original payment without charging the card again.
 
 If the guest paid in advance, **Cancel booking** shows what remains after any refunds.
-Choose **Keep** to keep that amount. With **Refund…**, you can return it to the original card,
+Choose **Keep** to keep that amount. With **Refund…**, you can return it to the original card
+if one payment on Waitron’s card reader covers it and this device accepts card payments,
 give it back in cash or record a refund made outside Waitron. **Back** leaves the booking unchanged
 ([Record a booking's payment](modules.md#booking-payment-record)).
 

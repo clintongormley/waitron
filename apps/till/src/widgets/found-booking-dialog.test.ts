@@ -103,6 +103,13 @@ async function opened(
     api: new TillApi("", fetcher),
     timeZone: "Europe/Madrid",
     bookingId: "booking-1",
+    ...(booking.payments?.some((p) => p.originalCard) && {
+      devices: {
+        ...devicesWith(twoReaderEquipment(null)),
+        active: vi.fn(),
+        capabilities: ["integrated-card-payment"],
+      },
+    }),
   });
   const closed: boolean[] = [];
   el.addEventListener("found-booking-close", (event) => closed.push(event.detail.changed));
@@ -232,13 +239,24 @@ it("moves focus through Cancel and back to the action that opened each step", as
 });
 
 it("cancels without a second payout when the whole advance is being refunded", async () => {
-  const { el, box, closed } = await opened({
-    payments: [waitingDeposit({ place: "card", pendingRefund: { id: "r", amount: "40.00" } })],
-  });
+  const { el, box, closed } = await opened(
+    {
+      payments: [waitingDeposit({ place: "card", pendingRefund: { id: "r", amount: "40.00" } })],
+    },
+    [() => new Response(null, { status: 204 }), () => json({ state: "completed" })],
+  );
   await press(el, "cancel");
+  await vi.waitFor(() => expect(heading(el)).toBe("Refund waiting"));
+  expect(words(el.shadowRoot!.querySelector("[data-outcome]"))).toContain("€40.00 still waiting");
+  expect(button(el, "check")).toBeTruthy();
+  await press(el, "check");
+  await vi.waitFor(() => expect(heading(el)).toBe("Refunded"));
+  expect(el.shadowRoot!.querySelector("[data-completed]")).toBeNull();
+  await press(el, "results");
   await vi.waitFor(() => expect(closed).toEqual([true]));
   expect(box.writes).toEqual([
     { method: "POST", path: "/api/bookings/booking-1/cancel", body: {} },
+    { method: "POST", path: "/api/tender-refunds/r/retry", body: {} },
   ]);
 });
 
@@ -250,6 +268,7 @@ it("checks a partial card refund before offering Keep or Refund on the remaining
     [() => json({ state: "completed" })],
   );
   await press(el, "cancel");
+  expect(heading(el)).toBe("Refund waiting");
   expect(button(el, "keep")).toBeNull();
   expect(button(el, "refund")).toBeNull();
   expect(words(el.shadowRoot!.querySelector(".body"))).toContain(
@@ -1413,6 +1432,12 @@ const advanceOnCard = waitingDeposit({
   originalCard: { tenderId: "original", last4: "1234" },
 });
 
+async function chooseRefund(el: TillFoundBookingDialog) {
+  await press(el, "cancel");
+  await press(el, "refund");
+  await vi.waitFor(() => expect(button(el, "confirm")).not.toBeNull());
+}
+
 it("repeats a lost booking card reply with the same request and checks only the pending refund", async () => {
   const { el, box } = await opened({ payments: [advanceOnCard] }, [
     () => Promise.reject(new TypeError("disconnected")),
@@ -1424,9 +1449,7 @@ it("repeats a lost booking card reply with the same request and checks only the 
       }),
     () => json({ state: "completed" }),
   ]);
-  await press(el, "cancel");
-  await press(el, "refund");
-  await vi.waitFor(() => expect(button(el, "confirm")).not.toBeNull());
+  await chooseRefund(el);
   expect(el.shadowRoot!.activeElement?.getAttribute("data-way")).toBe("card");
   await expect.element(page.getByText("Card ending 1234")).toBeVisible();
   await press(el, "confirm");
@@ -1454,41 +1477,70 @@ it("repeats a lost booking card reply with the same request and checks only the 
 it("keeps the booking open on card refusal and starts a fresh attempt", async () => {
   const { el, box, closed } = await opened({ payments: [advanceOnCard] }, [
     () => json({ parts: [{ state: "failed" }], refusal: { code: "give_back.refund_failed" } }),
-    () => json({ parts: [{ state: "completed" }] }),
+    () => json({ parts: [{ state: "completed", receiptPrint: { status: "failed" } }] }),
   ]);
-  await press(el, "cancel");
-  await press(el, "refund");
-  await vi.waitFor(() => expect(button(el, "confirm")).not.toBeNull());
+  await chooseRefund(el);
   await press(el, "confirm");
   await vi.waitFor(() => expect(refusal(el)).toBe(codeMessage("give_back.refund_failed")));
   expect(closed).toEqual([]);
   await press(el, "confirm");
   await vi.waitFor(() => expect(heading(el)).toBe("Refunded"));
+  expect(refusal(el)).toBe(t("paid.receipt_failed"));
   expect(box.writes[1]?.body.submissionId).not.toBe(box.writes[0]?.body.submissionId);
 });
 
-it("does not offer one card for a combined refund", async () => {
-  const { el } = await opened({ payments: [advanceOnCard, waitingDeposit({ saleId: "other" })] });
-  await press(el, "cancel");
-  await press(el, "refund");
-  await vi.waitFor(() => expect(button(el, "confirm")).not.toBeNull());
-  expect(el.shadowRoot!.querySelector('[data-way="card"]')).toBeNull();
-});
+it.each([true, false])(
+  "omits the card for combined payments or a restricted device (combined %s)",
+  async (combined) => {
+    const payments = combined
+      ? [advanceOnCard, waitingDeposit({ saleId: "other" })]
+      : [advanceOnCard];
+    const { el } = await opened({ payments });
+    if (!combined) el.devices = { ...el.devices!, capabilities: [] };
+    await chooseRefund(el);
+    expect(el.shadowRoot!.querySelector('[data-way="card"]')).toBeNull();
+  },
+);
 
-it("shows a late refusal without reopening the cancelled booking", async () => {
+it.each([undefined, "40.00"])(
+  "shows a late refusal without reopening the cancelled booking (returned %s)",
+  async (returned) => {
+    const { el } = await opened({ payments: [advanceOnCard] }, [
+      () =>
+        json({
+          parts: [{ state: "pending" }],
+          underWay: { legs: [{ state: "pending", id: "r" }] },
+        }),
+      () => json({ state: "pending" }),
+      () => json({ state: "failed", returned }),
+    ]);
+    await chooseRefund(el);
+    await press(el, "confirm");
+    await vi.waitFor(() => expect(button(el, "check")).not.toBeNull());
+    await press(el, "check");
+    const outcome = () => words(el.shadowRoot!.querySelector("[data-outcome]"));
+    await vi.waitFor(() => expect(outcome()).toContain(t("give_back.pending_unanswered")));
+    await press(el, "check");
+    await vi.waitFor(() => expect(heading(el)).toBe(t("give_back.result_failed")));
+    expect(words(el.shadowRoot!.querySelector("[data-outcome]"))).toContain("Booking cancelled");
+    expect(button(el, "confirm")).toBeNull();
+    expect(button(el, "check")).toBeNull();
+    if (returned) {
+      expect(outcome()).not.toContain("Nothing was refunded");
+      expect(refusal(el)).toBe("SumUp shows €40.00 already refunded.");
+    } else expect(refusal(el)).toBe(codeMessage("give_back.refund_failed"));
+  },
+);
+
+it("shows the amount already returned on immediate refusal", async () => {
   const { el } = await opened({ payments: [advanceOnCard] }, [
     () =>
-      json({ parts: [{ state: "pending" }], underWay: { legs: [{ state: "pending", id: "r" }] } }),
-    () => json({ state: "failed" }),
+      json({
+        parts: [{ state: "failed" }],
+        refusal: { code: "tender.refunded_elsewhere", params: { money: "40.00" } },
+      }),
   ]);
-  await press(el, "cancel");
-  await press(el, "refund");
-  await vi.waitFor(() => expect(button(el, "confirm")).not.toBeNull());
+  await chooseRefund(el);
   await press(el, "confirm");
-  await vi.waitFor(() => expect(button(el, "check")).not.toBeNull());
-  await press(el, "check");
-  await vi.waitFor(() => expect(heading(el)).toBe(t("give_back.result_failed")));
-  expect(words(el.shadowRoot!.querySelector("[data-outcome]"))).toContain("Booking cancelled");
-  expect(button(el, "confirm")).toBeNull();
-  expect(button(el, "check")).toBeNull();
+  await vi.waitFor(() => expect(refusal(el)).toBe("SumUp shows €40.00 already refunded."));
 });
