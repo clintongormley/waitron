@@ -1125,7 +1125,8 @@ command against it treat that entrypoint differently:
     --master-key-file /recovery-pack.pdf
   ```
 
-  Check the printed business name, tax id and venue name. To restore that copy, run the command
+  Check the printed business name, tax id, venue name and mode, which says whether the copy is of a
+  Live restaurant or of a Preparation, demo or development one. To restore that copy, run the command
   again with `--confirm-venue` and the tax id you confirmed. If the old box wrote to the bucket in the last ten
   minutes, or that cannot be checked, it stops and says so; add `--confirm-old-box-gone` only when
   the old box is switched off for good. A backup file whose box was copying to a bucket gets the

@@ -5275,7 +5275,8 @@ clients read an empty socket path as the default, `/run/waitron-box/box.sock`.
   restore there is no venue database, so setup mode builds a second correction
   (`createSetupClockSet`, `apps/server/src/setup-clock-set.ts`), source `setup`, naming the
   administrator on first setup and nobody on restore, whose step goes into the note
-  `<state>/setup-clock-step.json` (`reset: "deleted"`), one entry per step. At the first full start
+  `<state>/setup-clock-step.json` (`reset: "deleted"`), one entry per step. Go live adds the steps made
+  in Preparation to live's note, with source `admin`. At the first full start
   that is neither a mirror nor fenced, `raiseSetupClockSteps` makes each entry a `clock.corrected`
   alert under its id, each later one marking the earlier handled as on a running box, hands each to
   the email duty, then deletes the note; an id already present is not inserted again. A step whose
@@ -7569,7 +7570,7 @@ a password grant in `packages/provisioning/src/first-setup-command.ts`.
   Only preproduction throwaway skips
   second-clock/history checks; refuse it outside preproduction. On a development box (`WAITRON_ENV=dev`) a preproduction first setup on the setup page takes the box's own clock as its second clock (owner, 2026-11-17); the person still confirms it there. Restore takes one source;
   working-time chain continues from its head. Guards:
-  go-live-refusals/go-live-build/hour-selection/hour-clock/hour-clock-time-service/hour-setup-clock/hour-setup-defaults/hosted-hour-recovery/start-clock-waiting/minute-selection-unknown-name suites (the
+  go-live-refusals/go-live-build/go-live-api.boot/hour-selection/hour-clock/hour-clock-time-service/hour-setup-clock/hour-setup-defaults/hosted-hour-recovery/start-clock-waiting/minute-selection-unknown-name suites (the
   last weaker than its name) and `packages/workforce/src/restore-continuation.test.ts`, weaker
   than the rule: the server checks the `confirmed` flag, not that the page showed both times.
 
@@ -8029,7 +8030,9 @@ detail in it is read. The page takes no certificate file: **Change** and **Repla
 the box again. After the tax agency's own refusal of the certificate, **Validate certificate** opens the Validate
 window of Venue settings, and the page asks again whenever that one closes. `GET /api/box/go-live/page` gives what that page opens with: practice's name
 and tax ID, the certificate card and whether Stripe is on, or the refusal that a run's first look
-or the press's reading and check of the details would give. It leaves out the look's last question,
+or the press's reading and check of the details would give. When the time service is not synchronised and neither
+the tax agency's test service nor `github.com` takes a connection on port 443, the page is told `no_internet`
+instead; a run still says `time_not_synchronised`. It leaves out the look's last question,
 whether files can move between the box's folders (`venue_folder`): asking makes and moves folders, and two at once can collide.
 While a run is on or saved it says only that, and asks neither Cloud nor the time service. A refusal can say more than its reason
 (`go-live-refused.ts`): the one detail that changed, the open payment or refund, who may not go live,
@@ -8044,10 +8047,11 @@ practice, checks again and that its details are unchanged since the press, calls
 keep the result (`save`). If any step fails, practice sells again without a restart, unless the
 caller's `clear` fails too (practice then stays stopped until a Cancel on the shutdown page, or
 **Go back to Preparation** on the Go live page, succeeds, which also deletes what the run made), somebody's own Shut down is under way, or the server is closing. Tests:
-`go-live.test.ts`, and `go-live-api.boot.test.ts` for the routes. A password sign-in to the Dashboard is refused during its stop until the stop
+`go-live.test.ts`, and `go-live-api.boot.test.ts` for the routes. A password or passkey sign-in to the Dashboard is refused during its stop until the stop
 fails, because one with a recovery code would leave the code unused in live. A Google sign-in or
 link already begun still finishes, in practice only; no test covers that. Test: "a Dashboard sign-in
-is refused while a Go live is checked and once it is saved" in `admin-shutdown-own-work.test.ts`.
+is refused while a Go live is checked and once it is saved" and "a passkey signs in exactly where a
+password does while the box is stopped, and none is added" in `admin-shutdown-own-work.test.ts`.
 
 `go-live.cuts.test.ts` starts the server on a copy of the folder taken at three moments of a run. It
 does not show a write the disk lost or tore, a cut inside one step, or the real encrypted disk.
@@ -8058,8 +8062,8 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
 - A run only reads practice's database (no test checks all of it), but for one mark: when
   the tax agency's test ends in `fiscal.certificate_not_accepted`, the
   installed certificate that was tested is marked with the date, which the page's address gives as
-  `certificate.installed.notAcceptedAt`. The Dashboard's certificate card does not show it in
-  Preparation. A later test with the installed certificate that the agency answers in any other way removes the mark. The agency's
+  `certificate.installed.notAcceptedAt`. The Dashboard's certificate card shows it in
+  Preparation too, with its date. A later test with the installed certificate that the agency answers in any other way removes the mark. The agency's
   reason is not kept. Tests: "the tax agency does not accept practice's
   certificate: its card says since when" and "the installed certificate is not marked when %s".
 - Practice's disk key stays, and live gets a slot of its own. Tests: "sells as live, with practice set
@@ -8074,12 +8078,13 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
   still counts from the press" in `go-live-api.boot.test.ts`.
   The limit: once the page has been open for more than about a minute and a half, Go live can take the
   name that another box of the same tax number got in the same minute. Opening the page again after
-  the other box has its name prevents it. Test: "two boxes for one tax number: the second's page is
+  the other box has its name prevents it. The owner chose no wait over keeping two such boxes apart
+  (30 December 2026: "We should use no wait"). Test: "two boxes for one tax number: the second's page is
   opened just after the first has its name; the names differ".
 - Each try's tax agency test files under a random series code, so tries within one minute do not
   repeat an invoice number. Test: "a failed run is tried again %s, under another test invoice number".
 - The mail login comes from practice unless typed. The certificate is always the one practice has
-  saved, and only if country and tax ID match; one sent with the press is ignored. Test: "a press that
+  saved, and only if country and tax ID match. Test: "a press that
   carries another certificate uses the one practice has saved" in `go-live-api.boot.test.ts`. A press always uses practice's country and tax ID; only a direct call to `prepareLive`
   can differ. `finish()` reads both again, since the wait takes minutes: a new mail login goes into live, a
   new certificate is refused, because the tax agency's test was made with the other. Test: "a

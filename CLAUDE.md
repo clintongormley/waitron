@@ -539,7 +539,7 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
   [conventions-data.md](docs/developers/conventions-data.md#root-receipts-moved-on-2026-11-06). Only
   preproduction throwaway skips second-clock/history checks; refuse it outside preproduction. On a development box (`WAITRON_ENV=dev`) a preproduction first setup on the setup page takes the box's own clock as its second clock (owner, 2026-11-17); the person still confirms it there.
   Restore takes one source; working-time chain continues from its head. Guards:
-  go-live-refusals/go-live-build/hour-selection/hour-clock/hour-clock-time-service/hour-setup-clock/hour-setup-defaults/hosted-hour-recovery/start-clock-waiting/minute-selection-unknown-name
+  go-live-refusals/go-live-build/go-live-api.boot/hour-selection/hour-clock/hour-clock-time-service/hour-setup-clock/hour-setup-defaults/hosted-hour-recovery/start-clock-waiting/minute-selection-unknown-name
   suites (the last weaker than its name) and `packages/workforce/src/restore-continuation.test.ts`,
   weaker than the rule.
 - **A box holding a `node_handover_restriction` row starts restricted, before every worker; a

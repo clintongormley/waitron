@@ -467,7 +467,7 @@ is refused as `other_taxpayer`. The next filing pass reads the new certificate,
 so no restart is needed.
 
 `POST /management-api/fiscal-certificate/read` says whose certificate a file holds
-(`readCertificateFile`, `packages/fiscal-verifactu/src/certificate-read.ts`). No screen calls it yet.
+(`readCertificateFile`, `packages/fiscal-verifactu/src/certificate-read.ts`).
 The body carries `pfxBase64` and `passphrase`. It needs `system.manage` and a sign-in from the last
 15 minutes, as an install does, and checks both before it opens the file. It does not count as use of
 the session. A box that may not use a certificate refuses it with `fiscal.certificate_not_used`
@@ -487,7 +487,7 @@ another company's file is read. A refused file that could be opened still answer
 `POST /management-api/fiscal-certificate/check` sends AEAT a read-only question with a certificate,
 for a name and tax ID that need not be the saved ones (`checkCertificate`,
 `packages/fiscal-verifactu/src/certificate-check-file.ts`). It sends no invoice; a sample invoice in
-Preparation comes later. No screen calls it yet. The body carries
+Preparation comes later. The body carries
 `legalName` and `taxId`, and `pfxBase64` and `passphrase`; without those two it checks the installed
 certificate. It has the same permission, sign-in and box rules as `read`. It saves nothing.
 
@@ -507,8 +507,8 @@ two checks that overlap, only the one that began last is remembered.
 
 `PUT /management-api/venue-details/tax-details` saves the legal name, the tax ID and a certificate
 together, or none of them, and asks AEAT nothing (`tax-details-api.ts`; the certificate's part is
-`prepareCertificateSave`, `packages/fiscal-verifactu/src/certificate-save.ts`). No screen calls it
-yet. The body carries `legalName`, `taxId`, `expected` with the two saved values the page showed
+`prepareCertificateSave`, `packages/fiscal-verifactu/src/certificate-save.ts`). The
+body carries `legalName`, `taxId`, `expected` with the two saved values the page showed
 and, for a new file only, `certificate` with `pfxBase64`, `passphrase` and `expectedRevision`. It
 needs `venue.configure` and a sign-in from the last 15 minutes, and with a certificate also
 `system.manage` and a box that may use one. It answers `{ model }`, as the other venue details

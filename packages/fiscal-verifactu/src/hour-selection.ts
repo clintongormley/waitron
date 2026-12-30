@@ -349,8 +349,8 @@ export function createHourSelection(options: {
   monotonicNow(): number;
   /** Read right after the box clock reading this select admitted, which `wallMs` records. */
   readBoot?(): Omit<SelectBoot, "wallMs"> | undefined;
-  /** Time since the setup page was last opened, on `monotonicNow`'s clock; undefined, no opening
-   * is known. */
+  /** Time since the setup page or the Go live page was last opened, or since the press of a Go live
+   * whose time a person confirmed, on `monotonicNow`'s clock; undefined, none is known. */
   setupWaitedMs?(): number | undefined;
   onNewIntent?(selection: ReturnType<typeof material>): void;
 }) {

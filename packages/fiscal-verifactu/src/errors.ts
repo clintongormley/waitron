@@ -481,8 +481,8 @@ declare module "@waitron/shared" {
 
     /**
      * Recorded, never thrown, by `recordCorrected` (./clock-corrected-incident.ts) for each step of the
-     * box's clock, and for a `setup` step by the server at the venue's first full start that is
-     * neither a mirror nor fenced.
+     * box's clock, and for a `setup` step, or one live received from Preparation, by the server at
+     * the venue's first full start that is neither a mirror nor fenced.
      * `confirmationId` is the step's confirmation, null when the step was not verified (`verified`
      * false, `unverified` true), its source is `setup`, or Live received the step from Preparation. `person` is the administrator's or staff member's
      * display name, and `deviceId` and `device` the till's id and label when the reading came from

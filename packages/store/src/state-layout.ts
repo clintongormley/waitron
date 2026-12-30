@@ -272,7 +272,7 @@ export const STATE_LAYOUT: readonly StateEntry[] = [
     backup: { exclude: "Local setup clock-step evidence." },
     kind: "file",
     reset: "deleted",
-    why: "Clock steps made before the venue existed, alerted at its first full start that is neither a mirror nor fenced.",
+    why: "Clock steps made before the venue existed, or in Preparation for the live venue, alerted at its first full start that is neither a mirror nor fenced.",
   },
   {
     name: SETUP_BOX_NAME_FILE,

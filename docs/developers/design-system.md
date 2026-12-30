@@ -2504,7 +2504,8 @@ The till uses `till-guide-sheet` to track the open dialog and follow language ch
 `@waitron/ui/src/open-on-phone.js` with a function that supplies the translated heading,
 network line, Close label, `noAddress` for a null host, `error` for a failed request and `readHost`. Call the returned function on disconnect.
 Give local guides first choice of clicks, then pass the rest to `capturePhoneLink` for file
-inputs, download links and links that open a new tab. Mark links to other boxes with `data-box-address` to show the same network line without changing the address.
+inputs, download links and links that open a new tab. The Dashboard passes them to
+`captureBoxScreenLink` (`apps/dashboard/src/go-live-way-in.ts`), which also catches its Go live link. Mark links to other boxes with `data-box-address` to show the same network line without changing the address.
 
 For a button, call `divertToPhone(destination)` from `@waitron/ui/src/phone-action.js`
 before doing any work. It dispatches `wt-open-on-phone` on the document and returns true

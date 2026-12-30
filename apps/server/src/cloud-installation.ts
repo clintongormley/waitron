@@ -720,7 +720,7 @@ export function checkedCloudOptions(
   };
 }
 
-/** An older box may have saved only the refusal. A probe must never install a lease. */
+/** The saved refusal may lack its reason. A probe must never install a lease. */
 export async function checkPracticeStop(
   state: SavedCloudState | CloudSignInState | undefined,
   save: (state: SavedCloudState) => Promise<void>,

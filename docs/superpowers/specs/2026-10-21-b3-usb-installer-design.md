@@ -1202,7 +1202,7 @@ keeps that: the password is handed out only to an authenticated admin, and the L
 > **2026-12-30 (A2370):** the change from Prepare to Live is built another way. An administrator starts it
 > on the Dashboard's Go live page; the box makes the live restaurant beside the practice one and
 > restarts as live, with no export, reset or second setup. Users keep their passwords and PINs, and
-> tills stay paired. A box connected to Waitron Cloud still needs the export.
+> tills stay paired. A box connected to Waitron Cloud stays connected.
 > [How it works](../../developers/conventions-data.md#the-live-restaurant-is-made-beside-practice-2026-12-26-a2370),
 > [guide](../../../apps/server/src/guide/en/going-live.md).
 
