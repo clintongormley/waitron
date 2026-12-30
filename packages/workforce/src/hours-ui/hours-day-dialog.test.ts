@@ -1178,3 +1178,14 @@ describe("manager's day", () => {
     expect(root.querySelector("wt-button[slot=cancel]")?.textContent?.trim()).toBe("Close");
   });
 });
+
+it("shows the worker the original reason before Withdrawn", async () => {
+  const view = hoursDay();
+  view.items = [
+    dayRequest({ direction: "manager_proposal", status: "withdrawn", reason: "Late finish" }),
+  ];
+  const { el } = await mount({ view });
+  expect(el.shadowRoot!.querySelector("[data-item]")?.textContent).toMatch(
+    /“Late finish”\s*Withdrawn/,
+  );
+});

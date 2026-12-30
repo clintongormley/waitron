@@ -57,6 +57,8 @@ import { ManagerDayEditor } from "../state/manager-day-editor.js";
 import {
   managerDayHref,
   clearManagerDay,
+  type HoursDay,
+  type HoursMessage,
   dayAddressRefusal,
   dayAddressRequest,
   dayReadRefusal,
@@ -84,17 +86,6 @@ import { managerDayHistory } from "../widgets/attendance-history.js";
 import { firstName, personName, hoursText } from "@waitron/dashboard-modules/hours-ui";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-button.js";
-
-type HoursDay = {
-  periodStart?: string;
-  personId: string;
-  date: string;
-  linked: boolean;
-  fromEveryone: boolean;
-  requestId: string | null;
-  editing: boolean;
-  saved?: boolean;
-};
 
 @customElement("dashboard-attendance-corrections-screen")
 export class AttendanceCorrectionsScreen extends LitElement {
@@ -166,7 +157,8 @@ export class AttendanceCorrectionsScreen extends LitElement {
     view: () => this.view,
     loaded: () => !!this.lookups,
     restart: () => this.#start(),
-    saved: () => this.#saved("approvals.change_sent", this.#editedDay),
+    saved: (withdraw) =>
+      this.#saved(withdraw ? "approvals.withdrawn" : "approvals.change_sent", this.#editedDay),
     closed: () => {
       this.#commands.actionError = "";
       const day = this.#openedDay;
@@ -755,7 +747,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
   override updated() {
     syncPageToast(this.renderRoot.querySelector("wt-toast.page-toast"));
   }
-  #saved(key: "approvals.day_approved" | "approvals.change_sent", day?: HoursDay) {
+  #saved(key: HoursMessage, day?: HoursDay) {
     if (!day) return;
     this.message = fill(key, {
       name: this.#person(day.personId),
@@ -804,6 +796,13 @@ export class AttendanceCorrectionsScreen extends LitElement {
       .manager=${{
         name: this.#person(view.personId),
         viewerId: this.lookups?.viewer.personId,
+        withdraw:
+          this.#commands.pending || readError
+            ? undefined
+            : (item: CorrectionItem) => {
+                this.#editedDay = this.#openedDay;
+                this.#editor.withdraw(view, item);
+              },
         closed: !!this.hours?.monthClose?.closedAt,
         leave: !pendingLeave && leaveName,
         pendingLeave: pendingLeave

@@ -109,6 +109,25 @@ async function normalize(
       questionId: (await canonicalQuestion(tx, command.questionId)).question.id,
     };
   if (command.action === "request" || command.action === "propose") {
+    if (command.action === "propose" && command.withdraw) {
+      if (
+        !command.replaces ||
+        !command.date ||
+        command.changes.length ||
+        command.reason ||
+        command.tipEdits
+      )
+        invalid("withdraw");
+      return {
+        action: "propose",
+        personId: command.personId,
+        date: command.date,
+        replaces: command.replaces,
+        withdraw: true,
+        changes: [],
+        reason: "",
+      };
+    }
     const reason = command.reason.trim();
     const edits = command.action === "propose" && command.tipEdits;
     const onlyDepartments = edits && !command.changes.length;
@@ -276,7 +295,8 @@ export async function executeAttendanceCommand(
     (payload.action === "propose" ? payload.personId : requester);
   await authority(tx, requester, authorizer, payload, personId, item);
   if (saved) return { commandId: saved.id, entryIds: saved.entryIds, replayed: true };
-  if (item?.replaced) throw new AppError("correction.not_pending", { correctionId: item.id });
+  if (item?.replaced || item?.status === "withdrawn")
+    throw new AppError("correction.not_pending", { correctionId: item.id });
   if (command.expectedRevision !== (await readAttendanceRevision(tx, personId)))
     throw new AppError("attendance.state_changed", {});
   if (question && (!question.active || question.resolvedByEntryId !== null))
@@ -389,6 +409,7 @@ export async function executeAttendanceCommand(
         replaced.date ?? entryDate({ eventAt: first.at, offsetMinutes: first.offsetMinutes });
       if (
         replaced.personId !== personId ||
+        (payload.withdraw && replaced.status !== "waiting-worker") ||
         (replaced.status !== "waiting-manager" &&
           replaced.status !== "disputed" &&
           !(replaced.status === "waiting-worker" && replaced.requestedByPersonId === authorizer)) ||
@@ -402,7 +423,7 @@ export async function executeAttendanceCommand(
           : replaced.workerVersion?.itemId
             ? replaced.workerVersion
             : undefined;
-      if (original) {
+      if (original && !payload.withdraw) {
         const targets = new Set(payload.changes.map(targetOf));
         if (original.changes.some((change) => !targets.has(targetOf(change))))
           invalid("target_scope");
@@ -423,6 +444,8 @@ export async function executeAttendanceCommand(
         origin: input.origin,
       }),
     ];
+  } else if (payload.action === "propose" && payload.withdraw) {
+    entryIds = replacementSource!.requestEntryIds;
   } else if (payload.action === "propose" && payload.tipEdits && !payload.changes.length) {
     entryIds = payload.tipEdits.flatMap(({ entryId }) =>
       typeof entryId === "string" ? [entryId] : [],

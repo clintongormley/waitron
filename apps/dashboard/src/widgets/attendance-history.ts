@@ -44,6 +44,7 @@ export function attendanceStatus(status: CorrectionItem["status"]): string {
     disputed: "attendance.disputed",
     kept: "attendance.approved",
     settled: "attendance.settled",
+    withdrawn: "attendance.withdrawn",
     overtaken: "attendance.overtaken",
   };
   return t(keys[status]);

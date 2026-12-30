@@ -249,6 +249,7 @@ export class HoursDayDialog extends LitElement {
   @property({ attribute: false }) manager?: {
     name: string;
     viewerId?: string;
+    withdraw?(item: CorrectionItem): void;
     closed?: boolean;
     leave?: string;
     dateLabel?: string;
@@ -482,7 +483,25 @@ export class HoursDayDialog extends LitElement {
       };
       return html`<article class="waiting manager" data-waiting>
         <h3>${heading}</h3>
-        <section>${author}${version("requested", item.changes, item.reason)}</section>
+        <section>
+          ${author}${version("requested", item.changes, item.reason)}
+          ${
+            item.status === "waiting-worker" &&
+            this.manager?.withdraw &&
+            item.requestedByPersonId === this.manager.viewerId
+              ? html`<p>
+                  <wt-button
+                    variant="secondary"
+                    data-withdraw
+                    .loading=${this.busy}
+                    .disabled=${this.blocked || this.reading || this.actionFailure}
+                    @click=${() => this.manager!.withdraw!(item)}
+                    >${this.#t("hours.withdraw")}</wt-button
+                  >
+                </p>`
+              : nothing
+          }
+        </section>
         ${
           item.status === "disputed"
             ? html`<section>
@@ -692,12 +711,12 @@ export class HoursDayDialog extends LitElement {
   }
 
   #outcome(item: CorrectionItem) {
-    if (item.status === "declined") {
+    if (item.status === "declined" || item.status === "withdrawn") {
       const quote = (reason: string) =>
         html`<span class="reason">${this.#t("hours.quoted_reason", { reason })}</span>`;
       return html`<small data-item=${item.id}>
         ${item.reason ? html`${quote(item.reason)}<br />` : nothing}
-        ${this.#t("attendance.declined")}${item.declineReason ? html` · ${quote(item.declineReason)}` : nothing}
+        ${this.#t(attendanceStatusKey(item.status))}${item.declineReason ? html` · ${quote(item.declineReason)}` : nothing}
       </small>`;
     }
     return html`<small data-item=${item.id}

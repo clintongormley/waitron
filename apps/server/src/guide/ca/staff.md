@@ -474,6 +474,8 @@ escriu el **Motiu** i després tria **Desa i envia a** la persona treballadora.
 
 A **En desacord**, compara el fitxatge amb la proposta i la resposta de la persona treballadora. Si falta el fitxatge de sortida, no pots mantenir el torn inacabat. Tria **Deixa-ho com s’ha fitxat** o, si no hi ha cap fitxatge, **No comptis cap hora**. Per acceptar les hores de Marta, tria **Accepta les hores de Marta** si apareix. Per enviar-li una altra proposta, tria **Proposa altres hores a Marta…**.
 
+Per retirar un canvi abans que la persona respongui, obre el dia a **Hores** i tria **Retira el canvi**.
+
 Abans d’aprovar una sol·licitud, compara **Demana**, **Fitxat** i **Previst**. Revisa les pauses sota cada torn. Si l’entrada i la sortida coincideixen, una pausa diferent pot explicar la diferència d’hores.
 
 Si el local té diversos departaments, quan revises un torn acabat pots canviar **Departament** per a tot el torn o prémer

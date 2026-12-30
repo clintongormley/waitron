@@ -1160,3 +1160,49 @@ it("keeps the manager's earlier decision in Hours after an agreement", async () 
     "Hours kept as clocked by Marta Ruiz. A newer change replaced this request.",
   );
 });
+
+it("withdraws only my waiting change from the open day and keeps the reason in History", async () => {
+  const m = await mountManagerHours();
+  const hours = m.data.hours.people[0]!.hours;
+  const mine = {
+    ...hours.pending.items[0]!,
+    direction: "manager_proposal" as const,
+    requestedByPersonId: "manager",
+    date: "2026-01-05",
+    id: "mine",
+    status: "waiting-worker" as const,
+    reason: "Late finish",
+  };
+  hours.pending.items = [
+    { ...mine, id: "other", requestedByPersonId: "other", reason: "Early start" },
+    mine,
+  ];
+  const day = await openDay(m.root);
+  expect(day.querySelectorAll("[data-withdraw]")).toHaveLength(1);
+  expect(day.querySelector("[data-withdraw]")?.closest("article")?.textContent).toContain(
+    "Late finish",
+  );
+  expect(day.querySelector("[data-withdraw]")?.textContent?.trim()).toBe("Withdraw change");
+  hours.pending.items[1] = { ...mine, status: "withdrawn" };
+  const save = deferred<void>();
+  m.hold("POST", save.promise);
+  await click(day, "[data-withdraw]");
+  await expect
+    .poll(() => day.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-withdraw]")?.loading)
+    .toBe(true);
+  save.resolve();
+  await expect
+    .poll(() => m.root.querySelector("wt-toast")?.message)
+    .toContain("Change withdrawn: Ana Worker");
+  expect(m.commands[0]).toMatchObject({
+    action: "propose",
+    withdraw: true,
+    replaces: "mine",
+    expectedRevision: "authoritative-day",
+    changes: [],
+    reason: "",
+  });
+  const history = (await openDay(m.root)).querySelector(".day-history")?.textContent;
+  expect(history).toContain("Late finish");
+  expect(history).toContain("Withdrawn");
+});

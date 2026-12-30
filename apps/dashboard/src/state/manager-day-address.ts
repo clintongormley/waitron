@@ -6,6 +6,19 @@ import { isCalendarDate } from "@waitron/shared";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
 
+export type HoursMessage =
+  "approvals.withdrawn" | "approvals.day_approved" | "approvals.change_sent";
+export type HoursDay = {
+  periodStart?: string;
+  personId: string;
+  date: string;
+  linked: boolean;
+  fromEveryone: boolean;
+  requestId: string | null;
+  editing: boolean;
+  saved?: boolean;
+};
+
 export function dayAddressRefusal(
   personId: string | null,
   date: string | null,

@@ -440,7 +440,10 @@ The dashboard uses `showPeriodPlaceholder` in My hours. Hours and My hours draw 
 On a phone, the visible title can wrap. Hidden dates used to measure the title stay inside its box.
 
 Both apps open a chosen day through `workforce-hours-day-dialog`. It shows recorded times, the rota
-and requests from the supplied day snapshot. For a declined request, the day shows the employee’s
+and requests from the supplied day snapshot. In Hours, the manager who sent a pending change can
+choose **Withdraw change** under its reason. History keeps the reason and shows **Withdrawn**.
+If the change answered an employee’s request or disagreement, it awaits a decision again.
+For a declined request, the day shows the employee’s
 words first, then **Declined** and any reason the manager gave. A reopened question about a clock-out
 or missing times shows that reason once. When the till shows the question in the day, it leaves
 out the separate request. The till uses its full-screen frame. The dashboard

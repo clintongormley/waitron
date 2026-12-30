@@ -288,6 +288,8 @@ No punto de venda, abre **Máis** e escolle **Horas por aprobar** ou **Por aprob
 
 En **En desacordo**, compara o fichado coa proposta e coa resposta da persoa traballadora. Se falta a hora de saída, non podes manter a quenda sen rematar. Escolle **Deixa o fichado** ou, se non hai fichaxes, **Non contes ningunha hora**. Para aceptar as horas de Ana, escolle **Acepta as horas de Ana** se aparece. Para enviarlle outra proposta, escolle **Propón outras horas a Ana…**.
 
+Para retirar un cambio antes de que a persoa responda, abre o día en **Horas** e escolle **Retira o cambio**.
+
 Antes de aprobar unha solicitude, compara **Pide**, **Fichado** e **Previsto**. Revisa os descansos debaixo de cada quenda. Se a entrada e a saída coinciden, un descanso distinto pode explicar a diferenza de horas.
 
 Usa **Engade un descanso** dentro da quenda ou **Engade unha quenda** baixo a lista. Se un descanso non ten fin antes da saída da quenda, enche **Fin do descanso**. Unha hora con **(+1)** pertence ao día seguinte. Podes cambiar a data na mesma fila. Revisa o total novo, escribe o **Motivo** e escolle **Garda e envía a** seguido do nome da persoa.

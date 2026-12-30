@@ -466,6 +466,8 @@ enter **Why**, then choose **Save and send to** the worker.
 
 Under **Disputed**, compare the clocked times with the proposal and the worker’s reply. Without a clock-out, you can’t keep an unfinished shift. Choose **Keep as clocked** or, if nothing was clocked, **Count no hours**. To accept the worker’s times, choose **Take Ana’s hours** when offered. To send a new proposal, choose **Propose other hours to Ana…**.
 
+To take back a change before the worker answers, open the day in **Hours** and choose **Withdraw change**.
+
 Before you approve a request, compare **Asks for**, **Clocked** and **Rota**. Check the breaks under each shift. If the times look the same, a different break can explain the change in hours.
 
 If your venue has several departments, you can review a finished shift and change **Department** for the whole shift or choose

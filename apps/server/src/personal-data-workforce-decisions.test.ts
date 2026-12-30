@@ -133,13 +133,14 @@ it("exports only decisions made for other staff after the initial write turn", a
     ]);
     for (const [id, personId, requestedBy, authorizedBy, action] of [
       ["answer", "bea", "clara", "ana", "approve"],
+      ["withdrawal", "bea", "ana", "ana", "propose"],
       ["own-answer", "ana", "ana", "ana", "confirm"],
       ["only-requested", "bea", "ana", "clara", "propose"],
     ]) {
       await tx.run(sql`insert into attendance_answers
         (id, person_id, requested_by_person_id, authorized_by_person_id, action, input, entry_ids, created_at)
         values (${id}, ${personId}, ${requestedBy}, ${authorizedBy}, ${action},
-          '{"reason":"Private attendance note"}', '["private-entry"]', ${AT})`);
+          ${JSON.stringify(id === "withdrawal" ? { action: "propose", withdraw: true } : { reason: "Private attendance note" })}, '["private-entry"]', ${AT})`);
     }
   });
 
@@ -157,7 +158,10 @@ it("exports only decisions made for other staff after the initial write turn", a
       },
       { id: "second-rota", periodStart: "2026-11-23", periodEnd: "2026-11-29", at: AT },
     ],
-    attendance: [{ id: "answer", action: "approve", at: AT }],
+    attendance: [
+      { id: "answer", action: "approve", at: AT },
+      { id: "withdrawal", action: "withdraw", at: AT },
+    ],
     contractTerms: [],
     ruleProfileVersions: [],
   });
