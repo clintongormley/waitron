@@ -42,6 +42,7 @@ export function floorSeatDialog(
 ) {
   if (seating === null) return nothing;
   return html`<till-seat-dialog
+    .floor=${{ tables, zones }}
     .tableLabel=${seating.heading}
     .booking=${seating.booking}
     .warnings=${seating.warnings ?? []}
