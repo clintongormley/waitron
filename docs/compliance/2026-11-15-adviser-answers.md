@@ -95,7 +95,7 @@ and line behind each claim are in the [evidence table](#evidence) at the end.
   receipt may have arrived, the queue refuses to resend its original, and the next print from **Find
   a bill** is a copy._
   _2026-12-30 (A2011): once the box has given up on a receipt's print, even one that stopped halfway, or a paid receipt is recorded as not delivered or its email failed, the next paper is the
-  original from **Find a bill**, the bill's own **Reprint** and the dashboard's **Orders** alike, unless a copy has printed or is still waiting to, an email of it may have arrived, or staff recorded the bill as left without paying and it is still unpaid (owner, 30 December 2026, on a second try after such a print: "No, stay with the original"; for **Reprint** and **Orders** it is Waitron's build, not a decision of his recorded here)._
+  original from **Find a bill**, the bill's own **Reprint** and the dashboard's **Orders** alike, unless a copy has printed or is still waiting to, an email of it may have arrived, or staff recorded the bill as left without paying and it is still unpaid (owner, 30 December 2026, on a second try after such a print: "No, stay with the original"; for **Reprint** and **Orders** it is Waitron's build, not a decision of his recorded here). After an emergency switch, a receipt the old box was still printing comes back recorded as not delivered, so its next paper is the original even if the first did come out (the watcher, 30 December 2026, not an owner decision)._
 - **The card payment slip (answer 2.2).** The slip the card machine prints is not an invoice. As we
   have it.
 - **"No tax (0%)" (answer 2.3).** The 0% VAT rate exists only for goods donated to non-profits. An
