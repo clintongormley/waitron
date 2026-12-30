@@ -269,7 +269,7 @@ Se xa enviaches unha hora para aprobar, enche só a que falta. Explica o motivo 
 
 Abre **Previsto e real** en **Equipo**. Usa as frechas para avanzar ou retroceder unha semana e **Hoxe** para volver á actual. Selecciona a cabeceira dunha columna para ordenar as filas. Usa **Personaliza as columnas** para cambiar a orde das columnas ou agochar **Avisos**.
 
-Se ves cero minutos traballados, consulta **Avisos**. **Non se presentou** só aparece cando remata a última quenda prevista do día. Mentres as horas enviadas estean pendentes de aprobación, non aparece ese aviso.
+Se ves cero minutos traballados, consulta **Avisos** antes de preguntar por unha ausencia. Unha quenda en curso ou unhas horas pendentes de aprobación tamén poden mostrar cero minutos.
 
 ## Aproba as xornadas rematadas {#approve-hours}
 

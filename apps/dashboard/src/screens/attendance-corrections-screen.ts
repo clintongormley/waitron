@@ -625,6 +625,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
           this.selectedItemId = null;
           this.#restoreRequest();
           this.#restoreEdit();
+          void this.#scrollIfRequested(day);
         }
         return;
       }
@@ -648,15 +649,12 @@ export class AttendanceCorrectionsScreen extends LitElement {
   }
   async #openDay(date: string): Promise<void> {
     if (!this.personId || !isCalendarDate(date)) return;
+    const day = this.#openedDay;
     this.#scrollToDay = true;
     this.#listRefusals.clear();
     if (this.#url.read("dashboard") !== "hours") {
       this.#showDay(this.personId, date, false);
-    } else if (
-      this.#openedDay?.linked &&
-      this.#openedDay.date === date &&
-      this.#openedDay.requestId === null
-    ) {
+    } else if (day?.linked && day.date === date && day.requestId === null) {
       await this.#day();
     } else {
       await this.#url.write({
@@ -703,14 +701,16 @@ export class AttendanceCorrectionsScreen extends LitElement {
         this.reading = false;
         this.#restoreRequest();
         if (firstView) this.#restoreEdit();
-        if (this.#scrollToDay && this.view) {
-          this.#scrollToDay = false;
-          await this.updateComplete;
-          if (this.#openedDay === day)
-            this.renderRoot.querySelector("[data-day]")?.scrollIntoView({ block: "start" });
-        }
+        await this.#scrollIfRequested(day);
       }
     }
+  }
+  async #scrollIfRequested(day: HoursDay): Promise<void> {
+    if (!this.#scrollToDay || !this.view) return;
+    this.#scrollToDay = false;
+    await this.updateComplete;
+    if (this.#openedDay === day)
+      this.renderRoot.querySelector("[data-day]")?.scrollIntoView({ block: "start" });
   }
   #restoreRequest(): void {
     const day = this.#openedDay;

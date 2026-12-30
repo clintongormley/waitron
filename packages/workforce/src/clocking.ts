@@ -263,7 +263,7 @@ export class WorkforceBackend {
     for (const id of people) {
       const items = projectCorrectionItems(byPerson.get(id)!, commands.get(id) ?? []);
       for (const item of items) {
-        if (item.status !== "waiting-manager" && item.status !== "waiting-worker") continue;
+        if (!["waiting-manager", "waiting-worker", "disputed"].includes(item.status)) continue;
         const first = item.changes[0]!;
         const date =
           item.date ?? entryDate({ eventAt: first.at, offsetMinutes: first.offsetMinutes });

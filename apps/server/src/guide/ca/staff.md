@@ -454,7 +454,7 @@ Obre **Planificat i real** a **Equip**. Fes servir les fletxes per avançar o re
 i **Avui** per tornar a aquesta setmana. Selecciona l’encapçalament d’una columna per
 ordenar les files. Fes servir **Personalitza les columnes** per canviar l’ordre de les columnes o amagar **Avisos**.
 
-Si veus zero minuts treballats, consulta **Avisos**. **No s’ha presentat** només apareix quan acaba l’últim torn previst del dia. Mentre les hores enviades estiguin pendents d’aprovació, no apareix aquest avís.
+Si veus zero minuts treballats, consulta **Avisos** abans de preguntar per una absència. Un torn en curs o unes hores pendents d’aprovació també poden mostrar zero minuts.
 
 ## Aprova les jornades acabades {#approve-hours}
 

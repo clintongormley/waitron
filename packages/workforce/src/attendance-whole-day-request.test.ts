@@ -66,7 +66,31 @@ it("does not call a worker absent while their missing times await approval", asy
       f.backend.getPlannedVsActual(tx, { period: { start: "2026-01-05", end: "2026-01-06" } }),
     );
   expect(await report()).toMatchObject([{ noShow: true }]);
+  const next = "2026-01-06";
+  await send(wholeDay([missing("in", "09:00", next), missing("out", "17:00", next)], null, next));
+  expect(await report()).toMatchObject([{ noShow: true }]);
+  const [other] = await queue();
+  await send({ action: "decline", itemId: other!.id }, f.manager);
+  const original = wholeDay([missing("in", "09:00"), missing("out", "17:00")]);
+  await send(original);
+  const [declined] = await queue();
+  await send({ action: "decline", itemId: declined!.id }, f.manager);
+  expect(await report()).toMatchObject([{ noShow: true }]);
   await send(wholeDay([missing("in", "09:00"), missing("out", "17:00")]));
+  expect(await report()).toMatchObject([{ noShow: false, workedMinutes: 0 }]);
+  const [request] = await queue();
+  const proposal = await send(
+    {
+      action: "propose",
+      personId: f.personId,
+      date: "2026-01-05",
+      replaces: request!.id,
+      reason: "Different finish",
+      changes: [missing("in", "09:00"), missing("out", "16:00")],
+    },
+    f.manager,
+  );
+  await send({ action: "disagree", itemId: proposal.commandId, reason: "I stayed until five" });
   expect(await report()).toMatchObject([{ noShow: false, workedMinutes: 0 }]);
 });
 

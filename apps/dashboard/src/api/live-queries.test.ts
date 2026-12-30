@@ -212,6 +212,7 @@ it.each([
   ["getSalesOverview", [], "refunds"],
   ["getDailyClose", ["2026-09-11"], "devices"],
   ["getPlannedVsActual", ["2026-09-01", "2026-09-11"], "roster_versions"],
+  ["getPlannedVsActual", ["2026-09-01", "2026-09-11"], "attendance_answers"],
   ["listAlerts", [], "incidents"],
   ["listAlerts", [], "backup_status"],
   ["listAlerts", [], "content_suggestion_jobs"],

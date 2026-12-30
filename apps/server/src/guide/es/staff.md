@@ -471,7 +471,7 @@ y **Hoy** para volver a la semana actual. Pulsa
 el encabezado de una columna para ordenar las filas. Usa **Personalizar columnas** para cambiar
 su orden u ocultar **Avisos**.
 
-Si ves cero minutos trabajados, consulta **Avisos**. **No se presentó** solo aparece cuando termina el último turno previsto del día. Mientras las horas enviadas estén pendientes de aprobación, no aparece ese aviso.
+Si ves cero minutos trabajados, consulta **Avisos** antes de preguntar por una ausencia. Un turno en curso o unas horas pendientes de aprobación también pueden mostrar cero minutos.
 
 ## Aprobar los días terminados {#approve-hours}
 
