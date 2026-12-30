@@ -398,6 +398,8 @@ export const basqueSettlement = {
   "found_booking.notes": "Oharrak",
   "found_booking.change": "Aldatu erreserba",
   "found_booking.cancel": "Utzi erreserba bertan behera",
+  "found_booking.keep": "Mantendu {amount}",
+  "found_booking.cancelled": "Erreserba bertan behera utzi da",
   "found_booking.has_advance": "Erreserba honetan {amount} ordaindu dira aldez aurretik.",
   "found_booking.closed": "Ezin da jada erreserba hau aldatu.",
   "found_booking.load_failed": "Ezin izan da erreserba kargatu.",

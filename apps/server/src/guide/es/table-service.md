@@ -436,7 +436,7 @@ reservas de hoy en adelante salen las primeras, bajo **Próximas** si la búsque
 visitas anteriores. Pulsa la reserva para ver sus datos.
 
 Elige **Cambiar reserva** para cambiar los comensales, la fecha, la hora o la mesa y después
-**Guardar**. Elige **Cancelar reserva** para cancelarla al momento. Si no tienes **Gestionar
+**Guardar**. Elige **Cancelar reserva** para cancelarla. Si no tienes **Gestionar
 reservas**, la caja pide el PIN de alguien que lo tenga.
 Antes de guardar, revisa las otras reservas de ese día que aparecen debajo de la mesa.
 
@@ -447,8 +447,9 @@ Si no tienes impresora, introduce el correo del cliente.
 Si un pago con tarjeta indica **Sin respuesta aún**, pulsa **Comprobar de nuevo** antes de cancelar
 la reserva. Así consultas el pago original sin volver a cobrarlo.
 
-Si la reserva tiene un pago pendiente de usar, **Cancelar reserva** está en gris. Cancélala en
-**Reservas** del panel, donde un encargado puede decidir qué hacer con el dinero
+Si el cliente pagó por adelantado, **Cancelar reserva** muestra lo que queda tras las devoluciones.
+Elige **Quedarse con** para conservar ese importe o **Devolver…** para devolverlo en efectivo
+o registrar una devolución hecha fuera de Waitron. **Atrás** deja la reserva como estaba
 ([Registrar el pago de una reserva](modules.md#booking-payment-record)).
 
 ## Elegir un documento y una impresora {#invoice-printer}

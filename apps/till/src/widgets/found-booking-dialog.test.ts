@@ -1,5 +1,7 @@
 import { actionSheetPart, chooseOption, frames, slidIn } from "@waitron/ui/src/test-helpers.js";
 import {
+  BAR_PRINTER,
+  roleOf,
   devicesWith,
   SECOND_READER,
   twoReaderEquipment,
@@ -39,6 +41,7 @@ async function opened(
 ) {
   const box = {
     booking: foundBooking(booking),
+    drawers: [{ id: "bar", name: "Bar" }] as { id: string; name: string }[] | null,
     reads: 0,
     down: false,
     stallBill: false,
@@ -51,6 +54,7 @@ async function opened(
       return json({ status: "done", printerName: "Bar" });
     if (path.startsWith("/api/sales/") && path.endsWith("/deliveries"))
       return json({ current: { medium: "email", status: "sent", designation: "original" } });
+    if (path === "/api/refund-drawers") return json({ drawers: box.drawers });
     if (path === "/api/address-lookup") return json({ available: false });
     if (path === "/api/tables/state" && !box.down) {
       await box.tables;
@@ -173,18 +177,103 @@ it("shows a booking's facts and payments, with no link and no line for a missing
 });
 
 it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
-  "shows the remaining advance when Cancel booking is unavailable in %s",
+  "Cancel asks about €60 left and Back sends nothing in %s",
   async (locale) => {
     setLocale(locale);
-    const payments = [waitingDeposit(), waitingDeposit({ total: "25.00", left: "20.00" })];
-    const { el, box } = await opened({ payments });
-    expect(button(el, "cancel").unavailable).toBe(true);
-    expect(refusal(el)).toBe("");
+    const payments = [
+      waitingDeposit(),
+      waitingDeposit({ saleId: "second", invoiceNumber: "S/5", total: "25.00", left: "20.00" }),
+    ];
+    const { el, box, closed } = await opened({ payments });
+    expect(button(el, "cancel").unavailable).toBe(false);
     await press(el, "cancel");
+    expect(heading(el)).toBe(t("found_booking.cancel"));
     const amount = formatMoney("60.00", locale);
-    expect(refusal(el)).toBe(fill(t("found_booking.has_advance"), { amount }));
-    if (locale === "en-GB") expect(refusal(el)).toBe("This booking has a €60.00 advance payment.");
+    expect(el.shadowRoot!.querySelector("p")!.textContent).toBe(
+      fill(t("found_booking.has_advance"), { amount }),
+    );
+    expect(button(el, "keep").textContent).toContain(amount);
+    expect(words(button(el, "refund"))).toBe(t("bill_pay.refund") + "…");
+    const bounds = (name: string) => button(el, name).getBoundingClientRect();
+    expect(bounds("keep").bottom).toBeLessThan(bounds("refund").top);
+    expect(bounds("refund").bottom).toBeLessThan(bounds("back").top);
+    await press(el, "back");
+    expect(heading(el)).toBe(t("found_booking.title"));
     expect(box.writes).toEqual([]);
+    expect(closed).toEqual([]);
+  },
+);
+
+it("names the assigned drawer and reads the new choices on returning to Refund", async () => {
+  const { el, box } = await opened({ payments: [waitingDeposit({ place: "card" })] });
+  box.drawers = null;
+  el.devices = {
+    ...devicesWith({
+      drawerPrinterId: BAR_PRINTER.id,
+      roles: [roleOf("cash_drawer", BAR_PRINTER, [BAR_PRINTER])],
+    }),
+    active: vi.fn(),
+    capabilities: ["open-cash-drawer", "take-cash"],
+  };
+  await press(el, "cancel");
+  await press(el, "refund");
+  await page.getByText("Cash", { exact: true }).click();
+  expect(field(el, "wt-combobox", "drawer").options[0]!.label).toContain("Barra");
+  await press(el, "back");
+  box.drawers = [{ id: "terrace", name: "Terrace" }];
+  await press(el, "refund");
+  await page.getByText("Cash", { exact: true }).click();
+  expect(field(el, "wt-combobox", "drawer").value).toBe("terrace");
+  await press(el, "confirm");
+  await vi.waitFor(() => expect(box.writes[0]?.body.place).toBe("terrace"));
+});
+
+it("keeps only the balance the approver saw", async () => {
+  const { el, box, closed } = await opened(
+    { payments: [waitingDeposit({ left: "30.00", place: "card" })] },
+    [() => refuse("authorization.not_permitted", 403)],
+  );
+  await press(el, "cancel");
+  await press(el, "keep");
+  await vi.waitFor(() => expect(pinWindow(el)).not.toBeNull());
+  const override = { personId: "m1", pin: "1234" };
+  send(pinWindow(el)!, "override-confirm", override);
+  await vi.waitFor(() => expect(closed).toEqual([true]));
+  const body = {
+    deposit: "keep",
+    payments: [{ saleId: "advance-4", invoiceNumber: "S/4", amount: "30.00" }],
+  };
+  expect(box.writes.map((w) => w.body)).toEqual([body, { ...body, override }]);
+});
+
+it.each(["cash", "outside_waitron"])(
+  "refunds the remaining advance via %s and returns to Bills",
+  async (place) => {
+    const { el, box, closed } = await opened({
+      payments: [waitingDeposit({ left: "30.00", place: "card" })],
+    });
+    await press(el, "cancel");
+    await press(el, "refund");
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelectorAll("wt-choice-tile")).toHaveLength(2),
+    );
+    await page.getByText(place === "cash" ? "Cash" : "Outside Waitron", { exact: true }).click();
+    if (place !== "cash") send(field(el, "wt-input", "note"), "wt-change", { value: "  bank  " });
+    await press(el, "confirm");
+    await vi.waitFor(() => expect(heading(el)).toBe("Refunded"));
+    expect(words(el.shadowRoot!.querySelector("[data-outcome]"))).toContain(
+      "€30.00 Booking cancelled",
+    );
+    expect(box.writes.map((w) => w.body)).toEqual([
+      {
+        deposit: "give_back",
+        payments: [{ saleId: "advance-4", invoiceNumber: "S/4", amount: "30.00" }],
+        ...(place === "cash" ? { place: "bar" } : { place, note: "bank" }),
+      },
+    ]);
+    expect(closed).toEqual([]);
+    await press(el, "results");
+    expect(closed).toEqual([true]);
   },
 );
 
@@ -387,8 +476,8 @@ it("shows a payment that arrived after the window opened", async () => {
   const { el, box, closed } = await opened({}, [() => refuse("booking.payments_changed")]);
   box.booking = foundBooking({ payments: [waitingDeposit()] });
   await press(el, "cancel");
-  await vi.waitFor(() => expect(button(el, "cancel").unavailable).toBe(true));
-  expect(box.reads).toBe(2);
+  await vi.waitFor(() => expect(box.reads).toBe(2));
+  expect(button(el, "cancel").unavailable).toBe(false);
   expect(refusal(el)).toBe(
     "This booking's payments changed after they were shown, so that change can't be made.",
   );

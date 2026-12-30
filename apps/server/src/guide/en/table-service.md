@@ -418,7 +418,7 @@ from today on come first in the results, under **Coming up** when the search fin
 Press the booking to see its details.
 
 Choose **Change booking** to change the guests, date, time or table, then **Save**. Choose **Cancel
-booking** to cancel it at once. If you don't have **Manage bookings**, the till asks for the PIN of
+booking** to cancel it. If you don't have **Manage bookings**, the till asks for the PIN of
 someone who has it.
 Before you save, check the other bookings listed under the table for that day.
 
@@ -429,8 +429,9 @@ If the till has no printer, enter the guest’s email address.
 If a card payment shows **No answer yet**, press **Check again** before you cancel the booking.
 This checks the original payment without charging the card again.
 
-If the booking has a payment you haven’t taken off a bill yet, **Cancel booking** is grey.
-Cancel it in **Bookings** on the Dashboard, where a manager can decide what to do with the money
+If the guest paid in advance, **Cancel booking** shows what remains after any refunds.
+Choose **Keep** to keep that amount or **Refund…** to return it in cash or record a refund
+made outside Waitron. **Back** leaves the booking unchanged
 ([Record a booking's payment](modules.md#booking-payment-record)).
 
 ## Choose a document and printer {#invoice-printer}
