@@ -34,7 +34,7 @@ const CLASSIFIED: Record<string, Classification> = {
     ],
     out: ["id", "employment_id"],
   },
-  // Who typed a version is in nobody's copy yet.
+  // Only the copy of whoever recorded a version lists it, in the server’s workforce-decisions.json.
   rule_profile_versions: {
     in: [],
     out: ["id", "profile_id", "starts_on", "figures", "created_by_person_id", "created_at"],
