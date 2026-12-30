@@ -68,6 +68,8 @@ export const staffingGridStyles = css`
     border: 1px solid var(--wt-color-border);
   }
   button.block[data-short] [data-edge]::after {
+    border: 0;
+    background: currentColor;
     block-size: var(--wt-field-line-width-active);
   }
   button.block:not([data-short]):is(:hover, :focus-visible) {

@@ -431,13 +431,6 @@ test("dragging a block's bottom edge resizes its end; its top edge resizes its s
   ]);
 });
 
-test("hover keeps a quarter hour inside its time", async () => {
-  const bar = block(await grid({ mon: [{ ...headChef, endsAt: "09:15" }] }), "mon");
-  const height = bar.offsetHeight;
-  await userEvent.hover(bar);
-  expect(bar.offsetHeight).toBe(height);
-});
-
 test("hover and keyboard focus reveal handles before opening the window, and the body still paints", async () => {
   const el = await grid({ mon: [headChef], tue: [sous] }, { chosen: "sc" });
   el.editBlock = () => expect.fail("opened the editor");
@@ -1196,6 +1189,14 @@ test("a 30-minute block keeps both edges and a body to click", async () => {
 
 test("a 15-minute block's edges leave a gap between them; a long block's are a fixed strip", async () => {
   const el = await grid({ mon: [{ ...headChef, endsAt: "09:15" }], tue: [headChef] });
+  const bar = block(el, "mon");
+  const height = bar.offsetHeight;
+  await userEvent.hover(bar);
+  expect(bar.offsetHeight).toBe(height);
+  const line = getComputedStyle(edge(el, "mon", 0, "start"), "::after");
+  expect(line.borderTopWidth).toBe("0px");
+  expect(line.backgroundColor).toBe(getComputedStyle(bar).color);
+
   await pickBlock(el, "mon", 0);
   const start = edge(el, "mon", 0, "start").getBoundingClientRect();
   const end = edge(el, "mon", 0, "end").getBoundingClientRect();

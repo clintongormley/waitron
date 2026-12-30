@@ -896,7 +896,7 @@ it.each([
   },
 );
 
-const a724LookCases = ([720, 1280] as const).flatMap((width) =>
+const a724LookCases = ([720, 1200, 1280] as const).flatMap((width) =>
   (["light", "dark"] as const).flatMap((theme) =>
     (["en", "es"] as const).flatMap((locale) =>
       (["department", "station"] as const).map((kind) => ({ width, theme, locale, kind })),

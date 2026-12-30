@@ -85,8 +85,8 @@ export const painterStyles = css`
     margin-bottom: var(--wt-space-3);
   }
   painter-frame > wt-combobox[slot="picker"] {
-    flex: 1 1 14rem;
-    max-inline-size: 20rem;
+    flex: 1 1 calc(var(--wt-space-6) * 7);
+    max-inline-size: calc(var(--wt-space-6) * 10);
   }
   .day-choices wt-combobox[name="area"] {
     inline-size: 100%;
@@ -158,6 +158,7 @@ export function areaPicker(
 ) {
   return html`<wt-combobox
     slot="picker"
+    wrap-label
     name="area"
     label=${t("staffing.painter.area")}
     search="never"
