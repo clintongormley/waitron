@@ -276,9 +276,9 @@ request, and that self-approval stays in the recorded history after a role chang
 A manager's proposed time takes effect after worker acceptance; a disagreement keeps both versions.
 Pay periods default to monthly, and a closed period keeps its frozen record alongside later changes.
 
-You can download your own record from My Schedule → Hours. Team → Hours offers a manager PDF or
+You can download your own record from My hours in the account menu. Team → Hours offers a manager PDF or
 Excel for Everyone or one person when you hold `report.export`. The displayed period supplies the
-initial dates; From is included and Before is excluded, and you can choose another valid range.
+initial dates. You can change them. The file includes both From and To.
 PDF and the standard version are the defaults. Export uses the enabled provider; it neither closes
 a period nor appends attendance entries. The snapshot captures complete scoped history before
 formatting outside its transaction; complete-history read cost remains open above.

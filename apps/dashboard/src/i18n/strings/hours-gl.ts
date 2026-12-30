@@ -4,8 +4,7 @@ import { galicianSignInAndShell } from "./sign-in-shell-gl.js";
 export const galicianHours = {
   "attendance_export.heading": "Exporta o rexistro da xornada laboral",
   "attendance_export.from": "Desde",
-  "attendance_export.before": "Antes de",
-  "attendance_export.range_note": "A data inicial inclúese. A data final queda fóra.",
+  "attendance_export.to": "Ata",
   "attendance_export.person": "Persoa",
   "attendance_export.everyone": "Todo o persoal",
   "attendance_export.audience": "Versión",
@@ -16,7 +15,7 @@ export const galicianHours = {
   "attendance_export.format": "Formato",
   "attendance_export.download": "Descarga",
   "attendance_export.invalid_date": "Introduce unha data válida.",
-  "attendance_export.invalid_range": "A data final debe ser posterior á inicial.",
+  "attendance_export.invalid_range": "A data final non pode ser anterior á inicial.",
   "attendance_export.invalid_person":
     "Escolle unha persoa deste centro de traballo ou Todo o persoal.",
   "attendance_export.invalid_choice": "Escolle unha das opcións dispoñibles.",

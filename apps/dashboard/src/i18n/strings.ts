@@ -446,8 +446,7 @@ export const en = {
 
   "attendance_export.heading": "Export working-time record",
   "attendance_export.from": "From",
-  "attendance_export.before": "Before",
-  "attendance_export.range_note": "From is included. Before is excluded.",
+  "attendance_export.to": "To",
   "attendance_export.person": "Person",
   "attendance_export.everyone": "Everyone",
   "attendance_export.audience": "Version",
@@ -458,7 +457,7 @@ export const en = {
   "attendance_export.format": "Format",
   "attendance_export.download": "Download",
   "attendance_export.invalid_date": "Enter a valid date.",
-  "attendance_export.invalid_range": "Before must be later than From.",
+  "attendance_export.invalid_range": "To cannot be before From.",
   "attendance_export.invalid_person": "Choose a person from this workplace or Everyone.",
   "attendance_export.invalid_choice": "Choose one of the available options.",
   "attendance_export.unavailable": "Working-time export is unavailable for this venue.",
@@ -6111,8 +6110,7 @@ export const es: Record<StringKey, string> = {
 
   "attendance_export.heading": "Exportar el registro de jornada",
   "attendance_export.from": "Desde",
-  "attendance_export.before": "Antes de",
-  "attendance_export.range_note": "Desde está incluido. Antes de está excluido.",
+  "attendance_export.to": "Hasta",
   "attendance_export.person": "Persona",
   "attendance_export.everyone": "Todo el personal",
   "attendance_export.audience": "Versión",
@@ -6123,7 +6121,7 @@ export const es: Record<StringKey, string> = {
   "attendance_export.format": "Formato",
   "attendance_export.download": "Descargar",
   "attendance_export.invalid_date": "Introduce una fecha válida.",
-  "attendance_export.invalid_range": "Antes de debe ser posterior a Desde.",
+  "attendance_export.invalid_range": "Hasta no puede ser anterior a Desde.",
   "attendance_export.invalid_person": "Elige una persona de este centro o todo el personal.",
   "attendance_export.invalid_choice": "Elige una de las opciones disponibles.",
   "attendance_export.unavailable":

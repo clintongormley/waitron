@@ -53,7 +53,7 @@ describe("working-time Excel", () => {
     expect(rows.slice(0, 5).map((row) => row.slice(0, 3))).toEqual([
       ["document", "title", input.title],
       ["document", "from", "2020-01-01"],
-      ["document", "before", "2026-02-01"],
+      ["document", "to", "2026-01-31"],
       ["document", "note:0", input.notes[0]],
       ["document", "note:1", input.notes[1]],
     ]);

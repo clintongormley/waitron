@@ -26,8 +26,8 @@ manager's proposal are separate actions. Check the recorded day afterwards.
 
 In the dashboard's **Hours**, choose **Export working-time record**.
 
-1. Set **From** and **Before**. From is included; Before is excluded. For a complete October,
-   choose 1 October through Before 1 November.
+1. Set **From** and **To** to the first and last days you want. For all of October,
+   choose 1 October and 31 October. For one day, choose the same date twice.
 2. Choose **Everyone** or one person, and **Standard** or **Representatives**.
 3. Choose **PDF** or **Excel (XLSX)**, then **Download**.
 

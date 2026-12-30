@@ -5,9 +5,7 @@ import { basqueSignInAndShell } from "./sign-in-shell-eu.js";
 export const basqueHours = {
   "attendance_export.heading": "Esportatu lanaldiaren erregistroa",
   "attendance_export.from": "Noiztik",
-  "attendance_export.before": "Zein egun baino lehen",
-  "attendance_export.range_note":
-    "Hasierako eguna barne hartzen da. Amaierakoa kanpoan geratzen da.",
+  "attendance_export.to": "Noiz arte",
   "attendance_export.person": "Pertsona",
   "attendance_export.everyone": "Langile guztiak",
   "attendance_export.audience": "Bertsioa",
@@ -18,7 +16,7 @@ export const basqueHours = {
   "attendance_export.format": "Formatua",
   "attendance_export.download": "Deskargatu",
   "attendance_export.invalid_date": hoursText("eu-ES", "attendance.date_required"),
-  "attendance_export.invalid_range": "Amaierako egunak hasierakoa baino geroagokoa izan behar du.",
+  "attendance_export.invalid_range": "Amaierako eguna ezin da hasierakoa baino lehenagokoa izan.",
   "attendance_export.invalid_person": "Aukeratutako pertsona ez da lantoki honetakoa.",
   "attendance_export.invalid_choice": "Aukera hori ez dago erabilgarri.",
   "attendance_export.unavailable": "Lokal honetan ezin da lanaldiaren erregistroa esportatu.",

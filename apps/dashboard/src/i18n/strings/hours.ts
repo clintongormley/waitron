@@ -4,8 +4,7 @@ import { catalanSignInAndShell } from "./sign-in-shell.js";
 export const catalanHours = {
   "attendance_export.heading": "Exporta el registre de jornada",
   "attendance_export.from": "Des de",
-  "attendance_export.before": "Abans de",
-  "attendance_export.range_note": "S’inclou la data inicial i se n’exclou la final.",
+  "attendance_export.to": "Fins a",
   "attendance_export.person": "Persona",
   "attendance_export.everyone": "Tot el personal",
   "attendance_export.audience": "Versió",
@@ -16,7 +15,7 @@ export const catalanHours = {
   "attendance_export.format": "Format",
   "attendance_export.download": "Descarrega",
   "attendance_export.invalid_date": hoursText("ca-ES", "attendance.date_required"),
-  "attendance_export.invalid_range": "La data final ha de ser posterior a la inicial.",
+  "attendance_export.invalid_range": "La data final no pot ser anterior a la inicial.",
   "attendance_export.invalid_person": "La persona seleccionada no és d’aquest centre de treball.",
   "attendance_export.invalid_choice": "L’opció no és vàlida.",
   "attendance_export.unavailable":

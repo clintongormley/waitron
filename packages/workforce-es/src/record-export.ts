@@ -2,7 +2,7 @@ import { resolvePaidBreakPolicy, resolveWorkTimeRuleset } from "./convenio.js";
 import { inArray } from "drizzle-orm";
 import { readVenue, type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
-import { AppError } from "@waitron/shared";
+import { addDay, AppError } from "@waitron/shared";
 import type {
   RecordExportDocument,
   RecordExportInput,
@@ -311,7 +311,7 @@ export function formatTimeRecordExport(
       exported.titularesAcceso.map((accessHolder) => ({
         venueName,
         periodStart: input.period.start,
-        periodEnd: input.period.end,
+        periodEnd: addDay(input.period.end, -1),
         audience: input.audience,
         retainUntil: exported.conservarHasta,
         accessHolder,
@@ -350,7 +350,7 @@ export function formatTimeRecordExport(
       exported.cierres!.map((c) => ({
         closureId: c.closureId,
         periodStart: c.period.start,
-        periodEnd: c.period.end,
+        periodEnd: addDay(c.period.end, -1),
         closedAt: c.closedAt,
         closureHash: c.closureHash,
       })),

@@ -2,7 +2,7 @@ import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
-import { outputLanguage } from "@waitron/shared";
+import { addDay, outputLanguage } from "@waitron/shared";
 import type {
   AttendanceExportOptions,
   AttendanceExportSelection,
@@ -33,7 +33,7 @@ import { LocaleChangeController } from "../state/locale-controller.js";
 
 interface Draft {
   from: string;
-  before: string;
+  to: string;
   personId: string;
   audience: "standard" | "representatives";
   format: AttendanceExportSelection["format"];
@@ -86,7 +86,7 @@ export class AttendanceExportDialog extends LitElement {
   @property() personId?: string;
   @state() private draft: Draft = {
     from: "",
-    before: "",
+    to: "",
     personId: "",
     audience: "standard",
     format: "pdf",
@@ -127,7 +127,7 @@ export class AttendanceExportDialog extends LitElement {
     this.#leave = undefined;
     this.#opened = false;
     this.options = null;
-    this.draft = { from: "", before: "", personId: "", audience: "standard", format: "pdf" };
+    this.draft = { from: "", to: "", personId: "", audience: "standard", format: "pdf" };
     this.refusals = {};
     this.actionError = "";
     this.readError = undefined;
@@ -154,7 +154,7 @@ export class AttendanceExportDialog extends LitElement {
       this.#period = JSON.stringify(this.period);
       this.draft = {
         from: this.period.start,
-        before: this.period.end,
+        to: this.period.end && addDay(this.period.end, -1),
         personId: this.personId ?? "",
         audience: "standard",
         format: "pdf",
@@ -165,7 +165,7 @@ export class AttendanceExportDialog extends LitElement {
         snapshot: (v) => ({ ...v }),
         equal: (a, b) =>
           a.from === b.from &&
-          a.before === b.before &&
+          a.to === b.to &&
           a.personId === b.personId &&
           a.audience === b.audience &&
           a.format === b.format,
@@ -213,13 +213,13 @@ export class AttendanceExportDialog extends LitElement {
   }
   #errors(): Record<string, string> {
     const errors: Record<string, string> = {};
-    for (const key of ["from", "before"] as const) {
+    for (const key of ["from", "to"] as const) {
       const value = this.draft[key];
-      if (!validDate(value))
+      if (!validDate(value) || (key === "to" && (value < "0100-01-01" || value === "9999-12-31")))
         errors[key] = value ? t("attendance_export.invalid_date") : EMPTY_REQUIRED;
     }
-    if (!errors.from && !errors.before && this.draft.from >= this.draft.before)
-      errors.from = errors.before = t("attendance_export.invalid_range");
+    if (!errors.from && !errors.to && this.draft.from > this.draft.to)
+      errors.to = t("attendance_export.invalid_range");
     if (
       this.mode === "manager" &&
       this.draft.personId &&
@@ -270,7 +270,7 @@ export class AttendanceExportDialog extends LitElement {
     const sent = { ...this.draft };
     const selection: AttendanceExportSelection = {
       from: sent.from,
-      before: sent.before,
+      before: addDay(sent.to, 1),
       format: sent.format,
       audience: sent.audience,
       locale: outputLanguage(currentLocale()),
@@ -294,13 +294,14 @@ export class AttendanceExportDialog extends LitElement {
       if (!current()) return;
       saveFile(
         file,
-        `time-record-${selection.from}-${selection.before}-${selection.audience}.${selection.format}`,
+        `time-record-${selection.from}-${sent.to}-${selection.audience}.${selection.format}`,
       );
       if (current()) this.#scope?.commit(sent);
     } catch (error) {
       if (!current()) return;
-      const field = (error as { params?: { field?: string } } | null)?.params?.field;
-      if (field && ["from", "before", "personId", "audience", "format"].includes(field))
+      const refused = (error as { params?: { field?: string } } | null)?.params?.field;
+      const field = refused === "before" ? "to" : refused;
+      if (field && ["from", "to", "personId", "audience", "format"].includes(field))
         this.refusals = { [field]: codeMessage(codeOf(error)) };
       else this.actionError = codeMessage(codeOf(error));
     } finally {
@@ -348,18 +349,17 @@ export class AttendanceExportDialog extends LitElement {
                 @wt-change=${(e: CustomEvent<{ value: string }>) => this.#change(e, "from")}
               ></wt-input>
               <wt-input
-                name="exportBefore"
+                name="exportTo"
                 type="date"
                 .badInputMessage=${t("attendance_export.invalid_date")}
                 required
-                label=${t("attendance_export.before")}
-                .value=${this.draft.before}
-                .error=${errors.before ?? ""}
+                label=${t("attendance_export.to")}
+                .value=${this.draft.to}
+                .error=${errors.to ?? ""}
                 ?disabled=${this.busy}
-                @wt-change=${(e: CustomEvent<{ value: string }>) => this.#change(e, "before")}
+                @wt-change=${(e: CustomEvent<{ value: string }>) => this.#change(e, "to")}
               ></wt-input>
-              <p>${t("attendance_export.range_note")}</p>
-              ${this.mode === "manager" ? html`<wt-combobox name="exportPerson" label=${t("attendance_export.person")} .value=${this.draft.personId} .options=${[{ value: "", label: t("attendance_export.everyone") }, ...this.people.map((p) => ({ value: p.personId, label: p.displayName }))]} .error=${errors.personId ?? ""} ?disabled=${this.busy} @wt-change=${(e: CustomEvent<{ value: string }>) => this.#change(e, "personId")}></wt-combobox>` : nothing}
+              ${this.mode === "manager" ? html`<wt-combobox name="exportPerson" show-empty-option label=${t("attendance_export.person")} .value=${this.draft.personId} .options=${[{ value: "", label: t("attendance_export.everyone") }, ...this.people.map((p) => ({ value: p.personId, label: p.displayName }))]} .error=${errors.personId ?? ""} ?disabled=${this.busy} @wt-change=${(e: CustomEvent<{ value: string }>) => this.#change(e, "personId")}></wt-combobox>` : nothing}
               <wt-combobox
                 name="exportAudience"
                 required
