@@ -1133,6 +1133,7 @@ What each element sends, and what its code does not show at a glance:
   “or” in a paragraph with `class="alternative-divider"`. The styles draw the rules beside the word.
   Set `--wt-alternative-divider-margin` when the parent already provides vertical spacing.
 - `wt-count-badge`: it has no accessible name, so the control it decorates must say the count.
+  Set `--wt-count-line-height` and `--wt-count-min-width` on the badge to fit a compact space. Both default to `--wt-space-5`.
   The Dashboard menu draws it 18 px tall, or 14 px on a folded section’s icon.
   On phone menu tiles, the till sets a 20 px line height on the `badge` part to clear the dish name.
 - `wt-banner`: the host takes `role="status"` unless given a role. With `action-label` and `action-href`, the action is a native link. Its click bubbles without firing `wt-banner-action`. On the strip, `tone="warning"`

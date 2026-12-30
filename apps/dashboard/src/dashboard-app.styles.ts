@@ -80,14 +80,12 @@ export const dashboardAppStyles = css`
   .nav-group-pages .nav-item wt-count-badge {
     margin-inline-end: calc(var(--wt-space-4) + var(--wt-space-1));
   }
-  :is(.nav-item, .nav-group) wt-count-badge::part(badge) {
-    line-height: calc(var(--wt-font-size-lg) - 2px);
-  }
-  .strip-button wt-count-badge::part(badge) {
-    min-inline-size: var(--wt-space-4);
-    line-height: var(--wt-space-3);
+  :is(.nav-item, .nav-group) wt-count-badge {
+    --wt-count-line-height: calc(var(--wt-font-size-lg) - 2px);
   }
   .strip-button wt-count-badge {
+    --wt-count-min-width: var(--wt-space-4);
+    --wt-count-line-height: var(--wt-space-3);
     position: absolute;
     inset-block-start: 0;
     inset-inline-end: 0;
