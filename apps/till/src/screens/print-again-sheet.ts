@@ -79,8 +79,8 @@ export function printAgainPrinters(
   ];
 }
 
-/** Prints a found receipt from Print again's sheet. `original`: it is a first original, which a bill
- * prints by its own route. All else goes by the copies' route, which also moves a stuck original. */
+/** Prints a found receipt from Print again's sheet. `original`: a first original not listed as not
+ * delivered, which a bill prints by its own route. All other receipts go by the copies' route. */
 export type FoundReceiptPrint = (
   choice: PrintAgainChoice,
   original: boolean,
@@ -112,8 +112,15 @@ export function foundPrintAgainView(
   const choosesPrinter = ticket.invoicePrintersEnabled && ticket.canPrintReceipt;
   const role = ticket.receiptEquipment ?? ticket.deviceReceiptRole;
   const stuck = ticket.deliveries?.stuckPrinterId;
-  const designation = stuck === undefined ? offered : "original";
-  const first = stuck === undefined && offered === "original";
+  // A listing stays the current attempt while its original waits to print, or to be tried again.
+  const listedWaits =
+    choosesPrinter &&
+    !ticket.receiptCopiesOnly &&
+    ticket.deliveries?.current?.medium === "receipt" &&
+    ticket.deliveries.history.some(({ status }) => status === "queued");
+  const designation = stuck !== undefined ? "original" : listedWaits ? null : offered;
+  // One listed as not delivered goes by the copies' route, which prints its original on any printer.
+  const first = offered === "original" && !ticket.deliveries?.undelivered;
   // A bill's original receipt goes by a route that takes no printer: only the device's own prints it.
   const billOriginal = first && !ticket.receiptCopiesOnly;
   const receipt = billOriginal && role ? { ...role, choices: [] } : role;
@@ -128,9 +135,9 @@ export function foundPrintAgainView(
     ? !receiptOffered && !ticket.invoicePrinterLoading && !ticket.invoicePrinterReadFailed
     : designation === null &&
       !deliversAsFullInvoice(ticket.result) &&
-      (delivery === "queued" || delivery === "sending");
+      (delivery === "queued" || delivery === "sending" || listedWaits);
   return {
-    hint: (stuck || receiptWaiting ? printers[0] : role?.resolved)?.name ?? "",
+    hint: (printers[0] ?? (stuck || receiptWaiting ? undefined : role?.resolved))?.name ?? "",
     printers,
     languages: designation === "duplicate" ? ticket.copyLanguages : [],
     defaultLanguage: ticket.result.locale ?? ticket.invoiceLocale,
@@ -163,8 +170,8 @@ export function foundPrintAgainView(
 
 /** What the receipt screen gives Print again's sheet each time it draws. */
 export interface PrintAgainView {
-  /** The printer named on the row: the device's own receipt printer, or, while the receipt's
-   * original waits, the first one listed; empty when none is. */
+  /** The printer named on the row: the one the sheet opens on; when it lists none, the device's own
+   * receipt printer, or empty while the receipt's original waits. */
   hint: string;
   printers: PrintAgainPrinter[];
   /** The languages a copy may print in; Language shows only with more than one. */
@@ -329,6 +336,11 @@ export class PrintAgainSheet {
     } finally {
       this.#set(() => (this.#sending = false));
     }
+  }
+
+  /** Whether the sheet as last drawn lists a receipt printer. */
+  get printsReceipt(): boolean {
+    return this.#view?.printers.some((printer) => !printer.a4) === true;
   }
 
   #languageLabel(language: string): string {

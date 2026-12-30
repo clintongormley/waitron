@@ -351,7 +351,7 @@ export const galicianOrderEntry = {
     "Esa conta pagouse no servidor anterior e está pechada. Agora amósase {shown}.",
   "table.show_bill_code": "Amosar QR",
   "table.bill_code": "Código QR de {bill}",
-  "table.bill_receipt": "Copia do tícket",
+  "table.bill_receipt": "Imprime o tícket",
   "table.bill_to_pay": "{amount} por pagar",
   "table.bills_served_differently":
     "Estas contas teñen formas de servizo distintas e non se poden mover pratos entre elas",

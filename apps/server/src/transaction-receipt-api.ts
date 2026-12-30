@@ -48,10 +48,10 @@ import {
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { resendInvoicePrintJob } from "./invoice-print.js";
+import { enqueueReceiptAgain } from "./receipt-again.js";
 import {
   confirmReceiptHandover,
   enqueueOriginalReceipt,
-  enqueueReceiptCopy,
   requireReceiptBytes,
   resolveReceiptPrinter,
   saleReceiptLayout,
@@ -482,7 +482,7 @@ export function mountTransactionReceiptApi(
             return;
           }
         }
-        let copy: { jobId: string } | undefined;
+        let copy: { jobId: string; receiptCopy?: boolean } | undefined;
         if (ticket.invoiceType === "R1" || ticket.invoiceType === "R4") {
           await expireInvoiceDeliveryClaims(tx);
           const state = await readInvoiceDeliveryState(tx, id, { emailAvailable: false });
@@ -531,11 +531,10 @@ export function mountTransactionReceiptApi(
             copy = original;
           }
         }
-        copy ??= await enqueueReceiptCopy(tx, cfg, ticket, id, printer, language, session.personId);
-        if (copy !== undefined)
-          await tx
-            .insert(receiptReprints)
-            .values({ saleId: id, printJobId: copy.jobId, personId: session.personId });
+        const { personId } = session;
+        copy ??= await enqueueReceiptAgain(tx, cfg, ticket, id, printer, language, personId);
+        if (copy !== undefined && copy.receiptCopy !== false)
+          await tx.insert(receiptReprints).values({ saleId: id, printJobId: copy.jobId, personId });
       });
       return c.body(null, 200);
     }),

@@ -2391,7 +2391,6 @@ export const en = {
   "bill_pay.charged_clock_unusable":
     "Card charged, but the payment is not recorded until the box's clock is fixed.",
   "take_payment.not_permitted": "You don't have permission to take payments",
-  "reprint.error": "Could not reprint the receipt.",
   "reprint_language.title": "Reprint receipt",
   "reprint_language.legend": "Receipt language",
   "receipt_language.title": "Receipt language",
@@ -2571,7 +2570,7 @@ export const en = {
   "table.bill_to_pay": "{amount} to pay",
   "table.show_bill_code": "Show QR code",
   "table.bill_code": "QR code for {bill}",
-  "table.bill_receipt": "Receipt copy",
+  "table.bill_receipt": "Print the receipt",
   "table.take_payment": "Take payment",
   "table.still_to_pay": "Still to pay at this table",
   "table.being_paid_on": "Being paid on {bill}",
@@ -5549,7 +5548,6 @@ export const es: Record<StringKey, string> = {
   "bill_pay.charged_clock_unusable":
     "Cobrado con tarjeta, pero el pago no se registra hasta que se arregle la hora del servidor.",
   "take_payment.not_permitted": "No tienes permiso para cobrar",
-  "reprint.error": "No se pudo reimprimir el ticket.",
   "reprint_language.title": "Reimprimir ticket",
   "reprint_language.legend": "Idioma del ticket",
   "receipt_language.title": "Idioma del ticket",
@@ -5730,7 +5728,7 @@ export const es: Record<StringKey, string> = {
   "table.bill_to_pay": "{amount} por pagar",
   "table.show_bill_code": "Mostrar QR",
   "table.bill_code": "Código QR de {bill}",
-  "table.bill_receipt": "Copia del ticket",
+  "table.bill_receipt": "Imprimir el ticket",
   "table.take_payment": "Cobrar esta cuenta",
   "table.still_to_pay": "Queda por pagar en la mesa",
   "table.being_paid_on": "Se está cobrando en la {bill}",

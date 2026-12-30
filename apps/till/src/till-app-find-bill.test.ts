@@ -1528,6 +1528,7 @@ describe("A737 Find a bill page", () => {
     const no = "invoice.delivery_failed";
     const doubt = "invoice.delivery_unknown";
     const queued = { status: "queued", jobId: "j1", canRetry: false };
+    const printing = { ...queued, status: "printing" };
     const failedOnce = { status: "failed", jobId: "j1", canRetry: false };
     const gaveUp = { status: "failed", jobId: "j1", canRetry: true };
     const notQueued = { status: "not_queued" };
@@ -1540,18 +1541,26 @@ describe("A737 Find a bill page", () => {
       others: (typeof BAR_PRINTER)[] = [],
       own: typeof BAR_PRINTER | null = BAR_PRINTER,
     ) => {
+      const attempt = print === printing ? "sending" : print === gaveUp ? "failed" : "queued";
       const status = {
         ...delivery(current, email),
+        // The box adds the print as the oldest attempt, queued while it has tries left.
+        ...(current !== waitingPrint && print !== notQueued
+          ? { history: [current, { ...waitingPrint, status: attempt }] }
+          : {}),
         originalCompleted: false,
         ...(undelivered ? { undelivered } : {}),
         ...(undelivered && (print === queued || print === failedOnce)
           ? { stuckPrinterId: BAR_PRINTER.id }
           : {}),
       };
+      const reads = vi.fn().mockResolvedValue(status);
       const reprintTransaction = vi.fn().mockResolvedValue(undefined);
       const { el, view } = await open({
         getDeviceEquipment: vi.fn().mockResolvedValue({
-          roles: [roleOf("receipt", own, [BAR_PRINTER, ...others])],
+          roles: [
+            roleOf("receipt", own, [own?.available === false ? own : BAR_PRINTER, ...others]),
+          ],
         }),
         getTransactionReceipt: vi.fn().mockResolvedValue({
           ...saleResult,
@@ -1560,8 +1569,8 @@ describe("A737 Find a bill page", () => {
         }),
         getTransactionReceiptPrint: vi.fn().mockResolvedValue(print),
         getReceiptPrintStatus: vi.fn().mockResolvedValue(print),
-        getTransactionDeliveries: vi.fn().mockResolvedValue(status),
-        getReceiptEmailDeliveries: vi.fn().mockResolvedValue(status),
+        getTransactionDeliveries: reads,
+        getReceiptEmailDeliveries: reads,
         reprintTransaction,
       });
       emit(view, "find-transaction-open", {
@@ -1578,6 +1587,7 @@ describe("A737 Find a bill page", () => {
         root,
         box: root.querySelector('[data-test="original-delivery"]')!,
         reprintTransaction,
+        reads,
       };
     };
     const payersOwn = null;
@@ -1612,6 +1622,7 @@ describe("A737 Find a bill page", () => {
     });
     const terrace = { ...BAR_PRINTER, id: "terrace", name: "Terrace" };
     const patio = { ...BAR_PRINTER, id: "patio", name: "Patio" };
+    const OFF = { ...BAR_PRINTER, available: false };
     it.each([
       ["one whose email and first try failed", "bill-7", BAR_PRINTER, refusedEmail, failedOnce],
       ["one whose email failed", "bill-7", BAR_PRINTER, refusedEmail, queued],
@@ -1619,6 +1630,7 @@ describe("A737 Find a bill page", () => {
       ["a payer's own receipt", payersOwn, BAR_PRINTER, waitingPrint, queued],
       ["a receipt sent elsewhere", "bill-7", terrace, waitingPrint, queued, "Terrace", "Patio"],
       ["a receipt from a phone", "bill-7", null, waitingPrint, queued],
+      ["a listed receipt between tries", "bill-7", BAR_PRINTER, wentNoWay, failedOnce],
     ] as const)(
       "Print again moves %s from a stuck printer, which it never lists, to another",
       async (_, bill, own, current, print, first: string = "Patio", second: string = "Terrace") => {
@@ -1640,12 +1652,24 @@ describe("A737 Find a bill page", () => {
         expect(reprintTransaction).toHaveBeenCalledWith("sale-9", undefined, first.toLowerCase());
       },
     );
+    it("Print again prints a listed bill's receipt on another printer when the device has none", async () => {
+      const opened = await openUndelivered("bill-7", wentNoWay, notQueued, false, true, [], null);
+      const { el, root, reprintTransaction } = opened;
+      await userEvent.click(root.querySelector("[data-test=reprint]")!);
+      await flush(el);
+      await userEvent.click(root.querySelector("[data-print-again]")!);
+      await vi.waitFor(() => expect(reprintTransaction).toHaveBeenCalledOnce());
+      expect(reprintTransaction).toHaveBeenCalledWith("sale-9", undefined, BAR_PRINTER.id);
+    });
     it.each([
       ["a bill's receipt", "bill-7", true, []],
       ["a payer's own receipt", payersOwn, true, []],
       ["a receipt queued seconds ago", "bill-7", false, [patio]],
-    ])("offers no copy of %s whose first paper still waits", async (_, bill, stuck, others) => {
-      const opened = await openUndelivered(bill, waitingPrint, queued, false, stuck, others);
+      ["a listed receipt queued seconds ago", "bill-7", false, [patio], wentNoWay],
+      ["a listed receipt between tries", "bill-7", false, [patio], wentNoWay, failedOnce],
+    ] as const)("offers no copy of %s whose first paper still waits", async (...sent) => {
+      const [, bill, stuck, others, current = waitingPrint, print = queued] = sent;
+      const opened = await openUndelivered(bill, current, print, false, stuck, [...others]);
       const { el, root } = opened;
       const row = root.querySelector<WtChoiceTile>("[data-test=reprint]")!;
       await userEvent.click(row);
@@ -1659,6 +1683,52 @@ describe("A737 Find a bill page", () => {
         12,
         1,
       );
+    });
+    it.each([
+      ["queued after a failed email", refusedEmail, queued],
+      ["listed and being printed", wentNoWay, printing],
+      ["listed whose print gave up", wentNoWay, gaveUp],
+      ["of a guest's own, listed and queued", wentNoWay, queued, payersOwn],
+    ] as const)("still offers this printer for a receipt %s", async (...sent) => {
+      const [, current, print, bill = "bill-7"] = sent;
+      const { el, root } = await openUndelivered(bill, current, print, false, print === gaveUp);
+      await userEvent.click(root.querySelector("[data-test=reprint]")!);
+      await flush(el);
+      const box = root.querySelector<WtCombobox>("wt-combobox[name=printerId]");
+      expect(box?.options.map(({ label }) => label)).toEqual([BAR_PRINTER.name]);
+    });
+    it.each([
+      ["a bill's receipt", "bill-7", waitingPrint, [], BAR_PRINTER, false],
+      ["a payer's own receipt", payersOwn, waitingPrint, [], BAR_PRINTER, false],
+      ["a listed receipt", "bill-7", wentNoWay, [], BAR_PRINTER, false],
+      ["a receipt on a device with only another printer", "bill-7", waitingPrint, [], null, false],
+      ["a receipt on a device with every printer off", "bill-7", waitingPrint, [], OFF, true],
+    ] as const)(
+      "once the print of %s gave up, Retry original stands only where Print again lists no printer",
+      async (...sent) => {
+        const [, bill, current, others, own, retry] = sent;
+        const gone = current === waitingPrint ? { ...current, status: "failed" } : current;
+        const listed = current === wentNoWay;
+        const opened = await openUndelivered(bill, gone, gaveUp, false, listed, [...others], own);
+        const root = opened.root;
+        await flush(opened.el);
+        expect(root.querySelector("[data-test=retry-receipt]") !== null).toBe(retry);
+        await userEvent.click(root.querySelector("[data-test=reprint]")!);
+        await flush(opened.el);
+        expect(root.querySelector("wt-combobox[name=printerId]") === null).toBe(retry);
+      },
+    );
+    it("offers another printer once a listed receipt left open becomes stuck", async () => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      onTestFinished(() => void vi.useRealTimers());
+      const opened = await openUndelivered("bill-7", wentNoWay, queued, false, false, [patio]);
+      const { root, reads } = opened;
+      const row = root.querySelector<WtChoiceTile>("[data-test=reprint]")!;
+      await vi.waitFor(() => expect(row.hint).toBe(""));
+      const stuck = { undelivered: true, stuckPrinterId: BAR_PRINTER.id };
+      reads.mockResolvedValue({ ...(await reads()), ...stuck });
+      await vi.advanceTimersByTimeAsync(5_000);
+      await vi.waitFor(() => expect(row.hint).toBe("Patio"));
     });
     it.each([
       ["may have arrived", "unknown", true],
@@ -1773,7 +1843,7 @@ describe("A737 Find a bill page", () => {
     emit(refundView(el)!, "reprint");
     await flush(el);
     const chooser = el.shadowRoot!.querySelector("till-reprint-language-dialog")!;
-    expect(chooser).not.toBeNull();
+    expect(chooser.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Reimprimir ticket");
     emit(chooser, "reprint-language-confirm", { language: "ca-ES" });
     await vi.waitFor(() =>
       expect(reprintTenderRefund).toHaveBeenCalledExactlyOnceWith("refund-1", "ca-ES"),

@@ -51,6 +51,7 @@ import type { TradingContext } from "./trading-context.js";
 import type { Logger } from "./logger.js";
 import { reprintOrderReceipt } from "./orders-reprint.js";
 import { saleOfOrder } from "./orders-sale.js";
+import { readInvoiceNumber } from "./stored-order-lines.js";
 import { readInvoiceForDownload, recordDownload } from "./orders-invoice-pdf.js";
 import { renderInvoicePdf } from "./invoice-pdf.js";
 import { assertDeviceCapability } from "./device-session.js";
@@ -385,7 +386,7 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
         );
         const attempt = await print(version!);
         for (const copy of corrections) await print(copy);
-        return attempt;
+        return { ...attempt, invoiceNumber: await readInvoiceNumber(tx, version!.saleId) };
       });
       return c.json(attempt);
     }),

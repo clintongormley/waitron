@@ -130,7 +130,8 @@ ticket. If the box stopped trying to send a ticket, those devices show **Printer
 could not print a ticket** in amber until a reprint of it (a station ticket from the
 table, a receipt from its sale) or a resend from **Printers** has printed. An original receipt that did
 not print is also tried again by itself about every 10 minutes for a day after the sale, so to print
-it now, open its sale and press **Retry original** rather than printing a copy.
+it now, open its sale in **Bills** and press **Print again** or, if that lists no receipt printer,
+**Retry original**.
 
 If Waitron can’t connect to a kitchen printer, it keeps trying. A ticket for an open bill
 stays in the queue even after the business day ends.

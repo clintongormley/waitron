@@ -721,7 +721,7 @@ export class TillTicketView extends LitElement {
   }
 
   protected renderReceiptRetry(
-    failedButSuperseded: boolean,
+    noRetry: boolean,
     variant: "secondary" | "primary" = "secondary",
     size: "md" | "lg" = "lg",
   ) {
@@ -731,7 +731,7 @@ export class TillTicketView extends LitElement {
       this.originalReceiptPrint?.status === "failed" &&
       this.originalReceiptPrint.canRetry &&
       !this.originalReceiptPrint.printerWithdrawn &&
-      !failedButSuperseded
+      !noRetry
       ? html`<wt-button
           variant=${variant}
           data-test="retry-receipt"
@@ -868,11 +868,11 @@ export class TillTicketView extends LitElement {
     `;
   }
 
-  #receiptPrintActions(failedButSuperseded: boolean, reprint: unknown) {
+  #receiptPrintActions(noRetry: boolean, reprint: unknown) {
     const r = this.result;
     const attempt = this.deliveries?.current;
     if (!this.canPrintReceipt) return nothing;
-    if (this.invoicePrintersEnabled) return this.renderReceiptRetry(failedButSuperseded);
+    if (this.invoicePrintersEnabled) return this.renderReceiptRetry(noRetry);
     if (this.historical && !this.historicalDelivery) return reprint;
     // The server refuses a receipt original beside an active or completed delivery.
     const originalLeft = deliversAsFullInvoice(r)
@@ -897,7 +897,7 @@ export class TillTicketView extends LitElement {
       this.originalReceiptPrint?.status === "failed" &&
       this.originalReceiptPrint.canRetry &&
       !this.originalReceiptPrint.printerWithdrawn &&
-      !failedButSuperseded
+      !noRetry
     )
       return html`<wt-button
         variant="secondary"
@@ -946,7 +946,7 @@ export class TillTicketView extends LitElement {
       foot: ticketActions({
         result: r,
         printActions: this.#receiptPrintActions(
-          failedPrintSuperseded(this),
+          failedPrintSuperseded(this) || (choosesPrinter && this.#printAgainSheet.printsReceipt),
           choosesPrinter ? nothing : printAgain,
         ),
         printAgain: choosesPrinter ? printAgain : nothing,

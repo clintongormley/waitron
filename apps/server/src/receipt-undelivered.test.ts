@@ -15,6 +15,7 @@ import {
   printers,
   printJobs,
   readVenueClock,
+  receiptReprints,
   sales,
   taxpayer,
   unpaidDepartures,
@@ -23,7 +24,12 @@ import {
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { enqueuePrintJob, MAX_DELIVERY_ATTEMPTS, PRINTER_DELETED } from "@waitron/printing";
+import {
+  endDeletedPrinterJobs,
+  enqueuePrintJob,
+  MAX_DELIVERY_ATTEMPTS,
+  PRINTER_DELETED,
+} from "@waitron/printing";
 import { businessDayAt, businessDayBounds, deviceOrigin } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { completeBillPayment, issueIfFullyPaid } from "./bill-payment-settlement.js";
@@ -31,14 +37,19 @@ import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import { closePrintedAtClose } from "./day-close-finish.js";
 import type { CloseDeferredRequest } from "./deferred-close-types.js";
-import { departureOwesReceipt, givenUpOriginals, printOwedTickets } from "./owed-receipts.js";
+import {
+  departureOwesReceipt,
+  givenUpOriginals,
+  printOwedTickets,
+  startFreshRounds,
+} from "./owed-receipts.js";
 import {
   abandonInvoiceEmail,
   reserveInvoiceDelivery,
   startInvoiceEmail,
 } from "./invoice-delivery.js";
 import * as receiptPrint from "./receipt-print.js";
-import { recordRestoredAdvance } from "./receipt-undelivered.js";
+import { recordReceiptUndelivered, recordRestoredAdvance } from "./receipt-undelivered.js";
 import { lineIdOf, REASONS } from "./testing/adjustment-venue.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import {
@@ -237,7 +248,6 @@ const owedPass = () =>
     new Date(Date.now() + 11 * 60_000),
   );
 
-/** Prints a copy of the bill's receipt from the dashboard's Orders, answering its job. */
 async function copyFromOrders(sale: typeof sales.$inferSelect): Promise<string> {
   const copy = await send(
     venue.orders,
@@ -630,7 +640,7 @@ describe("a bill that closes", () => {
     expect(await alertsOf(venue, sale.id)).toEqual([]);
   });
 
-  it("is not printed again by a till given a printer once a copy from Orders has printed", async () => {
+  it("is not printed again by a till given a printer once Orders has printed it", async () => {
     const sale = await closedBy(closings["a discount"]!, () => withPrinter(false));
     expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
 
@@ -639,18 +649,18 @@ describe("a bill that closes", () => {
 
     await withPrinter(true);
     expect((await owedPass()).queued).not.toContain(sale.id);
-    expect(await receiptsOf(sale.id)).toMatchObject([{ copy: true }]);
+    expect(await receiptsOf(sale.id)).toMatchObject([{ copy: false }]);
   });
 
-  it("is still listed, and printed by a till given a printer, while a copy from Orders waits", async () => {
+  it("is still listed, and not printed again by a till given a printer, while a print from Orders waits", async () => {
     const sale = await closedBy(closings["a discount"]!, () => withPrinter(false));
 
     await copyFromOrders(sale);
     expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
 
     await withPrinter(true);
-    expect((await owedPass()).queued).toContain(sale.id);
-    expect(await receiptsOf(sale.id)).toMatchObject([{ copy: true }, { printerId, copy: false }]);
+    expect((await owedPass()).queued).not.toContain(sale.id);
+    expect(await receiptsOf(sale.id)).toMatchObject([{ printerId, copy: false }]);
   });
 
   it("as a full invoice is still listed, and printed, after a copy has printed", async () => {
@@ -1201,13 +1211,15 @@ describe("a payer's own receipt", () => {
     },
   );
 
-  it("whose printer was deleted, and may have printed it, prints a copy after its email failed", async () => {
+  it("whose printer was deleted, and may have printed it, prints the original after its email failed", async () => {
     const saleId = await own().then(gaveUp);
     await reportJob((await receiptsOf(saleId))[0]!.id, { lastError: PRINTER_DELETED });
     ok(await email(saleId));
     await mailEnds(venue, "failed", saleId);
     ok(await post(`/api/transactions/${saleId}/reprint`, {}));
-    expect((await receiptsOf(saleId)).map(({ copy }) => copy)).toEqual([false, true]);
+    const papers = await receiptsOf(saleId);
+    expect(papers.map(({ copy }) => copy)).toEqual([false, false]);
+    expect(decodeTicket(papers[1]!.payload!)).not.toContain("DUPLICADO");
   });
 
   it("whose print was never handed out can be emailed, and still prints a copy from Find a bill", async () => {
@@ -1641,6 +1653,40 @@ describe("a bill the day's close issued", () => {
   });
 });
 
+const BUTTONS = {
+  "Print again in Bills": (_billId: string, saleId: string) =>
+    post(`/api/transactions/${saleId}/reprint`, {}),
+  "Reprint on the bill": (billId: string) => post(`/api/sales/${billId}/reprint`, {}),
+  "Print in Orders": (billId: string) =>
+    send(venue.orders, venue.adminDashboard, "POST", `/management-api/orders/${billId}/reprint`, {
+      printerId,
+    }),
+};
+const buttons = Object.entries(BUTTONS);
+type Press = (billId: string, saleId: string) => Promise<Answer>;
+
+const failedWith =
+  (lastDeliveryFailure: "print_job.could_not_connect" | "print_job.stopped_answering") =>
+  async (jobId: string) => {
+    await jobGaveUp(jobId);
+    const lastDeliveryFailureAt = new Date().toISOString();
+    await reportJob(jobId, { lastDeliveryFailure, lastDeliveryFailureAt });
+  };
+const noPower = failedWith("print_job.could_not_connect");
+
+/** Presses the button and prints what it queued: whether that paper says it is a copy. */
+async function paper(press: Press, billId: string, saleId: string) {
+  expect((await press(billId, saleId)).status).toBeLessThan(300);
+  const job = (await receiptsOf(saleId)).at(-1)!;
+  expect(job.status).toBe("queued");
+  expect(decodeTicket(job.payload!).includes("DUPLICADO")).toBe(job.copy);
+  const listed = eq(receiptReprints.printJobId, job.id);
+  if (!job.copy && press !== BUTTONS["Print in Orders"])
+    expect(await venue.db.select().from(receiptReprints).where(listed)).toEqual([]);
+  await jobPrinted(job.id);
+  return job.copy;
+}
+
 describe("a table gone without paying", () => {
   async function depart(between: (billId: string) => Promise<unknown>, ...dishes: string[]) {
     const party = await seatedWith(venue, ...(dishes.length === 0 ? ["House salad"] : dishes));
@@ -1996,6 +2042,12 @@ describe("a table gone without paying", () => {
     expect(await alertsOf(venue, sale.id)).toEqual([]);
   });
 
+  it.each(buttons)("prints a copy once its print gave up without power: %s", async (_, press) => {
+    const { sale } = await depart(() => Promise.resolve());
+    await noPower((await receiptsOf(sale.id))[0]!.id);
+    expect(await paper(press, sale.workingOrderId!, sale.id)).toBe(true);
+  });
+
   it("leaves the list when its receipt prints after all", async () => {
     const { sale } = await depart(() => Promise.resolve());
     const [job] = await receiptsOf(sale.id);
@@ -2038,5 +2090,128 @@ describe("a table gone without paying", () => {
       .where(eq(invoiceDeliveries.saleId, sale.id));
 
     expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
+  });
+});
+
+describe("a receipt whose print gave up", () => {
+  const deleted = () => inTx(venue, (tx) => endDeletedPrinterJobs(tx, printerId));
+  const collectedThenDeleted = async (jobId: string) => {
+    await reportJob(jobId, { status: "printing", claimedAt: new Date().toISOString() });
+    await deleted();
+  };
+  const copiedFirst = async (jobId: string, tabId: string, copyPrints = true) => {
+    const copyId = await copyFromOrders((await saleOf(tabId))!);
+    if (copyPrints) await jobPrinted(copyId);
+    await noPower(jobId);
+  };
+  const copyWaits = (jobId: string, tabId: string) => copiedFirst(jobId, tabId, false);
+  const GAVE_UP: [string, (jobId: string, tabId: string) => Promise<unknown>, boolean][] = [
+    ["without power", noPower, false],
+    ["without power, after a copy from Orders printed", copiedFirst, true],
+    ["without power, while a copy from Orders waits", copyWaits, true],
+    ["with no reason given", jobGaveUp, false],
+    ["after the printer stopped answering", failedWith("print_job.stopped_answering"), false],
+    ["when its printer was deleted before collecting it", deleted, false],
+    ["when its printer was deleted after collecting it", collectedThenDeleted, false],
+  ];
+
+  const pay = (billId: string) => payPart(venue, billId, { cash: "12.00" });
+
+  /** What happened to the receipt before its print. */
+  const BEFORE: [string, (saleId: string) => Promise<unknown>][] = [
+    ["", () => Promise.resolve()],
+    ["listed undelivered, ", (id) => inTx(venue, (tx) => recordReceiptUndelivered(tx, id, null))],
+    [
+      "whose email failed, ",
+      async (saleId) => {
+        const request = { requestKey: randomUUID(), personId: venue.operatorId };
+        const to = { medium: "email", recipient: "ana@example.test" } as const;
+        await inTx(venue, (tx) => reserveInvoiceDelivery(tx, saleId, { ...request, ...to }));
+        await mailEnds(venue, "failed", saleId);
+      },
+    ],
+  ];
+
+  async function paidReceipt(before = BEFORE[0]![1]) {
+    const { tabId } = await seatedWith(venue, "House salad");
+    await pay(tabId);
+    const saleId = (await saleOf(tabId))!.id;
+    await before(saleId);
+    ok(await post(`/api/sales/${tabId}/receipt`, {}));
+    return { tabId, saleId, jobId: (await receiptsOf(saleId))[0]!.id };
+  }
+
+  async function printsNothingLater(saleId: string) {
+    const before = (await receiptsOf(saleId)).length;
+    const layOut = receiptPrint.saleReceiptLayout(venue.backend, venue.cfg);
+    const later = Date.now() + 11 * 60_000;
+    await startFreshRounds(venue.db, layOut, venue.cfg.nodeId, new Date(later), () => {});
+    await owedPass();
+    expect(await receiptsOf(saleId)).toHaveLength(before);
+  }
+
+  describe.each(buttons)("%s", (_button, press) => {
+    it.each(
+      BEFORE.flatMap(([known, before]) =>
+        GAVE_UP.map(([how, giveUp, copy]) => ({ name: known + how, before, giveUp, copy })),
+      ),
+    )("$name: prints a copy first: $copy", async ({ before, giveUp, copy }) => {
+      const { tabId, saleId, jobId } = await paidReceipt(before);
+      await giveUp(jobId, tabId);
+      const papers = [await paper(press, tabId, saleId), await paper(press, tabId, saleId)];
+      expect(papers).toEqual([copy, true]);
+      if (!copy) await printsNothingLater(saleId);
+    });
+
+    it.each([true, false])("of an unpaid bill, paid before the press: %s", async (paidFirst) => {
+      const { tabId } = await seatedWith(venue, "House salad");
+      const deps = { ...venue, admission: testTradingAdmission() };
+      await printOrderForTest(deps, venue.cfg, tabId, venue.operatorId);
+      const saleId = (await saleOf(tabId))!.id;
+      ok(await post(`/api/sales/${tabId}/receipt`, {}));
+      await noPower((await receiptsOf(saleId))[0]!.id);
+      if (paidFirst) await pay(tabId);
+      expect(await paper(press, tabId, saleId)).toBe(false);
+      if (!paidFirst) await pay(tabId);
+      ok(await post(`/api/sales/${tabId}/receipt`, { ifOwed: true }));
+      await printsNothingLater(saleId);
+      expect(await paper(press, tabId, saleId)).toBe(true);
+    });
+  });
+
+  it("gives one original, with its order number, to three presses at once", async () => {
+    const { tabId, saleId, jobId } = await paidReceipt();
+    await noPower(jobId);
+    const input = { orderNumber: 4567, language: "en" };
+    const reprintDocument = { version: 1, builder: "collection_ticket", input };
+    await reportJob(jobId, { reprintDocument });
+
+    await Promise.all(buttons.map(([, press]) => press(tabId, saleId)));
+    const [, ...papers] = await receiptsOf(saleId);
+    expect(papers.map(({ copy }) => copy)).toEqual([false, true, true]);
+    const numbered = papers.map(({ payload }) => decodeTicket(payload!).includes("4567"));
+    expect(numbered).toEqual([true, false, false]);
+  });
+
+  it("never prints the original of a receipt since made a full invoice", async () => {
+    const { tabId, saleId, jobId } = await paidReceipt();
+    await noPower(jobId);
+    await makeFullInvoice(venue.app, await inTx(venue, (tx) => adminTillCookie(tx, venue)), saleId);
+    expect(await paper(BUTTONS["Print again in Bills"], tabId, saleId)).toBe(true);
+  });
+
+  it("as a full invoice listed as not delivered, prints first only from Print again", async () => {
+    await withPrinter(false);
+    const sale = await closedBy(closings["a discount"]!, (billId) =>
+      chooseFullInvoice(venue, billId),
+    );
+    await withPrinter(true);
+    const billId = sale.workingOrderId!;
+    const refused = { json: { code: "invoice_delivery.receipt_invalid" } };
+    for (const button of ["Reprint on the bill", "Print in Orders"] as const)
+      expect(await BUTTONS[button](billId)).toMatchObject(refused);
+    expect(await receiptsOf(sale.id)).toEqual([]);
+    ok(await BUTTONS["Print again in Bills"](billId, sale.id));
+    expect(await receiptsOf(sale.id)).toMatchObject([{ copy: false }]);
   });
 });

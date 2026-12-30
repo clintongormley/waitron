@@ -324,10 +324,10 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   }
 
   protected override renderReceiptRetry(
-    failedButSuperseded: boolean,
+    noRetry: boolean,
     variant: "secondary" | "primary" = "secondary",
   ) {
-    return super.renderReceiptRetry(failedButSuperseded, variant, this.paid === null ? "md" : "lg");
+    return super.renderReceiptRetry(noRetry, variant, this.paid === null ? "md" : "lg");
   }
 
   protected override closingQueuesOriginal(): boolean {

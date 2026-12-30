@@ -450,13 +450,18 @@ Abre una venta en **Cuentas** para revisar su ticket con el formato de papel de 
 El ticket se muestra en el idioma en que se emitió. Para una copia en papel, elige **Imprimir otra vez**. En la hoja que se abre, elige una
 **Impresora**: primero las impresoras A4 y después las de tickets, con la de este dispositivo primero, si está encendida,
 y las demás que puede usar por nombre. Las impresoras A4, y las de tickets que imprimen entera una factura completa, solo
-aparecen para una factura completa. Cuando se ofrece más de un idioma para una copia, **Idioma** empieza en el idioma
+aparecen para una factura completa. Cuando se ofrece más de un idioma, **Idioma** empieza en el idioma
 del ticket. Pulsa **Imprimir en {printer}**. El botón o el gesto Atrás del
 navegador cierra la hoja y deja el ticket abierto. Lo que eliges vale solo
-para esa impresión: la impresora de este dispositivo no cambia. Si el original no se ha impreso, se
-imprime; si no, se imprime una copia. En una cuenta, el ticket original normalmente solo se imprime en la impresora
-de tickets de este dispositivo. Si al cabo de un minuto ninguna
-impresora ha recogido el original de un ticket, o no se puede conectar con la suya, la hoja muestra las demás
+para esa impresión: la impresora de este dispositivo no cambia. En el caso de
+un ticket, se imprime el original si no consta que se haya impreso ninguno entero y es seguro que no ha llegado por
+correo; si no, sale una copia marcada. También puede salir una copia marcada si la cuenta sigue sin
+pagar o el original sigue pendiente de imprimirse.
+El ticket original de una cuenta normalmente solo se imprime en la impresora de tickets de este
+dispositivo. Si **Cuentas** muestra **No se ha entregado.** o **La impresión falló.** en un ticket,
+la hoja muestra las impresoras de tickets activas que puede usar este dispositivo. Si lo que falló
+fue el envío por correo, puede que solo muestre la de este dispositivo, o ninguna. Si al cabo de un minuto ninguna
+impresora ha recogido el original de un ticket, no se puede conectar con la suya o la impresión se ha quedado a medias, la hoja muestra las demás
 impresoras de tickets. El original sale entonces por la que elijas, y ya no por la primera. Ambas versiones de una factura
 completa conservan los datos del cliente registrados.
 
@@ -485,15 +490,15 @@ un ticket o emitida por un cambio de cliente también puede salir por correo des
 **Volver a enviar el correo** si falló, salvo que el servidor de correo haya rechazado la dirección.
 Si uno de estos documentos no ha llegado a su cliente, también puede salir por la impresora de tickets. Mientras siga en cola para la impresora de oficina
 o el correo, pulsa **Imprimir en {printer} en su lugar**, que nombra la impresora de tickets. Si
-falla la impresión, comprueba el destino de **Reintentar original** o elige la impresora de tickets
-indicada en su lugar.
+falla la impresión, elige **Imprimir otra vez** o, si no aparece ninguna impresora de tickets,
+**Reintentar original**.
 
 Si el correo está configurado, desde **Cuentas** también puedes enviar por correo un ticket o una
 factura completa que no ha llegado a su cliente, incluidos los propios de un comensal, si ahí se
 ofrece el envío por correo. También sirve para un documento que sigue esperando a una impresora de
-tickets desactivada o que, pasado un minuto, ninguna impresora de tickets ha recogido o con cuya impresora no se puede conectar. El correo cancela la impresión pendiente, así que no saldrá más tarde. **Cuentas** muestra
+tickets desactivada o que, pasado un minuto, ninguna impresora de tickets ha recogido, con cuya impresora no se puede conectar o cuya impresión se ha quedado a medias. El correo cancela la impresión pendiente, así que no saldrá más tarde. **Cuentas** muestra
 **No se ha entregado.** en un ticket así, salvo que haya fallado su impresión. También puede aparecer en
-**Avisos** del panel. Si la impresión pendiente puede haber salido ya, no se ofrece el correo.
+**Avisos** del panel.
 
 Si la caja indica que la impresora de oficina se ha quedado sin papel, añade papel y espera la
 factura. El aviso puede seguir en la pantalla de inicio de sesión si la caja se bloquea. Si puede que
@@ -558,7 +563,10 @@ la lista mixta de impresoras; ambos conservan la factura y el cliente registrado
 simplificada abre directamente sus impresoras de tickets. Espera a que termine cualquier original
 en cola en A4 o por correo antes de elegir Ticket para una factura completa.
 
-Elige la impresora y pulsa **Imprimir en {printer}** o **Imprimir una copia en {printer}**. **A4**
+Elige la impresora y pulsa **Imprimir en {printer}** o **Imprimir una copia en {printer}**. En el
+caso de un ticket, se imprime el original si no consta que se haya impreso ninguno entero y es seguro que no ha
+llegado por correo; si no, sale una copia marcada. También puede salir una copia marcada si la cuenta
+sigue sin pagar, o si el original aún no se ha enviado o sigue pendiente de imprimirse. **A4**
 identifica una impresora de oficina. Antes de recoger una factura completa, comprueba la impresora de
 destino en el aviso inferior. Este navegador recuerda por separado la última impresora que aceptó un
 envío para Ticket y Factura. Si ya no está disponible, vuelve a elegir. Al abrir la lista,
@@ -1327,8 +1335,8 @@ dice **Pago aplazado**. Una cuenta que vuelve a estar abierta y cuyo ticket o fa
 pagar, la fila dice **Pago con tarjeta en curso**. En el pedido ves los platos de la cuenta
 abierta. En las demás cuentas, la lista indica quién tiene platos por enviar y marca con **Sin enviar** cada
 cuenta que tiene platos tuyos. Elige una cuenta para abrir su pedido. Usa **Cuenta nueva** al final
-de la lista o en **⋮** para abrir otra. Puedes poner nombre a una cuenta pagada e imprimir una copia
-si tiene ticket. También puedes abrir el ticket con **Factura completa**. Añade los platos nuevos a una cuenta aparte, o elige **Reabrir cuenta** en **⋮** para cambiar la cuenta pagada.
+de la lista o en **⋮** para abrir otra. Puedes poner nombre a una cuenta pagada. Si tiene ticket,
+puedes imprimirlo o abrirlo con **Factura completa**. Añade los platos nuevos a una cuenta aparte, o elige **Reabrir cuenta** en **⋮** para cambiar la cuenta pagada.
 
 Con el teclado, pulsa Intro para abrir el selector, usa las flechas arriba y abajo para llegar
 a una cuenta y pulsa Intro para mostrarla. Inicio y Fin llevan a la primera y la última opción.
@@ -1489,8 +1497,8 @@ Lo que pasa después depende de la cuenta:
   [impresora de tickets del departamento](printers.md#venue-printers). Si no se imprime, aparece en
   **Avisos** del panel: imprímelo allí desde **Pedidos**.
 - **Queda dinero por cobrar:** Waitron registra el resto sin pagar. Cuando el cliente vuelva, abre la cuenta en
-  [**Cuentas**](table-service.md#find-a-bill) y cobra con **Cobrar**. Si quiere un ticket y ya se ha
-  impreso, elige **Imprimir otra vez** para darle una copia marcada. Solo puedes reabrir la cuenta de
+  [**Cuentas**](table-service.md#find-a-bill) y cobra con **Cobrar**. Si quiere un ticket y el suyo
+  ya se ha impreso, elige **Imprimir otra vez** para darle una copia marcada. Solo puedes reabrir la cuenta de
   una mesa para cambiarla si al menos uno de sus platos se marcó como servido. Un pedido de mostrador que
   quedó así sin pagar no se puede reabrir.
   Si la cuenta fue un error, elige allí **Cancelar cuenta**. Así se cancela también su ticket. Sirve para la cuenta de

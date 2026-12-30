@@ -2228,6 +2228,8 @@ describe("a receipt whose first print waits", () => {
     ["at a printer it was never handed to", () => ({ createdAt: ago(120_000) }), true],
     ["at a printer with no power", failedAs("print_job.could_not_connect"), true],
     ["at a printer that refuses to connect", failedAs("print_job.connection_refused"), true],
+    ["at a printer that stopped halfway", failedAs("print_job.stopped_answering"), true],
+    ["after failing for an unknown reason", failedAs("print_job.delivery_failed"), true],
   ])(
     "emails a bill's receipt waiting %s, and the printer prints nothing once back on",
     async (_, set, active) => {
@@ -2263,8 +2265,6 @@ describe("a receipt whose first print waits", () => {
       "failed once and is tried again",
       () => ({ createdAt: ago(120_000), status: "failed", attempts: 1 }),
     ],
-    ["stopped halfway", failedAs("print_job.stopped_answering")],
-    ["failed for an unknown reason", failedAs("print_job.delivery_failed")],
     [
       "was queued seconds ago and could not connect",
       () => ({ ...failedAs("print_job.could_not_connect")(), createdAt: ago(5_000) }),
@@ -2300,24 +2300,24 @@ describe("a receipt whose first print waits", () => {
   );
 
   it.each([
-    ["the try before could not connect either", "print_job.could_not_connect", true],
-    ["the try before stopped halfway", "print_job.stopped_answering", false],
-    ["an agent took it before and never reported", undefined, false],
-  ] as const)(
-    "offers the email of one that could not connect only if none of its tries may have printed: %s",
-    async (_, first, offered) => {
-      const { v, printerId, read, claim } = await waitingReceipt(() => ({
-        createdAt: ago(300_000),
-      }));
-      const fails = (error: string) =>
-        printNextJob(suite, v.agentId, printerId, () => ({ status: "failed", error }));
-      if (first) await fails(first);
-      else expect(await claim()).toHaveLength(1);
-      await suite.db.update(printJobs).set({ claimedAt: ago(90_000), nextAttemptAt: null });
-      await fails("print_job.could_not_connect");
-      expect((await read()).undelivered).toBe(offered || undefined);
-    },
-  );
+    ["the try before could not connect either", "print_job.could_not_connect"],
+    ["the try before stopped halfway", "print_job.stopped_answering"],
+    ["an agent took it before and never reported", undefined],
+  ] as const)("offers the email of one that could not connect: %s", async (_, first) => {
+    const { v, printerId, read, claim } = await waitingReceipt(() => ({
+      createdAt: ago(300_000),
+    }));
+    const fails = (error: string) =>
+      printNextJob(suite, v.agentId, printerId, () => ({ status: "failed", error }));
+    if (first) await fails(first);
+    else expect(await claim()).toHaveLength(1);
+    await suite.db.update(printJobs).set({ claimedAt: ago(90_000), nextAttemptAt: null });
+    await fails("print_job.could_not_connect");
+    expect(await read()).toMatchObject({
+      undelivered: true,
+      actions: { email: { designation: "original" } },
+    });
+  });
 
   it("leaves a copy waiting at a switched-off printer when the receipt is emailed", async () => {
     const { v, printerId, orderId, saleId, switchTo } = await waitingReceipt(() => ({}));

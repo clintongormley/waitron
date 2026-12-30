@@ -2724,10 +2724,12 @@ An active attempt blocks it (`invoice-delivery.ts`, `reserveInvoiceDelivery`).
 After successful delivery, Print queues a marked copy
 (`reopened-bill-money.test.ts`, “prints the full invoice after reopening”).
 When the receipt helper resolves no printer, it adds no job. Deleting an original's printer
-retains that original's history; an explicit reprint can send a marked copy to its replacement.
+retains that original's history.
 `POST /api/transactions/:saleId/reprint` also prints the original of a receipt recorded as not
-delivered, or whose original's email failed, while `owesFirstPaper`
-(`apps/server/src/owed-receipts.ts`) holds for it. When an email of the original ended unknown, it
+delivered, whose original's email failed or whose print gave up, even after stopping halfway, while `owesFirstPaper`
+(`apps/server/src/owed-receipts.ts`) holds for it, but not for an unpaid bill staff recorded as left whose print gave up. The bill's Reprint, `close-reopened`'s Print and the dashboard's Orders do the
+same through `reprintsAsOriginal`, but not for a full invoice, nor for an unpaid bill unless its print
+gave up and no staff recorded it as left unpaid. When an email of the original ended unknown, it
 prints a marked copy instead, except for a full invoice, and so does the till's own first print.
 The printer-job action makes a marked copy of a completed original on an active receipt printer.
 An original that printed or has an active retry blocks another original retry. Exhausted attempts
@@ -2739,22 +2741,20 @@ The retry is laid out again from the sale and still unmarked (`reprintJobOn`,
 USB or Bluetooth printer no agent sees, may be moved to another printer the same way; the move ends it on its own printer
 in the transaction that queues the reprint.
 An email of the original ends such a print too, at a disabled printer or when it was asked for over
-a minute ago and was never handed to an agent or could not connect, unless a try may have printed: it
-failed for a reason other than not connecting, or was never reported (`originalsEmailMayEnd`,
-`apps/server/src/owed-receipts.ts`). `claimPrintJobs` marks the job for an earlier such try, and
-`resendPrintJob` the job it queues. If that email then fails, a receipt's next `/reprint` is the original.
-For a receipt that stands, `/reprint` on another printer moves such a print there, still as the original;
-where a try may have printed, it prints a marked copy.
+a minute ago and was never handed to an agent or a try of it failed, halfway or not
+(`originalsEmailMayEnd`, `apps/server/src/owed-receipts.ts`). If that email then fails, a receipt's next `/reprint` is the original.
+For a receipt that stands, `/reprint` on another printer moves such a print there, still as the original.
+A kitchen ticket alone carries a mark (`mayHavePrinted`, `claimPrintJobs`) that it may have printed.
 
 For retries, the dashboard combines `canResendPrintJob`, or a waiting job's `stuck`, with a
 sale-wide reservation read in `print-jobs-routes.ts` that skips the job itself. For a completed thermal
 original, Reprint is a copy request. An outstanding full-invoice delivery can refuse it with
-`invoice_delivery.active`. The open physical-delivery limit is in
+`invoice_delivery.active`. The physical-delivery limit the owner accepted is in
 [the fiscal backlog](../backlog/fiscal.md#uncertain-receipt-delivery).
 
 | Source, checked 2026-10-22 | Source words | Applied here |
 | --- | --- | --- |
-| [RD 1619/2012, art. 14.1](https://www.boe.es/buscar/act.php?id=BOE-A-2012-14696#a14) | “Los empresarios y profesionales o sujetos pasivos sólo podrán expedir un original de cada factura.” | An active original blocks a second original. An exhausted print job can be retried. Explicit copies retain their duplicate designation. This job-level rule does not settle uncertain physical delivery. |
+| [RD 1619/2012, art. 14.1](https://www.boe.es/buscar/act.php?id=BOE-A-2012-14696#a14) | “Los empresarios y profesionales o sujetos pasivos sólo podrán expedir un original de cada factura.” | An active original blocks a second original. An exhausted print job can be retried. Explicit copies retain their duplicate designation. A retry after an uncertain print stays the original (owner, 30 December 2026: "No, stay with the original"). |
 
 Receipt: the receipt-original and completed-ancestor cases in `receipt-print.test.ts`,
 `invoice-print-api.test.ts`, `bill-payments-api.test.ts` and printing’s `outbox.test.ts`

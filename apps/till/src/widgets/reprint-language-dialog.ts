@@ -13,9 +13,16 @@ export interface ReprintLanguageDetail {
   language: string;
 }
 
+/** The heading and the confirming button's words. */
+const WORDS = {
+  print: ["table.bill_receipt", "refund_ack.print"],
+  reprint: ["reprint_language.title", "action.reprint"],
+  receipt: ["receipt_language.title", "action.choose"],
+} as const;
+
 /**
- * Asks which receipt language a receipt prints in: a copy of an issued one (`reprint`), or the
- * receipt of a sale still to be taken (`receipt`). The dialog only reports the choice.
+ * Asks which receipt language a paper prints in: an issued receipt (`print`), a refund slip again
+ * (`reprint`), or the receipt of a sale still to be taken (`receipt`). It only reports the choice.
  */
 @customElement("till-reprint-language-dialog")
 export class TillReprintLanguageDialog extends LitElement {
@@ -25,7 +32,7 @@ export class TillReprintLanguageDialog extends LitElement {
   @property({ attribute: false }) languages: string[] = [];
   /** The language the question starts on; the first of {@link languages} when it is not one of them. */
   @property() defaultLanguage = "";
-  @property() purpose: "reprint" | "receipt" = "reprint";
+  @property() purpose: "print" | "reprint" | "receipt" = "reprint";
 
   @state() private chosen = "";
 
@@ -59,16 +66,17 @@ export class TillReprintLanguageDialog extends LitElement {
   }
 
   override render() {
-    const reprint = this.purpose === "reprint";
-    const heading = t(reprint ? "reprint_language.title" : "receipt_language.title");
+    const [title, action] = WORDS[this.purpose];
+    const heading = t(title);
+    const issued = this.purpose !== "receipt";
     return html`<wt-dialog
       ${trackDialog()}
       .open=${true}
       .heading=${heading}
       @wt-close=${() => this.#cancel()}
     >
-      <fieldset class="choice" aria-label=${reprint ? nothing : heading}>
-        ${reprint ? html`<legend>${t("reprint_language.legend")}</legend>` : nothing}
+      <fieldset class="choice" aria-label=${issued ? nothing : heading}>
+        ${issued ? html`<legend>${t("reprint_language.legend")}</legend>` : nothing}
         <div class="options">
           ${this.languages.map(
             (language) =>
@@ -100,7 +108,7 @@ export class TillReprintLanguageDialog extends LitElement {
           ${t("action.cancel")}
         </wt-button>
         <wt-button data-reprint-confirm variant="primary" @click=${() => this.#confirm()}>
-          ${t(reprint ? "action.reprint" : "action.choose")}
+          ${t(action)}
         </wt-button>
       </wt-form-actions>
     </wt-dialog>`;

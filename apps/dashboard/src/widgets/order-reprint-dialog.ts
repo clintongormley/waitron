@@ -62,8 +62,8 @@ export class OrderReprintDialog extends LitElement {
   @state() private readFailure: { error: unknown } | null = null;
   @state() private printerId = "";
   @state() private printing = false;
-  #sending: { printer: string; original: boolean } | null = null;
-  @state() private sentTo: string | null = null;
+  #sending: { printer: string; copy: boolean } | null = null;
+  @state() private sentTo: { invoice: string; printer: string } | null = null;
   @state() private printerError: string | null = null;
   /** Counts openings, so a print sent from an earlier one never updates this one. */
   #opening = 0;
@@ -225,18 +225,19 @@ export class OrderReprintDialog extends LitElement {
       return;
     const document = this.mode;
     const opening = this.#opening;
-    const { id: billId, invoiceNumber, invoiceType } = this.row;
+    const { id: billId, invoiceType } = this.row;
     const printerId = this.printerId;
     const printerName = this.printers?.find((printer) => printer.id === printerId)?.name ?? "";
     this.#sending = {
       printer: printerName,
-      original: this.row.invoiceType === "F1" && this.designation === "original",
+      copy: this.row.invoiceType === "F1" && this.designation === "duplicate",
     };
     this.printing = true;
     this.printerError = null;
     this.error = null;
     try {
       let invoiceNotice: string | null = null;
+      let printed = "";
       if (invoiceType === "F1") {
         const attempt = await this.api.requestOrderPrintDelivery(
           billId,
@@ -248,12 +249,12 @@ export class OrderReprintDialog extends LitElement {
           attempt.designation === "original"
             ? "orders.print_invoice.queued"
             : "orders.print_invoice.copy_queued",
-          { invoice: invoiceNumber ?? "", printer: printerName },
+          { invoice: attempt.invoiceNumber, printer: printerName },
         );
-      } else await this.api.reprintOrder(billId, printerId);
+      } else printed = (await this.api.reprintOrder(billId, printerId)).invoiceNumber;
       rememberDocumentPrinter(document, printerId);
       if (opening !== this.#opening) return;
-      if (invoiceNotice === null) this.sentTo = printerName;
+      if (invoiceNotice === null) this.sentTo = { invoice: printed, printer: printerName };
       else this.dispatchEvent(new CustomEvent("order-print-queued", { detail: invoiceNotice }));
     } catch (error) {
       if (opening !== this.#opening) return;
@@ -279,9 +280,9 @@ export class OrderReprintDialog extends LitElement {
     if (this.mode === "choose") return t("orders.print_document.title");
     if (this.mode === "receipt")
       return t(
-        this.row?.invoiceType === "F1" && this.designation === "original"
-          ? "orders.print_document.receipt_title"
-          : "orders.reprint.title",
+        this.row?.invoiceType === "F1" && this.designation === "duplicate"
+          ? "orders.reprint.title"
+          : "orders.print_document.receipt_title",
       );
     return t(
       this.designation === "original"
@@ -296,11 +297,12 @@ export class OrderReprintDialog extends LitElement {
     const selected = printers.find((printer) => printer.id === this.printerId);
     const sending = this.printing ? this.#sending : null;
     const printerName = sending?.printer ?? selected?.name;
-    const original = sending?.original ?? (invoice && this.designation === "original");
+    // Known only for a full invoice: the server decides whether a receipt prints its original or a copy.
+    const copy = sending?.copy ?? (invoice && this.designation === "duplicate");
     const action =
       printerName === undefined
-        ? t(original ? "orders.print_invoice.print" : "orders.reprint.print")
-        : fill(original ? "orders.print_document.print_on" : "orders.print_document.copy_on", {
+        ? t(copy ? "orders.reprint.print" : "orders.print_invoice.print")
+        : fill(copy ? "orders.print_document.copy_on" : "orders.print_document.print_on", {
             printer: printerName,
           });
     const invoiceNumber = this.row?.invoiceNumber ?? "";
@@ -357,7 +359,7 @@ export class OrderReprintDialog extends LitElement {
           : this.#renderPrinters()
       }
       ${this.unavailablePrinter ? html`<p role="status">${t("orders.print_document.unavailable")}</p>` : nothing}
-      ${this.sentTo === null ? nothing : html`<p role="status">${fill("orders.reprint.sent", { printer: this.sentTo })}</p>`}
+      ${this.sentTo === null ? nothing : html`<p role="status">${fill("orders.reprint.queued", this.sentTo)}</p>`}
       ${
         !this.readFailure &&
         this.mode !== "choose" &&

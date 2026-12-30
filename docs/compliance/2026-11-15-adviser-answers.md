@@ -94,6 +94,8 @@ and line behind each claim are in the [evidence table](#evidence) at the end.
   _2026-12-25 (A2392): the same holds for one whose email failed. If an email of a
   receipt may have arrived, the queue refuses to resend its original, and the next print from **Find
   a bill** is a copy._
+  _2026-12-30 (A2011): once the box has given up on a receipt's print, even one that stopped halfway, or a paid receipt is recorded as not delivered or its email failed, the next paper is the
+  original from **Find a bill**, the bill's own **Reprint** and the dashboard's **Orders** alike, unless a copy has printed or is still waiting to, an email of it may have arrived, or staff recorded the bill as left without paying and it is still unpaid (owner, 30 December 2026, on a second try after such a print: "No, stay with the original"; for **Reprint** and **Orders** it is Waitron's build, not a decision of his recorded here). After an emergency switch, a receipt the old box made after the last copy and was still printing comes back recorded as not delivered, unless a DUPLICADO of it had printed or an email of it was sent or may have arrived. Its next paper is then the original even if the first did come out (the watcher, 30 December 2026, not an owner decision)._
 - **The card payment slip (answer 2.2).** The slip the card machine prints is not an invoice. As we
   have it.
 - **"No tax (0%)" (answer 2.3).** The 0% VAT rate exists only for goods donated to non-profits. An
@@ -582,7 +584,7 @@ Each is explained in full in its section.
 | Decision | About | Section | Recommendation |
 | --- | --- | --- | --- |
 | D1 | Issue the ticket when the meal ends, paid or not | B1 | Decided 16 November: yes; advance tickets after question 15 |
-| D2 | Print every ticket; consent wording for email | B2 | Decided 16 November: keep None. Consent wording: recommended, not decided. Reprint-as-original: decided 24 December for a ticket or correction recorded as not delivered; otherwise not decided |
+| D2 | Print every ticket; consent wording for email | B2 | Decided 16 November: keep None. Consent wording: recommended, not decided. Reprint-as-original: decided 24 December for a ticket or correction recorded as not delivered; otherwise not decided. Built also for one whose email failed (A2392, 25 December) and one whose print gave up (A2011, 30 December) |
 | D3 | Cancellation record instead of a corrective when nothing was served or paid | B3 | Yes |
 | D4 | A free item takes its share of the price | B4 | Build A445 now |
 | D5 | A whole table free: self-supply at cost, or outside VAT | B5 | Per discount reason, after question 17 |

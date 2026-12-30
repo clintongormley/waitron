@@ -935,15 +935,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "O tícket orixinal aínda non se acabou de imprimir.",
   },
   "receipt.no_printer": {
-    "eu-ES": "Gailu honek ez du kopia inprimatzeko tiket-inprimagailurik esleituta eta aktibatuta.",
-    en: "This device has no receipt printer assigned and switched on to print a copy.",
-    es: "Este dispositivo no tiene ninguna impresora de tickets asignada y activada para imprimir la copia.",
-    "ca-ES":
-      "El dispositiu no té cap impressora de tiquets assignada i encesa per imprimir la còpia.",
-    "ca-ES-valencia":
-      "El dispositiu no té cap impressora de tiquets assignada i encesa per a imprimir la còpia.",
-    "gl-ES":
-      "Este dispositivo non ten ningunha impresora de tíckets asignada e activada para imprimir a copia.",
+    "eu-ES": "Gailu honek ez du tiket-inprimagailurik esleituta eta aktibatuta.",
+    en: "No receipt printer is assigned and switched on for this device.",
+    es: "Este dispositivo no tiene ninguna impresora de tickets asignada y activada.",
+    "ca-ES": "Aquest dispositiu no té cap impressora de tiquets assignada i encesa.",
+    "ca-ES-valencia": "Este dispositiu no té cap impressora de tiquets assignada i encesa.",
+    "gl-ES": "Este dispositivo non ten ningunha impresora de tíckets asignada e activada.",
   },
   "receipt.printer_unavailable": {
     "eu-ES": "Tiket-inprimagailu hori ez dago erabilgarri.",

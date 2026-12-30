@@ -139,8 +139,9 @@ se lle enviou despois dese tícket. Se o servidor deixou de tentar envialo, eses
 **A impresora «Cociña» non puido imprimir un tícket** en ámbar ata que se imprima de novo desde
 a mesa, se é dunha estación, ou desde a venda, se é un tícket de venda, ou se imprima tras reenvialo
 desde **Impresoras**. Se non se imprimiu o tícket de venda orixinal, durante un día tras a venda
-o servidor volve tentalo cada dez minutos aproximadamente. Para imprimilo agora, abre a venda e
-preme **Volve tentar imprimir o orixinal** en vez de imprimir unha copia.
+o servidor volve tentalo cada dez minutos aproximadamente. Para imprimilo agora, abre a venda en
+**Contas** e preme **Imprime de novo** ou, se alí non aparece ningunha impresora de tíckets,
+**Volve tentar imprimir o orixinal**.
 
 Se Waitron non se pode conectar a unha impresora de cociña, segue intentándoo. Se a conta segue
 aberta ao peche do día, o tícket pendente queda na cola.

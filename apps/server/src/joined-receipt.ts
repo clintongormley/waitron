@@ -1,5 +1,5 @@
 import { readKitchenLanguage } from "./kitchen-language.js";
-import { and, eq, gt, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lte, sql } from "drizzle-orm";
 import { printJobs, type Transaction } from "@waitron/db";
 import {
   enqueuePrintJob,
@@ -75,6 +75,17 @@ export async function joinCollectionNumber(
     .where(waiting)
     .returning({ jobId: printJobs.id });
   return joined;
+}
+
+/** The order number saved with the sale's newest original, for the original that replaces it. */
+export async function numberOnLastOriginal(tx: Transaction, saleId: string) {
+  const [last] = await tx
+    .select({ document: printJobs.reprintDocument })
+    .from(printJobs)
+    .where(and(eq(printJobs.saleId, saleId), eq(printJobs.receiptCopy, false)))
+    .orderBy(desc(sql`${printJobs}.rowid`))
+    .limit(1);
+  return last?.document;
 }
 
 /** With `exceptMoved`, a print `endMovedPrintJob` ended does not count. */

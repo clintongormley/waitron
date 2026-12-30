@@ -2413,6 +2413,13 @@ tries, or of the print it was sent again for, failed for a reason other than not
 paper staff ask for meanwhile says **DUPLICADO** and the receipt cannot be emailed while that print waits. The dashboard's Print queue can still move it to another printer, unmarked. Once such a print has given up, or its printer was deleted,
 an email of it is still an original. A full invoice, or its corrective, printed again after stopping halfway comes out as an original too.
 
+**Source update, 2026-12-30 (A2011).** For (d), the owner kept answer (e) of Q44 for a print that may have come out ("No, stay with
+the original"), so the 29 December rule for a try that may have left paper is gone: the waiting original can be emailed or moved to another printer, unmarked, and once the
+box has given up on the print, or a paid receipt is recorded as not delivered or its email failed, the next paper from **Find a bill**, the bill's own Reprint or the dashboard's Orders is the original (`owesFirstPaper`,
+`reprintsAsOriginal`, `apps/server/src/owed-receipts.ts`), unless a **DUPLICADO** has printed or is still waiting to, an email of it may have arrived, or staff recorded the bill as left without paying and it is still unpaid. While it is still being tried, Reprint and Orders print **DUPLICADO**.
+This replaces the 24 December sentence on the bill's own Reprint. The owner's words are about a second try after such a print; giving the original from Reprint and Orders too is Waitron's build, not a decision of his recorded here.
+After an emergency switch, a receipt the old box made after the last copy and was still printing comes back recorded as not delivered, unless a DUPLICADO of it had printed or an email of it was sent or may have arrived. Its next paper is then the original even if the first did come out (the watcher, 30 December 2026, not an owner decision).
+
 > **(a)** En un establecimiento de hostelería que expide **facturas simplificadas**, cuando varios
 > clientes comparten mesa y desean cada uno su propio justificante, ¿es conforme a derecho expedir una
 > **factura simplificada independiente por cada cliente**, documentando cada una los consumos que se le

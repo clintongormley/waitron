@@ -268,7 +268,7 @@ describe("a sale with no order, asked for by its own id", () => {
   });
 
   it.each(["ticket", "full"] as const)(
-    "takes a booking payment's %s off the undelivered list once its paper is out",
+    "prints a booking payment's %s as the original, which takes it off the undelivered list",
     async (invoice) => {
       const saleId = await bookingPayment(invoice);
       expect(await alertsOf(venue(), saleId)).toEqual(["failed"]);
@@ -277,7 +277,7 @@ describe("a sale with no order, asked for by its own id", () => {
       expect((await (invoice === "ticket" ? reprint : print)(saleId, printerId)).status).toBe(
         invoice === "ticket" ? 202 : 200,
       );
-      await printed(printerId);
+      expect(await printed(printerId)).not.toContain("DUPLICADO");
 
       expect(await alertsOf(venue(), saleId)).toEqual([]);
     },

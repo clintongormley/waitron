@@ -61,6 +61,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const QUEUED = { jobId: "job-1", invoiceNumber: "A/12" };
+
 it.each(["ca-ES", "ca-ES-valencia"])("shows the bill number mid-sentence in %s", async (locale) => {
   setLocale(locale);
   const api = {
@@ -91,14 +93,14 @@ it.each(["F2", "F1"] as const)(
   },
 );
 
-it("prints a duplicate on the selected printer and says where it went", async () => {
+it("prints a receipt on the selected printer and says where it went", async () => {
   setLocale("en-GB");
   const api = {
     getOrderPrinters: vi.fn().mockResolvedValue([
       { id: "printer-1", name: "Bar printer" },
       { id: "printer-2", name: "Kitchen" },
     ]),
-    reprintOrder: vi.fn().mockResolvedValue({ jobId: "job-1" }),
+    reprintOrder: vi.fn().mockResolvedValue(QUEUED),
     liveData: new LiveData(),
   } as unknown as DashboardApi;
   const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
@@ -109,20 +111,23 @@ it("prints a duplicate on the selected printer and says where it went", async ()
     expect(el.shadowRoot!.querySelector("wt-combobox")?.options).toHaveLength(2),
   );
   expect(el.shadowRoot!.textContent).toContain("Bill No. 12, invoice A/12");
-  expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Reprint the receipt");
+  expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Print the receipt");
+  expect(printButton(el).textContent?.trim()).toBe("Print");
   el.shadowRoot!.querySelector("wt-combobox")!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "printer-2" }, bubbles: true, composed: true }),
   );
   await el.updateComplete;
-  expect(printButton(el).textContent?.trim()).toBe("Print a copy on Kitchen");
+  expect(printButton(el).textContent?.trim()).toBe("Print on Kitchen");
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=print]")!.click();
   await vi.waitFor(() => expect(api.reprintOrder).toHaveBeenCalledWith("bill-1", "printer-2"));
-  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Copy sent to Kitchen"));
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.textContent).toContain("Receipt A/12 queued for Kitchen."),
+  );
 });
 
-it("says the printer the copy was sent to, though another was chosen while the request was on its way", async () => {
+it("says the invoice the box printed and the printer it was sent to, though another was chosen while the request was on its way", async () => {
   setLocale("en-GB");
-  let finish!: (queued: { jobId: string }) => void;
+  let finish!: (queued: typeof QUEUED) => void;
   const api = {
     getOrderPrinters: vi.fn().mockResolvedValue([
       { id: "printer-1", name: "Bar printer" },
@@ -133,7 +138,7 @@ it("says the printer the copy was sent to, though another was chosen while the r
   } as unknown as DashboardApi;
   const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
     api,
-    row,
+    row: { ...row, invoiceNumber: "A/7" },
   });
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("wt-combobox")?.options).toHaveLength(2),
@@ -146,16 +151,18 @@ it("says the printer the copy was sent to, though another was chosen while the r
   el.shadowRoot!.querySelector("wt-combobox")!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "printer-2" }, bubbles: true, composed: true }),
   );
-  finish({ jobId: "job-1" });
-  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Copy sent to Bar printer"));
-  expect(el.shadowRoot!.textContent).not.toContain("sent to Kitchen");
+  finish(QUEUED);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.textContent).toContain("Receipt A/12 queued for Bar printer."),
+  );
+  expect(el.shadowRoot!.textContent).not.toContain("queued for Kitchen");
 });
 
 it("puts a bill label holding the invoice placeholder, and a printer name holding a replacement pattern, in as written", async () => {
   setLocale("en-GB");
   const api = {
     getOrderPrinters: vi.fn().mockResolvedValue([{ id: "printer-1", name: "Bar printer $&" }]),
-    reprintOrder: vi.fn().mockResolvedValue({ jobId: "job-1" }),
+    reprintOrder: vi.fn().mockResolvedValue(QUEUED),
     liveData: new LiveData(),
   } as unknown as DashboardApi;
   const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
@@ -168,7 +175,35 @@ it("puts a bill label holding the invoice placeholder, and a printer name holdin
   expect(el.shadowRoot!.textContent).toContain("Bill Terrace {invoice} $&, invoice A/12");
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=print]")!.click();
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.textContent).toContain("Copy sent to Bar printer $&"),
+    expect(el.shadowRoot!.textContent).toContain("Receipt A/12 queued for Bar printer $&."),
+  );
+});
+
+it.each([
+  ["es-ES", "Ticket A/12 puesto en cola para Bar printer."],
+  ["ca-ES", "Tiquet A/12 en cua per a Bar printer."],
+  ["ca-ES-valencia", "Tiquet A/12 en cua per a Bar printer."],
+  ["gl-ES", "Tícket A/12 en cola para Bar printer."],
+  ["eu-ES", "A/12 tiketa inprimatzeko ilaran dago (Bar printer)."],
+])("says a receipt was queued in %s", async (locale, message) => {
+  setLocale(locale);
+  const api = {
+    getOrderPrinters: vi.fn().mockResolvedValue([{ id: "printer-1", name: "Bar printer" }]),
+    reprintOrder: vi.fn().mockResolvedValue(QUEUED),
+    liveData: new LiveData(),
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
+    api,
+    row,
+  });
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("wt-combobox")?.value).toBe("printer-1"),
+  );
+  printButton(el).click();
+  await vi.waitFor(() =>
+    expect(
+      [...el.shadowRoot!.querySelectorAll("p[role=status]")].map((line) => line.textContent),
+    ).toEqual([message]),
   );
 });
 
@@ -235,7 +270,7 @@ it("shows a failed printer read as the panel at the top of the window, not besid
   );
   const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
   await vi.waitFor(() =>
-    expect(dialog.shadowRoot!.activeElement?.textContent?.trim()).toBe("Reprint the receipt"),
+    expect(dialog.shadowRoot!.activeElement?.textContent?.trim()).toBe("Print the receipt"),
   );
   expect(readPanel(el)).toBeNull();
 });
@@ -371,7 +406,7 @@ it("keeps Print blue while the copy it sent is in progress", async () => {
   let finish!: () => void;
   const api = {
     getOrderPrinters: vi.fn().mockResolvedValue([{ id: "printer-1", name: "Bar printer" }]),
-    reprintOrder: vi.fn().mockReturnValue(new Promise<void>((resolve) => (finish = resolve))),
+    reprintOrder: vi.fn().mockReturnValue(new Promise((send) => (finish = () => send(QUEUED)))),
     liveData: new LiveData(),
   } as unknown as DashboardApi;
   const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
@@ -394,7 +429,7 @@ it("keeps Print blue while its copy is being sent, even if the printers vanish m
   const getOrderPrinters = vi.fn().mockResolvedValue([{ id: "printer-1", name: "Bar printer" }]);
   const api = {
     getOrderPrinters,
-    reprintOrder: vi.fn().mockReturnValue(new Promise<void>((resolve) => (finish = resolve))),
+    reprintOrder: vi.fn().mockReturnValue(new Promise((send) => (finish = () => send(QUEUED)))),
     liveData,
   } as unknown as DashboardApi;
   const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
@@ -887,10 +922,13 @@ describe("printing a full invoice", () => {
       history: [],
     },
   });
+  type PrintedAttempt = Awaited<ReturnType<DashboardApi["requestOrderPrintDelivery"]>>;
   const deliveryAttempt = (
     status: OrderDeliveryAttempt["status"],
     designation: OrderDeliveryAttempt["designation"] = "original",
-  ): OrderDeliveryAttempt => ({
+    invoiceNumber = "A/12",
+  ): PrintedAttempt => ({
+    invoiceNumber,
     id: "delivery-1",
     medium: "receipt",
     designation,
@@ -950,17 +988,17 @@ describe("printing a full invoice", () => {
   };
   /** A print request that answers only when the test says so. */
   const heldPrint = () => {
-    let answer!: (attempt: OrderDeliveryAttempt) => void;
+    let answer!: (attempt: PrintedAttempt) => void;
     let refuse!: (error: unknown) => void;
     const request = vi.fn().mockReturnValue(
-      new Promise<OrderDeliveryAttempt>((resolve, reject) => {
+      new Promise<PrintedAttempt>((resolve, reject) => {
         answer = resolve;
         refuse = reject;
       }),
     );
     return {
       request,
-      answer: (attempt: OrderDeliveryAttempt) => answer(attempt),
+      answer: (attempt: PrintedAttempt) => answer(attempt),
       refuse: (error: unknown) => refuse(error),
     };
   };
@@ -1049,6 +1087,9 @@ describe("printing a full invoice", () => {
     expect(loadingLine(el)).not.toBeNull();
     arrive([{ id: "new", name: "New printer" }]);
     await vi.waitFor(() => expect(chooser(el)?.value).toBe("new"));
+    expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe(
+      t("orders.print_document.receipt_title"),
+    );
   });
 
   it("keeps independent browser printer memories for Receipt and Invoice", async () => {
@@ -1396,10 +1437,16 @@ describe("printing a full invoice", () => {
     setLocale(locale);
     const api = invoiceApi(
       invoiceDetail([BAR_PRINTER, OFFICE_PRINTER], OFFICE_PRINTER.id, designation),
+      { requestOrderPrintDelivery: heldPrint().request },
     );
     const el = await openInvoice(api);
+    await vi.waitFor(() => expect(chooser(el)).not.toBeNull());
+    expect(`${printButton(el).textContent?.trim()} `).toBe(action.split(/(?:on|en) Office/)[0]);
     await chooseListed(el, OFFICE_PRINTER.id);
     expect(el.shadowRoot!.querySelector("wt-dialog")!.getAttribute("heading")).toBe(title);
+    expect(printButton(el).textContent?.trim()).toBe(action);
+    printButton(el).click();
+    await vi.waitFor(() => expect(printButton(el).loading).toBe(true));
     expect(printButton(el).textContent?.trim()).toBe(action);
     if (locale === "es-ES") {
       expect(chooser(el)!.options[0]).toEqual({
@@ -1486,7 +1533,10 @@ describe("printing a full invoice", () => {
   );
 
   it("keeps receipt mode on the receipt printers when the same dialog later prints an invoice and back", async () => {
-    const api = invoiceApi(invoiceDetail([OFFICE_PRINTER], OFFICE_PRINTER.id));
+    setLocale("en-GB");
+    const api = invoiceApi(invoiceDetail([OFFICE_PRINTER], OFFICE_PRINTER.id), {
+      reprintOrder: heldPrint().request,
+    });
     const el = await openInvoice(api);
     await vi.waitFor(() => expect(chooser(el)?.value).toBe("page-1"));
     el.row = null;
@@ -1495,6 +1545,10 @@ describe("printing a full invoice", () => {
     el.row = row;
     await vi.waitFor(() => expect(chooser(el)?.value).toBe("printer-1"));
     expect(api.getOrderPrinters).toHaveBeenCalledTimes(1);
+    expect(printButton(el).textContent?.trim()).toBe("Print on Bar printer");
+    printButton(el).click();
+    await vi.waitFor(() => expect(printButton(el).loading).toBe(true));
+    expect(printButton(el).textContent?.trim()).toBe("Print on Bar printer");
   });
 
   it("says the printer the invoice was sent to, though another was chosen while the request was on its way", async () => {
@@ -1545,15 +1599,18 @@ describe("printing a full invoice", () => {
         "Print a copy of the invoice",
       ),
     );
+    expect(printButton(el).textContent?.trim()).toBe("Print on Office printer");
     held.answer(deliveryAttempt("queued", "original"));
     await vi.waitFor(() => expect(printButton(el).loading).toBe(false));
     expect(queued).toHaveBeenCalledExactlyOnceWith("Invoice A/12 queued for Office printer.");
   });
 
-  it("calls a print a copy when the server answers that it made a copy", async () => {
+  it("calls a print a copy, of the invoice the box printed, when the server answers that it made a copy", async () => {
     setLocale("en-GB");
     const api = invoiceApi(invoiceDetail([OFFICE_PRINTER], OFFICE_PRINTER.id, "original"), {
-      requestOrderPrintDelivery: vi.fn().mockResolvedValue(deliveryAttempt("queued", "duplicate")),
+      requestOrderPrintDelivery: vi
+        .fn()
+        .mockResolvedValue(deliveryAttempt("queued", "duplicate", "FR/1")),
     });
     const el = await openInvoice(api);
     const queued = printNotice(el);
@@ -1561,7 +1618,7 @@ describe("printing a full invoice", () => {
     printButton(el).click();
     await vi.waitFor(() =>
       expect(queued).toHaveBeenCalledExactlyOnceWith(
-        "Copy of invoice A/12 queued for Office printer.",
+        "Copy of invoice FR/1 queued for Office printer.",
       ),
     );
   });
@@ -1616,7 +1673,9 @@ describe("printing a full invoice", () => {
       expect(await errorMessage(el)).toBeNull();
       expect(chooser(el)!.error).toBe("");
       expect(printButton(el).loading).toBe(false);
-      api.requestOrderPrintDelivery.mockResolvedValue(deliveryAttempt("queued"));
+      api.requestOrderPrintDelivery.mockResolvedValue(
+        deliveryAttempt("queued", "original", "A/13"),
+      );
       printButton(el).click();
       await vi.waitFor(() =>
         expect(queued).toHaveBeenCalledExactlyOnceWith("Invoice A/13 queued for Bar printer."),
