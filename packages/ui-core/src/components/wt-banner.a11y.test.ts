@@ -80,16 +80,19 @@ describe.each(["light", "dark"] as const)("wt-banner a11y, panel (%s theme)", (t
     await expectNoA11yViolations(host);
   });
 
-  test("floating refusal with a focused Close button", async () => {
-    const el = (await mountThemed(
-      '<wt-banner variant="floating-dismissible" tone="error" close-label="Close" message="The device could not be updated."></wt-banner>',
-      theme,
-    )) as WtBanner;
-    host.style.position = "relative";
-    await shown(el);
-    el.shadowRoot!.querySelector("wt-icon-button")!.shadowRoot!.querySelector("button")!.focus();
-    await expectNoA11yViolations(host);
-  });
+  test.each(["error", "info", "neutral", "warning"])(
+    "floating %s with a focused Close button",
+    async (tone) => {
+      const el = (await mountThemed(
+        `<wt-banner variant="floating-dismissible" tone="${tone}" close-label="Close" message="The device could not be updated."></wt-banner>`,
+        theme,
+      )) as WtBanner;
+      host.style.position = "relative";
+      await shown(el);
+      el.shadowRoot!.querySelector("wt-icon-button")!.shadowRoot!.querySelector("button")!.focus();
+      await expectNoA11yViolations(host);
+    },
+  );
 
   test("floating refusal holding a button", async () => {
     const el = (await mountThemed(
