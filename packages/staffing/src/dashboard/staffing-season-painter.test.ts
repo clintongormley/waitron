@@ -1164,6 +1164,8 @@ it.each(a724LookCases)(
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       expect(innerWidth).toBe(width);
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+      const label = picker(painter).shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
       const hint = root(painter).querySelector<HTMLElement>('[data-test="guide-hint"]')!;
       const hintBox = hint.getBoundingClientRect();
       expect(hintBox.width).toBeGreaterThan(0);
@@ -1385,6 +1387,7 @@ it("shows only the chosen day's staffing on a phone and shares the strip between
   try {
     await page.viewport(360, 800);
     const read = seasonStaffing();
+    read.cutoverChanges = [{ effectiveBusinessDay: "2027-01-05", dayCutover: "02:00" }];
     read.areas[0]!.weekdays[2]!.push({ ...sous, startsAt: "12:00", endsAt: "15:00" }, sous);
     const { painter } = await mount({ read: async () => read, readOnly: true });
     const strip = root(painter).querySelector("painter-day-strip")!;
@@ -1402,6 +1405,9 @@ it("shows only the chosen day's staffing on a phone and shares the strip between
     await settle(painter);
     expect(root(painter).querySelector("h3")!.textContent).toBe("Tuesday");
     expect(root(painter).textContent).toContain("Open 12:00–16:00");
+    expect(root(painter).querySelector(".staffing-hours")!.textContent).toContain(
+      "The business day starts at 02:00 from 5 Jan 2027.",
+    );
     const list = root(painter).querySelector("painter-day-list")!;
     expect(list.rows.map((row) => row.name)).toEqual([
       "Head chef ×1",

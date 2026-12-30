@@ -251,6 +251,18 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
     return errors;
   }
 
+  private startChanges(read: SeasonStaffing) {
+    return read.cutoverChanges.length
+      ? html`<p
+          slot=${this.phone.matches ? nothing : "row"}
+          class="covers"
+          data-test="cutover-changes"
+        >
+          ${read.cutoverChanges.map((change) => tf("staffing.painter.start_changes", { date: formatAbsoluteDate(change.effectiveBusinessDay, currentLocale()), time: change.dayCutover })).join(" ")}
+        </p>`
+      : nothing;
+  }
+
   private content(read: SeasonStaffing | undefined, shown: string, chosen: string | undefined) {
     if (!read) return this.loadingFeedback();
     if (!read.areas.length)
@@ -269,6 +281,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
         this.guides(read.guides[shown], columns),
         (column) => formatWeekday(weekdayDate(Number(column.key)), currentLocale(), "narrow"),
         this.seasonChip(read),
+        this.startChanges(read),
       );
     return html`<staffing-grid
       .target=${`${this.seasonId}/${shown}`}
@@ -371,8 +384,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
             : nothing
         }
         ${!phone && this.readOnly && shownArea ? html`<div slot="row" class="guide-read-only" data-test="guide-hint">${guideText(shownArea)}</div>` : nothing}
-        ${read?.cutoverChanges.length ? html`<p slot="row" class="covers" data-test="cutover-changes">${read.cutoverChanges.map((change) => tf("staffing.painter.start_changes", { date: formatAbsoluteDate(change.effectiveBusinessDay, currentLocale()), time: change.dayCutover })).join(" ")}</p>` : nothing}
-        ${this.content(read, shown, chosen)}
+        ${read && !phone ? this.startChanges(read) : nothing} ${this.content(read, shown, chosen)}
       </painter-frame>
       ${this.roleDialog(shownArea?.area)}`;
   }

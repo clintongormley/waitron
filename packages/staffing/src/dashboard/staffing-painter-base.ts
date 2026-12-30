@@ -404,6 +404,7 @@ export abstract class StaffingPainterBase<
     hours: ReturnType<typeof this.guides>,
     label: (column: StaffingColumn, index: number) => string,
     heading: ReturnType<typeof html>,
+    startChanges?: ReturnType<typeof html> | typeof nothing,
   ) {
     const editable = !this.readOnly && !this.saving;
     const days = columns.map((column, i) => {
@@ -462,7 +463,7 @@ export abstract class StaffingPainterBase<
         <div class="day-heading">
           <div class="staffing-hours">
             <h3>${day.title}</h3>
-            ${serviceTimes(guides, cutover, station)}
+            ${serviceTimes(guides, cutover, station)} ${startChanges}
           </div>
           ${editable ? html`<wt-button variant="secondary" data-test="add-staffing" @click=${add}>${t("staffing.grid.add")}</wt-button>` : nothing}
           ${editable ? this.actions.menu(day.column, !!this.inherited) : nothing}

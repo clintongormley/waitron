@@ -92,6 +92,10 @@ export const painterStyles = css`
   .read-error {
     margin-bottom: var(--wt-space-3);
   }
+  painter-frame > wt-combobox[slot="picker"] {
+    flex: 1 1 14rem;
+    max-inline-size: 20rem;
+  }
   .day-choices wt-combobox[name="area"] {
     inline-size: 100%;
   }

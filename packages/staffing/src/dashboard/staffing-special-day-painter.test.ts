@@ -964,6 +964,8 @@ it.each(a724LookCases)(
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       expect(innerWidth).toBe(width);
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+      const label = picker(painter).shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
       const hint = root(painter).querySelector<HTMLElement>('[data-test="guide-hint"]')!;
       const hintBox = hint.getBoundingClientRect();
       expect(hintBox.width).toBeGreaterThan(0);
