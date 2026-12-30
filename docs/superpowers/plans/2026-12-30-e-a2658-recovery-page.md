@@ -8,7 +8,7 @@ In `apps/server/src/`, `rg 'emailInput|passwordMissing|choiceMissing'` found the
 
 ## Current design
 
-- The “Proving who you are on a box that did not start” entry in `DESIGN.md` points to `~/waitron-campaign-p/designs/a2555-whole/`, replacing December’s earlier recovery drawings. Owner approved `design.md` (“What I settled”) and frames 03–08, 20–25 and 38 on 29 December 2026 at 21:32. Empty fields follow A2565, 28 December.
+- In `DESIGN.md`, see “Proving who you are on a box that did not start” for form pictures 03–08, 20 and 38, and “What the page of a box that did not start says, in this order” for the saved file. The owner approved the whole page on 29 December 2026 at 21:32 (“Yes, as drawn (Recommended)”). The `pB-recovery` mockups entry points to their replacement, `~/waitron-campaign-p/designs/a2555-whole/pictures/`. Empty fields follow A2565, 28 December.
 - Lane E `questions.md`, watcher 30 December 12:22, narrowed 12:13 to “keep my 00:33 decision; fix the email and Cancel only”. Frame 25 has no unbuilt entry in DESIGN.md.
 
 ## Pieces used
