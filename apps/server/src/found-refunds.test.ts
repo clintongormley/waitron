@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
-import { beforeEach, expect, it } from "vitest";
+import { listAdjustmentReasons } from "@waitron/adjustments";
+import { eq, sql } from "drizzle-orm";
+import { deferredCloseKit } from "./testing/deferred-close-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import * as filing from "./invoice-correction-alerts.js";
+import { beforeEach, expect, it, vi } from "vitest";
 import {
   billPayments,
   incidents,
@@ -33,7 +37,12 @@ import {
   statusOf,
 } from "./testing/bill-venue.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
-import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
+import {
+  adminTillCookie,
+  ask,
+  chooseFullInvoice,
+  giveBackBody,
+} from "./testing/full-invoice-give-back.js";
 import { moveTo } from "./testing/moved-deferred-invoice.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
@@ -151,6 +160,205 @@ async function example() {
   expect(await statusOf(venue(), billId)).toBe("settled");
   return { billId, cardId };
 }
+
+function correctedTotals(saleId: string) {
+  return venue()
+    .db.select({ total: sales.total })
+    .from(sales)
+    .where(eq(sales.correctsSaleId, saleId))
+    .all();
+}
+
+it.each([
+  { purpose: "dishes", amount: "5.00", returned: "5.00", sent: [], corrected: -500 },
+  { purpose: "goodwill", amount: "7.00", returned: "5.00", sent: ["2.00"], corrected: -700 },
+  { purpose: "goodwill", amount: "20.00", returned: "20.00", sent: [], corrected: -2000 },
+] as const)(
+  "corrects $amount for $purpose and sends only the excess after a $returned return",
+  async ({ purpose, amount, returned, sent, corrected }) => {
+    const v = venue();
+    const billId = await seated("Small plate", "Wine", "Wine");
+    const cardId = await card(billId, "25.00", purpose === "dishes" ? "2.00" : "0.00");
+    const { saleId, id: way } = await steps.tenderOf(cardId);
+    await learn(cardId, [listed(returned)]);
+    const owed = returned === "5.00" ? 500 : 2000;
+    expect(await closedMoney(billId)).toEqual({ kept: 2500 - owed, owed });
+
+    const cookie = await inTx(v, (tx) => adminTillCookie(tx, v));
+    const reason = await inTx(v, async (tx) => (await listAdjustmentReasons(tx))[0]!.id);
+    const url = `/api/transactions/${saleId}/give-back`;
+    const view = await send(v.app, cookie, "GET", url);
+    expect(view.status).toBe(200);
+    const lines = view.json.lines as { id: string; gross: string }[];
+    const plate = lines.find((line) => line.gross === "5.00")!;
+    const request = ask(purpose, amount, {
+      way,
+      ...(purpose === "dishes" ? { lineIds: [plate.id] } : {}),
+    });
+    expect((await send(v.app, cookie, "POST", url + "/preview", request)).json).toMatchObject({
+      returned,
+      leftUnderWay: "0.00",
+    });
+    const body = await giveBackBody(v, cookie, saleId, request, reason);
+    const before = v.card.refundCalls.length;
+    const result = await send(v.app, cookie, "POST", url, body);
+    expect(result.status, JSON.stringify(result.json)).toBe(200);
+    expect(result.json.parts).toMatchObject([
+      { state: "completed", returned, amount: sent[0] ?? "0.00" },
+    ]);
+    expect((await send(v.app, cookie, "POST", url, body)).json).toMatchObject({
+      replayed: true,
+      parts: result.json.parts,
+    });
+    expect(v.card.refundCalls.slice(before).map((call) => call.amount)).toEqual(sent);
+    expect(correctedTotals(saleId)).toEqual([{ total: corrected }]);
+    expect(await closedMoney(billId)).toEqual({ kept: 2500 + corrected, owed: 0 });
+    if (purpose === "dishes") {
+      const next = ask("dishes", "5.00", {
+        way,
+        lineIds: [lines.find((line) => line.gross === "10.00")!.id],
+      });
+      const second = await giveBackBody(v, cookie, saleId, next, reason);
+      expect((await send(v.app, cookie, "POST", url, second)).status).toBe(200);
+      expect(v.card.refundCalls.slice(before).map((c) => c.amount)).toEqual(["5.00"]);
+      expect(await closedMoney(billId)).toEqual({ kept: 1500, owed: 0 });
+    }
+  },
+);
+
+it.each(["cash", "difference", "declined", "plain"] as const)(
+  "keeps the earlier return separate for %s",
+  async (mode) => {
+    const v = venue();
+    const bill = await seated("Side", "Bottle of wine", "Side");
+    const paid = await card(bill, "25.00");
+    await payInCash(bill, "9.00");
+    const { saleId, id } = await steps.tenderOf(paid);
+    await learn(paid, [listed("5.00")]);
+    const cookie = await inTx(v, (tx) => adminTillCookie(tx, v));
+    const reason = await inTx(v, async (tx) => (await listAdjustmentReasons(tx))[0]!.id);
+    const url = `/api/transactions/${saleId}/give-back`;
+    const drawer = () => v.db.all(sql`select id from print_jobs where kind = 'drawer'`);
+    const before = drawer();
+    const calls = v.card.refundCalls.length;
+    using integrity = vi.spyOn(v.backend, "checkIntegrity");
+    if (mode === "plain")
+      integrity.mockResolvedValue({
+        ok: false,
+        checked: 1,
+        issues: [{ code: "predecessor-hash-mismatch", params: {} }],
+      } as Awaited<ReturnType<typeof v.backend.checkIntegrity>>);
+    if (mode === "declined") v.card.scriptNextRefund({ made: "failed", answer: "made" });
+    const request = ask(
+      "goodwill",
+      mode === "declined" || mode === "difference" ? "7.00" : mode === "plain" ? "18.50" : "5.00",
+      {
+        ...(mode === "cash" || mode === "difference"
+          ? { way: "cash", cashInstead: true as const }
+          : { way: id }),
+      },
+    );
+    const body = await giveBackBody(v, cookie, saleId, request, reason);
+    const result = await send(v.app, cookie, "POST", url, body);
+    expect(result.status, JSON.stringify(result.json)).toBe(200);
+    expect(result.json.underWay).toBeNull();
+    if (mode === "cash" || mode === "difference")
+      expect((await send(v.app, cookie, "POST", url, body)).json).toMatchObject({ replayed: true });
+    if (mode === "difference") {
+      expect(result.json.parts).toMatchObject([{ state: "completed", cashGiven: "2.00" }]);
+      expect(await closedMoney(bill)).toEqual({ kept: 2700, owed: 0 });
+      return;
+    }
+    expect(drawer()).toEqual(before);
+    expect(v.card.refundCalls.slice(calls).map((c) => c.amount)).toEqual(
+      mode === "cash" ? [] : [mode === "plain" ? "18.50" : "2.00"],
+    );
+    expect(correctedTotals(saleId)).toEqual(mode === "cash" ? [{ total: -500 }] : []);
+    if (mode === "plain") {
+      integrity.mockRestore();
+      const lines = (await send(v.app, cookie, "GET", url)).json.lines as {
+        id: string;
+        gross: string;
+      }[];
+      const line = lines.find((l) => l.gross === "6.00")!;
+      const dish = ask("dishes", "6.00", { way: id, lineIds: [line.id] });
+      const next = await giveBackBody(v, cookie, saleId, dish, reason);
+      expect((await send(v.app, cookie, "POST", url, next)).status).toBe(200);
+      expect(v.card.refundCalls.slice(calls).map((c) => c.amount)).toEqual(["18.50", "1.00"]);
+      expect(correctedTotals(saleId)).toEqual([{ total: -600 }]);
+      expect(await closedMoney(bill)).toMatchObject({ owed: 1850 });
+    }
+  },
+);
+
+it("rejects goodwill above the final receipt in preview after a return on an advance", async () => {
+  const v = venue();
+  const bill = await seated("Wine box");
+  const deposit = await cardDeposit(bill, "10.00", "reader");
+  const { saleId, id: way } = await steps.tenderOf(await card(bill, "15.00"));
+  const [first] = await v.db.select().from(tenders).where(eq(tenders.saleId, deposit));
+  await learn(first!.billPaymentId!, [listed("5.00")]);
+  const cookie = await inTx(v, (tx) => adminTillCookie(tx, v));
+  const preview = (amount: string) =>
+    send(
+      v.app,
+      cookie,
+      "POST",
+      `/api/transactions/${saleId}/give-back/preview`,
+      ask("goodwill", amount, { way }),
+    );
+  expect((await preview("5.00")).status).toBe(200);
+  expect(await preview("18.00")).toMatchObject({
+    status: 400,
+    json: { params: { field: "amount" } },
+  });
+});
+
+it("counts the deferred balance as paid when refunding a dish", async () => {
+  const v = venue();
+  const bill = await seated("Small plate", "Wine", "Wine");
+  const paid = await card(bill, "15.00");
+  const kit = deferredCloseKit(v, v.zoneId);
+  const party = v.db.select().from(workingOrders).where(eq(workingOrders.id, bill)).get()!.partyId;
+  await kit.close(await kit.requestFor(bill, "25.00", party, { partyFinish: null }));
+  const { saleId, id: way } = await steps.tenderOf(paid);
+  const cookie = await inTx(v, (tx) => adminTillCookie(tx, v));
+  const url = `/api/transactions/${saleId}/give-back`;
+  const view = await send(v.app, cookie, "GET", url);
+  const plate = (view.json.lines as { id: string; gross: string }[]).find(
+    (line) => line.gross === "5.00",
+  )!;
+  expect(
+    await send(
+      v.app,
+      cookie,
+      "POST",
+      url + "/preview",
+      ask("dishes", "5.00", { way, lineIds: [plate.id] }),
+    ),
+  ).toMatchObject({ status: 200, json: { leftUnderWay: "0.00" } });
+});
+
+it("recovers a correction after the card paid the difference and filing was interrupted", async () => {
+  const v = venue();
+  const bill = await seated("Wine box");
+  const paid = await card(bill, "25.00");
+  const { saleId, id: way } = await steps.tenderOf(paid);
+  await learn(paid, [listed("5.00")]);
+  const cookie = await inTx(v, (tx) => adminTillCookie(tx, v));
+  const reason = await inTx(v, async (tx) => (await listAdjustmentReasons(tx))[0]!.id);
+  const url = `/api/transactions/${saleId}/give-back`;
+  const body = await giveBackBody(v, cookie, saleId, ask("goodwill", "7.00", { way }), reason);
+  using interrupted = vi
+    .spyOn(filing, "fileCorrectionAutomatically")
+    .mockRejectedValueOnce(new Error("interrupted"));
+  const result = await send(v.app, cookie, "POST", url, body);
+  expect(result.json.underWay).toMatchObject({ moneyBack: "2.00", left: "0.00" });
+  interrupted.mockRestore();
+  const deps = { ...v, admission: testTradingAdmission() };
+  await filing.sweepInvoiceCorrections(deps, v.clock.now().instant);
+  expect(correctedTotals(saleId)).toEqual([{ total: -700 }]);
+});
 
 it("counts a refund made at the provider, names nobody and raises its alert", async () => {
   const { billId, cardId } = await example();

@@ -1,4 +1,5 @@
-import { shareByMenuPrice } from "@waitron/core";
+import { alreadyBackCents } from "./closed-bill-money.js";
+import { shareByMenuPrice, standsAtCents, correctionTargetFor } from "@waitron/core";
 import { inArray } from "drizzle-orm";
 import { tenders } from "@waitron/db";
 import type { InvoiceCorrectionAllocation, Transaction } from "@waitron/db";
@@ -92,6 +93,7 @@ export interface GiveBackPlan {
   parts: GiveBackPart[];
   /** What the chosen way cannot hold of the correction, left on it for the other payments. */
   leftUnderWay: string;
+  returned?: string;
   /** The rights the give-back needs that the person lacks. */
   needs: NeededRight[];
   manual: boolean;
@@ -494,6 +496,7 @@ export async function planWithRights(
 
   let correction: GiveBackPart | undefined;
   let leftUnderWay = 0;
+  let covered = 0;
   if (rest > 0) {
     if (waits.correction !== null) throw refusal(waits.correction);
     const unchecked = facts.correctable > 0 && (await facts.recordsUnchecked());
@@ -509,7 +512,10 @@ export async function planWithRights(
           row.way !== sameMoney && (row.reason === null || waitsForEarlierPayments(row.reason)),
       );
       const total = combined ? facts.combinedTotal : sumCents(usable.map((row) => row.moneyLeft));
-      if (rest > total - extraApplied) throw invalid("amount");
+      covered = alreadyBackCents(tx, saleId, rest);
+      if (covered > 0 && rest > (await standsAtCents(tx, await correctionTargetFor(tx, saleId))))
+        throw invalid("amount");
+      if (rest - covered > total - extraApplied) throw invalid("amount");
       const named = ticked.filter((line) => cents(line.left) > 0);
       const linesHold = named.reduce((total, line) => total + cents(line.left), 0) >= rest;
       const allocation =
@@ -535,7 +541,7 @@ export async function planWithRights(
         ...(allocation === undefined ? {} : { allocation }),
       };
       const wayNow = way.way === "cash" && !combined ? facts.cashNow : wayMoney;
-      leftUnderWay = Math.max(0, rest - (wayNow - extraApplied));
+      leftUnderWay = Math.max(0, rest - covered - (wayNow - extraApplied));
     }
   }
   if (
@@ -546,7 +552,8 @@ export async function planWithRights(
   )
     throw new AppError("give_back.changed", { saleId });
   if (
-    (combined && amount - leftUnderWay !== cents(request.cashAmount ?? request.amount)) ||
+    (combined &&
+      Math.min(amount, wayMoney - extraApplied) !== cents(request.cashAmount ?? request.amount)) ||
     refund + extraApplied > wayMoney ||
     (request.cashInstead && refund + extra + rest === leftUnderWay)
   )
@@ -588,7 +595,7 @@ export async function planWithRights(
             { kind: "refund", amount: refund },
             { kind: "extra", amount: extra },
           ],
-          correction === undefined ? 0 : rest - leftUnderWay,
+          correction === undefined ? 0 : rest - covered - leftUnderWay,
         )
       : [],
     reading.instant,
@@ -596,13 +603,18 @@ export async function planWithRights(
   const rights = rightsFor({
     refund: refund > 0,
     extra: extra > 0,
-    leg: correction !== undefined && rest - leftUnderWay > 0,
+    leg: correction !== undefined && rest - covered - leftUnderWay > 0,
     rectify:
       correction !== undefined && !(await refundApprovesCorrection(tx, saleId, reading.instant)),
     refundRight: refundPermission(refundOf),
   });
   return {
-    plan: { parts, leftUnderWay: centsToDecimal(leftUnderWay), manual: way.manual },
+    plan: {
+      parts,
+      leftUnderWay: centsToDecimal(leftUnderWay),
+      manual: way.manual && (covered === 0 || rest > covered || extra > 0),
+      ...(covered > 0 && { returned: centsToDecimal(covered) }),
+    },
     rights,
     refundOf,
     filesFullCorrective,

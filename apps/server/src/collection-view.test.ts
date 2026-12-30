@@ -1044,7 +1044,19 @@ it("keeps the cancellation and owes only the rest when SumUp shows a part return
   expect((await ask("GET", url)).json).toMatchObject({ ...found, left: "25.00" });
   expect(await give("card", "20.00")).toMatchObject({ status: 200 });
   const paid = (await ask("GET", url)).json;
-  expect(paid).toMatchObject({ ...found, moneyBack: "20.00", left: "5.00" });
+  expect(paid).toMatchObject({
+    ...found,
+    moneyBack: "20.00",
+    left: "5.00",
+    fileNow: { gross: "25.00" },
+  });
+  expect(
+    await ask("POST", url + "/file", {
+      expectedSplit: (paid.fileNow as { vatBreakdown: unknown }).vatBreakdown,
+      override: { personId: lunch.venue.adminId, pin: "1234" },
+    }),
+  ).toMatchObject({ status: 200 });
+  expect(await box().corrections()).toEqual([{ total: -2500 }]);
 });
 
 it("refuses cash once SumUp has shown the cancelled order's payment returned", async () => {

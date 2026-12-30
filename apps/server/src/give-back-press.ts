@@ -97,6 +97,7 @@ export interface GiveBackOutcome {
      * `amount` is what it did. On an extra's tip refund, the overpayment's refund a reader stopped
      * before sending: this press never gives it back. */
     left?: string;
+    returned?: string;
   }[];
   /** A later part refused after an earlier one moved money. */
   refusal: { code: string; params: object } | null;
@@ -400,6 +401,7 @@ export async function outcomeOf(
         .filter((leg) => leg.method === "cash" && leg.state === "completed")
         .reduce((total, leg) => total + leg.appliedAmount, 0);
       const back = row.state === "open" ? part.amount : legs.back;
+      const left = part.amount - back - legs.covered;
       const receiptPrint = await readCorrectionReceiptPrint(tx, cfg, row);
       answer.push({
         kind: "correction",
@@ -410,7 +412,9 @@ export async function outcomeOf(
         ...(cancellation ? { cancellation: true as const } : {}),
         ...(receiptPrint === undefined ? {} : { receiptPrint }),
         ...(cash === 0 ? {} : { cashGiven: centsToDecimal(cash) }),
-        ...(back < part.amount && { left: centsToDecimal(part.amount - back) }),
+        ...(left > 0 && { left: centsToDecimal(left) }),
+        ...(row.state === "filed" &&
+          legs.covered > 0 && { returned: centsToDecimal(legs.covered) }),
       });
       continue;
     }
@@ -464,6 +468,7 @@ export async function outcomeOf(
 export interface PressLegs {
   own: RefundRow[];
   back: number;
+  covered: number;
 }
 
 export async function legsOf(
@@ -471,11 +476,12 @@ export async function legsOf(
   stored: StoredGiveBack,
   ask: GiveBackWrite,
 ): Promise<PressLegs> {
-  if (stored.correction === undefined) return { own: [], back: 0 };
+  if (stored.correction === undefined) return { own: [], back: 0, covered: 0 };
   const { refunds, requestIds, money } = await readCorrectionLegs(tx, stored.correction.id);
   return {
     own: refunds.filter((_, index) => requestIds[index] === ask.ids.leg),
     back: money.completed,
+    covered: money.covered,
   };
 }
 

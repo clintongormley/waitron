@@ -1,3 +1,4 @@
+import { alreadyBackCents } from "./closed-bill-money.js";
 import type { ActingConfig } from "./acting-person.js";
 import { isDeviceConfig } from "./trading-context.js";
 import { handleCorrectionAlerts } from "./correction-incidents.js";
@@ -197,7 +198,12 @@ export async function checkCorrectionOpenable(
     await withBackOut(tx, saleId, selection, [], paying),
     AS_ADMITTED,
   );
-  const paidIn = addDecimal(moneyRefundable, centsToDecimal(reopenedAdvanceBack ?? 0));
+  const paidIn = addDecimal(
+    moneyRefundable,
+    centsToDecimal(
+      reopenedAdvanceBack ?? alreadyBackCents(tx, saleId, decimalToCents(preview.gross)),
+    ),
+  );
   if (compareDecimal(paidIn, preview.gross) < 0)
     throw new AppError("invoice_correction.money_short", {
       saleId,
@@ -574,19 +580,17 @@ function summaryFrom(row: InvoiceCorrectionRow, { refunds, money }: CorrectionLe
     gross: centsToDecimal(Math.max(row.gross, back + pending)),
     moneyBack: centsToDecimal(back - money.kept),
     pending: centsToDecimal(pending),
-    left: centsToDecimal(correctionLeft(row, money)),
+    left: centsToDecimal(
+      correctionLeft(row, money) + (row.source === "customer" ? money.covered : 0),
+    ),
     reason: row.reason,
     openedAt: row.createdAt,
     correctiveSaleId: row.correctiveSaleId,
     legs: refunds.map(toTenderRefundView),
   };
-  return { view, row, back, pending, refunds };
+  return { view, row, back: back + money.covered, pending, refunds };
 }
 
-/** The open corrections whose invoice `inZones` admits ({@link saleScopeInZones}), oldest first,
- * each without `fileNow`, with the number and place of the invoice it corrects: one read of the
- * corrections, then one read of their refunds per `SQL_VARIABLE_LIMIT` corrections and one of
- * their places, none when no correction is open. */
 export async function listOpenInvoiceCorrections(
   tx: Transaction,
   inZones?: OrderZoneCondition,
@@ -670,16 +674,7 @@ export async function listWaitingCardRefunds(
   }));
 }
 
-/**
- * Files the corrective of the open correction `correctionId` (an R1 in the full invoices' series
- * where the regime's admission says so, else an R5) for the money its refunds have given back,
- * after the filing checks run again, and marks the correction filed. The one place a correction's
- * corrective is filed. When its refunds took money from an advance not yet backed out
- * (`correctionSelectionFor`), every advance not yet backed out is first credited to zero
- * (`creditStandingAdvances`) in the same transaction. The corrective goes out as
- * `deliverCorrection` sends it, whoever files it. A printed, unpaid bill that took the corrected
- * advance off is corrected in the same transaction ({@link correctBillOfAdvance}).
- */
+/** Only the new payout belongs on the bill. The corrective also covers money already returned. */
 export async function fileCorrectionIn(
   tx: Transaction,
   deps: InvoiceCorrectionEndDeps,
@@ -698,7 +693,8 @@ export async function fileCorrectionIn(
     const advance = await billOfAdvance(tx, correction.originalSaleId);
     if (advance) await refuseReopenedBills(tx, [advance.workingOrderId]);
   }
-  const { completed, kept, legs } = await readSettledMoney(tx, correction);
+  const { completed: paid, covered, kept, legs } = await readSettledMoney(tx, correction);
+  const completed = paid + covered;
   if (completed === 0) throw new AppError("invoice_correction.nothing_back", { correctionId });
   const saleId = correction.originalSaleId as SaleId;
   const paying = await correctionPaymentSales(tx, saleId);
@@ -750,10 +746,10 @@ export async function fileCorrectionIn(
   if (filed.length !== 1)
     throw new AppError("invoice_correction.not_open", { correctionId, state: correction.state });
   await handleCorrectionAlerts(tx, correction, clock.now().instant);
-  if (correction.requestedBy !== null && completed > kept)
+  if (correction.requestedBy !== null && paid > kept)
     await recordGivenBackOnBill(tx, saleId, {
       correctiveSaleId,
-      amount: completed - kept,
+      amount: paid - kept,
       recordedBy: correction.requestedBy,
     });
   const deliveryCfg = askedAt === null ? cfg : { ...cfg, origin: askedAt };
@@ -796,12 +792,7 @@ export async function fileInvoiceCorrectionNow(
   return readInvoiceCorrection(tx, deps.backend, cfg, correctionId);
 }
 
-/**
- * Ends the open correction `correctionId` without filing: discarded when nothing has gone back;
- * with money back, closed keeping its refunds only when filing it is refused for good
- * (`closableRefusal`), and otherwise refused
- * `invoice_correction.still_correctable`.
- */
+/** A failed attempt can be discarded even if an earlier refund covers the correction. */
 export async function closeInvoiceCorrection(
   tx: Transaction,
   deps: InvoiceCorrectionEndDeps,

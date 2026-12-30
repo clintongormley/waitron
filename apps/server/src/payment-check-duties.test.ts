@@ -13,7 +13,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vitest";
 import { loadKeyRing, putCredential } from "@waitron/credentials";
-import { incidents, refunds } from "@waitron/db";
+import { incidents, invoiceCorrections, refunds } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
@@ -392,6 +392,12 @@ it.each(["before", "after", "unknown"])(
       expect(client.sendRefundCalls).toEqual([]);
       expect(reads).toHaveBeenCalledTimes(1);
       expect(fiscalRecordCount(v)).toBe(filed);
+      expect(
+        await v.db
+          .select()
+          .from(invoiceCorrections)
+          .where(eq(invoiceCorrections.originalSaleId, tender.saleId)),
+      ).toMatchObject([{ state: "discarded" }]);
       const ref = eq(paymentRefunds.providerRefundRef, event.id);
       expect(v.db.select().from(paymentRefunds).where(ref).get()?.createdAt).toBe(event.timestamp);
       expect(amounts(paid)).toEqual([500]);
