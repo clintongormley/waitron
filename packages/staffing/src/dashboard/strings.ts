@@ -4,7 +4,6 @@ import type { RegionalStaffText } from "@waitron/shared";
 // Registers its catalogue and code messages at load, so importing `t` is enough to resolve them.
 
 const en = {
-  "staffing.role.access_roles": "Access roles decide what people may do.",
   "staffing.rota.everyone": "Everyone",
   "staffing.rota.everyone_search": "Everyone",
   "staffing.shift.edit": "Edit shift",
@@ -194,10 +193,7 @@ const en = {
   "staffing.role.empty_devices": "Deleting it leaves nobody able to sign in on: {profiles}.",
   "staffing.role.retry": "Try again",
   "staffing.role.delete_error": "Could not delete the staff role: {reason}",
-  "staffing.role.holders_none": "No people",
-  "staffing.role.holders_more": "{names} plus {count} more",
   "staffing.role.heading_new": "Add staff role",
-  "staffing.role.heading_edit": "Edit staff role",
   "staffing.role.name": "Name",
   "staffing.role.name_required": "Enter a name",
   "staffing.role.colour": "Colour",
@@ -276,7 +272,6 @@ const en = {
 };
 
 const es: Record<keyof typeof en, string> = {
-  "staffing.role.access_roles": "Los roles de acceso deciden lo que puede hacer cada persona.",
   "staffing.rota.everyone": "Todo el equipo",
   "staffing.rota.everyone_search": "Turnos de todo el equipo",
   "staffing.shift.edit": "Editar turno",
@@ -468,10 +463,7 @@ const es: Record<keyof typeof en, string> = {
   "staffing.role.empty_devices": "Al eliminarlo nadie podrá iniciar sesión en: {profiles}.",
   "staffing.role.retry": "Intentar de nuevo",
   "staffing.role.delete_error": "No se pudo eliminar el rol de personal: {reason}",
-  "staffing.role.holders_none": "Sin personas",
-  "staffing.role.holders_more": "{names} y {count} más",
   "staffing.role.heading_new": "Añadir rol de personal",
-  "staffing.role.heading_edit": "Editar rol de personal",
   "staffing.role.name": "Nombre",
   "staffing.role.name_required": "Escribe un nombre",
   "staffing.role.colour": "Color",
@@ -553,7 +545,6 @@ const es: Record<keyof typeof en, string> = {
 };
 
 const eu: Record<keyof typeof en, string> = {
-  "staffing.role.access_roles": "Sarbide-rolek zehazten dute pertsona bakoitzak zer egin dezakeen.",
   "staffing.rota.everyone": "Denak",
   "staffing.rota.everyone_search": "Denak",
   "staffing.shift.edit": "Editatu txanda",
@@ -744,10 +735,7 @@ const eu: Record<keyof typeof en, string> = {
   "staffing.role.empty_devices": "Ezabatuz gero, inork ezingo du saioa hasi hemen: {profiles}.",
   "staffing.role.retry": "Saiatu berriro",
   "staffing.role.delete_error": "Ezin izan da lan-rola ezabatu: {reason}",
-  "staffing.role.holders_none": "Inor ez",
-  "staffing.role.holders_more": "{names} eta beste {count}",
   "staffing.role.heading_new": "Gehitu lan-rol bat",
-  "staffing.role.heading_edit": "Editatu lan-rola",
   "staffing.role.name": "Izena",
   "staffing.role.name_required": "Idatzi izen bat",
   "staffing.role.colour": "Kolorea",
@@ -829,7 +817,6 @@ const eu: Record<keyof typeof en, string> = {
 };
 
 const gl: Record<keyof typeof en, string> = {
-  "staffing.role.access_roles": "Os roles de acceso determinan o que pode facer cada persoa.",
   "staffing.rota.everyone": "Todo o persoal",
   "staffing.rota.everyone_search": "Todo o persoal",
   "staffing.shift.edit": "Edita a quenda",
@@ -1019,10 +1006,7 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.role.empty_devices": "Se o eliminas, ninguén poderá iniciar sesión en: {profiles}.",
   "staffing.role.retry": "Téntao de novo",
   "staffing.role.delete_error": "Non se puido eliminar o rol do persoal: {reason}",
-  "staffing.role.holders_none": "Ningunha persoa",
-  "staffing.role.holders_more": "{names} e {count} máis",
   "staffing.role.heading_new": "Engade un rol do persoal",
-  "staffing.role.heading_edit": "Edita o rol do persoal",
   "staffing.role.name": "Nome",
   "staffing.role.name_required": "Introduce un nome",
   "staffing.role.colour": "Cor",
@@ -1103,7 +1087,6 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.painter.no_dates": "Este día especial aínda non ten datas.",
 };
 const ca: Record<keyof typeof en, string> = {
-  "staffing.role.access_roles": "Els rols d’accés determinen què pot fer cada persona.",
   "staffing.rota.everyone": "Tothom",
   "staffing.rota.everyone_search": "Tothom",
   "staffing.shift.edit": "Edita el torn",
@@ -1295,10 +1278,7 @@ const ca: Record<keyof typeof en, string> = {
     "Si l’elimines, ningú no podrà iniciar la sessió amb aquests perfils: {profiles}.",
   "staffing.role.retry": "Torna-ho a provar",
   "staffing.role.delete_error": "No s’ha pogut eliminar el rol de personal: {reason}",
-  "staffing.role.holders_none": "Cap persona",
-  "staffing.role.holders_more": "{names} i {count} més",
   "staffing.role.heading_new": "Afegeix un rol de personal",
-  "staffing.role.heading_edit": "Edita el rol de personal",
   "staffing.role.name": "Nom",
   "staffing.role.name_required": "Introdueix un nom",
   "staffing.role.colour": "Color",
@@ -1512,18 +1492,6 @@ export const t = makeT<StringKey>();
 /** `t` with each `{name}` in the text replaced by its value. */
 export function tf(key: StringKey, values: Record<string, string>, locale?: string): string {
   return t(key, locale).replace(/\{(\w+)\}/g, (whole, name: string) => values[name] ?? whole);
-}
-
-/** "No people"; the names; or the first `shown` names "plus N more". */
-export function holderNames(names: readonly string[], shown: number, locale?: string): string {
-  if (names.length === 0) return t("staffing.role.holders_none", locale);
-  const listed = names.slice(0, shown).join(", ");
-  if (names.length <= shown) return listed;
-  return tf(
-    "staffing.role.holders_more",
-    { names: listed, count: String(names.length - shown) },
-    locale,
-  );
 }
 
 /** How many people a staffing block needs, in words. */

@@ -129,8 +129,10 @@ export class StaffRoleDialog extends LitElement {
   @state() private areasError?: ReturnType<typeof readFailure>;
   /** Whether any write succeeded since the dialog opened, so the host knows to read again. */
   private wrote = false;
-  /** The id written to: the edited staff role, or the one this dialog has created. */
-  @state() private savedId?: string;
+  @state() private savedRole?: StaffRole;
+  private get savedId() {
+    return this.savedRole?.id;
+  }
   private scope?: DraftScope<Draft>;
   private leave?: LeaveCoordinator;
   private identity?: object;
@@ -166,7 +168,7 @@ export class StaffRoleDialog extends LitElement {
       this.identity = {};
       this.generation = {};
       this.openedFor = this.staffRole?.id;
-      this.savedId = this.staffRole?.id;
+      this.savedRole = this.staffRole;
       this.wrote = false;
       this.draft = draftOf(this.staffRole, this.others());
       this.baseline = copy(this.draft);
@@ -405,7 +407,7 @@ export class StaffRoleDialog extends LitElement {
     // Taken out of the page and put back still open on the same subject, the dialog keeps the
     // created id, or its next Save would create a second staff role.
     if (saved && this.open && identity === this.identity) {
-      this.savedId = saved.id;
+      this.savedRole = saved;
       this.wrote = true;
     }
     if (dropped()) return;
@@ -640,7 +642,7 @@ export class StaffRoleDialog extends LitElement {
       html`<wt-modal
         open
         size="compact"
-        heading=${t(this.savedId ? "staffing.role.heading_edit" : "staffing.role.heading_new")}
+        heading=${this.savedRole ? tf("staffing.role.edit_named", { name: this.savedRole.name }) : t("staffing.role.heading_new")}
         .dismissible=${!this.busy}
         .beforeClose=${this.beforeClose}
         @wt-close=${(event: Event) => {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { codeMessage, setLocale } from "@waitron/dashboard-kit";
+import { codeMessage, holderNames, setLocale } from "@waitron/dashboard-kit";
 import { droppedNotice } from "./painter-parts.js";
-import { countWords, holderNames, peopleNeeded, STAFFING_STRINGS, t, tf } from "./strings.js";
+import { countWords, peopleNeeded, STAFFING_STRINGS, t, tf } from "./strings.js";
 
 afterEach(() => setLocale("en"));
 

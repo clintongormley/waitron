@@ -81,8 +81,8 @@ Reps una d’estes tres respostes:
 La finestra indica quin és el motiu. Si hi apareix **Torna a validar**, prem-lo per a repetir
 la comprovació.
 
-Si pots llegir la fitxa però no pots gestionar el sistema, prem
-**Inicia la sessió amb permís per gestionar el sistema**. Això pot canviar el compte del tauler.
+Si pots llegir la fitxa però no tens **Gestiona les còpies de seguretat, les actualitzacions i els certificats**, prem
+**Inicia la sessió com a responsable**. Això pot canviar el compte del tauler.
 
 **Vàlid** descriu el certificat en aquell moment i no garantix que un enviament posterior vaja bé.
 [Estat del servidor explica quins registres estan pendents](box-status.md#retry-now).

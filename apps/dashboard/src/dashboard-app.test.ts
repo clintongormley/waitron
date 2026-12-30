@@ -14457,6 +14457,22 @@ describe("Access roles item addresses", () => {
     return { el, root, control, deleteDialog, deleteConfirm, editor, row, open, changeName, getMe };
   }
 
+  it("opens Add at its own address with Name focused and returns to the list on Back", async () => {
+    const { control, root, editor } = await mountRoles();
+    await userEvent.click(control("create")!);
+    await expect.poll(editor).toBeTruthy();
+    expect(location.pathname).toBe("/access-roles/role/new");
+    const focused = () => root.querySelector("wt-input")?.shadowRoot?.activeElement?.localName;
+    await expect.poll(focused).toBe("input");
+    history.back();
+    await expect.poll(() => location.pathname).toBe(listPath);
+    await expect.poll(editor).toBeNull();
+    history.forward();
+    await expect.poll(focused).toBe("input");
+    await userEvent.click(control("back")!);
+    await expect.poll(() => location.pathname).toBe(listPath);
+  });
+
   it("keeps Access roles Back and Forward after rechecking the session", async () => {
     const { el, root, editor, row, open, getMe } = await mountRoles();
     await open();
@@ -14535,7 +14551,7 @@ describe("Access roles item addresses", () => {
     }
   });
 
-  it("keeps a copied Access role address during a failed list read and opens it after Refresh", async () => {
+  it("keeps a copied Access role address during a failed list read and opens it after Try again", async () => {
     const listAccessRoles = vi
       .fn()
       .mockRejectedValueOnce({ code: "management.failed" })
@@ -14551,7 +14567,7 @@ describe("Access roles item addresses", () => {
         'wt-banner[variant="floating-dismissible"]',
       ),
     ).toBeNull();
-    await userEvent.click(root.querySelector<HTMLElement>(".actions wt-button")!);
+    await userEvent.click(tablePanel()!.querySelector<HTMLElement>("[data-first-read-retry]")!);
     await expect.poll(() => editor()?.querySelector("h1")?.textContent).toBe("Accountant");
     expect(tablePanel()).toBeNull();
     const opened = navigationGuardFor(window)!.position.index;
@@ -14876,10 +14892,14 @@ describe("Access roles item addresses", () => {
       .fn()
       .mockResolvedValueOnce(roles)
       .mockImplementation(() => response.promise);
-    const { control, editor, open } = await mountRoles({ listAccessRoles });
+    const liveData = new LiveData();
+    listAccessRoles.mockResolvedValueOnce(accessRoleChoices);
+    const { control, editor, open } = await mountRoles({ listAccessRoles, liveData });
     await open();
+    liveData.invalidate([{ type: "roles" }]);
+    await expect.poll(() => control("reload")).toBeTruthy();
     await userEvent.click(control("reload")!);
-    await expect.poll(() => listAccessRoles.mock.calls.length).toBe(2);
+    await expect.poll(() => listAccessRoles.mock.calls.length).toBe(3);
     history.back();
     await expect.poll(() => location.pathname).toBe(listPath);
     await expect.poll(editor).toBeNull();

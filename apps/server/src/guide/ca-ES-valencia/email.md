@@ -14,7 +14,7 @@ Fora de la demostració, obri **Sistema → Correu electrònic**. Amb **Gestiona
 o **Canvia el servidor de correu**, introduïx la configuració del proveïdor i envia una prova
 abans de guardar. Si canvies un servidor de correu amb autenticació, torna a introduir les dades
 d’accés. Waitron no mostra mai la contrasenya guardada. Per a obrir **Correu electrònic** et cal
-**Gestiona les dades del personal**. Per a la secció **Servidor de correu** també et cal **Gestiona el sistema**.
+**Gestiona les dades del personal**. Per a la secció **Servidor de correu** també et cal **Gestiona les còpies de seguretat, les actualitzacions i els certificats**.
 
 Els missatges enviats pel servidor de correu guardat i la prova d’esta pàgina mostren el nom del
 local al costat de l’adreça del remitent. Si la pàgina indica que l’adreça guardada no és vàlida,

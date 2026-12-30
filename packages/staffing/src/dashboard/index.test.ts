@@ -27,16 +27,10 @@ async function mount(readOnly?: boolean, permissions?: string[]) {
 }
 
 describe("STAFFING_DASHBOARD", () => {
-  it.each([
-    [[], false],
-    [["person.admin"], true],
-  ] as const)(
-    "offers the Access roles link only when the app grants access (%j)",
-    async (permissions, allowed) => {
-      const { screen } = await mount(false, [...permissions]);
-      expect(Boolean(screen.shadowRoot!.querySelector('a[href="/access-roles"]'))).toBe(allowed);
-    },
-  );
+  it("omits the Access roles introduction even for administrators", async () => {
+    const { screen } = await mount(false, ["person.admin"]);
+    expect(screen.shadowRoot!.querySelector('a[href="/access-roles"]')).toBeNull();
+  });
   it("puts the Staff roles page in the Team group for managers of staffing, readable by venue viewers", () => {
     expect(STAFFING_DASHBOARD.module).toBe("staffing");
     expect(STAFFING_DASHBOARD.screen).toEqual({

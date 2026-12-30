@@ -154,6 +154,7 @@ it("keeps a draft when Reload is declined and reloads after explicit Discard", a
   };
   const { el: app } = await mountWidget<RoleLeaveApp>("role-leave-test-app", {
     api: {
+      renameAccessRole: vi.fn().mockRejectedValue({ code: "role.changed" }),
       listAccessRoles: vi
         .fn()
         .mockResolvedValueOnce([
@@ -189,12 +190,15 @@ it("keeps a draft when Reload is declined and reloads after explicit Discard", a
   const field = screen.shadowRoot!.querySelector("wt-input")!;
   field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Draft" } }));
   await screen.updateComplete;
+  screen.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
+  await expect.poll(() => screen.shadowRoot!.querySelector("[data-test=reload]")).toBeTruthy();
   screen.shadowRoot!.querySelector<HTMLElement>("[data-test=reload]")!.click();
   await choose(app, "keep");
   expect(field.value).toBe("Draft");
   screen.shadowRoot!.querySelector<HTMLElement>("[data-test=reload]")!.click();
   await choose(app, "discard");
   await expect.poll(() => screen.shadowRoot!.querySelector("wt-input")?.value).toBe("Ledger");
+  expect(screen.shadowRoot!.activeElement).toBe(screen.shadowRoot!.querySelector("h1"));
 });
 
 it("protects a copy name on Escape and clears that child draft on Cancel", async () => {

@@ -581,7 +581,7 @@ Abans de treure un certificat, compara’n el nom i l’empremta amb els que mos
 En un dispositiu que encara no confia en el servidor, el navegador et pot avisar de la connexió abans que
 s’obri la caixa. Obre `http://` seguit de l’adreça IP del servidor i de `/setup/trust`, per
 exemple `http://192.168.1.20/setup/trust`, per anar a la pàgina que n’instal·la el certificat. Si
-el servidor està connectat per cable, algú amb permís per gestionar el sistema pot trobar l’adreça al costat de **Connexió per cable**,
+el servidor està connectat per cable, algú amb el permís **Gestiona les còpies de seguretat, les actualitzacions i els certificats** pot trobar l’adreça al costat de **Connexió per cable**,
 a **Xarxa**, a [Estat del servidor](box-status.md#network). `http://waitron.local/setup/trust` també funciona
 si el dispositiu troba aquest nom, però una VPN activa al dispositiu pot impedir que s’obri.
 Desactiva la VPN. A [Obre el servidor](servers.md) en trobaràs més informació.

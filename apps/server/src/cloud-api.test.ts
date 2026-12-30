@@ -285,7 +285,7 @@ it("refuses a malformed Cloud sign-in, and answers a well-formed one on a box wi
   expect(await signIn("return", JSON.stringify({ tab }))).toEqual([409, "cloud.not_configured"]);
 });
 
-it("refuses error reporting changes without Manage the system", async () => {
+it("refuses error reporting changes without Manage backups, updates and certificates", async () => {
   const staff = await person("staff");
   const app = new Hono();
   const setEnabled = vi.fn(async () => true);

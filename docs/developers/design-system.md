@@ -1861,6 +1861,8 @@ file-and-label exceptions cover dialogs, pickers, the owner's Servers and Depart
 the fixed Old box and New box comparison in Payment differences,
 and tables with fewer than two movable columns. Browser tests check each added chooser.
 
+Use `holderNames(names, shown, locale)` from `@waitron/dashboard-kit` to list names in the order you supply. It defaults to five names and the current language. An empty list reads “No people” in English. When you have only a count, show that count instead.
+
 For a dashboard list, give the table a `phoneRow(row, context)` callback that returns `title` and optional
 `end` and `detail` content. The second argument is the same context passed to a regular cell. Set `phoneRowLabel` if the summary needs a different heading from the
 first column. At 48 rem wide or less, the table uses the summary in the first column and keeps its

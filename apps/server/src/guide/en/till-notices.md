@@ -97,7 +97,7 @@ what is sent.
 If the dialog asks you to correct the time on the till, correct it in the till's own settings, then
 open **Check the time** again: the dialog reads the till's time afresh each time it opens.
 
-The people who manage the system are told when the box's clock is set from a till. If the box refuses,
+The people who have **Manage backups, updates and certificates** are told when the box's clock is set from a till. If the box refuses,
 the dialog says why above its buttons and, where trying again can help, offers **Check again**.
 If the box's [start-up](box-status.md#clock-at-start) ends while the dialog is open, and the internet has confirmed the box's time, a staff member can no longer set the clock from a till:
 the dialog offers **Administrator sign-in**. Choose someone with **Manage boxes** and ask them to

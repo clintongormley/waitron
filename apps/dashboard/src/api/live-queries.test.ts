@@ -1635,3 +1635,7 @@ it("refreshes both Sales reports when an outstanding balance or tip share change
     }
   }
 });
+
+it("refreshes access role holders when a person is renamed", () => {
+  expect(QUERY_DEPENDENCIES.listAccessRoles).toContain("persons");
+});

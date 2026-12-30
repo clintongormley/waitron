@@ -584,7 +584,7 @@ Before removing a certificate, compare its name and fingerprint with the ones sh
 On a device that has never trusted the box, the browser may warn about the connection before the
 till can open. Open `http://` followed by the box's IP address and `/setup/trust` instead, for
 example `http://192.168.1.20/setup/trust`, to reach the page that installs its certificate. When
-the box is connected by cable, someone who can manage the system finds its address beside **Wired**
+the box is connected by cable, someone who has **Manage backups, updates and certificates** finds its address beside **Wired**
 under **Network** on [Box status](box-status.md#network). `http://waitron.local/setup/trust` works
 too where the device can find that name, but a VPN switched on in the device can stop it opening,
 so switch the VPN off; [opening the box](servers.md) says more.

@@ -6,8 +6,6 @@ export const galicianUsersAndAccessRoles = {
   "action.delete": "Elimina",
   "action.delete_dialog": "Elimina…",
   "action.edit_dialog": "Edita…",
-  "access_roles.job_roles":
-    "Os roles do persoal permiten asignar persoas ao cadro de quendas e aos dispositivos. Non conceden permisos.",
   "permission.payments.providers.manage.help":
     "Activa ou desactiva un provedor de pagamentos con tarxeta en «Módulos». Para abrir «Módulos» tamén precisas «Xestiona dispositivos e impresoras», que permite conectar e desconectar provedores.",
   "permission.payment.take.help":
@@ -31,7 +29,7 @@ export const galicianUsersAndAccessRoles = {
   "permission.report.export.help":
     "Descarga as exportacións para a asesoría, as diferenzas de pagamento, as facturas e os rexistros da xornada doutras persoas. En «Pedidos», envía facturas por correo. Alí e en «Busca un cliente», consulta os enderezos usados. Tamén abre a declaración do IVE e «Envío á AEAT».",
   "permission.fiscal.view.help":
-    "Consulta os datos do certificado fiscal e os avisos fiscais. Para instalar ou substituír un certificado precisas «Xestiona o sistema».",
+    "Consulta os datos do certificado fiscal e os avisos fiscais. Para instalar ou substituír un certificado precisas «Xestiona as copias de seguridade, as actualizacións e os certificados» e «Cambia a configuración do local».",
   "permission.invoice.inspect.help":
     "Busca, abre, descarga e imprime todas as facturas que emitiu o local para a Axencia Tributaria. Con este único permiso só se amosan «Facturas» e a configuración da propia conta.",
   "permission.fiscal.remedy.help":
@@ -65,16 +63,14 @@ export const galicianUsersAndAccessRoles = {
   "permission.booking.manage.help":
     "Crea reservas en «Reservas» e cámbiaas alí, en «Busca un cliente» ou en «Contas» nun punto de venda. En «Pedidos», consulta quen reservou a mesa. Senta os comensais, cancela unha reserva ou marca que se completou ou que non se presentaron. Se marcar que non se presentaron, cancelala ou devolver o seu pagamento corrixe o pagamento da reserva, necesita o permiso «Emite tíckets e facturas rectificativas».",
   "permission.system.manage.help":
-    "Xestiona as copias de seguridade e a conexión á nube, descarga os ficheiros de recuperación, consulta os diagnósticos e reinicia o servidor. Instala certificados fiscais e volve probar os envíos fiscais. Para cambiar o reloxo ou o servidor de correo precisas «Xestiona servidores».",
+    "Xestiona as copias de seguridade, as actualizacións, a conexión á nube e a wifi do servidor. Descarga os ficheiros de recuperación, reinicia o servidor, consulta os diagnósticos, xestiona os informes de problemas e exporta a configuración. Instala certificados fiscais (tamén precisas «Cambia a configuración do local») e volve probar os envíos fiscais. Define cantos días laborables pasan antes do peche mensual das horas. Para cambiar o reloxo ou o servidor de correo precisas «Xestiona servidores».",
   "permission.node.manage.help":
-    "Prepara un servidor de reserva ou unha réplica, traspasa o servizo, asúmeo desde un servidor de reserva ou retira, borra ou restablece un servidor. Confirma ou corrixe o reloxo e cambia o servidor de correo. Para abrir «Estado do servidor» precisas «Xestiona o sistema». Para abrir «Correo electrónico» precisas «Xestiona os datos do persoal». A sección do servidor de correo tamén require «Xestiona o sistema».",
+    "Prepara un servidor de reserva ou unha réplica, traspasa o servizo, asúmeo desde un servidor de reserva ou retira, borra ou restablece un servidor. Confirma ou corrixe o reloxo e cambia o servidor de correo. Para abrir «Estado do servidor» precisas «Xestiona as copias de seguridade, as actualizacións e os certificados». Para abrir «Correo electrónico» precisas «Xestiona os datos do persoal». A sección do servidor de correo tamén require «Xestiona as copias de seguridade, as actualizacións e os certificados».",
   "access_roles.reload": "Volve cargar",
   "access_roles.delete_message_one":
     "Unha persoa ten o rol {role}. Se o eliminas, deixará de telo.",
   "permission.payments.providers.manage": "Xestiona provedores de pagamento",
-  "access_roles.refresh": "Actualiza",
   "access_roles.title": galicianSignInAndShell["nav.access_roles"],
-  "access_roles.search": "Busca roles de acceso",
   "access_roles.add": "Engade un rol de acceso",
   "access_roles.name": "Nome",
   "access_roles.people": "Persoas",
@@ -122,7 +118,8 @@ export const galicianUsersAndAccessRoles = {
   "permission.purchase.manage": "Xestiona compras",
   "permission.adjustment.manage": "Xestiona descontos",
   "permission.booking.manage": "Xestiona reservas",
-  "permission.system.manage": "Xestiona o sistema",
+  "permission.system.manage":
+    "Xestiona as copias de seguridade, as actualizacións e os certificados",
   "permission.node.manage": "Xestiona servidores",
   "staff.invitation_captured": "A invitación vai camiño da caixa de entrada do servidor.",
   "staff.invitation_unconfigured":

@@ -12,7 +12,7 @@ import {
   navigationGuardFor,
   UrlStateController,
 } from "@waitron/ui";
-import { invalidFieldsMessage, tableNoMatches } from "@waitron/dashboard-kit";
+import { holderNames, invalidFieldsMessage, tableNoMatches } from "@waitron/dashboard-kit";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
@@ -61,6 +61,15 @@ function roleBadge(qualifier?: string) {
     : nothing;
 }
 
+function peopleDetail(role: AccessRole, shown?: number) {
+  if (role.holderNames?.length === 0) return holderNames(role.holderNames);
+  return phoneRowLabelled(t("access_roles.people"), peopleCell(role, shown));
+}
+
+function peopleCell(role: AccessRole, shown?: number) {
+  return role.holderNames ? holderNames(role.holderNames, shown) : String(role.holderCount);
+}
+
 @customElement("dashboard-access-roles-screen")
 export class AccessRolesScreen extends LitElement {
   static override styles = [
@@ -84,12 +93,6 @@ export class AccessRolesScreen extends LitElement {
       }
       .toolbar {
         margin-block: var(--wt-space-4);
-      }
-      .staff-roles {
-        margin: 0 0 var(--wt-space-4);
-      }
-      a {
-        color: var(--wt-color-primary-text);
       }
       h1 {
         margin: var(--wt-space-4) 0;
@@ -147,6 +150,7 @@ export class AccessRolesScreen extends LitElement {
   @state() private name = "";
   @state() private permissions: string[] = [];
   @state() private busy = false;
+  @state() private stale = false;
   readonly #feedback = new FormFeedback(this);
   @state() private nameRefusal = "";
   @state() private error = "";
@@ -264,8 +268,11 @@ export class AccessRolesScreen extends LitElement {
       await this.#load();
       if (this.editing !== role || this.loadError) return;
       const current = this.roles.find((item) => item.id === role.id);
-      if (current) this.#open(current);
-      else if (this.address.id === role.id) this.#unavailable(role.id);
+      if (current) {
+        this.#open(current);
+        await this.updateComplete;
+        this.renderRoot.querySelector("h1")?.focus();
+      } else if (this.address.id === role.id) this.#unavailable(role.id);
     } finally {
       this.busy = false;
     }
@@ -291,14 +298,15 @@ export class AccessRolesScreen extends LitElement {
     }
     if (id === null || !this.#addressPending || !this.loaded || this.loadError) return;
     this.#addressPending = false;
-    const role = this.roles.find((item) => item.id === id);
+    const role = id === "new" ? "new" : this.roles.find((item) => item.id === id);
     if (!role) {
       this.#unavailable(id);
       return;
     }
     this.#open(role);
     void this.updateComplete.then(() => {
-      if (this.address.id === id && this.isConnected) this.shadowRoot!.querySelector("h1")?.focus();
+      if (this.address.id === id && this.isConnected)
+        this.shadowRoot!.querySelector<HTMLElement>(id === "new" ? "wt-input" : "h1")?.focus();
     });
   }
 
@@ -308,14 +316,14 @@ export class AccessRolesScreen extends LitElement {
     void Promise.resolve(this.address.clear(id)).then(() => this.#restoreAddress());
   }
 
-  async #openLinked(role: AccessRole, fromMenu = false): Promise<void> {
+  async #openLinked(role: AccessRole | "new", fromMenu = false): Promise<void> {
     if (this.busy) return;
     if (!this.address.onList) {
       this.#open(role);
       return;
     }
     this.#returnToMenu = fromMenu;
-    await this.address.open(role.id);
+    await this.address.open(role === "new" ? role : role.id);
     this.#restoreAddress();
   }
 
@@ -340,6 +348,7 @@ export class AccessRolesScreen extends LitElement {
     this.name = role === "new" ? "" : (role.name ?? "");
     this.permissions = role === "new" ? [] : [...role.permissions];
     this.error = this.nameRefusal = "";
+    this.stale = false;
     this.#feedback.reset();
     this.#scope?.dispose();
     const draft = draftScopeFor<Draft>(this, {
@@ -362,7 +371,7 @@ export class AccessRolesScreen extends LitElement {
   }
 
   #finishEditor(): void {
-    const id = this.#role()?.id;
+    const id = this.editing === "new" ? "new" : this.editing?.id;
     this.#clearEditor();
     if (id !== undefined && !navigationGuardFor(window)?.hasPendingNavigation)
       void Promise.resolve(this.address.close(id)).then(() => this.#restoreAddress());
@@ -434,28 +443,35 @@ export class AccessRolesScreen extends LitElement {
       return false;
     }
     this.busy = true;
-    const changes: Partial<Draft> = {};
     try {
       if (!role) await this.api.createAccessRole(submitted);
       else {
         if (!role.builtInKey && submitted.name !== role.name) {
           await this.api.renameAccessRole(role.id, submitted.name, role.name!);
-          role.name = changes.name = submitted.name;
+          if (this.isConnected && this.#scope === scope)
+            this.roles = this.roles.map((item) =>
+              item.id === role.id && item.name === role.name
+                ? { ...item, name: submitted.name }
+                : item,
+            );
+          role.name = submitted.name;
           scope.commit({ name: submitted.name, permissions: [...role.permissions].sort() });
         }
         if (submitted.permissions.join("\n") !== [...role.permissions].sort().join("\n")) {
           await this.api.setAccessRolePermissions(role.id, submitted.permissions, role.permissions);
-          changes.permissions = submitted.permissions;
+          if (this.isConnected && this.#scope === scope)
+            this.roles = this.roles.map((item) =>
+              item.id === role.id ? { ...item, permissions: submitted.permissions } : item,
+            );
         }
       }
       scope.commit(submitted);
       if (!this.isConnected || this.#scope !== scope) return false;
-      if (role)
-        this.roles = this.roles.map((item) =>
-          item.id === role.id ? { ...item, ...changes } : item,
-        );
       return true;
     } catch (error) {
+      this.stale ||= ["role.changed", "role.not_found"].includes(
+        (error as { code?: string })?.code ?? "",
+      );
       if (this.#isNameFailure(error)) this.nameRefusal = this.#failure(error);
       else this.error = this.#failure(error);
       return false;
@@ -541,15 +557,14 @@ export class AccessRolesScreen extends LitElement {
           const { name, qualifier } = accessRoleNameParts(role, this.roles);
           return listNameWithBadge(html`<span part="name">${name}</span>`, roleBadge(qualifier));
         },
-        searchValue: (role) => accessRoleName(role, this.roles),
         sortValue: (role) => accessRoleName(role, this.roles),
       },
       {
         key: "people",
         choosable: "shown",
         label: t("access_roles.people"),
-        numeric: true,
-        cell: (role) => String(role.holderCount),
+        numeric: !this.roles.some((role) => role.holderNames),
+        cell: (role) => peopleCell(role),
         sortValue: (role) => role.holderCount,
       },
       {
@@ -605,9 +620,25 @@ export class AccessRolesScreen extends LitElement {
     const save = saveActionState(this.#scope);
     const nameError =
       this.nameRefusal || (this.#feedback.attempted && !this.name.trim() ? EMPTY_REQUIRED : "");
-    const permissions = this.roles.find((r) => r.builtInKey === "admin")!.permissions;
+    const permissions = [...this.roles.find((r) => r.builtInKey === "admin")!.permissions];
+    const view = permissions.indexOf("report.view");
+    const exportAt = permissions.indexOf("report.export");
+    if (exportAt >= 0 && view > exportAt) {
+      permissions[exportAt] = "report.view";
+      permissions[view] = "report.export";
+    }
+    const holders = this.roles.find((item) => item.id === role?.id);
+    const clash =
+      role &&
+      (this.stale ||
+        !holders ||
+        holders.name !== role.name ||
+        holders.permissions.length !== role.permissions.length ||
+        role.permissions.some((p) => !holders.permissions.includes(p)));
     const canChange = !role || this.#canChange(role);
     return html`<div class="editor" data-test="editor">
+      <h1 tabindex="-1">${role ? accessRoleName(role, this.roles) : t("access_roles.add")}</h1>
+      ${this.loadError ? html`<div class="load-error" data-test="editor-load-error">${dashboardReadNotice(this.readError, () => this.#retry(), t("access_roles.load_error"))}</div>` : nothing}
       <div class="toolbar">
         <wt-button
           variant="secondary"
@@ -616,7 +647,6 @@ export class AccessRolesScreen extends LitElement {
           @click=${() => void this.#close()}
           >${t("action.back")}</wt-button
         >
-        ${role ? html`<wt-button data-test="reload" variant="secondary" ?disabled=${this.busy} @click=${() => void this.#reloadEditor()}>${t("access_roles.reload")}</wt-button>` : nothing}
         ${
           role
             ? html`<wt-button
@@ -630,8 +660,7 @@ export class AccessRolesScreen extends LitElement {
             : nothing
         }
       </div>
-      <h1 tabindex="-1">${role ? accessRoleName(role, this.roles) : t("access_roles.add")}</h1>
-      ${this.loadError ? html`<div class="load-error" data-test="editor-load-error">${dashboardReadNotice(this.readError, () => this.#retry(), t("access_roles.load_error"))}</div>` : nothing}
+      ${holders ? html`<p class="note">${peopleDetail(holders, holders.holderCount)}</p>` : nothing}
       <form
         @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector("[data-test=save]"))}
         @submit=${(e: Event) => {
@@ -681,6 +710,7 @@ export class AccessRolesScreen extends LitElement {
                 data-test="form-actions"
                 error=${this.#feedback.message({ request: this.error, name: nameError }, new Set(nameError ? ["name"] : []), invalidFieldsMessage)}
               >
+                ${clash ? html`<wt-button slot="cancel" data-test="reload" variant="secondary" ?disabled=${this.busy} @click=${() => void this.#reloadEditor()}>${t("access_roles.reload")}</wt-button>` : nothing}
                 <wt-button
                   slot="cancel"
                   variant="secondary"
@@ -798,23 +828,17 @@ export class AccessRolesScreen extends LitElement {
         : html` <div class="heading">
               <h1 tabindex="-1">${t("access_roles.title")}</h1>
               <div class="actions">
-                <wt-button variant="secondary" @click=${() => void this.#load()}
-                  >${t("access_roles.refresh")}</wt-button
-                >
                 <wt-button
                   data-test="create"
                   variant="primary"
                   ?disabled=${!this.loaded}
-                  @click=${() => this.#open("new")}
+                  @click=${() => void this.#openLinked("new")}
                   >${t("access_roles.add")}</wt-button
                 >
               </div>
             </div>
-            ${this.viewerPermissions.some((p) => p === "venue.view" || p === "schedule.manage") ? html`<p class="staff-roles"><a href="/staff-roles">${t("access_roles.job_roles")}</a></p>` : nothing}
             <wt-data-table
               noMatchesMessage=${tableNoMatches()}
-              searchable
-              searchLabel=${t("access_roles.search")}
               viewKey="waitron.access-roles.table"
               customiseColumnsLabel=${t("table.customise_columns")}
               customiseLabel=${t("table.customise")}
@@ -833,13 +857,7 @@ export class AccessRolesScreen extends LitElement {
                 const { name, qualifier } = accessRoleNameParts(role, this.roles);
                 return {
                   title: name,
-                  detail: phoneRowJoined(
-                    [
-                      roleBadge(qualifier),
-                      phoneRowLabelled(t("access_roles.people"), String(role.holderCount)),
-                    ],
-                    " · ",
-                  ),
+                  detail: phoneRowJoined([roleBadge(qualifier), peopleDetail(role)], " · "),
                 };
               }}
               .rowKey=${(role: AccessRole) => role.id}

@@ -46,7 +46,7 @@ without `node.dump` is refused (`restore.archive_incomplete`, `apps/server/src/r
 
 ## Capture detailed logs while reproducing a problem
 
-Open **Diagnostics** with an account that can manage the system. The list starts with warnings
+Open **Diagnostics** with an account that has **Manage backups, updates and certificates**. The list starts with warnings
 and errors and shows times in the venue’s time zone. Search by event, detail or request ID.
 Choose **Turn on detailed logging** before reproducing a problem. Right after reproducing it,
 choose **All levels (last 5 minutes)**. Detailed logging lasts 15 minutes. The expiry appears above

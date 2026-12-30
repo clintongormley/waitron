@@ -12,7 +12,7 @@ export const eu: Record<AeatCertificateKey, string> = {
     "Waitron ezin izan da AEATren proba-zerbitzuarekin harremanetan jarri.",
   "aeat_certificate.validate.other_taxpayer": "Ziurtagiri hau beste IFZ batena da.",
   "aeat_certificate.validate.revision_changed": "Instalatutako ziurtagiria aldatu egin da.",
-  "aeat_certificate.validate.sign_in": "Hasi saioa sistema kudeatzeko baimenarekin",
+  "aeat_certificate.validate.sign_in": "Hasi saioa arduradun gisa",
   "aeat_certificate.validate.authority":
     "Hasi saioa ziurtagiri hau balioztatzeko. Saioa hastean, kontrol-paneleko kontua alda daiteke.",
 

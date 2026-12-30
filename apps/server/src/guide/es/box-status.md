@@ -35,7 +35,7 @@ Si Waitron no arranca, o se detiene por sí solo, el servidor muestra una págin
 Si el disco está lleno, consulta **Qué ocupa el espacio** al final de la página. Lo que más ocupa aparece primero.
 
 Abre **Sistema → Estado del servidor**, justo encima de **Diagnóstico**. Solo la ven las personas
-que pueden gestionar el sistema.
+que tienen **Gestionar copias de seguridad, actualizaciones y certificados**.
 
 La página vuelve a leer el servidor más o menos cada 15 segundos, así que puedes dejarla abierta.
 Estas lecturas automáticas no cuentan como actividad, así que tener la página abierta no mantiene
@@ -374,7 +374,7 @@ Cada vez que el servidor pone su reloj en hora, sea quien sea o lo que sea que l
 tiene un aviso que lo dice, con la hora de antes y la de después y cuánto se movió el reloj, por
 ejemplo **El reloj del servidor se puso con la hora del dispositivo de Ana: adelantado 2 días y 3
 horas, de 2026-10-21 18:40 a 2026-10-23 21:40.**, y el servidor envía un
-[correo](box-status.md#emails) a las personas que gestionan el sistema. Si el servidor intenta poner su
+[correo](box-status.md#emails) a las personas que tienen **Gestionar copias de seguridad, actualizaciones y certificados**. Si el servidor intenta poner su
 reloj en hora y no puede confirmar el cambio, el aviso muestra la hora de antes y la de después
 del intento. Si el servidor no puede anotar el cambio en ese momento (por ejemplo, con el disco
 lleno) y se reinicia antes de poder hacerlo, ese cambio no tiene aviso ni correo.
@@ -447,8 +447,7 @@ hasta que esa parte responda.
 
 Cuando el servidor puede consultar el servicio de hora, ves **Sincronizado con la hora de internet** o **No sincronizado con la hora de internet**. Si el servicio no responde, la fila dice **El servidor no puede saber si su reloj está sincronizado**.
 
-Cuando el servicio no mantiene el reloj en hora, la campana avisa a las personas que pueden
-gestionar el sistema. El aviso llega solo por la campana, no por correo, y dice por qué:
+Cuando el servicio no mantiene el reloj en hora, la campana avisa a las personas que tienen **Gestionar copias de seguridad, actualizaciones y certificados**. El aviso llega solo por la campana, no por correo, y dice por qué:
 
 - **El servicio de hora del servidor está desactivado, así que nada mantiene su reloj en hora.**
 - **El servicio de hora del servidor está activado pero no funciona, así que nada mantiene su reloj
@@ -477,7 +476,7 @@ muestra **La hora de este dispositivo es incorrecta**, y la
 campana no avisa por la hora de los dispositivos.
 
 Si no, cuando dos o más dispositivos coinciden entre sí en que el reloj del servidor va desviado más de un
-minuto, la campana avisa a las personas que pueden gestionar el sistema: **2 dispositivos coinciden en que marcan 2026-10-23 21:40, pero el servidor marca 2026-10-23
+minuto, la campana avisa a las personas que tienen **Gestionar copias de seguridad, actualizaciones y certificados**: **2 dispositivos coinciden en que marcan 2026-10-23 21:40, pero el servidor marca 2026-10-23
 21:10. Comprueba la fecha y la hora del servidor en Estado del servidor.** El personal de las cajas
 no ve nada de esto.
 
@@ -486,7 +485,7 @@ del servidor por sí solos.
 
 ## Correos sobre el servidor {#emails}
 
-El servidor envía un correo a todas las personas que pueden gestionar el sistema y tienen dirección de
+El servidor envía un correo a todas las personas que tienen **Gestionar copias de seguridad, actualizaciones y certificados** y tienen dirección de
 correo cuando:
 
 - puede que falten facturas en la Agencia Tributaria. Necesitas tu propio servidor de correo para
@@ -553,7 +552,7 @@ Un servidor de preparación pasa a En vivo desde la página **Pasar a En vivo**,
 
 ## Apagar este servidor {#shutdown}
 
-En un servidor principal sin servidor de reserva y que no envía copias a Waitron Cloud, puedes apagarlo si las copias de seguridad están activadas y tienes al menos un destino guardado. Si tienes una clave de copia numerada y no hay ajustes de copia guardados, puedes descargar la copia. Abre **Estado del servidor → Servidor** y elige **Apagar este servidor**. Introduce tu contraseña de administrador cuando se te pida. Si necesitas una contraseña, créala primero en **Configuración de la cuenta**. Pide a las personas de la lista que fichen la salida antes de continuar. Para imprimir otra copia del paquete de recuperación, que tiene la clave maestra que necesitarás para restaurar, elige **Imprimir el paquete de recuperación** y escribe la clave maestra, si tienes el permiso **Gestionar el sistema**.
+En un servidor principal sin servidor de reserva y que no envía copias a Waitron Cloud, puedes apagarlo si las copias de seguridad están activadas y tienes al menos un destino guardado. Si tienes una clave de copia numerada y no hay ajustes de copia guardados, puedes descargar la copia. Abre **Estado del servidor → Servidor** y elige **Apagar este servidor**. Introduce tu contraseña de administrador cuando se te pida. Si necesitas una contraseña, créala primero en **Configuración de la cuenta**. Pide a las personas de la lista que fichen la salida antes de continuar. Para imprimir otra copia del paquete de recuperación, que tiene la clave maestra que necesitarás para restaurar, elige **Imprimir el paquete de recuperación** y escribe la clave maestra, si tienes el permiso **Gestionar copias de seguridad, actualizaciones y certificados**.
 
 En un servidor principal con un servidor de reserva vinculado, elige **Transferir al servidor de reserva** para abrir la página **Servidores** y transferir el servicio. Elige **Comprobar y apagar** para pausar las ventas hasta que un administrador vuelva a abrir el servidor principal después de encenderlo de nuevo. Deja ambos servidores encendidos mientras Waitron comprueba la copia final y envía la última actualización al servidor de reserva. Si la comprobación se pausa, lee el motivo y elige **Volver a comprobar**. Mientras el servidor principal esté apagado, el de reserva puede indicar que no consigue conectarse a él.
 

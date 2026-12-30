@@ -83,41 +83,41 @@ export const BOX_EMAIL_WORDS = {
 export const SHUTDOWN_PAUSED_EMAIL_WORDS = {
   en: {
     subject: "{venue}: shutdown paused during the final backup check",
-    text: "The box at {venue} could not finish checking the final backup. If shutdown is still paused, use an account with Manage the system and Manage boxes to see the reason and choose what to do in Box status.",
+    text: "The box at {venue} could not finish checking the final backup. If shutdown is still paused, use an account with “Manage backups, updates and certificates” and “Manage boxes” to see the reason and choose what to do in Box status.",
   },
   "ca-ES": {
     subject: "{venue}: apagada en pausa durant la comprovació de l’última còpia",
-    text: "No s’ha acabat de comprovar l’última còpia de seguretat de {venue}. Si l’apagada continua en pausa, amb els permisos Gestiona el sistema i Gestiona els servidors pots consultar el motiu i decidir què fer a Estat del servidor.",
+    text: "No s’ha acabat de comprovar l’última còpia de seguretat de {venue}. Si l’apagada continua en pausa, amb els permisos «Gestiona les còpies de seguretat, les actualitzacions i els certificats» i «Gestiona els servidors» pots consultar el motiu i decidir què fer a Estat del servidor.",
   },
   "gl-ES": {
     subject: "{venue}: apagado en pausa durante a comprobación da última copia de seguridade",
-    text: "O servidor de {venue} non puido rematar de comprobar a última copia de seguridade. Se o apagado segue en pausa, unha conta con «Xestiona o sistema» e «Xestiona servidores» pode ver o motivo e decidir que facer en Estado do servidor.",
+    text: "O servidor de {venue} non puido rematar de comprobar a última copia de seguridade. Se o apagado segue en pausa, unha conta con «Xestiona as copias de seguridade, as actualizacións e os certificados» e «Xestiona servidores» pode ver o motivo e decidir que facer en Estado do servidor.",
   },
   es: {
     subject: "{venue}: apagado en pausa durante la comprobación de la última copia",
-    text: "La comprobación de la última copia de seguridad de {venue} no terminó. Si el apagado sigue en pausa, usa una cuenta con Gestionar el sistema y Gestionar servidores para consultar el motivo y decidir qué hacer en Estado del servidor.",
+    text: "La comprobación de la última copia de seguridad de {venue} no terminó. Si el apagado sigue en pausa, usa una cuenta con «Gestionar copias de seguridad, actualizaciones y certificados» y «Gestionar servidores» para consultar el motivo y decidir qué hacer en Estado del servidor.",
   },
 } as const;
 
 export const SHUTDOWN_UPLOAD_STALLED_EMAIL_WORDS = {
   en: {
     subject: "{venue}: the final backup upload stalled",
-    text: "The final backup upload at {venue} timed out and the box paused shutdown. If it is still paused, use an account with Manage the system and Manage boxes to decide what to do in Box status.",
+    text: "The final backup upload at {venue} timed out and the box paused shutdown. If it is still paused, use an account with “Manage backups, updates and certificates” and “Manage boxes” to decide what to do in Box status.",
   },
   "ca-ES": {
     subject: "{venue}: s’ha interromput l’enviament de l’última còpia de seguretat",
-    text: "S’ha esgotat el temps per enviar l’última còpia de seguretat de {venue} i el servidor ha posat l’apagada en pausa. Si continua en pausa, amb els permisos Gestiona el sistema i Gestiona els servidors pots decidir què fer a Estat del servidor.",
+    text: "S’ha esgotat el temps per enviar l’última còpia de seguretat de {venue} i el servidor ha posat l’apagada en pausa. Si continua en pausa, amb els permisos «Gestiona les còpies de seguretat, les actualitzacions i els certificats» i «Gestiona els servidors» pots decidir què fer a Estat del servidor.",
   },
   "ca-ES-valencia": {
-    text: "S’ha esgotat el temps per a enviar l’última còpia de seguretat de {venue} i el servidor ha posat l’apagada en pausa. Si continua en pausa, amb els permisos Gestiona el sistema i Gestiona els servidors pots decidir què fer a Estat del servidor.",
+    text: "S’ha esgotat el temps per a enviar l’última còpia de seguretat de {venue} i el servidor ha posat l’apagada en pausa. Si continua en pausa, amb els permisos «Gestiona les còpies de seguretat, les actualitzacions i els certificats» i «Gestiona els servidors» pots decidir què fer a Estat del servidor.",
   },
   "gl-ES": {
     subject: "{venue}: detívose o envío da última copia de seguridade",
-    text: "Esgotouse o tempo para enviar a última copia de seguridade de {venue} e o servidor puxo en pausa o apagado. Se segue en pausa, unha conta con «Xestiona o sistema» e «Xestiona servidores» pode decidir que facer en Estado do servidor.",
+    text: "Esgotouse o tempo para enviar a última copia de seguridade de {venue} e o servidor puxo en pausa o apagado. Se segue en pausa, unha conta con «Xestiona as copias de seguridade, as actualizacións e os certificados» e «Xestiona servidores» pode decidir que facer en Estado do servidor.",
   },
   es: {
     subject: "{venue}: se detuvo el envío de la última copia de seguridad",
-    text: "Se agotó el tiempo de espera al enviar la última copia de seguridad de {venue} y el servidor pausó el apagado. Si sigue en pausa, usa una cuenta con Gestionar el sistema y Gestionar servidores y decide en Estado del servidor.",
+    text: "Se agotó el tiempo de espera al enviar la última copia de seguridad de {venue} y el servidor pausó el apagado. Si sigue en pausa, usa una cuenta con «Gestionar copias de seguridad, actualizaciones y certificados» y «Gestionar servidores» y decide en Estado del servidor.",
   },
 } as const;
 

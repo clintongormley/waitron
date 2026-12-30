@@ -2,13 +2,9 @@ import { NO_ACCESS_ROLE_NAMES } from "@waitron/shared";
 import type { StringKey } from "../strings.js";
 
 export const catalanUsersAndAccessRoles = {
-  "access_roles.job_roles":
-    "Els rols de personal assignen les persones als torns i als dispositius, però no els donen cap permís.",
   "access_roles.reload": "Torna a carregar",
   "access_roles.delete_message_one": "1 persona té el rol {role}. Si l’elimines, el perdrà.",
-  "access_roles.refresh": "Actualitza",
   "access_roles.title": "Rols d’accés",
-  "access_roles.search": "Cerca rols d’accés",
   "access_roles.add": "Afegeix un rol d’accés",
   "access_roles.name": "Nom",
   "access_roles.people": "Persones",
@@ -64,7 +60,7 @@ export const catalanUsersAndAccessRoles = {
     "Descarrega les exportacions per a comptabilitat, les diferències de pagament, les factures i el registre horari de la resta del personal. A Comandes pots enviar factures per correu. Allà i a Cerca un client pots veure les adreces que s’han fet servir. També pots obrir les pàgines de la declaració de l’IVA i d’enviament fiscal.",
   "permission.fiscal.view": "Consulta els registres fiscals",
   "permission.fiscal.view.help":
-    "Consulta les dades del certificat fiscal i els avisos fiscals. Per instal·lar o substituir un certificat et cal el permís «Gestiona el sistema».",
+    "Consulta les dades del certificat fiscal i els avisos fiscals. Per instal·lar o substituir un certificat et calen els permisos «Gestiona les còpies de seguretat, les actualitzacions i els certificats» i «Canvia la configuració del local».",
   "permission.invoice.inspect": "Consulta les factures per a Hisenda",
   "permission.invoice.inspect.help":
     "Cerca, obre, descarrega i imprimeix totes les factures emeses pel local, per a Hisenda. Si és l’únic permís que tens, només veuràs Factures i la configuració del teu compte.",
@@ -113,12 +109,13 @@ export const catalanUsersAndAccessRoles = {
   "permission.booking.manage": "Gestiona les reserves",
   "permission.booking.manage.help":
     "Crea reserves a Reserves i canvia-les allà, a Cerca un client o a Comptes en una caixa. A Comandes pots veure qui va reservar la taula. Acomoda els clients, cancel·la una reserva o marca-la com a completada o com a no presentada. Si marcar-la com a no presentada, cancel·lar-la o retornar-ne el pagament corregeix el pagament de la reserva, cal el permís «Emet rebuts i factures rectificatius».",
-  "permission.system.manage": "Gestiona el sistema",
+  "permission.system.manage":
+    "Gestiona les còpies de seguretat, les actualitzacions i els certificats",
   "permission.system.manage.help":
-    "Gestiona les còpies de seguretat i la connexió al núvol, descarrega fitxers de recuperació, consulta els diagnòstics i reinicia el servidor. Instal·la certificats fiscals i torna a provar els enviaments fiscals. Per canviar l’hora o el servidor de correu et cal el permís «Gestiona els servidors».",
+    "Gestiona les còpies de seguretat, les actualitzacions, la connexió al núvol i la Wi-Fi del servidor. Descarrega fitxers de recuperació, reinicia el servidor, consulta els diagnòstics, gestiona els informes de problemes i exporta la configuració. Instal·la certificats fiscals (també et cal «Canvia la configuració del local») i torna a provar els enviaments fiscals. Tria quants dies laborables passen abans del tancament mensual de les hores. Per canviar l’hora o el servidor de correu et cal el permís «Gestiona els servidors».",
   "permission.node.manage": "Gestiona els servidors",
   "permission.node.manage.help":
-    "Prepara un servidor de reserva o una rèplica, traspassa el servei, pren el relleu amb un servidor de reserva, o retira, esborra o restableix un servidor. Confirma o corregeix l’hora i canvia el servidor de correu. Per obrir Estat del servidor et cal «Gestiona el sistema». Per obrir Correu electrònic et cal «Gestiona les dades del personal». La secció Servidor de correu també requereix «Gestiona el sistema».",
+    "Prepara un servidor de reserva o una rèplica, traspassa el servei, pren el relleu amb un servidor de reserva, o retira, esborra o restableix un servidor. Confirma o corregeix l’hora i canvia el servidor de correu. Per obrir Estat del servidor et cal «Gestiona les còpies de seguretat, les actualitzacions i els certificats». Per obrir Correu electrònic et cal «Gestiona les dades del personal». La secció Servidor de correu també requereix «Gestiona les còpies de seguretat, les actualitzacions i els certificats».",
   "staff.address_unavailable": "Aquesta persona ja no està disponible.",
   "staff.title": "Usuaris",
   "staff.add_user": "Afegeix un usuari",
@@ -225,7 +222,6 @@ export const valencianUsersAndAccessRoles = {
   "permission.personal_data.export.help":
     "Descarrega una còpia de les dades d’una altra persona del personal des d’Usuaris, o les dades d’un client des de Busca un client.",
   "staff.address_unavailable": "Esta persona ja no està disponible.",
-  "access_roles.search": "Busca rols d’accés",
   "access_roles.add": "Afig un rol d’accés",
   "access_roles.limited":
     "Només pots canviar o copiar un rol si tens tots els permisos que concedix.",
@@ -246,7 +242,7 @@ export const valencianUsersAndAccessRoles = {
     "Aplica descomptes més enllà dels límits del motiu o del compte, trau el càrrec d’un plat que la cuina ja ha començat o servit i aprova les dues coses per a altres persones amb el teu PIN. El motiu seleccionat continua determinant quines accions pots fer.",
   "permission.fiscal.remedy": "Corregix els enviaments fiscals",
   "permission.fiscal.view.help":
-    "Consulta les dades del certificat fiscal i els avisos fiscals. Per a instal·lar o substituir un certificat et cal el permís «Gestiona el sistema».",
+    "Consulta les dades del certificat fiscal i els avisos fiscals. Per a instal·lar o substituir un certificat et calen els permisos «Gestiona les còpies de seguretat, les actualitzacions i els certificats» i «Canvia la configuració del local».",
   "permission.invoice.inspect.help":
     "Busca, obri, descarrega i imprimix totes les factures emeses pel local, per a Hisenda. Si és l’únic permís que tens, només voràs Factures i la configuració del teu compte.",
   "permission.fiscal.remedy.help":
@@ -277,9 +273,9 @@ export const valencianUsersAndAccessRoles = {
   "permission.adjustment.manage.help":
     "Configura els motius de cancel·lació i els motius i límits dels descomptes en Cancel·lacions i descomptes. Aplicar o aprovar descomptes requerix altres permisos.",
   "permission.system.manage.help":
-    "Gestiona les còpies de seguretat i la connexió al núvol, descarrega fitxers de recuperació, consulta els diagnòstics i reinicia el servidor. Instal·la certificats fiscals i torna a provar els enviaments fiscals. Per a canviar l’hora o el servidor de correu et cal el permís «Gestiona els servidors».",
+    "Gestiona les còpies de seguretat, les actualitzacions, la connexió al núvol i la Wi-Fi del servidor. Descarrega fitxers de recuperació, reinicia el servidor, consulta els diagnòstics, gestiona els informes de problemes i exporta la configuració. Instal·la certificats fiscals (també et cal «Canvia la configuració del local») i torna a provar els enviaments fiscals. Tria quants dies laborables passen abans del tancament mensual de les hores. Per a canviar l’hora o el servidor de correu et cal el permís «Gestiona els servidors».",
   "permission.node.manage.help":
-    "Prepara un servidor de reserva o una rèplica, traspassa el servei, pren el relleu amb un servidor de reserva, o retira, esborra o restablix un servidor. Confirma o corregix l’hora i canvia el servidor de correu. Per a obrir Estat del servidor et cal «Gestiona el sistema». Per a obrir Correu electrònic et cal «Gestiona les dades del personal». La secció Servidor de correu també requerix «Gestiona el sistema».",
+    "Prepara un servidor de reserva o una rèplica, traspassa el servei, pren el relleu amb un servidor de reserva, o retira, esborra o restablix un servidor. Confirma o corregix l’hora i canvia el servidor de correu. Per a obrir Estat del servidor et cal «Gestiona les còpies de seguretat, les actualitzacions i els certificats». Per a obrir Correu electrònic et cal «Gestiona les dades del personal». La secció Servidor de correu també requerix «Gestiona les còpies de seguretat, les actualitzacions i els certificats».",
   "staff.add_user": "Afig un usuari",
   "staff.disabled_email": "Este correu pertany a {name}, que té el compte desactivat.",
   "staff.search": "Busca usuaris",

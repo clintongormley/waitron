@@ -162,3 +162,26 @@ it.each(["person.manage", "person.admin", null])(
       ]);
   },
 );
+
+it.each([["person.admin"], ["person.manage"], ["person.admin", "person.manage"]])(
+  "shows holder names only with both staff rights (%s, %s)",
+  async (...rights) => {
+    const { token } = await openManagementSession(suite.db, "manager");
+    await suite.db.execute(
+      sql`update roles set permissions = ${JSON.stringify(rights)} where built_in_key = 'manager'`,
+    );
+    await seedPersons(suite.db, [
+      { displayName: "Zola" },
+      { displayName: "Alex" },
+      { displayName: "Zoë" },
+    ]);
+    const roles = await withTransaction(suite.db, (tx) => identity.listAccessRoles(tx, token));
+    expect(roles[0]?.holderCount).toBe(3);
+    if (rights.length === 2) {
+      expect(roles[0]?.holderNames).toEqual(["Alex", "Zoë", "Zola"]);
+      expect(roles[1]?.holderNames).toEqual([]);
+    } else {
+      for (const role of roles) expect(role).not.toHaveProperty("holderNames");
+    }
+  },
+);

@@ -516,7 +516,7 @@ Si el teu compte té una adreça electrònica i [el correu està configurat](ema
 el dia abans del tancament quan el mes té hores que falten per a comprovar o sol·licituds pendents de revisió.
 Obri **Hores** des del correu i tria el mes que s’hi indica.
 
-Si gestiones la configuració del sistema, usa − o + per a canviar **Dies laborables abans del tancament**, o escriu el número, i després tria **Guarda**. Per defecte
+Si tens el permís **Gestiona les còpies de seguretat, les actualitzacions i els certificats**, usa − o + per a canviar **Dies laborables abans del tancament**, o escriu el número, i després tria **Guarda**. Per defecte
 tens tres dies laborables per a comprovar les hores. Els caps de setmana i els festius del calendari del local
 no consumixen este termini. Posa-hi zero per a tancar quan canvie el dia del local el primer dia del mes següent.
 

@@ -110,7 +110,6 @@ export const STAFFING_DASHBOARD: DashboardContribution & DashboardFurtherScreen 
           .api=${api}
           .editHistory=${history}
           .readOnly=${readOnly}
-          .canOpenAccessRoles=${ctx.permissionContinuation?.snapshot().permissions.includes("person.admin") ?? false}
         ></dashboard-staff-roles-screen>`,
     };
   },

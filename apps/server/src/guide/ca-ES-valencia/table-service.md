@@ -584,7 +584,7 @@ Abans d’eliminar un certificat, compara’n el nom i l’empremta amb els que 
 En un dispositiu que mai ha confiat en el servidor, el navegador pot avisar sobre la connexió abans
 que la caixa es puga obrir. Obri en lloc d’això `http://` seguit de l’adreça IP del servidor i
 `/setup/trust`, per exemple `http://192.168.1.20/setup/trust`, per a arribar a la pàgina que
-instal·la el seu certificat. Quan el servidor està connectat per cable, qui pot gestionar el sistema
+instal·la el seu certificat. Quan el servidor està connectat per cable, qui té **Gestiona les còpies de seguretat, les actualitzacions i els certificats**
 troba la seua adreça al costat de **Connexió per cable** en **Xarxa** dins
 d’[Estat del servidor](box-status.md#network). `http://waitron.local/setup/trust` també funciona si
 el dispositiu troba eixe nom, però una VPN activada en el dispositiu pot impedir que s’obriga, així

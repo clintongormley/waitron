@@ -104,7 +104,7 @@ a do propio punto de venda.
 Se che pide que corrixas a hora do punto de venda, faino nos axustes do propio dispositivo e volve
 abrir **Comproba a hora**. Cada vez que se abre a xanela, le de novo a hora do punto de venda.
 
-Cando se axusta o reloxo do servidor desde un punto de venda, avísase a quen administra o sistema.
+Cando se axusta o reloxo do servidor desde un punto de venda, avísase a quen ten **Xestiona as copias de seguridade, as actualizacións e os certificados**.
 Se o servidor rexeita o cambio, verás o motivo por riba dos botóns e, cando poida servir de algo,
 a opción **Volve comprobar a hora**. Se remata o [arranque](box-status.md#clock-at-start) coa xanela
 aberta e xa se confirmou a hora por internet, o persoal xa non pode axustar o reloxo desde o

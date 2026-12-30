@@ -113,3 +113,21 @@ export const TABLE_CUSTOMISATION_STRINGS = {
     "table.column_position": "{position} de {total}",
   },
 } as const;
+
+export const HOLDERS_NONE = {
+  en: "No people",
+  es: "Sin personas",
+  "eu-ES": "Inor ez",
+  "gl-ES": "Ningunha persoa",
+  "ca-ES": "Cap persona",
+  "ca-ES-valencia": "Cap persona",
+};
+
+export const HOLDERS_MORE = {
+  en: "{names} plus {count} more",
+  es: "{names} y {count} más",
+  "eu-ES": "{names} eta beste {count}",
+  "gl-ES": "{names} e {count} máis",
+  "ca-ES": "{names} i {count} més",
+  "ca-ES-valencia": "{names} i {count} més",
+};
