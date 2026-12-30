@@ -387,6 +387,7 @@ export class TillCounterTender {
     document: ReturnType<typeof settlementForTicket>,
     balance?: import("../api/payments-api.js").BillBalance,
   ) {
+    if (document.paid && balance?.workingOrderId === id) document.paid.balance = balance;
     if (balance && (pendingReplacements(balance).length || overpaidOf(balance)))
       document.earlierCards = { balance, api: this.placement.api(), live: undefined };
     this.placement.showTicket(id, true, document);

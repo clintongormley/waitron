@@ -2517,6 +2517,7 @@ onde vés, por exemplo **Volve a 4**. No mostrador, despois de cobrar unha parte
 número de persoas que quedan por pagar.
 
 Despois do último pagamento, escolle o [documento que lle vas dar ao cliente](table-service.md#settlement-document).
+Se pagaron esta conta por partes, **Pagado** amosa tamén o total e cada pagamento.
 Pechar a mesa é unha acción á parte, posterior ao pagamento.
 
 **O lector non respondeu.** Nun punto de venda con pantalla ampla, **Cobra** amosa canto está

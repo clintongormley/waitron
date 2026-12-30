@@ -230,7 +230,7 @@ export class BillPaymentResults {
       now?.found?.finished && !now.busy && pending.moneyIn(balance)
         ? balance.payments.find((p) => p.submissionId === card && p.state === "received")
         : undefined;
-    if (now && late) return void (await this.#showSettledTicket(billId, now, late));
+    if (now && late) return void (await this.#showSettledTicket(billId, { ...now, balance }, late));
     // Pay just opened from Find a bill still needs the mark, to say that the amount changed.
     if (!now?.found) cards.settleWindowCards(this.app.unknownCardOutcome, balance.payments);
     if (now !== null) {

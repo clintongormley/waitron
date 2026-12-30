@@ -2328,7 +2328,9 @@ botó amb el nom del lloc d’on vens, per exemple **Torna a 4**. Al Taulell, de
 igual, comprova **Queda per pagar**. En un mòbil, prem **Cobra el següent** per continuar. Si el grup
 canvia, canvia el nombre de persones que encara han de pagar.
 Després de l’últim pagament, tria el
-[document que has de lliurar al client](table-service.md#settlement-document). El tancament de la taula és una
+[document que has de lliurar al client](table-service.md#settlement-document).
+Si han pagat aquest compte per parts, **Cobrat** també mostra el total i cada pagament.
+El tancament de la taula és una
 acció separada després de cobrar.
 
 **El lector no ha respost.** En una caixa de pantalla ampla, **Cobra** mostra l’import reservat per a la targeta i

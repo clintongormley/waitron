@@ -63,7 +63,7 @@ export function settlementForTicket(
     surface,
     cashChange:
       reader === undefined && ticket.tender.method === "cash" ? ticket.tender.change : null,
-    paid: ticket.payment && paidPayment(ticket.payment, reader?.name),
+    paid: ticket.payment && paidPayment(ticket.payment, reader?.name, ticket.settledBalance),
     slipPaymentId: reader?.printsSlip ? undefined : ticket.slipPaymentId,
   };
 }
@@ -71,7 +71,14 @@ export function settlementForTicket(
 export function settlementForPaidBill(
   open: BillPaying,
   payment: BillPaymentView | null,
-  { slipPaymentId, paidOn, returnTo = open.billId, reader, items }: PaidTicketContext,
+  {
+    slipPaymentId,
+    paidOn,
+    returnTo = open.billId,
+    reader,
+    items,
+    balance = open.balance ?? undefined,
+  }: PaidTicketContext,
   counterPaid: boolean,
 ): SettlementDocument {
   return {
@@ -80,7 +87,11 @@ export function settlementForPaidBill(
     cashChange: payment?.change ?? null,
     paid:
       payment !== null && (paidOn === undefined || items !== undefined)
-        ? paidPayment(payment, reader)
+        ? paidPayment(
+            payment,
+            reader,
+            balance?.workingOrderId === (paidOn ?? open.billId) ? balance : undefined,
+          )
         : undefined,
     slipPaymentId,
     ...(paidOn === undefined ? {} : { returnTo, items }),

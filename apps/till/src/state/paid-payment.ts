@@ -1,17 +1,23 @@
 import { compareDecimal, decimal } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
-import type { BillPaymentView } from "../api/payments-api.js";
+import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { payOf, shownBills, stillOwed, stillToPay } from "./bill-state.js";
 import { moneyPlus } from "./bill-payment.js";
 
 export type PaidPayment = Pick<BillPaymentView, "method" | "change" | "tip"> & {
   amount: string;
+  balance?: BillBalance;
   reader?: string;
 };
 
-export function paidPayment(payment: BillPaymentView, reader?: string): PaidPayment | null {
+export function paidPayment(
+  payment: BillPaymentView,
+  reader?: string,
+  balance?: BillBalance,
+): PaidPayment | null {
   if (payment.state !== "received") return null;
   return {
+    balance,
     amount: moneyPlus(payment.applied, payment.tip),
     method: payment.method,
     change: payment.change,

@@ -2480,7 +2480,9 @@ el nom del lloc d’on vens, com ara **Torna a 4**. En el **Taulell**, després 
 **Queda per pagar**. En un mòbil, prem **Cobra el següent** per a continuar. Si el grup canvia, canvia
 quantes persones queden per pagar.
 Després de l’últim pagament, tria el
-[document que has de donar al client](table-service.md#settlement-document). Tancar una taula és una
+[document que has de donar al client](table-service.md#settlement-document).
+Si han pagat este compte per parts, **Cobrat** també mostra el total i cada pagament.
+Tancar una taula és una
 acció separada que es fa després del pagament.
 
 **El lector no ha respost.** En una caixa ampla, **Cobra** mostra quant reté la targeta i quant pots
