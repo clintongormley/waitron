@@ -3,6 +3,7 @@ import { readLiveSeriesIdTx, type Transaction } from "@waitron/db";
 import { prepareIssueClock } from "@waitron/fiscal";
 import { seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
 import { fullInvoiceCorrectionFields } from "./bill-reopen-full-invoice.js";
+import type { BillDifference } from "./bill-put-right.js";
 import type { ReopenedBillChange } from "./bill-reopen-change.js";
 import { readOrderInvoice, wholeCreditOf } from "./cancel-credit.js";
 import { linkSaleDishes } from "./order-portions.js";
@@ -15,7 +16,7 @@ export async function fileChange(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "backend" | "clock">,
   cfg: SaleOriginConfig,
-  change: ReopenedBillChange,
+  change: ReopenedBillChange | BillDifference,
   reopeningId: string,
 ): Promise<SaleId> {
   const saleId = await fileCorrection(
@@ -27,7 +28,7 @@ export async function fileChange(
       total: change.total,
       lines: change.lines,
       partialVatBreakdown: change.split,
-      authz: { reopeningId },
+      authz: { reopeningId, ...("difference" in change && { difference: true }) },
     },
     { saleId: change.correctsSaleId },
     change.onlyMovedOff,
@@ -70,7 +71,7 @@ async function fileCorrection(
   request: Pick<
     RecordCorrectionInput,
     "correctsSaleId" | "total" | "lines" | "wholeInvoice" | "partialVatBreakdown"
-  > & { authz: { reopeningId: string } },
+  > & { authz: { reopeningId: string; difference?: true } },
   described: { saleId: SaleId; target?: SaleId },
   onlyMovedOff: boolean,
 ): Promise<SaleId> {

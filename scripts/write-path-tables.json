@@ -21,7 +21,10 @@
   "copied_bill_answers": ["apps/server/src/copied-bill-answer.ts"],
   "reopening_take_offs": ["apps/server/src/reopening-take-offs.ts"],
   "bill_reopenings": ["apps/server/src/bill-reopen.ts", "apps/server/src/bill-reopen-close.ts"],
-  "invoice_corrections": ["apps/server/src/invoice-corrections.ts"],
+  "invoice_corrections": [
+    "apps/server/src/invoice-corrections.ts",
+    "packages/fiscal-verifactu/src/handover-return.ts"
+  ],
   "invoice_series": [
     "packages/db/src/reserved-identity.ts",
     "packages/fiscal-verifactu/src/allocation.ts",

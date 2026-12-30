@@ -584,8 +584,7 @@ const cases: Record<string, Case> = {
     setUp: closed30,
     there: dishOffAndBack,
     here: async () => "nothing",
-    held: "20.00",
-    silent: true,
+    held: "10.00",
     after: async (b, id) => (await off(b, id, "Octopus"), print(b, id)),
   },
   "the old box only changed the customer; here 5.00 back": {

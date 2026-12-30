@@ -35,6 +35,12 @@ import { fileCorrectionIn } from "./invoice-corrections.js";
 import { type BillFunds, ZERO } from "./bill-allocation.js";
 import { coversBill, fundsOf, readBillFigures, readHeld } from "./bill-payment-rows.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import {
+  anotherBoxFiled,
+  differenceFromFiled,
+  putsRight,
+  type BillDifference,
+} from "./bill-put-right.js";
 import { fileChange, fileWholeCredit } from "./bill-reopen-filing.js";
 import {
   changeSinceLastClose,
@@ -79,6 +85,7 @@ import { enqueueReceiptReprint } from "./receipt-again.js";
 import { enqueueOriginalReceipt } from "./receipt-print.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { storedActingConfig } from "./request-config.js";
+import { readRestatedInvoice } from "./restated-invoice.js";
 import { hasInvoice } from "./sent-order-open.js";
 import { billCopiesOf, receiptDocumentsOf } from "./receipt-version.js";
 import { correctionPrints } from "./restated-receipt-lines.js";
@@ -111,11 +118,15 @@ export interface SourceClosing {
   unsent?: true;
   /** As `crystalliseBillDiscounts` reads it, for the bill itself; not passed to its source bills. */
   chosenCardAllowed?: true;
+  /** Closes only to correct the bill for a refund, so a refused change stays refused
+   * ({@link differenceFromFiled}). */
+  forRefund?: true;
 }
 
 /**
  * Closes the open reopening of `billId`: files what changed since the bill was last closed as one
- * correction, authorised by the reopening, and puts the bill back to the status it had before it
+ * correction, authorised by the reopening, or when that is refused on a bill another box corrected
+ * too, the {@link differenceFromFiled}, and puts the bill back to the status it had before it
  * was reopened, `settled_at` as it was. A bill that was `placed` and now owes nothing settles.
  * `unchanged` refuses `bill.changed_since_last_close` when there is something to file; every other
  * `how` files what there is, or nothing. A `closing` function is asked before anything is filed.
@@ -173,27 +184,46 @@ export async function closeReopenedBill(
       pressed,
     );
   // Pricing a bill with no dish for issue is refused (`sale.empty_basket`).
-  const change = (await holdsADish(tx, billId))
-    ? await changeSinceLastClose(tx, deps, cfg, billId, {
-        asked: sources.asked,
-        chosenCardAllowed: sources.chosenCardAllowed,
-        closing: { reopenedAt: reopening.reopenedAt },
-      })
+  const hasDish = await holdsADish(tx, billId);
+  const pricing = {
+    chosenCardAllowed: sources.chosenCardAllowed,
+    closing: { reopenedAt: reopening.reopenedAt },
+  };
+  const orDifference = (error: unknown): Promise<BillDifference> => {
+    if (sources.forRefund || !putsRight(tx, billId, error)) throw error;
+    return differenceFromFiled(tx, deps, cfg, billId, hasDish ? pricing : null);
+  };
+  let change: ReopenedBillChange | BillDifference | null = hasDish
+    ? await withRecoverableWrite(
+        tx,
+        () => changeSinceLastClose(tx, deps, cfg, billId, { ...pricing, asked: sources.asked }),
+        orDifference,
+      )
     : null;
   const customer = (await readWaitingCustomers(tx, [billId])).get(billId);
   const changed = change === null || change.changed || customer !== undefined;
   const how = typeof closing === "function" ? await closing(changed, customer) : closing;
   if (how === "unchanged" && changed)
     throw new AppError("bill.changed_since_last_close", { workingOrderId: billId });
-  const correctiveSaleId =
-    change === null
-      ? await fileWholeCredit(tx, deps, cfg, billId, reopening.id)
-      : change.changed
-        ? await fileChange(tx, deps, cfg, change, reopening.id).catch((error: unknown) => {
-            if (!isAppError(error) || !hasCode(error, "sale.correction_exceeds_total")) throw error;
-            throw new AppError(error.code, { ...error.params, workingOrderId: billId });
-          })
-        : null;
+  const file = async (filing: typeof change): Promise<SaleId | null> => {
+    if (filing === null) return fileWholeCredit(tx, deps, cfg, billId, reopening.id);
+    if (!filing.changed) return null;
+    const saleId = await fileChange(tx, deps, cfg, filing, reopening.id);
+    // Refused here, not at the print, which would undo the payment that closed the bill.
+    if (!("difference" in filing) && anotherBoxFiled(tx, billId)) {
+      const [filed] = await tx.select().from(sales).where(eq(sales.id, saleId));
+      await readRestatedInvoice(tx, filed!);
+    }
+    return saleId;
+  };
+  const correctiveSaleId = await withRecoverableWrite(
+    tx,
+    () => file(change),
+    async (error) => file((change = await orDifference(error))),
+  ).catch((error: unknown) => {
+    if (!isAppError(error) || !hasCode(error, "sale.correction_exceeds_total")) throw error;
+    throw new AppError(error.code, { ...error.params, workingOrderId: billId });
+  });
   const named =
     correctiveSaleId && (await namesWaitingCustomer(tx, reopening.versionId, correctiveSaleId));
   const filed = named ? correctiveSaleId : undefined;
@@ -205,7 +235,8 @@ export async function closeReopenedBill(
     closedAt: deps.clock.now().instant.toISOString(),
     closedBy: operator.personId,
     closedHow: how,
-    correctiveSaleId,
+    correctiveSaleId:
+      change !== null && "difference" in change && change.otherInvoice ? null : correctiveSaleId,
   };
   const close = async (printedLines: KeptBillLines | null) => {
     await tx
@@ -213,10 +244,12 @@ export async function closeReopenedBill(
       .set({ ...closed, printedLines })
       .where(eq(billReopenings.id, reopening.id));
   };
+  const invoice = change?.invoice;
   if (
-    change === null ||
+    !change ||
+    !invoice ||
     correctiveSaleId === null ||
-    !(await closeKeepingLines(tx, deps, billId, change, correctiveSaleId, close))
+    !(await closeKeepingLines(tx, deps, billId, { ...change, invoice }, correctiveSaleId, close))
   )
     await close(null);
   await tx
@@ -241,8 +274,7 @@ export async function closeReopenedBill(
 
 /**
  * Closes the open reopening of `billId`: `unchanged`, sending nothing, when there is nothing to
- * file; otherwise its correction is delivered as {@link closeAndDeliverReopenedBill} does. `asked`
- * and `chosenCardAllowed` are {@link SourceClosing}'s.
+ * file; otherwise its correction is delivered as {@link closeAndDeliverReopenedBill} does.
  */
 export async function closeSettledReopenedBill(
   tx: Transaction,
@@ -250,8 +282,7 @@ export async function closeSettledReopenedBill(
   cfg: DeviceRequestConfig,
   billId: string,
   personId: string | null,
-  asked: boolean,
-  chosenCardAllowed?: true,
+  sources: SourceClosing,
 ): Promise<void> {
   await closeAndDeliverReopenedBill(
     tx,
@@ -261,7 +292,7 @@ export async function closeSettledReopenedBill(
     personId,
     (changed, emailing) => (!changed ? "unchanged" : emailing ? "emailed" : "printed"),
     undefined,
-    { asked, chosenCardAllowed },
+    sources,
   );
 }
 
@@ -425,7 +456,7 @@ export async function closeReopenedBillFirst(
   personId: string,
 ): Promise<void> {
   await refuseClosing(tx, billId, personId);
-  await closeSettledReopenedBill(tx, deps, cfg, billId, personId, true);
+  await closeSettledReopenedBill(tx, deps, cfg, billId, personId, { asked: true });
 }
 
 /** The correction closing a reopened bill now would file, whether or not it was paid before. */

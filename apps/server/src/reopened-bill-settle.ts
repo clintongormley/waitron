@@ -111,7 +111,10 @@ export async function settleReopenedBill(
     tx,
     async () => {
       const asked = !moneyMoved && options.keptAt === undefined;
-      await closeSettledReopenedBill(tx, deps, cfg, billId, operatorId ?? null, asked, true);
+      await closeSettledReopenedBill(tx, deps, cfg, billId, operatorId ?? null, {
+        asked,
+        chosenCardAllowed: true,
+      });
       return undefined;
     },
     (error: unknown) => {
