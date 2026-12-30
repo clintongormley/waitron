@@ -1,3 +1,4 @@
+import { assignmentQuestion, confirmAssignment } from "./rota-conflicts.js";
 import { compareNamedLabels } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -22,7 +23,6 @@ import type { StaffingApi } from "./client.js";
 import { wallTime } from "./rota-format.js";
 import { t } from "./strings.js";
 import "@waitron/ui/src/components/wt-modal.js";
-import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -120,6 +120,7 @@ export class ShiftEditDialog extends LitElement {
           };
       this.baseline = copy(this.draft);
     }
+    if (this.confirmation === "save" && !this.conflictWords()) void this.answerQuestion(false);
     if (this.isConnected && !this.scope) {
       const { scope, coordinator } = draftScopeFor(this, {
         id: this.identity,
@@ -182,6 +183,38 @@ export class ShiftEditDialog extends LitElement {
     if (this.refusal?.field === field) this.refusal = undefined;
     this.scope?.changed();
   }
+  private changesAssignment() {
+    return ["personId", "startsAt", "endsAt"].some(
+      (k) => this.draft[k as Field] !== this.baseline[k as Field],
+    );
+  }
+  private conflictWords() {
+    const businessDay =
+      this.week.shifts.find((s) => s.shiftId === this.shiftId)?.businessDay ?? this.businessDay;
+    const cutover =
+      this.week.days.find((d) => d.businessDay === businessDay)?.cutover ??
+      this.week.days[0]!.cutover;
+    return assignmentQuestion(
+      this.week,
+      this.draft.personId,
+      {
+        ...this.draft,
+        area: this.week.areas.find((a) => areaKey(a.area) === this.draft.area)?.area ?? null,
+        businessDay,
+        shiftId: this.shiftId,
+        ...blockSpan(this.draft, cutover),
+      },
+      this.hasSwap(),
+    );
+  }
+  private async answerQuestion(accepted: boolean) {
+    const identity = this.identity;
+    this.confirmation = undefined;
+    if (accepted) await this.save(true);
+    await this.updateComplete;
+    if (this.open && identity === this.identity)
+      this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")?.focus();
+  }
   private hasSwap(): boolean {
     return this.week.openSwaps.some(
       (s) => s.fromShiftId === this.shiftId || s.toShiftId === this.shiftId,
@@ -214,13 +247,7 @@ export class ShiftEditDialog extends LitElement {
       await this.#feedback.focus(this.shadowRoot!);
       return;
     }
-    if (
-      !confirmed &&
-      this.hasSwap() &&
-      ["personId", "startsAt", "endsAt"].some(
-        (k) => this.draft[k as Field] !== this.baseline[k as Field],
-      )
-    ) {
+    if (!confirmed && this.changesAssignment() && this.conflictWords()) {
       this.confirmation = "save";
       return;
     }
@@ -420,35 +447,16 @@ export class ShiftEditDialog extends LitElement {
             >
           </wt-form-actions>
         </wt-modal>
-        <wt-dialog
-          .open=${this.confirmation === "save"}
-          heading=${t("staffing.shift.swap_heading")}
-          .dismissible=${!this.busy}
-          @wt-close=${() => {
-            if (!this.busy) this.confirmation = undefined;
-          }}
-        >
-          <p>${t("staffing.shift.swap_changed")}</p>
-          <wt-form-actions slot="footer">
-            <wt-button
-              slot="cancel"
-              variant="secondary"
-              data-test="keep"
-              @click=${() => {
-                this.confirmation = undefined;
-              }}
-              >${t("staffing.role.cancel")}</wt-button
-            >
-            <wt-button
-              data-test="confirm"
-              @click=${() => {
-                this.confirmation = undefined;
-                void this.save(true);
-              }}
-              >${t("staffing.role.save")}</wt-button
-            >
-          </wt-form-actions>
-        </wt-dialog>
+        ${
+          this.confirmation === "save"
+            ? confirmAssignment(
+                this.conflictWords()!,
+                false,
+                () => void this.answerQuestion(false),
+                () => void this.answerQuestion(true),
+              )
+            : nothing
+        }
         ${this.confirmation === "delete" ? this.renderDeleteConfirmation() : nothing}`,
     );
   }

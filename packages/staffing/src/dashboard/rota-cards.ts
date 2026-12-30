@@ -1,3 +1,4 @@
+import { conflict, keepTimesTogether } from "./rota-conflicts.js";
 import { itemEditLink } from "@waitron/ui";
 import { EVERYONE, type Show } from "./rota-model.js";
 import { rotaPath } from "./rota-path.js";
@@ -65,6 +66,11 @@ function emit(host: CardHost, name: string, detail: unknown) {
 function personName(week: RotaWeek, shiftId: string) {
   return indexOf(week).people.get(shiftOf(week, shiftId).personId)?.name ?? "";
 }
+function shiftNotes(week: RotaWeek, shiftId: string) {
+  const shift = shiftOf(week, shiftId);
+  const words = conflict(week, shift.personId, shift);
+  return html`${words ? html`<small class="danger">${keepTimesTogether(words)}</small>` : nothing}${swapNote(week, shiftId)}`;
+}
 function swapNote(week: RotaWeek, shiftId: string) {
   return week.openSwaps.some((s) => s.fromShiftId === shiftId || s.toShiftId === shiftId)
     ? html`<small>${t("staffing.shift.swap_heading")}</small>`
@@ -88,7 +94,7 @@ export function weekBreaches(breaches: RosterBreach[], personId: string) {
 function areaNotes(host: CardHost, shiftId: string) {
   const shift = shiftOf(host.week, shiftId);
   const daily = dailyBreaches(host.breaches, shift.personId, shift.businessDay);
-  return html`${swapNote(host.week, shiftId)}${warnings([...shiftBreaches(host.breaches, shiftId), ...daily])}`;
+  return html`${shiftNotes(host.week, shiftId)}${warnings([...shiftBreaches(host.breaches, shiftId), ...daily])}`;
 }
 
 function shiftLink(
@@ -185,7 +191,7 @@ export function personShiftCard(host: CardHost, shift: Shift): TemplateResult {
     ${over ? html`<small>${t("staffing.rota.over")}</small>` : nothing}
     ${uncovered.length > 0 ? html`<small class="danger">${tf("staffing.rota.uncovered", { times: uncovered.join(", ") })}</small>` : nothing}
     ${staffRole && !index.people.get(shift.personId)?.staffRoleIds.includes(staffRole.id) ? html`<small class="warning">${t("staffing.rota.outside_role")}</small>` : nothing}
-    ${swapNote(week, shift.shiftId)} ${warnings(shiftBreaches(host.breaches, shift.shiftId))}`;
+    ${shiftNotes(week, shift.shiftId)} ${warnings(shiftBreaches(host.breaches, shift.shiftId))}`;
   const kind = over ? "over" : uncovered.length > 0 ? "partly_uncovered" : nothing;
   return host.editable
     ? shiftLink(host, shift.shiftId, content, kind === nothing ? undefined : kind)

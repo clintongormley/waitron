@@ -7,7 +7,8 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import { areaKey, type Slot } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
-import { hours, shiftTime } from "./rota-format.js";
+import { conflict } from "./rota-conflicts.js";
+import { hours } from "./rota-format.js";
 import { dateLabel } from "./format.js";
 import { slotMinutes } from "./rota-model.js";
 import { t, tf } from "./strings.js";
@@ -97,30 +98,6 @@ export class SlotPicker extends LitElement {
   @property() error = "";
   @property({ type: Boolean, attribute: false }) showCancel = false;
   @state() private everyone = false;
-  /** Free, on leave, or working at that time ("working 18:00–00:00"). */
-  #status(personId: string, start: number, end: number): { busy: boolean; words: string } {
-    if (
-      this.week.absences.some(
-        (a) =>
-          a.personId === personId &&
-          a.startsOn <= this.pickedSlot.businessDay &&
-          a.endsOn >= this.pickedSlot.businessDay,
-      )
-    )
-      return { busy: true, words: t("staffing.rota.leave") };
-    const overlapping = this.week.shifts.filter(
-      (s) =>
-        s.personId === personId &&
-        Date.parse(s.startsAt) + s.startsOffsetMinutes * 60000 < end &&
-        Date.parse(s.endsAt) + s.endsOffsetMinutes * 60000 > start,
-    );
-    return overlapping.length
-      ? {
-          busy: true,
-          words: tf("staffing.rota.working", { times: overlapping.map(shiftTime).join(", ") }),
-        }
-      : { busy: false, words: t("staffing.rota.free") };
-  }
   override render() {
     if (!this.week || !this.pickedSlot) return nothing;
     const holders = this.week.people.filter((p) =>
@@ -134,12 +111,6 @@ export class SlotPicker extends LitElement {
       : holders;
     const area = this.week.areas.find((a) => areaKey(a.area) === areaKey(this.pickedSlot.area))!;
     const length = slotMinutes(this.week, this.pickedSlot);
-    const cutover = this.week.days.find(
-      (d) => d.businessDay === this.pickedSlot.businessDay,
-    )!.cutover;
-    const dayStart = Date.parse(`${this.pickedSlot.businessDay}T${cutover}:00Z`);
-    const start = dayStart + this.pickedSlot.start * 60000;
-    const end = dayStart + this.pickedSlot.end * 60000;
     const baseline = this.ruleset ? rosterBaseline(this.week, this.ruleset) : undefined;
     // The popup it sits in carries this text as its heading, which is what a screen reader hears.
     return html`<div>
@@ -149,10 +120,10 @@ export class SlotPicker extends LitElement {
       <p class="sub" data-test="picker-sub">${area.name}</p>
       ${!holders.length ? emptyReadMessage(t("staffing.rota.no_holders")) : nothing}
       ${people.map((p) => {
-        const status = this.#status(p.personId, start, end);
+        const status = conflict(this.week, p.personId, this.pickedSlot, true);
         return html`<button
           data-person=${p.personId}
-          ?data-busy=${status.busy}
+          ?data-busy=${!!status}
           ?disabled=${this.busy}
           @click=${() => {
             if (!this.busy)
@@ -167,7 +138,7 @@ export class SlotPicker extends LitElement {
         >
           <strong>${p.name}</strong> ·
           ${p.staffRoleIds.map((id) => this.week.staffRoles.find((r) => r.id === id)?.name).join(", ")}<small
-            >${status.words} · ${hours(p)}</small
+            >${status || t("staffing.rota.free")} · ${hours(p)}</small
           >${
             p.contractedMinutes !== null && p.plannedMinutes + length > p.contractedMinutes
               ? html`<small class="over" data-test="would-go-over"

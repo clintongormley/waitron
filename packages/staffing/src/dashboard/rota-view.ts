@@ -4,7 +4,8 @@ import { staffingLink } from "./staffing-link.js";
 import { PHONE_WIDTH } from "@waitron/venue-service/dashboard/painter-parts";
 import { mondayOf } from "@waitron/venue-service/dashboard/calendar-grid";
 import type { RosterBreach, WorkTimeRuleset } from "@waitron/workforce/roster-validation";
-import "./publish-dialog.js";
+import { publishIssues } from "./publish-dialog.js";
+import { assignmentQuestion, confirmAssignment, conflict } from "./rota-conflicts.js";
 import "./shift-edit-dialog.js";
 import type { ShiftEditDialog } from "./shift-edit-dialog.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
@@ -461,6 +462,7 @@ export class RotaView extends LitElement {
       this.publishing = false;
       this.swapNotice = undefined;
       this.publishError = "";
+      this.pendingFill = undefined;
       this.#warningQueries.release("rota-warnings");
       this.picked = undefined;
       this.openDay = undefined;
@@ -476,6 +478,15 @@ export class RotaView extends LitElement {
     return this.api
       .watchRotaWarnings(this.#warningQueries, week, (warnings) => {
         this.warnings = warnings;
+        if (
+          this.publishing &&
+          !this.busy &&
+          !this.publishError &&
+          this.read &&
+          !warnings.breaches.length &&
+          !publishIssues(this.read).length
+        )
+          this.publishing = false;
         this.warningsError = undefined;
       })
       .catch(() => undefined);
@@ -535,6 +546,34 @@ export class RotaView extends LitElement {
             (day.offered && left.own.length + left.other.length === 0)
           )
             this.openDay = undefined;
+        }
+        const fill = this.pendingFill;
+        if (fill) {
+          const words = assignmentQuestion(read, fill.personId, fill.slot);
+          const { own, other } = openSlots(read, fill.personId, fill.slot.businessDay);
+          this.pendingFill =
+            this.#pick() &&
+            words &&
+            read.people.some((p) => p.personId === fill.personId) &&
+            (this.picked ||
+              [...own, ...other].some(
+                ({ slot }) =>
+                  slot.key === fill.slot.key &&
+                  sameSlotFields.every((k) => slot[k] === fill.slot[k]),
+              ))
+              ? { ...fill, words }
+              : undefined;
+          if (!this.pendingFill && this.#pick()) {
+            const selector = this.picked
+              ? (["slot-picker", "data-person", fill.personId] as const)
+              : (["rota-open-slots", "data-slot", fill.slot.key] as const);
+            void this.updateComplete.then(() => {
+              const [menu, attribute, value] = selector;
+              this.shadowRoot!.querySelector(menu)
+                ?.shadowRoot?.querySelector<HTMLElement>(`[${attribute}="${CSS.escape(value)}"]`)
+                ?.focus();
+            });
+          }
         }
       })
       .catch(() => undefined)
@@ -607,6 +646,7 @@ export class RotaView extends LitElement {
     // A close that arrives while the popup is open again belongs to an earlier showing: leave the
     // pick alone.
     if (this.renderRoot.querySelector("rota-popup")?.shown) return;
+    this.pendingFill = undefined;
     this.picked = undefined;
     this.openDay = undefined;
   };
@@ -643,7 +683,12 @@ export class RotaView extends LitElement {
     }
   });
 
-  async #fill(slot: Slot, personId: string) {
+  @state() private pendingFill?: {
+    slot: Slot;
+    personId: string;
+    words: NonNullable<ReturnType<typeof assignmentQuestion>>;
+  };
+  async #fill(slot: Slot, personId: string, confirmed = false) {
     const pick = this.#pick(),
       read = this.read,
       generation = this.#generation;
@@ -656,6 +701,11 @@ export class RotaView extends LitElement {
       !this.canWrite
     )
       return;
+    const words = assignmentQuestion(read, personId, slot);
+    if (!confirmed && words) {
+      this.pendingFill = { slot, personId, words };
+      return;
+    }
     this.busy = true;
     this.actionError = "";
     try {
@@ -703,13 +753,13 @@ export class RotaView extends LitElement {
   get #checksReady() {
     return !this.loadError && !!this.warnings;
   }
-  async #publish() {
+  async #publish(direct = false) {
     const version = this.read?.version,
       generation = this.#generation;
     if (
       this.busy ||
       !this.canWrite ||
-      !this.publishing ||
+      (!direct && !this.publishing) ||
       !this.#checksReady ||
       version?.status !== "draft"
     )
@@ -722,8 +772,11 @@ export class RotaView extends LitElement {
       this.publishing = false;
       this.#watch();
     } catch (e) {
-      if (generation === this.#generation)
-        this.publishError = tf("staffing.rota.publish_error", { reason: codeMessage(codeOf(e)) });
+      if (generation === this.#generation) {
+        const error = tf("staffing.rota.publish_error", { reason: codeMessage(codeOf(e)) });
+        if (direct) this.actionError = error;
+        else this.publishError = error;
+      }
     } finally {
       if (generation === this.#generation) this.busy = false;
     }
@@ -812,6 +865,9 @@ export class RotaView extends LitElement {
       variant=${ready ? "primary" : "secondary"}
       ?disabled=${this.busy || !ready}
       @click=${() => {
+        this.actionError = "";
+        if (!this.warnings?.breaches.length && !publishIssues(read).length)
+          return void this.#publish(true);
         this.publishing = true;
         this.publishError = "";
       }}
@@ -869,9 +925,17 @@ export class RotaView extends LitElement {
       aria-label=${t("staffing.rota.days")}
       data-test="strip"
     >
-      ${read.days.map(({ businessDay }) => {
+      ${read.days.map(({ businessDay, notInSlot }) => {
         const { counts, closed } = rotaModel(read, show).days.get(businessDay)!;
-        const attention = counts.unfilled + counts.partly + counts.over > 0;
+        const attention =
+          counts.unfilled + counts.partly + counts.over > 0 ||
+          read.shifts.some(
+            (s) =>
+              ((s.businessDay === businessDay &&
+                (show.kind === "everyone" || (s.area && areaKey(s.area) === show.key))) ||
+                notInSlot.some((n) => n.shiftId === s.shiftId)) &&
+              conflict(read, s.personId, s),
+          );
         return html`<button
           type="button"
           data-day=${businessDay}
@@ -1112,6 +1176,22 @@ export class RotaView extends LitElement {
                           }}
                         ></rota-open-slots>`
                       : nothing
+                }
+                ${
+                  this.pendingFill && this.#pick()
+                    ? confirmAssignment(
+                        this.pendingFill.words,
+                        true,
+                        () => {
+                          this.pendingFill = undefined;
+                        },
+                        () => {
+                          const fill = this.pendingFill!;
+                          this.pendingFill = undefined;
+                          void this.#fill(fill.slot, fill.personId, true);
+                        },
+                      )
+                    : nothing
                 }
               </rota-popup>`
           : read || this.loadError
