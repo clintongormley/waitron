@@ -6,6 +6,12 @@ export interface PermissionText {
   label: StringKey;
   help?: StringKey;
 }
+export const PERMISSION_NEEDS: Readonly<Partial<Record<string, readonly string[]>>> = {
+  "person.email": ["person.manage", "person.admin"],
+  "workforce.self_approve": ["workforce.correct"],
+  "payments.providers.manage": ["hardware.manage"],
+};
+
 export const PERMISSION_TEXT: Readonly<Record<string, PermissionText>> = {
   "payments.providers.manage": {
     area: "venue",

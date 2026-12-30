@@ -2312,6 +2312,10 @@ primitive, follow this pattern.
   omit it. Because the control also carries `role="switch"`, its `<input>` additionally sets
   `aria-label` from the `label` property. Use `required` for the shared visual marker on a visible
   label. Validate the answer in the form, as for the separate terminal confirmation.
+  On the Dashboard, use `switchWithHint` and `switchHintStyles` from
+  `apps/dashboard/src/widgets/switch-hint.ts` for a hint under a switch. Set the same text
+  in `description`. Pass `null` to hide the hint while keeping the same switch and its focus.
+  Clear the description too so screen readers no longer announce the hint.
 - `wt-combobox`: the visible `<label>`'s `for` points at the inner `.trigger` button's `id`. The
   trigger also carries `aria-labelledby` (see "Accessible names").
 - `wt-colour-chooser` gives its `.trigger` the same id (`wt-colour-chooser-trigger-N` when unnamed);

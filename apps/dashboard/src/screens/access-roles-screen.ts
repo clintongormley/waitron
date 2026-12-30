@@ -1,5 +1,6 @@
 import {
   ListRefusalActions,
+  MediaQueryController,
   rowActionTail,
   baseStyles,
   pageTitleStyles,
@@ -47,8 +48,12 @@ import type { AccessRole } from "../api/staff-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage } from "../i18n/codes.js";
 import { accessRoleName, accessRoleNameParts } from "../i18n/domain.js";
-import { PERMISSION_TEXT, type PermissionArea } from "../i18n/permissions.js";
-import { fill, t } from "../i18n/t.js";
+import "@waitron/ui/src/components/wt-disclosure.js";
+import { DRAWER_BREAKPOINT } from "../sidebar-fold.js";
+import { switchHintStyles, switchWithHint } from "../widgets/switch-hint.js";
+import { conjunctionList } from "../i18n/list.js";
+import { PERMISSION_NEEDS, PERMISSION_TEXT, type PermissionArea } from "../i18n/permissions.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 
 type Draft = { name: string; permissions: string[] };
 const same = (a: Draft, b: Draft) =>
@@ -73,6 +78,7 @@ function peopleCell(role: AccessRole, shown?: number) {
 @customElement("dashboard-access-roles-screen")
 export class AccessRolesScreen extends LitElement {
   static override styles = [
+    switchHintStyles,
     ListRefusalActions.styles,
     baseStyles,
     pageTitleStyles,
@@ -112,11 +118,26 @@ export class AccessRolesScreen extends LitElement {
         padding: var(--wt-space-4);
         margin-block: var(--wt-space-4);
       }
-      .permission {
+      .permission,
+      .switch-label {
         position: relative;
         width: fit-content;
         max-width: 100%;
+      }
+      .permission {
         margin-block: var(--wt-space-2);
+      }
+      .permission.inset {
+        margin-inline-start: calc(var(--wt-tap-min) + var(--wt-space-3));
+      }
+      .inset:has(.switch-hint):has([data-help-on]) {
+        margin-block-end: calc(var(--wt-help-badge-target) / 2);
+      }
+      .folds {
+        padding: 0;
+      }
+      wt-disclosure + wt-disclosure {
+        border-block-start: 1px solid var(--wt-color-border);
       }
       wt-switch {
         display: block;
@@ -179,6 +200,22 @@ export class AccessRolesScreen extends LitElement {
       this.readError = error;
     },
   );
+
+  readonly #phone = new MediaQueryController(this, DRAWER_BREAKPOINT, () => void this.#resize());
+  readonly #openSections = new Set<PermissionArea>();
+  async #resize() {
+    const focused = this.shadowRoot?.activeElement;
+    const permission = focused?.matches("wt-switch") ? focused.getAttribute("name") : null;
+    if (permission && this.#phone.matches)
+      this.#openSections.add(PERMISSION_TEXT[permission]?.area ?? "venue");
+    this.requestUpdate();
+    if (permission) {
+      await this.updateComplete;
+      this.renderRoot
+        .querySelector<HTMLElement>(`wt-switch[name="${CSS.escape(permission)}"]`)
+        ?.focus();
+    }
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -365,6 +402,7 @@ export class AccessRolesScreen extends LitElement {
     this.#leave = draft.coordinator;
   }
   #clearEditor(): void {
+    this.#openSections.clear();
     this.editing = null;
     this.#scope?.dispose();
     this.#scope = undefined;
@@ -614,6 +652,46 @@ export class AccessRolesScreen extends LitElement {
       },
     ];
   }
+  #permission(p: string, disabled: boolean) {
+    const needs = PERMISSION_NEEDS[p];
+    const missing = needs?.filter((key) => !this.permissions.includes(key));
+    const hint = missing?.length
+      ? fill("access_roles.needs", {
+          permissions: conjunctionList(
+            missing.map((key) => {
+              const label = t(PERMISSION_TEXT[key].label);
+              return ["ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"].includes(currentLocale())
+                ? `«${label}»`
+                : label;
+            }),
+          ),
+        })
+      : null;
+    const control = html`<wt-switch
+        data-test=${`permission-${p}`}
+        name=${p}
+        .description=${hint ?? ""}
+        label=${PERMISSION_TEXT[p] ? t(PERMISSION_TEXT[p].label) : p}
+        .checked=${this.permissions.includes(p)}
+        ?disabled=${disabled || !this.viewerPermissions.includes(p)}
+        @wt-change=${(e: CustomEvent<{ checked: boolean }>) => this.#toggle(p, e.detail.checked)}
+      ></wt-switch
+      >${
+        PERMISSION_TEXT[p]?.help
+          ? html`<wt-help-tooltip
+              mode="help-mode"
+              aria-label=${t(PERMISSION_TEXT[p].label)}
+              guide-href=${guideHref("staff.access-roles")}
+              guide-label=${t("access_roles.title")}
+              >${t(PERMISSION_TEXT[p].help!)}</wt-help-tooltip
+            >`
+          : nothing
+      }`;
+    return html`<div class=${needs ? "permission inset" : "permission"}>
+      ${needs ? switchWithHint(html`<div class="switch-label">${control}</div>`, hint) : control}
+    </div>`;
+  }
+
   #renderEditor() {
     const role = this.#role();
     const admin = role?.builtInKey === "admin";
@@ -627,6 +705,14 @@ export class AccessRolesScreen extends LitElement {
       permissions[exportAt] = "report.view";
       permissions[view] = "report.export";
     }
+    for (const [key, needs] of Object.entries(PERMISSION_NEEDS)) {
+      const index = permissions.indexOf(key);
+      if (index < 0 || !needs) continue;
+      const last = Math.max(...needs.map((p) => permissions.indexOf(p)));
+      if (last < 0) continue;
+      permissions.splice(index, 1);
+      permissions.splice(index < last ? last : last + 1, 0, key);
+    }
     const holders = this.roles.find((item) => item.id === role?.id);
     const clash =
       role &&
@@ -636,6 +722,31 @@ export class AccessRolesScreen extends LitElement {
         holders.permissions.length !== role.permissions.length ||
         role.permissions.some((p) => !holders.permissions.includes(p)));
     const canChange = !role || this.#canChange(role);
+    const groups = areas.map((area) => {
+      const heading = t(area === "people" ? "access_roles.people_area" : `access_roles.${area}`);
+      const keys = permissions.filter((p) => (PERMISSION_TEXT[p]?.area ?? "venue") === area);
+      const rows = keys.map((p) => this.#permission(p, admin || this.busy || !canChange));
+      if (!this.#phone.matches)
+        return html`<section aria-label=${heading}>
+          <h2>${heading}</h2>
+          ${rows}
+        </section>`;
+      const summary = fill("access_roles.on_count", {
+        count: String(keys.filter((p) => this.permissions.includes(p)).length),
+        total: String(keys.length),
+      });
+      return html`<wt-disclosure
+        heading=${heading}
+        summary=${summary}
+        .open=${this.#openSections.has(area)}
+        @wt-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+          if (event.detail.open) this.#openSections.add(area);
+          else this.#openSections.delete(area);
+          this.requestUpdate();
+        }}
+        >${rows}</wt-disclosure
+      >`;
+    });
     return html`<div class="editor" data-test="editor">
       <h1 tabindex="-1">${role ? accessRoleName(role, this.roles) : t("access_roles.add")}</h1>
       ${this.loadError ? html`<div class="load-error" data-test="editor-load-error">${dashboardReadNotice(this.readError, () => this.#retry(), t("access_roles.load_error"))}</div>` : nothing}
@@ -670,47 +781,13 @@ export class AccessRolesScreen extends LitElement {
       >
         ${!role?.builtInKey ? html`<wt-input data-test="role-name" name="roleName" label=${t("access_roles.name")} required .value=${this.name} .error=${nameError} ?disabled=${this.busy || !canChange} @wt-change=${(e: CustomEvent<{ value: string }>) => this.#changeName(e.detail.value)}></wt-input>` : nothing}
         ${admin ? html`<p>${t("access_roles.admin_fixed")}</p>` : !canChange ? html`<p class="note">${t("access_roles.limited")}</p>` : nothing}
-        ${areas.map(
-          (area) =>
-            html`<section
-              aria-label=${t(area === "people" ? "access_roles.people_area" : `access_roles.${area}`)}
-            >
-              <h2>${t(area === "people" ? "access_roles.people_area" : `access_roles.${area}`)}</h2>
-              ${permissions
-                .filter((p) => (PERMISSION_TEXT[p]?.area ?? "venue") === area)
-                .map(
-                  (p) =>
-                    html`<div class="permission">
-                      <wt-switch
-                        data-test=${`permission-${p}`}
-                        name=${p}
-                        label=${PERMISSION_TEXT[p] ? t(PERMISSION_TEXT[p].label) : p}
-                        .checked=${this.permissions.includes(p)}
-                        ?disabled=${admin || this.busy || !canChange || !this.viewerPermissions.includes(p)}
-                        @wt-change=${(e: CustomEvent<{ checked: boolean }>) => this.#toggle(p, e.detail.checked)}
-                      ></wt-switch
-                      >${
-                        PERMISSION_TEXT[p]?.help
-                          ? html`<wt-help-tooltip
-                              mode="help-mode"
-                              aria-label=${t(PERMISSION_TEXT[p].label)}
-                              guide-href=${guideHref("staff.access-roles")}
-                              guide-label=${t("access_roles.title")}
-                              >${t(PERMISSION_TEXT[p].help!)}</wt-help-tooltip
-                            >`
-                          : nothing
-                      }
-                    </div>`,
-                )}
-            </section>`,
-        )}
+        ${this.#phone.matches ? html`<section class="folds">${groups}</section>` : groups}
         ${
           !admin
             ? html`<wt-form-actions
                 data-test="form-actions"
                 error=${this.#feedback.message({ request: this.error, name: nameError }, new Set(nameError ? ["name"] : []), invalidFieldsMessage)}
               >
-                ${clash ? html`<wt-button slot="cancel" data-test="reload" variant="secondary" ?disabled=${this.busy} @click=${() => void this.#reloadEditor()}>${t("access_roles.reload")}</wt-button>` : nothing}
                 <wt-button
                   slot="cancel"
                   variant="secondary"
@@ -718,6 +795,7 @@ export class AccessRolesScreen extends LitElement {
                   @click=${() => void this.#close("cancel")}
                   >${t("action.cancel")}</wt-button
                 >
+                ${clash ? html`<wt-button slot="cancel" data-test="reload" variant="secondary" ?disabled=${this.busy} @click=${() => void this.#reloadEditor()}>${t("access_roles.reload")}</wt-button>` : nothing}
                 <wt-button
                   data-test="save"
                   variant=${save.variant}

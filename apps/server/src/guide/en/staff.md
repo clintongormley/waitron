@@ -117,6 +117,9 @@ to change its ticks. Use **Copy role** to start from its permissions with a new 
 a custom role, choose **Delete role** and check how many people will lose it before confirming.
 You can change or copy only roles whose permissions you hold.
 
+On a phone, open a section to see its permissions. **Needs** lists the permissions missing
+from this role. Turn them on separately unless another role already gives them to the person.
+
 To compare two roles side by side, Ctrl-click a saved role or its **Edit** link to open it in a
 new tab. On a Mac, use Cmd-click. Choose **Back** from the role to return to the list.
 

@@ -121,6 +121,9 @@ un nom nou. Per eliminar un rol personalitzat, tria **Elimina el rol** i comprov
 el perdran abans de confirmar.
 Només pots canviar o copiar els rols dels quals tens tots els permisos.
 
+Al mòbil, obre una secció per veure’n els permisos. **Necessita** indica quins permisos
+falten en aquest rol. Activa’ls per separat si la persona no els té ja en un altre rol.
+
 Per comparar dos rols l’un al costat de l’altre, fes Ctrl-clic en un rol desat o en el seu enllaç
 **Edita** per obrir-lo en una pestanya nova. En un Mac, fes servir Cmd-clic. Tria **Enrere** des del rol per tornar a la llista.
 

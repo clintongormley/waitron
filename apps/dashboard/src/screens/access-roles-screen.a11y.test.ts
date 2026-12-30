@@ -104,7 +104,7 @@ it.each(["en-GB", "es-ES"] as const)(
     setLocale(locale);
     await page.viewport(390, 844);
     try {
-      const { el } = await mountWidget<AccessRolesScreen>("dashboard-access-roles-screen", {
+      const { el, host } = await mountWidget<AccessRolesScreen>("dashboard-access-roles-screen", {
         api: { listAccessRoles: async () => structuredClone(roles) } as unknown as DashboardApi,
         viewerPermissions: permissions,
       });
@@ -117,6 +117,16 @@ it.each(["en-GB", "es-ES"] as const)(
         )!,
       );
       await el.updateComplete;
+      await expectNoA11yViolations(host);
+      const parts = [...el.shadowRoot!.querySelectorAll("wt-disclosure")];
+      for (const part of parts) part.open = true;
+      await Promise.all(
+        parts.map(async (part) => {
+          await part.updateComplete;
+          await part.whenSettled();
+        }),
+      );
+      await expectNoA11yViolations(host);
       expect(el.shadowRoot!.querySelectorAll("wt-switch")).toHaveLength(permissions.length);
       expect(el.scrollWidth).toBeLessThanOrEqual(390);
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
