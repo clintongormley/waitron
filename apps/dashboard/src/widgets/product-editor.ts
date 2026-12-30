@@ -261,12 +261,6 @@ export class ProductEditor extends LitElement {
         flex-direction: column;
         gap: var(--wt-space-3);
       }
-      wt-modal > .first-read-notice.inline {
-        position: sticky;
-        inset-block-start: 0;
-        z-index: 1;
-        margin-block-end: var(--wt-space-3);
-      }
       .form {
         gap: var(--wt-space-4);
       }
