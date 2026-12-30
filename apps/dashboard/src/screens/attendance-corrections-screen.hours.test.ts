@@ -1176,9 +1176,11 @@ it("withdraws only my waiting change from the open day and keeps the reason in H
   hours.pending.items = [
     { ...mine, id: "other", requestedByPersonId: "other", reason: "Early start" },
     mine,
+    { ...mine, id: "also", reason: "Break" },
+    { ...mine, id: "yesterday", date: "2026-01-04", reason: "Overnight" },
   ];
   const day = await openDay(m.root);
-  expect(day.querySelectorAll("[data-withdraw]")).toHaveLength(1);
+  expect.soft(day.querySelectorAll("[data-withdraw]")).toHaveLength(2);
   expect(day.querySelector("[data-withdraw]")?.closest("article")?.textContent).toContain(
     "Late finish",
   );
@@ -1190,6 +1192,9 @@ it("withdraws only my waiting change from the open day and keeps the reason in H
   await expect
     .poll(() => day.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-withdraw]")?.loading)
     .toBe(true);
+  expect
+    .soft(day.querySelectorAll<HTMLElementTagNameMap["wt-button"]>("[data-withdraw]")[1]?.loading)
+    .toBe(false);
   save.resolve();
   await expect
     .poll(() => m.root.querySelector("wt-toast")?.message)

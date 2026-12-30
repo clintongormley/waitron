@@ -40,6 +40,7 @@ import {
 } from "./attendance-question-body.js";
 import { approvalLines, disputeReply, firstName } from "./correction-versions.js";
 import { placeDayQuestions, type DayQuestions } from "./hours-day-questions.js";
+import { workerDate } from "./hours-approval-queue.js";
 import { hoursAmountStyles } from "./hours-view.js";
 import { shortAttendanceTime, storedAttendanceTime } from "./time.js";
 import type { HoursComparison, HoursDifference } from "../hours-differences.js";
@@ -421,6 +422,7 @@ export class HoursDayDialog extends LitElement {
     </article>`;
   }
 
+  #withdrawing?: string;
   #versions(view: AttendanceDayView) {
     const name = firstName(this.manager!.name);
     return view.items.map((item) => {
@@ -488,14 +490,18 @@ export class HoursDayDialog extends LitElement {
           ${
             item.status === "waiting-worker" &&
             this.manager?.withdraw &&
+            workerDate(item) === view.date &&
             item.requestedByPersonId === this.manager.viewerId
               ? html`<p>
                   <wt-button
                     variant="secondary"
                     data-withdraw
-                    .loading=${this.busy}
-                    .disabled=${this.blocked || this.reading || this.actionFailure}
-                    @click=${() => this.manager!.withdraw!(item)}
+                    .loading=${this.busy && this.#withdrawing === item.id}
+                    .disabled=${this.busy || this.blocked || this.reading || this.actionFailure}
+                    @click=${() => {
+                      this.#withdrawing = item.id;
+                      this.manager!.withdraw!(item);
+                    }}
                     >${this.#t("hours.withdraw")}</wt-button
                   >
                 </p>`
