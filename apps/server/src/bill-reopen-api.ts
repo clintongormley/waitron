@@ -44,7 +44,7 @@ import "./errors.js";
 
 /** Reopen a closed bill, and close a reopened one. Both POSTs answer the bill as {@link readBill} reads
  * it, except that a Counter order, once closed, is read sent or paid, and that `/reopen` adds
- * `atTable: false` once the table has finished. */
+ * `atTable: false` for Counter orders and finished tables. */
 export function mountBillReopenApi(
   app: Hono,
   deps: TillApiDeps,
@@ -99,7 +99,9 @@ export function mountBillReopenApi(
           await holdReceiptDiscountsAgain(tx, id);
           // Read before the commit, so an answer that cannot be read leaves the bill closed.
           const bill = await readBill(tx, cfg, id, partyId);
-          return (await readBillsOffTable(tx, [id])).has(id) ? { ...bill, atTable: false } : bill;
+          return partyId === null || (await readBillsOffTable(tx, [id])).has(id)
+            ? { ...bill, atTable: false }
+            : bill;
         }),
       );
       return c.json(answer);

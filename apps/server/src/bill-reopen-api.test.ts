@@ -246,9 +246,8 @@ describe("POST /api/working-orders/:id/reopen", () => {
     expect(await statusOf(venue, id)).toBe("open");
     expect(await reopeningsOf(id)).toHaveLength(1);
     expect(answer.json).toMatchObject({ id, revision: expect.any(Number) });
-    expect(answer.json).toEqual(
-      (await send(venue.app, venue.cookie, "GET", `/api/working-orders/${id}`)).json,
-    );
+    const read = await send(venue.app, venue.cookie, "GET", `/api/working-orders/${id}`);
+    expect(answer.json).toEqual({ ...read.json, atTable: false });
   });
 
   it("reopens a bill paid by card", async () => {
