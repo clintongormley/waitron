@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { inArray } from "drizzle-orm";
-import { tenders, type Transaction } from "@waitron/db";
+import { billPayments, tenders, type Transaction } from "@waitron/db";
 import type { RecordCorrectionInput } from "@waitron/core";
 import type { Authorization } from "@waitron/identity";
 import {
@@ -220,7 +220,7 @@ export async function giveCorrectionCash(
   if (earlier.length > 0) {
     const given = earlier.reduce((sum, refund) => sum + refund.appliedAmount, 0);
     const paying = await readCorrectionPayments(tx, correction.originalSaleId);
-    const originals = await tx
+    const originals: { id: string; method: string; saleId: string }[] = await tx
       .select({ id: tenders.id, method: tenders.method, saleId: tenders.saleId })
       .from(tenders)
       .where(
@@ -229,6 +229,14 @@ export async function giveCorrectionCash(
           paying.sales.map((sale) => sale.saleId),
         ),
       );
+    const later = earlier.flatMap((row) => (row.billPaymentId === null ? [] : [row.billPaymentId]));
+    if (later.length) {
+      const paid = await tx
+        .select({ id: billPayments.id, method: billPayments.method })
+        .from(billPayments)
+        .where(inArray(billPayments.id, later));
+      for (const payment of paid) originals.push({ ...payment, saleId: correction.originalSaleId });
+    }
     const samePayment = earlier.every(
       (refund) =>
         refund.method === "cash" &&
@@ -363,7 +371,9 @@ export async function giveCorrectionCash(
           }
         : drawer,
     );
-    refunds.push(toTenderRefundView(refund));
+    refunds.push(
+      toTenderRefundView({ ...refund, saleId: payment.saleId, tenderId: payment.tenderId }),
+    );
   }
 
   const money = await readCorrectionMoney(tx, correctionId);

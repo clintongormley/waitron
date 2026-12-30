@@ -39,6 +39,7 @@ import {
   canRetryCollection,
   emergencyRefundTenders,
   returnedElsewhere,
+  paymentReturned,
 } from "./closed-bill-money.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import { canonicaliseUuid } from "./till-session.js";
@@ -323,6 +324,10 @@ export async function reserveTenderRefund(
   if (refundable.method === "card") {
     const capture = (await capturesFor(tx, saleId, [tenderId])).get(tenderId);
     if (capture === undefined) throw new AppError("tender.refund_unavailable", { tenderId });
+    if (notToCard && refundable.billPaymentId) {
+      const returned = paymentReturned(tx, capture.provider, capture.paymentRef);
+      if (returned) throw new AppError("tender.refunded_elsewhere", { money: returned });
+    }
     if (capture.billPaymentId !== null) {
       const [pending] = await tx
         .select({ id: refunds.id })

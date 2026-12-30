@@ -483,7 +483,7 @@ describe("the Paella of a reopened 38.50 bill with 10% off, 34.65 paid, paid for
   });
 });
 
-it.each(["retry", "resend"])(
+it.each(["retry", "resend", "declined", "returned"])(
   "finishes one split refund on the later reader payment only once (%s)",
   async (how) => {
     const bill = await reopenedWithTenOff();
@@ -518,37 +518,88 @@ it.each(["retry", "resend"])(
     expect((await press("/refunds", leg)).json).toMatchObject({
       code: "tender.refund_unavailable",
     });
-    const sendRefund = corrected.card.sendRefund.bind(corrected.card);
-    const lost = vi.spyOn(corrected.card, "sendRefund").mockImplementationOnce(async (request) => {
-      await sendRefund(request);
-      return { kind: "uncertain", reason: "network" };
-    });
-    onTestFinished(() => lost.mockRestore());
-    const pending = await press("/refunds", { ...leg, invoiceCorrectionId });
-    expect(pending.json).toMatchObject({ saleId, tenderId, state: "pending" });
-    const id = pending.json.id as string;
-    const url = `/api/tender-refunds/${id}`;
-    expect((await send(corrected.app, corrected.cookie, "GET", url)).json).toMatchObject({
-      id,
-      saleId,
-      tenderId,
-      state: "pending",
-    });
-    expect(
-      (await press("/refunds", { ...leg, invoiceCorrectionId, submissionId: randomUUID() })).status,
-    ).toBe(409);
-    const completed = { id, saleId, tenderId, state: "completed" };
-    const finish =
-      how === "retry"
-        ? await send(corrected.app, corrected.cookie, "POST", url + "/retry", {})
-        : await press("/refunds", { ...leg, invoiceCorrectionId });
-    expect(finish.json).toMatchObject(completed);
-    expect((await press("/refunds", { ...leg, invoiceCorrectionId })).json).toMatchObject(
-      completed,
-    );
+    if (how === "declined" || how === "returned") {
+      if (how === "returned") {
+        Object.assign(corrected.card, {
+          lookupCompletedRefunds: async (processorRef: string) => ({
+            kind: "known",
+            processorRef,
+            captured: "3.85",
+            refunds: [{ providerRefundRef: "external", amount: "3.85" }],
+          }),
+        });
+        onTestFinished(() => {
+          Reflect.deleteProperty(corrected.card, "lookupCompletedRefunds");
+        });
+      }
+      const decline = vi.spyOn(corrected.card, "sendRefund").mockResolvedValueOnce({
+        kind: "outcome",
+        outcome: "failed",
+        providerRefundRef: randomUUID(),
+        providerStatus: "failed",
+      });
+      onTestFinished(() => decline.mockRestore());
+      expect((await press("/refunds", { ...leg, invoiceCorrectionId })).json).toMatchObject({
+        state: "failed",
+      });
+      const cash = { submissionId: randomUUID(), tenderId, amount: "3.85", drawer: "none" };
+      const pay = () =>
+        send(
+          corrected.app,
+          corrected.cookie,
+          "POST",
+          `/api/invoice-corrections/${invoiceCorrectionId}/cash`,
+          cash,
+        );
+      if (how === "returned") {
+        expect((await pay()).json).toMatchObject({
+          code: "tender.refunded_elsewhere",
+          params: { money: "3.85" },
+        });
+        expect(ledger().kept).toBe("3.85");
+        return;
+      }
+      const paidBack = await pay();
+      expect(paidBack.json).toMatchObject({
+        refunds: [{ saleId, tenderId, state: "completed", appliedAmount: "3.85" }],
+      });
+      expect((await pay()).json).toMatchObject({ replayed: true, refunds: paidBack.json.refunds });
+    } else {
+      const sendRefund = corrected.card.sendRefund.bind(corrected.card);
+      const lost = vi
+        .spyOn(corrected.card, "sendRefund")
+        .mockImplementationOnce(async (request) => {
+          await sendRefund(request);
+          return { kind: "uncertain", reason: "network" };
+        });
+      onTestFinished(() => lost.mockRestore());
+      const pending = await press("/refunds", { ...leg, invoiceCorrectionId });
+      expect(pending.json).toMatchObject({ saleId, tenderId, state: "pending" });
+      const id = pending.json.id as string;
+      const url = `/api/tender-refunds/${id}`;
+      expect((await send(corrected.app, corrected.cookie, "GET", url)).json).toMatchObject({
+        id,
+        saleId,
+        tenderId,
+        state: "pending",
+      });
+      expect(
+        (await press("/refunds", { ...leg, invoiceCorrectionId, submissionId: randomUUID() }))
+          .status,
+      ).toBe(409);
+      const completed = { id, saleId, tenderId, state: "completed" };
+      const finish =
+        how === "retry"
+          ? await send(corrected.app, corrected.cookie, "POST", url + "/retry", {})
+          : await press("/refunds", { ...leg, invoiceCorrectionId });
+      expect(finish.json).toMatchObject(completed);
+      expect((await press("/refunds", { ...leg, invoiceCorrectionId })).json).toMatchObject(
+        completed,
+      );
+      expect(lost).toHaveBeenCalledTimes(1);
+    }
     expect(ledger().kept).toBe("0.00");
     expect(ledger().bills[0]!.filed).toEqual({});
-    expect(lost).toHaveBeenCalledTimes(1);
     expect(
       venue().db.all(
         sql`select total from sales where corrects_sale_id = ${saleId} order by rowid`,
