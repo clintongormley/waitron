@@ -6952,6 +6952,40 @@ describe("a handheld's zones", () => {
     }
   }
 
+  it.each(["garden", "bar"])("shows a request only once on the jobs list in %s", async (room) => {
+    await pageAt(390, 844);
+    try {
+      const { el } = await mountHandheld(
+        selection([room], room),
+        "phone-portrait",
+        {
+          ...transferApi,
+          listIncomingDepartmentTransfers: vi.fn(async () => ({
+            receiving: true,
+            count: 1,
+            requests: [pendingTransfer],
+          })),
+        },
+        ["payment.take"],
+      );
+      const notice = () =>
+        el
+          .shadowRoot!.querySelector("till-department-transfers")!
+          .shadowRoot!.querySelector("[data-notification=incoming-deli]");
+      await vi.waitFor(() => {
+        const list = floor(el) ?? counter(el)?.shadowRoot?.querySelector("till-counter-floor");
+        expect(list?.shadowRoot?.querySelector("[data-transfer-job=incoming-deli]")).toBeVisible();
+      });
+      expect(notice()).toBeNull();
+      if (room === "bar") {
+        await page.getByRole("button", { name: "New order", exact: true }).click();
+        await vi.waitFor(() => expect(notice()).toBeVisible());
+      }
+    } finally {
+      await resetPage();
+    }
+  });
+
   const transferStates = [
     "empty",
     "outgoing",

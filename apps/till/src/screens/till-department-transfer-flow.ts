@@ -225,7 +225,7 @@ export class TillDepartmentTransferFlow {
         })
       : nothing;
   }
-  renderQueue() {
+  renderQueue(jobsVisible: boolean) {
     const source = typeof this.#queue === "object" ? this.#queue : undefined;
     const order = source && "tabId" in source ? source : undefined;
     const pending =
@@ -274,6 +274,7 @@ export class TillDepartmentTransferFlow {
             }}
             @refresh-transfers=${() => this.#monitor?.refresh()}
             .api=${this.#options.host.api}
+            .jobsVisible=${jobsVisible}
             .snapshot=${this.snapshot}
             .showLateSendPrompt=${this.#options.presentLateSend}
             .open=${this.#queue !== false}

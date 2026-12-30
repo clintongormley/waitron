@@ -5791,6 +5791,7 @@ describe("department transfers across operator lifetimes", () => {
     const accept = vi.fn();
     const { el } = await mountApp({ ...desk.calls, acceptDepartmentTransfer: accept });
     await signIn(el);
+    counter(el)!.openBasket("basket");
     await vi.waitFor(() =>
       expect(transferRoot(el)?.querySelectorAll("[data-notification]").length).toBe(2),
     );
@@ -5807,6 +5808,7 @@ describe("department transfers across operator lifetimes", () => {
     emit(shell(el)!, "logout");
     await vi.waitFor(() => expect(transferPanel(el)).toBeNull());
     await signIn(el);
+    counter(el)!.openBasket("basket");
     await vi.waitFor(() =>
       expect(transferRoot(el)?.querySelector("[data-notification=request-1]")).not.toBeNull(),
     );

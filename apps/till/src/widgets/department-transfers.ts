@@ -118,6 +118,7 @@ export class TillDepartmentTransfers extends LitElement {
   @property({ attribute: false }) snapshot!: TransferSnapshot;
   @property({ attribute: false }) serviceZones: ServiceZoneSummary[] = [];
   @property({ type: Boolean }) open = false;
+  @property({ attribute: false }) jobsVisible = false;
   @property({ attribute: false }) entry?: TransferEntry;
   @property({ attribute: false }) currentTabId?: string;
   @property({ attribute: false })
@@ -868,7 +869,9 @@ export class TillDepartmentTransfers extends LitElement {
         },
       );
     }
-    const notices = snapshot.notifications.filter((row) => row.status !== "withdrawn");
+    const notices = snapshot.notifications.filter(
+      (row) => row.status !== "withdrawn" && (!this.jobsVisible || row.status !== "pending"),
+    );
     const dialog = this.allergy;
     const list = this.open
       ? html`

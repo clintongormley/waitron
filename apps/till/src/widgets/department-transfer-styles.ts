@@ -87,6 +87,7 @@ export const departmentTransferStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
     text-transform: uppercase;
+    letter-spacing: var(--wt-letter-spacing-caps);
   }
   wt-step-sheet > h2 + h3 {
     margin-top: var(--wt-space-1);

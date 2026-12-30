@@ -120,6 +120,9 @@ for (const locale of ["en-GB", "es-ES"]) {
           await slidIn(sheet);
           const first = el.shadowRoot!.querySelector("wt-step-sheet > h3")!;
           expect(parseFloat(getComputedStyle(first).marginTop)).toBeLessThan(12);
+          for (const heading of el.shadowRoot!.querySelectorAll("wt-step-sheet > h3")) {
+            expect(parseFloat(getComputedStyle(heading).letterSpacing)).toBeGreaterThan(0);
+          }
           const bounds = sheet.getBoundingClientRect();
           if (width === 390) expect(bounds.bottom).toBeCloseTo(window.innerHeight, 0);
           else expect(bounds.top + bounds.bottom).toBeCloseTo(window.innerHeight, 0);

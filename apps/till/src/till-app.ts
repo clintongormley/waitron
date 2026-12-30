@@ -6011,6 +6011,11 @@ export class TillApp extends TillStartup {
         ? approvalRead.count
         : null;
     const transfers = this.transferSnapshot;
+    const transferJobsVisible =
+      this.drill === undefined &&
+      (this.#activeTab() === "floor" ||
+        (this.#activeTab() === "counter" &&
+          this.renderRoot.querySelector("till-counter-screen[data-counter-floor]") !== null));
     const openingScreen = signingIn ? this.#navigation.requestedTab() : undefined;
     const shellFormFactor = this.#inShell() || signingIn ? this.formFactor : undefined;
     const navigation = this.#deviceNavigation();
@@ -6625,14 +6630,15 @@ export class TillApp extends TillStartup {
                           .canCloseDrawer=${this.deviceEquipment?.drawerPrinterId != null}
                           .waiterFloat=${signingIn ? undefined : { api: this.api, session: this.#operatorSession, canMove: this.#mayOpenDrawer }}
                           .transferAvailable=${transfers !== undefined}
+                          @counter-ticket-change=${() => this.requestUpdate()}
                           @open-transfers=${this.#transfers.open}
                           .transferCount=${this.#transfers.jobs?.length}
                           .loadLocales=${this.#languages.loadLocales}
                           @screen-select=${this.#selectScreen}
                         >
                           ${this.deviceMode ? nothing : this.#renderNoticeStrip()}
-                          ${this.#transfers.renderQueue()} ${this.#renderDrawerDialog()}
-                          ${this.#bodies.activeTabBody(openingScreen)}
+                          ${this.#transfers.renderQueue(transferJobsVisible)}
+                          ${this.#renderDrawerDialog()} ${this.#bodies.activeTabBody(openingScreen)}
                           ${this.#opening.findBillBody(this.#box.live, this.counterWaiting, this.heldOrders, this.#refunds, this.#counterListRefresh.forFloor(counters), (zone, id) => this.#canOpenCounterZone(zone, false, new CustomEvent("open-parked", { detail: { id } })))}${this.#bodies.drillBody(onReceipt ? messages : nothing)}${this.#hoursApprovalBody()}
                         </till-shell>`,
                       )
