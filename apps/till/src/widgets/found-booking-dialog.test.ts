@@ -714,6 +714,30 @@ it("sends once", async () => {
   await vi.waitFor(() => expect(closed).toEqual([true]));
 });
 
+it("refreshes the booking and names the earlier card refund before another payout", async () => {
+  const payment = waitingDeposit({ place: "card" });
+  const { el, box, closed } = await opened({ payments: [payment] }, [
+    () =>
+      json(
+        { error: { code: "bill.refund_confirmed", params: { provider: "sumup", money: "10.00" } } },
+        409,
+      ),
+  ]);
+  await press(el, "cancel");
+  await press(el, "refund");
+  await page.getByText("Cash", { exact: true }).click();
+  box.booking = foundBooking({ payments: [{ ...payment, left: "30.00" }] });
+  await press(el, "confirm");
+  await vi.waitFor(() => expect(box.reads).toBe(2));
+  expect(refusal(el)).toBe("SumUp confirmed the refund of €10.00.");
+  await press(el, "cancel");
+  expect(button(el, "refund").textContent).toContain("€30.00");
+  expect(box.writes).toHaveLength(1);
+  await press(el, "back");
+  await press(el, "results");
+  expect(closed).toEqual([true]);
+});
+
 it("shows a payment that arrived after the window opened", async () => {
   const { el, box, closed } = await opened({}, [() => refuse("booking.payments_changed")]);
   box.booking = foundBooking({ payments: [waitingDeposit()] });
