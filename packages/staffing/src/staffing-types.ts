@@ -140,6 +140,7 @@ export interface RotaWeek {
     cutover: string;
     /** Some active department has opening hours that business day. */
     hasHours: boolean;
+    closedAllDay: boolean;
     seasonId: string | null;
     specialDay: { id: string; name: string } | null;
     areas: { area: AreaRef; match: import("./slots.js").AreaDayMatch }[];

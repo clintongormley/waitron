@@ -1,3 +1,4 @@
+import { todayNumber, todayStyles } from "./rota-today.js";
 import { placeRotaNotice } from "./rota-notice.js";
 import { staffingLink } from "./staffing-link.js";
 import {
@@ -56,6 +57,7 @@ function sameSpecialDay(day: Day, neighbour: Day | undefined): boolean {
 export class StaffingMonthView extends LitElement {
   static override styles = [
     baseStyles,
+    todayStyles,
     seasonTintStyles,
     firstReadNoticeStyles,
     periodStepperStyles,
@@ -180,13 +182,6 @@ export class StaffingMonthView extends LitElement {
       .date {
         font-weight: var(--wt-font-weight-bold);
       }
-      .today {
-        padding: 0 var(--wt-space-1);
-        border-radius: var(--wt-radius-sm);
-        background: var(--wt-color-primary);
-        color: var(--wt-color-on-primary);
-        white-space: nowrap;
-      }
       .special {
         font-weight: var(--wt-font-weight-bold);
         color: var(--wt-color-palette-purple);
@@ -254,10 +249,7 @@ export class StaffingMonthView extends LitElement {
           width: calc(var(--share) * 100%);
         }
         .day[aria-current="date"] .date {
-          padding: 0 calc(var(--wt-space-1) / 2);
-          border-radius: var(--wt-radius-sm);
-          background: var(--wt-color-primary);
-          color: var(--wt-color-on-primary);
+          ${todayNumber}
         }
         .today {
           ${visuallyHiddenStyles}
@@ -483,8 +475,9 @@ export class StaffingMonthView extends LitElement {
       month.days.slice(row * 7, row * 7 + 7),
     );
     const stop =
-      [this.focusDate, month.today].find((date) => month.days.some((day) => day.date === date)) ??
-      month.days.find((day) => day.inMonth)?.date;
+      [this.focusDate, this.today || month.today].find((date) =>
+        month.days.some((day) => day.date === date),
+      ) ?? month.days.find((day) => day.inMonth)?.date;
     return html`<table @keydown=${this.#keydown}>
         <thead>
           <tr>
@@ -501,7 +494,7 @@ export class StaffingMonthView extends LitElement {
             (week) =>
               html`<tr>
                 ${week.map((day, index) =>
-                  this.#cell(day, month.today, chosen, names, largest, tints, {
+                  this.#cell(day, this.today || month.today, chosen, names, largest, tints, {
                     stop: day.date === stop,
                     joinsPrevious: sameSpecialDay(day, week[index - 1]),
                     joinsNext: sameSpecialDay(day, week[index + 1]),
@@ -629,7 +622,7 @@ export class StaffingMonthView extends LitElement {
     }: { stop: boolean; joinsPrevious: boolean; joinsNext: boolean },
   ) {
     const isToday = day.date === today;
-    const shown = this.#shown(day, chosen, names);
+    const shown = day.closedAllDay ? [] : this.#shown(day, chosen, names);
     const around = formatCalendarCellParts(day.date, currentLocale(), false);
     const body = this.#dayBody(day, isToday, shown, largest, around);
     return html`<td

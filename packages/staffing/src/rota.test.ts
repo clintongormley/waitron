@@ -185,6 +185,41 @@ async function addSeason(name: string, startsOn: string) {
 const hours = (r: RotaWeek) => r.days.map((d) => [d.businessDay, d.hasHours]);
 
 describe("the rota week", () => {
+  it("keeps the planned role when only the closed day has staffing", async () => {
+    const v = await venue();
+    await specialDay("Festival", "2026-12-06", true);
+    const match = (await read()).days[6]!.areas[0]!.match;
+    expect(match.slots).toEqual([]);
+    expect(match.closedRoleIds).toEqual([v.staffRoleId]);
+  });
+  it("keeps unfilled places on an open special day", async () => {
+    await venue();
+    await specialDay("Festival", "2026-12-06");
+    expect((await read()).days[6]!.areas[0]!.match.slots[0]!.status.kind).toBe("unfilled");
+  });
+  it("keeps an assigned shift but drops only the unfilled place on a venue closure", async () => {
+    const v = await venue();
+    await tx((t) =>
+      saveSeasonStaffing(t, v.seasonId, [
+        {
+          area: v.area,
+          weekday: 0,
+          blocks: [
+            { staffRoleId: v.staffRoleId, headcount: 2, startsAt: "01:00", endsAt: "03:00" },
+          ],
+        },
+      ]),
+    );
+    const shiftId = await add(v);
+    const sunday = async () => (await read()).days[6]!;
+    expect((await sunday()).areas[0]!.match.slots).toHaveLength(2);
+    await specialDay("Festival", "2026-12-06", true);
+    const closed = await sunday();
+    expect(closed.areas[0]!.match.slots.map((s) => s.status)).toEqual([
+      { kind: "filled", shiftId, outsideRole: false },
+    ]);
+    expect(closed.closedAllDay).toBe(true);
+  });
   it("uses each date's day start for rota slots, assigned shifts and Staffing-month counts", async () => {
     const v = await venue();
     await tx(async (t) => {

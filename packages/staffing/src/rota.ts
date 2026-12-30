@@ -123,12 +123,12 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
       return {
         businessDay,
         cutover: cutover(businessDay),
+        closedAllDay: special?.closedAllDay ?? false,
         hasHours: [...opening.values()].some((d) => d.get(businessDay)!.ranges.length > 0),
         seasonId: plan.seasonIdOn.get(businessDay) ?? null,
         specialDay: special && { id: special.specialDayId, name: special.name },
-        areas: areas.map(({ area }) => ({
-          area,
-          match: matchAreaDay(
+        areas: areas.map(({ area }) => {
+          const match = matchAreaDay(
             slotsForDay(
               businessDay,
               area,
@@ -142,8 +142,13 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
                 areaKey(s.area) === areaKey(area),
             ),
             holds,
-          ),
-        })),
+          );
+          if (special?.closedAllDay) {
+            match.closedRoleIds = [...new Set(match.slots.map((s) => s.slot.staffRoleId))];
+            match.slots = match.slots.filter((s) => s.status.kind !== "unfilled");
+          }
+          return { area, match };
+        }),
         notInSlot: placed
           .filter(
             (s) =>

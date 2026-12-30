@@ -1,3 +1,4 @@
+import { todayNumber } from "./rota-today.js";
 import { placeRotaNotice } from "./rota-notice.js";
 import { staffingLink } from "./staffing-link.js";
 import { PHONE_WIDTH } from "@waitron/venue-service/dashboard/painter-parts";
@@ -42,6 +43,7 @@ import {
   EVERYONE,
   attentionTargets,
   chosenShow,
+  hasStaffing,
   openSlots,
   paintTarget,
   rotaModel,
@@ -134,9 +136,6 @@ export class RotaView extends LitElement {
       /* A separator travels with the words after it, so a wrap never leaves it alone. */
       .joined {
         white-space: nowrap;
-      }
-      .joined.note {
-        white-space: normal;
       }
       .count {
         min-block-size: var(--wt-tap-min);
@@ -240,6 +239,9 @@ export class RotaView extends LitElement {
         border-color: var(--wt-color-primary);
         background: var(--wt-color-primary);
         color: var(--wt-color-on-primary);
+      }
+      .strip button[aria-current="date"] .date {
+        ${todayNumber}
       }
       .strip .date {
         font-size: var(--wt-font-size-lg);
@@ -588,10 +590,6 @@ export class RotaView extends LitElement {
       if (this.#pick()?.key === pick.key) popup!.show(this.#anchor!);
     });
   }
-  /** The element a pick opened from is redrawn once the grid turns editable or read-only, as it
-   *  does while a fill is in flight, so an open popup follows the one now drawn for the pick. In
-   *  Everyone no day button is drawn while the fill is in flight, so the popup follows the day's
-   *  cell until it returns. */
   async #reanchor(pick: PopupPick) {
     const grid = this.renderRoot.querySelector<LitElement>(pick.grid);
     if (!grid) return;
@@ -612,8 +610,6 @@ export class RotaView extends LitElement {
     this.picked = undefined;
     this.openDay = undefined;
   };
-  /** A fill that settles once its popup is gone leaves focus on nothing, or inside the closed
-   *  popup: the element it started from was redrawn while the fill was in flight. */
   async #refocus(grid: string, selector: string) {
     await this.updateComplete;
     const shown = this.renderRoot.querySelector<LitElement>(grid);
@@ -793,13 +789,7 @@ export class RotaView extends LitElement {
     if (grid.focusTarget(next)) this.#stepped[kind] = next;
   }
   #labour() {
-    if (!this.warnings) return nothing;
-    if (this.warnings.ruleset === null)
-      return html`<span class="joined note"
-        ><span aria-hidden="true">·</span>&nbsp;<span role="status" data-test="no-rules"
-          >${t("staffing.rota.no_rules")}</span
-        ></span
-      >`;
+    if (!this.warnings?.ruleset) return nothing;
     const count = this.warnings.breaches.length;
     return html`<span class="labour" role="status" data-test="labour-count"
       ><span aria-hidden="true">⚠</span>
@@ -885,6 +875,7 @@ export class RotaView extends LitElement {
         return html`<button
           type="button"
           data-day=${businessDay}
+          aria-current=${businessDay === this.today ? "date" : nothing}
           aria-pressed=${businessDay === this.day ? "true" : "false"}
           ?data-attention=${attention}
           ?data-closed=${closed}
@@ -928,15 +919,20 @@ export class RotaView extends LitElement {
     this.actionError = "";
   };
   #grid(read: RotaWeek, show: Show) {
-    const editable = this.canWrite && read.version?.status !== "published" && !this.busy;
+    const editable = this.canWrite && read.version?.status !== "published";
     const breaches = this.warnings?.breaches ?? NO_BREACHES;
     if (this.narrow)
       return html`<rota-day
+        .today=${this.today}
         .week=${read}
         .show=${show}
         .businessDay=${this.day}
+        @add-shift=${() => {
+          if (show.kind === "area") this.editor = { businessDay: this.day, area: show.area };
+        }}
         .breaches=${breaches}
         .editable=${editable}
+        ?inert=${this.busy}
         .canAdd=${read.areas.length > 0}
         @edit-shift=${this.#editShift}
         @pick-slot=${this.#pickSlot}
@@ -945,20 +941,24 @@ export class RotaView extends LitElement {
       ></rota-day>`;
     if (show.kind === "everyone")
       return html`<rota-by-person
+        .today=${this.today}
         .week=${read}
         .canAdd=${read.areas.length > 0}
         .breaches=${breaches}
         .editable=${editable}
+        ?inert=${this.busy}
         @edit-shift=${this.#editShift}
         @open-day=${this.#openDay}
       ></rota-by-person>`;
     if (rotaModel(read, show).roles.length === 0 && !read.days.some((d) => d.notInSlot.length > 0))
       return nothing;
     return html`<rota-by-area
+      .today=${this.today}
       .week=${read}
       .breaches=${breaches}
       .show=${show}
       .editable=${editable}
+      ?inert=${this.busy}
       @edit-shift=${this.#editShift}
       @add-shift=${(
         e: CustomEvent<{ businessDay: string; area: AreaRef; staffRoleId: string }>,
@@ -1070,7 +1070,7 @@ export class RotaView extends LitElement {
                     </p>`
                   : nothing
               }
-              ${show!.kind === "area" && !rotaModel(read, show!).hasSlots ? this.#unpainted(read, show!) : nothing}
+              ${show!.kind === "area" && !hasStaffing(read, show!) ? this.#unpainted(read, show!) : nothing}
               ${this.#grid(read, show!)}
               <rota-popup
                 .heading=${this.picked ? slotHeading(read, this.picked) : this.openDay ? openHeading(read, this.openDay.personId, this.openDay.businessDay) : ""}

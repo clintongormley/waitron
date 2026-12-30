@@ -66,11 +66,16 @@ export class RotaDay extends LitElement {
       button.person {
         cursor: pointer;
       }
+      .person .add {
+        margin-block-start: var(--wt-space-2);
+        align-content: center;
+      }
       .person small {
         font-weight: var(--wt-font-weight-normal);
       }
     `,
   ];
+  @property() today = "";
   @property({ attribute: false }) week!: RotaWeek;
   @property({ attribute: false }) show!: Show;
   @property() businessDay = "";
@@ -92,7 +97,7 @@ export class RotaDay extends LitElement {
           shifts.some((s) => s.staffRoleId === r.id),
       )
       .sort(compareNamedLabels);
-    return html`${groups.map(
+    return html`${this.editable && this.canAdd ? html`<button class="add" @click=${() => this.dispatchEvent(new CustomEvent("add-shift"))}>${t("staffing.rota.add_here")}</button>` : nothing}${groups.map(
       (role) =>
         html`<section data-role=${role.id}>
           <h4><span class="swatch" data-colour=${role.colour}></span>${role.name}</h4>
@@ -134,7 +139,7 @@ export class RotaDay extends LitElement {
                     }),
                   )}
               >
-                ${label}
+                ${label}<small class="add">${t("staffing.rota.add_here")}</small>
               </button>`
             : html`<div class="person" data-test="person-name">${label}</div>`
         }
@@ -148,7 +153,7 @@ export class RotaDay extends LitElement {
     const day = this.week?.days.find((d) => d.businessDay === this.businessDay);
     if (!day || !this.show) return nothing;
     return html`<h3 data-day-head=${day.businessDay}>
-        ${dateLabel(day.businessDay)}${dayNote(this.week, this.show, day.businessDay)}
+        ${dateLabel(day.businessDay)}${dayNote(this.week, this.show, day.businessDay, this.today)}
       </h3>
       ${this.show.kind === "area" ? this.#area(day, this.show) : this.#everyone(day)}`;
   }

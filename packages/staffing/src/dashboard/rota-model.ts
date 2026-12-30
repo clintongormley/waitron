@@ -28,7 +28,9 @@ export function matchesFor(read: RotaWeek, show: Show, businessDay?: string): Ar
 export function rolesShown(read: RotaWeek, show: Show & { kind: "area" }): StaffRole[] {
   const days = new Set(read.days.map((d) => d.businessDay));
   const used = new Set([
-    ...matchesFor(read, show).flatMap((m) => m.slots.map((s) => s.slot.staffRoleId)),
+    ...matchesFor(read, show).flatMap(
+      (m) => m.closedRoleIds ?? m.slots.map((s) => s.slot.staffRoleId),
+    ),
     ...read.shifts
       .filter((s) => s.area && areaKey(s.area) === show.key && days.has(s.businessDay))
       .map((s) => s.staffRoleId),
@@ -54,13 +56,12 @@ export function dayCounts(read: RotaWeek, show: Show, businessDay: string): Coun
   return countsOf(matchesFor(read, show, businessDay));
 }
 
-/** No active department opens that day and the scope has no slot on it. */
 export function isClosed(read: RotaWeek, show: Show, businessDay: string): boolean {
   const day = read.days.find((d) => d.businessDay === businessDay);
-  return (
-    day?.hasHours === false &&
-    matchesFor(read, show, businessDay).every((m) => m.slots.length === 0)
-  );
+  return day?.specialDay
+    ? day.closedAllDay
+    : day?.hasHours === false &&
+        matchesFor(read, show, businessDay).every((m) => m.slots.length === 0);
 }
 
 /** Everyone groups people by their first role by name, with people without roles last. */
@@ -137,6 +138,10 @@ export function attentionTargets(
     }
     return found.sort((a, b) => a.row - b.row || a.start - b.start).map((f) => f.target);
   });
+}
+
+export function hasStaffing(read: RotaWeek, show: Show): boolean {
+  return matchesFor(read, show).some((m) => m.slots.length || m.closedRoleIds?.length);
 }
 
 export function hasSlots(read: RotaWeek, show: Show): boolean {

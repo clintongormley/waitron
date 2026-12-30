@@ -242,7 +242,7 @@ describe("planning warnings and publication", () => {
   it("keeps filling and publishing available without labour rules", async () => {
     const { el, request } = await mount(true);
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=bar]")!.textContent).toContain(
+      expect(el.shadowRoot!.querySelector("[data-test=bar]")!.textContent).not.toContain(
         "No labour rules to check against",
       ),
     );

@@ -45,6 +45,7 @@ export type SlotStatus =
     }
   | { kind: "unfilled" };
 export interface AreaDayMatch {
+  closedRoleIds?: string[];
   slots: { slot: Slot; status: SlotStatus }[];
   over: string[];
 }

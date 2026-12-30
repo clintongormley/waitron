@@ -177,6 +177,19 @@ describe("the Staffing view's month", () => {
     expect(cell(el, "2026-12-03").querySelector("[aria-current]")).toBeNull();
   });
 
+  it("marks the same business day as Week before the changeover", async () => {
+    const { el } = await mount();
+    Object.assign(el, { today: "2026-12-01" });
+    await el.updateComplete;
+    expect(cell(el, "2026-12-01").textContent).toContain("Today");
+    expect(cell(el, "2026-12-02").textContent).not.toContain("Today");
+  });
+  it("omits painted staffing counts when closed all day", async () => {
+    const model = staffingMonth("2026-12");
+    model.days.find((d) => d.date === "2026-12-01")!.closedAllDay = true;
+    const { el } = await mount({ api: fakeApi(async () => model).api });
+    expect(lines(el, "2026-12-01")).toEqual([]);
+  });
   it("says a day closed all day is closed, and draws no lines on a day with no paint", async () => {
     const { el } = await mount();
     expect(cell(el, "2026-12-07").querySelector("[data-test=closed]")!.textContent).toBe("Closed");

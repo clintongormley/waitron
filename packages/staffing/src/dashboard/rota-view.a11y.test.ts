@@ -268,7 +268,7 @@ describe.each(["light", "dark"] as const)("Rota accessibility (%s)", (theme) => 
     }
     if (state === "no-rules")
       await vi.waitFor(() =>
-        expect(el.shadowRoot!.querySelector("[data-test=no-rules]")).toBeTruthy(),
+        expect(el.shadowRoot!.querySelector("[data-test=no-rules]")).toBeNull(),
       );
     if (state === "labour-count")
       await vi.waitFor(() =>

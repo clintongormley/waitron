@@ -1,5 +1,5 @@
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import { formatTimeRange } from "@waitron/shared";
+import { formatDayLength, formatTimeRange } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
@@ -87,6 +87,7 @@ export class OpenSlotsMenu extends LitElement {
         font-weight: var(--wt-font-weight-medium);
       }
       small {
+        font-size: var(--wt-font-size-sm);
         display: block;
         color: var(--wt-color-text-muted);
       }
@@ -122,7 +123,7 @@ export class OpenSlotsMenu extends LitElement {
       }${
         person.contractedMinutes !== null && planned > person.contractedMinutes
           ? html`<small class="over" data-test="would-make"
-              >${tf("staffing.rota.would_make", { planned: String(planned / 60), contract: String(person.contractedMinutes / 60) })}</small
+              >${tf("staffing.rota.would_make", { planned: formatDayLength(planned), contract: formatDayLength(person.contractedMinutes) })}</small
             >`
           : nothing
       }

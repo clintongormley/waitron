@@ -1,3 +1,4 @@
+import { todayStyles } from "./rota-today.js";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
@@ -12,20 +13,22 @@ import { countWords, t, tf } from "./strings.js";
 
 /** What a day's header says below the date: its attention in scope, in the warning colour, or
  *  Closed. */
-export function dayNote(week: RotaWeek, show: Show, businessDay: string) {
+export function dayNote(week: RotaWeek, show: Show, businessDay: string, today: string) {
+  const special = week.days.find((d) => d.businessDay === businessDay)?.specialDay;
+  const labels = html`${businessDay === today ? html` <span aria-current="date" class="today">${t("staffing.month.today")}</span>` : nothing}${special ? html`<small>${special.name}</small>` : nothing}`;
   const { counts, closed } = rotaModel(week, show).days.get(businessDay)!;
-  if (closed) return html`<small>${t("staffing.rota.closed")}</small>`;
+  if (closed) return html`${labels}<small>${t("staffing.rota.closed")}</small>`;
   const words = (["unfilled", "partly", "over"] as const)
     .filter((k) => counts[k] > 0)
     .map((k) => countWords(k, counts[k]))
     .join(" · ");
-  return words ? html`<small class="counts">${words}</small>` : nothing;
+  return html`${labels}${words ? html`<small class="counts">${words}</small>` : nothing}`;
 }
 
 /** A day's header: the date, then what needs attention in scope, or Closed. */
-export function dayHead(week: RotaWeek, show: Show, businessDay: string) {
+export function dayHead(week: RotaWeek, show: Show, businessDay: string, today: string) {
   return html`<th scope="col" data-day-head=${businessDay}>
-    ${gridDayLabel(businessDay)}${dayNote(week, show, businessDay)}
+    ${gridDayLabel(businessDay)}${dayNote(week, show, businessDay, today)}
   </th>`;
 }
 
@@ -59,6 +62,7 @@ export function focusIn(root: ShadowRoot, target: Target, bySlot: boolean): bool
 export class RotaByArea extends LitElement {
   static override styles = [
     baseStyles,
+    todayStyles,
     periodColourStyles,
     css`
       :host {
@@ -105,6 +109,7 @@ export class RotaByArea extends LitElement {
         z-index: 1;
       }
       .card {
+        min-height: var(--wt-tap-min);
         display: block;
         width: 100%;
         padding: var(--wt-space-2);
@@ -125,6 +130,7 @@ export class RotaByArea extends LitElement {
         border-inline-start: var(--wt-space-1) solid var(--wt-color-warning);
       }
       .card[data-kind="unfilled"] {
+        align-content: center;
         border: 1px dashed var(--wt-color-warning);
         background: var(--wt-color-surface);
         color: var(--wt-color-warning);
@@ -154,11 +160,6 @@ export class RotaByArea extends LitElement {
         font: inherit;
         text-align: start;
         cursor: pointer;
-        opacity: 0;
-      }
-      .add:hover,
-      .add:focus-visible {
-        opacity: 1;
       }
       a.card:focus-visible,
       button:focus-visible,
@@ -181,6 +182,7 @@ export class RotaByArea extends LitElement {
         outline-offset: calc(-1 * var(--wt-focus-offset));
       }
       small {
+        font-size: var(--wt-font-size-sm);
         display: block;
         color: var(--wt-color-text-muted);
       }
@@ -208,6 +210,7 @@ export class RotaByArea extends LitElement {
       }
     `,
   ];
+  @property() today = "";
   @property({ attribute: false }) week!: RotaWeek;
   @property({ attribute: false }) breaches: RosterBreach[] = [];
   @property({ attribute: false }) show!: Show & { kind: "area" };
@@ -257,7 +260,7 @@ export class RotaByArea extends LitElement {
         <thead>
           <tr>
             <th scope="col">${t("staffing.rota.staff_role")}</th>
-            ${this.week.days.map((d) => dayHead(this.week, this.show, d.businessDay))}
+            ${this.week.days.map((d) => dayHead(this.week, this.show, d.businessDay, this.today))}
           </tr>
         </thead>
         <tbody>

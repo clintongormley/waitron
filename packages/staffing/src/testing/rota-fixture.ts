@@ -40,6 +40,7 @@ export function rotaWeek(week = "2026-11-30"): RotaWeek {
       businessDay: day(n),
       cutover: "06:00",
       hasHours: n !== 0,
+      closedAllDay: false,
       seasonId: "winter",
       specialDay: null,
       areas: [

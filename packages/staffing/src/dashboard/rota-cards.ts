@@ -129,7 +129,7 @@ export function slotCard(host: CardHost, slot: Slot, status: SlotStatus, cutover
           ${status.outsideRole ? html`<small class="warning">${t("staffing.rota.outside_role")}</small>` : nothing}
           ${areaNotes(host, status.shiftId)}`;
   const content = html`<span>${formatTimeRange(slot.startsAt, slot.endsAt)}</span>
-    ${status.kind === "unfilled" ? html`· <strong>${t("staffing.rota.fill")}</strong>` : assigned}`;
+    ${status.kind === "unfilled" ? html`· <strong>${t(host.editable ? "staffing.rota.fill" : "staffing.rota.unfilled")}</strong>` : assigned}`;
   if (!host.editable)
     return html`<div class="card" data-kind=${status.kind} data-slot=${slot.key}>${content}</div>`;
   if (status.kind !== "unfilled")

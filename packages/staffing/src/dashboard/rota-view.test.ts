@@ -61,6 +61,61 @@ async function everyone(el: View) {
 }
 
 describe("the Rota by area", () => {
+  it("marks today and names a closed special day even with a painted slot", async () => {
+    const read = rotaWeek();
+    read.days[4]!.specialDay = { id: "fest", name: "Festival" };
+    read.days[4]!.hasHours = false;
+    read.days[4]!.closedAllDay = true;
+    const el = await mount(rotaApi(async () => read).api);
+    Object.assign(el, { today: "2026-12-04" });
+    await el.updateComplete;
+    await area(el).updateComplete;
+    const head = area(el).shadowRoot!.querySelector('[data-day-head="2026-12-04"]')!;
+    expect(normal(head.textContent!)).toContain("Festival");
+    expect(head.textContent).toContain("Closed");
+    expect(head.textContent).not.toContain("unfilled");
+    expect(head.querySelector("[aria-current=date]")?.textContent).toContain("Today");
+  });
+  it("does not label an open special day with no opening hours Closed", async () => {
+    const read = rotaWeek();
+    read.days[0]!.specialDay = { id: "fest", name: "Festival" };
+    const el = await mount(rotaApi(async () => read).api);
+    expect(
+      area(el).shadowRoot!.querySelector('[data-day-head="2026-11-30"]')!.textContent,
+    ).not.toContain("Closed");
+  });
+  it("marks the business day in Everyone and on the phone even when viewing another day", async () => {
+    const wide = await mount(undefined, "1280px", { area: "everyone" }, "rota-by-person");
+    Object.assign(wide, { today: "2026-12-04" });
+    await wide.updateComplete;
+    expect((await everyone(wide)).querySelector("[aria-current=date]")?.textContent).toContain(
+      "Today",
+    );
+    const phone = await mount(undefined, "358px", { area: "everyone" });
+    Object.assign(phone, { today: "2026-12-04" });
+    await phone.updateComplete;
+    const mark = phone.shadowRoot!.querySelector<HTMLButtonElement>(
+      "[data-test=strip] [aria-current=date]",
+    )!;
+    expect(mark?.dataset.day).toBe("2026-12-04");
+    mark.click();
+    await phone.updateComplete;
+    const day = phone.shadowRoot!.querySelector<LitElement>("rota-day")!;
+    await day.updateComplete;
+    expect(day.shadowRoot!.querySelector("[aria-current=date]")?.textContent).toContain("Today");
+    expect(
+      day.shadowRoot!.querySelector(".person .add")!.getBoundingClientRect().height,
+    ).toBeGreaterThanOrEqual(44);
+  });
+  it("keeps card text legible and gives shifts a full tap target", async () => {
+    const root = area(await mount()).shadowRoot!;
+    expect(
+      Math.min(...[...root.querySelectorAll(".card")].map((c) => c.getBoundingClientRect().height)),
+    ).toBeGreaterThanOrEqual(44);
+    expect(
+      parseFloat(getComputedStyle(root.querySelector(".card small")!).fontSize),
+    ).toBeGreaterThanOrEqual(12);
+  });
   it("draws staff roles by name and every slot state, overflow, closed days and week hours", async () => {
     const el = await mount();
     const r = area(el).shadowRoot!;
@@ -97,7 +152,7 @@ describe("the Rota by area", () => {
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("rota-by-person")).toBeTruthy());
     const people = await everyone(el);
     const joan = people.querySelector("[data-person=joan] th")!;
-    expect(joan.textContent).toContain("41 / 40 h");
+    expect(joan.textContent).toContain("41 h / 40 h");
     expect(joan.hasAttribute("data-over-contract")).toBe(true);
     const probe = document.createElement("span");
     probe.style.color = "var(--wt-color-warning)";
@@ -141,7 +196,7 @@ describe("the Rota by area", () => {
     expect(getComputedStyle(slot).borderTopStyle).toBe("dashed");
     expect(getComputedStyle(slot).borderInlineStartStyle).toBe("dashed");
   });
-  it("the empty part of a cell shows + Add shift on hover or focus and opens the editor with the day, area and staff role", async () => {
+  it("the empty part of a cell always shows + Add shift and opens the editor with the day, area and staff role", async () => {
     const el = await mount();
     const r = area(el).shadowRoot!;
     const row = [...r.querySelectorAll("tbody tr")].find(
@@ -151,7 +206,7 @@ describe("the Rota by area", () => {
     const add = cell.querySelector<HTMLElement>("[data-test=cell-add]")!;
     expect(normal(add.textContent!)).toBe("+ Add shift");
     expect(add.getAttribute("aria-label")).toBe("Add shift: Sous chef, Fri 4 Dec");
-    expect(getComputedStyle(add).opacity).toBe("0");
+    expect(getComputedStyle(add).opacity).toBe("1");
     const box = add.getBoundingClientRect(),
       td = cell.getBoundingClientRect(),
       slot = cell.querySelector("[data-slot=empty]")!.getBoundingClientRect();
@@ -162,7 +217,7 @@ describe("the Rota by area", () => {
     await userEvent.hover(add);
     expect(getComputedStyle(add).opacity).toBe("1");
     await userEvent.unhover(add);
-    expect(getComputedStyle(add).opacity).toBe("0");
+    expect(getComputedStyle(add).opacity).toBe("1");
     cell.querySelector<HTMLElement>("[data-slot=empty]")!.focus();
     await userEvent.tab();
     expect(r.activeElement).toBe(add);
@@ -259,17 +314,31 @@ describe("the Rota by area", () => {
       ["/management-api/roster/breaches?period=2026-11-30", "GET", undefined, { passive: true }],
     ]);
   });
-  it("shows published weeks without slot actions", async () => {
-    const el = await mount(
-      rotaApi(async (w) => {
-        const r = rotaWeek(w);
-        r.version = { id: "pub", status: "published", changedSincePublished: false };
-        return r;
-      }).api,
-    );
-    expect(area(el).shadowRoot!.querySelector("button[data-slot], a[data-slot]")).toBeNull();
-    expect(el.shadowRoot!.textContent).toContain("Published");
-  });
+  it.each(["900px", "1600px"])(
+    "shows published weeks without slot actions at %s",
+    async (width) => {
+      const el = await mount(
+        rotaApi(async (w) => {
+          const r = rotaWeek(w);
+          r.version = { id: "pub", status: "published", changedSincePublished: false };
+          return r;
+        }).api,
+        width,
+      );
+      expect(area(el).shadowRoot!.querySelector("button[data-slot], a[data-slot]")).toBeNull();
+      expect(area(el).shadowRoot!.querySelector("[data-slot=empty]")!.textContent).toContain(
+        "Unfilled",
+      );
+      const card = area(el).shadowRoot!.querySelector("[data-slot=empty]")!;
+      const range = document.createRange();
+      range.selectNodeContents(card);
+      const words = range.getBoundingClientRect();
+      expect(
+        Math.abs(words.top + words.height / 2 - box(card).top - box(card).height / 2),
+      ).toBeLessThanOrEqual(1);
+      expect(el.shadowRoot!.textContent).toContain("Published");
+    },
+  );
   it("keeps the new week's snapshot when an older read answers late", async () => {
     let old!: (r: RotaWeek) => void;
     const el = await (async () => {
@@ -629,15 +698,15 @@ describe("the Rota's bar", () => {
     expect(normal(labour.textContent!)).toBe("⚠ 1 labour warning");
     expect(getComputedStyle(labour).color).toBe(tokenColour("--wt-color-danger"));
   });
-  it("with no labour rules the note takes the labour count's place, after the counts", async () => {
+  it("shows only staffing counts without labour rules", async () => {
     await useViewport(1280, 900);
     const el = await mount(withWarnings(undefined, null).api);
-    await vi.waitFor(() => expect(q(el, "[data-test=no-rules]")).toBeTruthy());
+    await vi.waitFor(() => expect(counts(el)).toHaveLength(3));
     expect(q(el, "[data-test=labour-count]")).toBeNull();
     expect(normal(q(el, "[data-test=bar]")!.textContent!)).toContain(
-      "1 unfilled · 1 partly uncovered · 1 not needed · No labour rules to check against",
+      "1 unfilled · 1 partly uncovered · 1 not needed",
     );
-    expect(box(q(el, "[data-test=no-rules]")!).left).toBeGreaterThan(box(counts(el).at(-1)!).left);
+    expect(q(el, "[data-test=bar]")!.textContent).not.toContain("No labour rules");
   });
   it("keeps Publish disabled until there is a shift in an unpublished week", async () => {
     for (const version of [null, { id: "draft", status: "draft", changedSincePublished: false }]) {
@@ -794,7 +863,7 @@ describe("the Rota's bar", () => {
   it("a ' · ' in the bar sits on the line of the words after it, at every width, in English and Spanish", async () => {
     await useViewport(1280, 900);
     const el = await mount(withWarnings(undefined, null).api);
-    await vi.waitFor(() => expect(q(el, "[data-test=no-rules]")).toBeTruthy());
+    await vi.waitFor(() => expect(counts(el)).toHaveLength(3));
     const frame = frames[0]!;
     const charBox = (node: Text, at: number) => {
       const range = document.createRange();
@@ -1104,7 +1173,10 @@ describe("the Rota's slot picker beside its slot", () => {
     const picker = await opened(el);
     picker.shadowRoot!.querySelector<HTMLElement>("[data-person=marc]")!.click();
     await vi.waitFor(() => expect(refuse).toBeTypeOf("function"));
-    await vi.waitFor(() => expect(slotIn(el, "empty")).not.toBe(first));
+    await vi.waitFor(() => expect(area(el).inert).toBe(true));
+    expect(slotIn(el, "empty")).toBe(first);
+    expect(first.textContent).toContain("Fill");
+    expect(area(el).shadowRoot!.querySelector(".add")).toBeTruthy();
     const during = box(slotIn(el, "empty")).left;
     scroller.scrollLeft = 40;
     await vi.waitFor(() => {
@@ -1117,7 +1189,8 @@ describe("the Rota's slot picker beside its slot", () => {
         "Could not fill the slot",
       ),
     );
-    await vi.waitFor(() => expect(slotIn(el, "empty").localName).toBe("button"));
+    await vi.waitFor(() => expect(area(el).inert).toBe(false));
+    expect(slotIn(el, "empty").localName).toBe("button");
     const after = box(slotIn(el, "empty")).left;
     scroller.scrollLeft = 80;
     await vi.waitFor(() => {
@@ -1296,6 +1369,30 @@ describe("the Rota's count buttons and day headers", () => {
 
 describe("the Rota's empty weeks", () => {
   type Staffing = View & { canWriteStaffing: boolean; canOpenStaffing: boolean };
+  it.each([false, true])(
+    "keeps the planned role when its only places fall on a closed day (draft %s)",
+    async (draft) => {
+      const read = noShifts();
+      if (!draft) read.version = null;
+      const day = read.days[4]!;
+      day.specialDay = { id: "fest", name: "Festival" };
+      day.closedAllDay = true;
+      day.hasHours = false;
+      day.areas[0]!.match.closedRoleIds = ["sous"];
+      const el = await mount(
+        rotaApi(async () => read).api,
+        "1280px",
+        {},
+        "rota-by-area, [data-test=unpainted], [data-test=rota-setup-steps]",
+      );
+      expect(q(el, "[data-test=rota-setup-steps]")).toBeNull();
+      expect(q(el, "[data-test=unpainted]")).toBeNull();
+      expect(text(el)).toContain("Sous chef");
+      expect(text(el)).toContain("Festival");
+      expect(area(el).shadowRoot!.querySelector(".add")).toBeTruthy();
+      expect(normal(q(el, "[data-test=attention]")!.textContent!)).toBe("Nothing to fill");
+    },
+  );
   const unpainted = (change: (r: RotaWeek) => void = () => undefined) =>
     rotaApi(async (w) => {
       const r = noShifts(w);
@@ -1541,6 +1638,20 @@ describe("the Rota on a phone", () => {
     await useViewport(390, 844);
     return mount(client, "390px", params);
   }
+  it("offers Add shift on the selected area day even without slots", async () => {
+    const el = await phone();
+    await userEvent.click(strip(el)[0]!);
+    const add = day(el).shadowRoot!.querySelector<HTMLButtonElement>(".add");
+    expect(add).toBeTruthy();
+    expect(add!.textContent).toContain("+ Add shift");
+    await userEvent.click(add!);
+    const dialog = q<LitElement & { open: boolean; businessDay: string; area: string }>(
+      el,
+      "rota-shift-dialog",
+    )!;
+    await vi.waitFor(() => expect(dialog.open).toBe(true));
+    expect([dialog.businessDay, dialog.area]).toEqual(["2026-11-30", "station:kitchen"]);
+  });
   it("below 560 px it draws one day: the strip, Show, the bar's words, the day, and the action at the foot", async () => {
     const el = (await phone()) as View & { canOpenStaffing: boolean };
     el.canOpenStaffing = true;
