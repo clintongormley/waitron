@@ -231,6 +231,37 @@ it("moves focus through Cancel and back to the action that opened each step", as
   expect(el.shadowRoot!.activeElement).toBe(button(el, "cancel"));
 });
 
+it("cancels without a second payout when the whole advance is being refunded", async () => {
+  const { el, box, closed } = await opened({
+    payments: [waitingDeposit({ place: "card", pendingRefund: { id: "r", amount: "40.00" } })],
+  });
+  await press(el, "cancel");
+  await vi.waitFor(() => expect(closed).toEqual([true]));
+  expect(box.writes).toEqual([
+    { method: "POST", path: "/api/bookings/booking-1/cancel", body: {} },
+  ]);
+});
+
+it("checks a partial card refund before offering Keep or Refund on the remaining balance", async () => {
+  const { el, box } = await opened(
+    {
+      payments: [waitingDeposit({ place: "card", pendingRefund: { id: "r", amount: "10.00" } })],
+    },
+    [() => json({ state: "completed" })],
+  );
+  await press(el, "cancel");
+  expect(button(el, "keep")).toBeNull();
+  expect(button(el, "refund")).toBeNull();
+  expect(words(el.shadowRoot!.querySelector(".body"))).toContain(
+    "€10.00 is waiting for the card company's answer.",
+  );
+  box.booking.payments = [waitingDeposit({ place: "card", left: "30.00", cardReturns: ["10.00"] })];
+  await press(el, "check");
+  await vi.waitFor(() => expect(words(button(el, "keep"))).toContain("€30.00"));
+  expect(words(button(el, "refund"))).toContain("€30.00");
+  expect(box.writes).toEqual([{ method: "POST", path: "/api/tender-refunds/r/retry", body: {} }]);
+});
+
 it("focuses each missing refund choice and dims Confirm until answered", async () => {
   const { el, box } = await opened({ payments: [waitingDeposit({ place: "card" })] });
   box.drawers = [

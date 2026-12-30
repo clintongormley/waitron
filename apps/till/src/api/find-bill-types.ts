@@ -180,7 +180,10 @@ export interface UpcomingBooking {
   tableName: string | null;
 }
 export type FoundBookingPayment = BookingPaymentFacts &
-  BookingBalance & { correctionDue?: { amount: string; on: string }[] };
+  BookingBalance & {
+    pendingRefund?: { id: string; amount: string };
+    correctionDue?: { amount: string; on: string }[];
+  };
 export interface FoundBooking extends UpcomingBooking {
   contactPhone: string | null;
   notes: string | null;
