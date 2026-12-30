@@ -154,16 +154,6 @@ export class BookingPaymentChoice extends LitElement {
       else if (this.query !== undefined) this.query = undefined;
       else this.open = false;
     };
-    const choose = (destination: "bill" | TableState) => {
-      if (destination !== "bill") return void this.#table(destination);
-      this.dispatchEvent(
-        new CustomEvent("booking-destination", {
-          detail: { bookingId: this.bookingId, destination },
-          composed: true,
-          bubbles: true,
-        }),
-      );
-    };
     const choices = this.choices;
     const search = t("floor.destination_search");
     const zones = this.floor?.zones ?? [];
@@ -222,11 +212,10 @@ export class BookingPaymentChoice extends LitElement {
                           .value=${this.query}
                           @wt-change=${(event: CustomEvent<{ value: string }>) => (this.query = event.detail.value)}
                         ></wt-input>
-                        ${tablePicker(searchBy(this.query, seated, shownName), choose, { zones, empty: t(seated.length ? "find_page.none" : "found_booking.no_seated") })}
+                        ${tablePicker(searchBy(this.query, seated, shownName), (table) => void this.#table(table), { zones, empty: t(seated.length ? "find_page.none" : "found_booking.no_seated") })}
                       </div>`
                     : html`<div data-menu-options>
                         ${partyActionRow("table", "floor.destination_table", null, () => (this.query = ""))}
-                        ${partyActionRow("bill", "floor.destination_bill_search", null, () => choose("bill"))}
                       </div>`
               }
               ${this.refusal ? html`<p data-sheet-message data-tone="danger" role="alert">${this.refusal}</p>` : nothing}

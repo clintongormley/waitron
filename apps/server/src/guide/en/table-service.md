@@ -416,6 +416,7 @@ invoice correction that was not emailed and choose **Send by email**.
 When a guest rings about a booking, open **Bills** and type their name or phone number. Bookings
 from today on come first in the results, under **Coming up** when the search finds past visits too.
 Press the booking to see its details.
+You can also find yesterday’s bookings with a waiting payment or one already on a bill.
 
 Choose **Change booking** to change the guests, date, time or table, then **Save**. Choose **Cancel
 booking** to cancel it at once. If you don't have **Manage bookings**, the till asks for the PIN of
@@ -2395,6 +2396,10 @@ send the receipt or invoice when you close.
 ## Use a booking payment on a bill {#booking-payment}
 
 Before you seat the party from its booking, check the amount already paid. Waitron adds it to the bill automatically. If the guests order €17.50 on their phone and have already paid €10.00, the phone asks for €7.50 ([Record a booking's payment](modules.md#booking-payment-record)).
+
+If the guests are already seated, open their booking in **Bills**. You can also use the booking card when seating guests. Choose **Put €10.00 on a bill** → **A table**. Check the table before you press it. If there are several bills, choose the open one with their dishes. Waitron adds all the waiting payments together and opens the bill.
+
+If the payment was invoiced to another customer, choose a matching bill or use **Refund…** in **Bookings** on the dashboard and charge the meal separately. If the receipt has no name and the guest wants the payment in their name, open the receipt in **Bills** and choose **Make it a full invoice** when available before closing the bill.
 
 While a booking's payment is waiting, **Pay** shows **Put a booking payment on this bill** at the top. It lists the
 payments of today's and yesterday's bookings that are booked or seated and that no bill has used

@@ -487,7 +487,7 @@ it.each(["booked", "seated", "completed"])(
     expect(put.elements()).toHaveLength(1);
     await put.click();
     await expect.element(page.getByRole("button", { name: "A table" })).toBeVisible();
-    await expect.element(page.getByRole("button", { name: "Find a bill" })).toBeVisible();
+    expect(page.getByRole("button", { name: "Find a bill" }).elements()).toHaveLength(0);
     await page.getByRole("button", { name: "Back" }).click();
     await expect.element(put).toBeVisible();
     expect(box.writes).toEqual([]);

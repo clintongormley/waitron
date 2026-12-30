@@ -375,8 +375,14 @@ it("completes each paying booking when its bill closes, even without its own tab
   expect(await stored(host)).toMatchObject({ status: "seated", tabId: party.tabId });
 });
 
-it("puts all waiting payments on a saved Counter bill once, only as seen", async () => {
-  const workingOrderId = await parked(venue, TORTE);
+it("puts all waiting payments on a seated table’s bill once, only as seen", async () => {
+  const {
+    partyId,
+    tableId,
+    revision: expectedPartyRevision,
+    tabId: workingOrderId,
+  } = await seatedWith(venue, TORTE);
+  await book({ status: "seated", tableId, tabId: workingOrderId });
   const [bill] = await suite.db
     .select()
     .from(workingOrders)
@@ -387,11 +393,23 @@ it("puts all waiting payments on a saved Counter bill once, only as seen", async
   const body = {
     submissionId: randomUUID(),
     workingOrderId,
+    partyId,
+    expectedPartyRevision,
     revision: bill!.revision,
     payments: [second, first].map((saleId) => ({ saleId, left: "40.00" })),
   };
   const put = (changes: object = {}) =>
     send(venue.app, venue.cookie, "POST", `/api/bookings/${id}/assign`, { ...body, ...changes });
+  const counter = await parked(venue, TORTE);
+  const [saved] = await suite.db.select().from(workingOrders).where(eq(workingOrders.id, counter));
+  expect(
+    await put({
+      partyId: undefined,
+      expectedPartyRevision: undefined,
+      workingOrderId: counter,
+      revision: saved!.revision,
+    }),
+  ).toEqual(refused(400, "management.request_invalid", { field: "partyId" }));
   expect(await put({ payments: body.payments.slice(1) })).toEqual(
     refused(409, "booking.payments_changed"),
   );
@@ -404,9 +422,12 @@ it("puts all waiting payments on a saved Counter bill once, only as seen", async
   const result = await put();
   expect(result).toEqual({ status: 200, json: { workingOrderId } });
   expect(await put()).toEqual(result);
-  expect(await put({ submissionId: randomUUID() })).toEqual(
-    refused(409, "booking.payments_changed"),
-  );
+  expect(
+    await put({
+      submissionId: randomUUID(),
+      expectedPartyRevision: await partyRevisionOf(venue, workingOrderId),
+    }),
+  ).toEqual(refused(409, "booking.payments_changed"));
   expect(
     await suite.db
       .select({ applied: billPayments.applied, person: billPayments.requestedBy })
@@ -540,16 +561,26 @@ it("checks both the booking and destination zones before assignment", async () =
   const near = await book({ bookingDate: venueToday(), tableId: null });
   const counter = await parked(venue, TORTE);
   const party = await seatedWith(venue, TORTE);
-  const assign = (id: string, workingOrderId: string, saleId: string) =>
+  const assign = (id: string, saleId: string, target: object) =>
     send(venue.app, venue.cookie, "POST", `/api/bookings/${id}/assign`, {
       submissionId: randomUUID(),
-      workingOrderId,
+      ...target,
       revision: 0,
       payments: [{ saleId, left: "40.00" }],
     });
   const a = await deposit(far);
   const b = await deposit(near);
   await onlyCounter(venue);
-  expect((await assign(far, counter, a)).status).toBe(403);
-  expect((await assign(near, party.tabId, b)).status).toBe(403);
+  const outside = refused(403, "service_zone.not_allowed", { zoneId: venue.zoneId });
+  expect(await assign(far, a, { workingOrderId: counter })).toEqual(outside);
+  expect(await assign(near, b, { workingOrderId: counter })).toEqual(
+    refused(400, "management.request_invalid", { field: "partyId" }),
+  );
+  expect(
+    await assign(near, b, {
+      workingOrderId: party.tabId,
+      partyId: party.partyId,
+      expectedPartyRevision: party.revision,
+    }),
+  ).toEqual(outside);
 });

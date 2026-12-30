@@ -343,7 +343,7 @@ it("searches only seated tables and follows changes while the payment choice sta
   el.floor = { tables: [table("t2", "Dining 2", party({ tableIds: ["t2"] }))], zones: [] };
   await expect.element(dining).toHaveAccessibleName(/Dining 2/);
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect.element(page.getByRole("button", { name: "Find a bill" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "A table" })).toBeVisible();
 });
 
 async function paymentTable() {
@@ -415,7 +415,7 @@ it("keeps Back and the tables after a closed bill and replaces the refusal when 
   expect(closed.elements()).toHaveLength(0);
   expect(api.assignBookingPayments).not.toHaveBeenCalled();
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect.element(page.getByRole("button", { name: "Find a bill" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "A table" })).toBeVisible();
 });
 
 it("asks even with one open bill among several and applies only the chosen revision", async () => {

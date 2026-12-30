@@ -245,7 +245,8 @@ it in `booking_advances`. Choose the drawer that received the cash or Outside Wa
 For a payment received today, Waitron queues a drawer opening only for the chosen drawer.
 For an earlier payment, it adds cash if the drawer has no saved count or if the last count,
 recount or finish in drawer sequence falls before that business day ([payment place](../superpowers/plans/2026-12-27-a2402-payment-place.md)).
-In Pay, add the whole booking payment to the bill. The box records it as a received
+From the booking in Bills or Seat, add all its waiting payments to a seated table’s bill
+(`POST /api/bookings/:id/assign`). In Pay, add the whole booking payment to the bill. The box records it as a received
 `booking_advance` payment (`POST /api/working-orders/:id/booking-payments`). No money moves.
 If it covers the bill exactly, close the bill by hand to issue the €0.00 receipt.
 

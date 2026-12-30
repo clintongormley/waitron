@@ -434,6 +434,7 @@ factura que no se haya enviado por correo y elige **Enviar por correo electróni
 Cuando un cliente llame por una reserva, abre **Cuentas** y escribe su nombre o su teléfono. Las
 reservas de hoy en adelante salen las primeras, bajo **Próximas** si la búsqueda encuentra también
 visitas anteriores. Pulsa la reserva para ver sus datos.
+También puedes buscar las reservas de ayer con un pago pendiente o ya añadido a una cuenta.
 
 Elige **Cambiar reserva** para cambiar los comensales, la fecha, la hora o la mesa y después
 **Guardar**. Elige **Cancelar reserva** para cancelarla al momento. Si no tienes **Gestionar
@@ -2515,6 +2516,10 @@ Al cerrarla, elige cómo entregar el ticket o la factura.
 ## Usar el pago de una reserva en una cuenta {#booking-payment}
 
 Antes de sentar al grupo desde la reserva, comprueba cuánto ha pagado. Waitron añade el pago a la cuenta automáticamente. Si los comensales piden por el móvil por un importe de 17,50 € y ya han pagado 10,00 €, el móvil les pide 7,50 € ([Registrar el pago de una reserva](modules.md#booking-payment-record)).
+
+Si los clientes ya están sentados, abre su reserva en **Cuentas**. También puedes usar la ficha de la reserva al sentar al grupo. Elige **Poner 10,00 € en una cuenta** → **Una mesa**. Comprueba la mesa antes de pulsarla. Si hay varias cuentas, elige la cuenta abierta con sus platos. Waitron añade todos los pagos pendientes juntos y abre la cuenta.
+
+Si el pago se facturó a otro cliente, elige una cuenta a su nombre o usa **Devolver…** en **Reservas** del panel y cobra la comida por separado. Si el ticket no lleva nombre y el cliente quiere el pago a su nombre, abre el ticket en **Cuentas** y elige **Pasar a factura completa** si aparece la opción antes de cerrar la cuenta.
 
 Mientras el pago de una reserva está pendiente, **Cobrar** lo muestra arriba, en **Poner el pago de una reserva en esta cuenta**.
 Lista los pagos de las reservas de hoy y de ayer que están reservadas o sentadas y que
