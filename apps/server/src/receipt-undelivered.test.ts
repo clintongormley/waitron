@@ -2096,6 +2096,10 @@ describe("a table gone without paying", () => {
 
 describe("a receipt whose print gave up", () => {
   const deleted = () => inTx(venue, (tx) => endDeletedPrinterJobs(tx, printerId));
+  const collectedThenDeleted = async (jobId: string) => {
+    await reportJob(jobId, { status: "printing", claimedAt: new Date().toISOString() });
+    await deleted();
+  };
   const copiedFirst = async (jobId: string, tabId: string) => {
     await jobPrinted(await copyFromOrders((await saleOf(tabId))!));
     await noPower(jobId);
@@ -2106,18 +2110,10 @@ describe("a receipt whose print gave up", () => {
     ["with no reason given", jobGaveUp, false],
     ["after the printer stopped answering", failedWith("print_job.stopped_answering"), false],
     ["when its printer was deleted before collecting it", deleted, false],
-    [
-      "when its printer was deleted after collecting it",
-      async (jobId) => {
-        await reportJob(jobId, { status: "printing", claimedAt: new Date().toISOString() });
-        await deleted();
-      },
-      false,
-    ],
+    ["when its printer was deleted after collecting it", collectedThenDeleted, false],
   ];
 
   const pay = (billId: string) => payPart(venue, billId, { cash: "12.00" });
-  const firstPrint = (billId: string) => post(`/api/sales/${billId}/receipt`, {});
 
   /** What happened to the receipt before its print. */
   const BEFORE: [string, (saleId: string) => Promise<unknown>][] = [
@@ -2139,7 +2135,7 @@ describe("a receipt whose print gave up", () => {
     await pay(tabId);
     const saleId = (await saleOf(tabId))!.id;
     await before(saleId);
-    ok(await firstPrint(tabId));
+    ok(await post(`/api/sales/${tabId}/receipt`, {}));
     return { tabId, saleId, jobId: (await receiptsOf(saleId))[0]!.id };
   }
 
@@ -2170,7 +2166,7 @@ describe("a receipt whose print gave up", () => {
       const deps = { ...venue, admission: testTradingAdmission() };
       await printOrderForTest(deps, venue.cfg, tabId, venue.operatorId);
       const saleId = (await saleOf(tabId))!.id;
-      ok(await firstPrint(tabId));
+      ok(await post(`/api/sales/${tabId}/receipt`, {}));
       await noPower((await receiptsOf(saleId))[0]!.id);
       if (paidFirst) await pay(tabId);
       expect(await paper(press, tabId, saleId)).toBe(false);
