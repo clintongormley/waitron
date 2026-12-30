@@ -60,6 +60,7 @@ type Wait =
   | { kind: "shutdown"; clear: () => Promise<void> }
   | {
       kind: "peer";
+      restoreOnlyUrl?: string;
       emergency?: HandoverRestriction;
       waitingOn: readonly string[];
       reply?: StartPeerCheckOutcome["reply"];
@@ -102,7 +103,8 @@ export function openStartupWait(deps: WaitingDeps, wait: Wait) {
       : {
           carryOn: {
             emergency,
-            restoreApp: emergency ? deps.restoreApp : undefined,
+            restoreOnlyUrl: wait.kind === "peer" ? wait.restoreOnlyUrl : undefined,
+            restoreApp: wait.kind === "peer" ? deps.restoreApp : undefined,
             successorUrl: successor?.contactUrl,
             db,
             ...(wait.kind === "shutdown" ? { shutdown: wait.clear } : {}),

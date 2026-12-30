@@ -5,6 +5,7 @@ import "./errors.js";
 import type { Context, Hono } from "hono";
 import {
   AppError,
+  BOX_CANNOT_START,
   FALLBACK_LOCALE,
   formatRecentMinute,
   hasCode,
@@ -37,6 +38,7 @@ import {
   type HandoverRestriction,
 } from "@waitron/node-db";
 import {
+  LIVE_BOX_WORDS,
   SHUTDOWN_WAIT_WORDS,
   WAITING_PAGE_WORDS,
   type CarryOnWords,
@@ -106,6 +108,7 @@ export interface CarryOnDeps {
   /** Unlocks a stored authenticator secret, so a person who has one can sign in. */
   credentialKeyRing: KeyRing;
   restoreApp?: () => Hono;
+  restoreOnlyUrl?: string;
   emergency?: HandoverRestriction;
   /** Whether a request reached the box over HTTPS from this page; tests replace it. */
   secure?: (c: Context) => boolean;
@@ -206,7 +209,11 @@ function formSection(
     : "";
   const bottom =
     view.message === undefined ? "" : `${formLine(view.message, "carry-on-message")}\n`;
-  const intro = shutdown || restore ? "" : `<h2>${escapeHtml(words.heading)}</h2>`;
+  const intro = restore
+    ? `<h2>${escapeHtml(ENVIRONMENT_RECOVERY_WORDS[locale].recoverTitle)}</h2><p>${escapeHtml(BOX_CANNOT_START[locale].salesLost)}</p>`
+    : shutdown
+      ? ""
+      : `<h2>${escapeHtml(words.heading)}</h2>`;
   const off = withBoxAddress(spare ? words.spareOff : words.switchedOff, other, locale);
   const choices = shutdown
     ? ""
@@ -325,10 +332,14 @@ export function mountCarryOn(
   const openRestore =
     deps.restoreApp &&
     mountLiveRestore(app, deps.restoreApp, deps.secure ?? isSecure, deps.beginCarryOn);
-  let refusedUrl: string | undefined;
+  let refusedUrl = deps.restoreOnlyUrl;
   const backupNotice = (locale: WaitingUiLocale, url: string) => {
     const words = WAITING_PAGE_WORDS[locale].carryOn;
-    return `<p role="alert">${escapeHtml(words.bucketMain)}</p>\n${url === "" ? "" : openBoxButton(url, words.openMain)}`;
+    const other =
+      url === ""
+        ? ""
+        : `<h2>${escapeHtml(LIVE_BOX_WORDS[locale].there)}</h2>${openBoxButton(url, words.openMain)}`;
+    return formLine(words.bucketMain) + other;
   };
   app.post("/carry-on", async (c) => {
     const locale = pageLanguage(
@@ -347,6 +358,7 @@ export function mountCarryOn(
     let destination = "/";
     let restoring = false;
     const drawForm = (view: FormView) =>
+      (restoring && refusedUrl !== undefined ? backupNotice(locale, refusedUrl) : "") +
       formSection(
         view,
         other,
@@ -359,7 +371,7 @@ export function mountCarryOn(
     const page = async (
       section: string,
       status: 200 | 400 | 401 | 403 | 409 | 429 | 500,
-      blocked = false,
+      blocked = restoring,
     ) =>
       c.html(
         renderPage(other, locale, section, destination, await lastSale(locale), blocked),
@@ -417,6 +429,10 @@ export function mountCarryOn(
     if (knownBefore !== null) return known(knownBefore);
     if (!(deps.secure ?? postedSecurely)(c)) return page(`${formLine(words.insecure)}\n`, 403);
 
+    if (deps.restoreOnlyUrl !== undefined && !restoring) {
+      restoring = true;
+      return page(drawForm(BLANK), 409);
+    }
     const view: FormView = {
       ...BLANK,
       email: text("email").trim(),
@@ -518,13 +534,17 @@ export function mountCarryOn(
       const newer = await deps.readNewerMain?.();
       if (restoring || newer != null) {
         turn.abandon();
-        if (!newer) return page(formLine(words.failed), 409);
-        const eligible = openRestore && newer.successorNodeId === deps.emergency?.successorNodeId;
+        if (!newer) return page(drawForm({ ...view, message: words.failed }), 409);
+        const eligible =
+          openRestore &&
+          (deps.emergency
+            ? newer.successorNodeId === deps.emergency.successorNodeId
+            : deps.peerNodeIds().includes(newer.successorNodeId));
         if (eligible) refusedUrl = newer.contactUrl;
         if (restoring && eligible) return openRestore(c);
         restoring = !!eligible;
         return page(
-          backupNotice(locale, newer.contactUrl) + (restoring ? drawForm(BLANK) : ""),
+          restoring ? drawForm(BLANK) : backupNotice(locale, newer.contactUrl),
           409,
           true,
         );

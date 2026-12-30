@@ -575,7 +575,18 @@ describe("the start check on a real start", () => {
                   decision: "restore",
                 }),
               });
-            expect((await restore("wrong")).status).toBe(401);
+            const wrong = await restore("wrong");
+            expect(wrong.status).toBe(401);
+            for (const html of [refusal, await wrong.text()]) {
+              expect.soft(html).toContain('class="form-message" role="alert"');
+              expect.soft(html).toContain("<h2>Use the other box</h2>");
+              expect.soft(html).toContain("https://spare.example");
+              expect.soft(html).toContain("<h2>Recover from backup</h2>");
+              expect.soft(html).toContain("Sales made after the last backup may be lost.");
+              expect.soft(html).toContain("Another box has published a newer signed backup");
+              expect.soft(html).toContain('value="restore"');
+              expect.soft(html).not.toContain("is off, this box can take over");
+            }
             answering = true;
             const live = await restore();
             expect(live.status).toBe(409);
@@ -650,7 +661,9 @@ describe("the start check on a real start", () => {
           }
         } else if (when === "before") {
           expect(carried.status).toBe(409);
-          expect(await carried.text()).toContain("https://spare.example");
+          const refusal = await carried.text();
+          expect(refusal).toContain("https://spare.example");
+          expect.soft(refusal).toContain('value="restore"');
           expect(await suite.node.select().from(nodeHandoverEvents)).toEqual([]);
           expect(await readHandoverRestriction(suite.node, booted.nodeId)).toBeNull();
         } else {
@@ -675,9 +688,40 @@ describe("the start check on a real start", () => {
           await server!.close();
           server = undefined;
           beforeServerStarts();
-          server = await startServer(booted.env, booted.env, { timings: { maxTickMs: 600_000 } });
+          server = await startServer(booted.env, booted.env, {
+            ...seams,
+            timings: { maxTickMs: 600_000 },
+          });
           const node = await fetch(`http://127.0.0.1:${httpPort()}/api/node`);
           expect(await node.json()).toMatchObject({ acceptingSales: false });
+          const home = await (
+            await fetch(`http://127.0.0.1:${httpPort()}/`, { headers: { accept: "text/html" } })
+          ).text();
+          expect.soft(home).toContain('value="restore"');
+          expect(home).not.toContain(">Take over as the main box</button>");
+        }
+        if (when === "before" || when === "after") {
+          const saved = await readHandoverRestriction(suite.node, booted.nodeId);
+          const submit = (decision: string) =>
+            fetch(`http://127.0.0.1:${httpPort()}/carry-on`, {
+              method: "POST",
+              redirect: "manual",
+              body: new URLSearchParams({
+                email: "owner@example.test",
+                password: "dashPass123",
+                switchedOff: "yes",
+                noOtherRecovery: "yes",
+                decision,
+              }),
+            });
+          expect.soft((await submit("carry")).status).toBe(409);
+          answering = true;
+          expect.soft((await submit("restore")).status).toBe(409);
+          answering = false;
+          expect.soft((await submit("restore")).headers.get("location")).toBe("/?recover=live");
+          expect(await readHandoverRestriction(suite.node, booted.nodeId)).toEqual(saved);
+          const current = await fetch(`http://127.0.0.1:${httpPort()}/api/node`);
+          expect(await current.json()).toMatchObject({ acceptingSales: false });
         }
       } finally {
         await publisher?.stop();

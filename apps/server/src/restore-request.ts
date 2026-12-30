@@ -493,13 +493,11 @@ export async function stageStreamRestore(
           deps.signal?.throwIfAborted();
           const diskRoot = await deps.enrolRestoreDiskKey?.(validated);
           // Keep the pending attachment through retry, but grant no right to discard a stopped box's restore.
-          if (deps.emergencyRestore) checks.adminVerifiers = [];
-          return {
-            ...checks,
-            emergencyRestore: deps.emergencyRestore,
-            diskRoot,
-            environment: validated.manifest.environment,
-          };
+          if (deps.emergencyRestore) {
+            checks.adminVerifiers = [];
+            checks.emergencyRestore = true;
+          }
+          return { ...checks, diskRoot, environment: validated.manifest.environment };
         } finally {
           await validated.discard();
         }

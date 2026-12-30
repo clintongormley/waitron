@@ -181,6 +181,7 @@ async function renderPage(
   const place = await deps.place;
   const text = startFailureText(state, locale, {
     sent,
+    emergencyRetry: !!parts.emergencyRetry,
     wayOut: parts.emergencyRetry || rows !== "" || (!!parts.backup && alteredProtection(state)),
     box,
     place,
@@ -193,7 +194,7 @@ async function renderPage(
       .join("")
       .replace("{name}", `<strong>${escapeHtml(place?.spare?.hostname ?? "")}</strong>`);
   const retry =
-    (text.retry || parts.emergencyRetry) && !deps.backupSaved
+    text.retry && !deps.backupSaved
       ? `<form method="post" action="/recovery-api/retry" class="box-form">
 ${state.triedAgain && !text.red && !(parts.backup && parts.backup !== true) ? formLine(state.triedSafeMode ? SAFE_MODE_RECOVERY_WORDS[locale].failed : START_FAILURE_FRAME_WORDS[locale].triedAgain) : ""}<button type="submit"${parts.backup || place?.is === "replaced" ? ' class="secondary"' : ""}>${escapeHtml(page.retry)}</button>
 </form>\n`
@@ -213,7 +214,10 @@ ${state.triedAgain && !text.red && !(parts.backup && parts.backup !== true) ? fo
       red: text.red,
     };
   }
-  const full = state.lastErrorCode === "storage.disk_full" || state.lastErrorCode === "reset.space";
+  const full =
+    state.lastErrorCode === "storage.disk_full" ||
+    state.lastErrorCode === "reset.space" ||
+    (parts.emergencyRetry && state.lastErrorCode === "restore.archive_resource_limit");
   const sizes = full && deps.box ? await spaceUsed(deps.box, deps.logDir, locale, deps.sizes) : "";
   return {
     title: text.title,

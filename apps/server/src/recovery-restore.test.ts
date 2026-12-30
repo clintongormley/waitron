@@ -87,7 +87,7 @@ async function fixture(
     knownSecrets: NO_SECRETS,
     state,
     logDir: stateDir,
-    ...(lastErrorCode === "storage.disk_full"
+    ...(emergencyRestore || lastErrorCode === "storage.disk_full"
       ? { box: { roots: { stateDir, venueDir }, baseEnv: {} } }
       : {}),
     onRetry,
@@ -125,36 +125,48 @@ async function fixture(
     );
   return { stateDir, venueDir, request, discard, onRetry, app };
 }
-it.each(["staged", "placing"] as const)(
-  "keeps a saved emergency restore retrying during %s",
-  async (phase) => {
-    const f = await fixture(phase, undefined, "storage.disk_full", true);
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const stop = f.app.startRetry();
-    try {
-      vi.advanceTimersByTime(299_000);
-      expect((await f.request("/recovery-api/status")).status).toBe(200);
-      const html = await (await f.request("/?setup")).text();
-      expect(html).toContain("disk is full</h1>");
-      expect(html).toContain("Technical details");
-      expect(html).toContain(">Try again</button>");
-      expect(html).not.toContain("How to set up Waitron");
-      expect(html.match(/<form /g)).toHaveLength(1);
-      expect(await (await f.request("/?report")).text()).toContain("/recovery-api/report");
-      expect((await f.request("/recovery-api/report")).status).toBe(200);
-      expect((await f.discard()).status).toBe(409);
-      if (phase === "placing") {
-        expect((await f.request("/recovery-api/retry", "")).status).toBe(200);
-      }
-      vi.advanceTimersByTime(1000);
-      expect(f.onRetry).toHaveBeenCalledExactlyOnceWith(
-        phase === "placing" ? "pressed" : "automatic",
-      );
-    } finally {
-      stop();
+it.each([
+  ["staged", "storage.disk_full"],
+  ["placing", "storage.disk_full"],
+  ["placing", "restore.archive_resource_limit"],
+  ["first-start", "unknown.failure"],
+] as const)("keeps a saved emergency restore retrying during %s after %s", async (phase, code) => {
+  const f = await fixture(phase, undefined, code, true);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const stop = f.app.startRetry();
+  try {
+    vi.advanceTimersByTime(299_000);
+    expect((await f.request("/recovery-api/status")).status).toBe(200);
+    const html = await (await f.request("/?setup")).text();
+    if (code === "unknown.failure") {
+      expect.soft(html).toContain("<h1>Recovering from backup did not finish</h1>");
+    } else {
+      expect.soft(html).toContain("disk is full</h1>");
+      expect.soft(html).toContain("Recovering from backup did not finish");
+      expect.soft(html).toContain("Other files");
     }
-  },
-);
+    expect(html).toContain("Technical details");
+    expect(html).toContain(">Try again</button>");
+    expect.soft(html).toContain("How to set up Waitron");
+    expect
+      .soft(html)
+      .toMatch(/Try again<\/button>[^]*<h2>Recover the restaurant on another box<\/h2>/);
+    expect(html).not.toContain("Save a backup");
+    expect(html.match(/<form /g)).toHaveLength(1);
+    expect(await (await f.request("/?report")).text()).toContain("/recovery-api/report");
+    expect((await f.request("/recovery-api/report")).status).toBe(200);
+    expect((await f.discard()).status).toBe(409);
+    if (phase === "placing") {
+      expect((await f.request("/recovery-api/retry", "")).status).toBe(200);
+    }
+    vi.advanceTimersByTime(1000);
+    expect(f.onRetry).toHaveBeenCalledExactlyOnceWith(
+      phase === "placing" ? "pressed" : "automatic",
+    );
+  } finally {
+    stop();
+  }
+});
 
 it("keeps the stopped page for an ordinary restore with unreadable credentials", async () => {
   const f = await fixture("staged");

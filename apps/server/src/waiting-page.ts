@@ -52,7 +52,11 @@ export function pageReturnPath(value: unknown): string {
 }
 
 export function leaveWhenDone(destination: string, state = "1"): string {
-  return `<script>
+  return `<script>${leaveWhenDoneScript(destination, state)}</script>\n`;
+}
+
+export function leaveWhenDoneScript(destination: string, state: string): string {
+  return `
 (() => {
   const destination = ${JSON.stringify(destination).replaceAll("<", "\\u003c")};
   document.addEventListener("formdata", ({target}) => {
@@ -78,7 +82,6 @@ export function leaveWhenDone(destination: string, state = "1"): string {
   };
   setTimeout(ask, 5000);
 })();
-</script>
 `;
 }
 

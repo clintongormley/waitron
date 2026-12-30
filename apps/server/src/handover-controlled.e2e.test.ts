@@ -2745,7 +2745,12 @@ it("the old main can take over again after the emergency replacement returns and
     await start(m2);
     await restart(m1);
     expect((await askSale(boxes, m1)).status).toBe(503);
-    expect(await (await ask(m1, "/")).text()).not.toContain('action="/carry-on"');
+    const stopped = await ask(m1, "/");
+    const page = await stopped.text();
+    expect(page).not.toContain('action="/carry-on"');
+    expect.soft(page).toContain("this page will offer");
+    expect.soft(stopped.headers.get("X-Waitron-Waiting")).toBe("replaced");
+    expect.soft(page).toContain("location.replace(destination)");
     const replacement = chartOf(m2);
     await m2.server?.close();
     offlinePort = m2.port;

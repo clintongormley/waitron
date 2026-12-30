@@ -72,6 +72,7 @@ export interface WaitingStartDeps {
   carryOn?: {
     restoreApp?: () => Hono;
     successorUrl?: string;
+    restoreOnlyUrl?: string;
     emergency?: import("@waitron/node-db").HandoverRestriction;
     db: Database;
     credentialKeyRing: KeyRing;

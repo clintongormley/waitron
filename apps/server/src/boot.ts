@@ -1264,13 +1264,30 @@ async function bootServer(
       listenBox,
     });
   const stop = await readHandoverRestriction(store.node, node.nodeId);
-  const canRetake = async (record: typeof stop) =>
+  const heldAtStop = stop && (await readNodeMembership(db));
+  const restoreOnlyUrl =
+    stop?.kind === "superseded" &&
+    stop.operationId === null &&
+    heldAtStop &&
+    heldAtStop.body.term < stop.membershipTerm &&
+    !heldAtStop.body.revoked?.includes(node.nodeId) &&
+    heldAtStop.body.nodes.some(
+      (row) => row.nodeId === node.nodeId && row.standing === "serving-primary",
+    )
+      ? heldAtStop.body.nodes.find(
+          (row) => row.nodeId === stop.successorNodeId && row.standing === "serving-secondary",
+        )?.contactUrl
+      : undefined;
+  const canRecover = async (record: typeof stop) =>
     record !== null &&
-    emergencyStop(record, await readNodeMembership(db)) &&
+    ((restoreOnlyUrl !== undefined &&
+      record.successorNodeId === stop?.successorNodeId &&
+      record.operationId === null) ||
+      emergencyStop(record, await readNodeMembership(db))) &&
     (await readReplacedResetPhase(config.stateDir)) === null;
   if (stop) {
     await closeSupersededOperation({ node: store.node, nodeId: node.nodeId }, log);
-    if (!(await canRetake(stop))) return restrictedStart();
+    if (!(await canRecover(stop))) return restrictedStart();
   }
   const replacementHold = async (evidence?: Replacement): Promise<StartedServer> => {
     const runner = createJobRunner({ now, log });
@@ -1348,7 +1365,7 @@ async function bootServer(
       return watchSilentPeer(
         restrictedStart(),
         checkAtStart,
-        async () => canRetake(await readHandoverRestriction(store.node, node.nodeId)),
+        async () => canRecover(await readHandoverRestriction(store.node, node.nodeId)),
         restart,
         log,
         startupWait.intervalMs,
@@ -1361,6 +1378,7 @@ async function bootServer(
       const waitingStart = openStartupWait(startupWait, {
         kind: "peer",
         emergency: stop ?? undefined,
+        restoreOnlyUrl,
         waitingOn: outcome.waitingOn ?? [],
         reply: outcome.reply,
         pauseSales: outcome.pauseSales,
@@ -1383,7 +1401,7 @@ async function bootServer(
         held?.body.term ?? 0,
         outcome.plannedOperationId,
       );
-      return (await canRetake(await readHandoverRestriction(store.node, node.nodeId)))
+      return (await canRecover(await readHandoverRestriction(store.node, node.nodeId)))
         ? watchReplacement()
         : restrictedStart();
     }

@@ -167,14 +167,21 @@ export type OtherBoxWay = {
 };
 
 export function beforeAlteration(locale: SupportedLocale): OtherBoxWay {
+  return recoverElsewhereOnBox(locale, RECOVERY_BACKUP_WORDS[locale].chooseBefore);
+}
+
+function recoverElsewhereOnBox(
+  locale: SupportedLocale,
+  choice = RECOVERY_BACKUP_WORDS[locale].chooseAny,
+): OtherBoxWay {
   const { recoverElsewhere, salesLost } = START_FAILURE_CAUSE_WORDS[locale];
-  const { needKey, setup, off, chooseBefore, join } = RECOVERY_BACKUP_WORDS[locale];
+  const { needKey, setup, off, join } = RECOVERY_BACKUP_WORDS[locale];
   return {
     title: recoverElsewhere,
     line: salesLost,
     hint: needKey,
     howTo: RECOVERY_BACKUP_WORDS[locale].howTo,
-    steps: [setup, off, chooseBefore],
+    steps: [setup, off, choice],
     join,
   };
 }
@@ -201,7 +208,7 @@ function otherBoxWays(
 ): OtherBoxWay[] {
   const { other, takingOver } = layout;
   if (!other) return [];
-  const { join, shutDown, scanSpare, scanOther, salesLost: line } = words;
+  const { join, shutDown, scanSpare, scanOther } = words;
   const spare = address
     ? {
         steps: [shutDown, words.spareIs],
@@ -214,24 +221,17 @@ function otherBoxWays(
         },
       }
     : { steps: [shutDown, scanSpare], join };
-  const backup = RECOVERY_BACKUP_WORDS[locale];
-  const another = {
-    line,
-    hint: backup.needKey,
-    howTo: backup.howTo,
-    steps: [backup.setup, backup.off, backup.chooseAny],
-    join: backup.join,
-  };
+  const another = recoverElsewhereOnBox(locale);
   const steps = other === "steps" && !wayOut && !practice;
   const warning = layout === VERSION && { line: words.spareSame };
   if (is === "paired") return [{ title: words.switchToSpare, ...warning, ...spare }];
   if (is === "unknown")
     return [
       { title: words.ifOther, steps: [shutDown, scanOther], join },
-      ...(steps ? [{ title: words.ifNoOther, ...another }] : []),
+      ...(steps ? [{ ...another, title: words.ifNoOther }] : []),
     ];
   const only = is === "main" || (takingOver && (is === "spare" || is === "moving"));
-  return only && steps ? [{ title: words.recoverElsewhere, ...another }] : [];
+  return only && steps ? [another] : [];
 }
 
 /** Stands for the report's sentence in a line that the page may still be given. */
@@ -245,6 +245,7 @@ export function startFailureText(
   given: {
     sent: boolean | undefined;
     wayOut: boolean;
+    emergencyRetry?: boolean;
     box?: DeploymentEnvironment | undefined;
     place?: StartFailureBox | undefined;
     installs?: InstallsItself;
@@ -275,6 +276,17 @@ export function startFailureText(
   if (place?.is === "replaced") lines.unshift(words.sellsElsewhere, words.notSelling);
   if (place?.is === "spare" && !layout.takingOver)
     lines.unshift(place.spare ? words.isSpareNamed : words.isSpare);
+  if (given.emergencyRetry) {
+    const full = title === "diskFull" || state.lastErrorCode === "restore.archive_resource_limit";
+    if (full) lines.unshift(words.recovery);
+    return {
+      title: full ? words.diskFull : layout === UNKNOWN ? words.recovery : words[heading],
+      ...(red && { red: words[red] }),
+      lines,
+      retry: true,
+      ways: [recoverElsewhereOnBox(locale)],
+    };
+  }
   const ways = place ? otherBoxWays(layout, place, words, given.wayOut, locale) : [];
   return { title: words[heading], ...(red && { red: words[red] }), lines, retry, ways };
 }
