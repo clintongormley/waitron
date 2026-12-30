@@ -277,6 +277,22 @@ it.each(["cash", "outside_waitron"])(
   },
 );
 
+it("cancels a fully returned advance without a payout choice and shows a filing refusal", async () => {
+  const payment = waitingDeposit({ waiting: false, left: null, place: "card" });
+  const { el, box, closed } = await opened(
+    {
+      payments: [{ ...payment, correctionDue: [{ amount: "40.00", on: "2026-06-02" }] }],
+    },
+    [() => refuse("clock.unconfirmed")],
+  );
+  await press(el, "cancel");
+  await vi.waitFor(() => expect(refusal(el)).toBe(codeMessage("clock.unconfirmed")));
+  expect(closed).toEqual([]);
+  await press(el, "cancel");
+  await vi.waitFor(() => expect(closed).toEqual([true]));
+  expect(box.writes.map((w) => w.body)).toEqual([{ payments: [] }, { payments: [] }]);
+});
+
 it("cancels a booking whose payments were used, kept or refunded", async () => {
   const over = { waiting: false, left: null };
   const { el, box, closed } = await opened({
