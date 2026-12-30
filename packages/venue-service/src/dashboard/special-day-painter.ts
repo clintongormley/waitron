@@ -343,8 +343,13 @@ export class SpecialDayPainter extends LitElement {
         display: flex;
         flex-direction: column;
       }
-      .venue-closed {
-        border-block-start: 1px solid var(--wt-color-border);
+      .venue-closures {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: var(--wt-space-4);
+        white-space: nowrap;
+        overflow-x: auto;
       }
       .tick:has(input:disabled) {
         color: var(--wt-color-text-muted);
@@ -1487,6 +1492,32 @@ export class SpecialDayPainter extends LitElement {
       },
     });
   }
+  private venueClosures(locked: boolean) {
+    if (!this.draft.dates.length) return nothing;
+    return html`<div
+      class="venue-closures"
+      role="group"
+      aria-labelledby="venue-label"
+      tabindex=${locked ? "0" : nothing}
+    >
+      <strong id="venue-label">${t("hours.close_whole_venue")}</strong>
+      ${this.draft.dates.map(
+        ({ date, closedAllDay }) => html`
+          <label class="tick calendar-tick">
+            <input
+              type="checkbox"
+              name=${`venueClosed.${date}`}
+              aria-label=${`${t("hours.close_whole_venue")}, ${formatLongDate(date)}`}
+              .checked=${closedAllDay}
+              ?disabled=${locked}
+              @change=${(event: Event) => this.setClosed(date, (event.target as HTMLInputElement).checked)}
+            />${columnLabel(date)}</label
+          >
+        `,
+      )}
+    </div>`;
+  }
+
   private paintArea(locked: boolean) {
     const department = this.department();
     const shut = this.closedDates();
@@ -1525,16 +1556,6 @@ export class SpecialDayPainter extends LitElement {
                 >`
               : nothing
           }
-          <label class="tick calendar-tick venue-closed">
-            <input
-              type="checkbox"
-              name=${`venueClosed.${date}`}
-              aria-label=${`${t("hours.close_whole_venue")}, ${formatLongDate(date)}`}
-              .checked=${closedAllDay}
-              ?disabled=${locked}
-              @change=${(event: Event) => this.setClosed(date, (event.target as HTMLInputElement).checked)}
-            />${t("hours.close_whole_venue")}</label
-          >
         </div>`,
     );
     const columnErrors = (shown: string | undefined) =>
@@ -1901,7 +1922,8 @@ export class SpecialDayPainter extends LitElement {
         ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
         ${editable && !this.offered && dates.length ? html`<p slot="coverage" data-test="covers" title=${coverage}>${coverage}</p>` : nothing}
         <div class="body" ?data-date-picker=${scrollHint}>
-          ${scrollHint ? hint : nothing} ${this.pickerFor()}
+          ${scrollHint ? hint : nothing} ${this.venueClosures(locked || this.offered !== undefined)}
+          ${this.pickerFor()}
           <div class="edit-layout">
             ${this.offered ? this.offer(this.offered) : this.panel(locked)}
             <div class="dates">${this.paintArea(locked || this.offered !== undefined)}</div>

@@ -182,9 +182,13 @@ describe("a stored special day", () => {
       false,
       true,
     ]);
-    expect(tick(painter, "2026-12-14").closest(".closure-ticks")!.getAttribute("slot")).toBe(
-      "column-head-2026-12-14",
-    );
+    expect(tick(painter, "2026-12-14").closest("paint-grid")).toBeNull();
+    expect(
+      painter
+        .shadowRoot!.querySelector('[name="closed.2026-12-14"]')!
+        .closest(".closure-ticks")!
+        .getAttribute("slot"),
+    ).toBe("column-head-2026-12-14");
     expect(saveButton(painter).disabled).toBe(true);
   });
 
@@ -1470,6 +1474,26 @@ it("keeps the phone details open after removing a refused date", async () => {
   } finally {
     await page.viewport(...previous);
   }
+});
+
+it("keeps all venue closures above the area picker in a separately scrolling row", async () => {
+  const dates = Array.from({ length: 18 }, (_, i) => `2026-12-${i + 10}`);
+  const { painter } = await mount({ days: { sd1: dated(...dates) } });
+  const first = tick(painter, dates[0]!);
+  const last = tick(painter, dates.at(-1)!);
+  const picker = part(painter, "owner-picker")!;
+  expect(first.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    picker.getBoundingClientRect().top,
+  );
+  expect(first.labels![0]!.textContent).toContain("10 Dec");
+  const row = first.closest("label")!.parentElement!;
+  expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+  row.scrollLeft = row.scrollWidth;
+  expect(last.getBoundingClientRect().right).toBeLessThanOrEqual(row.getBoundingClientRect().right);
+  last.click();
+  await settle(painter);
+  expect(grid(painter).closedAllDay.has(dates.at(-1)!)).toBe(true);
+  expect(first.checked).toBe(false);
 });
 
 it("uses the Calendar tick box size for closing a department or the whole venue", async () => {
