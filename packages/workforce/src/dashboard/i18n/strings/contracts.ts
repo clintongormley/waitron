@@ -1,6 +1,48 @@
 import { pickLocale } from "@waitron/dashboard-kit";
 
 const words = {
+  dayLimit: {
+    en: "Most hours in a day",
+    es: "Máximo de horas por día",
+    "ca-ES": "Màxim d’hores per dia",
+    "gl-ES": "Máximo de horas por día",
+    "eu-ES": "Gehieneko orduak egunean",
+  },
+  extraLimit: {
+    en: "Most extra hours in a week",
+    es: "Máximo de horas adicionales por semana",
+    "ca-ES": "Màxim d’hores addicionals per setmana",
+    "gl-ES": "Máximo de horas adicionais por semana",
+    "eu-ES": "Gehieneko ordu gehigarriak astean",
+  },
+  shortPart: {
+    en: "Fewest hours in each part",
+    es: "Mínimo de horas en cada parte",
+    "ca-ES": "Mínim d’hores a cada part",
+    "gl-ES": "Mínimo de horas en cada parte",
+    "eu-ES": "Gutxieneko orduak zati bakoitzean",
+  },
+  longPart: {
+    en: "Most hours in each part",
+    es: "Máximo de horas en cada parte",
+    "ca-ES": "Màxim d’hores a cada part",
+    "gl-ES": "Máximo de horas en cada parte",
+    "eu-ES": "Gehieneko orduak zati bakoitzean",
+  },
+  shortGap: {
+    en: "Shortest gap between parts",
+    es: "Hueco mínimo entre las partes",
+    "ca-ES": "Interval mínim entre les parts",
+    "gl-ES": "Intervalo mínimo entre as partes",
+    "eu-ES": "Zatien arteko gutxieneko tartea",
+  },
+  longGap: {
+    en: "Longest gap between parts",
+    es: "Hueco máximo entre las partes",
+    "ca-ES": "Interval màxim entre les parts",
+    "gl-ES": "Intervalo máximo entre as partes",
+    "eu-ES": "Zatien arteko gehieneko tartea",
+  },
   planned: {
     en: "From {date}, the change already planned applies instead: {summary}.",
     es: "Desde el {date} se aplica en su lugar el cambio ya previsto: {summary}.",
