@@ -117,6 +117,16 @@ export const recordStarts = (db: Database) =>
     .select({ nodeId: verifactuRecords.nodeId, first: verifactuRecords.primerRegistro })
     .from(verifactuRecords);
 
+/** Each record's sale, invoice number and filed box number, for the same suites. */
+export const filedNumbers = (db: Database) =>
+  db
+    .select({
+      saleId: verifactuRecords.saleId,
+      number: verifactuRecords.numSerieFactura,
+      box: sql<string>`json_extract(${verifactuRecords.sistemaInformatico}, '$.NumeroInstalacion')`,
+    })
+    .from(verifactuRecords);
+
 /** Leaves every record of `saleId` refused by AEAT with `code` (by default `1112`, a future
  * date), as a drain pass does on its refusal. */
 export async function refusedByAeat(

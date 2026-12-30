@@ -39,7 +39,7 @@ export const tidyLetters = (letters: string): string =>
   letters
     .normalize("NFC")
     .replace(/\s+/g, "")
-    .replace(/[a-zà-öø-ÿ]/g, (letter) => letter.toUpperCase());
+    .replace(/[a-z\u00e0-\u00f6\u00f8-\u00ff]/g, (letter) => letter.toUpperCase());
 
 /** `""` when the letters can be used. */
 export function lettersError(typed: string): string {
