@@ -68,6 +68,7 @@ describe("maskPath", () => {
     "/management-api/session/me",
     "/management-api/locales",
     "/management-api/alerts",
+    "/management-api/approvals/count",
     "/management-api/disk-stop",
     "/management-api/fiscal-certificate/check",
     "/management-api/fiscal-certificate/read",

@@ -8,15 +8,29 @@ import { fill } from "./i18n/t.js";
 export class ApprovalCount {
   readonly #queries: DashboardQueries;
   #count = 0;
+  #permitted = false;
+  readonly #offline = () => this.#observe(false);
+  readonly #online = () => this.#observe(this.#permitted);
 
   constructor(
     private readonly host: ReactiveControllerHost,
     api: () => DashboardApi,
   ) {
+    host.addController(this);
     this.#queries = new DashboardQueries(host, api, (error) => {
       this.#show(0);
       diag.record("warn", "approvals.count_failed", { code: codeOf(error) });
     });
+  }
+
+  hostConnected(): void {
+    window.addEventListener("offline", this.#offline);
+    window.addEventListener("online", this.#online);
+  }
+
+  hostDisconnected(): void {
+    window.removeEventListener("offline", this.#offline);
+    window.removeEventListener("online", this.#online);
   }
 
   #show(count: number): void {
@@ -26,9 +40,14 @@ export class ApprovalCount {
   }
 
   watch(permitted: boolean): void {
+    this.#permitted = permitted;
+    this.#observe(permitted && navigator.onLine);
+  }
+
+  #observe(enabled: boolean): void {
     this.#queries.release("getApprovalCount");
     this.#show(0);
-    if (!permitted) return;
+    if (!enabled) return;
     void this.#queries
       .watch("getApprovalCount", [], ({ count }) => this.#show(count), { passive: true })
       .catch(() => undefined);

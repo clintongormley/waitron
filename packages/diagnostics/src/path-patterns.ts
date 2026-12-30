@@ -16,6 +16,7 @@ export const PATH_PATTERNS = [
   "/management-api/account-actions/complete",
   "/management-api/address-lookup",
   "/management-api/alerts",
+  "/management-api/approvals/count",
   "/management-api/alerts/handled",
   "/management-api/menu-settings",
   "/management-api/menu-settings/default-color",

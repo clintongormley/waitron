@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LiveData } from "@waitron/dashboard-kit";
 import { commands, page, userEvent } from "vitest/browser";
 import { registerIcons, type WtIcon } from "@waitron/ui";
 import {
@@ -1214,4 +1215,37 @@ it("caps the visible count inside the phone drawer and leaves the menu button al
     expect(badge.shadowRoot!.textContent).toContain("99+");
     expect(badge.closest("button")?.getAttribute("aria-label")).toContain("103 to approve");
   });
+});
+
+it("hides stale approvals offline, recovers on a fresh read and releases the count on loss of rights", async () => {
+  const me = { permissions: ["venue.view", "schedule.manage"] };
+  const api = stubApi(me);
+  const liveData = new LiveData();
+  const read = vi.fn().mockResolvedValue({ count: 11 });
+  Object.assign(api, { liveData, background: { ...api, getApprovalCount: read } });
+  const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+  const count = () => sidebar(el)?.querySelector("wt-count-badge")?.count;
+  await expect.poll(count).toBe(11);
+  window.dispatchEvent(new Event("offline"));
+  await el.updateComplete;
+  expect(count()).toBeUndefined();
+  read.mockResolvedValue({ count: 9 });
+  window.dispatchEvent(new Event("online"));
+  await expect.poll(count).toBe(9);
+  read.mockRejectedValueOnce({ code: "connection.failed" });
+  liveData.invalidate([{ type: "shifts" }]);
+  await expect.poll(count).toBeUndefined();
+  liveData.invalidate([{ type: "time_entries" }]);
+  await expect.poll(count).toBe(9);
+  read.mockResolvedValue({ count: 0 });
+  liveData.invalidate([{ type: "absences" }]);
+  await expect.poll(count).toBeUndefined();
+  read.mockResolvedValue({ count: 3 });
+  liveData.invalidate([{ type: "shift_swaps" }]);
+  await expect.poll(count).toBe(3);
+  me.permissions = ["venue.view"];
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(count).toBeUndefined();
+  expect(liveData.interests).not.toContainEqual({ type: "shift_swaps" });
+  expect(read).toHaveBeenCalledTimes(6);
 });
