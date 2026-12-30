@@ -313,6 +313,7 @@ export function mountSetupRoutes({
         stageStreamRestore({
           ...input,
           ...recoveryRoots,
+          emergencyRestore: config.node !== undefined,
           stagingDir: join(config.stateDir, RESTORE_STAGING_DIR),
           migrationsRoot: config.migrationsRoot,
           modules: availableModules,

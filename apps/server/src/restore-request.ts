@@ -442,6 +442,7 @@ export async function stageStreamRestore(
       venueDir?: string;
       /** The tax id the owner confirmed; null until they have seen one. */
       venueConfirmed: string | null;
+      emergencyRestore?: boolean;
       reviewed?: { stream: PreparedStream; requestId: string; sourceId: string };
       selectedSourceId?: string;
       recoveryOperation?: RecoveryOperationInput;
@@ -489,6 +490,8 @@ export async function stageStreamRestore(
           await requireRestoreSpace(deps, validated, { live: true, working: deps.stagingDir });
           deps.signal?.throwIfAborted();
           const diskRoot = await deps.enrolRestoreDiskKey?.(validated);
+          // Keep the pending attachment through retry, but grant no right to discard a stopped box's restore.
+          if (deps.emergencyRestore) checks.adminVerifiers = [];
           return { ...checks, diskRoot, environment: validated.manifest.environment };
         } finally {
           await validated.discard();

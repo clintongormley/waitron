@@ -67,6 +67,7 @@ import {
 } from "./restore-stream.js";
 import { writeRelinquishmentMark } from "./stop-mark.js";
 import { runRestore } from "./restore-command.js";
+import { restoreAdminVerifiers, restoreDiscardPending } from "./restore-flow.js";
 import { runStagedRestore, stageStreamRestore } from "./restore-request.js";
 import { sealNodeState, writeSealedStateRow } from "./sealed-state.js";
 import { writeStreamSettings } from "./stream-host.js";
@@ -2369,27 +2370,35 @@ describe("stageStreamRestore (the setup wizard's path)", () => {
     },
   );
 
-  it("saves the selected stream database's administrator verifier before discarding the validation copy", async () => {
-    const deps = await stageDeps({
-      restoreGeneration: async (args) => {
-        await copyFixture(args);
-        const selected = new DatabaseSync(args.outPath);
-        try {
-          selected
-            .prepare(
-              "update persons set password_hash = ? where id in (select person_roles.person_id from person_roles join roles on roles.id = person_roles.role_id where roles.built_in_key = 'admin') and status = 'active'",
-            )
-            .run("stream-password-hash");
-        } finally {
-          selected.close();
-        }
-      },
-    });
-    await stageStreamRestore(deps);
-    expect(
-      JSON.parse(await readFile(join(deps.stateDir, "flows/restore/admin-verifiers"), "utf8")),
-    ).toEqual(["stream-password-hash"]);
-  });
+  it.each([false, true])(
+    "saves the selected stream database's administrator verifier only for discardable restores (emergency restore %s)",
+    async (emergencyRestore) => {
+      const deps = await stageDeps({
+        restoreGeneration: async (args) => {
+          await copyFixture(args);
+          const selected = new DatabaseSync(args.outPath);
+          try {
+            selected
+              .prepare(
+                "update persons set password_hash = ? where id in (select person_roles.person_id from person_roles join roles on roles.id = person_roles.role_id where roles.built_in_key = 'admin') and status = 'active'",
+              )
+              .run("stream-password-hash");
+          } finally {
+            selected.close();
+          }
+        },
+      });
+      await stageStreamRestore({ ...deps, emergencyRestore });
+      expect(await restoreDiscardPending(deps.stateDir)).toBe(true);
+      if (emergencyRestore) {
+        expect(await restoreAdminVerifiers(deps.stateDir)).toBeNull();
+        return;
+      }
+      expect(
+        JSON.parse(await readFile(join(deps.stateDir, "flows/restore/admin-verifiers"), "utf8")),
+      ).toEqual(["stream-password-hash"]);
+    },
+  );
 
   it.each(["preproduction", "production"] as const)(
     "a copy's-own request saves the copy's environment, for a %s bucket copy",
