@@ -3,7 +3,7 @@ import { page } from "vitest/browser";
 import { render } from "lit";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { applyTokens } from "@waitron/ui";
-import { changeDetails, changesCard } from "./changes-card.js";
+import { changeDetails, changesCard, changeDateWindow } from "./changes-card.js";
 
 const original = currentLocale();
 afterEach(() => {
@@ -82,4 +82,48 @@ it("marks no row as current between contracts", async () => {
   );
   await expect.poll(() => page.getByRole("button").elements().length).toBe(3);
   expect(page.getByText("Now", { exact: true }).elements()).toHaveLength(0);
+});
+
+it("only saves a day inside the contract, including its last day", async () => {
+  setLocale("en");
+  const host = document.createElement("div");
+  document.body.append(host);
+  applyTokens(host);
+  const save = vi.fn();
+  const draw = (day: string) => {
+    render(
+      changeDateWindow({
+        day,
+        min: "2026-12-30",
+        max: "2026-12-31",
+        details: changeDetails(rows, day, "2026-12-30", (row) => row.summary),
+        change: draw,
+        save,
+        cancel: vi.fn(),
+      }),
+      host,
+    );
+  };
+  draw("2026-12-30");
+  const field = host.querySelector("wt-input")!;
+  const button = host.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-apply]")!;
+  await field.updateComplete;
+  expect(button.disabled).toBe(false);
+  const type = async (value: string) => {
+    const input = field.shadowRoot!.querySelector("input")!;
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await field.updateComplete;
+  };
+  for (const day of ["2026-12-29", "2027-01-01", ""]) {
+    await type(day);
+    expect(field.error).toBeTruthy();
+    expect(button.disabled).toBe(true);
+    button.click();
+  }
+  expect(save).not.toHaveBeenCalled();
+  await type("2026-12-31");
+  expect(host.textContent).toContain("Floor");
+  button.click();
+  expect(save).toHaveBeenCalledWith("2026-12-31");
 });

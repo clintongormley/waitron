@@ -1,6 +1,27 @@
 import { pickLocale } from "@waitron/dashboard-kit";
 
 const words = {
+  saveChanges: {
+    en: "Save changes",
+    es: "Guardar cambios",
+    "ca-ES": "Desa els canvis",
+    "gl-ES": "Gardar cambios",
+    "eu-ES": "Gorde aldaketak",
+  },
+  applies: {
+    en: "Applies from",
+    es: "Se aplica desde",
+    "ca-ES": "S’aplica des de",
+    "gl-ES": "Aplícase desde",
+    "eu-ES": "Noiztik aplikatu",
+  },
+  outside: {
+    en: "This date is outside the contract.",
+    es: "La fecha queda fuera del contrato.",
+    "ca-ES": "La data queda fora del contracte.",
+    "gl-ES": "A data queda fóra do contrato.",
+    "eu-ES": "Data hori kontratutik kanpo dago.",
+  },
   hours: { en: "Hours", es: "Horas", "ca-ES": "Hores", "gl-ES": "Horas", "eu-ES": "Orduak" },
   restTitle: {
     en: "Rest and days off",

@@ -1,8 +1,9 @@
+import { hoursText } from "../hours-ui/strings.js";
 import { profilePeople } from "./rule-profiles-tab.js";
-import { html, nothing } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { formatAbsoluteDate } from "@waitron/shared";
-import { settingsCard, settingsRows } from "@waitron/ui";
+import { EMPTY_REQUIRED, settingsCard, settingsRows, submitOnEnter } from "@waitron/ui";
 import { inForce, nextAfter, type Dated } from "../dated-changes.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
 
@@ -60,4 +61,66 @@ export function changeDetails<T extends Dated>(
         </p>`
       : nothing
   }`;
+}
+
+export function changeDateWindow({
+  day,
+  min,
+  max,
+  details,
+  change,
+  save,
+  cancel,
+}: {
+  day: string;
+  min?: string;
+  max?: string | null;
+  details: TemplateResult;
+  change: (day: string) => void;
+  save: (day: string) => void;
+  cancel: () => void;
+}) {
+  const error = !day
+    ? EMPTY_REQUIRED
+    : (min && day < min) || (max && day > max)
+      ? t("outside")
+      : "";
+  return html`<wt-modal
+    open
+    size="compact"
+    heading=${t("saveChanges")}
+    @wt-close=${cancel}
+    @keydown=${(e: KeyboardEvent) => {
+      e.stopPropagation();
+      submitOnEnter(e, (e.currentTarget as HTMLElement).querySelector("[data-apply]"));
+    }}
+  >
+    <wt-input
+      name="applies"
+      type="date"
+      required
+      label=${t("applies")}
+      .value=${day}
+      .error=${error}
+      @wt-change=${(e: CustomEvent<{ value: string }>) => {
+        e.stopPropagation();
+        change(e.detail.value);
+      }}
+    ></wt-input>
+    ${error ? nothing : details}
+    <wt-form-actions slot="footer">
+      <wt-button slot="cancel" variant="secondary" @click=${cancel}
+        >${hoursText(currentLocale(), "action.cancel")}</wt-button
+      >
+      <wt-button
+        data-apply
+        variant="primary"
+        ?disabled=${!!error}
+        @click=${() => {
+          if (!error) save(day);
+        }}
+        >${hoursText(currentLocale(), "attendance.save")}</wt-button
+      >
+    </wt-form-actions></wt-modal
+  >`;
 }
