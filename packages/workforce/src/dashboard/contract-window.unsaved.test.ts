@@ -34,3 +34,10 @@ it("guards a correction on close and after reconnect", async () => {
   void [...root.querySelectorAll("wt-modal")].at(-1)!.requestClose("escape");
   await expect.poll(() => parent.leave.coordinator.isAsking()).toBe(true);
 });
+it("asks before leaving the main contract with a change", async () => {
+  const parent = new ContractHost();
+  const { type, root } = await show(undefined, "light", parent);
+  await type("hours", "20");
+  void root.querySelector("wt-modal")!.requestClose("escape");
+  await expect.poll(() => parent.leave.coordinator.isAsking()).toBe(true);
+});

@@ -44,6 +44,7 @@ type Draft = {
   contracts: ContractDraft[];
   index: number;
   starts: string;
+  initialStart: string;
   ends: string;
   fields: Fields;
 };
@@ -79,6 +80,7 @@ function draftFor(contracts: ContractDraft[], index: number, today: string): Dra
     contracts,
     index,
     starts: contract?.startDate ?? today,
+    initialStart: contract?.startDate ?? today,
     ends: contract?.endDate ?? "",
     fields: fields(contract && displayed(contract, today)),
   };
@@ -270,12 +272,13 @@ export class ContractWindow extends LitElement {
     if (this.busy || (!add && saveActionState(this.scope).unchanged)) return;
     if (
       !add &&
-      !this.draft.contracts.length &&
+      !this.active &&
+      this.draft.starts === this.draft.initialStart &&
       this.loaded.contracts.length &&
       sameFields(this.draft.fields, fields()) &&
       !this.draft.ends
     ) {
-      await this.submit([]);
+      await this.submit(this.draft.contracts);
       return;
     }
     this.feedback.press();
@@ -311,6 +314,7 @@ export class ContractWindow extends LitElement {
   private async submit(contracts?: ContractDraft[]) {
     if (this.busy) return;
     this.busy = contracts ? "save" : "reload";
+    this.overlap = "";
     this.refusal = "";
     const url = "/management-api/contracts/" + encodeURIComponent(this.loaded.person.personId);
     try {
@@ -468,7 +472,7 @@ export class ContractWindow extends LitElement {
       const source = inForce(original.terms, c.row.startsOn) ?? original.terms[0]!;
       const keep = this.changedTerms();
       const draft = { ...this.draft, contracts: rows };
-      if (remove && original.terms.length === 1) {
+      if (remove && contract.terms.length === 1) {
         rows.splice(c.index, 1);
         if (c.index === draft.index)
           Object.assign(
@@ -487,7 +491,7 @@ export class ContractWindow extends LitElement {
         const changed = { ...original, terms, startDate: terms[0]!.startsOn };
         rows[c.index] = changed;
         if (c.index === draft.index) {
-          if (remove && source === original.terms[0]) draft.starts = changed.startDate;
+          if (remove && c.row.startsOn === contract.startDate) draft.starts = next!.startsOn;
           if (!keep)
             draft.fields = fields(
               displayed(

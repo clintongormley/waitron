@@ -386,3 +386,96 @@ it("keeps a failed save open and retryable", async () => {
   expect(root.querySelector("wt-form-actions")!.error).toBeTruthy();
   expect(button.disabled).toBe(false);
 });
+const future = {
+  ...original,
+  id: "future",
+  startDate: planned.startsOn,
+  endDate: "2026-03-31",
+  terms: [planned],
+};
+const ended = { ...original, endDate: "2026-01-08" };
+it.each([
+  ["starts", "2026-03-10"],
+  ["ends", "2026-02-28"],
+])(
+  "removing the only visible future terms after changing %s drops the contract",
+  async (name, date) => {
+    const march = { ...planned, id: "march", startsOn: "2026-03-01", minutesPerWeek: 1800 };
+    const { type, press, ready, save, request } = await show([
+      { ...future, terms: [planned, march] },
+    ]);
+    await type(name, date);
+    await press("wt-menu-row");
+    await ready();
+    await press("[data-remove]");
+    await save();
+    expect(request).toHaveBeenCalledWith(url, "PUT", { revision: 1, contracts: [] });
+  },
+);
+it("requires the replacement's hours when a new start date was typed", async () => {
+  const { press, ready, type, save, request, root } = await show([future]);
+  await press("wt-menu-row");
+  await ready();
+  await press("[data-remove]");
+  await type("starts", "2026-04-01");
+  await save();
+  expect(request).not.toHaveBeenCalled();
+  expect(root.querySelector("wt-number-stepper")!.error).toBeTruthy();
+});
+it("keeps the ended contract when removing a later one from an untouched Add card", async () => {
+  const { press, ready, save, request } = await show([ended, future]);
+  await press("[data-add]");
+  await press("wt-menu-row");
+  await ready();
+  await press("[data-remove]");
+  await save();
+  expect(request).toHaveBeenCalledWith(url, "PUT", { revision: 1, contracts: [ended] });
+});
+it("puts a filled Add card directly after the remaining contract", async () => {
+  const { press, ready, type, root, save, request } = await show([ended, future]);
+  await press("[data-add]");
+  await press("wt-menu-row");
+  await ready();
+  await press("[data-remove]");
+  await type("hours", "30");
+  root.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!.click();
+  await save();
+  expect(request).toHaveBeenCalledWith(url, "PUT", {
+    revision: 1,
+    contracts: [ended, expect.objectContaining({ startDate: "2026-04-01" })],
+  });
+});
+it("drops the overlap warning on retry and reload", async () => {
+  const { request, root, type, save, press, data } = await show();
+  request
+    .mockRejectedValueOnce({
+      code: "contract.overlaps",
+      params: { startDate: "2025-11-01", endDate: null },
+    })
+    .mockRejectedValueOnce({ code: "contract.changed" })
+    .mockResolvedValueOnce(data);
+  await type("starts", "2025-12-01");
+  await save();
+  await save();
+  await press("[data-reload]");
+  expect(root.querySelector("wt-input")!.error).toBe("");
+});
+it("does not remove a second change that has already started", async () => {
+  const { root, press, ready } = await show([
+    { ...original, terms: [first, { ...planned, startsOn: "2026-01-09" }] },
+  ]);
+  await press("wt-menu-row");
+  await ready();
+  expect(root.querySelector("[data-remove]")).toBeNull();
+});
+it("marks an earlier contract as current even when added after a later one", async () => {
+  const { press, type, root, el } = await show([future]);
+  await press("[data-add]");
+  await type("starts", "2026-01-01");
+  await type("ends", "2026-01-31");
+  await type("hours", "30");
+  root.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!.click();
+  await el.updateComplete;
+  await press("[data-add]");
+  expect(root.querySelectorAll("wt-menu-row")[1]!.value).toBeTruthy();
+});
