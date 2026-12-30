@@ -167,7 +167,16 @@ describe("real module floor deletion", () => {
     const kept = await target();
     const types = (id: string) =>
       run((tx) => tx.select().from(tableTypes).where(eq(tableTypes.departmentId, id)));
-    expect(await types(gone.departmentId)).toHaveLength(3);
+    const originals = await types(gone.departmentId);
+    expect(originals).toHaveLength(3);
+    await run((tx) =>
+      tx.insert(floorPlanTables).values({
+        zoneId: gone.zoneId,
+        label: "Bench",
+        typeId: originals[0]!.id,
+        seats: originals[0]!.seats,
+      }),
+    );
     await run((tx) => deleteDepartment(tx, core().floorDeletion, gone.departmentId, NOW));
     expect(await types(gone.departmentId)).toEqual([]);
     expect(await types(kept.departmentId)).toHaveLength(3);

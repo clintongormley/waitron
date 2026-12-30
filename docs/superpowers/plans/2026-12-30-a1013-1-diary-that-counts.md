@@ -55,7 +55,7 @@ Pictures in `~/waitron-campaign-shared/mockups/2026-12-29-online-booking/picture
 
 | | Pull request | Needs | Product | Tests |
 | --- | --- | --- | ---: | ---: |
-| 1 | Table types, stored and served | – | 330–480 | 350–550 |
+| 1 | Table types, stored and served | – | 330–600 | 350–700 |
 | 2 | Table types on the Floor plans tab | 1 | 380–560 | 330–520 |
 | 3 | Type in the floor plan editor | 1, 2 | 150–280 | 200–360 |
 | 4 | The arranger | – | 320–480 | 500–800 |
