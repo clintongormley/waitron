@@ -66,7 +66,7 @@ Se unha conta de Restaurante inclúe comida e bebida, todo o importe conta para 
 
 Mentres unha conta non ten factura, os seus pagamentos contan no departamento da conta. En
 **Sen asignar** verás os pagamentos de contas sen departamento. **Efectivo** e **Tarxeta** inclúen as propinas. **Contas pechadas** amosa cantas
-contas se pecharon e canto sumaban cando se pecharon por primeira vez.
+contas se pecharon e a suma dos importes dos tíckets ou facturas orixinais.
 
 ## Escolle que categorías ver {#category-report-mode}
 

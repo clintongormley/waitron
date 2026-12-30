@@ -69,7 +69,7 @@ Restaurante.
 
 Mientras una cuenta no tiene factura, sus pagos cuentan en el departamento de la cuenta. En
 **Sin asignar** verás los pagos de cuentas sin departamento. **Efectivo** y **Tarjeta** incluyen las propinas. **Cuentas cerradas**
-muestra cuántas cuentas se cerraron y cuánto sumaban al cerrarse por primera vez.
+muestra cuántas cuentas se cerraron y la suma de los importes de los tickets o facturas originales.
 
 ## Elige qué categorías mostrar {#category-report-mode}
 

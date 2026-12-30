@@ -365,7 +365,7 @@ export function keptOverInvoicedSql(sale: SQL, bill: SQL): SQL {
   return sql`${overpaidBeforeHeldSql(sale, bill)} > 0`;
 }
 
-export function owedCentsSql(sale: SQL, bill: SQL): SQL {
+function owedCentsSql(sale: SQL, bill: SQL): SQL {
   return sql`(${beforeHeldSql(sale, bill)} - ${usedCentsSql(sale, bill)})`;
 }
 

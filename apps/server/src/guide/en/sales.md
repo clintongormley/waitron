@@ -66,7 +66,7 @@ food and drinks, the full bill counts under Restaurant.
 
 Before a bill has an invoice, its payments count under the bill’s own department. **Unallocated**
 shows payments on bills with no department. **Cash** and **Card** include tips. **Bills closed** shows how many
-bills closed and what they came to when they first closed.
+bills closed and the total on their original receipts or invoices.
 
 ## Choose which categories to show {#category-report-mode}
 

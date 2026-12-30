@@ -34,6 +34,7 @@ import {
   adminTillCookie,
   ask,
   chooseFullInvoice,
+  madeFullInvoiceOf,
   giveBackBody,
 } from "./testing/full-invoice-give-back.js";
 import {
@@ -253,22 +254,40 @@ describe("a reopened bill closes once it is settled", () => {
     expect(await list("paid")).not.toContainEqual(expect.objectContaining({ saleId }));
   });
 
-  it.each([false, true])(
-    "lists the final amount and both ways to pay after reopening (full invoice %s)",
-    async (full) => {
+  it("keeps the payment history after a later refund", async () => {
+    const { tabId, partyId, cardId, saleId } = await reopenedCardBill();
+    await sendDish(partyId, tabId);
+    await pay(tabId, "cash", "6.50");
+    ok(await refund(tabId, cardId, "5.00"));
+    const paid = await send(
+      venue().app,
+      venue().cookie,
+      "GET",
+      "/api/transactions?type=paid&preset=any",
+    );
+    expect(paid.json.rows).toContainEqual(expect.objectContaining({ saleId, amount: "36.50" }));
+  });
+
+  it.each(["receipt", "full invoice", "converted before", "converted after"])(
+    "lists the final amount and both ways to pay after reopening (%s)",
+    async (kind) => {
       const { tabId, partyId } = await seatedWith(venue(), "Octopus", "Croquettes");
-      if (full) {
+      if (kind !== "receipt") {
         await inTx(venue(), (tx) =>
           tx.update(taxpayer).set({ taxpayerDomicile: "8 Main Street, 28001 Madrid" }),
         );
-        await chooseFullInvoice(venue(), tabId);
+        if (kind === "full invoice") await chooseFullInvoice(venue(), tabId);
       }
       await pay(tabId, "card", "30.00");
-      const saleId = await ownSale(tabId);
+      let saleId =
+        kind === "converted before"
+          ? await madeFullInvoiceOf(venue(), tabId)
+          : await ownSale(tabId);
       ok(await reopenInPlace(venue(), tabId));
       await sendDish(partyId, tabId);
       await pay(tabId, "cash", "6.50");
-      const types = full ? ["full-invoice"] : ["paid", "all", "bills"];
+      if (kind === "converted after") saleId = await madeFullInvoiceOf(venue(), tabId);
+      const types = kind !== "receipt" ? ["full-invoice"] : ["paid", "all", "bills"];
       const held = await readyList(venue().db);
       const app = venue().appWith({ customerSearch: { find: held.hits } });
       for (const type of types)
