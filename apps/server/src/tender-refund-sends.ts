@@ -238,7 +238,7 @@ async function raiseConflict(
   );
 }
 
-async function capture(tx: Transaction, refund: RefundRow) {
+export async function capture(tx: Transaction, refund: RefundRow) {
   const [row] = await tx
     .select()
     .from(payments)

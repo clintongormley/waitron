@@ -322,6 +322,19 @@ async function matchesPayout(
         cashInstead ? undefined : ne(tenders.method, "card"),
       ),
     );
+  const later = rows.flatMap((row) => (row.billPaymentId === null ? [] : [row.billPaymentId]));
+  if (later.length)
+    originals.push(
+      ...(await tx
+        .select({ id: billPayments.id })
+        .from(billPayments)
+        .where(
+          and(
+            inArray(billPayments.id, later),
+            cashInstead ? undefined : ne(billPayments.method, "card"),
+          ),
+        )),
+    );
   return rows.every((row) => originals.some(({ id }) => id === row.tenderId));
 }
 

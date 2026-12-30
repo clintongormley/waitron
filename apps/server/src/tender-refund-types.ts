@@ -27,6 +27,8 @@ export interface TenderRefundReservationRequest extends TenderRefundRequest {
 }
 
 export interface RefundableTender {
+  /** A correction can draw on a bill payment with no tender. Its id also names the refund choice. */
+  billPaymentId?: string;
   tenderId: string;
   method: TenderMethod;
   last4: string | null;

@@ -1,3 +1,5 @@
+import { ask, giveBackBody } from "./testing/full-invoice-give-back.js";
+import { takeReaderBillPayment } from "./testing/bill-payment-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -109,6 +111,83 @@ async function reopenedWithTenOff() {
   expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
   return bill;
 }
+
+it.each(["cash", "card"])("offers the later %s payment for dishes and goodwill", async (method) => {
+  const bill = await reopenedWithTenOff();
+  await steps.removeDiscounts(bill);
+  if (method === "cash") expect(await steps.payRest(bill)).toBe("3.85");
+  else
+    await takeReaderBillPayment(
+      { ...specDeps(corrected.spec), provider: corrected.card },
+      venue().cfg,
+      bill.tabId,
+      {
+        submissionId: randomUUID(),
+        kind: "share",
+        shareOf: 1,
+        method: "card",
+        entry: "reader",
+        simulationOutcome: "captured",
+        applied: "3.85",
+        tip: "0.00",
+      },
+      venue().operator,
+    );
+  const { saleId, payments: paid } = await balanceOf(bill.tabId);
+
+  const route = `/api/transactions/${saleId}/give-back`;
+  const view = await send(corrected.app, corrected.cookie, "GET", route);
+  expect(view.status).toBe(200);
+  expect(view.json.ways).toMatchObject(
+    method === "cash"
+      ? [{ way: "cash", moneyLeft: "38.50" }]
+      : [
+          { way: "cash", moneyLeft: "34.65" },
+          { way: paid[1]!.id, moneyLeft: "3.85", manual: false, reason: null },
+        ],
+  );
+  const ways =
+    method === "cash"
+      ? [{ way: "cash", maximum: "38.50", available: true }]
+      : [
+          { way: "cash", maximum: "38.50", available: true },
+          { way: paid[1]!.id, maximum: "3.85", available: true },
+        ];
+  expect(view.json.refundDestinations).toMatchObject({ dishes: ways, goodwill: ways, extra: [] });
+  const card = method === "card";
+  const request = card ? ask("goodwill", "3.85", { way: paid[1]!.id }) : ask("goodwill", "38.50");
+  const body = await giveBackBody(
+    corrected,
+    corrected.cookie,
+    saleId!,
+    request,
+    corrected.reasonId,
+  );
+  for (const replayed of [false, true]) {
+    const answer = await send(
+      corrected.app,
+      corrected.cookie,
+      "POST",
+      route,
+      card ? body : { ...body, drawer: "none" },
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json.replayed).toBe(replayed);
+  }
+  const later = venue().db.all<{ id: string }>(
+    sql`select id, method, applied_amount as amount from refunds where bill_payment_id=${paid[1]!.id} and state='completed'`,
+  );
+  expect(later).toMatchObject([{ method, amount: 385 }]);
+  expect((await send(corrected.app, corrected.cookie, "GET", route)).json.refundIds).toContain(
+    later[0]!.id,
+  );
+  if (card) {
+    expect(ledger().kept).toBe("34.65");
+    await steps.giveBack(saleId!, "34.65");
+  }
+  expect(ledger().kept).toBe("0.00");
+  expect(ledger().bills[0]!.filed).toEqual({});
+});
 
 it("refunds the original payment after removing the discount and collecting the difference", async () => {
   const bill = await reopenedWithTenOff();

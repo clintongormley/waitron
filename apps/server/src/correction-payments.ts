@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, ne, or, sql } from "drizzle-orm";
+import { isNull, sql, and, eq, gt, inArray, ne, or } from "drizzle-orm";
 import {
   correctionTargetFor,
   correctionDeductions,
@@ -8,8 +8,12 @@ import {
 } from "@waitron/core";
 import {
   billAdvances,
+  workingOrders,
+  tenders as receiptTenders,
+  saleVoids,
   billPayments,
   invoiceCorrections,
+  invoiceCorrectionRefunds,
   refunds,
   sales,
   saleSettlements,
@@ -30,7 +34,11 @@ import { alreadyBackCents } from "./closed-bill-money.js";
 import { correctionOpenedOn } from "./correction-opened-on.js";
 import { correctionSelection } from "./invoice-correction-legs.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
-import { readRefundableTenders } from "./tender-refund-balance.js";
+import { findPaymentsByBillPayments, MANUAL_PROVIDER } from "@waitron/payments";
+import { netOfRefunds } from "./bill-payment-money.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
+import { paymentReturned } from "./closed-bill-money.js";
+import { billCardRefundRemaining, readRefundableTenders } from "./tender-refund-balance.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import type { RefundableTender } from "./tender-refund-types.js";
 
@@ -124,6 +132,17 @@ export async function refundIdsOn(tx: Transaction, paying: readonly PaymentSale[
             paying.map((sale) => sale.saleId),
           ),
           inArray(refunds.billPaymentId, held),
+          inArray(
+            refunds.id,
+            tx
+              .select({ id: invoiceCorrectionRefunds.tenderRefundId })
+              .from(invoiceCorrectionRefunds)
+              .innerJoin(
+                invoiceCorrections,
+                eq(invoiceCorrections.id, invoiceCorrectionRefunds.invoiceCorrectionId),
+              )
+              .where(eq(invoiceCorrections.originalSaleId, paying[0]!.saleId)),
+          ),
         ),
         ne(refunds.state, "failed"),
       ),
@@ -165,6 +184,80 @@ async function movedSinceTakenOff(
   return open !== undefined;
 }
 
+/** A settled receipt never gains tenders when the bill takes another payment. */
+export async function laterPayments(tx: Transaction, saleId: string) {
+  const rows = await tx
+    .select({ paid: billPayments })
+    .from(sales)
+    .innerJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
+    .innerJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
+    .innerJoin(billPayments, eq(billPayments.workingOrderId, workingOrders.id))
+    .leftJoin(receiptTenders, eq(receiptTenders.billPaymentId, billPayments.id))
+    .leftJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
+    .leftJoin(saleVoids, eq(saleVoids.saleId, sales.id))
+    .where(
+      and(
+        eq(sales.id, saleId),
+        eq(workingOrders.status, "settled"),
+        eq(billPayments.state, "received"),
+        eq(billPayments.held, 0),
+
+        isNull(receiptTenders.id),
+        isNull(billAdvances.id),
+        isNull(saleVoids.id),
+      ),
+    )
+    .orderBy(billPayments.createdAt, sql`${billPayments}.rowid`);
+  if (rows.length && (await isReopenedIn(tx, null, rows[0]!.paid.workingOrderId))) return [];
+  return rows.map(({ paid }) => paid);
+}
+
+export async function correctionFunds(
+  tx: Transaction,
+  saleId: string,
+): Promise<RefundableTender[]> {
+  const result = await readRefundableTenders(tx, saleId);
+  const later = await laterPayments(tx, saleId);
+  if (!later.length) return result;
+  const back = await tx
+    .select()
+    .from(refunds)
+    .where(
+      inArray(
+        refunds.billPaymentId,
+        later.map((p) => p.id),
+      ),
+    );
+  const cards = await findPaymentsByBillPayments(
+    tx,
+    later.filter((p) => p.method === "card").map((p) => p.id),
+  );
+  for (const paid of later) {
+    if (paid.method === "booking_advance") continue;
+    const card = cards.get(paid.id);
+    if (paid.method === "card" && !card) continue;
+    const pending = back.find((r) => r.billPaymentId === paid.id && r.state === "pending");
+    const net = netOfRefunds(paid, back);
+    const meal = centsToDecimal(Math.max(0, net.applied));
+    const remaining = card
+      ? (await billCardRefundRemaining(tx, paid, card, meal, centsToDecimal(net.tip)))[0]
+      : meal;
+    if (!pending && remaining === "0.00") continue;
+    result.push({
+      billPaymentId: paid.id,
+      tenderId: paid.id,
+      method: paid.method,
+      last4: card?.cardLast4 ?? null,
+      appliedRemaining: remaining,
+      tipRemaining: "0.00",
+      pendingRefundId: pending?.id ?? null,
+      manual: card?.provider === MANUAL_PROVIDER,
+      ...(card && paymentReturned(tx, card.provider, card.paymentRef) && { returned: true }),
+    });
+  }
+  return result;
+}
+
 /** The payments of each of {@link correctionPaymentSales}, in that order, each with its sale;
  * `paying`, when given, is that list as the caller read it in this transaction. */
 export async function readCorrectionPayments(
@@ -175,14 +268,14 @@ export async function readCorrectionPayments(
   const payingSales = [...(paying ?? (await correctionPaymentSales(tx, saleId)))];
   const tenders: (RefundableTender & { saleId: string })[] = [];
   for (const sale of payingSales)
-    for (const tender of await readRefundableTenders(tx, sale.saleId))
+    for (const tender of await correctionFunds(tx, sale.saleId))
       tenders.push({ ...tender, saleId: sale.saleId });
   return { sales: payingSales, tenders };
 }
 
 /** The payment money still on the payments of `saleId` alone, tips aside, in cents. */
 export async function paymentMoneyLeft(tx: Transaction, saleId: string): Promise<number> {
-  return (await readRefundableTenders(tx, saleId)).reduce(
+  return (await correctionFunds(tx, saleId)).reduce(
     (sum, row) => sum + decimalToCents(decimal(row.appliedRemaining)),
     0,
   );
