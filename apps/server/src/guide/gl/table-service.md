@@ -458,8 +458,8 @@ factura non se enviou por correo, ábrea e escolle **Envía por correo electrón
 ## Buscar, cambiar ou cancelar unha reserva {#find-booking}
 
 Cando un cliente chame por unha reserva, abre **Contas** e escribe o seu nome ou o teléfono.
-As reservas de hoxe en diante saen as primeiras, baixo **Próximas** se a busca atopa tamén visitas
-anteriores. Preme a reserva para ver os seus datos.
+Se tamén atopas visitas anteriores, en **Próximas** verás as reservas de hoxe en diante dos clientes que aínda non sentaron.
+Preme a reserva para ver os seus datos.
 Tamén podes buscar as reservas de onte cun pagamento pendente ou xa engadido a unha conta.
 
 Escolle **Cambia a reserva** para cambiar os comensais, a data, a hora ou a mesa e despois **Garda**.
@@ -2592,7 +2592,7 @@ Ao pechala, escolle como entregar o tícket ou a factura.
 
 Antes de sentar o grupo desde a reserva, comproba canto pagou. Waitron engade o pagamento á conta automaticamente. Se os comensais fan un pedido de 17,50 € desde o móbil e xa pagaron 10,00 €, o móbil pídelles 7,50 € ([Rexistra o pagamento dunha reserva](modules.md#booking-payment-record)).
 
-Se os clientes xa están sentados, abre a reserva en **Contas**. Tamén podes usar a ficha da reserva ao sentar o grupo. Escolle **Poñer 10,00 € nunha conta** → **Unha mesa**. Comproba a mesa antes de premela. Se hai varias contas, escolle a conta aberta cos seus pratos. Waitron engade todos os pagamentos pendentes á vez e abre a conta.
+Se os clientes xa están sentados, abre a reserva en **Contas**. Tamén podes usar a ficha da reserva ao sentar o grupo. Escolle **Poñer 10,00 € nunha conta** → **Unha mesa**. Só ves mesas con clientes sentados. Só aparecen as contas abertas. Escolle a que ten os seus pratos. Waitron engade todos os pagamentos pendentes á vez e abre a conta.
 
 Se o pagamento se facturou a outro cliente, escolle unha conta ao seu nome ou usa **Devolver…** en **Reservas** do panel e cobra a comida por separado. Se o tícket non leva nome e o cliente quere o pagamento ao seu nome, abre o tícket en **Contas** e escolle **Convérteo en factura completa** se tes a opción antes de pechar a conta.
 

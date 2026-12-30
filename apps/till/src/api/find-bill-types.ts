@@ -171,6 +171,7 @@ export interface TransactionOpen {
 /** A booking still to come. `bookingDate` is `YYYY-MM-DD` and `bookingTime` `HH:MM:SS`, both the
  * venue's own. */
 export interface UpcomingBooking {
+  past?: true;
   id: string;
   bookingDate: string;
   bookingTime: string;

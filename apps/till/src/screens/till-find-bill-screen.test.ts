@@ -5446,6 +5446,26 @@ const bookingRows = (el: Screen) => [
 ];
 const headings = (el: Screen) => [...el.shadowRoot!.querySelectorAll(".order")].map(words);
 
+it("keeps recent bookings with bills in date order under Past", async () => {
+  const { el } = await searched(() => ({
+    rows: [
+      transactionRow({ transactionId: "newer", issuedAt: "2026-12-30T12:00:00Z" }),
+      transactionRow({ transactionId: "older", issuedAt: "2026-12-28T12:00:00Z" }),
+    ],
+    upcoming: [
+      { ...upcomingBooking({ id: "yesterday", bookingDate: "2026-12-29" }), past: true },
+      upcomingBooking(),
+    ],
+  }));
+  const items = el.shadowRoot!.querySelectorAll<HTMLElement>(
+    ".order, [data-transaction], [data-booking]",
+  );
+  expect(
+    [...items].map((item) => item.dataset.booking ?? item.dataset.transaction ?? words(item)),
+  ).toEqual(["Coming up", "booking-1", "Past", "newer", "yesterday", "older"]);
+  expect(resultCount(el)).toBe("4 found");
+});
+
 it("lists bookings to come above the bills, under Coming up and Past, and counts both", async () => {
   let extra = false;
   const { el } = await searched(() => ({
