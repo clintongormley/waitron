@@ -805,6 +805,10 @@ retry or the manager action is answered "in progress".
   `sent_at`, then waits a quarter of the time since `sent_at` between lookups, at most 30 minutes
   (`refundLookupGapMs`, `apps/server/src/bill-payments-loop.ts`). While any bill payment or refund
   is pending it comes back within a minute (`withPendingBillPayments`, `apps/server/src/boot.ts`).)_
+  _(2026-12-30, A2683: after an emergency switch, the new box never sends a refund the last copy shows
+  as unsent. The loop, a retry and the manager's check all look it up: not listed, it is `failed`;
+  listed, its outcome is recorded; no clear answer, it stays pending and a manager can record
+  `completed` or `failed`; `resolve`, `apps/server/src/tender-refund-sends.ts`.)_
 - **M7b2's manager action** lists a bill's pending refunds beside its pending payments and resolves
   one at a time by the same table, and for Stripe may re-send with the same key under the same
   24-hour limit as a retry.
