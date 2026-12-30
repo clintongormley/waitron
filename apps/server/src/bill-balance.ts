@@ -301,7 +301,7 @@ async function refundDestinations(
   excesses: readonly AdvanceExcess[],
 ): Promise<BillBalance["refundDestinations"]> {
   if (refunds.some((r) => r.state === "pending")) return undefined;
-  // This box gives back nothing more of a payment another box refunded before an emergency switch.
+  // This box gives back nothing more of a payment `emergencyRefundTenders` blocks.
   const elsewhere = (id: string) => refunds.some((r) => r.emergencySource && r.paymentId === id);
   const payable = held.filter(
     ({ row }) => row.state === "received" && !(advanced.has(row.id) && elsewhere(row.id)),

@@ -427,9 +427,8 @@ export async function closedBillMoney(
 // failed copy can have completed on the sending box. A refund sent before the switch stops blocking
 // once the provider's own record (`provider_status`) says it failed. If only this box sent it, that
 // answer says nothing of a send by the old box. A manager's word that it was not made
-// (`attested_by`) frees it too, sent or not: both boxes send it under one refund id, and the word is
-// about that refund. Neither counts if `failed_at` shows a replaced box could have known and paid
-// another way; its clock running ahead hides that. A cancelled collection keeps
+// (`attested_by`) frees it too, sent or not. Neither counts if `failed_at` shows a replaced box could
+// have known and paid another way; its clock running ahead hides that. A cancelled collection keeps
 // `canRetryCollection`'s rule.
 export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
   return new Set(
