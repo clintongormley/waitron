@@ -1463,18 +1463,14 @@ describe("settings recovery", () => {
       at: "2026-12-29T08:00:00Z",
       detail: `setup-cause ${value}`,
     };
-    await writeFile(
-      join(roots.stateDir, LOG_FILE_NAME),
-      `setup-probe ${value}\n${JSON.stringify(detail)}\n`,
-    );
+    const log = `setup-probe ${value}\n${JSON.stringify(detail)}\n`;
+    await writeFile(join(roots.stateDir, LOG_FILE_NAME), log);
     const start = async () => {
-      const result = await resolveFirstSetupEntry(
-        roots,
-        { ...identity, WAITRON_ADMIN_PASSWORD: PLANTED_SECRETS.adminPassword },
-        vi.fn(),
-        undefined,
-        { ...roots, logDir: roots.stateDir },
-      );
+      const result = await resolveFirstSetupEntry(roots, {
+        ...identity,
+        WAITRON_ADMIN_PASSWORD: PLANTED_SECRETS.adminPassword,
+        WAITRON_LOG_DIR: roots.stateDir,
+      });
       if (result.kind !== "resolution") throw new Error(result.kind);
       return result.app;
     };
@@ -1500,11 +1496,8 @@ describe("settings recovery", () => {
       for (const url of urls) {
         const text = await read(server, url);
         expect(text).not.toMatch(/setup-probe |setup-cause /);
-        expect(text).toContain(
-          url === urls[0]
-            ? "The log is not shown because the box could not read its keys."
-            : "are hidden",
-        );
+        const hidden = "The log is not shown because the box could not read its keys.";
+        expect(text).toContain(url === urls[0] ? hidden : "are hidden");
       }
     }
   });
