@@ -125,12 +125,12 @@ The following decisions use the pattern's topic names. The December placements t
 - **Floor plan** — the panel, the kept red line and the deleted zone, the watcher, 22 Dec 2026 05:47; the separate names, lane I under the watcher's 07:36; the 12 px, lane P's read 1; #6783; not an owner decision.
 - **Setup handover** — lane P's read, A1799, #7365; not an owner decision.
 - **Saved** — Staffing, Extras and Scheduled backup — no owner decision recorded.
-- **One per page** — The panel at the top of a page with separately read sections was cleared at 21:49 (#6048 and #6073).
+- **One per page** — The panel at the top of a page with separately read sections was cleared by the watcher, 14 Dec 2026 21:49, built in #6048 and #6073; not an owner decision.
 - **Checks and approvals** — SumUp comparison — A2147, #6568; plan cleared by the watcher, 20 Dec 2026 13:57; not an owner decision.
 - **Orders** — the watcher, 20 Dec 2026 03:52 and 04:05, lane D's questions; A1799, #6504; not an owner decision.
 - **View details** — A2147, #6568; the watcher, 20 Dec 2026 15:09; not an owner decision.
-- **Special day hours** — A2147, #6576; cleared by the watcher 20 Dec 2026 13:57 and 15:09; not an owner decision.
-- **Email** — Hidden headings — the watcher, 20 Dec 2026 04:25, A2129, #6511; not an owner decision. Mail server sentence — the sentence, lane P's read 1, agreed by the watcher, 22 Dec 2026 10:08; A2225, #6797; not an owner decision. An isolated Couldn't deliver heading would read as a second failure.
+- **Overview, Units and Special day hours** — A2147, #6576; cleared by the watcher 20 Dec 2026 13:57 and 15:09; not an owner decision.
+- **Email** — The one panel, its Try again and the hidden headings — the watcher, 20 Dec 2026 04:25, A2129, #6511; not an owner decision. Mail server sentence — the sentence, lane P's read 1, agreed by the watcher, 22 Dec 2026 10:08; A2225, #6797; not an owner decision. An isolated Couldn't deliver heading would read as a second failure.
 - **Cloud services** — the place and the named failures, lane P's read 1; the rest, lane I, as built, A2225, #6797; not an owner decision.
 - **Print windows** — the watcher, 20 Dec 2026 04:25, A2129, #6511; not an owner decision.
 - **Account settings** — A1799 plan, cleared by the watcher 18 Dec 2026; built in #6549; not an owner decision.
@@ -139,7 +139,7 @@ The following decisions use the pattern's topic names. The December placements t
 - **Delete season** — the 12 px, lane P's read 1, asked for by the watcher, 22 Dec 2026 11:53; the rest, lane I, as built, A2225, #6809; not an owner decision.
 - **Profile forms** — A1799 plan, cleared by the watcher 18 Dec 2026 05:19, 20 Dec 2026 00:02 and 00:18; built in #6485; not an owner decision.
 - **Names** — A2159, cleared by the watcher 20 Dec 2026 17:52; built in #6594; not an owner decision.
-- **Edit device** — A1799, #6448; cleared by the watcher, 18 Dec 2026 05:19 and 19 Dec 2026 19:02; not an owner decision.
+- **Add device and Edit device** — A1799, #6448; cleared by the watcher, 18 Dec 2026 05:19 and 19 Dec 2026 19:02; not an owner decision.
 - **Card readers** — watcher, 18 Dec 2026 05:11 and 19 Dec 2026 18:28; built in #6438; not an owner decision. The watcher placed one panel above the search and kept the list ungreyed (#6438).
 - **Special day editor** — the 16 px, lane P's read 1, asked for by the watcher, 22 Dec 2026 11:53; the rest, lane I, as built, A2225, #6809; not an owner decision.
 - **Calendar** — lane I, as built, A2225, #6809; not an owner decision.
@@ -164,8 +164,8 @@ The following decisions use the pattern's topic names. The December placements t
 - **On the till** — the till's in-place panels on sign-in, Pass, Stations, a merged board, the order's foot, Paid and Split, and the guest bill, with their kept content ungreyed (the watcher, 17 Dec 2026, 03:40, and 18 Dec 2026, 03:42; #6430).
 - **No box** — the watcher, 27 Dec 2026 12:19, A2514, #7517; the notice without a button, lane P's read; not an owner decision.
 - **Payment methods** — owner, 27 Dec 2026 16:38, A2514, #7517.
-- **After payment** — A1799, #7401; not an owner decision.
-- **Booking and open bills** — #7385, A1799; not an owner decision.
+- **Paid, Pay and After payment** — A1799, #7401; not an owner decision.
+- **Bills, Booking and open bills** — #7385, A1799; not an owner decision.
 - **Refunds** — Reason — built in #6771, lane H's A2240, and moved in #6856; not an owner decision. Finish table amounts — #6969; not an owner decision.
 - **Clock out and times** — Clock out — the watcher, 22 Dec 2026 03:27, #6760; not an owner decision. Answer later — lane P's reading, #6760; not an owner decision.
 - **Focus on failure** — The approval queue, the correction windows' own Retry read, the till's own correction window and Menus joined the list with lane O's item A2144, queued by the watcher (20 Dec 2026, #6566; not an owner decision). Adjustment report — lane P's read 1, 17 Dec 2026, #6373; not an owner decision. Wi-Fi and Diagnostics — lane I, as built, #6783; not an owner decision. Cloud services — lane P's read 1, agreed by the watcher, 22 Dec 2026 10:08; A2225, #6797; not an owner decision.
