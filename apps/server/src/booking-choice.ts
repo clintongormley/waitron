@@ -60,6 +60,7 @@ export async function assignBookingPayments(
   booking: CustomerBooking,
   body: Record<string, unknown>,
   readPayments: (row: CustomerBooking) => Promise<CustomerBookingPayment[]>,
+  reopen?: (id: string, revision: number) => Promise<void>,
 ) {
   const submissionId = requireBodyUuid(body.submissionId, "submissionId");
   const bookingId = booking.id;
@@ -96,6 +97,7 @@ export async function assignBookingPayments(
     body.workingOrderId === undefined && partyId !== null
       ? null
       : requireBodyUuid(body.workingOrderId, "workingOrderId").toLowerCase();
+  if (reopen && (!target || choice)) throw invalid("reopen");
   const revision =
     target === null ? 0 : whole(body.revision, "revision", 0, Number.MAX_SAFE_INTEGER);
   const expectedPartyRevision =
@@ -121,7 +123,16 @@ export async function assignBookingPayments(
       : { kind: "bill", workingOrderId: target },
     submissionId,
     "booking.assign",
-    { bookingId, partyId, revision, expectedPartyRevision, payments, source, choice },
+    {
+      bookingId,
+      partyId,
+      revision,
+      expectedPartyRevision,
+      payments,
+      source,
+      choice,
+      reopen: !!reopen,
+    },
     () => (target && partyId === null ? withSentOrderOpen(tx, target, assign) : assign()),
   );
 
@@ -149,13 +160,16 @@ export async function assignBookingPayments(
         })
       ).billId;
     } else {
-      const bill = await requireEditableOrder(tx, workingOrderId, revision);
+      // Reopening advances both revisions before the assignment sees the bill.
+      await reopen?.(workingOrderId, revision);
+      const bump = reopen ? 1 : 0;
+      const bill = await requireEditableOrder(tx, workingOrderId, revision + bump);
       if (bill.partyId !== partyId) throw new AppError("bill.other_party", { workingOrderId });
       if (partyId !== null)
         await guardReopenedBillParty(
           tx,
           partyId,
-          { expectedPartyRevision: expectedPartyRevision! },
+          { expectedPartyRevision: expectedPartyRevision! + bump },
           { billId: workingOrderId },
         );
     }

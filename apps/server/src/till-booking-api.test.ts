@@ -1,3 +1,5 @@
+import { confineTo } from "./testing/session-holding.js";
+import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { createPartyBill } from "./parties.js";
 import { clockAt, deferredCloseKit } from "./testing/deferred-close-fixture.js";
 import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
@@ -11,6 +13,7 @@ import { bookingReleaseDetail } from "./booking-release.js";
 import { BOOKINGS_CUSTOMERS, bookings } from "@waitron/bookings";
 import { seedBusinessDay, seedZone } from "@waitron/db/testing/seed.js";
 import {
+  readVenueClock,
   refunds,
   invoiceSeries,
   printJobs,
@@ -34,7 +37,13 @@ import {
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import * as advances from "./bill-advances.js";
 import { adminSessionOf, fileCorrectiveOf } from "./testing/invoice-correction.js";
-import { AppError, addDay, formatClockTime, saleId as brandSaleId } from "@waitron/shared";
+import {
+  AppError,
+  businessDayAt,
+  addDay,
+  formatClockTime,
+  saleId as brandSaleId,
+} from "@waitron/shared";
 import { ALL_MODULE_PERMISSIONS } from "./modules.js";
 import * as pinCheck from "./pin-check-ahead.js";
 import {
@@ -876,6 +885,7 @@ const moveCases = [
   "changed",
   "unanswered source",
   "unanswered target",
+  "closed target",
 ];
 it.each(moveCases)(
   "moves only the chosen booking’s unused payments once from the %s bill",
@@ -972,6 +982,7 @@ it.each(moveCases)(
       await inTx(venue, (tx) => services.applySeatedAdvances(tx, sourceId, venue.adminId, [other]));
       expect((await read(id)).json.booking).toMatchObject({ move: { fromOrderId: sourceId } });
     }
+    if (state === "closed target") await payInCash(venue, target.tabId, "18.00");
     if (state === "changed") await correct();
     if (state === "printed") await printed(venue, source);
     const payments = ids.map((saleId, i) => ({
@@ -997,7 +1008,7 @@ it.each(moveCases)(
     const move = (changes: object = {}) =>
       send(venue.app, venue.cookie, "POST", `/api/bookings/${id}/assign`, { ...body, ...changes });
     const links = () =>
-      suite.db.all(
+      suite.db.all<{ advance_sale_id: string; bill_payment_id: string; working_order_id: string }>(
         sql`select advance_sale_id, bill_payment_id, working_order_id from bill_advances order by advance_sale_id`,
       );
     const guest = (billId: string) =>
@@ -1006,6 +1017,28 @@ it.each(moveCases)(
       );
     const original = links();
     expect(original).toHaveLength(excess ? 1 : 2);
+    if (state === "closed target") {
+      const stale = payments.map((payment) => ({ ...payment, left: "1.00" }));
+      expect(await move({ reopen: true, payments: stale })).toEqual(
+        refused(409, "booking.payments_changed"),
+      );
+      expect(links()).toEqual(original);
+      expect(await statusOf(venue, target.tabId)).toBe("settled");
+      expect(await move({ reopen: true })).toEqual({
+        status: 200,
+        json: { workingOrderId: target.tabId },
+      });
+      expect(links()).toEqual(
+        original.map((row) =>
+          expect.objectContaining({
+            advance_sale_id: row.advance_sale_id,
+            working_order_id: target.tabId,
+          }),
+        ),
+      );
+      expect((await read(id)).json.booking).not.toHaveProperty("move");
+      return;
+    }
     if (state === "shared") {
       const kept = suite.db.all(
         sql`select * from bill_advances where advance_sale_id <> ${ids[0]!}`,
@@ -1311,4 +1344,59 @@ it("completes the booking when a reopened bill closes after giving back the extr
   expect((await stored(bookingId)).status).toBe("seated");
   expect((await pressClose(venue, venue.cookie, workingOrderId)).status).toBe(200);
   expect((await stored(bookingId)).status).toBe("completed");
+});
+
+it("reopens yesterday's bill and applies the booking once, only with approval and the agreed amount", async () => {
+  const { partyId, tabId: workingOrderId } = await seatedWith(venue, TORTE);
+  await payInCash(venue, workingOrderId, "18.00");
+  const tomorrow = await clockDayAfter(venue, workingOrderId);
+  const bookingDate = await inTx(venue, async (tx) =>
+    businessDayAt(await readVenueClock(tx), tomorrow.now().instant),
+  );
+  const bookingId = await book({ bookingDate });
+  const saleId = await issueBookingPayment(
+    { venue },
+    { bookingId, tableId: terrace, day: venueToday() },
+    { invoice: "ticket", amount: "10.00" },
+  );
+  const app = venue.appAt(tomorrow);
+  const body = {
+    submissionId: randomUUID(),
+    reopen: true,
+    workingOrderId,
+    partyId,
+    expectedPartyRevision: await partyRevisionOf(venue, workingOrderId),
+    revision: await billRevisionOf(venue, workingOrderId),
+  };
+  const submit = (left: string, approver?: object) =>
+    send(app, venue.cookie, "POST", `/api/bookings/${bookingId}/assign`, {
+      ...body,
+      approver,
+      payments: [{ saleId, left }],
+    });
+  await confineTo(suite.db, venue.operatorId, []);
+  expect(await submit("10.00")).toMatchObject({
+    status: 403,
+    json: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
+  });
+  await confineTo(suite.db, venue.operatorId, ["payment.take"]);
+  expect(await submit("10.00")).toMatchObject({
+    status: 403,
+    json: { code: "authorization.not_permitted", params: { permission: "sale.rectify" } },
+  });
+  const approver = { personId: venue.supervisorId, pin: "7777" };
+  expect(await submit("9.00", approver)).toEqual(refused(409, "booking.payments_changed"));
+  expect(await statusOf(venue, workingOrderId)).toBe("settled");
+  expect(await partyRevisionOf(venue, workingOrderId)).toBe(body.expectedPartyRevision);
+  const applied = await submit("10.00", approver);
+  expect(applied).toEqual({ status: 200, json: { workingOrderId } });
+  expect(await submit("10.00", approver)).toEqual(applied);
+  expect(await statusOf(venue, workingOrderId)).toBe("open");
+  expect(
+    await suite.db
+      .select({ applied: billPayments.applied })
+      .from(billPayments)
+      .where(eq(billPayments.workingOrderId, workingOrderId))
+      .orderBy(billPayments.applied),
+  ).toEqual([{ applied: 1000 }, { applied: 1800 }]);
 });

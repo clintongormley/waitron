@@ -10,6 +10,10 @@ import {
 } from "@waitron/server-kit";
 import { AppError, MAX_GUEST_COUNT } from "@waitron/shared";
 import type { Context, Hono } from "hono";
+import { reopenBill } from "./bill-reopen.js";
+import { assertMayReopenPrinted } from "./device-session.js";
+import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
+import { requestCfg } from "./request-config.js";
 import { invalid } from "./bill-allocation.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
 import { assignBookingPayments, isBookingPaymentDay } from "./booking-choice.js";
@@ -166,20 +170,48 @@ export function mountTillBookingApi(
       const session = await requireSession(deps, c, { action: "take-orders" });
       const id = bookingId(c);
       const body = await readJsonBody<Body>(c);
+      const reopen = body.reopen === true;
+      const approver = reopen ? parseOverrideField(body.approver, "approver") : undefined;
+      const attempts = overridePinAttempts(pinThrottle, session.deviceId);
+      const toCheck = await overrideToCheck(
+        deps.db,
+        { sessionId: session.sessionId, permission: "sale.rectify" },
+        approver,
+      );
       return c.json(
-        await withTransaction(deps.db, async (tx) => {
-          const current = await recheckFireSession(tx, session);
-          const { seat, booking } = await found(tx, current, id);
-          return assignBookingPayments(
-            tx,
-            deps,
-            current,
-            seat,
-            booking,
-            body,
-            async (row) => (await seat.withPayments(tx, [row], core))[0]!.payments,
-          );
-        }),
+        await withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
+          withTransaction(deps.db, async (tx) => {
+            const current = await recheckFireSession(tx, session);
+            if (reopen) {
+              assertMayReopenPrinted(current.device, { stopsDishes: false });
+              await authorize(tx, { sessionId: current.sessionId, permission: "payment.take" });
+            }
+            const { seat, booking } = await found(tx, current, id);
+            return assignBookingPayments(
+              tx,
+              deps,
+              current,
+              seat,
+              booking,
+              body,
+              async (row) => (await seat.withPayments(tx, [row], core))[0]!.payments,
+              reopen
+                ? async (billId, revision) => {
+                    await reopenBill(
+                      tx,
+                      deps,
+                      requestCfg(deps.cfg, current),
+                      billId,
+                      revision,
+                      { personId: current.personId, sessionId: current.sessionId, attempts },
+                      withCheck(approver, checked),
+                    );
+                    await holdReceiptDiscountsAgain(tx, billId);
+                  }
+                : undefined,
+            );
+          }),
+        ),
       );
     }),
   );
