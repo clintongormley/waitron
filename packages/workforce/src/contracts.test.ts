@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { NEUTRAL_WORK_RULES } from "@waitron/country";
-import { CORE_MIGRATIONS, newId, withTransaction } from "@waitron/db";
+import { CORE_MIGRATIONS, dayCutoverChanges, newId, withTransaction } from "@waitron/db";
 import { seedBusinessDay, seedNode, seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { persons } from "@waitron/identity";
@@ -1052,5 +1052,23 @@ describe("limits", () => {
         code: "person_limit.invalid",
         params: { field: "endsAt" },
       });
+    expect(await refusal(await request("POST", `/${ana}/limits`, night))).toEqual({
+      status: 400,
+      code: "person_limit.invalid",
+      params: { field: "endsAt" },
+    });
+    expect(await read()).toMatchObject({ revision: 2, limits });
+  });
+
+  it("checks new times against today's changeover, not an earlier or a coming one", async () => {
+    const { ana, request, read } = await manager();
+    await seedBusinessDay(suite.db, { dayCutover: "04:00" });
+    await suite.db.insert(dayCutoverChanges).values([
+      { effectiveBusinessDay: "2020-01-01", dayCutover: "06:00:00" },
+      { effectiveBusinessDay: "2999-01-01", dayCutover: "04:00:00" },
+    ]);
+    const night = limit({ startsAt: "22:00", endsAt: "05:00" });
+    expect((await request("POST", `/${ana}/limits`, night)).status).toBe(200);
+    expect((await read()).limits).toMatchObject([{ startsAt: "22:00", endsAt: "05:00" }]);
   });
 });

@@ -42,13 +42,13 @@ export const galicianReadme: ReadmeWords = {
     },
     "rota.json": {
       holds:
-        "as túas quendas (horarios e estado do cadro de quendas de cada unha), os días e as horas en que non podes traballar ou que prefires, con quen os rexistrou, e os cambios de quenda que pediches ou che ofreceron, co nome da outra persoa e quen decidiu sobre o cambio. Se se rexeitou un cambio, tamén figura o motivo se se indicou.",
+        "as túas quendas (horarios e estado do cadro de quendas de cada unha), os días e as horas en que non podes traballar ou que prefires (día da semana: 0 é domingo e 6 é sábado), con quen os rexistrou, e os cambios de quenda que pediches ou che ofreceron, co nome da outra persoa e quen decidiu sobre o cambio. Se se rexeitou un cambio, tamén figura o motivo se se indicou.",
       use: "O local usa estes datos para planificar o cadro de quendas.",
       sentTo: [
         "Un responsable ou administrador pode descargar unha exportación da configuración cos días e as horas en que non podes traballar ou que prefires, mesmo despois de que deixes de traballar no local.",
       ],
       kept: [
-        "Só se pode eliminar unha quenda se o seu cadro é un borrador ou se non forma parte de ningún cadro. Ao eliminala, elimínanse os cambios que a ofrecen. O servidor non elimina os demais cambios. Un responsable ou administrador pode quitar os días e as horas en que non podes traballar ou que prefires.",
+        "Só se pode eliminar unha quenda se o seu cadro é un borrador ou se non forma parte de ningún cadro. Ao eliminala, elimínanse os cambios que a ofrecen. O servidor non elimina os demais cambios. Mentres a túa conta estea activa, un responsable ou administrador pode quitar os días e as horas en que non podes traballar ou que prefires, ata que pasen.",
       ],
     },
     "absences.json": {

@@ -75,13 +75,13 @@ const catalanReadme: ReadmeWords = {
     },
     "rota.json": {
       holds:
-        "els teus torns (les seves hores i l’estat de l’horari en què és cadascun), els dies i les hores en què no pots treballar o que prefereixes, amb qui els va registrar, i els canvis de torn que vas demanar o que et van oferir, amb el nom de l’altra persona i de qui els va decidir. Si es va rebutjar un canvi, també hi consta el motiu si es va indicar.",
+        "els teus torns (les seves hores i l’estat de l’horari en què és cadascun), els dies i les hores en què no pots treballar o que prefereixes (dia de la setmana: 0 és diumenge i 6 és dissabte), amb qui els va registrar, i els canvis de torn que vas demanar o que et van oferir, amb el nom de l’altra persona i de qui els va decidir. Si es va rebutjar un canvi, també hi consta el motiu si es va indicar.",
       use: "Serveix per planificar els torns.",
       sentTo: [
         `${CONFIG_EXPORT} els dies i les hores en què no pots treballar o que prefereixes, també després que te’n vagis.`,
       ],
       kept: [
-        "Un torn només es pot esborrar mentre el seu horari és un esborrany o mentre no és en cap horari, i en esborrar-lo s’esborren els canvis de torn que l’ofereixen; res del servidor Waitron del local no esborra els teus altres canvis de torn. Un encarregat o un administrador pot treure els dies i les hores en què no pots treballar o que prefereixes.",
+        "Un torn només es pot esborrar mentre el seu horari és un esborrany o mentre no és en cap horari, i en esborrar-lo s’esborren els canvis de torn que l’ofereixen; res del servidor Waitron del local no esborra els teus altres canvis de torn. Mentre el teu compte estigui actiu, un encarregat o un administrador pot treure els dies i les hores en què no pots treballar o que prefereixes, fins que hagin passat.",
       ],
     },
     "absences.json": {
@@ -268,13 +268,13 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "rota.json": {
         holds:
-          "your shifts (their times and the state of the rota each is on), the days and times you cannot work or prefer, with who recorded them, and the shift swaps you asked for or were offered, with the other person's name and who decided them. If a manager declined a swap, you also get any reason they gave.",
+          "your shifts (their times and the state of the rota each is on), the days and times you cannot work or prefer (weekday 0 is Sunday, 6 is Saturday), with who recorded them, and the shift swaps you asked for or were offered, with the other person's name and who decided them. If a manager declined a swap, you also get any reason they gave.",
         use: "Used to plan the rota.",
         sentTo: [
           "A manager or admin can download a configuration export that holds the days and times you cannot work or prefer, including after you leave.",
         ],
         kept: [
-          "A shift can be deleted only while its rota is a draft or while it is on no rota, and deleting it deletes the swaps that offer it; nothing in the box deletes your other swaps. A manager or admin can remove the days and times you cannot work or prefer.",
+          "A shift can be deleted only while its rota is a draft or while it is on no rota, and deleting it deletes the swaps that offer it; nothing in the box deletes your other swaps. While your account is active, a manager or admin can remove the days and times you cannot work or prefer, until they are over.",
         ],
       },
       "absences.json": {
@@ -458,13 +458,13 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "rota.json": {
         holds:
-          "tus turnos (sus horas y el estado del cuadrante en que está cada uno), los días y las horas en que no puedes trabajar o que prefieres, con quién los registró, y los cambios de turno que pediste o te ofrecieron, con el nombre de la otra persona y de quien los decidió. Si se rechazó un cambio, también se incluye el motivo si se indicó.",
+          "tus turnos (sus horas y el estado del cuadrante en que está cada uno), los días y las horas en que no puedes trabajar o que prefieres (día de la semana: 0 es domingo y 6 es sábado), con quién los registró, y los cambios de turno que pediste o te ofrecieron, con el nombre de la otra persona y de quien los decidió. Si se rechazó un cambio, también se incluye el motivo si se indicó.",
         use: "Sirve para planificar el cuadrante.",
         sentTo: [
           "Un encargado o un administrador puede descargar una exportación de la configuración que contiene los días y las horas en que no puedes trabajar o que prefieres, también después de que te vayas.",
         ],
         kept: [
-          "Un turno solo se puede borrar mientras su cuadrante es un borrador o mientras no está en ningún cuadrante, y al borrarlo se borran los cambios de turno que lo ofrecen; nada en el servidor Waitron del local borra tus demás cambios de turno. Un encargado o un administrador puede quitar los días y las horas en que no puedes trabajar o que prefieres.",
+          "Un turno solo se puede borrar mientras su cuadrante es un borrador o mientras no está en ningún cuadrante, y al borrarlo se borran los cambios de turno que lo ofrecen; nada en el servidor Waitron del local borra tus demás cambios de turno. Mientras tu cuenta esté activa, un encargado o un administrador puede quitar los días y las horas en que no puedes trabajar o que prefieres, hasta que hayan pasado.",
         ],
       },
       "absences.json": {
@@ -655,13 +655,13 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "rota.json": {
         holds:
-          "els teus torns (les seues hores i l’estat de l’horari en què és cada un), els dies i les hores en què no pots treballar o que preferixes, amb qui els va registrar, i els canvis de torn que vas demanar o que et van oferir, amb el nom de l’altra persona i de qui els va decidir. Si es va rebutjar un canvi, també hi consta el motiu si es va indicar.",
+          "els teus torns (les seues hores i l’estat de l’horari en què és cada un), els dies i les hores en què no pots treballar o que preferixes (dia de la setmana: 0 és diumenge i 6 és dissabte), amb qui els va registrar, i els canvis de torn que vas demanar o que et van oferir, amb el nom de l’altra persona i de qui els va decidir. Si es va rebutjar un canvi, també hi consta el motiu si es va indicar.",
         use: "Servix per a planificar els torns.",
         sentTo: [
           `${CONFIG_EXPORT} els dies i les hores en què no pots treballar o que preferixes, també després que te’n vages.`,
         ],
         kept: [
-          "Un torn només es pot esborrar mentre el seu horari és un esborrany o mentre no és en cap horari, i en esborrar-lo s’esborren els canvis de torn que l’oferixen; res del servidor Waitron del local no esborra els teus altres canvis de torn. Un encarregat o un administrador pot llevar els dies i les hores en què no pots treballar o que preferixes.",
+          "Un torn només es pot esborrar mentre el seu horari és un esborrany o mentre no és en cap horari, i en esborrar-lo s’esborren els canvis de torn que l’oferixen; res del servidor Waitron del local no esborra els teus altres canvis de torn. Mentres el teu compte estiga actiu, un encarregat o un administrador pot llevar els dies i les hores en què no pots treballar o que preferixes, fins que hagen passat.",
         ],
       },
       "absences.json": {
