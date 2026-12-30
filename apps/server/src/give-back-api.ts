@@ -185,7 +185,8 @@ export function mountGiveBackApi(
             ));
         return { saleId: id, needsCheck: !stored && !recordedElsewhere, toCard };
       });
-      if (needsCheck) await checkBeforeRefund(filingDeps, { saleId }, toCard);
+      let recheckCard;
+      if (needsCheck) recheckCard = await checkBeforeRefund(filingDeps, { saleId }, toCard);
       const override = overrideOf(body);
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
       // Checked whoever is signed in: the rights needed are known only inside the transaction.
@@ -222,7 +223,8 @@ export function mountGiveBackApi(
             return given;
           }),
         );
-        if ("onReader" in result) return c.json(await result.onReader(filingDeps));
+        if ("onReader" in result)
+          return c.json(await result.onReader({ ...filingDeps, recheckCard }));
         const { outcome, fileAfter } = result;
         if (fileAfter === null) return c.json(outcome);
         await fileCorrectionAutomatically(filingDeps, fileAfter, cfg.origin).catch(

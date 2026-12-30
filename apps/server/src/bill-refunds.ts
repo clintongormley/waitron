@@ -374,7 +374,6 @@ export async function refundPayment(
     throw invalid("overpaid");
   let release: (() => void) | undefined;
   let releaseFiling: (() => void) | undefined;
-  /** The correction to file once a reader card's refund toward it is answered. */
   let toFile: string | undefined;
   try {
     const needed = async (): Promise<RefundPermission | undefined> => {
@@ -399,6 +398,7 @@ export async function refundPayment(
         )
       ).permission;
     };
+    let recheck: ((tx: Transaction) => void) | undefined;
     const begin = (checked: SecretCheck | undefined) => {
       const override =
         operator.attempts === undefined ? undefined : withCheck(req.override, checked);
@@ -421,6 +421,7 @@ export async function refundPayment(
           if (!allowed || cash !== (req.drawer !== undefined) || (cash && req.manualConfirmed))
             throw new AppError("bill.refund_unsupported", { paymentId });
         }
+        if (!earlier.refund) recheck?.(tx);
         const ownRepeat =
           earlier.refund?.fingerprint === print &&
           earlier.refund.requestedBy === operator.personId &&
@@ -860,8 +861,9 @@ export async function refundPayment(
       const kind = refundTender(
         paid ?? (await readRefundPayment(deps.db, workingOrderId, paymentId)),
       );
+      const card = !req.cashInstead && kind === "reader-card";
       if (kind !== "hand-keyed-card" || !req.manualConfirmed)
-        await checkBeforeRefund(deps, workingOrderId, !req.cashInstead && kind === "reader-card");
+        recheck = await checkBeforeRefund(deps, workingOrderId, card);
     }
     const begun =
       operator.attempts === undefined
