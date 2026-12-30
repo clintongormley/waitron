@@ -413,7 +413,9 @@ it.each(sources)("restores all from the %s download", async (from) => {
           const details = done.match(/<span class="file">[^<]+<\/span>[^<]+/)![0];
           expect(returned).toContain(details);
           expect(returned).toContain("Save it again");
-          expect(await (await backupRequest(app, back)).text()).not.toContain(name);
+          const first = await (await backupRequest(app, back)).text();
+          expect(first).not.toContain(name);
+          expect(first).not.toContain('id="backup-password"');
         }
         const other = await backupRequest(app, "?preparing");
         expect(await other.text()).not.toContain("Save it again");
