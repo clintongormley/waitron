@@ -99,6 +99,7 @@ export const openCloudButton = (
     href=${accountUrl}
     target="_blank"
     @click=${pressed}
+    @auxclick=${pressed}
     >${t("suggestions.open_cloud")}</wt-button
   >`;
 

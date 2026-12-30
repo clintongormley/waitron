@@ -83,7 +83,7 @@ const drawn = (mode: "live" | "demo" | "preparation", holder: Holder, unknownCar
     );
   draw(saved);
   const [name, id] = host.querySelectorAll("wt-input");
-  /** Everything but the two fields' own values. */
+  /** The number of elements and the text outside the fields. */
   const around = () => [host.childElementCount, host.textContent!.replace(/\s+/g, " ").trim()];
   return { host, name: name!, id: id!, around };
 };

@@ -1,4 +1,3 @@
-import { getCountryPack } from "@waitron/country-packs";
 import { credentialRevision } from "@waitron/credentials";
 import { readTaxpayer } from "@waitron/db";
 import type { FiscalCertificateSeat } from "@waitron/fiscal";
@@ -105,8 +104,7 @@ export async function checkCertificate(
   const tooLate = dateFault(opened.details, timeZone, checkedAt);
   if (tooLate !== null) return tooLate;
 
-  const id = getCountryPack("ES")?.taxIdentifier?.validate(taxId);
-  const nameBound = environment !== "production" && id?.valid === true && id.kind !== "entity";
+  const nameBound = environment !== "production";
   rememberValidAnswer(read.kept, {
     certificate: opened.certificate,
     taxId,

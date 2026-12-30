@@ -166,7 +166,7 @@ async function openedFields(installed = false) {
   return { fields, request, client, signal };
 }
 
-it("keeps Valid for a company name edit but never another tax ID or file", async () => {
+it("keeps Valid for a name edit when the answer is not bound to the name, but never for another tax ID or file", async () => {
   const { fields, request, client, signal } = await openedFields();
   request.mockResolvedValue({ reason: "valid" });
   expect(await fields.check(client, details, signal)).toEqual({ reason: "valid" });

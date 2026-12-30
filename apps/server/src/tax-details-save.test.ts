@@ -272,6 +272,14 @@ describe("saving a new tax ID", () => {
     expect((await stored()).installations).toEqual(after.installations);
   });
 
+  it("saves nothing under another name than the one found valid with the new tax ID", async () => {
+    const send = preparing();
+    const before = await stored();
+    await check(send, { legalName: shown.legalName, taxId: NEW_TAX_ID });
+    expect(await save(send, { taxId: NEW_TAX_ID, certificate })).toEqual(NOT_VALIDATED);
+    expect(await stored()).toEqual(before);
+  });
+
   it("of two saves sent at the same moment, opens one installation and refuses the other", async () => {
     const send = preparing({ readClock: meeting() });
     const before = await stored();
@@ -345,7 +353,7 @@ describe("saving a new tax ID", () => {
     expect((await save(send, { taxId: "11111111H" })).status).toBe(200);
     const before = await stored();
     const expected = { legalName: NEW_NAME, taxId: "11111111H" };
-    await check(send, { taxId: NEW_TAX_ID });
+    await check(send, { legalName: "Santet SL", taxId: NEW_TAX_ID });
     const change = { legalName: "Santet SL", taxId: NEW_TAX_ID, expected, certificate };
     expect(await save(send, change)).toEqual(
       refused(400, "sif.allocation_invalid", { reason: "series_collision" }),

@@ -326,6 +326,8 @@ després de registrar el nom nou a Hisenda.
 A Preparació, si el NIF no és correcte, tria **Canvia** i escriu el correcte. Si hi ha un
 certificat instal·lat, tria **Valida el certificat** abans de desar. Quan instal·lis el certificat
 del teu assessor, conserva el teu NIF i tria **Valida el certificat**.
+Si el certificat instal·lat és d’una empresa amb un altre NIF, tria **Substitueix el
+certificat**, obre el teu i escriu-hi el teu NIF.
 Les factures anteriors conserven el NIF antic.
 
 Totes les factures completes porten l’adreça fiscal de l’empresa. Si és incorrecta o incompleta,

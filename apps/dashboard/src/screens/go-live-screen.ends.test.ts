@@ -226,42 +226,87 @@ describe("a run that failed", () => {
     },
   );
 
-  it.each([true, false])(
-    "offers Start again once the person is back from the Cloud account, keyboard on the button: %s",
-    async (onButton) => {
-      // The test's browser opens no tab.
-      const stay = (event: Event) => event.preventDefault();
-      document.addEventListener("click", stay);
-      onTestFinished(() => document.removeEventListener("click", stay));
-      const seen = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
-      const turn = async (state: DocumentVisibilityState) => {
-        seen.mockReturnValue(state);
-        document.dispatchEvent(new Event("visibilitychange"));
-        await m.el.updateComplete;
-      };
-      const m = await mount(goLiveChecking);
-      const failure = cloud("permission_denied", { accountUrl });
-      await m.end({ failed: failure, stopped: false, pressed });
-      const ways = (way: string) => ["secondary Go back to Preparation", `primary ${way}`];
-      await vi.waitFor(() => expect(m.buttons()).toEqual(ways("Open Waitron Cloud")));
-      await turn("visible");
+  const ways = (way: string) => ["secondary Go back to Preparation", `primary ${way}`];
+  const denied = cloud("permission_denied", { accountUrl });
+  async function cloudFailure() {
+    // The test's browser opens no tab.
+    const stay = (event: Event) => event.preventDefault();
+    document.addEventListener("click", stay);
+    onTestFinished(() => document.removeEventListener("click", stay));
+    const seen = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const m = await mount(goLiveChecking);
+    await m.end({ failed: denied, stopped: false, pressed });
+    await vi.waitFor(() => expect(m.buttons()).toEqual(ways("Open Waitron Cloud")));
+    const turn = async (state: DocumentVisibilityState) => {
+      seen.mockReturnValue(state);
+      document.dispatchEvent(new Event("visibilitychange"));
+      await m.el.updateComplete;
+    };
+    return { ...m, turn };
+  }
+  type CloudFailure = Awaited<ReturnType<typeof cloudFailure>>;
+  const click = (m: CloudFailure) => userEvent.click(m.main());
+  const middleClick = async (m: CloudFailure) => {
+    m.main().focus();
+    const init = { button: 1, bubbles: true, composed: true, cancelable: true };
+    m.main().dispatchEvent(new MouseEvent("auxclick", init));
+  };
+  const fromTab = async (m: CloudFailure) => {
+    await m.turn("hidden");
+    expect(m.buttons()).toEqual(ways("Open Waitron Cloud"));
+    await m.turn("visible");
+  };
+  const fromWindow = async (m: CloudFailure) => {
+    window.dispatchEvent(new Event("focus"));
+    await m.el.updateComplete;
+  };
+
+  it.each([
+    ["a click, back from the new tab", true, click, fromTab],
+    ["a click, the keyboard moved to the other button", false, click, fromTab],
+    ["a click, back from a window beside this one", true, click, fromWindow],
+    ["a middle click, back from the new tab", true, middleClick, fromTab],
+  ])(
+    "offers Start again once the person is back from the Cloud account: %s",
+    async (_how, onButton, press, comeBack) => {
+      const m = await cloudFailure();
+      await m.turn("visible");
       expect(m.buttons()).toEqual(ways("Open Waitron Cloud"));
 
-      await userEvent.click(m.main());
+      await press(m);
       if (!onButton) m.back_().focus();
-      await turn("hidden");
+      await m.el.updateComplete;
       expect(m.buttons()).toEqual(ways("Open Waitron Cloud"));
-      await turn("visible");
+      await comeBack(m);
       expect(m.buttons()).toEqual(ways(AGAIN));
       expect(m.line()).toBe(`Going live failed because ${OWNER}`);
       const focused = onButton ? m.main() : m.back_();
       await vi.waitFor(() => expect(m.el.shadowRoot!.activeElement).toBe(focused));
 
-      m.box.run = failed(failure);
+      m.box.run = failed(denied);
       await userEvent.click(m.main());
       await vi.waitFor(() => expect(m.find("[data-test=go-live]")).not.toBeNull());
     },
   );
+
+  it("coming back from the Cloud account leaves the button of a later failure", async () => {
+    const m = await cloudFailure();
+    await click(m);
+    m.box.run = goLiveChecking;
+    m.el.sessionKey = "another person";
+    await m.end({ failed: noRoom, stopped: false, pressed });
+    await vi.waitFor(() => expect(m.buttons()).toEqual(ways(SEE)));
+    await fromWindow(m);
+    expect(m.buttons()).toEqual(ways(SEE));
+  });
+
+  it("coming back from the Cloud account changes nothing on a page that was left", async () => {
+    const m = await cloudFailure();
+    await click(m);
+    m.el.remove();
+    await fromWindow(m);
+    expect(m.buttons()).toEqual(ways("Open Waitron Cloud"));
+  });
 
   const accepted = { ...pressed, certificateAccepted: true as const };
   const unanswered = refused("fiscal_test", { status: "uncertain", rejectionCodes: [] });

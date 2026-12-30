@@ -93,6 +93,8 @@ function held() {
   const hold = new Promise<void>((resolve) => (release = resolve));
   return { hold, release };
 }
+/** Outside production. */
+const VALID = { reason: "valid", nameBound: true };
 const remembered = () => readValidAnswer(suite.db, "ana");
 const writes = () => suite.db.all(sql`select total_changes() as n`);
 const store = (file: File) =>
@@ -104,7 +106,7 @@ const store = (file: File) =>
 
 describe("checkCertificate", () => {
   it.each<[string, Partial<Answer>, object]>([
-    ["valid", {}, {}],
+    ["valid", {}, { nameBound: true }],
     ["not_accepted", { status: 302, body: "", headers: { Location: "/x/erro4011.html" } }, {}],
     ["aeat_refused", fault(4112), {}],
     ["aeat_fault", fault(4102), {}],
@@ -173,7 +175,7 @@ describe("checkCertificate", () => {
   it("checks the installed certificate against a new tax ID", async () => {
     const f = await fixture();
     const revision = await store(companyFile);
-    await expect(f.check(null)).resolves.toEqual({ reason: "valid" });
+    await expect(f.check(null)).resolves.toEqual(VALID);
     expect(remembered()).toMatchObject({ certificate: { revision }, taxId: "B12345674" });
 
     await store(personFile);
@@ -188,19 +190,19 @@ describe("checkCertificate", () => {
     const accepted = vi.fn(async () => {});
     const f = await fixture();
     const revision = await store(companyFile);
-    await expect(f.check(null, { accepted })).resolves.toEqual({ reason: "valid" });
+    await expect(f.check(null, { accepted })).resolves.toEqual(VALID);
     expect(accepted).not.toHaveBeenCalled(); // The saved tax ID is another.
     await withTransaction(suite.db, (tx) => tx.update(taxpayer).set({ taxId: COMPANY.taxId }));
-    await expect(f.check(null, { accepted })).resolves.toEqual({ reason: "valid" });
+    await expect(f.check(null, { accepted })).resolves.toEqual(VALID);
     const held = { revision, taxId: COMPANY.taxId };
     expect(accepted.mock.calls).toEqual([[suite.db, held]]);
 
     accepted.mockClear();
-    await expect(f.check(companyFile, { accepted })).resolves.toEqual({ reason: "valid" });
+    await expect(f.check(companyFile, { accepted })).resolves.toEqual(VALID);
     const refusing = await fixture(fault(4112));
     await refusing.check(null, { accepted });
     const replacing = await fixture({ onRequest: () => void store(companyFile) });
-    await expect(replacing.check(null, { accepted })).resolves.toEqual({ reason: "valid" });
+    await expect(replacing.check(null, { accepted })).resolves.toEqual(VALID);
     expect(accepted).not.toHaveBeenCalled();
   });
 
@@ -218,7 +220,7 @@ describe("checkCertificate", () => {
   it("a check that ends after a newer one was refused remembers nothing", async () => {
     const { hold, release } = held();
     const f = await fixture({ hold, onRequest: () => void f.check(personFile).then(release) });
-    await expect(f.check()).resolves.toEqual({ reason: "valid" });
+    await expect(f.check()).resolves.toEqual(VALID);
     expect(remembered()).toBeNull();
   });
 
@@ -246,17 +248,17 @@ describe("checkCertificate", () => {
   });
 
   it.each([
-    ["a self-employed person's name is bound while preparing", PERSON, personFile, true],
-    ["a company's is not", COMPANY, companyFile, false],
-    ["nor with an adviser's certificate", COMPANY, authority.issue(personalSubject), false],
-  ])("%s", async (_name, asked, file, bound) => {
-    const f = await fixture();
-    await expect(f.check(file, { authorize: async () => asked })).resolves.toEqual({
-      reason: "valid",
-      ...(bound ? { nameBound: true } : {}),
-    });
-    expect(remembered()?.boundName).toBe(bound ? "Waitron SL" : undefined);
-  });
+    ["a self-employed person", PERSON, personFile],
+    ["a company", COMPANY, companyFile],
+    ["a company with an adviser's certificate", COMPANY, authority.issue(personalSubject)],
+  ])(
+    "while preparing, Valid holds only for the name asked about: %s",
+    async (_who, asked, file) => {
+      const f = await fixture();
+      await expect(f.check(file, { authorize: async () => asked })).resolves.toEqual(VALID);
+      expect(remembered()?.boundName).toBe(asked.legalName);
+    },
+  );
 
   it("on live asks about the saved tax ID, binds no name, and refuses another before the file is opened", async () => {
     const f = await fixture();
@@ -278,6 +280,7 @@ describe("checkCertificate", () => {
     expect(remembered()).toEqual({
       certificate: { fingerprint: companyFile.fingerprint },
       taxId: "B12345674",
+      boundName: "Bar Lucía SL",
       checkedAt: NOW,
       checkedEndpoint: f.server.origin,
       validFrom: new Date("2026-01-01T00:00:00Z"),

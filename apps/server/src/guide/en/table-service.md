@@ -326,6 +326,8 @@ after registering the new name with the tax agency.
 In Preparation, if your tax ID is wrong, choose **Change** and type the correct one. If a
 certificate is installed, choose **Validate certificate** before you save. When you install your
 adviser’s certificate, keep your own tax ID and choose **Validate certificate**.
+If the installed certificate belongs to a company with another tax ID, choose **Replace
+certificate**, open your own and type your tax ID there.
 Earlier invoices keep the old tax ID.
 
 Every full invoice prints your business's registered address. If it is wrong or incomplete,

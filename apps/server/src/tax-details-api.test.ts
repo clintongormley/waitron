@@ -163,7 +163,7 @@ it("with the real module, asks the test service and logs no file, passphrase, na
     const response = await app.request(path, request(body));
     return { status: response.status, answer: await response.json() };
   };
-  expect(await check()).toEqual({ status: 200, answer: { reason: "valid" } });
+  expect(await check()).toEqual({ status: 200, answer: { reason: "valid", nameBound: true } });
   expect(aeatNetwork.asked).toHaveLength(1);
   expect(aeatNetwork.asked[0]!.body).toMatch(/Santet Deli Co SL.*B12345674/s);
 

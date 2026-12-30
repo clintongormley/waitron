@@ -23,7 +23,7 @@ export function certificateDetails(
   };
 }
 
-/** What the fields hold, as the box reads it: the saved tax ID typed another way is no change. */
+/** The typed details, the name trimmed; the saved tax ID typed another way is no change. */
 export function checkedDetails(saved: TaxDetails, { legalName, taxId }: TaxDetails): TaxDetails {
   const id = getCountryPack("ES")?.taxIdentifier?.validate(taxId);
   const same = id?.valid && id.normalized === saved.taxId;

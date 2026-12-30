@@ -327,6 +327,8 @@ després de registrar el nom nou en l’Agència Tributària.
 En Preparació, si el NIF no és correcte, tria **Canvia** i escriu el correcte. Si hi ha un
 certificat instal·lat, tria **Valida el certificat** abans de guardar. Quan instal·les el certificat
 del teu assessor, conserva el teu NIF i tria **Valida el certificat**.
+Si el certificat instal·lat és d’una empresa amb un altre NIF, tria **Substituïx el
+certificat**, obri el teu i escriu-hi el teu NIF.
 Les factures anteriors conserven el NIF antic.
 
 Cada factura completa imprimix el domicili fiscal del teu negoci. Si és incorrecte o incomplet,

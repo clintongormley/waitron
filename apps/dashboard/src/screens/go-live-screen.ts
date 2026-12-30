@@ -65,7 +65,7 @@ import {
   type GoLiveCause,
   type GoLiveError,
 } from "./go-live-causes.js";
-import { mustStack, onceBack } from "./go-live-buttons.js";
+import { focusMainButton, mustStack, onceBack } from "./go-live-buttons.js";
 import "./go-live-pack.js";
 import { progressStepsStyles } from "@waitron/ui/src/progress-steps.js";
 import {
@@ -552,21 +552,22 @@ export class GoLiveScreen extends LitElement {
     this.#emit("go-live-cancelled");
   }
 
-  /** The person may have put the Cloud account right, which this page cannot tell. */
-  async #offerStart(): Promise<void> {
-    const focused = !!this.shadowRoot!.activeElement?.matches("#cloud-account");
-    this.mayStart = true;
-    await this.updateComplete;
-    if (focused) this.renderRoot.querySelector<HTMLElement>("wt-button[variant=primary]")?.focus();
+  /** The person may put the Cloud account right meanwhile, which this page cannot tell. */
+  #awaitReturn(): void {
+    const generation = this.#generation;
+    onceBack(async () => {
+      if (generation !== this.#generation) return;
+      const focused = !!this.shadowRoot!.activeElement?.matches("#cloud-account");
+      this.mayStart = true;
+      if (focused) await focusMainButton(this);
+    });
   }
 
   /** The control for `action`; nothing where there is none to give. */
   #action(action: GoLiveAction | undefined, variant: "primary" | "secondary", account?: string) {
     if (action === undefined) return nothing;
     if (action === "open_cloud")
-      return account
-        ? openCloudButton(account, variant, () => onceBack(() => void this.#offerStart()))
-        : nothing;
+      return account ? openCloudButton(account, variant, () => this.#awaitReturn()) : nothing;
     const { label, page: address } = goLiveAction(action);
     const button = (press: () => unknown) =>
       html`<wt-button variant=${variant} ?loading=${this.busy === "check"} @click=${press}

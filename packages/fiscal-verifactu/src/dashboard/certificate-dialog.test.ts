@@ -521,12 +521,12 @@ describe("dashboard-aeat-certificate-dialog", () => {
     },
   );
 
-  it("saves only the tax ID that was validated, with the change named beside the answer", async () => {
+  it("saves only the name and tax ID that were validated, with the change named beside the answer", async () => {
     const { dialog, request, saved, persist } = await open({});
     request
       .mockResolvedValueOnce(opened)
       .mockResolvedValueOnce({ reason: "other_taxpayer" })
-      .mockResolvedValueOnce({ reason: "valid" })
+      .mockResolvedValueOnce({ reason: "valid", nameBound: true })
       .mockResolvedValueOnce({ reason: "valid" });
     const back = () => userEvent.click(q(dialog, "[slot=cancel]"));
     const answered = (word: string) =>
@@ -544,6 +544,10 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(text(save(dialog))).toBe("Save");
     await back();
     expect(text(save(dialog))).toBe("Save");
+    await type(dialog, "Bar Limited");
+    expect(text(save(dialog))).toBe("Validate certificate");
+    await type(dialog, "Bar Ltd");
+    expect(text(save(dialog))).toBe("Save");
     await typeId(dialog, "B98765432");
     expect(text(save(dialog))).toBe("Validate certificate");
     await press(dialog);
@@ -559,7 +563,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
     );
   });
 
-  it("an installed file's sentence and button do not come and go while the tax ID is typed", async () => {
+  it("an installed file's sentence gives way to the button at the first key, and neither changes back", async () => {
     const { dialog, request } = await open({});
     request.mockResolvedValueOnce({ ...opened, installed: true, nameDiffers: false });
     await filled(dialog);
@@ -573,6 +577,20 @@ describe("dashboard-aeat-certificate-dialog", () => {
       expect(save(dialog).disabled).toBe(!["B1234567", "B87654323"].includes(typed));
     }
     expect(text(save(dialog))).toBe("Validate certificate");
+  });
+
+  it("on a live box an installed file's sentence comes back once the name is typed back", async () => {
+    const { dialog, request, saved } = await open({});
+    dialog.taxWindow.mode = "live";
+    request.mockResolvedValueOnce({ ...opened, installed: true, nameDiffers: false });
+    await filled(dialog);
+    await press(dialog);
+    await vi.waitFor(() => expect(fileField(dialog)).toBeNull());
+    await type(dialog, "Bar Limited");
+    expect([actions(dialog).error, text(save(dialog))]).toEqual(["", "Save"]);
+    await type(dialog, saved.legalName);
+    expect(actions(dialog).error).toBe("This certificate is already installed.");
+    expect(save(dialog)).toBeNull();
   });
 
   it("returns to the installed details from a read replacement and forgets the file", async () => {
@@ -729,6 +747,21 @@ describe("dashboard-aeat-certificate-dialog", () => {
     await userEvent.click(back);
     expect(fileField(dialog).files[0]?.name).toBe("bar-lucia-2026.p12");
     expect(passField(dialog).value).toBe(" cert pass 9 ");
+  });
+
+  it("Back from the help puts the focus on the file, not on an empty password that is marked", async () => {
+    const { dialog } = await open({});
+    await press(dialog);
+    expect([fileField(dialog).error, passField(dialog).error]).toEqual([
+      EMPTY_REQUIRED,
+      EMPTY_REQUIRED,
+    ]);
+    await userEvent.click(q(dialog, ".guide-link"));
+    await userEvent.click(q(dialog, "[slot=cancel]"));
+    await vi.waitFor(() =>
+      expect(dialog.shadowRoot!.activeElement?.localName).toMatch(/^wt-.*input$/),
+    );
+    expect(dialog.shadowRoot!.activeElement).toBe(fileField(dialog));
   });
 
   it.each([

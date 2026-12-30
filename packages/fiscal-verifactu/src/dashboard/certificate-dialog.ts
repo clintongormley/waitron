@@ -248,7 +248,7 @@ export class AeatCertificateDialog extends LitElement {
     if (changes.get("step") === undefined && changes.get("help") === undefined) return;
     const at = (fields: string) => this.shadowRoot!.querySelector<HTMLElement>(fields);
     const target =
-      at("wt-input[invalid]:not([disabled])") ??
+      at("wt-input[name=taxId][invalid]:not([disabled])") ??
       at("wt-input[name=legalName], wt-file-input, [slot=cancel]");
     void this.updateComplete.then(() => target?.focus());
   }
@@ -488,7 +488,8 @@ export class AeatCertificateDialog extends LitElement {
       (initial || read?.installed) &&
       details.taxId === window.saved.taxId &&
       details.legalName === window.saved.legalName;
-    const installedAlready = unchanged && read && !Object.keys(this.#edits).length;
+    const installedAlready =
+      unchanged && read && (window.mode !== "preparation" || !Object.keys(this.#edits).length);
     const valid = this.#fields.canSave(details, window.saved, this.revision);
     const result = this.step === "result";
     const checking = result && this.busy && !valid;

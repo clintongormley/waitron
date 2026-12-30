@@ -1,3 +1,4 @@
+import type { LitElement } from "lit";
 import type { WtButton, WtFormActions } from "@waitron/ui";
 
 /** Whether the row's buttons do not fit on one line. Measures each at the width of its own words,
@@ -28,4 +29,9 @@ export function onceBack(back: () => void): void {
   document.addEventListener("visibilitychange", look, { signal });
   // A tab opened in a window beside this one never hides it.
   window.addEventListener("focus", look, { signal });
+}
+
+export async function focusMainButton(screen: LitElement): Promise<void> {
+  await screen.updateComplete;
+  screen.renderRoot.querySelector<HTMLElement>("wt-button[variant=primary]")?.focus();
 }
