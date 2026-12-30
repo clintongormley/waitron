@@ -879,21 +879,17 @@ it.each([
         ? "Christmas: día especial, 24–⁠25 dic"
         : "Christmas: special day, 24–⁠25 Dec",
     );
-    expect(root(painter).querySelector('[data-test="guide-hint"]')?.textContent?.trim()).toBe(
-      locale === "es"
-        ? STAFFING_STRINGS.es["staffing.painter.guide_department"].replace(
-            "{department}",
-            "Restaurant",
-          )
-        : "Shaded: Restaurant's opening hours, by period",
+    const help = () => root(painter).querySelector("wt-help-tooltip");
+    expect(help()?.getAttribute("mode")).toBe("help-mode");
+    expect(help()?.guideHref).toBe(`/help/${locale}/opening-hours#staffing`);
+    expect(help()?.textContent?.trim()).toBe(
+      STAFFING_STRINGS[locale === "es" ? "es" : "en"]["staffing.painter.guide_department"],
     );
     await pick(painter, "station:st-kitchen");
     expect(grid(painter).guideKind).toBe("station");
     expect(grid(painter).guideDepartmentIds).toEqual(["dep-restaurant", "dep-bar"]);
-    expect(root(painter).querySelector('[data-test="guide-hint"]')?.textContent?.trim()).toBe(
-      locale === "es"
-        ? STAFFING_STRINGS.es["staffing.painter.guide_station"].replace("{station}", "Kitchen")
-        : "Shaded: when Kitchen gets orders, one lane per department that sends it dishes",
+    expect(help()?.textContent?.trim()).toBe(
+      STAFFING_STRINGS[locale === "es" ? "es" : "en"]["staffing.painter.guide_station"],
     );
     expect(root(painter).querySelector('[data-test="paint-row"]') === null).toBe(readOnly);
   },
@@ -966,11 +962,7 @@ it.each(a724LookCases)(
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
       const label = picker(painter).shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
       expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
-      const hint = root(painter).querySelector<HTMLElement>('[data-test="guide-hint"]')!;
-      const hintBox = hint.getBoundingClientRect();
-      expect(hintBox.width).toBeGreaterThan(0);
-      expect(hintBox.left).toBeGreaterThanOrEqual(0);
-      expect(hintBox.right).toBeLessThanOrEqual(width);
+      expect(byTest(painter, "guide-hint")).toBeNull();
       const gridEl = grid(painter);
       await gridEl.updateComplete;
       expect(
@@ -1007,7 +999,7 @@ it.each(["en", "es"])("keeps the guide without a painting instruction in %s", as
   setLocale(locale);
   const { painter } = await mount();
   expect(byTest(painter, "hint")).toBeNull();
-  expect(byTest(painter, "guide-hint")?.textContent?.trim()).toBeTruthy();
+  expect(byTest(painter, "guide-hint")).toBeNull();
 });
 for (const [locale, action] of [
   ["en", "Add and paint with it"],

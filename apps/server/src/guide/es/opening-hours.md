@@ -99,9 +99,11 @@ Elige **+ Añadir temporada** para empezar una temporada con una copia del horar
 
 ## Planifica la dotación y abre el cuadrante {#staffing}
 
-Elige **Personal** en el editor de una temporada o un día especial para indicar cuántas personas necesitas. Elige el rol que quieres pintar o pulsa **Añadir rol de personal** para crear uno. Cada rol tiene sus propias franjas en el día. Desplázate hacia los lados dentro de la cuadrícula si los días necesitan más espacio.
+En una temporada o un día especial, elige **Personal** y luego un departamento o una estación de preparación. En el móvil, elige un día y pulsa **Añadir personal**. Elige el rol, cuántas personas necesitas y el horario. Para crear un rol, elige **Añadir rol de personal** en la lista de roles.
 
-Pulsa un bloque para cambiar su rol o el número de personas. Arrastra su borde superior o inferior para ajustar el horario. Cuando hayas indicado el personal que necesitas, [planifica los turnos](staff.md#rota).
+En la cuadrícula, elige el rol y el número de personas y arrastra hacia abajo en un día. En una pantalla táctil, mantén pulsado antes de arrastrar. Arrastra el borde superior o inferior de un bloque para ajustar el horario.
+
+Pulsa un bloque para cambiarlo. Para moverlo, elige otro lugar donde pueda trabajar ese rol en **Departamento o estación de preparación**. Los turnos que ya están en el cuadrante se quedan donde están. Cuando hayas indicado el personal que necesitas, [planifica los turnos](staff.md#rota).
 
 ## Edita los periodos y consulta sus horarios {#periods}
 

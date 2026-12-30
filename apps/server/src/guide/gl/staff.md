@@ -238,7 +238,7 @@ Para un día especial, escolle a data en **Mes** e abre o editor do plan de pers
 
 Se non se cargan o plan ou os roles do persoal, escolle **Téntao de novo** no editor.
 
-Nun día especial, as datas que seguen a tempada amosan o persoal da tempada en bloques tenues. Ao debuxar un bloque, comezas un plan propio para a data a partir dos bloques que xa ves. Abre o menú **⋯** da data e escolle **Segue a tempada** para recuperar o plan da tempada ou **Borra** para quitar o persoal dese día. Se copias unha data que segue a tempada, cada data seleccionada seguirá a súa propia tempada.
+Nun día especial, as datas que seguen a tempada amosan o persoal da tempada en bloques tenues. Ao engadir ou cambiar un bloque, a data enteira pasa a ter o seu propio plan de persoal a partir dos bloques que ves. Abre o menú **⋯** da data e escolle **Segue a tempada** para recuperar o plan da tempada ou **Borra** para quitar o persoal dese día. Se copias unha data que segue a tempada, cada data seleccionada seguirá a súa propia tempada.
 
 Se as xornadas comerciais comezan a distintas horas nas datas especiais, fíxate na escala horaria de cada data. **Copia en…** conserva as horas do reloxo dos bloques. Se un bloque atravesa o inicio da xornada comercial nunha data seleccionada, quita esa data da selección e marca os bloques por separado.
 

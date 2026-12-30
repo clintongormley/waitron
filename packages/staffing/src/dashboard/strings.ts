@@ -259,11 +259,12 @@ const en = {
   "staffing.painter.week": "{season}: standard week",
   "staffing.painter.special_day": "{name}: special day, {dates}",
   "staffing.painter.special_day_undated": "{name}: special day",
-  "staffing.painter.week_covers":
-    "Every week from {from} to {to} needs this staffing, except on special days.",
-  "staffing.painter.guide_department": "Shaded: {department}'s opening hours, by period",
+  "staffing.painter.guide_phone":
+    "Say how many of each staff role you need, and when. The open times are shown under the day.",
+  "staffing.painter.guide_department":
+    "Choose a staff role and how many, then drag down a day. The shading shows when the place is open.",
   "staffing.painter.guide_station":
-    "Shaded: when {station} gets orders, one lane per department that sends it dishes",
+    "Choose a staff role and how many, then drag down a day. The shading shows when the station gets orders.",
   "staffing.grid.closed": "Closed",
   "staffing.grid.copy_crosses_start":
     "The copied blocks do not fit the business-day start on {date}.",
@@ -549,12 +550,12 @@ const es: Record<keyof typeof en, string> = {
   "staffing.painter.week": "{season}: semana estándar",
   "staffing.painter.special_day": "{name}: día especial, {dates}",
   "staffing.painter.special_day_undated": "{name}: día especial",
-  "staffing.painter.week_covers":
-    "Cada semana del {from} al {to} necesita este personal, salvo los días especiales.",
+  "staffing.painter.guide_phone":
+    "Indica cuántas personas necesitas de cada rol y cuándo. El horario de apertura aparece debajo del día.",
   "staffing.painter.guide_department":
-    "Sombreado: horario de apertura de {department}, por periodo",
+    "Elige un rol de personal y cuántas personas necesitas. Arrastra hacia abajo en un día. El sombreado indica cuándo abre el local.",
   "staffing.painter.guide_station":
-    "Sombreado: cuándo recibe pedidos {station}, un carril por cada departamento que le envía platos",
+    "Elige un rol de personal y cuántas personas necesitas. Arrastra hacia abajo en un día. El sombreado indica cuándo recibe pedidos la estación.",
   "staffing.grid.closed": "Cerrado",
   "staffing.grid.copy_crosses_start":
     "Los bloques que quieres copiar no encajan con el inicio de la jornada del {date}.",
@@ -841,12 +842,12 @@ const eu: Record<keyof typeof en, string> = {
   "staffing.painter.week": "{season}: aste eredua",
   "staffing.painter.special_day": "{name}: egun berezia, {dates}",
   "staffing.painter.special_day_undated": "{name}: egun berezia",
-  "staffing.painter.week_covers":
-    "Tarte honetako aste guztiek langile-behar hauek dituzte, egun berezietan izan ezik: {from} – {to}.",
+  "staffing.painter.guide_phone":
+    "Adierazi rol bakoitzeko zenbat pertsona behar dituzun eta noiz. Ordutegia egunaren azpian ageri da.",
   "staffing.painter.guide_department":
-    "Itzalduran, sailaren irekiera-ordutegia aldika: {department}",
+    "Aukeratu lan-rola eta pertsona kopurua. Arrastatu beherantz egun baten zutabean. Itzaldurak erakusten du noiz dagoen lokala irekita.",
   "staffing.painter.guide_station":
-    "Itzalduran, sukaldeko partidak ({station}) eskaerak noiz jasotzen dituen. Lerro bana platerak bidaltzen dizkion sail bakoitzeko",
+    "Aukeratu lan-rola eta pertsona kopurua. Arrastatu beherantz egun baten zutabean. Itzaldurak erakusten du sukaldeko partidak noiz jasotzen dituen eskaerak.",
   "staffing.grid.closed": "Itxita",
   "staffing.grid.copy_crosses_start":
     "Kopiatutako blokeak ez datoz bat egun honetako negozio-egunaren hasierarekin: {date}.",
@@ -1130,12 +1131,12 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.painter.week": "{season}: semana habitual",
   "staffing.painter.special_day": "{name}: día especial, {dates}",
   "staffing.painter.special_day_undated": "{name}: día especial",
-  "staffing.painter.week_covers":
-    "Este é o persoal necesario cada semana entre {from} e {to}, agás nos días especiais.",
+  "staffing.painter.guide_phone":
+    "Indica cantas persoas precisas de cada rol e cando. O horario de apertura aparece debaixo do día.",
   "staffing.painter.guide_department":
-    "Sombreado: horario de apertura de {department}, por período",
+    "Escolle un rol do persoal e cantas persoas precisas. Arrastra cara abaixo nun día. O sombreado indica cando abre o local.",
   "staffing.painter.guide_station":
-    "Sombreado: cando {station} recibe pedidos, cunha liña por departamento que lle envía pratos",
+    "Escolle un rol do persoal e cantas persoas precisas. Arrastra cara abaixo nun día. O sombreado indica cando recibe pedidos a estación.",
   "staffing.grid.closed": "Pechado",
   "staffing.grid.copy_crosses_start":
     "Os bloques copiados non encaixan co inicio da xornada en {date}.",
@@ -1420,11 +1421,12 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.painter.week": "{season}: setmana estàndard",
   "staffing.painter.special_day": "{name}: dia especial, {dates}",
   "staffing.painter.special_day_undated": "{name}: dia especial",
-  "staffing.painter.week_covers":
-    "Cal aquest personal cada setmana del {from} al {to}, excepte els dies especials.",
-  "staffing.painter.guide_department": "Ombrejat: horari d’obertura de {department} per període",
+  "staffing.painter.guide_phone":
+    "Indica quantes persones necessites de cada rol i quan. L’horari d’obertura apareix sota el dia.",
+  "staffing.painter.guide_department":
+    "Tria un rol de personal i quantes persones necessites. Arrossega cap avall en un dia. L’ombrejat indica quan obre el local.",
   "staffing.painter.guide_station":
-    "Ombrejat: quan {station} rep comandes, amb una franja per cada departament que hi envia plats",
+    "Tria un rol de personal i quantes persones necessites. Arrossega cap avall en un dia. L’ombrejat indica quan rep comandes l’estació.",
   "staffing.grid.closed": "Tancat",
   "staffing.grid.copy_crosses_start":
     "Els blocs copiats no s’ajusten a l’inici del dia comercial del {date}.",
@@ -1522,8 +1524,12 @@ const valencia: Partial<typeof ca> = {
   "staffing.day.replaces": "Dia especial — substituïx el personal habitual de {season}",
   "staffing.grid.follows_season": "Seguix la temporada",
   "staffing.painter.crosses_start": "Este bloc travessa l’inici del dia comercial a les {time}.",
-  "staffing.painter.week_covers":
-    "Cal este personal cada setmana del {from} al {to}, excepte els dies especials.",
+  "staffing.painter.guide_phone":
+    "Indica quantes persones necessites de cada rol i quan. L’horari d’obertura apareix davall del dia.",
+  "staffing.painter.guide_department":
+    "Tria un rol de personal i quantes persones necessites. Arrossega cap avall en un dia. L’ombrejat indica quan obri el local.",
+  "staffing.painter.guide_station":
+    "Tria un rol de personal i quantes persones necessites. Arrossega cap avall en un dia. L’ombrejat indica quan rep comandes l’estació.",
   "staffing.painter.new_staff_role": "Afig un rol de personal",
   "staffing.painter.saved": "S’ha guardat.",
   "staffing.painter.refresh_error":

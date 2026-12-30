@@ -388,7 +388,7 @@ Per a un dia especial, tria’n la data a **Mes** i obri’n l’editor de perso
 
 Si el personal o els rols de personal no es carreguen, selecciona **Torna-ho a provar** a l’editor.
 
-En un dia especial, una data que seguix la seua temporada mostra el personal de la temporada en blocs atenuats. Dibuixar un bloc comença una configuració pròpia amb el personal que veus en aquella data ja col·locat. Usa el menú **⋯** de la data per a tornar a **Aplica la configuració de la temporada** o **Esborra** el personal d’aquella data. Si copies una data que seguix la temporada, les dates seleccionades seguixen les seues pròpies temporades.
+En un dia especial, una data que seguix la seua temporada mostra el personal de la temporada en blocs atenuats. Quan afiges o canvies un bloc, tota la data passa a tindre el seu propi personal a partir dels blocs que veus. Usa el menú **⋯** de la data per a tornar a **Aplica la configuració de la temporada** o **Esborra** el personal d’aquella data. Si copies una data que seguix la temporada, les dates seleccionades seguixen les seues pròpies temporades.
 
 Quan les dates especials tenen inicis de jornada diferents, usa l’escala horària al costat de cada data. **Copia a…** conserva les hores dels teus blocs. Si un bloc travessa l’inici de la jornada en una data seleccionada, trau esta data de la selecció i pinta-la per separat.
 

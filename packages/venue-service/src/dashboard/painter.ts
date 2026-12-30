@@ -30,3 +30,4 @@ export { PainterDayList, type PainterDayRow } from "./painter-day-list.js";
 export { hoursFields, addHoursStyles } from "./paint-grid-add-hours.js";
 export { hoursActions } from "./paint-hours-dialog.js";
 export { joinPlacedRanges } from "../zone-own-hours.js";
+export { guideHref } from "./help-guide.js";

@@ -1,3 +1,5 @@
+import "@waitron/ui/src/components/wt-help-tooltip.js";
+import { format } from "@waitron/venue-service/dashboard/hours-view";
 import "@waitron/ui/src/components/wt-card.js";
 import { compareNamedLabels } from "@waitron/shared";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
@@ -26,6 +28,7 @@ import {
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { staffingActions, serviceTimes, staffingDay } from "./staffing-day.js";
 import {
+  guideHref,
   watchPainterPhone,
   paintPopupStyles,
   addHoursStyles,
@@ -89,6 +92,23 @@ export abstract class StaffingPainterBase<
   @property({ attribute: false }) open!: CalendarViewHost["open"];
 
   @property({ attribute: false }) missing?: () => void;
+
+  protected staffingHelp(area: AreaRef) {
+    const key = this.phone.matches
+      ? "staffing.painter.guide_phone"
+      : area.kind === "department"
+        ? "staffing.painter.guide_department"
+        : "staffing.painter.guide_station";
+    return html`<wt-help-tooltip
+      slot="picker"
+      mode="help-mode"
+      aria-label=${t("staffing.view.tab")}
+      guide-href=${guideHref("staffing")}
+      guide-label=${format("painter.guide")}
+    >
+      ${t(key)}
+    </wt-help-tooltip>`;
+  }
 
   protected viewSwitch(openHours: () => void) {
     return painterViewSwitch(

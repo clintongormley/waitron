@@ -30,6 +30,7 @@ describe("@waitron/venue-service/painter", () => {
   it("exposes the painter frame and the helpers another module's painter draws with", () => {
     expect({ ...painter }).toEqual({
       PainterFrame,
+      guideHref: expect.any(Function),
       PainterDayStrip,
       watchPainterPhone: expect.any(Function),
       joinPlacedRanges: expect.any(Function),

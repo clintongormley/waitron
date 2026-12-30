@@ -233,37 +233,12 @@ it("the band takes the season's stored colour and follows the address to another
   expect(frame(autumn.painter).band).toBe("orange");
 });
 
-it("says which weeks it edits under the bar, before the paint row, in English and Spanish", async () => {
-  const { painter } = await mount();
-  const covers = byTest(painter, "covers")!;
-  expect(covers.getAttribute("slot")).toBe("row");
-  expect(covers.textContent!.trim()).toBe(
-    "Every week from 1 Dec to 28 Feb needs this staffing, except on special days.",
-  );
-  const probe = document.createElement("span");
-  probe.style.color = "var(--wt-color-text-muted)";
-  root(painter).append(probe);
-  expect(getComputedStyle(covers).color, "muted").toBe(getComputedStyle(probe).color);
-  probe.remove();
-  const row = [...root(painter).querySelectorAll("[slot=row]")];
-  expect(row.indexOf(covers), "the line is the first row").toBe(0);
-  expect(row.indexOf(byTest(painter, "paint-row")!)).toBeGreaterThan(0);
-  painter.remove();
-  setLocale("es");
-  const spanish = (await mount()).painter;
-  expect(byTest(spanish, "covers")!.textContent!.trim()).toBe(
-    "Cada semana del 1 dic al 28 feb necesita este personal, salvo los días especiales.",
-  );
-});
-
-it("a viewer sees the band and the line", async () => {
+it("keeps the band without repeating the season dates for viewers", async () => {
   const { painter } = await mount({ readOnly: true });
   expect(frame(painter).band).toBe("blue");
   const band = frame(painter).shadowRoot!.querySelector<HTMLElement>('[data-test="band"]')!;
   expect(band.getBoundingClientRect().height).toBeGreaterThan(0);
-  expect(byTest(painter, "covers")!.textContent!.trim()).toBe(
-    "Every week from 1 Dec to 28 Feb needs this staffing, except on special days.",
-  );
+  expect(byTest(painter, "covers")).toBeNull();
 });
 
 it("keeps the same columns from one render to the next", async () => {
@@ -1085,21 +1060,17 @@ it.each([
     expect(frame(painter).heading).toBe(
       locale === "es" ? "Winter: semana estándar" : "Winter: standard week",
     );
-    expect(root(painter).querySelector('[data-test="guide-hint"]')?.textContent?.trim()).toBe(
-      locale === "es"
-        ? STAFFING_STRINGS.es["staffing.painter.guide_department"].replace(
-            "{department}",
-            "Restaurant",
-          )
-        : "Shaded: Restaurant's opening hours, by period",
+    const help = () => root(painter).querySelector("wt-help-tooltip");
+    expect(help()?.getAttribute("mode")).toBe("help-mode");
+    expect(help()?.guideHref).toBe(`/help/${locale}/opening-hours#staffing`);
+    expect(help()?.textContent?.trim()).toBe(
+      STAFFING_STRINGS[locale === "es" ? "es" : "en"]["staffing.painter.guide_department"],
     );
     await pick(painter, "station:st-kitchen");
     expect(grid(painter).guideKind).toBe("station");
     expect(grid(painter).guideDepartmentIds).toEqual(["dep-restaurant", "dep-bar"]);
-    expect(root(painter).querySelector('[data-test="guide-hint"]')?.textContent?.trim()).toBe(
-      locale === "es"
-        ? STAFFING_STRINGS.es["staffing.painter.guide_station"].replace("{station}", "Kitchen")
-        : "Shaded: when Kitchen gets orders, one lane per department that sends it dishes",
+    expect(help()?.textContent?.trim()).toBe(
+      STAFFING_STRINGS[locale === "es" ? "es" : "en"]["staffing.painter.guide_station"],
     );
     expect(root(painter).querySelector('[data-test="paint-row"]') === null).toBe(readOnly);
   },
@@ -1166,11 +1137,7 @@ it.each(a724LookCases)(
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
       const label = picker(painter).shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
       expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
-      const hint = root(painter).querySelector<HTMLElement>('[data-test="guide-hint"]')!;
-      const hintBox = hint.getBoundingClientRect();
-      expect(hintBox.width).toBeGreaterThan(0);
-      expect(hintBox.left).toBeGreaterThanOrEqual(0);
-      expect(hintBox.right).toBeLessThanOrEqual(width);
+      expect(byTest(painter, "guide-hint")).toBeNull();
       const gridEl = grid(painter);
       await gridEl.updateComplete;
       expect(
@@ -1207,7 +1174,7 @@ it.each(["en", "es"])("keeps the guide without a painting instruction in %s", as
   setLocale(locale);
   const { painter } = await mount();
   expect(byTest(painter, "hint")).toBeNull();
-  expect(byTest(painter, "guide-hint")?.textContent?.trim()).toBeTruthy();
+  expect(byTest(painter, "guide-hint")).toBeNull();
 });
 for (const [locale, action] of [
   ["en", "Add and paint with it"],
@@ -1286,7 +1253,7 @@ it("retries only the failed refresh and keeps the next edit without saving again
   );
   expect(
     byTest(painter, "refresh-error")!.getBoundingClientRect().top -
-      byTest(painter, "covers")!.getBoundingClientRect().bottom,
+      picker(painter).getBoundingClientRect().bottom,
   ).toBeCloseTo(12, 0);
   byTest(painter, "new-staff-role")!.click();
   await settle(painter);
@@ -1390,6 +1357,9 @@ it("shows only the chosen day's staffing on a phone and shares the strip between
     read.cutoverChanges = [{ effectiveBusinessDay: "2027-01-05", dayCutover: "02:00" }];
     read.areas[0]!.weekdays[2]!.push({ ...sous, startsAt: "12:00", endsAt: "15:00" }, sous);
     const { painter } = await mount({ read: async () => read, readOnly: true });
+    expect(root(painter).querySelector("wt-help-tooltip")?.textContent?.trim()).toBe(
+      "Say how many of each staff role you need, and when. The open times are shown under the day.",
+    );
     const strip = root(painter).querySelector("painter-day-strip")!;
     expect(strip?.days.map((day) => day.label).join("")).toBe("MTWTFSS");
     expect(picker(painter).getBoundingClientRect().width).toBeCloseTo(

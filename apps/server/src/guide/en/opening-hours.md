@@ -99,9 +99,11 @@ Choose **+ Add season** to start a season with a copy of the hours already in us
 
 ## Plan staffing and open the rota {#staffing}
 
-Select **Staffing** in a season or special-day editor to set how many people you need. Choose the staff role to paint, or select **Add staff role** to create one. Each role has its own lanes in the day. Scroll sideways within the grid when the days need more room.
+In a season or special day, choose **Staffing**, then a department or prep station. On a phone, choose a day and tap **Add staffing**. Choose a role, how many people you need and the hours. To create a role, choose **Add staff role** in the role list.
 
-Select a block to change its role or headcount. Drag its top or bottom edge to change its time. When your staffing needs are ready, [plan the rota](staff.md#rota) under **Team**.
+In the grid, choose a role and headcount, then drag down a day. On a touch screen, press and hold before dragging. Drag the top or bottom edge of a block to adjust its hours.
+
+Select a block to change it. To move it, choose another **Department or prep station** where the role can work. Shifts already on the rota stay where they are. When your staffing needs are ready, [plan the rota](staff.md#rota) under **Team**.
 
 ## Edit periods and check their hours {#periods}
 

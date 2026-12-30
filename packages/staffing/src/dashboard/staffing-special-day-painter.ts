@@ -19,7 +19,6 @@ import {
   NOTHING_BY_KEY,
   areaPicker,
   droppedNotice,
-  guideText,
   paintRow,
   painterStyles,
   refusedEdit,
@@ -287,11 +286,10 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
             ? areaPicker(read.areas, shown, this.saving, (value) => this.pick(value))
             : nothing
         }
-        ${this.failurePanel()}
+        ${shownArea ? this.staffingHelp(shownArea.area) : nothing} ${this.failurePanel()}
         ${
           !phone && paintable && !this.readOnly
             ? paintRow({
-                guideText: guideText(shownArea!),
                 staffRoles: roles,
                 noRolesHere: this.staffRoles.length > 0 && roles.length === 0,
                 chosen,
@@ -308,7 +306,6 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
               })
             : nothing
         }
-        ${!phone && this.readOnly && shownArea ? html`<div slot="row" class="guide-read-only" data-test="guide-hint">${guideText(shownArea)}</div>` : nothing}
         ${this.content(read, shown, chosen)}
       </painter-frame>
       ${this.roleDialog(shownArea?.area)}`;

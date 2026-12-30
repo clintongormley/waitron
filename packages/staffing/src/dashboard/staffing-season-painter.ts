@@ -23,7 +23,6 @@ import {
   NOTHING_BY_KEY,
   areaPicker,
   droppedNotice,
-  guideText,
   paintRow,
   painterStyles,
   refusedEdit,
@@ -351,22 +350,11 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
           ),
         )}
         ${read && !phone ? this.seasonChip(read) : nothing}
-        ${
-          read && !phone
-            ? html`<p slot="row" class="covers" data-test="covers">
-                ${tf("staffing.painter.week_covers", {
-                  from: formatMonthDay(season!.startsOn),
-                  to: formatMonthDay(seasonLastDay(read.seasons, season!.startsOn)),
-                })}
-              </p>`
-            : nothing
-        }
         ${!phone && read?.areas.length ? areaPicker(read.areas, shown, this.saving, (value) => this.pick(value)) : nothing}
-        ${this.failurePanel()}
+        ${shownArea ? this.staffingHelp(shownArea.area) : nothing} ${this.failurePanel()}
         ${
           !phone && read?.areas.length && !this.readOnly
             ? paintRow({
-                guideText: guideText(shownArea!),
                 staffRoles: roles,
                 noRolesHere: this.staffRoles.length > 0 && roles.length === 0,
                 chosen,
@@ -383,7 +371,6 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
               })
             : nothing
         }
-        ${!phone && this.readOnly && shownArea ? html`<div slot="row" class="guide-read-only" data-test="guide-hint">${guideText(shownArea)}</div>` : nothing}
         ${read && !phone ? this.startChanges(read) : nothing} ${this.content(read, shown, chosen)}
       </painter-frame>
       ${this.roleDialog(shownArea?.area)}`;

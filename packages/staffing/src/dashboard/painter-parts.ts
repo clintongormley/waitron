@@ -74,20 +74,12 @@ export const painterStyles = css`
     margin-inline-start: auto;
     text-align: end;
   }
-  .guide-read-only {
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-    padding-block: var(--wt-space-2);
-  }
   @media (width < 720px) {
     .paint .hint {
       flex-basis: 100%;
       margin-inline-start: 0;
       text-align: start;
     }
-  }
-  .covers ~ .read-error {
-    margin-top: var(--wt-space-3);
   }
   .read-error {
     margin-bottom: var(--wt-space-3);
@@ -175,14 +167,7 @@ export function areaPicker(
   ></wt-combobox>`;
 }
 
-export function guideText(area: { area: AreaRef; name: string }): string {
-  return area.area.kind === "department"
-    ? tf("staffing.painter.guide_department", { department: area.name })
-    : tf("staffing.painter.guide_station", { station: area.name });
-}
-
 export interface PaintRowOptions {
-  guideText: string;
   staffRoles: readonly StaffRole[];
   chosen: string | undefined;
   noRolesHere: boolean;
@@ -238,7 +223,6 @@ export function paintRow(options: PaintRowOptions) {
     after: html`
       ${headcountField(options)}
       ${options.noRolesHere ? html`<span class="hint" data-test="hint">${t("staffing.painter.no_eligible_roles")}</span>` : nothing}
-      <span class="hint" data-test="guide-hint">${options.guideText}</span>
     `,
   });
 }

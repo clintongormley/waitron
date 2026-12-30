@@ -3002,6 +3002,8 @@ By default you can choose the business day’s boundary even at 06:10. Pass `{ q
 as the fifth argument to offer only quarter hours. For a day starting at 06:10, the earliest start
 is 06:15 and the latest end is 06:00 the following morning. Check the chosen pair before saving. Pass `startError` in the same options to mark From.
 
+For Staffing Help, import `guideHref` from `@waitron/venue-service/painter` and pass `guideHref("staffing")` to the tooltip’s `guide-href`.
+
 Use `hoursActions(adding, disabled, submit)` inside a `wt-modal` for the Calendar footer.
 Add shows Cancel and Add. Change shows Cancel, Delete and Save. Pass `true` as the fourth
 argument to hide Delete when there is no block to remove. Your callback receives `true`
