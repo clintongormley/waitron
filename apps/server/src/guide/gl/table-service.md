@@ -476,9 +476,10 @@ Se un pagamento con tarxeta indica **Aínda sen resposta**, preme **Comproba de 
 cancelar a reserva. Así consultas o pagamento orixinal sen volver cobralo.
 
 Se o cliente pagou por adiantado, **Cancela a reserva** amosa canto queda tras as devolucións.
-Escolle **Quedar con** para conservar ese importe ou **Devolver…** para devolvelo á tarxeta orixinal
-se un só pagamento no datáfono de Waitron cobre o importe e este dispositivo permite cobrar con tarxeta, en efectivo
-ou rexistrar unha devolución feita fóra de Waitron. Con **Atrás**, a reserva non cambia
+Escolle **Quedar con** para conservar ese importe ou **Devolver…** para devolvelo en efectivo ou
+rexistrar unha devolución feita fóra de Waitron. Tamén podes devolvelo á tarxeta orixinal se un só
+pagamento no datáfono de Waitron cobre o importe e este dispositivo permite cobrar con tarxeta.
+Con **Atrás**, a reserva non cambia
 ([Rexistra o pagamento dunha reserva](modules.md#booking-payment-record)).
 
 Para conservar ou devolver un pagamento a conta, tamén precisas **Emite tíckets e facturas rectificativas**.

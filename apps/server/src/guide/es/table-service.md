@@ -450,9 +450,11 @@ Si un pago con tarjeta indica **Sin respuesta aún**, pulsa **Comprobar de nuevo
 la reserva. Así consultas el pago original sin volver a cobrarlo.
 
 Si el cliente pagó por adelantado, **Cancelar reserva** muestra lo que queda tras las devoluciones.
-Elige **Quedarse con** para conservar ese importe o **Devolver…** para devolverlo a la tarjeta original
-si un solo pago en el datáfono de Waitron cubre el importe y este dispositivo permite cobrar con tarjeta, en efectivo
-o registrar una devolución hecha fuera de Waitron. **Atrás** deja la reserva como estaba
+Elige **Quedarse con** para conservar ese importe o **Devolver…** para devolverlo en efectivo o
+registrar una devolución hecha fuera de Waitron. También puedes devolverlo a la tarjeta original si
+un solo pago en el datáfono de Waitron cubre el importe y este dispositivo permite cobrar con
+tarjeta.
+**Atrás** deja la reserva como estaba
 ([Registrar el pago de una reserva](modules.md#booking-payment-record)).
 
 Para conservar o devolver un pago a cuenta, también necesitas **Emitir tickets y facturas rectificativos**.
