@@ -180,6 +180,7 @@ export class GoLiveScreen extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   /** Another value is another sign-in: the page starts afresh. */
   @property() sessionKey = "";
+  @property({ attribute: false }) safeMode = false;
   /** Who is signed in. */
   @property() personId?: string;
   @property() venueName = "";
@@ -264,8 +265,8 @@ export class GoLiveScreen extends LitElement {
     super.disconnectedCallback();
   }
 
-  override willUpdate(changed: PropertyValues): void {
-    if (!changed.has("api") && !changed.has("sessionKey")) return;
+  override willUpdate(was: PropertyValues): void {
+    if (!was.has("api") && !was.has("sessionKey") && (this.live || !was.get("safeMode"))) return;
     this.#failure = undefined;
     void this.#load();
   }

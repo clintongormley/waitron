@@ -1,12 +1,17 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { WtButton, WtToast } from "@waitron/ui";
 import type { DashboardApi } from "./api/client.js";
 import type { AlertView } from "./api/servers-api.js";
 import { DashboardApp } from "./dashboard-app.js";
-import { currentLocale, setLocale } from "./i18n/t.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { goLiveAction } from "./screens/go-live-causes.js";
-import { goLiveApi, goLiveChecking, goLivePage } from "./screens/go-live-screen.test-support.js";
+import {
+  goLiveApi,
+  goLiveChecking,
+  goLiveIdle,
+  goLivePage,
+} from "./screens/go-live-screen.test-support.js";
 import { stubShellApi } from "./testing/venue-logo-fixture.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 
@@ -417,4 +422,118 @@ it.each(actions)("the refusal's %s leads to a page of the Dashboard", async (act
   expect(find("dashboard-overview-screen")).toBeNull();
   expect(location.pathname.split("/")[1]).toBe(page);
   if (rest.length) expect(location.pathname).toBe(address);
+});
+
+const inSafeMode = { safeMode: true, safeModeParts: ["bookings", "cloud"] };
+const safeRefusal = { refusal: { code: "go_live.refused", params: { reason: "safe_mode" } } };
+const SAFE_LINE = "Going live cannot start. Waitron is in safe mode. Nothing has changed.";
+const strip = (find: (selector: string) => HTMLElement | null) => find("[data-test=safe-mode]");
+const choose = (find: (selector: string) => HTMLElement | null) =>
+  strip(find)!.shadowRoot!.querySelector("wt-button")!;
+
+/** Turns on every part from the strip's window. */
+async function turnAllOn(find: (selector: string) => HTMLElement | null) {
+  await userEvent.click(choose(find));
+  const switches = () => find("[data-test=box-restart-dialog]")?.querySelectorAll("wt-switch");
+  await vi.waitFor(() => expect(switches()).toHaveLength(2));
+  for (const part of switches()!) await userEvent.click(part.shadowRoot!.querySelector("input")!);
+  await userEvent.click(find("[data-test=box-restart-confirm]")!);
+}
+
+it("has no safe mode strip while everything is on", async () => {
+  const { find, goLive } = await mount("/go-live");
+  await vi.waitFor(() => expect(goLive()?.querySelector("[data-test=go-live]")).toBeTruthy());
+  expect(strip(find)).toBeNull();
+});
+
+it("turns everything on from the strip, and then offers Go live", async () => {
+  let person: object = inSafeMode;
+  const endSafeMode = vi.fn(async () => void (person = {}));
+  const { find, goLive } = await mount("/go-live", inSafeMode, {
+    getMe: async () => me(person),
+    getGoLivePage: async () => ("safeMode" in person ? safeRefusal : goLivePage),
+    endSafeMode,
+  });
+  const refusal = () => goLive()?.querySelector("wt-form-actions")?.error;
+  await vi.waitFor(() => expect(refusal()).toBe(SAFE_LINE));
+  expect(goLive()!.querySelector("[slot=cancel]")!.textContent).toBe("Cancel");
+  expect(choose(find).textContent!.trim()).toBe("Choose what to turn on");
+  await turnAllOn(find);
+  await vi.waitFor(() =>
+    expect(strip(find)?.getAttribute("message")).toBe(t("box_status.restart.done")),
+  );
+  expect(endSafeMode).toHaveBeenCalledExactlyOnceWith(["bookings", "cloud"]);
+  await vi.waitFor(() => expect(strip(find)).toBeNull(), { timeout: 5000 });
+  await vi.waitFor(() => expect(goLive()?.querySelector("[data-test=go-live]")).toBeTruthy());
+  expect(refusal()).toBeFalsy();
+});
+
+it("offers Start again once safe mode has ended after a refused press", async () => {
+  let person: object = inSafeMode;
+  const { find, goLive } = await mount("/go-live", inSafeMode, {
+    getMe: async () => me(person),
+    getGoLive: async () => ({ ...goLiveIdle, status: "failed", error: safeRefusal.refusal }),
+    getGoLivePage: async () => ("safeMode" in person ? safeRefusal : goLivePage),
+    endSafeMode: async () => void (person = {}),
+  });
+  const buttons = () =>
+    [...(goLive()?.querySelectorAll("wt-form-actions wt-button") ?? [])].map((button) =>
+      button.textContent!.trim(),
+    );
+  await vi.waitFor(() => expect(buttons()).toEqual(["Go back to Preparation"]));
+  await turnAllOn(find);
+  await vi.waitFor(() => expect(buttons()).toEqual(["Go back to Preparation", "Start again"]), {
+    timeout: 5000,
+  });
+});
+
+it("asks somebody without the right for an administrator's sign-in from the strip", async () => {
+  const { find } = await mount("/go-live", { ...waiter, ...inSafeMode });
+  await vi.waitFor(() => expect(strip(find)).not.toBeNull());
+  await userEvent.click(choose(find));
+  await vi.waitFor(() =>
+    expect(find("[data-test=permission-sign-in]")).toHaveProperty(
+      "heading",
+      "Sign in as an administrator to choose what to turn on",
+    ),
+  );
+  expect(find("[data-test=box-restart-dialog]")).toBeNull();
+});
+
+it.each([390, 1280])("keeps the header, the strip and the page apart at %i", async (width) => {
+  await page.viewport(width, 844);
+  const safe = { getGoLivePage: async () => safeRefusal };
+  const spanish = { locale: "es-ES", ...inSafeMode };
+  const { find, goLive } = await mount("/go-live", spanish, safe);
+  await vi.waitFor(() => expect(goLive()?.querySelector("[slot=cancel]")).toBeTruthy());
+  await vi.waitFor(() => expect(strip(find)).not.toBeNull());
+  const box = (element: Element) => element.getBoundingClientRect();
+  const bar = box(strip(find)!);
+  const button = box(choose(find));
+  expect(box(find("[data-test=brand-banner]")!).bottom).toBeLessThanOrEqual(bar.top);
+  expect(bar.bottom).toBeLessThanOrEqual(box(goLive()!.querySelector("h1")!).top);
+  expect(button.bottom).toBeLessThanOrEqual(bar.bottom);
+  expect(button.right).toBeLessThanOrEqual(width);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+});
+
+it("keeps the recovery pack on the page when the live box leaves safe mode", async () => {
+  let person: object = { onboardingIntent: "live", ...inSafeMode };
+  const getStillToDo = vi.fn(async () => ["pack"]);
+  const { find, goLive } = await mount("/go-live", person, {
+    getMe: async () => me(person),
+    getGoLivePage: async () => ({ live: true }),
+    getBoxHealth: async () => ({ clock: {} }),
+    getStillToDo,
+    endSafeMode: async () => void (person = { onboardingIntent: "live" }),
+  });
+  const pack = () => goLive()?.querySelector("dashboard-go-live-pack");
+  await vi.waitFor(() => expect(pack()).toBeTruthy());
+  const shown = pack();
+  expect(strip(find)).not.toBeNull();
+  getStillToDo.mockResolvedValue([]);
+  await turnAllOn(find);
+  await vi.waitFor(() => expect(strip(find)).toBeNull(), { timeout: 5000 });
+  await new Promise((done) => setTimeout(done));
+  expect(pack()).toBe(shown);
 });

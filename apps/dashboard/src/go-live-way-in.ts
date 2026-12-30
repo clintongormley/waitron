@@ -52,6 +52,7 @@ function certificateFor(
 /** The page in its frame, which has neither the menu nor the Preparation bar. */
 export function goLivePage(page: {
   banner: TemplateResult;
+  safeMode: boolean;
   api: DashboardApi;
   moduleContexts: ReadonlyMap<string, DashboardModuleContext>;
   sessionKey: string;
@@ -70,6 +71,7 @@ export function goLivePage(page: {
         .api=${page.api}
         .certificate=${certificateFor(page.moduleContexts)}
         .sessionKey=${page.sessionKey}
+        .safeMode=${page.safeMode}
         .personId=${page.personId}
         .venueName=${page.venueName}
         .permissionContinuation=${page.permissionContinuation}

@@ -2178,7 +2178,8 @@ export class DashboardApp extends LitElement {
     }
     if (this.screen === "go-live")
       return goLivePage({
-        banner: this.#banner(false, false),
+        banner: html`${this.#banner(false, false)} ${this.#safeNotice()}`,
+        safeMode: this.offParts.length > 0,
         api: this.api,
         moduleContexts: this.#moduleContexts,
         sessionKey: `${this.myPersonId}:${this.sessionGeneration}`,
@@ -2396,10 +2397,15 @@ export class DashboardApp extends LitElement {
     this.#afterSafeRestart();
   };
 
+  #safeNotice(slot?: string) {
+    const done = this.safeEnd === "done";
+    const { offParts, safeFailure } = this;
+    const failed = this.#safeRestart?.failed;
+    return restart.safeNotice(offParts, safeFailure, done, failed, this.#askEndSafeMode, slot);
+  }
+
   #notices(slot?: string): TemplateResult {
-    return html`${this.#diskStopScreen(slot)}
-      ${this.offParts.length ? restart.safeNotice(restart.safeMessage(this.offParts, this.safeFailure), this.safeEnd === "done", this.#safeRestart?.failed, this.#askEndSafeMode, slot) : nothing}
-      ${this.#updateBar(slot)}
+    return html`${this.#diskStopScreen(slot)} ${this.#safeNotice(slot)} ${this.#updateBar(slot)}
       <div class="toast-stack" slot=${slot ?? nothing}>
         ${
           this.saveRefusal === null
