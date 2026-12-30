@@ -10,7 +10,8 @@ export const UNCHANGED = { lines: [], split: [], identities: [], changed: false 
  * What another box's corrections of the invoice's money changed is not read from their lines: a
  * give-back's has none. `any`: the bill's own sale `ownId`, or a later document of it, has such
  * corrections. `elsewhere`: one is of a document before `invoiceId`, or of a payment on account's
- * own receipt, which `deltaCents` counts too. `untouched`: no answer is
+ * own receipt by a box that also corrected the bill's, which `deltaCents` counts too: a box that
+ * gives back what the bill's receipt took off corrects that receipt as well. `untouched`: no answer is
  * held for a copy of the reopened `billId`, so, as a close refuses a bill still waiting for one, no
  * emergency switch or restore left it open for staff (a planned handover asks nothing); and since
  * it was reopened nobody added, took off or moved a dish, even back to the same total, and it holds
@@ -59,7 +60,9 @@ export async function readReturnedCorrections(
           join bill_advances d on d.bill_payment_id = p.id
           join sales o on ${correctivesOf(sql`o`, sql`d.advance_sale_id`)}
           join returned_rows b on b.row_id = o.id
-          where p.working_order_id = ${billId}) as early,
+          where p.working_order_id = ${billId}
+            and o.node_id in (select t.node_id from sales t
+              where ${correctivesOf(sql`t`, sql`${ownId}`)})) as early,
         count(a.operation_id) filter (where not exists (select 1 from bill_payments p
           join bill_advances d on d.bill_payment_id = p.id
           join sales o on ${correctivesOf(sql`o`, sql`d.advance_sale_id`)}
