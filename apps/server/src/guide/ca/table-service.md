@@ -1581,13 +1581,13 @@ mateixos permisos. En les comandes per recollir, l’opció apareix després del
   cap **×**, no ho pots tornar a posar, per exemple quan ja s’han retornat diners o s’han deixat de propina. Per
   tornar a posar un descompte, o un plat que en tenia, pot caldre un PIN si mentrestant se n’ha aplicat un altre.
 - Per fer una factura completa, tria **⋮** → **Factura completa**. Per canviar el client, tria **Canvia**
-  al costat del nom abans de cobrar l’últim pagament o tancar el compte.
+  al costat del nom a la pàgina que obre **Tanca**.
 - Si els clients han pagat de més, tria **Retorna**. Per retornar un pagament concret, obre **Mostra els pagaments**
   i tria **Fes una devolució** al costat del pagament. També hi pots veure l’hora de cada devolució.
 - Si els clients volen deixar la resta de propina, tria **Conserva com a propina**. Un cop resolt l’excés,
-  tria **Imprimeix el tiquet corregit** o **Envia el tiquet corregit** per tancar el compte. Amb una factura
-  completa, els botons diuen factura.
-- Si no has canviat res, tria **Tanca sense canvis**. Tornar a **Comptes** també tanca un compte que acabes de
+  **Tanca** és a baix.
+- Tria **Tanca** per acabar. Si no has canviat res, tanca el compte a l’instant. Si ha canviat alguna cosa, obre la
+  mateixa pàgina que en una taula, on tries com lliurar el tiquet o la factura corregits. Tornar a **Comptes** també tanca un compte que acabes de
   reobrir des del tiquet.
 
 Mentre hi ha un pagament amb targeta o una devolució en curs, no pots canviar ni tancar el compte.
@@ -1596,7 +1596,7 @@ Per continuar més tard, obre **Comptes** → **Oberts** i toca el compte marcat
 A **Comptes**, **Tiquet corregit per imprimir** o **Factura corregida per imprimir** al costat del compte vol dir que
 només falta tancar-lo.
 
-Quan tanques el compte amb els botons de la seva pantalla, se n’obre el tiquet. Una línia a sobre diu on va el
+Quan tanques el compte amb **Tanca**, se n’obre el tiquet. Una línia a sobre diu on va el
 tiquet o la factura corregits, o que no ha canviat res. Si el document no s’ha pogut enviar, el punt de venda ho
 indica.
 

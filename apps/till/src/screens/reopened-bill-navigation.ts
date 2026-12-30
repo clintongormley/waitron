@@ -1,16 +1,16 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { isNetworkFailure } from "../api/client.js";
 import type { BillReopening, NewestReceipt } from "../api/orders-api.js";
+import type { PartyBill } from "../api/floor-api.js";
 import type { ClosingCorrection, TransactionReceipt } from "../api/payments-api.js";
 import { clockTime, fill, t } from "../i18n/t.js";
 import { reopenedBillKind, reopenedBillOf } from "../navigation.js";
-import { expectedEditOf } from "../state/bill-edit.js";
 import { moneyMoves, overpaidOf } from "../state/bill-state.js";
-import { PaidBillClose, type CloseWay, type PaidBillCloseTill } from "../state/close-paid-bill.js";
-import { heldInvoiceOf, shownInvoiceOf } from "../state/held-invoice.js";
+import { PaidBillClose, type PaidBillCloseTill } from "../state/close-paid-bill.js";
+import { heldInvoiceOf } from "../state/held-invoice.js";
 import { keepBillTip } from "../state/keep-bill-tip.js";
 import { ReopenedBillSession, type OwnScreenBill } from "../state/reopened-bill-session.js";
-import { counterZeroTender, type PayingOrder } from "../state/table-pay-quote.js";
+import type { PayingOrder } from "../state/table-pay-quote.js";
 import type { ReopenedPaymentWay } from "../state/till-app-types.js";
 import { tipOnAdvance } from "../state/refusal-errors.js";
 import { SIGN_IN_ENDED } from "../state/tender-refund.js";
@@ -18,9 +18,8 @@ import { receiptSubtitle } from "./find-bill-row.js";
 import type { CancelItemDetail } from "./item-cancellation.js";
 import type { AdjustDetail } from "./till-table-order-screen.js";
 import type { TillApp } from "../till-app.js";
-import { renderCloseEmailDialog } from "../widgets/invoice-email-dialog.js";
 import type { RefundDid } from "./refund-outcome.js";
-import { changeBillCustomer, tablePaidBillTill } from "./table-paid-bill.js";
+import { changeBillCustomer, closePageStep, tablePaidBillTill } from "./table-paid-bill.js";
 import { reopenedBillName, reopenedBillPlace } from "./till-reopened-bill-screen.js";
 
 /** Where the corrected document goes. */
@@ -50,8 +49,10 @@ export class ReopenedBillNavigation {
   session?: ReopenedBillSession | undefined;
   /** The bill this till reopened to show it here: leaving it unchanged closes it again. */
   #reopenedHere?: string | undefined;
-  /** How this till has just closed the bill on screen, for the line above its receipt. */
+  /** How this till's refund has just closed the bill on screen, for the line above its receipt. */
   #closed?: string | undefined;
+  /** This till's Close went through, and the box says where the document goes. */
+  #closedHere = false;
   /** A read found the bill closed, and this is its newest receipt. */
   #found?: Extract<BillReopening, { reopened: false }> | undefined;
   /** A refund has saved, and its document may still be on its way. */
@@ -92,6 +93,7 @@ export class ReopenedBillNavigation {
       app.bill.copiedBills.close();
       this.#close.leave();
       this.session = this.#found = this.#closed = undefined;
+      this.#closedHere = false;
     }
     if (billId === undefined) return;
     if (this.#reopenedHere !== billId) this.#reopenedHere = undefined;
@@ -122,7 +124,7 @@ export class ReopenedBillNavigation {
   /** Neither its failure nor its receipt is said; after a failure Bills still lists it as Reopened. */
   #closeIfUnchanged(session: ReopenedBillSession): void {
     const { billId, api, bill } = session;
-    if (this.#reopenedHere !== billId || this.#foot(session)?.correction !== "unchanged") return;
+    if (this.#reopenedHere !== billId || !this.#foot(session)?.unchanged) return;
     const readBills = () =>
       this.app.app.renderRoot.querySelector("till-find-bill-screen")?.readAgain();
     const close = { how: "unchanged", expectedRevision: bill!.bill.revision } as const;
@@ -132,27 +134,6 @@ export class ReopenedBillNavigation {
   #toBills(): void {
     this.#reopenedHere = undefined;
     this.app.navigation().pushDrill({ kind: "find-bill" }, true);
-  }
-
-  /** Whatever the box answers, the read says where the bill is now: closed shows its receipt. */
-  async #closeUnchanged(session: ReopenedBillSession): Promise<void> {
-    const { billId, api, bill } = session;
-    const close = (signal: AbortSignal) =>
-      api
-        .closeReopenedBill(
-          billId,
-          { how: "unchanged", expectedRevision: bill!.bill.revision },
-          { signal },
-        )
-        .then(() => {
-          if (this.session === session) this.#closed = closedWords();
-        })
-        .catch((error: unknown) => {
-          if (this.session !== session || !this.app.bill.copiedBills.refused(error, billId))
-            throw error;
-        })
-        .finally(() => session.read());
-    await this.#close.save(billId, close, false);
   }
 
   moneyChanged(changed: PropertyValues): void {
@@ -203,7 +184,9 @@ export class ReopenedBillNavigation {
     const { receipt, closedAt, correction } = this.#found;
     const message =
       this.#closed ??
-      (this.session?.paidHere && correction ? closedWords(correction) : undefined) ??
+      (this.#closedHere || (this.session?.paidHere && correction)
+        ? closedWords(correction)
+        : undefined) ??
       (closedAt
         ? fill(t("close_paid.closed_at"), {
             time: clockTime(Date.parse(closedAt), this.session?.timeZone),
@@ -291,24 +274,17 @@ export class ReopenedBillNavigation {
       ...tablePaidBillTill(app),
       // The box itself delivers the document that closes the bill.
       invoice: (billId) => heldInvoiceOf(undefined, read(billId)?.bill),
-      request: (billId) => {
-        const { bill: row, edit } = read(billId)!;
-        return {
-          ...counterZeroTender(app.takesCash(), bill.capabilities),
-          revision: row.revision,
-          expectedEdit: expectedEditOf(edit),
-          shownInvoice: shownInvoiceOf(heldInvoiceOf(undefined, row)),
-        };
-      },
       reopened: (billId) => {
         const row = read(billId)?.bill;
         return [row?.revision, row?.total, row?.outstanding, row?.overpaid].join();
       },
+      unsettled: (billId) =>
+        read(billId) && this.#foot(this.session!) ? read(billId)!.bill.revision : undefined,
       shows: (billId) => this.session?.billId === billId,
       refused: async (billId, cause) => {
-        if (bill.copiedBills.refused(cause, billId)) bill.errorKey = undefined;
         const session = this.session;
         if (session?.billId !== billId) return false;
+        if (bill.copiedBills.refused(cause, billId)) bill.errorKey = undefined;
         if (isNetworkFailure(cause)) {
           const balance = await bill.api.getBillBalance(billId).catch(() => undefined);
           if (balance?.status === "settled") return true;
@@ -316,19 +292,14 @@ export class ReopenedBillNavigation {
         await session.read();
         return false;
       },
+      issued() {},
       closed: (billId, ticket, undelivered) => {
         const session = this.session;
         if (session?.billId !== billId) return;
-        // Only a bill never filed closes with no document, and a reopened one was.
-        if (!ticket) return session.read();
-        const { correction } = ticket;
-        if (!undelivered)
-          return this.#showReceipt(
-            correction
-              ? { saleId: correction.saleId, workingOrderId: null }
-              : session.bill?.receipt,
-            closedWords(correction),
-          );
+        if (!ticket || !undelivered) {
+          this.#closedHere = true;
+          return session.read();
+        }
         this.#toBills();
         bill.result = ticket;
         bill.showTicket(billId, true, {
@@ -341,20 +312,37 @@ export class ReopenedBillNavigation {
     };
   }
 
-  /** The ways to close the bill as it stands; undefined while its money or its dishes differ from
-   * what was paid, or nobody here may close it. */
+  /** Close, as it stands; undefined while the bill's money differs from what was paid, unless it did
+   * when it was last closed, or when nobody here may close it. */
   #foot(session: ReopenedBillSession) {
     const { billId, bill } = session;
-    const { permissions, capabilities } = this.app.bill;
     if (!bill || moneyMoves(bill.balance) || overpaidOf(bill.balance) !== null) return undefined;
-    if (!permissions.includes("payment.take") && !capabilities.includes("take-orders"))
-      return undefined;
-    const buttons = this.#close.buttons(billId);
-    if (Number(bill.balance.outstanding) > 0 && buttons.correction !== "unchanged")
-      return undefined;
-    const onPress = (way: CloseWay) =>
-      void (way === "close" ? this.#closeUnchanged(session) : this.#close.press(billId, way));
-    return { ...buttons, onPress };
+    if (!this.app.bill.permissions.includes("payment.take")) return undefined;
+    const { waiting, correction } = this.#close.buttons(billId);
+    const unchanged = correction === "unchanged";
+    if (Number(bill.balance.outstanding) > 0 && !unchanged) return undefined;
+    return { waiting, unchanged, onPress: () => void this.#close.press(billId, "close") };
+  }
+
+  #changeCustomer(session: ReopenedBillSession): void {
+    const { billId, bill, timeZone } = session;
+    void changeBillCustomer(
+      this.app,
+      this.#close,
+      billId,
+      () => this.session === session,
+      () => session.read(),
+      {
+        backLabel: reopenedBillPlace(bill!),
+        billName: reopenedBillName(bill!, timeZone),
+        panelInset: () => 0,
+      },
+      () => this.#screen(),
+    );
+  }
+
+  #screen() {
+    return this.app.app.renderRoot.querySelector("till-reopened-bill-screen");
   }
 
   render(): TemplateResult | typeof nothing {
@@ -364,50 +352,37 @@ export class ReopenedBillNavigation {
     const navigation = app.navigation();
     const { billId } = session;
     return html`<till-reopened-bill-screen
-        slot="drill"
-        .billId=${billId}
-        .bill=${session.bill}
-        .changedElsewhere=${session.changedElsewhere}
-        .stage=${session.stage}
-        .timeZone=${session.timeZone}
-        .closes=${this.#foot(session)}
-        .customerBusy=${this.#close.busy(billId)}
-        .changeCustomer=${
-          session.bill &&
-          app.placement.fullInvoices() &&
-          app.bill.capabilities.includes("take-orders")
-            ? () =>
-                changeBillCustomer(
-                  app,
-                  this.#close,
-                  billId,
-                  () => this.session === session,
-                  () => session.read(),
-                  {
-                    backLabel: reopenedBillPlace(session.bill!),
-                    billName: reopenedBillName(session.bill!, session.timeZone),
-                    panelInset: () => 0,
-                  },
-                  () => app.app.renderRoot.querySelector("till-reopened-bill-screen"),
-                )
-            : undefined
-        }
-        .pay=${session.bill && app.opening().payReopened(session, reopenedBillName(session.bill, session.timeZone))}
-        .keeping=${this.#keeping === session}
-        .moneyMoves=${session.bill !== undefined && moneyMoves(session.bill.balance)}
-        .keep=${app.bill.permissions.includes("payment.take") ? (amount: string) => void this.#keep(session, amount) : undefined}
-        .retry=${() => session.read()}
-        .reread=${() => session.read(true)}
-        .discount=${(detail: AdjustDetail) => void app.tillAdjustments().onAdjust(new CustomEvent("adjust", { detail }))}
-        .takeOff=${(detail: CancelItemDetail) => void app.itemCancellation().onCancelItem(new CustomEvent("cancel-item", { detail }))}
-        .removing=${app.placement.billDiscounts.removing}
-        .refund=${(excess: string) => this.#refund(session, excess)}
-        .viewPayments=${() => this.#refund(session, null)}
-        .back=${() => {
-          const bills = () => navigation.pushDrill({ kind: "find-bill" }, true);
-          navigation.back(false, "find-bill", bills);
-        }}
-      ></till-reopened-bill-screen
-      >${renderCloseEmailDialog(app.app, this.#close.emailStep(billId))}`;
+      slot="drill"
+      .billId=${billId}
+      .bill=${session.bill}
+      .changedElsewhere=${session.changedElsewhere}
+      .stage=${session.stage}
+      .timeZone=${session.timeZone}
+      .close=${this.#foot(session)}
+      .closeStep=${session.bill && closePageStep(this.#close, session.bill.bill as PartyBill, { billName: reopenedBillName(session.bill, session.timeZone), changeCustomer: () => this.#changeCustomer(session), reread: () => session.read(), screen: () => this.#screen() })}
+      .customerBusy=${this.#close.busy(billId)}
+      .changeCustomer=${
+        session.bill &&
+        app.placement.fullInvoices() &&
+        app.bill.capabilities.includes("take-orders")
+          ? () => this.#changeCustomer(session)
+          : undefined
+      }
+      .pay=${session.bill && app.opening().payReopened(session, reopenedBillName(session.bill, session.timeZone))}
+      .keeping=${this.#keeping === session}
+      .moneyMoves=${session.bill !== undefined && moneyMoves(session.bill.balance)}
+      .keep=${app.bill.permissions.includes("payment.take") ? (amount: string) => void this.#keep(session, amount) : undefined}
+      .retry=${() => session.read()}
+      .reread=${() => session.read(true)}
+      .discount=${(detail: AdjustDetail) => void app.tillAdjustments().onAdjust(new CustomEvent("adjust", { detail }))}
+      .takeOff=${(detail: CancelItemDetail) => void app.itemCancellation().onCancelItem(new CustomEvent("cancel-item", { detail }))}
+      .removing=${app.placement.billDiscounts.removing}
+      .refund=${(excess: string) => this.#refund(session, excess)}
+      .viewPayments=${() => this.#refund(session, null)}
+      .back=${() => {
+        const bills = () => navigation.pushDrill({ kind: "find-bill" }, true);
+        navigation.back(false, "find-bill", bills);
+      }}
+    ></till-reopened-bill-screen>`;
   }
 }

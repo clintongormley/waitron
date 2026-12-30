@@ -1693,13 +1693,13 @@ permisos. Nos pedidos para recoller, **Reabre a conta** aparece despois da entre
   non hai **×**, non podes volver poñelo, por exemplo cando xa se devolveron cartos ou se deixaron de propina. Para
   volver poñer un desconto, ou un prato que o tiña, pode facer falta un PIN se mentres tanto se aplicou outro.
 - Para facer unha factura completa, escolle **⋮** → **Factura completa**. Para cambiar o cliente, escolle
-  **Cambia** a carón do nome antes de cobrar o último pagamento ou pechar a conta.
+  **Cambia** a carón do nome na páxina que abre **Pecha**.
 - Se os comensais pagaron de máis, escolle **Devolve**. Para devolver un pagamento concreto, abre **Ver os pagamentos**
   e escolle **Devolve** a carón dese pagamento. Aí tamén podes ver a hora de cada devolución.
 - Se queren deixar de propina os 5,00 € que sobran, escolle **Deixa 5,00 € de propina**. Unha vez resolto o exceso,
-  escolle **Imprime o tícket corrixido** ou **Envía o tícket corrixido** para pechar a conta. Cunha factura
-  completa, os botóns din factura.
-- Se non cambiaches nada, escolle **Pecha sen cambios**. Volver a **Contas** tamén pecha unha conta que acabas
+  **Pecha** está na parte inferior.
+- Escolle **Pecha** para rematar. Se non cambiaches nada, pecha a conta ao momento. Se algo cambiou, abre a mesma
+  páxina que nunha mesa, onde escolles como entregar o tícket ou a factura corrixidos. Volver a **Contas** tamén pecha unha conta que acabas
   de reabrir desde o seu tícket.
 
 Mentres hai un pagamento con tarxeta ou unha devolución en curso, non podes cambiar nin pechar a conta.
@@ -1708,7 +1708,7 @@ Para continuar máis tarde, abre **Contas** → **Abertas** e toca a conta marca
 En **Contas**, **Tícket corrixido por imprimir** ou **Factura corrixida por imprimir** ao lado da conta significa que
 só falta pechala.
 
-Cando pechas a conta cos botóns da súa pantalla, ábrese o seu tícket. Unha liña enriba di onde vai o tícket ou a
+Cando pechas a conta con **Pecha**, ábrese o seu tícket. Unha liña enriba di onde vai o tícket ou a
 factura corrixidos, ou que non cambiou nada. Se o documento non se puido enviar, o punto de venda indícao.
 
 ## Cando Reabre a conta anula o tícket {#reopen-cancels}

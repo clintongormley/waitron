@@ -13,6 +13,7 @@ import {
   tableOrder,
   toFloor,
 } from "../test/party-app-fixture.js";
+import { pastEarlyPress } from "./widgets/early-press.test-helpers.js";
 import {
   billOptions,
   billOrderRows,
@@ -98,6 +99,11 @@ export let box: {
   lines: TabLine[];
   removable: string[];
 };
+interface CloseSent {
+  how: "print" | "email" | "unchanged";
+  recipient?: string;
+}
+
 /** A bill as it was paid, reopened and not changed. */
 export function resetBox() {
   history.replaceState(null, "", "/app/");
@@ -177,10 +183,21 @@ export const boxApi = (over: Record<string, unknown> = {}): Record<string, Mock>
           correction: { saleId: "sale-r", way: "printed", fullInvoice: false },
         } as unknown as ZeroCloseResult);
   }),
-  closeReopenedBill: vi.fn(async () => {
+  closeReopenedBill: vi.fn(async (_id: string, { how, recipient }: CloseSent) => {
     box.reopened = false;
     box.balance = { status: "settled" };
-    return { ...row, status: "settled", reopened: false };
+    if (!box.unchanged) {
+      box.receipt = { saleId: "sale-r", workingOrderId: null };
+      const way =
+        how === "email" ? { way: "emailed" as const, recipient } : { way: "printed" as const };
+      box.correction ??= { saleId: "sale-r", fullInvoice: false, ...way };
+    }
+    return {
+      ...row,
+      status: "settled",
+      reopened: false,
+      ...(how === "print" && { invoice: saleResult, correction: box.correction }),
+    };
   }),
   getTransactionReceipt: vi.fn().mockResolvedValue(saleResult),
   getRefundableTenders: vi.fn().mockResolvedValue([]),
@@ -202,6 +219,29 @@ export const foot = (el: TillApp) =>
     (button) => [button.textContent.trim().replace(/\s+/g, " "), button.variant],
   );
 export const press = (el: TillApp, selector: string) => inOwn(el, selector)!.click();
+export const pressClose = (el: TillApp) => press(el, '[data-foot="reopened-close"]');
+export const CLOSE: [string, string][] = [["Close", "primary"]];
+/** Close's page over the bill. */
+export const closePage = (el: TillApp) =>
+  inOwn(el, "till-close-bill-dialog") as HTMLElementTagNameMap["till-close-bill-dialog"] | null;
+export const inPage = (el: TillApp, selector: string) =>
+  closePage(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
+/** Presses Close unless its page is open, then Close on the page, emailing to `recipient` where one is given. */
+export async function closeChanged(el: TillApp, recipient?: string) {
+  if (!closePage(el)) pressClose(el);
+  await expect.poll(() => closePage(el)?.step.waiting).toBe(false);
+  if (recipient !== undefined) {
+    const change = (selector: string, value: string) => {
+      inPage(el, selector)!.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+      return closePage(el)!.updateComplete;
+    };
+    await closePage(el)!.updateComplete;
+    await change("wt-segmented-control", "email");
+    await change(".receipt-way wt-input", recipient);
+  }
+  pastEarlyPress();
+  inPage(el, "[data-close-bill]")!.click();
+}
 export const back = (el: TillApp) =>
   inOwn(el, "wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back", { bubbles: true }));
 

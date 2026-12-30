@@ -178,9 +178,9 @@ it("offers no change to a dish or the bill where nothing can take it, or while m
 });
 
 it("offers neither a way to close the bill nor Refund while money moves", async () => {
-  const closes = { print: true, email: true, waiting: false, onPress: vi.fn() };
+  const close = { waiting: false, onPress: vi.fn() };
   for (const [props, buttons] of [
-    [{ bill: bill([wine]), closes }, 2],
+    [{ bill: bill([wine]), close }, 1],
     [{ bill: bill([wine], overpaid), refund: vi.fn() }, 1],
   ] as const) {
     for (const moneyMoves of [false, true]) {

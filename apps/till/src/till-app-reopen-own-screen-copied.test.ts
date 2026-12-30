@@ -5,6 +5,7 @@ import { banner, emit, flush, mountApp, shell } from "../test/party-app-fixture.
 import { coffee, toCounter } from "../test/till-app-fixture.js";
 import type { TillApp } from "./till-app.js";
 import {
+  CLOSE,
   ID,
   back,
   balance,
@@ -13,10 +14,14 @@ import {
   box,
   boxApi,
   card,
+  closeChanged,
+  closePage,
+  foot,
   inOwn,
   openFromBills,
   own,
   press,
+  pressClose,
   receipt,
   resetBox,
 } from "./till-app-reopen-own-screen.test-helpers.js";
@@ -211,10 +216,10 @@ describe.each(PLACES)("a reopened $place copied from the old box", ({ place, at,
     await takeCash(el, { tendered: "20" });
     await expect.poll(() => api.takeBillPayment!.mock.calls.length).toBe(1);
     expect(api.takeBillPayment!.mock.calls[0]![0]).toBe(ID);
-    await expect.poll(() => inOwn(el, '[data-foot="close-print"]')).toBeTruthy();
+    await expect.poll(() => foot(el)).toEqual(CLOSE);
   });
 
-  it("asks when Close, no changes is refused, and closes once it is answered", async () => {
+  it("asks when Close is refused, and closes once it is answered", async () => {
     listedAt(place);
     box.bill = { fromCopy: true };
     const close = boxApi().closeReopenedBill!;
@@ -225,10 +230,10 @@ describe.each(PLACES)("a reopened $place copied from the old box", ({ place, at,
         return close(...args);
       }),
     });
-    await expect.poll(() => inOwn(el, '[data-foot="close-close"]')).not.toBeNull();
+    await expect.poll(() => inOwn(el, '[data-foot="reopened-close"]')).not.toBeNull();
 
     pastEarlyPress();
-    press(el, '[data-foot="close-close"]');
+    pressClose(el);
 
     await asks(el);
     expect(text(inQuestion(el, "[data-copied-heading]"))).toBe(asked);
@@ -240,7 +245,7 @@ describe.each(PLACES)("a reopened $place copied from the old box", ({ place, at,
     await flush(el);
 
     pastEarlyPress();
-    press(el, '[data-foot="close-close"]');
+    pressClose(el);
 
     await expect.poll(() => receipt(el)).not.toBeNull();
     expect(api.closeReopenedBill!.mock.calls.map((call) => call[1])).toEqual([
@@ -249,17 +254,17 @@ describe.each(PLACES)("a reopened $place copied from the old box", ({ place, at,
     ]);
   });
 
-  it("asks when Print corrected receipt is refused, offering no Paid on the old box", async () => {
+  it("asks when Close on its page is refused, offering no Paid on the old box", async () => {
     listedAt(place);
     box.unchanged = false;
     const cause = { code: "copied_bill.unanswered", status: 409 };
-    const { el } = await openFromBills({ closeZeroBill: vi.fn().mockRejectedValue(cause) });
-    await expect.poll(() => inOwn(el, '[data-foot="close-print"]')).not.toBeNull();
+    const { el } = await openFromBills({ closeReopenedBill: vi.fn().mockRejectedValue(cause) });
+    await expect.poll(() => foot(el)).toEqual(CLOSE);
 
-    pastEarlyPress();
-    press(el, '[data-foot="close-print"]');
+    await closeChanged(el);
 
     await asks(el);
+    expect(closePage(el)).toBeNull();
     expect(text(inQuestion(el, "[data-copied-heading]"))).toBe(asked);
     expect(inQuestion(el, "[data-copied-paid]")).toBeNull();
   });
@@ -279,14 +284,14 @@ it("takes the question away with the bill's screen, and answers nothing", async 
   expect(api.answerCopiedBill).not.toHaveBeenCalled();
 });
 
-it("asks nothing over Bills when Close, no changes is refused after staff left", async () => {
+it("asks nothing over Bills when Close is refused after staff left", async () => {
   let refuse!: () => void;
   const answer = new Promise<never>((_, reject) => {
     refuse = () => reject({ code: "copied_bill.unanswered", status: 409 });
   });
   const { el, api } = await openFromBills({ closeReopenedBill: vi.fn(() => answer) });
-  await expect.poll(() => inOwn(el, '[data-foot="close-close"]')).not.toBeNull();
-  press(el, '[data-foot="close-close"]');
+  await expect.poll(() => inOwn(el, '[data-foot="reopened-close"]')).not.toBeNull();
+  pressClose(el);
   expect(api.closeReopenedBill).toHaveBeenCalledOnce();
   back(el);
   await expect.poll(() => billsShown(el)).toBe(true);

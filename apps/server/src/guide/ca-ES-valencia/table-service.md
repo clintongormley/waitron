@@ -1647,13 +1647,13 @@ mateixos permisos. En les comandes per recollir, l’opció apareix després del
   Per a tornar a posar un descompte, o un plat que en tenia, pot fer falta un PIN si mentrestant se n’ha aplicat un
   altre.
 - Per a fer una factura completa, tria **⋮** → **Factura completa**. Per a canviar el client, tria **Canvia**
-  al costat del nom abans de cobrar l’últim pagament o tancar el compte.
+  al costat del nom en la pàgina que obri **Tanca**.
 - Si els clients han pagat de més, tria **Retorna**. Per a retornar un pagament concret, obri **Mostra els pagaments**
   i tria **Fes una devolució** al costat del pagament. També hi pots veure l’hora de cada devolució.
 - Si els clients volen deixar la resta de propina, tria **Conserva com a propina**. Una vegada resolt l’excés,
-  tria **Imprimix el tiquet corregit** o **Envia el tiquet corregit** per a tancar el compte. Amb una factura
-  completa, els botons diuen factura.
-- Si no has canviat res, tria **Tanca sense canvis**. Tornar a **Comptes** també tanca un compte que acabes de
+  **Tanca** està a la part de baix.
+- Tria **Tanca** per a acabar. Si no has canviat res, tanca el compte a l’instant. Si ha canviat alguna cosa, obri la
+  mateixa pàgina que en una taula, on tries com entregar el tiquet o la factura corregits. Tornar a **Comptes** també tanca un compte que acabes de
   reobrir des del tiquet.
 
 Mentres hi ha un pagament amb targeta o una devolució en curs, no pots canviar ni tancar el compte.
@@ -1662,7 +1662,7 @@ Per a continuar més tard, obri **Comptes** → **Oberts** i toca el compte marc
 En **Comptes**, **Tiquet corregit per imprimir** o **Factura corregida per imprimir** al costat del compte vol dir que
 només falta tancar-lo.
 
-Quan tanques el compte amb els botons de la seua pantalla, s’obri el seu tiquet. Una línia damunt diu on va el
+Quan tanques el compte amb **Tanca**, s’obri el seu tiquet. Una línia damunt diu on va el
 tiquet o la factura corregits, o que no ha canviat res. Si el document no s’ha pogut enviar, el punt de venda ho
 indica.
 

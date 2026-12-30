@@ -1577,14 +1577,14 @@ Open its receipt and choose **Reopen bill**. You need the same permissions. For 
   crossed out and marked **Taken off** or **Discount removed**, and comes back exactly as it was. Where there is no
   **×**, you cannot put it back, for example once money has been refunded or kept as a tip. Putting back a
   discount, or a dish that had one, can need a PIN when another was given meanwhile.
-- For a full invoice, choose **⋮** → **Full invoice**. To change the customer, choose **Change**
-  beside their name before you take the last payment or close the bill.
+- For a full invoice, choose **⋮** → **Full invoice**. To change the customer, choose
+  **Change** beside their name on the page **Close** opens.
 - If the guests paid too much, choose **Refund**. To refund a particular payment, open **View payments**
   and choose **Refund** beside it. You can also see when each refund went through.
 - If the guests want to leave the rest as a tip, choose **Keep as tip**. Once the extra is settled,
-  choose **Print corrected receipt** or **Email corrected receipt** to close the bill. For a full invoice,
-  the buttons say invoice.
-- If you changed nothing, choose **Close, no changes**. Going back to **Bills** also closes a bill you
+  **Close** is at the bottom.
+- Choose **Close** to finish. If you changed nothing, it closes the bill at once. Otherwise it opens the
+  same page as at a table, where you choose how to send the corrected receipt or invoice. Going back to **Bills** also closes a bill you
   just reopened from its receipt.
 
 While a card payment or refund is under way, you cannot change or close the bill. To carry on later,
@@ -1593,7 +1593,7 @@ open **Bills** → **Open** and tap the bill marked **Reopened**.
 In **Bills**, **Corrected receipt to print** or **Corrected invoice to print** beside the bill means it only needs
 closing.
 
-When you close the bill with the buttons on its screen, its receipt opens. A line above it says where the
+When you close the bill with **Close**, its receipt opens. A line above it says where the
 corrected receipt or invoice is going, or that nothing changed. If the document could not be sent, the till says
 so.
 

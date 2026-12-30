@@ -1643,13 +1643,13 @@ permisos. En los pedidos para recoger, **Reabrir cuenta** aparece después de la
   propina. Volver a poner un descuento, o un plato que lo tenía, puede necesitar un PIN si mientras tanto se ha
   aplicado otro.
 - Para emitir una factura completa, elige **⋮** → **Factura completa**. Para cambiar el cliente, elige
-  **Cambiar** junto a su nombre antes de cobrar el último pago o cerrar la cuenta.
+  **Cambiar** junto a su nombre en la página que abre **Cerrar**.
 - Si los clientes han pagado de más, elige **Devolver**. Para devolver un pago concreto, abre **Ver pagos**
   y elige **Devolver** junto a ese pago. Ahí también puedes ver la hora de cada devolución.
 - Si los clientes quieren dejar el resto de propina, elige **Dejar de propina**. Una vez resuelto el exceso,
-  elige **Imprimir ticket corregido** o **Enviar ticket corregido** para cerrar la cuenta. Con una factura
-  completa, los botones dicen factura.
-- Si no has cambiado nada, elige **Cerrar sin cambios**. Volver a **Cuentas** también cierra una cuenta que
+  **Cerrar** está en la parte inferior.
+- Elige **Cerrar** para terminar. Si no has cambiado nada, cierra la cuenta al momento. Si algo ha cambiado, abre
+  la misma página que en una mesa, donde eliges cómo entregar el ticket o la factura corregidos. Volver a **Cuentas** también cierra una cuenta que
   acabas de reabrir desde su ticket.
 
 Mientras hay un pago con tarjeta o una devolución en curso, no puedes cambiar ni cerrar la cuenta.
@@ -1658,7 +1658,7 @@ Para continuar más tarde, abre **Cuentas** → **Abiertas** y toca la cuenta ma
 En **Cuentas**, **Ticket corregido por imprimir** o **Factura corregida por imprimir** junto a la cuenta significa que
 solo falta cerrarla.
 
-Cuando cierras la cuenta con los botones de su pantalla, se abre su ticket. Una línea encima dice adónde va el
+Cuando cierras la cuenta con **Cerrar**, se abre su ticket. Una línea encima dice adónde va el
 ticket o la factura corregidos, o que no ha cambiado nada. Si el documento no se ha podido enviar, el punto de
 venta lo indica.
 

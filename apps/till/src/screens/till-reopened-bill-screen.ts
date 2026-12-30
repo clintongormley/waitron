@@ -10,7 +10,6 @@ import { payOfferedAmount, refundableOverpaid } from "../state/bill-state.js";
 import { billGross } from "../state/adjust-target.js";
 import { discountTarget, heldLinesFree } from "../state/discounted-whole.js";
 import { firstReadFailed, type FirstReadView } from "../state/first-read.js";
-import { heldInvoiceOf } from "../state/held-invoice.js";
 import {
   apartInSetMenus,
   portionGroups,
@@ -21,11 +20,12 @@ import { watchReaderChoice } from "../state/pending-card-watch.js";
 import type { OwnScreenBill } from "../state/reopened-bill-session.js";
 import { sentPanel, type SentSlice } from "../state/sent-panel.js";
 import { toRow } from "../state/sent-sections.js";
+import "../widgets/close-bill-dialog.js";
+import type { CloseBillStep } from "../widgets/close-bill-dialog.js";
 import { billDiscountsViews, discountFoot } from "../widgets/bill-discount-row.js";
 import { firstOrderRead, firstReadNotice } from "../widgets/first-read-notice.js";
 import { optionNames } from "../widgets/option-snapshot.js";
-import { renderOrderFoot, type OrderFoot } from "../widgets/order-foot.js";
-import { renderPayInvoiceLine } from "../widgets/pay-invoice-line.js";
+import { renderOrderFoot, type OrderFoot, type ReopenedFoot } from "../widgets/order-foot.js";
 import { orderRefusals } from "../widgets/refusal-box.js";
 import { sentDishSheet, sentFactsLines, type SentSheetChoice } from "../widgets/sent-dish-sheet.js";
 import { sentOrdersStyles } from "../widgets/sent-orders-styles.js";
@@ -151,7 +151,8 @@ export class TillReopenedBillScreen extends LitElement {
   @property({ attribute: false }) bill?: OwnScreenBill;
   @property({ attribute: false }) stage: FirstReadView = "quiet";
   @property({ attribute: false }) timeZone?: string;
-  @property({ attribute: false }) closes?: OrderFoot["closes"];
+  @property({ attribute: false }) close?: ReopenedFoot;
+  @property({ attribute: false }) closeStep: CloseBillStep | null = null;
   /** A payment or a refund has no answer yet: the bill cannot be changed or closed. */
   @property({ type: Boolean }) moneyMoves = false;
   @property({ attribute: false }) retry!: () => unknown;
@@ -352,22 +353,14 @@ export class TillReopenedBillScreen extends LitElement {
   }
 
   #foot(bill: OwnScreenBill): TemplateResult | undefined {
-    const { closes, refund } = this;
-    const name = heldInvoiceOf(undefined, bill.bill)?.recipient.legalName;
-    const invoice = name === undefined ? null : { name, delivery: null, receiptAllowed: false };
+    const { close, refund } = this;
     const nobody: OrderFoot = {
       payAmount: null,
       sendCount: null,
       onSend() {},
-      message: html`${
-        closes &&
-        invoice &&
-        html`<div slot="message" data-closing-invoice @pay-choose-invoice=${this.changeCustomer}>
-          ${renderPayInvoiceLine(!!this.changeCustomer, false, invoice, null, !this.changeCustomer, nothing, this.customerBusy)}
-        </div>`
-      }${this.#refusals.lines}`,
+      message: this.#refusals.lines,
     };
-    if (closes && !this.moneyMoves) return renderOrderFoot({ ...nobody, closes });
+    if (close && !this.moneyMoves) return renderOrderFoot({ ...nobody, reopened: close });
     const payAmount = payOfferedAmount(bill.balance);
     if (this.pay && payAmount !== null)
       return renderOrderFoot({
@@ -454,7 +447,14 @@ export class TillReopenedBillScreen extends LitElement {
           ? firstReadNotice(this.stage, this.retry, true)
           : firstOrderRead(this.stage),
       docked: foot !== undefined,
-      foot: foot ?? html``,
+      foot: html`${foot ?? nothing}${
+        bill && this.closeStep
+          ? html`<till-close-bill-dialog
+              .step=${this.closeStep}
+              .tableName=${reopenedBillPlace(bill)}
+            ></till-close-bill-dialog>`
+          : nothing
+      }`,
     });
   }
 }

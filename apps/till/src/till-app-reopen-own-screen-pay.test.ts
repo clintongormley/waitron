@@ -14,7 +14,7 @@ import {
 import { banner, tableOrder } from "../test/party-app-fixture.js";
 import type { BillPaymentView } from "./api/payments-api.js";
 import type { TillApp } from "./till-app.js";
-import { usePressClock } from "./widgets/early-press.test-helpers.js";
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { beforeEach, expect, it, vi } from "vitest";
 import { equipmentItem } from "../test/pay-equipment-fixtures.js";
 import { deferred } from "../test/clock-app.js";
@@ -38,14 +38,18 @@ import {
   type,
 } from "../test/bill-pay-app.js";
 import {
+  CLOSE,
   ID,
   balance,
   box,
+  closePage,
   foot,
-  own,
   inOwn,
+  inPage,
   openFromBills,
+  own,
   press,
+  pressClose,
   receipt,
   resetBox,
   said,
@@ -155,12 +159,7 @@ it("refreshes the bill instead of taking money when the balance has just been cl
   box.bill = {};
   box.balance = {};
   press(el, '[data-foot="pay"]');
-  await expect
-    .poll(() => foot(el))
-    .toEqual([
-      ["Print corrected receipt", "primary"],
-      ["Email corrected receipt", "secondary"],
-    ]);
+  await expect.poll(() => foot(el)).toEqual(CLOSE);
   expect(dialog(el)).toBeNull();
 });
 
@@ -408,7 +407,7 @@ async function changeToBeta(el: TillApp) {
   confirmButton(screen).click();
 }
 
-it("changes the reopened Counter invoice's customer and closes with the saved tax number", async () => {
+it("changes the reopened Counter invoice's customer and closes at the revision that saved it", async () => {
   resetBox();
   box.unchanged = false;
   box.listed = { ...box.listed, partyId: null, saleId: "sale-41", orderNumber: 41 };
@@ -417,13 +416,17 @@ it("changes the reopened Counter invoice's customer and closes with the saved ta
     getTill: invoiceTill(),
     ...changeApi(),
   });
-  const line = () => own(el)!.shadowRoot!.querySelector("till-pay-invoice-line");
+  await expect.poll(() => foot(el)).toEqual(CLOSE);
+  pressClose(el);
+  await expect.poll(() => closePage(el)?.step.waiting).toBe(false);
+  await closePage(el)!.updateComplete;
+  const line = () => closePage(el)?.shadowRoot!.querySelector("till-pay-invoice-line");
   const button = line()?.shadowRoot!.querySelector<HTMLElement>("[data-change-invoice]");
   expect(button).toBeTruthy();
   button!.click();
   await expect
     .poll(() => el.shadowRoot!.querySelector("till-customer-change-screen")?.backLabel)
-    .toBe("Order 41");
+    .toBe("Close");
   await changeToBeta(el);
   await expect.poll(() => line()?.invoice?.name).toBe("Beta SL");
   expect(api.changeCustomer).toHaveBeenCalledWith(
@@ -431,11 +434,13 @@ it("changes the reopened Counter invoice's customer and closes with the saved ta
     expect.objectContaining({ reopened: true }),
     expect.anything(),
   );
-  expect(api.closeZeroBill).not.toHaveBeenCalled();
-  press(el, '[data-foot="close-print"]');
+  expect(api.closeReopenedBill).not.toHaveBeenCalled();
+  await expect.poll(() => closePage(el)?.step.waiting).toBe(false);
+  pastEarlyPress();
+  inPage(el, "[data-close-bill]")!.click();
   await expect
-    .poll(() => api.closeZeroBill!.mock.calls[0]?.[1])
-    .toMatchObject({ revision: 7, shownInvoice: { taxId: OTHER_TAX_ID } });
+    .poll(() => api.closeReopenedBill!.mock.calls[0]?.[1])
+    .toEqual({ how: "print", expectedRevision: 7 });
 });
 
 it("uses Full invoice from the bill menu without issuing it before close", async () => {
@@ -460,15 +465,15 @@ it("uses Full invoice from the bill menu without issuing it before close", async
   await expect.poll(page).toBeTruthy();
   await fillInvoice(page()!, { ...SPANISH_CUSTOMER, legalName: "Beta SL" });
   await useFullInvoice(el, page()!);
-  await expect
-    .poll(() => own(el)?.shadowRoot!.querySelector("till-pay-invoice-line")?.invoice?.name)
-    .toBe("Beta SL");
+  await expect.poll(() => foot(el)).toEqual(CLOSE);
+  pressClose(el);
+  await expect.poll(() => closePage(el)?.step.invoice?.name).toBe("Beta SL");
   expect(api.makeFullInvoice).toHaveBeenCalledWith(
     "sale-12",
     expect.objectContaining({ reopened: true }),
     expect.anything(),
   );
-  expect(api.closeZeroBill).not.toHaveBeenCalled();
+  expect(api.closeReopenedBill).not.toHaveBeenCalled();
 });
 
 it("changes the customer inside Pay and sends that customer's tax number with the payment", async () => {

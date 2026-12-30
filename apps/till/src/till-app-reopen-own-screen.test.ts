@@ -26,6 +26,7 @@ import { t } from "./i18n/t.js";
 import { saleResult } from "../test/party-app-fixture.js";
 import type { TillApp } from "./till-app.js";
 import { ReopenedBillSession } from "./state/reopened-bill-session.js";
+import { usePressClock } from "./widgets/early-press.test-helpers.js";
 import { expectNoA11yViolations } from "./widgets/test-helpers.js";
 import {
   chooseApprover,
@@ -33,30 +34,36 @@ import {
   typeApproverPin,
 } from "./widgets/approval-step.test-helpers.js";
 import {
+  CLOSE,
   ID,
   PAID_AT,
-  row,
-  card,
-  reopenedRow,
-  box,
-  boxApi,
-  own,
-  inOwn,
+  back,
+  billRowOf,
   bills,
   billsShown,
-  receipt,
-  line,
-  said,
+  box,
+  boxApi,
+  card,
+  closeChanged,
+  closePage,
+  inPage,
   foot,
-  press,
-  back,
+  inOwn,
+  line,
   openBills,
-  billRowOf,
   openFromBills,
+  own,
+  press,
+  pressClose,
+  receipt,
   reopenAfterFinish,
+  reopenedRow,
   resetBox,
+  row,
+  said,
 } from "./till-app-reopen-own-screen.test-helpers.js";
 
+usePressClock();
 beforeEach(() => {
   vi.setSystemTime(new Date("2026-10-17T10:00:00Z"));
   resetBox();
@@ -160,23 +167,16 @@ it("has its own address, which opens the same bill after a reload", async () => 
 });
 
 it.each<[string, () => void, [string, string][]]>([
-  ["as it was last closed", () => {}, [["Close, no changes", "secondary"]]],
+  ["as it was last closed", () => {}, CLOSE],
   [
     "as it was last closed, and owing then too",
     () => {
       box.bill = { outstanding: "10.00" };
       box.balance = { received: "50.00", outstanding: "10.00" };
     },
-    [["Close, no changes", "secondary"]],
+    CLOSE,
   ],
-  [
-    "changed and exactly paid",
-    () => (box.unchanged = false),
-    [
-      ["Print corrected receipt", "primary"],
-      ["Email corrected receipt", "secondary"],
-    ],
-  ],
+  ["changed and exactly paid", () => (box.unchanged = false), CLOSE],
   [
     "changed and still owing",
     () => {
@@ -205,9 +205,34 @@ it.each<[string, () => void, [string, string][]]>([
   await expect.poll(() => foot(el)).toEqual(expected);
 });
 
-it("Close, no changes closes the bill and shows its receipt, with Bills behind it", async () => {
+it("offers no Close to someone without Take payments", async () => {
+  box.unchanged = false;
+  const { el } = await openFromBills({}, []);
+  await flush(el);
+  expect(foot(el)).toEqual([]);
+});
+
+it("says on Close's page that nothing is left to pay, and Back leaves the bill open", async () => {
+  box.unchanged = false;
   const { el, api } = await openFromBills();
-  press(el, '[data-foot="close-close"]');
+  await expect.poll(() => foot(el)).toEqual(CLOSE);
+  pressClose(el);
+  await expect.poll(() => closePage(el)?.step.waiting).toBe(false);
+  await closePage(el)!.updateComplete;
+  expect(closePage(el)!.step).toMatchObject({
+    amount: "0.00",
+    overpaid: false,
+    billName: "Table 12 · 15 Oct",
+  });
+  closePage(el)!.step.cancel();
+  await expect.poll(() => closePage(el)).toBeNull();
+  expect(foot(el)).toEqual(CLOSE);
+  expect(api.closeReopenedBill!).not.toHaveBeenCalled();
+});
+
+it("Close closes the bill and shows its receipt, with Bills behind it", async () => {
+  const { el, api } = await openFromBills();
+  pressClose(el);
 
   await expect.poll(() => receipt(el)).not.toBeNull();
   expect(api.closeReopenedBill!).toHaveBeenCalledExactlyOnceWith(
@@ -230,18 +255,11 @@ describe("a bill that owed money when it was reopened", () => {
     box.bill = { outstanding: "10.00" };
     box.balance = { received: "50.00", outstanding: "10.00" };
   };
-  // The box takes no ordinary close of a bill that owes.
-  const refused = () =>
-    vi.fn().mockRejectedValue({
-      code: "management.request_invalid",
-      field: "amount",
-      status: 400,
-    });
 
-  it("is closed by Close, no changes", async () => {
+  it("is closed by Close", async () => {
     owes();
-    const { el, api } = await openFromBills({ closeZeroBill: refused() });
-    press(el, '[data-foot="close-close"]');
+    const { el, api } = await openFromBills();
+    pressClose(el);
 
     await expect.poll(() => receipt(el)).not.toBeNull();
     expect(api.closeReopenedBill!).toHaveBeenCalledExactlyOnceWith(
@@ -254,7 +272,7 @@ describe("a bill that owed money when it was reopened", () => {
 
   it("is closed by Back where this till reopened it", async () => {
     owes();
-    const { el, api } = await reopenAfterFinish({ closeZeroBill: refused() });
+    const { el, api } = await reopenAfterFinish();
     back(el);
 
     await expect.poll(() => box.reopened).toBe(false);
@@ -273,7 +291,7 @@ it("a close whose answer was lost shows the receipt, and says nothing", async ()
       throw new TypeError("Failed to fetch");
     }),
   });
-  press(el, '[data-foot="close-close"]');
+  pressClose(el);
 
   await expect.poll(() => receipt(el)).not.toBeNull();
   await flush(el);
@@ -287,7 +305,7 @@ it.each(["here", "elsewhere"])(
     box.receipt = { saleId: "sale-earlier-correction", workingOrderId: null };
     const stream = liveReadFixture();
     const { el, api } = await openFromBills({ readLiveEvents: stream.read });
-    if (where === "here") press(el, '[data-foot="close-close"]');
+    if (where === "here") pressClose(el);
     else {
       box.reopened = false;
       stream.event("ready");
@@ -312,23 +330,19 @@ it("closes a full invoice by the customer the bill has", async () => {
   box.bill = { invoiceType: "F1", recipient };
   box.unchanged = false;
   const { el, api } = await openFromBills();
-  await expect.poll(() => foot(el)).toHaveLength(2);
-  press(el, '[data-foot="close-print"]');
+  await expect.poll(() => foot(el)).toEqual(CLOSE);
+  pressClose(el);
+  await expect.poll(() => closePage(el)?.step.invoice?.name).toBe("Acme SL");
+  await closeChanged(el);
   await expect
-    .poll(() => api.closeZeroBill!.mock.calls[0]?.[1])
-    .toMatchObject({
-      method: "card",
-      entry: "reader",
-      revision: 6,
-      expectedEdit: { billId: ID, editorVersion: 2, draftId: null, draftRevision: null },
-      shownInvoice: { taxId: "B12345674" },
-    });
+    .poll(() => api.closeReopenedBill!)
+    .toHaveBeenCalledExactlyOnceWith(ID, { how: "print", expectedRevision: 6 }, expect.anything());
 });
 
 it.each([
   ["cannot be read", () => Promise.reject(new Error("down"))],
   ["does not say what closing files", async () => ({ emailAvailable: true, printers: [] })],
-])("names a full invoice on the closing buttons when the box's answer %s", async (_, read) => {
+])("names a full invoice's customer on Close's page when the box's answer %s", async (_, read) => {
   box.bill = {
     invoiceType: "F1",
     recipient: {
@@ -339,21 +353,30 @@ it.each([
     },
   };
   const { el } = await openFromBills({ getInvoiceDeliveryOptions: vi.fn(read) });
-  await expect
-    .poll(() => foot(el).map(([words]) => words))
-    .toEqual(["Print corrected invoice", "Email corrected invoice"]);
+  await expect.poll(() => foot(el)).toEqual(CLOSE);
+  pressClose(el);
+  await expect.poll(() => closePage(el)?.step.waiting).toBe(false);
+  expect(closePage(el)!.step.invoice?.name).toBe("Acme SL");
+  await closePage(el)!.updateComplete;
+  const ways = inPage(el, "wt-segmented-control") as HTMLElementTagNameMap["wt-segmented-control"];
+  expect(ways.options.map(({ label }) => label)).toEqual(["Print invoice", "Email invoice"]);
 });
 
-it("Print corrected receipt shows the correction the close filed", async () => {
+it("Close on its page, printing, shows the correction the close filed", async () => {
   box.unchanged = false;
   const { el, api } = await openFromBills();
-  await expect.poll(() => foot(el)).toHaveLength(2);
-  press(el, '[data-foot="close-print"]');
+  await expect.poll(() => foot(el)).toEqual(CLOSE);
+  pressClose(el);
+  await expect.poll(() => closePage(el)).not.toBeNull();
+  await flush(el);
+  expect(api.closeReopenedBill!).not.toHaveBeenCalled();
+  await closeChanged(el);
 
   await expect.poll(() => receipt(el)).not.toBeNull();
-  expect(vi.mocked(api.closeZeroBill!)).toHaveBeenCalledExactlyOnceWith(
+  expect(api.closeReopenedBill!).toHaveBeenCalledExactlyOnceWith(
     ID,
-    expect.objectContaining({ receipt: { medium: "print" } }),
+    { how: "print", expectedRevision: 6 },
+    expect.anything(),
   );
   expect(api.getTransactionReceipt!).toHaveBeenCalledExactlyOnceWith("sale-r", expect.anything());
 });
@@ -368,7 +391,7 @@ it.each([
     const stream = liveReadFixture();
     const { el, api } = await openFromBills({
       readLiveEvents: stream.read,
-      closeZeroBill: vi.fn(async () => {
+      closeReopenedBill: vi.fn(async () => {
         if (newsFirst) {
           box.reopened = false;
           const reads = api.getBillReopening!.mock.calls.length;
@@ -378,13 +401,13 @@ it.each([
           await flush(el);
         }
         return {
-          ...saleResult,
+          invoice: saleResult,
           correction: { saleId: "sale-r", way: "listed", fullInvoice: false },
         };
       }),
     });
-    await expect.poll(() => foot(el)).toHaveLength(2);
-    press(el, '[data-foot="close-print"]');
+    await expect.poll(() => foot(el)).toEqual(CLOSE);
+    await closeChanged(el);
 
     await expect.poll(() => own(el)).toBeNull();
     await flush(el);
@@ -395,19 +418,23 @@ it.each([
   },
 );
 
-it("Email corrected receipt asks for the address and closes with it", async () => {
+it("Email on Close's page asks for the address and closes with it", async () => {
   box.unchanged = false;
   const { el, api } = await openFromBills();
-  await expect.poll(() => foot(el)).toHaveLength(2);
-  press(el, '[data-foot="close-email"]');
-  await flush(el);
-  void el.shadowRoot!.querySelector("wt-invoice-email-dialog")!.send!("acme@example.com");
+  await expect.poll(() => foot(el)).toEqual(CLOSE);
+  await closeChanged(el, "acme@example.com");
 
   await expect
-    .poll(() => api.closeZeroBill!)
+    .poll(() => api.closeReopenedBill!)
     .toHaveBeenCalledExactlyOnceWith(
       ID,
-      expect.objectContaining({ receipt: { medium: "email", recipient: "acme@example.com" } }),
+      {
+        how: "email",
+        recipient: "acme@example.com",
+        requestKey: expect.any(String) as string,
+        expectedRevision: 6,
+      },
+      expect.anything(),
     );
 });
 
@@ -418,7 +445,7 @@ it("says why the box refused to close, and reads the bill again", async () => {
       .mockRejectedValue({ code: "working_order.out_of_date", status: 409 }),
   });
   const reads = api.getBillReopening!.mock.calls.length;
-  press(el, '[data-foot="close-close"]');
+  pressClose(el);
 
   await expect
     .poll(() => inOwn(el, "[data-order-foot-bar] > .form-message")?.textContent)
@@ -470,7 +497,7 @@ it("Back leaves the bill open on a later visit, though this till reopened it on 
   emit(shell(el), "find-bill");
   await expect.poll(() => billRowOf(el)).not.toBeNull();
   billRowOf(el)!.click();
-  await expect.poll(() => own(el) && foot(el)).toEqual([["Close, no changes", "secondary"]]);
+  await expect.poll(() => own(el) && foot(el)).toEqual(CLOSE);
   back(el);
   await expect.poll(() => billsShown(el)).toBe(true);
   await flush(el);
@@ -645,7 +672,7 @@ it.each(["light", "dark"] as const)("has no axe violation on a phone in %s", asy
   onTestFinished(() => page.viewport(1280, 800));
   box.unchanged = false;
   const { el } = await openFromBills();
-  await expect.poll(() => foot(el)).toHaveLength(2);
+  await expect.poll(() => foot(el)).toEqual(CLOSE);
   const ground = () => getComputedStyle(own(el)!).backgroundColor;
   const light = ground();
   el.parentElement!.dataset.theme = theme;
@@ -738,7 +765,7 @@ describe("Reopen bill on a receipt opened from Bills", () => {
     expect(receipt(el)).toBeNull();
   });
 
-  it("keeps the Counter number through Reopen and Close, no changes", async () => {
+  it("keeps the Counter number through Reopen and Close", async () => {
     box.listed = counter();
     const { el } = await openReceipt({
       reopenBill: vi.fn(async () => {
@@ -920,8 +947,9 @@ it.each(["here, unchanged", "here, with a correction", "elsewhere"])(
       stream.event("ready");
       stream.event("change", '[{"type":"working_orders"}]');
     } else {
-      await expect.poll(() => foot(el)).toHaveLength(box.unchanged ? 1 : 2);
-      press(el, "[data-foot]");
+      await expect.poll(() => foot(el)).toEqual(CLOSE);
+      if (box.unchanged) pressClose(el);
+      else await closeChanged(el);
     }
 
     await expect.poll(() => receipt(el)).not.toBeNull();
@@ -1006,24 +1034,22 @@ describe("the line above the receipt after this till closed the bill", () => {
     // The box's news reaches the till before its answer.
     const news = async () => {
       box.reopened = false;
+      if (went) box.correction = { ...correction, ...went };
       stream.event("ready");
       stream.event("change", '[{"type":"working_orders"}]');
       await new Promise((done) => setTimeout(done, 50));
     };
     const { el } = await openFromBills({
       readLiveEvents: stream.read,
-      closeReopenedBill: vi.fn(news),
-      closeZeroBill: vi.fn(async () => {
+      closeReopenedBill: vi.fn(async (_: string, { how }: { how: string }) => {
+        expect(how).toBe(went === null ? "unchanged" : went.recipient ? "email" : "print");
         await news();
-        return { ...saleResult, correction: { ...correction, ...went } };
+        return how === "print" ? { invoice: saleResult, correction: box.correction } : {};
       }),
     });
     await expect.poll(() => foot(el).length).toBeGreaterThan(0);
-    press(el, went ? `[data-foot="close-${went.recipient ? "email" : "print"}"]` : "[data-foot]");
-    if (went?.recipient) {
-      await flush(el);
-      void el.shadowRoot!.querySelector("wt-invoice-email-dialog")!.send!(went.recipient);
-    }
+    if (went) await closeChanged(el, went.recipient);
+    else pressClose(el);
 
     await expect.poll(() => said(el)).toBe(words);
     await expect.poll(() => receipt(el)!.shadowRoot!.activeElement).toBe(line(el));

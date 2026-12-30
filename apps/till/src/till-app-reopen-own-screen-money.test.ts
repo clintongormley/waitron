@@ -8,18 +8,23 @@ import type { PendingDiscountView } from "@waitron/shared";
 import type { BillPaymentView, BillRefundResult, BillRefundView } from "./api/payments-api.js";
 import type { TillApp } from "./till-app.js";
 import {
+  CLOSE,
   ID,
   balance,
   bills,
   billsShown,
   box,
   card,
+  closeChanged,
+  closePage,
   foot,
   inOwn,
+  inPage,
   line,
   openFromBills,
   own,
   press,
+  pressClose,
   receipt,
   reopenAfterFinish,
   resetBox,
@@ -95,11 +100,6 @@ function paidExactly() {
   box.bill = { ...box.bill, ...money };
   box.balance = { ...money, received: "40.00", payments: [paidCard([refundOf()])] };
 }
-const TO_CLOSE = [
-  ["Print corrected receipt", "primary"],
-  ["Email corrected receipt", "secondary"],
-];
-
 /** The bill once it is closed with one correction. */
 function closedByRefund() {
   box.reopened = false;
@@ -253,15 +253,15 @@ describe("Refund on a finished table's reopened bill", () => {
     expect(inOwn(el, "[data-keep-as-tip]")?.textContent?.trim()).toBe("Keep €8.00 as tip");
     pastEarlyPress();
     press(el, "[data-keep-as-tip]");
-    await expect.poll(() => foot(el)).toEqual(TO_CLOSE);
+    await expect.poll(() => foot(el)).toEqual(CLOSE);
     expect(api.keepOverpaidAsTip!).toHaveBeenCalledExactlyOnceWith(
       ID,
       expect.any(String),
       { overpaid: "8.00" },
       expect.anything(),
     );
-    expect(api.closeZeroBill!).not.toHaveBeenCalled();
-    press(el, '[data-foot="close-print"]');
+    expect(api.closeReopenedBill!).not.toHaveBeenCalled();
+    await closeChanged(el);
     await expect.poll(() => said(el)).toBe("Bill closed. The corrected receipt is printing.");
   });
 
@@ -565,9 +565,9 @@ describe("a discount on a finished table's reopened bill", () => {
   it.each([
     ["the wine", "Red wine", { lineId: "wine", total: "20.00", name: "Red wine" }],
     ["the bill", undefined, { lineId: null, total: "60.00", name: "Table 12 · 15 Oct" }],
-  ])("on %s makes Refund the way on, and × puts Close, no changes back", async (_, dish, on) => {
+  ])("on %s makes Refund the way on, and × puts Close back", async (_, dish, on) => {
     const { el, api } = await openFromBills(discounts());
-    expect(foot(el)).toEqual([["Close, no changes", "secondary"]]);
+    expect(foot(el)).toEqual(CLOSE);
     await giveFree(el, dish);
 
     expect(api.applyAdjustment!).toHaveBeenCalledExactlyOnceWith(
@@ -587,7 +587,7 @@ describe("a discount on a finished table's reopened bill", () => {
     ).toBeFalsy();
 
     removes(el)[0]![1].click();
-    await expect.poll(() => foot(el)).toEqual([["Close, no changes", "secondary"]]);
+    await expect.poll(() => foot(el)).toEqual(CLOSE);
     expect(api.removeDiscount!).toHaveBeenCalledExactlyOnceWith(
       ID,
       "d-1",
@@ -625,16 +625,16 @@ describe("a discount on a finished table's reopened bill, step by step", () => {
     expect(window(el)!.shadowRoot!.querySelector(".receipt-way, .receipt-unavailable")).toBeNull();
     await sendRefund(el);
 
-    await expect.poll(() => foot(el)).toEqual(TO_CLOSE);
+    await expect.poll(() => foot(el)).toEqual(CLOSE);
     expect(api.refundBillPayment!.mock.lastCall![2]).not.toHaveProperty("receipt");
     expect(window(el)).toBeNull();
     expect(banner(el)).toBeNull();
     expect(receiptsRead(api)).toEqual([]);
-    expect(api.closeZeroBill!).not.toHaveBeenCalled();
+    expect(api.closeReopenedBill!).not.toHaveBeenCalled();
 
-    press(el, '[data-foot="close-print"]');
+    await closeChanged(el);
     await expect.poll(() => said(el)).toBe("Bill closed. The corrected receipt is printing.");
-    expect(api.closeZeroBill!).toHaveBeenCalledOnce();
+    expect(api.closeReopenedBill!).toHaveBeenCalledOnce();
     expect(receiptsRead(api)).toEqual(["sale-r"]);
   });
 
@@ -644,7 +644,7 @@ describe("a discount on a finished table's reopened bill, step by step", () => {
     expect(api.applyAdjustment!.mock.calls.map(([id]) => id as string)).toEqual([ID]);
     await expect.poll(() => foot(el)).toEqual([["Refund €20.00", "primary"]]);
     removes(el)[0]![1].click();
-    await expect.poll(() => foot(el)).toEqual([["Close, no changes", "secondary"]]);
+    await expect.poll(() => foot(el)).toEqual(CLOSE);
     expect(api.removeDiscount!).toHaveBeenCalledOnce();
 
     press(el, "[data-discount-bill]");
@@ -742,7 +742,7 @@ describe("a discount on a finished table's reopened bill, step by step", () => {
     await expect.poll(pin).not.toBeNull();
     expect(pin()!.reason).toContain("Complaint");
     emit(pin()!, "override-confirm", ROSA);
-    await expect.poll(() => foot(el)).toEqual([["Close, no changes", "secondary"]]);
+    await expect.poll(() => foot(el)).toEqual(CLOSE);
     expect(api.removeDiscount).toHaveBeenCalledTimes(2);
     expect(api.removeDiscount.mock.lastCall).toEqual([
       ID,
@@ -976,7 +976,7 @@ describe("a card refund still waiting on a finished table's reopened bill", () =
   });
   const NOTHING = { foot: undefined, menu: false, dish: false, x: false };
 
-  it("offers nothing, and its closing buttons once the card has paid it back", async () => {
+  it("offers nothing, and Close once the card has paid it back", async () => {
     const { el, api, news } = await waiting();
     expect(offered(el)).toEqual(NOTHING);
     expect(banner(el)).toBeNull();
@@ -984,7 +984,7 @@ describe("a card refund still waiting on a finished table's reopened bill", () =
 
     paidExactly();
     news();
-    await expect.poll(() => foot(el)).toEqual(TO_CLOSE);
+    await expect.poll(() => foot(el)).toEqual(CLOSE);
     expect(receiptsRead(api)).toEqual([]);
     expect(receipt(el)).toBeNull();
   });
@@ -1025,8 +1025,13 @@ describe("the customer of a finished table's reopened bill", () => {
     };
   };
   const customer = (el: TillApp) =>
-    inOwn(el, "[data-order-foot-bar] till-pay-invoice-line") as
-      HTMLElementTagNameMap["till-pay-invoice-line"] | null;
+    closePage(el)?.shadowRoot!.querySelector("till-pay-invoice-line") ?? null;
+  const openPage = async (el: TillApp) => {
+    await expect.poll(() => foot(el)).toEqual(CLOSE);
+    pressClose(el);
+    await expect.poll(() => closePage(el)?.step.waiting).toBe(false);
+    await closePage(el)!.updateComplete;
+  };
   /** The customer's words, then each button beside them. */
   const shown = (el: TillApp) => {
     const root = customer(el)?.shadowRoot;
@@ -1039,44 +1044,53 @@ describe("the customer of a finished table's reopened bill", () => {
   const ACME = ["Full invoice · Acme SL"];
   beforeEach(() => (box.lines = [steak, glass]));
 
-  it("is above the buttons that close a full invoice, with nothing to change it", async () => {
+  it("is above the button that closes a full invoice on Close's page, with nothing to change it", async () => {
     named("Acme SL");
     box.unchanged = false;
     const { el } = await openFromBills();
-    await expect.poll(() => foot(el)).toHaveLength(2);
+    await openPage(el);
     expect(shown(el)).toEqual(ACME);
-    const [line, button] = [customer(el)!, inOwn(el, "[data-foot]")!];
+    const [line, button] = [customer(el)!, inPage(el, "[data-close-bill]")!];
     expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       button.getBoundingClientRect().top,
     );
   });
 
-  it("hides the customer above Refund and shows the same customer again at close", async () => {
+  it("names no customer in the foot, and the same customer on Close's page after a refund", async () => {
     named("Acme SL");
     const stream = liveReadFixture();
     const { el } = await openFromBills({ ...discounts(), readLiveEvents: stream.read });
-    expect(shown(el)).toEqual(ACME);
+    await expect.poll(() => foot(el)).toEqual(CLOSE);
+    expect(inOwn(el, "till-pay-invoice-line")).toBeNull();
     await giveFree(el, "Red wine");
     await expect.poll(() => foot(el)).toEqual([["Refund €20.00", "primary"]]);
-    expect(customer(el)).toBeNull();
+    expect(inOwn(el, "till-pay-invoice-line")).toBeNull();
 
     overpaid("16.00");
     news(stream);
     await expect.poll(() => foot(el)).toEqual([["Refund €16.00", "primary"]]);
-    expect(customer(el)).toBeNull();
+    expect(inOwn(el, "till-pay-invoice-line")).toBeNull();
     paidExactly();
+    box.unchanged = false;
     news(stream);
-    await expect.poll(() => shown(el)).toEqual(ACME);
+    await openPage(el);
+    expect(shown(el)).toEqual(ACME);
   });
 
   it("is not named on a receipt", async () => {
     box.bill = { ...box.bill, invoiceType: "F2", recipient: null };
-    const { el } = await openFromBills(discounts());
-    expect(foot(el)).toEqual([["Close, no changes", "secondary"]]);
-    expect(customer(el)).toBeNull();
+    const stream = liveReadFixture();
+    const { el } = await openFromBills({ ...discounts(), readLiveEvents: stream.read });
+    expect(foot(el)).toEqual(CLOSE);
+    expect(inOwn(el, "till-pay-invoice-line")).toBeNull();
     await giveFree(el, "Red wine");
     await expect.poll(() => foot(el)).toEqual([["Refund €20.00", "primary"]]);
-    expect(customer(el)).toBeNull();
+    expect(inOwn(el, "till-pay-invoice-line")).toBeNull();
+    paidExactly();
+    box.unchanged = false;
+    news(stream);
+    await openPage(el);
+    expect(shown(el)).toBeNull();
   });
 
   it("keeps a very long name whole on a 320 px phone", async () => {
@@ -1086,13 +1100,13 @@ describe("the customer of a finished table's reopened bill", () => {
     named(name);
     box.unchanged = false;
     const { el } = await openFromBills();
-    await expect.poll(() => foot(el)).toHaveLength(2);
+    await openPage(el);
     expect(shown(el)).toEqual([`Full invoice · ${name}`]);
     const text = customer(el)!.shadowRoot!.querySelector("[data-pay-invoice-text]")!;
     expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
     expect(text.scrollHeight).toBeLessThanOrEqual(text.clientHeight);
     expect(own(el)!.scrollWidth).toBeLessThanOrEqual(320);
-    for (const button of own(el)!.shadowRoot!.querySelectorAll("[data-foot]"))
+    for (const button of closePage(el)!.shadowRoot!.querySelectorAll("[data-close-bill]"))
       expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(640);
   });
 });

@@ -181,7 +181,7 @@ it.each(places)("%s restores a dish after approval", async (place) => {
   expect(foot(el)).toEqual([["Refund €20.00", "primary"]]);
   putBack(el)!.click();
   await expect.poll(() => focused(el)?.getAttribute("data-sent-row")).toBe("wine");
-  expect(foot(el)).toEqual([["Close, no changes", expect.any(String)]]);
+  expect(foot(el)).toEqual([["Close", expect.any(String)]]);
 });
 
 it("Back from why goes to the dish's sheet, and closing it to the dish", async () => {
@@ -311,7 +311,7 @@ it("× puts the dish back with one request, and the focus goes to it", async () 
     { signal: expect.any(AbortSignal) as AbortSignal },
   );
   expect(markers(el)).toHaveLength(0);
-  expect(foot(el)).toEqual([["Close, no changes", expect.any(String)]]);
+  expect(foot(el)).toEqual([["Close", expect.any(String)]]);
 });
 
 it("puts a removed discount back the same way", async () => {
