@@ -1,0 +1,135 @@
+import type { RuleFigures } from "@waitron/country";
+import { describe, expect, it } from "vitest";
+import { parseRuleDifferences, parseRuleFigures } from "./work-rules.js";
+
+const figures: RuleFigures = {
+  maxDayMinutes: 540,
+  maxWeekMinutes: 2400,
+  maxExtraWeekMinutes: 120,
+  fullTimeYearMinutes: 105_600,
+  minRestMinutes: 720,
+  daysOff: "day_and_half",
+  maxDaysInRow: 6,
+  maxStretchMinutes: 300,
+  split: {
+    allowed: true,
+    minPartMinutes: 120,
+    maxPartMinutes: 360,
+    minGapMinutes: 60,
+    maxGapMinutes: 240,
+  },
+  night: { startMinute: 1320, endMinute: 360, extraBasisPoints: 2500, warn: false },
+  holidayExtraBasisPoints: 7500,
+  noticeDays: 5,
+  extraHours: { kind: "time_off", backMinutesPerHour: 60, months: 4 },
+  makeUpMonths: 12,
+  yearToleranceBasisPoints: 1000,
+  holidayDays: 30,
+  publicHolidaysUseLeave: true,
+};
+
+const parsers = [
+  ["figures", parseRuleFigures],
+  ["differences", parseRuleDifferences],
+] as const;
+
+/** `figures` with the value at a dotted path replaced, or left out when it is undefined. */
+function changed(path: string, value: unknown): Record<string, unknown> {
+  const copy = structuredClone(figures) as unknown as Record<string, unknown>;
+  const [outer, inner] = path.split(".") as [string, string?];
+  const holder = inner === undefined ? copy : (copy[outer] as Record<string, unknown>);
+  if (value === undefined) delete holder[inner ?? outer];
+  else holder[inner ?? outer] = value;
+  return copy;
+}
+
+const refusal = (field: string) =>
+  expect.objectContaining({ code: "work_rules.invalid", params: { field } });
+
+const mayBeOff = [
+  "maxDayMinutes",
+  "maxWeekMinutes",
+  "maxExtraWeekMinutes",
+  "fullTimeYearMinutes",
+  "minRestMinutes",
+  "maxDaysInRow",
+  "maxStretchMinutes",
+  "split.minPartMinutes",
+  "split.maxPartMinutes",
+  "split.minGapMinutes",
+  "split.maxGapMinutes",
+  "night.extraBasisPoints",
+  "holidayExtraBasisPoints",
+  "noticeDays",
+  "makeUpMonths",
+  "yearToleranceBasisPoints",
+];
+const neverOff = [
+  "night.startMinute",
+  "night.endMinute",
+  "extraHours.backMinutesPerHour",
+  "extraHours.months",
+  "holidayDays",
+];
+
+describe.each(parsers)("a rule profile's %s", (whole, parse) => {
+  it("keeps every figure of a full value", () => expect(parse(figures)).toEqual(figures));
+
+  it.each([...mayBeOff, "daysOff"])("keeps %s switched off", (path) => {
+    expect(parse(changed(path, null))).toEqual(changed(path, null));
+  });
+
+  it.each([...mayBeOff, ...neverOff])("keeps %s at 0, and refuses what is no count", (path) => {
+    expect(parse(changed(path, 0))).toEqual(changed(path, 0));
+    for (const bad of [-1, 1.5, "60", true, Number.NaN])
+      expect(() => parse(changed(path, bad))).toThrow(refusal(path));
+  });
+
+  it.each([
+    ...neverOff,
+    ...["extraHours", "split", "night", "publicHolidaysUseLeave"],
+    ...["split.allowed", "night.warn", "extraHours.kind"],
+  ])("refuses null for %s", (path) => {
+    expect(() => parse(changed(path, null))).toThrow(refusal(path));
+  });
+
+  it.each([
+    ["daysOff", "three_days"],
+    ["daysOff", "toString"],
+    ["extraHours.kind", "gift"],
+    ["split.allowed", 1],
+    ["night.warn", "false"],
+    ["publicHolidaysUseLeave", 0],
+    ["split", [true]],
+    ["night.startMinute", 1441],
+    ["night.endMinute", 1441],
+    ["overtimeCap", 1],
+    ["toString", 1],
+    ["split.parts", 2],
+  ])("refuses %s as %j", (path, value) => {
+    expect(() => parse(changed(path, value))).toThrow(refusal(path));
+  });
+
+  it("takes the end of the day as a minute", () => {
+    const value = changed("night.endMinute", 1440);
+    expect(parse(value)).toEqual(value);
+  });
+
+  it.each(["split.minGapMinutes", "night.warn", "extraHours.months"])("needs %s", (path) => {
+    expect(() => parse(changed(path, undefined))).toThrow(refusal(path));
+  });
+
+  it.each([null, undefined, "x", [figures]])("refuses %j as a whole", (value) => {
+    expect(() => parse(value)).toThrow(refusal(whole));
+  });
+});
+
+it.each(Object.keys(figures))("a profile needs %s; a person's differences do not", (key) => {
+  const value = changed(key, undefined);
+  expect(() => parseRuleFigures(value)).toThrow(refusal(key));
+  expect(parseRuleDifferences(value)).toStrictEqual(value);
+});
+
+it("a person without differences has none", () => {
+  expect(parseRuleDifferences({})).toStrictEqual({});
+});

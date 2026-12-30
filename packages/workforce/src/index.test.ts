@@ -17,6 +17,8 @@ describe("the public surface", () => {
         "WORKFORCE_PERMISSIONS",
         "maySelfApproveAttendance",
         "WORKFORCE_PERSONAL_DATA",
+        "parseRuleFigures",
+        "parseRuleDifferences",
         "readBreakRule",
         "setBreakRule",
         "readPaidBreakPolicy",
