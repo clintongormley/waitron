@@ -238,3 +238,5 @@ export type {
   OwedRules,
   PayrollHours,
 } from "./hours-owed.js";
+export { earlierPart, holidayYear, yearHours } from "./hours-year.js";
+export type { HolidayYear, YearHours } from "./hours-year.js";

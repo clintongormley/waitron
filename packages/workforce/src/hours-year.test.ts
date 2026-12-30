@@ -1,0 +1,418 @@
+import type { CountryWorkRules, RuleFigures } from "@waitron/country";
+import { getCountryPack } from "@waitron/country-packs";
+import { addDay } from "@waitron/shared";
+import { describe, expect, it } from "vitest";
+import { contractHours } from "./contract-hours.js";
+import type { ContractPart } from "./contract-hours.js";
+import type { MonthPart, OwedMonth } from "./hours-owed.js";
+import { earlierPart, holidayYear, yearHours } from "./hours-year.js";
+import type { AbsenceKind } from "./schema/absences.js";
+
+const country = getCountryPack("ES")!.work!;
+const WEEKDAYS: CountryWorkRules = {
+  ...country,
+  leave: { ...country.leave, countedIn: "working_days", weekdays: [1, 2, 3, 4, 5], weekDivisor: 5 },
+  publicHolidays: { perYear: 8, weekDivisor: 5 },
+};
+const MAY_15 = "2026-05-15";
+/** Seven to the end of May, two from June to October, two in November and three in December. */
+const PUBLIC_HOLIDAYS = [
+  ...["2026-01-01", "2026-01-06", "2026-04-02", "2026-04-03", "2026-05-01", "2026-05-02", MAY_15],
+  ...["2026-08-15", "2026-10-12", "2026-11-02", "2026-11-09"],
+  ...["2026-12-07", "2026-12-08", "2026-12-25"],
+];
+
+const mins = (hours: number, minutes = 0) => hours * 60 + minutes;
+/** `last` is the part's last day. `null` figures are a contract without a profile. */
+function part(
+  from: string,
+  last: string,
+  week = 40,
+  figures: Partial<RuleFigures> | null = {},
+): ContractPart {
+  const terms = { employmentId: "first", termsId: from, minutesPerWeek: mins(week) };
+  return {
+    ...terms,
+    from,
+    before: addDay(last, 1),
+    rules: {
+      ...terms,
+      fullTime: week === 40,
+      figures: figures && { ...country.profileStart, ...figures },
+      source: () => ({ kind: "contract" }),
+    },
+  };
+}
+const dates = (first: string, count: number) =>
+  Array.from({ length: count }, (_, i) => addDay(first, i));
+const leave = (first: string, count: number, kind: AbsenceKind = "holiday") =>
+  dates(first, count).map((date) => ({ date, kind }));
+
+describe("earlierPart", () => {
+  const earlier = (input: Partial<Parameters<typeof earlierPart>[0]>) =>
+    earlierPart({
+      parts: [part("2026-01-01", "2026-10-31")],
+      publicHolidays: PUBLIC_HOLIDAYS,
+      country,
+      leave: [],
+      holidayDays: null,
+      ...input,
+    });
+  const recorded = leave("2026-07-01", 10);
+
+  it.each<[string, number | null, typeof recorded, number]>([
+    ["26 days typed", 26, [], mins(1528, 34)],
+    ["0 typed", 0, [], mins(1677, 9)],
+    ["0 typed over 10 recorded", 0, recorded, mins(1677, 9)],
+    ["empty with none recorded", null, [], mins(1677, 9)],
+    ["empty with 10 recorded", null, recorded, mins(1620)],
+  ])("asks Sofia for the hours to 31 October with %s", (_name, holidayDays, days, minutes) => {
+    expect(earlier({ holidayDays, leave: days })).toBe(minutes);
+  });
+
+  it("shares typed holidays between the parts by calendar days", () => {
+    const parts = [part("2026-01-01", "2026-05-31"), part("2026-06-01", "2026-10-31", 30)];
+    const publicHolidays = PUBLIC_HOLIDAYS.map((day) => (day === MAY_15 ? "2026-06-15" : day));
+    expect(earlier({ parts, publicHolidays, holidayDays: 26 })).toBe(mins(1333, 42));
+  });
+
+  it("takes other leave off beside the holidays typed", () => {
+    // 2400 × ((304 − 7 − 26) ÷ 7 − 9 ÷ 6)
+    const sick = leave("2026-03-01", 7, "sick_leave");
+    expect(earlier({ holidayDays: 26, leave: [...recorded, ...sick] })).toBe(89_314);
+  });
+
+  it("asks for nothing without days, and never for less than nothing", () => {
+    expect(earlier({ parts: [], holidayDays: 26 })).toBe(0);
+    expect(earlier({ parts: [part("2026-10-12", "2026-10-12")] })).toBe(0);
+  });
+
+  it("counts Monday to Friday for a country that does", () => {
+    const january = { parts: [part("2026-01-01", "2026-01-31")], country: WEEKDAYS };
+    // 22 weekdays, two of them public holidays.
+    expect(earlier({ ...january, holidayDays: 3 })).toBe(mins(17 * 8));
+    expect(earlier({ ...january, leave: leave("2026-01-09", 4) })).toBe(mins(18 * 8));
+  });
+});
+
+type Year = Parameters<typeof yearHours>[0];
+const HOLIDAYS = holidayYear({
+  year: 2026,
+  today: "2026-12-30",
+  parts: [part("2026-01-01", "2026-12-31")],
+  holidays: dates("2026-07-01", 25),
+  publicHolidays: [],
+  before: null,
+  carriedIn: 0,
+  carriedOut: 0,
+  payroll: 0,
+  corrected: 0,
+  country,
+});
+function monthPart(contractMinutes: number, more: Partial<MonthPart> = {}): MonthPart {
+  return {
+    from: "2026-01-01",
+    before: "2027-01-01",
+    fullTime: true,
+    minutesPerWeek: mins(40),
+    rules: country.noProfile,
+    workedMinutes: contractMinutes,
+    rotaMinutes: 0,
+    contractMinutes,
+    ...more,
+  };
+}
+const month = (name: string, part: MonthPart, closed = true): OwedMonth => ({
+  month: name,
+  closedAt: closed ? "2027-01-01T00:00:00.000Z" : null,
+  parts: [part],
+});
+const year = (input: Partial<Year>) =>
+  yearHours({
+    year: 2026,
+    until: "2026-12",
+    before: null,
+    countFrom: "2026-01-01",
+    months: [],
+    later: [],
+    holidays: HOLIDAYS,
+    toleranceBasisPoints: 1000,
+    country,
+    ...input,
+  });
+
+describe("yearHours", () => {
+  /** The design's two pieces: everything to 30 November as one month, and December. */
+  function pieces(
+    toNovember: ContractPart,
+    december: ContractPart,
+    [holidayDays, decemberDays]: [number, number],
+    difference: number,
+    [worked, rotaMinutes]: [number, number] | [null, 0],
+  ): OwedMonth[] {
+    const asked = (piece: ContractPart, days: { date: string; kind: AbsenceKind }[]) =>
+      contractHours({ parts: [piece], leave: days, publicHolidays: PUBLIC_HOLIDAYS, country })
+        .minutes;
+    const first = asked(toNovember, leave("2026-07-01", holidayDays));
+    const second = asked(december, leave("2026-12-28", decemberDays));
+    return [
+      month("2026-11", monthPart(first, { workedMinutes: first + difference })),
+      month(
+        "2026-12",
+        monthPart(second, {
+          minutesPerWeek: december.minutesPerWeek,
+          workedMinutes: worked ?? second,
+          rotaMinutes,
+        }),
+        false,
+      ),
+    ];
+  }
+  const january = part("2026-01-01", "2026-11-30");
+  const december = (week = 40, last = "2026-12-31") => part("2026-12-01", last, week);
+  const DIEGO = pieces(january, december(), [27, 3], mins(9), [mins(136, 20), mins(16)]);
+
+  it.each<[string, OwedMonth[], Record<string, number>, number]>([
+    [
+      "Diego",
+      DIEGO,
+      { contractMinutes: mins(1820, 57), differenceMinutes: mins(21, 20), closedMinutes: mins(9) },
+      182,
+    ],
+    [
+      "Marta",
+      pieces(january, december(30), [26, 0], -mins(6), [mins(108, 20), mins(10)]),
+      {
+        contractMinutes: mins(1804, 31),
+        workedMinutes: mins(1789),
+        rotaMinutes: mins(10),
+        differenceMinutes: -mins(5, 31),
+      },
+      180,
+    ],
+    [
+      "Hugo",
+      pieces(part("2026-06-01", "2026-11-30"), december(40, "2026-12-20"), [14, 0], mins(2, 30), [
+        null,
+        0,
+      ]),
+      { contractMinutes: mins(1040), differenceMinutes: mins(2, 30) },
+      104,
+    ],
+    [
+      "Javier",
+      pieces(january, december(), [25, 0], mins(3, 30), [mins(139, 45), mins(16)]),
+      { contractMinutes: mins(1849, 32), differenceMinutes: mins(2, 6) },
+      185,
+    ],
+  ])("gives %s's 2026", (_name, months, expected, mostHours) => {
+    const result = year({ months });
+    expect(result).toMatchObject({ ...expected, since: null, beforeMinutes: null, past: false });
+    expect(Math.round(result.mostMinutes! / 60)).toBe(mostHours);
+    const open = result.openMonths.reduce((total, { minutes }) => total + minutes, 0);
+    expect(result.closedMinutes + open).toBe(result.differenceMinutes);
+  });
+
+  it("stops the difference, not the contract, at the month on screen", () => {
+    expect(year({ months: DIEGO }).openMonths).toEqual([
+      { month: "2026-12", minutes: mins(12, 20) },
+    ]);
+    expect(year({ months: DIEGO, until: "2026-11" })).toMatchObject({
+      contractMinutes: mins(1820, 57),
+      differenceMinutes: mins(9),
+      openMonths: [],
+    });
+  });
+
+  const typed = { workedMinutes: mins(1500), contractMinutes: mins(1528, 34) };
+  const november = [month("2026-11", monthPart(mins(150), { workedMinutes: mins(151) }))];
+  const fromNovember = { before: typed, countFrom: "2026-11-01", months: november };
+
+  it("adds the earlier part of the year when its hours are typed", () => {
+    expect(year({ ...fromNovember, later: [monthPart(mins(100), { workedMinutes: 0 })] })).toEqual({
+      since: null,
+      workedMinutes: mins(1651),
+      rotaMinutes: 0,
+      contractMinutes: mins(1778, 34),
+      differenceMinutes: -mins(27, 34),
+      beforeMinutes: -mins(28, 34),
+      closedMinutes: mins(1),
+      openMonths: [],
+      holidayDays: 5,
+      holidayLeftMinutes: mins(28, 34),
+      mostMinutes: mins(177, 51),
+      past: false,
+    });
+  });
+
+  it("starts where counting starts when they are empty, for that year alone", () => {
+    const before = { ...typed, workedMinutes: null };
+    expect(year({ ...fromNovember, before })).toMatchObject({
+      since: "2026-11-01",
+      workedMinutes: mins(151),
+      contractMinutes: mins(150),
+      differenceMinutes: mins(1),
+      beforeMinutes: null,
+    });
+    expect(year({ ...fromNovember, before, year: 2027, until: "2027-01", months: [] }).since).toBe(
+      null,
+    );
+  });
+
+  it("takes 0 hours typed as a figure", () => {
+    const before = { ...typed, workedMinutes: 0 };
+    expect(year({ ...fromNovember, before })).toMatchObject({
+      since: null,
+      beforeMinutes: -mins(1528, 34),
+    });
+  });
+
+  it.each<[string, Partial<Year>]>([
+    ["1 January", { countFrom: "2026-01-01", before: { ...typed, workedMinutes: mins(300) } }],
+    ["the contract's first day", { countFrom: "2026-11-01", before: null }],
+  ])("has no earlier part when counting from %s", (_name, input) => {
+    expect(year({ months: november, ...input })).toMatchObject({
+      since: null,
+      workedMinutes: mins(151),
+      contractMinutes: mins(150),
+      beforeMinutes: null,
+    });
+  });
+
+  it.each([
+    [10_925, 1000, 10_925, false],
+    [-10_925, 1000, 10_925, false],
+    [10_926, 1000, 10_925, true],
+    [-10_926, 1000, 10_925, true],
+    [50_000, null, null, false],
+  ])("with a difference of %i at %s", (difference, toleranceBasisPoints, mostMinutes, past) => {
+    const months = [
+      month("2026-12", monthPart(109_250, { workedMinutes: 109_250 + difference }), false),
+    ];
+    expect(year({ months, toleranceBasisPoints })).toMatchObject({ mostMinutes, past });
+  });
+
+  it("does not take holidays left for extra hours", () => {
+    const months = [month("2026-12", monthPart(mins(177, 9)))];
+    expect(year({ months })).toMatchObject({
+      differenceMinutes: 0,
+      holidayDays: 5,
+      holidayLeftMinutes: mins(28, 34),
+    });
+    expect(year({ months, holidays: { ...HOLIDAYS, left: -2 } })).toMatchObject({
+      holidayDays: 0,
+      holidayLeftMinutes: 0,
+    });
+  });
+
+  it("prices holidays left at the hours a week in force, or those still to start", () => {
+    const twenty = monthPart(0, { minutesPerWeek: mins(20) });
+    const thirty = monthPart(0, { minutesPerWeek: mins(30) });
+    const left = (input: Partial<Year>) => year(input).holidayLeftMinutes;
+    expect(left({ months: [month("2026-12", twenty)], later: [thirty] })).toBe(857);
+    expect(left({ later: [thirty] })).toBe(1286);
+    expect(left({})).toBe(0);
+  });
+
+  it("has no difference with 0 hours a week", () => {
+    const none = monthPart(0, { minutesPerWeek: 0, workedMinutes: mins(12) });
+    expect(year({ months: [month("2026-12", none)] })).toMatchObject({
+      workedMinutes: mins(12),
+      differenceMinutes: 0,
+    });
+  });
+});
+
+describe("holidayYear", () => {
+  const holidays = (input: Partial<Parameters<typeof holidayYear>[0]>) =>
+    holidayYear({
+      year: 2026,
+      today: "2026-12-30",
+      parts: [part("2026-01-01", "2026-12-31")],
+      holidays: [],
+      publicHolidays: PUBLIC_HOLIDAYS,
+      before: null,
+      carriedIn: 0,
+      carriedOut: 0,
+      payroll: 0,
+      corrected: 0,
+      country,
+      ...input,
+    });
+
+  it.each<[string, number, ContractPart[], number]>([
+    ["1 June to 20 December", 2026, [part("2026-06-01", "2026-12-20")], 17],
+    ["1 March on", 2026, [part("2026-03-01", "2026-12-31")], 25],
+    ["the whole of a leap year", 2028, [part("2028-01-01", "2028-12-31")], 30],
+    ["a contract without a profile", 2026, [part("2026-01-01", "2026-12-31", 40, null)], 30],
+    [
+      "a rule that changes, rounded once",
+      2026,
+      [part("2026-01-01", "2026-06-30"), part("2026-07-01", "2026-12-31", 40, { holidayDays: 35 })],
+      33,
+    ],
+  ])("gives the share of the year for %s", (_name, year, parts, forYear) => {
+    expect(holidays({ year, parts })).toMatchObject({
+      year,
+      forYear,
+      left: forYear,
+      by: `${year}-12-31`,
+    });
+  });
+
+  it.each([
+    [true, 3],
+    [false, 2],
+  ])("over a public holiday that uses up leave: %s", (publicHolidaysUseLeave, taken) => {
+    const parts = [part("2026-01-01", "2026-12-31", 40, { publicHolidaysUseLeave })];
+    const result = holidays({
+      parts,
+      publicHolidays: ["2026-12-08"],
+      holidays: dates("2026-12-07", 3),
+    });
+    expect(result).toMatchObject({ taken, left: 30 - taken });
+  });
+
+  it("keeps approved days still to come apart, and out of the days left", () => {
+    const result = holidays({ today: "2026-07-02", holidays: dates("2026-07-01", 5) });
+    expect(result).toMatchObject({ taken: 2, booked: 3, left: 25 });
+  });
+
+  it("takes carried days from one year and gives them to the next, once", () => {
+    expect(holidays({ carriedOut: 5 }).left).toBe(25);
+    const next = [part("2027-01-01", "2027-12-31")];
+    expect(holidays({ year: 2027, today: "2027-01-04", parts: next, carriedIn: 5 }).left).toBe(35);
+  });
+
+  it("takes off days on payroll and adds corrections", () => {
+    expect(holidays({ payroll: 4, corrected: -1 })).toMatchObject({
+      payroll: 4,
+      corrected: -1,
+      left: 25,
+    });
+  });
+
+  it("puts holidays taken before in place of those recorded before counting starts", () => {
+    const result = holidays({
+      before: { until: "2026-10-31", days: 12 },
+      holidays: [...dates("2026-07-01", 10), "2026-10-31", "2026-11-03"],
+    });
+    expect(result).toMatchObject({ taken: 13, left: 17 });
+  });
+
+  it.each(["2026-12-21", "2027-01-04", "2027-02-15"])("still has Hugo's 3 days on %s", (today) => {
+    const parts = [part("2026-06-01", "2026-12-20")];
+    const result = holidays({ today, parts, holidays: dates("2026-07-01", 14) });
+    expect(result).toMatchObject({ year: 2026, taken: 14, left: 3 });
+  });
+
+  it("counts only days under this contract", () => {
+    const parts = [part("2026-06-01", "2026-12-20")];
+    expect(holidays({ parts, holidays: ["2026-05-31", "2026-06-01", "2026-12-21"] }).taken).toBe(1);
+  });
+
+  it("counts Monday to Friday for a country that does", () => {
+    const result = holidays({ country: WEEKDAYS, holidays: dates("2026-01-09", 4) });
+    expect(result.taken).toBe(2);
+  });
+});
