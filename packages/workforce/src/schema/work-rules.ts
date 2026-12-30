@@ -1,0 +1,89 @@
+import { sql } from "drizzle-orm";
+import { check, index, uniqueIndex } from "drizzle-orm/sqlite-core";
+import type { RuleFigures } from "@waitron/country";
+import { count, day, flag, id, json, label, newId, nowIso, table, tsString } from "@waitron/db";
+import { persons } from "@waitron/identity";
+import type { RuleDifferences } from "../work-rules.js";
+import { employments } from "./employments.js";
+
+const createdByPersonId = () =>
+  id("created_by_person_id").references(() => persons.id, { onDelete: "restrict" });
+const createdAt = () => tsString("created_at").notNull().$defaultFn(nowIso);
+
+/** A named set of contract and rota rules. Its figures are in its dated versions. */
+export const ruleProfiles = table(
+  "rule_profiles",
+  {
+    id: id("id").primaryKey().$defaultFn(newId),
+    name: label("name").notNull(),
+    /** `foldForUniqueness(name)`: SQLite's own lower() leaves accented capitals unchanged. */
+    nameFolded: label("name_folded").notNull(),
+    revision: count("revision").notNull().default(1),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("rule_profiles_name_folded_uq").on(t.nameFolded),
+    check(
+      "rule_profiles_revision_ck",
+      sql`typeof(${t.revision}) = 'integer' and ${t.revision} >= 1`,
+    ),
+  ],
+);
+
+export const ruleProfileVersions = table(
+  "rule_profile_versions",
+  {
+    id: id("id").primaryKey().$defaultFn(newId),
+    profileId: id("profile_id")
+      .notNull()
+      .references(() => ruleProfiles.id, { onDelete: "restrict" }),
+    startsOn: day("starts_on").notNull(),
+    figures: json<RuleFigures>("figures").notNull(),
+    createdByPersonId: createdByPersonId(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("rule_profile_versions_day_uq").on(t.profileId, t.startsOn)],
+);
+
+/** What a contract says from one day until its next row. */
+export const employmentTerms = table(
+  "employment_terms",
+  {
+    id: id("id").primaryKey().$defaultFn(newId),
+    employmentId: id("employment_id")
+      .notNull()
+      .references(() => employments.id, { onDelete: "restrict" }),
+    startsOn: day("starts_on").notNull(),
+    fullTime: flag("full_time").notNull(),
+    minutesPerWeek: count("minutes_per_week").notNull(),
+    profileId: id("profile_id").references(() => ruleProfiles.id, { onDelete: "restrict" }),
+    differences: json<RuleDifferences>("differences").notNull().default({}),
+    createdByPersonId: createdByPersonId(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("employment_terms_day_uq").on(t.employmentId, t.startsOn),
+    index("employment_terms_profile_idx").on(t.profileId),
+    check(
+      "employment_terms_minutes_ck",
+      sql`typeof(${t.minutesPerWeek}) = 'integer' and ${t.minutesPerWeek} between 0 and 10080`,
+    ),
+  ],
+);
+
+/** Counts the saves of a person's contracts, so that two people's saves clash. */
+export const contractRevisions = table(
+  "contract_revisions",
+  {
+    personId: id("person_id")
+      .primaryKey()
+      .references(() => persons.id, { onDelete: "restrict" }),
+    revision: count("revision").notNull(),
+  },
+  (t) => [
+    check(
+      "contract_revisions_revision_ck",
+      sql`typeof(${t.revision}) = 'integer' and ${t.revision} >= 1`,
+    ),
+  ],
+);

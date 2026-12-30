@@ -792,6 +792,10 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "packages/venue-service/src/routing-store.test.ts": { reason: ACCENTED_INPUTS, findings: 2 },
   "packages/venue-service/src/station-times.test.ts": { reason: ACCENTED_INPUTS, findings: 4 },
+  "packages/workforce/src/work-rules-schema.test.ts": {
+    reason: "accented names in a uniqueness check",
+    findings: 2,
+  },
   "packages/workforce/src/hours-ui/attendance-questions.test.ts": {
     reason: "Spanish shift wording, including singular and plural hours in filled messages",
     findings: 21,

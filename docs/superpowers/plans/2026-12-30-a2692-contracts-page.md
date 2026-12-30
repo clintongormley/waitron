@@ -89,9 +89,9 @@ Parts 1 to 4 build the page. It joins the menu in part 4, so nobody sees it half
 
 ## 1a. The server: profiles and the venue's break — full review (permissions, by-id reads)
 
-`dated-changes.ts`, `shown-rules.ts`; `rule-profiles.ts`: `readRuleProfiles`, `createRuleProfile`, `saveRuleProfile`, `deleteRuleProfile`; `contracts-routes.ts` with the profile rows of the table above. `packages/workforce/package.json` gains `hono`, `@waitron/server-kit` and `@waitron/country`. Every save is one transaction that first compares the revision and then raises it. A profile's first version keeps covering every earlier day whatever its date says, and cannot be removed. `uses` counts a profile's people from the contract tables of A2691. New subscription `rule-profiles` in `live-queries.ts`; new codes in the app's `codes.ts`.
+`dated-changes.ts`, `shown-rules.ts`; `rule-profiles.ts`: `readRuleProfiles`, `createRuleProfile`, `saveRuleProfile`, `deleteRuleProfile`; `contracts-routes.ts` with the profile rows of the table above. `packages/workforce/package.json` gains `hono`, `@waitron/server-kit` and `@waitron/country`. Every save is one transaction that first compares the revision and then raises it. A profile's first version keeps covering every earlier day whatever its date says, and cannot be removed. The name is trimmed and may not be blank; an import refuses anything else. `uses` counts a profile's people from the contract tables of A2691. New subscription `rule-profiles` in `live-queries.ts`; new codes in the app's `codes.ts`.
 
-**Tests** — `rule-profiles.test.ts`: only shown keys are taken, the rest stay as stored, by value; a new profile holds the country pack's figures, and a made-up pack's when the venue has that one; a failed second version leaves the first as it was; the same name in capitals refused; delete with one user, with one past user, with none; `venue-rules` is not taken for a profile's id. `dated-changes.test.ts`: the day before, on and after; same day replaces; a date between two rows. `contracts-routes.test.ts`: each route without the right 403 and without a session 401. `cloud-remote-management.test.ts`: each route answers through Waitron Cloud.
+**Tests** — `rule-profiles.test.ts`: only shown keys are taken, the rest stay as stored, by value; a new profile holds the country pack's figures, and a made-up pack's when the venue has that one; a failed second version leaves the first as it was; the same name in capitals refused; " Kitchen " is stored as "Kitchen"; delete with one user, with one past user, with none; `venue-rules` is not taken for a profile's id. `dated-changes.test.ts`: the day before, on and after; same day replaces; a date between two rows. `contracts-routes.test.ts`: each route without the right 403 and without a session 401. `cloud-remote-management.test.ts`: each route answers through Waitron Cloud.
 
 ```text
 Land-check:
@@ -121,6 +121,8 @@ files:
 
 `today` is the venue's business date. People are those active or invited, by name (the Rota still lists only active ones, as today: somebody invited can have a contract before their first shift). Somebody suspended still opens by address and keeps their contract. New subscription `contracts`.
 
+**Personal data,** left by A2691 part 2a because nobody could type a row yet. The own copy of whoever records something lists it, as it lists decided absences and published rotas: add terms typed for somebody else, and profile versions, to `workforce-decisions.json` (`apps/server/src/personal-data-workforce-decisions.ts`), with its words in `personal-data-readme*.ts` and its sentence in every `staff.md`; then correct the comment on `rule_profile_versions` in `personal-data.coverage.test.ts`. The contract line under "What data" in every `data-protection.md` gains full or part time, the rule profile, the rules that differ and who recorded them. Test: a manager's copy names the terms they typed for a colleague, and not those typed by somebody else.
+
 **Tests** — `contracts.test.ts`: 2,250 minutes (37.5 h) saved and read; 2,265 (37.75 h) too; 2,250.5 and −30 refused, naming the field; 0 kept as 0; two contracts that share 31 January refused with the other's dates, 31 January and 1 February accepted; a started contract left out is refused, one that starts tomorrow is removed; two saves with revision 1: the second is refused and changes nothing; two saves at the same moment, one wins. `contracts-routes.test.ts`: 403 and 401 as above; another person's terms id in the body is refused. `cloud-remote-management.test.ts` as above.
 
 ```text
@@ -133,6 +135,8 @@ files:
 - packages/db/src/english-only*.ts
 - packages/diagnostics/src/path-patterns*.ts
 - apps/server/src/*.ts
+- apps/server/src/i18n/personal-data-readme*.ts
+- apps/server/src/guide/*/*.md
 - apps/dashboard/src/i18n/codes*.ts
 - apps/dashboard/src/api/live-queries*.ts
 - scripts/*.ts

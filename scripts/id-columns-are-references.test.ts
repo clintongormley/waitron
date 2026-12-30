@@ -42,6 +42,10 @@ const JSON_WITHOUT_IDS: Readonly<Record<string, string>> = {
     "three hex colours and two font choices checked by checkedCustomerMenuAppearance, no row ids",
   "section_members.folder_names":
     "language-to-display-text pairs parsed through isNamesMap (`packages/menu/src/include-folder.ts`), never row ids",
+  "rule_profile_versions.figures":
+    "the figures parseRuleFigures (`packages/workforce/src/work-rules.ts`) admits, no row ids",
+  "employment_terms.differences":
+    "the figures parseRuleDifferences (`packages/workforce/src/work-rules.ts`) admits, no row ids",
 };
 
 interface TableSchema {

@@ -866,6 +866,7 @@ describe("kept files", () => {
       "packages/venue-service/src/routing-store.test.ts",
       "packages/venue-service/src/station-times.test.ts",
       "packages/workforce/src/hours-ui/attendance-questions.test.ts",
+      "packages/workforce/src/work-rules-schema.test.ts",
     ]);
     for (const [path, keep] of Object.entries(KEEPS_NON_ENGLISH)) {
       expect(keep.reason, path).toMatch(/^[^\n]{10,}$/);

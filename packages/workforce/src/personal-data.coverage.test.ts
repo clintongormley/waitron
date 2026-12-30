@@ -29,6 +29,24 @@ const CLASSIFIED: Record<string, Classification> = {
     ],
     out: ["id", "person_id"],
   },
+  employment_terms: {
+    in: [
+      "starts_on",
+      "full_time",
+      "minutes_per_week",
+      "profile_id",
+      "differences",
+      "created_by_person_id",
+      "created_at",
+    ],
+    out: ["id", "employment_id"],
+  },
+  // Who typed a version is in nobody's copy yet.
+  rule_profile_versions: {
+    in: [],
+    out: ["id", "profile_id", "starts_on", "figures", "created_by_person_id", "created_at"],
+  },
+  contract_revisions: { in: [], out: ["person_id", "revision"] },
   absences: {
     in: [
       "absence_kind",

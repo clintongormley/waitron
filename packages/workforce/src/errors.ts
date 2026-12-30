@@ -9,6 +9,8 @@ import "@waitron/shared";
 declare module "@waitron/shared" {
   interface ErrorParams {
     "pay_period.invalid": { reason: string };
+    /** A profile's figures or a person's differences; an inner field is dotted (`split.allowed`). */
+    "work_rules.invalid": { field: string };
     "pay_period.not_due": { closeAt: string };
     /** No `employments` row for this person, so there is no overtime baseline. */
     "employment.not_found": { personId: string };

@@ -16,6 +16,7 @@ import { rosterVersions } from "./schema/roster-versions.js";
 import { shiftSwaps } from "./schema/shift-swaps.js";
 import { timeEntries } from "./schema/time-entries.js";
 import { shifts } from "./schema/shifts.js";
+import { employmentTerms, ruleProfiles } from "./schema/work-rules.js";
 
 /** Minutes past local midnight as `HH:MM`; 1440 reads `24:00`. */
 const clockOfMinute = (minute: number): string =>
@@ -33,6 +34,7 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
   async prepare(tx: Transaction, { personId }) {
     const employmentRows = await tx
       .select({
+        id: employments.id,
         contractType: employments.contractType,
         contractedMinutesPerWeek: employments.contractedMinutesPerWeek,
         startDate: employments.startDate,
@@ -43,6 +45,24 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
       .from(employments)
       .where(eq(employments.personId, personId))
       .orderBy(asc(employments.startDate), asc(employments.createdAt), asc(employments.id));
+
+    const termRows = await tx
+      .select({
+        employmentId: employments.id,
+        startsOn: employmentTerms.startsOn,
+        fullTime: employmentTerms.fullTime,
+        minutesPerWeek: employmentTerms.minutesPerWeek,
+        profile: ruleProfiles.name,
+        differences: employmentTerms.differences,
+        createdBy: persons.displayName,
+        createdAt: employmentTerms.createdAt,
+      })
+      .from(employments)
+      .innerJoin(employmentTerms, eq(employmentTerms.employmentId, employments.id))
+      .leftJoin(ruleProfiles, eq(ruleProfiles.id, employmentTerms.profileId))
+      .leftJoin(persons, eq(persons.id, employmentTerms.createdByPersonId))
+      .where(eq(employments.personId, personId))
+      .orderBy(asc(employmentTerms.startsOn));
 
     const absenceRows = await tx
       .select({
@@ -217,10 +237,16 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
       if (employmentRows.length > 0)
         files.push(
           jsonFile("employment.json", {
-            employments: employmentRows.map((row) => ({
-              ...row,
-              payRate: centsToDecimal(row.payRate),
-            })),
+            employments: employmentRows.map(({ id, ...row }) => {
+              const terms = termRows.flatMap(({ employmentId, ...term }) =>
+                employmentId === id ? [term] : [],
+              );
+              return {
+                ...row,
+                payRate: centsToDecimal(row.payRate),
+                ...(terms.length > 0 && { terms }),
+              };
+            }),
           }),
         );
       if (hasRota)

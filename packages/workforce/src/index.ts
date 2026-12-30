@@ -39,6 +39,12 @@ export type {
 } from "./attendance-types.js";
 export { employments } from "./schema/employments.js";
 export {
+  contractRevisions,
+  employmentTerms,
+  ruleProfiles,
+  ruleProfileVersions,
+} from "./schema/work-rules.js";
+export {
   timeEntries,
   workforceCorrectionStatus,
   workforceEntryKind,
@@ -104,6 +110,8 @@ export type {
   WorkSummaryRuleset,
 } from "./clocking.js";
 export type { WorkTimeRuleset, PaidBreakPolicy } from "./ruleset.js";
+export { parseRuleDifferences, parseRuleFigures } from "./work-rules.js";
+export type { RuleDifferences, RuleSource, RulesOn, WorkRulesData } from "./work-rules.js";
 export { validateRoster } from "./roster-validation.js";
 export type {
   BreakOwedBreach,

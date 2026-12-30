@@ -25,6 +25,7 @@ import { staffActivity, attendanceQuestions } from "./schema/attendance.js";
 import { absences } from "./schema/absences.js";
 import { availability } from "./schema/availability.js";
 import { employments } from "./schema/employments.js";
+import { employmentTerms, ruleProfiles } from "./schema/work-rules.js";
 import { rosterVersions } from "./schema/roster-versions.js";
 import { shiftSwaps } from "./schema/shift-swaps.js";
 import { timeEntries } from "./schema/time-entries.js";
@@ -810,6 +811,63 @@ describe("WORKFORCE_PERSONAL_DATA", () => {
     );
   });
 
+  it("lists each contract's terms in date order, with the profile's name and her differences", async () => {
+    const { marta, colleague, manager } = await seedAll(suite.db);
+    const contractOf = async (personId: string) =>
+      (await suite.db.select().from(employments).where(eq(employments.personId, personId))).find(
+        ({ endDate }) => endDate === null,
+      )!.id;
+    const [employmentId, theirs] = [await contractOf(marta), await contractOf(colleague)];
+    const [profile] = await suite.db
+      .insert(ruleProfiles)
+      .values({ name: "Kitchen", nameFolded: "kitchen" })
+      .returning();
+    const createdAt = "2025-02-20T09:20:00.000Z";
+    await suite.db.insert(employmentTerms).values([
+      {
+        employmentId,
+        startsOn: "2025-09-01",
+        fullTime: true,
+        minutesPerWeek: 2400,
+        profileId: profile!.id,
+        differences: { noticeDays: 0, makeUpMonths: null },
+        createdByPersonId: manager.id,
+        createdAt,
+      },
+      { employmentId, startsOn: "2025-03-01", fullTime: false, minutesPerWeek: 1200, createdAt },
+      { employmentId: theirs, startsOn: "2023-06-01", fullTime: false, minutesPerWeek: 1799 },
+    ]);
+    const { employments: contracts } = JSON.parse((await download(marta))[0]!.text) as {
+      employments: { startDate: string; terms?: unknown }[];
+    };
+    expect(contracts.map(({ startDate, terms }) => [startDate, terms])).toEqual([
+      ["2024-01-15", undefined],
+      [
+        "2025-03-01",
+        [
+          {
+            startsOn: "2025-03-01",
+            fullTime: false,
+            minutesPerWeek: 1200,
+            profile: null,
+            differences: {},
+            createdBy: null,
+            createdAt,
+          },
+          {
+            startsOn: "2025-09-01",
+            fullTime: true,
+            minutesPerWeek: 2400,
+            profile: "Kitchen",
+            differences: { noticeDays: 0, makeUpMonths: null },
+            createdBy: "Luis Manager",
+            createdAt,
+          },
+        ],
+      ],
+    ]);
+  });
+
   it("holds none of a colleague's values", async () => {
     const { marta, colleague } = await seedAll(suite.db);
     const text = (await download(marta)).map((f) => f.text).join("\n");
@@ -1182,6 +1240,7 @@ describe("prepare's reads", () => {
       }));
     });
     expect(plans.map((p) => p.from)).toEqual([
+      "employments",
       "employments",
       "absences",
       "shifts",

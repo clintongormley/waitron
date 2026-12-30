@@ -8029,7 +8029,8 @@ deleted before the export, which the practice box's own till has to live with to
 
 The same-box copier (`apps/server/src/go-live-copy.ts`) copies a practice venue into the live one on
 the same box. It brings the tables and settings a file brings, and what each module adds in
-`boxTransfer`: sign-ins, paired tills, sealed logins and the rota from today on. A settings field
+`boxTransfer`: sign-ins, paired tills, sealed logins, the rota from today on, who recorded each
+contract term and rule profile version, and the save count of each person's contracts. A settings field
 only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
 
 - A file made from a box holding people's sign-ins, paired devices and every kind of saved login
