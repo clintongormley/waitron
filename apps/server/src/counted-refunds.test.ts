@@ -575,3 +575,85 @@ it("checks a numbered pending refund once a day after a week until it settles", 
   expect(s.reads).toHaveLength(2);
   expect(s.rows().map((r) => r.state)).toEqual(["completed"]);
 });
+
+it.each(["bill", "give back", "receipt"])(
+  "records a separate terminal refund on a %s while SumUp is silent",
+  async (route) => {
+    const v = at.venue;
+    const on = dayCloseReopenedSteps(() => at).advances;
+    const { tabId } = await seatedWith(v, "Octopus", "Croquettes");
+    const reader = await takeContribution(v, tabId, "20.00", { method: "card" });
+    const paid = await on.cash(tabId, "10.00", {
+      method: "card",
+      entry: "manual",
+      tendered: undefined,
+    });
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const s = provider();
+    const sale = v.db.select().from(sales).where(eq(sales.workingOrderId, tabId)).get()!.id;
+    const ways = (await on.viewOf(sale)).ways;
+    const manual = ways.find((way) => way.manual)!.way;
+    const connected = ways.find((way) => !way.manual && way.way !== "cash")!.way;
+    if (route === "bill") {
+      expect((await reopenInPlace(v, tabId)).status).toBe(200);
+      expect((await cancelItemHttp(v.db, v.app, v.cookie, tabId, 2)).status).toBe(200);
+      await refundAsManager(v, tabId, reader, "10.00", { overpaid: true });
+    } else {
+      const start = await on.press(sale, await on.pressBody(sale, "10.00", connected));
+      expect(start.status, JSON.stringify(start.json)).toBe(200);
+    }
+    const first = await s.count();
+    s.down.add(first.providerPaymentRef!);
+    const correction = (await on.correctionsOf(sale))[0]?.id;
+    if (route === "give back") {
+      const closed = await send(
+        v.app,
+        v.cookie,
+        "POST",
+        `/api/invoice-corrections/${correction}/close`,
+        {
+          override: { personId: v.adminId, pin: "1234" },
+        },
+      );
+      expect(closed.json).toMatchObject({ state: "discarded" });
+    }
+    const record = async (separate: boolean) => {
+      const tenderId = separate ? manual : connected;
+      return route === "bill"
+        ? await refundAsManager(
+            v,
+            tabId,
+            separate ? (paid.json.payment as { id: string }).id : reader,
+            "10.00",
+            {
+              overpaid: true,
+              manualConfirmed: true,
+            },
+          )
+        : route === "give back"
+          ? await on.press(sale, {
+              ...(await on.pressBody(sale, "10.00", tenderId)),
+              manualConfirmed: true,
+            })
+          : await send(v.app, v.cookie, "POST", `/api/transactions/${sale}/refunds`, {
+              invoiceCorrectionId: correction,
+              submissionId: randomUUID(),
+              tenderId,
+              appliedAmount: "10.00",
+              tipAmount: "0.00",
+              reason: "Cold",
+              manualConfirmed: true,
+              override: { personId: v.adminId, pin: "1234" },
+            });
+    };
+    expect((await record(false)).json).toMatchObject({ code: "bill.refund_in_progress" });
+    const answer = await record(true);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(v.db.select().from(refunds).all().at(-1)).toMatchObject({
+      state: "completed",
+      manual: true,
+      appliedAmount: 1000,
+    });
+    expect(s.posts).toHaveLength(1);
+  },
+);

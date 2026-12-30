@@ -265,13 +265,8 @@ export interface RefundPayment {
   provided: Awaited<ReturnType<typeof findPaymentByBillPayment>> | undefined;
 }
 
-/**
- * How the payment goes back, for the profile check a refund makes before its transaction: in cash
- * (a booking's payment too; a refund going outside Waitron skips this check), to a card keyed on a
- * separate terminal (a `manual` provider row), or to a card on a connected reader. `undefined` when
- * the bill has no such payment, which the refund itself then refuses. No update in the tree sets a
- * payment's `method` or its provider row's `provider`.
- */
+// The device check and refund check can share this read because the payment method and
+// its provider do not change.
 export function refundTender({ found, provided }: RefundPayment): TenderKind | undefined {
   if (found === undefined) return undefined;
   if (found.payment.method !== "card") return "cash";
@@ -861,9 +856,13 @@ export async function refundPayment(
         throw invalid("split");
       });
     };
-    const card = !req.cashInstead && !req.outside && paymentId;
-    if (!(await findSubmission(deps.db, workingOrderId, req.submissionId)).refund)
-      await checkBeforeRefund(deps, workingOrderId, card);
+    if (!req.outside && !(await findSubmission(deps.db, workingOrderId, req.submissionId)).refund) {
+      const kind = refundTender(
+        paid ?? (await readRefundPayment(deps.db, workingOrderId, paymentId)),
+      );
+      if (kind !== "hand-keyed-card" || !req.manualConfirmed)
+        await checkBeforeRefund(deps, workingOrderId, !req.cashInstead && kind === "reader-card");
+    }
     const begun =
       operator.attempts === undefined
         ? await begin(undefined)

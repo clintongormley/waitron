@@ -1,3 +1,5 @@
+import { isCardWay, OUTSIDE_WAITRON } from "./give-back-read.js";
+import { readCorrectionPayments } from "./correction-payments.js";
 import { checkBeforeRefund } from "./counted-refunds.js";
 import type { Hono } from "hono";
 import { withTransaction } from "@waitron/db";
@@ -163,16 +165,27 @@ export function mountGiveBackApi(
       const cfg = requestCfg(deps.cfg, session),
         opened = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const body = asObject(await readRawJsonBody<unknown>(c));
-      const { saleId, stored } = await withTransaction(deps.db, async (tx) => {
+      const { saleId, needsCheck, toCard } = await withTransaction(deps.db, async (tx) => {
         const id = await correctionSaleOf(tx, opened);
         await checkAccess(tx, session, id);
-        return {
-          saleId: id,
-          stored: await readStoredGiveBack(tx, id, parseGiveBackWrite(body).ids),
-        };
+        const {
+          ids,
+          request: { way, cashInstead },
+          manualConfirmed,
+        } = parseGiveBackWrite(body);
+        const toCard = isCardWay(way) && !cashInstead;
+        const stored = await readStoredGiveBack(tx, id, ids);
+        const recordedElsewhere =
+          way === OUTSIDE_WAITRON ||
+          (!stored &&
+            toCard &&
+            manualConfirmed &&
+            (await readCorrectionPayments(tx, id)).tenders.some(
+              (t) => t.tenderId === way && t.manual,
+            ));
+        return { saleId: id, needsCheck: !stored && !recordedElsewhere, toCard };
       });
-      if (!stored)
-        await checkBeforeRefund(filingDeps, { saleId }, body.way !== "cash" && !body.cashInstead);
+      if (needsCheck) await checkBeforeRefund(filingDeps, { saleId }, toCard);
       const override = overrideOf(body);
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
       // Checked whoever is signed in: the rights needed are known only inside the transaction.
