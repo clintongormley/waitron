@@ -385,6 +385,26 @@ it("opens the window at the details for Change, where another certificate can be
   await vi.waitFor(() => expect(dialog.shadowRoot!.querySelector("wt-file-input")).not.toBeNull());
 });
 
+it("lets a tax ID that AEAT refused be corrected under Change, with the certificate installed", async () => {
+  const request = vi.fn(async () => ({ reason: "valid" }));
+  const drawn = await draw({}, { request: request as never });
+  await drawn.part.open("details", drawn.main());
+  const root = drawn.window()!.shadowRoot!;
+  const id = () => root.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=taxId]")!;
+  await vi.waitFor(() => expect(id()?.disabled).toBe(false));
+  await userEvent.fill(id().shadowRoot!.querySelector("input")!, "B87654323");
+  const save = root.querySelector<HTMLElement>("[data-test=certificate-save]")!;
+  expect(text(save)).toBe("Validate certificate");
+  await userEvent.click(save);
+  await vi.waitFor(() => expect(text(root.querySelector("[role=status] .word"))).toBe("Valid"));
+  expect(request).toHaveBeenCalledExactlyOnceWith(
+    expect.stringMatching(/\/check$/),
+    "POST",
+    expect.objectContaining({ taxId: "B87654323" }),
+    expect.anything(),
+  );
+});
+
 it("opens one window at the file for Replace certificate, however often it is pressed", async () => {
   const waiting = held<Awaited<ReturnType<typeof taxWindow>>>();
   const openWindow = vi.fn(() => waiting.promise);

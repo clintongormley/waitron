@@ -1,6 +1,6 @@
 import { html, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-input.js";
-import "@waitron/ui/src/components/wt-button.js";
+import { getCountryPack } from "@waitron/country-packs";
 import { t } from "./strings.js";
 import { currentLocale, type TaxDetails } from "@waitron/dashboard-kit";
 import { pickStaffText } from "@waitron/shared";
@@ -13,22 +13,21 @@ type Suggestion = Pick<Extract<CertificateRead, { outcome: "read" }>, "holder" |
 export function certificateDetails(
   saved: TaxDetails,
   edits: Partial<TaxDetails>,
-  read: Suggestion,
-  useHolder = false,
+  { holder, nameDiffers }: Suggestion,
 ): TaxDetails {
-  const { holder, nameDiffers } = read;
-  if (useHolder && holder.taxId) {
-    return {
-      legalName: holder.legalName ?? edits.legalName ?? saved.legalName,
-      taxId: holder.taxId,
-    };
-  }
   if (saved.taxId && holder.taxId !== saved.taxId) return { ...saved, ...edits };
   return {
     legalName: nameDiffers ? (holder.legalName ?? saved.legalName) : saved.legalName,
     taxId: saved.taxId || holder.taxId || "",
     ...edits,
   };
+}
+
+/** What the fields hold, as the box reads it: the saved tax ID typed another way is no change. */
+export function checkedDetails(saved: TaxDetails, { legalName, taxId }: TaxDetails): TaxDetails {
+  const id = getCountryPack("ES")?.taxIdentifier?.validate(taxId);
+  const same = id?.valid && id.normalized === saved.taxId;
+  return { legalName: legalName.trim(), taxId: same ? saved.taxId : taxId };
 }
 
 interface DetailFields {
@@ -60,33 +59,21 @@ export function detailFields({
   unknownCard,
   busy,
 }: DetailFields): TemplateResult {
-  const other = read?.holder.taxId && read.holder.taxId !== details.taxId;
-  const locked = !!unknownCard || mode !== "preparation" || !!read;
+  // Never by what is typed: a line that came and went would move the field under the typing.
+  const other = saved.taxId && read?.holder.taxId && read.holder.taxId !== saved.taxId;
+  const locked = !!unknownCard || mode !== "preparation";
   const renamed = saved.legalName !== details.legalName;
   const reason =
     mode === "live" ? labels.live : mode === "demo" ? t("aeat_certificate.dialog.demo") : "";
-  const changedId =
-    saved.taxId && details.taxId && saved.taxId !== details.taxId
-      ? t("aeat_certificate.dialog.changed_id", { a: saved.taxId, b: details.taxId })
-      : "";
   const edit = (key: keyof TaxDetails) => (event: CustomEvent<{ value: string }>) => {
     event.stopPropagation();
     change({ [key]: event.detail.value });
   };
   return html` ${
       other
-        ? html`<p>${t("aeat_certificate.validate.other_taxpayer")}</p>
-            ${
-              mode === "preparation"
-                ? html`<dl class="details">${holderRow(read.holder)}</dl>
-                    <wt-button
-                      variant="secondary"
-                      ?disabled=${busy}
-                      @click=${() => change(certificateDetails(saved, details, read, true))}
-                      >${t("aeat_certificate.dialog.use_holder")}</wt-button
-                    >`
-                : null
-            }`
+        ? mode === "preparation"
+          ? html`<dl class="details">${holderRow(read.holder)}</dl>`
+          : html`<p>${t("aeat_certificate.validate.other_taxpayer")}</p>`
         : null
     }
     <wt-input
@@ -111,6 +98,5 @@ export function detailFields({
       @wt-change=${edit("taxId")}
     ></wt-input>
     ${until ? html`<wt-input name="validUntil" disabled label=${t("aeat_certificate.valid_until")} .value=${until} ?invalid=${expired} .error=${expired ? t("aeat_certificate.expired_on", { date: until }) : ""}></wt-input>` : null}
-    ${changedId ? html`<p>${changedId}</p>` : null}
     ${mode === "live" && renamed ? html`<p class="note">${labels.note}</p>` : null}`;
 }

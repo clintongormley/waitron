@@ -271,12 +271,17 @@ it.each(["en", "es"])(
   },
 );
 
-it("protects the name draft when Change opens directly on Details", async () => {
+it.each([
+  ["legalName", "Different", "Bar"],
+  ["taxId", "B87654323", openedFile.holder.taxId],
+])("protects the %s draft when Change opens directly on Details", async (field, typed, saved) => {
   const { dialog } = await open(true);
-  const input = dialog.shadowRoot!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
-  await userEvent.fill(input, "Different");
+  const input = dialog
+    .shadowRoot!.querySelector(`wt-input[name=${field}]`)!
+    .shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, typed);
   expect(unload()).toBe(true);
-  await userEvent.fill(input, "Bar");
+  await userEvent.fill(input, saved);
   expect(unload()).toBe(false);
 });
 

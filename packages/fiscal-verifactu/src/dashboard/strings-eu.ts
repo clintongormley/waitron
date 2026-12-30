@@ -69,7 +69,6 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.kind.sello": "Enpresaren zigilu elektronikoa (sello)",
   "aeat_certificate.kind.representante": "Ordezkaria (representante)",
   "aeat_certificate.dialog.title": "Aldatu zerga-datuak",
-  "aeat_certificate.dialog.use_holder": "Erabili izen eta IFZ hauek",
   "aeat_certificate.dialog.demo": "IFZ ezin da aldatu Erakustaldian.",
   "aeat_certificate.dialog.changed_id": "IFZ aldatuko da: {a} → {b}.",
   "aeat_certificate.dialog.file_label": "Ziurtagiriaren fitxategia (.pfx edo .p12)",

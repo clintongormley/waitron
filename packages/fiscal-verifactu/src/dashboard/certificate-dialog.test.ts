@@ -125,6 +125,10 @@ const fileField = (d: AeatCertificateDialog) =>
   q<HTMLElementTagNameMap["wt-file-input"]>(d, "wt-file-input");
 const expiry = (d: AeatCertificateDialog) =>
   q<HTMLElementTagNameMap["wt-input"]>(d, "[name=validUntil]");
+const idField = (d: AeatCertificateDialog) =>
+  q<HTMLElementTagNameMap["wt-input"]>(d, "[name=taxId]");
+const typeId = (d: AeatCertificateDialog, value: string) =>
+  userEvent.fill(idField(d).shadowRoot!.querySelector("input")!, value);
 const passField = (d: AeatCertificateDialog) => q<HTMLElementTagNameMap["wt-input"]>(d, "wt-input");
 const actions = (d: AeatCertificateDialog) =>
   q<HTMLElementTagNameMap["wt-form-actions"]>(d, "wt-form-actions");
@@ -422,28 +426,38 @@ describe("dashboard-aeat-certificate-dialog", () => {
     });
   });
 
-  it("an unknown tax ID returns to Details and marks just the submitted ID after a name edit", async () => {
+  it("an unknown tax ID returns to Details, where it is marked until it is corrected", async () => {
     const { dialog, request } = await open({});
     request
       .mockResolvedValueOnce({
         ...opened,
         holder: { kind: "person", legalName: null, taxId: null },
       })
-      .mockResolvedValueOnce({ reason: "tax_id_unknown", field: "taxId" });
+      .mockResolvedValueOnce({ reason: "tax_id_unknown", field: "taxId" })
+      .mockResolvedValueOnce({ reason: "valid" });
     await filled(dialog);
     await press(dialog);
-    const id = () => q<HTMLElementTagNameMap["wt-input"]>(dialog, "[name=taxId]");
+    const id = () => idField(dialog);
     await vi.waitFor(() => expect(id()).not.toBeNull());
-    expect(id().disabled).toBe(true);
+    expect(id().disabled).toBe(false);
     await press(dialog);
     await vi.waitFor(() =>
       expect(id()?.error).toBe("AEAT does not recognise the tax ID B12345674."),
     );
-    expect(dialog.shadowRoot!.activeElement).toBe(passField(dialog));
+    await vi.waitFor(() => expect(dialog.shadowRoot!.activeElement).toBe(id()));
     expect(id().invalid).toBe(true);
     await type(dialog, "Bar Limited");
     expect(passField(dialog).invalid).toBe(false);
     expect(id().invalid).toBe(true);
+    await typeId(dialog, "B87654323");
+    expect([id().invalid, id().error]).toEqual([false, ""]);
+    expect(text(save(dialog))).toBe("Validate certificate");
+    await press(dialog);
+    await vi.waitFor(() => expect(text(q(dialog, "[role=status] .word"))).toBe("Valid"));
+    expect(request.mock.calls.at(-1)![2]).toMatchObject({
+      legalName: "Bar Limited",
+      taxId: "B87654323",
+    });
   });
 
   it("Back cancels a check and a late Valid cannot enable Save", async () => {
@@ -475,34 +489,91 @@ describe("dashboard-aeat-certificate-dialog", () => {
   });
 
   it.each(["company", "person"] as const)(
-    "drops the adopted %s on file change and keeps a typed correction",
+    "keeps what was typed beside another %s's certificate when the file changes",
     async (kind) => {
       const { dialog, request } = await open({});
+      const holder = { ...opened.holder, kind, legalName: "Other", taxId: "B87654323" };
       request
-        .mockResolvedValueOnce({
-          ...opened,
-          holder: { ...opened.holder, kind, legalName: "Other", taxId: "B87654323" },
-        })
-        .mockResolvedValueOnce(opened);
-      await filled(dialog);
-      await press(dialog);
-      await vi.waitFor(() => expect(q(dialog, ".form > wt-button")).toBeTruthy());
+        .mockResolvedValueOnce({ ...opened, holder })
+        .mockResolvedValueOnce(opened)
+        .mockResolvedValueOnce({ ...opened, holder });
+      const readAnother = async () => {
+        await filled(dialog);
+        await press(dialog);
+        await vi.waitFor(() => expect(fileField(dialog)).toBeNull());
+        expect(text(save(dialog))).toBe("Validate certificate");
+      };
+      await readAnother();
       expect(text(q(dialog, ".form"))).toContain("Other · B87654323");
-      if (kind === "company") expect(save(dialog)).toBeNull();
-      else expect(text(save(dialog))).toBe("Validate certificate");
-      await userEvent.click(q(dialog, ".form > wt-button"));
-      expect(passField(dialog).value).toBe("Other");
-      expect(text(q(dialog, ".form"))).not.toContain("Other · B87654323");
-      await type(dialog, "My bar");
+      expect(passField(dialog).value).toBe("Bar");
+      expect(idField(dialog).value).toBe("B12345674");
       await userEvent.click(q(dialog, "[slot=cancel]"));
-      await filled(dialog);
-      await press(dialog);
-      await vi.waitFor(() => expect(fileField(dialog)).toBeNull());
+      await readAnother();
+      expect(passField(dialog).value).toBe("Bar Ltd");
+      expect(text(q(dialog, ".form"))).not.toContain("Issued to");
+      await type(dialog, "My bar");
+      await typeId(dialog, "B87654323");
+      await userEvent.click(q(dialog, "[slot=cancel]"));
+      await readAnother();
       expect(passField(dialog).value).toBe("My bar");
-      expect(q<HTMLElementTagNameMap["wt-input"]>(dialog, "[name=taxId]").value).toBe("B12345674");
-      expect(text(save(dialog))).toBe("Validate certificate");
+      expect(idField(dialog).value).toBe("B87654323");
+      expect(text(q(dialog, ".form"))).toContain("Other · B87654323");
     },
   );
+
+  it("saves only the tax ID that was validated, with the change named beside the answer", async () => {
+    const { dialog, request, saved, persist } = await open({});
+    request
+      .mockResolvedValueOnce(opened)
+      .mockResolvedValueOnce({ reason: "other_taxpayer" })
+      .mockResolvedValueOnce({ reason: "valid" })
+      .mockResolvedValueOnce({ reason: "valid" });
+    const back = () => userEvent.click(q(dialog, "[slot=cancel]"));
+    const answered = (word: string) =>
+      vi.waitFor(() => expect(text(q(dialog, "[role=status]"))).toContain(word));
+    await filled(dialog);
+    await press(dialog);
+    await vi.waitFor(() => expect(idField(dialog)).not.toBeNull());
+    await typeId(dialog, "B87654323");
+    await press(dialog);
+    await answered("This certificate is for another tax ID.");
+    expect(text(q(dialog, ".form"))).toContain("The tax ID changes from B12345674 to B87654323.");
+    expect(text(save(dialog))).toBe("Validate again");
+    await press(dialog);
+    await answered("Valid");
+    expect(text(save(dialog))).toBe("Save");
+    await back();
+    expect(text(save(dialog))).toBe("Save");
+    await typeId(dialog, "B98765432");
+    expect(text(save(dialog))).toBe("Validate certificate");
+    await press(dialog);
+    await vi.waitFor(() => expect(text(save(dialog))).toBe("Save"));
+    expect(persist).not.toHaveBeenCalled();
+    const done = closed(dialog);
+    await press(dialog);
+    await done;
+    expect(persist).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ taxId: "B98765432", expected: saved }),
+      expect.any(AbortSignal),
+      expect.any(Function),
+    );
+  });
+
+  it("an installed file's sentence and button do not come and go while the tax ID is typed", async () => {
+    const { dialog, request } = await open({});
+    request.mockResolvedValueOnce({ ...opened, installed: true, nameDiffers: false });
+    await filled(dialog);
+    await press(dialog);
+    await vi.waitFor(() => expect(idField(dialog)).not.toBeNull());
+    expect(actions(dialog).error).toBe("This certificate is already installed.");
+    for (const typed of ["B1234567", "B12345674", "b-12345674", "B87654323"]) {
+      await typeId(dialog, typed);
+      await dialog.updateComplete;
+      expect(actions(dialog).error).toBe("");
+      expect(save(dialog).disabled).toBe(!["B1234567", "B87654323"].includes(typed));
+    }
+    expect(text(save(dialog))).toBe("Validate certificate");
+  });
 
   it("returns to the installed details from a read replacement and forgets the file", async () => {
     const { dialog, request } = await open({ details: true });
@@ -1451,36 +1522,46 @@ it("shows Valid until without Issued to when the installed holder is unknown", a
 });
 
 it.each([null, "Example"])(
-  "Change locks a matching company without a holder (%s)",
+  "Change lets the tax ID of a matching company without a holder be typed (%s)",
   async (organisation) => {
     const installed = { ...view().installed!, organisation, taxId: "B12345674" };
     const { dialog } = await open({ details: true, reads: [async () => view({ installed })] });
     expect(q(dialog, "dl")).toBeNull();
-    expect(q<HTMLElementTagNameMap["wt-input"]>(dialog, "[name=taxId]").disabled).toBe(true);
+    expect(idField(dialog).disabled).toBe(false);
   },
 );
 
 it.each(["company", "person"] as const)(
-  "Change shows the installed %s with a locked ID",
+  "Change shows the installed %s, whose tax ID is checked again once corrected",
   async (kind) => {
     const installed = {
       ...view().installed!,
       holder: { ...openedFile.holder, kind },
       stage: "expired" as const,
     };
-    const { dialog } = await open({ details: true, reads: [async () => view({ installed })] });
+    const { dialog, request, persist } = await open({
+      details: true,
+      reads: [async () => view({ installed })],
+    });
     expect(q(dialog, "dl")).toBeNull();
     expect(expiry(dialog).error).toBe("Expired on 3 Oct 2027");
     expect(expiry(dialog).invalid).toBe(true);
     expect(passField(dialog).value).toBe("Bar");
-    const id = q<HTMLElementTagNameMap["wt-input"]>(dialog, "[name=taxId]");
-    expect(id.disabled).toBe(true);
-    expect(id.value).toBe("B12345674");
+    expect(idField(dialog).disabled).toBe(false);
+    expect(idField(dialog).value).toBe("B12345674");
+    expect([text(save(dialog)), save(dialog).disabled]).toEqual(["Save", true]);
+    await typeId(dialog, "B87654323");
+    expect([text(save(dialog)), save(dialog).disabled]).toEqual(["Validate certificate", false]);
+    request.mockResolvedValueOnce({ reason: "valid" });
+    await press(dialog);
+    await vi.waitFor(() => expect(text(q(dialog, "[role=status] .word"))).toBe("Valid"));
+    expect(request.mock.calls.at(-1)![2]).toEqual({ legalName: "Bar", taxId: "B87654323" });
+    expect(persist).not.toHaveBeenCalled();
   },
 );
 
-it.each([true, false])("sign-in keeps only installed IDs (%s)", async (installed) => {
-  const { dialog, request } = await open({ details: installed, taxId: "B87654323" });
+it.each([true, false])("sign-in keeps the typed details (installed: %s)", async (installed) => {
+  const { dialog, request } = await open({ details: installed });
   dialog.permissionContinuation = permission().hook;
   const signIn = vi.spyOn(dialog.permissionContinuation, "signIn");
   if (!installed) request.mockResolvedValueOnce(openedFile);
@@ -1490,13 +1571,16 @@ it.each([true, false])("sign-in keeps only installed IDs (%s)", async (installed
     await press(dialog);
     await vi.waitFor(() => expect(fileField(dialog)).toBeNull());
   }
-  await userEvent.click(q(dialog, ".form > wt-button:not([data-test])"));
+  await type(dialog, "My bar");
+  await typeId(dialog, "B87654323");
   await press(dialog);
   await vi.waitFor(() => expect(text(save(dialog))).toBe("Save"));
   await press(dialog);
-  const handed = signIn.mock.calls[0]?.[0].handOver?.value;
-  if (installed) expect(handed).toMatchObject({ step: "details", edits: { taxId: "B12345678" } });
-  else expect(handed).toBe("file");
+  await vi.waitFor(() => expect(signIn).toHaveBeenCalled());
+  expect(signIn.mock.calls[0]![0].handOver?.value).toEqual({
+    step: installed ? "details" : "file",
+    edits: { legalName: "My bar", taxId: "B87654323" },
+  });
 });
 
 it("corrects the Preparation ID before there is a certificate", async () => {

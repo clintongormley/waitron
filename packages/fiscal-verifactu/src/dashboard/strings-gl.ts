@@ -69,7 +69,6 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.kind.sello": "Selo electrónico",
   "aeat_certificate.kind.representante": "Representante",
   "aeat_certificate.dialog.title": "Cambia os datos fiscais",
-  "aeat_certificate.dialog.use_holder": "Usa este nome e este NIF",
   "aeat_certificate.dialog.demo": "O NIF non se pode cambiar en Demostración.",
   "aeat_certificate.dialog.changed_id": "O NIF cambia de {a} a {b}.",
   "aeat_certificate.dialog.file_label": "Ficheiro do certificado (.pfx ou .p12)",

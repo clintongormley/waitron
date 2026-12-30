@@ -69,7 +69,6 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.kind.sello": "Segell electrònic",
   "aeat_certificate.kind.representante": "Representant",
   "aeat_certificate.dialog.title": "Canvia les dades fiscals",
-  "aeat_certificate.dialog.use_holder": "Fes servir aquest nom i aquest NIF",
   "aeat_certificate.dialog.demo": "El NIF no es pot canviar en Demostració.",
   "aeat_certificate.dialog.changed_id": "El NIF canvia de {a} a {b}.",
   "aeat_certificate.dialog.file_label": "Fitxer del certificat (.pfx o .p12)",
@@ -446,7 +445,6 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
   "aeat_certificate.practice.installed_line":
     "Certificat instal·lat. L’AEAT ha acceptat este certificat.",
   "aeat_certificate.dialog.title": "Canvia les dades fiscals",
-  "aeat_certificate.dialog.use_holder": "Usa este nom i este NIF",
   "aeat_certificate.dialog.file_drop": "Arrossega ací el fitxer del certificat o",
   "aeat_certificate.dialog.save": "Guarda",
   "aeat_certificate.refused.unreadable": "Waitron no pot llegir este fitxer de certificat.",

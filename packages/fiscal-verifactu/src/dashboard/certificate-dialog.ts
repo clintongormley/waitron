@@ -35,7 +35,7 @@ import type {
   InstallAnswerView,
 } from "./client.js";
 import { t, type AeatCertificateKey } from "./strings.js";
-import { certificateDetails, detailFields } from "./certificate-details.js";
+import { certificateDetails, checkedDetails, detailFields } from "./certificate-details.js";
 import { answerStyles, answerView, certificateAnswer } from "./certificate-answer.js";
 import { calendarDay, day } from "./dates.js";
 import { exportGuidesHeading, exportGuidesStyles, exportGuidesView } from "./export-guides-view.js";
@@ -151,7 +151,6 @@ export class AeatCertificateDialog extends LitElement {
   #wrongCompany?: Required<
     Pick<Extract<CertificateRead, { outcome: "read" }>, "holder" | "validUntil">
   >;
-  #beforeAdoption?: Partial<TaxDetails>;
   #edits: Partial<TaxDetails> = {};
   #answer?: CertificateCheck;
   #detailError?: { field: keyof TaxDetails; message: string };
@@ -166,7 +165,7 @@ export class AeatCertificateDialog extends LitElement {
     this.#operation?.abort();
     this.#detailError = undefined;
     this.#opened = undefined;
-    this.#wrongCompany = this.#beforeAdoption = undefined;
+    this.#wrongCompany = undefined;
     this.#edits = {};
     this.#answer = undefined;
     this.step = this.startDetails ? "details" : "file";
@@ -239,8 +238,6 @@ export class AeatCertificateDialog extends LitElement {
     if (field === "file") {
       this.#opened = undefined;
       this.#answer = undefined;
-      this.#edits = this.#beforeAdoption ?? this.#edits;
-      this.#beforeAdoption = undefined;
     }
     if (this.refusal?.field === field) this.refusal = undefined;
     this.#scope?.changed();
@@ -249,9 +246,10 @@ export class AeatCertificateDialog extends LitElement {
 
   protected override updated(changes: Map<PropertyKey, unknown>) {
     if (changes.get("step") === undefined && changes.get("help") === undefined) return;
-    const target = this.shadowRoot!.querySelector<HTMLElement>(
-      "wt-input[name=legalName], wt-file-input, [slot=cancel]",
-    );
+    const at = (fields: string) => this.shadowRoot!.querySelector<HTMLElement>(fields);
+    const target =
+      at("wt-input[invalid]:not([disabled])") ??
+      at("wt-input[name=legalName], wt-file-input, [slot=cancel]");
     void this.updateComplete.then(() => target?.focus());
   }
 
@@ -310,7 +308,7 @@ export class AeatCertificateDialog extends LitElement {
     this.requestUpdate();
     if (answer.reason === "tax_id_unknown") {
       this.step = "details";
-      // In the same drawing: the name cannot take the focus while it is disabled.
+      // In the same drawing: a field cannot take the focus while it is disabled.
       this.busy = false;
     } else if (!certificateAnswer(answer, window.mode === "preparation"))
       this.refusal = { message: t("aeat_certificate.refused.check_failed") };
@@ -338,7 +336,7 @@ export class AeatCertificateDialog extends LitElement {
     }
     let saving = details && this.#fields.canSave(details, window.saved, this.revision);
     const auth = this.permissionContinuation;
-    const edits = this.#opened ? (this.#beforeAdoption ?? this.#edits) : this.#edits;
+    const edits = this.#edits;
     const ask = (permission: string) =>
       signInInPlace(
         auth!,
@@ -485,18 +483,17 @@ export class AeatCertificateDialog extends LitElement {
     const draft = facts
       ? certificateDetails(window.saved, this.#edits, facts)
       : { ...window.saved, ...this.#edits };
-    const details = { ...draft, legalName: draft.legalName.trim() };
+    const details = checkedDetails(window.saved, draft);
     const unchanged =
       (initial || read?.installed) &&
       details.taxId === window.saved.taxId &&
       details.legalName === window.saved.legalName;
+    const installedAlready = unchanged && read && !Object.keys(this.#edits).length;
     const valid = this.#fields.canSave(details, window.saved, this.revision);
     const result = this.step === "result";
     const checking = result && this.busy && !valid;
     const checkOnly = checking && !this.#pressedSave;
     const answer = this.#answer && certificateAnswer(this.#answer, window.mode === "preparation");
-    const otherCompany =
-      read?.holder.kind === "company" && read.holder.taxId && read.holder.taxId !== details.taxId;
     const label =
       valid || checking
         ? "aeat_certificate.dialog.save"
@@ -507,9 +504,16 @@ export class AeatCertificateDialog extends LitElement {
         ${
           result
             ? html`<dl class="details">
-                ${detailRow(window.labels.name, details.legalName)}
-                ${detailRow(t("aeat_certificate.tax_id"), details.taxId)}
-              </dl>`
+                  ${detailRow(window.labels.name, details.legalName)}
+                  ${detailRow(t("aeat_certificate.tax_id"), details.taxId)}
+                </dl>
+                ${
+                  window.saved.taxId && details.taxId !== window.saved.taxId
+                    ? html`<p>
+                        ${t("aeat_certificate.dialog.changed_id", { a: window.saved.taxId, b: details.taxId })}
+                      </p>`
+                    : null
+                }`
             : html` ${
                 initial && this.savedCard?.filing
                   ? html`<wt-button
@@ -544,10 +548,7 @@ export class AeatCertificateDialog extends LitElement {
                 change: (edit) => {
                   if (this.#detailError && this.#detailError.field in edit)
                     this.#detailError = undefined;
-                  if (edit.taxId !== undefined) {
-                    this.#answer = undefined;
-                    if (edit.legalName !== undefined) this.#beforeAdoption ??= { ...this.#edits };
-                  } else if (this.#beforeAdoption) Object.assign(this.#beforeAdoption, edit);
+                  if (edit.taxId !== undefined) this.#answer = undefined;
                   Object.assign(this.#edits, edit);
                   this.#scope?.changed();
                   this.requestUpdate();
@@ -558,7 +559,7 @@ export class AeatCertificateDialog extends LitElement {
       </div>
       <wt-form-actions
         slot="footer"
-        .error=${unchanged && read ? t("aeat_certificate.refused.same") : this.#bottom()}
+        .error=${installedAlready ? t("aeat_certificate.refused.same") : this.#bottom()}
       >
         ${
           initial && !result
@@ -573,7 +574,7 @@ export class AeatCertificateDialog extends LitElement {
               >`
         }
         ${
-          otherCompany || (unchanged && read)
+          installedAlready
             ? null
             : html`<wt-button
                 data-test="certificate-save"
