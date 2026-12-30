@@ -224,8 +224,8 @@ export class ApprovalsScreen extends LitElement {
   ) {
     const swap = "requester" in item;
     if (codeOf(error) !== (swap ? "swap.not_decidable" : "absence.not_found")) return false;
-    const { decidedBy: manager, decision } = (paramsOf(error) ?? {}) as {
-      decidedBy?: unknown;
+    const { displayName: manager, decision } = (paramsOf(error) ?? {}) as {
+      displayName?: unknown;
       decision?: unknown;
     };
     if (

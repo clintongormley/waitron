@@ -425,7 +425,7 @@ describe("approvals-screen", () => {
     const api = stubApi({
       decideSwap: vi.fn().mockRejectedValue({
         code: "swap.not_decidable",
-        params: { decidedBy: "Jo Lee", decision: "approved" },
+        params: { displayName: "Jo Lee", decision: "approved" },
       }),
     });
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
@@ -447,7 +447,7 @@ describe("approvals-screen", () => {
       listPendingSwaps: vi.fn().mockResolvedValue([]),
       decideAbsence: vi.fn().mockRejectedValue({
         code: "absence.not_found",
-        params: { decidedBy: "Jo Lee", decision: "rejected" },
+        params: { displayName: "Jo Lee", decision: "rejected" },
       }),
     });
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });

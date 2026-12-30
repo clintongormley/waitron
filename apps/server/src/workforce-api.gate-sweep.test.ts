@@ -249,7 +249,7 @@ describe("Workforce API — the schedule.manage gates, the decider columns", () 
       expect(await refused.text()).not.toContain("The Manager");
       const again = await send(appA, "POST", url, `${MANAGEMENT_COOKIE}=${second.token}`, body);
       expect.soft(await again.json()).toMatchObject({
-        error: { code, params: { decidedBy: "The Manager", decision } },
+        error: { code, params: { displayName: "The Manager", decision } },
       });
     }
   });

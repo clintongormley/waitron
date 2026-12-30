@@ -136,7 +136,7 @@ export async function scheduleDecision(
   id: string,
 ): Promise<ScheduleDecision | undefined> {
   const { rows } = await tx.execute<ScheduleDecision>(sql`
-    select p.display_name as decidedBy, r.status as decision
+    select p.display_name as displayName, r.status as decision
     from ${sql.identifier(table)} r join persons p on p.id = r.decided_by_person_id
     where r.id = ${id} and r.status in ('approved', 'rejected')`);
   return rows[0];
