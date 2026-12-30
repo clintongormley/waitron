@@ -1557,3 +1557,72 @@ it("Propose opens a disagreement with the department from the new day read", asy
   const editor = await openEditor(m, "Propose other hours to Ana…");
   expect(editor.shadowRoot!.querySelector("wt-combobox")?.values).toEqual(["bar"]);
 });
+
+it("shows the first approval instead of sending a second one", async () => {
+  const m = await mount();
+  m.data.items = [{ ...item, status: "approved", decidedBy: "Marta Ruiz" }];
+  m.data.day.items = m.data.items;
+  await press(m.view, "Approve");
+  await expect
+    .poll(() => m.root.querySelector("wt-toast")?.message)
+    .toBe("Marta Ruiz already approved Ana Worker’s hours for Wed 14 Oct.");
+  expect(m.commands).toHaveLength(0);
+  expect(m.view.querySelector("article")).toBeNull();
+});
+
+it("shows who declined during the write and focuses the remaining Hours heading", async () => {
+  const second = { ...item, id: "second" };
+  const m = await mount({ items: [item, second] });
+  m.refuse("attendance.state_changed");
+  const first = deferred<unknown>();
+  m.hold("/day?", first.promise);
+  await press(m.view, "Approve");
+  await expect.poll(() => m.reads.some((r) => r.path.includes("/day?"))).toBe(true);
+  m.hold("/unused", first.promise);
+  m.data.items = [{ ...item, status: "declined", decidedBy: "Marta Ruiz" }, second];
+  m.data.day.items = m.data.items;
+  first.resolve(day);
+  await expect.poll(() => rowMessage(m)).toContain("Marta Ruiz already declined Ana Worker");
+  expect(m.queue.querySelector("wt-banner")?.tone).toBe("warning");
+  await expect.poll(() => m.view.activeElement?.id).toBe("asked");
+  expect(m.view.querySelectorAll("article")).toHaveLength(1);
+});
+
+it.each([true, false])("compares the disputed times including breaks (match %s)", async (match) => {
+  const times = [
+    { kind: "in", at: "2026-10-14T08:00:00Z", offsetMinutes: 120, automatic: false },
+    { kind: "break_start", at: "2026-10-14T11:00:00Z", offsetMinutes: 120, automatic: false },
+    { kind: "break_end", at: "2026-10-14T11:30:00Z", offsetMinutes: 120, automatic: false },
+    { kind: "out", at: "2026-10-14T16:30:00Z", offsetMinutes: 120, automatic: false },
+  ] satisfies NonNullable<CorrectionItem["decidedTimes"]>;
+  const hours = { times, minutes: [480] };
+  const dispute: CorrectionItem = {
+    ...item,
+    direction: "manager_proposal",
+    status: "disputed",
+    requestedByPersonId: "manager",
+    workerVersion: { changes: item.changes },
+    comparison: { clocked: hours, requested: hours, worker: hours, rota: [] },
+  };
+  const m = await mount({ items: [dispute] });
+  m.data.items = [
+    {
+      ...dispute,
+      status: "settled",
+      decidedBy: "Marta Ruiz",
+      decidedTimes: match
+        ? times
+        : times.map((time) =>
+            time.kind === "break_end" ? { ...time, at: "2026-10-14T11:45:00Z" } : time,
+          ),
+    },
+  ];
+  m.data.day.items = m.data.items;
+  await press(m.view, "Take Ana’s time");
+  if (match)
+    await expect.poll(() => m.root.querySelector("wt-toast")?.message).toContain("Marta Ruiz");
+  else {
+    await expect.poll(() => rowMessage(m)).toContain("Marta Ruiz");
+    await expect.poll(() => m.root.activeElement?.localName).toBe("h1");
+  }
+});

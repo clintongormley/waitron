@@ -166,9 +166,11 @@ export class HoursApprovalScreen extends LitElement {
   @state() private view: AttendanceDayView | null = null;
   @state() private failedEdit?: { error: unknown; retry: () => Promise<void> };
   #finishedRefusal = false;
+  @state() private hoursWarning = "";
   @state() private addressRefusal = "";
   readonly #listRefusals = new ListRefusalActions(this, "workforce-hours-approval-queue", () => {
     this.#schedule?.dismissWarning();
+    this.hoursWarning = "";
     this.addressRefusal = "";
     this.#finishedRefusal = false;
     this.failedEdit = undefined;
@@ -499,8 +501,7 @@ export class HoursApprovalScreen extends LitElement {
     this.#commands.busy = false;
     const current = currentItem(view, item);
     if (!current || !canSettle(this.lookups.viewer.personId, this.lookups, current, action)) {
-      this.#commands.actionError = codeMessage("attendance.state_changed");
-      await this.#refresh();
+      await this.#changedRequest(view, item, action, "attendance.state_changed");
       return;
     }
     this.#pendingMessage = fill(
@@ -515,7 +516,76 @@ export class HoursApprovalScreen extends LitElement {
     );
     const command = settleCommand(view, current, action);
     if (command.action === "decline" && reason) command.reason = reason;
-    await this.#commands.send(command);
+    const refusal = await this.#commands.send(command);
+    if (
+      generation !== this.#generation ||
+      (refusal !== "attendance.state_changed" && refusal !== "correction.not_pending")
+    )
+      return;
+    this.#commands.busy = true;
+    try {
+      const fresh = await this.#api!.background.day(item.personId, workerDate(item)).catch(
+        () => null,
+      );
+      if (generation === this.#generation) await this.#changedRequest(fresh, item, action, refusal);
+    } finally {
+      if (generation === this.#generation) this.#commands.busy = false;
+    }
+  }
+
+  async #changedRequest(
+    view: AttendanceDayView | null,
+    item: CorrectionItem,
+    action: ApprovalDecision,
+    refusal: string,
+  ) {
+    const generation = this.#generation;
+    const result =
+      view?.personId === item.personId && view.date === workerDate(item)
+        ? view.items.find((row) => row.id === item.id && row.personId === item.personId)
+        : undefined;
+    if (!result?.decidedBy || !["approved", "declined", "settled"].includes(result.status)) {
+      this.#commands.actionError = codeMessage(refusal);
+      await this.#refresh();
+      return;
+    }
+    const approved = result.status !== "declined";
+    const message = fill(
+      approved ? "approvals.hours_already_approved" : "approvals.hours_already_declined",
+      {
+        manager: result.decidedBy,
+        ...this.#dayWords(item.personId, workerDate(item)),
+      },
+    );
+    const wanted = item.comparison?.worker?.times;
+    const actual = result.decidedTimes;
+    const same =
+      result.status === "settled"
+        ? wanted &&
+          actual &&
+          wanted.length === actual.length &&
+          wanted.every(
+            ({ kind, at, offsetMinutes }, i) =>
+              kind === actual[i]!.kind &&
+              at === actual[i]!.at &&
+              offsetMinutes === actual[i]!.offsetMinutes,
+          )
+        : approved === (action === "approve");
+    this.#commands.actionError = "";
+    if (this.queue)
+      this.queue = { ...this.queue, items: this.queue.items.filter((row) => row.id !== item.id) };
+    if (same) this.message = message;
+    else this.hoursWarning = message;
+    await this.#refresh();
+    if (!same && generation === this.#generation) {
+      await this.updateComplete;
+      const queue = this.renderRoot.querySelector("workforce-hours-approval-queue");
+      await queue?.updateComplete;
+      (
+        queue?.shadowRoot?.querySelector<HTMLElement>("#asked") ??
+        this.renderRoot.querySelector("h1")
+      )?.focus();
+    }
   }
   async #refresh(): Promise<void> {
     await this.#watchQueue().catch(() => undefined);
@@ -564,7 +634,8 @@ export class HoursApprovalScreen extends LitElement {
     const editor = this.#editor;
     const disabled = this.#blocked || editor.open || !this.lookups;
     const schedule = this.#schedule;
-    const pageWarning = !this.addressRefusal && !commands.actionError && schedule?.pageWarning;
+    const pageWarning =
+      !this.addressRefusal && !commands.actionError && !this.hoursWarning && schedule?.pageWarning;
     const outage = schedule?.unreachable[0];
     const hoursFailure = panelReadFailure(
       ...["lookups", "queue"].map((slot) => {
@@ -610,7 +681,7 @@ export class HoursApprovalScreen extends LitElement {
           @schedule-read=${() => this.requestUpdate()}
           @slotchange=${() => this.requestUpdate()}
         ></slot>
-        ${this.#listRefusals.render(pageWarning || this.addressRefusal || commands.actionError, t("action.close"), "row-refusal", true, pageWarning ? "warning" : "error")}
+        ${this.#listRefusals.render(this.hoursWarning || pageWarning || this.addressRefusal || commands.actionError, t("action.close"), "row-refusal", true, this.hoursWarning || pageWarning ? "warning" : "error")}
       </workforce-hours-approval-queue>
       <div class="chooser">
         ${editor.picker({

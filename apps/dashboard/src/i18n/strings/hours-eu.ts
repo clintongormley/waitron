@@ -109,6 +109,10 @@ export const basqueHours = {
   "approvals.decline_request": "{name}: eskaera baztertu?",
   "approvals.reason": "{name}: ikusiko duen arrazoia (aukerakoa)",
   "approvals.swap_reason": "{a} eta {b}: ikusiko duten arrazoia (aukerakoa)",
+  "approvals.hours_already_approved":
+    "{manager} arduradunak onartu ditu jada orduak: {name}, {day}.",
+  "approvals.hours_already_declined":
+    "{manager} arduradunak baztertu ditu jada orduak: {name}, {day}.",
   "approvals.swap_already_approved":
     "{manager} arduradunak onartu du jada txanda-truke hau: {swap}.",
   "approvals.swap_already_declined":
