@@ -145,6 +145,7 @@ const boxEnvironment = async ({ roots, baseEnv }: EnvironmentRecoveryDeps) => {
 };
 
 interface PageParts {
+  emergencyRetry?: boolean;
   state?: RecoveryState;
   section?: string;
   backup?: BackupOffer;
@@ -180,7 +181,7 @@ async function renderPage(
   const place = await deps.place;
   const text = startFailureText(state, locale, {
     sent,
-    wayOut: rows !== "" || (!!parts.backup && alteredProtection(state)),
+    wayOut: parts.emergencyRetry || rows !== "" || (!!parts.backup && alteredProtection(state)),
     box,
     place,
     installs,
@@ -192,7 +193,7 @@ async function renderPage(
       .join("")
       .replace("{name}", `<strong>${escapeHtml(place?.spare?.hostname ?? "")}</strong>`);
   const retry =
-    text.retry && !deps.backupSaved
+    (text.retry || parts.emergencyRetry) && !deps.backupSaved
       ? `<form method="post" action="/recovery-api/retry" class="box-form">
 ${state.triedAgain && !text.red && !(parts.backup && parts.backup !== true) ? formLine(state.triedSafeMode ? SAFE_MODE_RECOVERY_WORDS[locale].failed : START_FAILURE_FRAME_WORDS[locale].triedAgain) : ""}<button type="submit"${parts.backup || place?.is === "replaced" ? ' class="secondary"' : ""}>${escapeHtml(page.retry)}</button>
 </form>\n`
@@ -347,9 +348,25 @@ export function recoveryApp(given: RecoveryDeps) {
       emergency &&
       (await emergency)
     ) {
+      if (
+        (method === "POST" && path === "/recovery-api/retry") ||
+        (method === "GET" && path === "/recovery-api/report")
+      )
+        return next();
       if (method !== "GET" || path !== "/") return c.body(null, 409);
       c.header("Cache-Control", "no-store");
-      return c.html(restartingPage(boxMessageLocale(c), false, true).replace("</head>", mark));
+      c.header("Vary", "Accept-Language");
+      const locale = boxMessageLocale(c);
+      const links = new URLSearchParams();
+      const first = await renderPage({ ...deps, place: undefined }, locale, {
+        emergencyRetry: true,
+      });
+      const details = c.req.query(REPORT_QUERY) !== undefined;
+      const message = details
+        ? await reportMessage(locale, links, deps, first, requestProvenFromBox(c))
+        : first;
+      if (details) links.set(REPORT_QUERY, "");
+      return c.html(renderStartFailurePage(locale, message, links).replace("</head>", mark));
     }
     const move = method === "POST" && path === movePath;
     if (move && (requested || restarting)) return c.body(null, 409);

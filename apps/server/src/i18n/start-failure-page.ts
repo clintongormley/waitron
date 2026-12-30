@@ -225,7 +225,6 @@ export const START_FAILURE_FRAME_WORDS: Record<
 };
 
 const causesCa = {
-  restoring: "El servidor està restaurant la còpia de seguretat",
   version: "Aquesta versió de Waitron no funciona en aquest servidor",
   invoices: "Waitron s’ha aturat per protegir les factures d’aquest restaurant",
   wrongData: "Aquest servidor no pot fer servir les dades d’aquest restaurant",
@@ -267,7 +266,6 @@ const causesCa = {
 export const START_FAILURE_CAUSE_WORDS = {
   "en-GB": {
     ...BOX_CANNOT_START["en-GB"],
-    restoring: "The box is restoring your backup",
     version: "This version of Waitron does not work on this box",
     invoices: "Waitron stopped to protect this restaurant's invoices",
     wrongData: "This box cannot use this restaurant's data",
@@ -304,7 +302,6 @@ export const START_FAILURE_CAUSE_WORDS = {
   },
   "es-ES": {
     ...BOX_CANNOT_START["es-ES"],
-    restoring: "El servidor está restaurando la copia de seguridad",
     version: "Esta versión de Waitron no funciona en este servidor",
     invoices: "Waitron se ha detenido para proteger las facturas de este restaurante",
     wrongData: "Este servidor no puede usar los datos de este restaurante",
@@ -378,7 +375,6 @@ export const START_FAILURE_CAUSE_WORDS = {
   },
   "gl-ES": {
     ...BOX_CANNOT_START["gl-ES"],
-    restoring: "O servidor está a restaurar a copia de seguridade",
     version: "Esta versión de Waitron non funciona neste servidor",
     invoices: "Waitron detívose para protexer as facturas deste restaurante",
     wrongData: "Este servidor non pode usar os datos deste restaurante",
@@ -417,7 +413,6 @@ export const START_FAILURE_CAUSE_WORDS = {
   },
   "eu-ES": {
     ...BOX_CANNOT_START["eu-ES"],
-    restoring: "Zerbitzaria babeskopia leheneratzen ari da",
     version: "Waitronen bertsio honek ez du funtzionatzen zerbitzari honetan",
     invoices: "Waitron gelditu egin da jatetxe honen fakturak babesteko",
     wrongData: "Waitron zerbitzari honek ezin ditu jatetxe honen datuak erabili",

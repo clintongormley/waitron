@@ -280,7 +280,7 @@ export function mountCarryOn(
   deps: CarryOnDeps,
 ): (
   ...args: [...Parameters<WaitingPageSection>, OldBoxDownloadState?]
-) => Promise<{ page: string } | { section: string; sale: string }> {
+) => Promise<{ page: string } | { section: string; sale: string; blocked?: boolean }> {
   const passwordThrottle = deps.throttle ?? createPasswordThrottle();
   const lastSale = async (locale: WaitingUiLocale) => {
     if (deps.shutdown) return "";
@@ -325,6 +325,11 @@ export function mountCarryOn(
   const openRestore =
     deps.restoreApp &&
     mountLiveRestore(app, deps.restoreApp, deps.secure ?? isSecure, deps.beginCarryOn);
+  let refusedUrl: string | undefined;
+  const backupNotice = (locale: WaitingUiLocale, url: string) => {
+    const words = WAITING_PAGE_WORDS[locale].carryOn;
+    return `<p role="alert">${escapeHtml(words.bucketMain)}</p>\n${url === "" ? "" : openBoxButton(url, words.openMain)}`;
+  };
   app.post("/carry-on", async (c) => {
     const locale = pageLanguage(
       WAITING_PAGE_WORDS,
@@ -515,10 +520,11 @@ export function mountCarryOn(
         turn.abandon();
         if (!newer) return page(formLine(words.failed), 409);
         const eligible = openRestore && newer.successorNodeId === deps.emergency?.successorNodeId;
+        if (eligible) refusedUrl = newer.contactUrl;
         if (restoring && eligible) return openRestore(c);
         restoring = !!eligible;
         return page(
-          `<p role="alert">${escapeHtml(words.bucketMain)}</p>\n${newer.contactUrl === "" ? "" : openBoxButton(newer.contactUrl, words.openMain)}${restoring ? drawForm(BLANK) : ""}`,
+          backupNotice(locale, newer.contactUrl) + (restoring ? drawForm(BLANK) : ""),
           409,
           true,
         );
@@ -621,16 +627,23 @@ export function mountCarryOn(
     const sale = await lastSale(locale);
     const live = deps.livePage(c, locale, destination, sale, download);
     if (live !== undefined) return { page: live };
-    const section = (deps.secure ?? isSecure)(c)
-      ? formSection(
+    const secure = (deps.secure ?? isSecure)(c);
+    const url = refusedUrl;
+    const blocked = secure && url !== undefined;
+    const section = secure
+      ? (blocked ? backupNotice(locale, url) : "") +
+        formSection(
           BLANK,
           other,
           locale,
           destination,
           deps.waitingForSpare(other, locale),
           shutdown,
+          blocked,
         )
       : `<p>${escapeHtml(words.insecure)}</p>\n`;
-    return shutdown ? { page: renderPage(other, locale, section, destination) } : { section, sale };
+    return shutdown
+      ? { page: renderPage(other, locale, section, destination) }
+      : { section, sale, blocked };
   };
 }

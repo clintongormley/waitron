@@ -555,16 +555,10 @@ export async function renderBoxFormAnswer(
 }
 
 /** A reload must not submit the form again. */
-export function restartingPage(
-  locale: SupportedLocale,
-  recover = false,
-  restoring = false,
-): string {
+export function restartingPage(locale: SupportedLocale, recover = false): string {
   const home = recover ? `/?recover=backup&${BOX_LANGUAGE}=${locale}` : "/";
   const ownAddress = `<script>history.replaceState(null, "", "${home}")</script>`;
-  const words = START_FAILURE_CAUSE_WORDS[locale];
-  const title = restoring ? words.restoring : words.restartTitle;
-  const restartSlow = restoring ? "" : words.restartSlow;
+  const { restartTitle: title, restartSlow } = START_FAILURE_CAUSE_WORDS[locale];
   const body = `<p class="line" role="status" data-slow="${escapeHtml(restartSlow)}"><span class="spinner"></span></p>`;
   const style = ".controls > a, nav.box-languages { display: none; }";
   const message = { title, body, style };

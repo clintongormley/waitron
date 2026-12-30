@@ -135,11 +135,21 @@ it.each(["staged", "placing"] as const)(
       vi.advanceTimersByTime(299_000);
       expect((await f.request("/recovery-api/status")).status).toBe(200);
       const html = await (await f.request("/?setup")).text();
-      expect(html).toContain("<h1>The box is restoring your backup</h1>");
-      expect(html).not.toContain("<form");
+      expect(html).toContain("disk is full</h1>");
+      expect(html).toContain("Technical details");
+      expect(html).toContain(">Try again</button>");
+      expect(html).not.toContain("How to set up Waitron");
+      expect(html.match(/<form /g)).toHaveLength(1);
+      expect(await (await f.request("/?report")).text()).toContain("/recovery-api/report");
+      expect((await f.request("/recovery-api/report")).status).toBe(200);
       expect((await f.discard()).status).toBe(409);
+      if (phase === "placing") {
+        expect((await f.request("/recovery-api/retry", "")).status).toBe(200);
+      }
       vi.advanceTimersByTime(1000);
-      expect(f.onRetry).toHaveBeenCalledOnce();
+      expect(f.onRetry).toHaveBeenCalledExactlyOnceWith(
+        phase === "placing" ? "pressed" : "automatic",
+      );
     } finally {
       stop();
     }

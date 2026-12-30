@@ -368,26 +368,27 @@ describe("the start check on a real start", () => {
       let publishCopy!: () => Promise<void>;
       const restarted = vi.fn();
       let answering = false;
+      const seams: StartServerSeams = {
+        peerCheck: async () => ({
+          ...(answering && {
+            peerAnswered: true as const,
+            reply: { urls: ["https://spare.example"] },
+          }),
+          result: "wait",
+          successorNodeId: null,
+          waitingOn: [SPARE.nodeId],
+        }),
+        waitingStart: { intervalMs: 60_000, secure: () => true },
+        stream: { store: bucket, mainCheckIntervalMs: 5 },
+        restart: restarted,
+      };
       try {
         const booted = await boot(suite, {
           spareUrl: "https://spare.example",
           joined: true,
           pinned: false,
           enrolled: true,
-          seams: {
-            peerCheck: async () => ({
-              ...(answering && {
-                peerAnswered: true as const,
-                reply: { urls: ["https://spare.example"] },
-              }),
-              result: "wait",
-              successorNodeId: null,
-              waitingOn: [SPARE.nodeId],
-            }),
-            waitingStart: { intervalMs: 60_000, secure: () => true },
-            stream: { store: bucket, mainCheckIntervalMs: 5 },
-            restart: restarted,
-          },
+          seams,
           beforeStart: async (nodeId) => {
             const settings = {
               region: "eu-west-1",
@@ -579,11 +580,24 @@ describe("the start check on a real start", () => {
             const live = await restore();
             expect(live.status).toBe(409);
             expect(live.headers.has("set-cookie")).toBe(false);
+            const answer = await live.text();
+            expect(answer).toContain("The other box answered");
+            expect(answer).toContain("This box is not taking sales.");
             answering = false;
             const opened = await restore();
             expect(opened.status).toBe(303);
             expect(opened.headers.get("location")).toBe("/?recover=live");
             const cookie = opened.headers.get("set-cookie")!.split(";")[0]!;
+            const stoppedPage = async (after: string) => {
+              const home = await fetch(`http://127.0.0.1:${httpPort()}/`, {
+                headers: { cookie, accept: "text/html", "accept-language": "en-GB" },
+              });
+              const html = await home.text();
+              expect.soft(html, after).toContain('value="restore"');
+              expect.soft(html, after).toContain("Open the other box");
+              expect(await readHandoverRestriction(suite.node, booted.nodeId)).toEqual(stop);
+            };
+            await stoppedPage("Back");
             const session = await fetch(base + "/setup-api/status", { headers: { cookie } });
             expect(await session.json()).toMatchObject({ liveRestoreOnly: true });
             const post = (route: string, auth = cookie) =>
@@ -599,6 +613,7 @@ describe("the start check on a real start", () => {
             expect((await post("/setup-api/restore-bucket")).status).toBe(409);
             answering = false;
             expect((await post("/setup-api/restore-bucket")).status).toBe(400);
+            await stoppedPage("failed restore");
             for (const route of [
               "/setup-api/provision",
               "/setup-api/reset-incomplete-adopt",
@@ -607,7 +622,27 @@ describe("the start check on a real start", () => {
             ]) {
               expect((await post(route)).status, route).toBe(404);
             }
-            expect(await readHandoverRestriction(suite.node, booted.nodeId)).toEqual(stop);
+            await server!.close();
+            beforeServerStarts();
+            server = await startServer(booted.env, booted.env, seams);
+            const again = `http://127.0.0.1:${httpPort()}`;
+            const home = await fetch(again, {
+              headers: { accept: "text/html", "accept-language": "en-GB" },
+            });
+            const initial = await home.text();
+            expect(initial).toContain(">Take over as the main box</button>");
+            expect(initial).not.toContain('value="restore"');
+            const refusedAgain = await fetch(again + "/carry-on", {
+              method: "POST",
+              body: new URLSearchParams({
+                email: "owner@example.test",
+                password: "dashPass123",
+                switchedOff: "yes",
+                noOtherRecovery: "yes",
+              }),
+            });
+            expect(refusedAgain.status).toBe(409);
+            await stoppedPage("signed in after restart");
             expect(await suite.node.select().from(nodeHandoverEvents)).toEqual([]);
           } else {
             expect(stop).toBeNull();

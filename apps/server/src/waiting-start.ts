@@ -228,7 +228,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
             secure,
           ),
         };
-      let drawn: { section: string; sale: string } | { page: string };
+      let drawn: { section: string; sale: string; blocked?: boolean } | { page: string };
       let downloadAction: "primary" | "secondary" = "secondary";
       try {
         drawn = await carryOnSection(c, other, locale, destination, download);
@@ -262,6 +262,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
           destination,
           waitingForSpare(other, locale) ? "spare" : undefined,
           drawn.sale,
+          drawn.blocked,
         ),
       };
     };
