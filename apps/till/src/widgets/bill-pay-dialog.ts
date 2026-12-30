@@ -669,8 +669,7 @@ export class TillBillPayDialog extends LitElement {
       this.balance !== null &&
       billBefore !== this.balance.workingOrderId
     ) {
-      // Another bill's dishes carry other ids and numbers, so a choice from the bill left is not
-      // carried across, and nothing chosen there is marked missing here.
+      // Dish ids and numbers belong to one bill.
       this.picks = new Map();
       this.itemsReview = false;
       this.ownReceipt = this.amountStep === null ? null : false;

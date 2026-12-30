@@ -541,7 +541,6 @@ export async function checkTradingFor(
   await deps.backend.refuseNewIssuance(tx, cfg.nodeId);
 }
 
-/** The second step of {@link checkTradingFor}'s four: the bill is payable now, and its figures. */
 export async function checkBillPayable(
   tx: Transaction,
   workingOrderId: string,
@@ -556,9 +555,6 @@ export async function checkBillPayable(
   return { payable, held, advances, figures };
 }
 
-/** The third step of {@link checkTradingFor}'s four: the time check, the full-disk stop, and, for a
- * bill with no invoice yet, the invoice the payment would issue and its department's operation
- * description. */
 export async function checkIssuable(
   tx: Transaction,
   deps: Pick<BillPaymentDeps, "backend">,

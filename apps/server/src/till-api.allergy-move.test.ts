@@ -16,6 +16,7 @@ import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, expect, it, vi } from "vitest";
 import {
+  taxpayer,
   workingOrders,
   devices,
   deviceProfiles,
@@ -583,6 +584,7 @@ it.each(["invoice", "dining", "current"])(
     await order(v, tabId, "Paella", TORTE);
     const target = await split(v, partyId, tabId, [2]);
     if (choice === "current") {
+      await inTx(v, (tx) => tx.update(taxpayer).set({ taxpayerDomicile: "1 Main Street" }));
       await fullInvoice(v, target, ACME);
       await fullInvoice(v, f.billId, ACME, { medium: "receipt" });
       await setReceiptLanguage(v, f.billId, "en-GB");

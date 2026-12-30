@@ -110,7 +110,6 @@ class Answered extends Error {
   }
 }
 
-/** What `request` would charge for its dishes, from the payment's own steps, all undone. */
 async function quoteDishes(...args: Parameters<typeof reserveOnlinePayment>) {
   const [deps, cfg, request] = args;
   try {

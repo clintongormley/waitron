@@ -532,21 +532,16 @@ describe("an own-receipt payment naming its own invoice", () => {
     await db.update(taxpayer).set({ taxpayerDomicile: null });
     const choice = { ownReceipt: true, invoice: { invoiceType: "F1" as const, recipient: ACME } };
     const refused = { status: 409, json: { code: "fiscal.taxpayer_domicile_missing", params: {} } };
-    const quote = await send(
-      app,
-      cookie,
-      "POST",
-      `/api/working-orders/${billId}/payments/preview`,
-      {
-        kind: "contribution",
-        amount: "30.00",
-        method: "card",
-        ...choice,
-      },
-    );
+    const payments = `/api/working-orders/${billId}/payments`;
+    const quote = await send(app, cookie, "POST", `${payments}/preview`, {
+      kind: "contribution",
+      amount: "30.00",
+      method: "card",
+      ...choice,
+    });
     expect.soft(quote).toEqual(refused);
     const before = venue().card.collectCalls.length;
-    const reader = await send(app, cookie, "POST", `/api/working-orders/${billId}/payments`, {
+    const reader = await send(app, cookie, "POST", payments, {
       kind: "contribution",
       amount: "30.00",
       method: "card",

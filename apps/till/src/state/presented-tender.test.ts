@@ -85,7 +85,7 @@ describe("sending the presented bill's unanswered payment again", () => {
       error: { workingOrderId: "wo-1", code: "working_order.not_open", status: 409 },
     });
     await new PresentedTender(host).resend();
-    expect(host.refuse).toHaveBeenCalledExactlyOnceWith(1, "sale.error");
+    expect(host.refuse).toHaveBeenCalledExactlyOnceWith(1, "sale.error", false);
     expect(host.close).not.toHaveBeenCalled();
   });
 });
