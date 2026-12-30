@@ -1,3 +1,4 @@
+import { refuseLiveBookingRefund } from "./booking-advance.js";
 import { phonePaymentAvailable } from "./table-payment.js";
 import { bodyId } from "./menu-request-fields.js";
 import { allowTableOrders, floorGuestPayments, tableGuestOrders } from "./guest-approval.js";
@@ -392,10 +393,13 @@ export function mountTillTableRoutes(
                 deps.clock.now().instant,
                 id.toLowerCase(),
                 bookingId,
-                async (booking) => ({
-                  ...(await open(booking.partySize, bookingPartyName(booking.name))),
-                  guestCount: booking.partySize,
-                }),
+                async (booking) => {
+                  await refuseLiveBookingRefund(tx, deps.db, bookingId);
+                  return {
+                    ...(await open(booking.partySize, bookingPartyName(booking.name))),
+                    guestCount: booking.partySize,
+                  };
+                },
               );
         const kitchenNote =
           initialNote === undefined

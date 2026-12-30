@@ -176,6 +176,7 @@ export interface BookingAdvanceServices {
     tx: Transaction,
     req: CreditBookingAdvancesRequest,
   ): Promise<CreditedAdvance[]>;
+  refuseLiveBookingRefund(tx: Transaction, bookingId: string): Promise<void>;
   /** Refuses `booking.payments_changed` while any of `saleIds` is waiting. */
   refuseWaitingAdvances(tx: Transaction, saleIds: readonly string[]): Promise<void>;
   /**

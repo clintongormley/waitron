@@ -1,4 +1,5 @@
 import "./errors.js";
+import { tenderRefundIsLive } from "./tender-refund-sends.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import { payments } from "@waitron/payments";
 import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
@@ -543,6 +544,17 @@ export async function describeAdvances(
   return described;
 }
 
+export async function refuseLiveBookingRefund(tx: Transaction, db: Database, bookingId: string) {
+  const rows = await tx
+    .select({ id: refunds.id, tenderId: refunds.tenderId })
+    .from(bookingAdvances)
+    .innerJoin(refunds, eq(refunds.saleId, bookingAdvances.advanceSaleId))
+    .where(eq(bookingAdvances.bookingId, bookingId));
+  for (const row of rows)
+    if (row.tenderId && tenderRefundIsLive(db, row.id))
+      throw new AppError("tender.refund_in_progress", { tenderId: row.tenderId });
+}
+
 /** Core's booking-payment verbs, filed from the dashboard under `cfg` as it reads at each call. */
 export function bookingAdvanceServices(
   cfg: TradingContext,
@@ -556,6 +568,7 @@ export function bookingAdvanceServices(
     issueBookingAdvance: (tx, req) => issueBookingAdvance(tx, deps, fromDashboard(), req),
     describeAdvances: (tx, saleIds) => describeAdvances(tx, deps, fromDashboard(), saleIds),
     creditBookingAdvances: (tx, req) => creditBookingAdvances(tx, deps, fromDashboard(), req),
+    refuseLiveBookingRefund: (tx, id) => refuseLiveBookingRefund(tx, deps.db, id),
     refuseWaitingAdvances,
     giveBackBookingAdvance: (tx, req) => giveBackBookingAdvance(tx, deps, fromDashboard(), req),
     emailBookingAdvance: async (tx, saleId, req) => {

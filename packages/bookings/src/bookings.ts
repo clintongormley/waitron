@@ -604,6 +604,7 @@ export async function seatBooking(
   }
   // A throw from or after `seatTable` relies on the caller's transaction to roll back what it
   // opened.
+  await core.bookingAdvances.refuseLiveBookingRefund(tx, id);
   const { tabId } = await core.seatTable(tx, {
     tableId,
     guestCount: booking.partySize,
