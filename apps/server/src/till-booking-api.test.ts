@@ -1131,6 +1131,80 @@ it("shows the receipt refund separately when till Cancel keeps only the balance"
   expect(venue.card.refundCalls).toMatchObject([{ amount: "10.00" }]);
 });
 
+async function cardCancellation() {
+  const { id, take } = await readerBooking();
+  expect((await take()).json.outcome).toBe("received");
+  const [sale] = await suite.db.select().from(sales);
+  const { tenderOf } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+  const { shownFor } = bookingPaymentCredit(
+    () => venue,
+    () => venue.adminDashboard.split("=")[1]!,
+  );
+  const body = {
+    ...approve(),
+    deposit: "give_back",
+    place: "card",
+    submissionId: randomUUID(),
+    tenderId: await tenderOf(sale!.id),
+    payments: await shownFor([sale!.id]),
+  };
+  return { id, body };
+}
+
+it("refuses a different card without cancelling or refunding the booking", async () => {
+  const { id, body } = await cardCancellation();
+  const before = await stored(id);
+  expect(await cancel(id, { ...body, tenderId: randomUUID() })).toEqual(
+    refused(409, "booking.payments_changed"),
+  );
+  expect(await stored(id)).toEqual(before);
+  expect(await suite.db.select().from(refunds)).toEqual([]);
+  expect(venue.card.refundCalls).toEqual([]);
+});
+
+it.each(["completed", "pending"])("Cancel to card survives a lost %s reply", async (state) => {
+  const { id, body } = await cardCancellation();
+  if (state === "pending") venue.card.scriptNextRefund({ made: "pending", answer: "made" });
+  for (const replayed of [false, true]) {
+    const result = await cancel(id, body);
+    expect(result.json).toMatchObject({ replayed, parts: [{ state }], refusal: null });
+    expect((await stored(id)).status).toBe("cancelled");
+  }
+  expect(venue.card.refundCalls).toMatchObject([{ amount: "40.00" }]);
+  expect(await suite.db.select().from(refunds)).toMatchObject([{ state, appliedAmount: 4000 }]);
+  expect(await suite.db.select().from(advanceOutcomes)).toMatchObject(
+    state === "pending" ? [] : [{ amount: 4000, outcome: "given_back" }],
+  );
+});
+
+it("Cancel to card leaves a declined booking open and rejects a changed replay", async () => {
+  const { id, body } = await cardCancellation();
+  venue.card.scriptNextRefund({ made: "failed", answer: "made" });
+  expect((await cancel(id, body)).json).toMatchObject({
+    refusal: { code: "give_back.refund_failed" },
+  });
+  expect((await stored(id)).status).toBe("booked");
+  expect((await cancel(id, { ...body, tenderId: randomUUID() })).json.code).toBe(
+    "submission.id_reused",
+  );
+  expect(venue.card.refundCalls).toHaveLength(1);
+  expect(await suite.db.select().from(advanceOutcomes)).toEqual([]);
+});
+
+it("Cancel to card sends only the remaining balance after a receipt refund", async () => {
+  const { id, body } = await cardCancellation();
+  const payment = body.payments[0]!;
+  const { pressBody, press } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+  expect(
+    (await press(payment.saleId, await pressBody(payment.saleId, "10.00", body.tenderId))).status,
+  ).toBe(200);
+  expect(await cancel(id, body)).toEqual(refused(409, "booking.payments_changed"));
+  const result = await cancel(id, { ...body, payments: [{ ...payment, amount: "30.00" }] });
+  expect(result.json).toMatchObject({ parts: [{ state: "completed", amount: "30.00" }] });
+  expect((await stored(id)).status).toBe("cancelled");
+  expect(venue.card.refundCalls).toMatchObject([{ amount: "10.00" }, { amount: "30.00" }]);
+});
+
 it("keeps the unrefunded part of an unused card advance available", async () => {
   const { id, take } = await readerBooking();
   expect((await take()).json.outcome).toBe("received");

@@ -1,3 +1,11 @@
+import { bookingCardRequest } from "./booking-advance-card.js";
+import { readStoredGiveBack } from "./give-back-press.js";
+import { giveBackOnReader } from "./give-back-reader.js";
+import {
+  checkCorrectionOpenable,
+  insertCorrection,
+  readInvoiceCorrection,
+} from "./invoice-corrections.js";
 import { requireTaxpayerDomicile } from "@waitron/core";
 import { checkBeforeRefund } from "./counted-refunds.js";
 import { refundProvidersOf } from "./bill-refunds.js";
@@ -37,7 +45,7 @@ import {
   requirePeriod,
   requireUuidParam,
 } from "@waitron/server-kit";
-import { decimal, AppError, MAX_GUEST_COUNT } from "@waitron/shared";
+import { decimalToCents, decimal, AppError, MAX_GUEST_COUNT } from "@waitron/shared";
 import type { Context, Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
 import { bookingDocument, bookingAdvanceServices } from "./booking-advance.js";
@@ -122,6 +130,103 @@ export function mountTillBookingApi(
     const id = bookingId(c);
     const body = await readJsonBody<Body>(c);
     const change = action === "change" ? parseChange(body) : undefined;
+    if (action === "cancel" && body.place === "card") {
+      await assertRequestDevice(deps, c, session);
+      const { ask, part, payment, print, check, checkResend, saleId, submissionId } =
+        bookingCardRequest(id, body);
+      const cfg = requestCfg(deps.cfg, session);
+      const refundProviderFor = refundProvidersOf({
+        simulator: deps.refundSimulator ?? deps.cardProvider,
+        pool: deps.pool,
+      });
+      const refundDeps = { ...deps, log, refundProviderFor };
+      const { replay, authorizedBy, viaOverride } = await authorized(
+        session,
+        id,
+        body,
+        async (tx, { seat, booking }, current, authorizedBy, override) => {
+          assertTakesTender(current.device, "reader-card");
+          const stored = await readStoredGiveBack(tx, saleId, ask.ids);
+          if (stored) checkResend(stored);
+          else await check(tx, seat, booking, core);
+          return { replay: !!stored, authorizedBy, viaOverride: !!override };
+        },
+        "give_back",
+      );
+      const recheckCard = replay
+        ? undefined
+        : await checkBeforeRefund(refundDeps, { saleId }, true);
+      const personId = session.personId;
+      const result = await giveBackOnReader({ ...refundDeps, recheckCard }, cfg, saleId, ask, {
+        personId,
+        checkResend: async (_tx, _reading, stored) => checkResend(stored),
+        authorize: async (tx) => {
+          const current = await recheckFireSession(tx, session);
+          assertTakesTender(current.device, "reader-card");
+          const { seat, booking } = await found(tx, current, id);
+          await authorizeApproval(tx, { personId: authorizedBy, permission: "booking.manage" });
+          await authorizeApproval(tx, { personId: authorizedBy, permission: "sale.refund" });
+          const rectify = await authorizeApproval(tx, {
+            personId: authorizedBy,
+            permission: "sale.rectify",
+          });
+          await check(tx, seat, booking, core);
+          return { rectify: { ...rectify, viaOverride } };
+        },
+        open: async (tx, reading, _part, authorization) => {
+          const preview = await checkCorrectionOpenable(
+            tx,
+            deps.backend,
+            cfg,
+            reading,
+            saleId,
+            { gross: payment.amount },
+            decimalToCents(payment.amount),
+          );
+          const row = await insertCorrection(
+            tx,
+            { deps: refundDeps, cfg, actor: { personId, authorization } },
+            saleId,
+            { submissionId },
+            preview,
+            print,
+            payment.invoiceNumber,
+            reading.instant.toISOString(),
+          );
+          return {
+            correction: await readInvoiceCorrection(tx, deps.backend, cfg, row.id),
+            replayed: false,
+          };
+        },
+        parts: [
+          {
+            part,
+            refund: (correctionId) => ({
+              actor: { requestedBy: personId, authorizedBy },
+              request: {
+                submissionId,
+                tenderId: part.way,
+                appliedAmount: payment.amount,
+                tipAmount: "0.00",
+                reason: payment.invoiceNumber,
+                invoiceCorrection: { id: correctionId, requestId: submissionId },
+              },
+            }),
+          },
+        ],
+      });
+      if (!result.refusal && result.parts[0]?.state !== "not_started")
+        await authorized(
+          session,
+          id,
+          body,
+          async (tx, { seat, booking }) => {
+            if (booking.status === "booked") await seat.cancel(tx, id, core);
+          },
+          "give_back",
+        );
+      return c.json(result);
+    }
     const settlement =
       action === "cancel" && (body.payments !== undefined || body.deposit !== undefined)
         ? readBookingSettlement(body)
