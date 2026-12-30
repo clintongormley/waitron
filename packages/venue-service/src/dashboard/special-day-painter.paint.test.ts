@@ -505,6 +505,16 @@ describe("painting a department", () => {
     return { chooser, copy };
   }
 
+  it("offers only Follow the season when there is no other date to copy to", async () => {
+    const { painter } = await mount({
+      days: { sd1: storedDay({ dates: [{ date: DEC_14, closedAllDay: false }] }) },
+    });
+    const menu = grid(painter).shadowRoot!.querySelector("wt-row-actions")!;
+    expect(
+      [...menu.querySelectorAll("wt-button")].map((button) => button.textContent!.trim()),
+    ).toEqual(["Follow the season"]);
+  });
+
   it("copies paint at the same clock times to a date with a different start, and clears by date", async () => {
     const { painter } = await mount({
       season: (date) => ({ dayCutover: date === DEC_14 ? "06:00" : "06:10" }),
@@ -523,7 +533,7 @@ describe("painting a department", () => {
     await userEvent.click(menu);
     await userEvent.click(
       [...menu.querySelectorAll<HTMLElement>("wt-button")].find(
-        (button) => button.textContent!.trim() === "Clear",
+        (button) => button.textContent!.trim() === "Follow the season",
       )!,
     );
     await settle(painter);

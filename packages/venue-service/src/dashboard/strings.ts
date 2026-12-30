@@ -270,6 +270,7 @@ const en = {
   "paint.copy": "Copy",
   "paint.copy_crosses_start": "The copied paint does not fit the business-day start on {date}.",
   "paint.clear": "Clear",
+  "paint.follow_season": "Follow the season",
   "painter.week": "{season}: standard week",
   "painter.special_day": "{name}: special day, {dates}",
   "painter.special_day_undated": "{name}: special day",
@@ -1357,6 +1358,7 @@ const es: Record<keyof typeof en, string> = {
   "paint.copy_crosses_start":
     "El horario que quieres copiar no encaja con el inicio de la jornada del {date}.",
   "paint.clear": "Vaciar",
+  "paint.follow_season": "Seguir la temporada",
   "painter.week": "{season}: semana estándar",
   "painter.special_day": "{name}: día especial, {dates}",
   "painter.special_day_undated": "{name}: día especial",
@@ -2695,6 +2697,7 @@ const ca = {
   "paint.copy": "Copia",
   "paint.copy_crosses_start": "L’horari copiat no és compatible amb l’inici de jornada del {date}.",
   "paint.clear": "Neteja",
+  "paint.follow_season": "Aplica la configuració de la temporada",
   "painter.week": "{season}: setmana habitual",
   "painter.special_day": "{name}: dia especial, {dates}",
   "painter.special_day_undated": "{name}: dia especial",
@@ -3713,6 +3716,7 @@ const gl = {
   "paint.copy_crosses_start":
     "O horario copiado non encaixa co inicio da xornada comercial do {date}.",
   "paint.clear": "Borra",
+  "paint.follow_season": "Segue a tempada",
   "painter.week": "{season}: semana habitual",
   "painter.special_day": "{name}: día especial, {dates}",
   "painter.special_day_undated": "{name}: día especial",
@@ -5469,6 +5473,7 @@ const eu = {
   "paint.copy_crosses_start":
     "{date} · Kopiatutako ordutegia ez dator bat negozio-egunaren hasierarekin.",
   "paint.clear": "Garbitu",
+  "paint.follow_season": "Jarraitu denboraldiari",
   "painter.week": "{season} · Ohiko astea",
   "painter.special_day": "{name} · Egun berezia · {dates}",
   "painter.special_day_undated": "{name} · Egun berezia",

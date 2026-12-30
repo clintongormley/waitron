@@ -224,6 +224,7 @@ export class PaintGrid extends LitElement {
     paint: readonly Paint[],
     destination: PaintColumn,
   ) => string | undefined;
+  @property({ type: Boolean }) followSeason = false;
   @property({ type: Boolean }) closedErases = true;
   /** A refused save's message per column key: the heading is marked and the day described by it. */
   @property({ attribute: false }) columnErrors: ReadonlyMap<string, string> = new Map();
@@ -725,7 +726,11 @@ export class PaintGrid extends LitElement {
                     ? nothing
                     : html`<slot name=${`column-menu-${column.key}`}
                         >${columnMenu(column.label, {
-                          copy: () => void this.#chooser.open(column.key),
+                          copy:
+                            this.columns.length > 1
+                              ? () => void this.#chooser.open(column.key)
+                              : undefined,
+                          followSeason: this.followSeason,
                           clear: () => this.#clear(column.key),
                         })}</slot
                       >`

@@ -115,7 +115,7 @@ Use the existing hint for the name of the guest who already has the dish.
 - `formMessage()` draws the same refusal for a screen that lays out its own buttons.
   Include `formMessageStyles` in the screen's styles and put the message before its controls.
   See **Print categories** on Sales. [Source](../../packages/ui-core/src/components/wt-form-actions.ts)
-- [`paint-grid`](../../packages/venue-service/src/dashboard/paint-grid.ts) draws hours in day columns. Pass `changeHours` to open the editor’s hours window and let people resize blocks by dragging either edge.
+- [`paint-grid`](../../packages/venue-service/src/dashboard/paint-grid.ts) draws hours in day columns. Pass `changeHours` to open the editor’s hours window and let people resize blocks by dragging either edge. Set `followSeason` when clearing a date restores its season hours.
 - [`CopyChooser`](../../packages/venue-service/src/dashboard/paint-grid-parts.ts) lets you copy one day to several others. Use its compact window for the phone list and its popup for the wide grid.
 - [`painter-day-strip`](../../packages/venue-service/src/dashboard/painter-day-strip.ts) gives each day a button with a small timetable. Use it to choose the day above a phone editor’s list.
 - [`painter-day-list`](../../packages/venue-service/src/dashboard/painter-day-list.ts) shows the chosen day’s hours. Mark hours from the season with `inherited` on special days. Give each editable row an action to open its window.

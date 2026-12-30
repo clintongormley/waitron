@@ -1666,6 +1666,7 @@ export class SpecialDayPainter extends LitElement {
             .closedAllDay=${shut}
             .paintable=${zone ? ZONE_PAINTABLE : undefined}
             .cutover=${this.model.dayCutover}
+            followSeason
             .copyRefusal=${this.copyRefusal}
             .readOnly=${this.readOnly || stopped}
             .columnErrors=${columnErrors(owner)}
