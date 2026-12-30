@@ -35,7 +35,7 @@ export class PainterDayStrip extends LitElement {
       }
       wt-choice-tile {
         flex: 1 0 max(var(--wt-tap-min), (100% - 6 * var(--day-gap)) / 7);
-        min-inline-size: 0;
+        min-inline-size: min-content;
       }
       wt-choice-tile::part(button) {
         justify-content: center;
@@ -49,6 +49,7 @@ export class PainterDayStrip extends LitElement {
         box-shadow: inset 0 0 0 1px var(--wt-color-danger);
       }
       wt-choice-tile::part(label) {
+        white-space: nowrap;
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-bold);
       }

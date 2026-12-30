@@ -28,7 +28,7 @@ Se sobre os botóns do editor ves que cambiou o inicio da xornada comercial, pec
 
 ## Pecha un departamento nun día especial {#department-closed}
 
-No editor do día especial, escolle o departamento e marca **Pechado** debaixo da data. Ese departamento pechará todo o día e os demais manterán os seus horarios. Se pintas todo o día como Pechado, tamén se marca a caixa. Desmárcaa antes de pintar outro horario.
+No editor do día especial, escolle o departamento e marca **Pechado** debaixo da data. No móbil, marca a caixa co nome do departamento e **pechado todo o día**. Ese departamento pechará todo o día e os demais manterán os seus horarios. Se pintas todo o día como Pechado, tamén se marca a caixa. Desmárcaa antes de pintar outro horario.
 
 No móbil, preme o resumo para revisar as datas ou cambiar **Cada ano**. Se hai varias datas, escolle unha na tira. Para pechar todos os departamentos nesa data, marca **Pecha todo o local** enriba do selector de departamento. Desmarca a caixa para editar cada departamento por separado.
 

@@ -1,4 +1,4 @@
-import { LitElement, html, nothing, type PropertyValues } from "lit";
+import { LitElement, html, nothing, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { cutoverForBusinessDay, formatAbsoluteDate } from "@waitron/shared";
 import { codeOf, currentLocale, readFailure } from "@waitron/dashboard-kit";
@@ -84,7 +84,11 @@ import "./add-dates-calendar.js";
 import { watchPainterPhone } from "./painter-frame.js";
 import { calendarTickStyles } from "./calendar-selection.js";
 import { seasonTints } from "./season-tint.js";
-import { specialDayDetails, specialDayDetailsStyles } from "./special-day-details.js";
+import {
+  specialDayHeading,
+  specialDayDetails,
+  specialDayDetailsStyles,
+} from "./special-day-details.js";
 import "./paint-grid.js";
 
 type Model = OpeningHoursModel;
@@ -106,6 +110,7 @@ interface Refused {
   message: string;
   field?: "name" | "dates" | "repeatsYearly";
   column?: LocalDate;
+  startsAt?: string;
   /** The department (`d:<id>`) or zone (`z:<id>`) whose column is marked; any, when absent. */
   owner?: string;
   /** What the marked field or column heading says, when not the message. */
@@ -1061,6 +1066,7 @@ export class SpecialDayPainter extends LitElement {
     const named = (value: unknown) => (typeof value === "string" ? value : undefined);
     let id: string | undefined;
     let date: LocalDate | undefined;
+    let startsAt: string | undefined;
     if (match[2] === undefined) {
       id = named(zoned ? params.zoneId : params.departmentId);
       date = isLocalDate(params.date) ? params.date : undefined;
@@ -1069,6 +1075,8 @@ export class SpecialDayPainter extends LitElement {
       const entry = zoned ? input.zonePaint?.[index] : input.paint?.[index];
       id = entry && ("zoneId" in entry ? entry.zoneId : entry.departmentId);
       date = entry?.date;
+      const row = /^\.ranges\.(\d+)(?=\.|$)/.exec(match.input.slice(match[0].length));
+      if (row) startsAt = entry?.ranges[Number(row[1])]?.startsAt;
     }
     if (id === undefined) return false;
     const owner = zoned ? zoneKey(id) : departmentKey(id);
@@ -1089,8 +1097,10 @@ export class SpecialDayPainter extends LitElement {
             }),
       owner,
       column: column ? date : undefined,
+      startsAt,
       mark: reason,
     };
+    if (column) this.selectedDate = date;
     this.pick(zoned ? `zone:${id}` : id);
     return true;
   }
@@ -1485,35 +1495,34 @@ export class SpecialDayPainter extends LitElement {
           ),
     };
   }
-  private phoneEditor(locked: boolean) {
+  private phoneEditor(locked: boolean, panel: TemplateResult) {
     const chosen =
       this.draft.dates.find((d) => d.date === this.selectedDate) ?? this.draft.dates[0];
-    if (!chosen) return nothing;
+    if (!chosen) return panel;
     const department = this.department();
     const zone = department && this.zone(department);
     const within = department && this.closedWithin(department);
     const shut = this.closedDates();
-    return html`${phoneDates({
-      dates: this.draft.dates,
-      chosen,
-      locked,
-      invalid: this.refused?.column,
-      department,
-      zone: !!zone,
-      day: (date) =>
-        department && !this.seasonPending && !this.seasonFailed && !shut.has(date)
-          ? this.areaDay(department, zone?.id, date, within?.get(date) ?? [])
-          : undefined,
-      select: (date) => {
-        this.selectedDate = date;
-      },
-      close: (checked) => this.setClosed(chosen.date, checked),
-    })}${
-      chosen.closedAllDay
-        ? nothing
-        : html`${this.pickerFor()}
-            <div class="dates">${this.paintArea(locked, chosen.date)}</div>`
-    }`;
+    return html`<div class="day-choices">
+        ${panel}${phoneDates({
+          dates: this.draft.dates,
+          chosen,
+          locked,
+          invalid: this.refused?.column,
+          shut,
+          department,
+          zone: !!zone,
+          day: (date) =>
+            department && !this.seasonPending && !this.seasonFailed && !shut.has(date)
+              ? this.areaDay(department, zone?.id, date, within?.get(date) ?? [])
+              : undefined,
+          select: (date) => {
+            this.selectedDate = date;
+          },
+          close: (checked) => this.setClosed(chosen.date, checked),
+        })}${chosen.closedAllDay ? nothing : this.pickerFor()}
+      </div>
+      ${chosen.closedAllDay ? nothing : html`<div class="dates">${this.paintArea(locked, chosen.date)}</div>`}`;
   }
   private paintArea(locked: boolean, phoneDate?: LocalDate) {
     const department = this.department();
@@ -1556,16 +1565,16 @@ export class SpecialDayPainter extends LitElement {
     >`;
     if (phoneDate && department) {
       if (this.seasonPending || this.seasonFailed) return notices;
-      if (shut.has(phoneDate) || (zone && !this.closedWithin(department).get(phoneDate)?.length))
-        return html`<strong>${columnLabel(phoneDate)} ${help}</strong>${tick(phoneDate)}
-          <painter-day-list
-            .rows=${[{ name: t("hours.closed"), muted: true }]}
-          ></painter-day-list>`;
-
       const changes = this.draft.paint.get(owner!)?.get(phoneDate) ?? [];
       const periods = zone ? this.zonePeriods(department) : this.periods.pots(department);
       return phoneHours({
         date: phoneDate,
+        closed:
+          shut.has(phoneDate) || (!!zone && !this.closedWithin(department).get(phoneDate)?.length),
+        invalidStart:
+          this.refused?.owner === owner && this.refused?.column === phoneDate
+            ? this.refused.startsAt
+            : undefined,
         department,
         zone: !!zone,
         periods,
@@ -1734,18 +1743,6 @@ export class SpecialDayPainter extends LitElement {
     );
   }
 
-  private heading(): string {
-    if (this.phone.matches && this.specialDayId !== null) return t("special.edit");
-    const name = this.draft.name.trim();
-    if (name) {
-      const dates = formatDateRuns(this.draft.dates.map(({ date }) => date));
-      return dates
-        ? format("painter.special_day", { name, dates })
-        : format("painter.special_day_undated", { name });
-    }
-    return t(this.specialDayId === null ? "special.new" : "special.edit");
-  }
-
   private panel(locked: boolean) {
     const errors = this.ownErrors();
     const holidayDates = new Set(this.holidays.map(({ date }) => date));
@@ -1764,13 +1761,34 @@ export class SpecialDayPainter extends LitElement {
     );
     const name = this.draft.name.trim();
     const missingName = !name && !nameError && dates.length > 0;
-    const summary = [
-      name || (missingName ? t("special.add_name") : ""),
+    const dateSummary = [
       formatDateRuns(dates),
       this.draft.repeatsYearly ? t("special.repeats_summary") : "",
     ]
       .filter(Boolean)
       .join(" · ");
+    const summary = [name || (missingName ? t("special.add_name") : ""), dateSummary]
+      .filter(Boolean)
+      .join(" · ");
+    const fields = specialDayDetails({
+      name: this.draft.name,
+      repeatsYearly: this.draft.repeatsYearly,
+      dates,
+      locked,
+      nameError,
+      datesInvalid: Boolean(errors.dates),
+      repeatRefusal,
+      onHoliday,
+      leap,
+      adding: this.adding,
+      calendar: this.adding && !locked ? this.dateCalendar(dates) : nothing,
+      setName: (name) => this.changeDetails({ ...this.draft, name }),
+      removeDates: (first, last) => this.removeDates(first, last),
+      toggleAdding: () => void this.toggleAdding(),
+      setRepeatsYearly: (value) => this.setRepeatsYearly(value),
+    });
+    if (this.phone.matches && this.specialDayId === null)
+      return html`<section class="panel" data-test="panel">${fields}</section>`;
     return html`<section class="panel" data-test="panel">
       ${
         this.loading
@@ -1792,23 +1810,8 @@ export class SpecialDayPainter extends LitElement {
           this.detailsOpen = event.detail.open;
         }}
       >
-        ${specialDayDetails({
-          name: this.draft.name,
-          repeatsYearly: this.draft.repeatsYearly,
-          dates,
-          locked,
-          nameError,
-          datesInvalid: Boolean(errors.dates),
-          repeatRefusal,
-          onHoliday,
-          leap,
-          adding: this.adding,
-          calendar: this.adding && !locked ? this.dateCalendar(dates) : nothing,
-          setName: (name) => this.changeDetails({ ...this.draft, name }),
-          removeDates: (first, last) => this.removeDates(first, last),
-          toggleAdding: () => void this.toggleAdding(),
-          setRepeatsYearly: (value) => this.setRepeatsYearly(value),
-        })}
+        ${this.phone.matches ? html`<span slot="heading">${name}<small>${dateSummary}</small></span>` : nothing}
+        ${fields}
       </wt-disclosure>
     </section>`;
   }
@@ -1909,7 +1912,7 @@ export class SpecialDayPainter extends LitElement {
         .phoneList=${this.phone.matches}
         .open=${this.open}
         .band=${"special"}
-        .heading=${this.heading()}
+        .heading=${specialDayHeading(this.phone.matches, this.specialDayId === null, this.draft)}
         .scope=${this.scope}
         .coordinator=${this.coordinator}
         .dirty=${
@@ -1967,13 +1970,16 @@ export class SpecialDayPainter extends LitElement {
             : nothing
         }
         ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
-        <div class="body" ?data-date-picker=${phoneDatePicker}>
+        <div
+          class=${this.phone.matches ? "body phone-week" : "body"}
+          ?data-date-picker=${phoneDatePicker}
+        >
           ${
             this.phone.matches
-              ? html`
-                  ${this.offered ? this.offer(this.offered) : this.panel(locked)}
-                  ${this.phoneEditor(locked || this.offered !== undefined)}
-                `
+              ? this.phoneEditor(
+                  locked || this.offered !== undefined,
+                  this.offered ? this.offer(this.offered) : this.panel(locked),
+                )
               : html`${venueClosures(this.draft.dates, locked || this.offered !== undefined, (date, value) => this.setClosed(date, value))}
                   ${this.pickerFor()}
                   <div class="edit-layout">

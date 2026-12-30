@@ -28,7 +28,7 @@ If the editor says above its buttons that the business-day start has changed, cl
 
 ## Close a department for a special day {#department-closed}
 
-In the special-day editor, choose the department and tick **Closed** under the date. This closes that department all day and leaves the others on their own hours. A full-day Closed stroke also checks this tick. Untick it before painting new hours.
+In the special-day editor, choose the department and tick **Closed** under the date. On a phone, tick the box with the department’s name and **closed all day**. This closes that department all day and leaves the others on their own hours. A full-day Closed stroke also checks this tick. Untick it before painting new hours.
 
 On a phone, tap the summary to check the dates or change **Every year**. If you have several dates, choose one in the strip. To close every department on that date, tick **Close the whole venue** above the department picker. Untick it to edit individual departments.
 

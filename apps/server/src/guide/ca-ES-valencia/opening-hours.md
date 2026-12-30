@@ -28,7 +28,7 @@ Si l’editor indica a sobre dels botons que l’inici de la jornada ha canviat,
 
 ## Tanca un departament en un dia especial {#department-closed}
 
-A l’editor del dia especial, tria el departament i marca **Tancat** a sota de la data. Així es tanca este departament tot el dia i els altres mantenen el seu horari. Un traç Tancat de tot el dia també marca esta casella. Desmarca-la abans de pintar un horari nou.
+A l’editor del dia especial, tria el departament i marca **Tancat** a sota de la data. Al mòbil, marca la casella amb el nom del departament i **tancat tot el dia**. Així es tanca este departament tot el dia i els altres mantenen el seu horari. Un traç Tancat de tot el dia també marca esta casella. Desmarca-la abans de pintar un horari nou.
 
 Al mòbil, toca el resum per revisar les dates o canviar **Cada any**. Si hi ha diverses dates, tria’n una a la tira. Per tancar tots els departaments en esta data, marca **Tanca tot el local** damunt del selector de departament. Desmarca la casella per editar cada departament per separat.
 

@@ -22,6 +22,7 @@ export function phoneDates(options: {
   chosen: DateFacts;
   locked: boolean;
   invalid?: string;
+  shut: ReadonlySet<LocalDate>;
   department?: OpeningHoursModel["departments"][number];
   zone: boolean;
   day: (date: LocalDate) => ZoneDay | undefined;
@@ -34,7 +35,7 @@ export function phoneDates(options: {
         ? nothing
         : html`<painter-day-strip
             .selected=${chosen.date}
-            .days=${dates.map(({ date, closedAllDay }) => {
+            .days=${dates.map(({ date }) => {
               const title = formatShortDate(date, true);
               const day = options.day(date);
               const hours =
@@ -45,7 +46,9 @@ export function phoneDates(options: {
                 key: date,
                 invalid: options.invalid === date,
                 label: formatShortDate(date, false),
-                name: hours?.name ?? (closedAllDay ? `${title}, ${t("hours.closed")}` : title),
+                name:
+                  hours?.name ??
+                  (options.shut.has(date) ? `${title}, ${t("hours.closed")}` : title),
                 blocks: hours?.blocks ?? [],
               };
             })}
@@ -95,7 +98,7 @@ export const specialPhoneStyles = [
     .body,
     .edit-layout {
       display: flex;
-      gap: var(--wt-space-4);
+      gap: var(--wt-space-2);
       min-height: 0;
     }
     .body {
@@ -140,7 +143,11 @@ export const specialPhoneStyles = [
       display: flex;
       flex-direction: column;
     }
+    .owner-row {
+      grid-template-columns: 108px minmax(0, 1fr);
+    }
     .venue-closures {
+      padding-inline: var(--wt-space-1);
       display: flex;
       flex: none;
       align-items: center;
@@ -155,22 +162,30 @@ export const specialPhoneStyles = [
     .tick {
       display: inline-flex;
       align-items: center;
-      gap: var(--wt-space-1);
+      gap: var(--wt-space-3);
       min-block-size: var(--wt-tap-min);
       cursor: pointer;
     }
   `,
   css`
+    @media (height < 480px) {
+      [slot="picker"] {
+        margin-top: var(--wt-space-1);
+      }
+    }
     @media (width < 720px), (height < 480px) {
       wt-button[slot="actions"]::part(button) {
         padding-inline: var(--wt-space-2);
       }
-      .body {
+      .body.phone-week {
+        display: grid;
+        gap: var(--wt-space-2);
+        margin-block-end: calc(-1 * var(--wt-space-5));
         container-type: size;
         overflow-y: auto;
       }
-      .body > * {
-        flex-shrink: 0;
+      .dates {
+        align-self: start;
       }
       .body[data-date-picker] {
         border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
@@ -204,26 +219,28 @@ export function venueClosures(
 ) {
   if (!dates.length) return nothing;
   return html`<div
-    class="venue-closures"
+    class="owner-row"
     role="group"
     aria-labelledby="venue-label"
     tabindex=${locked ? "0" : nothing}
   >
-    <strong id="venue-label">${t("hours.close_whole_venue")}</strong>
-    ${dates.map(
-      ({ date, closedAllDay }) => html`
-        <label class="tick calendar-tick">
-          <input
-            type="checkbox"
-            name=${`venueClosed.${date}`}
-            aria-label=${`${t("hours.close_whole_venue")}, ${formatLongDate(date)}`}
-            .checked=${closedAllDay}
-            ?disabled=${locked}
-            @change=${(event: Event) => close(date, (event.target as HTMLInputElement).checked)}
-          />${columnLabel(date)}</label
-        >
-      `,
-    )}
+    <span class="owner-label" id="venue-label">${t("hours.close_whole_venue")}</span>
+    <div class="venue-closures">
+      ${dates.map(
+        ({ date, closedAllDay }) => html`
+          <label class="tick calendar-tick">
+            <input
+              type="checkbox"
+              name=${`venueClosed.${date}`}
+              aria-label=${`${t("hours.close_whole_venue")}, ${formatLongDate(date)}`}
+              .checked=${closedAllDay}
+              ?disabled=${locked}
+              @change=${(event: Event) => close(date, (event.target as HTMLInputElement).checked)}
+            />${formatShortDate(date, false)}</label
+          >
+        `,
+      )}
+    </div>
   </div>`;
 }
 
@@ -256,6 +273,8 @@ export function dateChooser(
 }
 
 export function phoneHours(options: {
+  invalidStart?: string;
+  closed: boolean;
   date: LocalDate;
   department: OpeningHoursModel["departments"][number];
   zone: boolean;
@@ -277,26 +296,32 @@ export function phoneHours(options: {
     edit &&
     ((startsAt: string, endsAt: string) =>
       edit({ startsAt, endsAt, periodId: options.chosen }, true));
-  const rows = specialRows(
-    options.season,
-    options.changes,
-    day.dayCutover,
-    options.periods,
-    zone,
-    edit,
-    add,
-  );
-  const open = phoneDay(
-    day,
-    department,
-    title,
-    zone,
-    undefined,
-    undefined,
-    add && ((start, end) => add(start, end!)),
-  ).add;
+  const rows = options.closed
+    ? [{ name: t("hours.closed"), muted: true }]
+    : specialRows(
+        options.season,
+        options.changes,
+        day.dayCutover,
+        options.periods,
+        zone,
+        edit,
+        add,
+      );
+  const invalid = rows.find((row) => row.startsAt && row.startsAt === options.invalidStart);
+  if (invalid) invalid.invalid = true;
+  const open =
+    !options.closed &&
+    phoneDay(
+      day,
+      department,
+      title,
+      zone,
+      undefined,
+      undefined,
+      add && ((start, end) => add(start, end!)),
+    ).add;
   return html`<div class="day-heading">
-      <strong>${title} ${help}</strong>
+      <h3>${title} ${help}</h3>
       ${open ? html`<wt-button variant="secondary" data-test="add-hours" @click=${open}>${t("paint.add_hours")}</wt-button>` : nothing}
       ${edit ? columnMenu(title, { followSeason: true, clear, copy }) : nothing}
     </div>

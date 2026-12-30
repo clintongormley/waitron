@@ -28,11 +28,11 @@ Si el editor avisa encima de los botones de un cambio en el inicio del día de t
 
 ## Cerrar un departamento en un día especial {#department-closed}
 
-En el editor del día especial, elige el departamento y marca **Cerrado** bajo la fecha. Se cierra ese departamento todo el día y los demás conservan su propio horario. Pintar todo el día como Cerrado también marca esta casilla. Desmárcala antes de pintar un horario nuevo.
+En el editor del día especial, elige el departamento y marca **Cerrado** bajo la fecha. En el móvil, marca la casilla con el nombre del departamento y **cerrado todo el día**. Se cierra ese departamento todo el día y los demás conservan su propio horario. Pintar todo el día como Cerrado también marca esta casilla. Desmárcala antes de pintar un horario nuevo.
 
 En el móvil, pulsa el resumen para revisar las fechas o cambiar **Cada año**. Si hay varias fechas, elige una en la tira. Para cerrar todos los departamentos en esa fecha, marca **Cerrar todo el establecimiento** encima del selector de departamento. Desmarca la casilla para editar cada departamento por separado.
 
-Pulsa un horario marcado con ↳ en el móvil o haz clic en un bloque atenuado en una pantalla más grande para cambiar el horario de la temporada solo en esa fecha. Elimina un período para cerrar esa franja. Elimina el cierre para recuperar el horario habitual. Para deshacer todos los cambios de esa área y fecha, elige **⋮** y luego **Seguir la temporada**.
+Pulsa un horario marcado con ↳ en el móvil o haz clic en un bloque atenuado en una pantalla más grande para cambiar el horario de la temporada solo en esa fecha. Elimina un periodo para cerrar esa franja. Elimina el cierre para recuperar el horario habitual. Para deshacer todos los cambios de esa área y fecha, elige **⋮** y luego **Seguir la temporada**.
 
 Si un cierre de día completo impide cambiar la hora de inicio del día del establecimiento, desmarca los cierres indicados y guarda. Cambia la hora de inicio y vuelve a pintar los cierres.
 
