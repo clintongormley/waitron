@@ -254,6 +254,7 @@ export class ApprovalsScreen extends LitElement {
             days: formatDateRange(item.startsOn, item.endsOn, currentLocale()),
           },
         );
+    this.#decline.resolved();
     if (swap) this.swaps = this.swaps!.filter((s) => s.id !== item.id);
     else this.absences = this.absences!.filter((a) => a.id !== item.id);
     if (decision === attempted) this.#announce(message);
@@ -318,6 +319,7 @@ export class ApprovalsScreen extends LitElement {
           swap: fill("approvals.instead", { a: s.offeredTo, b: s.requester }),
         }),
       );
+      this.#decline.resolved();
       await this.#readQueuesAgain();
     } catch (error) {
       this.#refusedQueue = "listPendingSwaps";
@@ -353,6 +355,7 @@ export class ApprovalsScreen extends LitElement {
           { name: a.displayName, days: formatDateRange(a.startsOn, a.endsOn, currentLocale()) },
         ),
       );
+      this.#decline.resolved();
       await this.#readQueuesAgain();
     } catch (error) {
       this.#refusedQueue = "listPendingAbsences";

@@ -289,6 +289,7 @@ it.each(["approve", "decline"] as const)(
       true,
     );
     await expect.poll(() => m.view.textContent).not.toContain("Closed the shop late");
+    if (action === "decline") expect(m.root.activeElement).toBe(title);
     const toast = m.root.querySelector("wt-toast");
     expect(toast?.open).toBe(true);
     expect(toast?.duration).toBe(8000);
@@ -981,6 +982,14 @@ it("keeps the hours decline reason beside a refusal until the retry succeeds", a
     page.elementLocator(field.shadowRoot!.querySelector("textarea")!),
     "No cover",
   );
+  m.failDay("correction.not_permitted");
+  await press(m.root, "Decline request");
+  await expect
+    .poll(() => m.root.querySelector("wt-form-actions")?.error)
+    .toBe("You cannot authorise this change.");
+  expect(m.commands).toHaveLength(0);
+  expect(field.value).toBe("No cover");
+  m.failDay(false);
   await press(m.root, "Decline request");
   await expect
     .poll(
@@ -1019,7 +1028,6 @@ it.each(["lost", "invalid-json", "after-commit-error"])(
   },
 );
 
-
 it("the queue's own Retry read clears the list refusal and hands keyboard focus to the screen's heading", async () => {
   const m = await mount();
   m.refuse("lost");
@@ -1056,6 +1064,22 @@ it("the correction window's own keyboard Retry read clears the list refusal too 
   const frame = dialog.shadowRoot!.querySelector("wt-dialog")!;
   const heading = frame.shadowRoot!.querySelector("h2")!;
   await expect.poll(() => frame.shadowRoot!.activeElement).toBe(heading);
+});
+
+it("names the first manager when a decline retry finds an approval", async () => {
+  const m = await mount();
+  m.refuse("lost");
+  m.receipt(null);
+  await press(m.view, "Decline…");
+  await press(m.root, "Decline request");
+  await expect.poll(() => button(m.view, "Retry response")?.disabled).toBe(false);
+  m.data.items = [{ ...item, status: "approved", decidedBy: "Marta Ruiz" }];
+  m.data.day.items = m.data.items;
+  m.refuse("attendance.state_changed");
+  await press(m.view, "Retry response");
+  await expect.poll(() => rowMessage(m)).toContain("Marta Ruiz already approved");
+  expect(m.commands[1]).toEqual(m.commands[0]);
+  expect(m.view.querySelector("article")).toBeNull();
 });
 
 it("a known absent receipt offers an explicit retry of only the original command", async () => {
@@ -1347,7 +1371,7 @@ it("Take the worker's time sends nothing when the worker's time changed since th
   await expect.poll(() => rowMessage(m)).toBe("This request has changed: Ana Worker, Wed 14 Oct.");
   await expect.poll(queueReads).toBeGreaterThan(before);
   await expect.poll(() => m.view.textContent).toContain("17:00");
-  expect(button(m.view, "Take Ana’s time")).toBeTruthy();
+  expect(button(m.view, "Take Ana’s hours, 10:00–17:00")).toBeTruthy();
   expect(m.commands).toEqual([]);
 });
 
@@ -1627,6 +1651,27 @@ it("shows who declined during the write and focuses the remaining Hours heading"
   expect(m.view.querySelectorAll("article")).toHaveLength(1);
 });
 
+it("compares Keep as clocked with the clocked times, not the worker proposal", async () => {
+  const dispute = {
+    ...item,
+    status: "disputed" as const,
+    comparison,
+    workerVersion: { changes: item.changes },
+  };
+  const m = await mount({ items: [dispute] });
+  m.data.items = [
+    {
+      ...dispute,
+      status: "settled",
+      decidedBy: "Marta Ruiz",
+      decidedTimes: comparison.clocked.times,
+    },
+  ];
+  m.data.day.items = m.data.items;
+  await press(m.view, "Keep as clocked, 10:00–18:00");
+  await expect.poll(() => m.root.querySelector("wt-toast")?.message).toContain("Marta Ruiz");
+});
+
 it.each([true, false])("compares the disputed times including breaks (match %s)", async (match) => {
   const times = [
     { kind: "in", at: "2026-10-14T08:00:00Z", offsetMinutes: 120, automatic: false },
@@ -1641,7 +1686,7 @@ it.each([true, false])("compares the disputed times including breaks (match %s)"
     status: "disputed",
     requestedByPersonId: "manager",
     workerVersion: { changes: item.changes },
-    comparison: { clocked: hours, requested: hours, worker: hours, rota: [] },
+    comparison: { ...comparison, worker: hours },
   };
   const m = await mount({ items: [dispute] });
   m.data.items = [
@@ -1657,7 +1702,7 @@ it.each([true, false])("compares the disputed times including breaks (match %s)"
     },
   ];
   m.data.day.items = m.data.items;
-  await press(m.view, "Take Ana’s time");
+  await press(m.view, "Take Ana’s hours, 10:00–18:30");
   if (match)
     await expect.poll(() => m.root.querySelector("wt-toast")?.message).toContain("Marta Ruiz");
   else {

@@ -1,4 +1,5 @@
 import { useLocale } from "../testing/locale-setup.js";
+import { MOVED_PRESS_GUARD_MS } from "@waitron/ui/src/busy-press.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -655,7 +656,10 @@ describe("approvals-screen — remaining decisions", () => {
   );
 
   it("rejects a swap → calls decideSwap with 'rejected' and reloads the queues", async () => {
-    const api = stubApi();
+    const reload = deferred<never[]>();
+    const api = stubApi({
+      listPendingSwaps: vi.fn().mockResolvedValueOnce([swap]).mockReturnValue(reload.promise),
+    });
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
     await flush(el);
     const opener = find(el, "[data-test=reject-swap-sw1]")!;
@@ -674,6 +678,13 @@ describe("approvals-screen — remaining decisions", () => {
     await flush(el);
     expect(api.decideSwap).toHaveBeenCalledExactlyOnceWith("sw1", "rejected");
     expect(api.listPendingSwaps).toHaveBeenCalledTimes(2);
+    expect.soft(find(el, "wt-modal[open]")).toBeNull();
+    reload.resolve([]);
+    await flush(el);
+    await new Promise((resolve) => setTimeout(resolve, MOVED_PRESS_GUARD_MS + 100));
+    await userEvent.keyboard("{Enter}");
+    expect(api.decideAbsence).not.toHaveBeenCalled();
+    expect(el.shadowRoot!.activeElement).toBe(find(el, "[data-test=absence-ab1] h3"));
   });
 
   it("shows each affected shift, sends those hours and refreshes a refused approval", async () => {

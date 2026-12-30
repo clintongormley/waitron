@@ -18,7 +18,7 @@ export function declineTime(date: string, times: string) {
 
 export class ApprovalDecline {
   #request?: {
-    sending: boolean;
+    modal?: HTMLElementTagNameMap["wt-modal"];
     error: string;
     change: (text: string) => void;
     scope: DraftScope<string>;
@@ -59,7 +59,6 @@ export class ApprovalDecline {
       !coordinator ||
       (await coordinator.request({ scopes: [scope.id], reason, proceed() {} })) === "proceeded";
     this.#request = {
-      sending: false,
       error: "",
       heading,
       description,
@@ -75,8 +74,12 @@ export class ApprovalDecline {
     this.host.requestUpdate();
   }
 
+  resolved() {
+    if (this.#request?.modal) this.#request.modal.open = false;
+  }
+
   refuse(message: string) {
-    if (!this.#request?.sending) return false;
+    if (!this.#request?.modal) return false;
     this.#request.error = message;
     return true;
   }
@@ -95,13 +98,13 @@ export class ApprovalDecline {
       heading=${request.heading}
       description=${request.description}
       description-subtitle
-      .dismissible=${!request.sending}
+      .dismissible=${!request.modal}
       .beforeClose=${request.beforeClose}
       @wt-close=${close}
     >
       <wt-textarea
         name="declineReason"
-        .disabled=${request.sending}
+        .disabled=${!!request.modal}
         @wt-change=${(event: CustomEvent<{ value: string }>) => request.change(event.detail.value)}
         .label=${request.label}
         maxlength="500"
@@ -110,27 +113,27 @@ export class ApprovalDecline {
         <wt-button
           slot="cancel"
           data-cancel-decline
-          .disabled=${request.sending}
+          .disabled=${!!request.modal}
           variant="secondary"
           @click=${(event: Event) => void (event.currentTarget as HTMLElement).closest("wt-modal")!.requestClose("cancel")}
           >${t("action.cancel")}</wt-button
         >
         <wt-button
           data-confirm-decline
-          .loading=${request.sending}
+          .loading=${!!request.modal}
           variant="danger"
           @click=${async (event: Event) => {
             const modal = (event.currentTarget as HTMLElement).closest("wt-modal")!;
             const reason = modal.querySelector("wt-textarea")!.value.trim();
-            if (this.#request !== request || request.sending) return;
-            request.sending = true;
+            if (this.#request !== request || request.modal) return;
+            request.modal = modal;
             request.error = "";
             this.host.requestUpdate();
             try {
               await request.send(reason || undefined);
               if (this.#request === request && !request.error) modal.open = false;
             } finally {
-              request.sending = false;
+              request.modal = undefined;
               this.host.requestUpdate();
             }
           }}

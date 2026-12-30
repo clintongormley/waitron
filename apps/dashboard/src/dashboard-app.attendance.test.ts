@@ -402,18 +402,22 @@ it("keeps the first decision visible on the combined page when Absences disappea
   const schedule = el.shadowRoot!.querySelector("dashboard-approvals-screen")!;
   schedule.api.decideAbsence = vi.fn().mockRejectedValue({
     code: "absence.not_found",
-    params: { decidedBy: "Jo Lee", decision: "rejected" },
+    params: { displayName: "Jo Lee", decision: "rejected" },
   });
   const root = approvalScreen(el);
   const approve = () =>
     schedule.shadowRoot!.querySelector<HTMLElement>("[data-test=approve-absence-ab1]");
   await expect.poll(approve).not.toBeNull();
+  Object.assign(root.host, { hoursWarning: "Marta already declined" });
+  await expect.poll(() => root.querySelector("wt-banner")?.message).toContain("Marta");
   approve()!.click();
   await expect.poll(() => schedule.hidden).toBe(true);
   const banner = root.querySelector("wt-banner")!;
   expect(banner?.tone).toBe("warning");
   expect(banner.message).toContain("Jo Lee");
   expect(root.activeElement).toBe(root.querySelector("h1"));
+  banner.dispatchEvent(new CustomEvent("wt-close"));
+  await expect.poll(() => root.querySelector("wt-banner")?.message).toContain("Marta");
   banner.dispatchEvent(new CustomEvent("wt-close"));
   await expect.poll(() => root.querySelector("wt-banner")).toBeNull();
 });
