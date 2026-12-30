@@ -1438,6 +1438,13 @@ it is completed: from when it came back or, where it came back waiting, from whe
 whenever the payment went on the bill. One already completed in the last copy does not: the bill
 counted it before the switch. Nor does one a correction filed here already counts.
 
+_2026-12-30 (A2614):_ where both boxes took money off one booking payment, its receipt can stand below
+zero. The bill then takes off that negative amount, so its own receipt files the meal and what left the
+payment twice. For a €5.00 meal with a €10.00 booking payment, €5.00 of it kept as a tip or given back
+here and all €10.00 given back there, the payment's receipt stands at -€5.00; Pay asks €10.00, on a bill
+still open or after Reopen bill, and paying it closes the bill with €5.00 filed in all. A correction may
+add money for a payment only by exactly what its receipt stands below zero.
+
 Limits, for a €15.00 bill on the spare with a €10.00 booking payment on it:
 
 - The old box kept the €10.00 and the bill is still open: €5.00 is asked, and the bill then stays

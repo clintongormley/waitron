@@ -1341,6 +1341,11 @@ than was paid; both stay after Reopen bill has put the bill right, until a perso
 refunded payment on that bill it still speaks of the other. Both stay silent while a return is known to be partial, so for good when the old
 box began it on a box since lost and completed it on another.
 
+**The alert about a booking payment used twice can end too early (A2614).** The old box took every dish off its own
+bill and gave the money back, but has not closed it. When staff here reopen the 15.00 bill and collect the 10.00
+before that, the alert ends while the agency holds 30.00 for the 15.00 meal. It falls to 15.00 only once the old bill
+is closed and its records come back; nobody is told meanwhile.
+
 **The box issues a refused correction again by itself (owner, 2026-12-22, "By itself
 (Recommended)").** Once for each correction AEAT refused for a future date
 (`apps/server/src/refused-correction-job.ts`). A person presses Send when AEAT refuses the new one
