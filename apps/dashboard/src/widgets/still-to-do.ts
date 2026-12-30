@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, ListRefusalActions } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-button.js";
+import { encodePathSegment } from "@waitron/ui/src/url-state.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OpenTask, DismissibleTask } from "../api/backup-api.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -10,12 +11,18 @@ import { fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { pageToastStyles } from "./page-toast.js";
 
+type Row = Extract<OpenTask, string> | Extract<OpenTask, object>["row"];
+type Department = Extract<OpenTask, object>["department"];
+
 const titles = {
   pack: "master_key_shown.heading",
   tills: "todo.tills_title",
   cards: "alerts.area.payments",
   stripe: "alerts.area.payments",
   email: "nav.email",
+  email_unprinted: "nav.email",
+  contact: "nav.email",
+  contact_unprinted: "nav.email",
   backups: "nav.backup",
 } as const;
 const destinations = {
@@ -23,8 +30,28 @@ const destinations = {
   cards: "payments",
   stripe: "payments",
   email: "email",
+  email_unprinted: "email",
   backups: "backup",
 } as const;
+const actions = {
+  pack: "todo.pack_action",
+  tills: "todo.tills_action",
+  cards: "todo.cards_action",
+  stripe: "todo.stripe_action",
+  email: "todo.email_action",
+  email_unprinted: "todo.email_action",
+  contact: "todo.contact_action",
+  contact_unprinted: "todo.contact_action",
+  backups: "todo.backups_action",
+} as const;
+/** The choice Dismiss saves; a row missing here has no Dismiss. */
+const dismissedAs: Partial<Record<Row, DismissibleTask>> = {
+  cards: "cards",
+  stripe: "cards",
+  email: "email",
+  contact: "email",
+  backups: "backups",
+};
 
 @customElement("dashboard-still-to-do")
 export class StillToDo extends LitElement {
@@ -94,8 +121,9 @@ export class StillToDo extends LitElement {
   @property({ attribute: false }) navigate!: (
     screen: (typeof destinations)[keyof typeof destinations],
   ) => void;
-  @state() private rows: OpenTask[] = [];
-  @state() private removed?: OpenTask;
+  @state() private rows: Row[] = [];
+  @state() private department?: Department;
+  @state() private removed?: Row;
   @state() private busy = false;
   @state() private failure = "";
   readonly #refusal = new ListRefusalActions(this, "wt-card", () => {
@@ -104,7 +132,7 @@ export class StillToDo extends LitElement {
   });
   #read = 0;
   #lastDismiss = -Infinity;
-  #dismiss(event: MouseEvent, row: OpenTask) {
+  #dismiss(event: MouseEvent, row: Row) {
     // After a fast reply the next row can move under the second click.
     if (event.detail && event.timeStamp - this.#lastDismiss < 400) return;
     this.#lastDismiss = event.timeStamp;
@@ -123,11 +151,13 @@ export class StillToDo extends LitElement {
   async refresh() {
     const read = ++this.#read;
     try {
-      const rows = await this.api.getStillToDo();
+      const tasks = await this.api.getStillToDo();
       if (read !== this.#read) return;
+      const rows = tasks.map((task) => (typeof task === "string" ? task : task.row));
       const lostPack =
         this.shadowRoot?.activeElement?.matches("[data-test=pack]") && !rows.includes("pack");
       this.rows = rows;
+      this.department = tasks.find((task) => typeof task !== "string")?.department;
       if (lostPack) {
         await this.updateComplete;
         this.#focus(this.renderRoot.querySelector("section wt-button"));
@@ -136,9 +166,9 @@ export class StillToDo extends LitElement {
       if (read === this.#read) this.rows = [];
     }
   }
-  async #change(task: OpenTask, dismissed: boolean) {
-    if (this.busy || task === "pack" || task === "tills") return;
-    const row: DismissibleTask = task === "stripe" ? "cards" : task;
+  async #change(task: Row, dismissed: boolean) {
+    const row = dismissedAs[task];
+    if (this.busy || !row) return;
     this.busy = true;
     this.failure = "";
     try {
@@ -172,6 +202,21 @@ export class StillToDo extends LitElement {
       }
     }
   }
+  #action(row: Row) {
+    if (row === "contact" || row === "contact_unprinted")
+      return html`<wt-button
+        variant="secondary"
+        data-test=${row}
+        href=${`/venue-operations/department/${encodePathSegment(this.department!.id)}/view/receipt`}
+        >${t(actions[row])}</wt-button
+      >`;
+    return html`<wt-button
+      variant="secondary"
+      data-test=${row}
+      @click=${() => (row === "pack" ? this.downloadPack() : this.navigate(destinations[row]))}
+      >${t(actions[row])}</wt-button
+    >`;
+  }
   override render() {
     const removed = this.removed;
     const refusal = this.#refusal.render(this.failure, t("action.close"));
@@ -188,15 +233,10 @@ export class StillToDo extends LitElement {
                   (row) =>
                     html`<section data-task=${row}>
                       <strong>${t(titles[row])}</strong>
-                      <p>${t(`todo.${row}`)}</p>
+                      <p>${fill(`todo.${row}`, { department: this.department?.name ?? "" })}</p>
                       <div class="actions">
-                        <wt-button
-                          variant="secondary"
-                          data-test=${row}
-                          @click=${() => (row === "pack" ? this.downloadPack() : this.navigate(destinations[row]))}
-                          >${t(`todo.${row}_action`)}</wt-button
-                        >
-                        ${row === "pack" || row === "tills" ? nothing : html`<wt-button variant="ghost" data-test="dismiss" aria-label=${t("servers.join_dismiss") + ": " + t(titles[row])} ?disabled=${this.busy} @click=${(event: MouseEvent) => this.#dismiss(event, row)}>${t("servers.join_dismiss")}</wt-button>`}
+                        ${this.#action(row)}
+                        ${!dismissedAs[row] ? nothing : html`<wt-button variant="ghost" data-test="dismiss" aria-label=${t("servers.join_dismiss") + ": " + t(titles[row])} ?disabled=${this.busy} @click=${(event: MouseEvent) => this.#dismiss(event, row)}>${t("servers.join_dismiss")}</wt-button>`}
                       </div>
                     </section>`,
                 )}

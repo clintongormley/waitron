@@ -1,15 +1,23 @@
 import { mountStillToDo, STILL_TO_DO } from "./still-to-do.js";
+import { eq, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { expect, it } from "vitest";
 import { putCredential } from "@waitron/credentials";
 import {
   dashboardSessions,
+  departments,
   devices,
+  printers,
   RECOVERY_PACK_SETTINGS,
   saveSettings,
   withTransaction,
 } from "@waitron/db";
-import { seedDeviceProfiles, seedDevice, seedVenue } from "@waitron/db/testing/seed.js";
+import {
+  seedDepartmentReceipt,
+  seedDeviceProfiles,
+  seedDevice,
+  seedVenue,
+} from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { openManagementSession } from "@waitron/identity/test/fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -151,4 +159,115 @@ it("a kitchen display leaves Tills open and the read does not extend the session
   expect(
     await suite.db.select({ lastSeenAt: dashboardSessions.lastSeenAt }).from(dashboardSessions),
   ).toEqual([{ lastSeenAt }]);
+});
+
+async function saveMailServer() {
+  await withTransaction(suite.db, (tx) =>
+    saveSmtpForTest(tx, PACK_RING, {
+      url: "smtp://mail.example.test",
+      from: "venue@example.test",
+    }),
+  );
+}
+
+async function addDepartment(
+  name: string,
+  values: { isDefault?: boolean; active?: boolean; email?: string } = {},
+) {
+  const { email, ...rest } = values;
+  const [row] = await suite.db
+    .insert(departments)
+    .values({ name, tradingName: name + " trading", ...rest })
+    .returning();
+  if (email !== undefined) await seedDepartmentReceipt(suite.db, row!.id, { email });
+  return { id: row!.id, name };
+}
+
+async function addTill(printing: boolean) {
+  const { deviceId } = await seedDevice(suite.db);
+  if (printing) {
+    const [printer] = await suite.db
+      .insert(printers)
+      .values({ name: "Bar printer", transport: "network_tcp", host: "10.0.0.9" })
+      .returning({ id: printers.id });
+    await suite.db
+      .update(devices)
+      .set({ receiptPrinterId: printer!.id })
+      .where(eq(devices.id, deviceId));
+  }
+  return deviceId;
+}
+
+const emailRowsOf = (rows: unknown[]) =>
+  rows.filter((row) => !["pack", "tills", "cards", "stripe", "backups"].includes(row as string));
+
+it("names the default department while it has no contact email", async () => {
+  const { read } = await setup();
+  await saveMailServer();
+  await addTill(true);
+  await addDepartment("Bar", { email: "bar@example.test" });
+  const restaurant = await addDepartment("Restaurant", { isDefault: true });
+  expect(await read()).toEqual(["cards", { row: "contact", department: restaurant }, "backups"]);
+  await seedDepartmentReceipt(suite.db, restaurant.id, { email: "hello@example.test" });
+  expect(await read()).toEqual(["cards", "backups"]);
+});
+
+it("asks for a mail server before a contact email", async () => {
+  const { read } = await setup();
+  await addTill(true);
+  await addDepartment("Restaurant", { isDefault: true });
+  expect(emailRowsOf(await read())).toEqual(["email"]);
+});
+
+it("has no contact row without an active default department", async () => {
+  const { read } = await setup();
+  await saveMailServer();
+  await addTill(false);
+  await addDepartment("Restaurant", { isDefault: true, active: false });
+  expect(emailRowsOf(await read())).toEqual([]);
+});
+
+it("dismisses a missing contact email as Email", async () => {
+  const { read, request } = await setup();
+  await saveMailServer();
+  await addTill(true);
+  await addDepartment("Restaurant", { isDefault: true });
+  expect((await request({ row: "email", dismissed: true })).status).toBe(200);
+  expect(emailRowsOf(await read())).toEqual([]);
+});
+
+it.each(["mail server", "contact email"])(
+  "brings a dismissed Email back for a missing %s while no till has a receipt printer",
+  async (missing) => {
+    const { read, request } = await setup();
+    const restaurant = await addDepartment("Restaurant", { isDefault: true });
+    if (missing === "contact email") await saveMailServer();
+    await request({ row: "email", dismissed: true });
+    expect(emailRowsOf(await read())).toEqual([]);
+    const deviceId = await addTill(false);
+    expect(emailRowsOf(await read())).toEqual([
+      missing === "mail server"
+        ? "email_unprinted"
+        : { row: "contact_unprinted", department: restaurant },
+    ]);
+    await addTill(true);
+    expect(emailRowsOf(await read())).toEqual([]);
+    await request({ row: "email", dismissed: false });
+    expect(emailRowsOf(await read())).toEqual([
+      missing === "mail server" ? "email" : { row: "contact", department: restaurant },
+    ]);
+    await suite.db.update(devices).set({ active: false }).where(ne(devices.id, deviceId));
+    expect(emailRowsOf(await read())).toEqual([
+      missing === "mail server"
+        ? "email_unprinted"
+        : { row: "contact_unprinted", department: restaurant },
+    ]);
+  },
+);
+
+it("keeps Dismiss once every till is retired", async () => {
+  const { read } = await setup();
+  await addTill(false);
+  await suite.db.update(devices).set({ active: false });
+  expect(emailRowsOf(await read())).toEqual(["email"]);
 });
