@@ -67,7 +67,7 @@ it("chooses the greater overlap even when clock-in is during lunch", () => {
     hoursDifferences({ rota: [lunch, dinner], sessions: [session("16:00", "21:00")], now })[date]
       ?.shifts,
   ).toMatchObject([
-    { rota: lunch, differences: [{ kind: "no-show" }] },
+    { rota: lunch, clockedMinutes: 0, differences: [] },
     { rota: dinner, clockedMinutes: 300 },
   ]);
 });
@@ -137,4 +137,28 @@ it("shows only shorter for clock-in and clock-out in the same displayed minute",
   const seconds = { ...session("12:01", "12:01"), endedAt: date + "T12:01:51Z" };
   const day = hoursDifferences({ rota: [lunch], sessions: [seconds], now })[date]!;
   expect(day.shifts[0]?.differences).toEqual([{ kind: "shorter", minutes: 270 }]);
+});
+
+it("keeps a missed dinner distinct from one covered by an open shift", () => {
+  const base = { rota: [lunch, dinner], now };
+  const missed = hoursDifferences({ ...base, sessions: [session("12:00", "16:30")] });
+  expect(missed[date]?.shifts[1]?.differences).toEqual([{ kind: "no-show" }]);
+  const open = hoursDifferences({
+    ...base,
+    sessions: [],
+    open: [{ eventAt: at("12:00"), offsetMinutes: 0 }],
+  });
+  expect(open[date]?.shifts[1]?.differences).toEqual([]);
+});
+
+it("matches an open shift ten minutes before midnight to the next date", () => {
+  const night = planned("00:00", "06:00");
+  const days = hoursDifferences({
+    rota: [night],
+    now,
+    sessions: [],
+    open: [{ eventAt: "2026-12-28T23:50:00Z", offsetMinutes: 0 }],
+  });
+  expect(days["2026-12-28"]?.shifts).toMatchObject([{ rota: night, differences: [] }]);
+  expect(days[date]).toBeUndefined();
 });

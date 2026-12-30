@@ -43,7 +43,12 @@ const rotaDate = (r: RotaShift) =>
 
 function match(rota: readonly RotaShift[], span: Span) {
   const { start, end, date } = span;
-  if (end === null) return shiftFor(rota, start, (r) => rotaDate(r) === date);
+  if (end === null)
+    return shiftFor(
+      rota,
+      start,
+      (r) => rotaDate(r) === date || Date.parse(r.startsAt) - start <= 10 * 60000,
+    );
   if (minutes(end - start) === 0) return shiftFor(rota, start, () => false);
   let best: RotaShift | undefined;
   let overlap = 0;
@@ -70,7 +75,8 @@ export function hoursDifferences(input: ComparisonInput): Record<string, HoursCo
   ].sort((a, b) => a.start - b.start);
   const matched = new Map<RotaShift, Span>();
   const rows: Span[] = [];
-  for (const span of spans) {
+  for (const original of spans) {
+    const span = { ...original };
     const r = match(rota, span);
     if (r) {
       const previous = matched.get(r);
@@ -96,7 +102,10 @@ export function hoursDifferences(input: ComparisonInput): Record<string, HoursCo
     if (!r) {
       if (end !== null && months.has(date.slice(0, 7))) differences.push({ kind: "unplanned" });
     } else if (absent) {
-      if (now >= Date.parse(r.endsAt) && !waiting?.has(date) && !leave?.has(date))
+      const covered = spans.some(
+        (s) => s.start < Date.parse(r.endsAt) && (s.end ?? now) > Date.parse(r.startsAt),
+      );
+      if (!covered && now >= Date.parse(r.endsAt) && !waiting?.has(date) && !leave?.has(date))
         differences.push({ kind: "no-show" });
     } else if (end !== null && clockedMinutes === 0) {
       differences.push({ kind: "shorter", minutes: plannedMinutes });
