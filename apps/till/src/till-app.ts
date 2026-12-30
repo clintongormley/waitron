@@ -3964,7 +3964,6 @@ export class TillApp extends TillStartup {
         this.collectFlow = undefined;
       }
     },
-    counterBillName: () => this.#shownCounterBill()?.name,
     serviceZones: () => this.deviceZoneSelection?.zones ?? this.profileServiceZones,
     logout: () => void this.#onLogout(),
     inShell: () => this.#inShell(),

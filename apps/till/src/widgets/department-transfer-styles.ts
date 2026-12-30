@@ -5,6 +5,10 @@ import { css } from "lit";
 export const departmentTransferStyles = css`
   ${headingBackStyles}
   ${tablePartyActionStyles}
+  .bill-menu:not([modal]) :is(.form-message, .empty-read-message, .first-read-notice) {
+    padding-inline: var(--wt-menu-row-padding-start)
+      var(--wt-menu-row-padding-end, var(--wt-space-4));
+  }
   .bill-menu[modal] {
     --wt-menu-row-padding-start: 0px;
   }

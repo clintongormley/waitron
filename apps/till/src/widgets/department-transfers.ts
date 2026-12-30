@@ -1,4 +1,5 @@
 import {
+  askSheet,
   departmentTransferList,
   transferSummary,
   withdrawalSheet,
@@ -22,6 +23,7 @@ import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
+  formMessageStyles,
   inNumberOrder,
   leaveCoordinatorFor,
   EMPTY_REQUIRED,
@@ -101,6 +103,7 @@ export class TillDepartmentTransfers extends LitElement {
 
   static override styles = [
     baseStyles,
+    formMessageStyles,
     FirstListRead.styles,
     orderCountStyles,
     ...firstReadNoticeStyles,
@@ -114,6 +117,8 @@ export class TillDepartmentTransfers extends LitElement {
   @property({ type: Boolean }) open = false;
   @property({ attribute: false }) entry?: TransferEntry;
   @property({ attribute: false }) currentTabId?: string;
+  @property({ attribute: false })
+  orderInsets?: () => import("../screens/table-action-panel-placement.js").OrderSheetInsets;
   @property() currentTabLabel = "";
   @state() private selected?: string;
   @state() private detail?: DepartmentTransferDetail;
@@ -122,6 +127,11 @@ export class TillDepartmentTransfers extends LitElement {
     locale: currentLocale,
   });
   @state() private failure?: FailedReadView;
+  readonly #destinationRead = new FirstListRead(
+    this,
+    () => this.action === "request" && this.busy && !this.#saving,
+    { locale: currentLocale },
+  );
   #read?: AbortController;
   #retryFocus?: string;
   @state() private action?: "accept" | "decline" | "request";
@@ -152,7 +162,7 @@ export class TillDepartmentTransfers extends LitElement {
   };
 
   #draft(): string[] {
-    return [this.zoneId, this.tableId, this.reason.trim(), this.destinationDepartmentId];
+    return [this.zoneId, this.tableId, this.reason.trim()];
   }
 
   @state() private allergy?: Partial<AllergyFailure> & {
@@ -213,6 +223,10 @@ export class TillDepartmentTransfers extends LitElement {
       this.zoneId = this.entry.zoneId ?? "";
       if (!this.#validZone()) this.zoneId = "";
     }
+    if (action === "request") {
+      void this.#loadChoices();
+      return;
+    }
     this.#leave = leaveCoordinatorFor(this);
     this.#scope = this.#leave?.register<string[]>({
       id: this,
@@ -220,12 +234,7 @@ export class TillDepartmentTransfers extends LitElement {
       snapshot: (value) => [...value],
       equal: (a, b) => a.every((value, index) => value === b[index]),
       restore: (value) => {
-        [this.zoneId, this.tableId, this.reason, this.destinationDepartmentId] = value as [
-          string,
-          string,
-          string,
-          string,
-        ];
+        [this.zoneId, this.tableId, this.reason] = value as [string, string, string];
       },
     });
     this.#scope?.commit(this.#draft());
@@ -327,10 +336,7 @@ export class TillDepartmentTransfers extends LitElement {
     return this.tables.some((table) => table.id === this.tableId && table.zoneId === this.zoneId);
   }
 
-  #change(
-    field: "zoneId" | "tableId" | "reason" | "destinationDepartmentId",
-    event: CustomEvent<{ value: string }>,
-  ): void {
+  #change(field: "zoneId" | "tableId" | "reason", event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
     if (!this.isConnected || !this.action || this.busy) return;
     this[field] = event.detail.value;
@@ -453,24 +459,12 @@ export class TillDepartmentTransfers extends LitElement {
       if (this.#write !== identity) return;
       const message = this.#message(error);
       const field =
-        this.action === "request" &&
-        error !== null &&
-        typeof error === "object" &&
-        "code" in error &&
-        error.code === "department_transfer.desk_unavailable" &&
-        "departmentId" in error &&
-        error.departmentId === this.destinationDepartmentId
-          ? "destinationDepartmentId"
-          : error !== null && typeof error === "object" && "field" in error
-            ? error.field
-            : undefined;
+        error !== null && typeof error === "object" && "field" in error ? error.field : undefined;
       if (
         typeof field === "string" &&
-        (this.action === "request"
-          ? field === "destinationDepartmentId"
-          : this.action === "accept"
-            ? ["zoneId", "tableId"].includes(field)
-            : field === "reason")
+        (this.action === "accept"
+          ? ["zoneId", "tableId"].includes(field)
+          : this.action === "decline" && field === "reason")
       ) {
         if (
           field === "tableId" &&
@@ -530,6 +524,7 @@ export class TillDepartmentTransfers extends LitElement {
       this.#clearDetail();
       this.actionError = codeMessage("department_transfer.not_pending");
     }
+    if (this.open && this.snapshot && !this.action && this.#canRequest()) this.#begin("request");
     const entry = this.entry;
     if (
       this.open &&
@@ -752,70 +747,50 @@ export class TillDepartmentTransfers extends LitElement {
           : refusal("tableId") || EMPTY_REQUIRED
         : refusal("tableId");
     const reasonError = this.attempted && !this.reason.trim() ? EMPTY_REQUIRED : refusal("reason");
-    const destinationError =
-      this.attempted && this.action === "request" && this.#invalid()
-        ? this.destinationDepartmentId === ""
-          ? EMPTY_REQUIRED
-          : t("department_transfer.choose_department")
-        : refusal("destinationDepartmentId");
     return html`<div
       class="fields"
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-save-transfer]"))}
     >
       ${
-        this.action === "request"
-          ? html`<p>${this.currentTabLabel || t("department_transfer.current_tab")}</p>
-              <p>${t("department_transfer.source_responsible")}</p>
-              <wt-combobox
-                name="destinationDepartmentId"
+        this.action === "accept"
+          ? html`<wt-combobox
+                name="zoneId"
                 required
                 search="never"
-                .label=${t("department_transfer.department")}
-                .value=${this.destinationDepartmentId}
-                .options=${this.destinations.map((row) => ({ value: row.id, label: row.name }))}
-                .error=${destinationError}
+                .label=${t("department_transfer.zone")}
+                .value=${this.zoneId}
+                .options=${this.serviceZones.filter((zone) => zone.departmentId === this.detail!.request.destinationDepartmentId).map((zone) => ({ value: zone.id, label: zone.name }))}
+                .error=${zoneError}
                 ?disabled=${this.busy}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("destinationDepartmentId", event)}
+                @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("zoneId", event)}
+              ></wt-combobox>
+              <wt-combobox
+                name="tableId"
+                ?required=${required}
+                ?show-empty-option=${paid && !required}
+                search="never"
+                .label=${required ? t("department_transfer.destination_table") : t("department_transfer.table")}
+                .value=${this.tableId}
+                .options=${[
+                  ...(required ? [] : [{ value: "", label }]),
+                  ...this.tables
+                    .filter((table) => table.zoneId === this.zoneId)
+                    .sort((a, b) => inNumberOrder(shownName(a), shownName(b)))
+                    .map((table) => ({ value: table.id, label: shownName(table) })),
+                ]}
+                .error=${tableError}
+                ?disabled=${this.busy || !this.#validZone()}
+                @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("tableId", event)}
               ></wt-combobox>`
-          : this.action === "accept"
-            ? html`<wt-combobox
-                  name="zoneId"
-                  required
-                  search="never"
-                  .label=${t("department_transfer.zone")}
-                  .value=${this.zoneId}
-                  .options=${this.serviceZones.filter((zone) => zone.departmentId === this.detail!.request.destinationDepartmentId).map((zone) => ({ value: zone.id, label: zone.name }))}
-                  .error=${zoneError}
-                  ?disabled=${this.busy}
-                  @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("zoneId", event)}
-                ></wt-combobox>
-                <wt-combobox
-                  name="tableId"
-                  ?required=${required}
-                  ?show-empty-option=${paid && !required}
-                  search="never"
-                  .label=${required ? t("department_transfer.destination_table") : t("department_transfer.table")}
-                  .value=${this.tableId}
-                  .options=${[
-                    ...(required ? [] : [{ value: "", label }]),
-                    ...this.tables
-                      .filter((table) => table.zoneId === this.zoneId)
-                      .sort((a, b) => inNumberOrder(shownName(a), shownName(b)))
-                      .map((table) => ({ value: table.id, label: shownName(table) })),
-                  ]}
-                  .error=${tableError}
-                  ?disabled=${this.busy || !this.#validZone()}
-                  @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("tableId", event)}
-                ></wt-combobox>`
-            : html`<wt-textarea
-                name="reason"
-                required
-                .label=${t("department_transfer.reason")}
-                .value=${this.reason}
-                .error=${reasonError}
-                ?disabled=${this.busy}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("reason", event)}
-              ></wt-textarea>`
+          : html`<wt-textarea
+              name="reason"
+              required
+              .label=${t("department_transfer.reason")}
+              .value=${this.reason}
+              .error=${reasonError}
+              ?disabled=${this.busy}
+              @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("reason", event)}
+            ></wt-textarea>`
       }
       ${
         this.choicesFailure &&
@@ -834,11 +809,7 @@ export class TillDepartmentTransfers extends LitElement {
         >
         <wt-button
           data-save-transfer
-          ?disabled=${
-            this.busy ||
-            (this.action === "request" && this.choicesFailure !== undefined) ||
-            (this.attempted && this.#invalid())
-          }
+          ?disabled=${this.busy || (this.attempted && this.#invalid())}
           @click=${() => void this.#save()}
           >${t("department_transfer.save")}</wt-button
         >
@@ -849,6 +820,30 @@ export class TillDepartmentTransfers extends LitElement {
   override render() {
     const snapshot = this.snapshot;
     if (snapshot === undefined) return nothing;
+    if (this.open && this.action === "request")
+      return askSheet(
+        this.currentTabLabel,
+        this.orderInsets?.() ?? { start: 0, end: 0 },
+        this.destinations,
+        this.#saving ? this.destinationDepartmentId : "",
+        this.actionError,
+        this.choicesFailure
+          ? firstReadNotice(this.choicesFailure, () => this.#loadChoices(), true, this.busy)
+          : this.busy && !this.#saving
+            ? html`<div role="status" aria-label=${t("login.loading")}>
+                ${this.#destinationRead.render()}
+              </div>`
+            : nothing,
+        (id) => {
+          if (!this.busy) {
+            this.destinationDepartmentId = id;
+            void this.#save();
+          }
+        },
+        () => {
+          if (!this.#saving) this.#emit("close-transfers");
+        },
+      );
     if (this.open && this.entry?.reminder)
       return withdrawalSheet(
         this.entry,
@@ -935,19 +930,6 @@ export class TillDepartmentTransfers extends LitElement {
                 disabled: this.busy || this.action !== undefined,
               })}
               ${fromJob ? nothing : this.#currentTab()}
-              ${
-                this.action === "request"
-                  ? this.#actionForm()
-                  : this.action === undefined && this.#canRequest()
-                    ? html`<p>${this.currentTabLabel || t("department_transfer.current_tab")}</p>
-                        <wt-button
-                          data-request-transfer
-                          ?disabled=${this.busy}
-                          @click=${() => this.#begin("request")}
-                          >${t("department_transfer.request")}</wt-button
-                        >`
-                    : nothing
-              }
               <wt-form-actions
                 slot="footer"
                 .error=${this.action === undefined ? this.actionError : ""}

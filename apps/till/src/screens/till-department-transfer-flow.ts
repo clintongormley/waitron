@@ -40,7 +40,6 @@ interface Options {
   counterOrderShown(): boolean;
   sourceTransferred(tabId: string): void;
   orderInsets(): OrderSheetInsets;
-  counterBillName(): string | undefined;
   serviceZones(): readonly ServiceZoneSummary[];
   logout(): void;
   inShell(): boolean;
@@ -239,8 +238,9 @@ export class TillDepartmentTransferFlow {
             }}
           ></wt-toast>
           <till-department-transfers
-            .currentTabId=${order?.tabId ?? this.currentTabId}
-            .currentTabLabel=${order?.label ?? this.#options.counterBillName() ?? ""}
+            .currentTabId=${order?.tabId}
+            .orderInsets=${this.#options.orderInsets}
+            .currentTabLabel=${order?.label ?? ""}
             .serviceZones=${this.#options.serviceZones()}
             @transfer-changed=${(
               event: CustomEvent<{ withdrawn?: DepartmentTransfer; sentTo?: string }>,

@@ -552,16 +552,12 @@ export const en = {
   "department_transfer.title": "Department transfers",
   "department_transfer.move": "Move to another department",
   "department_transfer.waiting_for": "Waiting for {department}",
-  "department_transfer.current_tab": "Current tab",
-  "department_transfer.source_responsible":
-    "Your department remains responsible until the receiving desk accepts.",
-  "department_transfer.department": "Destination department",
-  "department_transfer.choose_department": "Choose a permitted destination department.",
+  "department_transfer.ask": "Ask {department}",
+  "department_transfer.no_departments": "No other department can take it.",
   "department_transfer.local_copy": "Unsent edits on a transferred tab",
   "department_transfer.local_copy_message":
     "The tab was transferred. Your unsaved edits were not sent. This local copy is for reference only; review it before dismissing it.",
   "department_transfer.dismiss_local_copy": "Dismiss local copy",
-  "department_transfer.request": "Request transfer",
   "department_transfer.withdraw": "Withdraw request",
   "department_transfer.destinations_read_failed":
     "The destination departments could not be loaded.",
@@ -3752,16 +3748,12 @@ export const es: Record<StringKey, string> = {
   "department_transfer.title": "Traspasos entre departamentos",
   "department_transfer.move": "Mover a otro departamento",
   "department_transfer.waiting_for": "Esperando respuesta: {department}",
-  "department_transfer.current_tab": "Cuenta actual",
-  "department_transfer.source_responsible":
-    "Tu departamento sigue siendo responsable hasta que el mostrador receptor acepte.",
-  "department_transfer.department": "Departamento de destino",
-  "department_transfer.choose_department": "Elige un departamento de destino permitido.",
+  "department_transfer.ask": "Solicitar a {department}",
+  "department_transfer.no_departments": "Ningún otro departamento puede recibirlo.",
   "department_transfer.local_copy": "Cambios sin enviar de una cuenta traspasada",
   "department_transfer.local_copy_message":
     "La cuenta se ha traspasado. Tus cambios sin guardar no se han enviado. Esta copia local es solo de consulta; revísala antes de descartarla.",
   "department_transfer.dismiss_local_copy": "Descartar copia local",
-  "department_transfer.request": "Solicitar traspaso",
   "department_transfer.withdraw": "Retirar solicitud",
   "department_transfer.destinations_read_failed":
     "No se pudieron cargar los departamentos de destino.",

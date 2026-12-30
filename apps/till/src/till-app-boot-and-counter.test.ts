@@ -5738,6 +5738,16 @@ describe("department transfers across operator lifetimes", () => {
     await userEvent.click(transferAction(c)!);
   }
 
+  async function askRestaurant(el: TillApp) {
+    const row = () =>
+      transferRoot(el)?.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+        "wt-step-sheet [data-ask=restaurant]",
+      );
+    await vi.waitFor(() => expect(row()).toBeVisible());
+    await new Promise((resolve) => setTimeout(resolve, 410));
+    await userEvent.click(row()!.shadowRoot!.querySelector("button")!);
+  }
+
   async function openTransfers(el: TillApp) {
     const menu = await openTillMore(shell(el)!);
     const button = menu.querySelector<HTMLElement>("[data-open-transfers]");
@@ -5799,6 +5809,22 @@ describe("department transfers across operator lifetimes", () => {
     await vi.waitFor(() =>
       expect(transferRoot(el)?.querySelector("[data-notification=request-1]")).not.toBeNull(),
     );
+  });
+
+  it("More shows both directions without offering the open Counter order for transfer", async () => {
+    const { el } = await mountApp({
+      ...transfers().calls,
+      retrieveWorkingOrder: namedCounterTab("Pablo's lunch"),
+    });
+    await signIn(el);
+    const c = await openNamedCounter(el);
+    expect(transferAction(c)).not.toBeNull();
+    await openTransfers(el);
+    const root = transferRoot(el)!;
+    expect(root.querySelector("[data-incoming=request-1]")).not.toBeNull();
+    expect(root.querySelector("[data-sent=sent-1]")).not.toBeNull();
+    expect(root.textContent).not.toContain("Pablo's lunch");
+    expect(root.querySelector("[data-ask]")).toBeNull();
   });
 
   it("keeps declined sender status and reason in history after dismissing its notification", async () => {
@@ -6070,15 +6096,7 @@ describe("department transfers across operator lifetimes", () => {
     await userEvent.click(action()!);
     await flush(el);
     expect(transferRoot(el)?.textContent).toContain(paid.label);
-    transferRoot(el)!.querySelector<HTMLElement>("[data-request-transfer]")!.click();
-    await vi.waitFor(() =>
-      expect(transferRoot(el)?.querySelector("[name=destinationDepartmentId]")).toBeTruthy(),
-    );
-    emit(transferRoot(el)!.querySelector("[name=destinationDepartmentId]")!, "wt-change", {
-      value: "restaurant",
-    });
-    await flush(el);
-    transferRoot(el)!.querySelector<HTMLElement>("[data-save-transfer]")!.click();
+    await askRestaurant(el);
     await vi.waitFor(() => expect(send).toHaveBeenCalledWith(paid.id, "restaurant"));
     await vi.waitFor(() =>
       expect(action()?.querySelector("wt-menu-row")?.label).toBe(
@@ -6090,6 +6108,10 @@ describe("department transfers across operator lifetimes", () => {
         "wt-toast[data-transfer-confirmation]",
       );
     expect(confirmation()?.open).toBe(false);
+    expect(
+      transferRoot(el)?.querySelector<HTMLElementTagNameMap["wt-menu-row"]>("wt-menu-row[data-ask]")
+        ?.busy,
+    ).toBe(true);
     reply();
     await vi.waitFor(() => expect(confirmation()?.open).toBe(true));
     expect(confirmation()?.message).toBe("Request sent to Restaurant: No. 11 · Ana's lunch");
@@ -6100,7 +6122,7 @@ describe("department transfers across operator lifetimes", () => {
     });
     desk.refresh();
     await vi.waitFor(() => expect(c.counterWaiting).toHaveLength(0));
-    expect(transferRoot(el)?.querySelector("[data-request-transfer]")).toBeNull();
+    expect(transferRoot(el)?.querySelector("[data-ask]")).toBeNull();
   });
 
   it("requests the selected source tab from the actual shell and reloads its durable sender status", async () => {
@@ -6132,27 +6154,14 @@ describe("department transfers across operator lifetimes", () => {
     expect(transferAction(c)?.querySelector("wt-icon")?.getAttribute("name")).toBe("menu-open");
     await openBillTransfers(c);
     await flush(el);
-    const requestButton = transferRoot(el)!.querySelector<HTMLElement>("[data-request-transfer]");
-    expect(requestButton).not.toBeNull();
-    requestButton!.click();
-    await vi.waitFor(() =>
-      expect(
-        transferRoot(el)?.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
-          ?.disabled,
-      ).toBe(false),
-    );
-    emit(transferRoot(el)!.querySelector("[name=destinationDepartmentId]")!, "wt-change", {
-      value: "restaurant",
-    });
-    await flush(el);
-    transferRoot(el)!.querySelector<HTMLElement>("[data-save-transfer]")!.click();
+    await askRestaurant(el);
     await vi.waitFor(() => expect(send).toHaveBeenCalledWith("selected-tab", "restaurant"));
     await vi.waitFor(() => expect(transferPanel(el)).toHaveProperty("open", false));
     await openTransfers(el);
     await vi.waitFor(() =>
       expect(transferRoot(el)?.querySelector("[data-sent=request-1]")).not.toBeNull(),
     );
-    expect(transferRoot(el)?.querySelector("[data-request-transfer]")).toBeNull();
+    expect(transferRoot(el)?.querySelector("[data-ask]")).toBeNull();
   });
 
   it.each(["table-order", "Counter"] as const)(
@@ -6207,7 +6216,7 @@ describe("department transfers across operator lifetimes", () => {
         expect(
           shell(el)!.shadowRoot!.querySelector('[data-floor-bar] [data-test="more-menu"]'),
         ).not.toBeNull();
-      expect(transferRoot(el)?.querySelector("[data-request-transfer]")).toBeNull();
+      expect(transferRoot(el)?.querySelector("[data-ask]")).toBeNull();
       expect(
         transferRoot(el)?.querySelector("[data-incoming=request-1] [data-view]"),
       ).not.toBeNull();
@@ -6222,7 +6231,7 @@ describe("department transfers across operator lifetimes", () => {
     el.requestUpdate();
     await flush(el);
     await openTransfers(el);
-    expect(transferRoot(el)?.querySelector("[data-request-transfer]")).toBeNull();
+    expect(transferRoot(el)?.querySelector("[data-ask]")).toBeNull();
   });
 
   it("starts a fresh detail read after close and ignores the previous opening's late reply", async () => {
@@ -6771,7 +6780,7 @@ describe("department transfers across operator lifetimes", () => {
       ),
     );
     expect((el as unknown as { activeTabId?: string }).activeTabId).toBeUndefined();
-    expect(transferRoot(el)?.querySelector("[data-request-transfer]")).toBeNull();
+    expect(transferRoot(el)?.querySelector("[data-ask]")).toBeNull();
     await vi.waitFor(() => expect(list.mock.calls.length).toBeGreaterThan(beforeLists));
     await vi.waitFor(() => expect(floor.mock.calls.length).toBeGreaterThan(beforeFloor));
     expect(c.store.lines).toHaveLength(1);
@@ -6804,20 +6813,7 @@ describe("department transfers across operator lifetimes", () => {
     expect(transferRoot(el)?.textContent).toContain(
       t("find_page.order_number").replace("{number}", "12") + " · Pablo's lunch",
     );
-    const button = transferRoot(el)?.querySelector<HTMLElement>("[data-request-transfer]");
-    expect(button).not.toBeNull();
-    button!.click();
-    await vi.waitFor(() =>
-      expect(
-        transferRoot(el)?.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
-          ?.disabled,
-      ).toBe(false),
-    );
-    emit(transferRoot(el)!.querySelector("[name=destinationDepartmentId]")!, "wt-change", {
-      value: "restaurant",
-    });
-    await flush(el);
-    transferRoot(el)!.querySelector<HTMLElement>("[data-save-transfer]")!.click();
+    await askRestaurant(el);
     await vi.waitFor(() => expect(send).toHaveBeenCalledWith("counter-tab", "restaurant"));
     c.store.kitchenNote = "Pack separately";
     expect(c.store.dirty).toBe(false);
@@ -6826,7 +6822,7 @@ describe("department transfers across operator lifetimes", () => {
     await vi.waitFor(() => expect(c.store.persisted).toBe(false));
     expect(c.store.lines).toEqual([]);
     expect(c.store.id).not.toBe("counter-tab");
-    expect(transferRoot(el)?.querySelector("[data-request-transfer]")).toBeNull();
+    expect(transferRoot(el)?.querySelector("[data-ask]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-transfer-local-copy]")?.textContent).toContain(
       "Pablo's lunch",
     );

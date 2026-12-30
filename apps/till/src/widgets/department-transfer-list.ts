@@ -15,7 +15,7 @@ import "@waitron/ui/src/components/wt-step-sheet.js";
 import { transferOrderName } from "../screens/counter-transfer-menu.js";
 import { orderAge } from "./fired-ago.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { html, nothing } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
@@ -88,6 +88,59 @@ function guardPress(element?: Element) {
   if (!(element instanceof HTMLElement)) return;
   const until = performance.now() + FOOT_PRESS_GUARD_MS;
   holdPressesWhileBusy(element, () => performance.now() < until);
+}
+
+export function askSheet(
+  order: string,
+  insets: OrderSheetInsets,
+  destinations: { id: string; name: string }[],
+  saving: string,
+  message: string,
+  notice: TemplateResult | typeof nothing,
+  ask: (id: string) => void,
+  close: () => void,
+) {
+  const title = t("department_transfer.move");
+  return html`<wt-step-sheet
+    ${trackDialog()}
+    class="bill-menu"
+    open
+    focus-sheet
+    style=${styleMap(orderSheetPlacement(insets))}
+    .ariaLabel=${title}
+    close-label=${t("department_transfer.close")}
+    ?busy=${!!saving}
+    @wt-step-sheet-dismiss=${close}
+  >
+    <div slot="heading">
+      ${headingBack(t("action.back"), !!saving, close)}
+      <div>
+        <h2>${title}</h2>
+        <small>${order}</small>
+      </div>
+    </div>
+    ${
+      notice !== nothing
+        ? notice
+        : destinations.length === 0
+          ? emptyReadMessage(t("department_transfer.no_departments"))
+          : destinations.map(
+              ({ id, name }) =>
+                html`<wt-menu-row
+                  ${ref(guardPress)}
+                  action
+                  data-ask=${id}
+                  .label=${fill(t("department_transfer.ask"), { department: name })}
+                  ?disabled=${!!saving}
+                  ?busy=${saving === id}
+                  @click=${(event: Event) => {
+                    if ((event.currentTarget as HTMLElement).isConnected) ask(id);
+                  }}
+                ></wt-menu-row>`,
+            )
+    }
+    ${formMessage(message)}
+  </wt-step-sheet>`;
 }
 
 export function withdrawalSheet(

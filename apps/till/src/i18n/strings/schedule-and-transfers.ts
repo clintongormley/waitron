@@ -40,16 +40,12 @@ export const catalanScheduleAndTransfers = {
   "schedule.status.rejected": "Rebutjada",
 
   "department_transfer.title": "Traspassos entre departaments",
-  "department_transfer.current_tab": "Compte actual",
-  "department_transfer.source_responsible":
-    "El teu departament continua sent responsable del compte fins que l’altre departament accepti el traspàs.",
-  "department_transfer.department": "Departament de destinació",
-  "department_transfer.choose_department": "Tria un departament de destinació permès.",
+  "department_transfer.ask": "Sol·licita a {department}",
+  "department_transfer.no_departments": "Cap altre departament la pot rebre.",
   "department_transfer.local_copy": "Canvis sense enviar d’un compte traspassat",
   "department_transfer.local_copy_message":
     "S’ha traspassat el compte sense els teus canvis. Aquesta còpia només és de consulta. Revisa-la abans de descartar-la.",
   "department_transfer.dismiss_local_copy": "Descarta la còpia local",
-  "department_transfer.request": "Sol·licita el traspàs",
   "department_transfer.withdraw": "Retira la sol·licitud",
   "department_transfer.destinations_read_failed":
     "No s’han pogut carregar els departaments de destinació.",
@@ -92,8 +88,6 @@ export const valencianScheduleAndTransfers = {
   "schedule.cover_title": "Oferix un torn a un company o companya",
   "schedule.cover_colleague": "Oferix a",
   "schedule.absences_title": "Les meues absències",
-  "department_transfer.source_responsible":
-    "El teu departament continua sent responsable del compte fins que l’altre departament accepte el traspàs.",
   "department_transfer.local_copy_message":
     "S’ha traspassat el compte sense els teus canvis. Esta còpia només és de consulta. Revisa-la abans de descartar-la.",
   "department_transfer.tab_read_failed": "No s’ha pogut carregar este compte.",
@@ -139,16 +133,12 @@ export const galicianScheduleAndTransfers = {
   "schedule.status.rejected": "Rexeitada",
 
   "department_transfer.title": "Traspasos entre departamentos",
-  "department_transfer.current_tab": "Conta actual",
-  "department_transfer.source_responsible":
-    "O teu departamento segue sendo responsable da conta ata que o outro acepte o traspaso.",
-  "department_transfer.department": "Departamento de destino",
-  "department_transfer.choose_department": "Escolle un departamento de destino permitido.",
+  "department_transfer.ask": "Solicita a {department}",
+  "department_transfer.no_departments": "Ningún outro departamento pode recibilo.",
   "department_transfer.local_copy": "Cambios sen enviar dunha conta traspasada",
   "department_transfer.local_copy_message":
     "Traspasouse a conta sen enviar os teus cambios. Esta copia local é só para consulta. Revísaa antes de descartala.",
   "department_transfer.dismiss_local_copy": "Descarta a copia local",
-  "department_transfer.request": "Solicita o traspaso",
   "department_transfer.withdraw": "Retira a solicitude",
   "department_transfer.destinations_read_failed":
     "Non se puideron cargar os departamentos de destino.",

@@ -43,16 +43,12 @@ export const basqueShifts = {
   "clock.recorded_out": "Irteera erregistratuta",
   "clock.logout_failed": "Irteera erregistratu da. Gailu hau blokeatuta dago.",
   "department_transfer.title": "Sailen arteko eskualdaketak",
-  "department_transfer.current_tab": "Uneko kontua",
-  "department_transfer.source_responsible":
-    "Zure sailak du erantzukizuna hartzaileak eskualdaketa onartu arte.",
-  "department_transfer.department": "Helmugako saila",
-  "department_transfer.choose_department": "Aukeratu baimendutako helmugako sail bat.",
+  "department_transfer.ask": "Eskatu sail honi: {department}",
+  "department_transfer.no_departments": "Ez dago jaso dezakeen beste sailik.",
   "department_transfer.local_copy": "Eskualdatutako kontu batean bidali gabeko aldaketak",
   "department_transfer.local_copy_message":
     "Kontua eskualdatu da. Gorde gabeko aldaketak ez dira bidali. Tokiko kopia hau kontsultatzeko soilik da. Berrikusi baztertu aurretik.",
   "department_transfer.dismiss_local_copy": "Baztertu tokiko kopia",
-  "department_transfer.request": "Eskatu eskualdaketa",
   "department_transfer.withdraw": "Erretiratu eskualdaketa-eskaera",
   "department_transfer.destinations_read_failed": "Ezin izan dira helmugako sailak kargatu.",
   "department_transfer.tab_read_failed": "Ezin izan da kontu hau kargatu.",
