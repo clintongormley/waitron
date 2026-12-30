@@ -113,3 +113,42 @@ export function closedReopeningSql(c: SQL): SQL<number> {
   return sql<number>`(exists (select 1 from bill_reopenings cr where cr.corrective_sale_id = ${c}.id)
     or ${cameBackSql(c)})`;
 }
+
+/** What the receipt `sale` and its correctives still take off for the advance `advance`, in cents: 0 or less. */
+export const standingDeduction = (sale: SQL, advance: SQL) => sql`(
+  select coalesce(sum(tn.line_gross), 0)
+  from sale_lines tn join sales tc on tc.id = tn.sale_id where tn.deducts_sale_id = ${advance}
+    and (tc.id = ${sale} or ${correctivesOf(sql`tc`, sale)}))`;
+
+/** Whether the box `node` is not known to have sent only part of its records back after its latest switch. */
+export const returnWholeSql = (node: SQL): SQL<number> => sql<number>`
+        coalesce((select max(whole) from (select count(*) = hb.batch_count as whole
+          from handover_activations ha join handover_return_batches hb on hb.operation_id = ha.operation_id
+          where ha.source_node_id = ${node} and not exists (select 1 from handover_activations hn
+            where hn.source_node_id = ha.source_node_id and hn.rowid > ha.rowid)
+          group by hb.operation_id, hb.inventory)), 1)`;
+
+/** The receipt of another bill than `bill` that still takes the advance `advance` off, null for none. Two
+ * boxes can each have used one booking payment. None counts once a receipt of `bill` came back too: the
+ * other box may have moved part of that bill onto the bill it used the payment on. A receipt that comes
+ * back names its bill only where this box holds that bill, so one naming none counts as another bill's.
+ * A full invoice made from a receipt names none either, and that receipt answers for it. Nor does one
+ * count while a receipt of its bill that this box issued stands above zero, that bill being charged
+ * twice, or while the return after the latest switch from the box that issued it is known to be partial.
+ * That counts batches, where `returnCompletedFor` also checks their digests. */
+export function advanceUsedElsewhereSql(advance: SQL, bill: SQL): SQL<string | null> {
+  return sql<
+    string | null
+  >`(select te.id from sale_lines tl cross join sales te on te.id = tl.sale_id
+      where tl.deducts_sale_id = ${advance} and te.corrects_sale_id is null
+        and te.working_order_id is not ${bill}
+        and not exists (select 1 from sale_reissues ti where ti.invoice_sale_id = te.id)
+        and not exists (select 1 from returned_sale_bills tr join sales ts on ts.id = tr.sale_id
+          where tr.working_order_id = ${bill} and ts.corrects_sale_id is null)
+        and not exists (select 1 from returned_sale_bills tb
+          join sales tw on tw.working_order_id = tb.working_order_id where tb.sale_id = te.id
+            and tw.total + coalesce((select sum(tz.total) from sales tz
+              where ${correctivesOf(sql`tz`, sql`tw.id`)}), 0) > 0)
+        and ${returnWholeSql(sql`te.node_id`)}
+        and ${standingDeduction(sql`te.id`, advance)} < 0 limit 1)`;
+}
