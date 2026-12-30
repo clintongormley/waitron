@@ -979,6 +979,9 @@ it.each(["till", "dashboard"])(
       expect((await paying).status).toBe(200);
     }
     expect(await suite.db.select().from(refunds)).toMatchObject([{ state: "pending" }]);
+    expect((await read(id)).json.booking).toMatchObject({
+      payments: [{ pendingRefund: { amount: "10.00" } }],
+    });
     expect((await seat()).status).toBe(200);
     expect((await stored(id)).status).toBe("seated");
   },
@@ -1020,6 +1023,11 @@ it.each(["till", "cancel", "no-show"])(
     expect(reply.status, JSON.stringify(reply.json)).toBe(source === "till" ? 204 : 200);
     expect((await stored(id)).status).toBe(source === "no-show" ? "no_show" : "cancelled");
     const corrections = () => suite.db.select().from(sales).where(eq(sales.correctsSaleId, saleId));
+    const pending = (await read(id)).json.booking;
+    expect(pending).toMatchObject({
+      payments: [{ pendingRefund: { id: row!.id, amount: "40.00" } }],
+    });
+    expect(pending).not.toHaveProperty("payments.0.originalCard");
     expect(await corrections()).toEqual([]);
     vi.spyOn(venue.card, "lookupRefund").mockResolvedValue({
       kind: "match",
@@ -1036,6 +1044,7 @@ it.each(["till", "cancel", "no-show"])(
       expect((await resumeTenderRefund(deps, row!.id, "retry")).state).toBe("completed");
       await sweepInvoiceCorrections(deps, venue.clock.now().instant);
     }
+    expect((await read(id)).json.booking).not.toHaveProperty("payments.0.pendingRefund");
     expect(await corrections()).toMatchObject([{ total: -4000 }]);
     expect(venue.card.refundCalls).toHaveLength(1);
   },

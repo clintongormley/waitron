@@ -58,6 +58,7 @@ import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
 import {
   bookingBalance,
+  pendingBookingRefunds,
   creditBookingAdvances,
   giveBackBookingAdvance,
   refuseWaitingAdvances,
@@ -449,6 +450,12 @@ export async function describeAdvances(
   if (saleIds.length === 0) return [];
   const byId = await currentDocuments(tx, saleIds);
   const { left: waiting, found, uncorrected } = await bookingBalance(tx, saleIds);
+  const pending = new Map(
+    (await pendingBookingRefunds(tx, waiting)).map(({ saleId, id, amount }) => [
+      saleId,
+      { id, amount: centsToDecimal(amount) },
+    ]),
+  );
   const due = new Map<string, NonNullable<DescribedAdvance["correctionDue"]>>();
   const ids = found.filter((row) => !waiting.has(row.saleId!)).map((row) => row.id);
   if (ids.length) {
@@ -504,8 +511,9 @@ export async function describeAdvances(
     const target = targets.get(brandSaleId(saleId));
     const used = billTables.has(saleId);
     const correctionDue = due.get(saleId);
+    const pendingRefund = pending.get(saleId);
     const card =
-      left !== null && !places.has(saleId)
+      left !== null && !pendingRefund && !places.has(saleId)
         ? (await readRefundableTenders(tx, saleId)).find(
             (entry) =>
               entry.method === "card" &&
@@ -516,6 +524,7 @@ export async function describeAdvances(
         : undefined;
     described.push({
       saleId,
+      ...(pendingRefund && { pendingRefund }),
       ...(card && { originalCard: { tenderId: card.tenderId, last4: card.last4 } }),
       ...(places.get(saleId) ?? { place: "card" }),
       documentSaleId: row.documentSaleId,
