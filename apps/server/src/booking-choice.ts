@@ -36,6 +36,7 @@ import { requestCfg } from "./request-config.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { requireEditableOrder, refusePendingPartPayment } from "./working-order-edit-state.js";
 import { checkZones } from "./zone-access.js";
+import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import type { requireSession } from "./till-session.js";
 
 export async function isBookingPaymentDay(
@@ -108,6 +109,10 @@ export async function assignBookingPayments(
     async () => {
       if (!(await isBookingPaymentDay(tx, deps.clock.now().instant, booking)))
         throw new AppError("booking.invalid_transition", { bookingId });
+      await refuseUnansweredCopiedBill(
+        tx,
+        [source?.orderId, target].filter((id) => id != null),
+      );
       const cfg = requestCfg(deps.cfg, session);
       const family = await tx
         .select({ id: workingOrders.id })

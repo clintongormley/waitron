@@ -800,7 +800,7 @@ it("checks both the booking and destination zones before assignment", async () =
   ).toEqual(outside);
 });
 
-it.each(["unused", "cash", "printed", "changed"])(
+it.each(["unused", "cash", "printed", "changed", "unanswered source", "unanswered target"])(
   "moves a booking group once from the %s bill",
   async (state) => {
     const source = await seatedWith(venue, TORTE);
@@ -851,6 +851,16 @@ it.each(["unused", "cash", "printed", "changed"])(
       );
     const original = links();
     expect(original).toHaveLength(2);
+    if (state === "unanswered source" || state === "unanswered target") {
+      const workingOrderId = state === "unanswered source" ? source.tabId : target.tabId;
+      await suite.db
+        .update(workingOrders)
+        .set({ beforeRestore: true })
+        .where(eq(workingOrders.id, workingOrderId));
+      expect(await move()).toEqual(refused(409, "copied_bill.unanswered", { workingOrderId }));
+      expect(links()).toEqual(original);
+      return;
+    }
     const { json } = await read(id);
     expect(json.booking).toMatchObject({ payments: expect.any(Array) });
     expect((json.booking as { move?: unknown }).move).toEqual(
@@ -917,8 +927,10 @@ it.each(["unused", "cash", "printed", "changed"])(
     );
     expect(await suite.db.select().from(sales)).toEqual(invoices);
     expect(
-      suite.db.all(sql`select actor_id from order_events where kind='booking.released'`),
-    ).toEqual([{ actor_id: venue.operatorId }]);
+      suite.db.all(
+        sql`select actor_id, to_order_id from order_events where kind='booking.released'`,
+      ),
+    ).toEqual([{ actor_id: venue.operatorId, to_order_id: target.tabId }]);
     expect(
       await move({
         submissionId: randomUUID(),
