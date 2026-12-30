@@ -1,4 +1,5 @@
-import { formatTimeRange } from "@waitron/shared";
+import { currentLocale } from "@waitron/dashboard-kit";
+import { capitaliseFirst, formatTimeRange } from "@waitron/shared";
 import {
   CopyChooser,
   columnMenu,
@@ -14,6 +15,7 @@ import type { StaffingGuideRange, StaffRole } from "../staffing-types.js";
 import { formatStaffingBlock } from "./format.js";
 import type { StaffingColumn } from "./staffing-grid.js";
 
+export const dayHeading = (label: string) => capitaliseFirst(label, currentLocale());
 export function staffingDay(
   column: StaffingColumn,
   label: string,
@@ -36,13 +38,13 @@ export function staffingDay(
     ...lanes[index]!,
   }));
   const rows: PainterDayRow[] = items.map(({ block, role, index }) => ({
-    name: [role?.name, `×${block.headcount}`].filter(Boolean).join(" "),
+    name: [role?.name, `×\u00a0${block.headcount}`].filter(Boolean).join("\u00a0"),
     times: formatTimeRange(block.startsAt, block.endsAt),
     colour: role?.colour,
     open: edit ? () => edit(index) : undefined,
   }));
   if (!rows.length) rows.push({ name: t("staffing.grid.empty"), muted: true });
-  const title = column.label;
+  const title = dayHeading(column.label);
   const name = [
     title,
     ...(items.length ? [] : [t("staffing.grid.empty")]),

@@ -1147,6 +1147,7 @@ it("with no areas the heading names the dates; with no dates it is '<name>: spec
   expect(frame(noDates).heading).toBe("Christmas: special day");
   await page.viewport(390, 844);
   await expect.poll(() => frame(noDates).phoneList).toBe(true);
+  expect(frame(noDates).shadowRoot!.querySelector("[data-edge]")).toBeTruthy();
   expect(frame(noDates).heading).toContain("Christmas");
   await page.viewport(1280, 900);
   noDates.remove();
@@ -1224,7 +1225,7 @@ it("a day of scattered dates at 390 px wraps its heading and keeps ✕, Cancel a
     await settle(painter);
     expect(strip.days[1]!.label).toBe("13 dic");
     const list = root(painter).querySelector("painter-day-list")!;
-    expect(list.rows).toMatchObject([{ name: "Sous chef ×2", inherited: true }]);
+    expect(list.rows).toMatchObject([{ name: "Sous chef\u00a0×\u00a02", inherited: true }]);
     expect(list.shadowRoot!.querySelector("button")).not.toBeNull();
   } finally {
     await page.viewport(old[0]!, old[1]!);
@@ -1363,6 +1364,6 @@ it("copies staffing to another phone date, clears it and restores the season", a
   await action("Clear");
   expect(rows()).toMatchObject([{ name: "No staffing" }]);
   await action("Follow the season");
-  expect(rows()).toMatchObject([{ name: "Sous chef ×2", inherited: true }]);
+  expect(rows()).toMatchObject([{ name: "Sous chef\u00a0×\u00a02", inherited: true }]);
   expect(saveButton(painter).disabled).toBe(true);
 });

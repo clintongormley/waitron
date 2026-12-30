@@ -263,6 +263,7 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
     const paintable = !!read?.areas.length && !!read.dates.length;
     const phone = this.phone.matches;
     return html`<painter-frame
+        phoneFooter
         .phoneList=${phone}
         .open=${true}
         .band=${"special"}

@@ -319,6 +319,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
     const season = read?.seasons.find(({ id }) => id === this.seasonId);
     const phone = this.phone.matches;
     return html`<painter-frame
+        phoneFooter
         .phoneList=${phone}
         .open=${true}
         .band=${read ? (seasonTints(read.seasons).get(this.seasonId) ?? "grey") : ""}

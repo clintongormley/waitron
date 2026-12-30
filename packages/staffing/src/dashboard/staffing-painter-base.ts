@@ -473,7 +473,8 @@ export abstract class StaffingPainterBase<
       }
       return { ...day, column };
     });
-    const day = days.find((d) => d.key === this.selectedDay) ?? days[0]!;
+    const day =
+      days.find((d) => d.key === this.selectedDay) ?? days.find((d) => d.invalid) ?? days[0]!;
     this.rowIndices = day.indices;
     const guides = hours.get(day.key)!;
     const cutover = day.column.cutover ?? read.cutover;

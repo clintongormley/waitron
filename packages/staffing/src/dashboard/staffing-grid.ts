@@ -34,7 +34,7 @@ import type { StaffRole, StaffingGuideRange } from "../staffing-types.js";
 import { roleInitials } from "./role-initials.js";
 import { formatStaffingBlock } from "./format.js";
 import { staffingGridStyles } from "./staffing-grid-styles.js";
-import { staffingActions } from "./staffing-day.js";
+import { dayHeading, staffingActions } from "./staffing-day.js";
 import { t } from "./strings.js";
 
 export interface StaffingColumn {
@@ -459,7 +459,7 @@ export class StaffingGrid extends LitElement {
                 ?data-error=${this.columnErrors.has(column.key)}
               >
                 <span>
-                  ${column.label}
+                  ${dayHeading(column.label)}
                   ${
                     this.#value(column.key) === null
                       ? html`<span class="follows" id=${`follows-${column.key}`}

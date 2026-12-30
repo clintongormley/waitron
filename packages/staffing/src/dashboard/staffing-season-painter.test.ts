@@ -169,8 +169,7 @@ it("marks crossing blocks before saving and clears the mark when corrected", asy
     await expect.poll(() => root(painter).querySelector("painter-day-strip")).toBeTruthy();
     const strip = root(painter).querySelector("painter-day-strip")!;
     expect(strip.days.find((d) => d.key === "4")?.invalid).toBe(true);
-    strip.shadowRoot!.querySelectorAll("wt-choice-tile")[3]!.click();
-    await settle(painter);
+    expect(strip.selected).toBe("4");
     expect(root(painter).querySelector("painter-day-list")!.rows[0]!.invalid).toBe(true);
   } finally {
     await page.viewport(1280, 900);
@@ -829,6 +828,10 @@ it("speaks Spanish", async () => {
   expect(grid(painter).columns[0]!.label).toBe("lunes");
   expect(byTest(painter, "new-staff-role")!.textContent!.trim()).toBe("Añadir rol de personal");
   expect(picker(painter).options[2]!.group).toBe("Estaciones de preparación");
+  expect(grid(painter).shadowRoot!.textContent).toContain("Lunes");
+  await page.viewport(390, 844);
+  await expect.poll(() => root(painter).querySelector("h3")?.textContent).toBe("Lunes");
+  await page.viewport(1280, 900);
 });
 
 it("keeps its draft dirty when put back on the page in a later task", async () => {
@@ -958,6 +961,7 @@ it("says the venue has no departments or prep stations, and draws no grid to pai
   expect(byTest(painter, "season")).not.toBeNull();
   await page.viewport(390, 844);
   await expect.poll(() => frame(painter).phoneList).toBe(true);
+  expect(frame(painter).shadowRoot!.querySelector("[data-edge]")).toBeTruthy();
   expect(byTest(painter, "season")).not.toBeNull();
   await page.viewport(1280, 900);
 });
@@ -1400,9 +1404,9 @@ it("shows only the chosen day's staffing on a phone and shares the strip between
     );
     const list = root(painter).querySelector("painter-day-list")!;
     expect(list.rows.map((row) => row.name)).toEqual([
-      "Head chef ×1",
-      "Sous chef ×2",
-      "Sous chef ×2",
+      "Head chef\u00a0×\u00a01",
+      "Sous chef\u00a0×\u00a02",
+      "Sous chef\u00a0×\u00a02",
     ]);
     expect(list.shadowRoot!.querySelector("button")).toBeNull();
     expect(grid(painter)).toBeNull();
