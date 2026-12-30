@@ -2203,6 +2203,12 @@ it.each(["request", "proposal"])(
   "only a later agreed %s clears a kept disagreement",
   async (route) => {
     const kept = await keepMissingShift();
+    const later = await eveningProposal();
+    await send(later, manager);
+    await send(await withdraw(later.commandId), manager);
+    const restored = await workDay();
+    expect(restored.items.find((item) => item.id === kept)?.status).toBe("kept");
+    expect(restored.items.find((item) => item.id === later.commandId)?.status).toBe("withdrawn");
     const period = { start: "2026-01-05", end: "2026-01-06" };
     const statuses = async () =>
       (
