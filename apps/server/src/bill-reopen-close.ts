@@ -70,7 +70,7 @@ import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { readCloseDelivery } from "./party-bill-reopen.js";
 import { enqueueReceiptReprint } from "./receipt-again.js";
-import { deviceMayPrintReceipts, enqueueOriginalReceipt } from "./receipt-print.js";
+import { enqueueOriginalReceipt } from "./receipt-print.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { storedActingConfig } from "./request-config.js";
 import { hasInvoice } from "./sent-order-open.js";
@@ -516,7 +516,8 @@ export function warnOfClose(
  * Closes the open reopening of `billId` as {@link closeAndDeliverReopenedBill} does, printing what
  * it files. With no customer waiting, it also prints the bill's receipts again when it filed
  * nothing, then the bill's earlier documents still owed. A till that cannot print closes all the
- * same: what it filed and those earlier documents are listed as not delivered.
+ * same: what it filed and those earlier documents are listed as not delivered. The caller sets
+ * `cfg.printsNothing` for one that may not.
  */
 export async function closeAndPrintReopenedBill(
   tx: Transaction,
@@ -526,11 +527,7 @@ export async function closeAndPrintReopenedBill(
   personId: string,
 ): Promise<void> {
   const waits = (await readWaitingCustomers(tx, [billId])).has(billId);
-  const printing = {
-    ...cfg,
-    receiptWay: { billId, email: null },
-    printsNothing: !(await deviceMayPrintReceipts(tx, cfg.origin.deviceId)),
-  };
+  const printing = { ...cfg, receiptWay: { billId, email: null } };
   let filed = false;
   await closeAndDeliverReopenedBill(tx, deps, printing, billId, personId, (changed) => {
     filed = changed;

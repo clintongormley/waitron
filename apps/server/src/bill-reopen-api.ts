@@ -24,6 +24,7 @@ import type { Logger } from "./logger.js";
 import { deliverOwedEarlier } from "./owed-earlier-documents.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
 import { billDocumentsOf, readBillTicket } from "./receipt-version.js";
+import { deviceMayPrintReceipts } from "./receipt-print.js";
 import { readClosingCorrection } from "./refund-receipt-way.js";
 import { requestCfg } from "./request-config.js";
 import type { TillApiDeps } from "./till-api-deps.js";
@@ -96,7 +97,7 @@ export function mountBillReopenApi(
       const session = await requireSession(deps, c, { permission: "payment.take" });
       await assertRequestDevice(deps, c, session);
       assertMayReopenPrinted(session.device, { stopsDishes: false });
-      const cfg = requestCfg(deps.cfg, session);
+      const requested = requestCfg(deps.cfg, session);
       const id = requireUuidId(c.req.param("id"), "working_order.not_found").toLowerCase();
       const body = asObject(await readRawJsonBody<unknown>(c));
       const how = CLOSE_HOW[requireEnum(body.how, "how", ["unchanged", "print", "email"])];
@@ -119,6 +120,11 @@ export function mountBillReopenApi(
           // As Print the bill does: closing would strand dishes still being entered.
           await refuseOtherEditor(tx, id, session.personId);
           await assertBillHasNoUnsent(tx, id);
+          const { deviceId } = requested.origin;
+          const cfg = {
+            ...requested,
+            printsNothing: !(await deviceMayPrintReceipts(tx, deviceId)),
+          };
           const answered = () =>
             bill.partyId === null
               ? readClosedCounterOrder(tx, id)
