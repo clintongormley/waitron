@@ -15,11 +15,18 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { addDay } from "@waitron/shared";
 import { ALL_MODULE_PERMISSIONS } from "./modules.js";
 import * as pinCheck from "./pin-check-ahead.js";
-import { inTx, seatedWith, send } from "./testing/bill-venue.js";
+import { bookingAdvanceServices } from "./booking-advance.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { cashPayment, inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
 import { createTable } from "./testing/live-table.js";
-import { onlyCounter, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
+import {
+  onlyCounter,
+  parked,
+  provisionOrderVenue,
+  type OrderVenue,
+} from "./testing/order-venue.js";
 import { SESSION_COOKIE } from "./till-session.js";
 
 const suite = useVenueDb({
@@ -326,3 +333,36 @@ it.each(["kept", "given_back"] as const)(
     expect((await stored(id)).status).toBe("cancelled");
   },
 );
+
+it("completes each paying booking when its bill closes, even without its own tab", async () => {
+  const counter = await parked(venue, TORTE);
+  const party = await seatedWith(venue, TORTE);
+  const host = await book({ status: "seated", tableId: party.tableId, tabId: party.tabId });
+  const services = bookingAdvanceServices(venue.cfg, {
+    ...venue,
+    admission: testTradingAdmission(),
+  });
+  async function assign(billId: string) {
+    const bookingId = await book({ bookingDate: venueToday() });
+    const sale = await issueBookingPayment(
+      { venue },
+      { bookingId, tableId: terrace, day: venueToday() },
+      { invoice: "ticket", amount: "1.00" },
+    );
+    await inTx(venue, (tx) => services.applySeatedAdvances(tx, billId, venue.adminId, [sale]));
+    expect(await stored(bookingId)).toMatchObject({ status: "booked", tabId: null });
+    return bookingId;
+  }
+  const guest = await assign(party.tabId);
+  const walkIn = await assign(counter);
+  async function settle(billId: string) {
+    const answer = await cashPayment(venue, venue.cookie, billId, "20.00");
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  }
+  await settle(counter);
+  expect.soft((await stored(walkIn)).status).toBe("completed");
+  expect((await stored(guest)).status).toBe("booked");
+  await settle(party.tabId);
+  expect((await stored(guest)).status).toBe("completed");
+  expect(await stored(host)).toMatchObject({ status: "seated", tabId: party.tabId });
+});
