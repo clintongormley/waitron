@@ -28,7 +28,7 @@ import {
 import { createUpgradeAnswer, readablePeerUpgrade } from "./peer-status-upgrade.js";
 import { readableFollow } from "./spare-follow.js";
 
-/** Signed by the code at d56e79ac37: each box's question, and the other box's answer to it. */
+/** Signed by the code before `upgrade` and `turn`: each box's question and the other's answer. */
 const saved = JSON.parse(
   readFileSync(new URL("./peer-status-previous-version.json", import.meta.url), "utf8"),
 ) as Record<"nonce" | `${"main" | "spare"}${"Question" | "Answer"}`, string> &
