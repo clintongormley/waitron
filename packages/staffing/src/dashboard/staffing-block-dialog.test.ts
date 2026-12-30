@@ -15,15 +15,44 @@ function open(adding: boolean) {
   const draft = { area: "department:dep-restaurant", ...headChef };
   const roles = [{ ...STAFF_ROLES[0]!, worksIn: [restaurant, kitchen] }];
   const addRole = vi.fn();
-  const draw = () => render(blockFields(draft, adding, AREAS, roles, addRole, draw, "06:10"), host);
+  const submit = vi.fn();
+  const original = { ...draft };
+  const draw = () =>
+    render(
+      blockFields(
+        draft,
+        adding ? undefined : original,
+        AREAS,
+        roles,
+        addRole,
+        draw,
+        "06:10",
+        submit,
+      ),
+      host,
+    );
   draw();
   const field = (name: string) =>
     host.querySelector<HTMLElementTagNameMap["wt-combobox"]>(`wt-combobox[name="${name}"]`)!;
   const area = field("area");
   const pick = (value: string) =>
     area.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
-  return { area, field, pick, draft, addRole };
+  return { area, field, pick, draft, addRole, submit };
 }
+
+it("enables Save for a move and disables it for invalid or unchanged staffing", () => {
+  const { pick, field, submit } = open(false);
+  const apply = host.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=apply-hours]");
+  expect(apply?.disabled).toBe(true);
+  pick("station:st-kitchen");
+  expect(apply!.disabled).toBe(false);
+  apply!.click();
+  expect(submit).toHaveBeenCalledWith(false);
+  field("to").dispatchEvent(new CustomEvent("wt-change", { detail: { value: "09:00" } }));
+  expect(apply!.disabled).toBe(true);
+  host.querySelector<HTMLElement>("[data-test=delete-hours]")!.click();
+  expect(submit).toHaveBeenLastCalledWith(true);
+});
 
 it("limits a move to departments and stations that accept the selected role", () => {
   const { area, field, pick, draft } = open(false);
@@ -40,10 +69,14 @@ it("limits a move to departments and stations that accept the selected role", ()
 
 it("allows Add in an area without roles and clears the previous area's role", () => {
   const { area, field, pick, draft, addRole } = open(true);
+  const apply = host.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=apply-hours]");
+  expect(apply?.disabled).toBe(false);
+  expect(host.querySelector("[data-test=delete-hours]")).toBeNull();
   expect(area.options.map((o) => o.label)).toEqual(["Restaurant", "Bar", "Kitchen"]);
   expect(field("staff-role").options.at(-1)?.action).toBe(true);
   pick("department:dep-bar");
   expect(draft.staffRoleId).toBe("");
+  expect(apply!.disabled).toBe(true);
   expect(host.textContent).toContain("No staff roles work here.");
   host.querySelector("wt-button")!.click();
   expect(addRole).toHaveBeenCalledWith();

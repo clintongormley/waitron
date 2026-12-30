@@ -1,20 +1,25 @@
 import { html } from "lit";
 import { areaKey, blockFitsDay, roleWorksIn, type AreaRef, type StaffingBlock } from "../slots.js";
-import { STEP_TIME } from "../block-model.js";
+import { sameBlock, STEP_TIME } from "../block-model.js";
 import type { StaffRole } from "../staffing-types.js";
-import { hoursFields } from "@waitron/venue-service/painter";
+import { hoursActions, hoursFields } from "@waitron/venue-service/painter";
 import { areaPicker, headcountField } from "./painter-parts.js";
 import { t } from "./strings.js";
 
+type BlockDraft = StaffingBlock & { area: string };
+
 export function blockFields(
-  draft: StaffingBlock & { area: string },
-  adding: boolean,
+  draft: BlockDraft,
+  original: BlockDraft | undefined,
   areas: readonly { area: AreaRef; name: string }[],
   roles: readonly StaffRole[],
   addRole: () => void,
   update: () => void,
   cutover: string,
+  submit: (remove: boolean) => void,
 ) {
+  const adding = !original;
+  const unchanged = original?.area === draft.area && sameBlock(original, draft);
   const startError = STEP_TIME.test(draft.startsAt) ? "" : t("staffing.shift.invalid_startsAt");
   const endError =
     !STEP_TIME.test(draft.endsAt) || (!startError && !blockFitsDay(draft, cutover))
@@ -67,5 +72,6 @@ export function blockFields(
       },
       { quartersOnly: true, startError },
     )}
+    ${hoursActions(adding, Boolean(unchanged || startError || endError || !draft.staffRoleId), submit)}
   `;
 }
