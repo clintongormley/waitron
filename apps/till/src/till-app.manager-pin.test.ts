@@ -20,14 +20,11 @@ import "./till-app.js";
 const locale = currentLocale();
 const url = location.href;
 const rememberedOperator = "waitron.lastOperator.till-dev";
-const rememberedBefore = localStorage.getItem(rememberedOperator);
 beforeEach(resetDraftServer);
 afterEach(() => {
   cleanupWidgets();
   history.replaceState(null, "", url);
   setLocale(locale);
-  if (rememberedBefore === null) localStorage.removeItem(rememberedOperator);
-  else localStorage.setItem(rememberedOperator, rememberedBefore);
 });
 
 async function openManagerMenu(permissions = ["person.manage", "person.admin"]) {
