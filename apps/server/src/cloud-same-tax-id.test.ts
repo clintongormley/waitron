@@ -1,4 +1,6 @@
 import { expect, it } from "vitest";
+import { refuseGoLive } from "./go-live-refused.js";
+import { runCloudConnectionForTest } from "./testing/cloud-connection-job.js";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 
 const taxId = "B12345674";
@@ -71,3 +73,70 @@ it("stops waiting for a silent Cloud after three seconds", async () => {
     await f.close();
   }
 }, 5000);
+
+it("reports live letters on regular contact, retries a missing answer and then stops", async () => {
+  const f = await installationFixture(undefined, {
+    unpaired: true,
+    emailConfiguration: true,
+    sameTaxIdBodies,
+  });
+  const controller = new AbortController();
+  const attempts = () => f.requests.filter((v) => v[7] === sameTaxIdBodies[2]).length;
+  const counts: number[] = [];
+  const errors: unknown[] = [];
+  try {
+    await runCloudConnectionForTest({
+      connection: f.client,
+      isPrimary: () => true,
+      live: true,
+      onError: (error) => errors.push(error),
+      liveVenue: async () => {
+        if (counts.length === 1) refuseGoLive("business_day_waiting");
+        return { taxId, letters: "B2" };
+      },
+      signal: controller.signal,
+      sleep: async () => {
+        counts.push(attempts());
+        if (counts.length === 1) {
+          await f.client.start();
+          f.approve();
+          const { requestId } = await f.client.check();
+          await f.client.complete(
+            {
+              requestId: requestId!,
+              organisationId: f.organisationId,
+              legalBusinessId: f.legalBusinessId,
+            },
+            async () => {},
+          );
+        }
+        if (counts.length === 3) f.patch({ sameTaxId: [] });
+        if (counts.length === 5) controller.abort();
+      },
+    });
+    expect(counts).toEqual([0, 0, 1, 2, 2]);
+    expect(errors).toEqual([]);
+    expect((await f.client.status()).installation?.state).toBe("active");
+  } finally {
+    await f.close();
+  }
+});
+
+it("Preparation makes regular contact without reserving letters", async () => {
+  const f = await connected();
+  const controller = new AbortController();
+  try {
+    await runCloudConnectionForTest({
+      connection: f.client,
+      isPrimary: () => true,
+      live: false,
+      liveVenue: async () => ({ taxId, letters: "" }),
+      signal: controller.signal,
+      sleep: async () => controller.abort(),
+    });
+    expect((await f.client.status()).installation?.state).toBe("active");
+    expect(f.requests.map((v) => v[7])).not.toContain(sameTaxIdBodies[1]);
+  } finally {
+    await f.close();
+  }
+});
