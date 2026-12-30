@@ -2479,6 +2479,7 @@ cobrar un altre pagament parcial. Per a eixir de **Cobra** amb el compte obert, 
 el nom del lloc d’on vens, com ara **Torna a 4**. En el **Taulell**, després d’una part igual, comprova
 **Queda per pagar**. En un mòbil, prem **Cobra el següent** per a continuar. Si el grup canvia, canvia
 quantes persones queden per pagar.
+Si els comensals es repartixen el compte, comprova el total cobrat i cada pagament en **Cobrat**.
 Després de l’últim pagament, tria el
 [document que has de donar al client](table-service.md#settlement-document). Tancar una taula és una
 acció separada que es fa després del pagament.

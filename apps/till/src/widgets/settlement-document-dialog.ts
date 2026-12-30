@@ -40,8 +40,9 @@ import {
   type EarlierCards,
 } from "../state/pending-card-watch.js";
 import { pendingCheck, refundOutcomeLine } from "./payment-taken.js";
-import { moneyPlus } from "../state/bill-payment.js";
-import { billPayBalance } from "./bill-payments-list.js";
+import { moneyPlus, paidOnBill } from "../state/bill-payment.js";
+import { paidMethod } from "./paid-facts.js";
+import { billPayBalance, paymentHistory } from "./bill-payments-list.js";
 
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -133,6 +134,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         min-block-size: 0;
       }
 
+      till-paid-screen > .payments,
       :is(.paid-facts, .balance) {
         margin: var(--wt-space-3) var(--wt-space-5);
         border-block-start: 1px solid var(--wt-color-border);
@@ -657,7 +659,13 @@ export class TillSettlementDocumentDialog extends TillTicketView {
             <dt>${fill(t("paid.owed_on_table"), { table })}</dt>
             <dd>${billLabel(next)} ${money(owedNext)}</dd>
           </div>`;
-    const paidBy = t(payment.method === "cash" ? "tender.cash" : "tender.card");
+    const balance = cards?.balance ?? payment.balance;
+    const split =
+      (!counted || received) &&
+      !short &&
+      !continuingItems &&
+      balance?.outstanding === "0.00" &&
+      balance.payments.filter((p) => p.state === "received").length > 1;
     const screen = html`<till-paid-screen
       ?data-counted-paid=${!!counted}
       ?data-restored-paid=${!!restored}
@@ -669,7 +677,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       .subtitle=${restored?.ref ?? itemView?.subtitle ?? bill}
       .backLabel=${restored ? place : counter === undefined ? table || t("action.back") : t("tab.counter")}
       .back=${counter === undefined ? undefined : backToCounter}
-      .sentence=${fill(t(payment.method === "cash" ? "paid.in_cash" : "paid.by_card"), { amount })}
+      .sentence=${split ? money(paidOnBill(balance)) : fill(t(payment.method === "cash" ? "paid.in_cash" : "paid.by_card"), { amount })}
       .extraLine=${counter === undefined && itemView !== undefined && payment.change !== null && payment.change !== "0.00" ? fill(t("paid.change"), { amount: money(payment.change) }) : null}
       .next=${billsUnconfirmed ? null : nextLabel}
       .checkingCard=${!!check && this.#earlier.checking === check.submissionId}
@@ -713,6 +721,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           ? cashChangePanel(payment.change, this.paidTendered)
           : nothing
       }
+      ${split ? html`<section class="payments">${paymentHistory(balance, balance.timeZone)}</section>` : nothing}
       ${itemView?.content}
       ${
         counted && !received && (counted.tip === "0.00" || failed) && tableBalance === nothing
@@ -729,25 +738,14 @@ export class TillSettlementDocumentDialog extends TillTicketView {
                 }
                 ${tableBalance}
               </dl>`
-            : itemView !== undefined || (restored && payment.tip === "0.00")
+            : itemView !== undefined ||
+                (split && (!payment.change || payment.change === "0.00")) ||
+                (restored && payment.tip === "0.00")
               ? tableBalance === nothing
                 ? nothing
                 : html`<dl class="paid-facts">${tableBalance}</dl>`
               : html`<dl class="paid-facts">
-                  <div>
-                    <dt>${t("bill_pay.method")}</dt>
-                    <dd>
-                      ${payment.reader === undefined ? paidBy : `${paidBy} · ${payment.reader}`}
-                    </dd>
-                  </div>
-                  ${
-                    payment.tip === "0.00"
-                      ? nothing
-                      : html`<div>
-                          <dt>${t("bill_pay.tip")}</dt>
-                          <dd>${money(payment.tip)}</dd>
-                        </div>`
-                  }
+                  ${split ? nothing : paidMethod(payment)}
                   ${
                     payment.change === null || payment.change === "0.00"
                       ? nothing

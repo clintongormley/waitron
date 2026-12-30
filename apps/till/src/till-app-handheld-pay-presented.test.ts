@@ -496,29 +496,48 @@ describe("a presented bill on a handheld", () => {
   });
 
   it("Paid shows the presented reader payment after an earlier cash payment", async () => {
+    const payment = paymentOf({
+      applied: "45.00",
+      tip: "3.00",
+      method: "card",
+      entry: "reader",
+      tendered: null,
+      change: null,
+    });
+    const balance = balanceOf({
+      status: "settled",
+      outstanding: "0.00",
+      received: "120.00",
+      tips: "3.00",
+      payments: [
+        paymentOf({ id: "cash", submissionId: "cash", applied: "75.00", tendered: "75.00" }),
+        payment,
+      ],
+    });
+    const box = new RealTillApi("", async (_, init) =>
+      init?.method === "POST"
+        ? json({ outcome: "received", payment, balance, invoice: ticket() })
+        : json({
+            ...balance,
+            status: "placed",
+            received: "75.00",
+            outstanding: "45.00",
+            payments: balance.payments.slice(0, 1),
+          }),
+    );
     const { el } = await openPresented({
       getPartyBills: vi
         .fn()
         .mockResolvedValue([{ ...placedBill, outstanding: "45.00", hasPayments: true }]),
-      pay: vi.fn().mockResolvedValue({
-        outcome: "captured",
-        ticket: {
-          ...ticket(),
-          payment: paymentOf({
-            applied: "45.00",
-            tip: "3.00",
-            method: "card",
-            entry: "reader",
-            tendered: null,
-            change: null,
-          }),
-        },
-      }),
+      pay: box.pay.bind(box),
     });
     await takeOnReader(el);
-    await expect
-      .element(page.getByText(`${money("48.00")} by card`), { timeout: 2000 })
-      .toBeVisible();
+    await expect.element(page.getByText(money("123.00")), { timeout: 2000 }).toBeVisible();
+    const screen = documentChoice(el)!.shadowRoot!.querySelector("till-paid-screen")!;
+    expect([...screen.querySelectorAll("[data-history]")]).toMatchObject([
+      { label: "Cash", value: money("75.00") },
+      { label: "Card", value: money("48.00") },
+    ]);
   });
 
   it("a full invoice's presented bill paid on the reader names the invoice's customer", async () => {

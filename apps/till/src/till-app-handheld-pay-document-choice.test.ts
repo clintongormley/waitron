@@ -84,6 +84,7 @@ describe("the document choice on a handheld", () => {
   const sharePaid = (n: number) =>
     paymentOf({
       id: `pay-${n}`,
+      receivedAt: `2026-09-30T20:0${n}:00.000Z`,
       submissionId: `sub-${n}`,
       method: "card",
       entry: "reader",
@@ -155,10 +156,19 @@ describe("the document choice on a handheld", () => {
     return { el };
   }
 
+  function expectShares(el: TillApp, last: string) {
+    const screen = inChoice(el, "till-paid-screen")!;
+    expect(screen.shadowRoot!.textContent).toContain(money("120.00"));
+    expect([...screen.querySelectorAll("[data-history]")]).toMatchObject(
+      ["Card", "Card", last].map((label) => ({ label, value: money("40.00") })),
+    );
+  }
+
   it("the third share's answer with a simplified invoice shows the document choice with its three payments", async () => {
     const { el } = await threeShares(simplified());
 
     await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
+    expectShares(el, "Card");
     expect(ticketView(el)).toBeNull();
     expect(dialog(el)).toBeNull();
     expect(location.pathname).toMatch(/\/bill\/wo-4\/payment\/receipt$/);
@@ -174,6 +184,7 @@ describe("the document choice on a handheld", () => {
   it("a final cash share shows only its own change beside the document choice", async () => {
     const cashShare = paymentOf({
       id: "pay-3",
+      receivedAt: "2026-09-30T20:03:00.000Z",
       submissionId: "sub-3",
       method: "cash",
       entry: null,
@@ -199,7 +210,7 @@ describe("the document choice on a handheld", () => {
                 received: "120.00",
                 outstanding: "0.00",
                 status: "settled",
-                payments: [sharePaid(1), sharePaid(2), cashShare],
+                payments: [cashShare, sharePaid(2), sharePaid(1)],
               },
               {
                 ...simplified(),
@@ -226,6 +237,7 @@ describe("the document choice on a handheld", () => {
 
     await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
     await documentChoice(el)!.updateComplete;
+    expectShares(el, "Cash");
     expect(text(inChoice(el, "[data-settlement-change]"))).toContain(
       `${t("label.change")} ${money("10.00")}`,
     );

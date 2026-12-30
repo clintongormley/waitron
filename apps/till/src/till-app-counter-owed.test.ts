@@ -84,10 +84,22 @@ function boxClient(
           { code: "bill.allocation_changed", workingOrderId: id },
           { status: 409 },
         );
+      const payment = paymentOf({
+        id: "pay-2",
+        submissionId: "sub-2",
+        applied: boxOwes,
+        tendered: "90.00",
+      });
       return Response.json({
         outcome: "received",
-        payment: paymentOf({ id: "pay-2", applied: boxOwes, tendered: "90.00" }),
-        balance: { ...balance, status: "settled", outstanding: "0.00" },
+        payment,
+        balance: {
+          ...balance,
+          status: "settled",
+          outstanding: "0.00",
+          received: balance.total,
+          payments: [...balance.payments, payment],
+        },
         invoice: invoiceOf("80.52"),
       });
     }
@@ -350,7 +362,15 @@ it.each(["100", "card"])(
 
 it("collecting a part-paid, printed bill moved to the Counter gives change from what is still owed", async () => {
   const posted: Record<string, unknown>[] = [];
-  const { change } = await payAtCounter("60.52", boxClient(partPaid("60.52"), posted), "90");
+  const { el, change } = await payAtCounter("60.52", boxClient(partPaid("60.52"), posted), "90");
+  const paid = el
+    .shadowRoot!.querySelector("till-settlement-document-dialog")!
+    .shadowRoot!.querySelector("till-paid-screen")!;
+  expect(paid.shadowRoot!.textContent).toContain("€80.52");
+  expect([...paid.querySelectorAll("[data-history]")]).toMatchObject([
+    { value: "€20.00" },
+    { value: "€60.52" },
+  ]);
 
   expect(change).toBe(formatMoney(decimal("29.48"), currentLocale()));
   expect(posted).toEqual([

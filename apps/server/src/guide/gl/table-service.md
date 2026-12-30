@@ -2516,6 +2516,7 @@ onde vés, por exemplo **Volve a 4**. No mostrador, despois de cobrar unha parte
 **Por pagar**. No móbil, preme **Cobra o seguinte** para continuar. Se cambia o grupo, cambia o
 número de persoas que quedan por pagar.
 
+Se os comensais reparten a conta, comproba o total pagado e cada pagamento en **Pagado**.
 Despois do último pagamento, escolle o [documento que lle vas dar ao cliente](table-service.md#settlement-document).
 Pechar a mesa é unha acción á parte, posterior ao pagamento.
 

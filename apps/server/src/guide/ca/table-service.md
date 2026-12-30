@@ -2327,6 +2327,7 @@ tria **Un altre import** per fer un altre cobrament parcial. Per sortir de Cobra
 botó amb el nom del lloc d’on vens, per exemple **Torna a 4**. Al Taulell, després de cobrar una part
 igual, comprova **Queda per pagar**. En un mòbil, prem **Cobra el següent** per continuar. Si el grup
 canvia, canvia el nombre de persones que encara han de pagar.
+Si els comensals es reparteixen el compte, comprova el total cobrat i cada pagament a **Cobrat**.
 Després de l’últim pagament, tria el
 [document que has de lliurar al client](table-service.md#settlement-document). El tancament de la taula és una
 acció separada després de cobrar.

@@ -20,7 +20,6 @@ import type { StationMoveBody, StationMoveAnswer } from "./kitchen-api.js";
 import type {
   BillPaymentRequest,
   BillPaymentResult,
-  BillPaymentView,
   BillBalance,
   TillSaleResult,
   ShownInvoice,
@@ -191,9 +190,7 @@ type CounterPaymentRequest = WholeBillTender & {
 };
 
 type DirectCounter = { directCounter: true };
-type CounterCollection =
-  | (TillSaleResult & { settledBalance?: BillBalance })
-  | Pick<BillPaymentResult, "balance" | "payment">;
+type CounterCollection = TillSaleResult | Pick<BillPaymentResult, "balance" | "payment">;
 type CollectArgs = [
   id: string,
   tender: Tender,
@@ -222,8 +219,9 @@ type WholeBillResult =
 
 type InvoiceChoiceBody = Parameters<OrdersApi["setOrderInvoiceChoice"]>[1];
 
-function receivedPayment(payment: BillPaymentView | undefined): Pick<TillSaleResult, "payment"> {
-  return payment?.state === "received" ? { payment } : {};
+function receivedPayment({ payment, balance }: BillPaymentResult) {
+  if (payment?.state !== "received") return {};
+  return balance.payments.length > 1 ? { payment, settledBalance: balance } : { payment };
 }
 
 export class TillApi extends FindBillApi {
@@ -567,7 +565,7 @@ export class TillApi extends FindBillApi {
           ...facts,
           outcome: "captured",
           ...(options?.directCounter ? { settledBalance: result.balance } : {}),
-          ticket: { ...result.invoice, ...slip, ...receivedPayment(result.payment) },
+          ticket: { ...result.invoice, ...slip, ...receivedPayment(result) },
         };
       if (result.outcome === "received")
         return { ...facts, ...slip, outcome: "partial", balance: result.balance };
@@ -709,7 +707,7 @@ export class TillApi extends FindBillApi {
     return {
       ...result.invoice,
       ...(options?.directCounter ? { settledBalance: result.balance } : {}),
-      ...receivedPayment(result.payment),
+      ...receivedPayment(result),
       ...(result.payment?.state === "received" ? { slipPaymentId: result.payment.id } : {}),
     };
   }
