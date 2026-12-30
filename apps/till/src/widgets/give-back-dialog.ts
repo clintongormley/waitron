@@ -555,7 +555,10 @@ export class TillGiveBackDialog extends LitElement {
     this.approval = undefined;
     const step = this.step;
     refusal = { ...refusal, ...pressOf(step, this.view) };
-    const read = refusal.code === "give_back.changed" ? this.#load() : undefined;
+    const read =
+      refusal.code === "give_back.changed" || refusal.code === "bill.refund_confirmed"
+        ? this.#load()
+        : undefined;
     if (read) void this.#listReread(refusal, read);
     if (step?.kind === "done") {
       const notice = check ? checkRefusalText(refusal) : this.#sendRefusalText(refusal, true);
@@ -596,7 +599,8 @@ export class TillGiveBackDialog extends LitElement {
       this.draft = stillOffered(before.lines, now.lines, this.draft, this.amountTyped);
       this.#scope?.changed();
     }
-    this.sendRefusal = changedRefusal(refusal, now);
+    this.sendRefusal =
+      refusal.code === "bill.refund_confirmed" ? refusal : changedRefusal(refusal, now);
     if (this.view) await this.#preview();
   }
   #sendRefusalText(refusal: Refusal, moved = false): string {
@@ -734,7 +738,7 @@ export class TillGiveBackDialog extends LitElement {
     const waiting = split && !answer && !refusal;
     const { left, total, correct } = methodAmounts(answer, amount, paid, this.#extra(), split);
     this.#drawer.uncounted = correct;
-    const changed = sent?.code === "give_back.changed";
+    const changed = sent?.code === "give_back.changed" || sent?.code === "bill.refund_confirmed";
     const noDish = changed && purpose === "dishes" && this.draft.lineIds.length === 0;
     const ownAmountError = noDish ? undefined : this.#errors().get("amount");
     const invalidAmount = ownAmountError !== undefined || amountRefusal(refusal);

@@ -282,6 +282,8 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "bill.refund_of_advance": 409,
   "bill.refund_unsupported": 422,
   "bill.refund_in_progress": 409,
+  "bill.refund_confirmed": 409,
+  "bill.refund_not_sent": 409,
   "give_back.changed": 409,
   "payment.not_refundable": 409,
   "payment.refund_exceeds_capture": 409,

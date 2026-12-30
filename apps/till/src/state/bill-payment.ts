@@ -297,6 +297,7 @@ export function refusalOf(error: unknown, changes = true): PayRefusal {
     invoiceNumber?: unknown;
     finalNotFullyPaid?: unknown;
     reopenBill?: unknown;
+    provider?: unknown;
     money?: unknown;
     advances?: unknown;
     mealTotal?: unknown;
@@ -322,6 +323,7 @@ export function refusalOf(error: unknown, changes = true): PayRefusal {
     ...(typeof refused.invoiceNumber === "string" ? { invoiceNumber: refused.invoiceNumber } : {}),
     ...(refused.finalNotFullyPaid === true ? { finalNotFullyPaid: true as const } : {}),
     ...(refused.reopenBill === true ? { reopenBill: true as const } : {}),
+    ...(typeof refused.provider === "string" ? { provider: refused.provider } : {}),
     ...(typeof refused.money === "string" ? { money: refused.money } : {}),
     ...(typeof refused.advances === "string" ? { advances: refused.advances } : {}),
     ...(typeof refused.mealTotal === "string" ? { mealTotal: refused.mealTotal } : {}),

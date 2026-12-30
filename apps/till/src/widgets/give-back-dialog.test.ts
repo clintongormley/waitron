@@ -4857,6 +4857,60 @@ describe("sending", () => {
     }
     const seen = (api: Api) => api.giveBack.mock.calls.map(([, body]) => body.refundsSeen);
 
+    it("keeps the confirmation beside the lower refund limit", async () => {
+      const api = withView({ refundIds: ["earlier"] });
+      api.giveBack.mockRejectedValueOnce({
+        code: "bill.refund_confirmed",
+        provider: "sumup",
+        money: "8.50",
+        status: 409,
+      });
+      const el = await ready(api, "cash", "40");
+      api.readGiveBack.mockResolvedValue(LATER);
+      submit(el).click();
+      await vi.waitFor(() =>
+        expect(bottom(el)).toBe(
+          "SumUp confirmed the refund of €8.50.\nThe amount must be over 0 and up to €37.00.",
+        ),
+      );
+    });
+
+    it("offers cash after the card refund was not sent", async () => {
+      const api = fakeGiveBackApi();
+      api.giveBack.mockRejectedValueOnce({
+        code: "bill.refund_not_sent",
+        provider: "sumup",
+        status: 409,
+      });
+      const el = await ready(api, "card-1");
+      submit(el).click();
+      await vi.waitFor(() =>
+        expect(bottom(el)).toBe("SumUp did not answer, so the card refund was not sent."),
+      );
+      way(el, "cash")!.click();
+      await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
+      submit(el).click();
+      await vi.waitFor(() => expect(outcomeText(el)).toContain("€5.00 refunded"));
+      expect(sent(api, 1).request.way).toBe("cash");
+    });
+
+    it("reads the receipt again and names the earlier refund SumUp confirmed", async () => {
+      const api = withView({ refundIds: ["earlier"] });
+      api.giveBack.mockRejectedValueOnce({
+        code: "bill.refund_confirmed",
+        provider: "sumup",
+        money: "8.50",
+        status: 409,
+      });
+      const el = await ready(api);
+      api.readGiveBack.mockResolvedValue(LATER);
+      submit(el).click();
+      await vi.waitFor(() => expect(bottom(el)).toBe("SumUp confirmed the refund of €8.50."));
+      await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
+      submit(el).click();
+      await vi.waitFor(() => expect(seen(api)).toEqual([["earlier"], ["earlier", "other"]]));
+    });
+
     it("drops the old terminal notice when a changed receipt is read again", async () => {
       const api = refusing();
       let notice: { name: string; amount: string } | null = { name: "Ana", amount: "5.00" };

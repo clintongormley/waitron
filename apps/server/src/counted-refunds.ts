@@ -1,5 +1,5 @@
 import type { RefundLookup } from "@waitron/payments";
-import { raiseRefundFound } from "./bill-refund-alerts.js";
+import { raiseRefundFound, refundAmountOf } from "./bill-refund-alerts.js";
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { billPayments, refunds, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
@@ -45,12 +45,15 @@ export async function checkBeforeRefund(
   for (const row of prior) {
     const checked = await checkCountedRefund(deps, row.id);
     const found = checked?.lookup;
-    if (checked?.refund.state === "completed" && sale)
-      throw new AppError("give_back.changed", { saleId: sale });
     if (checked?.refund.state === "completed")
-      throw new AppError("bill.changed", { workingOrderId: bill! });
+      throw new AppError("bill.refund_confirmed", {
+        provider: row.provider!,
+        money: refundAmountOf(checked.refund),
+      });
     if (checked?.refund.providerStatus === "failed") continue;
     if (found?.kind === "none" && row.providerStatus !== "pending") continue;
+    if (card && (!found || found.kind === "unreachable"))
+      throw new AppError("bill.refund_not_sent", { provider: row.provider! });
     if (
       card ||
       !checked ||

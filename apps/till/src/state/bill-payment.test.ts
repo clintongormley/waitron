@@ -1,3 +1,7 @@
+import { counterError, tableWriteError } from "./refusal-errors.js";
+import { errorText } from "../widgets/counter-error-message.js";
+import { codeMessage } from "../i18n/codes.js";
+import { formatMoney } from "@waitron/shared";
 import type { PendingDiscountView } from "@waitron/shared";
 import { describe, expect, it } from "vitest";
 import { line } from "../../test/bill-pay-app.js";
@@ -1200,4 +1204,19 @@ describe("Pay for items in the bill payment state", () => {
       code: "bill.below_advances",
     });
   });
+});
+
+it("names the confirmed refund at the table, counter and in Refund", () => {
+  const error = { code: "bill.refund_confirmed", provider: "sumup", money: "8.50" };
+  const expected = `SumUp confirmed the refund of ${formatMoney("8.50", "en")}.`;
+  expect(errorText(tableWriteError(error), [], [])).toBe(expected);
+  expect(errorText(counterError(error, "sale.error"), [], [])).toBe(expected);
+  const refusal = refusalOf(error);
+  expect(codeMessage(refusal.code, "en", refusal)).toBe(expected);
+});
+it("distinguishes no answer from a pending refund", () => {
+  const refusal = refusalOf({ code: "bill.refund_not_sent", provider: "sumup" });
+  expect(codeMessage(refusal.code, "en", refusal)).toBe(
+    "SumUp did not answer, so the card refund was not sent.",
+  );
 });

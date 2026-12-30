@@ -39,6 +39,7 @@ export interface PayRefusal {
   reopenBill?: true;
   /** An `invoice_correction.own_money_left`'s or `advance_money_left`'s: what the payments the
    * refund waits for still hold. */
+  provider?: string;
   money?: string;
   /** A `bill.below_advances`'s: what the bill's payments on account came to. */
   advances?: string;

@@ -191,8 +191,8 @@ it.each(["down", "missing"] as const)(
     const again = await refundAsManager(v, tabId, b, "10.00", { overpaid: true });
     expect(s.posts).toHaveLength(1);
     expect(again.json).toEqual({
-      code: "bill.refund_in_progress",
-      params: { workingOrderId: tabId },
+      code: "bill.refund_not_sent",
+      params: { provider: "fake" },
     });
     expect(again.status).toBe(409);
   },
@@ -260,7 +260,13 @@ it.each(["REFUNDED", "PENDING"])(
     const s = await counted();
     s.show("first", status);
     expect(await s.daily()).toEqual([]);
-    expect((await s.refund()).status).toBe(409);
+    const attempt = await s.refund();
+    expect(attempt.status).toBe(409);
+    expect(attempt.json).toMatchObject(
+      status === "PENDING"
+        ? { code: "bill.refund_in_progress" }
+        : { code: "bill.refund_confirmed", params: { provider: "fake", money: "10.00" } },
+    );
     expect(s.posts).toHaveLength(1);
     expect(s.rows()).toHaveLength(1);
   },
@@ -344,6 +350,10 @@ it("checks before keeping the difference from the Dashboard", async () => {
     { submissionId: randomUUID(), overpaid: "10.00" },
   );
   expect(answer.status).toBe(409);
+  expect(answer.json).toMatchObject({
+    code: "bill.refund_confirmed",
+    params: { provider: "fake", money: "10.00" },
+  });
   expect(s.rows()[0]?.state).toBe("completed");
 });
 
@@ -423,6 +433,10 @@ it.each(["receipt", "give back", "correction", "card retry", "cash retry"])(
       JSON.stringify(answer.json),
     ).toBe("completed");
     expect(answer.status, JSON.stringify(answer.json)).toBe(409);
+    expect(answer.json).toMatchObject({
+      code: "bill.refund_confirmed",
+      params: { provider: "fake", money: "10.00" },
+    });
     expect(s.posts).toHaveLength(1);
   },
 );
@@ -599,7 +613,7 @@ it("allows cash but stops another card send when the provider cannot open", asyn
   };
   await expect(checkBeforeRefund(deps, tabId, false)).resolves.toBeUndefined();
   await expect(checkBeforeRefund(deps, tabId, true)).rejects.toMatchObject({
-    code: "bill.refund_in_progress",
+    code: "bill.refund_not_sent",
   });
 });
 
@@ -715,7 +729,7 @@ it.each(["bill", "give back", "receipt"])(
               override: { personId: v.adminId, pin: "1234" },
             });
     };
-    expect((await record(false)).json).toMatchObject({ code: "bill.refund_in_progress" });
+    expect((await record(false)).json).toMatchObject({ code: "bill.refund_not_sent" });
     const answer = await record(true);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(v.db.select().from(refunds).all().at(-1)).toMatchObject({
