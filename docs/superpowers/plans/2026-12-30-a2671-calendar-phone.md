@@ -16,7 +16,7 @@ Owner, 30 Dec 2026 (D queue, “lgtm”) · `~/waitron-campaign-shared/mockups/2
 
 `packages/venue-service/src/dashboard/` (PR 3 uses `packages/staffing/src/dashboard/`) · `painter-frame.ts` pins actions and refusals, `painter-parts.ts` supplies switch and arrows, `hours-view.ts` and `packages/shared/src/date-time.ts` format dates and times. From `packages/ui/src/` use `first-read-notice.ts`, `empty-read-message.ts` and `components/wt-*.ts` (modal, combobox, number-stepper, row-actions, button, form-actions, help-tooltip).
 
-Only seasons enable the new window, phone breakpoint and hold in PR 1. Run special-day menu and Staffing grid tests unchanged then. Switch special days in PR 2 and Staffing in PR 3, removing old paths on their last use. Put phone layouts and windows in new files. Check each editor’s strip, list, window and sideways layout in both themes in its `*.a11y.test.ts`.
+Only seasons enable the new window, phone breakpoint, resize handles and hold in PR 1. Run special-day menu and Staffing grid tests unchanged then. Switch special days in PR 2 and Staffing in PR 3, removing old paths on their last use. Set and restore desktop dimensions in existing grid tests, with separate phone cases. Put phone layouts and windows in new files. Check each editor’s strip, list, window and sideways layout in both themes in its `*.a11y.test.ts`.
 
 Each PR · Watch named cases fail then pass, one run at a time (`pnpm exec vitest run --maxWorkers=2`, headless Chromium). Replace instructions at every width with linked Help in six languages (`strings.ts`). Rewrite five guides (en, es, ca, ca-ES-valencia, gl) and run `apps/server/src/guide-content.test.ts`. Before pushing send P both themes at 1440/768/390/360 including Spanish at 360. P alone edits DESIGN.md (14:29). Include `Design rule change:` in each PR and file its section with P’s pass at the gate.
 
@@ -31,6 +31,10 @@ Land-check:
 product: 950-1450
 tests: 450-750
 files:
+- packages/venue-service/src/testing/season-painter-fixture.ts
+- packages/venue-service/src/dashboard/opening-hours-screen.painter.test.ts
+- packages/venue-service/src/dashboard/clock-revision-editors.test.ts
+- packages/venue-service/src/dashboard/service-delete-editors.test.ts
 - packages/venue-service/src/dashboard/paint*.ts
 - packages/venue-service/src/dashboard/season-painter*.ts
 - packages/venue-service/src/dashboard/period-editing.ts
@@ -54,6 +58,10 @@ Land-check:
 product: 430-740
 tests: 280-490
 files:
+- packages/venue-service/src/testing/special-day-painter-fixture.ts
+- packages/venue-service/src/dashboard/opening-hours-screen.painter.test.ts
+- packages/venue-service/src/dashboard/clock-revision-editors.test.ts
+- packages/venue-service/src/dashboard/service-delete-editors.test.ts
 - packages/venue-service/src/dashboard/special-day-*.ts
 - packages/venue-service/src/dashboard/add-dates-calendar*.ts
 - packages/venue-service/src/dashboard/paint*.ts
@@ -65,7 +73,9 @@ files:
 
 ## PR 3 · Staffing · 08, 08b, 12b
 
-Watcher 14:38, 30 Dec, D queue and owner chat 14:34 amend these frames. Show the editor’s area label. On Add and Change at every width start with **Department or prep station**, current area selected, grouped and limited to the role’s eligible areas. Test moving between department and station in both editors. Keep day, times, role and count, update both areas together and show the destination. Apply normal painting to inherited dates. Cancel keeps both areas. No zones or rota changes.
+Watcher 14:38, 30 Dec, D queue and owner chat 14:34 amend these frames. Show the editor’s area label. On Add and Change at every width start with **Department or prep station**, current area selected, grouped and limited to the role’s eligible areas. Test moving between department and station in both editors. Keep day, times, role and count, update both areas together and show the destination. Focus the moved block. Test inherited dates at either end by sharing the grid’s copy of visible season blocks before removal or addition. Cancel keeps both areas. No zones or rota changes.
+
+Without a role list all areas. Filter roles and start Add staff role in the window’s selected area. In `block-model.test.ts` move 09:00–12:00 to 14:00–17:00. Validate and set both times together in `block-model.ts` to avoid clamping one against the old interval. Update Staff in all five guide languages.
 
 `staffing-season-painter.test.ts`, `staffing-special-day-painter.test.ts`, `staffing-grid.test.ts` · Reuse PR 1’s frame, strip, list and gestures. `staffing-day.ts` shows Open for departments, Orders for stations. Edit overlapping roles, counts and times. Offer `staff-role-dialog.ts` even without eligible roles and use Save there. Keep name and dates read-only (`packages/staffing/src/staffing-types.ts:58` lacks “every year”). Edit one area’s whole date. Delete reduces staff. Check Copy, Clear and Follow the season, including empty “Follows the season”.
 
@@ -74,6 +84,9 @@ Land-check:
 product: 500-880
 tests: 340-590
 files:
+- packages/staffing/src/testing/*-staffing-fixture.ts
+- packages/staffing/src/block-model*.ts
+- apps/server/src/guide/*/staff.md
 - packages/venue-service/src/dashboard/paint*.ts
 - packages/staffing/src/dashboard/staffing-*.ts
 - packages/staffing/src/dashboard/painter-parts.ts
