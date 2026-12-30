@@ -1,6 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { PersonEdit } from "./person-edit.js";
 import "./person-edit.js";
@@ -135,18 +134,6 @@ it.each([
   },
 );
 
-it.each([["status", "suspended", "pending"]] as const)(
-  "choosing another %s wakes Save, and choosing the stored one again quiets it",
-  async (name, other, stored) => {
-    const { el } = await mount();
-    const box = q(el, `wt-combobox[name="${name}"]`)!;
-    await chooseOption(box, other);
-    expect(await state(el)).toEqual(ready);
-    await chooseOption(box, stored);
-    expect(await state(el)).toEqual(quiet);
-  },
-);
-
 it("an edited person is ready and sends the stored details beside the edit", async () => {
   const { el, saves } = await mount();
   await type(el, "telephone", "+44 20 7946 0001");
@@ -158,7 +145,6 @@ it("an edited person is ready and sends the stored details beside the edit", asy
     lastNames: "Lovelace",
     telephone: "+44 20 7946 0001",
     email: "ada@example.com",
-    status: "pending",
     locale: null,
   });
 });

@@ -741,9 +741,7 @@ describe("staff-screen", () => {
     expect(api.createPerson).toHaveBeenCalledWith(createdThroughForm);
     expect(api.listStaff).toHaveBeenCalledTimes(2);
     expect(form(el).open).toBe(false);
-    expect(el.shadowRoot!.querySelector("[data-test=invitation-status]")?.textContent).toContain(
-      "invitación",
-    );
+    expect(el.shadowRoot!.querySelector("wt-toast")?.message).toContain("invitación");
   });
 
   it("reports when the person was created but email delivery was unavailable", async () => {
@@ -922,6 +920,9 @@ describe("staff-screen", () => {
     expect(form(el).open).toBe(false);
     expect(editForm(el).open).toBe(true);
     expect(editForm(el).person).toEqual(inactive);
+    expect(editForm(el).shadowRoot!.querySelector("wt-banner")?.textContent?.trim()).toBe(
+      fill("staff.disabled_email", { name: "Bea" }),
+    );
   });
 
   it("puts the first Users read refusal and retry inside the table", async () => {
@@ -1158,7 +1159,6 @@ describe("staff-screen — row edit", () => {
       lastNames: "King",
       telephone: "+44 21 7946 0000",
       email: "ada@example.com",
-      status: "suspended" as const,
       locale: "es-ES",
     };
     const locale = editForm(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
@@ -1166,13 +1166,6 @@ describe("staff-screen — row edit", () => {
     )!;
     await vi.waitFor(() => expect(locale.disabled).toBe(false));
     await chooseOption(locale, "es-ES");
-    const status =
-      editForm(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-        "[data-test=edit-status]",
-      )!;
-    expect(status.disabled).toBe(false);
-    expect(status.options.map((o) => o.value)).toContain(details.status);
-    await chooseOption(status, details.status);
     typeInto(editForm(el), "edit-first-names", details.firstNames);
     typeInto(editForm(el), "edit-last-names", details.lastNames);
     typeInto(editForm(el), "edit-display-name", details.displayName);
@@ -1257,9 +1250,7 @@ describe("staff-screen — row edit", () => {
 
     expect(api.resendInvitation).toHaveBeenCalledWith("p1");
     expect(editForm(el).open).toBe(false);
-    expect(el.shadowRoot!.querySelector("[data-test=invitation-status]")?.textContent).toContain(
-      "invitación",
-    );
+    expect(el.shadowRoot!.querySelector("wt-toast")?.message).toContain("invitación");
   });
 
   it("shows the thrown code and keeps the dialog open when an edit action is rejected", async () => {
@@ -1310,7 +1301,6 @@ describe("staff-screen — row edit", () => {
     lastNames: "Lovelace",
     telephone: null,
     email: "ada@x.com",
-    status: "active" as const,
     locale: null,
   };
   function dispatchSave(el: StaffScreen): void {
@@ -1549,6 +1539,31 @@ describe("staff-screen — row actions, filters and edit races", () => {
   const confirmRow = (el: StaffScreen) =>
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-row-action]")!.click();
 
+  it.each([
+    ["disable", "Disable Ada?", "Disable"],
+    ["reset-login", "Reset the login for Ada?", "Reset login"],
+    ["reset-pin", "Reset the PIN for Ada?", "Reset PIN"],
+    ["reactivate", "Enable Bea and send an invitation?", "Enable and send invitation"],
+    ["resend-invitation", "Send a new invitation to Ada?", "Send new invitation"],
+  ])("names the person and the action for %s", async (action, heading, label) => {
+    setLocale("en-GB");
+    const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
+      canAdminister: true,
+      api: stubApi(),
+    });
+    await flush(el);
+    rowAction(el, action === "reactivate" ? "p2" : "p1", action);
+    await flush(el);
+    expect(rowDialog(el).heading).toBe(heading);
+    expect(rowDialog(el).querySelector("[data-test=confirm-row-action]")!.textContent!.trim()).toBe(
+      label,
+    );
+    if (action === "disable")
+      expect(rowDialog(el).querySelector("p")!.textContent!.trim()).toBe(
+        "This signs the user out, removes all their login methods and ends their place in any tips list.",
+      );
+  });
+
   it("ignores another row's action while a confirmed one is still in flight", async () => {
     let finish!: () => void;
     const api = stubApi({
@@ -1568,7 +1583,7 @@ describe("staff-screen — row actions, filters and edit races", () => {
     confirmRow(el);
     rowAction(el, "p2", "reset-login");
     await flush(el);
-    expect(rowDialog(el).heading).toBe("Ada");
+    expect(rowDialog(el).heading).toBe(fill("person.question_reset-pin", { name: "Ada" }));
     finish();
     await flush(el);
     expect(api.resetLogin).not.toHaveBeenCalled();
@@ -1778,15 +1793,14 @@ describe("staff-screen — row actions, filters and edit races", () => {
     await flush(el);
     rowAction(el, "p1", "resend-invitation");
     await flush(el);
-    expect(rowDialog(el).querySelector("p")!.textContent!.trim()).toBe(
+    expect(rowDialog(el).querySelector("p")).toBeNull();
+    expect(rowDialog(el).querySelector("[data-test=confirm-row-action]")!.textContent!.trim()).toBe(
       t("person.resend_invitation"),
     );
     confirmRow(el);
     await flush(el);
     expect(api.resendInvitation).toHaveBeenCalledExactlyOnceWith("p1");
-    expect(el.shadowRoot!.querySelector("[data-test=invitation-status]")!.textContent!.trim()).toBe(
-      t("staff.invitation_sent"),
-    );
+    expect(el.shadowRoot!.querySelector("wt-toast")!.message).toBe(t("staff.invitation_sent"));
   });
 
   it("cancels a row confirmation without calling the API", async () => {
@@ -1808,7 +1822,7 @@ describe("staff-screen — row actions, filters and edit races", () => {
     const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", { api: stubApi() });
     await flush(el);
     expect(el.api.listStaffPage).toHaveBeenLastCalledWith(
-      expect.objectContaining({ status: "current", page: 0 }),
+      expect.objectContaining({ status: "all", page: 0 }),
     );
     const status = list(el)
       .shadowRoot!.querySelector("wt-data-table")!
@@ -2009,12 +2023,13 @@ describe("staff-screen filter fields", () => {
             expect(controlBox.bottom).toBeGreaterThan(searchBox.top);
           }
         });
-        expect(trigger.getAttribute("aria-label")).toBe(`${t("table.filters")} 1`);
+        expect(trigger.getAttribute("aria-label")).toBe(t("table.filters"));
         await userEvent.click(trigger);
         const role = field(el, '[data-filter="role"]')!;
         const status = field(el, '[data-filter="status"]')!;
         expect(role.getBoundingClientRect().width).toBeGreaterThan(0);
         expect(status.getBoundingClientRect().width).toBeGreaterThan(0);
+        await chooseOption(status, "current");
         await chooseOptions(role, ["manager"]);
         await vi.waitFor(() =>
           expect(trigger.getAttribute("aria-label")).toBe(`${t("table.filters")} 2`),
@@ -2057,6 +2072,10 @@ describe("staff-screen filter fields", () => {
     const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", { api: stubApi() });
     await flush(el);
     const root = list(el).shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+    expect(root.querySelector(".filter-tag")).toBeNull();
+    await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-trigger")!);
+    await chooseOption(field(el, '[data-filter="status"]')!, "current");
+    await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-close")!);
     await expect
       .element(
         page.getByRole("button", {
@@ -2097,14 +2116,14 @@ describe("staff-screen filter fields", () => {
     await chooseOptions(field(el, '[data-filter="role"]')!, [role.id, "staff"]);
     await vi.waitFor(() =>
       expect(client.listStaffPage).toHaveBeenLastCalledWith(
-        expect.objectContaining({ roleIds: ["staff", role.id], status: "current" }),
+        expect.objectContaining({ roleIds: ["staff", role.id], status: "all" }),
       ),
     );
     vi.mocked(client.listAccessRoles).mockResolvedValue(accessRoleChoices);
     liveData.invalidate([{ type: "roles", id: role.id }]);
     await vi.waitFor(() =>
       expect(client.listStaffPage).toHaveBeenLastCalledWith(
-        expect.objectContaining({ roleIds: ["staff"], status: "current" }),
+        expect.objectContaining({ roleIds: ["staff"], status: "all" }),
       ),
     );
     expect(field(el, '[data-filter="role"]')!.values).toEqual(["staff"]);
@@ -2119,6 +2138,7 @@ describe("staff-screen filter fields", () => {
     await flush(el);
     const root = list(el).shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
     await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-trigger")!);
+    await chooseOption(field(el, '[data-filter="status"]')!, "current");
     await chooseOptions(field(el, '[data-filter="role"]')!, ["admin"]);
     await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-close")!);
     await vi.waitFor(() =>
@@ -2212,7 +2232,7 @@ describe("staff-screen filter fields", () => {
     );
   });
 
-  it("filters by status from a labelled dropdown starting on current users, its help beside it", async () => {
+  it("filters by status from a labelled dropdown starting on any status, its help beside it", async () => {
     const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
       canAdminister: true,
       api: stubApi(),
@@ -2229,7 +2249,7 @@ describe("staff-screen filter fields", () => {
       { value: "pending", label: statusName("pending") },
       { value: "suspended", label: statusName("suspended") },
     ]);
-    expect(status.value).toBe("current");
+    expect(status.value).toBe("");
     const help = status
       .closest('[data-section="status"]')!
       .querySelector(".filter-heading wt-help-tooltip")!;
@@ -2252,11 +2272,6 @@ describe("account email outcome messages", () => {
       { result: { invitationSent: true, delivery: "queued" }, key: "staff.invitation_sent" },
       { result: { invitationSent: true, delivery: "captured" }, key: "staff.invitation_captured" },
       {
-        result: { invitationSent: true, delivery: "captured" },
-        key: "staff.invitation_captured",
-        demo: true,
-      },
-      {
         result: { invitationSent: false, problem: "email.unconfigured", uncertain: false },
         key: "staff.invitation_unconfigured",
       },
@@ -2264,7 +2279,6 @@ describe("account email outcome messages", () => {
       `shows the actual account email outcome in ${locale}: $key (case %#)`,
       async (outcome) => {
         const { result, key } = outcome;
-        const demo = "demo" in outcome;
         const previous = currentLocale();
         setLocale(locale);
         try {
@@ -2272,21 +2286,31 @@ describe("account email outcome messages", () => {
           const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
             api,
             canAdminister: true,
-            demo,
           });
           await flush(el);
           el.shadowRoot!.querySelector<HTMLElement>("[data-test=add]")!.click();
           await flush(el);
+          const heading = el.shadowRoot!.querySelector(".heading")!;
+          const scroll = vi.spyOn(heading, "scrollIntoView");
           await createThroughForm(el);
-          await vi.waitFor(() =>
-            expect(
-              el.shadowRoot!.querySelector("[data-test=invitation-status]")?.textContent?.trim(),
-            ).toBe(fill(key, { page: t(demo ? "nav.email_inbox" : "nav.email") })),
-          );
-          if (key === "staff.invitation_captured")
-            expect(
-              el.shadowRoot!.querySelector("[data-test=invitation-status]")!.textContent,
-            ).toContain(t(demo ? "nav.email_inbox" : "nav.email"));
+          if (key === "staff.invitation_sent") {
+            const toast = el.shadowRoot!.querySelector("wt-toast")!;
+            await expect.poll(() => toast?.matches(":popover-open")).toBe(true);
+            expect(toast.message).toBe(t(key));
+            expect(scroll).not.toHaveBeenCalled();
+          } else {
+            const banner = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+              "wt-banner[data-test=invitation-status]",
+            )!;
+            expect(banner.nextElementSibling).toBe(list(el));
+            expect(banner.textContent?.trim()).toBe(t(key));
+            expect(banner.tone).toBe("warning");
+            expect(banner.actionHref).toBe("/email");
+            expect(banner.actionLabel).toBe(
+              t(key === "staff.invitation_captured" ? "nav.email_inbox" : "staff.email_settings"),
+            );
+            expect(scroll).toHaveBeenCalled();
+          }
           expect(form(el).open).toBe(false);
         } finally {
           setLocale(previous);
@@ -2295,7 +2319,7 @@ describe("account email outcome messages", () => {
     );
   }
 
-  it("says a throttled reset revoked the login and the recent invitation", async () => {
+  it("says the login was reset but the new invitation was throttled", async () => {
     setLocale("en-GB");
     const api = stubApi({ resetLogin: vi.fn().mockResolvedValue({ invitationSent: false }) });
     const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
@@ -2316,9 +2340,10 @@ describe("account email outcome messages", () => {
       expect(
         el.shadowRoot!.querySelector("[data-test=invitation-status]")?.textContent?.trim(),
       ).toBe(
-        "The login was reset. Invitations already delivered no longer work. If a new invitation does not arrive, check Email settings and send it again after a minute.",
+        "The login was reset and earlier invitations no longer work. Waitron could not send another invitation because one was requested in the last minute.",
       ),
     );
+    expect(el.shadowRoot!.querySelector("wt-banner")!.actionLabel).toBe("");
   });
 
   it("distinguishes an immediate invitation retry from email not being configured", async () => {

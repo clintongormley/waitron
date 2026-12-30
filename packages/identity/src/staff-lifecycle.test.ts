@@ -1143,7 +1143,7 @@ describe("disabling a person clears their sign-in factors", () => {
   const disable = {
     "the Disable action": (token: string, personId: string) =>
       run((tx) => deactivatePerson(tx, { managementSessionId: token, personId })),
-    "saving the edit form as inactive": (token: string, personId: string) =>
+    "sending an explicit suspended status": (token: string, personId: string) =>
       run((tx) =>
         updatePersonDetails(
           tx,
@@ -1172,9 +1172,9 @@ describe("disabling a person clears their sign-in factors", () => {
     expect(await signInDetailsOf(bystander)).toEqual(withEverySignInDetail(bystander, "active"));
   });
 
-  it("saving an already inactive person's edit form keeps their sign-in details, because only the change into inactive or the Disable action deletes them", async () => {
+  it("sending suspended again for an already inactive person keeps their sign-in details, because only the change into inactive or the Disable action deletes them", async () => {
     const { token, target } = await seedPair("suspended");
-    await disable["saving the edit form as inactive"](token, target);
+    await disable["sending an explicit suspended status"](token, target);
     expect(await signInDetailsOf(target)).toEqual(withEverySignInDetail(target, "suspended"));
   });
 

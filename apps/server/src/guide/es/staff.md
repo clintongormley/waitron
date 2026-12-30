@@ -41,7 +41,7 @@ Los encargados pueden añadir personas y enviar su invitación, reenviar una inv
 restablecer el PIN o el acceso, y deshabilitar o volver a habilitar cuentas. Restablecer el PIN
 lo borra; la persona elige el nuevo. Restablecer el acceso borra sus credenciales y envía una
 nueva invitación si el correo está configurado; si Waitron no lo permite,
-consulta [Pérdidas habituales](data-protection.md#breach-losses). Deshabilitar una cuenta también
+consulta [Pérdidas habituales](data-protection.md#breach-losses). Para deshabilitar una cuenta, elige **Deshabilitar** en el menú de la fila de esa persona y confirma la acción. Deshabilitar una cuenta también
 borra su PIN, contraseña, llaves de acceso, verificación en dos pasos, códigos de recuperación y
 vínculo con Google. Al volver a habilitarla se envía una nueva
 invitación. Waitron no permite restablecer el acceso ni volver a habilitar a una persona sin correo
@@ -222,7 +222,7 @@ sobre tus datos, pregunta al local.
 
 Como administrador, puedes descargar la copia de los datos de otra persona, por ejemplo cuando
 alguien que ya no trabaja en el local la pide. En
-**Usuarios**, elige **Cualquier estado** en **Estado** si la persona está deshabilitada, abre el
+**Usuarios**, abre el
 menú de su fila y elige **Descargar sus datos**. Recibes los mismos archivos que la persona
 obtiene con **Copia de tus datos**, con su `README.txt` en el idioma que eligió la persona o, si
 no eligió ninguno, en el idioma del local. Los encargados no ven esta acción. Waitron no guarda una

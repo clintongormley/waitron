@@ -69,11 +69,7 @@ it.each([false, true])(
     const email = edit.shadowRoot!.querySelector<WtInput>("[data-test=edit-email]")!;
     await email.updateComplete;
     expect(email.shadowRoot!.querySelector("input")!.readOnly).toBe(!canAdminister);
-    const status =
-      edit.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-        "[data-test=edit-status]",
-      )!;
-    expect(status.disabled).toBe(!canAdminister);
+    expect(edit.shadowRoot!.querySelector("[name=status]")).toBeNull();
     expect(edit.shadowRoot!.querySelector("[data-test=access-roles]") !== null).toBe(canAdminister);
     expect(edit.shadowRoot!.querySelector("[data-test=resend-invitation]") !== null).toBe(
       canAdminister,
@@ -96,21 +92,15 @@ it("preserves a manager's own login email control", async () => {
   expect(email.shadowRoot!.querySelector("input")!.disabled).toBe(false);
 });
 
-it.each(["email", "status"])(
-  "keeps another person's %s control disabled for a manager",
-  async (field) => {
-    const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
-      person: people[0]!,
-      currentPersonId: "manager",
-      canAdminister: false,
-      open: true,
-    });
-    const control = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-      `[data-test=edit-${field}]`,
-    )!;
-    expect(field === "email" ? (control as WtInput).readonly : control.disabled).toBe(true);
-  },
-);
+it("keeps another person's email read-only for a manager", async () => {
+  const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
+    person: people[0]!,
+    currentPersonId: "manager",
+    canAdminister: false,
+    open: true,
+  });
+  expect(el.shadowRoot!.querySelector<WtInput>("[data-test=edit-email]")!.readonly).toBe(true);
+});
 it("hides invitation resend in a manager's editor", async () => {
   const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
     person: people[0]!,

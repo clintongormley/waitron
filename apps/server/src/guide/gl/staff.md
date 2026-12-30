@@ -30,7 +30,7 @@ Mantén activa polo menos unha conta de administración que poida iniciar sesió
 
 Como responsable podes engadir unha persoa e enviarlle unha invitación, volver enviala, restablecer o PIN ou o acceso e desactivar ou reactivar a conta. Ao restablecer o PIN, bórrase e a persoa escolle outro. Ao restablecer o acceso, bórranse as credenciais e envíase outra invitación se o correo está configurado. Consulta en [Perdas habituais](data-protection.md#breach-losses) cando o impide Waitron.
 
-Ao desactivar a conta tamén se eliminan o PIN, o contrasinal, as claves de acceso, a configuración do segundo factor, os códigos de recuperación e a ligazón con Google. Ao reactivala envíase outra invitación. Waitron non permite restablecer o acceso nin reactivar a conta dunha persoa sen enderezo de correo ata que o engadas con **Edita…**. Só podes cambiar o acceso doutra persoa se tes todos os seus permisos.
+Para desactivar unha conta, escolle **Desactiva** no menú da fila da persoa e confirma a acción. Ao desactivar a conta tamén se eliminan o PIN, o contrasinal, as claves de acceso, a configuración do segundo factor, os códigos de recuperación e a ligazón con Google. Ao reactivala envíase outra invitación. Waitron non permite restablecer o acceso nin reactivar a conta dunha persoa sen enderezo de correo ata que o engadas con **Edita…**. Só podes cambiar o acceso doutra persoa se tes todos os seus permisos.
 
 Podes definir o primeiro PIN dun compañeiro no punto de venda mentres a conta estea pendente, tamén despois de **Restablece o acceso** ou de reactivala. A conta aparece activa en Usuarios e a persoa pode iniciar sesión nos puntos de venda que admita o seu rol. Máis adiante pode definir o primeiro contrasinal do panel con **Esquecín o contrasinal**. Waitron avísaa por correo do cambio de contrasinal e a persoa conserva o PIN.
 
@@ -125,7 +125,7 @@ O ficheiro `README.txt` explica o contido de cada ficheiro, quen máis recibe os
 
 ## Descarga os datos doutra persoa {#person-data}
 
-Como administrador podes descargar unha copia dos datos doutra persoa, por exemplo se cha pide alguén que xa deixou o traballo. En **Usuarios**, escolle **Calquera estado** en **Estado** se a conta está desactivada. Abre o menú da fila e escolle **Descarga os seus datos**. Recibirás os mesmos ficheiros que recibe a persoa en **Copia dos teus datos**, co `README.txt` no idioma que escolleu ou no do local se non escolleu ningún. Os responsables non ven esta acción. Waitron non garda unha lista destas solicitudes. Anota a solicitude e a resposta nos rexistros do local. Consulta o prazo dun mes para responder e as demais obrigas do local en [Protección de datos](data-protection.md#who-does-what).
+Como administrador podes descargar unha copia dos datos doutra persoa, por exemplo se cha pide alguén que xa deixou o traballo. En **Usuarios**, abre o menú da fila e escolle **Descarga os seus datos**. Recibirás os mesmos ficheiros que recibe a persoa en **Copia dos teus datos**, co `README.txt` no idioma que escolleu ou no do local se non escolleu ningún. Os responsables non ven esta acción. Waitron non garda unha lista destas solicitudes. Anota a solicitude e a resposta nos rexistros do local. Consulta o prazo dun mes para responder e as demais obrigas do local en [Protección de datos](data-protection.md#who-does-what).
 
 ## Copia os datos dun cliente {#invoice-customer-data}
 

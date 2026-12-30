@@ -139,7 +139,6 @@ export class StaffList extends LitElement {
         filter: {
           label: t("staff.filter_status"),
           allLabel: t("staff.filter_all_statuses"),
-          initial: "current",
           preserveOrder: true,
           help: {
             label: t("staff.filter_current_help_label"),
@@ -210,7 +209,7 @@ export class StaffList extends LitElement {
       `${action}-${person.personId}`,
       action === "disable" && person.personId === this.currentPersonId,
       icon,
-      label,
+      `${label}…`,
       "person-action",
       { personId: person.personId, action },
     );

@@ -2127,12 +2127,10 @@ export const en = {
   "profile.saved": "Your changes have been saved.",
   "profile.load_failed": "Your profile could not be loaded.",
   "profile.google_load_failed": "Google settings could not be loaded.",
-  "staff.invitation_captured":
-    "The invitation is on its way to the box’s inbox. Open {page} to read it.",
-  "staff.invitation_unconfigured":
-    "No invitation was sent because email is not set up. Open Email settings, then send a new invitation.",
+  "staff.invitation_captured": "The invitation is on its way to the box’s inbox.",
+  "staff.invitation_unconfigured": "No invitation was sent because email is not set up.",
   "staff.invitation_reset_throttled":
-    "The login was reset. Invitations already delivered no longer work. If a new invitation does not arrive, check Email settings and send it again after a minute.",
+    "The login was reset and earlier invitations no longer work. Waitron could not send another invitation because one was requested in the last minute.",
   "staff.invitation_throttled":
     "Waitron could not send another invitation because one was requested in the last minute.",
   "profile.email_sent":
@@ -2392,8 +2390,7 @@ export const en = {
   "staff.filter_all_statuses": "Any status",
   "staff.badge_password": "Password",
   "staff.badge_totp": "TOTP",
-  "staff.invitation_sent":
-    "The invitation email is on its way. Check the recipient’s inbox in a few minutes.",
+  "staff.invitation_sent": "The invitation email is on its way.",
   "staff.data_copy_busy": "Preparing a copy of {name}'s data…",
   "staff.data_copy_not_permitted":
     "This account no longer has administrator permission to download {name}'s data. Signing in as an administrator signs you out here first.",
@@ -3448,7 +3445,7 @@ export const en = {
   "person.first_names": "First name(s)",
   "person.last_names": "Last name(s)",
   "person.display_name": "Display name",
-  "person.telephone": "Telephone",
+  "person.telephone": "Phone",
   "person.reload_job_roles": "Reload",
   "person.job_roles": "Staff roles",
   "person.job_roles_hint": "Puts them on the rota and on the devices that take that role",
@@ -3469,7 +3466,12 @@ export const en = {
   "person.email_help_label": "About the email address",
   "person.edit": "Edit user",
   "person.save_role": "Save role",
-  "person.status_label": "Status",
+  "staff.email_settings": "Email settings",
+  "person.question_disable": "Disable {name}?",
+  "person.question_reset-pin": "Reset the PIN for {name}?",
+  "person.question_reset-login": "Reset the login for {name}?",
+  "person.question_reactivate": "Enable {name} and send an invitation?",
+  "person.question_resend-invitation": "Send a new invitation to {name}?",
   "person.reset_pin": "Reset PIN",
   "person.reset_login": "Reset login",
   "person.disable": "Disable",
@@ -3478,7 +3480,9 @@ export const en = {
     "This removes all current login methods, signs the user out, and sends a new invitation.",
   "person.confirm_reset_pin":
     "This removes the current PIN. The user cannot use a till until they set a new one.",
-  "person.confirm_disable": "This signs the user out and removes all their login methods.",
+  "staff.disabled_email": "This email belongs to {name}, whose account is disabled.",
+  "person.confirm_disable":
+    "This signs the user out, removes all their login methods and ends their place in any tips list.",
   "person.confirm_enable": "This marks the user as Pending and sends a new invitation.",
   "profile.disable_authenticator": "Disable authenticator",
   "profile.disable_authenticator_button": "Disable",
@@ -7805,12 +7809,11 @@ export const es: Record<StringKey, string> = {
   "profile.saved": "Se han guardado tus cambios.",
   "profile.load_failed": "No se ha podido cargar tu perfil.",
   "profile.google_load_failed": "No se ha podido cargar la configuración de Google.",
-  "staff.invitation_captured":
-    "La invitación va a la bandeja de correo del servidor. Abre {page} para leerla.",
+  "staff.invitation_captured": "La invitación va a la bandeja de correo del servidor.",
   "staff.invitation_unconfigured":
-    "No se ha enviado la invitación porque el correo no está configurado. Abre Correo y envía una nueva invitación.",
+    "No se ha enviado la invitación porque el correo no está configurado.",
   "staff.invitation_reset_throttled":
-    "Se ha restablecido el acceso. Las invitaciones ya recibidas dejan de funcionar. Si no llega una nueva, revisa Correo y vuelve a enviarla pasado un minuto.",
+    "Se ha restablecido el acceso y las invitaciones anteriores ya no funcionan. No se ha enviado otra invitación porque ya se solicitó una en el último minuto.",
   "staff.invitation_throttled":
     "No se ha enviado otra invitación porque ya se solicitó una en el último minuto.",
   "profile.email_sent":
@@ -8076,8 +8079,7 @@ export const es: Record<StringKey, string> = {
   "staff.filter_all_statuses": "Cualquier estado",
   "staff.badge_password": "Contraseña",
   "staff.badge_totp": "TOTP",
-  "staff.invitation_sent":
-    "La invitación está en camino. Revisa la bandeja de entrada del destinatario en unos minutos.",
+  "staff.invitation_sent": "La invitación está en camino.",
   "staff.data_copy_busy": "Preparando una copia de los datos de {name}…",
   "staff.data_copy_not_permitted":
     "Esta cuenta ya no tiene permiso de administrador para descargar los datos de {name}. Al iniciar sesión como administrador, se cierra primero tu sesión actual.",
@@ -9198,7 +9200,12 @@ export const es: Record<StringKey, string> = {
   "person.email_help_label": "Acerca de la dirección de correo",
   "person.edit": "Editar usuario",
   "person.save_role": "Guardar rol",
-  "person.status_label": "Estado",
+  "staff.email_settings": "Configuración del correo",
+  "person.question_disable": "¿Deshabilitar a {name}?",
+  "person.question_reset-pin": "¿Restablecer el PIN de {name}?",
+  "person.question_reset-login": "¿Restablecer el acceso de {name}?",
+  "person.question_reactivate": "¿Habilitar a {name} y enviarle una invitación?",
+  "person.question_resend-invitation": "¿Enviar una nueva invitación a {name}?",
   "person.reset_pin": "Restablecer PIN",
   "person.reset_login": "Restablecer acceso",
   "person.disable": "Deshabilitar",
@@ -9207,7 +9214,9 @@ export const es: Record<StringKey, string> = {
     "Esto elimina todos los métodos de acceso actuales, cierra la sesión y envía una invitación nueva.",
   "person.confirm_reset_pin":
     "Esto elimina el PIN actual. El usuario no puede usar una caja hasta que configure uno nuevo.",
-  "person.confirm_disable": "Esto cierra la sesión y elimina todos sus métodos de acceso.",
+  "staff.disabled_email": "Este correo pertenece a {name}, que tiene la cuenta deshabilitada.",
+  "person.confirm_disable":
+    "Esto cierra la sesión del usuario, elimina todos sus métodos de acceso y lo quita de todas las listas de propinas.",
   "person.confirm_enable": "Esto marca al usuario como pendiente y envía una invitación nueva.",
   "profile.disable_authenticator": "Desactivar autenticador",
   "profile.disable_authenticator_button": "Desactivar",

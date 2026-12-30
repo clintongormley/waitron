@@ -5,7 +5,7 @@ each person may do; staff roles put them on the rota and on the devices that tak
 
 To find a setting, type its label in **Search pages** and choose the window to open; if several rows offer it, choose the one you want.
 
-Use **Search users** to find a name, email or telephone. Open **Filters** and choose **Access roles** or **Status** to narrow the list; **Any status** includes disabled accounts.
+Use **Search users** to find a name, email or phone. Open **Filters** and choose **Access roles** or **Status** to narrow the list; **Any status** includes disabled accounts.
 
 Remove a chosen filter with **✕** on its tag below the toolbar. When two or more tags show, choose **Clear all** to remove them together.
 
@@ -17,7 +17,7 @@ When you add someone, leave **Takes part in the tips** off unless they join the 
 With several departments, choose the ones they join. You need permission to change venue
 settings, and only departments where you have chosen **Who gets the tips** appear.
 
-As a manager, select a person's row, or choose **Edit…** in its menu, to change their names and telephone.
+As a manager, select a person's row, or choose **Edit…** in its menu, to change their names and phone number.
 To keep your place in the list, open the row or its **Edit…** link in a new tab with Ctrl-click
 (Cmd-click on a Mac). The tab opens **Users** with that person's editor. Close it to see the list,
 or use your browser's Back button to close an editor you opened from the list.
@@ -40,7 +40,7 @@ Managers can add a person and send their invitation, resend an invitation, reset
 PIN or login, and disable or re-enable their account. Resetting a PIN clears it; the person
 chooses its replacement. Resetting a login clears their credentials and sends a new invitation if
 email is set up; for when Waitron refuses it, see
-[Common losses](data-protection.md#breach-losses). Disabling an account also deletes the person's
+[Common losses](data-protection.md#breach-losses). To disable an account, choose **Disable** in the person’s row menu and confirm. Disabling an account also deletes the person's
 PIN, password, passkeys, two-factor settings, recovery codes and Google link. Re-enabling it sends a new invitation. Waitron refuses to reset the login of, or re-enable, a person with no email address until you add one with **Edit…**. You can change another person's sign-in only when you
 hold every permission they hold.
 
@@ -89,7 +89,7 @@ sign in with your new PIN. If you request another code, use the most recent one.
 Waitron asks you to sign in again before you invite someone, resend an invitation, reset their
 login, disable or re-enable their account, or change an email, role or account status in **Users**.
 This includes changing your own email in **Users**. Creating, copying, editing or deleting an
-access role also needs this confirmation. Names, telephone numbers and PIN resets do not need
+access role also needs this confirmation. Names, phone numbers and PIN resets do not need
 this confirmation. You also confirm before you change backups or the backup key, download a backup or recovery files, or export
 configuration or another staff member's data. The same window
 covers connecting or disconnecting payment providers, changing the mail server or Cloud
@@ -210,8 +210,7 @@ your data, ask the venue.
 ## Download another person's data {#person-data}
 
 As an admin, you can download another person's copy of their data, for example when someone who
-has left asks for it. On **Users**, set **Status** to **Any status** if the person
-is disabled, open their row menu and choose **Download their data**. You get the same files the
+has left asks for it. On **Users**, open their row menu and choose **Download their data**. You get the same files the
 person gets from **Copy of your data**, with its `README.txt` in the language the person chose,
 or the venue's language if they have not chosen one. Managers do not see this action. Waitron
 keeps no list of these requests, so note the request and your answer in the venue's own records.

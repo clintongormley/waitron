@@ -44,8 +44,8 @@ Waitron helps with requests from people in these ways:
   and full invoices from **Find a customer**. After the download, the page names any details it left
   out as somebody else's or not known to be the customer's. See
   [Copy a customer's data](staff.md#invoice-customer-data).
-- A manager can correct a person's names and telephone with **Edit** on **Users**, and an admin
-  can also change their email, role and status. See
+- A manager can correct a person's names and phone number with **Edit** on **Users**, and an admin
+  can also change their email and role. See
   [Names and contact details](staff.md#staff-details).
 - When an admin disables a person's account, Waitron deletes the person's PIN, password, passkeys,
   two-factor settings, recovery codes and Google link. See

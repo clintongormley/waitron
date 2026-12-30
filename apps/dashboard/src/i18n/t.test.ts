@@ -309,8 +309,12 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   (locale) => {
     const emailPage = t("nav.email", locale);
     expect(t("permission.node.manage.help", locale)).toContain(emailPage);
-    expect(t("staff.invitation_unconfigured", locale)).toContain(emailPage);
-    expect(t("staff.invitation_reset_throttled", locale)).toContain(emailPage);
+    expect(t("staff.email_settings", locale)).toBe("Configuració del correu");
+    setLocale(locale);
+    expect(fill("person.question_reset-pin", { name: "Ada" })).toBe(
+      "Vols restablir el PIN per a Ada?",
+    );
+    expect(t("staff.invitation_reset_throttled", locale)).not.toContain(emailPage);
   },
 );
 
@@ -321,6 +325,7 @@ it("uses Valencian reset wording after a throttled invitation", () => {
 });
 
 it.each([
+  ["staff.disabled_email", "Este correu pertany a {name}, que té el compte desactivat."],
   ["person.reset_pin", "Restablix el PIN"],
   ["person.reset_login", "Restablix l’accés"],
   ["person.set_password", "Definix la contrasenya"],

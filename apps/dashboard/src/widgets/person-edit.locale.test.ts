@@ -157,7 +157,7 @@ it("ignores an earlier editor's locale metadata after reopening for another pers
     .poll(() => el.shadowRoot!.querySelector("wt-placeholder")?.getBoundingClientRect().height)
     .toBeGreaterThan(0);
   const position = () =>
-    el.shadowRoot!.querySelector('[name="status"]')!.getBoundingClientRect().top -
+    el.shadowRoot!.querySelector(".fields")!.getBoundingClientRect().bottom -
     picker(el).getBoundingClientRect().top;
   const waiting = position();
   el.open = false;

@@ -8,9 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { DashboardApi } from "../api/client.js";
 import { type PersonSummary } from "../api/staff-api.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { chooseOption, chooseOptions, formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { chooseOptions, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
-import { statusName } from "../i18n/domain.js";
 import { setLocale, t } from "../i18n/t.js";
 import { PersonEdit } from "./person-edit.js";
 
@@ -95,54 +94,29 @@ async function saveDisabled(el: PersonEdit): Promise<boolean> {
   return button.shadowRoot!.querySelector("button")!.disabled;
 }
 
-type Box = HTMLElement & {
-  value: string;
-  label: string;
-  required: boolean;
-  disabled: boolean;
-  search: string;
-  options: { value: string; label: string }[];
-  updateComplete: Promise<unknown>;
-};
-
-const box = (el: PersonEdit, name: "status"): Box =>
-  el.shadowRoot!.querySelector<Box>(`wt-combobox[name="${name}"]`)!;
-
-/** What the closed dropdown shows on its trigger, not what its properties say it holds. */
-async function shown(el: PersonEdit, name: "status"): Promise<string | undefined> {
-  const found = box(el, name);
-  await found.updateComplete;
-  return found.shadowRoot!.querySelector(".trigger .value")?.textContent?.trim();
-}
-
 describe("person-edit", () => {
-  it("picks the status from a required shared dropdown showing the person's own", async () => {
-    const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
-      canAdminister: true,
-      person,
-      open: true,
-    });
-    const status = box(el, "status");
-    expect(status.label).toBe(t("person.status_label", "es-ES"));
-    expect(status.required).toBe(true);
-    expect(status.search).toBe("auto");
-    expect(status.options).toEqual([
-      { value: "active", label: statusName("active", "es-ES") },
-      { value: "suspended", label: statusName("suspended", "es-ES") },
-    ]);
-    expect(status.value).toBe("active");
-    expect(await shown(el, "status")).toBe(statusName("active", "es-ES"));
-    change(el, "edit-telephone", "+44 20 7946 0958");
-    await chooseOption(status, "suspended");
-    await el.updateComplete;
-    const saved = new Promise<CustomEvent>((resolve) =>
-      el.addEventListener("save-person", (event) => resolve(event as CustomEvent), { once: true }),
-    );
-    saveOf(el).click();
-    expect((await saved).detail.status).toBe("suspended");
-  });
+  it.each(["suspended", "pending"] as const)(
+    "omits the old %s status on a phone edit",
+    async (status) => {
+      const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
+        canAdminister: true,
+        person: { ...person, status },
+        open: true,
+      });
+      expect(el.shadowRoot!.querySelector("[name=status]")).toBeNull();
+      change(el, "edit-telephone", "+44 20 7946 0958");
+      await el.updateComplete;
+      const saved = new Promise<CustomEvent>((resolve) =>
+        el.addEventListener("save-person", (event) => resolve(event as CustomEvent), {
+          once: true,
+        }),
+      );
+      saveOf(el).click();
+      expect((await saved).detail).not.toHaveProperty("status");
+    },
+  );
 
-  it("locks the status dropdown when the person is the one signed in", async () => {
+  it("keeps status out of the signed-in user’s editor", async () => {
     const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
       canAdminister: true,
       canChangeEmail: true,
@@ -150,7 +124,7 @@ describe("person-edit", () => {
       currentPersonId: person.personId,
       open: true,
     });
-    expect(box(el, "status").disabled).toBe(true);
+    expect(el.shadowRoot!.querySelector("[name=status]")).toBeNull();
   });
 
   it("uses the shared modal with one field per row, the same field-list shape as the profile screen's own edit form", async () => {
@@ -163,8 +137,6 @@ describe("person-edit", () => {
     const modal = el.shadowRoot!.querySelector("wt-modal");
     expect(modal).not.toBeNull();
     await modal!.updateComplete;
-    // One shared grid gap, not a per-field margin — so every row (wt-input as well as the
-    // status dropdown) stacks without overlapping.
     const rows = [...el.shadowRoot!.querySelector(".fields")!.children] as HTMLElement[];
     expect(rows.length).toBeGreaterThan(0);
     for (let i = 1; i < rows.length; i++) {
@@ -172,13 +144,6 @@ describe("person-edit", () => {
         rows[i - 1]!.getBoundingClientRect().bottom,
       );
     }
-    for (const name of ["status"] as const) {
-      const select = box(el, name);
-      await select.updateComplete;
-      expect(select.required).toBe(true);
-      expect(select.shadowRoot!.querySelector("[data-required]")!.textContent).toContain("*");
-    }
-    // No <hr> divider ahead of status — one continuous field list instead.
     expect(el.shadowRoot!.querySelector("hr")).toBeNull();
   });
 
@@ -189,15 +154,8 @@ describe("person-edit", () => {
       person,
       open: true,
     });
-    expect(box(el, "status").value).toBe("active");
-    expect(await shown(el, "status")).toBe(statusName("active", "es-ES"));
-    expect(box(el, "status").options.map((option) => option.value)).toEqual([
-      "active",
-      "suspended",
-    ]);
     change(el, "edit-first-names", "Ada Augusta Byron");
     change(el, "edit-telephone", "+44 20 7946 0958");
-    await chooseOption(box(el, "status"), "suspended");
     await el.updateComplete;
     const saved = new Promise<CustomEvent>((resolve) =>
       el.addEventListener("save-person", (event) => resolve(event as CustomEvent), { once: true }),
@@ -209,7 +167,6 @@ describe("person-edit", () => {
       lastNames: "Lovelace",
       telephone: "+44 20 7946 0958",
       email: "ada@example.com",
-      status: "suspended",
       locale: null,
     });
   });
@@ -326,7 +283,7 @@ describe("person-edit", () => {
     }
   });
 
-  it("keeps inactive users' status dropdown constrained to suspended while editing", async () => {
+  it("keeps status out of a disabled user’s editor", async () => {
     const inactive = { ...person, status: "suspended" as const };
     const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
       canAdminister: true,
@@ -334,8 +291,7 @@ describe("person-edit", () => {
       person: inactive,
       open: true,
     });
-    const status = box(el, "status");
-    expect(status.options.map((option) => option.value)).toEqual(["suspended"]);
+    expect(el.shadowRoot!.querySelector("[name=status]")).toBeNull();
   });
 
   it("Cancel discards edits and secret actions never retain an entered credential", async () => {
@@ -816,7 +772,6 @@ describe("person-edit validation and keyboard submit", () => {
         lastNames: "Lovelace",
         telephone: "+34 600 000 000",
         email: "ada@example.com",
-        status: "active",
         locale: null,
       },
     ]);

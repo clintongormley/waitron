@@ -1,3 +1,4 @@
+import { page } from "vitest/browser";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -690,3 +691,17 @@ beforeEach(() => {
   setLocale("es-ES");
 });
 afterEach(() => setLocale(previousLocale));
+
+it("fills the Add user window and uses the list's Phone label", async ({ onTestFinished }) => {
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(1280, 900);
+  setLocale("en-GB");
+  const { el } = await mountForm({ open: true });
+  await openedDialog(el);
+  const phone = el.shadowRoot!.querySelector("wt-input[data-test=telephone]")!;
+  const width = el.shadowRoot!.querySelector("hr")!.getBoundingClientRect().width;
+  expect(width).toBeGreaterThan(576);
+  expect(phone.getBoundingClientRect().width).toBeCloseTo(width, 0);
+  expect(phone.getAttribute("label")).toBe(t("staff.field_telephone"));
+});

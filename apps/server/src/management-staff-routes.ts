@@ -263,7 +263,10 @@ export function mountManagementStaffRoutes(
       }
       if (body.locale !== undefined && body.locale !== null && typeof body.locale !== "string")
         throw new AppError("management.request_invalid", { field: "locale" });
-      const status = requireEnum(body.status, "status", ["pending", "active", "suspended"]);
+      const status =
+        body.status === undefined
+          ? undefined
+          : requireEnum(body.status, "status", ["pending", "active", "suspended"]);
       await withTransaction(deps.db, async (tx) => {
         await updatePersonDetails(tx, {
           managementSessionId: sessionId,

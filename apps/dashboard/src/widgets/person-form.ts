@@ -52,6 +52,9 @@ export class PersonForm extends LitElement {
   static override styles = [
     baseStyles,
     css`
+      wt-modal {
+        --wt-form-max-width: none;
+      }
       hr {
         width: 100%;
         box-sizing: border-box;

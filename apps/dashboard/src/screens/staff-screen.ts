@@ -8,11 +8,13 @@ import {
   formMessageStyles,
   saveFile,
   baseStyles,
+  pressLinkOnSpace,
   pageTitleStyles,
   TableRequestController,
   navigationGuardFor,
   UrlStateController,
 } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-banner.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -37,12 +39,22 @@ import type {
 import { titleRowStyles } from "../widgets/title-row.js";
 import { dashboardReadNoticeStyles } from "../widgets/dashboard-read-notice.js";
 import { dashboardPath } from "../navigation.js";
+import { pageToast, pageToastStyles, syncPageToast } from "../widgets/page-toast.js";
 import { StaffAddress } from "./staff-address.js";
+
+const rowLabels = {
+  "reset-login": "person.reset_login",
+  "reset-pin": "person.reset_pin",
+  disable: "person.disable",
+  reactivate: "person.enable_and_invite",
+  "resend-invitation": "person.resend_invitation",
+} as const;
 
 @customElement("dashboard-staff-screen")
 export class StaffScreen extends LitElement {
   static override styles = [
     baseStyles,
+    pageToastStyles,
     pageTitleStyles,
     titleRowStyles,
     dashboardReadNoticeStyles,
@@ -60,6 +72,14 @@ export class StaffScreen extends LitElement {
         display: flex;
         align-items: center;
         gap: var(--wt-space-3);
+      }
+      wt-banner {
+        margin-bottom: var(--wt-space-4);
+        border-radius: var(--wt-radius-md);
+        overflow-wrap: anywhere;
+      }
+      wt-banner [slot="message"] {
+        font-weight: var(--wt-font-weight-normal);
       }
       .status {
         color: var(--wt-color-text);
@@ -85,7 +105,7 @@ export class StaffScreen extends LitElement {
   @property({ attribute: false }) viewerPermissions: string[] = [];
   @property({ attribute: false }) viewerRoleIds: string[] = [];
   @state() private accessRoles: AccessRole[] = [];
-  @property({ type: Boolean }) demo = false;
+  @state() private reusedEmail = false;
   @property({ type: Boolean }) canManageSchedule = false;
   @property({ type: Boolean }) canExportPersonalData = false;
   @state() private people: PersonSummary[] = [];
@@ -150,7 +170,7 @@ export class StaffScreen extends LitElement {
 
   @state() private rowAction: {
     person: PersonSummary;
-    action: "reset-login" | "reset-pin" | "disable" | "reactivate" | "resend-invitation";
+    action: keyof typeof rowLabels;
   } | null = null;
   @state() private rowBusy = false;
 
@@ -211,6 +231,10 @@ export class StaffScreen extends LitElement {
             : reset
               ? "reset_throttled"
               : "throttled";
+    if (this.invitationStatus !== "sent")
+      void this.updateComplete.then(() =>
+        this.renderRoot.querySelector(".heading")?.scrollIntoView({ block: "start" }),
+      );
   }
 
   #onRowAction(event: CustomEvent<{ personId: string; action: string }>): void {
@@ -218,11 +242,7 @@ export class StaffScreen extends LitElement {
     if (this.rowBusy || !this.canAdminister) return;
     const person = this.people.find((person) => person.personId === event.detail.personId);
     const action = event.detail.action;
-    if (
-      !person ||
-      !["reset-login", "reset-pin", "disable", "reactivate", "resend-invitation"].includes(action)
-    )
-      return;
+    if (!person || !Object.hasOwn(rowLabels, action)) return;
     if (action === "disable" && person.personId === this.currentPersonId) return;
     this.#closeEdit();
     this.formOpen = false;
@@ -278,6 +298,7 @@ export class StaffScreen extends LitElement {
   }
 
   protected override updated(): void {
+    syncPageToast(this.renderRoot.querySelector("wt-toast"));
     this.#requestPage();
   }
 
@@ -414,6 +435,7 @@ export class StaffScreen extends LitElement {
     this.#showError(null);
     this.invitationStatus = null;
     this.formOpen = false;
+    this.reusedEmail = false;
     this.editingPerson = person;
     this.editOpener = opener;
     this.#localeBaseline = person.locale ?? null;
@@ -595,6 +617,7 @@ export class StaffScreen extends LitElement {
         this.formOpen = false;
         await this.updateComplete;
         await this.#openPerson(inactive, this.#addOpener);
+        this.reusedEmail = this.editingPerson?.personId === inactive.personId;
       } else {
         this.#fail(error);
       }
@@ -637,6 +660,9 @@ export class StaffScreen extends LitElement {
         ? undefined
         : () => Promise.all([sameReadFailure && retryList(), this.#readAddress(retryAddressId)]);
     const readCopy = readStateCopy(currentLocale());
+    const invitation = this.invitationStatus;
+    const captured = invitation === "captured";
+    const emailAction = captured || invitation === "unconfigured";
     const showPageError = !this.editOpen && !this.formOpen && this.rowAction === null;
     const denied = this.downloadFailure?.code === "authorization.not_permitted";
     const tableReadError = listFailed && (this.#shownQuery === undefined || showPageError);
@@ -647,6 +673,19 @@ export class StaffScreen extends LitElement {
         <h1 tabindex="-1">${t("staff.title")}</h1>
         <div class="actions">${this.#renderAdd()}</div>
       </div>
+      ${
+        invitation && invitation !== "sent"
+          ? html`<wt-banner
+              data-test="invitation-status"
+              tone="warning"
+              action-variant="secondary"
+              .actionLabel=${emailAction ? t(captured ? "nav.email_inbox" : "staff.email_settings") : ""}
+              .actionHref=${emailAction ? "/email" : undefined}
+              @keydown=${pressLinkOnSpace}
+              ><span slot="message">${t(`staff.invitation_${invitation}`)}</span></wt-banner
+            >`
+          : nothing
+      }
       <dashboard-staff-list
         .loading=${this.#shownQuery === undefined && !this.#readErrorShown}
         .readError=${
@@ -782,22 +821,22 @@ export class StaffScreen extends LitElement {
             </p>`
           : nothing
       }
-      ${
-        this.invitationStatus
-          ? html`<p class="status" role="status" data-test="invitation-status">
-              ${fill(`staff.invitation_${this.invitationStatus}`, { page: t(this.demo ? "nav.email_inbox" : "nav.email") })}
-            </p>`
-          : nothing
-      }
+      ${pageToast(
+        invitation === "sent",
+        invitation === "sent" ? t("staff.invitation_sent") : "",
+        () => {
+          this.invitationStatus = null;
+        },
+      )}
       <wt-dialog
-        heading=${this.rowAction?.person.displayName ?? ""}
+        heading=${this.rowAction ? fill(`person.question_${this.rowAction.action}`, { name: this.rowAction.person.displayName }) : ""}
         .open=${this.rowAction !== null}
         @wt-close=${() => {
           this.rowAction = null;
         }}
       >
         ${
-          this.rowAction
+          this.rowAction && this.rowAction.action !== "resend-invitation"
             ? html`<p>
                 ${t(
                   this.rowAction.action === "reset-login"
@@ -806,9 +845,7 @@ export class StaffScreen extends LitElement {
                       ? "person.confirm_reset_pin"
                       : this.rowAction.action === "disable"
                         ? "person.confirm_disable"
-                        : this.rowAction.action === "reactivate"
-                          ? "person.confirm_enable"
-                          : "person.resend_invitation",
+                        : "person.confirm_enable",
                 )}
               </p>`
             : nothing
@@ -851,7 +888,7 @@ export class StaffScreen extends LitElement {
             variant="primary"
             .loading=${this.rowBusy}
             @click=${() => void this.#confirmRowAction()}
-            >${t("action.continue")}</wt-button
+            >${this.rowAction ? t(rowLabels[this.rowAction.action]) : ""}</wt-button
           >
         </wt-form-actions>
       </wt-dialog>
@@ -878,6 +915,7 @@ export class StaffScreen extends LitElement {
         @wt-close=${() => (this.formOpen = false)}
       ></dashboard-person-form>
       <dashboard-person-edit
+        .reusedEmail=${this.reusedEmail}
         .venueCountry=${this.venueCountry}
         .canChangeEmail=${this.canChangeEmail}
         .viewerPermissions=${this.viewerPermissions}

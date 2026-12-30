@@ -124,12 +124,11 @@ export const galicianUsersAndAccessRoles = {
   "permission.booking.manage": "Xestiona reservas",
   "permission.system.manage": "Xestiona o sistema",
   "permission.node.manage": "Xestiona servidores",
-  "staff.invitation_captured":
-    "A invitación vai camiño da caixa de entrada do servidor. Ábrea en «{page}».",
+  "staff.invitation_captured": "A invitación vai camiño da caixa de entrada do servidor.",
   "staff.invitation_unconfigured":
     "Non se enviou a invitación porque o correo non está configurado.",
   "staff.invitation_reset_throttled":
-    "Restableceuse o acceso. As invitacións xa enviadas deixaron de funcionar.",
+    "Restableceuse o acceso e as invitacións anteriores xa non funcionan. Waitron non puido enviar outra invitación porque se solicitou unha no último minuto.",
   "staff.invitation_throttled":
     "Waitron non puido enviar outra invitación porque se solicitou unha no último minuto.",
   "staff.address_unavailable": "Esta persoa xa non está dispoñible.",
@@ -188,7 +187,12 @@ export const galicianUsersAndAccessRoles = {
   "person.email_help_label": "Sobre o enderezo de correo",
   "person.edit": "Edita o usuario",
   "person.save_role": "Garda o rol",
-  "person.status_label": "Estado",
+  "staff.email_settings": "Configuración do correo",
+  "person.question_disable": "Desactivar a {name}?",
+  "person.question_reset-pin": "Restablecer o PIN de {name}?",
+  "person.question_reset-login": "Restablecer o acceso de {name}?",
+  "person.question_reactivate": "Activar a {name} e enviarlle unha invitación?",
+  "person.question_resend-invitation": "Enviar unha invitación nova a {name}?",
   "person.reset_pin": "Restablece o PIN",
   "person.reset_login": "Restablece o acceso",
   "person.disable": "Desactiva",
@@ -197,8 +201,9 @@ export const galicianUsersAndAccessRoles = {
     "Isto elimina as formas actuais de iniciar sesión, pecha a sesión da persoa e envíalle unha nova invitación.",
   "person.confirm_reset_pin":
     "Isto elimina o PIN actual. A persoa non poderá usar o punto de venda ata que configure un novo.",
+  "staff.disabled_email": "Este correo pertence a {name}, que ten a conta desactivada.",
   "person.confirm_disable":
-    "Isto pecha a sesión da persoa e elimina todas as súas formas de iniciar sesión.",
+    "Isto pecha a sesión da persoa, elimina todas as súas formas de iniciar sesión e retíraa de todas as listas de propinas.",
   "person.confirm_enable": "Isto deixa a conta como pendente e envía unha nova invitación.",
   "person.password": "Contrasinal",
   "person.set_password": "Define o contrasinal",
