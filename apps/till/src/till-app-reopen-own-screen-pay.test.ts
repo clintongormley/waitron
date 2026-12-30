@@ -1,9 +1,18 @@
+import type { TillApp } from "./till-app.js";
+import { usePressClock } from "./widgets/early-press.test-helpers.js";
 import { beforeEach, expect, it, vi } from "vitest";
+import { equipmentItem } from "../test/pay-equipment-fixtures.js";
 import { deferred } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { takeCash } from "../test/cash-pay.js";
 import {
   cash,
+  cardPaymentOf,
+  equipmentWith,
+  discardUnsavedLeave,
+  emit,
+  takeBillPaymentFromDialog,
+  wholeCard,
   choosePayWay,
   dialog,
   flush,
@@ -24,6 +33,7 @@ import {
   resetBox,
 } from "./till-app-reopen-own-screen.test-helpers.js";
 
+usePressClock();
 beforeEach(() => {
   resetBox();
   box.unchanged = false;
@@ -95,6 +105,12 @@ it("refreshes the bill instead of taking money when the balance has just been cl
   expect(dialog(el)).toBeNull();
 });
 
+const settlement = (el: TillApp) =>
+  el.shadowRoot!.querySelector("till-settlement-document-dialog")?.shadowRoot;
+const paidBack = (el: TillApp) =>
+  settlement(el)
+    ?.querySelector("till-paid-screen")
+    ?.shadowRoot?.querySelector<HTMLElement>("[data-pay-next]");
 it.each([true, false])(
   "shows change before the newest receipt (early close news %s)",
   async (early) => {
@@ -131,19 +147,86 @@ it.each([true, false])(
       expect(api.getTransactionReceipt!).not.toHaveBeenCalled();
     }
     answer.resolve();
-    const paid = () => el.shadowRoot!.querySelector("till-settlement-document-dialog")?.shadowRoot;
     await expect
-      .poll(() => paid()?.querySelector("[data-settlement-change]")?.textContent)
+      .poll(() => settlement(el)?.querySelector("[data-settlement-change]")?.textContent)
       .toContain("€1.00");
     expect(api.getTransactionReceipt!).not.toHaveBeenCalled();
-    paid()!
-      .querySelector("till-paid-screen")!
-      .shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!
-      .click();
+    paidBack(el)!.click();
     await expect.poll(() => receipt(el)).not.toBeNull();
     expect(api.getTransactionReceipt!).toHaveBeenCalledExactlyOnceWith(
       "sale-new",
       expect.anything(),
     );
+  },
+);
+
+it.each(["declined", "timeout", "lost reply"] as const)(
+  "shows the right balance or newest receipt after a card payment (%s), charging only once",
+  async (outcome) => {
+    const waiting = outcome === "timeout";
+    box.balance.payments = [cardPaymentOf({ id: "p1", applied: "51.00" })];
+    const takeBillPayment = vi.fn(async (_id: string, request: { submissionId: string }) => {
+      const payment = cardPaymentOf({
+        id: "p2",
+        submissionId: request.submissionId,
+        applied: "9.00",
+        state: waiting ? "pending" : outcome === "declined" ? "declined" : "received",
+      });
+      box.balance = {
+        ...box.balance,
+        payments: [...box.balance.payments!, payment],
+        ...(waiting && { reserved: "9.00", outstanding: "0.00" }),
+      };
+      if (outcome === "lost reply") {
+        box.reopened = false;
+        box.receipt = { saleId: "sale-new", workingOrderId: null };
+        Object.assign(box.balance, { status: "settled", received: "60.00", outstanding: "0.00" });
+        throw new TypeError("Failed to fetch");
+      }
+      return { outcome, payment, balance: { ...balance, ...box.balance } };
+    });
+    const { el, api } = await openFromBills({
+      takeBillPayment,
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        cardProvider: "sumup_cloud",
+        capabilities: [...till.capabilities, "take-orders", "integrated-card-payment"],
+        activeReaders: [{ id: "r-1", name: "Reader 2", provider: "sumup_cloud" }],
+        defaultReaderId: "r-1",
+      }),
+      getDeviceEquipment: vi
+        .fn()
+        .mockResolvedValue(equipmentWith(equipmentItem("r-1", "Reader 2", { provider: "sumup" }))),
+      getFiledTicket: vi.fn().mockResolvedValue(invoiceOf("60.00")),
+      printReceipt: vi.fn().mockResolvedValue({ outcome: "queued" }),
+      getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "done" }),
+      previewBillPayment: vi
+        .fn()
+        .mockResolvedValue({ ...wholeCard, applied: "9.00", charged: "9.00" }),
+    });
+    press(el, '[data-foot="pay"]');
+    await expect.poll(() => inDialog(el, '[data-quiet-pay-way="whole"]')).toBeTruthy();
+    await choosePayWay(el, "whole");
+    await takeBillPaymentFromDialog(el);
+    await expect.poll(() => takeBillPayment).toHaveBeenCalledOnce();
+    if (outcome === "lost reply") {
+      await expect.poll(() => paidBack(el), { timeout: 5000 }).toBeTruthy();
+      paidBack(el)!.click();
+      await expect.poll(() => receipt(el)).not.toBeNull();
+      expect(api.getTransactionReceipt!).toHaveBeenCalledExactlyOnceWith(
+        "sale-new",
+        expect.anything(),
+      );
+      expect(takeBillPayment).toHaveBeenCalledOnce();
+      return;
+    }
+    await expect.poll(() => dialog(el)?.busy).toBe(false);
+    if (!waiting) expect(dialog(el)?.refusal?.code).toBe("declined");
+    emit(dialog(el)!.shadowRoot!.querySelector("wt-top-bar")!, "wt-back");
+    if (!waiting) await discardUnsavedLeave(el);
+    await expect.poll(() => dialog(el)).toBeNull();
+    await flush(el);
+    expect(foot(el)).toEqual(waiting ? [] : [["Pay €9.00", "primary"]]);
+    expect(takeBillPayment).toHaveBeenCalledOnce();
   },
 );
