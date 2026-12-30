@@ -253,7 +253,11 @@ export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate
     starterUnitsCreated: ["moves", "the units move"],
   },
   adjustments: { maxBillComp: ["moves", "a choice"] },
-  workforce: { break: ["moves", "a choice"], closeGraceDays: ["moves", "a choice"] },
+  workforce: {
+    socialSecurityBasisPoints: ["stays", "restricted to pay holders"],
+    break: ["moves", "a choice"],
+    closeGraceDays: ["moves", "a choice"],
+  },
   payments: {
     providers: ["box", "card providers are connected again on a new box"],
     ...all("moves", "a choice", "tipsEnabled tipRates"),

@@ -55,13 +55,19 @@ export const WORKFORCE_ROUTES: ModuleRoutes = {
     const read = manageIn(withManagementRead);
 
     app.get(contracts, (c) =>
-      run(c, log, async () => c.json(await read(requireManagementSession(c), readContracts))),
+      run(c, log, async () =>
+        c.json(
+          await read(requireManagementSession(c), (tx, _, canManagePay) =>
+            readContracts(tx, canManagePay),
+          ),
+        ),
+      ),
     );
     app.get(contractPath, (c) =>
       run(c, log, async () =>
         c.json(
-          await read(requireManagementSession(c), (tx) =>
-            readPersonContracts(tx, c.req.param("personId")),
+          await read(requireManagementSession(c), (tx, _, canManagePay) =>
+            readPersonContracts(tx, c.req.param("personId"), canManagePay),
           ),
         ),
       ),
@@ -71,8 +77,8 @@ export const WORKFORCE_ROUTES: ModuleRoutes = {
         const session = requireManagementSession(c);
         const body = await readJsonBody<Record<string, unknown>>(c);
         return c.json(
-          await manage(session, (tx, managerId) =>
-            savePersonContracts(tx, managerId, c.req.param("personId"), body),
+          await manage(session, (tx, managerId, canManagePay) =>
+            savePersonContracts(tx, managerId, c.req.param("personId"), body, canManagePay),
           ),
         );
       }),
