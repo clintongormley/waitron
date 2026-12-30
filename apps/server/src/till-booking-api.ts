@@ -149,7 +149,7 @@ export function mountTillBookingApi(
             tableId,
             tableName,
             status,
-            paymentDay: await isBookingPaymentDay(tx, deps.clock.now().instant, bookingDate),
+            paymentDay: await isBookingPaymentDay(tx, deps.clock.now().instant, booking),
             payments: paid!.payments,
           },
           authorizers: await listActivePersonsWithPermission(tx, "booking.manage"),

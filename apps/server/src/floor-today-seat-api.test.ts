@@ -651,9 +651,18 @@ async function prepaidTable(time?: string) {
   return { a, bookingId, first: await issue("4.00"), second: await issue("6.00") };
 }
 
-it("shows the calendar day's booking before cutover without offering its payment", async () => {
+it("offers the payment for a booking after midnight in the same business day", async () => {
   const { a, bookingId } = await prepaidTable("02:45");
   const early = mountedApi(undefined, new Date("2026-10-10T00:30:00Z"));
+  const answer = await early.request(`/api/tables/${a}/seat-booking`, { headers: { cookie } });
+  const { booking } = await answer.json();
+  expect(booking.id).toBe(bookingId);
+  expect(booking.paid).toBe("10.00");
+});
+
+it("keeps the next business day's payment off Seat even within the half-hour window", async () => {
+  const { a, bookingId } = await prepaidTable("05:00");
+  const early = mountedApi(undefined, new Date("2026-10-10T02:45:00Z"));
   const answer = await early.request(`/api/tables/${a}/seat-booking`, { headers: { cookie } });
   const { booking } = await answer.json();
   expect(booking.id).toBe(bookingId);

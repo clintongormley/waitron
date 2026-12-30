@@ -62,6 +62,7 @@ export interface FloorAnnotator {
       waitingTotal?: (
         saleIds: readonly string[],
         bookingDate: string,
+        bookingTime: string,
       ) => Promise<string | undefined>,
     ): Promise<FloorSeatBooking | null>;
     open<T extends { tabId: string }>(
