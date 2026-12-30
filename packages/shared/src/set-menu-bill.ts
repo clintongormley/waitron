@@ -118,7 +118,8 @@ export interface BillSetMenuState {
   recorded: Readonly<Record<string, string>>;
   setMenus: readonly BillSetMenu[];
   dishes: readonly PlacedDish[];
-  /** Whether the saved grouping was proven cheapest. */
+  /** False when the calculation stopped at its search limit. Set menus it was told to leave alone
+   * are not judged. */
   exact: boolean;
 }
 

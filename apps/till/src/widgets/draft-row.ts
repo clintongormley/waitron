@@ -156,6 +156,7 @@ export interface DraftRowView {
   disabled: boolean;
   cancelling?: boolean;
   remove?: TemplateResult;
+  cancelled?: string;
   discounts?: TemplateResult | typeof nothing;
   discountIds?: readonly string[];
   open: () => void;
@@ -254,6 +255,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
         ...(line.optionSnapshots ?? []).map(
           (snapshot) => html`<span>${Object.values(snapshot.labelName)[0] ?? ""}</span>`,
         ),
+        ...(view.cancelled === undefined ? [] : [view.cancelled]),
       ]);
   const ended = line.blocked === undefined && line.endedPeriod !== undefined;
   const opener = html`<button

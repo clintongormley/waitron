@@ -60,7 +60,7 @@ export const listedQuantity = (
 export const isListed = (...dish: Parameters<typeof listedQuantity>): boolean =>
   positive(listedQuantity(...dish));
 
-export const partlyActive = (dish: CurrentOrderRow) =>
+export const partlyActive = (dish: Pick<CurrentOrderRow, "quantity" | "cancelledQuantity">) =>
   compareDecimal(decimal(dish.quantity), decimal(dish.cancelledQuantity ?? "0")) > 0;
 
 export function hasRemainingDish(orders: CurrentOrders, billId?: string): boolean {

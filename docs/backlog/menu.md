@@ -195,6 +195,12 @@ retain the earlier scope and the six follow-ups.
 - **The Counter sells set menus for Eat here and Take away** (owner, 2026-12-06).
   [A1515-6 decision](../superpowers/plans/2026-12-06-e-a1515-6-counter-set-menus.md).
 
+- **The total can still depend on which sent dish is cancelled first** when, between the two cancels,
+  a dish a set menu can hold is added, paid for or changed (its quantity, or a discount on it), a set
+  menu is given a discount, or the bill is printed or paid, and reopened; and when the bill holds a
+  share of another bill's discount (A2616, watcher, 2026-12-30).
+  [Design, section 6.7](../superpowers/specs/2026-11-27-discounts-as-bill-lines-design.md).
+
 ### Filters keeps a fixed breakpoint
 
 For W83 (#1193), the watcher kept the 768 px table-width breakpoint on 21 November 2026.
@@ -653,6 +659,8 @@ _2026-11-24: The owner reworked set menus in [set menus worked out by the bill](
 _2026-11-25: Piece 3, the server ([plan](../superpowers/plans/2026-11-24-a1515-3-set-menus-server.md)). Each dish's bill line stores its à la carte price, also when it is tapped in a set-menu folder, and ordering a dish records on the bill every set menu on sale that lists it; a moved dish brings those records, so that set menu stays usable after its period. Whenever a bill's dishes change (a send, an edit, a cancel, a move, a merge, a table split or Pay for items), the server works out and saves its cheapest set menus, leaving anything cancelled with its charge kept as it was. When the search stops before proving the cheapest, the till says so in the set-menu summary and under the Counter's total. A set menu moved to a bill that records another version of it brings its own, and the bill keeps both (owner, 2026-11-24). The waiter only adds dishes: set-menu counts, the "No place for this dish" question, and removing a set menu or moving dishes between set menus by hand are gone. A takeaway bill is grouped like any other, and the Counter offers its set-menu folders (VAT-RATES piece B1 landed first, watcher 2026-11-24). The server prices the items chosen in Pay for items as their own bill groups them, and takes a set-menu dish chosen without its set menu unless its cancel kept its charge or its service was stopped; the till does not yet offer every such dish. PR 2 (2a, 2b and 2c) is done. PR 3a is done: a dish comped or discounted on its own leaves its set menu and is charged à la carte less what was taken off (the comp records its à la carte price, owner, 2026-11-25), the rest is worked out again, the dish moves and is paid for alone with its comp or discount, and the till's comp window says what the bill goes to; an extra given away leaves its dish in its set menu._
 
 _2026-11-27: The owner replaced rule C: a comp or discount is held on the bill, on the whole bill, a dish, an extra or a set menu, can be removed until the invoice is made, and is written into the lines only then ([design](../superpowers/specs/2026-11-27-discounts-as-bill-lines-design.md); [build plan A1621](../superpowers/plans/2026-11-27-a1621-discounts-as-bill-lines.md)). 3c is dropped; the design's section 11 says which parts of 3a, 3b1 and 3b2 stay._
+
+_2026-12-30 (A2616): a cancel no longer always leaves the cheapest set menus: it leaves alone a discounted one that lost no dish ([design, section 6.7](../superpowers/specs/2026-11-27-discounts-as-bill-lines-design.md))._
 
 _2026-12-01: [Overpaid open bills PR 1](../superpowers/plans/2026-12-01-overpaid-open-bills-pr1.md)
 replaces the part-paid cancel refusal and C's "refund first" rule for open-bill edits. An advance

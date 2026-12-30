@@ -677,7 +677,8 @@ Toca la × al costat d’un plat enviat per a obrir el full **Cancel·la**.
 El títol del full indica què cancel·laràs. Oferix les mateixes respostes que en una taula,
 descrites en [Cancel·la un plat enviat en una taula](table-service.md#cancel-sent-dish). Les seues
 respostes no tenen **Arrere**: Esc o un toc fora del full el tanca i deixa el plat com estava.
-Després de cancel·lar, la cistella s’actualitza a partir del compte guardat.
+Després de cancel·lar, la cistella s’actualitza a partir del compte guardat. Si traus l’últim plat del
+compte i no s’ha pagat res, la comanda s’acaba.
 Si mantens el cobrament d’un plat cancel·lat, cobra el compte.
 
 Si un extra té una × pròpia, toca-la per a cancel·lar només eixe extra.

@@ -44,7 +44,7 @@ import { offeredExtraNutrition, orderExtraLabel, type PickedExtra } from "./dish
 import { draftLinePrice } from "../state/draft-layout.js";
 import { revealAddedRow } from "./row-text.js";
 import { lineProductName } from "./product-name.js";
-import { rowCancelling, stationMove } from "./basket-listed-lines.js";
+import { cancelledWords, rowCancelling, stationMove } from "./basket-listed-lines.js";
 import { indexRecordedBasketLines } from "./basket-recorded-lines.js";
 import { adjustableListing, billGross, storedListing } from "../state/adjust-target.js";
 import {
@@ -668,6 +668,7 @@ export class TillBasket extends LitElement {
                     }),
               sent: compactSent,
               remove: cancel,
+              cancelled: cancelledWords(line, listed, this.coursePrices?.get(line)),
               cancelling: cancel && rowCancelling(this.cancellingLineId, line, undefined),
               discountIds:
                 this.draftDishSheets && adjustable && listed && !compactSent

@@ -94,7 +94,7 @@ import { askedChanges, judgeComp } from "./adjustment-limits.js";
 import { replacementPastLimits, type RemovalPastLimits } from "./bill-discounts-remove-limits.js";
 import { setMenuDishes, type Replaced } from "./set-menu-adjustment.js";
 import { atReleasedPrices } from "./set-menu-dish-release.js";
-import { regroupBills } from "./set-menu-regroup.js";
+import { regroupAfterCancels } from "./set-menu-regroup.js";
 import { withWriteUndone } from "./undone-write.js";
 import {
   refuseOrderOverSimplifiedLimit,
@@ -847,7 +847,12 @@ export async function applyAdjustment(
     { kind: "bill", workingOrderId: args.orderId },
     submissionId,
     "adjustment.apply",
-    { ...command, expectedEdit, approverId: approver?.personId },
+    {
+      ...command,
+      menuRegroup: command.menuRegroup && { ...command.menuRegroup, run: undefined },
+      expectedEdit,
+      approverId: approver?.personId,
+    },
     async () => {
       const before = args.action === "cancel" ? null : await totalBeforeEdit(tx, cfg, args.orderId);
       const at = attendance?.clock.now().instant;
@@ -874,7 +879,7 @@ export async function applyAdjustment(
       let nominalValue = plan.nominal;
       if (args.menuRegroup?.first === false) {
         const rows = await withWriteUndone(tx, async () => {
-          await regroupBills(tx, [args.orderId]);
+          await regroupAfterCancels(tx, args.orderId, args.menuRegroup?.run);
           return readRows(tx, args.orderId);
         });
         const released = (plan.portions ?? [line!]).map((d) => rows.find((r) => r.id === d.id)!);

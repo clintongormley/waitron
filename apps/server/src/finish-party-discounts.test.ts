@@ -1296,8 +1296,8 @@ it.each([
         .where(eq(adjustments.action, "cancel"));
       if (printed) {
         expect(records).toHaveLength(2);
-        expect(records).toContainEqual({ id: chosen, amount: 100 });
-        expect(records).toContainEqual({ id: steak, amount: 1800 });
+        expect(records).toContainEqual({ id: chosen, amount: 0 });
+        expect(records).toContainEqual({ id: steak, amount: 1900 });
       } else expect(records).toEqual([]);
     }
     const issued = await venue.db.select().from(sales);
