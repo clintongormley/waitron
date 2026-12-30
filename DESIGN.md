@@ -1776,8 +1776,8 @@ file alone is in `docs/superpowers/specs/`.
   Keep as tip when there is extra (lane P's read; A2395). When an open bill with dishes owes nothing and no dish is in the basket (a
   pay-first counter does not wait: Counter entry), "Print receipt" («Imprimir ticket») takes
   Pay's place, teal, at the left, and "Email receipt" («Enviar por correo») stands beside
-  it, outlined. Either one closes the bill; Finish table closes such a bill too (Overpaid bills
-  entry). When the bill will close as a full invoice they say "Print invoice" («Imprimir factura»)
+  it, outlined. Either one closes the bill; Finish table closes such a bill too (Bills to
+  close in Finish). When the bill will close as a full invoice they say "Print invoice" («Imprimir factura»)
   and "Email invoice" («Enviar factura»), Pay's words. On a pay-first counter they also send the
   dishes, with the same words. The buttons do not show while a card payment or a refund is under way or on a reopened Counter order. A bill with no dish that still holds a tip, or whose payments were all refunded, shows "Close bill" («Cerrar cuenta») alone, teal, full width, at a table and at the Counter; it issues no document, and its row in Finish table says "Close bill". With a free dish left it shows the two buttons. A change staff make (a discount, Free, a cancel, an edit, a move, a save or a send) never closes a bill, first or reopened, even when it leaves nothing to pay: the bill stays open with its closing buttons, and a reopened Counter order keeps Pay. Changing a reopened bill's customer, or making its receipt a full invoice, does not close it either and files nothing: the new customer waits until the bill closes.
   - **Allergies not answered:** when closing would send a dish to the kitchen and the table has no
@@ -2587,7 +2587,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 
 ### Till
 
-Who decided each point in the entries from here to "Pay on a finished bill's receipt in Bills", and the older drawings they set aside: [design-decisions.md](docs/developers/design-decisions.md#till).
+Who decided each point in the Till entries, and the older drawings they set aside: [design-decisions.md](docs/developers/design-decisions.md#till).
 
 - **Every till sheet's surface, how it comes in, and the screen behind it:** `mockups/2026-12-09-calmer-phone-till/` `m2b`, `m2e`, `m3a`–`m3f`. Approved 10 Dec. They win over every older picture below that draws a sheet over a dark layer, and over the round 1 sheet in "Shared pieces on every screen"; that picture keeps its contents and layout. Rules: Patterns, "Pop-ups, sheets and dialogs"; Motion.
 - **Floor, phone (map, jobs list):** `till/` `t` A, `z` 1, `aa`, `ag`, `ak`; `mockups/2026-12-01-floor-menu/` `floor-plan.html#phone`, `key.html`, `join-seats.html#phone`, `split.html`, `table-sheet.html`. Spec: till redesign §9, §14.3; `2026-12-01-till-floor-plan-fit-swipe-design.md`. Approved 26 Nov; 1 Dec. `mockups/2026-12-09-calmer-phone-till/` `f1`, `f3` (the map) and `f4` (the list's heading), approved 10 Dec, win over the older pictures; the arrows at the map's sides in these three are set aside.
@@ -3152,386 +3152,185 @@ Who decided each point in the entries from here to "Pay on a finished bill's rec
 - **Pay on a finished bill's receipt in Bills** (no frame; the button from `mockups/2026-12-08-collection-reader/proposed/` P0-window): when the nightly payment check finds a refund made in the card provider's app and the bill owes money again, its receipt ends with **Pay {amount}** («Cobrar {amount}»): the main button, filled, 52 px tall, last in the foot under Print again, Make it a full invoice and Refund, at every width. Reopen bill, once it is offered there, stands before it as an outlined row. While a card with no answer covers everything still owed, it reads **Check again** («Comprobar de nuevo»).
   - **It opens** the same Pay as Bills' collection window. If the table was reopened, or another till took the money, by the time Pay has read the bill, Pay closes to Bills, and the red box over the list says "The bill changed." («La cuenta ha cambiado.»). After a part payment, Paid says nothing about a receipt, because the guest already has it.
   - **It shows only** for someone who may take payments, on a till that takes them, once the table is closed, on the box that issued the receipt, and not on a corrected receipt or a cancelled online order; without it the receipt still shows Still to pay and the payments.
-- **Overpaid bills:** `mockups/2026-12-02-overpaid-bills-simpler/` `1-bill` to
-  `4-move-last-dish` and `5b-handed-over`; Finish is `mockups/2026-12-20-keep-as-tip-always/`
-  `1-finish`. Set aside: `5a-finish`, and `1-bill`'s small line under the two buttons (owner, 22 Dec
-  2026).
-  The Overpaid label is 22 px like its amount, and Total, Discount, Tip and Paid are 14, label and amount alike,
-  where the frame draws them larger (owner, 20 Dec 2026, A1988-2).
-  Spec: `2026-12-02-overpaid-bills-simpler-design.md` §12 and §13. Approved 2 Dec; §13, 20 Dec.
-  Keep as tip stands beside Refund on every overpaid bill, open, reopened or closed, cash or card, whether or not the venue takes tips, always for the whole amount (owner, 20 Dec 2026), except on a bill with a booking's payment and no food yet ("One sum on a bill"), also when a payment with its own receipt or invoice holds part or all of it (owner, 26 Dec 2026, 13:18; a booking's payment too: the watcher's reading; A2576). To keep only part, staff refund the rest first. On the till, someone without Take payments sees Refund alone. Keep corrects that payment's receipt or invoice, at once on a closed bill and when the bill closes on a reopened one. On an open bill that has not had its receipt yet, Refund and Keep both correct a payment, a guest's or a booking's, that has its own receipt or invoice, for the amount refunded or kept: at once, or for a card refund when the card provider confirms it. The refund window does not mention the receipt of a guest's payment; for a booking's it asks how the corrected document goes (How the corrected receipt goes) (spec of 2 Dec 2026 §7, approved by the owner; 3b, #7787). Neither closes the bill: staff close it (owner, 29 Dec 2026 10:47, "Stays open, always (Recommended)"). The corrected document is printed or emailed, or listed under Alerts, and no drawer opens. A tip kept from a booking's payment goes back through the bill's own Refund; the booking's invoice does not offer it. Every place that names the bill's extra names the whole of it: the totals, the bill list and the ⋮ heading ("€9.00 overpaid", «9,00 € de más»; grey in the list, with no tick after it), Finish, Bills and the Dashboard. The bill list, the ⋮ heading and Finish say the same of a closed bill whose extra the day close set aside. Refund names what the box can give back, so it can be less than Keep, or missing, for example when another box refunded part of the payment before an emergency switch; Keep then stands alone in the same place. Where the venue kept the difference of a booking's payment, a closed bill offers no Keep for that part. No line says why Refund is missing beside Keep, or why the two amounts differ. In Finish and under the order, someone without Take payments still reads why when Refund is missing too. While a card refund or a card payment waits, Finish says so and switches the buttons off. (One figure everywhere: the watcher, 26 Dec 2026 09:48. The booking's invoice: the watcher, 29 Dec 2026 04:29. No line, and Keep alone: lane P's reads. Not owner decisions. A2397, #7392; A2576.) On
-  a bill the day close closed with its extra undecided, Keep as
-  tip and the refunds are in Bills and in the Dashboard's View details; if another bill keeps its table open, the table shows that
-  bill's Total, Paid and Overpaid with no Refund or Keep button (A2209, #6787; not an owner
-  decision). A bill staff had reopened, which the day close closed again, keeps both buttons on
-  the table (A2397, #7392; lane P's read 1, not an owner decision). In Finish a bill answered with
-  Keep as tip reads "€4.00 kept as tip ✓"
-  («4,00 € de propina ✓») each time the window opens, less any tip refunded from the same payment
-  since it was kept, once that refund completes; with none left it reads "Paid ✓" («Pagada ✓»). A
-  closed bill with nothing to settle in this window, because an advance holds all the extra that
-  is left or the day close set it aside, is a row with that extra, "€17.00 overpaid" («17,00 € de
-  más»), grey and with no tick, also when part of the extra was kept as a tip. It does not hold
-  Finish table back: the extra stays in Bills and under Overpaid on the Dashboard (lane P's
-  reads 1 and 2, not an owner decision; A2397, #7392). The
-  sentence above the pair, in Finish and Handed over, says only what is overpaid. (The amount
-  after a refund and the shorter sentence are not owner decisions; A2209, #6723. Refund with Keep as
-  tip on a closed bill: owner, 22 Dec 2026 17:13; drawing `closed` in the Refunds entry's folder;
-  A2256, #6943.)
-  In Finish an open first bill that is exactly paid, with dishes and none in the basket, is a row
-  above the paid ones, with no tick: "Receipt to print" («Ticket por imprimir»), or "Receipt to
-  issue" («Ticket por emitir») when the receipt will not go to a printer; a full invoice says
-  "Invoice to print" («Factura por imprimir») or "Invoice to issue" («Factura por emitir»). A reopened bill that is exactly paid is such a row too: "Corrected receipt to print" («Ticket corregido por imprimir») or "Corrected receipt to issue" («Ticket corregido por emitir»), and for a full invoice "Corrected invoice to print" («Factura corregida por imprimir») or "Corrected invoice to issue" («Factura corregida por emitir»). While a new customer waits it says "Invoice to print" or "Invoice to issue", as a first bill does. One with nothing to correct says "No changes" («Sin cambios») and files nothing. A device
-  that may print but has no printer assigned still says "to print". The window opens for such bills
-  only when no other bill still owes money; an overpaid bill beside them keeps its Refund and Keep
-  as tip, and Finish table is grey until that is settled. Finish table closes them one at a time and
-  sends each document as its bill says; meanwhile it keeps its colour, with its spinner, and Back
-  and ✕ are greyed. If the box refuses one, it stops there: the red line above the buttons says why,
-  and the bills already closed read "Paid ✓" («Pagada ✓»), under the ones still to close. Dishes
-  not yet served are asked about only after the bills are closed, on the sheet in the Taking
-  dishes off a bill entry. Taking one off there opens its bill again, and the corrected receipt
-  goes out when that bill is settled. When documents cannot be
-  printed or sent, every bill still closes and no Customer document window opens. Once the table has
-  finished, one floating red box on the floor says "Receipt could not print." («No se pudo imprimir
-  el ticket.»), or "Receipts could not print." («No se pudieron imprimir los tickets.») for more
-  than one, then the reason when the till knows it. For a full invoice it says "Full invoice not delivered." («Factura completa no entregada.»), and for a corrected invoice "Invoice correction not delivered." («Corrección de factura no entregada.»), then its reason; when receipts failed too, they
-  and their reason come first and the invoice's sentence stands alone. If the table stays open, the
-  same words are the red line on its order. A receipt or invoice the box itself refuses to print, or
-  does not answer for, has its bill's name instead and no reason: "4: Receipts could not print.", as
-  in the Refusal line entry (A2384, #7168). (Frame `mockups/2026-12-24-a2369-close-button/`
-  `5-finish-table`: owner, 24 Dec 2026 15:59, "Yes, as drawn (Recommended)"; with no printer, the same day, "Do as we do elsewhere, allow
-  the user to proceed and add an alert." Closing every bill and saying so afterwards, with no window
-  per bill: the watcher, 24 Dec 2026 16:30. Asking about the dishes last: the watcher, 25 Dec 2026
-  02:19. The "to issue" words, "No changes", the spinner and the red box's words: lane P's reads; not owner decisions. A2369, #7162.)
-  Set aside: `2-refund`, for `4-refund` in the Refunds entry.
-  Sales & takings is `7-sales`, redrawn on 2 Dec 2026 after the owner asked for "one alert saying (n)
-  overpaid bills" (built from it on the watcher's word, 23 Dec 2026 01:58, #6898), without its two
-  notes: the owner deleted the sentences under Cash refunds for card payments and under the Overpaid
-  table (23 Dec 2026 11:40, "Delete all"). The warning is `wt-banner tone="warning"` with medium
-  corners, above the date chip: the shared triangle and amber words in place of the frame's round
-  mark and dark words, with nothing in bold. While any of the bills is still open, the warning ends
-  "Settle it in Bills on a till." («Resuélvela en Cuentas en una caja.»), or "Settle them in Bills
-  on a till." («Resuélvelas en…») for several, as `7-sales` draws, because only a till can close an
-  open bill or keep its extra as a tip. The extra on a reopened bill can also be refunded from its
-  row, in View details (A closed bill's money); the sentence stays the same. When every bill is
-  closed it has no such sentence. (Alerts keep their instructions: owner, 15 Dec 2026. The sentence
-  for an open bill: the watcher, 24 Dec 2026 19:05; in the banner as well as the bell, and unchanged
-  now that Orders can refund: lane P's reads; not owner decisions. A2313, #7157; A2605, #7918.) The same alert in the bell has the same words and Go to
-  Sales & takings. It counts every unsettled bill in the venue whatever dates are chosen, the open
-  bills that Bills on a till lists under Overpaid included, and leaves out the receipt sentence unless the
-  day close issued the receipt of every one of them. The Overpaid table sits directly under the
-  warning, above the date
-  chip, and is the same on a day and on a range; it stays in place, with the dates it was read for,
-  while new dates load, when they cannot be read, and while From is after To. Its drawings are
-  `~/waitron-campaign-o/receipts/a2313/` `01` to `01e`, which replace `7-sales` for this table. Each
-  bill is a link that opens it over the page, its name underlined in the link colour, with no › at
-  the row's end. Its Status filter starts on Not settled each time the page opens or reloads; only
-  the column choices are remembered. Not settled lists every unsettled bill, closed or still
-  open, whatever dates are chosen. Kept as tip lists the bills of the chosen dates whose extra was
-  kept, with who kept it and how much is still kept (€0.00 once it has all gone back), and names the
-  dates: "Kept as tip · 22 – 23 Dec 2026". All lists both, with a total for each, never added
-  together, and its Kept as tip total names the dates. A bill with money kept and more still waiting
-  has a row for each. With none under the chosen filter it says "Nothing matches your search or
-  filters."
-  It wraps long names so
-  the amount stays in view on a phone, keeps the day on one line, and is left out when none is
-  waiting and none was kept on the chosen dates. On a phone its cells have 4 px at the sides, where
-  the page's other tables have 12, and at every width a total's label runs across the empty columns
-  beside it. When that label needs two lines, it breaks before its dates, which stay together. It
-  has the same remembered column chooser as Tender by device: Day and Status can be hidden, Bill and
-  Overpaid always show. (One list with a filter: owner, 23 Dec 2026 18:26, "Single list but with
-  ability to change the filter". The list as drawn in `01`, `01c` and `01e`: owner, 23 Dec 2026
-  19:15, "Yes, build it (Recommended)". The place, the dates and the separate totals: the watcher,
-  18:26. Unsettled bills always listed, and always starting on Not settled: the watcher, 18:42. The
-  empty sentence, `01b` and `01d`: lane P's reads. The 4 px and the running label: lane P's read 2.
-  The unbroken dates: lane P's read 3. Not owner decisions. #7071.) A range has no cash refund line
-  (the watcher, 23 Dec 2026 02:05 and, for the chooser, 03:31; not owner decisions).
-  Tips by person: `~/waitron-campaign-p/designs/a793/round-2/` `day-*` and
-  `~/waitron-campaign-p/designs/a793/` `month-*` (owner, 26 Dec 2026, A793, #7377); the rules are in
-  Patterns, "Tables and their filters".
-  A Refund button for overpaid money gives the amount only, "Refund €9.50" («Devolver 9,50 €»), on
-  the bill's and the Counter's totals, in Finish and Handed over, in Bills, and on the
-  Refund window's Overpaid choice, because the next screen asks cash or card (owner, 22 Dec 2026
-  17:13; A2256, #6893 and #6943). On a cancelled bill,
-  Paid, Overpaid, Refund, the ⋮ heading and the selected bill's row in the bill picker show the
-  money received plus tips not yet given back; other cancelled bills in the picker show no amount.
-  With only a tip left, the totals show Overpaid with View payments as the way to refund it; neither
-  Refund nor Pay appears (the watcher, 17 Dec 2026 05:02, 05:27 and 06:14, A1986, #6294; no frame).
-- **Check your times, clocking in and out, My hours, approving hours, drawer, float:** `till/`
-  `ca`, `cb`, `cc`, `cd`, `ce` (`cc` 2's single break is out of date). Spec: till redesign
-  §7.14–7.15. Approved 27 Nov. Set aside: `shots/mock-check-times.png` (25 Nov). The blind count
-  (`cd` 2) and its recount draw the amount as An amount does (Patterns, "Number entry"), in place of
-  `cd` 2's unboxed 44 px figure and 13 px label: the label, the figure (a grey "0.00" beside the €
-  while empty) and the keypad in one centred column the keypad's width. On a phone held
-  sideways the note is on the left, then the label and figure in a 308 px column beside the
-  keypad, narrower on phones under about 620 px wide (256 px at 568) so the note stays readable (the
-  watcher, 14 Dec 18:37 and 15 Dec 2026 01:20, not an owner decision; #6090).
-  Cash in or out (`cd` 1), Take a float and Add to float (`ce` 1), Settle's count and recount (`ce` 3)
-  and the amount left in the drawer (`cd` 3) draw it the same way. The frames' order stands: **Why**,
-  the quick amounts, or "Same as the last close." and For the bank sit under the amount. `cd` 3's
-  left-aligned field with a star and no keypad is set aside. On a phone held sideways the words, the
-  amount and the keypad stand side by side. The words go in a row above the other two under 660 px
-  wide on Cash in or out, Take a float and Add to float, and under 740 px on the amount left in the
-  drawer; never on the counts. The last key row keeps 8 px under it when scrolled. Cash in and Cash
-  out are equal halves side by side; when a word would not fit in its half, they stack at full width.
-  On a phone held sideways, from 660 px wide, they always stand one above the other beside the
-  amount, and at larger text the label and its tick shrink together to fit. A word never breaks
-  (lane P's reads 1 and 2, 16 Dec 2026, not an owner decision; #6258). The float names the
-  drawer as Cash in or out does, "Bar drawer" / «Cajón de Bar» (the look, the watcher, 15 Dec 2026
-  11:57; the sideways layout, lane N's plan and lane P's read 1; the drawer's name, lane P's read 1,
-  from `ce` 1 and 3; #6179). The slip printed when a drawer is closed starts its amounts with
-  "Cash at the start" / «Efectivo al inicio», what the last close left in the drawer, or zero on a
-  first close. With Cash sales, Cash refunds, Cash in and Cash out, all up to the final count, it
-  adds up to Expected in drawer; cash that moves after the count shows only in "Cash moved after the
-  count" (owner, 23 Dec 2026 18:13, "Land it (Recommended)"; no frame; #6962). Later words win for
-  a question about a clock-out: `h1` and `h1b` in the folder named next (approved 11 Dec). There each question is one plain line, with no line under the title; the answer that
-  changes a time is always **Fix my hours**, and a card with one answer draws it as the teal button.
-  Each open question is its own card with its own buttons, in the order the events happened, on the
-  till and in the dashboard's My hours (`h1c`, approved 11 Dec; #5932). A till use outside the
-  clocked times has its own card, "Were you working when you used the till at 16:52?" / «¿Estabas
-  trabajando cuando usaste la caja a las 16:52?», with no list of the day's times under it. A rota
-  shift nobody clocked has a card laid out the same way, "Rota shift 17:00–23:30, no clock-in or
-  clock-out." / «Turno del cuadrante 17:00–23:30, sin entrada ni salida.» (no frame; owner, 12 Dec). Its date is the calendar date the shift starts, in the business day format: a 00:30–03:00 shift starting on Fri 27 Nov is "FRI 27 NOV" / "VIE 27 NOV", "Rota shift 00:30–03:00, no clock-in or clock-out.", with no "(+1)" (the working-time record files a shift under its clock-in's date; the watcher, 14 Dec 2026 18:02, in lane I's questions, not an owner decision).
-  Both answer **I wasn't working** (teal, on top) or **Fix my hours** under it. I wasn't working
-  closes that one question, with no confirmation and no undo; it adds no time and shows on no
-  manager screen, and Waitron does not ask about that till use again, nor about that rota shift
-  while it keeps its times. When a card is answered, a card that moves up into its place, or a new
-  card that appears there, ignores a press that began in its first 800 ms there and looks the same
-  throughout, so a quick double tap never answers a second question (`h1c`'s notes, "Two
-  questions, two answers").
-  They also win for
-  when Check your times appears and for the menu's count: `mockups/2026-12-09-check-your-times/`
-  `h4`, `h4b`, `h4d`, `h5` (A1979, approved 11 Dec). It opens when the person presses Clock in with
-  questions open, never at sign-in. Answer later clocks them in, and the questions come back at the
-  next clock-in. For the ☰ menu's own look, see its entry, not these frames; the count sits on the
-  person's row and on My hours inside You (A2010), not where `h4b` and `h4d` draw it. Signing in while clocked out: `h8` in the same folder (A1979, approved 11 Dec; owner, 10 Dec 2026: "i think "not now" will probably result in the "used a till" entry. but "i'm not working" should prevent that"; #6002), for the prompt's foot only. When the till has read that the person is clocked out with no clock-in yet today, and the sign-in has not already been counted as till use, the prompt offers **Clock in · {time}** and under it **I'm not working** / **No estoy trabajando**, in Not now's place and look. I'm not working opens the till without clocking in, and that sign-in never shows as Till used, so it raises no "Were you working…?" question. **Not now** / **Ahora no** stays for End break, while the clock state cannot be read, and for a sign-in already counted as till use; it counts the sign-in as till use, as before. The prompt's foot line runs the full width of the screen, and from 432 px wide its buttons sit in a centred 400 px column (`h8`). The greeting above the foot is `p3` (`mockups/2026-12-09-calmer-phone-till/`, approved 10 Dec; built in #6320): "Hello, {first name}", or "Welcome back, {first name}" when ending a break, in bold, over one rounded card with the shift's or the break's start, with no initials and no repeated clock status. Somebody on several departments' tips lists, when today's rota does not say where they work, is asked Department in place of that card: one `wt-choice-tile` row each, then Both or All. Their last answer is already chosen; with none, or one that no longer fits their lists, nothing is, and Clock in waits. Drawings: lane P's `~/waitron-campaign-p/designs/a793/round-2/` `clock-rota`, `clock-ask`, `you`, `you-change`. Owner, 26 Dec 2026, 13:42, "yes build it" (A793, #7415). Not owner decisions, lane P's: the page's width, the refusal on it, and Department's place in the signed-in menu. My hours' day is `h3` in the same folder (approved 11 Dec), in place of the day in the 27 Nov frames. While a question about a day is open, My hours on the till opens on that day, and its back arrow goes to the week. The day keeps its rows in time order, as `h3`, and each question sits inside the row of the event it is about: the same sentence as its Check your times card (a manager's proposal without its date, which the day's title shows) and the same two answers, stacked full width at 52 px with the teal one on top, under the row's time (`h4f` in the same folder, approved 11 Dec; owner, 10 Dec 2026, the folder's notes, "One question per event"; #5954). Waitron's clock-out question is in the Clocked out row, a missing clock-out in the Clocked in row, and a manager's proposal in the row of the earliest recorded time it changes (a break's end counting as its break's row), with no status line of its own while it is asked (no frame; lane P, #5954). A till use outside the clocked times is a row of its own, **Till used** / **Caja usada** with its time, in time order. A question about nothing the day records (a rota shift nobody clocked, at the shift's start; a proposal that only adds times, or other missing times, after the rows) is a row with no visible label, its sentence starting where a label would, and a label hidden on screen naming it for screen readers: "Rota shift" / "Turno del cuadrante", "A manager proposed a change" / "Un responsable ha propuesto un cambio", or "Time" / "Hora" (no frame; lane P, #5954). While any question is open the day has no Fix my hours in its foot, though Retry read and Retry response stay; once none is left it is `h3` again, with Fix my hours in its foot. The Dashboard's My hours keeps its own question strip and passes no questions to the day. From 800 px wide the week and month take the day's rounded group (no frame in that folder; owner, 12 Dec 2026); below that, `cb` still shows the week. Fix my hours is `h2a`, `h2d`, `h2`, `h2e`, `h6` and `h7` there (same approval), replacing `cb` 3's full screen and its "Which time" picker. `h2b-add-break-1` to `-4` there add its Add a break (owner, 12 Dec 2026), and win where the older frames show no Add a break; the two refusal sentences in that drawing's README are out of date. It is a `wt-dialog` holding the day's recorded times, filled in, with an empty clock-out for a shift that has none; then "Worked would be …" in full words, then Why. The day's rota shifts are pills just above the times ("Rota 17:00–23:30"), in time order and one under the other when they do not fit, with fixed-width digits. Each fills the clock-in and clock-out of the clocked shift nearest its own times, is pressed while both match, and on a second tap puts back the times the window opened with. A rota shift whose nearest clocked shift already belongs to a closer rota shift has no pill; a day with no recorded times shows every pill. A shift ending after midnight reads "20:00–00:30 (+1)". Break start and Break end sit side by side from 800 px wide and one under the other below that. Add a break, a text button in the link colour, is at the left under each shift's Clocked out once the shift has both times. It puts an empty Break start and Break end before that Clocked out, both required, with the cursor in Break start and a grey Remove added break under them at the right; only a break added in the window has Remove, and it stays where it was added, whatever its time. "Worked would be …" counts it once both times are in. A recorded break that was never ended has an empty Break end with no star; left empty, the break runs to the clock-out (no frame; the watcher, 12 Dec 2026). A manager's Edit window on the same day shows an empty Break ended, with no star, between that break start and the clock-out; it may stay empty, and it has no Remove added break (no frame; the watcher, 13 Dec 2026). There is no date field: a changed time earlier than its shift's clock-in is on the next day, and a time on another day than the window's shows that day under it, muted, in the business day format, starting under the time's first digit. When two shifts overlap, the refusal is under the time the person typed: "The clock-out must be before the next clock-in." under a clock-out, "This shift overlaps another shift." under a clock-in, and under the later shift's clock-in when they typed both or neither. Send for approval is in the primary's pale disabled colour until Why is filled and a time changes or an added break has a time; while it is being sent it keeps its full colour, with the spinner. Below 800 px the buttons stack, Cancel above Send for approval. It opens from My hours' day and from a card about Waitron's clock-out or a missing clock-out. From a card about a rota shift nobody clocked, it opens the same whole day: the day's recorded times, with an empty Clocked in and Clocked out for that shift in its place by time (after a shift clocked in before the rota shift starts, before one clocked in after it), drawn like any other shift, with no label of its own. Only that shift's Rota pill shows; it fills those two times alone. Send for approval also waits until both are typed (no frame: h2a's window with the shift's times empty; change 4 of the A1979 plan, cleared by the watcher 12 Dec 2026; #6041). A rota shift starting after midnight but before the business day starts opens the whole day of the calendar date it starts, the same date its card shows (a 00:30 shift starting on Fri 27 Nov opens "Fix my hours · Fri 27 Nov", its empty pair placed among that day's recorded times by time; the watcher, 14 Dec 2026 18:02, not an owner decision). While that question is open, My hours on the till opens on that same date and draws the question in that day at the shift's start, in its card's words, with no "(+1)" (the watcher, 14 Dec 2026 18:31, not an owner decision). When one of a rota shift's times is already sent for approval, the window shows only the other, empty, in its place by time; the Rota pill fills that one time and is pressed while it matches, Send for approval waits until it is typed, and there is no "Worked would be …" (no frame; A2054; the lone time kept by the watcher, 14 Dec 2026 18:31, not an owner decision). For a rota shift starting after midnight but before the business day starts, a clock-in from the time the business day starts until midnight is on the evening before, the start of that business day, and shows that date under it, muted (23:50 for a 00:30 shift on Thu 26 Nov shows "Wed 25 Nov" / «mié 25 nov»); an earlier time is on the window's date. The shift counts on the date of its clock-in, the evening before: the waiting request shows on both dates (23:50 · 03:00 (+1) on the first, 23:50 (-1) · 03:00 on the second), and once approved the first date counts the shift's time and the second shows its clock-out. "Worked would be …" counts every shift the window shows (3 hours and 10 minutes for 23:50 to 03:00). A manager's Change of such a request may keep its exact earlier clock-in, but not set a new earlier one, which is refused under its Date field: "This clock-in isn't on the work date." / «Esta entrada no es de la fecha de la jornada.» (no frame; A2054, #6308; the watcher, 17 Dec 2026 07:49, 07:53, 08:02, 08:07 and 08:17, in lane I's questions, not an owner decision). Any other card missing a clock-in still opens a window for those times alone, with date fields.
-  From a till-use card it opens as `h2f` to `h2i` in the same folder (owner, 10 Dec 2026; approved 11 Dec 2026 as above; #5984).
+- **Overpaid bills:** `mockups/2026-12-02-overpaid-bills-simpler/` `1-bill` (without its small line under the two buttons) to `4-move-last-dish`, except `2-refund`, replaced by `4-refund` in the Refunds entry; and `5b-handed-over`. Finish is `mockups/2026-12-20-keep-as-tip-always/` `1-finish`; Refund with Keep as tip on a closed bill is `closed` in `~/waitron-campaign-h/receipts/a2256/revision-2/`, approved 22 Dec. Spec: `2026-12-02-overpaid-bills-simpler-design.md` §12 and §13. Approved 2 Dec; §13, 20 Dec.
+  - **Sizes:** the Overpaid label is 22 px like its amount, and Total, Discount, Tip and Paid are 14, label and amount alike, where the frame draws them larger.
+  - **Keep as tip** stands beside Refund on every overpaid bill, open, reopened or closed, cash or card, whether or not the venue takes tips, always for the whole amount, also when a payment with its own receipt or invoice holds part or all of it. The exception is a bill with a booking's payment and no food yet ("One sum on a bill"). To keep only part, staff refund the rest first.
+    - **On the till,** someone without Take payments sees Refund alone.
+    - **The document:** Keep corrects that payment's receipt or invoice, at once on a closed bill and when the bill closes on a reopened one. On an open bill that has not had its receipt yet, Refund and Keep both correct a payment, a guest's or a booking's, that has its own receipt or invoice, for the amount refunded or kept: at once, or for a card refund when the card provider confirms it. The refund window does not mention the receipt of a guest's payment; for a booking's it asks how the corrected document goes (How the corrected receipt goes). Neither closes the bill: staff close it. The corrected document is printed or emailed, or listed under Alerts, and no drawer opens.
+    - **A tip kept from a booking's payment** goes back through the bill's own Refund; the booking's invoice does not offer it.
+    - **Where the venue kept the difference of a booking's payment,** a closed bill offers no Keep for that part.
+  - **One figure everywhere:** every place that names the bill's extra names the whole of it: the totals, the bill list and the ⋮ heading ("€9.00 overpaid", «9,00 € de más»; grey in the list, with no tick after it), Finish, Bills and the Dashboard. The bill list, the ⋮ heading and Finish say the same of a closed bill whose extra the day close set aside.
+    - **Refund names what the box can give back,** so it can be less than Keep, or missing, for example when another box refunded part of the payment before an emergency switch; Keep then stands alone in the same place. No line says why Refund is missing beside Keep, or why the two amounts differ. In Finish and under the order, someone without Take payments still reads why when Refund is missing too.
+    - **While a card refund or a card payment waits,** Finish says so and switches the buttons off.
+  - **After the day close:** on a bill the day close closed with its extra undecided, Keep as tip and the refunds are in Bills and in the Dashboard's View details; if another bill keeps its table open, the table shows that bill's Total, Paid and Overpaid with no Refund or Keep button. A bill staff had reopened, which the day close closed again, keeps both buttons on the table.
+  - **A settled bill in Finish:** a bill answered with Keep as tip reads "€4.00 kept as tip ✓" («4,00 € de propina ✓») each time the window opens, less any tip refunded from the same payment since it was kept, once that refund completes; with none left it reads "Paid ✓" («Pagada ✓»).
+  - **A closed bill with nothing to settle in Finish,** because an advance holds all the extra that is left or the day close set it aside, is a row with that extra, "€17.00 overpaid" («17,00 € de más»), grey and with no tick, also when part of the extra was kept as a tip. It does not hold Finish table back: the extra stays in Bills and under Overpaid on the Dashboard.
+  - **The sentence above the pair,** in Finish and Handed over, says only what is overpaid.
+  - **A Refund button for overpaid money** gives the amount only, "Refund €9.50" («Devolver 9,50 €»), on the bill's and the Counter's totals, in Finish and Handed over, in Bills, and on the Refund window's Overpaid choice, because the next screen asks cash or card.
+  - **On a cancelled bill** (no frame), Paid, Overpaid, Refund, the ⋮ heading and the selected bill's row in the bill picker show the money received plus tips not yet given back; other cancelled bills in the picker show no amount. With only a tip left, the totals show Overpaid with View payments as the way to refund it; neither Refund nor Pay appears.
+- **Bills to close in Finish:** `mockups/2026-12-24-a2369-close-button/` `5-finish-table`, approved 24 Dec.
+  - **An open first bill that is exactly paid,** with dishes and none in the basket, is a row above the paid ones, with no tick: "Receipt to print" («Ticket por imprimir»), or "Receipt to issue" («Ticket por emitir») when the receipt will not go to a printer; a full invoice says "Invoice to print" («Factura por imprimir») or "Invoice to issue" («Factura por emitir»).
+  - **A reopened bill that is exactly paid** is such a row too: "Corrected receipt to print" («Ticket corregido por imprimir») or "Corrected receipt to issue" («Ticket corregido por emitir»), and for a full invoice "Corrected invoice to print" («Factura corregida por imprimir») or "Corrected invoice to issue" («Factura corregida por emitir»). While a new customer waits it says "Invoice to print" or "Invoice to issue", as a first bill does. One with nothing to correct says "No changes" («Sin cambios») and files nothing.
+  - **A device that may print but has no printer assigned** still says "to print".
+  - **When it opens:** the window opens for such bills only when no other bill still owes money; an overpaid bill beside them keeps its Refund and Keep as tip, and Finish table is grey until that is settled.
+  - **Finish table** closes them one at a time and sends each document as its bill says; meanwhile it keeps its colour, with its spinner, and Back and ✕ are greyed. If the box refuses one, it stops there: the red line above the buttons says why, and the bills already closed read "Paid ✓" («Pagada ✓»), under the ones still to close.
+  - **Dishes not yet served** are asked about only after the bills are closed, on the sheet in the Taking dishes off a bill entry. Taking one off there opens its bill again, and the corrected receipt goes out when that bill is settled.
+  - **When documents cannot be printed or sent,** every bill still closes and no Customer document window opens. Once the table has finished, one floating red box on the floor says "Receipt could not print." («No se pudo imprimir el ticket.»), or "Receipts could not print." («No se pudieron imprimir los tickets.») for more than one, then the reason when the till knows it.
+    - **For a full invoice** it says "Full invoice not delivered." («Factura completa no entregada.»), and for a corrected invoice "Invoice correction not delivered." («Corrección de factura no entregada.»), then its reason; when receipts failed too, they and their reason come first and the invoice's sentence stands alone.
+    - **If the table stays open,** the same words are the red line on its order.
+    - **A receipt or invoice the box itself refuses to print, or does not answer for,** has its bill's name instead and no reason: "4: Receipts could not print.", as in the Refusal line entry.
+- **Overpaid bills in Sales & takings (Dashboard):** the warning is `7-sales` in the Overpaid bills folder, redrawn on 2 Dec, without its two notes under Cash refunds for card payments and under the Overpaid table. The Overpaid table is `~/waitron-campaign-o/receipts/a2313/` `01` to `01e`, which replace `7-sales` for it; `01`, `01c` and `01e` approved 23 Dec.
+  - **The warning** is `wt-banner tone="warning"` with medium corners, above the date chip: the shared triangle and amber words in place of the frame's round mark and dark words, with nothing in bold.
+    - **While any of the bills is still open,** it ends "Settle it in Bills on a till." («Resuélvela en Cuentas en una caja.»), or "Settle them in Bills on a till." («Resuélvelas en…») for several, because only a till can close an open bill or keep its extra as a tip. The extra on a reopened bill can also be refunded from its row, in View details (A closed bill's money); the sentence stays the same. When every bill is closed it has no such sentence.
+    - **The same alert in the bell** has the same words and Go to Sales & takings.
+    - **What it counts:** every unsettled bill in the venue whatever dates are chosen, the open bills that Bills on a till lists under Overpaid included. It leaves out the receipt sentence unless the day close issued the receipt of every one of them.
+  - **The Overpaid table's place:** directly under the warning, above the date chip, the same on a day and on a range. It stays in place, with the dates it was read for, while new dates load, when they cannot be read, and while From is after To. It is left out when none is waiting and none was kept on the chosen dates.
+    - **Each bill** is a link that opens it over the page, its name underlined in the link colour, with no › at the row's end.
+    - **Its Status filter** starts on Not settled each time the page opens or reloads; only the column choices are remembered. With none under the chosen filter it says "Nothing matches your search or filters."
+    - **Not settled** lists every unsettled bill, closed or still open, whatever dates are chosen.
+    - **Kept as tip** lists the bills of the chosen dates whose extra was kept, with who kept it and how much is still kept (€0.00 once it has all gone back), and names the dates: "Kept as tip · 22 – 23 Dec 2026".
+    - **All** lists both, with a total for each, never added together, and its Kept as tip total names the dates. A bill with money kept and more still waiting has a row for each.
+    - **Widths:** it wraps long names so the amount stays in view on a phone, and keeps the day on one line. On a phone its cells have 4 px at the sides, where the page's other tables have 12. At every width a total's label runs across the empty columns beside it; when that label needs two lines, it breaks before its dates, which stay together.
+    - **Columns:** the same remembered column chooser as Tender by device: Day and Status can be hidden, Bill and Overpaid always show.
+  - **A range** has no cash refund line.
+- **Tips by person in Sales & takings (Dashboard):** `~/waitron-campaign-p/designs/a793/round-2/` `day-*` and `~/waitron-campaign-p/designs/a793/` `month-*`, approved 26 Dec; the rules are in Patterns, "Tables and their filters".
+- **Clocking in and out, My hours, approving hours, drawer, float:** `till/` `ca`, `cb`, `cc`, `cd`, `ce`, approved 27 Nov, except where a line here or the next six entries say otherwise (`cc` 2's single break is out of date). Spec: till redesign §7.14–7.15.
+  - **An amount of cash:** the blind count (`cd` 2) and its recount, Cash in or out (`cd` 1), Take a float and Add to float (`ce` 1), Settle's count and recount (`ce` 3) and the amount left in the drawer (`cd` 3) draw the amount as An amount does (Patterns, "Number entry"): the label, the figure (a grey "0.00" beside the € while empty) and the keypad in one centred column the keypad's width. This replaces `cd` 2's unboxed 44 px figure and 13 px label, and `cd` 3's left-aligned field with a star and no keypad. The frames' order stands: **Why**, the quick amounts, or "Same as the last close." and For the bank sit under the amount.
+  - **The blind count (`cd` 2), Settle's count (`ce` 3) and their recounts on a phone held sideways:** the note is on the left, then the label and figure in a 308 px column beside the keypad, narrower on phones under about 620 px wide (256 px at 568) so the note stays readable.
+  - **The other amounts on a phone held sideways:** the words, the amount and the keypad stand side by side. The words go in a row above the other two under 660 px wide on Cash in or out, Take a float and Add to float, and under 740 px on the amount left in the drawer; never on the counts (above).
+  - **The last key row, on a phone held sideways,** keeps 8 px under it when scrolled.
+  - **Cash in and Cash out** are equal halves side by side; when a word would not fit in its half, they stack at full width. On a phone held sideways, from 660 px wide, they always stand one above the other beside the amount, and at larger text the label and its tick shrink together to fit. A word never breaks.
+  - **The float names the drawer** as Cash in or out does, "Bar drawer" / «Cajón de Bar».
+  - **The slip printed when a drawer is closed** (no frame) starts its amounts with "Cash at the start" / «Efectivo al inicio», what the last close left in the drawer, or zero on a first close. With Cash sales, Cash refunds, Cash in and Cash out, all up to the final count, it adds up to Expected in drawer; cash that moves after the count shows only in "Cash moved after the count".
+- **Check your times:** `mockups/2026-12-09-check-your-times/` `h1`, `h1b` (a question about a clock-out), `h1c` (several questions), and `h4`, `h4b`, `h4d`, `h5` (when it appears, and the menu's count), approved 11 Dec. They win over the 27 Nov frames.
+  - **When it opens:** when the person presses Clock in with questions open, never at sign-in. Answer later clocks them in, and the questions come back at the next clock-in.
+  - **The count** sits on the person's row and on My hours inside You, not where `h4b` and `h4d` draw it. For the ☰ menu's own look, see its entry, not these frames.
+  - **A question about a clock-out** (`h1`, `h1b`) is one plain line, with no line under the title. The answer that changes a time is always **Fix my hours**, and a card with one answer draws it as the teal button.
+  - **Each open question is its own card** with its own buttons, in the order the events happened, on the till and in the dashboard's My hours (`h1c`).
+  - **A till use outside the clocked times** has its own card, "Were you working when you used the till at 16:52?" / «¿Estabas trabajando cuando usaste la caja a las 16:52?», with no list of the day's times under it.
+  - **A rota shift nobody clocked** has a card laid out the same way (no frame), "Rota shift 17:00–23:30, no clock-in or clock-out." / «Turno del cuadrante 17:00–23:30, sin entrada ni salida.» Its date is the calendar date the shift starts, in the business day format: a 00:30–03:00 shift starting on Fri 27 Nov is "FRI 27 NOV" / "VIE 27 NOV", "Rota shift 00:30–03:00, no clock-in or clock-out.", with no "(+1)", because the working-time record files a shift under its clock-in's date.
+  - **The answers to those two cards** are **I wasn't working** (teal, on top) and **Fix my hours** under it. I wasn't working closes that one question, with no confirmation and no undo; it adds no time and shows on no manager screen, and Waitron does not ask about that till use again, nor about that rota shift while it keeps its times.
+  - **After an answer,** a card that moves up into its place, or a new card that appears there, ignores a press that began in its first 800 ms there and looks the same throughout, so a quick double tap never answers a second question (`h1c`'s notes, "Two questions, two answers").
+- **Signing in while clocked out or on a break, and Clock in:** `h8` in the Check your times folder, approved 11 Dec, for the prompt's foot only; the greeting above it is `p3` (`mockups/2026-12-09-calmer-phone-till/`, approved 10 Dec).
+  - **The greeting:** "Hello, {first name}", or "Welcome back, {first name}" when ending a break, in bold, over one rounded card with the shift's or the break's start, with no initials and no repeated clock status.
+  - **Clock in or I'm not working:** when the till has read that the person is clocked out with no clock-in yet today, and the sign-in has not already been counted as till use, the prompt offers **Clock in · {time}** and under it **I'm not working** / **No estoy trabajando**, in Not now's place and look. I'm not working opens the till without clocking in, and that sign-in never shows as Till used, so it raises no "Were you working…?" question.
+  - **Not now** / **Ahora no** stays for End break, while the clock state cannot be read, and for a sign-in already counted as till use; it counts the sign-in as till use.
+  - **Widths:** the prompt's foot line runs the full width of the screen, and from 432 px wide its buttons sit in a centred 400 px column (`h8`).
+  - **Department:** somebody on several departments' tips lists, when today's rota does not say where they work, is asked Department in place of the greeting's card: one `wt-choice-tile` row each, then Both or All. Their last answer is already chosen; with none, or one that no longer fits their lists, nothing is, and Clock in waits. Drawings: `~/waitron-campaign-p/designs/a793/round-2/` `clock-rota`, `clock-ask`, `you`, `you-change`, approved 26 Dec.
+- **My hours' day:** `h3` in the Check your times folder, approved 11 Dec, in place of the day in the 27 Nov frames; a day with a question open is `h4f` there, approved 11 Dec. From 800 px wide the week and month take the day's rounded group (no frame in that folder); below that, `cb` still shows the week.
+  - **Where it opens:** while a question about a day is open, My hours on the till opens on that day, and its back arrow goes to the week.
+  - **A question's place:** the day keeps its rows in time order, as `h3`, and each question sits inside the row of the event it is about: the same sentence as its Check your times card (a manager's proposal without its date, which the day's title shows) and the same two answers, stacked full width at 52 px with the teal one on top, under the row's time.
+  - **Which row** (no frame): Waitron's clock-out question is in the Clocked out row, a missing clock-out in the Clocked in row, and a manager's proposal in the row of the earliest recorded time it changes (a break's end counting as its break's row), with no status line of its own while it is asked.
+  - **A till use outside the clocked times** is a row of its own, **Till used** / **Caja usada** with its time, in time order.
+  - **A question about nothing the day records** (no frame) is a row with no visible label, its sentence starting where a label would: a rota shift nobody clocked, at the shift's start; a proposal that only adds times, or other missing times, after the rows. A label hidden on screen names it for screen readers: "Rota shift" / "Turno del cuadrante", "A manager proposed a change" / "Un responsable ha propuesto un cambio", or "Time" / "Hora".
+  - **The foot:** while any question is open the day has no Fix my hours in its foot, though Retry read and Retry response stay; once none is left it is `h3` again, with Fix my hours in its foot.
+  - **The Dashboard's My hours** keeps its own question strip and passes no questions to the day.
+- **Fix my hours, the whole day:** `h2a`, `h2d`, `h2`, `h2e`, `h6` and `h7` in the Check your times folder, approved 11 Dec, replacing `cb` 3's full screen and its "Which time" picker. `h2b-add-break-1` to `-4` there, approved 12 Dec, add its Add a break and win where the older frames show none; the two refusal sentences in that drawing's README are out of date.
+  - **What it holds:** a `wt-dialog` with the day's recorded times, filled in, with an empty clock-out for a shift that has none; then "Worked would be …" in full words, then Why. It opens from My hours' day and from a card about Waitron's clock-out or a missing clock-out.
+  - **Rota pills:** the day's rota shifts are pills just above the times ("Rota 17:00–23:30"), in time order and one under the other when they do not fit, with fixed-width digits. Each fills the clock-in and clock-out of the clocked shift nearest its own times, is pressed while both match, and on a second tap puts back the times the window opened with. A rota shift whose nearest clocked shift already belongs to a closer rota shift has no pill; a day with no recorded times shows every pill. A shift ending after midnight reads "20:00–00:30 (+1)".
+  - **Breaks:** Break start and Break end sit side by side from 800 px wide and one under the other below that.
+    - **Add a break,** a text button in the link colour, is at the left under each shift's Clocked out once the shift has both times. It puts an empty Break start and Break end before that Clocked out, both required, with the cursor in Break start and a grey Remove added break under them at the right. Only a break added in the window has Remove, and it stays where it was added, whatever its time. "Worked would be …" counts it once both times are in.
+    - **A recorded break that was never ended** (no frame) has an empty Break end with no star; left empty, the break runs to the clock-out. A manager's Edit window on the same day shows an empty Break ended, with no star, between that break start and the clock-out; it may stay empty, and it has no Remove added break.
+  - **Dates:** there is no date field. A changed time earlier than its shift's clock-in is on the next day, and a time on another day than the window's shows that day under it, muted, in the business day format, starting under the time's first digit.
+  - **When two shifts overlap,** the refusal is under the time the person typed: "The clock-out must be before the next clock-in." under a clock-out, "This shift overlaps another shift." under a clock-in, and under the later shift's clock-in when they typed both or neither.
+  - **Send for approval** is in the primary's pale disabled colour until Why is filled and a time changes or an added break has a time; while it is being sent it keeps its full colour, with the spinner. Below 800 px the buttons stack, Cancel above Send for approval.
+  - **From a card about a rota shift nobody clocked** (no frame: `h2a`'s window with the shift's times empty), it opens the same whole day: the day's recorded times, with an empty Clocked in and Clocked out for that shift in its place by time (after a shift clocked in before the rota shift starts, before one clocked in after it), drawn like any other shift, with no label of its own. Only that shift's Rota pill shows; it fills those two times alone. Send for approval also waits until both are typed.
+    - **When one of the shift's times is already sent for approval** (no frame), the window shows only the other, empty, in its place by time; the Rota pill fills that one time and is pressed while it matches, Send for approval waits until it is typed, and there is no "Worked would be …".
+    - **When that shift starts after midnight but before the business day starts,** the window opens the whole day of the calendar date it starts, the same date its card shows: a 00:30 shift starting on Fri 27 Nov opens "Fix my hours · Fri 27 Nov", its empty pair placed among that day's recorded times by time. While that question is open, My hours on the till opens on that same date and draws the question in that day at the shift's start, in its card's words, with no "(+1)".
+      - **Its clock-in's date** (no frame): a clock-in from the time the business day starts until midnight is on the evening before, the start of that business day, and shows that date under it, muted (23:50 for a 00:30 shift on Thu 26 Nov shows "Wed 25 Nov" / «mié 25 nov»); an earlier time is on the window's date.
+      - **When the clock-in is on the evening before** (no frame), the shift counts on that date. The waiting request shows on both dates (23:50 · 03:00 (+1) on the first, 23:50 (-1) · 03:00 on the second), and once approved the first date counts the shift's time and the second shows its clock-out. "Worked would be …" counts every shift the window shows (3 hours and 10 minutes for 23:50 to 03:00).
+      - **A manager's Change of a request with a clock-in on the evening before** (no frame) may keep its exact earlier clock-in, but not set a new earlier one, which is refused under its Date field: "This clock-in isn't on the work date." / «Esta entrada no es de la fecha de la jornada.»
+  - **Any other card missing a clock-in** still opens a window for those times alone, with date fields.
+- **Fix my hours from a till-use card:** `h2f` to `h2i` in the Check your times folder, approved 11 Dec.
   - **At the top:** the **Till used** / **Caja usada** row, drawn as My hours' row with no panel and held there while the window scrolls.
-  - **The choices:** only those that fit the day's recorded shifts, each a `wt-choice-tile size="row"` with no icon, the time it would change at the end of its line, and the › after it, as the frames draw it (owner, 14 Dec 2026, A2052). The frames' larger time is not drawn: the shared row's value keeps its own size. Before a shift: **Change clock-in** / **Cambiar entrada** under the shift's label ("Shift 17:10–21:20" / «Turno 17:10–21:20»), then **Add a separate shift** / **Añadir un turno aparte**. After a shift: **Change clock-out** / **Cambiar salida**, then **Add a separate shift**. Between two shifts: each shift named over its one choice (the earlier one's clock-out, the later one's clock-in), then **Add a separate shift**. No shift that day: **Add a shift** alone, with no label (no frame). The choices are disabled while a request is being sent. Cancel is alone in the foot.
+  - **The choices:** only those that fit the day's recorded shifts, each a `wt-choice-tile size="row"` with no icon, the time it would change at the end of its line, and the › after it, as the frames draw it. The frames' larger time is not drawn: the shared row's value keeps its own size. The choices are disabled while a request is being sent. Cancel is alone in the foot.
+    - **Before a shift:** **Change clock-in** / **Cambiar entrada** under the shift's label ("Shift 17:10–21:20" / «Turno 17:10–21:20»), then **Add a separate shift** / **Añadir un turno aparte**.
+    - **After a shift:** **Change clock-out** / **Cambiar salida**, then **Add a separate shift**.
+    - **Between two shifts:** each shift named over its one choice (the earlier one's clock-out, the later one's clock-in), then **Add a separate shift**.
+    - **No shift that day:** **Add a shift** alone, with no label (no frame).
   - **The time step** (`h2g`, `h2h`): a choice opens it with the back arrow before the title (Pop-ups, sheets and dialogs, "A window's further step"). It shows the shift's label and the one time it changes, or both times under "Separate shift" / «Turno aparte» for a new shift; then "Worked would be …" and Why, as in the whole-day window. Send for approval also waits until every time shown is typed.
   - **Refusals:** a refusal about a time the step hides shows under the time it asks for: a new shift's clock-in after midnight, "A new shift can't start after midnight." / «Un turno nuevo no puede empezar después de medianoche.»; a time past the day after the work date, "A time can't be later than the day after the work date." / «Una hora no puede ser posterior al día siguiente a la jornada.»
-  - **After sending:** Send for approval answers the till-use question. Its card leaves Check your times, its row and question leave My hours, the count on the person's row and on My hours drops by one, and the change shows on My hours as today's waiting card (`h4g`). A manager's refusal brings the question back with its card, row and count; approval keeps it answered, even when the approved times do not cover the till use (lane P read 8).
-  - **Department, only in a venue with several departments:** when somebody on several departments' tips lists adds a shift the rota does not cover, Fix my hours asks Department («Departamento») above the times: one `wt-choice-tile` row each, then Both («Ambos») or, with three or more, All («Todos»). Nothing is chosen at first, and Send for approval waits. On a day with a rota shift, the question waits for the clock-in. The manager's card shows the answer after the clock-in: "Clock-in **10:00** · Deli". In the manager's window each finished or requested shift has a Department field under its times, which takes several, and "Add a change of department" («Añadir un cambio de departamento») for a change from a certain time; an added shift has both once Clocked in is typed. The field's text is the size of the times. A requested shift starts with the person's answer and, after a disagreement, with the departments on the manager's last proposal; an added one starts with the rota's department, otherwise every list the person is on, and is empty for somebody on none. If a department is not available on the shift's trading day, the field starts as on an added shift. A field nobody touched may stay empty, and only a shift whose departments were edited can turn red: its star shows once they are edited, an empty Department has no message (Required), and a time outside the shift has one. When only the departments of a clocked shift change, there is no Why, the button says "Save", and nothing is sent to the person. When times change too, the button is "Save and send to {name}": a clocked shift's departments are saved at once and the times wait for the person; a requested or added shift's departments wait with its times. Drawings: lane P's `~/waitron-campaign-p/designs/a793/round-2/` `hours-own`, `hours`, `hours-change`. Owner, 26 Dec 2026, 13:42, "yes build it" (A793). Not owner decisions: the person's answer kept when a manager edits, and the same field on requested and added shifts (the watcher, 27 Dec 2026, 00:58); an added shift's start, and a disagreement opening with what is saved (the watcher, 27 Dec 2026, 01:51); the field waiting for Clocked in; the wait on a rota day; several departments joined by commas; the words of the red messages.
-- **Floor jobs list (a frame only where one is named):** with one zone chosen, the jobs for that zone: what
-  to collect from each station, then the other jobs (taking an order, clearing a table), under the
-  heading Jobs only when another section is above them (owner, A1975, frame `f4`, 10 Dec 2026); with one station
-  chosen, what to collect from that station as one list ordered by lateness, not grouped by zone.
-  Owner, 6 Dec. A counter shows
-  only its own alerts, on the late order's row and as its dot in the zone list and on its All
-  zones row (A1988 §3, approved 9 Dec); with one zone chosen, nothing from another zone shows
-  (Patterns, "Lateness on the till's floor").
-  - **One row per table** (owner, 9 Dec 2026, "don't show multiple alerts for the same table"; frames
-    `a1`, `a1b`, `a2b`; #6029). Under Jobs a table, or a joined party once, has one row: its name,
-    then its most urgent job in the map's order. When several tables of a party share that job, the
-    one that has waited longest gives the minutes. Calling, Allergy alert, Order
-    waiting, Waiting for payment, Being paid online, and Clear the table at a table a party holds,
-    always show in words, with their button if they
-    have one, under the main job when another leads, so such a row is taller (owner, 24
-    Dec 2026, "One row, land it (Recommended)"; #7019; Answering a guest's call). Its other jobs that
-    have an icon, Held and Not sent, are small grey icons at the row's end and add no height.
-    A row led by a receipt or invoice to correct, or an invoice to issue, has the solid amber edge and no minutes; when
-    another job leads, it is a small grey receipt at the row's end, the same icon as Wants to pay,
-    drawn once when both apply. The row names no total, bill number, person or zone, with one zone
-    chosen, and no guests. A late or
-    forgotten row names its dish's course first ("Mains · Late 12 min"). A row's buttons sit under its
-    words. To collect stays its own section, by station; a table with dishes to collect also has a row
-    under Jobs when it has another job. Somebody else's order while it is being taken shows no Not
-    sent, and the table opens as usual (The unsent pencil on the floor map).
-  - **An order asked for by another department, or sent to one that has not answered for 3 minutes,**
-    has the same row, first in the list, with a solid amber edge and its minutes in amber: the
-    order's number and name, then the words (Patterns, "Moving an order to another department"; A2606).
-  - **What counts as free:** "2 tables free" counts and lists only tables with no move waiting. A
-    table that needs moving is left out, because the box will not seat anyone there until it is
-    marked moved or left where it is. It shows once, as its "Move the table" row; tapping the row
-    opens "D7 needs moving" with Cancel, plus Leave it here and Mark moved for someone who may change
-    today's floor (watcher, 16 Dec 2026 07:08 and 10:30, A1974; not an owner decision; #6242).
-  - **Spanish jobs are infinitives:** «Recoger la mesa», «Mover la mesa» (owner, 10 Dec 2026; #6238).
-  - **One exception:** a due booking on a table with another job keeps a row of its own, "Booking due
-    at 21:00" («Reserva a las 21:00») with Move the booking under it, below every other job, naming no
-    guest (owner, 14 Dec 2026; frame `q6b`).
-  - A long table name wraps inside a name column no wider than a third of the list; while it is
-    listed, every row's words start further right (no frame; kept as built by the watcher, 14 Dec 2026,
-    #6029).
-  - A table's row, its To collect row, its map table and its tray entry, tapped or held then **Open the
-    order**, open the signed-in person's unsent dishes whenever the table's row shows Not sent, as its
-    job or as its icon, at every width. A To collect row carries no Not sent mark. Kiosks and kitchen
-    displays open the table as usual (watcher, 14 Dec 2026, from the owner's 9 Dec "it shouldn't be
-    like using two different UIs"; not an owner decision; #6029).
-- **A guest's order that waits for a waiter:** `first-order`, `large-order`, and the bar's pictures
-  `k2360-counter` and `k2360-phone` (A2360, #7272; owner, 24 Dec 2026 13:48: "It shouldn't open a
-  modal over what a waiter is doing. instead it should add an alert bar to the top so they see it
-  the next time they look at their phone (a buzz and a beep would be good too)" and "we should have
-  an assigned device for it to go to, eg a counter"; drawings and the 90 seconds approved 24 Dec
-  2026 14:29, "Yes, with the 90 seconds (Recommended)"). No guest can send one yet. It covers every order in a department or zone set to Every order; otherwise the first order a guest sends at a table no waiter has seated, an order from a phone that scans once
-  the party has paid but is still waiting for food (the watcher, 27 Dec 2026 13:26; not an owner
-  decision), and any order that takes the table past its limit of items or money in ten minutes.
-  What the guest sees is "An order that waits for a waiter, on the guest's phone".
-  - **The bar:** a line of the till's notice strip in amber with the warning triangle: "Terrace ·
-    Table 12 · Order waiting" («Terraza · Mesa 12 · Pedido pendiente») and **Review** («Revisar»),
-    which goes under the words when it does not fit beside them. It shows whichever room is open and
-    pushes the page down. An open window or menu sheet stays in front of it. It has no ✕ and stays
-    until the order is answered, taken back or its guest's visit ends. It gives no waiting time.
+  - **After sending:** Send for approval answers the till-use question. Its card leaves Check your times, its row and question leave My hours, the count on the person's row and on My hours drops by one, and the change shows on My hours as today's waiting card (`h4g`). A manager's refusal brings the question back with its card, row and count; approval keeps it answered, even when the approved times do not cover the till use.
+- **Department in Fix my hours, only in a venue with several departments:** `~/waitron-campaign-p/designs/a793/round-2/` `hours-own`, `hours`, `hours-change`, approved 26 Dec.
+  - **For the person:** when somebody on several departments' tips lists adds a shift the rota does not cover, Fix my hours asks Department («Departamento») above the times: one `wt-choice-tile` row each, then Both («Ambos») or, with three or more, All («Todos»). Nothing is chosen at first, and Send for approval waits. On a day with a rota shift, the question waits for the clock-in.
+  - **The manager's card** shows the answer after the clock-in: "Clock-in **10:00** · Deli", several departments joined by commas.
+  - **The manager's window:** each finished or requested shift has a Department field under its times, which takes several, and "Add a change of department" («Añadir un cambio de departamento») for a change from a certain time; an added shift has both once Clocked in is typed. The field's text is the size of the times.
+    - **What it starts with:** a requested shift, the person's answer and, after a disagreement, the departments on the manager's last proposal; an added one, the rota's department, otherwise every list the person is on, and empty for somebody on none. If a department is not available on the shift's trading day, the field starts as on an added shift.
+    - **Red messages:** a field nobody touched may stay empty, and only a shift whose departments were edited can turn red: its star shows once they are edited, an empty Department has no message (Required), and a time outside the shift has one.
+    - **Saving:** when only the departments of a clocked shift change, there is no Why, the button says "Save", and nothing is sent to the person. When times change too, the button is "Save and send to {name}": a clocked shift's departments are saved at once and the times wait for the person; a requested or added shift's departments wait with its times.
+- **Floor jobs list** (a frame only where one is named; `a1`, `a1b`, `a2b` and `q6b` are in "One alert per table"): with one zone chosen, the jobs for that zone: what to collect from each station, then the other jobs (taking an order, clearing a table), under the heading Jobs only when another section is above them (`f4`, approved 10 Dec). With one station chosen, what to collect from that station as one list ordered by lateness, not grouped by zone. A counter shows only its own alerts, on the late order's row and as its dot in the zone list and on its All zones row; with one zone chosen, nothing from another zone shows (Patterns, "Lateness on the till's floor").
+  - **One row per table** (`a1`, `a1b`, `a2b`): under Jobs a table, or a joined party once, has one row: its name, then its most urgent job in the map's order. When several tables of a party share that job, the one that has waited longest gives the minutes. The row names no total, bill number, person or zone, with one zone chosen, and no guests. A late or forgotten row names its dish's course first ("Mains · Late 12 min"). A row's buttons sit under its words.
+    - **Jobs that always show in words,** with their button if they have one, under the main job when another leads, so such a row is taller: Calling, Allergy alert, Order waiting, Waiting for payment, Being paid online, and Clear the table at a table a party holds (Answering a guest's call).
+    - **Its other jobs that have an icon,** Held and Not sent, are small grey icons at the row's end and add no height.
+    - **A row led by a receipt or invoice to correct, or an invoice to issue,** has the solid amber edge and no minutes; when another job leads, it is a small grey receipt at the row's end, the same icon as Wants to pay, drawn once when both apply.
+    - **To collect** stays its own section, by station; a table with dishes to collect also has a row under Jobs when it has another job.
+    - **Somebody else's order while it is being taken** shows no Not sent, and the table opens as usual (The unsent pencil on the floor map).
+  - **An order asked for by another department, or sent to one that has not answered for 3 minutes,** has the same row, first in the list, with a solid amber edge and its minutes in amber: the order's number and name, then the words (Patterns, "Moving an order to another department").
+  - **What counts as free:** "2 tables free" counts and lists only tables with no move waiting. A table that needs moving is left out, because the box will not seat anyone there until it is marked moved or left where it is. It shows once, as its "Move the table" row; tapping the row opens "D7 needs moving" with Cancel, plus Leave it here and Mark moved for someone who may change today's floor.
+  - **Spanish jobs are infinitives:** «Recoger la mesa», «Mover la mesa».
+  - **One exception** (`q6b`): a due booking on a table with another job keeps a row of its own, "Booking due at 21:00" («Reserva a las 21:00») with Move the booking under it, below every other job, naming no guest.
+  - **A long table name** (no frame) wraps inside a name column no wider than a third of the list; while it is listed, every row's words start further right.
+  - **Opening the order:** a table's row, its To collect row, its map table and its tray entry, tapped or held then **Open the order**, open the signed-in person's unsent dishes whenever the table's row shows Not sent, as its job or as its icon, at every width. A To collect row carries no Not sent mark. Kiosks and kitchen displays open the table as usual.
+- **A guest's order that waits for a waiter:** `first-order`, `large-order`, and the bar's pictures `k2360-counter` and `k2360-phone`, approved 24 Dec. No guest can send one yet. It covers every order in a department or zone set to Every order; otherwise the first order a guest sends at a table no waiter has seated, an order from a phone that scans once the party has paid but is still waiting for food, and any order that takes the table past its limit of items or money in ten minutes. What the guest sees is "An order that waits for a waiter, on the guest's phone".
+  - **The bar:** a line of the till's notice strip in amber with the warning triangle: "Terrace · Table 12 · Order waiting" («Terraza · Mesa 12 · Pedido pendiente») and **Review** («Revisar»), which goes under the words when it does not fit beside them. It shows whichever room is open and pushes the page down. An open window or menu sheet stays in front of it. It has no ✕ and stays until the order is answered, taken back or its guest's visit ends. It gives no waiting time.
   - **Where it shows:** at once on the tills chosen for the zone or, when the zone inherits, on its department's chosen tills that serve the zone; after 90 seconds unanswered, or with no such till, on every open till serving that room. The tills are chosen on the department's Online table orders tab; Any till names none, so the order waits the 90 seconds.
-  - **With other notices:** a red box warning keeps its own line above the bar, and neither hides
-    the other. The oldest waiting order comes first; further orders are behind "+N", each with its
-    own Review. An amber or blue box notice has its own line under them, with its own "+N".
-  - **When it moves the page:** it appears, goes or changes height only when no finger is on the
-    screen, and presses do nothing for 400 ms after, except in an open window, on an amount's keypad
-    or in a text field. While someone is typing a PIN it does not change at all.
-  - **On the PIN screen** of the assigned device it says only "Table 12 is waiting" («Mesa 12 está
-    esperando»), with Review, and still beeps. No dishes, room, guests or amounts. On the names page
-    it is the first thing, edge to edge, above the device's name, and it scrolls with a long list of
-    names; the box's other notices stay under the names. Where the PIN is typed it is 44 px tall, in
-    the space for notices above the keys, so the keys never move. Review is remembered while the
-    person picks a name and types the PIN, and then the window opens if exactly one waiting order
-    has that table's name. Signing in without Review opens nothing.
-  - **Sound:** a short beep and a buzz on arrival, then every 20 seconds until answered, whatever
-    "Vibrate on button press" says, and also while the box cannot be reached. A device that cannot
-    buzz only beeps. A page nobody has touched since it loaded may stay silent until the first
-    press.
-  - **On the floor,** every till that takes orders in that zone shows Order waiting in the table's
-    one row in the jobs list, "Order waiting · 2 min" («Pedido pendiente · 2 min») with the minutes
-    in amber and Review under it; under a table's other job it is a second line of the same row. The
-    table on the map turns amber with the same words, and so does its zone's dot. All zones gives
-    the words with no minutes. It adds no strip to the table's order or its menu.
-  - **The window** opens only from Review. A press outside it or Escape closes it without answering,
-    and the bar stays. It closes everywhere once somebody answers or the guest takes the order back.
-    The next order never opens by itself. A press in it within 800 ms of it opening does nothing.
-    While the till waits for the box's answer, Close («Cerrar») takes Decline's place. After Accept,
-    Accept keeps its label with the small spinner; after Decline, Accept is greyed. Close or Escape
-    hides the window and the answer still goes; a press outside does nothing. The bar stays until
-    the order is answered, and Review opens the window again. If the answer fails after the window
-    has closed, the floating red box says so, with the table's name first: "Table 12 · Order not
-    sent. The guest has not chosen a bill." The next press of Accept, Decline or Allow online orders
-    clears that box.
-  - **What it shows:** the table as title; the zone and guests as its grey subtitle; the reason in
-    16 px bold; "Allergic to: milk" («Alergia a: leche») in bold red, only when the guest gave an
-    allergy; a line; the dishes, each with its amount in bold in a column before its name, as
-    `first-order` draws it (an exception to "the amount after the name"), its size with its name,
-    its extras and then its options in grey under it, "Contains: milk" («Contiene: leche») in bold
-    red under a dish that declares one of the guest's allergies, and its price at the right; a line;
-    "This order" («Este pedido») and its amount in 18 px bold; a line; the buttons. The window grows
-    to the shared dialog's full height. After that only the dishes scroll, and while more are below,
-    the last one showing is visibly cut.
-  - **The reasons:** "First online order" («Primer pedido en línea»); "Order at a table that has
-    paid" («Pedido en una mesa ya pagada»; the watcher, 27 Dec 2026 14:19, lane P's words; not an
-    owner decision); "39 items sent in 10 minutes, 8 more now" («39 artículos enviados en 10
-    minutos, 8 más ahora»), or "48 items in this order" («48 artículos en este pedido») when nothing
-    came before; the same with amounts for the money limit. "Every online order at this table needs approval" («Todos los pedidos en línea de esta mesa necesitan aprobación») where the department or zone is set to Every order (words not an owner decision). Two reasons are two lines.
-  - **Buttons:** Decline («Rechazar») outlined at the left edge, Accept («Aceptar») teal at the
-    right, 52 px. Where the table pays later, Accept puts a first order, or an order at a table that
-    has paid, on the table's only open bill, and opens one without a name when none is open. With
-    several open it is refused: "Order not sent. The guest has not chosen a bill." (the watcher, 27
-    Dec 2026 13:54). Where guests pay before the kitchen cooks, the order keeps its own bill (the
-    watcher, 28 Dec 2026 00:20). Neither is an owner decision. A failed answer is the red line above
-    the total. When the order can no longer be accepted, the window stays with the reason and only
-    Close until the person closes it.
-  - **After Decline** no phone can order at that table until a waiter seats it or chooses "Allow
-    online orders" («Permitir pedidos en línea»), the first row under the main button in the menu
-    that opens when the table is held. On a table with guests the row has the undo arrow
-    (`menu-undo`), never a tick, which means chosen; on a free table it has no icon, like the rows
-    under it. The table is not a job and counts as free when it is free.
-  - **Not owner decisions:** red and amber together, the PIN screen and the 20 seconds, the watcher,
-    24 Dec 2026 14:04 and 14:05; no job for a declined table, its place in the menu, closing the
-    window without answering and keeping a refused order's reason, the watcher, 24 Dec 2026 23:32;
-    reminders while the box cannot be reached, 26 Dec 2026 03:17, Close while waiting, 04:04, and
-    the spinner and the red box, 04:21, the watcher; the amber, the order of lines, the 400 ms, no
-    change while a PIN is typed, the row's icon and clearing the red box, lane P's reads.
-- **A guest's order that waits for payment, on the till:** `~/waitron-campaign-p/designs/a2375/`
-  frames 11 to 13, without their "until 14:32" and "0 items" (A2375, #7444). No guest can send one
-  yet. It is an accepted order in a room that pays first, not yet paid.
-  - **In the jobs list** its table, or a joined party once with its joined name, has a row with a
-    grey edge after every other job: "Waiting for payment" («Pendiente de pago»), or "Being paid
-    online" («Pago en línea en curso») while a guest of that party pays. It has no button, sound,
-    minutes or mark. Under another job it is a second line of the same row. None of the party's
-    tables is counted in "tables seated, nothing needed" or gets the "Take the order" warning.
-  - **On a card** the words take the place of "Nothing needed", in the same grey without the tick,
-    under any badge, and "0 items" is left out. The map does not change.
-  - **Inside the table** the dishes are drawn as saved dishes under "Waiting for payment" and cannot
-    be changed, with nothing below them when the bill is empty. There is no "Finish table" while an
-    order waits.
-  - **Pay:** when the bill on screen owes nothing (one whose dishes are newer than its total, or
-    whose total could not be read, counts as owing), one order waits and no new dish is unsent, the
-    bar's filled Pay is that order's, "Pay €34.50", beside a grey Send. Otherwise, and while the bar
-    shows the buttons that close a bill with nothing left to pay, each order has its own outlined
-    Pay with its amount under its dishes, and the bar serves the bill and the new dishes. Pay shows
-    its spinner while the box answers, puts exactly those dishes on a bill and opens Pay for that bill alone. The box checks the order first. When the dishes, their amounts, their prices and the total are the same, and no guest's allergy is newly touched, Pay simply opens; a dish, option or extra renamed at the same price changes nothing. Otherwise Pay does not open: the order waits for a waiter again, and the window of "A guest's order that waits for a waiter" opens with the dishes that are left and the new total. Its reason is "No longer available" («Ya no está disponible», or «Ya no están disponibles» for more than one; one weighed dish is one) in bold, with the dishes that went under it, as "Octopus (Large) × 2" or "Hake 200 g"; or, when none went, "The total has changed to €36.50." («El total ha cambiado a 36,50 €.») in bold, or "This order changed." («El pedido ha cambiado.») in bold when the total is the same. A set menu goes whole, under its own name. A weighed dish's amount has its unit, "200 g", in the window and under "Waiting for payment". The bar, its 90 seconds and its minutes count from that moment. After Accept the order waits for payment again, with its Pay and the new amount. When no dish is left, or only free ones are, the order closes and no window opens: the table's order shows "Order not sent" («Pedido no enviado») in bold at its top, then "No longer available" and the dishes, and there is no Pay when the table has no other bill. When a dish now declares an allergen that a guest gave and was not warned about, the order closes too: under "Order not sent" come that dish and "Contains: milk" («Contiene: leche») in bold red. Staff never accept that for the guest. The table's other bills do not change. When staff cancel a phone's payment before any money was taken, dishes that have gone come off that bill (a set menu goes whole, unless staff had already taken part of it off; then only its dishes that have gone), and Pay shows the new amount with "No longer available" and those dishes above the ways to pay, 16 px from them, for as long as that Pay stays open. When none is left, the bill and Pay close, and the table's order shows "Order not sent" and the same list. Once any money was taken, the bill stays as it was. When the guest has taken the order back or it has been paid, the red line says "This
-    order is no longer waiting for payment." («Este pedido ya no está pendiente de pago.»).
-  - **Once staff press Pay,** or Cancel payment on any such order, it is an ordinary unpaid bill of
-    that table: no time limit, cooked only once paid in full, and it never goes back to waiting for
-    the phone. The guest's phone then shows it in **Our order** as any bill, each dish "Not started"
-    («Sin empezar») until it is sent, with Pay where phones can pay and no Change order.
-  - **Owner,** 26 Dec 2026 22:35, on the drawings: "yes but without a time limit". Not owner
-    decisions: the one handover (the watcher, 26 Dec 2026 18:22), the return to review and the closed order (the watcher, 27 Dec 2026 20:32), the bill left alone once money was taken (20:38), the notice after a cancelled payment (21:10), the allergen that closes the order (21:14), Pay opening when nothing anyone can see has changed (21:27), and the outlined Pay, the joined party, no "Take the order", the red line's words, the bold reasons, the 90 seconds counted again, and the words and places of the notices (lane P's reads) (A2375, #7577).
-- **Bills left from before an emergency switch:**
-  `mockups/2026-11-30-a1660-bills-after-switch/a1660-light.png`. Spec:
-  `2026-11-30-a1660-bills-after-emergency-switch-design.md` (its "not approved yet" is about the
-  build plan's size, not the drawing). Approved 30 Nov, C1–C6 by picker.
-  - A Counter order asks "Has this order been paid?" («¿Se ha pagado este pedido?»), wherever the
-    question is opened; a table's bill asks "Has this table paid?" («¿Ha pagado esta mesa?»). No
-    notice about either quotes the question (#7524; not an owner decision).
-  - On a table's reopened bill from the copy, Refund first asks "Already refunded?" («¿Ya se ha
-    devuelto?»), from the bill and from View payments: "This bill came from the copy this box
-    started from. The money may have been refunded on the old box after that." Its buttons are "Go
-    to Refund" («Ir a la devolución») and Back to the bill. Go to Refund opens the refund window by
-    itself and sends no money. Back to the bill, a swipe down or a tap outside sends nothing, and
-    Refund asks again. Pay on such a bill asks "Has this table paid?", with only "Not paid: treat as
-    a normal bill" («No ha pagado: cuenta normal») and Back to the bill, because the box refuses
-    "Paid on the old box" on it. (Refund asking first: the watcher, 30 Dec 2026 12:02; its own
-    words: the watcher, 30 Dec 2026 14:38, and lane P; not owner decisions; A2605, #7918.)
-  - Under either question, and under "Paid on the old box" on the next step, one line names the
-    order: its number, its place and its amount, "No. 17 · Counter · €12.50" («N.º 17 · Mostrador
-    · 12,50 €»). The place is Counter or the table's saved name; from Bills it is every
-    table of that bill, joined by commas, whichever table is open behind it. The amount is the
-    whole bill after discounts, with no payment or advance taken off (#7524; not an owner
-    decision).
-  - A guest's online collection order asks "Did the guest pay on the old box?" from its row in Find a
-    bill, in the same sheet. Under the heading are its number, name, collection time (with
-    the day when it is not today) and amount. "Not paid" says until when the guest can still pay, or
-    that the order ends; it says only "Not paid" when the order has no confirmed opening time. On the
-    last step the heading, that line and a bold "This box sends no kitchen ticket." stay pinned, while
-    every dish with its options and extras, the invoice number and the buttons scroll under them as
-    one. An answer the box refuses because the order has changed closes the sheet, and the usual red
-    message says "The order changed. Your answer came too late.". Built without a drawing; the owner
-    approved the built screens on 24 Dec 2026 (A2334, #7032).
-- **Till sign-in, the names and the PIN step:** on a paired till the names follow
-  `mockups/2026-12-11-a2010-account-section/png/` `s1`: the device name centred, two columns of
-  cards with initials, and Someone else…, but without `s1`'s Waitron wordmark; only a venue logo
-  shows, when the venue has one. An unpaired till uses `mockups/2026-12-09-calmer-phone-till/` `p0`'s
-  full-width rows under a left-aligned device name, the names lined up under it. Both have `p0b`'s ☰
-  at the right of the device name (what it holds: Patterns, "The till's bar and its More sheet",
-  Before sign-in). The PIN step is `s5` (Patterns, "PIN and approval steps"), with the person's
-  name small and no initials circle. Approved: `p0`, `p0b`, 10 Dec; `s1`–`s5`, 11 Dec. `s1`'s cards
-  on a paired till with `p0b`'s ☰ beside the title, and `p0`'s rows elsewhere: the watcher, 17 Dec
-  2026 00:19 (lane G's questions), not an owner decision; built in #6320. On a demo venue or a
-  development box, an unpaired till first opens on `p2` (same folder, approved 10 Dec): one 18 px
-  heading, "Choose a device", with the names screen's ☰ at its right; the devices as 14 px rows edge
-  to edge with ›, grouped under the 12 px uppercase labels "Point of Sale" and "Station screens", in
-  the names screen's column, with no teal; a tap on a row uses that device; a quiet ＋ Pair another
-  device under the list. The owner landed it in #6364, 17 Dec 2026.
-- **You, Someone else…, PIN codes and Set someone's PIN (till, handheld, kitchen):**
-  `mockups/2026-12-11-a2010-account-section/png/` `t1`–`t5`, `s1`–`s5`, `m1`, `m2`, `k1`, `k2a`,
-  `k2`, `k3`. Spec: `2026-12-11-a2010-account-section-design.md` §1–4, §6–7. Approved 11 Dec. Later
-  words win over the Floor ☰ menu entry for its name row, its Your time row, and This device's second
-  line and Language row. The sheet's own look follows the Floor ☰ menu entry, not the grey cards in
-  `t1`, `t2`, `t4`, `t5` and `m1`. Patterns, "PIN and approval steps", wins over `m2` for the square
-  keys with Clear, the top bar's ‹ Cancel and the full-width Next.
-- **Station (kitchen) screens and the pass:** reached through `till/aj` (approved 26
-  Nov). The boards: `mockups/2026-12-11-kitchen-boards/png/` `k1`–`k9` and `k12` (one header row
-  with the Waitron logo and a ⋮ menu (built as ☰, owner, 13 Dec 2026), the shared kitchen card, Overview, merged stations, Pass
-  display, profile change, tablet and phone). Spec: `2026-12-11-a2008-kitchen-boards-design.md` §3. Approved 11 Dec
-  ("Yes, write it up", spec §1). Later the same day: `k13`–`k14` (a merged station chip's Close
-  for today / Open menu; shown with answer 11, whose changes left the chips as drawn; built with "Open for today" and "· Closed", and with no menu on the default station) and `k15`
-  (Tabs, the station dot warning of late or forgotten work, "Also on this order"; answers 14 and
-  16, "Yes, add to the spec"); `k16` (a button on every dish, with Undo on a finished dish; answers
-  11–12); `k17`–`k18` (the Stations panel: Control, Watch or Off; answer 20, "Yes, add to the
-  spec"); `k19` (every station on Watch shows the Pass display; answer 22, "The Pass display
-  (Recommended)"). Set aside: `k20` (not chosen, answer 22) and the Stacked layout (answer 11).
-  Later words win over `k1`–`k9`: an option shows its question, and a late card waiting to be fired
-  turns its dashes amber, then red (Patterns, "The kitchen card").
-  Notes on tickets: `mockups/2026-11-29-station-notes/html/`
-  frames 1–5 (frame 5's speech-mark icon is the boards' note icon too). Spec: till redesign §9.9;
-  plan `docs/superpowers/plans/2026-11-29-a1661-kitchen-notes-and-print-warning.md`. Approved
-  29 Nov.
+  - **With other notices:** a red box warning keeps its own line above the bar, and neither hides the other. The oldest waiting order comes first; further orders are behind "+N", each with its own Review. An amber or blue box notice has its own line under them, with its own "+N".
+  - **When it moves the page:** it appears, goes or changes height only when no finger is on the screen, and presses do nothing for 400 ms after, except in an open window, on an amount's keypad or in a text field. While someone is typing a PIN it does not change at all.
+  - **On the PIN screen** of the assigned device it says only "Table 12 is waiting" («Mesa 12 está esperando»), with Review, and still beeps. No dishes, room, guests or amounts.
+    - **On the names page** it is the first thing, edge to edge, above the device's name, and it scrolls with a long list of names; the box's other notices stay under the names.
+    - **Where the PIN is typed** it is 44 px tall, in the space for notices above the keys, so the keys never move.
+    - **Review** is remembered while the person picks a name and types the PIN, and then the window opens if exactly one waiting order has that table's name. Signing in without Review opens nothing.
+  - **Sound:** a short beep and a buzz on arrival, then every 20 seconds until answered, whatever "Vibrate on button press" says, and also while the box cannot be reached. A device that cannot buzz only beeps. A page nobody has touched since it loaded may stay silent until the first press.
+  - **On the floor,** every till that takes orders in that zone shows Order waiting in the table's one row in the jobs list, "Order waiting · 2 min" («Pedido pendiente · 2 min») with the minutes in amber and Review under it; under a table's other job it is a second line of the same row. The table on the map turns amber with the same words, and so does its zone's dot. All zones gives the words with no minutes. It adds no strip to the table's order or its menu.
+  - **The window** opens only from Review. A press outside it or Escape closes it without answering, and the bar stays. It closes everywhere once somebody answers or the guest takes the order back. The next order never opens by itself. A press in it within 800 ms of it opening does nothing.
+    - **While the till waits for the box's answer,** Close («Cerrar») takes Decline's place. After Accept, Accept keeps its label with the small spinner; after Decline, Accept is greyed. Close or Escape hides the window and the answer still goes; a press outside does nothing. The bar stays until the order is answered, and Review opens the window again.
+    - **If the answer fails after the window has closed,** the floating red box says so, with the table's name first: "Table 12 · Order not sent. The guest has not chosen a bill." The next press of Accept, Decline or Allow online orders clears that box.
+  - **What it shows:** the table as title; the zone and guests as its grey subtitle; the reason in 16 px bold; "Allergic to: milk" («Alergia a: leche») in bold red, only when the guest gave an allergy; a line; the dishes; a line; "This order" («Este pedido») and its amount in 18 px bold; a line; the buttons.
+    - **A dish:** its amount in bold in a column before its name, as `first-order` draws it (an exception to "the amount after the name"), its size with its name, its extras and then its options in grey under it, "Contains: milk" («Contiene: leche») in bold red under a dish that declares one of the guest's allergies, and its price at the right.
+    - **Its height:** the window grows to the shared dialog's full height. After that only the dishes scroll, and while more are below, the last one showing is visibly cut.
+  - **The reasons** (two reasons are two lines): "First online order" («Primer pedido en línea»); "Order at a table that has paid" («Pedido en una mesa ya pagada»); "39 items sent in 10 minutes, 8 more now" («39 artículos enviados en 10 minutos, 8 más ahora»), or "48 items in this order" («48 artículos en este pedido») when nothing came before; the same with amounts for the money limit; "Every online order at this table needs approval" («Todos los pedidos en línea de esta mesa necesitan aprobación») where the department or zone is set to Every order.
+  - **Buttons:** Decline («Rechazar») outlined at the left edge, Accept («Aceptar») teal at the right, 52 px. A failed answer is the red line above the total. When the order can no longer be accepted, the window stays with the reason and only Close until the person closes it.
+    - **Where the table pays later,** Accept puts a first order, or an order at a table that has paid, on the table's only open bill, and opens one without a name when none is open. With several open it is refused: "Order not sent. The guest has not chosen a bill."
+    - **Where guests pay before the kitchen cooks,** the order keeps its own bill.
+  - **After Decline** no phone can order at that table until a waiter seats it or chooses "Allow online orders" («Permitir pedidos en línea»), the first row under the main button in the menu that opens when the table is held. On a table with guests the row has the undo arrow (`menu-undo`), never a tick, which means chosen; on a free table it has no icon, like the rows under it. The table is not a job and counts as free when it is free.
+- **A guest's order that waits for payment, on the till:** `~/waitron-campaign-p/designs/a2375/` frames 11 to 13, without their "until 14:32" and "0 items", approved 26 Dec. No guest can send one yet. It is an accepted order in a room that pays first, not yet paid. It has no time limit.
+  - **In the jobs list** its table, or a joined party once with its joined name, has a row with a grey edge after every other job: "Waiting for payment" («Pendiente de pago»), or "Being paid online" («Pago en línea en curso») while a guest of that party pays. It has no button, sound, minutes or mark. Under another job it is a second line of the same row. None of the party's tables is counted in "tables seated, nothing needed" or gets the "Take the order" warning.
+  - **On a card** the words take the place of "Nothing needed", in the same grey without the tick, under any badge, and "0 items" is left out. The map does not change.
+  - **Inside the table** the dishes are drawn as saved dishes under "Waiting for payment" and cannot be changed, with nothing below them when the bill is empty. There is no "Finish table" while an order waits.
+  - **Where Pay is:** when the bill on screen owes nothing (one whose dishes are newer than its total, or whose total could not be read, counts as owing), one order waits and no new dish is unsent, the bar's filled Pay is that order's, "Pay €34.50", beside a grey Send. Otherwise, and while the bar shows the buttons that close a bill with nothing left to pay, each order has its own outlined Pay with its amount under its dishes, and the bar serves the bill and the new dishes.
+  - **What Pay does:** it shows its spinner while the box answers, puts exactly those dishes on a bill and opens Pay for that bill alone. The box checks the order first. When the dishes, their amounts, their prices and the total are the same, and no guest's allergy is newly touched, Pay simply opens; a dish, option or extra renamed at the same price changes nothing.
+  - **When the order has changed, Pay does not open.** The table's other bills do not change.
+    - **With dishes left to charge** (and none of the last case below), the order waits for a waiter again, and the window of "A guest's order that waits for a waiter" opens with the dishes that are left and the new total. The bar, its 90 seconds and its minutes count from that moment. After Accept the order waits for payment again, with its Pay and the new amount.
+    - **That window's reason,** in bold: "No longer available" («Ya no está disponible», or «Ya no están disponibles» for more than one; one weighed dish is one), with the dishes that went under it, as "Octopus (Large) × 2" or "Hake 200 g"; or, when none went, "The total has changed to €36.50." («El total ha cambiado a 36,50 €.»), or "This order changed." («El pedido ha cambiado.») when the total is the same.
+    - **A set menu** goes whole, under its own name. **A weighed dish's amount** has its unit, "200 g", in the window and under "Waiting for payment".
+    - **When no dish is left, or only free ones are,** the order closes and no window opens: the table's order shows "Order not sent" («Pedido no enviado») in bold at its top, then "No longer available" and the dishes, and there is no Pay when the table has no other bill.
+    - **When a dish now declares an allergen that a guest gave and was not warned about,** the order closes too: under "Order not sent" come that dish and "Contains: milk" («Contiene: leche») in bold red. Staff never accept that for the guest.
+  - **When staff cancel a phone's payment before any money was taken,** dishes that have gone come off that bill (a set menu goes whole, unless staff had already taken part of it off; then only its dishes that have gone), and Pay shows the new amount with "No longer available" and those dishes above the ways to pay, 16 px from them, for as long as that Pay stays open. When none is left, the bill and Pay close, and the table's order shows "Order not sent" and the same list. Once any money was taken, the bill stays as it was.
+  - **When the guest has taken the order back or it has been paid,** the red line says "This order is no longer waiting for payment." («Este pedido ya no está pendiente de pago.»).
+  - **Once staff press Pay,** or Cancel payment on any such order, it is an ordinary unpaid bill of that table: no time limit, cooked only once paid in full, and it never goes back to waiting for the phone. The guest's phone then shows it in **Our order** as any bill, each dish "Not started" («Sin empezar») until it is sent, with Pay where phones can pay and no Change order.
+- **Bills left from before an emergency switch:** `mockups/2026-11-30-a1660-bills-after-switch/a1660-light.png`. Spec: `2026-11-30-a1660-bills-after-emergency-switch-design.md` (its "not approved yet" is about the build plan's size, not the drawing). Approved 30 Nov.
+  - **The question:** a Counter order asks "Has this order been paid?" («¿Se ha pagado este pedido?»), wherever the question is opened; a table's bill asks "Has this table paid?" («¿Ha pagado esta mesa?»). No notice about either quotes the question.
+  - **The line under it:** under either question, and under "Paid on the old box" on the next step, one line names the order: its number, its place and its amount, "No. 17 · Counter · €12.50" («N.º 17 · Mostrador · 12,50 €»). The place is Counter or the table's saved name; from Bills it is every table of that bill, joined by commas, whichever table is open behind it. The amount is the whole bill after discounts, with no payment or advance taken off.
+  - **On a table's reopened bill from the copy,** Refund first asks "Already refunded?" («¿Ya se ha devuelto?»), from the bill and from View payments: "This bill came from the copy this box started from. The money may have been refunded on the old box after that." Its buttons are "Go to Refund" («Ir a la devolución») and Back to the bill. Go to Refund opens the refund window by itself and sends no money. Back to the bill, a swipe down or a tap outside sends nothing, and Refund asks again.
+    - **Pay on such a bill** asks "Has this table paid?", with only "Not paid: treat as a normal bill" («No ha pagado: cuenta normal») and Back to the bill, because the box refuses "Paid on the old box" on it.
+  - **A guest's online collection order** (no drawing; built screens approved 24 Dec) asks "Did the guest pay on the old box?" from its row in Find a bill, in the same sheet. Under the heading are its number, name, collection time (with the day when it is not today) and amount. "Not paid" says until when the guest can still pay, or that the order ends; it says only "Not paid" when the order has no confirmed opening time.
+    - **On the last step** the heading, that line and a bold "This box sends no kitchen ticket." stay pinned, while every dish with its options and extras, the invoice number and the buttons scroll under them as one.
+    - **An answer the box refuses because the order has changed** closes the sheet, and the usual red message says "The order changed. Your answer came too late.".
+- **Till sign-in, the names and the PIN step:** `mockups/2026-12-11-a2010-account-section/png/` `s1`–`s5`, approved 11 Dec; `mockups/2026-12-09-calmer-phone-till/` `p0`, `p0b` and `p2`, approved 10 Dec.
+  - **On a paired till** the names follow `s1`: the device name centred, two columns of cards with initials, and Someone else…, but without `s1`'s Waitron wordmark; only a venue logo shows, when the venue has one.
+  - **An unpaired till** uses `p0`'s full-width rows under a left-aligned device name, the names lined up under it.
+  - **Both** have `p0b`'s ☰ at the right of the device name (what it holds: Patterns, "The till's bar and its More sheet", Before sign-in).
+  - **The PIN step** is `s5` (Patterns, "PIN and approval steps"), with the person's name small and no initials circle.
+  - **On a demo venue or a development box,** an unpaired till first opens on `p2`: one 18 px heading, "Choose a device", with the names screen's ☰ at its right; the devices as 14 px rows edge to edge with ›, grouped under the 12 px uppercase labels "Point of Sale" and "Station screens", in the names screen's column, with no teal; a tap on a row uses that device; a quiet ＋ Pair another device under the list.
+- **You, Someone else…, PIN codes and Set someone's PIN (till, handheld, kitchen):** `mockups/2026-12-11-a2010-account-section/png/` `t1`–`t5`, `s1`–`s5`, `m1`, `m2`, `k1`, `k2a`, `k2`, `k3`. Spec: `2026-12-11-a2010-account-section-design.md` §1–4, §6–7. Approved 11 Dec. They win over the Floor ☰ menu entry for its name row, its Your time row, and This device's second line and Language row. The sheet's own look follows the Floor ☰ menu entry, not the grey cards in `t1`, `t2`, `t4`, `t5` and `m1`. Patterns, "PIN and approval steps", wins over `m2` for the square keys with Clear, the top bar's ‹ Cancel and the full-width Next.
+- **Station (kitchen) screens and the pass:** reached through `till/aj` (approved 26 Nov). The boards: `mockups/2026-12-11-kitchen-boards/png/` `k1`–`k9` and `k12`–`k19`. Spec: `2026-12-11-a2008-kitchen-boards-design.md` §3. Approved 11 Dec.
+  - **`k1`–`k9` and `k12`:** one header row with the Waitron logo and a ☰ menu (drawn as ⋮), the shared kitchen card, Overview, merged stations, Pass display, profile change, tablet and phone. Later words win over `k1`–`k9`: an option shows its question, and a late card waiting to be fired turns its dashes amber, then red (Patterns, "The kitchen card").
+  - **`k13`–`k14`:** a merged station chip's Close for today / Open menu, built with "Open for today" and "· Closed", and with no menu on the default station.
+  - **`k15`:** Tabs, the station dot warning of late or forgotten work, "Also on this order".
+  - **`k16`:** a button on every dish, with Undo on a finished dish.
+  - **`k17`–`k18`:** the Stations panel: Control, Watch or Off.
+  - **`k19`:** every station on Watch shows the Pass display.
+  - **Notes on tickets:** `mockups/2026-11-29-station-notes/html/` frames 1–5 (frame 5's speech-mark icon is the boards' note icon too). Spec: till redesign §9.9; plan `docs/superpowers/plans/2026-11-29-a1661-kitchen-notes-and-print-warning.md`. Approved 29 Nov.
 
 ### Dashboard
 
