@@ -403,6 +403,7 @@ import {
 import { landingHostFor, startLandingListener } from "./landing-listener.js";
 import { closeListener } from "./close-listener.js";
 import { listenForUpgradeBackup, readUpgradeTargets } from "./upgrade-backup.js";
+import { listenForSpareUpgrade } from "./upgrade-spare.js";
 import { adminShutdownDuties } from "./admin-shutdown-duties.js";
 import { clearShutdownMark, hasShutdownMark } from "./admin-shutdown-hold.js";
 import { mountBoxStatusApi } from "./box-status.js";
@@ -3370,9 +3371,11 @@ async function bootServer(
   const alertRegistry = venueAlertRegistry(running, serverAlertSources, config);
   mountAlertsApi(app, { db, registry: alertRegistry, now }, log);
 
-  // The app shares the host network, so keep the socket on its private filesystem.
+  // The app shares the host network, so keep both sockets on its private filesystem.
+  const onInstalledBox =
+    process.platform === "linux" && config.stateDir === "/var/lib/waitron/state";
   let closeUpgradeBackup: (() => Promise<void>) | undefined;
-  if (process.platform === "linux" && config.stateDir === "/var/lib/waitron/state" && !isMirror) {
+  if (onInstalledBox && !isMirror) {
     closeUpgradeBackup = await listenForUpgradeBackup(
       "/tmp/waitron-upgrade-backup.sock",
       async () => {
@@ -3388,6 +3391,21 @@ async function bootServer(
       return undefined;
     });
     if (closeUpgradeBackup) undoOnFailure.push(closeUpgradeBackup);
+  }
+  let closeUpgradeSpare: (() => Promise<void>) | undefined;
+  const spareSocket =
+    seams.upgradeSpareSocket ?? (onInstalledBox ? "/tmp/waitron-upgrade-spare.sock" : undefined);
+  if (spareSocket !== undefined && isMirror && !fenced) {
+    closeUpgradeSpare = await listenForSpareUpgrade(spareSocket, {
+      node: store.node,
+      nodeId: node.nodeId,
+      isMirror: () => holders.mode.current === "mirror",
+      turn: mainTurn.current,
+    }).catch((error: unknown) => {
+      log("warn", "upgrade.spare_listener_failed", { errorCode: codeOf(error) });
+      return undefined;
+    });
+    if (closeUpgradeSpare) undoOnFailure.push(closeUpgradeSpare);
   }
 
   const shutdown = adminShutdownDuties({
@@ -4340,6 +4358,7 @@ async function bootServer(
           },
           () => closingShutdown,
           () => closeUpgradeBackup?.(),
+          () => closeUpgradeSpare?.(),
           () => closingGoLive,
           () =>
             stopBackgroundDuties(duties, (name) => {

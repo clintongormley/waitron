@@ -8362,6 +8362,17 @@ dropped. Messages signed before `upgrade` and `turn` existed are in
 format, and sees only the keys `askPeerStatus` adds itself, not those a caller passes in `query`; it
 never puts a saved question to the route.
 
+## The installer asks a running spare which version to install
+
+A started spare answers one line of JSON on `/tmp/waitron-upgrade-spare.sock`
+(`apps/server/src/upgrade-spare.ts`), read by `spareVersion` in `scripts/box/upgrades/host.mjs`
+(2026-12-30, A950): `{"spare":false}`, `{"spare":true,"version":null}` or
+`{"spare":true,"version":"1.2.3"}`. The installer takes any other answer, or none, as "not a spare" and
+refuses the box. `install_upgrade_driver` in `deploy/waitron.sh` puts the new release's installer in
+place before the upgrade, so it is the older server that answers. Guard: the "on the spare of a pair"
+cases in `scripts/box/upgrades/host.test.mjs`, weaker than the rule: they compare the socket path in one
+commit's two sides, never an earlier release's.
+
 ## Root receipts moved on 2026-11-24
 
 These excerpts are from `CLAUDE.md` at `ce8d3f6f1474733a701ab982996caa898d00b243`. The headings identify the original entries.

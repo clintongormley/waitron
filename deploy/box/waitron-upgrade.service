@@ -1,5 +1,5 @@
 [Unit]
-Description=Install the signed Waitron upgrade offer overnight
+Description=Install the Waitron upgrade that is due
 Requisite=waitron-app.service
 After=waitron-app.service
 OnFailure=waitron-upgrade-interrupted.service

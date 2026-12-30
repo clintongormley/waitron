@@ -16,6 +16,7 @@ import {
   releaseHeld,
   installedVenueTimeZone,
   recoverInstalledUpgrade,
+  spareVersion,
 } from "./host.mjs";
 import {
   applyUpgrade,
@@ -285,7 +286,15 @@ async function downloadUpgradeOffer(run) {
   }
 }
 
-async function selectOffer(boxDirectory, installedVersion, trustDirectory, readOffer, run) {
+/** With `named`, the version a spare's main box named, no offer is read. */
+async function selectOffer(
+  boxDirectory,
+  installedVersion,
+  trustDirectory,
+  readOffer,
+  run,
+  named = undefined,
+) {
   let boxId;
   try {
     boxId = await installedBoxId(boxDirectory, run);
@@ -307,6 +316,11 @@ async function selectOffer(boxDirectory, installedVersion, trustDirectory, readO
   }
   if (!selector.isNumberedVersion(installedVersion))
     return deferred("installed-version-unavailable");
+
+  if (named) {
+    if (selector.compareReleaseVersions(named, installedVersion) <= 0) return { status: "none" };
+    return unlessHeld(boxDirectory, named, run);
+  }
 
   const state = `${boxDirectory}.upgrade-offer.json`;
   let previous;
@@ -335,6 +349,10 @@ async function selectOffer(boxDirectory, installedVersion, trustDirectory, readO
     }
   }
   if (!version) return { status: "none" };
+  return unlessHeld(boxDirectory, version, run);
+}
+
+async function unlessHeld(boxDirectory, version, run) {
   const held = await releaseHeld(boxDirectory, version, run);
   if (held) return deferred("release-unavailable");
   return held === null ? { ...deferred(noAnswer), version } : { status: "offered", version };
@@ -356,8 +374,16 @@ async function checkUpgradeOffer(
   } catch {
     return deferred("upgrade-pending");
   }
+  const named = offeredInstall ? await spareVersion(boxDirectory, run) : undefined;
+  if (named === null) {
+    await recordWaiting(boxDirectory);
+    return { status: "none" };
+  }
   let blocked, window, page;
-  if (offeredInstall) {
+  if (offeredInstall && !named) {
+    // `waitron.sh` leaves the file empty when the download failed.
+    const staged = await fs.stat(stagedOffer).catch(() => null);
+    if (staged?.size === 0) return deferred("offer-download-failed");
     try {
       window = await checkUpgradeWindow(boxDirectory, run, true);
       page = await checkInstalledUpgradeQuiet(boxDirectory, run);
@@ -372,6 +398,7 @@ async function checkUpgradeOffer(
     trustDirectory,
     () => fs.readFile(stagedOffer),
     run,
+    named,
   );
   if (!offeredInstall && selected.version) return { status: "offered", version: selected.version };
   if (!offeredInstall) return nothingWaits(selected) ? { status: "none" } : selected;
@@ -400,12 +427,14 @@ async function checkUpgradeOffer(
   return blocked === undefined ? selected : deferred(blocked);
 }
 
+const unreadableSettings = "upgrade check skipped: the saved upgrade settings are unreadable";
+
 async function checkUpgradeWindow(boxDirectory, run, offeredInstall = false) {
   let saved;
   try {
     saved = await readUpgradeSettings(`${boxDirectory}.upgrade-settings.json`);
   } catch {
-    throw new Error("upgrade check skipped: the saved upgrade settings are unreadable");
+    throw new Error(unreadableSettings);
   }
   if (offeredInstall) {
     if (!saved.automatic) throw new Error("automatic upgrades are paused");
@@ -462,17 +491,25 @@ export async function recheckOfferedUpgrade(
   run,
   onOffer = () => {},
   serviceDeadline,
+  spare = false,
 ) {
-  const bytes = await downloadUpgradeOffer(run);
+  const bytes = spare ? undefined : await downloadUpgradeOffer(run);
   if (bytes === null) throw new OfferedUpgradeDeferred("offer-download-failed");
-  const offer = await selectOffer(boxDirectory, installedVersion, trustDirectory, () => bytes, run);
+  const offer = await selectOffer(
+    boxDirectory,
+    installedVersion,
+    trustDirectory,
+    () => bytes,
+    run,
+    spare ? target : undefined,
+  );
   if (offer.version || nothingWaits(offer)) onOffer(offer.version);
   if (offer.status === "deferred" && !offer.version) throw new OfferedUpgradeDeferred(offer.reason);
   if (offer.version !== target) throw new OfferedUpgradeDeferred("offer-changed");
   if (await wentBack(boxDirectory, target)) throw new OfferedUpgradeDeferred("version-returned");
   let budget;
   try {
-    const window = await checkUpgradeWindow(boxDirectory, run, true);
+    const window = spare ? { endMs: Infinity } : await checkUpgradeWindow(boxDirectory, run, true);
     if (serviceDeadline !== undefined) {
       const reserve = 30 * 60_000;
       const service = serviceDeadline - performance.now() - reserve;
@@ -563,7 +600,15 @@ export async function runUpgradeCli(
       await recordWaiting(boxDirectory, prepare[1], prepare[0], noAnswer);
     return held;
   }
-  if (verb === windowVerb) return checkUpgradeWindow(boxDirectory, run);
+  if (verb === windowVerb) {
+    try {
+      return await checkUpgradeWindow(boxDirectory, run);
+    } catch (error) {
+      // The installation itself stops at unreadable settings, on a spare too.
+      if (error.message !== unreadableSettings && (await spareVersion(boxDirectory, run))) return;
+      throw error;
+    }
+  }
   if (verb === downloadOfferVerb) return downloadUpgradeOffer(run);
   if (verb === offerVerb || verb === offeredCheckVerb)
     return checkUpgradeOffer(
@@ -591,6 +636,8 @@ export async function runUpgradeCli(
     const manual = !automatic && prepare[0] === "--release" ? prepare.splice(0, 2)[1] : undefined;
     const from = manual && prepare[0] === "--from" ? prepare.splice(0, 2)[1] : undefined;
     if (prepare.length === 0) throw new Error("apply requires the candidate preparation command");
+    const named = automatic ? await spareVersion(boxDirectory, run) : undefined;
+    if (named !== undefined && named !== target) return deferred("offer-changed");
     let waits = target;
     let confirmed = false,
       bypassedAt;
@@ -616,6 +663,7 @@ export async function runUpgradeCli(
           }
         : undefined,
       confirmBackupRisk: automatic ? undefined : confirm,
+      spareInstalls: named,
       beforeManualStop: manual
         ? async () => {
             if (await releaseHeld(boxDirectory, manual, run))
@@ -632,6 +680,7 @@ export async function runUpgradeCli(
               run,
               (version) => (waits = version),
               serviceDeadline,
+              named !== undefined,
             )
         : undefined,
     });

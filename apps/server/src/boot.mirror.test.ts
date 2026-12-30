@@ -18,12 +18,14 @@ import {
   taxpayer,
   withNodeTransaction,
   withTransaction,
+  writeNodeMembership,
   type Database,
   type VenueDatabase,
 } from "@waitron/db";
 import { MDNS_TTL_SECONDS, type MdnsQuerySocket } from "./box-lookup.js";
 import type { MainAskResult } from "./main-silence-watch.js";
 import type { PeerStatusApiDeps } from "./peer-status-api.js";
+import type { createMainBoxAsk } from "./start-peer-check.js";
 import { readNodeMode, setNodeMode, writeMirrorLink } from "@waitron/node-db";
 import { deletePairLinkTx, loadKeyRing, writePairLinkTx } from "@waitron/credentials";
 import {
@@ -38,7 +40,7 @@ import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/mig
 import { poll } from "./testing/boot-poll.js";
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
 import { fakeMdnsSocket } from "./testing/fake-mdns-socket.js";
-import { holdChartNamingMainBox } from "./testing/membership-doc-fixture.js";
+import { holdChartNamingMainBox, signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { DECLARATION_PAGE_WORDS } from "./i18n/declaration-page.js";
 import { TEST_RELEASE, writeDeclarationFolder } from "./testing/declaration-folder.js";
 import { drainJob } from "./fiscal-jobs.js";
@@ -66,15 +68,26 @@ const { beforeServerStarts, startServer, startConfiguredServer, httpPort } =
   ephemeralServerFixture();
 
 // Pass-through wrappers that record the box-join person routes' wake, the spare join's wakes, and
-// the backup queue the spare join and the copy settings routes were given, and what the peer status
-// route reads of an upgrade.
+// the backup queue the spare join and the copy settings routes were given, what the peer status
+// route reads of an upgrade, and where the main box's turn is heard.
 const joinWiring = vi.hoisted(() => ({
   wakes: 0,
   wakeSpareJoin: undefined as (() => void) | undefined,
   turns: undefined as unknown,
   streamApiTurns: undefined as unknown,
   readUpgrade: undefined as PeerStatusApiDeps["readUpgrade"],
+  hearTurn: undefined as Parameters<typeof createMainBoxAsk>[3],
 }));
+vi.mock("./start-peer-check.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./start-peer-check.js")>();
+  return {
+    ...actual,
+    createMainBoxAsk: (...args: Parameters<typeof actual.createMainBoxAsk>) => {
+      joinWiring.hearTurn = args[3];
+      return actual.createMainBoxAsk(...args);
+    },
+  };
+});
 vi.mock("./peer-status-api.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./peer-status-api.js")>();
   return {
@@ -1054,6 +1067,58 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
       );
     } finally {
       await server.close();
+    }
+  }, 60_000);
+
+  it("a started spare tells the installer the version its main box named, until it closes (control: neither a main box nor a removed spare opens such a line)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "us-"));
+    const upgradeSpareSocket = join(dir, "s");
+    const start = async (venue: VenueName) =>
+      startServer(
+        {
+          ...KEY_ENV,
+          WAITRON_VENUE_DIR: venueDir[venue],
+          WAITRON_HTTP_PORT: String(await freePort()),
+          WAITRON_MIGRATIONS_DIR: migrationsRoot,
+        },
+        {},
+        { upgradeSpareSocket },
+      );
+    const ask = async () => {
+      let answer = "";
+      for await (const chunk of connectTcp(upgradeSpareSocket)) answer += String(chunk);
+      return answer;
+    };
+    try {
+      const spare = await start("mirror");
+      // Linked only once it runs, so the start needs no store.
+      const removePair = await servePair("mirror");
+      try {
+        expect(await ask()).toBe('{"spare":true,"version":null}\n');
+        joinWiring.hearTurn!({ kind: "waitron", version: "1.2.3" });
+        expect(await ask()).toBe('{"spare":true,"version":"1.2.3"}\n');
+      } finally {
+        await removePair();
+        await spare.close();
+      }
+      await expect(ask()).rejects.toThrow();
+      const evicted = {
+        nodeId: TILL_ENV.WAITRON_NODE_ID,
+        contactUrl: "https://a",
+        standing: "evicted",
+      } as const;
+      await writeNodeMembership(db.mirror, signedMembershipDoc(1, { nodes: [evicted] }));
+      for (const venue of ["primary", "mirror"] as const) {
+        const other = await start(venue);
+        try {
+          await expect(ask()).rejects.toThrow();
+        } finally {
+          await other.close();
+        }
+      }
+    } finally {
+      await db.mirror.execute(sql`delete from node_membership`);
+      await rm(dir, { recursive: true, force: true });
     }
   }, 60_000);
 
