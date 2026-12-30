@@ -559,7 +559,6 @@ export async function refundPayment(
               overpaid: money(refundableOverpaid(balance!)),
             });
         }
-        if (!req.skipOpening) recheck?.(tx);
         let heldLimit: number | undefined;
         if (req.overpaid) {
           const excess = balance
@@ -596,6 +595,7 @@ export async function refundPayment(
               overpaid: money(excess ?? ZERO),
             });
         }
+        if (!req.skipOpening) recheck?.(tx);
 
         // A second till can still show the old Keep after a payout. The
         // payment's ordinary tip must never cover that second request.
