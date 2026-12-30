@@ -642,12 +642,17 @@ export class TillFoundBookingDialog extends LitElement {
       } catch (error) {
         if (!wholeBillSendUnanswered(error)) throw error;
         const network = isNetworkFailure(error);
-        const bill = network
-          ? await this.api.getBillBalance(submissionId).catch(() => undefined)
-          : undefined;
-        const received = bill?.payments.some(
-          (p) => p.submissionId === submissionId && p.state === "received",
-        );
+        let received = false;
+        if (network) {
+          const read = limited(TABLE_REQUEST_LIMIT_MS);
+          const bill = await this.api
+            .getBillBalance(submissionId, { signal: read.signal })
+            .catch(() => undefined)
+            .finally(read.done);
+          received = !!bill?.payments.some(
+            (p) => p.submissionId === submissionId && p.state === "received",
+          );
+        }
         if (received) this.#clearDocument();
         await this.#returnToBooking();
         if (!network || (!received && !this.found?.booking.pendingReaderPayment)) throw error;

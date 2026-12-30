@@ -651,6 +651,30 @@ it.each([false, true])(
   },
 );
 
+it("returns to the booking when the charge reply is lost and the bill read stalls", async () => {
+  const charge = deferred<Response>();
+  const { el, box } = await reviewCard(() => charge.promise);
+  vi.spyOn(el.api, "getBillBalance").mockImplementation(
+    (_id, options) =>
+      new Promise((_, reject) =>
+        options?.signal?.addEventListener("abort", () =>
+          reject(new DOMException("", "AbortError")),
+        ),
+      ),
+  );
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    charge.reject(new TypeError("disconnected"));
+    await vi.advanceTimersByTimeAsync(150_001);
+  } finally {
+    vi.useRealTimers();
+  }
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-menu-row")?.disabled).toBe(false));
+  expect(refusal(el)).toBe(t("deferred_close.unanswered"));
+  expect(box.writes).toHaveLength(1);
+});
+
 it("keeps waiting after a refused Stop and retains the booking amount on decline", async () => {
   const reader = deferred<Response>();
   const { el, box } = await reviewCard(
