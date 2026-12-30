@@ -15,7 +15,7 @@ patchedDependencies:
     hash: aga6s4ukaqltamkz3rphmhms2m
     path: patches/@vitest__browser-playwright@5.1.2.patch
   '@vitest/browser@5.1.2':
-    hash: wepg2tdkabqvjaouiznrzz45zy
+    hash: knfjierumjgl2zmlcl4bsmx6gy
     path: patches/@vitest__browser@5.1.2.patch
 
 importers:
@@ -7924,7 +7924,7 @@ snapshots:
 
   '@vitest/browser-playwright@5.1.2(patch_hash=aga6s4ukaqltamkz3rphmhms2m)(playwright@1.66.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)':
     dependencies:
-      '@vitest/browser': 5.1.2(patch_hash=wepg2tdkabqvjaouiznrzz45zy)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
+      '@vitest/browser': 5.1.2(patch_hash=knfjierumjgl2zmlcl4bsmx6gy)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
       '@vitest/mocker': 5.1.2(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
       playwright: 1.66.1
       tinyrainbow: 3.2.1
@@ -7935,7 +7935,7 @@ snapshots:
       - utf-8-validate
       - vite
 
-  '@vitest/browser@5.1.2(patch_hash=wepg2tdkabqvjaouiznrzz45zy)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)':
+  '@vitest/browser@5.1.2(patch_hash=knfjierumjgl2zmlcl4bsmx6gy)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)':
     dependencies:
       '@blazediff/core': 1.10.0
       '@vitest/mocker': 5.1.2(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
@@ -7965,7 +7965,7 @@ snapshots:
       tinyrainbow: 3.2.1
       vitest: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
     optionalDependencies:
-      '@vitest/browser': 5.1.2(patch_hash=wepg2tdkabqvjaouiznrzz45zy)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
+      '@vitest/browser': 5.1.2(patch_hash=knfjierumjgl2zmlcl4bsmx6gy)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
 
   '@vitest/istanbul-lib-coverage@2.2.0': {}
 

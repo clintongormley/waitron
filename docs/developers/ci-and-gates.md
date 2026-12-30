@@ -1271,10 +1271,11 @@ retried, a marker every run's page carries. The leftover click could then land i
 mutant's run and fail a test that mutant had nothing to do with. Some ui mutants were killed on one
 night and survived the next (nightlies 44241780388, 44462750256, 44678716690 and 44869195665, 18 to
 21 November); the reproduction below shows this mechanism, and those runs were not checked for it.
-`patches/@vitest__browser-playwright@5.1.2.patch` binds each command to the named test frame
-(`page.frame("vitest-iframe")`) present when it starts, and fails every command that starts while
-there is none (`@vitest/browser` copies the context for each command, which reads it), so a
-leftover command acting through the test frame fails rather than acting in the next run. A command
+The outer page can resize before Playwright knows the new test frame's name.
+`patches/@vitest__browser@5.1.2.patch` gives `__vitest_viewport` just the page for that reason.
+For other commands, Vitest copies the command context when the command starts.
+`patches/@vitest__browser-playwright@5.1.2.patch` reads `page.frame("vitest-iframe")` during that
+copy and throws if the frame is missing. A click keeps the frame it started in. A command
 already running that acts on the whole page, such as keyboard or mouse moves, is not bound. Measured 2026-11-21 with two test
 files run in one browser, the first starting a click on a button that does not exist yet and
 failing, the second drawing that button and counting clicks: unpatched, the second file saw the
@@ -1285,8 +1286,7 @@ On 2026-12-20 with 5.1.2, an unpatched run reproduced the stray click, and ten p
 which the clicking file ran first had none.
 Guard: `scripts/browser-playwright-frame.test.mjs`, weaker than its name: a fake
 page, not Chromium, and it reads the getter directly rather than through `@vitest/browser`'s
-per-command copy (`Object.assign` in `triggerCommand`), which is what reads it as each command
-starts.
+per-command copy (`Object.assign` in `triggerCommand`), which reads it for commands other than the resize.
 
 ### Shared mutation shards
 
