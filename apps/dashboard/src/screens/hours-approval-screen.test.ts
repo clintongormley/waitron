@@ -1217,23 +1217,33 @@ const comparison = {
 };
 
 it.each([
-  { label: "Take Ana’s hours, 10:00–18:30", extra: {} },
-  { label: "Keep as clocked, 10:00–18:00", extra: { keepAsClocked: true } },
-])("$label sends approve on the current revision", async ({ label, extra }) => {
+  { label: "Take Ana’s hours, 10:00–18:30", extra: {}, message: "Hours approved" },
+  {
+    label: "Keep as clocked, 10:00–18:00",
+    extra: { keepAsClocked: true },
+    message: "Hours kept as clocked",
+  },
+  { label: "Count no hours", extra: { keepAsClocked: true }, message: "No hours counted" },
+])("$label sends approve on the current revision", async ({ label, extra, message }) => {
   const m = await mount({ live: true });
   const dispute: CorrectionItem = {
     ...item,
     direction: "manager_proposal",
     status: "disputed",
     requestedByPersonId: "manager",
-    comparison,
+    comparison:
+      label === "Count no hours"
+        ? { ...comparison, clocked: { times: [], minutes: [] } }
+        : comparison,
     workerVersion: { changes: item.changes },
   };
   m.data.items = [dispute];
   m.data.day = { ...m.data.day, revision: "worker-response", items: [dispute] };
   m.liveData!.invalidate([{ type: "time_entries" }]);
   await expect.poll(() => button(m.view, label)).toBeTruthy();
+  const spoken = button(m.view, label)!.getAttribute("aria-label");
   await press(m.view, label);
+  expect(m.root.querySelector("wt-modal[open]")).toBeNull();
   await expect
     .poll(() => m.commands[0])
     .toEqual({
@@ -1243,6 +1253,10 @@ it.each([
       expectedRevision: "worker-response",
       commandId: expect.any(String),
     });
+  await expect
+    .poll(() => m.root.querySelector("wt-toast")?.message)
+    .toBe(message + ": Ana Worker, Wed 14 Oct.");
+  expect(spoken).toBe(label + ": Ana Worker, Wed 14 Oct");
 });
 
 it("Take the worker's time sends nothing when the worker's time changed since the card was drawn", async () => {

@@ -110,6 +110,8 @@ export const basqueHours = {
   "approvals.decline_swap": "Txanda-truke hau baztertu?",
   "approvals.confirm_decline": "Baztertu eskaera",
   "approvals.hours_approved": "Orduak onartuta: {name}, {day}.",
+  "approvals.hours_kept": "Erregistratutako orduak mantendu dira: {name}, {day}.",
+  "approvals.hours_none": "Ez da ordurik zenbatu: {name}, {day}.",
   "approvals.hours_declined": "Orduak baztertuta: {name}, {day}.",
   "approvals.swap_approved": "Txanda-trukea onartuta: {swap}.",
   "approvals.swap_declined": "Txanda-trukea baztertuta: {swap}.",

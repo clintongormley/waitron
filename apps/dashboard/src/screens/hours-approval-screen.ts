@@ -78,7 +78,7 @@ export class HoursApprovalScreen extends LitElement {
         if (this.#blocked || !this.lookups) return;
         const send = () =>
           void this.#decide("hours-" + item.id, action, () => this.#settle(item, action));
-        if (action === "approve") return send();
+        if (action !== "decline") return send();
         const name = personName(item.personId, this.lookups.people);
         this.#decline.ask(
           fill("approvals.decline_request", { name }),
@@ -502,7 +502,13 @@ export class HoursApprovalScreen extends LitElement {
       return;
     }
     this.#pendingMessage = fill(
-      action === "approve" ? "approvals.hours_approved" : "approvals.hours_declined",
+      action === "keep"
+        ? current.comparison!.clocked.times.length
+          ? "approvals.hours_kept"
+          : "approvals.hours_none"
+        : action === "approve"
+          ? "approvals.hours_approved"
+          : "approvals.hours_declined",
       this.#dayWords(item.personId, workerDate(item)),
     );
     await this.#commands.send(settleCommand(view, current, action));
