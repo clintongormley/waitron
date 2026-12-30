@@ -300,7 +300,7 @@ are relative to this file.
   (2026-12-27). A write that every start would repeat waits instead (`START_QUIET_MS`,
   `apps/server/src/job-runner.ts`). Cost: housekeeping ran one second after every
   start, so a venue with old rows could not have gone back. Guard: `apps/server/src/upgrade-go-back.test.ts`,
-  weaker than the rule: one venue, watched for a few seconds. Why: [plan](../../docs/superpowers/plans/2026-12-27-a-a950-go-back.md) and [the
+  weaker than the rule: one venue without a spare, watched for a few seconds. Why: [plan](../../docs/superpowers/plans/2026-12-27-a-a950-go-back.md) and [the
   writes](../../docs/superpowers/plans/2026-12-27-a-a950-go-back-writes.md).
 - **Backup/restore staging, stream/entry restore working folders, setup-holdings copies and node
   snapshots use `<state>/scratch/`, made only while the process holds the venue folder (except the
@@ -407,6 +407,10 @@ are relative to this file.
   the question: an older box refuses a question with a key it does not know.** Guard:
   `apps/server/src/peer-status-upgrade.test.ts`, weaker than the rule.
   [Limits](../../docs/developers/conventions-data.md#a-new-fact-between-two-boxes-travels-in-the-answer).
+- **A new release's installer asks the older, running server for the spare's version: keep
+  `/tmp/waitron-upgrade-spare.sock` and its answer's `spare` and `version` as they are.** Guard: the
+  "on the spare of a pair" cases in `scripts/box/upgrades/host.test.mjs`, weaker than the rule.
+  [Limits](../../docs/developers/conventions-data.md#the-installer-asks-a-running-spare-which-version-to-install).
 - **A module with a migration set names in `requires` every other set its SQL references, puts a
   trigger on, names in a trigger body or writes at top level.** Guard: `scripts/module-graph-honesty.test.ts`,
   weaker than its name.

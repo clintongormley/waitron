@@ -1,5 +1,5 @@
 [Unit]
-Description=Install Waitron upgrade offers during the venue's overnight window
+Description=Look every half hour for a Waitron upgrade to install
 
 [Timer]
 OnCalendar=*-*-* *:00,30:00

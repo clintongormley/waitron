@@ -40,7 +40,7 @@ waitron.sh: usage:
   waitron.sh status            show any unfinished upgrade, then each running
                                Waitron image and its build time
   waitron.sh check-upgrade-offer  check which signed release is offered to this box
-  waitron.sh install-offered-upgrade  apply the signed offer during the quiet window
+  waitron.sh install-offered-upgrade  apply the upgrade that is due on this box
   waitron.sh restore           restore the intact copy from a held manual upgrade
   waitron.sh keep              keep a failed version during setup or with an unusable copy
                                (never when the software producer changes)
@@ -1102,7 +1102,10 @@ cmd_check_upgrade_offer() (
   offer="$(mktemp "${TMPDIR:-/tmp}/waitron-offer.XXXXXX")" || defer_upgrade_offer offer-check-unavailable
   trap 'rm -f -- "$offer"' EXIT
   trap 'exit 1' HUP INT TERM
-  upgrade_cli download-upgrade-offer > "$offer" || defer_upgrade_offer offer-download-failed
+  if ! upgrade_cli download-upgrade-offer > "$offer"; then
+    [ "$verb" = check-offered-upgrade ] || defer_upgrade_offer offer-download-failed
+    : > "$offer" # A spare whose main box names a version does not need it.
+  fi
   exec 9>"${WAITRON_DIR}.upgrade.lock" && command -v flock >/dev/null \
     || defer_upgrade_offer upgrade-lock-unavailable
   flock -n 9 || defer_upgrade_offer upgrade-busy

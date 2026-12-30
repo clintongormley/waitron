@@ -381,6 +381,9 @@ async function checkUpgradeOffer(
   }
   let blocked, window, page;
   if (offeredInstall && !named) {
+    // `waitron.sh` leaves the file empty when the download failed.
+    const staged = await fs.stat(stagedOffer).catch(() => null);
+    if (staged?.size === 0) return deferred("offer-download-failed");
     try {
       window = await checkUpgradeWindow(boxDirectory, run, true);
       page = await checkInstalledUpgradeQuiet(boxDirectory, run);
@@ -596,8 +599,12 @@ export async function runUpgradeCli(
     return held;
   }
   if (verb === windowVerb) {
-    if (await spareVersion(boxDirectory, run)) return;
-    return checkUpgradeWindow(boxDirectory, run);
+    try {
+      return await checkUpgradeWindow(boxDirectory, run);
+    } catch (error) {
+      if (await spareVersion(boxDirectory, run)) return;
+      throw error;
+    }
   }
   if (verb === downloadOfferVerb) return downloadUpgradeOffer(run);
   if (verb === offerVerb || verb === offeredCheckVerb)

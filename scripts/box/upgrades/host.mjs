@@ -284,8 +284,9 @@ export async function spareVersion(boxDirectory, run = command) {
     const { stdout } = await run("docker", args, undefined, { timeout: 10_000 });
     const { spare, version } = JSON.parse(stdout);
     if (spare !== true) return undefined;
+    if (version === null) return null;
     // Only a stable release: an offered install refuses any other.
-    if (version === null || (!version.includes("-") && RELEASE_REF.test(`v${version}`)))
+    if (typeof version === "string" && !version.includes("-") && RELEASE_REF.test(`v${version}`))
       return version;
   } catch {
     // An older, joining or stopped Waitron has no such line.
@@ -575,6 +576,8 @@ export async function createUpgradeHost({
           await assertCopyRoom(paths, dirname(directory), { run });
           pinnedCompose(rawCandidate, next);
           identityNote = await identityChangeNote(old.app, next.app, paths[0], run);
+          if (spare && identityNote !== null)
+            throw new OfferedUpgradeDeferred("paired upgrades are not available");
           if (await appIsRunning(compose, run))
             await runOnlineTrial({
               work: trial,
@@ -584,10 +587,7 @@ export async function createUpgradeHost({
               identityNote,
               run,
             });
-          else
-            process.stderr.write(
-              "App already stopped; using final stopped checks and mandatory sale\n",
-            );
+          else process.stderr.write("App already stopped; using final stopped checks\n");
           const ids = (
             await run("docker", [...compose, "--profile", "staff-tunnel", "ps", "-a", "-q"])
           ).stdout
@@ -652,6 +652,7 @@ export async function createUpgradeHost({
       async checkBackupPermission() {
         if (spare && (await spareVersion(boxDirectory, run)) !== spareInstalls)
           throw new OfferedUpgradeDeferred("offer-changed");
+        if (spare) await assertStillSpare(paths[0]);
         if (bypass && (await backupPermission()) !== bypass)
           throw new OfferedUpgradeDeferred("backup");
       },
@@ -677,6 +678,7 @@ export async function createUpgradeHost({
         }
         if (!releaseState) {
           releaseState = await holdUpgradeState(paths[0], paths[0], spare);
+          if (spare) await assertStillSpare(paths[0]);
           await assertNoGoLive(paths[0]); // One may have begun during the download.
           if (backedUpCount !== undefined && backedUpCount !== recordCount(paths[0]))
             throw new Error(beforeAutomaticStop ? busyVenue : changeDuringBackup);
@@ -864,6 +866,47 @@ async function readBoxId(stateDirectory) {
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
   }
+}
+
+// packages/node-db/src/schema/node-handover.ts's list; host.test.mjs compares the two.
+export const HANDOVER_CLOSED_STATES = [
+  "return_complete",
+  "return_abandoned",
+  "replaced",
+  "abandoned",
+];
+
+/** Staff can switch to the spare at any moment. What cannot be read counts as a switch. */
+async function assertStillSpare(stateDirectory) {
+  let waiting = false;
+  try {
+    const sources = await Promise.all(
+      ["ready.json", "placed.json"].map(async (name) => {
+        try {
+          return (await readAppJson(join(stateDirectory, "pair-copy", name))).source;
+        } catch (error) {
+          if (error.code !== "ENOENT") throw error;
+        }
+      }),
+    );
+    const nodeId = await readBoxId(stateDirectory);
+    const node = new DatabaseSync(join(stateDirectory, "venue", "node.db"), { readOnly: true });
+    try {
+      const { mode } = node.prepare("select mode from box where node_id = ?").get(nodeId);
+      const operations = hasTable(node, "node_handover_operations")
+        ? node.prepare("select state from node_handover_operations where node_id = ?").all(nodeId)
+        : [];
+      waiting =
+        mode === "mirror" &&
+        sources.every((source) => source === undefined) &&
+        operations.every(({ state }) => HANDOVER_CLOSED_STATES.includes(state));
+    } finally {
+      node.close();
+    }
+  } catch {
+    // Not shown to be a waiting spare.
+  }
+  if (!waiting) throw new OfferedUpgradeDeferred("offer-changed");
 }
 
 /** `spare` is for a spare whose main box named the version, before it closed, and for nothing else. */
@@ -1343,6 +1386,6 @@ async function runOnlineTrial({ work, state, image, environment, identityNote, r
     );
   }
   process.stderr.write(
-    "Online migration trial passed (advisory); final stopped checks and sale still required\n",
+    "Online migration trial passed (advisory); final stopped checks still required\n",
   );
 }

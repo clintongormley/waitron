@@ -28,6 +28,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { isDeepStrictEqual, promisify } from "node:util";
 import {
+  HANDOVER_CLOSED_STATES,
   checkInstalledUpgradeQuiet,
   installedVenueTimeZone,
   showsFailurePage,
@@ -52,7 +53,11 @@ import {
   withNodeTransaction,
   withTransaction,
 } from "../../../packages/db/src/index.js";
-import { NODE_MIGRATIONS, setNodeModeTx } from "../../../packages/node-db/src/index.js";
+import {
+  HANDOVER_CLOSED_STATES as REAL_CLOSED_STATES,
+  NODE_MIGRATIONS,
+  setNodeModeTx,
+} from "../../../packages/node-db/src/index.js";
 import { PAYMENTS_MIGRATIONS } from "../../../packages/payments/src/migrations.js";
 import { payments } from "../../../packages/payments/src/schema/payments.js";
 import { runUpgradeCli, runUpgradeCliMain } from "./cli.mjs";
@@ -2696,6 +2701,8 @@ describe("a chosen version that does not open", () => {
       calls.push(args);
       if (args.at(-1).includes("/tmp/waitron-upgrade-spare.sock"))
         return { stdout: docker.spare?.() ?? "" };
+      if (docker.producer && args.at(-1) === "{{json .Config}}")
+        return { stdout: docker.producer(args[2]) };
       if (args.at(-1).includes("/recovery-api/status")) return { stdout: docker.page?.() ?? "" };
       if (args.includes("exec") && args.includes("app") && args.includes("node"))
         return { stdout: (await docker.backup?.(rest[1].timeout)) ?? "current" };
@@ -2784,8 +2791,8 @@ describe("a chosen version that does not open", () => {
         }),
       waiting: () => saved(`${root}.upgrade-waiting.json`),
       hours: () => runUpgradeCli(["check-upgrade-window", root], { run }),
-      check: async (installed = "1.2.2") => {
-        await writeFile(join(root, "offer"), offer(1, "1.2.3"));
+      check: async (installed = "1.2.2", staged = offer(1, "1.2.3")) => {
+        await writeFile(join(root, "offer"), staged);
         const args = ["check-offered-upgrade", root, installed, link, join(root, "offer")];
         return runUpgradeCli(args, { run });
       },
@@ -3773,12 +3780,27 @@ describe("a chosen version that does not open", () => {
         insert into working_orders values ('open', '2026-11-21T12:59:00.000Z', null)`);
       const node = join(box.root, "state/venue/node.db");
       box.sql("insert into box values ('one', 'mirror', 'secondary')", node);
+      const baseline = "../../../packages/node-db/drizzle/0000_baseline.sql";
+      const tables = readFileSync(new URL(baseline, import.meta.url), "utf8");
+      box.sql(tables.match(/CREATE TABLE `node_handover_operations`[^;]+;/)[0], node);
+      const operation = (state) => {
+        const row = `'one', '${state}', 'destination', 'emergency', 'main', 'one', '{}', ''`;
+        box.sql(
+          `insert into node_handover_operations values (${row}, '${state}', '', '', '')`,
+          node,
+        );
+      };
+      REAL_CLOSED_STATES.forEach(operation);
+      const copy = (name, text) => writeFileSync(join(box.root, "state/pair-copy", name), text);
+      mkdirSync(join(box.root, "state/pair-copy"));
+      copy("ready.json", "{}"); // What a spare's joining copy leaves, which is no switch.
       box.docker.spare = () => answer;
       box.docker.backup = () => "failed";
       box.docker.offer = () => {
         throw new Error("no download");
       };
-      return { ...box, questions: () => box.calls.filter(isQuestion).length };
+      const questions = () => box.calls.filter(isQuestion).length;
+      return { ...box, questions, operation, copy, node };
     }
     const untouched = async (box) => {
       expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 0 });
@@ -3815,6 +3837,65 @@ describe("a chosen version that does not open", () => {
       await expect(box.hours()).resolves.toBeUndefined();
       box.docker.spare = () => names(null);
       await expect(box.hours()).rejects.toThrow("outside");
+      const asked = box.questions();
+      vi.setSystemTime(start);
+      await expect(box.hours()).resolves.toBeUndefined();
+      expect(box.questions()).toBe(asked);
+    });
+
+    it("needs no group offer, which only a box without a main box's word waits for", async () => {
+      const box = await spareBox(names("1.2.3"));
+      expect(await box.check("1.2.2", "")).toEqual({ status: "offered", version: "1.2.3" });
+      box.docker.spare = () => names(null);
+      expect(await box.check("1.2.2", "")).toEqual({ status: "none" });
+      box.docker.spare = () => "";
+      const failed = { status: "deferred", reason: "offer-download-failed" };
+      expect(await box.check("1.2.2", "")).toEqual(failed);
+      await expect(box.waiting()).rejects.toThrow("ENOENT");
+    });
+
+    it("refuses a version from another producer", async () => {
+      const box = await spareBox(names("1.2.3"));
+      box.docker.producer = (image) =>
+        JSON.stringify({
+          Env: [`WAITRON_PRODUCER_TAX_ID=${image}`],
+          Labels: { "org.opencontainers.image.ref.name": "v1.2.3" },
+        });
+      expect(await box.apply()).toEqual({ status: "deferred", reason: paired });
+      expect(box.calls.some((args) => args.includes("trial"))).toBe(false);
+      await untouched(box);
+    });
+
+    const switches = [
+      ["has become the main box", (box) => box.sql("update box set mode = 'primary'", box.node)],
+      ["holds a copy for a switch", (box) => box.copy("ready.json", '{"source":"followed-copy"}')],
+      ["has placed that copy", (box) => box.copy("placed.json", '{"source":"selected-backup"}')],
+      ["holds an unreadable copy record", (box) => box.copy("placed.json", "{")],
+      ["is part way through a switch", (box) => box.operation("prepared")],
+    ];
+
+    it.each(switches)("is not closed once it %s", async (_, act) => {
+      const box = await spareBox();
+      box.docker.spare = () => {
+        if (box.docker.app.rule === "no") act(box);
+        return names("1.2.3");
+      };
+      expect(await box.apply()).toEqual(changed);
+      await untouched(box);
+    });
+
+    it.each(switches)("opens again at once if, while closing, it %s", async (_, act) => {
+      const box = await spareBox(names("1.2.3"));
+      let saved;
+      box.docker.stopping = () => act(box);
+      box.docker.returning = () =>
+        (saved = readdirSync(`${box.root}.upgrades`, { recursive: true }).join());
+      expect(await box.apply()).toEqual({ ...changed, status: "deferred-at-stop" });
+      expect(saved).toContain("attempt.json");
+      expect(saved).not.toContain("copies");
+      expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 1 });
+      expect(await box.attempts()).toEqual([]);
+      expect(await box.check()).toEqual({ status: "offered", version: "1.2.3" });
     });
 
     it("does not try again a version that went back, or one Cloud has paused", async () => {
@@ -3847,6 +3928,7 @@ describe("a chosen version that does not open", () => {
       names("v1.2.3"),
       names("1.2.3-rc.1"),
       names("1.2.3\n"),
+      names(["1.2.3"]),
     ])("is refused as before after the answer %j", async (answer) => {
       const box = await spareBox(answer);
       vi.setSystemTime(start);
@@ -3875,6 +3957,7 @@ describe("a chosen version that does not open", () => {
       const boot = new URL("../../../apps/server/src/boot.ts", import.meta.url);
       const socket = readFileSync(boot, "utf8").match(/"([^"]+upgrade-spare\.sock)"/)?.[1];
       expect(asked[0].at(-1)).toContain(JSON.stringify(socket));
+      expect(HANDOVER_CLOSED_STATES).toEqual(REAL_CLOSED_STATES);
     });
 
     it("still goes back by itself when the new version does not open", async () => {

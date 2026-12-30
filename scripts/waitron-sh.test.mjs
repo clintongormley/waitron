@@ -494,9 +494,11 @@ case "$1" in
 esac
 case "$2" in
   download-upgrade-offer)
+    if [ "\${WT_OFFER_DOWN:-0}" = 1 ]; then printf cut; exit 1; fi
     printf 'signed fixture\n'; exit 0 ;;
   check-offered-upgrade)
     if [ "$WT_SLOW_OFFER" = 1 ]; then sleep 1; fi
+    if [ "\${WT_OFFER_DOWN:-0}" = 1 ]; then test ! -s "$6" && echo '{"status":"none"}'; exit; fi
     test "$(cat "$6")" = 'signed fixture' || exit 90
     printf '{"status":"offered","version":"1.2.3"}\n'; exit 0 ;;
   read-upgrade-settings)
@@ -2027,6 +2029,23 @@ describe("waitron.sh install of a release", () => {
       }
     },
   );
+
+  it("lets only the timer's check go on without the group's offer", () => {
+    const sb = sandbox({ systemd: true });
+    installedBox(sb);
+    const env = {
+      ...signedRelease(sb),
+      WT_OFFER_DOWN: "1",
+      WT_INSTALLED_RELEASE_REF: "v1.2.2",
+      WT_SELF_SCRIPT: SCRIPT,
+    };
+    const byHand = run(sb, ["check-upgrade-offer"], env);
+    expect(byHand.status).toBe(75);
+    expect(byHand.stdout).toBe('{"status":"deferred","reason":"offer-download-failed"}\n');
+    const timer = run(sb, ["install-offered-upgrade"], env);
+    expect(timer.status, timer.stderr).toBe(0);
+    expect(timer.stdout).toBe('{"status":"none"}\n');
+  });
 
   it("applies an offered upgrade past an empty attempt folder", () => {
     const sb = sandbox({ systemd: true });
