@@ -131,6 +131,14 @@ describe("the page Close opens on a reopened bill", () => {
     expect(root(el).querySelector(".receipt-heading")).toBeNull();
   });
 
+  it("names a full invoice's customer with no Change and no Receipt instead where it is read only", async () => {
+    const { el } = await open({ invoice: acme(true), readOnly: true });
+    expect(text(lineRoot(el)!.querySelector("[data-pay-invoice-text]"))).toBe(
+      "Full invoice · Acme SL",
+    );
+    expect(lineRoot(el)!.querySelector("wt-button")).toBeNull();
+  });
+
   it("asks nothing where the till prints and cannot email", async () => {
     const { el, step } = await open({ offer: offerOf({ emailAvailable: false }) });
     expect([ways(el), root(el).querySelector(".receipt-unavailable")]).toEqual([null, null]);

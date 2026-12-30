@@ -1539,6 +1539,9 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
         "The receipt cannot be printed or emailed.",
       );
       expect(onStep(el, "till-pay-invoice-line")).toBeNull();
+      await expect
+        .poll(() => step(el)!.shadowRoot!.activeElement?.hasAttribute("data-close-bill"))
+        .toBe(true);
     });
 
     it("offers no receipt over the simplified-invoice limit", async () => {

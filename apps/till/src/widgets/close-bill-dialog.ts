@@ -6,6 +6,7 @@ import {
   draftScopeFor,
   type DraftScope,
   type LeaveReason,
+  type WtButton,
   type WtDialog,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -75,6 +76,7 @@ export class TillCloseBillDialog extends LitElement {
     true,
   );
   #document?: string;
+  #onInvoice = false;
   #scope?: DraftScope<RefundDeliveryDraft>;
   #beforeClose?: (reason: LeaveReason) => Promise<boolean>;
 
@@ -86,12 +88,14 @@ export class TillCloseBillDialog extends LitElement {
     return this.step.busy;
   }
 
-  /** Hands focus to the first of the customer's choices. */
+  /** Hands focus to the first of the customer's choices, or to Close where there is none. */
   async focusInvoice(): Promise<void> {
     await this.updateComplete;
-    const line = this.shadowRoot!.querySelector("till-pay-invoice-line");
-    await line?.updateComplete;
-    line?.focus();
+    const target =
+      this.shadowRoot!.querySelector("till-pay-invoice-line") ??
+      this.shadowRoot!.querySelector<WtButton>("[data-close-bill]");
+    await target?.updateComplete;
+    target?.focus();
   }
 
   override connectedCallback(): void {
@@ -122,6 +126,7 @@ export class TillCloseBillDialog extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    this.#onInvoice = !!this.shadowRoot?.activeElement?.matches("till-pay-invoice-line");
     const { offer, customer } = this.step;
     if (!changed.has("step") || offer === null) return;
     const { correctionDue } = offer;
@@ -135,6 +140,11 @@ export class TillCloseBillDialog extends LitElement {
       this.#scope?.changed();
     }
     this.#document = document;
+  }
+
+  override updated(): void {
+    if (this.#onInvoice && !this.shadowRoot!.querySelector("till-pay-invoice-line"))
+      void this.focusInvoice();
   }
 
   #close(): void {
