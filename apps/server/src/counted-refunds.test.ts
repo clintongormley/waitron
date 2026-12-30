@@ -939,10 +939,11 @@ it.each(["bill", "give back", "receipt"])(
   },
 );
 
-async function lateAdvance() {
+async function lateAdvance(split = false) {
   const on = dayCloseReopenedSteps(() => at);
   const id = await on.advances.seated("Small plate", "Small plate", "Small plate");
-  const sale = await on.advances.cardDeposit(id, "10.00", "reader");
+  const sale = await on.advances.cardDeposit(id, split ? "5.00" : "10.00", "reader");
+  if (split) await on.advances.advance(id, "5.00");
   await on.onAdvance.cancel(id, "Small plate");
   await on.onAdvance.cancel(id, "Small plate");
   const s = provider();
@@ -1034,3 +1035,21 @@ it.each([true, false])(
     expect((await s.balance()).outstanding).toBe("0.00");
   },
 );
+
+it.each(["cash", "tip"])("alerts when the other payment covered the excess by %s", async (way) => {
+  const s = await lateAdvance(true);
+  const v = at.venue;
+  const payment = (await s.balance()).payments.find((p) => p.method === "cash")!;
+  const result =
+    way === "cash"
+      ? await refundAsManager(v, s.id, payment.id, "5.00", { overpaid: true })
+      : await send(v.app, v.cookie, "POST", `/api/working-orders/${s.id}/overpaid/keep-as-tip`, {
+          submissionId: randomUUID(),
+          overpaid: "5.00",
+        });
+  expect(result.status, JSON.stringify(result.json)).toBe(200);
+  s.show();
+  await s.recover();
+  expect((await s.balance()).outstanding).toBe("5.00");
+  expect(alerts()).toEqual(["bill.refund_found"]);
+});

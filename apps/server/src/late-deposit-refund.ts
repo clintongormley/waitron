@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { refunds, type Transaction } from "@waitron/db";
 import { recordRefund } from "@waitron/payments";
 import { AppError, centsToDecimal, saleId } from "@waitron/shared";
 import { advancesTakenOff } from "./advance-taken-off.js";
 import { billOfAdvance } from "./bill-advances.js";
-import { raiseRefundFound } from "./bill-refund-alerts.js";
+import { alertLateRefund } from "./counted-refunds.js";
 import { linkRefundToCorrection, readCorrectionRow } from "./invoice-correction-legs.js";
 import { openReopenedAdvanceCorrection } from "./reopened-advance-correction.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
@@ -34,8 +34,6 @@ export async function storeLateDepositRefund(
     return "ordinary";
   const pending = and(eq(refunds.saleId, sale), eq(refunds.state, "pending"));
   if ((await tx.select().from(refunds).where(pending)).length > 0) return row;
-  const replaced = tx.get(sql`select 1 from invoice_corrections c where c.original_sale_id = ${sale}
-    and c.state <> 'discarded' and c.created_at >= ${row.failedAt}`);
   const now = at.toISOString();
   // Two boxes that both hear of it after a switch must store one refund, not two.
   const hex = createHash("sha256").update(`late:${row.id}`).digest("hex");
@@ -105,6 +103,6 @@ export async function storeLateDepositRefund(
     requestId: submissionId,
     createdAt: now,
   });
-  if (replaced) await raiseRefundFound(tx, arrived!, bill, at);
+  await alertLateRefund(tx, arrived!, at);
   return arrived!;
 }
