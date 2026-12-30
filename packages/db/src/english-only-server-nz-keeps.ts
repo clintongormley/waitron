@@ -82,7 +82,7 @@ export const SERVER_NZ_KEEPS = {
   "apps/server/src/venue-settings-api.test.ts": { reason: VERIFACTU_NAMES, findings: 3 },
   "apps/server/src/waiting-page.test.ts": {
     reason: "Spanish waiting page headings and message",
-    findings: 5,
+    findings: 2,
   },
   "apps/server/src/till-api.test.ts": {
     reason: "AEAT invoice number field in a filing refusal",
