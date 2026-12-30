@@ -6,6 +6,7 @@ import type { GoLivePage, GoLiveView } from "../api/servers-api.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, expectHintUnderLabel, mountWidget } from "../widgets/test-helpers.js";
 import type { GoLiveScreen } from "./go-live-screen.js";
+import { deferred } from "../testing/backup-settings-evidence-fixture.js";
 import * as support from "./go-live-screen.test-support.js";
 import "./go-live-screen.js";
 
@@ -24,7 +25,8 @@ afterEach(cleanupWidgets);
 /** What the box answers from now on: the page, a press, and where the run is. */
 async function open(
   page: GoLivePage = goLivePage,
-  matches: { name: string | null; letters: string }[] = [],
+  matches:
+    { name: string | null; letters: string }[] | Promise<{ name: string; letters: string }[]> = [],
 ) {
   const box = {
     page,
@@ -208,16 +210,22 @@ it("suggests the switch and checks taken letters locally once, then lets the box
 
 it("puts a new refusal from the box under the switch and clears it on editing", async () => {
   const m = await open();
-  m.box.press.mockRejectedValueOnce({
-    code: "go_live.refused",
-    status: 409,
-    params: { reason: "letters_taken", letters: "", name: null },
-  });
   await m.send();
-  await vi.waitFor(() => expect(m.shared().invalid).toBe(true));
+  await vi.waitFor(() => expect(m.find("dashboard-go-live-progress")).not.toBeNull());
+  m.box.run = {
+    ...failed,
+    error: {
+      code: "go_live.refused",
+      params: { reason: "letters_taken", name: null, letters: "" },
+    },
+  };
+  await vi.waitFor(() => expect(m.shared()?.invalid).toBe(true), { timeout: 4000 });
   const line = "Another venue in your Waitron Cloud account uses this same tax ID.";
   expect(m.shared().description).toBe(line);
-  expect(m.find(".error").textContent).toBe(line);
+  const paragraph = m.find(".error");
+  expect(paragraph.textContent).toBe(line);
+  const style = getComputedStyle(paragraph);
+  expect([style.marginBlockStart, style.marginBlockEnd]).toEqual(["4px", "16px"]);
   expect(m.root.activeElement).toBe(m.shared());
   expect([m.tick().checked, m.foot(), m.button().disabled]).toEqual([
     true,
@@ -227,4 +235,35 @@ it("puts a new refusal from the box under the switch and clears it on editing", 
   await m.toggle();
   await m.toggle();
   expect([m.shared().invalid, m.shared().description, m.foot()]).toEqual([false, "", ""]);
+});
+
+it("returns to the same ticked form when the running check finds a duplicate", async () => {
+  const m = await open(B2);
+  await m.send();
+  await vi.waitFor(() => expect(m.find("dashboard-go-live-progress")).not.toBeNull());
+  m.box.run = {
+    ...failed,
+    error: {
+      code: "go_live.refused",
+      params: { reason: "letters_taken", name: "Bar A", letters: "B2" },
+    },
+  };
+  await vi.waitFor(() => expect(m.letters()?.error).toBe("Bar A already uses B2."), {
+    timeout: 4000,
+  });
+  expect(m.root.activeElement).toBe(m.letters());
+  expect([m.tick().checked, m.button().disabled]).toEqual([true, false]);
+});
+
+it("keeps the submitted switch when the lookup answers during sign-in", async () => {
+  const lookup = deferred<{ name: string; letters: string }[]>();
+  const press = deferred<GoLiveView>();
+  const m = await open(goLivePage, lookup.promise);
+  m.box.press.mockReturnValueOnce(press.promise);
+  await m.send();
+  await vi.waitFor(() => expect(m.box.press).toHaveBeenCalledWith({ shown, letters: "" }));
+  lookup.resolve([{ name: "Bar A", letters: "B2" }]);
+  await userEvent.tab();
+  expect(m.held()).toEqual([false, undefined]);
+  press.resolve(goLiveChecking);
 });

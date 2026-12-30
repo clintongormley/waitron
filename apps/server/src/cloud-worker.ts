@@ -83,7 +83,7 @@ export function cloudConnectionJob(options: {
               venue &&
               !signal.aborted &&
               options.isPrimary() &&
-              (await options.connection.sameTaxId(venue.taxId, venue.letters))
+              (await options.connection.sameTaxId(venue.taxId, venue.letters, signal))
             )
               reported = id;
           }

@@ -140,3 +140,27 @@ it("Preparation makes regular contact without reserving letters", async () => {
     await f.close();
   }
 });
+
+it("stops a pending report when the box stops, keeping the connection", async () => {
+  const f = await connected();
+  const controller = new AbortController();
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  try {
+    await f.client.refresh();
+    f.delay(() => {
+      controller.abort();
+      return hold;
+    });
+    const start = Date.now();
+    expect(await f.client.sameTaxId(taxId, "B2", controller.signal)).toBeUndefined();
+    expect(controller.signal.aborted).toBe(true);
+    expect(Date.now() - start).toBeLessThan(2500);
+    expect((await f.client.status()).installation?.state).toBe("active");
+  } finally {
+    release();
+    await f.close();
+  }
+}, 5000);

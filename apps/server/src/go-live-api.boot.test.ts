@@ -425,6 +425,9 @@ it(
     ]);
     held.cloud = { ...NO_CLOUD, status: cloud.client.status, sameTaxId };
     await served(async () => {
+      const staff = () => held.venue!.select().from(persons);
+      const before = await staff();
+      expect(before.length).toBeGreaterThan(0);
       for (const [letters, name] of [
         ["B2", "Bar A"],
         ["", null],
@@ -436,7 +439,8 @@ it(
             refusal("go_live.refused", { reason: "letters_taken", name, letters }),
           ),
         );
-        expect(sameTaxId).toHaveBeenLastCalledWith(venue.taxId, letters);
+        expect(sameTaxId).toHaveBeenLastCalledWith(venue.taxId, letters, expect.any(AbortSignal));
+        expect(await staff()).toEqual(before);
         expect(await taken()).toBe(404);
       }
     });

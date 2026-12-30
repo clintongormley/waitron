@@ -39,6 +39,7 @@ export class GoLiveLetters {
   readonly #host: ReactiveControllerHost;
   readonly #changed: () => void;
   #given = "";
+  #initialOn = false;
   #matches = new GoLiveMatches();
   clash?: TaxIdMatch;
   #held?: SharedTaxId;
@@ -61,20 +62,22 @@ export class GoLiveLetters {
       .read(taxId, async () => api.getGoLiveMatches())
       .then(() => {
         if (matches === this.#matches && this.#held && !matches.touched) {
-          this.#held = { ...this.#held, on: this.#given !== "" || matches.suggested };
+          this.#initialOn = this.#given !== "" || matches.suggested;
+          this.#held = { ...this.#held, on: this.#initialOn };
           this.#host.requestUpdate();
         }
       });
     if (this.failed && boxKnowsFailure) this.#held = undefined;
     this.failed = false;
     this.#given = given;
-    this.#held ??= { on: given !== "", letters: given };
+    if (!this.#held) this.#initialOn = given !== "";
+    this.#held ??= { on: this.#initialOn, letters: given };
   }
 
   /** Back to the box's. */
   restore(): void {
     this.clash = undefined;
-    this.#held = { on: this.#given !== "" || this.#matches.suggested, letters: this.#given };
+    this.#held = { on: this.#initialOn, letters: this.#given };
     this.#host.requestUpdate();
   }
 
@@ -92,8 +95,7 @@ export class GoLiveLetters {
   /** Whether the page shows other than the box gave. */
   get edited(): boolean {
     return (
-      this.#held !== undefined &&
-      (this.#held.on !== (this.#given !== "") || this.sent !== this.#given)
+      this.#held !== undefined && (this.#held.on !== this.#initialOn || this.sent !== this.#given)
     );
   }
 
@@ -111,14 +113,18 @@ export class GoLiveLetters {
 
   // A second press goes to the box because the other venue may have changed.
   blocked(): boolean {
+    this.#matches.touched = true;
     if (this.error) return true;
     this.clash = this.clash ? undefined : this.#matches.taken(this.sent);
     return !!this.clash;
   }
 
-  refused(error: unknown): boolean {
+  refused(error: unknown, page: { letters: string; taxId: string }, api: DashboardApi): boolean {
     const params = paramsOf(error);
     if (params?.reason !== "letters_taken") return false;
+    this.failed = true;
+    this.#matches.touched = true;
+    this.open(page, api, true);
     this.clash = { name: typeof params.name === "string" ? params.name : null, letters: this.sent };
     this.#matches.refused(this.clash);
     this.#host.requestUpdate();

@@ -208,8 +208,9 @@ export function createCloudClientServices({
     runSwitch,
     leaseState,
     recordRefusal,
-    async sameTaxId(taxId: string, letters?: string) {
-      const deadline = AbortSignal.timeout(3000);
+    async sameTaxId(taxId: string, letters?: string, signal?: AbortSignal) {
+      const timeout = AbortSignal.timeout(3000);
+      const deadline = signal ? AbortSignal.any([signal, timeout]) : timeout;
       try {
         const state = await leaseState(deadline);
         return await fetchSameTaxId(state, taxId, letters, deadline);

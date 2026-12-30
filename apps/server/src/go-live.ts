@@ -76,7 +76,11 @@ export function createGoLive(deps: GoLiveDeps) {
     const registration = await assertMayGoLive(runDeps, request.personId, closing.signal);
     if (registration) {
       const { letters } = request;
-      const others = await deps.cloud.sameTaxId(request.before.venue.taxId, letters);
+      const others = await deps.cloud.sameTaxId(
+        request.before.venue.taxId,
+        letters,
+        closing.signal,
+      );
       const taken = others?.find((other) => other.letters === letters);
       if (taken) refuseGoLive({ reason: "letters_taken", name: taken.name, letters });
     }

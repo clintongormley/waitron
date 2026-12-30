@@ -33,9 +33,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function open() {
+async function open(matches: { name: string; letters: string }[] = []) {
   const { el: app } = await mountWidget<GoLiveLeaveApp>("go-live-leave-test-app", {
-    api: goLiveApi({ getGoLivePage: async () => goLivePage }),
+    api: goLiveApi({
+      getGoLivePage: async () => goLivePage,
+      getGoLiveMatches: async () => matches,
+    }),
   });
   const screen = app.shadowRoot!.querySelector<GoLiveScreen>("dashboard-go-live")!;
   const root = screen.shadowRoot!;
@@ -166,4 +169,14 @@ it("has the browser ask before leaving only while a shown pack is unused, and Di
   await press(el, "download");
   await expect.poll(() => button(el, "to-dashboard")).not.toBeNull();
   expect(browserAsks()).toBe(false);
+});
+
+it("leaves an automatic suggestion without a question, including on Cancel", async () => {
+  const { coordinator, root } = await open([{ name: "Bar A", letters: "B2" }]);
+  const shared = root.querySelector<WtSwitch>("[name=sharedTaxId]")!;
+  await vi.waitFor(() => expect(shared.checked).toBe(true));
+  expect(coordinator.isDirty()).toBe(false);
+  await userEvent.click(root.querySelector("[slot=cancel]")!);
+  expect(coordinator.isDirty()).toBe(false);
+  expect(coordinator.isAsking()).toBe(false);
 });

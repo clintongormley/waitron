@@ -180,7 +180,6 @@ export class GoLiveScreen extends LitElement {
   /** Another value is another sign-in: the page starts afresh. */
   @property() sessionKey = "";
   @property({ attribute: false }) safeMode = false;
-  /** Who is signed in. */
   @property() personId?: string;
   @property() venueName = "";
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
@@ -188,12 +187,8 @@ export class GoLiveScreen extends LitElement {
   @property({ attribute: false }) certificate?: GoLiveCertificate;
   @property({ attribute: false }) page: Pick<Location, "assign"> = location;
   @state() private form?: GoLiveForm;
-  /** A failed read, in the form's place. */
   @state() private failedRead?: { error: unknown };
-  /** Why going live cannot start: above the form's buttons, or alone where there is no form. After a
-   * run, why the way back did not work. */
   @state() private refused?: GoLiveError;
-  /** The `refused` that says why the window did not open. */
   #notOpened?: GoLiveError;
   @state() private clocks?: { box: number; at: number };
   @state() private timeState?: "signed-out" | "both" | "box" | "different";
@@ -202,20 +197,14 @@ export class GoLiveScreen extends LitElement {
   @state() private busy: boolean | "check" | "set" = false;
   /** The answer to the press is lost, and the box does not say what became of it. */
   @state() private unreachable = false;
-  /** The window's last Save put in a certificate. */
   @state() private installed = false;
-  /** The button whose window is being opened. */
   @state() private opening?: "details" | "file";
-  /** Going live runs: the box's answer that said so. */
   @state() private run?: GoLiveView;
-  /** The run failed, or the person may no longer follow one that may go on. */
   @state() private ended?: Exclude<GoLiveEnded, { live: true }>;
   /** The failure's own action no longer helps, or the person is back from the Cloud account. */
   @state() private mayStart = false;
-  /** The restaurant is live: "live" at the end of the run, "again" when opened later. */
   @state() private checkingLive?: "live" | "again";
   @state() private live?: "live" | "again";
-  /** Cancel and the button beside it do not fit on one line. */
   @state() private stacked = false;
   readonly #row = createRef<GoLiveCertificateRow>();
   readonly #feedback = new FormFeedback(this);
@@ -225,7 +214,6 @@ export class GoLiveScreen extends LitElement {
       !this.checkingLive &&
       ![this.form, this.failedRead, this.refused, this.run, this.ended, this.live].some(Boolean),
   );
-  /** Watches the heading: as wide as the buttons' row, and stacking never changes its size. */
   readonly #width = new ResizeObserver(() => void this.#fitButtons());
   readonly #letters = new GoLiveLetters(this, () => this.#scope?.changed());
   #scope?: DraftScope<boolean>;
@@ -312,7 +300,8 @@ export class GoLiveScreen extends LitElement {
     this.installed = false;
     this.#feedback.reset();
     await this.#read(false, page);
-    if (!retried && generation === this.#generation) await this.#focusHeading();
+    if (!retried && generation === this.#generation && !this.#letters.clash)
+      await this.#focusHeading();
   }
 
   /** `pressed`: Go live was pressed and its answer lost, so this asks what became of it. `reread`:
@@ -403,7 +392,6 @@ export class GoLiveScreen extends LitElement {
     this.run = run;
   }
 
-  /** The restaurant is live already. */
   async #opened(pressed: boolean): Promise<void> {
     const generation = this.#generation;
     // The Dashboard's own list offers the pack too, so an answer that fails leads there.
@@ -418,7 +406,7 @@ export class GoLiveScreen extends LitElement {
     if ("failed" in ended) await this.#fail(ended, opened);
     else if ("live" in ended) await this.#liveTime("live");
     else this.ended = ended;
-    await this.#focusHeading();
+    if (!this.form) await this.#focusHeading();
   }
 
   async #fail(ended: Extract<GoLiveEnded, { failed: unknown }>, opened = false): Promise<void> {
@@ -429,6 +417,21 @@ export class GoLiveScreen extends LitElement {
     if (!ended.stopped) {
       const page = await this.api.getGoLivePage(true).catch(() => undefined);
       if (generation !== this.#generation) return;
+      if (
+        page &&
+        "legalName" in page &&
+        sameDetails(page, ended.pressed) &&
+        this.#letters.refused(ended.failed, page, this.api)
+      ) {
+        this.#failure = { error: ended.failed, pressed: ended.pressed };
+        this.run = undefined;
+        this.form = page;
+        this.understood = this.#feedback.attempted;
+        this.#feedback.press();
+        this.#scope?.changed();
+        await this.#feedback.focus(this.renderRoot);
+        return;
+      }
       const now = page && "refusal" in page ? page.refusal : undefined;
       // The same cause still, with what can be freed counted by now.
       if (now && failureKey(now) === failureKey(ended.failed)) ended = { ...ended, failed: now };
@@ -442,7 +445,6 @@ export class GoLiveScreen extends LitElement {
     this.ended = ended;
   }
 
-  /** Opens Preparation again. */
   async #goBack(): Promise<void> {
     if (this.busy) return;
     const generation = this.#generation;
@@ -527,8 +529,9 @@ export class GoLiveScreen extends LitElement {
         return;
       }
       this.busy = false;
+      // The person closed the sign-in that the press asked for.
       if (cancelled) return;
-      if (this.#letters.refused(error)) return void (await this.#feedback.focus(this.renderRoot));
+
       this.refused = asRefusal(error);
       if (paramsOf(error)?.reason === "details_changed") await this.#readAgain();
     }
@@ -577,7 +580,6 @@ export class GoLiveScreen extends LitElement {
     });
   }
 
-  /** The control for `action`; nothing where there is none to give. */
   #action(action: GoLiveAction | undefined, variant: "primary" | "secondary", account?: string) {
     if (action === undefined) return nothing;
     if (action === "open_cloud")
