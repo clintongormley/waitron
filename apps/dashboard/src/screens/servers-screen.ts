@@ -1233,6 +1233,15 @@ export class ServersScreen extends LitElement {
             data-test=${`${action}-warning`}
           >
             ${t(keys.explanation)}
+            ${
+              target.reset === "ordered"
+                ? this.#statingReset(action, target)
+                  ? nothing
+                  : t("servers.wipe_stands")
+                : action === "remove"
+                  ? t("servers.remove_unchanged")
+                  : nothing
+            }
           </p>
           ${this.#declaring(action, target) ? this.#renderDeclarations(target) : nothing}
           ${

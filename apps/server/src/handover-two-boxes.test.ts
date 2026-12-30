@@ -1774,7 +1774,7 @@ describe("an emergency switch whose return cannot complete, then Wipe and remove
 });
 
 describe("a confirmed return after an emergency switch, an order to reset, then Remove", () => {
-  it("the old main box's next question is refused, and it saves no marker, sends no acknowledgement and does not restart", async () => {
+  it("the old main saves the wipe, acknowledges the order and asks for a restart", async () => {
     const realNow = Date.now();
     vi.useFakeTimers({ toFake: ["Date", "performance"] });
     vi.setSystemTime(realNow);
@@ -1834,22 +1834,21 @@ describe("a confirmed return after an emergency switch, an order to reset, then 
         },
       });
 
-      // The old box asked the main box, which refused the question: a removed box has no
-      // endorsed key, so its signature does not verify.
-      expect(questions.length).toBeGreaterThan(0);
       for (const question of questions) {
         expect(question.body.sourceNodeId).toBe(mainId);
-        expect(question.status, question.answer).toBe(409);
-        expect(JSON.parse(question.answer)).toMatchObject({
-          error: { code: "handover.reset_query_refused", params: { reason: "signature" } },
-        });
+        expect(question.status, question.answer).toBe(200);
       }
-      expect(logged.some((line) => line.includes("reset-order.refused"))).toBe(true);
-      // So the old box saved no marker, sent no acknowledgement and asked for no restart.
-      expect(await readdir(mainState)).not.toContain(REPLACED_RESET_FILE);
-      expect(questions.filter((question) => "ack" in question.body)).toEqual([]);
-      expect(restart).not.toHaveBeenCalled();
-      expect(answer).toBeNull();
+      expect(questions).toHaveLength(2);
+      expect(logged.some((line) => line.includes("reset-order.refused"))).toBe(false);
+      expect(JSON.parse(await readFile(join(mainState, REPLACED_RESET_FILE), "utf8"))).toEqual({
+        phase: "wiping",
+        setAside: false,
+      });
+      expect(questions[1]!.body.ack).toMatchObject({
+        orderId: (ordered.body as { orderId: string }).orderId,
+      });
+      expect(restart).toHaveBeenCalledOnce();
+      expect(answer?.order).toEqual(ordered.body);
     } finally {
       for (const store of opened) await store.close();
     }

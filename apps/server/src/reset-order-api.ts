@@ -1,7 +1,8 @@
 import "./errors.js";
 import type { Hono } from "hono";
-import { and, eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import {
+  type NodeTransaction,
   liveBackupQuery,
   readNodeMembership,
   recordActivity,
@@ -10,7 +11,7 @@ import {
 } from "@waitron/db";
 import { verifyEnvelope } from "@waitron/handover";
 import { canonicalize, servingPrimaryNodeId, type CanonicalValue } from "@waitron/membership";
-import { appendHandoverEventTx, nodeHandoverEvents, readPinnedPrimaryKey } from "@waitron/node-db";
+import { appendHandoverEventTx, readPinnedPrimaryKey } from "@waitron/node-db";
 import { codeOf, createErrorBoundary, readJsonBody } from "@waitron/server-kit";
 import { MalformedHoldingsError } from "@waitron/module";
 import type { BackupQuery } from "@waitron/store";
@@ -69,16 +70,33 @@ function readAck(
   return value as unknown as ResetAcknowledgement;
 }
 
-/** Verifies the old box's signed `reset-query` as the return route verifies a batch. */
+function acknowledgedOrder(node: NodeTransaction, nodeId: string, orderId: string) {
+  return (
+    node.get(sql`select 1 from node_handover_events
+    where node_id = ${nodeId} and kind = ${ACKNOWLEDGED}
+    and json_extract(detail, '$.orderId') = ${orderId} limit 1`) !== undefined
+  );
+}
+
 async function checkedQuery(deps: ResetOrderApiDeps, raw: unknown) {
   const chart = await readNodeMembership(deps.db);
   await assertHeldDocumentTrusted(deps, chart);
   assertHeldDocumentReadable(chart);
-  const verified = verifyEnvelope<CanonicalValue>(raw, "reset-query", await peerKeyOf(deps, chart));
+  const pinned = await readPinnedPrimaryKey(deps.node, deps.nodeId);
+  const former = pinned?.primaryNodeId;
+  const listed = chart?.body.nodes.find((n) => n.nodeId === former);
+  const removed =
+    listed?.standing === "evicted" ||
+    (listed === undefined &&
+      former !== undefined &&
+      chart?.body.revoked?.includes(former) === true);
+  const keyOf = removed
+    ? (id: string) => (id === former ? pinned?.publicKey : undefined)
+    : await peerKeyOf(deps, chart);
+  const verified = verifyEnvelope<CanonicalValue>(raw, "reset-query", keyOf);
   if (!verified.valid) refuse("signature");
   const { body, signerNodeId: source } = verified;
   if (!isRecord(body)) refuse("request");
-  const pinned = await readPinnedPrimaryKey(deps.node, deps.nodeId);
   const venue = await returnVenue(deps);
   if (
     pinned?.primaryNodeId !== source ||
@@ -86,13 +104,13 @@ async function checkedQuery(deps: ResetOrderApiDeps, raw: unknown) {
     body.destinationNodeId !== deps.nodeId ||
     chart === null ||
     servingPrimaryNodeId(chart) !== deps.nodeId ||
-    chart.body.revoked?.includes(source) ||
+    (!removed && chart.body.revoked?.includes(source)) ||
     venue === null ||
     body.venue === undefined ||
     canonicalize(body.venue) !== canonicalize(venue)
   )
     refuse("binding");
-  if (chart.body.nodes.find((n) => n.nodeId === source)?.standing !== "sell-only") {
+  if (!removed && listed?.standing !== "sell-only") {
     refuse("standing");
   }
   if (
@@ -102,7 +120,8 @@ async function checkedQuery(deps: ResetOrderApiDeps, raw: unknown) {
     !isRecord(body.holdings)
   )
     refuse("request");
-  return { nonce: body.nonce, holdings: body.holdings, ack: readAck(deps, body.ack), source };
+  const ack = readAck(deps, body.ack);
+  return { nonce: body.nonce, holdings: body.holdings, ack, source, removed };
 }
 
 /**
@@ -154,18 +173,7 @@ async function acknowledge(
   if (order === undefined) refuse("order");
   const { personId } = order;
   await withNodeTransaction(deps.node, async (nodeTx) => {
-    const [acknowledged] = await nodeTx
-      .select({ id: nodeHandoverEvents.eventId })
-      .from(nodeHandoverEvents)
-      .where(
-        and(
-          eq(nodeHandoverEvents.nodeId, deps.nodeId),
-          eq(nodeHandoverEvents.kind, ACKNOWLEDGED),
-          sql`json_extract(${nodeHandoverEvents.detail}, '$.orderId') = ${ack.orderId}`,
-        ),
-      )
-      .limit(1);
-    if (acknowledged !== undefined) return;
+    if (acknowledgedOrder(nodeTx, deps.nodeId, ack.orderId)) return;
     // This box's own comparison, not the ack's list: the old box may have taken that before its
     // extra return pass. Made under node.db's lock, so it sees what a return committed under it.
     const lacking = ack.setAside
@@ -256,9 +264,12 @@ export function mountResetOrderApi(app: Hono, deps: ResetOrderApiDeps, log: Logg
   app.post("/api/node/reset-order", (c) =>
     run(c, log, async () => {
       const raw = await readJsonBody<unknown>(c);
-      const { nonce, holdings, ack, source } = await checkedQuery(deps, raw);
-      // Read before the acknowledgement, which writes no order and is refused unless one stands.
+      const { nonce, holdings, ack, source, removed } = await checkedQuery(deps, raw);
       const order = await readResetOrderFor(deps.node, deps.nodeId, source);
+      if (removed) {
+        if (!order || acknowledgedOrder(deps.node, deps.nodeId, order.orderId)) refuse("signature");
+        if (ack && ack.orderId !== order.orderId) refuse("order");
+      }
       const lacking = await lackingFor(deps, liveBackupQuery(deps.db), holdings, order !== null);
       if (ack !== undefined) await acknowledge(deps, log, source, ack, holdings);
       c.header("Cache-Control", "no-store");
@@ -268,8 +279,8 @@ export function mountResetOrderApi(app: Hono, deps: ResetOrderApiDeps, log: Logg
           sourceNodeId: source,
           order: order === null ? null : { orderId: order.orderId, acceptLoss: order.acceptLoss },
           lacking,
-          ...(await ownHoldings(deps, log, source)),
-          ...(await copyTime(deps, log, source)),
+          ...(!removed && (await ownHoldings(deps, log, source))),
+          ...(!removed && (await copyTime(deps, log, source))),
         }),
         200,
       );

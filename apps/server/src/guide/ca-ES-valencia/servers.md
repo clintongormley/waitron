@@ -282,8 +282,11 @@ Compara el codi amb el del principal. Si ja l’has esborrat a mà, tria **Trau 
 Si substituïxes el principal abans que s’esborre l’antic, l’ordre no hi arribarà. Tria
 **Trau del local** al nou principal i esborra l’antic des d’un terminal.
 
-Per retirar l’antic sense esborrar-lo, tria **Trau del local** al menú de la fila.
-Si encara no ha retornat els registres i les hores, marca que ja l’has esborrat o que no
+**Trau del local** i **Trau de la llista** no cancel·len un esborrament que ja has demanat. Una vegada retirat el servidor anterior, el servidor principal ja no n’accepta els registres, ni tan sols en l’últim intent abans de l’esborrament. Si el servidor retirat no ha rebut la confirmació del lliurament dels registres i l’esborrament l’exigia, restablix-lo des d’un terminal. Si encara consta com a retirat, tria **Trau de la llista**.
+
+Si no has demanat l’esborrament, pots retirar l’antic sense esborrar-lo. Tria **Trau del local** al menú de la fila.
+
+Tant si has demanat l’esborrament com si no, si el servidor antic encara no ha retornat els registres i les hores, marca que ja l’has esborrat o que no
 el tornaràs a encendre. Si torna, esborra’l des d’un terminal. No hi tries mai
 **Continua com a servidor principal**.
 

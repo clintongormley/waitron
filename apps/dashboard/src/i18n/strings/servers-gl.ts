@@ -55,8 +55,9 @@ export const galicianServers = {
   "servers.standing.removed": "Retirado",
   "servers.remove": "Retira do local",
   "servers.remove_title": "Queres retirar este servidor do local?",
-  "servers.remove_explanation":
-    "Retira este servidor do local. Os datos e a configuración do propio servidor seguen igual.",
+  "servers.remove_explanation": "Retira este servidor do local.",
+  "servers.remove_unchanged": "Os datos e a configuración do propio servidor seguen igual.",
+  "servers.wipe_stands": "Isto non cancela o borrado que solicitaches.",
   "servers.declare_explanation":
     "Confirma que este servidor de reserva está apagado e que agora mesmo ninguén está a restaurar o local desde unha copia de seguridade nin a cambialo a outro servidor.",
   "servers.declare_switched_off": "Este servidor de reserva está apagado",

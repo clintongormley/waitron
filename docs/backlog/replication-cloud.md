@@ -551,7 +551,8 @@ box's own working-time entries return after its invoice records (A1558 PR 11). T
 main box's **Wipe and remove** orders the old box to reset: once the return is confirmed, or,
 accepting the loss, while it is awaited or after Will not return. The
 old box asks for that order every 30 seconds while it is restricted (every 5 minutes after a
-refusal), and resets at its next start.
+refusal), and resets at its next start. Remove and Clear leave the outstanding order available
+to the pinned old main until it acknowledges the wipe. They do not reopen the return route.
 The reset deletes the old box's venue data, including any omitted lines and local backups that this
 return does not carry, unless the order accepted the loss or the main box lacks invoice records
 or working-time entries the old box holds: then it sets its databases and other venue state aside in `records/` instead, and still removes
@@ -698,6 +699,9 @@ Slice 3.
 
 ## Bundle: Remaining setup and failover gaps
 
+- **Reset a removed spare without a terminal (A2656).** Require a current administrator.
+  The spare’s original copy can still accept a suspended administrator. Startup clears the
+  newer copy in scratch storage before the spare checks for removal.
 - **Setup replay, incomplete adoption and membership trust.** Check which replies a box can
   trust when its list is out of date. If an optional peer refuses the request without proof of removal, the returning box can log the refusal and continue without showing a waiting page.
   [Detail](replication-cloud.md#setup-replay-incomplete-adoption-and-membership-trust)

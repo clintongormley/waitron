@@ -279,8 +279,12 @@ servidor principal también se sustituye antes de que el anterior se haya borrad
 recibe el borrado: elige **Retirar del local** en el nuevo servidor principal y bórralo desde un
 terminal.
 
-Para retirar un servidor principal anterior sin borrarlo, elige **Retirar del local** en el menú de
-su fila. Si no ha devuelto sus registros de facturación y horas trabajadas, marca que se ha borrado o que no se volverá
+**Retirar del local** y **Quitar de la lista** no cancelan un borrado ya solicitado. Una vez retirado el servidor anterior, el servidor principal ya no acepta sus registros, ni siquiera en el último intento antes del borrado. Si el servidor retirado no recibió la confirmación de entrega de sus registros y el borrado la exigía, restablécelo desde un terminal. Si sigue en la lista como retirado, elige **Quitar de la lista**.
+
+Si no has solicitado el borrado, puedes retirar el servidor principal anterior sin borrarlo. Elige **Retirar del local** en el menú de
+su fila.
+
+Hayas solicitado el borrado o no, si el servidor anterior no ha devuelto sus registros de facturación y horas trabajadas, marca que se ha borrado o que no se volverá
 a encender nunca. Si vuelve, bórralo desde un terminal y no elijas nunca **Seguir como servidor
 principal** en él.
 
