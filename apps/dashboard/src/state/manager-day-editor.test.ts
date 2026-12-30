@@ -37,7 +37,7 @@ class ManagerDayEditorProbe extends LitElement {
   }
 }
 
-const day = { view: { revision: "r1" }, name: "Ana" } as unknown as ManagerDay;
+const day = { view: { revision: "r1", items: [] }, name: "Ana" } as unknown as ManagerDay;
 
 function opener() {
   let render!: () => void;
