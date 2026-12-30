@@ -152,3 +152,17 @@ it("dismisses the contact row as Email and brings it back with Undo", async () =
     { row: "email", dismissed: false },
   ]);
 });
+
+it.each([
+  ["contact", { row: "contact", department }],
+  ["email_unprinted", "email_unprinted"],
+])("focuses the Email row's button when Undo brings it back as %s", async (kind, returned) => {
+  const { app, current } = await openOverview(["email"]);
+  const root = tasks(app)!;
+  root.querySelector<HTMLElement>("[data-test=dismiss]")!.click();
+  await expect.poll(() => root.querySelector("button[slot=action]")).toBeTruthy();
+  current.rows = [returned];
+  root.querySelector<HTMLElement>("button[slot=action]")!.click();
+  await expect.poll(() => root.querySelector(`[data-task=${kind}]`)).toBeTruthy();
+  await expect.poll(() => root.activeElement?.getAttribute("data-test")).toBe(kind);
+});

@@ -1,6 +1,6 @@
 import type { DashboardSettingSearchDestination } from "@waitron/dashboard-kit";
-import { encodePathSegment } from "@waitron/ui";
 import type { DashboardApi } from "./api/client.js";
+import { departmentReceiptAddress } from "./navigation.js";
 import { departmentReceiptSettingFields } from "./screens/department-receipt-editor.js";
 
 export function departmentReceiptSearchDestinations(
@@ -20,7 +20,7 @@ export function departmentReceiptSearchDestinations(
         .map((row) => ({
           id: row.id,
           label: row.name,
-          path: `/venue-operations/department/${encodePathSegment(row.id)}/view/receipt`,
+          path: departmentReceiptAddress(row.id),
         }));
     },
   }));

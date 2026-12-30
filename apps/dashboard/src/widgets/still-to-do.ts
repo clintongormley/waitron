@@ -3,12 +3,12 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, ListRefusalActions } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-button.js";
-import { encodePathSegment } from "@waitron/ui/src/url-state.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OpenTask, DismissibleTask } from "../api/backup-api.js";
 import { repeat } from "lit/directives/repeat.js";
 import { fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
+import { departmentReceiptAddress } from "../navigation.js";
 import { pageToastStyles } from "./page-toast.js";
 
 type Row = Extract<OpenTask, string> | Extract<OpenTask, object>["row"];
@@ -186,7 +186,8 @@ export class StillToDo extends LitElement {
       } else {
         await this.refresh();
         await this.updateComplete;
-        this.#focus(this.renderRoot.querySelector(`[data-task="${task}"] wt-button`));
+        const restored = this.rows.find((r) => titles[r] === titles[task]);
+        this.#focus(this.renderRoot.querySelector(`[data-task="${restored}"] wt-button`));
       }
     } catch (error) {
       this.failure = codeMessage(codeOf(error, "server.internal"));
@@ -207,7 +208,7 @@ export class StillToDo extends LitElement {
       return html`<wt-button
         variant="secondary"
         data-test=${row}
-        href=${`/venue-operations/department/${encodePathSegment(this.department!.id)}/view/receipt`}
+        href=${departmentReceiptAddress(this.department!.id)}
         >${t(actions[row])}</wt-button
       >`;
     return html`<wt-button

@@ -106,7 +106,7 @@ export function mountStillToDo(app: Hono, deps: Dependencies, log: Logger): void
         if (!deps.live) return c.json(rows);
         const { doc } = await readSettings(tx, STILL_TO_DO);
         if ((await readSettings(tx, RECOVERY_PACK_SETTINGS)).doc.pending) rows.push("pack");
-        // A retired till still counts. A kitchen screen does not.
+        // For the Tills row a retired till still counts. A kitchen screen does not.
         const tills = await tx
           .select({ id: devices.id, active: devices.active })
           .from(devices)
