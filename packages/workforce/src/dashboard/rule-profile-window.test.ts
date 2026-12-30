@@ -1,3 +1,6 @@
+import { registerCodeMessages } from "@waitron/dashboard-kit";
+import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
+import { host } from "@waitron/ui/src/test-helpers.js";
 import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import { expect, it, vi } from "vitest";
 import { NEUTRAL_WORK_RULES } from "@waitron/country";
@@ -45,9 +48,12 @@ it("marks missing name and hours and keeps the draft after a duplicate name", as
   expect(root.querySelector("wt-disclosure")!.open).toBe(false);
   await type("name", "Kitchen");
   await type("minRestMinutes", "11");
+  registerCodeMessages({
+    "rule_profile.name_taken": { en: "Another rule profile has this name.", es: "" },
+  });
   request.mockRejectedValueOnce({ code: "rule_profile.name_taken" });
   await save();
-  expect(root.querySelector("wt-input")!.error).toContain("already");
+  expect(root.querySelector("wt-input")!.error).toBe("Another rule profile has this name.");
   expect([...root.querySelectorAll("wt-number-stepper")].at(-1)!.value).toBe("11");
 });
 
@@ -109,7 +115,7 @@ it("counts the people affected on the chosen date and keeps the later change", a
   expect(modal.textContent).not.toContain("already planned");
   await type("applies", "2026-12-31");
   expect(count()).toBe("1");
-  modal.querySelector<HTMLElement>("[data-apply]")!.click();
+  await applyDate(root);
   expect(request).toHaveBeenCalledWith("/management-api/rule-profiles/k", "PUT", {
     revision: 7,
     name: "Kitchen",
@@ -124,11 +130,14 @@ it("counts the people affected on the chosen date and keeps the later change", a
 it("keeps the typed hours and old revision on retry until Reload reads the stored profile", async () => {
   const { el, root, request, type, save, button } = await show("light", undefined, kitchen);
   await type("minRestMinutes", "11");
+  el.profile = { ...kitchen, revision: 8 };
   const rest = () => root.querySelectorAll("wt-number-stepper")[3]!.value;
   for (let attempt = 1; attempt <= 2; attempt++) {
     request.mockRejectedValueOnce({ code: "rule_profile.changed" });
     await save();
-    root.querySelector<HTMLElement>("[data-apply]")!.click();
+    if (attempt === 1) await type("applies", "2027-02-01");
+    else expect(root.querySelector<HTMLInputElement>('[name="applies"]')!.value).toBe("2027-02-01");
+    await applyDate(root);
     await expect
       .poll(() => root.querySelector("wt-form-actions")!.error)
       .toContain("until you reload");
@@ -167,7 +176,9 @@ it("keeps the typed hours and old revision on retry until Reload reads the store
 async function openChange(root: ShadowRoot, index: number) {
   const rows = root.querySelectorAll("wt-menu-row");
   expect(rows).toHaveLength(2);
-  rows[index]!.shadowRoot!.querySelector("button")!.click();
+  const trigger = rows[index]!.shadowRoot!.querySelector("button")!;
+  trigger.focus();
+  trigger.click();
   await (root.host as HTMLElementTagNameMap["wt-rule-profile-window"]).updateComplete;
   const dialog = root.querySelectorAll("wt-modal")[1]!;
   await dialog.updateComplete;
@@ -186,7 +197,8 @@ it("stages a correction for just the planned days until the profile is saved", a
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   await el.updateComplete;
   dialog.querySelector<HTMLElement>("[data-done]")!.click();
-  await el.updateComplete;
+  await expect.poll(() => dialog.isConnected).toBe(false);
+  expect(root.activeElement).toBe(root.querySelector("wt-menu-row"));
   expect(request).not.toHaveBeenCalled();
   await save();
   expect(request).toHaveBeenCalledWith("/management-api/rule-profiles/k", "PUT", {
@@ -200,11 +212,15 @@ it("only removes future changes and restores them on Cancel", async () => {
   const { root, el, request, button } = await show("light", new ProfileHost(), kitchen);
   const current = await openChange(root, 1);
   expect(current.querySelector("[data-remove]")).toBeNull();
-  current.querySelector<HTMLElement>("[data-done]")!.click();
+  expect(current.querySelector<HTMLButtonElement>("[data-done]")!.disabled).toBe(true);
+  await current.requestClose("cancel");
+  await expect.poll(() => current.isConnected).toBe(false);
   await el.updateComplete;
   const future = await openChange(root, 0);
   future.querySelector<HTMLElement>("[data-remove]")!.click();
   await el.updateComplete;
+  await expect.poll(() => future.isConnected).toBe(false);
+  expect(root.activeElement).toBe(root.getElementById("changes"));
   expect(root.querySelectorAll("wt-menu-row")).toHaveLength(1);
   expect(button.disabled).toBe(false);
   await root.querySelector("wt-modal")!.requestClose("cancel");
@@ -214,11 +230,11 @@ it("only removes future changes and restores them on Cancel", async () => {
 });
 
 it("keeps a pending dated edit when inspecting today's saved limits", async () => {
-  const { root, el, type, save } = await show("light", undefined, kitchen);
+  const { root, type, save } = await show("light", undefined, kitchen);
   await type("minRestMinutes", "11");
   const dialog = await openChange(root, 1);
-  dialog.querySelector<HTMLElement>("[data-done]")!.click();
-  await el.updateComplete;
+  await dialog.requestClose("cancel");
+  await expect.poll(() => dialog.isConnected).toBe(false);
   expect(root.querySelectorAll("wt-number-stepper")[3]!.value).toBe("11");
   await save();
   expect(root.querySelector("[data-apply]")).not.toBeNull();
@@ -248,6 +264,7 @@ it.each([
 ] as const)("explains current and past use without offering Delete", async (uses, message) => {
   const { dialog, confirm } = await deleting([...uses]);
   expect(dialog.textContent).toContain(message);
+  if (uses.length === 1) expect(dialog.copy!.heading).toBe("Kitchen can't be deleted");
   expect(confirm).toBeNull();
 });
 
@@ -268,3 +285,121 @@ it("shows the count if a contract took the profile before confirmation", async (
   await expect.poll(() => dialog.textContent).toContain("1 person uses this profile.");
   expect(dialog.closeOnly).toBe(true);
 });
+it("takes only the edited rest onto the planned week", async () => {
+  const { root, request, type, save } = await show("light", undefined, kitchen);
+  await type("minRestMinutes", "11");
+  await save();
+  expect
+    .soft(root.querySelector('[role="status"]')?.textContent)
+    .toContain("30 h a week, 12 h rest");
+  await type("applies", "2027-02-01");
+  await applyDate(root);
+  expect(request).toHaveBeenCalledWith(
+    expect.anything(),
+    "PUT",
+    expect.objectContaining({
+      versions: [
+        first,
+        next,
+        { id: null, startsOn: "2027-02-01", figures: { ...next.figures, minRestMinutes: 660 } },
+      ],
+    }),
+  );
+});
+it("keeps a correction to today's week alongside a pending rest edit", async () => {
+  const { root, el, type, save, request } = await show("light", undefined, kitchen);
+  await type("minRestMinutes", "11");
+  const dialog = await openChange(root, 1);
+  const input = dialog
+    .querySelectorAll("wt-number-stepper")[1]!
+    .shadowRoot!.querySelector("input")!;
+  input.value = "36";
+  input.dispatchEvent(new Event("input"));
+  await el.updateComplete;
+  dialog.querySelector<HTMLElement>("[data-done]")!.click();
+  await el.updateComplete;
+  expect(root.querySelectorAll("wt-number-stepper")[1]!.value).toBe("36");
+  await save();
+  await applyDate(root);
+  expect(request).toHaveBeenCalledWith(
+    expect.anything(),
+    "PUT",
+    expect.objectContaining({
+      versions: expect.arrayContaining([
+        {
+          id: null,
+          startsOn: el.today,
+          figures: { ...limits, maxWeekMinutes: 2160, minRestMinutes: 660 },
+        },
+      ]),
+    }),
+  );
+});
+it("keeps the typed correction on Escape and contains both inner close events", async () => {
+  const parent = new ProfileHost();
+  const { el, root, type, save } = await show("light", parent, kitchen);
+  const closed = vi.fn();
+  el.addEventListener("wt-close", closed);
+  const dialog = await openChange(root, 0);
+  const input = dialog.querySelector("wt-number-stepper")!.shadowRoot!.querySelector("input")!;
+  input.value = "8";
+  input.dispatchEvent(new Event("input"));
+  await el.updateComplete;
+  expect(parent.leave.coordinator.isDirty()).toBe(true);
+  const closing = dialog.requestClose("escape");
+  await expect.poll(() => parent.leave.asking).toBe(true);
+  parent
+    .shadowRoot!.querySelector("wt-unsaved-changes")!
+    .shadowRoot!.querySelector<HTMLElement>('[data-choice="keep"]')!
+    .click();
+  expect(await closing).toBe(false);
+  expect(input.value).toBe("8");
+  await dialog.requestClose("cancel");
+  await expect.poll(() => dialog.isConnected).toBe(false);
+  expect(parent.leave.coordinator.isDirty()).toBe(false);
+  await type("minRestMinutes", "10");
+  await save();
+  const date = root.querySelectorAll("wt-modal")[1]!;
+  await date.requestClose("escape");
+  await expect.poll(() => date.isConnected).toBe(false);
+  expect(closed).not.toHaveBeenCalled();
+});
+it("checks bad numbers on blur and empty corrections on Done", async () => {
+  const { root, type, el } = await show("light", undefined, kitchen);
+  await type("minRestMinutes", "-1");
+  const rest = root.querySelectorAll("wt-number-stepper")[3]!;
+  expect(rest.error).toBeFalsy();
+  rest.dispatchEvent(new FocusEvent("focusout"));
+  await el.updateComplete;
+  expect.soft(rest.error).toBeTruthy();
+  const dialog = await openChange(root, 0);
+  const field = dialog.querySelector("wt-number-stepper")!;
+  const input = field.shadowRoot!.querySelector("input")!;
+  input.value = "";
+  input.dispatchEvent(new Event("input"));
+  await el.updateComplete;
+  expect.soft(field.error).toBeFalsy();
+  const done = dialog.querySelector<HTMLButtonElement>("[data-done]")!;
+  expect.soft(done.disabled).toBe(false);
+  done.click();
+  await el.updateComplete;
+  expect(field.error).toBe(EMPTY_REQUIRED);
+  expect(done.disabled).toBe(true);
+});
+it.each(["light", "dark"] as const)("labels dated corrections distinctly in %s", async (theme) => {
+  const { root } = await show(theme, undefined, kitchen);
+  const modal = await openChange(root, 0);
+  expect.soft(modal.heading).toBe("Edit profile");
+  expect.soft(modal.description).toBe("From 1 Jan 2027");
+  expect
+    .soft([...root.querySelectorAll("wt-menu-row")].map((r) => r.divider))
+    .toEqual([true, false]);
+  expect.soft(root.querySelector("[data-delete]")!.slot).toBe("cancel");
+  expect.soft(modal.querySelector("[data-remove]")!.slot).toBe("cancel");
+  await expectNoA11yViolations(host);
+});
+async function applyDate(root: ShadowRoot) {
+  const apply = root.querySelector<HTMLElement>("[data-apply]")!;
+  apply.click();
+  await expect.poll(() => apply.isConnected).toBe(false);
+}

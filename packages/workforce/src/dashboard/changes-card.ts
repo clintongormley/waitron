@@ -3,7 +3,7 @@ import { profilePeople } from "./rule-profiles-tab.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { formatAbsoluteDate } from "@waitron/shared";
-import { EMPTY_REQUIRED, settingsCard, settingsRows, submitOnEnter } from "@waitron/ui";
+import { EMPTY_REQUIRED, settingsRows, submitOnEnter } from "@waitron/ui";
 import { inForce, nextAfter, type Dated } from "../dated-changes.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
 
@@ -20,26 +20,23 @@ export function changesCard<T extends Dated>(
   open: (row: T) => void,
 ) {
   const current = today === undefined ? undefined : inForce(rows, today);
-  return settingsCard({
-    id: "changes",
-    heading: t("changes"),
-    editing: false,
-    action: nothing,
-    body: html`${[...rows]
+  return html`<wt-card raised
+    ><h3 tabindex="-1" id="changes">${t("changes")}</h3>
+    ${[...rows]
       .reverse()
       .map(
         (row, i) =>
           html` <wt-menu-row
             action
             chevron
-            ?divider=${i > 0}
+            ?divider=${i < rows.length - 1}
             .label=${changeLabel(row.startsOn)}
             .description=${describe(row)}
             .value=${row === current ? html`<wt-lozenge tone="success">${t("now")}</wt-lozenge>` : ""}
             @click=${() => open(row)}
           ></wt-menu-row>`,
-      )}`,
-  });
+      )}</wt-card
+  >`;
 }
 
 export function changeDetails<T extends Dated>(
@@ -80,6 +77,7 @@ export function changeDateWindow({
   save: (day: string) => void;
   cancel: () => void;
 }) {
+  let applying = false;
   const error = !day
     ? EMPTY_REQUIRED
     : (min && day < min) || (max && day > max)
@@ -89,7 +87,11 @@ export function changeDateWindow({
     open
     size="compact"
     heading=${t("saveChanges")}
-    @wt-close=${cancel}
+    @wt-close=${(e: Event) => {
+      e.stopPropagation();
+      if (applying) save(day);
+      else cancel();
+    }}
     @keydown=${(e: KeyboardEvent) => {
       e.stopPropagation();
       submitOnEnter(e, (e.currentTarget as HTMLElement).querySelector("[data-apply]"));
@@ -108,18 +110,24 @@ export function changeDateWindow({
           change(e.detail.value);
         }}
       ></wt-input>
-      ${error ? nothing : details}
+      <div role="status">${error ? nothing : details}</div>
     </div>
     <wt-form-actions slot="footer">
-      <wt-button slot="cancel" variant="secondary" @click=${cancel}
+      <wt-button
+        slot="cancel"
+        variant="secondary"
+        @click=${(e: Event) => (e.currentTarget as HTMLElement).closest("wt-modal")!.requestClose("cancel")}
         >${hoursText(currentLocale(), "action.cancel")}</wt-button
       >
       <wt-button
         data-apply
         variant="primary"
         ?disabled=${!!error}
-        @click=${() => {
-          if (!error) save(day);
+        @click=${(e: Event) => {
+          if (!error) {
+            (e.currentTarget as HTMLElement).closest("wt-modal")!.open = false;
+            applying = true;
+          }
         }}
         >${hoursText(currentLocale(), "attendance.save")}</wt-button
       >

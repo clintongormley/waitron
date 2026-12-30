@@ -89,7 +89,8 @@ it("only saves a day inside the contract, including its last day", async () => {
   const host = document.createElement("div");
   document.body.append(host);
   applyTokens(host);
-  const save = vi.fn();
+  const save = vi.fn(),
+    cancel = vi.fn();
   const draw = (day: string) => {
     render(
       changeDateWindow({
@@ -99,7 +100,7 @@ it("only saves a day inside the contract, including its last day", async () => {
         details: changeDetails(rows, day, "2026-12-30", (row) => row.summary),
         change: draw,
         save,
-        cancel: vi.fn(),
+        cancel,
       }),
       host,
     );
@@ -124,6 +125,11 @@ it("only saves a day inside the contract, including its last day", async () => {
   expect(save).not.toHaveBeenCalled();
   await type("2026-12-31");
   expect(host.textContent).toContain("Floor");
+  const closed = new Promise((resolve) =>
+    host.querySelector("wt-modal")!.addEventListener("wt-close", resolve, { once: true }),
+  );
   button.click();
+  await closed;
+  expect(cancel).not.toHaveBeenCalled();
   expect(save).toHaveBeenCalledWith("2026-12-31");
 });

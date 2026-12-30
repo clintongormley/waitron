@@ -64,7 +64,8 @@ export async function show(
 export class ProfileHost extends LitElement {
   readonly leave = new LeaveController(this);
   override render() {
-    return html`<slot></slot>`;
+    return html`<slot></slot
+      >${this.leave.render({ heading: "Unsaved changes", message: "Discard changes?", keepLabel: "Keep editing", discardLabel: "Discard" })}`;
   }
 }
 customElements.define("profile-test-host", ProfileHost);

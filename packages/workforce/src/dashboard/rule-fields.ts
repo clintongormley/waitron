@@ -2,7 +2,7 @@ import { formatDayLength } from "@waitron/shared";
 import { html, nothing } from "lit";
 import type { RuleFigures } from "@waitron/country";
 import { currentLocale } from "@waitron/dashboard-kit";
-import { EMPTY_REQUIRED, parseDecimalInput } from "@waitron/ui";
+import { EMPTY_REQUIRED, parseDecimalInput, type FormFeedback } from "@waitron/ui";
 import { SHOWN_RULES } from "../shown-rules.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
 
@@ -70,7 +70,7 @@ export function hourRule(
   key: HourKey,
   draft: RuleDraft,
   edit: (next: RuleDraft) => void,
-  check = false,
+  feedback?: FormFeedback,
 ) {
   const field = draft[key];
   const label = t(labels[key]);
@@ -88,7 +88,8 @@ export function hourRule(
     ${
       field.on
         ? html`<wt-number-stepper
-            .error=${check && minutes(field) === undefined ? (field.value ? t("positiveHours") : EMPTY_REQUIRED) : ""}
+            .error=${(field.value ? feedback?.checksNumber(key) : feedback?.attempted) && minutes(field) === undefined ? (field.value ? t("positiveHours") : EMPTY_REQUIRED) : ""}
+            @focusout=${() => feedback?.leaveNumber(key)}
             required
             hide-label
             name=${key}
@@ -101,6 +102,7 @@ export function hourRule(
             .increaseLabel=${(name: string) => t("increase").replace("{label}", name)}
             @wt-change=${(event: CustomEvent<{ value: string }>) => {
               event.stopPropagation();
+              feedback?.editNumber(key);
               change({ value: event.detail.value });
             }}
           ></wt-number-stepper>`
@@ -134,7 +136,11 @@ export function splitSummary(draft: RuleDraft) {
   return limits ? t("limited").replace("{limits}", limits) : t("unlimited");
 }
 
-export function splitCard(draft: RuleDraft, edit: (next: RuleDraft) => void, check = false) {
+export function splitCard(
+  draft: RuleDraft,
+  edit: (next: RuleDraft) => void,
+  feedback?: FormFeedback,
+) {
   return html`<wt-disclosure card heading=${t("splitTitle")} summary=${splitSummary(draft)}>
     <div class="rule">
       <wt-switch
@@ -147,6 +153,19 @@ export function splitCard(draft: RuleDraft, edit: (next: RuleDraft) => void, che
         }}
       ></wt-switch>
     </div>
-    ${draft.allowed ? splitKeys.map((key) => hourRule(key, draft, edit, check)) : nothing}
+    ${draft.allowed ? splitKeys.map((key) => hourRule(key, draft, edit, feedback)) : nothing}
   </wt-disclosure>`;
+}
+
+// A change of date carries edits onto the rules already in force there.
+export function carryEdits(base: RuleDraft, edited: RuleDraft, target: RuleDraft) {
+  const result = { ...target };
+  if (base.allowed !== edited.allowed) result.allowed = edited.allowed;
+  for (const key of Object.keys(labels) as HourKey[]) {
+    if (minutes(edited[key]) !== minutes(base[key])) {
+      result[key] = edited[key];
+      if (isSplitLimit(key)) result.allowed = edited.allowed;
+    }
+  }
+  return result;
 }
