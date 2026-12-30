@@ -1450,10 +1450,10 @@ Limits, for a €15.00 bill on the spare with a €10.00 booking payment on it:
   and nobody is told.
 - The old box gave the €10.00 back and has not yet filed the correction, as with a reopened bill it
   has not closed: €5.00 is asked until the correction comes back. Where staff take the €5.00 first,
-  the bill closes, and €5.00 stays filed for the €15.00 meal until Reopen bill, which asks the €10.00
-  in Pay while Bills says €0.00. Paying it files €15.00. If the guest has gone, Finish table frees the
-  table first; after Reopen bill and Print, Close without paying does once every dish is served, and
-  records the €10.00 as unpaid even where the old box kept it.
+  the bill closes, and €5.00 stays filed for the €15.00 meal until Reopen bill, which asks the €10.00.
+  Paying it files €15.00. If the guest has gone, two ways free the table, both once every dish is
+  served: Finish table, only if pressed before Reopen bill; or, after Reopen bill and Print, Close
+  without paying, which records the €10.00 as unpaid even where the old box kept it.
 - A card deposit paid on the bill itself, given back by the old box when the spare's bill is already
   closed: €5.00 stands filed for a €15.00 meal, and nobody is told.
 - The spare's payment check finds the €10.00 card refund at the provider before the old box's records
@@ -1463,7 +1463,8 @@ A planned switch back to the old box with the bill still open, and a later switc
 asking €15.00 (run with the switches added by hand).
 
 Guards: `packages/db/src/correctives-of.test.ts` and `apps/server/src/return-deposit-refund.test.ts`,
-weaker than the rule: named cases only, and of the limits only the first, without its ways to end the bill.
+weaker than the rule: named cases only, and of the limits only the first, without its ways to end the
+bill, and the third where the €5.00 was paid first, with both ways to free the table.
 
 ## A quantity counts whole thousandths and a rate whole basis points, and neither is the money scale
 

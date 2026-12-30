@@ -986,7 +986,8 @@ stands at._
     the route (2026-12-16)._
     _2026-12-14 (A1986 pull request 2a): `POST /api/parties/:id/unpaid-departure`, which the till no
     longer calls, also records unpaid a settled bill that a refund left owing (`leaveSettledUnpaid`,
-    `apps/server/src/settled-departure.ts`, #6076), which Close without paying refuses._
+    `apps/server/src/settled-departure.ts`, #6076). Close without paying does so too for a table's bill
+    once every dish is served._
   - **Done by B34 (#1077, 2026-10-03; owner, 2026-10-02): a counter order invoiced when it was placed and still
     unpaid can be cancelled with a credit note at the till.**
     _2026-12-16: the box cancels a Counter order through Close without paying
@@ -1298,6 +1299,11 @@ box had used only 5.00 of the 10.00 and nobody kept the rest. It stays 10.00 too
 bill, given all its money back and used the payment on a separate table, and 5.00 too low when 5.00 of the payment had
 been given back on this box first. The amounts, and a case with two lost boxes, are in
 [conventions-data.md](../developers/conventions-data.md#a-reopened-bill-can-stop-taking-off-a-booking-payment-another-bill-used).
+
+**Close without paying can list as unpaid a booking payment the old box kept (A2614).** When a 15.00 bill
+on the spare still asks for the 10.00, 15.00 is filed, which is right, but Close without paying lists 10.00 as
+left unpaid. The cases are in
+[conventions-data.md](../developers/conventions-data.md#an-open-bill-does-not-count-a-booking-payment-the-old-box-gave-back).
 
 **A booking payment the old box used can be used a second time here (A2632).** With the old box's records back, staff
 can still take the same 10.00 off a second bill on this box, as before A2601, so the agency holds 10.00 too little.

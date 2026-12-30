@@ -185,6 +185,7 @@ l’inclou el dia de la devolució. Eixe cas encara no s’ha provat amb SumUp.
 Si la comprovació de pagaments de cada nit troba una devolució feta en l’aplicació del teu proveïdor de targetes que Waitron no tenia,
 **Avisos** del tauler indica el proveïdor, l’import i el tiquet o la factura completa, per exemple **SumUp ha retornat 26,70 € del tiquet A/118.**
 Si el client encara deu estos diners i el compte mostra **Cobra**, cobra’ls allí: en la taula si encara està oberta o, si no, en el tiquet, en **Comptes**.
+Si ja se n’ha anat i la taula encara està oberta, tria **Tanca sense cobrar** en **⋮** quan tots els plats consten com a servits.
 
 ## Tria els documents després de cobrar {#settlement-document}
 
