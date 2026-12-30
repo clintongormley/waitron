@@ -2,11 +2,11 @@ import { startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { ordersFor } from "./testing/order-venue.js";
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { correctionTargetsFor, latestVersionOf, markIncidentHandled } from "@waitron/core";
-import { invoiceSeries, stampDeployment } from "@waitron/db";
+import { invoiceSeries, printJobs, stampDeployment } from "@waitron/db";
 import * as returns from "@waitron/fiscal-verifactu/src/handover-return.js";
 import * as records from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { refusedWithCaseOpen } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
@@ -31,6 +31,8 @@ import { listTaxOfficeInvoices } from "./tax-office-list.js";
 import { readPartyBillReopen } from "./party-bill-reopen.js";
 import { billDocumentsOf } from "./receipt-version.js";
 import { advanceBills, provisionAdvanceVenue } from "./testing/advance-bills.js";
+import { decodeTicket } from "./testing/decode-ticket.js";
+import { addPrintAgent, claimJobs, printNextJob } from "./testing/venue-printing.js";
 import { inTx, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import { repeatRefused, replaceRefused } from "./testing/customer-fix.js";
 import * as sale from "./testing/full-invoice-give-back.js";
@@ -51,6 +53,7 @@ import {
   sold,
   sell,
   rename,
+  ok,
   takeOver,
   refund,
   comesBack,
@@ -921,6 +924,57 @@ describe.each(["receipt", "invoice"] as const)("what the old box did with a %s's
   it("comes back from an older box that does not say", async () => {
     const box = await filed("correction");
     expect(await after(box, true)).toEqual([kind === "receipt" ? "copy" : "original"]);
+  });
+});
+
+describe.each(["sale", "correction"] as const)("a receipt %s printed on the old box", (what) => {
+  it.each([
+    ["being sent when that box died", "printing", ["failed"], ["original", "DUPLICADO"]],
+    ["surely printed", "done", [], ["DUPLICADO", "DUPLICADO"]],
+  ] as const)("%s", async (_, state, kinds, papers) => {
+    const { venue, saleId } = await sold("receipt");
+    // A print agent takes no job of the fixture's cloud printer.
+    venue.db.run(sql`update printers set transport = 'network_tcp', host = 'bar.test'`);
+    const dropDrawerJobs = () => venue.db.run(sql`delete from print_jobs where kind = 'drawer'`);
+    dropDrawerJobs();
+    const spare = await takeOver(venue, "N");
+    // A correction queues its own print.
+    if (what === "correction") await refund(venue, saleId, "5.00");
+    else {
+      const { billId } = await sell(venue, "receipt");
+      ok(await send(venue.app, venue.cookie, "POST", `/api/sales/${billId}/receipt`, {}));
+    }
+    dropDrawerJobs();
+    const [{ id, printerId }] = venue.db.all<{ id: string; printerId: string }>(
+      sql`select sale_id as id, printer_id as printerId from print_jobs`,
+    ) as [{ id: string; printerId: string }];
+    const oldAgent = await addPrintAgent(venue);
+    if (state === "done") await printNextJob(venue, oldAgent, printerId);
+    else expect(await claimJobs(venue, oldAgent, printerId)).toHaveLength(1);
+    expect(
+      venue.db.all(sql`select status, receipt_copy as copy from print_jobs where sale_id = ${id}`),
+    ).toEqual([{ status: state, copy: 0 }]);
+
+    await comesBack(venue, spare);
+    const listed = async () => {
+      const rows = await inTx(spare, (tx) =>
+        readUndeliveredInvoices(tx, new Date(), { holdOn: () => null }),
+      );
+      return rows.filter((row) => row.sale.id === id).map((row) => row.found.kind);
+    };
+    const before = await listed();
+    const agent = await addPrintAgent(spare);
+    const cookie = await inTx(spare, (tx) => sale.adminTillCookie(tx, spare));
+    const out: string[] = [];
+    while (out.length < 2) {
+      ok(await send(spare.app, cookie, "POST", `/api/transactions/${id}/reprint`, {}));
+      const jobId = await printNextJob(spare, agent, printerId);
+      const [job] = await spare.db.select().from(printJobs).where(eq(printJobs.id, jobId));
+      expect(job!.saleId).toBe(id);
+      out.push(decodeTicket(job!.payload).includes("DUPLICADO") ? "DUPLICADO" : "original");
+    }
+    expect({ listed: before, out }).toEqual({ listed: kinds, out: papers });
+    expect(await listed()).toEqual([]);
   });
 });
 

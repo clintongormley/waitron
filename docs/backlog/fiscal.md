@@ -1173,7 +1173,10 @@ uncertain send is still the original". So a guest can hold two originals, one of
   correction again after such a print. Lane L reproduced it with a full invoice on 28 December 2026;
 - when the old box printed the original after the last copy before an emergency switch: **Reprint**, **Print again**,
   **Orders**, **Retry original** and `close-reopened` on the new box can print a second one. Lane L ran it on 28 and 29
-  December 2026, the second time by deleting the print's record, not with a real switch. The new box can also print it by itself.
+  December 2026, the second time by deleting the print's record, not with a real switch. The new box can also print it by itself;
+- when the old box was sending a receipt to its printer as it died, and that paper did come out. Once the old box's
+  records are back, the receipt is listed as not delivered and its next paper is the original. An email that was being
+  sent, or a full invoice's print, still comes back as perhaps delivered.
 
 The outbox's job count does not say how many papers came out.
 
@@ -1196,8 +1199,8 @@ Limits of which paper is the original (A2011):
 - An email that may have arrived makes a receipt's next paper a DUPLICADO; a full invoice still prints its original.
 - The receipt routes behind **Print again**, **Reprint** and **Orders** refuse a full invoice whose print gave up;
   **Retry original**, **Invoice printer** and **Print queue** print its original.
-- After an emergency switch, two cases give only a DUPLICADO: a receipt whose first print was still waiting on the old
-  box when a DUPLICADO of it had printed there; and **Reprint** and **Orders** on an unpaid bill whose print gave up on
+- After an emergency switch, two cases give only a DUPLICADO: a receipt whose first print was still waiting or
+  being printed on the old box when a DUPLICADO of it had printed there; and **Reprint** and **Orders** on an unpaid bill whose print gave up on
   the old box (**Print again** still prints the original).
 
 **Collection after a correction (C50).** The watcher ruled out a corrected-total line on 26 December
