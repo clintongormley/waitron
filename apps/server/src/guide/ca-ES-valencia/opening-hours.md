@@ -93,7 +93,7 @@ En una pantalla gran, fes clic en un bloc per a canviar-ne l’horari o en un es
 
 Per deixar el Calendari tal com és en esta pestanya, obri **Definix l’horari** o **Edita el nom, el color i les dates** en una pestanya nova. Si només pots consultar l’horari, obri el nom de la temporada en una pestanya nova.
 
-Fes servir **Afig un període** a sobre de la graella si necessites un període nou. Comprova les setmanes i els departaments o les zones que s’indiquen a sobre de **Guarda**.
+Fes servir **Afig un període** a sobre de la graella si necessites un període nou.
 
 Tria **+ Afig una temporada** per començar una temporada amb una còpia de l’horari que s’aplica en la seua data d’inici. Per eliminar una temporada, tria **Elimina** al seu menú. Comprova quins horaris es perdran i confirma **Elimina**.
 
@@ -123,7 +123,7 @@ A la llista de Períodes, prem **Torna-ho a provar** una vegada per tornar a car
 
 La confirmació d’**Elimina** mostra les temporades i els dies especials que fan servir el període. Per mantenir este horari, tria un altre període. Les seues cartes i les seues últimes comandes passaran a aplicar-se. Per tancar en este horari, tria l’opció amb el nom del departament, com ara **Tanca Restaurant en estes hores**. També es tanca l’horari dels dies especials. Si la confirmació indica que, en eliminar-lo, el departament tancarà tots els dies de l’any, afig abans un altre període per mantenir-lo obert.
 
-Quan guardes un període nou, el Calendari obri la setmana de la temporada actual amb este període seleccionat. Tria un dia, prem **Afig horaris** i confirma la setmana amb **Guarda**. Si ixes de la setmana abans de definir-ne l’horari, fes servir **Definix l’horari** a la fila del període per tornar-hi.
+Quan guardes un període nou, el Calendari obri la setmana de la temporada actual amb este període seleccionat. En una pantalla gran, fes clic en un espai buit. En el mòbil, tria un dia i prem **Afig horaris**. Confirma la setmana amb **Guarda**. Si ixes de la setmana abans de definir-ne l’horari, fes servir **Definix l’horari** a la fila del període per tornar-hi.
 
 Desplega **Últimes comandes** quan edites un període. Definix un límit a cada fila, una per cada estació de preparació a què les cartes del període envien plats. Per exemple, tria **15 minuts abans del final** per a Cuina i **1 hora després del final** per a Barra. Seguix **Estacions de preparació** per canviar on van els plats.
 

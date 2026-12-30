@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { choiceButton } from "../testing/dashboard-choices.js";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { applyTokens, captureAppLinks, setHelpMode } from "@waitron/ui";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { OpeningHoursApi } from "./opening-hours-client.js";
@@ -20,11 +20,13 @@ import {
   type Write,
   useSeasonGrid,
 } from "../testing/season-painter-fixture.js";
-import { VENUE_SERVICE_STRINGS } from "./strings.js";
 import "./season-painter.js";
 
 let painter: SeasonPainter | undefined;
 useSeasonGrid();
+afterEach(async () => {
+  await commands.parkTouch();
+});
 beforeEach(() => setLocale("en"));
 afterEach(() => {
   setHelpMode(false);
@@ -172,19 +174,8 @@ it("titles the painter '<season>: standard week' and says which weeks it edits, 
   const { painter } = await mount();
   expect(frame(painter).heading).toBe("Winter: standard week");
   expect(chip(painter, "season")!.textContent!.trim()).toBe("Winter · 1 Dec – 28 Feb");
-  const covers = chip(painter, "covers")!;
-  expect(covers.getAttribute("slot")).toBe("coverage");
-  expect(chip(painter, "week-summary")?.textContent?.trim()).toBe(
-    "Every week from 1 Dec to 28 Feb opens these hours, except on special days.",
-  );
-  expect(covers.textContent!.trim()).toBe(
-    "Changes every week from 1 Dec to 28 Feb for Restaurant.",
-  );
-  const probe = document.createElement("span");
-  probe.style.color = "var(--wt-color-text-muted)";
-  painter.shadowRoot!.append(probe);
-  expect(getComputedStyle(covers).color, "muted").toBe(getComputedStyle(probe).color);
-  probe.remove();
+  expect(chip(painter, "week-summary")).toBeNull();
+  expect(chip(painter, "covers")).toBeNull();
   const row = painter.shadowRoot!.querySelectorAll("[slot=row]");
   expect([...row].map((element) => element.getAttribute("data-test"))).toEqual([
     "owner-picker",
@@ -194,17 +185,12 @@ it("titles the painter '<season>: standard week' and says which weeks it edits, 
   setLocale("es");
   const spanish = (await mount()).painter;
   expect(frame(spanish).heading).toBe("Winter: semana estándar");
-  expect(chip(spanish, "week-summary")?.textContent?.trim()).toBe(
-    VENUE_SERVICE_STRINGS.es["painter.week_shows"]
-      .replace("{from}", "1 dic")
-      .replace("{to}", "28 feb"),
-  );
-  expect(chip(spanish, "covers")!.textContent!.trim()).toBe(
-    "Cambia todas las semanas del 1 dic al 28 feb para Restaurant.",
-  );
+  expect(chip(spanish, "season")!.textContent!.trim()).toContain("1 dic");
+  expect(chip(spanish, "week-summary")).toBeNull();
+  expect(chip(spanish, "covers")).toBeNull();
 });
 
-it("a viewer sees the line saying which weeks it edits too", async () => {
+it("a viewer sees the season title without editing instructions", async () => {
   painter = document.createElement("season-painter");
   painter.api = painterApi([]);
   painter.model = painterModel();
@@ -218,9 +204,7 @@ it("a viewer sees the line saying which weeks it edits too", async () => {
   await settle(painter);
   expect(chip(painter, "period-saved")).toBeNull();
   expect(frame(painter).heading).toBe("Winter: standard week");
-  expect(chip(painter, "week-summary")?.textContent?.trim()).toBe(
-    "Every week from 1 Dec to 28 Feb opens these hours, except on special days.",
-  );
+  expect(chip(painter, "week-summary")).toBeNull();
   expect(chip(painter, "covers")).toBeNull();
 });
 
@@ -649,10 +633,10 @@ it("keeps the selected period and draft when following a different pencil", asyn
 it("each period chip offers a pencil named and titled for its period", async () => {
   const { painter } = await mount();
   const edit = chip(painter, "edit-p1")!;
-  expect(edit.textContent!.replace(/\s+/g, " ").trim()).toBe("✎");
+  expect(edit.querySelector('wt-icon[name="pencil"]')).toBeTruthy();
   expect(edit.getAttribute("aria-label")).toBe("Edit Lunch");
   expect(edit.getAttribute("title")).toBe("Edit Lunch");
-  expect(edit.querySelector('[aria-hidden="true"]')?.textContent).toBe("✎");
+  expect(edit.querySelector("wt-icon")?.getAttribute("aria-hidden")).toBe("true");
   const probe = document.createElement("span");
   probe.style.color = "var(--wt-color-primary-text)";
   probe.style.display = "block";
@@ -670,7 +654,7 @@ it("each period chip offers a pencil named and titled for its period", async () 
   setLocale("es");
   const spanish = (await mount()).painter;
   const editar = chip(spanish, "edit-p1")!;
-  expect(editar.textContent!.replace(/\s+/g, " ").trim()).toBe("✎");
+  expect(editar.querySelector('wt-icon[name="pencil"]')).toBeTruthy();
   expect(editar.getAttribute("aria-label")).toBe("Editar Lunch");
   expect(editar.getAttribute("title")).toBe("Editar Lunch");
 });
@@ -1015,11 +999,6 @@ function busyRestaurant() {
   };
 }
 /** How many lines an element's text runs to. */
-function lines(el: Element): number {
-  const range = document.createRange();
-  range.selectNodeContents(el);
-  return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size;
-}
 const overlap = (a: DOMRect, b: DOMRect) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
@@ -1076,8 +1055,8 @@ describe.each(["en", "es"] as const)("the bar (%s)", (locale) => {
           expect(box.left, test).toBeGreaterThanOrEqual(0);
           expect(box.right, test).toBeLessThanOrEqual(720);
         }
-        const shown = [chip(painter, "season")!, picker(painter), chip(painter, "covers")!].map(
-          (el) => el.getBoundingClientRect(),
+        const shown = [chip(painter, "season")!, picker(painter)].map((el) =>
+          el.getBoundingClientRect(),
         );
         for (const [i, box] of shown.entries()) {
           expect(box.left, `item ${i}`).toBeGreaterThanOrEqual(0);
@@ -1103,26 +1082,6 @@ describe.each(["en", "es"] as const)("the bar (%s)", (locale) => {
           body.clientHeight / 2,
         );
       }
-    } finally {
-      await page.viewport(old[0]!, old[1]!);
-    }
-  });
-
-  it("at 1280px the line saying which weeks it edits reads on one line", async () => {
-    const old = [window.innerWidth, window.innerHeight];
-    try {
-      await page.viewport(1280, 900);
-      setLocale(locale);
-      const { painter } = await mount({ model: busyRestaurant() });
-      const header = frame(painter).shadowRoot!;
-      const title = header.querySelector("h2")!.getBoundingClientRect();
-      expect(chip(painter, "week-summary")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-        title.bottom,
-      );
-      const covers = chip(painter, "covers")!;
-      const save = header.querySelector('[data-test="save"]')!.getBoundingClientRect();
-      expect(covers.getBoundingClientRect().top).toBeGreaterThanOrEqual(save.bottom);
-      expect(lines(covers)).toBe(1);
     } finally {
       await page.viewport(old[0]!, old[1]!);
     }
@@ -1265,6 +1224,9 @@ it("a department with no periods opens with Closed chosen", async () => {
   expect(grid(painter).chosen).toBeNull();
   expect(choiceButton(chip(painter, "paint-closed")!).getAttribute("aria-pressed")).toBe("true");
   expect(chip(painter, "paint-q1")).toBeNull();
+  grid(painter).shadowRoot!.querySelector<HTMLElement>(".day")!.click();
+  await painter.updateComplete;
+  expect(chip(painter, "apply-hours")!.hasAttribute("disabled")).toBe(true);
 });
 
 it("with one season, ‹ and › activated by script stay on the season and navigate nowhere", async () => {
@@ -1469,6 +1431,9 @@ it("reads one day at a time on a phone, including gaps and zone closures, withou
     expect(chip(painter, "week-summary")).toBeNull();
     const footer = frame(painter).shadowRoot!.querySelector(".footer");
     expect(footer?.textContent?.trim()).toBe("Close");
+    expect
+      .soft(footer!.querySelector("wt-button")!.getBoundingClientRect().width)
+      .toBeLessThan(150);
     expect(footer!.querySelector('[data-test="save"]')).toBeNull();
     expect(strip()!.days[0]!.name).toContain("Monday");
     expect(strip()!.days[0]!.blocks[1]).toMatchObject({ start: 780, end: 1140, colour: "red" });
@@ -1481,6 +1446,7 @@ it("reads one day at a time on a phone, including gaps and zone closures, withou
     days[1]!.click();
     await painter.updateComplete;
     const area = root.querySelector("wt-combobox")!;
+    expect.soft(area.options[1]?.description).toBeUndefined();
     expect(area.options.map(({ value }) => value)).toEqual(["d1", "zone:z1", "zone:z2"]);
     await userEvent.click(area.shadowRoot!.querySelector("button")!);
     expect(
@@ -1504,6 +1470,7 @@ it("reads one day at a time on a phone, including gaps and zone closures, withou
     expect(list().shadowRoot!.querySelector("button")).toBeNull();
     days[2]!.click();
     await painter.updateComplete;
+    expect(list().shadowRoot!.querySelector("i")).toBeNull();
     expect(list().shadowRoot!.textContent!.trim()).toBe("Closed");
     await page.viewport(844, 390);
     await expect.poll(() => strip()?.selected).toBe("3");
@@ -1531,6 +1498,7 @@ it("previews only the part of Dinner replaced by Lunch and deletes the extended 
     return modal!;
   };
   const modal = await edit();
+  expect(chip(painter, "delete-hours")!.slot).toBe("cancel");
   const end = modal.querySelector('[name="to"]')!;
   const change = (value: string) =>
     end.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
@@ -1552,6 +1520,9 @@ it("previews only the part of Dinner replaced by Lunch and deletes the extended 
   chip(painter, "delete-hours")!.click();
   await settle(painter);
   expect(grid(painter).days.get("1")).toEqual([slot("p2", "17:00", "20:00")]);
+  await expect
+    .poll(() => grid(painter).shadowRoot!.activeElement?.getAttribute("data-starts"))
+    .toBe("17:00");
   expect(writes).toEqual([]);
 });
 
@@ -1612,6 +1583,7 @@ it("fills a phone gap with the selected period and keeps edits local until Save"
     chip(painter, "apply-hours")!.click();
     await painter.updateComplete;
     expect(rows()![1]!.textContent).toContain("16:00–01:00");
+    await expect.poll(() => rows()![1]!.matches(":focus")).toBe(true);
     expect(chip(painter, "period-saved")).toBeNull();
     rows()![0]!.click();
     await painter.updateComplete;
@@ -1653,11 +1625,16 @@ it("opens the whole zone closure from a clipped phone row and offers Add only on
     await painter.updateComplete;
     chip(painter, "add-hours")!.click();
     await painter.updateComplete;
-    expect(root.querySelector("wt-modal")!.heading).toBe("Add closed hours");
+    expect(
+      [...root.querySelectorAll<HTMLElementTagNameMap["wt-combobox"]>("wt-modal wt-combobox")].map(
+        (c) => c.value,
+      ),
+    ).toEqual(["17:00", "18:00"]);
+    expect(root.querySelector("wt-modal")!.heading).toBe("Add closed hours on Tuesday");
     expect(root.querySelector("[name=period]")).toBeNull();
     chip(painter, "apply-hours")!.click();
     await painter.updateComplete;
-    expect(root.querySelector("painter-day-list")!.rows[0]!.striped).toBe(true);
+    expect(root.querySelector("painter-day-list")!.rows.at(-1)!.striped).toBe(true);
   } finally {
     await page.viewport(1280, 900);
   }
@@ -1682,6 +1659,7 @@ it("edits the selected period from hours and hides the pencil for Closed", async
   period.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "p2" } }));
   await painter.updateComplete;
   const pencil = modal.querySelector("a");
+  expect(pencil?.querySelector('wt-icon[name="pencil"]')).toBeTruthy();
   expect(pencil?.getAttribute("aria-label")).toBe("Edit Dinner");
   pencil!.click();
   await painter.updateComplete;
@@ -1840,8 +1818,113 @@ it("resizes both ends of Lunch without painting the selected Dinner", async () =
     point("pointermove", y + (hours * height) / 24);
     await grid(painter).updateComplete;
     expect(day.querySelector(".preview")?.textContent).toContain("Lunch");
+    if (edge === "start") {
+      painter.model = openOn(3);
+      await settle(painter);
+    }
     point("pointerup", y + (hours * height) / 24);
     await settle(painter);
   }
   expect(grid(painter).days.get("3")).toEqual([slot("p1", "07:00", "10:00")]);
+});
+
+it.each(["es", "ca-ES", "ca-ES-valencia"] as const)(
+  "distinguishes all seven days in the %s phone strip",
+  async (locale) => {
+    const previous = [innerWidth, innerHeight] as const;
+    try {
+      setLocale(locale);
+      const { painter } = await mount();
+      await page.viewport(360, 800);
+      const strip = () => painter.shadowRoot!.querySelector("painter-day-strip");
+      await expect.poll(() => strip()?.days.length).toBe(7);
+      expect(new Set(strip()!.days.map((day) => day.label)).size).toBe(7);
+    } finally {
+      await page.viewport(...previous);
+    }
+  },
+);
+
+it("paints from an existing block when a held finger moves onto the day", async () => {
+  const { painter } = await mount({ initialPeriodId: "p2" });
+  const day = grid(painter).shadowRoot!.querySelector<HTMLElement>('.day[data-column="1"]')!;
+  await commands.touchGesture({
+    at: 'season-painter paint-grid .day[data-column="1"] button[data-starts="13:00"]',
+    holdMs: 800,
+    moveBy: { x: 0, y: day.getBoundingClientRect().height / 12 },
+  });
+  await settle(painter);
+  expect(grid(painter).days.get("1")).toEqual([
+    slot("p1", "13:00", "14:30"),
+    slot("p2", "14:30", "16:30"),
+  ]);
+});
+
+it.each([
+  { otherDay: [slot("p2", "20:00", "23:00")], from: "20:00", to: "23:00" },
+  { otherDay: [], from: "16:00", to: "16:15" },
+])("suggests $from to $to when adding Dinner on a phone", async ({ otherDay, from, to }) => {
+  const { painter } = await mount({
+    initialPeriodId: "p2",
+    model: withDays(painterModel(), "d1", { 1: [slot("p1", "13:00", "16:00")], 2: otherDay }),
+  });
+  try {
+    await page.viewport(390, 844);
+    await expect.poll(() => chip(painter, "add-hours")).toBeTruthy();
+    chip(painter, "add-hours")!.click();
+    await painter.updateComplete;
+    expect(
+      [
+        ...painter.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-combobox"]>(
+          "wt-modal wt-combobox",
+        ),
+      ].map((c) => c.value),
+    ).toEqual(["p2", from, to]);
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});
+
+it("does not open Add when a drag returns to its start", async () => {
+  const { painter } = await mount();
+  const day = grid(painter).shadowRoot!.querySelector<HTMLElement>('.day[data-column="3"]')!;
+  const box = day.getBoundingClientRect();
+  const point = (type: string, y: number) =>
+    day.dispatchEvent(
+      new PointerEvent(type, { bubbles: true, composed: true, pointerId: 7, clientY: box.top + y }),
+    );
+  point("pointerdown", 100);
+  point("pointermove", 180);
+  point("pointerup", 100);
+  day.click();
+  await settle(painter);
+  expect(painter.shadowRoot!.querySelector("wt-modal")).toBeNull();
+  expect(painter.edited().departments).toEqual([]);
+});
+
+it("opens and removes a zone closure outside Tuesday's opening hours on a phone", async () => {
+  const { painter } = await mount({
+    zoneId: "z2",
+    model: withDays(painterModel(), "d1", { 2: [slot("p1", "09:00", "12:00")] }),
+  });
+  try {
+    await page.viewport(390, 844);
+    const root = painter.shadowRoot!;
+    await expect.poll(() => root.querySelector("painter-day-strip")?.selected).toBe("1");
+    root
+      .querySelector("painter-day-strip")!
+      .shadowRoot!.querySelectorAll("wt-choice-tile")[1]!
+      .click();
+    await painter.updateComplete;
+    const list = root.querySelector("painter-day-list")!;
+    expect(list.rows.at(-1)).toMatchObject({ striped: true, times: "15:00–17:00" });
+    list.shadowRoot!.querySelector("button")!.click();
+    await painter.updateComplete;
+    expect(root.querySelector("wt-modal")!.heading).toBe("Change closed hours on Tuesday");
+    chip(painter, "delete-hours")!.click();
+    await painter.updateComplete;
+    expect(list.rows.map((row) => row.times)).toEqual(["09:00–12:00"]);
+  } finally {
+    await page.viewport(1280, 900);
+  }
 });

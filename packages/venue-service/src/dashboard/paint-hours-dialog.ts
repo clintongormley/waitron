@@ -98,25 +98,37 @@ export class HoursEdit {
     periods: readonly PaintPot[],
     zone: boolean,
     addPeriod: () => void,
-    apply: (next: Paint[]) => void,
+    apply: (next: Paint[], focus?: Paint) => void,
   ) {
     const selected = periods.find((p) => p.id === this.draft.periodId);
     const index = day.findIndex((p) => samePaint([p], [this.original]));
     const [start, end] = stepSpan(this.draft, this.cutover);
     const error = start >= end ? t("paint.add_range_error") : "";
     const { scope } = this.leave;
+    const rest = this.adding ? [...day] : deleteBlock(day, index);
+    const changed = paintStretch(rest, this.draft, this.cutover, !zone);
     const disabled =
-      !!error || (!this.adding && !scope.isDirty()) || (this.draft.periodId !== null && !selected);
+      !!error ||
+      (this.adding ? samePaint(day, changed) : !scope.isDirty()) ||
+      (this.draft.periodId !== null && !selected);
     const submit = (remove: boolean) => {
       if ((!this.adding && index < 0) || (!remove && disabled)) return;
-      const rest = this.adding ? [...day] : deleteBlock(day, index);
-      apply(remove ? rest : paintStretch(rest, this.draft, this.cutover, !zone));
+      const next = remove ? rest : changed;
+      const near = next.find((p) => stepSpan(p, this.cutover)[1] > start) ?? next.at(-1);
+      apply(next, near);
       this.close();
     };
+    const title = this.adding
+      ? zone
+        ? "paint.add_closed_on_day"
+        : "paint.add_on_day"
+      : zone
+        ? "paint.change_closed"
+        : "paint.change_on_day";
     return html`<wt-modal
       open
       size="compact"
-      heading=${this.adding ? (zone ? t("paint.add_closed") : format("paint.add_on_day", { day: hoursDay(label) })) : format(zone ? "paint.change_closed" : "paint.change_on_day", { day: hoursDay(label) })}
+      heading=${format(title, { day: hoursDay(label) })}
       .beforeClose=${this.beforeClose}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
@@ -154,7 +166,11 @@ export class HoursEdit {
         ${
           this.adding
             ? nothing
-            : html`<wt-button variant="danger" data-test="delete-hours" @click=${() => submit(true)}
+            : html`<wt-button
+                slot="cancel"
+                variant="danger"
+                data-test="delete-hours"
+                @click=${() => submit(true)}
                 >${t("paint.delete")}</wt-button
               >`
         }

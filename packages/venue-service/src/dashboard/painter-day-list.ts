@@ -8,6 +8,7 @@ export interface PainterDayRow {
   name: string;
   invalid?: boolean;
   times?: string;
+  startsAt?: string;
   colour?: CalendarColour;
   muted?: boolean;
   striped?: boolean;
@@ -68,6 +69,15 @@ export class PainterDayList extends LitElement {
         block-size: var(--wt-space-3);
         background: var(--period-fill, var(--wt-color-border));
       }
+      .muted b {
+        font-weight: normal;
+      }
+      .muted i[data-colour] {
+        opacity: 0.5;
+      }
+      i {
+        border-radius: var(--wt-radius-sm);
+      }
       .striped {
         background: ${closedHatch};
       }
@@ -75,17 +85,21 @@ export class PainterDayList extends LitElement {
   ];
 
   override render() {
-    return this.rows.map(({ name, times, colour, muted, striped, open, invalid }) => {
-      const content = html`<i
-          aria-hidden="true"
-          data-colour=${colour ?? nothing}
-          class=${striped ? "striped" : nothing}
-        ></i
-        ><b>${name}</b>${times}`;
+    return this.rows.map(({ name, times, startsAt, colour, muted, striped, open, invalid }) => {
+      const content = html`${
+        times
+          ? html`<i
+              aria-hidden="true"
+              data-colour=${colour ?? nothing}
+              class=${striped ? "striped" : nothing}
+            ></i>`
+          : nothing
+      }<b>${name}</b>${times}`;
       const tone = muted ? "muted" : nothing;
       return open
         ? html`<button
             type="button"
+            data-starts=${startsAt ?? nothing}
             aria-invalid=${invalid ? "true" : nothing}
             class=${tone}
             @click=${open}

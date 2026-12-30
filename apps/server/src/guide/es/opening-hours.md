@@ -93,7 +93,7 @@ En una pantalla grande, haz clic en un bloque para cambiar su horario o en un hu
 
 Para dejar el Calendario como está en esta pestaña, abre **Poner horario** o **Editar nombre, color y fechas** en otra pestaña. Si solo puedes consultar el horario, abre el nombre de la temporada en otra pestaña.
 
-Usa **Añadir periodo** encima de la cuadrícula si necesitas un periodo nuevo. Revisa las semanas y los departamentos o zonas que aparecen encima de **Guardar**.
+Usa **Añadir periodo** encima de la cuadrícula si necesitas un periodo nuevo.
 
 Elige **+ Añadir temporada** para empezar una temporada con una copia del horario que ya se aplica en su fecha de inicio. Para quitar una temporada, elige **Eliminar** en su menú. Comprueba qué horarios se perderán y confirma con **Eliminar**.
 
@@ -123,7 +123,7 @@ En la lista de periodos, pulsa **Reintentar** una vez para volver a cargar los p
 
 La confirmación de **Eliminar** muestra las temporadas y los días especiales que usan el periodo. Para mantener ese horario, elige otro periodo. Se aplicarán sus cartas y sus últimos pedidos. Para cerrar en ese horario, elige la opción que nombra tu departamento, como **Cerrar Restaurante en ese horario**. El cierre también se aplica a los días especiales. Si la confirmación indica que el departamento cerrará todos los días del año al eliminar ese periodo, añade otro periodo antes para mantenerlo abierto.
 
-Al guardar un periodo nuevo, el Calendario abre la semana de la temporada actual con ese periodo seleccionado. Elige un día, pulsa **Añadir horas** y confirma la semana con **Guardar**. Si sales de la semana sin fijar el horario, elige **Poner horario** en la fila del periodo para volver.
+Al guardar un periodo nuevo, el Calendario abre la semana de la temporada actual con ese periodo seleccionado. En una pantalla grande, haz clic en un espacio vacío. En el móvil, elige un día y pulsa **Añadir horas**. Confirma la semana con **Guardar**. Si sales de la semana sin fijar el horario, elige **Poner horario** en la fila del periodo para volver.
 
 Despliega **Últimos pedidos** al editar un periodo. Fija la hora límite en cada fila, una por cada estación a la que las cartas del periodo envían platos. Por ejemplo, selecciona **15 minutos antes del final** para Cocina y **1 hora después del final** para Barra. Abre **Estaciones de preparación** para cambiar adónde van los platos.
 

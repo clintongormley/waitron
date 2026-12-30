@@ -51,7 +51,6 @@ import {
   departmentOf,
   droppedNotice,
   ownerName,
-  listOf,
   refusalReason,
   removedPeriods,
 } from "./painter-labels.js";
@@ -260,6 +259,17 @@ export class SeasonPainter extends LitElement {
         !!addition,
       );
   };
+  private async focusHours(key: string, block?: Paint) {
+    await this.updateComplete;
+    const grid = this.renderRoot.querySelector("paint-grid");
+    if (grid) return grid.focusHours(key, block?.startsAt);
+    const list = this.renderRoot.querySelector("painter-day-list");
+    await list?.updateComplete;
+    const row = list?.shadowRoot?.querySelector<HTMLElement>(
+      `button[data-starts="${block?.startsAt}"]`,
+    );
+    (row ?? this.renderRoot.querySelector<HTMLElement>("[data-test=add-hours]"))?.focus();
+  }
   private closeHours() {
     this.editing?.dispose();
     this.editing = undefined;
@@ -805,14 +815,6 @@ export class SeasonPainter extends LitElement {
     return this.weekColumns.columns;
   }
 
-  private coverageOwners(shown: string): string {
-    const { departments, zones } = this.edited();
-    const names = [...departments.map(departmentKey), ...zones.map(zoneKey)].map((key) =>
-      ownerName(this.model, key),
-    );
-    return names.length ? listOf(names) : shown;
-  }
-
   override render() {
     const department = this.model && this.department();
     const season = this.model?.seasons.find(({ id }) => id === this.seasonId);
@@ -827,10 +829,6 @@ export class SeasonPainter extends LitElement {
     const underlay = zone
       ? (this.draft.get(departmentKey(department.id)) ?? NOTHING_BY_KEY)
       : NOTHING_BY_KEY;
-    const range = {
-      from: formatMonthDay(season.startsOn),
-      to: formatMonthDay(seasonLastDay(this.model.seasons, season.startsOn)),
-    };
     const phoneList = this.phone.matches;
     const controls = html`
       ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
@@ -865,17 +863,6 @@ export class SeasonPainter extends LitElement {
         }}
       >
         ${phoneList ? nothing : controls}
-        ${phoneList ? nothing : html`<p slot="summary" data-test="week-summary">${format("painter.week_shows", range)}</p>`}
-        ${
-          this.readOnly || phoneList
-            ? nothing
-            : html`<p slot="coverage" data-test="covers">
-                ${format("painter.week_covers", {
-                  ...range,
-                  owners: this.coverageOwners(zone?.name ?? department.name),
-                })}
-              </p>`
-        }
         ${
           phoneList
             ? phoneWeek({
@@ -887,6 +874,7 @@ export class SeasonPainter extends LitElement {
                 days: (owner, id) => this.weekDays(owner, id),
                 pick: (value) => this.pick(value),
                 selected: this.selectedDay,
+                chosen,
                 refused: this.refused?.owner === key ? this.refused : undefined,
                 chooser: this.chooser,
                 clear: () => this.paint(key, { key: this.selectedDay, day: [] }),
@@ -936,7 +924,11 @@ export class SeasonPainter extends LitElement {
         this.periods.pots(department),
         !!zone,
         () => this.periods.open(department),
-        (day) => this.paint(key, { key: this.editing!.key, day }),
+        (day, block) => {
+          const column = this.editing!.key;
+          this.paint(key, { key: column, day });
+          void this.focusHours(column, block);
+        },
       )}
       ${this.periods.render(false, this.editing ? t("hours.save") : undefined)}`;
   }

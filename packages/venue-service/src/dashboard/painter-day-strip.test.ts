@@ -43,4 +43,9 @@ test("seven days fit in 332px, announce hours and pick a day by keyboard", async
   strip.style.width = "290px";
   expect(tuesday.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
   expect(strip.scrollWidth).toBeGreaterThan(strip.clientWidth);
+  strip.selected = "Sunday";
+  await strip.updateComplete;
+  expect(buttons[6]!.getBoundingClientRect().right).toBeLessThanOrEqual(
+    strip.getBoundingClientRect().right,
+  );
 });

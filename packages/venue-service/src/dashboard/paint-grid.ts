@@ -265,7 +265,7 @@ export class PaintGrid extends LitElement {
   }
   readonly #stroke = new ColumnStroke(this, {
     cutover: (key) => this.#cutover(key),
-    holdOnTouch: () => !!this.changeHours,
+    opensHours: () => !!this.changeHours,
     canStart: (key) => !this.readOnly && this.chosen !== undefined && !this.closedAllDay.has(key),
     canRelease: () => this.chosen !== undefined,
     released: (stretch) => {
@@ -276,7 +276,10 @@ export class PaintGrid extends LitElement {
         endsAt: clockAt(stretch.end, cutover),
       };
       const day = this.#day(stretch.key);
-      const base = this.#resizing ? deleteBlock(day, day.indexOf(this.#resizing)) : day;
+      const block = this.#resizing;
+      const index = block ? day.findIndex((p) => samePaint([p], [block])) : -1;
+      if (block && index < 0) return;
+      const base = block ? deleteBlock(day, index) : day;
       this.#emit(stretch.key, paintStretch(base, paint, cutover, this.closedErases));
     },
   });
@@ -391,6 +394,9 @@ export class PaintGrid extends LitElement {
     next?.focus({ preventScroll: true });
     this.#fade.refresh();
     next?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  focusHours(key: string, startsAt?: string) {
+    return this.#focusAfter(key, startsAt);
   }
   #dayBody(key: string): HTMLElement | null {
     return this.renderRoot.querySelector<HTMLElement>(`.day[data-column="${key}"]`);
@@ -731,7 +737,9 @@ export class PaintGrid extends LitElement {
               @contextmenu=${this.changeHours && !this.readOnly ? preventTouchContextMenu : nothing}
               ?data-adding=${this.#addHours.key === column.key}
               @click=${(event: MouseEvent) => this.#clickDay(event, column)}
-              @lostpointercapture=${this.#stroke.abort}
+              @lostpointercapture=${(event: PointerEvent) => {
+                if (event.target === event.currentTarget) this.#stroke.abort(event);
+              }}
               @pointerdown=${(event: PointerEvent) => this.#startStroke(event, column.key)}
               @keydown=${(event: KeyboardEvent) => this.#onGridKeydown(event, column)}
             >

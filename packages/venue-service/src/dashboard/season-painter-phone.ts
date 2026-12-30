@@ -1,5 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { formatTimeRange } from "@waitron/shared";
+import { currentLocale } from "@waitron/dashboard-kit";
+import { addDays } from "../hours-rules.js";
+import { formatTimeRange, formatWeekday } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-combobox.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import { WEEK_DISPLAY_ORDER } from "../hours-types.js";
@@ -13,6 +15,8 @@ import { t } from "./strings.js";
 import type { PainterDayRow } from "./painter-day-list.js";
 import "./painter-day-list.js";
 import "./painter-day-strip.js";
+
+const A_SUNDAY = "2024-01-07";
 
 type Department = OpeningHoursModel["departments"][number];
 
@@ -40,6 +44,14 @@ export const phoneStyles = css`
   .day-help {
     position: relative;
   }
+  @media (height < 480px) {
+    .day-choices {
+      gap: var(--wt-space-1);
+    }
+    .phone-week {
+      column-gap: calc(var(--wt-space-4) + var(--wt-space-1));
+    }
+  }
   .day-heading {
     display: flex;
     align-items: center;
@@ -64,6 +76,7 @@ function phoneDay(
   department: Department,
   weekday: number,
   zone: boolean,
+  other: { startsAt: string; endsAt: string } | undefined,
   refusedRow?: number,
   edit?: Edit,
 ) {
@@ -72,7 +85,13 @@ function phoneDay(
     endMinute: 1440,
   };
   const { ranges, closed } = zoneOwnHours(day.ranges, day.closures, bounds);
-  const hours = [...ranges, ...closed].sort((a, b) => a.start - b.start);
+  const place = placeOnDay(bounds);
+  const outside = day.ranges.length
+    ? day.closures
+        .map(place)
+        .filter((c) => !closed.some((part) => part.start < c.end && part.end > c.start))
+    : [];
+  const hours = [...ranges, ...closed, ...outside].sort((a, b) => a.start - b.start);
   const rows: PainterDayRow[] = [];
   const blocks = [];
   const shut = t("hours.closed");
@@ -92,6 +111,7 @@ function phoneDay(
       blocks.push({ start: hour.start, end: hour.end, colour: period.colour });
       rows.push({
         name: period.name,
+        startsAt: hour.startsAt,
         times,
         colour: period.colour,
         invalid: !zone && day.ranges[refusedRow ?? -1]?.startsAt === hour.startsAt,
@@ -100,7 +120,7 @@ function phoneDay(
       });
     } else {
       const original = day.closures.find((c) => {
-        const placed = placeOnDay(bounds)(c);
+        const placed = place(c);
         return placed.start <= hour.start && placed.end >= hour.end;
       });
       rows.push({
@@ -108,6 +128,7 @@ function phoneDay(
         times,
         invalid: !!original && day.closures[refusedRow ?? -1] === original,
         striped: true,
+        startsAt: original?.startsAt,
         open: edit && original ? () => edit(original.startsAt) : undefined,
       });
     }
@@ -115,16 +136,27 @@ function phoneDay(
   if (!rows.length) rows.push({ name: shut, muted: true });
   const title = weekdayLabel(weekday);
   const name = [title, ...rows.map((row) => [row.name, row.times].join(" ").trim())].join(", ");
-  const first = zone ? day.ranges[0] : undefined;
+  const last = ranges.at(-1);
   const add =
-    edit && (!zone || first)
-      ? () =>
-          edit(
-            first?.startsAt ?? day.dayCutover,
-            first?.endsAt ?? clockAt(quarterSteps(day.dayCutover)[1]!, day.dayCutover),
-          )
+    edit && (!zone || last)
+      ? () => {
+          if (zone && last)
+            return edit(clockAt(Math.max(last.start, last.end - 60), day.dayCutover), last.endsAt);
+          if (other) return edit(other.startsAt, other.endsAt);
+          const start = last && last.end < 1440 ? last.end : 0;
+          const end = quarterSteps(day.dayCutover).find((step) => step > start)!;
+          edit(clockAt(start, day.dayCutover), clockAt(end, day.dayCutover));
+        }
       : undefined;
-  return { add, key: String(weekday), label: title[0]!, name, blocks, rows, title };
+  return {
+    add,
+    key: String(weekday),
+    label: formatWeekday(addDays(A_SUNDAY, weekday), currentLocale(), "narrow"),
+    name,
+    blocks,
+    rows,
+    title,
+  };
 }
 
 export function phoneWeek(options: {
@@ -136,6 +168,7 @@ export function phoneWeek(options: {
   days: (department: Department, zone?: string) => ZoneDay[];
   pick: (value: string) => void;
   selected: string;
+  chosen: string | null;
   refused?: { column?: string; row?: number };
   chooser: CopyChooser;
   clear: () => void;
@@ -147,14 +180,18 @@ export function phoneWeek(options: {
     .filter((d) => d.active)
     .flatMap((d) => [
       { value: d.id, label: d.name },
-      ...d.zones.map((zone) => ({
-        value: `zone:${zone.id}`,
-        label: zone.name,
-        depth: 1,
-        description: zoneCaption(days(d, zone.id), d.name).text,
-      })),
+      ...d.zones.map((zone) => {
+        const caption = zoneCaption(days(d, zone.id), d.name);
+        return {
+          value: `zone:${zone.id}`,
+          label: zone.name,
+          depth: 1,
+          ...(caption.differs ? { description: caption.text } : {}),
+        };
+      }),
     ]);
-  const week = days(department, zoneId).map((day, i) => {
+  const schedule = days(department, zoneId);
+  const week = schedule.map((day, i) => {
     const weekday = WEEK_DISPLAY_ORDER[i]!;
     const invalid = options.refused?.column === String(weekday);
     return {
@@ -164,6 +201,9 @@ export function phoneWeek(options: {
         department,
         weekday,
         zoneId !== undefined,
+        schedule
+          .flatMap((d) => (d === day ? [] : d.ranges))
+          .find((r) => r.periodId === options.chosen),
         invalid ? options.refused?.row : undefined,
         options.edit,
       ),
@@ -187,12 +227,12 @@ export function phoneWeek(options: {
         }}
       ></wt-combobox>
       <div class="day-help">
-        ${options.help}
         <painter-day-strip
           .days=${week}
           .selected=${selected}
           @day-pick=${(event: CustomEvent<string>) => options.select(event.detail)}
         ></painter-day-strip>
+        ${options.help}
       </div>
     </div>
     <div>

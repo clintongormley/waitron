@@ -93,7 +93,7 @@ On a wide screen, click a block to change its times or an empty space to add hou
 
 To leave Calendar as it is in this tab, open **Set hours** or **Edit name, colour and dates** in a new tab. If you can only view the schedule, open the season name in a new tab.
 
-Use **Add period** above the grid if you need a new period. Check the weeks and departments or zones listed above **Save**.
+Use **Add period** above the grid if you need a new period.
 
 Choose **+ Add season** to start a season with a copy of the hours already in use on its start date. To remove a season, choose **Delete** from its menu. Check which hours will be lost, then confirm **Delete**.
 
@@ -123,7 +123,7 @@ In the Periods list, press **Try again** once to reload periods, seasons and spe
 
 The **Delete** confirmation shows the seasons and special days that use the period. To keep those hours, choose another period. Its menus and last orders take over. To close those hours, choose the option that names your department, such as **Close Restaurant at those times**. This also closes the hours on special days. If the confirmation says deleting it closes the department every day of the year, add another period first to keep it open.
 
-When you save a new period, Calendar opens the current season’s week with that period selected. Choose a day and **Add hours**, then save the week with **Save**. If you leave the week before setting its hours, use **Set hours** on the period’s row to return.
+When you save a new period, Calendar opens the current season’s week with that period selected. On a wide screen, click an empty space. On a phone, choose a day and **Add hours**. Save the week with **Save**. If you leave the week before setting its hours, use **Set hours** on the period’s row to return.
 
 Expand **Last orders** when editing a period. Set a cutoff in each row, one for each prep station the period's menus send dishes to. For example, set Kitchen to **15 minutes before the end** and Bar to **1 hour after the end**. Follow **Prep stations** to change where dishes go.
 

@@ -38,10 +38,10 @@ export class PainterDayStrip extends LitElement {
       }
       wt-choice-tile::part(button) {
         justify-content: center;
-        padding: var(--wt-space-1) 0;
-      }
-      wt-choice-tile[selected]::part(button) {
-        background: var(--wt-color-row-selected);
+        padding-inline: 0;
+        padding-block: calc(
+          var(--wt-space-2) + var(--wt-field-line-width-active) - var(--wt-choice-border-width)
+        );
       }
       wt-choice-tile[aria-invalid="true"]::part(button) {
         border-color: var(--wt-color-danger);
@@ -58,6 +58,17 @@ export class PainterDayStrip extends LitElement {
         inline-size: var(--wt-space-4);
         block-size: calc(10 * var(--wt-space-1));
         background: var(--wt-color-border);
+        border-radius: var(--wt-radius-sm);
+        overflow: hidden;
+      }
+      @media (height < 480px) {
+        .bar {
+          block-size: var(--wt-space-5);
+        }
+        wt-choice-tile::part(button) {
+          min-block-size: var(--wt-tap-min);
+          padding-block: calc(var(--wt-field-line-width-active) - var(--wt-choice-border-width));
+        }
       }
       .bar span {
         position: absolute;
@@ -66,6 +77,14 @@ export class PainterDayStrip extends LitElement {
       }
     `,
   ];
+
+  protected override updated() {
+    const tile = this.shadowRoot!.querySelector<HTMLElement>("wt-choice-tile[selected]");
+    if (!tile) return;
+    const edge = tile.getBoundingClientRect();
+    const box = this.getBoundingClientRect();
+    this.scrollLeft += Math.min(0, edge.left - box.left) + Math.max(0, edge.right - box.right);
+  }
 
   override render() {
     return this.days.map(

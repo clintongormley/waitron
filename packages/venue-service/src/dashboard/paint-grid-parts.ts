@@ -154,7 +154,7 @@ export class OverflowFade implements ReactiveController {
 
 export interface ColumnStrokeOptions {
   includeChangeover?: boolean;
-  holdOnTouch?: () => boolean;
+  opensHours?: () => boolean;
   cutover: (key: string) => string;
   /** Whether a primary-button press on this column begins a stroke. */
   canStart: (key: string) => boolean;
@@ -165,6 +165,7 @@ export interface ColumnStrokeOptions {
 }
 
 interface Gesture {
+  moved?: boolean;
   pointerId: number;
   key: string;
   column: HTMLElement;
@@ -215,7 +216,7 @@ export class ColumnStroke implements ReactiveController {
     this.#host.requestUpdate();
   }
 
-  /** True once for the click that ends a kept stroke, which the host then ignores. */
+  /** True once for the click that ends a drag, which the host then ignores. */
   takeDraggedClick(): boolean {
     const dragged = this.#dragged;
     this.#dragged = false;
@@ -255,7 +256,7 @@ export class ColumnStroke implements ReactiveController {
       origin,
       shift,
     };
-    if (event.pointerType === "touch" && this.#options.holdOnTouch?.()) {
+    if (event.pointerType === "touch" && this.#options.opensHours?.()) {
       this.#waiting = {
         x: event.clientX,
         y: event.clientY,
@@ -290,7 +291,10 @@ export class ColumnStroke implements ReactiveController {
     const gesture = this.#gesture!;
     const minute = this.#minuteAtY(clientY + gesture.shift, gesture.column, gesture.key);
     // Captured only once it moves: a captured click lands on the column, not the block clicked.
-    if (minute !== gesture.origin) capturePointer(gesture.column, gesture.pointerId);
+    if (minute !== gesture.origin) {
+      gesture.moved = true;
+      capturePointer(gesture.column, gesture.pointerId);
+    }
     const start = Math.min(gesture.anchor, minute);
     const end = Math.max(gesture.anchor, minute);
     const preview = this.#preview;
@@ -338,13 +342,17 @@ export class ColumnStroke implements ReactiveController {
     this.#move(event);
     const stretch = this.#preview;
     this.stop();
-    if (stretch === null || !this.#options.canRelease()) return;
-    // The click a drag ends with comes in the same task as its pointerup; a later one is a real click.
+    if (
+      !this.#options.canRelease() ||
+      (!stretch && !(gesture.moved && this.#options.opensHours?.()))
+    )
+      return;
     this.#dragged = true;
+    // The click a drag ends with comes in the same task as its pointerup; a later one is a real click.
     setTimeout(() => {
       this.#dragged = false;
     });
-    this.#options.released(stretch);
+    if (stretch) this.#options.released(stretch);
   };
   abort = (event: PointerEvent): void => {
     if (event.pointerId === this.#gesture?.pointerId) this.stop();

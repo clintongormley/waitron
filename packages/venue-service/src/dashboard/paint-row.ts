@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-icon.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { itemEditLink } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -213,7 +214,7 @@ export function periodPencil(
 ) {
   const label = format("painter.edit_period", { name: pot.name });
   const test = `edit-${pot.id}`;
-  const content = html`<span aria-hidden="true">✎</span>`;
+  const content = html`<wt-icon name="pencil" aria-hidden="true"></wt-icon>`;
   return disabled
     ? html`<button
         type="button"

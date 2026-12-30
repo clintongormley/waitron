@@ -55,6 +55,14 @@ export class PainterFrame extends LitElement {
         --wt-modal-inline-padding: var(--wt-space-3);
         --painter-frame-gap: var(--wt-space-2);
       }
+      @media (height < 480px) {
+        wt-modal[data-list] {
+          --painter-frame-gap: var(--wt-space-1);
+        }
+        [data-list] .band[data-edge] {
+          margin-block-end: 0;
+        }
+      }
       [data-list] .row {
         display: contents;
       }
@@ -269,9 +277,11 @@ export class PainterFrame extends LitElement {
   private actions() {
     if (this.readOnly)
       return this.phoneList
-        ? html`<wt-button variant="secondary" @click=${() => this.close("cancel")}
-            >${t("painter.close")}</wt-button
-          >`
+        ? html`<div class="actions">
+            <wt-button data-test="cancel" variant="secondary" @click=${() => this.close("cancel")}
+              >${t("painter.close")}</wt-button
+            >
+          </div>`
         : nothing;
     const action = saveActionState({ isDirty: () => this.dirty });
     return html`<div class="actions">
