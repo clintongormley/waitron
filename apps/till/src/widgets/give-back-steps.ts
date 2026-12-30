@@ -343,6 +343,7 @@ export function terminalStep(
     confirmed: boolean;
     attempted: boolean;
     refused?: SendRefusal | null;
+    recordOnly?: boolean;
     fullInvoice?: boolean;
     view?: GiveBackView | null;
     sending: boolean;

@@ -3867,6 +3867,10 @@ describe("sending", () => {
           approvers ? t("give_back.not_recorded") : codeMessage("clock.unconfirmed", "en"),
         ),
       );
+      const panel = text(root(el).querySelector("[data-terminal]"));
+      expect(panel).not.toContain("Refund €10.00 on that terminal now");
+      expect(panel).not.toContain("Refund it on the separate card terminal");
+      expect(panel).toContain("€10.00");
       expect(held()).toBe(true);
       expect(record()).not.toBeNull();
       record()!.click();

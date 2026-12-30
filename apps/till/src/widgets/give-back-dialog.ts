@@ -820,6 +820,7 @@ export class TillGiveBackDialog extends LitElement {
           ...step,
           sending: this.sending,
           refused: this.sendRefusal,
+          recordOnly: step.confirmed,
           fullInvoice: this.fullInvoice,
           view: this.view,
         },

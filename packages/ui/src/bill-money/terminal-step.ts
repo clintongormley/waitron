@@ -13,6 +13,7 @@ export function terminalStep(state: {
   locale: string;
   total: string;
   confirmed: boolean;
+  recordOnly?: boolean;
   attempted: boolean;
   sending: boolean;
   pinHint?: string;
@@ -27,9 +28,9 @@ export function terminalStep(state: {
   const words = billMoneyWords(state.locale);
   const missing = state.attempted && !state.confirmed;
   const body = html`<div class="body-step" data-terminal>
-    <p class="heading">${words["give_back.terminal_heading"]}</p>
+    ${state.recordOnly ? nothing : html`<p class="heading">${words["give_back.terminal_heading"]}</p>`}
     <p class="total">${total}</p>
-    <p>${words["give_back.terminal_explain"].replace("{amount}", () => total)}</p>
+    ${state.recordOnly ? nothing : html`<p>${words["give_back.terminal_explain"].replace("{amount}", () => total)}</p>`}
     <div class="terminal-confirmation">
       <wt-switch
         name="terminal-done"
