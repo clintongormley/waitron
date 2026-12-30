@@ -92,6 +92,7 @@ export let box: {
   mayReopen: boolean;
   unchanged: boolean;
   listed: BillRow;
+  closedAt?: string;
   receipt: NewestReceipt;
   lines: TabLine[];
   removable: string[];
@@ -145,7 +146,13 @@ export const boxApi = (over: Record<string, unknown> = {}): Record<string, Mock>
           edit,
           removable: box.removable,
         }
-      : { reopened: false, revision: 7, mayReopen: box.mayReopen, receipt: box.receipt },
+      : {
+          reopened: false,
+          ...(box.closedAt && { closedAt: box.closedAt }),
+          revision: 7,
+          mayReopen: box.mayReopen,
+          receipt: box.receipt,
+        },
   ),
   getTabLines: vi.fn(async () => ({
     lines: box.lines,

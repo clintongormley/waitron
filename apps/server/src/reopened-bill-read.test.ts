@@ -560,6 +560,10 @@ describe("the receipt GET /api/working-orders/:id/reopening names", () => {
     expect(await receipt()).toEqual(corrected);
     ok(await closeUnchanged(bill.tabId));
     expect(await receipt()).toEqual(corrected);
+    const latest = venue.db.get<{ closedAt: string }>(sql`
+      select closed_at as closedAt from bill_reopenings
+      where working_order_id = ${bill.tabId} and corrective_sale_id is null`)!;
+    expect(ok(await reopening(bill.tabId))).toMatchObject({ closedAt: latest.closedAt });
   });
 
   it("is absent while the bill has none", async () => {

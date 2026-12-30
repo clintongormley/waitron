@@ -41,7 +41,11 @@ export class ReopenedBillSession {
       changed(): void;
       editing?(): boolean;
       /** The bill is closed, or is at a table: its own screen has nothing left to show. */
-      left(at: { partyId: string } | { receipt: NewestReceipt | undefined }): void;
+      left(
+        at:
+          | { partyId: string }
+          | { receipt: NewestReceipt | undefined; closedAt: string | undefined },
+      ): void;
     },
   ) {
     const stages = watchFirstRead((stage) => {
@@ -108,7 +112,7 @@ export class ReopenedBillSession {
           ]);
           money.catch(() => undefined);
           const found = await api.getBillReopening(billId, { signal });
-          if (!found.reopened) return { receipt: found.receipt };
+          if (!found.reopened) return { receipt: found.receipt, closedAt: found.closedAt };
           if (found.atTable && found.bill.partyId !== null) return { partyId: found.bill.partyId };
           const [tab, balance] = await money;
           return { ...found, tab, balance };

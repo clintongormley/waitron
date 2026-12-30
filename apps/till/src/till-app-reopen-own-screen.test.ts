@@ -1012,7 +1012,19 @@ describe("the line above the receipt after this till closed the bill", () => {
     expect(line(el)!.getAttribute("role")).toBe("status");
   });
 
-  it("is not there when the bill was closed elsewhere", async () => {
+  it("shows the time a person closed the bill when this till has no close answer", async () => {
+    const stream = liveReadFixture();
+    const { el } = await openFromBills({ readLiveEvents: stream.read });
+    box.reopened = false;
+    box.closedAt = "2026-01-02T18:34:00.000Z";
+    stream.event("ready");
+    stream.event("change", '[{"type":"working_orders"}]');
+    await expect.poll(() => receipt(el)).not.toBeNull();
+    await flush(el);
+    expect(said(el)).toBe("Closed at 19:34");
+  });
+
+  it("is not there when the box reports no staff close time", async () => {
     const stream = liveReadFixture();
     const { el } = await openFromBills({ readLiveEvents: stream.read });
     box.reopened = false;

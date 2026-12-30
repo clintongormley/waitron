@@ -310,7 +310,13 @@ export interface ReopenAnswer {
 export type NewestReceipt = { saleId: string; workingOrderId: string | null };
 
 export type BillReopening =
-  | { reopened: false; revision: number; mayReopen: boolean; receipt?: NewestReceipt }
+  | {
+      reopened: false;
+      revision: number;
+      mayReopen: boolean;
+      closedAt?: string;
+      receipt?: NewestReceipt;
+    }
   | {
       reopened: true;
       bill: PartyBill | (Omit<PartyBill, "partyId"> & { partyId: null; orderNumber: number });

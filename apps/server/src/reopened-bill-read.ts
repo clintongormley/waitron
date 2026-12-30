@@ -36,6 +36,7 @@ export type BillReopening =
       reopened: false;
       revision: number;
       mayReopen: boolean;
+      closedAt?: string;
       receipt?: NewestReceipt;
     }
   | {
@@ -73,6 +74,9 @@ export async function readBillReopening(
       partyId: workingOrders.partyId,
       partyState: parties.state,
       tableNames: parties.tableNames,
+      closedAt: sql<string | null>`(select case when r.closed_by is not null then r.closed_at end
+        from bill_reopenings r where r.working_order_id = ${workingOrders.id}
+        order by r.rowid desc limit 1)`,
       reopenedAt: billReopenings.reopenedAt,
       paidAt: billReopenings.settledAtBefore,
     })
@@ -94,7 +98,13 @@ export async function readBillReopening(
       (found.status === "settled" &&
         (found.collectedAt !== null || (!found.kitchenTicketed && found.scheduled === null)));
     const mayReopen = clearOfHandover && (await reopenable(tx, billId));
-    return { reopened: false, revision, mayReopen, ...receipt };
+    return {
+      reopened: false,
+      revision,
+      mayReopen,
+      ...receipt,
+      ...(found.closedAt && { closedAt: found.closedAt }),
+    };
   }
   const bill =
     partyId === null
