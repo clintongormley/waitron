@@ -1,4 +1,5 @@
 import "./errors.js";
+import { readRefundableTenders } from "./tender-refund-balance.js";
 import { payments } from "@waitron/payments";
 import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
 import { bookingAdvances, BOOKINGS_PAYMENTS, storeBookingAdvance } from "@waitron/bookings";
@@ -494,8 +495,19 @@ export async function describeAdvances(
     const target = targets.get(brandSaleId(saleId));
     const used = billTables.has(saleId);
     const correctionDue = due.get(saleId);
+    const card =
+      left !== null && !places.has(saleId)
+        ? (await readRefundableTenders(tx, saleId)).find(
+            (entry) =>
+              entry.method === "card" &&
+              !entry.manual &&
+              entry.pendingRefundId === null &&
+              entry.appliedRemaining === left,
+          )
+        : undefined;
     described.push({
       saleId,
+      ...(card && { originalCard: { tenderId: card.tenderId, last4: card.last4 } }),
       ...(places.get(saleId) ?? { place: "card" }),
       documentSaleId: row.documentSaleId,
       invoiceNumber: row.invoiceNumber,
