@@ -1,0 +1,126 @@
+import { pickLocale } from "@waitron/dashboard-kit";
+
+const words = {
+  profiles: {
+    en: "Rule profiles",
+    es: "Perfiles de reglas",
+    "ca-ES": "Perfils de regles",
+    "gl-ES": "Perfís de regras",
+    "eu-ES": "Arau-profilak",
+  },
+  add: {
+    en: "Add profile",
+    es: "Añadir perfil",
+    "ca-ES": "Afegeix un perfil",
+    "gl-ES": "Engadir perfil",
+    "eu-ES": "Gehitu profila",
+  },
+  venue: {
+    en: "For the whole venue",
+    es: "Para todo el local",
+    "ca-ES": "Per a tot el local",
+    "gl-ES": "Para todo o local",
+    "eu-ES": "Lokal osorako",
+  },
+  edit: { en: "Edit", es: "Editar", "ca-ES": "Edita", "gl-ES": "Editar", "eu-ES": "Editatu" },
+  break: {
+    en: "Break",
+    es: "Descanso",
+    "ca-ES": "Descans",
+    "gl-ES": "Descanso",
+    "eu-ES": "Atsedenaldia",
+  },
+  none: { en: "None", es: "Ninguno", "ca-ES": "Cap", "gl-ES": "Ningún", "eu-ES": "Bat ere ez" },
+  counted: {
+    en: "{minutes} min in shifts of more than {time}, counted as work",
+    es: "{minutes} min en turnos de más de {time}, cuenta como trabajo",
+    "ca-ES": "{minutes} min en torns de més de {time}, compta com a feina",
+    "gl-ES": "{minutes} min en quendas de máis de {time}, conta como traballo",
+    "eu-ES": "{time} baino gehiagoko txandetan {minutes} min, lan gisa zenbatzen da",
+    "ca-ES-valencia": "{minutes} min en torns de més de {time}, compta com a treball",
+  },
+  unpaid: {
+    en: "{minutes} min in shifts of more than {time}, not counted as work",
+    es: "{minutes} min en turnos de más de {time}, no cuenta como trabajo",
+    "ca-ES": "{minutes} min en torns de més de {time}, no compta com a feina",
+    "gl-ES": "{minutes} min en quendas de máis de {time}, non conta como traballo",
+    "eu-ES": "{time} baino gehiagoko txandetan {minutes} min, ez da lan gisa zenbatzen",
+    "ca-ES-valencia": "{minutes} min en torns de més de {time}, no compta com a treball",
+  },
+  name: { en: "Name", es: "Nombre", "ca-ES": "Nom", "gl-ES": "Nome", "eu-ES": "Izena" },
+  week: {
+    en: "Most hours in a week",
+    es: "Máximo de horas por semana",
+    "ca-ES": "Màxim d’hores per setmana",
+    "gl-ES": "Máximo de horas por semana",
+    "eu-ES": "Gehieneko orduak astean",
+  },
+  rest: {
+    en: "Rest between working days",
+    es: "Descanso entre jornadas",
+    "ca-ES": "Descans entre jornades",
+    "gl-ES": "Descanso entre xornadas",
+    "eu-ES": "Lanegunen arteko atsedena",
+  },
+  people: {
+    en: "People",
+    es: "Personas",
+    "ca-ES": "Persones",
+    "gl-ES": "Persoas",
+    "eu-ES": "Pertsonak",
+  },
+  one: {
+    en: "1 person",
+    es: "1 persona",
+    "ca-ES": "1 persona",
+    "gl-ES": "1 persoa",
+    "eu-ES": "Pertsona 1",
+  },
+  many: {
+    en: "{count} people",
+    es: "{count} personas",
+    "ca-ES": "{count} persones",
+    "gl-ES": "{count} persoas",
+    "eu-ES": "{count} pertsona",
+  },
+  perWeek: {
+    en: "{time} a week",
+    es: "{time} por semana",
+    "ca-ES": "{time} per setmana",
+    "gl-ES": "{time} por semana",
+    "eu-ES": "{time} astean",
+  },
+  resting: {
+    en: "{time} rest",
+    es: "{time} de descanso",
+    "ca-ES": "{time} de descans",
+    "gl-ES": "{time} de descanso",
+    "eu-ES": "{time} atseden",
+  },
+  off: {
+    en: "Not checked",
+    es: "No se comprueba",
+    "ca-ES": "No es comprova",
+    "gl-ES": "Non se comproba",
+    "eu-ES": "Ez da egiaztatzen",
+  },
+  open: { en: "Open", es: "Abrir", "ca-ES": "Obre", "gl-ES": "Abrir", "eu-ES": "Ireki" },
+  search: {
+    en: "Search rule profiles",
+    es: "Buscar perfiles de reglas",
+    "ca-ES": "Cerca perfils de regles",
+    "gl-ES": "Buscar perfís de regras",
+    "eu-ES": "Bilatu arau-profilak",
+  },
+  empty: {
+    en: "No rule profiles yet.",
+    es: "Todavía no hay perfiles de reglas.",
+    "ca-ES": "Encara no hi ha perfils de regles.",
+    "gl-ES": "Aínda non hai perfís de regras.",
+    "eu-ES": "Oraindik ez dago arau-profilik.",
+  },
+} as const;
+
+export function contractsText(key: keyof typeof words) {
+  return pickLocale(words[key]);
+}
