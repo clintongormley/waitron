@@ -37,6 +37,7 @@ import { FakeLitestream } from "@waitron/stream/testing/fake-litestream.js";
 import { SwitchableStore } from "@waitron/stream/testing/switchable-store.js";
 import { readPointer } from "@waitron/stream";
 import { mountStreamApi } from "./stream-api.js";
+import { mintNextMembershipDocument } from "./membership-mint.js";
 import { createTurns } from "./backup-turns.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { StreamHost, writeStreamSettings } from "./stream-host.js";
@@ -63,7 +64,12 @@ import {
 import { emptyDrainResult } from "@waitron/fiscal";
 import { changeSinceCopy } from "../../../scripts/box/upgrades/copy.mjs";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { nodeHandoverEvents, readHandoverRestriction, writeMirrorLink } from "@waitron/node-db";
+import {
+  nodeHandoverEvents,
+  readHandoverRestriction,
+  recordHandoverRestrictionTx,
+  writeMirrorLink,
+} from "@waitron/node-db";
 import { mintBoxAuthority, startBoxServer } from "./testing/box-authority.js";
 import type { StartedServer, StartServerSeams } from "./boot.js";
 import { boxHostnameFor } from "./box-name.js";
@@ -353,8 +359,8 @@ function spareChart(
 }
 
 describe("the start check on a real start", () => {
-  it.each(["before", "after"])(
-    "a returning enrolled main stops when the spare publishes %s carry-on",
+  it.each(["before", "after", "interrupted with backup", "interrupted without backup"])(
+    "a returning enrolled main checks the spare’s backup at carry-on (%s)",
     async (when) => {
       const bucket = new SwitchableStore(() => new Date());
       const litestream = new FakeLitestream();
@@ -403,6 +409,7 @@ describe("the start check on a real start", () => {
               spareSuite.db,
               buildNextMembershipDocument({
                 heldDocument: held,
+                endorsements: held.endorsements,
                 nodes: [
                   { nodeId, contactUrl: OWN_URL, standing: "sell-only" },
                   {
@@ -500,7 +507,31 @@ describe("the start check on a real start", () => {
                 { timeout: 10_000 },
               );
             };
-            if (when === "before") await publishCopy();
+            if (when.startsWith("interrupted")) {
+              const replacement = (await readNodeMembership(spareSuite.db))!;
+              await withNodeTransaction(suite.node, (tx) =>
+                recordHandoverRestrictionTx(tx, {
+                  nodeId,
+                  kind: "superseded",
+                  operationId: null,
+                  successorNodeId: SPARE.nodeId,
+                  membershipTerm: 3,
+                }),
+              );
+              await writeNodeMembership(
+                suite.db,
+                await mintNextMembershipDocument(
+                  { db: suite.db, node: suite.node, ring: loadKeyRing(KEY_ENV) },
+                  {
+                    heldDocument: replacement,
+                    nodes: held.body.nodes,
+                    signerNodeId: nodeId,
+                    verifyHeld: "stored-keys",
+                  },
+                ),
+              );
+            }
+            if (when === "before" || when === "interrupted with backup") await publishCopy();
           },
         });
         expect(booted.acceptingSales).toBe(false);
@@ -514,7 +545,20 @@ describe("the start check on a real start", () => {
             noOtherRecovery: "yes",
           }),
         });
-        if (when === "before") {
+        if (when.startsWith("interrupted")) {
+          const refused = when === "interrupted with backup";
+          expect(carried.status).toBe(refused ? 409 : 200);
+          expect((await readNodeMembership(suite.db))!.body.term).toBe(4);
+          const stop = await readHandoverRestriction(suite.node, booted.nodeId);
+          if (refused) {
+            expect(stop).toMatchObject({ successorNodeId: SPARE.nodeId, membershipTerm: 3 });
+            expect(await suite.node.select().from(nodeHandoverEvents)).toEqual([]);
+            expect(await carried.text()).toContain("https://spare.example");
+          } else {
+            expect(stop).toBeNull();
+            expect(await suite.node.select().from(nodeHandoverEvents)).toHaveLength(1);
+          }
+        } else if (when === "before") {
           expect(carried.status).toBe(409);
           expect(await carried.text()).toContain("https://spare.example");
           expect(await suite.node.select().from(nodeHandoverEvents)).toEqual([]);
