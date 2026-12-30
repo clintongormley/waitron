@@ -770,7 +770,6 @@ export class TillGiveBackUnderWay extends LitElement {
       correction.reopenedBill
         ? t(tipOnly ? "give_back.reopened_tip" : "give_back.reopened_bill")
         : "",
-      // The red line above the foot's buttons already says it.
       waits === this.message ? "" : waits,
       finishes && closes ? t("give_back.uw_finish_unrecorded") : "",
     ].filter((line) => line !== "");
