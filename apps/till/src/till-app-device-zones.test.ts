@@ -7060,9 +7060,8 @@ describe("a handheld's zones", () => {
           expect(transfers.shadowRoot!.querySelector("[data-sent=sent-1]")?.textContent).toContain(
             "Closing",
           );
-          await page
-            .elementLocator(transfers.shadowRoot!.querySelector("[data-close-transfers]")!)
-            .click();
+          await slidIn(slideOf(transfers).sheet);
+          await page.getByRole("button", { name: "Close", exact: true }).click();
           await expect.poll(() => transfers.open).toBe(false);
           await page.elementLocator(transfers.shadowRoot!.querySelector("[data-dismiss]")!).click();
           await expect.poll(() => transfers.shadowRoot!.querySelector("[data-dismiss]")).toBeNull();

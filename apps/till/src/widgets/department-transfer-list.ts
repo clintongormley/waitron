@@ -65,6 +65,10 @@ export function departmentTransferList(
     disabled: boolean;
   },
 ) {
+  if (snapshot.receivingAllowed === undefined && snapshot.error === undefined && !sent.length)
+    return html`<div role="status" aria-label=${t("login.loading")}>
+      <wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder>
+    </div>`;
   const incoming = snapshot.receivingAllowed ? snapshot.incoming : [];
   const pending = sent.filter((row) => row.status === "pending");
   const history = sent.filter((row) => row.status !== "pending");

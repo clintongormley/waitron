@@ -1,3 +1,4 @@
+import { slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -378,7 +379,11 @@ it("keeps the acceptance visible while the receiving zone is being saved", async
 
   answer({ ...request, status: "accepted" });
   await vi.waitFor(() => expect(root.querySelector("[data-save-transfer]")).toBeNull());
-  expect(await modal.requestClose("navigation")).toBe(true);
+  const list = root.querySelector("wt-step-sheet")!;
+  el.addEventListener("close-transfers", () => (el.open = false), { once: true });
+  await list.requestClose("navigation");
+  await el.updateComplete;
+  expect(root.querySelector("wt-step-sheet")).toBeNull();
 });
 
 it("a never-answering table read is bounded and closing the dialog aborts it", async () => {
@@ -783,8 +788,8 @@ it.each([false, true])("explains a vanished transfer (allergy %s)", async (askin
   el.snapshot = { ...el.snapshot, incoming: [], notifications: [] };
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[data-current-tab]")).toBeNull();
-  const dialog = el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!;
-  const message = () => dialog.querySelector(".footer > [role=alert]")?.textContent?.trim();
+  const message = () =>
+    el.shadowRoot!.querySelector("wt-step-sheet > [role=alert]")?.textContent?.trim();
   await expect.poll(message).toBe("This transfer request is no longer pending.");
   save.click();
   expect(writes).toEqual([]);
@@ -1312,12 +1317,13 @@ it("a list that recovers while its Try again has focus moves focus to the list's
     error: { code: "server.internal" } as unknown,
   };
   const { el } = await listFailing(new TillApi("", async () => json(detail)), snapshot.error);
+  await slidIn(slideOf(el).sheet);
   el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
   await userEvent.keyboard("{Enter}");
   el.snapshot = { ...snapshot, error: undefined };
   await el.updateComplete;
   expect(notice(el)).toBeNull();
-  expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("wt-dialog > h3"));
+  expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("wt-step-sheet > h3"));
   expect(el.shadowRoot!.activeElement?.textContent).toBe(t("department_transfer.to_answer"));
 });
 
@@ -1330,13 +1336,14 @@ it("a heading that took focus after Try again stops being focusable once focus l
     error: { code: "server.internal" } as unknown,
   };
   const { el } = await listFailing(new TillApi("", async () => json(detail)), snapshot.error);
+  await slidIn(slideOf(el).sheet);
   el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
   await userEvent.keyboard("{Enter}");
   el.snapshot = { ...snapshot, error: undefined };
   await el.updateComplete;
-  const heading = el.shadowRoot!.querySelector("wt-dialog > h3")!;
+  const heading = el.shadowRoot!.querySelector("wt-step-sheet > h3")!;
   expect(el.shadowRoot!.activeElement).toBe(heading);
-  el.shadowRoot!.querySelector<HTMLElement>("[data-close-transfers]")!.focus();
+  el.shadowRoot!.querySelector("wt-answer-row")!.focus();
   expect(heading.hasAttribute("tabindex")).toBe(false);
 });
 
@@ -1352,7 +1359,9 @@ it("opening the window never puts focus on a heading", async () => {
       error: undefined,
     },
   });
-  const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+  const dialog = el
+    .shadowRoot!.querySelector("wt-step-sheet")!
+    .shadowRoot!.querySelector("wt-dialog")!;
   await dialog.updateComplete;
   await vi.waitFor(() => expect(dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true));
   const focused = deepActiveElement();

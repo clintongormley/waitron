@@ -107,6 +107,7 @@ for (const locale of ["en-GB", "es-ES", "gl-ES"])
           el.currentTabId = undefined;
           el.snapshot = { ...el.snapshot, sent: [request] };
           await el.updateComplete;
+          await el.shadowRoot!.querySelector("wt-step-sheet")!.updateComplete;
           await slidIn(slideOf(el).sheet);
           await expectNoA11yViolations(host);
           await page.screenshot({

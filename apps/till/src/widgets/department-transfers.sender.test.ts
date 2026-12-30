@@ -76,6 +76,7 @@ function click(el: TillDepartmentTransfers, selector: string) {
   ).click();
 }
 async function openWithdrawal(el: TillDepartmentTransfers) {
+  await el.shadowRoot!.querySelector("wt-step-sheet")!.updateComplete;
   await slidIn(slideOf(el).sheet);
   click(el, "[data-sent=sent-one] wt-answer-row");
   await el.updateComplete;

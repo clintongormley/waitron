@@ -24,6 +24,7 @@ import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
+  formMessage,
   formMessageStyles,
   inNumberOrder,
   leaveCoordinatorFor,
@@ -507,7 +508,7 @@ export class TillDepartmentTransfers extends LitElement {
         ? ".fields [name]"
         : retry.closest("section")
           ? "[data-current-tab]"
-          : "wt-dialog > h3"
+          : "wt-step-sheet > h3"
       : undefined;
     if (changed.has("api")) this.requested = undefined;
     if (
@@ -878,6 +879,27 @@ export class TillDepartmentTransfers extends LitElement {
     }
     const notices = snapshot.notifications.filter((row) => row.status !== "withdrawn");
     const dialog = this.allergy;
+    const list = this.open
+      ? html`
+          ${
+            snapshot.error === undefined
+              ? nothing
+              : firstReadNotice(
+                  failedTillRead(snapshot.error, "department_transfer.read_failed"),
+                  () => this.#retryList(),
+                  true,
+                )
+          }
+          ${departmentTransferList(snapshot, this.#senderRows(), {
+            view: (id) => void this.#view(id),
+            withdraw: (row) => {
+              this.actionError = "";
+              this.reviewing = row.id;
+            },
+            disabled: this.busy || this.action !== undefined,
+          })}
+        `
+      : nothing;
     const fromJob = this.entry !== undefined && this.entry.requestId === this.selected;
     return html`
       ${
@@ -925,50 +947,47 @@ export class TillDepartmentTransfers extends LitElement {
             </section>`
       }
       ${
-        this.open
-          ? html`<wt-dialog
-              ${trackDialog()}
-              .open=${true}
-              .beforeClose=${this.#beforeClose}
-              .heading=${t("department_transfer.title")}
-              @wt-close=${(event: Event) => {
-                event.stopPropagation();
-                this.#clearDetail();
-                this.#emit("close-transfers");
-              }}
-            >
-              ${
-                snapshot.error === undefined
-                  ? nothing
-                  : firstReadNotice(
-                      failedTillRead(snapshot.error, "department_transfer.read_failed"),
-                      () => this.#retryList(),
-                      true,
-                    )
-              }
-              ${fromJob ? this.#currentTab() : nothing}
-              ${departmentTransferList(snapshot, this.#senderRows(), {
-                view: (id) => void this.#view(id),
-                withdraw: (row) => {
-                  this.actionError = "";
-                  this.reviewing = row.id;
-                },
-                disabled: this.busy || this.action !== undefined,
-              })}
-              ${fromJob ? nothing : this.#currentTab()}
-              <wt-form-actions
-                slot="footer"
-                .error=${this.action === undefined ? this.actionError : ""}
-                ><wt-button
-                  slot="cancel"
-                  data-close-transfers
-                  variant="secondary"
-                  @click=${() => this.#close()}
-                  >${t("department_transfer.close")}</wt-button
-                ></wt-form-actions
+        !this.open
+          ? nothing
+          : this.selected === undefined
+            ? html`<wt-step-sheet
+                ${trackDialog()}
+                open
+                modal
+                form-layout
+                focus-sheet
+                .ariaLabel=${t("department_transfer.title")}
+                close-label=${t("department_transfer.close")}
+                @wt-step-sheet-dismiss=${() => this.#emit("close-transfers")}
               >
-            </wt-dialog>`
-          : nothing
+                <h2 slot="heading">${t("department_transfer.title")}</h2>
+                ${list} ${formMessage(this.actionError)}
+              </wt-step-sheet>`
+            : html`<wt-dialog
+                ${trackDialog()}
+                .open=${true}
+                .beforeClose=${this.#beforeClose}
+                .heading=${t("department_transfer.title")}
+                @wt-close=${(event: Event) => {
+                  event.stopPropagation();
+                  this.#clearDetail();
+                  this.#emit("close-transfers");
+                }}
+              >
+                ${fromJob ? this.#currentTab() : nothing} ${list}
+                ${fromJob ? nothing : this.#currentTab()}
+                <wt-form-actions
+                  slot="footer"
+                  .error=${this.action === undefined ? this.actionError : ""}
+                  ><wt-button
+                    slot="cancel"
+                    data-close-transfers
+                    variant="secondary"
+                    @click=${() => this.#close()}
+                    >${t("department_transfer.close")}</wt-button
+                  ></wt-form-actions
+                >
+              </wt-dialog>`
       }
     `;
   }

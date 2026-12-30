@@ -1,3 +1,4 @@
+import { slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
@@ -114,7 +115,27 @@ for (const locale of ["en-GB", "es-ES"]) {
           });
           el.open = true;
           await el.updateComplete;
+          await el.shadowRoot!.querySelector("wt-step-sheet")!.updateComplete;
+          const { sheet } = slideOf(el);
+          await slidIn(sheet);
+          const bounds = sheet.getBoundingClientRect();
+          if (width === 390) expect(bounds.bottom).toBeCloseTo(window.innerHeight, 0);
+          else expect(bounds.top + bounds.bottom).toBeCloseTo(window.innerHeight, 0);
+          await expectNoA11yViolations(host);
+          await page.screenshot({
+            path: `../../__screenshots__/w101-transfer-summaries/${locale}-${theme}-${width}-list.png`,
+          });
           const row = el.shadowRoot!.querySelector("wt-answer-row")!;
+          const title = el.shadowRoot!.querySelector("h2")!;
+          const close = el
+            .shadowRoot!.querySelector("wt-step-sheet")!
+            .shadowRoot!.querySelector("wt-icon-button")!
+            .getBoundingClientRect();
+          expect(title.getBoundingClientRect().top).toBeGreaterThan(close.top);
+          expect(title.getBoundingClientRect().left).toBeCloseTo(
+            row.shadowRoot!.querySelector("[part=label]")!.getBoundingClientRect().left,
+            0,
+          );
           expect(row.label).toContain(locale === "es-ES" ? "N.º\u00a012" : "No.\u00a012");
           expect(row.label).toContain(incoming.summary.tabLabel);
           expect(row.description).toContain(incoming.summary.sourceDepartmentName);
@@ -322,7 +343,7 @@ it("folds both directions of history by answer time and leaves pending requests 
   });
   const root = el.shadowRoot!;
   const headings = () =>
-    [...root.querySelectorAll("wt-dialog > h3")].map((heading) => heading.textContent);
+    [...root.querySelectorAll("wt-step-sheet > h3")].map((heading) => heading.textContent);
   expect(headings()).toEqual(["To answer", "Sent, not answered yet"]);
   const earlier = () => root.querySelector("wt-disclosure");
   expect(earlier()?.open).toBe(false);
@@ -356,4 +377,23 @@ it("folds both directions of history by answer time and leaves pending requests 
   await el.updateComplete;
   expect(headings()).toEqual([]);
   expect(root.querySelector(".empty-read-message")?.textContent).toBe("No transfers waiting.");
+});
+
+it("shows a loading status until the first list arrives", async () => {
+  const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
+    open: true,
+    snapshot: {
+      incoming: [],
+      sent: [],
+      notifications: [],
+      receivingAllowed: undefined,
+      error: undefined,
+    },
+  });
+  const reading = () => el.shadowRoot!.querySelector("[role=status] wt-placeholder");
+  expect(reading()).not.toBeNull();
+  el.snapshot = { ...el.snapshot, receivingAllowed: false };
+  await el.updateComplete;
+  expect(reading()).toBeNull();
+  expect(el.shadowRoot!.querySelector(".empty-read-message")).not.toBeNull();
 });

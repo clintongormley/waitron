@@ -5753,7 +5753,7 @@ describe("department transfers across operator lifetimes", () => {
     const button = menu.querySelector<HTMLElement>("[data-open-transfers]");
     expect(button).not.toBeNull();
     await userEvent.click(button!.shadowRoot?.querySelector("button") ?? button!);
-    await vi.waitFor(() => expect(transferRoot(el)?.querySelector("wt-dialog")).not.toBeNull());
+    await vi.waitFor(() => expect(transferRoot(el)?.querySelector("wt-step-sheet")).not.toBeNull());
   }
 
   const namedCounterTab = (billName: string) =>

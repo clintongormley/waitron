@@ -27,6 +27,9 @@ export const departmentTransferStyles = css`
     margin: 0;
     font-size: var(--wt-font-size-lg);
   }
+  h2[slot="heading"] {
+    align-self: center;
+  }
   small {
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
@@ -73,6 +76,26 @@ export const departmentTransferStyles = css`
   h3 {
     font-size: var(--wt-font-size-md);
     margin: var(--wt-space-4) 0 var(--wt-space-2);
+  }
+  wt-step-sheet > h3 {
+    margin: var(--wt-space-3) 0 0;
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  wt-step-sheet > h3:first-child {
+    margin-top: 0;
+  }
+  wt-step-sheet > wt-disclosure {
+    margin: var(--wt-space-4) calc(-1 * var(--wt-space-4)) 0;
+  }
+  wt-step-sheet li:last-child > wt-answer-row {
+    --wt-field-line-width: 0px;
+  }
+  [role="status"] > wt-placeholder {
+    block-size: var(--wt-tap-min);
+    margin-block-end: var(--wt-space-2);
   }
   p {
     margin: var(--wt-space-2) 0;
