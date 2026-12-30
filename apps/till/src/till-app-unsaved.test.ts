@@ -767,9 +767,10 @@ describe("W69 held move basket protection", () => {
       expect(c.store.persisted).toBe(true);
       expect(c.store.lines[0]!.quantity).toBe("2");
       expect(currentApi.moveBill).not.toHaveBeenCalled();
-      expect(counterTicketMenu(c).querySelector('[data-action="discard"] wt-menu-row')?.label).toBe(
-        t("counter.cancel_order"),
-      );
+      expect(
+        counterTicketMenu(c).querySelector('[data-action="discard"]')?.querySelector("wt-menu-row")
+          ?.label,
+      ).toBe(t("counter.cancel_order"));
     },
   );
   it.each(["storage.disk_full", "working_order.not_open"])(
