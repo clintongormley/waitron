@@ -930,6 +930,16 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
             guestBillBalance(tx, { billId: id, number: 1, name: null }, new Date(), venue.zoneId),
           );
           expect(empty).toMatchObject({ total: "0.00", paid: "10.00", overpaid: "0.00" });
+          const original = await venue.db
+            .select({ issuedAt: sales.issuedAt })
+            .from(sales)
+            .where(eq(sales.id, advance))
+            .get();
+          const bill = await getBillBalance(venue, id, { now: new Date() });
+          const issuedAt = original!.issuedAt;
+          expect(bill.payments[0]).toMatchObject({ receivedAt: issuedAt, by: "Administrator" });
+          expect(empty.history.payments[0]).toMatchObject({ receivedAt: issuedAt });
+          expect(empty.history.payments[0]).not.toHaveProperty("by");
         }
         const addRound = () =>
           inTx(venue, async (tx) => {
