@@ -30,6 +30,8 @@ export const basqueHours = {
   "hours.month_close": "Hileko itxiera",
   "hours.staff_hours": "Langileen orduak",
   "hours.change_close": "Aldatu hilabetea noiz ixten den",
+  "hours.close_time_one": "{time}",
+  "hours.close_time_other": "{time}",
   "hours.closes_at": "Hilabetea itxiko da: {date} {time}",
   "hours.closed_at": "Hilabetea itxi zen: {date} {time}",
   "hours.close_grace": "Hilabetea itxi aurreko lanegunak",

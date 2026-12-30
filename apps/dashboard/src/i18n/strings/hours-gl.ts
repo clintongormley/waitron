@@ -31,6 +31,8 @@ export const galicianHours = {
   "hours.month_close": "Peche mensual",
   "hours.staff_hours": "Horas do persoal",
   "hours.change_close": "Cambia cando pecha o mes",
+  "hours.close_time_one": "{time}",
+  "hours.close_time_other": "{time}",
   "hours.closes_at": "O mes pecha o {date} {time}",
   "hours.closed_at": "O mes pechou o {date} {time}",
   "hours.close_grace": "Días laborables antes de pechar o mes",

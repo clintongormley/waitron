@@ -30,6 +30,8 @@ export const catalanHours = {
   "hours.month_close": "Tancament mensual",
   "hours.staff_hours": "Hores del personal",
   "hours.change_close": "Canvia quan es tanca el mes",
+  "hours.close_time_one": "{time}",
+  "hours.close_time_other": "{time}",
   "hours.closes_at": "El mes es tanca el {date} {time}",
   "hours.closed_at": "El mes es va tancar el {date} {time}",
   "hours.close_grace": "Dies laborables abans de tancar el mes",
