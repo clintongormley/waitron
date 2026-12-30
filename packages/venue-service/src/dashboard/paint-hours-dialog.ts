@@ -1,0 +1,149 @@
+import { html, nothing, type LitElement } from "lit";
+import { formatTimeRange } from "@waitron/shared";
+import { draftScopeFor, type LeaveReason } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-modal.js";
+import { clockAt, stepSpan } from "../day-paint.js";
+import { paintStretch, deleteBlock, samePaint, type Paint } from "../paint-model.js";
+import { hoursDay, hoursFields } from "./paint-grid-add-hours.js";
+import { format } from "./hours-view.js";
+import { t } from "./strings.js";
+
+type Period = { id: string; name: string };
+
+export class HoursEdit {
+  private draft: Paint;
+  private readonly leave;
+  constructor(
+    private host: LitElement,
+    parent: object | undefined,
+    readonly target: string,
+    readonly key: string,
+    readonly original: Paint,
+    readonly cutover: string,
+    private close: () => void,
+  ) {
+    this.draft = { ...original };
+    this.leave = draftScopeFor(host, {
+      id: {},
+      parent,
+      current: () => this.draft,
+      snapshot: (v) => ({ ...v }),
+      equal: (a, b) => samePaint([a], [b]),
+      restore: (v) => {
+        this.draft = { ...v };
+        host.requestUpdate();
+      },
+    });
+    this.leave.scope.commit(original);
+  }
+
+  private readonly beforeClose = async (reason: LeaveReason) => {
+    const { scope, coordinator } = this.leave;
+    return (
+      !coordinator ||
+      (await coordinator.request({ scopes: [scope.id], reason, proceed() {} })) === "proceeded"
+    );
+  };
+
+  dispose() {
+    this.leave.scope.dispose();
+  }
+
+  private change(patch: Partial<Paint>) {
+    this.draft = { ...this.draft, ...patch };
+    this.leave.scope.changed();
+    this.host.requestUpdate();
+  }
+
+  private preview(day: readonly Paint[], periods: readonly Period[]) {
+    const span = (p: Paint) => stepSpan(p, this.cutover);
+    const [start, end] = span(this.draft);
+    const [from, to] = span(this.original);
+    const time = (a: number, b: number) =>
+      formatTimeRange(clockAt(a, this.cutover), clockAt(b, this.cutover));
+    const changes: string[] = [];
+    for (const block of day) {
+      const [a, b] = span(block);
+      if (a === from || block.periodId === this.draft.periodId || a >= end || b <= start) continue;
+      const name = periods.find((p) => p.id === block.periodId)?.name;
+      const text = format("paint.replaces", {
+        names: `${name} ${time(Math.max(start, a), Math.min(end, b))}`,
+      });
+      changes.push(text.charAt(0).toUpperCase() + text.slice(1));
+    }
+    if (this.original.periodId !== null) {
+      if (start > from) changes.push(`${t("hours.closed")} ${time(from, Math.min(start, to))}`);
+      if (end < to) changes.push(`${t("hours.closed")} ${time(Math.max(end, from), to)}`);
+    }
+    return changes.join(", ");
+  }
+
+  render(
+    label: string,
+    day: readonly Paint[],
+    periods: readonly Period[],
+    zone: boolean,
+    apply: (next: Paint[]) => void,
+  ) {
+    const index = day.findIndex((p) => samePaint([p], [this.original]));
+    const [start, end] = stepSpan(this.draft, this.cutover);
+    const error = start >= end ? t("paint.add_range_error") : "";
+    const { scope } = this.leave;
+    const disabled =
+      !!error ||
+      !scope.isDirty() ||
+      (this.draft.periodId !== null && !periods.some((p) => p.id === this.draft.periodId));
+    const submit = (remove: boolean) => {
+      if (index < 0 || (!remove && disabled)) return;
+      const rest = deleteBlock(day, index);
+      apply(remove ? rest : paintStretch(rest, this.draft, this.cutover, !zone));
+      this.close();
+    };
+    return html`<wt-modal
+      open
+      size="compact"
+      heading=${format(zone ? "paint.change_closed" : "paint.change_on_day", { day: hoursDay(label) })}
+      .beforeClose=${this.beforeClose}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        this.close();
+      }}
+    >
+      ${
+        zone
+          ? nothing
+          : html`<wt-combobox
+              name="period"
+              label=${t("paint.add_period")}
+              .options=${[...periods.map((p) => ({ value: p.id, label: p.name })), { value: "", label: t("hours.closed") }]}
+              .value=${this.draft.periodId ?? ""}
+              search="never"
+              show-empty-option
+              preserve-order
+              required
+              @wt-change=${(e: CustomEvent<{ value: string }>) => this.change({ periodId: e.detail.value || null })}
+            ></wt-combobox>`
+      }
+      ${hoursFields(this.draft, this.cutover, error, (edge, value) => this.change({ [edge]: value }))}
+      ${error ? nothing : html`<strong>${this.preview(day, periods)}</strong>`}
+      <wt-form-actions slot="footer">
+        <wt-button
+          slot="cancel"
+          variant="secondary"
+          @click=${(e: Event) => void (e.currentTarget as HTMLElement).closest("wt-modal")!.requestClose("cancel")}
+          >${t("hours.cancel")}</wt-button
+        >
+        <wt-button variant="danger" data-test="delete-hours" @click=${() => submit(true)}
+          >${t("paint.delete")}</wt-button
+        >
+        <wt-button
+          variant=${disabled ? "secondary" : "primary"}
+          ?disabled=${disabled}
+          data-test="apply-hours"
+          @click=${() => submit(false)}
+          >${t("hours.save")}</wt-button
+        >
+      </wt-form-actions>
+    </wt-modal>`;
+  }
+}

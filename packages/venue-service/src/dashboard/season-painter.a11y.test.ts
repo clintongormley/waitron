@@ -24,6 +24,7 @@ describe.each(["light", "dark"] as const)("season painter (%s)", (theme) => {
     "painting help",
     "zone",
     "zone closed behind",
+    "change hours",
     "period dialog",
     "read-only",
     "read-only zone",
@@ -72,6 +73,17 @@ describe.each(["light", "dark"] as const)("season painter (%s)", (theme) => {
       expect(behind?.textContent?.trim(), "closed-behind label drawn").toBe(
         "Restaurant closed all day",
       );
+    }
+    if (state === "change hours") {
+      grid(painter)
+        .shadowRoot!.querySelector<HTMLButtonElement>('button[data-starts="13:00"]')!
+        .click();
+      await painter.updateComplete;
+      const dialog = painter.shadowRoot!.querySelector("wt-modal")!;
+      await dialog.updateComplete;
+      const from = dialog.querySelector('[name="from"]')!.getBoundingClientRect();
+      const to = dialog.querySelector('[name="to"]')!.getBoundingClientRect();
+      expect(to.left).toBeGreaterThanOrEqual(from.right);
     }
     if (state === "period dialog") {
       painter.shadowRoot!.querySelector<HTMLElement>('[data-test="edit-p1"]')!.click();

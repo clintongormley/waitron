@@ -216,6 +216,7 @@ export class PaintGrid extends LitElement {
   @property() target = "";
 
   @state() private selected: { key: string; startsAt: string } | null = null;
+  @property({ attribute: false }) changeHours?: (key: string, startsAt: string) => void;
   @query(".menu") private menu!: HTMLElement;
   readonly #fade = new OverflowFade(this);
   readonly #stroke = new ColumnStroke(this, {
@@ -321,6 +322,7 @@ export class PaintGrid extends LitElement {
 
   async #select(key: string, startsAt: string, trigger: HTMLElement): Promise<void> {
     if (this.#stroke.takeDraggedClick()) return;
+    if (this.changeHours) return this.changeHours(key, startsAt);
     this.selected = { key, startsAt };
     await this.updateComplete;
     this.#stopWatchingMenu?.();
@@ -514,7 +516,7 @@ export class PaintGrid extends LitElement {
       tabindex="-1"
       aria-label=${`${name} ${formatTimeRange(paint.startsAt, paint.endsAt)}, ${column.label}`}
       aria-haspopup="dialog"
-      aria-controls="block-menu"
+      aria-controls=${this.changeHours ? nothing : "block-menu"}
       aria-expanded=${expanded ? "true" : "false"}
       style=${this.#position(start, end)}
       @click=${(event: Event) =>

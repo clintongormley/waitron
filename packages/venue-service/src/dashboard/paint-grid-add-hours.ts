@@ -37,7 +37,7 @@ export const addHoursStyles = css`
     margin: 0 0 var(--wt-space-2);
     font-size: var(--wt-font-size-md);
   }
-  .add-hours .times-pair {
+  .times-pair {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--wt-space-2);
@@ -135,35 +135,12 @@ export class AddHours {
   render() {
     const draft = this.#draft;
     if (!draft) return nothing;
-    const locale = currentLocale();
-    const day =
-      locale.startsWith("es") || locale === "gl-ES" || locale === "eu-ES"
-        ? draft.column.label.toLocaleLowerCase(locale)
-        : draft.column.label;
-    const heading = t("paint.add_on_day").replace("{day}", day);
+    const heading = t("paint.add_on_day").replace("{day}", hoursDay(draft.column.label));
     const brushes = this.brushes().map((brush) => ({
       value: brush ?? CLOSED_BRUSH,
       label: this.name(brush),
     }));
-    const choices = quarterSteps(draft.cutover).map((step) => clockAt(step, draft.cutover));
-    const options = (times: string[]) => times.map((time) => ({ value: time, label: time }));
     const error = this.#error(draft);
-    const timeField = (edge: "startsAt" | "endsAt", times: string[]) =>
-      html`<wt-combobox
-        name=${edge === "startsAt" ? "from" : "to"}
-        label=${t(edge === "startsAt" ? "paint.add_from" : "paint.add_to")}
-        .value=${draft[edge]}
-        .options=${options(times)}
-        .error=${edge === "endsAt" ? error : ""}
-        .searchPlaceholder=${t("paint.search_time")}
-        .noResultsLabel=${t("paint.no_time_matches")}
-        preserve-order
-        required
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          draft[edge] = event.detail.value;
-          this.host.requestUpdate();
-        }}
-      ></wt-combobox>`;
     return html`<div
       class="add-hours"
       popover
@@ -194,9 +171,10 @@ export class AddHours {
           this.host.requestUpdate();
         }}
       ></wt-combobox>
-      <div class="times-pair">
-        ${timeField("startsAt", choices.slice(0, -1))} ${timeField("endsAt", choices.slice(1))}
-      </div>
+      ${hoursFields(draft, draft.cutover, error, (edge, value) => {
+        draft[edge] = value;
+        this.host.requestUpdate();
+      })}
       <wt-form-actions>
         <wt-button slot="cancel" variant="secondary" @click=${() => this.close(true)}
           >${t("hours.cancel")}</wt-button
@@ -210,4 +188,41 @@ export class AddHours {
       </wt-form-actions>
     </div>`;
   }
+}
+
+export function hoursDay(label: string) {
+  const locale = currentLocale();
+  const day =
+    locale.startsWith("es") || locale === "gl-ES" || locale === "eu-ES"
+      ? label.toLocaleLowerCase(locale)
+      : label;
+  return day;
+}
+
+export function hoursFields(
+  draft: Pick<Paint, "startsAt" | "endsAt">,
+  cutover: string,
+  error: string,
+  change: (edge: "startsAt" | "endsAt", value: string) => void,
+) {
+  const choices = quarterSteps(cutover).map((step) => clockAt(step, cutover));
+  const options = (times: string[]) => times.map((time) => ({ value: time, label: time }));
+  const timeField = (edge: "startsAt" | "endsAt", times: string[]) =>
+    html`<wt-combobox
+      name=${edge === "startsAt" ? "from" : "to"}
+      label=${t(edge === "startsAt" ? "paint.add_from" : "paint.add_to")}
+      .value=${draft[edge]}
+      .options=${options(times)}
+      .error=${edge === "endsAt" ? error : ""}
+      .searchPlaceholder=${t("paint.search_time")}
+      .noResultsLabel=${t("paint.no_time_matches")}
+      preserve-order
+      required
+      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+        change(edge, event.detail.value);
+      }}
+    ></wt-combobox>`;
+  return html`<div class="times-pair">
+    ${timeField("startsAt", choices.slice(0, -1))} ${timeField("endsAt", choices.slice(1))}
+  </div>`;
 }

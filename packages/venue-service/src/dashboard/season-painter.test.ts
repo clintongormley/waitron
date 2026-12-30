@@ -1472,3 +1472,66 @@ it("reads one day at a time on a phone, including gaps and zone closures, withou
     await page.viewport(...previous);
   }
 });
+
+it("previews only the part of Dinner replaced by Lunch and deletes the extended Lunch from the draft", async () => {
+  const { painter, writes } = await mount({
+    model: withDays(painterModel(), "d1", {
+      1: [slot("p1", "13:00", "16:00"), slot("p2", "16:00", "20:00")],
+    }),
+  });
+  const edit = async () => {
+    grid(painter)
+      .shadowRoot!.querySelector<HTMLButtonElement>('button[data-starts="13:00"]')!
+      .click();
+    await painter.updateComplete;
+    const modal = painter.shadowRoot!.querySelector("wt-modal");
+    expect(modal?.heading).toBe("Change hours on Monday");
+    return modal!;
+  };
+  const modal = await edit();
+  const end = modal.querySelector('[name="to"]')!;
+  const change = (value: string) =>
+    end.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+  change("12:00");
+  await painter.updateComplete;
+  expect(
+    modal.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=apply-hours]")!.disabled,
+  ).toBe(true);
+  change("17:00");
+  await painter.updateComplete;
+  expect(modal.textContent).toContain("Replaces Dinner 16:00–17:00");
+  chip(painter, "apply-hours")!.click();
+  await settle(painter);
+  expect(grid(painter).days.get("1")).toEqual([
+    slot("p1", "13:00", "17:00"),
+    slot("p2", "17:00", "20:00"),
+  ]);
+  await edit();
+  chip(painter, "delete-hours")!.click();
+  await settle(painter);
+  expect(grid(painter).days.get("1")).toEqual([slot("p2", "17:00", "20:00")]);
+  expect(writes).toEqual([]);
+});
+
+it("changes a zone closure without offering a department period", async () => {
+  const { painter } = await mount({
+    model: withDays(painterModel(), "d1", { 2: [slot("p1", "13:00", "18:00")] }),
+    zoneId: "z2",
+  });
+  grid(painter)
+    .shadowRoot!.querySelector<HTMLButtonElement>('button[data-starts="15:00"]')!
+    .click();
+  await painter.updateComplete;
+  const modal = painter.shadowRoot!.querySelector("wt-modal");
+  expect(modal?.heading).toBe("Change closed hours on Tuesday");
+  expect(modal!.querySelector('[name="period"]')).toBeNull();
+  modal!
+    .querySelector('[name="from"]')!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "16:00" } }));
+  await painter.updateComplete;
+  chip(painter, "apply-hours")!.click();
+  await settle(painter);
+  expect(grid(painter).days.get("2")).toEqual([
+    { periodId: null, startsAt: "16:00", endsAt: "17:00" },
+  ]);
+});

@@ -21,6 +21,8 @@ import {
 } from "../paint-model.js";
 import { seasonLastDay } from "../season-rules.js";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
+import { HoursEdit } from "./paint-hours-dialog.js";
+import { addHoursStyles } from "./paint-grid-add-hours.js";
 import type { PaintChange, PaintColumn } from "./paint-grid.js";
 import { format, formatMonthDay } from "./hours-view.js";
 import { chosenSeasonId, seasonWeek } from "./season-choice.js";
@@ -154,6 +156,7 @@ export class SeasonPainter extends LitElement {
     painterZonePickerStyles,
     seasonStepperStyles,
     phoneStyles,
+    addHoursStyles,
     css`
       :host {
         display: contents;
@@ -230,7 +233,37 @@ export class SeasonPainter extends LitElement {
   private scope?: DraftScope<Draft>;
   private coordinator?: LeaveCoordinator;
 
+  @state() private editing?: HoursEdit;
+  private currentOwner() {
+    const department = this.department();
+    if (!department) return;
+    const zone = this.zone(department);
+    return zone ? zoneKey(zone.id) : departmentKey(department.id);
+  }
+  private readonly changeHours = (day: string, startsAt: string) => {
+    const owner = this.currentOwner();
+    if (!owner || this.readOnly || this.saving || this.editing) return;
+    const block = this.draft
+      .get(owner)
+      ?.get(day)
+      ?.find((p) => p.startsAt === startsAt);
+    if (block)
+      this.editing = new HoursEdit(
+        this,
+        this.scope?.id,
+        this.seasonId + "/" + owner,
+        day,
+        block,
+        this.model.dayCutover,
+        () => this.closeHours(),
+      );
+  };
+  private closeHours() {
+    this.editing?.dispose();
+    this.editing = undefined;
+  }
   override disconnectedCallback() {
+    this.closeHours();
     this.scope?.dispose();
     this.scope = undefined;
     this.coordinator = undefined;
@@ -274,6 +307,22 @@ export class SeasonPainter extends LitElement {
         this.zoneId = after.zoneId;
         this.navigate();
       }
+    }
+    const edit = this.editing;
+    if (edit) {
+      const owner = this.currentOwner();
+      if (
+        !owner ||
+        !this.open ||
+        this.readOnly ||
+        edit.target !== this.seasonId + "/" + owner ||
+        edit.cutover !== this.model.dayCutover ||
+        !this.draft
+          .get(owner)
+          ?.get(edit.key)
+          ?.some((p) => samePaint([p], [edit.original]))
+      )
+        this.closeHours();
     }
     if (this.isConnected && !this.scope) {
       const { scope, coordinator } = draftScopeFor(this, {
@@ -496,14 +545,12 @@ export class SeasonPainter extends LitElement {
     }
     this.navigate();
   }
-  private paint(key: string, event: CustomEvent<PaintChange>) {
-    event.stopPropagation();
+  private paint(key: string, detail: PaintChange) {
     this.savedPeriodId = undefined;
     const week = copyWeek(this.draft.get(key) ?? new Map());
-    week.set(event.detail.key, event.detail.day);
+    week.set(detail.key, detail.day);
     this.notice = "";
-    if (this.refused?.owner === key && this.refused.column === event.detail.key)
-      this.refused = undefined;
+    if (this.refused?.owner === key && this.refused.column === detail.key) this.refused = undefined;
     const draft = new Map(this.draft).set(key, week);
     this.draft = draft;
     this.scope?.changed();
@@ -835,10 +882,15 @@ export class SeasonPainter extends LitElement {
                       ? new Map([[this.refused.column, this.refused.reason!]])
                       : NOTHING_BY_KEY
                   }
-                  @paint-change=${(event: CustomEvent<PaintChange>) => this.paint(key, event)}
+                  .changeHours=${this.changeHours}
+                  @paint-change=${(event: CustomEvent<PaintChange>) => {
+                    event.stopPropagation();
+                    this.paint(key, event.detail);
+                  }}
                 ></paint-grid>`
         }
       </painter-frame>
+      ${this.editing?.render(weekdayLabel(Number(this.editing.key)), this.draft.get(key)?.get(this.editing.key) ?? [], department.periods, !!zone, (day) => this.paint(key, { key: this.editing!.key, day }))}
       ${this.periods.render()}`;
   }
 }
