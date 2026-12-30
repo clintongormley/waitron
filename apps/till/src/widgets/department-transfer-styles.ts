@@ -1,13 +1,22 @@
+import { headingBackStyles } from "@waitron/ui/src/components/dialog-heading-back.js";
 import { tablePartyActionStyles } from "./table-party-actions.js";
 import { css } from "lit";
 
 export const departmentTransferStyles = css`
+  ${headingBackStyles}
   ${tablePartyActionStyles}
-  .bill-menu {
+  .bill-menu[modal] {
     --wt-menu-row-padding-start: 0px;
   }
+  .bill-menu:not([modal]) [slot="heading"] {
+    flex: 1;
+    min-inline-size: 0;
+    margin-block: var(--wt-space-2) var(--wt-space-3);
+    padding-inline: var(--wt-menu-row-padding-start) var(--wt-space-3);
+  }
   [slot="heading"] {
-    align-self: center;
+    display: flex;
+    align-items: center;
     overflow-wrap: anywhere;
   }
   h2 {

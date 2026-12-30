@@ -3925,6 +3925,11 @@ export class TillApp extends TillStartup {
   });
 
   readonly #transfers = new TillDepartmentTransferFlow({
+    orderInsets: () =>
+      this.renderRoot.querySelector("till-counter-screen")?.orderSheetInsets ?? {
+        start: 0,
+        end: 0,
+      },
     host: this,
     store: this.#store,
     floorRead: this.#floorRead,

@@ -5983,10 +5983,28 @@ describe("department transfers across operator lifetimes", () => {
       const c = await openNamedCounter(el);
       await flush(el);
       if (!allowed) expect(transferAction(c)).toBeNull();
-      else
-        expect(transferAction(c)?.querySelector("wt-menu-row")?.label).toBe(
-          t("department_transfer.waiting_for").replace("{department}", "Restaurant"),
+      else {
+        const title = t("department_transfer.waiting_for").replace("{department}", "Restaurant");
+        expect(transferAction(c)?.querySelector("wt-menu-row")?.label).toBe(title);
+        await openBillTransfers(c);
+        await flush(el);
+        const sheet = transferRoot(el)?.querySelector("wt-step-sheet");
+        expect(sheet?.querySelector("h2")?.textContent).toBe(title);
+        expect(sheet?.modal).toBe(false);
+        const { start, end } = c.orderSheetInsets;
+        expect(sheet?.style.getPropertyValue("--wt-row-actions-sheet-inline-inset")).toBe(
+          `${start}px ${end}px`,
         );
+        expect(sheet?.querySelector("[data-withdraw-transfer]")).toBeVisible();
+        const back = sheet?.querySelector<HTMLElement>("wt-button.heading-back");
+        expect(back).toBeVisible();
+        const arrow = back!.querySelector("wt-icon")!.getBoundingClientRect();
+        const undo = sheet!.querySelector('wt-icon[slot="leading"]')!.getBoundingClientRect();
+        expect(Math.abs(arrow.left + arrow.width / 2 - undo.left - undo.width / 2)).toBeLessThan(3);
+        back!.click();
+        await flush(el);
+        expect(transferRoot(el)?.querySelector("wt-step-sheet")).toBeNull();
+      }
     },
   );
 

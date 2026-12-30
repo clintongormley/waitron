@@ -1,3 +1,4 @@
+import type { OrderSheetInsets } from "./table-action-panel-placement.js";
 import type { TransferSource } from "./counter-transfer-menu.js";
 import { html, nothing } from "lit";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
@@ -37,6 +38,7 @@ interface Options {
   operatorSession(): number;
   counterOrderShown(): boolean;
   sourceTransferred(tabId: string): void;
+  orderInsets(): OrderSheetInsets;
   counterBillName(): string | undefined;
   serviceZones(): readonly ServiceZoneSummary[];
   logout(): void;
@@ -187,7 +189,14 @@ export class TillDepartmentTransferFlow {
   }
 
   readonly open = (event: CustomEvent<TransferEntry | TransferSource | null>) => {
-    this.#queue = event.detail ?? true;
+    const source = event.detail;
+    const pending =
+      source && "tabId" in source
+        ? this.snapshot?.sent.find((row) => row.tabId === source.tabId && row.status === "pending")
+        : undefined;
+    this.#queue = pending
+      ? { requestId: pending.id, reminder: true, orderInsets: this.#options.orderInsets }
+      : (source ?? true);
     this.#options.host.requestUpdate();
   };
   renderCopy() {
@@ -202,6 +211,7 @@ export class TillDepartmentTransferFlow {
   renderQueue() {
     const source = typeof this.#queue === "object" ? this.#queue : undefined;
     const order = source && "tabId" in source ? source : undefined;
+    const entry = source && "requestId" in source ? source : undefined;
     return this.snapshot === undefined
       ? nothing
       : html`<till-department-transfers
@@ -214,7 +224,7 @@ export class TillDepartmentTransferFlow {
           .snapshot=${this.snapshot}
           .showLateSendPrompt=${this.#options.presentLateSend}
           .open=${this.#queue !== false}
-          .entry=${source && "requestId" in source ? source : undefined}
+          .entry=${entry?.orderInsets ? { ...entry, overdue: this.jobs?.some((job) => job.id === entry.requestId) } : entry}
           @close-transfers=${() => {
             this.#queue = false;
             this.#options.host.requestUpdate();

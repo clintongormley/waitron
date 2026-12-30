@@ -878,6 +878,7 @@ export class TillDepartmentTransfers extends LitElement {
     if (snapshot === undefined) return nothing;
     if (this.open && this.entry?.reminder)
       return withdrawalSheet(
+        this.entry,
         snapshot.sent.find((row) => row.id === this.entry?.requestId && row.status === "pending"),
         this.busy,
         this.actionError,

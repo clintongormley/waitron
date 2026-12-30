@@ -1,3 +1,9 @@
+import { headingBack } from "@waitron/ui/src/components/dialog-heading-back.js";
+import { styleMap } from "lit/directives/style-map.js";
+import {
+  orderSheetPlacement,
+  type OrderSheetInsets,
+} from "../screens/table-action-panel-placement.js";
 import { trackDialog } from "./track-dialog.js";
 import { ref } from "lit/directives/ref.js";
 import { formMessage } from "@waitron/ui";
@@ -15,6 +21,8 @@ import type { TransferSnapshot } from "../state/department-transfer-monitor.js";
 export interface TransferEntry {
   requestId: string;
   reminder?: boolean;
+  orderInsets?: () => OrderSheetInsets;
+  overdue?: boolean;
   zoneId?: string;
 }
 
@@ -81,6 +89,7 @@ function guardPress(element?: Element) {
 }
 
 export function withdrawalSheet(
+  entry: TransferEntry,
   row: DepartmentTransfer | undefined,
   busy: boolean,
   error: string,
@@ -89,25 +98,37 @@ export function withdrawalSheet(
 ) {
   if (!row) return nothing;
   const department = row.summary?.destinationDepartmentName;
+  const insets = entry.orderInsets?.();
   const title = department
-    ? fill(t("department_transfer.unanswered"), { department })
+    ? fill(
+        t(
+          insets && !entry.overdue
+            ? "department_transfer.waiting_for"
+            : "department_transfer.unanswered",
+        ),
+        { department },
+      )
     : t("department_transfer.title");
   const order = transferOrderName(row.summary);
   return html`<wt-step-sheet
     ${trackDialog()}
     class="bill-menu"
     open
-    modal
-    form-layout
+    ?modal=${!insets}
+    ?form-layout=${!insets}
     focus-sheet
+    style=${styleMap(insets ? orderSheetPlacement(insets) : {})}
     .ariaLabel=${title}
     close-label=${t("department_transfer.close")}
     ?busy=${busy}
     @wt-step-sheet-dismiss=${close}
   >
     <div slot="heading">
-      <h2>${title}</h2>
-      ${order ? html`<small>${fill(t("department_transfer.sent_ago"), { order, ago: orderAge(row.createdAt, Date.now()) })}</small>` : nothing}
+      ${insets ? headingBack(t("action.back"), busy, close) : nothing}
+      <div>
+        <h2>${title}</h2>
+        ${order ? html`<small>${fill(t("department_transfer.sent_ago"), { order, ago: orderAge(row.createdAt, Date.now()) })}</small>` : nothing}
+      </div>
     </div>
     <wt-menu-row
       ${ref(guardPress)}
