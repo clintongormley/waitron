@@ -181,6 +181,7 @@ export interface UpcomingBooking {
 }
 export type FoundBookingPayment = BookingPaymentFacts &
   BookingBalance & {
+    cardLast4?: string;
     originalCard?: { tenderId: string; last4: string | null };
     pendingRefund?: { id: string; amount: string };
     correctionDue?: { amount: string; on: string }[];

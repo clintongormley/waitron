@@ -332,7 +332,12 @@ describe("the refund dialog", () => {
 
   it("checks only the pending refund and still offers the declined payment separately", async () => {
     registerCodeMessages(billSettlementMessages);
-    const pending = { ...S4, place: "card" as const, pendingRefund: { id: "r4", amount: "10.00" } };
+    const pending = {
+      ...S4,
+      place: "card" as const,
+      cardLast4: "0042",
+      pendingRefund: { id: "r4", amount: "10.00" },
+    };
     const declined = {
       ...F3,
       place: "card" as const,
@@ -345,6 +350,7 @@ describe("the refund dialog", () => {
     const el = await mount(api);
     const rows = el.shadowRoot!.querySelectorAll(".payment");
     expect.soft(rows[0]!.textContent).toContain("Refund to the card · No answer yet");
+    expect(rows[0]!.textContent).toContain("card ending 0042");
     expect(rows[0]!.textContent).toContain("€10.00");
     expect.soft(rows[1]!.textContent).toContain("Refund to the card · Did not go through");
     expect(rowButtons(el, "sale-s4")).toEqual(["Check again", "Email"]);

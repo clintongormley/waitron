@@ -77,6 +77,7 @@ export interface DescribedAdvance {
   correctionDue?: { amount: Decimal; on: string }[];
   refundFailed?: boolean;
   pendingRefund?: { id: string; amount: Decimal };
+  cardLast4?: string;
   originalCard?: { tenderId: string; last4: string | null };
   cardReturns?: { amount: Decimal; on: string }[];
   outcomeAmount?: Decimal;

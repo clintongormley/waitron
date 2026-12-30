@@ -22,6 +22,7 @@ export interface BookingPaymentFacts {
   cardReturns?: { amount: string; on: string }[];
   pendingRefund?: { amount: string };
   refundFailed?: boolean;
+  cardLast4?: string;
   originalCard?: { last4: string | null };
   correctionDue?: { amount: string; on: string }[];
   outcomeAmount?: string;
@@ -153,6 +154,7 @@ export function paymentLine(
   href?: string,
 ): TemplateResult {
   const said = words(locale);
+  const last4 = payment.cardLast4 ?? payment.originalCard?.last4;
   const printer = typeof payment.place === "object" ? payment.place.name : "";
   const parts: Record<string, string | TemplateResult> = {
     purpose: said["payment.purpose_advance"],
@@ -163,7 +165,7 @@ export function paymentLine(
     amount: formatMoney(payment.total, locale),
     place:
       payment.place === "card"
-        ? refundMethodName(locale, "card", payment.originalCard?.last4).toLocaleLowerCase(locale)
+        ? refundMethodName(locale, "card", last4).toLocaleLowerCase(locale)
         : payment.place === "outside_waitron"
           ? said["payment.place_outside"]
           : billMoneyWords(locale)

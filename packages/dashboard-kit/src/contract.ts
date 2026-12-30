@@ -409,6 +409,7 @@ export interface DashboardBookingPayment {
   correctionDue?: { amount: string; on: string }[];
   refundFailed?: boolean;
   pendingRefund?: { id: string; amount: string };
+  cardLast4?: string;
   originalCard?: { tenderId: string; last4: string | null };
   cardReturns?: { amount: string; on: string }[];
   outcomeAmount?: string;

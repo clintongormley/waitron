@@ -520,6 +520,15 @@ export async function describeAdvances(
     }
   }
   const places = await advancePlacesOf(tx, saleIds, Date.now());
+  const cardSales = saleIds.filter((id) => !places.has(id));
+  const cards =
+    cardSales.length === 0
+      ? []
+      : await tx
+          .select({ id: payments.saleId, last4: payments.cardLast4 })
+          .from(payments)
+          .where(inArray(payments.saleId, cardSales));
+  const digits = new Map(cards.map(({ id, last4 }) => [id, last4]));
   const billTables = await billTablesOf(tx, saleIds);
   const refunded = await refundedOf(tx, [...billTables.keys()]);
   for (const [id, rows] of due) {
@@ -539,6 +548,7 @@ export async function describeAdvances(
     const used = billTables.has(saleId);
     const correctionDue = due.get(saleId);
     const pendingRefund = pending.get(saleId);
+    const cardLast4 = digits.get(saleId);
     const card =
       left !== null && !pendingRefund && !places.has(saleId)
         ? (await readRefundableTenders(tx, saleId)).find(
@@ -553,6 +563,7 @@ export async function describeAdvances(
       saleId,
       ...(failed.has(saleId) && { refundFailed: true }),
       ...(pendingRefund && { pendingRefund }),
+      ...(cardLast4 && { cardLast4 }),
       ...(card && { originalCard: { tenderId: card.tenderId, last4: card.last4 } }),
       ...(places.get(saleId) ?? { place: "card" }),
       documentSaleId: row.documentSaleId,

@@ -1001,6 +1001,7 @@ it.each(["till", "cancel", "no-show"])(
     expect((await take()).json.outcome).toBe("received");
     const [sale] = await suite.db.select().from(sales);
     const saleId = sale!.id;
+    await suite.db.update(payments).set({ cardLast4: "0042" }).where(eq(payments.saleId, saleId));
     const { pressBody, press, tenderOf } = advanceBills(() => ({
       venue,
       offerFor: venue.offerFor,
@@ -1034,6 +1035,7 @@ it.each(["till", "cancel", "no-show"])(
     expect(pending).toMatchObject({
       payments: [{ pendingRefund: { id: row!.id, amount: "40.00" } }],
     });
+    expect(pending).toHaveProperty("payments.0.cardLast4", "0042");
     expect(pending).not.toHaveProperty("payments.0.originalCard");
     expect(await corrections()).toEqual([]);
     vi.spyOn(venue.card, "lookupRefund").mockResolvedValue({
@@ -1372,6 +1374,7 @@ it("keeps the unrefunded part of an unused card advance available", async () => 
   expect((await read(id)).json.booking).toMatchObject({
     payments: [
       {
+        cardLast4: "0042",
         cardReturns,
         outcomeAmount: "30.00",
         outcome: { place: "card" },

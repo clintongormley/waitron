@@ -150,7 +150,7 @@ const eu: BookingPaymentWords = {
   "payment.purpose_advance": "Aurrerakina",
   "payment.no_answer": "Txartelerako itzulketa · Oraindik erantzunik ez",
   "payment.refund_failed": "Txartelerako itzulketa · Ez da gauzatu",
-  "payment.refused": "SumUp-ek itzulketa ukatu du.",
+  "payment.refused": "SumUp hornitzaileak ez du itzulketa onartu.",
   "payment.check_again": "Egiaztatu berriro",
   "payment.state_card": "Txartelera itzulita · {date}",
   "payment.state_kept": "Jatetxeak mantendu du",
