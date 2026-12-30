@@ -3,6 +3,8 @@ import {
   correctionTargetFor,
   receiptGrosses,
   restate,
+  reversed,
+  standingFigures,
   storedFigures,
   storedLineFacts,
   type RecordSaleLine,
@@ -25,7 +27,6 @@ import {
   decimalToBasisPoints,
   decimalToCents,
   decimalToThousandths,
-  negateDecimal,
   saleId as brandSaleId,
   shareByWeight,
   AppError,
@@ -125,7 +126,8 @@ export interface Draft {
  * correction of it but its give-backs, which stay given. Closing files exactly this, and "nothing
  * changed" is `changed` false. It is also nothing when another box's returned corrections stand
  * ({@link readReturnedCorrections}), even where correcting an advance since moved a cent between
- * base and VAT at a rate, which stays unfiled.
+ * base and VAT at a rate, which stays unfiled; and when nobody changed the bill here and the
+ * difference is exactly what those corrections, and any the invoice leaves out, come to.
  *
  * It writes what `priceForIssuance` writes: the discounts the bill holds, into its lines.
  *
@@ -140,7 +142,7 @@ export interface Draft {
  * (`correctionTargetFor`): an `AppError`, so a settle close it stops keeps the money just moved. Refuses `sale.correction_history_unusable` when
  * a correction took money off naming no row, named a row that is none of the bill's, or took off an
  * added row what `lowerAdded` refuses, and `bill.dish_holds_goodwill` when a row would be charged
- * less than give-backs took off it.
+ * less than give-backs took off it, unless the difference is exactly what came back, as above.
  *
  * `dishesOnly` is for a caller that only compares dishes and undoes what this writes. It leaves the
  * bill's advances out of both sides, and refuses nothing for one waiting to be corrected or worth
@@ -159,7 +161,7 @@ export async function changeSinceLastClose(
   } = {},
 ): Promise<ReopenedBillChange> {
   const { invoiceId: correctsSaleId, ownId } = await invoiceReopened(tx, billId);
-  const returned = await readReturnedCorrections(tx, billId, correctsSaleId);
+  const returned = await readReturnedCorrections(tx, billId, correctsSaleId, ownId);
   const advances = options.dishesOnly
     ? noAdvances()
     : await advancesAtClose(tx, cfg, billId, returned.closedThere);
@@ -197,15 +199,20 @@ export async function changeSinceLastClose(
     invoice,
     advances.credits.get(billId) ?? [],
   );
-  const { total, vatBreakdown } = restate(priced, {
-    total: negateDecimal(figures.total),
-    vatBreakdown: figures.vatBreakdown.map(({ rate, base, tax }) => ({
-      rate,
-      base: negateDecimal(base),
-      tax: negateDecimal(tax),
-    })),
-  });
+  const { total, vatBreakdown } = restate(priced, reversed(figures));
   const rates = new Set(vatBreakdown.map((group) => decimalToBasisPoints(group.rate)));
+  const nothing = { invoice, correctsSaleId, total: ZERO, ...UNCHANGED, onlyMovedOff: false };
+  // What was corrected on an earlier document and is missing from an invoice another box made.
+  const leftOut = restate(
+    await standingFigures(tx, ownId),
+    reversed(await standingFigures(tx, correctsSaleId)),
+  );
+  if (
+    returned.untouched &&
+    (leftOut.vatBreakdown.length > 0 || returned.elsewhere) &&
+    decimalToCents(total) - decimalToCents(leftOut.total) === -returned.deltaCents
+  )
+    return nothing;
   let drafts = draftsOf(slots, new Set(), billId, onBill);
   // VAT included: correcting an advance can move a cent between base and VAT at a rate, left unfiled.
   const onlyAdvances =
@@ -214,12 +221,9 @@ export async function changeSinceLastClose(
       const cents = decimalToCents(base);
       return Math.abs(cents) <= 1 && cents + decimalToCents(tax) === 0;
     });
-  if (
-    returned.closedThere ||
-    onlyAdvances ||
-    (returned.some && drafts.length + deductions.length === 0)
-  )
-    return { invoice, correctsSaleId, total: ZERO, ...UNCHANGED, onlyMovedOff: false };
+  const sameRows = drafts.length + deductions.length === 0;
+  if (returned.closedThere || onlyAdvances || (returned.any && returned.untouched && sameRows))
+    return nothing;
   // Core refuses a split that moves at a rate holding no line (`checkPartialCorrectionBreakdown`).
   const represented = new Set([...drafts, ...deductions].map((draft) => draft.rate));
   const bare = new Set([...rates].filter((rate) => !represented.has(rate)));

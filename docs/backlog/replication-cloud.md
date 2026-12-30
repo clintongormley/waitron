@@ -337,6 +337,9 @@ remains open ([A2396](../superpowers/plans/2026-12-26-a2396-found-refunds.md)).
 The check does not look for Stripe refunds.
 **Pay** on a finished bill's receipt in Bills takes such money again, but is not offered on the old box's
 bills after a switch, nor on a receipt corrected in part.
+A 5.00 refund made in SumUp's own app on a 10.00 card payment with its own receipt also stops **Print**
+while 5.00 of food is left (`advance.exceeds_bill`). Recording it as given back outside Waitron lets the
+bill print, but the closed bill then asks the guest for 5.00 they do not owe (run on `main`, 30 December 2026).
 A trial that counted the old box's refund on the new box (24 December 2026, not landed;
 `~/waitron-campaign-j/receipts/a1342-readback/report2`) made both boxes file a correction for the
 one refund, and the old box could then not return its records, because the database allows a SumUp

@@ -1,3 +1,4 @@
+import { addDish } from "./testing/added-dish.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -325,6 +326,59 @@ describe("a reopened bill's refund (A2428)", () => {
     await inTx(spare, (tx) => markIncidentHandled(tx, mark));
     await comesBack(bill.venue, spare);
     expect(await alerts(spare)).toEqual([]);
+  });
+
+  it("warns when this box changes only the VAT split after the correction returns", async () => {
+    const { venue, offerFor } = await provisionAdvanceVenue(first.db);
+    await stampDeployment(first.db, "preproduction");
+    await letTheTillPrintReceipts(venue);
+    const table = advanceBills(() => ({ venue, offerFor }));
+    const billId = await table.seatedTakeaway("Salad bowl", "Small plate", "Wine");
+    await table.payRest(billId, "35.00");
+    const { partyId } = venue.db.all<{ partyId: string }>(
+      sql`select party_id as partyId from working_orders where id = ${billId}`,
+    )[0]!;
+    const spare = await takeOver(venue, "N", async () => {
+      await takeOff(venue, billId, 3);
+      ok(await printReopened(venue, billId));
+      await sale.makeFullInvoice(venue.app, venue.cookie, await table.restId(billId));
+    });
+    await comesBack(venue, spare);
+    await takeOff(spare, billId, 1);
+    await addDish(spare, { partyId, tabId: billId }, offerFor("Wine"), "fire");
+    ok(await printReopened(spare, billId));
+    expect(
+      spare.db.all(sql`select total, json_array_length(vat_breakdown) as rates from sales
+      where node_id = ${spare.cfg.nodeId} and corrects_sale_id is not null`),
+    ).toEqual([{ total: 0, rates: 2 }]);
+    expect(await alerts(spare)).toMatchObject([
+      {
+        code: "bill.corrected_twice",
+        params: { invoice: "A/1", receipt: true, orderId: billId },
+      },
+    ]);
+  });
+
+  it("names the receipt once when this box corrects the full invoice after the records return", async () => {
+    const bill = await sold("receipt", { cash: "37.00" }, "House salad");
+    const { venue, billId, saleId } = bill;
+    const spare = await takeOver(venue, "N", async () => {
+      await takeOff(venue, billId);
+      await giveBack(venue, bill);
+      await close(venue, billId);
+      await sale.makeFullInvoice(venue.app, venue.cookie, saleId);
+    });
+    await comesBack(venue, spare);
+    expect(await alerts(spare)).toEqual([]);
+
+    await takeOff(spare, billId, 1);
+    ok(await printReopened(spare, billId));
+    expect(await alerts(spare)).toMatchObject([
+      {
+        code: "bill.corrected_twice",
+        params: { invoice: "A/1", receipt: true, orderId: billId },
+      },
+    ]);
   });
 
   it("is said by a third box, whether it or the second corrected it", async () => {
