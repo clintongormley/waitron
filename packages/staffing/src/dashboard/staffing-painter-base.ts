@@ -24,8 +24,12 @@ import {
   type LeaveCoordinator,
 } from "@waitron/ui";
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import { serviceTimes, staffingDay } from "./staffing-day.js";
-import { watchPainterPhone, addHoursStyles } from "@waitron/venue-service/painter";
+import { staffingActions, serviceTimes, staffingDay } from "./staffing-day.js";
+import {
+  watchPainterPhone,
+  paintPopupStyles,
+  addHoursStyles,
+} from "@waitron/venue-service/painter";
 import { RetryFocus, painterViewSwitch } from "@waitron/venue-service/dashboard/painter-parts";
 import { areaKey, roleWorksIn, type AreaRef, type StaffingBlock } from "../slots.js";
 import type { StaffRole } from "../staffing-types.js";
@@ -51,6 +55,7 @@ interface Refused {
   area?: string;
   column?: string;
   reason?: string;
+  index?: number;
 }
 
 export abstract class StaffingPainterBase<
@@ -58,7 +63,12 @@ export abstract class StaffingPainterBase<
   D extends Map<string, Map<string, StaffingBlock[] | null>>,
   E,
 > extends LitElement {
-  static readonly loadingStyles = [firstReadNoticeStyles, emptyReadMessageStyles, addHoursStyles];
+  static readonly loadingStyles = [
+    firstReadNoticeStyles,
+    emptyReadMessageStyles,
+    paintPopupStyles,
+    addHoursStyles,
+  ];
 
   constructor() {
     super();
@@ -152,6 +162,8 @@ export abstract class StaffingPainterBase<
   }
 
   protected override willUpdate(): void {
+    if (!this.phone.matches || this.readOnly || this.saving || this.identity !== this.readFor)
+      this.actions.chooser.close(false);
     if (this.identity && this.identity !== this.readFor) void this.load();
     if (this.api && !this.watchingRoles) {
       this.watchingRoles = true;
@@ -316,6 +328,7 @@ export abstract class StaffingPainterBase<
       if (generation === this.generation) {
         this.saving = false;
         this.refuse(error, edits, read);
+        await this.focusRefusal();
       }
       return;
     }
@@ -348,6 +361,41 @@ export abstract class StaffingPainterBase<
   protected readonly phone = watchPainterPhone(this, true);
   @state() private selectedDay?: string;
 
+  protected abstract columns(read: R): readonly StaffingColumn[];
+  private readonly actions = staffingActions(
+    this,
+    () => this.columns(this.read!),
+    () => this.draft.get(this.areaShown(this.read!))!,
+    (key, blocks) => {
+      const area = this.areaShown(this.read!);
+      const next = this.copyDraft(this.draft);
+      next.get(area)!.set(key, blocks);
+      this.notice = "";
+      if (this.refused?.area === area && this.refused.column === key) this.refused = undefined;
+      this.draft = next;
+      this.scope?.changed();
+    },
+    true,
+  );
+
+  private rowIndices: number[] = [];
+  private async focusRefusal() {
+    if (!this.refused?.column) return;
+    this.selectedDay = this.refused.column;
+    await this.focusBlock(this.selectedDay, this.refused.index ?? -1);
+  }
+
+  private async focusBlock(key: string, index: number) {
+    await this.updateComplete;
+    const list = this.renderRoot.querySelector("painter-day-list");
+    if (!list) return this.renderRoot.querySelector("staffing-grid")?.focusAfter(key, index);
+    await list.updateComplete;
+    (
+      list.shadowRoot!.querySelectorAll("button")[this.rowIndices.indexOf(index)] ??
+      this.renderRoot.querySelector<HTMLElement>("[data-test=add-staffing]")
+    )?.focus();
+  }
+
   protected phoneDays(
     read: R,
     shown: string,
@@ -375,9 +423,15 @@ export abstract class StaffingPainterBase<
         }
         for (const row of day.rows) row.inherited = true;
       }
+      if (this.refused?.area === shown && this.refused.column === column.key) {
+        day.invalid = true;
+        const row = day.rows[day.indices.indexOf(this.refused.index ?? -1)];
+        if (row) row.invalid = true;
+      }
       return { ...day, column };
     });
     const day = days.find((d) => d.key === this.selectedDay) ?? days[0]!;
+    this.rowIndices = day.indices;
     const guides = hours.get(day.key)!;
     const cutover = day.column.cutover ?? read.cutover;
     const station = read.areas.find(({ area }) => areaKey(area) === shown)!.area.kind === "station";
@@ -411,7 +465,9 @@ export abstract class StaffingPainterBase<
             ${serviceTimes(guides, cutover, station)}
           </div>
           ${editable ? html`<wt-button variant="secondary" data-test="add-staffing" @click=${add}>${t("staffing.grid.add")}</wt-button>` : nothing}
+          ${editable ? this.actions.menu(day.column, !!this.inherited) : nothing}
         </div>
+        ${this.actions.chooser.render()}
         <painter-day-list .rows=${day.rows}></painter-day-list>
       </div>
     </div>`;
@@ -483,8 +539,8 @@ export abstract class StaffingPainterBase<
     this.scope?.changed();
     this.pick(target);
     this.closeBlock();
-    await this.updateComplete;
-    await this.renderRoot.querySelector("staffing-grid")?.focusAfter(column.key, at);
+    this.selectedDay = column.key;
+    await this.focusBlock(column.key, at);
   }
 
   private readonly beforeBlockClose = async (reason: LeaveReason) => {

@@ -1454,3 +1454,26 @@ it("joins overlapping orders but starts Add on the first period", async () => {
     await page.viewport(...size);
   }
 });
+
+it("opens the refused day and focuses the named block in time order on a phone", async () => {
+  const { painter } = await mount({
+    save: () =>
+      Promise.reject({
+        code: "staffing.invalid",
+        params: { field: "edits.0.blocks.0.staffRoleId" },
+      }),
+  });
+  await paint(painter, "6", [dinner, headChef]);
+  await page.viewport(360, 800);
+  await settle(painter);
+  saveButton(painter).click();
+  await settle(painter);
+  const strip = root(painter).querySelector("painter-day-strip")!;
+  expect(strip.selected).toBe("6");
+  expect(strip.days.find((d) => d.key === "6")?.invalid).toBe(true);
+  const list = root(painter).querySelector("painter-day-list")!.shadowRoot!;
+  const rows = list.querySelectorAll("button");
+  expect(rows[0]!.hasAttribute("aria-invalid")).toBe(false);
+  expect(rows[1]!.getAttribute("aria-invalid")).toBe("true");
+  expect(list.activeElement).toBe(rows[1]);
+});

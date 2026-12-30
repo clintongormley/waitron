@@ -160,7 +160,7 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
     edits: SpecialDayStaffingEdit[],
     read: SpecialDayStaffing,
   ): void {
-    const { message, edit } = refusedEdit(error, edits);
+    const { message, edit, index } = refusedEdit(error, edits);
     if (!edit) {
       this.refused = { message };
       return;
@@ -177,11 +177,12 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
       area: key,
       column: edit.dateId,
       reason: message,
+      index,
     };
   }
 
   /** Kept while the dates and the language stay, so the grid sees the same columns. */
-  private columns(read: SpecialDayStaffing): readonly StaffingColumn[] {
+  protected columns(read: SpecialDayStaffing): readonly StaffingColumn[] {
     const { dates } = read;
     const key = `${currentLocale()} ${dates.map(({ dateId, date, cutover }) => `${dateId}=${date}/${cutover}`).join(",")}`;
     if (this.dateColumns?.key !== key)

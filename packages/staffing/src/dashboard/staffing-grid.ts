@@ -11,9 +11,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
 import {
   ColumnStroke,
-  CopyChooser,
   OverflowFade,
-  columnMenu,
   columnTimeRuler,
   hourLines,
   isDeleteKey,
@@ -30,7 +28,6 @@ import {
   changeBlock,
   clockAt,
   copyBlocks,
-  copyDay,
   deleteBlock,
   drawnSpan,
   laneLayout,
@@ -39,13 +36,14 @@ import {
   sameBlock,
   sameBlocks,
 } from "../block-model.js";
-import { blockFitsDay, roleWorksIn, type AreaRef, type StaffingBlock } from "../slots.js";
+import { roleWorksIn, type AreaRef, type StaffingBlock } from "../slots.js";
 import type { StaffRole, StaffingGuideRange } from "../staffing-types.js";
 import { showHeadcount } from "./headcount-control.js";
 import { roleInitials } from "./role-initials.js";
 import { formatStaffingBlock } from "./format.js";
 import { staffingGridStyles } from "./staffing-grid-styles.js";
-import { t, tf } from "./strings.js";
+import { staffingActions } from "./staffing-day.js";
+import { t } from "./strings.js";
 
 export interface StaffingColumn {
   key: string;
@@ -128,27 +126,12 @@ export class StaffingGrid extends LitElement {
     canRelease: () => !this.readOnly && (this.#resizing !== null || this.chosen !== undefined),
     released: (stretch) => this.#released(stretch),
   });
-  readonly #chooser = new CopyChooser(this, {
-    columns: () => this.columns,
-    trigger: (key) =>
-      this.renderRoot.querySelector<HTMLElement>(`.heading[data-column="${key}"] wt-row-actions`),
-    refusal: (from, to) => {
-      const blocks = this.#day(from);
-      for (const key of to) {
-        const { label, cutover } = this.columns.find((column) => column.key === key)!;
-        if (cutover !== undefined && blocks.some((block) => !blockFitsDay(block, cutover)))
-          return tf("staffing.grid.copy_crosses_start", { date: label });
-      }
-      return undefined;
-    },
-    copy: (from, to) => {
-      const copied = copyDay(this.days, from, to);
-      for (const key of to) {
-        const blocks = copied.get(key)!;
-        if (!sameBlocks(blocks, this.#value(key))) this.#emit(key, blocks);
-      }
-    },
-  });
+  readonly #actions = staffingActions(
+    this,
+    () => this.columns,
+    () => this.days,
+    (key, blocks) => this.#emit(key, blocks),
+  );
 
   #droppedClick = false;
   #awaitingRelease: AbortController | null = null;
@@ -222,7 +205,7 @@ export class StaffingGrid extends LitElement {
     if ((changes.has("readOnly") && this.readOnly) || (changes.has("target") && this.hasUpdated)) {
       this.#dropStroke();
       this.#unpick();
-      this.#chooser.close(false);
+      this.#actions.chooser.close(false);
     }
   }
 
@@ -494,13 +477,6 @@ export class StaffingGrid extends LitElement {
     event.preventDefault();
     this.#closeMenu();
     this.#deleteAt(key, index);
-  }
-
-  #clear(key: string): void {
-    if (this.#value(key)?.length !== 0) this.#emit(key, []);
-  }
-  #follow(key: string): void {
-    if (this.#value(key) !== null) this.#emit(key, null);
   }
 
   #position(start: number, end: number, lane = 0, lanes = 1) {
@@ -789,26 +765,7 @@ export class StaffingGrid extends LitElement {
                         >${this.columnErrors.get(column.key)}</span
                       >`
                     : nothing
-                }${
-                  this.readOnly
-                    ? nothing
-                    : columnMenu(
-                        column.label,
-                        {
-                          copy: () => void this.#chooser.open(column.key),
-                          clear: () => this.#clear(column.key),
-                        },
-                        this.followable
-                          ? [
-                              {
-                                icon: "menu-follow-season",
-                                label: t("staffing.grid.follow_season"),
-                                select: () => this.#follow(column.key),
-                              },
-                            ]
-                          : [],
-                      )
-                }
+                }${this.readOnly ? nothing : this.#actions.menu(column, this.followable)}
               </div>`,
           )}
           ${perDate ? nothing : timeRuler(firstStart)}
@@ -873,7 +830,7 @@ export class StaffingGrid extends LitElement {
           })}
         </div>
       </div>
-      ${this.#menu()} ${this.#chooser.render()}`;
+      ${this.#menu()} ${this.#actions.chooser.render()}`;
   }
 }
 

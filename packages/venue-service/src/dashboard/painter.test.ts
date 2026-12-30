@@ -21,6 +21,7 @@ import {
   hourMarks,
   isDeleteKey,
   paintGridStyles,
+  paintPopupStyles,
   timeRuler,
 } from "./paint-grid-parts.js";
 import { formatDateRuns } from "./date-runs.js";
@@ -49,6 +50,7 @@ describe("@waitron/venue-service/painter", () => {
       columnTimeRuler,
       hourLines,
       paintGridStyles,
+      paintPopupStyles,
       OverflowFade,
       columnMenu,
       ColumnStroke,

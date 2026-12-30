@@ -1332,3 +1332,39 @@ it("Delete targets the named role when an earlier inherited row has no full quar
   await settle(painter);
   expect(grid(painter).days.get("day")).toEqual([sous]);
 });
+
+it("copies staffing to another phone date, clears it and restores the season", async () => {
+  await page.viewport(360, 800);
+  const read = specialDayStaffing();
+  read.areas[0]!.dates[1]!.seasonBlocks = [sous];
+  const { painter } = await mount({ read: async () => read });
+  const view = root(painter);
+  const action = async (label: string) => {
+    const button = [...view.querySelectorAll("wt-row-actions wt-button")].find(
+      (b) => b.textContent?.trim() === label,
+    );
+    expect(button, label).toBeDefined();
+    (button as HTMLElement).click();
+    await settle(painter);
+  };
+  await action("Copy to…");
+  const copy = view.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    "wt-modal wt-form-actions wt-button:not([slot])",
+  )!;
+  expect(copy.disabled).toBe(true);
+  await userEvent.click(view.querySelector<HTMLInputElement>("[name=copyTo-day]")!);
+  await userEvent.click(copy);
+  await settle(painter);
+  view
+    .querySelector("painter-day-strip")!
+    .shadowRoot!.querySelectorAll("wt-choice-tile")[1]!
+    .click();
+  await settle(painter);
+  const rows = () => view.querySelector("painter-day-list")!.rows;
+  expect(rows()[0]!.times).toContain(headChef.startsAt);
+  await action("Clear");
+  expect(rows()).toMatchObject([{ name: "No staffing" }]);
+  await action("Follow the season");
+  expect(rows()).toMatchObject([{ name: "Sous chef ×2", inherited: true }]);
+  expect(saveButton(painter).disabled).toBe(true);
+});

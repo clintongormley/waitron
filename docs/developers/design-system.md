@@ -3016,7 +3016,8 @@ If Save identifies a day or row, set `invalid` on that day or row to mark it in 
 
 Pass the stored block’s `startsAt` on an editable row so the season editor can return focus to it.
 For **Copy to…**, import `CopyChooser` from `@waitron/venue-service/painter`. Set `modal: true`
-for the phone list. Leave it unset to open the choices beside the day menu in the grid.
+for the phone list and include `paintPopupStyles` from the same package in the editor’s styles
+to space the checkboxes. Leave `modal` unset to open the choices beside the day menu in the grid.
 
 When clearing the changes on a date brings back the season’s hours, set `followSeason` on
 `paint-grid`. The day menu then says **Follow the season**. The grid offers **Copy to…**

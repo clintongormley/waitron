@@ -181,7 +181,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
 
   /** `staffing.invalid` naming `edits.<i>` shows the i-th sent edit's area and marks its day. */
   protected refuse(error: unknown, edits: SeasonStaffingEdit[], read: SeasonStaffing): void {
-    const { message, edit } = refusedEdit(error, edits);
+    const { message, edit, index } = refusedEdit(error, edits);
     if (!edit) {
       this.refused = { message };
       return;
@@ -197,10 +197,11 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
       area: key,
       column: String(edit.weekday),
       reason: message,
+      index,
     };
   }
 
-  private columns(): readonly StaffingColumn[] {
+  protected columns(): readonly StaffingColumn[] {
     const locale = currentLocale();
     if (this.weekColumns?.locale !== locale) {
       this.weekColumns = {

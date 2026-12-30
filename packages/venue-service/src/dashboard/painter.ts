@@ -12,6 +12,7 @@ export {
   columnTimeRuler,
   hourLines,
   paintGridStyles,
+  paintPopupStyles,
   OverflowFade,
   columnMenu,
   ColumnStroke,

@@ -133,13 +133,19 @@ export function droppedNotice(areas: readonly string[], dates: readonly string[]
 }
 
 /** The edit a refusal names: `staffing.invalid` whose field is `edits.<i>…` names the i-th sent. */
-export function refusedEdit<E>(error: unknown, edits: readonly E[]): { message: string; edit?: E } {
+export function refusedEdit<E>(
+  error: unknown,
+  edits: readonly E[],
+): { message: string; edit?: E; index?: number } {
   const code = codeOf(error);
   const message = codeMessage(code);
   const field = (error as { params?: { field?: unknown } } | null)?.params?.field;
-  const match = /^edits\.(\d+)(?=\.|$)/.exec(typeof field === "string" ? field : "");
+  const match = /^edits\.(\d+)(?:\.blocks\.(\d+))?(?=\.|$)/.exec(
+    typeof field === "string" ? field : "",
+  );
   return {
     message,
+    index: match?.[2] === undefined ? undefined : Number(match[2]),
     edit: code === "staffing.invalid" && match ? edits[Number(match[1])] : undefined,
   };
 }
