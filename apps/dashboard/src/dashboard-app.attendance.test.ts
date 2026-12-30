@@ -554,6 +554,24 @@ function hoursScreen(app: DashboardApp) {
   return app.shadowRoot!.querySelector("dashboard-attendance-corrections-screen")!.shadowRoot!;
 }
 
+it("opens a former report bookmark in Hours for a supervisor", async () => {
+  const { el } = await mount(["workforce"], ["workforce.correct"], "supervisor", "/planned-actual");
+  expect(location.pathname).toBe("/hours");
+  await expect.poll(() => hoursScreen(el).querySelector("workforce-hours-view")).not.toBeNull();
+});
+
+it("keeps a former report bookmark out of Hours with scheduling access alone", async () => {
+  const { el, requests } = await mount(
+    ["workforce"],
+    ["schedule.manage"],
+    "supervisor",
+    "/planned-actual",
+  );
+  expect(location.pathname).toBe("/overview");
+  expect(el.shadowRoot!.querySelector("dashboard-attendance-corrections-screen")).toBeNull();
+  expect(requests).toEqual([]);
+});
+
 it.each(["one person", "Everyone"])(
   "opens an Hours link from the %s with one Back step",
   async (source) => {
