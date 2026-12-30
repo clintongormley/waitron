@@ -419,11 +419,21 @@ it("puts all waiting payments on a saved Counter bill once, only as seen", async
   expect((await stored(id)).status).toBe("booked");
 });
 
-it.each(["existing", "missing"])(
-  "links a walk-in party to the paying booking (%s bill)",
+it.each(["existing", "missing", "seated", "completed"] as const)(
+  "applies the payment and links only an unseated booking (%s)",
   async (kind) => {
     const { partyId, tableId, tabId, revision } = await seatedWith(venue);
-    const id = await book({ bookingDate: venueToday() });
+    const original = kind === "seated" || kind === "completed" ? await seatedWith(venue) : null;
+    const id = await book(
+      original
+        ? {
+            bookingDate: addDay(venueToday(), -1),
+            status: kind === "seated" ? "seated" : "completed",
+            tableId: original.tableId,
+            tabId: original.tabId,
+          }
+        : { bookingDate: venueToday() },
+    );
     const saleId = await deposit(id);
     const [bill] = await suite.db.select().from(workingOrders).where(eq(workingOrders.id, tabId));
     const body = {
@@ -434,7 +444,7 @@ it.each(["existing", "missing"])(
     };
     const put = (target: object) =>
       send(venue.app, venue.cookie, "POST", `/api/bookings/${id}/assign`, { ...body, ...target });
-    const target = kind === "existing" ? { workingOrderId: tabId, revision: bill!.revision } : {};
+    const target = kind === "missing" ? {} : { workingOrderId: tabId, revision: bill!.revision };
     if (kind === "missing") {
       expect(await put({})).toEqual(refused(409, "booking.payments_changed"));
       await suite.db
@@ -451,11 +461,15 @@ it.each(["existing", "missing"])(
     const result = await put(target);
     expect(result).toEqual({
       status: 200,
-      json: { workingOrderId: kind === "existing" ? tabId : expect.any(String) },
+      json: { workingOrderId: kind === "missing" ? expect.any(String) : tabId },
     });
     expect(await put(target)).toEqual(result);
     const assigned = result.json.workingOrderId as string;
-    expect(await stored(id)).toMatchObject({ status: "seated", tableId, tabId: assigned });
+    expect(await stored(id)).toMatchObject(
+      original
+        ? { status: kind, tableId: original.tableId, tabId: original.tabId }
+        : { status: "seated", tableId, tabId: assigned },
+    );
     expect(
       await suite.db
         .select({ applied: billPayments.applied })
