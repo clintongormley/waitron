@@ -867,6 +867,24 @@ describe("a refund the old box had waiting at an emergency switch", () => {
       });
   });
 
+  it("blocks another when the old box also gave cash back in the copy", async () => {
+    const target = await paid("card");
+    const source = await seedNode(store.db);
+    await switchFrom(source, SWITCHED);
+    await prior(target, { nodeId: source, ...DECLINED });
+    await prior(target, {
+      nodeId: source,
+      method: "cash",
+      provider: null,
+      providerPaymentRef: null,
+      completedAt: SENT,
+    });
+    for (const way of ways)
+      await expect(reserve(target.saleId, request(target.tenderId, way))).rejects.toMatchObject({
+        code: "tender.refunded_on_another_box",
+      });
+  });
+
   it("blocks another when a box since replaced heard the decline", async () => {
     const target = await paid("card");
     const source = await seedNode(store.db);

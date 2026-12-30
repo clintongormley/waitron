@@ -656,8 +656,8 @@ o factura propis, Waitron corregix eixe document.
 Si el proveïdor de la targeta encara no pot retornar el pagament, en este intent no s’han retornat
 diners. Pots tancar la finestra i començar una devolució nova més avant.
 
-Després d’un canvi d’emergència, no pots retornar un pagament ací si el servidor anterior
-en va registrar una devolució després de liquidar el compte, encara que conste com a fallida. Pots retornar altres pagaments del compte.
+Després d’un canvi d’emergència, pot ser que no pugues retornar un pagament ací si el servidor anterior
+en va registrar una devolució després de liquidar el compte. Pots retornar altres pagaments del compte.
 
 Quan s’haja completat la devolució, tria **Mostra el justificant** al costat d’esta en els pagaments
 del compte.
@@ -806,8 +806,8 @@ En un tiquet anterior, tria **Devolució**. **Què es retorna?** oferix tres opc
   es mostra.
 - **Propina** o **Pagat de més**. Retorna una part o la totalitat de la propina o de l’import pagat de més. Si el mètode de devolució triat inclou els dos imports, es retorna primer la propina. Si en tancar el dia va quedar un import pagat de més, retorna’l abans de retornar la propina.
 
-Després d’un canvi d’emergència, no pots retornar un pagament ací si el servidor anterior
-en va registrar una devolució després de liquidar el compte, encara que conste com a fallida. Pots retornar altres pagaments del compte.
+Després d’un canvi d’emergència, pot ser que no pugues retornar un pagament ací si el servidor anterior
+en va registrar una devolució després de liquidar el compte. Pots retornar altres pagaments del compte.
 
 Si Waitron indica que falten els articles del tiquet o de la factura, no pot registrar una devolució de plats ni d’un import. No entregues els diners en efectiu.
 

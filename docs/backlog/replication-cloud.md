@@ -377,8 +377,12 @@ who kept a tip or when. The tip total can be wrong if the bill history is missin
 
 After an emergency switch, a refund the old box recorded after settlement blocks more refunds on that payment,
 even if it failed or was already in the copy. There are two exceptions. A refund the old box had sent
-and was waiting for at the switch stops blocking once the provider itself declines it on the new box.
-The other is a declined SumUp refund at collection cancellation. Staff can try the card again on a recorded sale once every emergency source box with
+before the switch stops blocking once the card company's own record says it failed and a box recorded that after
+the latest emergency switch. One a manager confirms was not made still blocks. In server tests, if the old box heard
+the decline after its last copy and gave the money back in cash, the new box can give it back again.
+If the old box's clock ran ahead, a refund it already knew had failed can stop blocking too; if the
+new box's clock is put back after the switch, a declined refund can keep blocking.
+The second exception is a declined SumUp refund at collection cancellation. Staff can try the card again on a recorded sale once every emergency source box with
 a refund on that payment has returned its records, unless a payment difference or a full return
 blocks it. If the refund failed here but completed there,
 the accountant can compare the two outcomes in Payment differences when the invoice records match. The excess alert does not cover that difference.
