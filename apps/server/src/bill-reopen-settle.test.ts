@@ -26,6 +26,7 @@ import {
   takeContribution,
   tendersOfBill,
 } from "./testing/bill-venue.js";
+import { readyList } from "./testing/customer-search.js";
 import { changeThenPress, pressClose } from "./testing/exactly-paid-fixture.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
@@ -217,6 +218,23 @@ describe("a reopened bill closes once it is settled", () => {
     ]);
     expect(printersOf(correctives[0]!.id)).toEqual([{ printerId: v.printer1 }]);
     expect(await statusOf(venue(), tabId)).toBe("settled");
+    const held = await readyList(venue().db);
+    const app = venue().appWith({ customerSearch: { find: held.hits } });
+    const paid = "/api/transactions?type=paid&preset=any";
+    for (const url of [paid, paid + "&q=36.50"]) {
+      const result = await send(app, venue().cookie, "GET", url);
+      expect(result.status).toBe(200);
+      expect(result.json.rows).toContainEqual(
+        expect.objectContaining({
+          saleId,
+          amount: "36.50",
+          methods: [
+            { method: "card", last4: null },
+            { method: "cash", last4: null },
+          ],
+        }),
+      );
+    }
   });
 
   it("answers the payment that closes it with the correction's ticket, and the same press again alike", async () => {

@@ -176,6 +176,7 @@ export async function showSettledCounter(
   await host.updateComplete;
   const screen = host.renderRoot.querySelector("till-counter-screen");
   if (!screen) return;
+  screen.restorePane(null);
   await screen.updateComplete;
   if (!screen.counterWaiting.some((row) => row.id === id)) {
     await lists.refreshUntilNewest("waiting", () => !screen.isConnected || !screen.counterFloor);
