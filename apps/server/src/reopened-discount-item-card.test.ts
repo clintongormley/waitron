@@ -149,15 +149,12 @@ it.each(["whole", "counted", "one of two", "added"])(
     );
     const dish = lines.find((line) => line.left === (cake ? "4.95" : drinks))!;
     if (pair) expect(dish).toMatchObject({ portionAmounts: ["3.50", "3.50"] });
-    const body = await giveBackBody(
-      corrected,
-      corrected.cookie,
+    const body = await refundBody(
       saleId!,
       ask("dishes", cake ? "4.95" : "3.50", {
         lineIds: [dish.id],
         ...(counted && { portionCounts: { [dish.id]: 1 } }),
       }),
-      corrected.reasonId,
     );
     if (counted)
       expect(body.expected[0]).toMatchObject({
@@ -198,14 +195,46 @@ async function reader(bill: Bill, applied: string, shareOf = 1, tip = "0.00") {
   );
 }
 
+const refundBody = (id: string, request: ReturnType<typeof ask>) =>
+  giveBackBody(corrected, corrected.cookie, id, request, corrected.reasonId);
+
+async function paidAtFullPrice(method: string) {
+  const bill = await reopenedWithTenOff();
+  await steps.removeDiscounts(bill);
+  if (method === "cash") expect(await steps.payRest(bill)).toBe("3.85");
+  else await reader(bill, "3.85");
+  return { bill, ...(await balanceOf(bill.tabId)) };
+}
+
+it("does not offer an extra back on the later card after cancelling its dish", async () => {
+  const bill = await meal();
+  await steps.payRest(bill);
+  await steps.reopen(bill);
+  await steps.order(bill, [{ name: "Paella", quantity: "1" }]);
+  await reader(bill, "20.00");
+  await steps.reopen(bill);
+  await steps.cancel(bill, await specLineId(corrected.spec, bill.tabId, "Paella", 1));
+  await steps.close(bill);
+  const { saleId } = await balanceOf(bill.tabId);
+  expect((await refundView(saleId!)).refundDestinations).toMatchObject({
+    extra: [{ way: "cash", maximum: "20.00" }],
+  });
+});
+
+it("refuses a stale press after another till refunds the later payment", async () => {
+  const { bill, saleId, payments: paid } = await paidAtFullPrice("cash");
+  const body = await refundBody(saleId!, ask("goodwill", "3.00"));
+  const till = { app: corrected.app, cookie: corrected.cookie, adminId: corrected.ownerId };
+  const back = await refundAsManager(till, bill.tabId, paid[1]!.id, "3.00", { drawer: "none" });
+  expect(back.status).toBe(200);
+  const route = `/api/transactions/${saleId}/give-back`;
+  const answer = await pressTill(route, { ...body, drawer: "none" });
+  expect(answer.json).toMatchObject({ code: "give_back.changed" });
+  expect(ledger().kept).toBe("35.50");
+});
+
 async function refundCard(saleId: string, way: string, amount: string) {
-  const body = await giveBackBody(
-    corrected,
-    corrected.cookie,
-    saleId,
-    ask("goodwill", amount, { way }),
-    corrected.reasonId,
-  );
+  const body = await refundBody(saleId, ask("goodwill", amount, { way }));
   const answer = await pressTill(`/api/transactions/${saleId}/give-back`, body);
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 }
@@ -213,10 +242,7 @@ async function refundCard(saleId: string, way: string, amount: string) {
 it.each(["3.85", "1.00"])(
   "keeps the later payment on the receipt and deducts %s on the full invoice",
   async (amount) => {
-    const bill = await reopenedWithTenOff();
-    await steps.removeDiscounts(bill);
-    await reader(bill, "3.85");
-    const { saleId, payments: paid } = await balanceOf(bill.tabId);
+    const { bill, saleId, payments: paid } = await paidAtFullPrice("card");
     await refundCard(saleId!, paid[1]!.id, amount);
     const count = fiscalRecordCount(venue());
     await steps.reopen(bill);
@@ -264,12 +290,7 @@ it.each(["cash", "card"])(
 );
 
 it.each(["cash", "card"])("offers the later %s payment for dishes and goodwill", async (method) => {
-  const bill = await reopenedWithTenOff();
-  await steps.removeDiscounts(bill);
-  if (method === "cash") expect(await steps.payRest(bill)).toBe("3.85");
-  else await reader(bill, "3.85");
-  const { saleId, payments: paid } = await balanceOf(bill.tabId);
-
+  const { saleId, payments: paid } = await paidAtFullPrice(method);
   const route = `/api/transactions/${saleId}/give-back`;
   const approval = await inTx(venue(), (tx) =>
     giveBackRefundOf(
@@ -304,13 +325,7 @@ it.each(["cash", "card"])("offers the later %s payment for dishes and goodwill",
   expect(view.json.refundDestinations).toMatchObject({ dishes: ways, goodwill: ways, extra: [] });
   const card = method === "card";
   const request = card ? ask("goodwill", "3.85", { way: paid[1]!.id }) : ask("goodwill", "38.50");
-  const body = await giveBackBody(
-    corrected,
-    corrected.cookie,
-    saleId!,
-    request,
-    corrected.reasonId,
-  );
+  const body = await refundBody(saleId!, request);
   for (const replayed of [false, true]) {
     const answer = await pressTill(route, card ? body : { ...body, drawer: "none" });
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -320,9 +335,7 @@ it.each(["cash", "card"])("offers the later %s payment for dishes and goodwill",
     sql`select id, method, applied_amount as amount from refunds where bill_payment_id=${paid[1]!.id} and state='completed'`,
   );
   expect(later).toMatchObject([{ method, amount: 385 }]);
-  expect((await send(corrected.app, corrected.cookie, "GET", route)).json.refundIds).toContain(
-    later[0]!.id,
-  );
+  expect((await refundView(saleId!)).refundIds).toContain(later[0]!.id);
   if (card) {
     expect(ledger().kept).toBe("34.65");
     await steps.giveBack(saleId!, "34.65");
@@ -474,23 +487,14 @@ describe("the Paella of a reopened 38.50 bill with 10% off, 34.65 paid, paid for
   });
 });
 
-it.each(["retry", "unfiled", "resend", "declined", "returned"])(
+it.each(["retry", "unfiled", "resend", "declined", "returned", "partial"])(
   "finishes one split refund on the later reader payment only once (%s)",
   async (how) => {
-    const bill = await reopenedWithTenOff();
-    await steps.removeDiscounts(bill);
-    await reader(bill, "3.85");
-    const { saleId, payments: paid } = await balanceOf(bill.tabId);
+    const { bill, saleId, payments: paid } = await paidAtFullPrice("card");
     const route = `/api/transactions/${saleId}`;
     const press = (suffix: string, body: object) => pressTill(route + suffix, body);
     expect((await press("/give-back/preview", ask("goodwill", "38.51"))).status).toBe(400);
-    const body = await giveBackBody(
-      corrected,
-      corrected.cookie,
-      saleId!,
-      ask("goodwill", "38.50"),
-      corrected.reasonId,
-    );
+    const body = await refundBody(saleId!, ask("goodwill", "38.50"));
     const first = await press("/give-back", { ...body, drawer: "none" });
     expect(first.json).toMatchObject({ underWay: { moneyBack: "34.65", left: "3.85" } });
     const tenderId = paid[1]!.id;
@@ -508,45 +512,58 @@ it.each(["retry", "unfiled", "resend", "declined", "returned"])(
     expect((await press("/refunds", leg)).json).toMatchObject({
       code: "tender.refund_unavailable",
     });
-    if (how === "declined" || how === "returned") {
-      if (how === "returned") {
+    if (["declined", "returned", "partial"].includes(how)) {
+      if (how !== "declined") {
+        const amount = how === "partial" ? "1.00" : "3.85";
         Object.assign(corrected.card, {
+          ...(how === "partial" && { existingRefundRefs: async () => ["external"] }),
           lookupCompletedRefunds: async (processorRef: string) => ({
             kind: "known",
             processorRef,
             captured: "3.85",
-            refunds: [{ providerRefundRef: "external", amount: "3.85" }],
+            refunds: [{ providerRefundRef: "external", amount }],
           }),
         });
         onTestFinished(() => {
           Reflect.deleteProperty(corrected.card, "lookupCompletedRefunds");
+          if (how === "partial") Reflect.deleteProperty(corrected.card, "existingRefundRefs");
         });
       }
-      const decline = vi.spyOn(corrected.card, "sendRefund").mockResolvedValueOnce({
-        kind: "outcome",
-        outcome: "failed",
-        providerRefundRef: randomUUID(),
-        providerStatus: "failed",
-      });
-      onTestFinished(() => decline.mockRestore());
-      expect((await press("/refunds", { ...leg, invoiceCorrectionId })).json).toMatchObject({
-        state: "failed",
-      });
-      const cash = { submissionId: randomUUID(), tenderId, amount: "3.85", drawer: "none" };
-      const pay = () => pressTill(`/api/invoice-corrections/${invoiceCorrectionId}/cash`, cash);
-      if (how === "returned") {
+      if (how !== "partial") {
+        const decline = vi.spyOn(corrected.card, "sendRefund").mockResolvedValueOnce({
+          kind: "outcome",
+          outcome: "failed",
+          providerRefundRef: randomUUID(),
+          providerStatus: "failed",
+        });
+        onTestFinished(() => decline.mockRestore());
+      }
+      const attempt = await press("/refunds", { ...leg, invoiceCorrectionId });
+      expect(attempt.json).toMatchObject({ state: "failed" });
+      if (how === "partial") {
+        const rest = { ...leg, appliedAmount: "2.85", submissionId: randomUUID() };
+        const result = await press("/refunds", { ...rest, invoiceCorrectionId });
+        expect(result.json).toMatchObject({ state: "completed" });
+      } else {
+        const cash = { submissionId: randomUUID(), tenderId, amount: "3.85", drawer: "none" };
+        const pay = () => pressTill(`/api/invoice-corrections/${invoiceCorrectionId}/cash`, cash);
+        if (how === "returned") {
+          expect((await pay()).json).toMatchObject({
+            code: "tender.refunded_elsewhere",
+            params: { money: "3.85" },
+          });
+          expect(ledger().kept).toBe("3.85");
+          return;
+        }
+        const paidBack = await pay();
+        expect(paidBack.json).toMatchObject({
+          refunds: [{ saleId, tenderId, state: "completed", appliedAmount: "3.85" }],
+        });
         expect((await pay()).json).toMatchObject({
-          code: "tender.refunded_elsewhere",
-          params: { money: "3.85" },
+          replayed: true,
+          refunds: paidBack.json.refunds,
         });
-        expect(ledger().kept).toBe("3.85");
-        return;
       }
-      const paidBack = await pay();
-      expect(paidBack.json).toMatchObject({
-        refunds: [{ saleId, tenderId, state: "completed", appliedAmount: "3.85" }],
-      });
-      expect((await pay()).json).toMatchObject({ replayed: true, refunds: paidBack.json.refunds });
     } else {
       const sendRefund = corrected.card.sendRefund.bind(corrected.card);
       const lost = vi
@@ -630,10 +647,7 @@ it.each(["retry", "unfiled", "resend", "declined", "returned"])(
 it.each(["full", "replacement", "changed"])(
   "refunds the current invoice (%s) once",
   async (kind) => {
-    const bill = await reopenedWithTenOff();
-    await steps.removeDiscounts(bill);
-    await steps.payRest(bill);
-    const { saleId } = await balanceOf(bill.tabId);
+    const { saleId } = await paidAtFullPrice("cash");
     const full = await steps.makeFullInvoice(saleId!);
     const target =
       kind === "full"

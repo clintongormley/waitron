@@ -435,7 +435,10 @@ function waysOf(
           ? { code: "tender.refund_unavailable", params: { tenderId: first.tenderId } }
           : (heldReason ?? (first.method === "other" && !outside ? noDrawer : null))));
     const cashReason = pendingReason ?? cashRefusal ?? heldReason;
-    const own = group.filter((tender) => tender.saleId === ownSaleId);
+    // An extra files no correction, and a payment with no tender goes back only through one.
+    const own = group.filter(
+      (tender) => tender.saleId === ownSaleId && tender.billPaymentId === undefined,
+    );
     const tipLeft = sumDecimals(own.map((tender) => decimal(tender.tipRemaining)));
     const overpaidHere = Math.min(
       overpaid,

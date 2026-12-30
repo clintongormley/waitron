@@ -8,6 +8,7 @@ import {
 } from "@waitron/core";
 import {
   billAdvances,
+  billReopenings,
   workingOrders,
   tenders as receiptTenders,
   saleVoids,
@@ -116,11 +117,22 @@ async function isBookingPayment(tx: Transaction, advanceId: string): Promise<boo
 
 export async function refundIdsOn(tx: Transaction, paying: readonly PaymentSale[]) {
   // The bill can hold money on a payment that never became a tender on the receipt.
-  const held = tx
+  const billOnly = tx
     .select({ id: billPayments.id })
     .from(billPayments)
     .innerJoin(sales, eq(sales.workingOrderId, billPayments.workingOrderId))
-    .where(and(eq(sales.id, paying[0]!.saleId), gt(billPayments.held, 0)));
+    .where(
+      and(
+        eq(sales.id, paying[0]!.saleId),
+        or(
+          gt(billPayments.held, 0),
+          inArray(
+            billPayments.workingOrderId,
+            tx.select({ id: billReopenings.workingOrderId }).from(billReopenings),
+          ),
+        ),
+      ),
+    );
   const rows = await tx
     .select({ id: refunds.id })
     .from(refunds)
@@ -131,7 +143,7 @@ export async function refundIdsOn(tx: Transaction, paying: readonly PaymentSale[
             refunds.saleId,
             paying.map((sale) => sale.saleId),
           ),
-          inArray(refunds.billPaymentId, held),
+          inArray(refunds.billPaymentId, billOnly),
           inArray(
             refunds.id,
             tx
