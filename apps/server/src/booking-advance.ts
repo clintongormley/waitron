@@ -362,7 +362,7 @@ async function outcomesOf(
     rows.flatMap((row) => (row.refundId ? [row.refundId] : [])),
     Date.now(),
   );
-  const cardReturns = new Map<string, NonNullable<DescribedAdvance["cardReturns"]>>();
+  const cardIds: string[] = [];
   const last = new Map(rows.map((row) => [row.saleId, row]));
   const amounts = new Map<string, DescribedAdvance["outcomeAmount"]>();
   const outcomes = new Map<string, DescribedAdvance["outcome"]>();
@@ -372,7 +372,7 @@ async function outcomesOf(
       row.source === "payment_check" ||
       (row.method === "card" && (uncorrected.has(row.saleId) || last.get(row.saleId) !== row))
     ) {
-      cardReturns.set(row.saleId, [...(cardReturns.get(row.saleId) ?? []), amount]);
+      cardIds.push(row.refundId!);
       continue;
     }
     amounts.set(row.saleId, amount);
@@ -389,7 +389,7 @@ async function outcomesOf(
             : drawers!.get(row.refundId)!,
       });
   }
-  return { outcomes, cardReturns, amounts };
+  return { outcomes, cardIds, amounts };
 }
 
 /** What has gone back each way from each of `saleIds` with a refund, whichever receipt it
@@ -457,13 +457,17 @@ export async function describeAdvances(
     ]),
   );
   const due = new Map<string, NonNullable<DescribedAdvance["correctionDue"]>>();
-  const ids = found.filter((row) => !waiting.has(row.saleId!)).map((row) => row.id);
+  const { outcomes, cardIds, amounts } = await outcomesOf(tx, saleIds, uncorrected);
+  const cardReturns = new Map<string, NonNullable<DescribedAdvance["cardReturns"]>>();
+  const pending = new Set(found.map((row) => row.id));
+  const ids = [...cardIds, ...pending];
   if (ids.length) {
     const zone = await readIssueZone(tx, cfg);
     const dates = await tx
       .select({
         saleId: refunds.saleId,
         amount: refunds.appliedAmount,
+        id: refunds.id,
         at: paymentRefunds.createdAt,
       })
       .from(refunds)
@@ -485,18 +489,12 @@ export async function describeAdvances(
       .orderBy(paymentRefunds.createdAt, refunds.id);
     for (const row of dates) {
       const id = row.saleId!;
-      due.set(id, [
-        ...(due.get(id) ?? []),
-        { amount: centsToDecimal(row.amount), on: civilDateOf(new Date(row.at), zone) },
-      ]);
+      const entry = { amount: centsToDecimal(row.amount), on: civilDateOf(new Date(row.at), zone) };
+      cardReturns.set(id, [...(cardReturns.get(id) ?? []), entry]);
+      if (pending.has(row.id) && !waiting.has(id)) due.set(id, [...(due.get(id) ?? []), entry]);
     }
   }
   const places = await advancePlacesOf(tx, saleIds, Date.now());
-  const { outcomes, cardReturns, amounts } = await outcomesOf(tx, saleIds, uncorrected);
-  for (const row of found) {
-    const id = row.saleId!;
-    cardReturns.set(id, [...(cardReturns.get(id) ?? []), centsToDecimal(row.amount)]);
-  }
   const billTables = await billTablesOf(tx, saleIds);
   const refunded = await refundedOf(tx, [...billTables.keys()]);
   for (const [id, rows] of due) {

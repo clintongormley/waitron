@@ -77,7 +77,7 @@ export interface DescribedAdvance {
   correctionDue?: { amount: Decimal; on: string }[];
   pendingRefund?: { id: string; amount: Decimal };
   originalCard?: { tenderId: string; last4: string | null };
-  cardReturns?: Decimal[];
+  cardReturns?: { amount: Decimal; on: string }[];
   outcomeAmount?: Decimal;
   /** What a No-show, Cancel or Refund… recorded for it, on the venue day its corrective was issued. */
   outcome:
@@ -92,7 +92,7 @@ export interface DescribedAdvance {
           | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
       }
     | null;
-  /** Delivery for a waiting payment or a stored return awaiting correction. */
+  /** Delivery for a waiting payment or a stored return awaiting correction. "none" means neither print nor email, null means no correction target. */
   correctiveGoes: CorrectiveGoes | null;
   /** The bill that took it off, by its table's name as the bill's receipt names it (null when that
    * names none); null when no bill took it. What has gone back from it there is `refunded` in cash, `refundedCard` by card and

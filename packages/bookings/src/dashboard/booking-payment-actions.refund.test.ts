@@ -206,7 +206,7 @@ describe("a completed booking with a stored card return", () => {
     place: "card",
     waiting: false,
     left: null,
-    cardReturns: ["40.00"],
+    cardReturns: [{ amount: "40.00", on: "2026-12-30" }],
     correctionDue: [{ amount: "40.00", on: "2026-12-30" }],
   };
   const booking: Booking = { ...ANA, status: "completed", payments: [payment] };
@@ -216,9 +216,10 @@ describe("a completed booking with a stored card return", () => {
     const el = await mount(api);
     expect(rowButtons(el, S4.saleId)).toEqual(["Issue corrected receipt…", "Email"]);
     const state = el.shadowRoot!.querySelector('[data-test="payment-state"]');
-    expect(state?.textContent).toContain("30 Dec 2026");
+    expect(state?.textContent).toBe("Refunded to the card · 30 Dec 2026");
     await openRefund(el);
     expect(openDialog(el)?.heading).toBe("Issue corrected receipt");
+    expect(openDialog(el)!.textContent).toContain("30\u00a0Dec\u00a02026");
     expect(text(el)).toContain(
       "SumUp shows €40.00 already refunded on 30 Dec 2026. No more money goes back.",
     );
@@ -255,14 +256,15 @@ describe("a completed booking with a stored card return", () => {
   });
 
   it("opens from the phone menu and reports an invoice already corrected elsewhere", async () => {
+    const cardReturns = [
+      { amount: "10.00", on: "2026-12-29" },
+      { amount: "30.00", on: "2026-12-30" },
+    ];
     const invoice: BookingPayment = {
       ...payment,
       kind: "full",
-      cardReturns: ["10.00", "30.00"],
-      correctionDue: [
-        { amount: "10.00", on: "2026-12-29" },
-        { amount: "30.00", on: "2026-12-30" },
-      ],
+      cardReturns,
+      correctionDue: cardReturns,
     };
     const api = stubApi([{ ...booking, payments: [invoice] }], {
       refundBookingPayment: vi.fn().mockRejectedValue({ code: "advance.not_waiting" }),
@@ -270,6 +272,10 @@ describe("a completed booking with a stored card return", () => {
     const el = await mount(api);
     await page.viewport(390, 900);
     await page.getByRole("button", { name: "Booking actions: Ana Lopez" }).click();
+    const menu = el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+    expect(menu.querySelector('wt-button[icon="menu-bill"]')?.textContent?.trim()).toBe(
+      "Issue corrected invoice…",
+    );
     await page.getByRole("button", { name: "Issue corrected invoice…" }).click();
     expect(text(el)).toContain("SumUp shows €40.00 already refunded. No more money goes back.");
     await press(el, "Issue corrected invoice");
@@ -708,7 +714,7 @@ it("shows a stored card return and the amount kept on separate lines", async () 
     place: "card",
     waiting: false,
     left: null,
-    cardReturns: ["10.00"],
+    cardReturns: [{ amount: "10.00", on: "2026-12-13" }],
     outcomeAmount: "30.00",
     outcome: { kind: "kept", on: "2026-12-14" },
   };
@@ -717,5 +723,5 @@ it("shows a stored card return and the amount kept on separate lines", async () 
     [...el.shadowRoot!.querySelectorAll('[data-test="payment-state"]')].map(
       (line) => line.textContent,
     ),
-  ).toEqual(["€10.00 refunded on the card", "Kept by the restaurant · €30.00"]);
+  ).toEqual(["Refunded to the card · 13 Dec 2026 · €10.00", "Kept by the restaurant · €30.00"]);
 });

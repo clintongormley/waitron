@@ -3587,14 +3587,14 @@ so a late payment shows the right date. Show **No answer yet** and **Check again
 
 Import `paymentLines(payments, locale, href?, showNotes?)` from `@waitron/ui/src/booking-payment-line.js`. It
 labels each payment **Advance payment** and shows, under it, what became of the payment once it is used, kept or
-refunded, in its own words for the locale. Pass the payment’s `correctionDue` to show the venue date beside each return awaiting correction. `href(payment)` returns the document's address and makes
+refunded, in its own words for the locale. Each card return keeps its venue date after correction. `href(payment)` returns the document's address and makes
 its number a link. Leave it out for plain text, as the till does. Pass `true` for `showNotes` on
 the Dashboard to show `payment.note` and `payment.outcome.note` under their respective lines.
 Leave it unset in the till’s booking window to hide both. Include `paymentLineStyles` in a
 shadow root that draws the lines itself; inside `wt-data-table`, style the parts
 `booking-payment-line` and `booking-payment-word`. `paymentLine` and `paymentState` give the two
 texts alone. For a card payment or refund, set `place` or `outcome.place` respectively to `"card"`.
-For a return found by the daily check, pass each amount in `cardReturns` and the amount you kept or
+For a return found by the daily check, pass each amount and venue date in `cardReturns` and the amount you kept or
 refunded separately in `outcomeAmount`. Use `paymentStates(payment, locale)` to draw one line per result.
 After applying an advance to a bill, pass the amount refunded to the card in `usedOn.refundedCard`.
 For other payments, set `place` to `"outside_waitron"` or `{ id, name, opening }` for a drawer.

@@ -185,6 +185,10 @@ function notSentOf(
   return documents.length === 0 ? null : { documents, name };
 }
 
+function sumOf(amounts: readonly string[]): Decimal {
+  return sumDecimals(amounts.map((a) => decimal(a)));
+}
+
 /**
  * The confirmation No-show and Cancel open on a booking holding a waiting payment, and Refund… on
  * one waiting payment. It sends the request itself and answers with one of these events:
@@ -196,10 +200,6 @@ function notSentOf(
  *   payment is left to confirm;
  * - `wt-close` when the person stops or it closes itself.
  */
-function sumOf(amounts: readonly string[]): Decimal {
-  return sumDecimals(amounts.map((a) => decimal(a)));
-}
-
 @customElement("dashboard-booking-payment-actions")
 export class BookingPaymentActions extends LitElement {
   static override styles = [
@@ -608,7 +608,7 @@ export class BookingPaymentActions extends LitElement {
     const description = due
       ? tf(due.every((r) => r.on === due[0]!.on) ? "payment.returned_on" : "payment.returned", {
           amount: formatMoney(sumOf(due.map((r) => r.amount)), currentLocale()),
-          date: formatAbsoluteDate(due[0]!.on, currentLocale()),
+          date: formatAbsoluteDate(due[0]!.on, currentLocale()).replaceAll(" ", "\u00a0"),
         })
       : this.refunding
         ? tf("payment.refund_to", { left: amount, name })

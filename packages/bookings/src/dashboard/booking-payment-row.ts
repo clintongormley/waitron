@@ -53,7 +53,9 @@ export function paymentMenuItems(b: Booking, on: PaymentHandlers): TemplateResul
     (payment) =>
       html`${
           paymentAction(b, payment, true)
-            ? html`<wt-button icon="menu-undo" @click=${() => on.refund(payment)}
+            ? html`<wt-button
+                icon=${payment.correctionDue ? "menu-bill" : "menu-undo"}
+                @click=${() => on.refund(payment)}
                 >${paymentAction(b, payment, true)}…</wt-button
               >`
             : nothing

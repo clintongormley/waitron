@@ -408,7 +408,7 @@ export interface DashboardBookingPayment {
   /** Stored card returns covering exactly the uncorrected balance, by venue date. */
   correctionDue?: { amount: string; on: string }[];
   originalCard?: { tenderId: string; last4: string | null };
-  cardReturns?: string[];
+  cardReturns?: { amount: string; on: string }[];
   outcomeAmount?: string;
   /** What a No-show, Cancel or Refund… recorded for it; `on` is `YYYY-MM-DD`. */
   outcome:
@@ -423,7 +423,7 @@ export interface DashboardBookingPayment {
           | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
       }
     | null;
-  /** Delivery for a waiting payment or a stored return awaiting correction. */
+  /** Delivery for a waiting payment or a stored return awaiting correction. "none" means neither print nor email, null means no correction target. */
   correctiveGoes: "email" | { kind: "print"; printer: string } | "none" | null;
   /** The bill that took it off, by its table's name (null when it names none), with what has gone
    * back from it there: `refunded` in cash, `refundedCard` to the card, `refundedOutside` outside Waitron. */

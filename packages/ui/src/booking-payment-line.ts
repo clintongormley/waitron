@@ -18,7 +18,7 @@ export interface BookingPaymentFacts {
   invoiceNumber: string;
   total: string;
   issuedOn: string;
-  cardReturns?: string[];
+  cardReturns?: { amount: string; on: string }[];
   correctionDue?: { amount: string; on: string }[];
   outcomeAmount?: string;
   outcome:
@@ -190,11 +190,19 @@ export function paymentState(
   const { outcome } = payment;
   if (outcome === null) return null;
   if (outcome.kind === "kept") return said["payment.state_kept"];
-  const date = formatAbsoluteDate(outcome.on, locale);
-  const place = outcome.place;
+  return refundLine(outcome.place, outcome.on, locale);
+}
+
+function refundLine(
+  place: NonNullable<BookingPaymentFacts["outcome"]>["place"],
+  on: string,
+  locale: string,
+) {
+  const said = words(locale);
+  const date = formatAbsoluteDate(on, locale);
   const pattern =
     place === "card"
-      ? `${billMoneyWords(locale)["find_page.history_card"]} · {date}`
+      ? said["payment.state_card"]
       : place === "outside_waitron"
         ? said["payment.state_outside"]
         : said["payment.state_drawer"];
@@ -206,16 +214,10 @@ export function paymentState(
 }
 
 export function paymentStates(payment: BookingPaymentFacts, locale: string) {
-  const due = payment.correctionDue ?? [];
-  const amounts = payment.cardReturns ?? [];
-  const line = (amount: string) =>
-    fill(billMoneyWords(locale)["give_back.refunded_card_any"], {
-      amount: formatMoney(amount, locale),
-    });
-  const returns = [
-    ...amounts.slice(0, amounts.length - due.length).map(line),
-    ...due.map((r) => `${line(r.amount)} · ${formatAbsoluteDate(r.on, locale)}`),
-  ];
+  const returns = (payment.cardReturns ?? []).map(({ amount, on }) => {
+    const state = refundLine("card", on, locale);
+    return amount === payment.total ? state : html`${state} · ${formatMoney(amount, locale)}`;
+  });
   const state = paymentState(payment, locale);
   if (state === null) return returns;
   return [
