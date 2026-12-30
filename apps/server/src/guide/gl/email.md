@@ -36,7 +36,7 @@ o contrasinal chegan a caixas de entrada reais. Consulta en **Sistema → Correo
 como se envían as facturas. Se gardas un servidor de correo
 propio, ten preferencia. Os servidores de desenvolvemento gardan localmente os correos das facturas.
 
-Para enviar tíckets por correo, engade tamén un correo de contacto na lapela **Tíckets** do
+Para enviar tíckets e facturas por correo, engade tamén un correo de contacto na lapela **Tíckets** do
 departamento, en **Departamentos**.
 
 En Demostración, abre **Caixa de entrada** na barra superior. Con **Xestiona os permisos do persoal**

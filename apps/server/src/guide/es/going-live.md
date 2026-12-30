@@ -36,7 +36,7 @@ Elige **Empezar un restaurante nuevo**. Si la configuración ha encontrado el se
 
 En **Importar una configuración**, elige el archivo, introduce su contraseña y elige **Revisar la configuración**. Elige **Mismo NIF** si va a emitir las facturas la misma empresa, o **NIF nuevo** si va a emitirlas otra. Después rellena los datos de tu cuenta, comprueba los datos del local y añade el certificado. Si usas tu propio servidor de correo, introduce sus datos y elige **Enviar mensaje de prueba**. Revisa el resumen, elige **Configurar este servidor** y mantén la página abierta hasta que termine. Si te pregunta si la hora es correcta, compruébala y responde.
 
-Hasta que el servidor pueda enviar correos, imprime los tickets y las facturas. Las invitaciones al personal y los mensajes para restablecer contraseñas no se pueden enviar por correo.
+Hasta que el servidor pueda [enviar correos](email.md#set-up), imprime los tickets y las facturas. Las invitaciones al personal y los mensajes para restablecer contraseñas no se pueden enviar por correo.
 
 Guarda el [paquete de recuperación](backups.md#recovery-pack) nuevo. El del servidor de preparación no abre las copias del nuevo.
 

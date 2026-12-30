@@ -36,7 +36,7 @@ Choose **Start a new restaurant**. If setup has found the Preparation box, it of
 
 Under **Import a configuration**, choose the file, enter its passphrase and choose **Review configuration**. Choose **Same tax ID** if the same business will issue the invoices, or **New tax ID** if another business will. Then fill in your account, check the venue details and add the certificate. If you use your own mail server, enter its settings and choose **Send test message**. Check the summary, choose **Provision this box** and keep the page open until it finishes. If it asks whether the time is correct, check it and answer.
 
-Until the box can send email, print receipts and invoices. Staff invitations and password resets cannot go out by email.
+Until the box can [send email](email.md#set-up), print receipts and invoices. Staff invitations and password resets cannot go out by email.
 
 Save the new [recovery pack](backups.md#recovery-pack). The Preparation box’s pack does not open the new box’s backups.
 

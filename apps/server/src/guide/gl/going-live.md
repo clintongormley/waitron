@@ -36,7 +36,7 @@ Escolle **Comeza un restaurante novo**. Se a configuración atopou o servidor de
 
 En **Importa unha configuración**, escolle o ficheiro, introduce a súa frase de acceso e escolle **Revisa a configuración**. Escolle **Mismo NIF** se vai emitir as facturas a mesma empresa, ou **NIF novo** se as vai emitir outra. Despois enche os datos da túa conta, comproba os datos do local e engade o certificado. Se usas o teu propio servidor de correo, introduce os seus datos e escolle **Envía unha mensaxe de proba**. Revisa o resumo, escolle **Configura este servidor** e mantén a páxina aberta ata que remate. Se che pregunta se a hora é correcta, compróbaa e responde.
 
-Ata que o servidor poida enviar correos, imprime os tíckets e as facturas. Non se poden enviar por correo as invitacións ao persoal nin as mensaxes para restablecer contrasinais.
+Ata que o servidor poida [enviar correos](email.md#set-up), imprime os tíckets e as facturas. Non se poden enviar por correo as invitacións ao persoal nin as mensaxes para restablecer contrasinais.
 
 Garda o [paquete de recuperación](backups.md#recovery-pack) novo. O do servidor de preparación non abre as copias do novo.
 
