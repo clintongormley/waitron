@@ -666,7 +666,8 @@ it("discovers the selected tab's older acceptance outside the bounded department
   monitor.watchDepartment();
   monitor.start();
   await settle();
-  await expect.poll(() => monitor.snapshot.sent).toEqual([old]);
+  await expect.poll(() => monitor.snapshot.selected).toEqual([old]);
+  expect(monitor.snapshot.notifications).toEqual([]);
 });
 
 it("does not announce an old selected-tab acceptance after the operator selects another tab", async () => {
@@ -689,7 +690,7 @@ it("does not announce an old selected-tab acceptance after the operator selects 
   const options = {
     api,
     changed() {
-      seen.push(...monitor.snapshot.sent.map((row) => row.id));
+      seen.push(...(monitor.snapshot.selected ?? []).map((row) => row.id));
     },
     currentSource: () => selected,
   };
@@ -704,7 +705,7 @@ it("does not announce an old selected-tab acceptance after the operator selects 
   answer(
     json({ requests: [{ ...pending, id: "old-acceptance", status: "accepted", revision: 1 }] }),
   );
-  await expect.poll(() => monitor.snapshot.sent).toEqual([{ ...pending, tabId: "tab-2" }]);
+  await expect.poll(() => monitor.snapshot.selected).toEqual([{ ...pending, tabId: "tab-2" }]);
   expect(seen).not.toContain("old-acceptance");
 });
 

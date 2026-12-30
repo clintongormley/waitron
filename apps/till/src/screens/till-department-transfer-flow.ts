@@ -13,6 +13,13 @@ import {
 } from "../state/department-transfer-monitor.js";
 import { transferLocalCopy, type TransferEntry } from "../widgets/department-transfers.js";
 
+// Only basket recovery needs answers from before this business day.
+function sourceRequests(snapshot?: TransferSnapshot) {
+  return new Map(
+    [...(snapshot?.sent ?? []), ...(snapshot?.selected ?? [])].map((row) => [row.id, row]),
+  );
+}
+
 type PaidSource = { paidId: string; label: string };
 
 interface Options {
@@ -77,11 +84,12 @@ export class TillDepartmentTransferFlow {
         this.snapshot = next;
         this.#options.host.requestUpdate();
         if (!this.#signedIn || !monitor.running) return;
-        const accepted = next.sent.filter(
+        const prior = sourceRequests(previous);
+        const accepted = [...sourceRequests(next).values()].filter(
           (row) =>
             row.status === "accepted" &&
             row.currentDepartmentId !== row.sourceDepartmentId &&
-            !previous?.sent.some((old) => old.id === row.id && old.status === "accepted"),
+            prior.get(row.id)?.status !== "accepted",
         );
         for (const row of accepted) {
           this.#options.sourceTransferred(row.tabId);

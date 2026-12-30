@@ -6771,6 +6771,7 @@ describe("department transfers across operator lifetimes", () => {
             ...request,
             tabId: "counter-tab",
             status: "accepted",
+            resolvedAt: "2026-10-07T10:00:00.000Z",
             revision: 1,
             currentDepartmentId: "restaurant",
           },
@@ -6787,6 +6788,7 @@ describe("department transfers across operator lifetimes", () => {
     expect(c.store.persisted).toBe(false);
     expect(c.store.lines).toEqual([]);
     expect(c.store.id).not.toBe("counter-tab");
+    expect(privateState<{ sent: unknown[] }>(el, "transferSnapshot").sent).toEqual([]);
   });
 
   it("keeps a returned source basket when monitor restart reads its old acceptance", async () => {
@@ -6938,23 +6940,28 @@ describe("department transfers across operator lifetimes", () => {
     },
   );
 
-  it("keeps the typed name and recorded extras in the transferred local copy", async () => {
+  it.each(["today", "overnight"])("copies the name and extras (%s)", async (when) => {
     const desk = transfers();
     let accepted = false;
+    const history = () => ({
+      requests: [
+        {
+          ...request,
+          tabId: "counter-tab",
+          status: accepted ? "accepted" : "pending",
+          resolvedAt: accepted ? "2026-10-07T10:00:00.000Z" : null,
+          revision: accepted ? 1 : 0,
+          currentDepartmentId: accepted ? "restaurant" : "deli",
+        },
+      ],
+    });
     const { el } = await mountApp({
       ...desk.calls,
       retrieveWorkingOrder: namedCounterTab("Lunch for Ana"),
-      listDepartmentSentTransfers: vi.fn(async () => ({
-        requests: [
-          {
-            ...request,
-            tabId: "counter-tab",
-            status: accepted ? "accepted" : "pending",
-            revision: accepted ? 1 : 0,
-            currentDepartmentId: accepted ? "restaurant" : "deli",
-          },
-        ],
-      })),
+      listDepartmentSentTransfers: async () =>
+        when === "overnight" && accepted ? { requests: [] } : history(),
+      listSentDepartmentTransfers: async () =>
+        when === "overnight" ? history() : { requests: [] },
     });
     await signIn(el);
     const c = await openNamedCounter(el);

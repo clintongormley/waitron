@@ -21,6 +21,7 @@ export interface TransferSnapshot {
   receivedHistory?: DepartmentTransfer[];
   receivingAllowed: boolean | undefined;
   sent: DepartmentTransfer[];
+  selected?: DepartmentTransfer[];
   notifications: DepartmentTransfer[];
   error: unknown;
 }
@@ -131,7 +132,7 @@ export class DepartmentTransferMonitor {
     this.#sourceError = undefined;
     this.#sourceFlight = undefined;
     this.#sourceDirty = false;
-    this.#update({ sent: [] });
+    this.#update({ sent: [], selected: [] });
     this.#readSource();
   }
 
@@ -240,17 +241,14 @@ export class DepartmentTransferMonitor {
     const flight = {};
     this.#sourceFlight = flight;
     void this.#bounded(active, async (signal) => {
-      if (!wholeDepartment) return this.options.api.listSentDepartmentTransfers(tabId!, { signal });
-      const department = await this.options.api.listDepartmentSentTransfers({ signal });
-      if (tabId === undefined) return department;
-      const selected = await this.options.api.listSentDepartmentTransfers(tabId, { signal });
-      return {
-        requests: [
-          ...new Map(
-            [...department.requests, ...selected.requests].map((row) => [row.id, row]),
-          ).values(),
-        ],
-      };
+      const sent = wholeDepartment
+        ? await this.options.api.listDepartmentSentTransfers({ signal })
+        : await this.options.api.listSentDepartmentTransfers(tabId!, { signal });
+      const selected =
+        wholeDepartment && tabId !== undefined
+          ? await this.options.api.listSentDepartmentTransfers(tabId, { signal })
+          : undefined;
+      return { sent: sent.requests, selected: selected?.requests ?? [] };
     })
       .then((answer) => {
         if (this.#active === active && this.#sourceFlight === flight) {
@@ -259,7 +257,7 @@ export class DepartmentTransferMonitor {
             return;
           }
           this.#sourceError = undefined;
-          this.#update({ sent: answer.requests });
+          this.#update(answer);
         }
       })
       .catch((error: unknown) => {
@@ -267,7 +265,7 @@ export class DepartmentTransferMonitor {
         if (sessionLost(error)) this.#loseAccess(codeOf(error)!);
         else if (codeOf(error) === "department_transfer.not_allowed") {
           this.#sourceError = undefined;
-          this.#update({ sent: [] });
+          this.#update({ sent: [], selected: [] });
         } else {
           this.#sourceError = error;
           this.#update({});
