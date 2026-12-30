@@ -27,6 +27,7 @@ import type {
 export type FetchLike = typeof fetch;
 
 export interface SetupStatus {
+  liveRestoreOnly?: boolean;
   installationOrigin?: "usb";
   provisioned: boolean;
   environment: "production" | "preproduction";

@@ -851,7 +851,6 @@ export class SetupApp extends LitElement {
 
   /** Certificate setup precedes collecting credentials and business details. */
   @state() private screen: Screen = "connection";
-  /** The ⓘ that opened About Waitron, `null` while it is closed. */
   @state() private aboutOpener: HTMLElement | null = null;
   #bootFailure?: ConnectionFailure;
   @state() private connectionFailure?: ConnectionFailure;
@@ -973,13 +972,6 @@ export class SetupApp extends LitElement {
     this.otherBoxFound = state === "other-box-answers";
   }
 
-  /**
-   * Each showing of the first page reads the answer afresh, since the box's watch asks again every
-   * 30 to 40 seconds (`VENUE_NAME_ASK_INTERVAL_MS` in the server's `mdns.ts`). The box's first ask takes
-   * about two seconds (`askedAndHeardOthers`'s time limit), so a page that loads sooner reads
-   * "not-asked"; a box with its LAN answer off never asks, so the re-reads are bounded rather than
-   * kept up until an answer comes.
-   */
   #startVenueNameReads(): void {
     this.#stopVenueNameReads();
     const justRead = this.#venueNameJustRead;
@@ -1045,7 +1037,6 @@ export class SetupApp extends LitElement {
    */
   @state() private venueInvalidField?: string;
 
-  /** A new object for every refusal of Finish joining, which is how the join screen sees it. */
   @state() private joinRefusal?: { code: string; params?: Record<string, unknown> };
   @state() private connectError?: Message;
   @state() private restoreError?: Message;
@@ -1131,16 +1122,24 @@ export class SetupApp extends LitElement {
     void this.#boot();
   }
 
+  #liveRestoreOnly = false;
   /** Late initial reads must not overwrite a newer user-initiated connection check. */
   async #boot(): Promise<void> {
     const generation = ++this.#connectionGeneration;
     try {
-      const [status, discovery] = await Promise.all([
+      const [status, initialDiscovery] = await Promise.all([
         this.api.getStatus(),
-        this.api.getDiscovery(),
+        SetupRecovery.query()?.get("recover") === "live" ? undefined : this.api.getDiscovery(),
       ]);
       if (!this.isConnected || generation !== this.#connectionGeneration) return;
       this.#applyStatus(status);
+      if (status.liveRestoreOnly) {
+        this.#liveRestoreOnly = true;
+        this.screen = "restore-bucket";
+        return;
+      }
+      const discovery = initialDiscovery ?? (await this.api.getDiscovery());
+      if (!this.isConnected || generation !== this.#connectionGeneration) return;
       this.boxAddress = discovery.ipUrls?.[0] ?? discovery.hostnameUrl;
       this.#applyVenueName(discovery.venueName);
       const first = await this.api.firstSetupStatus();
@@ -1415,6 +1414,7 @@ export class SetupApp extends LitElement {
   }
 
   #goto(destination: Screen, focus?: "taxId" | "legalName"): void {
+    if (this.#liveRestoreOnly) return this.page.assign(boxHome());
     ++this.#firstGeneration;
     this.firstOwnerBusy = this.#reconnecting = false;
     const frozen = this.#firstSession?.state;

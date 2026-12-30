@@ -171,6 +171,7 @@ export function mountSetup(app: Hono, deps: SetupDeps, log: Logger): void {
     return c.json(
       {
         provisioned: false,
+        ...(deps.liveRestoreOnly && { liveRestoreOnly: true }),
         environment: deps.environment,
         ...(deps.installationOrigin === undefined
           ? {}

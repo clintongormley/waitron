@@ -584,6 +584,8 @@ describe("the start check on a real start", () => {
             expect(opened.status).toBe(303);
             expect(opened.headers.get("location")).toBe("/?recover=live");
             const cookie = opened.headers.get("set-cookie")!.split(";")[0]!;
+            const session = await fetch(base + "/setup-api/status", { headers: { cookie } });
+            expect(await session.json()).toMatchObject({ liveRestoreOnly: true });
             const post = (route: string, auth = cookie) =>
               fetch(base + route, {
                 method: "POST",

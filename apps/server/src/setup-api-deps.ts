@@ -60,6 +60,7 @@ export interface BucketRestoreInput extends BucketRestorePreviewInput {
  * `/health`, because no venue is bound yet.
  */
 export interface SetupDeps {
+  liveRestoreOnly?: boolean;
   installationOrigin?: "usb";
   writeDiskMasterKey?: WriteDiskMasterKey;
   /** A master key the box already has, in place of a new one; undefined when there is none. */

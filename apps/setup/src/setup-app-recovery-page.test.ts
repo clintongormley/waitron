@@ -47,6 +47,37 @@ it("keeps Set up again on a reload from Open setup", () => {
   }
 });
 
+it.each([true, false])("only a stopped box opens live restore directly (%s)", async (stopped) => {
+  const before = location.href;
+  try {
+    history.replaceState(null, "", "?recover=live&box-language=en-GB");
+    const { api, requests } = wizardApi({
+      claimed: true,
+      resolution: false,
+      intercept(path) {
+        if (stopped && path === "/setup-api/status")
+          return Response.json({ environment: "production", liveRestoreOnly: true });
+      },
+    });
+    const assign = vi.fn();
+    const { el } = await mountWidget<SetupApp>("setup-app", {
+      api,
+      page: { protocol: "https:", assign },
+    });
+    if (!stopped) {
+      await expect.poll(() => q(el, "screen-first-owner")).not.toBeNull();
+      return;
+    }
+    await expect.poll(() => q(el, "screen-restore-bucket")).not.toBeNull();
+    expect(requests.map(({ path }) => path)).toEqual(["/setup-api/status"]);
+    const screen = q(el, "screen-restore-bucket")!;
+    await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!);
+    await expect.poll(() => assign.mock.calls).toEqual([["/?box-language=en-GB"]]);
+  } finally {
+    history.replaceState(null, "", before);
+  }
+});
+
 it("opens the backup choices once when Recover restarts into an unclaimed setup", async () => {
   const before = location.href;
   try {

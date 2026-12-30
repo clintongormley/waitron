@@ -212,6 +212,7 @@ export function mountSetupRoutes({
     app,
     {
       installationOrigin: config.installationOrigin,
+      liveRestoreOnly: config.node !== undefined,
       writeDiskMasterKey: localHost.writeDiskMasterKey,
       advertisedOrigin: config.managementOrigin,
       environment: config.environment,
