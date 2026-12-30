@@ -433,8 +433,7 @@ export async function enqueueCollectionTicket(
   await queueCollectionNumber(tx, printer, orderNumber, joinSale);
 }
 
-/** A receipt printed again, as a copy unless `receiptCopy` is false, is a document job; the cash drawer
- * has its own audited job. */
+/** A receipt printed again is a document job; the cash drawer has its own audited job. */
 export async function enqueueReceiptCopy(
   tx: Transaction,
   cfg: Pick<TradingContext, "practiceMode">,

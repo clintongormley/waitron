@@ -367,7 +367,7 @@ export class TillDocumentDelivery {
     }
   }
 
-  /** A copy of a filed sale's receipt: with several receipt languages the dialog asks which first. */
+  /** Prints a filed sale's receipt again: with several receipt languages the dialog asks which first. */
   async reprint(workingOrderId: string, filedLanguage: string | undefined): Promise<void> {
     this.callbacks.reportError(undefined);
     if (this.copyLanguages(filedLanguage).length > 1) {

@@ -200,10 +200,10 @@ async function newerThan(
   return newestFirst.slice(0, newestFirst.indexOf(version)).reverse();
 }
 
-/** A document a copy of a bill prints, and how its ticket is read. */
+/** A document printed when a bill is printed again, and how its ticket is read. */
 export type ReceiptCopy = { saleId: SaleId; readTicket: () => Promise<TillSaleResult> };
 
-/** The receipts a copy of sale `ownSaleId` prints, in order: for bill `workingOrderId`'s own sale,
+/** The receipts printed when sale `ownSaleId` is printed again, in order: for bill `workingOrderId`'s own sale,
  * each document {@link receiptDocumentsOf} names under `requestKey`; for a sale with no order (null),
  * itself. A reopened bill's tickets, and those of a sale with no order, are read as filed. */
 export async function receiptCopiesOf(
