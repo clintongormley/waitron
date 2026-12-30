@@ -68,6 +68,7 @@ import { ALL_MODULES, enabledTableRemovals, ALL_MODULE_PERMISSIONS } from "./mod
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import * as pinCheck from "./pin-check-ahead.js";
 import {
+  takeCashContribution,
   refundAsManager,
   capturedPendingPayment,
   paymentRows,
@@ -76,6 +77,7 @@ import {
   seatedWith,
   send,
 } from "./testing/bill-venue.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
 import { createTable } from "./testing/live-table.js";
@@ -2383,7 +2385,7 @@ it.each(["cancel", "no-show"])(
   },
 );
 
-it.each(["full", "outside", "keep", "card"])(
+it.each(["full", "outside", "keep", "card", "bill after refusal"])(
   "settles a discarded late return once: %s",
   async (way) => {
     const full = way === "full";
@@ -2414,6 +2416,33 @@ it.each(["full", "outside", "keep", "card"])(
         : way === "keep"
           ? { ...approve(), deposit: "keep" }
           : outside;
+    if (way === "bill after refusal") {
+      venue.card.scriptNextRefund({ made: "failed", answer: "made" });
+      expect(
+        (await cancel(id, { ...card, submissionId: randomUUID(), payments: left })).json,
+      ).toMatchObject({ refusal: { code: "give_back.refund_failed" } });
+      await suite.db.update(bookings).set({ bookingDate: venueToday() }).where(eq(bookings.id, id));
+      const { tabId } = await seatedWith(venue, ...Array<string>(10).fill(TORTE));
+      const applied = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${tabId}/booking-payments`,
+        { submissionId: randomUUID(), advanceSaleId: saleId },
+      );
+      expect(applied.json).toMatchObject({ total: "180.00", outstanding: "155.00" });
+      await takeCashContribution(venue, tabId, "155.00");
+      const closed = await pressClose(venue, venue.cookie, tabId);
+      expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+      expect(
+        await suite.db.select().from(sales).where(eq(sales.workingOrderId, tabId)),
+      ).toMatchObject([{ total: 15500 }]);
+      expect(
+        await suite.db.select().from(sales).where(eq(sales.correctsSaleId, saleId)),
+      ).toMatchObject([{ total: -1500 }]);
+      expect(venue.card.refundCalls.map((r) => r.amount)).toEqual(["15.00", "40.00", "25.00"]);
+      return;
+    }
     const result = await cancel(id, { ...(full ? approve() : choice), payments: left });
     expect(result.status, JSON.stringify(result.json)).toBe(way === "card" ? 200 : 204);
     expect((await stored(id)).status).toBe("cancelled");

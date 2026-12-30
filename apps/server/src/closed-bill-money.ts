@@ -131,7 +131,8 @@ export function lateAdvanceSql(sale: SQL) {
     where lr.sale_id = ${sale} and lr.state = 'completed' and lr.failed_at is not null
       and not exists(select 1 from invoice_correction_refunds link
         join invoice_corrections ic on ic.id = link.invoice_correction_id
-        where link.tender_refund_id = lr.id and ic.state = 'filed'))`;
+        where link.tender_refund_id = lr.id and ic.state = 'filed')
+      and not exists(select 1 from advance_outcomes ao where ao.refund_id = lr.id))`;
 }
 
 /**
@@ -293,7 +294,8 @@ function overBillSql(sale: SQL, less: SQL): SQL {
 const unfiledBackSql = sql`coalesce((select sum(ur.applied_amount) from invoice_corrections uc
             join invoice_correction_refunds ul on ul.invoice_correction_id = uc.id
             join refunds ur on ur.id = ul.tender_refund_id
-            where uc.original_sale_id = av.id and uc.state <> 'filed' and +ur.state = 'completed'), 0)`;
+            where uc.original_sale_id = av.id and uc.state <> 'filed' and +ur.state = 'completed'
+              and not exists(select 1 from advance_outcomes uo where uo.refund_id = ur.id)), 0)`;
 
 /** The money each of the settled bill `bill`'s advances holds over it ({@link overBillSql}), added up. */
 export function advanceExcessCentsSql(sale: SQL, bill: SQL): SQL {
