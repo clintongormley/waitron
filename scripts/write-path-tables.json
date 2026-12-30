@@ -23,7 +23,7 @@
   "bill_reopenings": ["apps/server/src/bill-reopen.ts", "apps/server/src/bill-reopen-close.ts"],
   "invoice_corrections": [
     "apps/server/src/invoice-corrections.ts",
-    "packages/fiscal-verifactu/src/handover-return.ts"
+    "packages/fiscal-verifactu/src/handover-return-found.ts"
   ],
   "invoice_series": [
     "packages/db/src/reserved-identity.ts",

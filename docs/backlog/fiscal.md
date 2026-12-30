@@ -1316,7 +1316,8 @@ switch, or has no sent time. What is still wrong:
   33.00. With a 4.00 snack sold here it closes at 31.00, and with the side entered here too at the right 37.00 (run).
 - What this box filed on the receipt before the old box's full invoice came back counts once: 5.00 given back here and
   a 4.00 snack leave 29.00; a snack before and one after leave 38.00; after the swap above, a snack leaves 34.00 at 10%.
-- If only the first snack is sold here and it is then taken off again, 34.00 stays filed where 30.00 is right, with no alert (run).
+- If only the first snack is sold here and it is then taken off again, 34.00 stays filed where 30.00 is right, with
+  no alert (run).
 - If both boxes gave back the same 5.00, the old one before its full invoice, a 4.00 snack leaves 29.00 where 24.00 is
   right: the bill asks for that 5.00 again (run).
 - If both boxes took the 10.00 wine off and this box then made the full invoice, a 4.00 snack leaves 14.00 where 24.00

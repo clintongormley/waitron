@@ -5,7 +5,6 @@ import { correctionsAfterTargets, indexed, issueGroups, parentsOf } from "./retu
 import type { ReturnedRecordsOwner } from "@waitron/module";
 import { sql } from "drizzle-orm";
 import {
-  correctivesOf,
   allocateOrderNumber,
   COVERAGE_REFUSAL,
   foldForUniqueness,
@@ -833,7 +832,7 @@ async function storeBatch(
   }
   // After the reissues, which join a receipt to the full invoice made from it.
   if (inserted) await closePutRightCases(tx, now);
-  if (inserted) endCorrectionsFiledThere(tx, returned.refunds, now);
+  if (inserted) found.endCorrectionsFiledThere(tx, returned.refunds, now);
   if (inserted && (await checkFiscalChains(liveBackupQuery(tx))) !== "ok")
     throw new AppError("fiscal.return_invalid", { reason: "chain verification failed" });
   let missing = saleRowsDiffer && !others;
@@ -867,21 +866,6 @@ async function storeBatch(
   return blocked.size
     ? { complete: false, refusal: "fiscal.return_record_clash" }
     : { complete: !missing };
-}
-
-/** Ends as filed each correction open here whose refund is among `refunds`, completed on the box that
- * sent them, once that box's own correction for it is here: the refund counts once on its bill. */
-function endCorrectionsFiledThere(tx: Transaction, refunds: ReturnRow[], now: Date) {
-  const completed = refunds.filter(({ state }) => state === "completed").map(({ id }) => id);
-  const theirs = sql`(select min(s.id) from sales s join returned_rows b on b.row_id = s.id
-    where ${correctivesOf(sql`s`, sql`invoice_corrections.original_sale_id`)}
-      and s.total = -invoice_corrections.gross
-      and not exists (select 1 from invoice_corrections f where f.corrective_sale_id = s.id))`;
-  tx.run(sql`update invoice_corrections
-    set state = 'filed', corrective_sale_id = ${theirs}, ended_at = ${now.toISOString()}
-    where state = 'open' and ${theirs} is not null and exists (
-      select 1 from invoice_correction_refunds l where l.invoice_correction_id = invoice_corrections.id
-        and l.tender_refund_id in (select value from json_each(${JSON.stringify(completed)})))`);
 }
 
 /** Readers use sale rowids as filing order. Store unfiled parents before their children. */
