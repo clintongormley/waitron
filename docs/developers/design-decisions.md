@@ -144,6 +144,7 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 - **Owner decision:** 8 Dec 2026 20:41, "C: in the result" (`~/waitron-campaign-shared/desk/done/20261208-1923-b-a1953-paid-foot.md`, frame C); the failed slip on the refusal line, 8 Dec 2026, "this error message looks like it doesn't fit with our design" (`~/waitron-campaign-shared/watcher-inbox.md`, "FROM owner chat 2026-12-08 10:35").
 
 - **Owner decision, equal answers one per line:** 20 Dec 2026 19:57, "outlined when 2+. also Stop is the wrong name for the button. It should be Cancel" (`~/waitron-campaign-shared/desk/done/20261220-1835-n-advances-3-main-button.md`); 21:07, "Stack, use Back (Recommended)", which replaces "Cancel" (desk `done/20261220-2026-n-advances-money-buttons.md`); lane P's read 5 (`~/waitron-campaign-n/receipts/adviser-advances-5a-i/impeccable-finish-review-5.md`); built in #6482.
+- **One Save in Edit user** (A2681, #7962): the one Save, and Reload beside Cancel: owner, 30 Dec 2026 17:55, "Yes, all seven (Recommended)". The rest is as built, not an owner decision.
 
 ## Pop-ups, sheets and dialogs
 
@@ -290,13 +291,16 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 - Prep stations and Routes: Approved 29 Nov (desk `approvals/a1668-prep-stations-owner-words.md`).
 - Prep stations and Routes: §1 answer 12, "Remove it (Recommended)")
 - Calendar: Approved 29 Nov (desk `approvals/a1625-calendar-owner-words.md`).
+- Calendar on a phone (A2671, #7948 and #7969): the drawings, owner, 30 Dec 2026, "lgtm" (`~/waitron-campaign-d/queue.md`). Not owner decisions: the hours Add hours and Add closed hours open on, and the striped row for a zone's closure outside its department's hours, the watcher, 30 Dec 2026 15:52, 16:02 and 16:10; the case where the day already has those hours, lane P; Delete special day's label on two lines, lane D, after a CI run in a wider font pushed Save onto a second row (the drawing shows one line in Spanish at 360 px).
 - Copy previous week (A2681, #7967): owner, 30 Dec 2026 17:55, "Yes, all seven (Recommended)". The hours line, "No shifts copied" and the silence about closed areas: the watcher, 30 Dec 2026 19:01; not owner decisions.
 - Approvals, the facts on the hours cards (A2676 part 4a, #7965): owner, 30 Dec 2026 17:31, "Yes, as drawn (Recommended)".
+- Hours, the closing line, and Venue settings, the Staff hours card (A2677 part 2, #7968): owner, 30 Dec 2026 17:52, "Yes, as drawn, from 10 minutes (Recommended)". That the line always writes the day: lane P, not an owner decision. The export's From and To: #7960.
 
 ## Guest, box and form pages
 
 - Form fields: Approved 29 Nov (desk `approvals/a1675-field-look-owner-words.md`).
 - A box that does not know whether it is still the main box (A2644, #7946): that taking over is refused, and that a replaced box stops: owner, 30 Dec 2026, "Yes, both rules (Recommended)". The title and sentence of the live page, and "take over": owner, 30 Dec 2026 13:17. The page with no answer from the spare: owner, 30 Dec 2026 13:47, "Yes, "the spare box", and build it (Recommended)". The last sale, the fold and the single sentence about the unused box: the watcher, 30 Dec 2026 11:57. "The other box answered": the watcher, 30 Dec 2026 15:25, 15:32 and 16:03; drawn after the owner's yes. The other words and the page: lane P's drawing (`~/waitron-campaign-p/designs/a2644/`).
+- Waitron Cloud, the shorter words on Remote access, Venues, Venue details, connecting and removing a venue (D815, Cloud #1892): owner, 30 Dec 2026 11:35, "Yes, both (Recommended)" (`~/waitron-campaign-shared/desk/done/20261230-0616-b-d815-cloud-words.md`). They were told, not asked, that "Charges for this venue continue." shows only for a venue that is paid for or will be when its trial ends. Exactly when the trial's sentence shows: lane B, not an owner decision.
 
 ## Screens with no approved drawing
 
