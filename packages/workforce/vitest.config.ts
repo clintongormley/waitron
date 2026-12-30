@@ -15,7 +15,12 @@ export default defineConfig({
           // `useVenueDb` times its own beforeAll. This also bounds suites' own hooks.
           testTimeout: 120_000,
           hookTimeout: 180_000,
-          exclude: [...configDefaults.exclude, "**/.stryker-tmp/**", "src/hours-ui/**"],
+          exclude: [
+            ...configDefaults.exclude,
+            "**/.stryker-tmp/**",
+            "src/hours-ui/**",
+            "src/dashboard/**",
+          ],
           // One worker: v8 under-merges branch coverage across fork workers.
           maxWorkers: 1,
         },
@@ -24,7 +29,7 @@ export default defineConfig({
         test: {
           name: "browser",
           sequence: { groupOrder: 2 },
-          include: ["src/hours-ui/**/*.test.ts"],
+          include: ["src/hours-ui/**/*.test.ts", "src/dashboard/**/*.test.ts"],
           fileParallelism: false,
           browser: {
             enabled: true,
