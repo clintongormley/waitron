@@ -28,16 +28,16 @@ the dialogue, login form and Cancel button in `apps/dashboard/src/dashboard-app.
 - [ ] Add a booking.manage / keep row to “names the default role” in
   `dashboard-app.permission-continuation.test.ts`. Run it in the dashboard browser suite.
   Expect “Sign in as a manager to keep this payment” and observe administrator first.
-- [ ] Export the existing booking permission declaration through the Bookings dashboard
-  entry and the dashboard module registry. Call `registerModulePermissions` once in
-  `dashboard-app.ts` at module scope using that declaration. Keep the existing title
+- [ ] Register the existing Bookings declaration once with `registerModulePermissions`
+  in `packages/bookings/src/dashboard/index.ts` when the dashboard imports Bookings
+  (watcher, 30 December at 14:02). Keep the existing title
   lookup, refused right, retry, translations and server checks. Refund will also say
   manager when refused for booking.manage (routes.ts lines 275–281).
 - [ ] Run that file including the administrator control and the Bookings payment action
   tests. Check the heading in each interface language, light and dark, phone and desktop.
   Remove only the #7749 line from the dashboard backlog. Commit and send pictures to P
   before pushing. After P passes and the PR opens, file a landing request.
-  Expect about 8 product lines and one test line.
+  Expect about 4 product lines and one test line.
 
 Land-check:
 product: 3-15
@@ -46,6 +46,4 @@ files:
 - docs/superpowers/plans/2026-12-30-j-a2663-keep-manager.md
 - docs/backlog/dashboard.md
 - packages/bookings/src/dashboard/index.ts
-- packages/dashboard-modules/src/index.ts
-- apps/dashboard/src/dashboard-app.ts
 - apps/dashboard/src/dashboard-app.permission-continuation.test.ts
