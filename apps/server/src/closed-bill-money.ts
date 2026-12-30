@@ -424,7 +424,9 @@ export async function closedBillMoney(
 }
 
 // A controlled handover copies the final balance. After an emergency switch even a
-// failed copy can have completed on the sending box.
+// failed copy can have completed on the sending box. A refund it had sent, which the provider
+// itself declines here (`provider_status`), moved no money. If only this box sent it, that answer
+// says nothing of a send by the old box. A cancelled collection keeps `canRetryCollection`'s rule.
 export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
   return new Set(
     tx
@@ -433,6 +435,10 @@ export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
     select r.tender_id as id from refunds r
     join handover_activations a on a.source_node_id = r.node_id
     where a.scenario = 'emergency' and r.sale_id in (select value from json_each(${JSON.stringify(saleIds)})) and r.tender_id is not null
+      and (r.provider_status = 'failed' and r.sent_at <= a.activated_at
+        and r.failed_at > (select max(l.activated_at) from handover_activations l where l.scenario = 'emergency')
+        and not exists (select 1 from sales s join collection_schedule c on c.order_id = s.working_order_id
+          where s.id = r.sale_id and c.cancelled_at is not null)) is not true
   `,
       )
       .map(({ id }) => id),
