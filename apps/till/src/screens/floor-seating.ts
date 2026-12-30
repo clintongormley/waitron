@@ -51,6 +51,7 @@ export function floorSeatDialog(
     .retryBookings=${seating.failed ? () => retry(seating) : undefined}
     .room=${zones.find((zone) => zone.id === seating.table.zoneId)?.name ?? ""}
     .seats=${seatingCapacity(tables, seating.table.id, seating.withTableIds)}
+    @booking-payments-changed=${() => retry(seating)}
     @seat-confirm=${(event: CustomEvent<SeatConfirmDetail>) => {
       event.stopPropagation();
       confirm(event.detail, seating);

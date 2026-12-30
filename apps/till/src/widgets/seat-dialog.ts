@@ -7,7 +7,15 @@ import type { FloorSeatBooking } from "@waitron/module";
 import type { SeatBookings } from "../api/floor-api.js";
 import { warningStrip, tableWarningBandStyles } from "./table-status.js";
 import { formatMoney, PARTY_NAME_MAX } from "@waitron/shared";
-import { baseStyles, draftScopeFor, focusFirstInvalid, submitOnEnter } from "@waitron/ui";
+import { codeMessage } from "../i18n/codes.js";
+import {
+  formMessage,
+  formMessageStyles,
+  baseStyles,
+  draftScopeFor,
+  focusFirstInvalid,
+  submitOnEnter,
+} from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -58,6 +66,7 @@ export class TillSeatDialog extends LitElement {
   @property({ attribute: false }) floor?: PaymentFloor;
   static override styles = [
     baseStyles,
+    formMessageStyles,
     ...firstReadNoticeStyles,
     tableWarningBandStyles,
     css`
@@ -254,6 +263,7 @@ export class TillSeatDialog extends LitElement {
   @property({ attribute: false }) seats: number | null = null;
 
   @state() private draft = emptyDraft;
+  @state() private paymentsChanged = false;
   @state() private attempted = false;
   @state() private active = true;
   @state() private bookingRead: FirstReadView = "quiet";
@@ -473,7 +483,8 @@ export class TillSeatDialog extends LitElement {
         <div class="fields" ?hidden=${loading}>
           ${!inPad && this.retryBookings ? firstReadNotice({ failed: "seat.bookings_failed" }, this.retryBookings, true) : nothing}
           ${!inPad && this.booking != null ? this.#bookingCard(this.booking) : nothing}
-          ${showBooking && this.booking?.paid ? html`<till-booking-payment-choice .api=${this.api} .floor=${this.floor} .bookingId=${this.booking.id} .amount=${formatMoney(this.booking.paid, currentLocale())}></till-booking-payment-choice>` : nothing}
+          ${showBooking && this.booking?.paid ? html`<till-booking-payment-choice @booking-payments-changed=${() => (this.paymentsChanged = true)} .api=${this.api} .floor=${this.floor} .bookingId=${this.booking.id} .amount=${formatMoney(this.booking.paid, currentLocale())}></till-booking-payment-choice>` : nothing}
+          ${!inPad && this.paymentsChanged ? formMessage(codeMessage("booking.payments_changed")) : nothing}
           ${!inPad && this.warnings.length ? html`<div class="table-warning-bands">${this.warnings.map(bookingWarning)}</div>` : nothing}
           ${showBooking ? html`<p class="walk-in-divider">${t("seat.or_walk_in")}</p>` : nothing}
           ${

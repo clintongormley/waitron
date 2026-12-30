@@ -113,6 +113,31 @@ export class BookingPaymentChoice extends LitElement {
     }
   }
 
+  async #showBills(api: PaymentApi, table: TableState, booking: FoundBooking, open: PartyBill[]) {
+    const party = table.party;
+    if (!party || !open.length) return;
+    const { groups, ungrouped } = await api.readCurrentOrders(party.id);
+    const dishes = [...ungrouped, ...groups.flatMap((group) => group.rows)].filter(partlyActive);
+    this.choices = {
+      table,
+      booking,
+      rows: open.map((bill) => ({
+        bill,
+        dishes: dishes
+          .filter((row) => row.workingOrderId === bill.workingOrderId)
+          .map((row) => row.name)
+          .join(", "),
+      })),
+    };
+  }
+
+  #paymentsChanged() {
+    this.open = false;
+    this.choices = undefined;
+    this.query = undefined;
+    this.dispatchEvent(new Event("booking-payments-changed", { bubbles: true, composed: true }));
+  }
+
   async #table(table: TableState, selected?: PartyBill) {
     const { api, bookingId } = this;
     const party = table.party;
@@ -139,29 +164,14 @@ export class BookingPaymentChoice extends LitElement {
       if (!this.isConnected || api !== this.api || bookingId !== this.bookingId) return;
       if (!this.floor?.tables.some((row) => row.id === table.id && row.party?.id === party.id))
         return void (this.refusal = t("party.changed_gone"));
-      if (waitingAmount(booking) !== this.amount)
-        return void (this.refusal = codeMessage("booking.payments_changed"));
+      if (waitingAmount(booking) !== this.amount) return this.#paymentsChanged();
       const open = bills.filter(owing);
       if (bills.length && !open.length) {
         this.refusal = fill(t("found_booking.table_closed"), { table: shownName(table) });
         return;
       }
       if (bills.length > 1) {
-        const { groups, ungrouped } = await api.readCurrentOrders(party.id);
-        const dishes = [...ungrouped, ...groups.flatMap((group) => group.rows)].filter(
-          partlyActive,
-        );
-        this.choices = {
-          table,
-          booking,
-          rows: open.map((bill) => ({
-            bill,
-            dishes: dishes
-              .filter((row) => row.workingOrderId === bill.workingOrderId)
-              .map((row) => row.name)
-              .join(", "),
-          })),
-        };
+        await this.#showBills(api, table, booking, open);
         return;
       }
       const bill = open[0];
@@ -177,6 +187,20 @@ export class BookingPaymentChoice extends LitElement {
     } catch (error) {
       if (isNetworkFailure(error)) return void (this.refusal = t("deferred_close.unanswered"));
       const code = asRefusal(error)?.refused ?? "server.internal";
+      if (code === "booking.payments_changed") return this.#paymentsChanged();
+      if (code === "working_order.out_of_date" && this.choices) {
+        const { booking } = this.choices;
+        this.choices = undefined;
+        try {
+          const bills = await api.getPartyBills(party.id);
+          await this.#showBills(api, table, booking, bills.filter(owing));
+        } catch (readError) {
+          this.refusal = isNetworkFailure(readError)
+            ? t("deferred_close.unanswered")
+            : codeMessage("server.internal");
+          return;
+        }
+      }
       this.refusal =
         code === "party.not_open" || code === "party.not_found"
           ? t("party.changed_gone")

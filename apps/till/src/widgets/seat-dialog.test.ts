@@ -497,3 +497,26 @@ it("asks even with one open bill among several and applies only the chosen revis
     expect.any(String),
   );
 });
+
+it("refreshes a changed bill and waits for another choice before applying the payment", async () => {
+  const { api, dining, opened } = await paymentTable();
+  const paid = partyBillOf("v1", "paid", 1, { status: "settled" });
+  api.getPartyBills
+    .mockResolvedValueOnce([paid, partyBillOf("v1", "wo-4", 2, { total: "14.00" })])
+    .mockResolvedValue([paid, partyBillOf("v1", "wo-4", 2, { revision: 7, total: "19.00" })]);
+  api.assignBookingPayments.mockRejectedValueOnce({ code: "working_order.out_of_date" });
+  await dining.click();
+  await page.getByText("Bill 2").click();
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent("Someone else changed this order.");
+  await expect.element(page.getByText("€19.00"), { timeout: 1500 }).toBeVisible();
+  expect(api.assignBookingPayments).toHaveBeenCalledTimes(1);
+  await page.getByText("Bill 2").click();
+  await expect.poll(() => opened).toEqual([{ tableId: "t4", seated: true, billId: "wo-4" }]);
+  expect(api.assignBookingPayments).toHaveBeenLastCalledWith(
+    expect.anything(),
+    expect.objectContaining({ workingOrderId: "wo-4", revision: 7 }),
+    expect.any(String),
+  );
+});
