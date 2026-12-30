@@ -207,7 +207,8 @@ export async function refundSettledTender(
   const release =
     correctionId === undefined ? undefined : holdCorrectionFiling(deps.db, correctionId);
   try {
-    const refund = await settleTenderRefund(deps, cfg, saleId, request, operator);
+    const settled = await settleTenderRefund(deps, cfg, saleId, request, operator);
+    const refund = { ...settled, saleId, tenderId: settled.tenderId ?? request.tenderId };
     if (refund.state !== "completed" || correctionId === undefined) return refund;
     const filed = await fileAfterRefund(deps, cfg, correctionId, refund.id);
     return filed ? { ...refund, filedCorrection: true } : refund;

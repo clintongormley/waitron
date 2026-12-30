@@ -1,3 +1,4 @@
+import { capturesFor } from "./tender-refunds.js";
 import { and, eq, isNull, or } from "drizzle-orm";
 import {
   devices,
@@ -49,13 +50,18 @@ import "./errors.js";
 async function tenderToRefund(
   tx: Transaction,
   saleId: string,
-  tenderId: string,
+  request: TenderRefundRequest,
 ): Promise<{ kind: TenderKind; id: string } | undefined> {
-  const id = canonicaliseUuid(tenderId);
+  const id = canonicaliseUuid(request.tenderId);
   if (id === null) return undefined;
   const originals = await tx.select().from(tenders).where(eq(tenders.saleId, saleId));
   const tender = originals.find((row) => row.id === id);
-  if (tender === undefined) return undefined;
+  if (tender === undefined) {
+    if (!request.invoiceCorrection) return undefined;
+    const capture = (await capturesFor(tx, saleId, [id])).get(id);
+    if (!capture) return undefined;
+    return { kind: capture.provider === MANUAL_PROVIDER ? "hand-keyed-card" : "reader-card", id };
+  }
   const kind = await refundTenderKind(tx, saleId, tender, originals);
   return kind === undefined ? undefined : { kind, id };
 }
@@ -175,7 +181,7 @@ export async function withTenderRefundAuthorization<T>(
     request.invoiceCorrection !== undefined &&
     (await readCorrectionRow(tx, request.invoiceCorrection.id)).source === "customer";
   const needed = async (): Promise<RefundPermission | "sale.rectify" | undefined> => {
-    const tender = await tenderToRefund(db, saleId, request.tenderId);
+    const tender = await tenderToRefund(db, saleId, request);
     if (
       tender &&
       (await guestRequest(db)) &&
@@ -202,7 +208,7 @@ export async function withTenderRefundAuthorization<T>(
         },
         saleId,
       );
-      const tender = await tenderToRefund(tx, saleId, request.tenderId);
+      const tender = await tenderToRefund(tx, saleId, request);
       if (tender === undefined)
         throw new AppError("tender.refund_unavailable", { tenderId: request.tenderId });
       const { kind } = tender;

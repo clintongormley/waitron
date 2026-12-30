@@ -1,10 +1,11 @@
+import { giveBackRefundOf } from "./give-back-plan.js";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { ask, giveBackBody } from "./testing/full-invoice-give-back.js";
 import { takeReaderBillPayment } from "./testing/bill-payment-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi, onTestFinished } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { captureAttempting, payments } from "@waitron/payments";
@@ -273,6 +274,19 @@ it.each(["cash", "card"])("offers the later %s payment for dishes and goodwill",
   const { saleId, payments: paid } = await balanceOf(bill.tabId);
 
   const route = `/api/transactions/${saleId}/give-back`;
+  const approval = await inTx(venue(), (tx) =>
+    giveBackRefundOf(
+      tx,
+      { way: "cash", cashInstead: true },
+      false,
+      false,
+      [paid[1]!.id],
+      new Date(venue().clock.now().instant.getTime() + 3 * 86400000),
+    ),
+  );
+  expect(approval).toMatchObject(
+    method === "card" ? { paidBy: "card" } : { paidBy: "cash", receivedOnEarlierDay: true },
+  );
   const view = await send(corrected.app, corrected.cookie, "GET", route);
   expect(view.status).toBe(200);
   expect(view.json.ways).toMatchObject(
@@ -468,3 +482,77 @@ describe("the Paella of a reopened 38.50 bill with 10% off, 34.65 paid, paid for
     });
   });
 });
+
+it.each(["retry", "resend"])(
+  "finishes one split refund on the later reader payment only once (%s)",
+  async (how) => {
+    const bill = await reopenedWithTenOff();
+    await steps.removeDiscounts(bill);
+    await reader(bill, "3.85");
+    const { saleId, payments: paid } = await balanceOf(bill.tabId);
+    const route = `/api/transactions/${saleId}`;
+    const press = (suffix: string, body: object) =>
+      send(corrected.app, corrected.cookie, "POST", route + suffix, body);
+    expect((await press("/give-back/preview", ask("goodwill", "38.51"))).status).toBe(400);
+    const body = await giveBackBody(
+      corrected,
+      corrected.cookie,
+      saleId!,
+      ask("goodwill", "38.50"),
+      corrected.reasonId,
+    );
+    const first = await press("/give-back", { ...body, drawer: "none" });
+    expect(first.json).toMatchObject({ underWay: { moneyBack: "34.65", left: "3.85" } });
+    const tenderId = paid[1]!.id;
+    const invoiceCorrectionId = (first.json.parts as { correctionId: string }[])[0]!.correctionId;
+    const leg = {
+      submissionId: randomUUID(),
+      tenderId,
+      appliedAmount: "3.85",
+      tipAmount: "0.00",
+      reason: "Goodwill",
+    };
+    const till = { app: corrected.app, cookie: corrected.cookie, adminId: corrected.ownerId };
+    const direct = await refundAsManager(till, bill.tabId, tenderId, "3.85");
+    expect(direct.json).toMatchObject({ code: "invoice_correction.already_open" });
+    expect((await press("/refunds", leg)).json).toMatchObject({
+      code: "tender.refund_unavailable",
+    });
+    const sendRefund = corrected.card.sendRefund.bind(corrected.card);
+    const lost = vi.spyOn(corrected.card, "sendRefund").mockImplementationOnce(async (request) => {
+      await sendRefund(request);
+      return { kind: "uncertain", reason: "network" };
+    });
+    onTestFinished(() => lost.mockRestore());
+    const pending = await press("/refunds", { ...leg, invoiceCorrectionId });
+    expect(pending.json).toMatchObject({ saleId, tenderId, state: "pending" });
+    const id = pending.json.id as string;
+    const url = `/api/tender-refunds/${id}`;
+    expect((await send(corrected.app, corrected.cookie, "GET", url)).json).toMatchObject({
+      id,
+      saleId,
+      tenderId,
+      state: "pending",
+    });
+    expect(
+      (await press("/refunds", { ...leg, invoiceCorrectionId, submissionId: randomUUID() })).status,
+    ).toBe(409);
+    const completed = { id, saleId, tenderId, state: "completed" };
+    const finish =
+      how === "retry"
+        ? await send(corrected.app, corrected.cookie, "POST", url + "/retry", {})
+        : await press("/refunds", { ...leg, invoiceCorrectionId });
+    expect(finish.json).toMatchObject(completed);
+    expect((await press("/refunds", { ...leg, invoiceCorrectionId })).json).toMatchObject(
+      completed,
+    );
+    expect(ledger().kept).toBe("0.00");
+    expect(ledger().bills[0]!.filed).toEqual({});
+    expect(lost).toHaveBeenCalledTimes(1);
+    expect(
+      venue().db.all(
+        sql`select total from sales where corrects_sale_id = ${saleId} order by rowid`,
+      ),
+    ).toEqual([{ total: 385 }, { total: -3850 }]);
+  },
+);

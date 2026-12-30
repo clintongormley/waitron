@@ -1,7 +1,6 @@
 import { profileAllows } from "@waitron/layouts";
 import type { Hono } from "hono";
-import { eq } from "drizzle-orm";
-import { refunds, receiptReprints, withTransaction, type Transaction } from "@waitron/db";
+import { receiptReprints, withTransaction } from "@waitron/db";
 import type { PinThrottle, Override } from "@waitron/identity";
 import { codeOf, createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { AppError, centsToDecimal, isUuid, saleId as brandSaleId } from "@waitron/shared";
@@ -20,6 +19,7 @@ import { readSaleRefundableTenders } from "./correction-refundable-tenders.js";
 import { correctionOfLeg } from "./tender-refund-reservation.js";
 import { refundSettledTender, toTenderRefundView } from "./tender-refunds.js";
 import {
+  readSaleRefund,
   claimTenderRefund,
   resolveClaimedTenderRefund,
   tenderRefundIsLive,
@@ -47,12 +47,6 @@ export function pathId(value: string, kind: "sale" | "refund"): string {
   return value.toLowerCase();
 }
 
-async function readRefund(tx: Transaction, id: string) {
-  const [row] = await tx.select().from(refunds).where(eq(refunds.id, id));
-  if (row === undefined || row.saleId === null || row.tenderId === null)
-    throw new AppError("tender.refund_not_found", { refundId: id });
-  return { ...row, saleId: row.saleId, tenderId: row.tenderId };
-}
 export function overrideOf(body: Record<string, unknown>): Override | undefined {
   if (body.override === null) throw invalid("override");
   return parseOverrideField(body.override);
@@ -175,7 +169,7 @@ export function mountTenderRefundApi(
       const session = await requireSession(deps, c, { passive: true });
       const id = pathId(c.req.param("refundId"), "refund");
       const result = await withTransaction(deps.db, async (tx) => {
-        const row = await readRefund(tx, id);
+        const row = await readSaleRefund(tx, id);
         await checkAccess(tx, session, row.saleId);
         return { ...toTenderRefundView(row), ...failedRefundReturned(tx, row) };
       });
@@ -254,11 +248,12 @@ export function mountTenderRefundApi(
         id = pathId(c.req.param("refundId"), "refund");
       const override = overrideOf(asObject(await readRawJsonBody<unknown>(c)));
       const row = await withTransaction(deps.db, async (tx) => {
-        const found = await readRefund(tx, id);
+        const found = await readSaleRefund(tx, id);
         await checkAccess(tx, session, found.saleId);
         return found;
       });
       const req: TenderRefundRequest = {
+        ...("invoiceCorrection" in row && { invoiceCorrection: row.invoiceCorrection }),
         submissionId: row.submissionId,
         tenderId: row.tenderId,
         appliedAmount: centsToDecimal(row.appliedAmount),
@@ -283,7 +278,7 @@ export function mountTenderRefundApi(
             attempts: overridePinAttempts(pinThrottle, session.deviceId),
           },
           async (tx, authorize) => {
-            const current = await readRefund(tx, id);
+            const current = await readSaleRefund(tx, id);
             await authorize();
             if (current.state === "pending")
               await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
@@ -304,7 +299,8 @@ export function mountTenderRefundApi(
         if (release === undefined) return c.json(authorized);
         const held = release;
         release = undefined;
-        const settled = await resolveClaimedTenderRefund(commandDeps, id, "retry", held);
+        const result = await resolveClaimedTenderRefund(commandDeps, id, "retry", held);
+        const settled = { ...result, saleId: row.saleId, tenderId: row.tenderId };
         if (settled.state !== "completed" || correctionId === undefined) return c.json(settled);
         const filing = correctionId;
         const filed = await fileCorrectionAutomatically(commandDeps, filing, cfg.origin).catch(

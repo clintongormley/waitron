@@ -1,7 +1,7 @@
 import { correctionFunds } from "./correction-payments.js";
 import { capturesFor } from "./tender-refunds.js";
 import { remainingKeptTip } from "./kept-tip-shares.js";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import {
   invoiceCorrectionRefunds,
   billAdvances,
@@ -238,7 +238,15 @@ export async function reserveTenderRefund(
   const [earlier] = await tx
     .select()
     .from(refunds)
-    .where(and(eq(refunds.saleId, saleId), eq(refunds.submissionId, submissionId)));
+    .where(
+      and(
+        or(
+          eq(refunds.saleId, saleId),
+          correctionLink ? eq(refunds.billPaymentId, tenderId) : undefined,
+        ),
+        eq(refunds.submissionId, submissionId),
+      ),
+    );
   if (earlier !== undefined) {
     assertRefundReplay(earlier, print, submissionId, request.outsideNote);
     if ("authorize" in actor) await actor.authorize();
