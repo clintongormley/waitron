@@ -116,6 +116,11 @@ export class FailedShutdown extends Error {}
 
 async function saveOfferedResult(directory, marker, resultPath) {
   const status = offeredUpgradeOutcome(marker);
+  if (
+    marker.mode === "manual" &&
+    (!marker.restored || !marker.copied || marker.versions?.toVersion.includes("-"))
+  )
+    return marker;
   if (resultPath === undefined || marker.versions === undefined || status === "deferred-at-stop")
     return marker;
   try {
@@ -150,7 +155,8 @@ async function openOrGoBack(directory, host, marker, resultPath) {
     const written = () =>
       changeSinceCopy(marker.paths[0], join(directory, "copies", "0")).catch(failureText);
     let notOpened =
-      opened.includes("stopped") || opened.some((part) => !marker.unhealthyBefore.includes(part))
+      !marker.unhealthyBefore.includes("stopped") &&
+      (opened.includes("stopped") || opened.some((part) => !marker.unhealthyBefore.includes(part)))
         ? await written()
         : `already not healthy before the upgrade: ${opened.join(", ")}`;
     if (notOpened === null) {
@@ -161,7 +167,7 @@ async function openOrGoBack(directory, host, marker, resultPath) {
       const failure = `the new version did not open (${opened.join(", ")})`;
       return restore(directory, host, { ...marker, failure }, resultPath);
     }
-    marker = { ...marker, notOpened };
+    marker = { ...marker, notOpened, failedParts: opened };
   }
   // Before the save: if that fails, the normal restart rules are already back.
   await host.start(candidate);
@@ -170,7 +176,6 @@ async function openOrGoBack(directory, host, marker, resultPath) {
 }
 
 async function reopen(directory, host, marker, resultPath) {
-  // Only an automatic attempt records `unhealthyBefore`.
   const decides = marker.unhealthyBefore !== undefined;
   const chosen = marker.target === "candidate";
   if (decides && chosen && marker.finishedAt === undefined)
@@ -193,7 +198,7 @@ async function commit(directory, host, marker, target, resultPath) {
   return reopen(directory, host, completed, resultPath);
 }
 
-async function restore(directory, host, marker, resultPath) {
+async function checkedCopies(directory, marker) {
   const copies = marker.paths.map((_, index) => join(directory, "copies", String(index)));
   if (marker.copied) {
     // Before the stop: when a restore starts again, the stop reads the copy too, and can refuse
@@ -201,6 +206,11 @@ async function restore(directory, host, marker, resultPath) {
     for (const copy of copies) await fs.lstat(copy);
     await assertCopyHoldsVenue(marker.paths[0], copies[0]);
   }
+  return copies;
+}
+
+async function restore(directory, host, marker, resultPath) {
+  const copies = await checkedCopies(directory, marker);
   await host.stop();
   marker = await record(directory, { ...marker, phase: "restoring" });
   if (marker.copied) {
@@ -215,7 +225,7 @@ async function restore(directory, host, marker, resultPath) {
  * The caller holds the host upgrade lock for apply/recovery. prepareImages pins old images
  * before pulling and returns exact old/candidate IDs; stop verifies every writer drained.
  * installCandidate/checkCandidate stay contained; resume uses ordinary boot's fiscal guards
- * and tolerates repetition after an interrupted cleanup. An automatic attempt also uses open
+ * and tolerates repetition after an interrupted cleanup. New attempts also use open
  * (one start, answering the parts that are not healthy), halt (stop and lock) and start
  * (without waiting).
  * The host owns the fixed volume/config inventory and its free-space check before this call.
@@ -226,9 +236,9 @@ export async function applyUpgrade({ directory, paths, mode, host, versions, res
   validateInputs({ mode, paths });
   await fs.mkdir(directory, { mode: 0o700 });
   await syncDirectory(dirname(directory));
-  let images, unhealthyBefore, marker;
+  let images, unhealthyBefore, hasVenue, marker;
   try {
-    ({ unhealthyBefore, ...images } = await host.prepareImages());
+    ({ unhealthyBefore, hasVenue, ...images } = await host.prepareImages());
     validateMarker({ mode, paths, images, phase: "copying", copied: false });
     marker = await record(directory, {
       mode,
@@ -239,6 +249,7 @@ export async function applyUpgrade({ directory, paths, mode, host, versions, res
       checks: null,
       failure: null,
       unhealthyBefore,
+      hasVenue,
       ...(versions === undefined ? {} : { versions }),
     });
     await host.checkBackupPermission?.();
@@ -276,12 +287,12 @@ export async function applyUpgrade({ directory, paths, mode, host, versions, res
       phase: "awaiting-choice",
       failure: failureText(error),
     });
-    return mode === "automatic" ? restore(directory, host, marker, resultPath) : marker;
+    return mode === "automatic" || hasVenue ? restore(directory, host, marker, resultPath) : marker;
   }
   return commit(directory, host, marker, "candidate", resultPath);
 }
 
-export async function recoverUpgrade({ directory, host, choice, resultPath }) {
+export async function recoverUpgrade({ directory, host, choice, confirmKeep, resultPath }) {
   let marker = await upgradeStatus(directory);
   if (marker === null) {
     try {
@@ -301,6 +312,7 @@ export async function recoverUpgrade({ directory, host, choice, resultPath }) {
       failure: "checks interrupted",
     });
   }
+  if (marker.hasVenue && choice === undefined) choice = "restore";
   if (marker.phase === "restoring" || choice === "restore" || marker.mode === "automatic") {
     return restore(directory, host, marker, resultPath);
   }
@@ -311,8 +323,15 @@ export async function recoverUpgrade({ directory, host, choice, resultPath }) {
         "This upgrade changes the software producer, so it cannot be kept. " +
           "Run `waitron.sh restore` to put the previous version back, then try the upgrade again.",
       );
+    if (marker.hasVenue) {
+      const usable = await checkedCopies(directory, marker).catch(() => null);
+      if (usable) throw new Error("The old version can be restored.");
+      if (!(await confirmKeep())) throw new Error("Keep was not confirmed.");
+    }
     await host.stop();
     await host.installCandidate(marker.images.candidate);
+    // Keep is the decision, even if the new version fails to open.
+    marker.finishedAt = new Date().toISOString();
     return commit(directory, host, marker, "candidate", resultPath);
   }
   if (choice !== undefined) throw new Error("invalid upgrade choice");

@@ -17,6 +17,7 @@ import type {
   AllocationPreview,
   BillBalance,
   BillPaymentView,
+  BillRefundResult,
   ShownInvoice,
   Tender,
 } from "../api/payments-api.js";
@@ -79,6 +80,7 @@ export type SettlementDocument = {
    * it: on the printer named, or for a close (`closed`) on the one picked in the window. */
   undelivered?: {
     refunded: string;
+    bookingSaleId?: string;
     why: string;
     print?: { on?: string; send(printerId?: string): Promise<void> };
     closed?: "unassigned" | "unsent";
@@ -298,6 +300,7 @@ export interface BillRefunding extends PayingOrder {
     balance: BillBalance;
     current: () => boolean;
     cashReturned?: string;
+    undelivered?: Extract<BillRefundResult["receipt"], { way: "listed" }>;
     /** Whose money made up `cashReturned`. */
     repaid?: RepaidPart[];
   };

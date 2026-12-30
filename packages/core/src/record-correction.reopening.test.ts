@@ -1460,6 +1460,21 @@ describe("what closing a reopened bill may file that no other correction may (A1
           partialVatBreakdown: split("2.73", "0.27"),
         });
       });
+
+      it("refuses a deduction that adds money while its advance does not stand below nothing", async () => {
+        const { bill, deduction, alone } = await mealWithAdvance();
+        const reopeningId = await reopen(bill.billId, bill.saleId);
+        const adds = { unitPrice: "5.45", lineTotal: "5.45", lineGross: "6.00" };
+        const change = {
+          total: "12.00",
+          lines: [...alone.lines, { ...deduction, ...adds, lineNo: 2 }],
+          partialVatBreakdown: split("10.90", "1.10"),
+          authz: { reopeningId },
+        };
+        await expect(
+          withTransaction(suite.db, (tx) => recordCorrection(tx, backend, { ...alone, ...change })),
+        ).rejects.toMatchObject(INVALID);
+      });
     },
   );
 

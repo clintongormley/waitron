@@ -1,4 +1,4 @@
-import { inArray } from "drizzle-orm";
+import { eq, inArray, max, sql } from "drizzle-orm";
 import type { PaymentRow } from "./bill-payment-rows.js";
 import {
   issueClockIn,
@@ -7,7 +7,7 @@ import {
   type IssueScope,
   type TrustedClock,
 } from "@waitron/fiscal";
-import type { Transaction } from "@waitron/db";
+import { workingOrderLines, type Transaction } from "@waitron/db";
 import type { GrossLines } from "@waitron/menu";
 import { payments } from "@waitron/payments";
 import { civilDateOf } from "@waitron/reporting";
@@ -112,4 +112,24 @@ export async function latestAcceptance(
       (latest, at) => (latest === undefined || at > latest ? at : latest),
       undefined,
     );
+}
+
+/** When the meal of a bill paid with a booking payment ended: when the last of `received` was taken,
+ * or the last dish still on the bill was sent, if later. Undefined, which files the issue date alone,
+ * for no payment or a dish not sent. */
+export async function bookedMealEnd(
+  tx: Transaction,
+  orderId: string,
+  received: readonly PaymentRow[],
+): Promise<string | undefined> {
+  const paidAt = await latestAcceptance(tx, received);
+  const [dishes] = await tx
+    .select({
+      sentAt: max(workingOrderLines.sentAt),
+      unsent: sql<number>`count(*) - count(${workingOrderLines.sentAt})`,
+    })
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.workingOrderId, orderId));
+  if (paidAt === undefined || dishes!.unsent > 0) return undefined;
+  return dishes!.sentAt !== null && dishes!.sentAt > paidAt ? dishes!.sentAt : paidAt;
 }

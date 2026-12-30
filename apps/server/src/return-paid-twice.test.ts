@@ -14,7 +14,10 @@ import { canTransferPaidCounter } from "./move-paid-bill.js";
 import { raiseCorrectedTwice } from "./bill-refund-alerts.js";
 import { addDish } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { inTx, partyRevisionOf, send } from "./testing/bill-venue.js";
+import { listAdjustmentReasons } from "@waitron/adjustments";
+import { openedCorrection } from "./testing/invoice-correction.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
+import { inTx, partyRevisionOf, send, statusOf } from "./testing/bill-venue.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import { observedMoveBillBody } from "./testing/move-bill-fixture.js";
@@ -61,6 +64,36 @@ async function bookedTable(box: AdvanceVenue, dishes: string[], amount: string) 
   on(box).ok(await send(app, cookie, "POST", path, { submissionId: randomUUID(), advanceSaleId }));
   return { billId, depositIds: [advanceSaleId] };
 }
+
+it.each(["Not paid", "discard correction"])(
+  "%s leaves a bill covered by the booking waiting for Close",
+  async (action) => {
+    const old = await provisionOldBox(main.db);
+    const { billId, depositIds } = await bookedTable(old, ["Side", "Snack"], "10.00");
+    const box = action === "Not paid" ? await takeOverOnCopy(old) : old;
+    const { venue } = box;
+    const { ok, settled } = on(box);
+    if (action === "Not paid") await answerNotPaid(box, billId);
+    else {
+      const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
+      const override = settled.ADMIN_PIN();
+      const ask = {
+        submissionId: randomUUID(),
+        gross: "10.00",
+        reasonId: reason!.id,
+        expectedSplit: [{ rate: "10.00", base: "9.09", tax: "0.91" }],
+        override,
+      };
+      const { app, cookie } = venue;
+      const id = await openedCorrection(venue, depositIds[0]!, ask, cookie);
+      const path = `/api/invoice-corrections/${id}/close`;
+      ok(await send(app, cookie, "POST", path, { override }));
+    }
+    expect(await statusOf(venue, billId)).toBe("open");
+    ok(await pressClose(venue, venue.cookie, billId));
+    expect(await statusOf(venue, billId)).toBe("settled");
+  },
+);
 
 /** A table taking away, its card deposits each on a receipt of their own, its rest paid in cash. */
 async function paidTable(box: AdvanceVenue, table: Table) {

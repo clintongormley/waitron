@@ -488,9 +488,11 @@ export async function recheckOfferedUpgrade(
   return budget;
 }
 
-export async function confirmBackupRisk(reason, input = process.stdin, output = process.stderr) {
+export async function confirmUpgrade(reason, word = "upgrade", io = process) {
+  const { stdin: input, stderr: output } = io;
   output.write(reason + "\n");
   if (!input.isTTY) {
+    if (word === "keep") throw new Error("Keep was not confirmed.");
     throw new Error("waitron.sh: no terminal to confirm at — Waitron was not upgraded");
   }
   while (input.read() !== null) {
@@ -499,18 +501,21 @@ export async function confirmBackupRisk(reason, input = process.stdin, output = 
   const lines = createInterface({ input, terminal: false });
   try {
     output.write(
-      'If this box fails, sales not yet backed up outside it could be lost.\nwaitron.sh: type "upgrade" within 60 seconds to upgrade without an up-to-date backup: ',
+      word === "keep"
+        ? 'waitron.sh: type "keep" within 60 seconds to keep it: '
+        : 'If this box fails, sales not yet backed up outside it could be lost.\nwaitron.sh: type "upgrade" within 60 seconds to upgrade without an up-to-date backup: ',
     );
     const confirmed = await new Promise((resolve) => {
       const finish = (answer) => {
         globalThis.clearTimeout(timer);
-        resolve(answer === "upgrade");
+        resolve(answer === word);
       };
       const timer = globalThis.setTimeout(finish, 60_000);
       lines.once("line", finish);
       lines.once("close", finish);
       lines.once("error", finish);
     });
+    if (!confirmed && word === "keep") throw new Error("Keep was not confirmed.");
     if (!confirmed) throw new Error("\nwaitron.sh: not confirmed — Waitron was not upgraded");
     return confirmed;
   } finally {
@@ -521,7 +526,7 @@ export async function confirmBackupRisk(reason, input = process.stdin, output = 
 // Upgrade writes hold <box>.upgrade.lock. The host socket serialises settings saves separately.
 export async function runUpgradeCli(
   [verb, boxDirectory, ...prepare],
-  { run = command, confirmBackupRisk: confirm = confirmBackupRisk } = {},
+  { run = command, confirmBackupRisk: confirm = confirmUpgrade } = {},
 ) {
   if (
     ![
@@ -578,15 +583,13 @@ export async function runUpgradeCli(
   }
   if (automatic && current) return deferred("upgrade-pending");
   if (verb === "apply" || automatic) {
-    if (current)
-      throw new Error(
-        "resolve the upgrade attempt with restore or keep before installing (only restore if the producer changes)",
-      );
+    if (current) throw new Error("upgrade pending");
     const [installedVersion, target, trustDirectory] = automatic ? prepare.splice(0, 3) : [];
     const elapsed =
       automatic && /^--elapsed=\d+$/.test(prepare[0]) ? Number(prepare.shift().slice(10)) : 0;
     const serviceDeadline = performance.now() + (3600 - elapsed) * 1000;
     const manual = !automatic && prepare[0] === "--release" ? prepare.splice(0, 2)[1] : undefined;
+    const from = manual && prepare[0] === "--from" ? prepare.splice(0, 2)[1] : undefined;
     if (prepare.length === 0) throw new Error("apply requires the candidate preparation command");
     let waits = target;
     let confirmed = false,
@@ -638,9 +641,9 @@ export async function runUpgradeCli(
         paths: candidate.paths,
         mode: automatic ? "automatic" : "manual",
         host: candidate.host,
-        ...(automatic
+        ...(automatic || from
           ? {
-              versions: { fromVersion: installedVersion, toVersion: target },
+              versions: { fromVersion: installedVersion ?? from, toVersion: target ?? manual },
               resultPath: upgradeResultPath(boxDirectory),
             }
           : {}),
@@ -688,14 +691,19 @@ export async function runUpgradeCli(
     offline,
     run,
     choice: verb === "recover" ? undefined : verb,
+    confirmKeep: () => confirmUpgrade("The new version did not pass its check.", "keep"),
   });
   await clearFinishedOffer(boxDirectory, result);
   return result;
 }
 
 async function clearFinishedOffer(boxDirectory, marker) {
-  if (marker?.phase === "committed" && offeredUpgradeOutcome(marker) !== "deferred-at-stop")
-    await recordWaiting(boxDirectory, undefined, undefined);
+  if (marker?.phase !== "committed" || offeredUpgradeOutcome(marker) === "deferred-at-stop") return;
+  await recordWaiting(boxDirectory, undefined, undefined);
+  const { mode, target, versions, finishedAt, failure, notOpened } = marker;
+  if (mode !== "manual" || target !== "candidate" || !finishedAt || failure || notOpened) return;
+  if (versions && (await wentBack(boxDirectory, versions.toVersion)))
+    await fs.rm(upgradeResultPath(boxDirectory), { force: true });
 }
 
 export async function runUpgradeCliMain(args, { stdout, stderr, run } = process) {

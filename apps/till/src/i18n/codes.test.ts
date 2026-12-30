@@ -2197,15 +2197,6 @@ it("words Take off's refusals of a booking's payment in both languages, naming b
   );
 });
 
-it("words Keep the difference's refusal of a second open bill in both languages", () => {
-  expect(codeMessage("advance.party_bill_open", "en")).toBe(
-    "Another bill of this table is still open.",
-  );
-  expect(codeMessage("advance.party_bill_open", "es")).toBe(
-    "Otra cuenta de esta mesa sigue abierta.",
-  );
-});
-
 it("words the refusals of Reopen bill and of closing a reopened bill in both languages", () => {
   for (const [code, en, es] of [
     ["bill.not_closed", "This bill is not closed", "Esta cuenta no está cerrada"],

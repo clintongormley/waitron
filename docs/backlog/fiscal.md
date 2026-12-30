@@ -26,8 +26,10 @@ print could not be queued) is emailed to the address its receipt was emailed to,
 (`deliverPartialCorrective`, `apps/server/src/partial-corrective.ts`; "where the correction a person's card leg
 files goes", `apps/server/src/invoice-correction-alerts.test.ts`). In a venue with neither a receipt printer
 nor email set up that alert never clears, as it has no "handled" button. On a till with no receipt printer, staff choose print or email at Close for the bill’s first receipt or
-correction after a refund. On a bill with a booking payment, Refund still offers the choice for the document
-it issues (#6981, #7012) and lets staff pick a receipt printer (#7077). Left for part 3e: the same choice on
+correction after a refund. Before you first close the bill, **Refund** offers the booking's own delivery
+choice when you refund one booking payment. When you refund several at once, each correction uses its
+own delivery history. For a guest advance other than a booking payment, Pay still needs a delivery choice for the advance's own correction
+(`apps/server/src/bill-refunds.ts`, `apps/till/src/screens/till-bill-refund.ts`). Left for part 3e: the same choice on
 Close without paying; and an email choice for a receipt
 (`apps/server/src/give-back-plan.ts` refuses it). The
 first print of a receipt or correction listed as not delivered is its original (#7077; owner, 2026-12-24 10:26), but **Print again** gives a copy
@@ -75,7 +77,7 @@ files and sends that customer's documents too, listing any it cannot send (A2369
 `apps/server/src/waiting-customer-filing.ts`). The closing button's answer names only the document the customer keeps, so as the bill
 closes the till does not say that the dishes' correction or the credit was listed: **Alerts** lists it, and
 **Bills** says "Not delivered." on a receipt, or on a receipt's correction or credit. After **Cancel dish** in Finish
-table, the bill stays open. For bills with a booking payment, **Refund** can deliver the correction when it settles the bill.
+table, the bill stays open. **Refund** also leaves it open, even when the balance reaches zero.
 When a reopened bill's refund gives back money from a payment with its own receipt, closing the bill files two
 corrections: the payment's and the bill's. If neither can print, the till offers only the bill's to print or email. The
 payment's, which can be the one whose amount changed, is listed in **Alerts** and says "Not delivered." in **Bills**, where it can be emailed, but the till does not say so as the bill closes (seen on Finish
@@ -243,15 +245,21 @@ it in `booking_advances`. Choose the drawer that received the cash or Outside Wa
 For a payment received today, Waitron queues a drawer opening only for the chosen drawer.
 For an earlier payment, it adds cash if the drawer has no saved count or if the last count,
 recount or finish in drawer sequence falls before that business day ([payment place](../superpowers/plans/2026-12-27-a2402-payment-place.md)).
-On the night staff take it off the bill in Pay (`POST
-/api/working-orders/:id/booking-payments`, a received bill payment of method `booking_advance` that
-moves no money). A take-off is final, but until that bill is paid, once it is reopened, or, for
-what it holds over the bill, once it is closed, part of the payment can go back, in cash or outside Waitron: the payment's own document is corrected to what is left of it, and
-the bill takes off that amount
-([A2395 plan](../superpowers/plans/2026-12-25-c-a2395-booking-refund.md)). When
-the meal comes to less, the bill's invoice comes to what the guests themselves paid on it, and either a `sale.rectify` holder keeps the
-difference, which stays declared on the payment's own invoice, or a `sale.refund` holder refunds it in
-the same step, in cash or outside Waitron, and that invoice is corrected to what the bill still owed. No-show and Cancel on a
+In Pay, add the whole booking payment to the bill. The box records it as a received
+`booking_advance` payment (`POST /api/working-orders/:id/booking-payments`). No money moves.
+If it covers the bill exactly, close the bill by hand to issue the €0.00 receipt.
+
+If the meal costs less, use **Refund** or **Keep as tip** on the overpaid bill.
+For a €6 meal paid with €10, refunding €3 corrects the booking invoice to €7 and
+leaves €1 over. Refund the last €1 and the invoice comes to €6. Keeping the whole €4
+as a tip also corrects the invoice to €6. In either case, close the bill by hand
+to issue the €0.00 receipt.
+
+Adding the payment is final. You can refund it in cash or outside Waitron while the bill
+is open or reopened. On a closed bill you can return the excess
+([A2395 plan](../superpowers/plans/2026-12-25-c-a2395-booking-refund.md)).
+
+No-show and Cancel on a
 booking whose payment is still waiting, and Refund… on that payment, file the corrective that takes it to zero, recorded in
 `advance_outcomes` as kept or given back. Staff choose to print or email Record a payment's receipt or full invoice
 (`apps/server/src/booking-payment-delivery.ts`); with no printer and no email the payment is recorded and its receipt
@@ -259,8 +267,7 @@ is listed as not delivered. The correction No-show, Cancel or Refund… files fo
 payment whose receipt or invoice was not emailed prints on the venue's receipt or invoice
 printer chosen on the Printers page (`apps/server/src/venue-print.ts`); with none chosen nothing
 prints and it is recorded as not delivered (owner, 2026-12-20: "Main printer, automatic. but we should have a setting
-for a receipt printer and an invoice printer for the venue"). Still to build in A2395: giving
-back later a difference that was kept. Recording the VAT given back waits for the adviser's Q9 and the owner; D4's tip choice is
+for a receipt printer and an invoice printer for the venue"). Recording the VAT given back waits for the adviser's Q9 and the owner; D4's tip choice is
 held until the adviser answers Q8. Where the company can pay afterwards instead, the dinner can
 be closed as a deferred payment (`POST /api/working-orders/:id/close-deferred`,
 `apps/server/src/deferred-close-api.ts`), which issues the invoice on the night, so no advance
@@ -269,7 +276,7 @@ arises (owner, 2026-11-18). A walkout's ticket is for the full amount, with ever
 already issued; see the note of that date under
 [Reopen bill](#adviser-split-after-print-a-printed-bill-is-split-by-a-whole-credit-note-and-copies-of-its-dishes-watcher-2026-11-20).)
 
-Owner, 2026-11-19 (decision D1 and the 20:30 answers): a part payment during the meal is an advance, with its own invoice and VAT, only when its payer wants their own receipt, and the final ticket takes it off; the adviser is still to confirm the details. The till's advance ticket is built, and since TILL-REDESIGN-FISCAL PR 7b its ticket can be made a full invoice in Find a bill until the table's bill takes it off; an advance paid before the day is built (piece 4); left is the rest of piece 5: giving back later a difference that was kept (A2395), and the VAT given back. Fiscal: the owner lands it.
+Owner, 2026-11-19 (decision D1 and the 20:30 answers): a part payment during the meal is an advance, with its own invoice and VAT, only when its payer wants their own receipt, and the final ticket takes it off; the adviser is still to confirm the details. The till's advance ticket is built, and since TILL-REDESIGN-FISCAL PR 7b its ticket can be made a full invoice in Find a bill until the table's bill takes it off; an advance paid before the day is built (piece 4); piece 5 still needs the VAT given back. Fiscal: the owner lands it.
 
 ## Adviser confirmation: supplier invoice numbers by issue year
 

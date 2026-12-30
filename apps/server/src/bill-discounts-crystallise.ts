@@ -1,4 +1,3 @@
-import { hasBookingPayment } from "./bill-payment-method.js";
 import { eq } from "drizzle-orm";
 import { refundsOfPayments } from "./closed-bill-money.js";
 import { readKeeps } from "./kept-tip-shares.js";
@@ -435,10 +434,9 @@ export async function returnedOrKept(
   since: string,
 ): Promise<boolean> {
   const payments = await tx
-    .select({ id: billPayments.id, method: billPayments.method, state: billPayments.state })
+    .select({ id: billPayments.id })
     .from(billPayments)
     .where(eq(billPayments.workingOrderId, billId));
-  if (hasBookingPayment(payments)) return false;
   const tips = await readKeeps(tx, [billId]);
   if (tips.some(({ keptAt }) => keptAt >= since)) return true;
   const refunds = await refundsOfPayments(

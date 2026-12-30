@@ -780,7 +780,7 @@ it("never lists the advance of a bill credited whole", async () => {
   expect(await shown(billId)).toMatchObject({ findABill: [], alerts: 0, sales: [] });
 });
 
-it("never lists what Keep the difference left of a booking's payment", async () => {
+it("lists a booking excess kept as a tip only as a tip", async () => {
   const { billId, advanceSaleId } = await bookedParty(
     { venue, offerFor: () => venue.offerFor("Soup") },
     "Set dinner",
@@ -790,13 +790,12 @@ it("never lists what Keep the difference left of a booking's payment", async () 
     await send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/booking-payments`, {
       submissionId: randomUUID(),
       advanceSaleId,
-      keepDifference: true,
-      expectedKept: "994.00",
-      override: { personId: venue.adminId, pin: "1234" },
     }),
   );
+  expectOk(await keepAsTip(billId, "994.00"));
+  expectOk(await pressClose(venue, venue.cookie, billId));
   nextDay();
-  expect(await shown(billId)).toMatchObject({ findABill: [], alerts: 0, sales: [] });
+  expect(await shown(billId)).toEqual(nowhere("0.00", ["994.00"]));
 });
 
 it("never lists an advance its bill takes off whole", async () => {

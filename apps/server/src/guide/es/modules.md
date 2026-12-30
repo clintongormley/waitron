@@ -62,9 +62,9 @@ Un administrador sin contraseña no puede usar esa acción de recuperación.
 
 Cuando una empresa paga su reserva antes del día, registra el pago en la
 reserva. Waitron emite en ese momento el ticket o la factura completa a la empresa y lo imprime o lo
-envía por correo, según elijas. La noche de la reserva el personal descuenta el pago de la cuenta de
+envía por correo, según elijas. La noche de la reserva el personal añade el pago a la cuenta de
 la mesa en lugar de volver a cobrarlo
-([Descontar el pago de una reserva](table-service.md#booking-payment)). Necesitas **Gestionar
+([Usar el pago de una reserva en una cuenta](table-service.md#booking-payment)). Necesitas **Gestionar
 reservas**, que los encargados tienen por defecto.
 
 En **Reservas**, busca la reserva y elige **Registrar un pago…** (en el menú de la fila en el
@@ -103,7 +103,7 @@ Elige **Enviar por correo** para enviar el ticket o la factura a la dirección q
 móvil, elige el documento por su número en el menú de la fila.
 Si falta el correo de contacto y puedes cambiar los ajustes del local, elige **Ir a Recibos** para añadirlo.
 
-Cuando una reserva tiene un pago que ninguna cuenta ha descontado todavía, **No presentada** y
+Cuando una reserva tiene un pago que ninguna cuenta ha usado todavía, **No presentada** y
 **Cancelar** abren cada uno un diálogo que dice cuánto pagó el cliente. Elige **Quedarse con** el
 importe para conservar el dinero, o **Devolver…** para elegir de dónde sale el dinero. En los dos casos, Waitron rectifica a cero el ticket o la factura del pago en
 ese momento. **Volver** en el diálogo lo cierra y deja la reserva como estaba. En el móvil,
@@ -134,7 +134,7 @@ no la del original, muestra el dinero que te quedas, sin su IVA, en **Retenido c
 (EUR)**, ese IVA en **IVA que el cliente podría reclamar (EUR)**, o el dinero que devolviste en
 **Devuelto al cliente (EUR)**.
 
-Cuando una cuenta descuenta el pago de una reserva **Reservada** o **Sentada**, y ningún otro pago
+Cuando una cuenta usa el pago de una reserva **Reservada** o **Sentada**, y ningún otro pago
 de la reserva sigue pendiente, la reserva pasa a **Completada** por sí sola.
 
 ## Activar o desactivar Pagos o Normativa laboral española {#module-state}

@@ -697,7 +697,7 @@ const tillCorrectionCodeTables = [
 
 const tillPayCodeKeys = [
   /^reader\./,
-  /^advance\.(correction_open|exceeds_bill|keep_changed|not_waiting|party_bill_open)$/,
+  /^advance\.(correction_open|exceeds_bill|not_waiting)$/,
   /^bill\.(allocation_changed|nothing_outstanding|not_overpaid|overpaid(?:_changed)?|presented|refund_in_progress|tip_not_allowed)$/,
   /^device\.(cash_not_allowed|equipment_held|payment_in_progress|profile_changed)$/,
   /^(invoice\.choice_(changed|locked)|sale\.full_invoice_unavailable)$/,

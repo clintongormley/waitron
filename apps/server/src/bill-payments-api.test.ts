@@ -2068,7 +2068,6 @@ describe("a contribution (design §8 test 2)", () => {
       ["payments", { basket: { lines: [], kitchenNote: 7 } }, "kitchenNote"],
       ["payments", { basket: { lines: [], label: 7 } }, "label"],
       ["booking-payments", { advanceSaleId: "deposit" }, "advanceSaleId"],
-      ["booking-payments", { advanceSaleId: randomUUID(), keepDifference: 1 }, "keepDifference"],
     ];
     for (const [route, change, field] of cases) {
       const body = { submissionId: randomUUID(), entry: "manual", ...share, ...change };

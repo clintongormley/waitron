@@ -1713,20 +1713,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "El pagament ({advances}) supera l’import del compte ({mealTotal}).",
     "gl-ES": "O pagamento ({advances}) supera o importe desta conta ({mealTotal}).",
   },
-  "advance.keep_changed": {
-    "eu-ES": "Erreserbaren ordainketan geratzen dena aldatu da.",
-    en: "What stays on the booking's payment has changed.",
-    es: "Lo que queda en el pago de la reserva ha cambiado.",
-    "ca-ES": "L’import que queda al pagament de la reserva ha canviat.",
-    "gl-ES": "Cambiou o importe que queda no pagamento da reserva.",
-  },
-  "advance.party_bill_open": {
-    "eu-ES": "Mahai honetako beste kontu bat irekita dago oraindik.",
-    en: "Another bill of this table is still open.",
-    es: "Otra cuenta de esta mesa sigue abierta.",
-    "ca-ES": "Encara hi ha un altre compte obert a la taula.",
-    "gl-ES": "Hai outra conta aberta nesta mesa.",
-  },
   "advance.correction_open": {
     "eu-ES":
       "Aurrerakina{invoiceNumber}: itzulketa bat abian dago. Bitartean, ezin da kontu hau inprimatu, ordaindu edo itxi.",

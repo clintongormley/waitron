@@ -173,32 +173,10 @@ export const basquePay = {
   "bill_pay.payment_ticket": "{kind} {number} · {date} · {total}",
   "bill_pay.kind_ticket": "Tiketa",
   "bill_pay.kind_full": "Faktura osoa",
-  "bill_pay.booking_payments": "Erreserben ordainketak",
+  "bill_pay.booking_payments": "Jarri erreserba baten ordainketa kontu honetan",
   "bill_pay.booking_for": "Erreserba: {date} · {guests}",
   "bill_pay.booking_guests": "{n} mahaikide",
   "bill_pay.booking_guest_one": "Mahaikide bat",
-  "bill_pay.take_off": "Aplikatu",
-  "bill_pay.take_off_question":
-    "Ordainketa hau aplikatu? Ordaintzailea: {payer} · Zenbatekoa: {amount}. Ezin da desegin.",
-  "bill_pay.take_off_left": "Ondoren ordaintzeko geratuko dena",
-  "bill_pay.take_off_bill": "Kontu hau",
-  "bill_pay.take_off_more_than_owed":
-    "Erreserbaren ordainketa ({advances}) kontu honetan ordaintzeko falta dena ({owed}) baino handiagoa da.",
-  "bill_pay.take_off_stop": "Gelditu",
-  "bill_pay.keep": "Mantendu aldea",
-  "bill_pay.keep_title": "Mantendu aldea",
-  "bill_pay.keep_question":
-    "Kontu hau {total} izango da eta orain itxiko da. {difference} geratuko dira {number} zenbakiko agirian. Ondoren eskatutakoa beste kontu batean sartuko da.",
-  "bill_pay.keep_question_unsent":
-    "Kontu hau {total} izango da. {difference} geratuko dira {number} zenbakiko agirian.",
-  "bill_pay.keep_comes_to": "Kontu honen guztizkoa",
-  "bill_pay.keep_stays_full": "{number} zenbakiko faktura osoan geratuko da",
-  "bill_pay.keep_stays_ticket": "{number} zenbakiko tiketean geratuko da",
-  "bill_pay.refund_difference": "Itzuli aldea",
-  "bill_pay.refund_question":
-    "{difference} itzuliko da eta {number} zenbakiko agiria zuzenduko da: {left}. Kontu hau {total} izango da eta orain itxiko da.",
-  "bill_pay.refund_question_unsent":
-    "{difference} itzuliko da eta {number} zenbakiko agiria zuzenduko da: {left}. Kontu hau {total} izango da.",
   "bill_pay.taken_off_on": "{number} zenbakiko agirian aplikatuta",
   "bill_pay.given_back": "Itzulitakoa: {amount}",
   "bill_pay.refund": "Itzuli",

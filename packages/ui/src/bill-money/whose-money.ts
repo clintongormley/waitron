@@ -82,14 +82,19 @@ export function payerAmounts(
 
 /** Whose money each way gives back of `requested`, on a bill that holds a booking's payment and
  * somebody else's; `payments` are all the bill's. */
-export function whoseMoney(payments: readonly Paid[], locale: string, requested?: string | null) {
+export function whoseMoney(
+  payments: readonly Paid[],
+  locale: string,
+  requested?: string | null,
+  showBookingPayer = false,
+) {
   const words = billMoneyWords(locale);
   const shared = twoPayers(payments, words);
   return (offer: RefundOffer): TemplateResult | string => {
     const most = refundMaximum(offer.maximum, requested);
     const parts = payoutParts(payments, offer, most, "as-offered").filter(({ payment }) => payment);
     const first = parts[0]?.payment;
-    if (!shared || !first) return "";
+    if (!first || (!shared && !(showBookingPayer && first.method === "booking_advance"))) return "";
     const amounts = payerAmounts(parts, locale);
     if (amounts) return amounts;
     if (first.method !== "booking_advance") return words["refund_payout.paid_guests"];

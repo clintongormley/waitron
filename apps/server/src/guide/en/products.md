@@ -7,6 +7,10 @@ without copying its prep station name, dietary declarations or choices.
 You can add products before creating a menu. Open **Products** in the management dashboard and choose
 **Add product** at the top of the page. Give the product a name and enter its price.
 
+When you save a price change, the till keeps the published price until you publish the menu.
+If **Products** shows one menu with changes, choose **Review and publish** to check them.
+If several menus have changes, open **Menus** and review each one.
+
 To compare two products while keeping your place, hold Ctrl (Command on a Mac) as you click
 a product or variant row or **Edit** in its row menu. The editor opens in a new tab. When you open an editor in the same tab,
 use your browser’s **Back** button to return to the list. If you’ve made changes, choose **Keep editing** or **Discard changes**. When you open a

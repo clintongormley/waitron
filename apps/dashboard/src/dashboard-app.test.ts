@@ -112,7 +112,7 @@ import { DashboardApi } from "./api/client.js";
 import type { OrderDetailDto } from "./api/orders-api.js";
 import { type PersonSummary } from "./api/staff-api.js";
 import { type AlertsResponse, type AlertView } from "./api/servers-api.js";
-import { createSessionSignals } from "./session-signals.js";
+import { createSessionEpoch, createSessionSignals } from "./session-signals.js";
 import type { WtInput } from "@waitron/ui";
 import { venueDetailsFixture } from "./testing/venue-details-fixture.js";
 import { receiptPrinter } from "./testing/printer-settings-fixture.js";
@@ -10422,6 +10422,47 @@ describe("dashboard-app: session signals", () => {
     expect(overview(el)).not.toBeNull();
     expect(login(el)).toBeNull();
   });
+
+  it.each(["management_session.required", "management_session.expired"])(
+    "sends the submitted password once after a late initial session reply of %s",
+    async (code) => {
+      const sessionEpoch = createSessionEpoch();
+      const sessionGeneration = sessionEpoch.current;
+      const signals = createSessionSignals({ sessionGeneration });
+      const probe = deferred<Response>();
+      const config = deferred<{ configured: boolean }>();
+      const client = new DashboardApi(
+        "",
+        () => probe.promise,
+        signals.reportError,
+        signals.reportActivity,
+        false,
+        { sessionGeneration },
+      );
+      const initial = client.getMe();
+      const api = stubApi({
+        getMe: vi.fn().mockReturnValueOnce(initial).mockResolvedValue(meResponse),
+        getGoogleConfig: () => config.promise,
+      });
+      const { el } = await mountWidget<DashboardApp>("dashboard-app", { api, sessionEpoch });
+      await flush(el);
+      const screen = login(el)!;
+      const email = "manager@example.com";
+      const password = "correct horse battery";
+      Object.assign(screen, { email, step: "password", password });
+      await flush(el);
+      screen.shadowRoot!.querySelector<HTMLElement>("[data-test=submit]")!.click();
+      probe.resolve(new Response(JSON.stringify({ error: { code } }), { status: 401 }));
+      await expect(initial).rejects.toMatchObject({ code });
+      await flush(el);
+      expect(api.login).not.toHaveBeenCalled();
+      if (code === "management_session.expired") expect(notice(el)).toBe(codeMessage(code));
+      config.resolve({ configured: false });
+      await flush(el);
+      expect(api.login).toHaveBeenCalledExactlyOnceWith({ email, password });
+      await expect.poll(() => overview(el)).not.toBeNull();
+    },
+  );
 
   it("returns to login with the suspension notice when the person is suspended", async () => {
     const { el } = await signedIn();

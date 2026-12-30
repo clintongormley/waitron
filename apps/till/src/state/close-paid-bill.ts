@@ -307,6 +307,7 @@ async function closePaidBill(
       return sent ? { ticket } : undelivered("unsent", unsentOf(ticket));
     }
     if (way === "print") {
+      documents.payEmail.clear(billId);
       if (live() && !hasPrinter(till, delivery)) return unassigned();
       void documents.printOwedReceipt(billId, live());
     }

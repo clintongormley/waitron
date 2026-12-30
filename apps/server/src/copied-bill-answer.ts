@@ -8,10 +8,11 @@ import { AppError, OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
 import { copiedCollection } from "./copied-bill-mark.js";
 import { requireOrderBillEditor } from "./bill-editing.js";
-import { readHeld, settlingPayments } from "./bill-payment-rows.js";
+import { heldBillPayments, readHeld, settlingPayments } from "./bill-payment-rows.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import { bumpPartyRevision, ensureFamilyBill } from "./parties.js";
+import { isCancelled } from "./cancelled-bill.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { isReopenedIn, refuseReopenedBills } from "./reopened-party-guard.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
@@ -32,8 +33,6 @@ function oldInvoiceNumber(value: string | null): string | null {
   return trimmed;
 }
 
-/** Records a copied bill's answer to "Has this table paid?": `normal` clears its mark and issues
- * the bill if it is already paid and not reopened, and `paid_on_old_box` ends it, keeping any receipt it holds. */
 export async function answerCopiedBill(
   tx: Transaction,
   deps: TillSaleDeps,
@@ -91,7 +90,11 @@ export async function answerCopiedBill(
       .where(eq(workingOrders.id, billId));
     await bumpBillRevision(tx, billId);
     if (order.partyId !== null) await bumpPartyRevision(tx, order.partyId);
-    if (!reopened) await issueIfFullyPaid(tx, deps, cfg, billId, personId);
+    if (!reopened) {
+      const { waitsForClose } = await heldBillPayments(tx, billId);
+      if ((await isCancelled(tx, billId)) || !(await waitsForClose()))
+        await issueIfFullyPaid(tx, deps, cfg, billId, personId);
+    }
     return { revision: await billRevision(tx, billId) };
   }
 

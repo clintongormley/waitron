@@ -541,7 +541,8 @@ To change the producer's tax number:
 A production box opens its new installation, with a new chain and new invoice series, at the new release's
 start. If its time service is not synchronised, the box takes no payment until the service
 synchronises or a person confirms the time on a till or on Box status; two devices agreeing with the
-box are not enough. A manual upgrade held by a failed check after the stop offers only Restore, not Keep.
+box are not enough. If the final check fails after the stop, a configured box tries to restore the previous
+version automatically. Keep refuses a change of producer.
 
 `sif.identity_change_blocked` in the bell means that the time is confirmed and the opening still
 fails. The box keeps trying and takes no payment; press **Restart the box** on Box status. Nothing

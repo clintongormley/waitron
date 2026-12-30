@@ -136,7 +136,7 @@ export const en = {
   "permission.sale.void.help":
     "Void a recorded sale, or use Close without paying on a bill: record what was served as unpaid, or cancel the bill when nothing was served. When that corrects or credits a printed receipt or invoice, it needs Issue corrective receipts and invoices. Other staff can ask for your PIN approval.",
   "permission.sale.refund.help":
-    "Cash refunds of a card payment or of a payment taken on an earlier day, and refunds keyed on the separate card terminal. Also needed to record any refund made outside Waitron, for Refund the difference, when a booking's payment is more than the bill, and to check or record a card refund awaiting the card provider on Check card payments.",
+    "Cash refunds of a card payment or of a payment taken on an earlier day, and refunds keyed on the separate card terminal. Also needed to record any refund made outside Waitron, to refund a booking's payment, and to check or record a card refund awaiting the card provider on Check card payments.",
   "permission.sale.rectify.help":
     "Authorise issuing a corrective receipt or invoice. Refund on a till's receipt may need it when a refund for dishes or goodwill goes beyond what is owed for cancelled dishes, and on a full invoice naming a customer, for any dish or goodwill. Refunding the payment is a separate permission.",
   "permission.order.custom_item.help":
@@ -2457,6 +2457,9 @@ export const en = {
   "units.select": "Select",
   "units.selected_count": "{count} selected",
   "units.selected_one": "1 selected",
+  "products.changed_menu": "{name} has changes that have not yet been published.",
+  "products.changed_pair": "{names} have changes that have not yet been published.",
+  "products.changed_many": "{count} menus have changes that have not yet been published.",
   "products.add_product": "Add product",
   "products.add_needs_unit": "Add a unit to add products.",
   "products.add_needs_language": "Choose a main language to add products.",
@@ -5758,7 +5761,7 @@ export const es: Record<StringKey, string> = {
   "permission.sale.void.help":
     "Anula una venta registrada o usa Cerrar sin cobrar en una cuenta: registra lo servido como sin pagar o cancela la cuenta si no se sirvió nada. Si eso corrige o abona un ticket o una factura impresos, necesita Emitir tickets y facturas rectificativos. Otros empleados pueden pedir tu autorización con PIN.",
   "permission.sale.refund.help":
-    "Efectivo por un pago con tarjeta, devoluciones en efectivo de un pago cobrado otro día y devoluciones hechas en un datáfono aparte. También lo necesitas para registrar una devolución hecha fuera de Waitron, para Devolver la diferencia, cuando el pago de una reserva es mayor que la cuenta, y para consultar o registrar en Comprobar pagos con tarjeta una devolución con tarjeta pendiente del proveedor.",
+    "Efectivo por un pago con tarjeta, devoluciones en efectivo de un pago cobrado otro día y devoluciones hechas en un datáfono aparte. También lo necesitas para registrar una devolución hecha fuera de Waitron, para devolver el pago de una reserva y para consultar o registrar en Comprobar pagos con tarjeta una devolución con tarjeta pendiente del proveedor.",
   "permission.sale.rectify.help":
     "Autoriza emitir un ticket rectificativo o una factura rectificativa. Devolución en el recibo de una caja puede necesitarlo cuando se devuelve dinero de platos o por cortesía por encima de lo que se debe por platos cancelados, y en una factura completa a nombre de un cliente, para cualquier plato o cortesía. Devolver el pago requiere un permiso aparte.",
   "permission.order.custom_item.help":
@@ -8116,6 +8119,9 @@ export const es: Record<StringKey, string> = {
   "units.select": "Seleccionar",
   "units.selected_count": "{count} seleccionados",
   "units.selected_one": "1 seleccionado",
+  "products.changed_menu": "{name} tiene cambios que aún no se han publicado.",
+  "products.changed_pair": "{names} tienen cambios que aún no se han publicado.",
+  "products.changed_many": "{count} cartas tienen cambios que aún no se han publicado.",
   "products.add_product": "Añadir producto",
   "products.add_needs_unit": "Añade una unidad para añadir productos.",
   "products.add_needs_language": "Elige un idioma principal para añadir productos.",
