@@ -1,7 +1,5 @@
 import { bookingDialogStyles } from "./found-booking-dialog-styles.js";
 import { BookingCancel, correctionOnly } from "./booking-cancel.js";
-import { refundResultStyles } from "./give-back-result.js";
-import { wayLinesStyles } from "@waitron/ui/src/bill-money/way-lines.js";
 import { deliveryChoice } from "@waitron/ui/src/components/wt-delivery-choice.js";
 import { deliveryEmailError } from "./delivery-email-error.js";
 import { renderPayInvoiceLine } from "./pay-invoice-line.js";
@@ -127,8 +125,7 @@ export class TillFoundBookingDialog extends LitElement {
     baseStyles,
     amountPayStyles,
     quietPayStyles,
-    refundResultStyles,
-    wayLinesStyles,
+    BookingCancel.styles,
     cardWaitingStyles,
     detailListStyles,
     bookingText.paymentLineStyles,
@@ -313,6 +310,8 @@ export class TillFoundBookingDialog extends LitElement {
       this.#changed = true;
       if (this.cancelStep?.done) {
         this.approval = undefined;
+        await this.updateComplete;
+        this.renderRoot.querySelector<HTMLElement>("[data-outcome]")?.focus();
         return;
       }
       this.#endDraft();
@@ -338,7 +337,8 @@ export class TillFoundBookingDialog extends LitElement {
       if (over) this.closed = true;
       if (this.closed) this.#endDraft();
       this.#refuse(code);
-      if (isNetworkFailure(error)) this.refusal = t("deferred_close.unanswered");
+      if (isNetworkFailure(error))
+        this.refusal = t(this.cancelStep?.lostReply ?? "deferred_close.unanswered");
     } finally {
       this.busy = false;
     }
@@ -849,9 +849,8 @@ export class TillFoundBookingDialog extends LitElement {
                     });
                   else if (booking.payments.some((p) => p.waiting)) {
                     this.refusal = "";
-                    this.cancelStep = new BookingCancel(booking, this.api, () =>
-                      this.requestUpdate(),
-                    );
+                    const update = () => this.requestUpdate();
+                    this.cancelStep = new BookingCancel(booking, this.api, update);
                   } else
                     void this.#send(t("found_booking.cancel"), (override) =>
                       this.api.cancelBooking(booking.id, override, correctionOnly(booking)),
@@ -897,6 +896,7 @@ export class TillFoundBookingDialog extends LitElement {
         >
           ${cancel.render(
             this.busy,
+            this.#phone.matches,
             this.refusal,
             back,
             async () => {
