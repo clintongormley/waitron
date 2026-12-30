@@ -444,7 +444,8 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         const saleId = requireUuidParam(c.req.param("saleId"), "SaleId");
         const body = requireBodyObject(await readJsonBody<unknown>(c));
         const payment = requireGiveBack(saleId, body);
-        const refund = paymentPlace(body);
+        const refund =
+          body.place === "already_returned" ? { place: body.place } : paymentPlace(body);
         const correctives = await gated(
           sessionId,
           (tx, { authorizedBy }) =>

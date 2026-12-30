@@ -6,6 +6,13 @@ I searched server and Bookings code and the A2396 and A2402 plans for `advancesL
 
 Stack on J’s A2178 1b (`d7888bd720`), which must land first. I repeated L’s R1–R4 there. The reader route answered 404 on `07a8c84128`. Reuse J’s reader and recording of the return on filing.
 
+## Watcher decisions, 30 December 03:14 and 03:15
+
+These replace the earlier instructions about completed bookings and provider marks below.
+
+- On a completed booking with a stored full return and its correction still due, staff confirm the amount and document through the existing refund window. Show what went back and when. File once and send nothing. P settles the words. The alert points to Bills and stays there.
+- Only a stored refund counts. Check that the receipt route sends no second card refund when the provider lists the whole payment returned. Keep does not ask the provider. Name the gap for Keep and cash before the daily check in the pull request.
+
 ## One action
 
 1. Fail first with `readerBooking` and `storeFoundRefunds` in `till-booking-api.test.ts`. Cross €40 and €10 back on €40 with receipts (R5), full invoices (R1), Give back and Keep. Check links, delivery, outcomes, no duplicate on retry and no second payout. Check Dashboard amounts and requests in both suites below.
