@@ -7,7 +7,7 @@
 | Pull request | What changes for staff and guests | Product lines | Test lines |
 | --- | --- | ---: | ---: |
 | I1 · Pay the balance | Seat Mia from her booking and her €10.00 counts as Paid. Her phone shows €7.50 for a €17.50 first round and the server reserves that amount before the kitchen gets the order. Staff can finish an empty table. | 580–660 | 940–1,100 |
-| I2a · From the booking | Put the whole amount on a seated table’s open bill. Find a bill and Counter follow separately. | 777–777 | 864–864 |
+| I2a · From the booking | Put the whole amount on a seated table’s open bill. Find a bill and Counter follow separately. | 805–805 | 927–927 |
 | I2a · Find a bill | Choose an open bill, including a parked or sent Counter order, from Bills or Seat. | 352–352 | 322–322 |
 | I3 · If L agrees to omit automatic release | Move unused money through the same picker. Staff use Reopen bill after a duplicate. | 280–380 | 340–480 |
 | I3 · Otherwise | Same move, plus the spare releasing its unused duplicate when the old receipt returns. | 360–490 | 450–630 |
@@ -129,14 +129,20 @@ files:
 - [ ] `till-app-booking-payments`. Keep the way back to ordinary **Bills**. For the same customer, open the waiting payment’s receipt by number, choose **Make it a full invoice** when offered, enter that customer and delivery, confirm and retry the booking. Test refusal then success with the same payment (`found-bill-opening.ts:842–849`, `till-receipt-full-invoice.ts:69–99`, `booking-advance-waiting.test.ts:161–204`). Otherwise staff can choose a compatible bill or return a waiting payment through Dashboard → **Bookings** → **Refund…** and settle the bill separately (`booking-payment-row.ts:43–59`, `booking-advance-outcome.ts:203–213`). Put these choices in the guide, keeping the refusal to P’s sentence.
 
 <details><summary>Files and estimates</summary>
-**I2a size, 30 December, before review.** `git diff --numstat 315afc23a2 32f71133a1` shows product +777/−97, tests +862/−14 and test support +2/−0. Expect the same 777 product and 864 test lines at submission. The business day limit, naming an unnamed party, retrying after a lost reply and refreshing changed payments and bills are included. Pictures and reviews remain. The ranges below exclude the separate **Find a bill** and Counter screen work.
+**I2a size, 30 December, after Lane L’s read.** The watcher cleared the midnight fix and three checks at 06:51 in Lane I’s questions. Seat uses the same business day as assignment, including when its 30-minute window crosses the start of the next day. At close, a future booking still marked Booked stays open. Check a card payment in flight, another party’s bill and a changed amount before assignment.
 
+`git diff --numstat 315afc23a2 50f679c484` gives product +805/−97, tests +925/−14 and test support +2/−0. This excludes **Find a bill** and Counter.
 
 ```
 Land-check:
-product: 777-777
-tests: 864-864
+product: 805-805
+tests: 927-927
 files:
+- packages/shared/src/business-day-clock.ts
+- packages/shared/src/index.ts
+- packages/module/src/floor-annotations.ts
+- packages/bookings/src/floor.ts
+- apps/server/src/floor-today-seat-api.test.ts
 - docs/developers/shared-pieces.md
 - docs/developers/design-system.md
 - packages/module/src/booking-seats.ts
