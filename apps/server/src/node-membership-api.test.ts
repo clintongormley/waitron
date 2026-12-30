@@ -394,14 +394,14 @@ describe("POST /api/node/membership", () => {
     expect(await readHandoverRestriction(suite.node, self)).toMatchObject(restriction);
   });
 
-  it("a till bringing a verified removal pauses sales without saving the removal", async () => {
+  it("a removal from a till alone neither stops sales nor replaces the saved list", async () => {
     const { app, self, peer, peerSigner, held, stepDown, db } = await boxes();
     const document = chart(5, peerSigner, [
       [self, "evicted"],
       [peer, "serving-primary"],
     ]);
     expect((await hand(app, { document })).body).toEqual({ accepted: false });
-    expect(stepDown).toHaveBeenCalledWith(expect.objectContaining({ successorNodeId: null }));
+    expect(stepDown).not.toHaveBeenCalled();
     expect(await readNodeMembership(db)).toEqual(held);
   });
 

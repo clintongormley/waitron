@@ -425,7 +425,8 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
   **The replaced box stops by itself when the two see each other, and Carry on is refused while the other box answers.**
   (Owner, 2026-12-30, A2644. The page calls this **Take over as the main box**.)
   A selling box repeats the check. An unresolved `handover.peer_unknown` or a list that only
-  removes this box pauses sales and filing without recording a permanent handover.
+  removes this box during that check pauses sales and filing without recording a permanent handover.
+  A removal brought by a till alone does not stop a selling box.
   [Limits](docs/backlog/replication-cloud.md#setup-replay-incomplete-adoption-and-membership-trust).
   **After a refusal, a box may read the chart from the same peer's till route within the same
   startup deadline. A verified chart can stop the box under the usual term and standing rules.
