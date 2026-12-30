@@ -188,7 +188,7 @@ describe("till-schedule-screen", () => {
     expect(row?.textContent).not.toContain("Return shift");
   });
 
-  it("shows only swaps offered to me that are still requested, each with an Accept control", async () => {
+  it("only offers still awaiting my reply have an Accept control", async () => {
     const { el } = await mount(stubApi());
     const swapRows = root(el).querySelectorAll(".swap");
     expect(swapRows).toHaveLength(1);
@@ -282,6 +282,7 @@ describe("till-schedule-screen", () => {
     );
     await flush(el);
     const screen = el.shadowRoot!;
+    expect(screen.querySelector(".swaps h2")?.textContent).toBe("My shift swaps");
     expect(screen.querySelector("[data-swap=sw-offered]")?.textContent).toContain("Cover needed");
     expect(screen.querySelector("[data-swap=sw-mine]")?.textContent).toContain("Cover needed");
     expect(screen.querySelector("[data-absence=a1]")?.textContent).toContain("Fully booked");

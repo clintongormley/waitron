@@ -99,7 +99,7 @@ export const basqueShifts = {
   "schedule.absences_failed": "Ezin izan dira zure lanetik kanpoko egunak kargatu",
   "schedule.shifts_title": basqueScheduleWords.shifts_title,
   "schedule.shifts_empty": basqueScheduleWords.shifts_empty,
-  "schedule.swaps_title": "Niri eskainitako trukeak",
+  "schedule.swaps_title": "Nire txanda-trukeak",
   "schedule.swaps_empty": "Ez dizute trukerik eskaini.",
   "schedule.accept": basqueScheduleWords.accept,
   "schedule.return_shift": basqueScheduleWords.return_shift,
