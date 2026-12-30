@@ -64,13 +64,7 @@ const mayBeOff = [
   "makeUpMonths",
   "yearToleranceBasisPoints",
 ];
-const neverOff = [
-  "night.startMinute",
-  "night.endMinute",
-  "extraHours.backMinutesPerHour",
-  "extraHours.months",
-  "holidayDays",
-];
+const neverOff = ["night.startMinute", "night.endMinute", "extraHours.months", "holidayDays"];
 
 describe.each(parsers)("a rule profile's %s", (whole, parse) => {
   it("keeps every figure of a full value", () => expect(parse(figures)).toEqual(figures));
@@ -88,7 +82,7 @@ describe.each(parsers)("a rule profile's %s", (whole, parse) => {
   it.each([
     ...neverOff,
     ...["extraHours", "split", "night", "publicHolidaysUseLeave"],
-    ...["split.allowed", "night.warn", "extraHours.kind"],
+    ...["split.allowed", "night.warn", "extraHours.kind", "extraHours.backMinutesPerHour"],
   ])("refuses null for %s", (path) => {
     expect(() => parse(changed(path, null))).toThrow(refusal(path));
   });
@@ -97,6 +91,8 @@ describe.each(parsers)("a rule profile's %s", (whole, parse) => {
     ["daysOff", "three_days"],
     ["daysOff", "toString"],
     ["extraHours.kind", "gift"],
+    ["extraHours.backMinutesPerHour", 0],
+    ["extraHours.backMinutesPerHour", 1.5],
     ["split.allowed", 1],
     ["night.warn", "false"],
     ["publicHolidaysUseLeave", 0],

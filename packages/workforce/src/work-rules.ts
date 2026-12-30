@@ -50,6 +50,8 @@ function invalid(field: string): never {
 const count: Parse<number> = (value, field) =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : invalid(field);
 
+const countFromOne: Parse<number> = (value, field) => count(value, field) || invalid(field);
+
 const minuteOfDay: Parse<number> = (value, field) => {
   const minute = count(value, field);
   return minute <= 1440 ? minute : invalid(field);
@@ -130,7 +132,7 @@ const FIGURES: Fields<RuleFigures> = {
   noticeDays: orOff(count),
   extraHours: group({
     kind: oneOf<RuleFigures["extraHours"]["kind"]>({ paid: true, time_off: true, either: true }),
-    backMinutesPerHour: count,
+    backMinutesPerHour: countFromOne,
     months: count,
   }),
   makeUpMonths: orOff(count),
