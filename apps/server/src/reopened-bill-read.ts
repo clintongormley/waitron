@@ -1,0 +1,146 @@
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { billReopenings, parties, workingOrders, type Transaction } from "@waitron/db";
+import { AppError, isAppError } from "@waitron/shared";
+import { readBillEditState } from "./bill-editing.js";
+import { refuseUnreopenable } from "./bill-reopen.js";
+import { readOrderInvoice } from "./cancel-credit.js";
+import type { Logger } from "./logger.js";
+import { readCurrentOrdersWithState, type CurrentOrderRow } from "./order-group-reads.js";
+import { newestDocumentsOf } from "./receipt-version.js";
+import type { TillApiDeps } from "./till-api-deps.js";
+import { readTillPartyBills } from "./till-party-bills.js";
+import type { TradingContext } from "./trading-context.js";
+import "./errors.js";
+
+/** The newest document filed for a bill; `workingOrderId` is null for a correction, as in the lists. */
+interface NewestReceipt {
+  saleId: string;
+  workingOrderId: string | null;
+}
+
+export type BillReopening =
+  | {
+      reopened: false;
+      revision: number;
+      /** Reopen bill would admit it, whoever presses; false for a Counter order. */
+      mayReopen: boolean;
+      receipt?: NewestReceipt;
+    }
+  | {
+      reopened: true;
+      bill: Awaited<ReturnType<typeof readTillPartyBills>>[number];
+      /** The names the table finished with; none while it is open. */
+      place: string[];
+      /** Null for a bill closed but never settled. */
+      paidAt: string | null;
+      atTable: boolean;
+      receipt?: NewestReceipt;
+      dishes: CurrentOrderRow[];
+      edit: Awaited<ReturnType<typeof readBillEditState>>;
+      /** The held discounts that may be taken off without the bill owing more than it did. */
+      removable: string[];
+    };
+
+/** What a receipt asks before it offers Reopen bill, and what the reopened bill's screen draws. */
+export async function readBillReopening(
+  tx: Transaction,
+  deps: Pick<TillApiDeps, "bookingPayments" | "clock">,
+  cfg: TradingContext,
+  log: Logger,
+  billId: string,
+): Promise<BillReopening> {
+  const [found] = await tx
+    .select({
+      revision: workingOrders.revision,
+      partyId: workingOrders.partyId,
+      partyState: parties.state,
+      tableNames: parties.tableNames,
+      reopenedAt: billReopenings.reopenedAt,
+      paidAt: billReopenings.settledAtBefore,
+    })
+    .from(workingOrders)
+    .leftJoin(parties, eq(parties.id, workingOrders.partyId))
+    .leftJoin(
+      billReopenings,
+      and(eq(billReopenings.workingOrderId, workingOrders.id), isNull(billReopenings.closedAt)),
+    )
+    .where(eq(workingOrders.id, billId));
+  if (found === undefined)
+    throw new AppError("working_order.not_found", { workingOrderId: billId });
+  const { revision, partyId, reopenedAt, paidAt } = found;
+  const receipt = await newestReceipt(tx, billId);
+  if (reopenedAt === null) {
+    const mayReopen = partyId !== null && (await reopenable(tx, billId));
+    return { reopened: false, revision, mayReopen, ...receipt };
+  }
+  if (partyId === null) throw new AppError("bill.not_at_table", { workingOrderId: billId });
+  const bills = await readTillPartyBills(tx, deps, cfg, log, partyId);
+  return {
+    reopened: true,
+    bill: bills.find(({ workingOrderId }) => workingOrderId === billId)!,
+    place: found.tableNames ?? [],
+    paidAt,
+    atTable: found.partyState === "open",
+    ...receipt,
+    dishes: (await readCurrentOrdersWithState(tx, partyId, billId)).orders.ungrouped,
+    edit: await readBillEditState(tx, billId),
+    removable: await removableDiscounts(tx, billId),
+  };
+}
+
+async function newestReceipt(
+  tx: Transaction,
+  billId: string,
+): Promise<{ receipt?: NewestReceipt }> {
+  const own = await readOrderInvoice(tx, billId);
+  if (!own) return {};
+  const { newest } = (await newestDocumentsOf(tx, [own.id])).get(own.id)!;
+  return { receipt: { saleId: newest, workingOrderId: newest === own.id ? billId : null } };
+}
+
+async function reopenable(tx: Transaction, billId: string): Promise<boolean> {
+  try {
+    await refuseUnreopenable(tx, billId);
+    return true;
+  } catch (error) {
+    if (isAppError(error)) return false;
+    throw error;
+  }
+}
+
+/** Taking one off after a refund would leave the bill owing what was refunded. */
+export async function removableDiscounts(tx: Transaction, billId: string) {
+  const paid = sql`(select id from bill_payments where working_order_id = ${billId})`;
+  const { rows } = await tx.execute<{ id: string }>(sql`
+    select d.id from bill_discounts d left join working_order_lines l on l.id = d.line_id
+    where coalesce(d.working_order_id, l.working_order_id) = ${billId}
+      and d.reapplies_adjustment_id is null
+      and not exists (select 1 from refunds r where r.state <> 'failed'
+        and r.created_at >= (select reopened_at from bill_reopenings
+          where working_order_id = ${billId} and closed_at is null)
+        and (r.bill_payment_id in ${paid}
+          or r.tender_id in (select id from tenders where bill_payment_id in ${paid})))
+    order by d.rowid`);
+  return rows.map(({ id }) => id);
+}
+
+/** Of `billIds`, each one reopened whose table has finished, with when it was paid. */
+export async function readBillsOffTable(
+  tx: Transaction,
+  billIds: readonly string[],
+): Promise<Map<string, { paidAt: string | null }>> {
+  if (billIds.length === 0) return new Map();
+  const rows = await tx
+    .select({ id: workingOrders.id, paidAt: billReopenings.settledAtBefore })
+    .from(billReopenings)
+    .innerJoin(workingOrders, eq(workingOrders.id, billReopenings.workingOrderId))
+    .innerJoin(parties, eq(parties.id, workingOrders.partyId))
+    .where(
+      and(
+        inArray(workingOrders.id, [...billIds]),
+        isNull(billReopenings.closedAt),
+        eq(parties.state, "closed"),
+      ),
+    );
+  return new Map(rows.map(({ id, paidAt }) => [id, { paidAt }]));
+}

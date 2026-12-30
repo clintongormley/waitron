@@ -315,6 +315,8 @@ export const galicianPay = {
   "close_paid.print_corrected_invoice": "Imprime a factura corrixida",
   "close_paid.email_corrected_invoice": "Envía a factura corrixida",
   "close_paid.no_changes": "Pecha sen cambios",
+  "close_paid.not_reopened": "Non se reabriu.",
+  "close_paid.payment_waiting": "Un cobramento con tarxeta aínda non ten resposta.",
   "invoice.choose_receipt": "Usa un tícket",
   "invoice.full": "Factura completa",
   "invoice.full_instead": "Usa unha factura completa",

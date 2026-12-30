@@ -280,9 +280,11 @@ Para pasar el ticket a factura completa, o para cambiar el cliente de una factur
 mesa y elige **⋮** → **Factura completa**. Introduce los datos y elige **Usar factura completa**, o **Cambiar
 cliente** si la cuenta ya tiene factura completa. La cuenta sigue abierta y muestra el nombre del cliente con
 **Cambiar**, encima de los botones que cierran la cuenta, o en **Cobrar** mientras quede dinero por pagar. Si se ha
-pagado de más, la cuenta no muestra el nombre. Hasta que la cuenta se cierre, puedes corregir los datos o indicar
+pagado de más, en su mesa la cuenta no muestra el nombre. Hasta que la cuenta se cierre, puedes corregir los datos o indicar
 otro cliente: elige **Cambiar**, o de nuevo **⋮** → **Factura completa**. Si al final el ticket debe seguir siendo
 ticket, abre los datos de la misma forma y elige **Ticket en su lugar**. Solo se emite lo último que elegiste.
+Si su mesa ya ha terminado, [hazlo desde el
+ticket](table-service.md#print-bill).
 
 Todo se emite cuando cierras la cuenta con sus botones o con **Cerrar mesa**, o cuando un cobro cubre el saldo pendiente
 ([Cerrar una cuenta sin nada por pagar](table-service.md#close-paid-bill)). Si nadie la cierra, Waitron
@@ -1596,6 +1598,26 @@ La misma cuenta se abre otra vez al momento y conserva su ticket o factura y sus
 facturas rectificativos**, o el PIN de alguien que tenga ese permiso.
 Para [cerrarla](table-service.md#close-paid-bill) sin haber cambiado nada, elige **Cerrar sin cambios**.
 
+Cuando la mesa ya ha terminado, busca la cuenta en [**Cuentas**](table-service.md#find-a-bill), abre su ticket y
+elige ahí **Reabrir cuenta**. Necesitas los mismos permisos. La cuenta se abre en una pantalla propia, porque su
+mesa ya no está abierta.
+
+- **Para descontar dinero,** toca un plato y elige **Descuento…**, o abre **⋮** y elige **Descuento en la
+  cuenta**. La **×** junto a un descuento aplicado después de reabrir la cuenta lo quita, hasta que se devuelva
+  algo de dinero.
+- **Si los clientes han pagado de más,** el botón de abajo dice **Devolver** y el importe. Cuando se ha devuelto
+  todo ese importe, elige **Imprimir ticket corregido** o **Enviar ticket corregido** para cerrar la cuenta. Con una
+  factura completa, los botones dicen factura. La corrección no se emite hasta entonces.
+- **Si no has cambiado nada,** elige **Cerrar sin cambios**. Volver a **Cuentas** también cierra una cuenta que
+  acabas de reabrir desde su ticket.
+
+Para pasar el ticket a factura completa, o para cambiar el cliente, hazlo desde el ticket en **Cuentas** antes
+de reabrir la cuenta. Si la cuenta ya está abierta y no has cambiado nada, elige antes **Cerrar sin cambios**.
+
+Mientras hay un pago con tarjeta o una devolución en curso, no puedes cambiar ni cerrar la cuenta. Hasta que se
+cierra, la cuenta dice **Reabierta** en la lista **Abiertas** de **Cuentas**: tócala para continuar. El ticket de
+un pedido de mostrador no ofrece **Reabrir cuenta**.
+
 ## Responder «¿Ha pagado esta mesa?» {#copied-bill}
 
 Tras un traspaso de emergencia o una restauración, este servidor arranca con una copia de los datos
@@ -2494,7 +2516,7 @@ Si este dispositivo no tiene ninguna impresora asignada para el documento, el bo
 cuenta y después abre **Documento para el cliente**. Elige ahí otra impresora, o
 **Enviar por correo electrónico** cuando se ofrezca.
 
-En una mesa, si una cuenta vuelve a estar abierta y su ticket o factura sigue en vigor, los botones son
+Si la cuenta de una mesa vuelve a estar abierta y su ticket o factura sigue en vigor, los botones son
 **Imprimir ticket corregido** y **Enviar ticket corregido**, o **Imprimir factura corregida** y
 **Enviar factura corregida**. Haz antes todos los cambios: un solo documento corregido recoge todos los
 cambios de platos y descuentos.
@@ -2563,6 +2585,7 @@ por Acme SL** o **Comensales 5,00 € · Acme SL 3,00 €**.
 
 Si en la cuenta hay pagos de varias empresas, Waitron elige cuál devolver. Para elegirlo tú, abre
 **Ver pagos** y elige **Devolver** junto al pago de esa empresa.
+En una cuenta reabierta cuando su mesa ya ha terminado, **Ver pagos** solo muestra los pagos.
 
 ## Aplazar el pago {#deferred-payment}
 

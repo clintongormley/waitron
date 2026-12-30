@@ -1,3 +1,4 @@
+import { reopenedBillOf } from "./navigation.js";
 import type { HistoricalReceipt } from "./screens/till-document-delivery.js";
 import type { Drill } from "./state/till-app-types.js";
 
@@ -11,6 +12,7 @@ export function drillReachesEdges(state: {
   historicalReceipt: Pick<HistoricalReceipt, "kind"> | null;
 }): boolean {
   if (state.signingIn) return false;
+  if (reopenedBillOf(state.drill?.kind)) return true;
   switch (state.drill?.kind) {
     case "find-bill":
     case "hours":

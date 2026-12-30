@@ -135,6 +135,7 @@ _26 December 2026, 13:18: the owner wants Refund and Keep as tip for the whole e
 The row shows the whole extra (17.00). Until lane F's part and A1950 3-i-a's Reopen button land:
 - **Refund** answers `advance.taken_off_final_invoice`, or `bill.refund_of_advance` for an advance the bill's receipt never took off. Reopening the bill first makes it work, but **no screen offers that yet**.
   _(2026-12-28, A2531 PR 1: the till now offers **Reopen bill** on a paid bill while its table is open. A bill whose table is finished still has no button.)_
+  _(2026-12-29, A2531 2c-1: a paid bill whose table has finished is reopened from its receipt in **Bills**, on its own screen.)_
 - **An advance the day close stopped taking off keeps its money on its own receipt.** Refunding it on the reopened bill corrects that receipt, and no correction or payment list of the bill counts it.
 - **Keep as tip** answers with the existing `bill.below_advances`: "Part of this bill was paid with its own receipt or invoice (20.00), so it cannot come to less than that." The sentence fits only roughly.
 - Ordinary extras (T5, T6, and T7 with no receipt): Keep as tip works (*ran*).

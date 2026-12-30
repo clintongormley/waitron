@@ -272,7 +272,7 @@ function closingButtons(closes: ClosingFoot, busy: boolean): TemplateResult {
     (way, n) =>
       html`<wt-button
         data-foot=${`close-${way}`}
-        variant=${n === 0 ? "primary" : "secondary"}
+        variant=${n === 0 && closes.correction !== "unchanged" ? "primary" : "secondary"}
         .disabled=${off}
         @click=${() => !off && closes.onPress(way)}
         >${t(closeWord(way, !!closes.invoice, closes.correction))}</wt-button

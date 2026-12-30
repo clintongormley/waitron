@@ -25,9 +25,11 @@ import type {
   CancelItemAnswer,
   CancelDish,
 } from "./line-cancel-types.js";
+import type { CurrentOrderRow } from "./kitchen-api.js";
 import type { DiningChoice, TillProduct } from "./menu-api.js";
 import type {
   BillEditExpected,
+  BillEditState,
   ChangedDishFields,
   KitchenNoteSnapshot,
   SaleLine,
@@ -302,6 +304,24 @@ export interface ReopenAnswer {
   correctiveNumber: string;
   invoice?: TillSaleResult;
 }
+
+/** The newest document of a bill; `workingOrderId` is null for a correction. */
+export type NewestReceipt = { saleId: string; workingOrderId: string | null };
+
+export type BillReopening =
+  | { reopened: false; revision: number; mayReopen: boolean; receipt?: NewestReceipt }
+  | {
+      reopened: true;
+      bill: PartyBill;
+      /** The names the table finished with; none while it is open. */
+      place: string[];
+      paidAt: string | null;
+      atTable: boolean;
+      receipt?: NewestReceipt;
+      dishes: CurrentOrderRow[];
+      edit: BillEditState;
+      removable: string[];
+    };
 
 export type AllergyDishNotice = {
   name: string;
@@ -663,8 +683,20 @@ export class OrdersApi extends FloorApi {
     id: string,
     body: { expectedRevision: number; approver?: { personId: string; pin: string } },
     options: ReadOptions = {},
-  ): Promise<PartyBill> {
+  ): Promise<PartyBill & { atTable?: false }> {
     return this.#request(`/api/working-orders/${id}/reopen`, "POST", body, options.signal);
+  }
+  getBillReopening(id: string, options: ReadOptions = {}): Promise<BillReopening> {
+    return this.#request(`/api/working-orders/${id}/reopening`, "GET", undefined, options.signal);
+  }
+  /** Closes a reopened bill nothing was changed on, also one that already owed money. */
+  closeReopenedUnchanged(
+    id: string,
+    expectedRevision: number,
+    options: ReadOptions = {},
+  ): Promise<void> {
+    const body = { how: "unchanged", expectedRevision };
+    return this.#request(`/api/working-orders/${id}/close-reopened`, "POST", body, options.signal);
   }
   askOrderDeadEnds(workingOrderId: string, toZoneId?: string): Promise<DeadEndAnswer> {
     return this.#request("/api/dead-ends/order", "POST", {

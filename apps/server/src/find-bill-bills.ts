@@ -32,6 +32,7 @@ import type { OrderZoneCondition } from "./zone-access.js";
 import { recordedTableNamesSql } from "./orders-list-places.js";
 import { readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
 import { onOldReceipt } from "./bill-payment-rows.js";
+import { readBillsOffTable } from "./reopened-bill-read.js";
 import { readReopenedInvoices } from "./reopened-choices.js";
 import { newestCustomerJoin } from "./newest-customer.js";
 import {
@@ -160,7 +161,7 @@ function findBillsRelation(
     select wo.id, wo.revision, p.revision as party_revision, (wo.reopened_from is not null or ${reopened}) as reopened, wo.collected_at, cs.cancelled_at as collection_cancelled_at, cs.wanted_at, cs.name as guest_name, wo.trusted_opened_at, case when wo.source = 'customer' and s.id is null and not ${fromTable} then wo.revision end as copy_revision, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.state as party_state, p.bill_requested_at,
       case when ud.id is null then wo.bill_name else coalesce(wo.bill_name, wo.label) end as bill_name,
       wo.delivery_table_id,
-      case when ud.id is not null then
+      case when ud.id is not null or (p.state = 'closed' and ${reopened}) then
         coalesce(p.table_names, ${recordedTableNamesSql(sql`wo.party_id`)}) end as departed_tables,
       wo.status as order_status,
       wo.invoice_type, wo.recipient_tax_id, wo.recipient_legal_name, wo.recipient_identifier_type,
@@ -308,8 +309,10 @@ async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise
   const earlierDay = earlierBusinessDayCheck(await readVenueClock(tx), now);
   const ids = raw.map((row) => row.id);
   const reopened = await readReopenedInvoices(tx, ids);
+  const offTables = await readBillsOffTable(tx, ids);
   return raw.map((stored) => {
     const invoice = reopened.get(stored.id);
+    const offTable = offTables.get(stored.id);
     const row = {
       ...stored,
       ...(invoice && {
@@ -355,6 +358,7 @@ async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise
       ...(row.counted_pending ? { countedPending: true as const } : {}),
       state: row.state,
       earlierDay: earlierDay(row.opened_at),
+      ...(offTable && { offTable }),
       ...(row.sale_id === null ? {} : { saleId: row.sale_id }),
       ...(row.reissued === 1 ? { reissued: true as const } : {}),
       invoiceNumber: row.invoice_number,

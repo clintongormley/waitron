@@ -3739,6 +3739,37 @@ describe("TillApi", () => {
     expect(fetchStub.mock.calls[0]![1].signal).toBe(signal);
   });
 
+  it("closeReopenedUnchanged closes a reopened bill as it was, at the revision read", async () => {
+    const fetchStub = vi.fn().mockResolvedValue(jsonResponse({ workingOrderId: "wo-1" }));
+    const { signal } = new AbortController();
+
+    await new TillApi("", fetchStub).closeReopenedUnchanged("wo-1", 7, { signal });
+
+    const [path, init] = fetchStub.mock.calls[0]!;
+    expect([path, init.method, JSON.parse(init.body), init.signal]).toEqual([
+      "/api/working-orders/wo-1/close-reopened",
+      "POST",
+      { how: "unchanged", expectedRevision: 7 },
+      signal,
+    ]);
+  });
+
+  it("getBillReopening asks the box where a reopened bill stands", async () => {
+    const answer = { reopened: false, revision: 7, mayReopen: true };
+    const fetchStub = vi.fn().mockResolvedValue(jsonResponse(answer));
+    const { signal } = new AbortController();
+
+    await expect(new TillApi("", fetchStub).getBillReopening("wo1", { signal })).resolves.toEqual(
+      answer,
+    );
+    const [url, init] = fetchStub.mock.calls[0]!;
+    expect([url, init.method, init.signal]).toEqual([
+      "/api/working-orders/wo1/reopening",
+      "GET",
+      signal,
+    ]);
+  });
+
   it("splitAfterPrint sends no override", async () => {
     const fetchStub = vi
       .fn()

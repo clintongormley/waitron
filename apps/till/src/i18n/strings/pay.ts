@@ -309,6 +309,8 @@ export const catalanPay = {
   "close_paid.print_corrected_invoice": "Imprimeix la factura corregida",
   "close_paid.email_corrected_invoice": "Envia la factura corregida",
   "close_paid.no_changes": "Tanca sense canvis",
+  "close_paid.not_reopened": "No s’ha reobert.",
+  "close_paid.payment_waiting": "Un cobrament amb targeta encara no té resposta.",
   "invoice.choose_receipt": "Fes un tiquet",
   "invoice.full": "Factura completa",
   "invoice.full_instead": "Fes una factura completa",

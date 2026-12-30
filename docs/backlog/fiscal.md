@@ -1477,7 +1477,8 @@ refused (`sale.correction_breakdown_invalid`)._
   records come back late the agency holds −15.00 where 5.00 is right. The alert
   `bill.corrected_twice` names the receipt._
 - _**One dish taken off on both boxes, on `main` too: the correction is filed twice, and Alerts says so (A2469).** Staff can
-  meet it with **Reopen bill** on a paid bill, or when a card declined, or cancelled, in **Pay for items**
+  meet it with **Reopen bill** on a paid bill, at its table or on its receipt in **Bills** once the table has
+  finished, or when a card declined, or cancelled, in **Pay for items**
   leaves a printed bill reopened (only the **Pay for items** way was run, on `main`, 26 December 2026).
   Both boxes then take the same 10.00 dish off that 30.00 bill, and the old
   box's records come back late. Taking 20.00 in cash, or refunding 10.00, on this box leaves the agency with 10.00

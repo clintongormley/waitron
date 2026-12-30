@@ -47,6 +47,10 @@ export interface PayingOrder {
     invoice?: StoredInvoice & { failedCountedCard?: string; tables?: readonly string[] };
     /** Paid from a finished bill's receipt, whose own Make it a full invoice stands in for Pay's. */
     finished?: true;
+    /** View payments offers no refund. */
+    readOnly?: true;
+    /** A finished table's bill: takes over once a refund has saved, with why its document stayed. */
+    refunded?: (sent: Promise<{ show?: () => unknown; why?: string }>) => unknown;
   };
   /** This Pay does not show the guest's bill again. */
   guestHandedBack?: boolean;

@@ -461,6 +461,11 @@ export class PaidBillClose {
     }
   }
 
+  /** A close of the bill, or another change to it, is out. */
+  busy(billId: string): boolean {
+    return this.#current(billId)?.busy === true;
+  }
+
   changing(billId: string): boolean {
     return this.#current(billId)?.changing === true;
   }

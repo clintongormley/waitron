@@ -3,13 +3,21 @@ import { counterDishSummary, counterBalance } from "../widgets/counter-floor-row
 import { counterPreparationAlert, readyToHandOver } from "../state/counter-ready.js";
 import type { BillListSnapshot } from "./find-bill-open.js";
 import { html, nothing } from "lit";
-import { addDecimal, decimal, formatMoney } from "@waitron/shared";
-import type { OpenRow } from "../api/find-bill-types.js";
+import { addDecimal, compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
+import type { BillRow, OpenRow } from "../api/find-bill-types.js";
 import { currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
 import { documentRow, kindBadge, placeName, rowTime } from "./find-bill-row.js";
 
 const orderNumber = (number: number) =>
   fill(t("find_page.order_number"), { number: String(number) });
+
+/** What a bill reopened away from its table is overpaid by or still owes; "" for neither. */
+function leftToDo({ total, paid, stillOwed }: BillRow): string {
+  const over = subtractDecimal(decimal(paid), decimal(total));
+  if (compareDecimal(over, decimal("0")) > 0)
+    return fill(t("table.bill_overpaid"), { amount: formatMoney(over, currentLocale()) });
+  return Number(stillOwed) > 0 ? counterBalance(stillOwed) : "";
+}
 
 export function openRow(
   row: OpenRow,
@@ -64,6 +72,7 @@ export function openRow(
   const order = !b.partyId ? snapshot?.orders?.find((o) => o.id === b.workingOrderId) : undefined;
   const ready = order && readyToHandOver(order);
   function state() {
+    if (b.offTable) return html`<span data-mark="reopened">${t("table.bill_reopened")}</span>`;
     if (b.copiedCollection) return t("copied_bill.guest");
     if (b.countedPending) return t("bill_pay.counted_pending");
     if (b.collectionStatus === "left_without_paying") return t("find_bill.left");
@@ -109,13 +118,15 @@ export function openRow(
   const extra = [b.staff[0]?.name, order && counterDishSummary(order)].filter(Boolean).join(" · ");
   const due = b.unpriced
     ? ""
-    : b.deferred
-      ? t("table.bill_deferred")
-      : Number(b.stillOwed) === 0
-        ? t("table.bill_paid")
-        : Number(b.paid) > 0
-          ? counterBalance(b.stillOwed)
-          : "";
+    : b.offTable
+      ? leftToDo(b)
+      : b.deferred
+        ? t("table.bill_deferred")
+        : Number(b.stillOwed) === 0
+          ? t("table.bill_paid")
+          : Number(b.paid) > 0
+            ? counterBalance(b.stillOwed)
+            : "";
   return html`<button
     type="button"
     class="sale"
