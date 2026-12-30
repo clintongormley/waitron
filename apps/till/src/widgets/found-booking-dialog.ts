@@ -334,6 +334,8 @@ export class TillFoundBookingDialog extends LitElement {
         }
       }
       this.approval = undefined;
+      if (code === "drawer.assignment_changed" && this.cancelStep)
+        return this.cancelStep.refund(true);
       const over = code === "booking.invalid_transition";
       if (over || code === "booking.payments_changed") {
         this.cancelStep = undefined;
@@ -854,8 +856,7 @@ export class TillFoundBookingDialog extends LitElement {
                     });
                   else if (booking.payments.some((p) => p.waiting)) {
                     this.refusal = "";
-                    const update = () => this.requestUpdate();
-                    this.cancelStep = new BookingCancel(booking, this.api, update);
+                    this.cancelStep = new BookingCancel(booking, this);
                   } else {
                     const correction = correctionOnly(booking);
                     void this.#send(
@@ -900,16 +901,9 @@ export class TillFoundBookingDialog extends LitElement {
         this.refusal,
         back,
         this.#mayLeave,
-        async () => {
-          this.busy = true;
+        () => {
           this.refusal = "";
-          try {
-            await cancel.refund(this.devices?.equipment);
-          } catch (error) {
-            this.#refuse(asRefusal(error)?.refused ?? "server.internal");
-          } finally {
-            this.busy = false;
-          }
+          void cancel.refund();
         },
         (reason, rights) => void this.#send(reason, cancel.send, undefined, rights),
       )}${this.#pin()}`;
