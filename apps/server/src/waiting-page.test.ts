@@ -87,15 +87,15 @@ function openPage(
 describe("the waiting page", () => {
   it("speaks Spanish to a Spanish browser", async () => {
     const html = await page(["Spare"], "es-ES");
-    expect(html).toContain("<h1>Este servidor está esperando a Spare</h1>");
+    expect(html).toContain("<h1>Este servidor no puede conectar con el otro</h1>");
     expect(html).toContain(
-      "No hará ventas ni enviará nada a Hacienda hasta saber si <strong>Spare</strong> ha pasado a llevar el local. Vuelve a comprobarlo cada 15 segundos.",
+      'Este servidor no está haciendo ventas. Si el otro servidor <span class="box-name">(<strong>Spare</strong>)</span> está apagado, este puede tomar el relevo.',
     );
   });
 
   it("names every box it waits for, escaped", async () => {
     const html = await page(["Bar <b>", "Terrace"], "en-GB");
-    expect(html).toContain("<h1>This box is waiting for Bar &lt;b&gt; and Terrace</h1>");
+    expect(html).toContain("<strong>Bar &lt;b&gt; and Terrace</strong>");
   });
 
   it("puts a section it is given in a section element before the page's script, and draws none without one", () => {
@@ -111,14 +111,17 @@ describe("the waiting page", () => {
     waitingPageRoute(() => Promise.reject(new Error("database is closed")), log)(app);
     const res = await app.request("/", { headers: { "accept-language": "en-GB" } });
     expect(res.status).toBe(200);
-    expect(await res.text()).toContain("<h1>This box is waiting for the other box</h1>");
+    expect(await res.text()).toContain("<h1>This box cannot reach the other box</h1>");
     expect(log).toHaveBeenCalledWith("warn", "waiting_page.names_failed", expect.any(Object));
   });
 
   it("a carry-on form that fails to draw is logged, and the page names what it could not show", async () => {
     for (const [language, line] of [
-      ["en-GB", "The form to carry on as the main box could not be shown."],
-      ["es-ES", "No se ha podido mostrar el formulario para seguir como servidor principal."],
+      ["en-GB", "The form to take over as the main box could not be shown."],
+      [
+        "es-ES",
+        "No se ha podido mostrar el formulario para tomar el relevo como servidor principal.",
+      ],
     ] as const) {
       const log = vi.fn();
       const app = new Hono();
@@ -133,8 +136,8 @@ describe("the waiting page", () => {
       const html = await res.text();
       expect(html).toContain(
         language === "en-GB"
-          ? "<h1>This box is waiting for Spare</h1>"
-          : "<h1>Este servidor está esperando a Spare</h1>",
+          ? "<h1>This box cannot reach the other box</h1>"
+          : "<h1>Este servidor no puede conectar con el otro</h1>",
       );
       expect(html).toContain(`<p>${line}</p>`);
       expect(log).toHaveBeenCalledWith("warn", "waiting_page.section_failed", {
@@ -329,16 +332,14 @@ describe("the waiting page", () => {
   });
 
   it("with no box to name, waits for the other box", async () => {
-    expect(await page([], "en-GB")).toContain("<h1>This box is waiting for the other box</h1>");
+    expect(await page([], "en-GB")).toContain("<h1>This box cannot reach the other box</h1>");
   });
 
   it("a box with no name is the other box, never its id", async () => {
     expect(await page([null, null], "es-ES")).toContain(
-      "<h1>Este servidor está esperando a otro servidor</h1>",
+      "<h1>Este servidor no puede conectar con el otro</h1>",
     );
-    expect(await page(["Bar", null], "en-GB")).toContain(
-      "<h1>This box is waiting for Bar and the other box</h1>",
-    );
+    expect(await page(["Bar", null], "en-GB")).toContain("<strong>Bar and the other box</strong>");
   });
 });
 

@@ -257,9 +257,9 @@ describe("the waiting start", () => {
     });
     const page = await h.app().request("/", { headers: { "accept-language": "en-GB" } });
     const html = await page.text();
-    expect(html).toContain("<h1>This box is waiting for Spare</h1>");
+    expect(html).toContain("<h1>This box cannot reach the other box</h1>");
     expect(html).toContain(
-      "It will not take sales or send anything to the tax agency until it knows whether <strong>Spare</strong> has taken over. It checks again every 15 seconds.",
+      'This box is not taking sales. If the other box <span class="box-name">(<strong>Spare</strong>)</span> is off, this box can take over.',
     );
     await h.waiting.server.close();
     expect(await h.waiting.ended).toEqual({ kind: "stopped" });
@@ -326,7 +326,7 @@ describe("the waiting start", () => {
     const h = harness(() => Promise.resolve({ ...WAIT, waitingOn: [TERRACE_ID] }));
     await vi.waitFor(async () => {
       const page = await h.app().request("/", { headers: { "accept-language": "en-GB" } });
-      expect(await page.text()).toContain("<h1>This box is waiting for Terrace</h1>");
+      expect(await page.text()).toContain("<strong>Terrace</strong>");
     });
     await h.waiting.server.close();
   });
@@ -1458,7 +1458,7 @@ describe("the waiting start", () => {
     it("a box with a restriction refuses `handover.known_handover`", async () => {
       await recordSuccessor();
       const sentence =
-        "This box has already handed over to <strong>spare.example</strong>. It cannot carry on as the main box.";
+        "This box has already handed over to <strong>spare.example</strong>. It cannot take over as the main box.";
       const shown = await page();
       expectLogoPage(shown, "This box has already handed over");
       expect(shown).toContain(sentence);
@@ -1511,7 +1511,7 @@ describe("the waiting start", () => {
       const answer = await post({ ...ADMIN, ...BOTH });
       expect(answer.status).toBe(409);
       expect(await answer.text()).toContain(
-        "This box has already handed over to <strong>terrace.example</strong>. It cannot carry on as the main box.",
+        "This box has already handed over to <strong>terrace.example</strong>. It cannot take over as the main box.",
       );
       await stillWaiting();
       expect(await events()).toEqual([]);
@@ -1622,7 +1622,7 @@ describe("the waiting start", () => {
       const refused = await post({ ...ADMIN, ...BOTH });
       expect(refused.status).toBe(409);
       expect(await refused.text()).toContain(
-        "This box has already handed over to <strong>spare.example</strong>. It cannot carry on as the main box.",
+        "This box has already handed over to <strong>spare.example</strong>. It cannot take over as the main box.",
       );
       expect(await h.waiting.ended).toEqual({
         kind: "checked",
@@ -1730,7 +1730,7 @@ describe("the waiting start", () => {
       expect(carried.status).toBe(409);
       const recorded = await carried.text();
       expect(recorded).toContain(
-        "Your decision was recorded, but another box has taken over, or this box is shutting down, so it did not carry on.</p>",
+        "Your decision was recorded, but another box has taken over, or this box is shutting down, so this one did not take over.</p>",
       );
       expectLogoPage(recorded, "This box is restarting");
       expect((await stepped).status).toBe(200);
@@ -2207,7 +2207,9 @@ describe("the waiting start", () => {
         expect(refused.status).toBe(401);
         expect(refused.headers.get("x-waitron-waiting")).toBe("1");
         const html = await refused.text();
-        expect(html).toContain("<h1>This box is waiting for the other box</h1>");
+        expect(html).toContain("<h1>This box cannot reach the other box</h1>");
+        expect(html).toContain("If the other box is off, this box can take over.");
+        expect(html).toContain("The other box is switched off or unplugged from the network");
         expect(html).toContain(escapeHtml(words.signInRefused));
         expect(log).toHaveBeenCalledWith("warn", "waiting_page.names_failed", {
           errorCode: "unknown",
@@ -2273,7 +2275,7 @@ describe("the waiting start", () => {
       const html = await shown.text();
       expect(html).toContain("<h1>This box cannot reach the spare box</h1>");
       expect(html).not.toContain('action="/carry-on"');
-      expect(html).toContain("<p>The form to carry on as the main box could not be shown.</p>");
+      expect(html).toContain("<p>The form to take over as the main box could not be shown.</p>");
       expect(log).toHaveBeenCalledWith("warn", "waiting_page.section_failed", {
         errorCode: "unknown",
         errno: "EIO",

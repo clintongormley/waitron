@@ -111,7 +111,9 @@ ${form}${leaveWhenDone(pageReturnPath(destination))}`,
   );
 }
 
-export function withBoxAddress(message: string, address: string): string {
+export function withBoxAddress(message: string, address: string, locale: WaitingUiLocale): string {
+  if (address === WAITING_PAGE_WORDS[locale].otherBox)
+    return escapeHtml(message.replace(" ({a})", ""));
   return escapeHtml(message).replace(
     "({a})",
     () => `<span class="box-name">(<strong>${escapeHtml(address)}</strong>)</span>`,
@@ -155,9 +157,9 @@ export function renderWaitingPage(
         ? live.main
           ? words.onTitle
           : text.carryOn.peerAnsweredTitle
-        : `${text.title[0]}${other}${text.title[1]}`;
-  let body = `<p>${escapeHtml(text.body[0])}<strong>${escapeHtml(other)}</strong>${escapeHtml(text.body[1])}</p>`;
-  if (peer === "spare") body = `<p>${withBoxAddress(text.carryOn.spareBody, other)}</p>`;
+        : text.title;
+  const messageBody = peer === "spare" ? text.carryOn.spareBody : text.body;
+  let body = `<p>${withBoxAddress(messageBody, other, locale)}</p>`;
   if (live) {
     const names = new Intl.ListFormat(locale).format(live.urls.map((url) => new URL(url).host));
     if (!live.main) {

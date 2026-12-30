@@ -169,11 +169,12 @@ export function codeInput(id: string, invalid: string, required = false): string
 function formSection(
   view: FormView,
   other: string,
-  words: CarryOnWords,
+  locale: WaitingUiLocale,
   destination: string,
   spare: boolean,
   shutdown?: (typeof SHUTDOWN_WAIT_WORDS)[WaitingUiLocale],
 ): string {
+  const words = WAITING_PAGE_WORDS[locale].carryOn;
   const invalid = (field: Field) =>
     view.missing.includes(field)
       ? `${view.missing[0] === field ? " autofocus" : ""} aria-invalid="true"`
@@ -189,9 +190,7 @@ function formSection(
   const bottom =
     view.message === undefined ? "" : `${formLine(view.message, "carry-on-message")}\n`;
   const intro = shutdown ? "" : `<h2>${escapeHtml(words.heading)}</h2>`;
-  const off = spare
-    ? withBoxAddress(words.spareOff, other)
-    : `${escapeHtml(words.switchedOff[0])}<strong>${escapeHtml(other)}</strong>${escapeHtml(words.switchedOff[1])}`;
+  const off = withBoxAddress(spare ? words.spareOff : words.switchedOff, other, locale);
   const choices = shutdown
     ? ""
     : `<p><label><input type="checkbox" id="carry-on-switched-off" name="switchedOff" value="yes" aria-required="true"${checked(view.switchedOff)}${invalid("switchedOff")}> ${off} <span class="required">*</span></label></p>
@@ -320,7 +319,7 @@ export function mountCarryOn(
     );
     let destination = "/";
     const drawForm = (view: FormView) =>
-      formSection(view, other, words, destination, deps.waitingForSpare(other, locale), shutdown);
+      formSection(view, other, locale, destination, deps.waitingForSpare(other, locale), shutdown);
     const page = async (
       section: string,
       status: 200 | 400 | 401 | 403 | 409 | 429 | 500,
@@ -542,7 +541,14 @@ export function mountCarryOn(
     const live = deps.livePage(c, locale, destination, sale, download);
     if (live !== undefined) return { page: live };
     const section = (deps.secure ?? isSecure)(c)
-      ? formSection(BLANK, other, words, destination, deps.waitingForSpare(other, locale), shutdown)
+      ? formSection(
+          BLANK,
+          other,
+          locale,
+          destination,
+          deps.waitingForSpare(other, locale),
+          shutdown,
+        )
       : `<p>${escapeHtml(words.insecure)}</p>\n`;
     return shutdown ? { page: renderPage(other, locale, section, destination) } : { section, sale };
   };

@@ -347,7 +347,7 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       planned:
         "Descarga los registros de facturación que tiene este servidor y que el nuevo servidor principal no tiene.",
       waiting:
-        "Si otro servidor pasó a llevar el local mientras este estaba apagado o sin conexión, este servidor puede tener datos que ese no tiene. Para conservarlos, descárgalos aquí antes de borrarlo.",
+        "Si otro servidor tomó el relevo mientras este estaba apagado o sin conexión, este servidor puede tener datos que ese no tiene. Para conservarlos, descárgalos aquí antes de borrarlo.",
       action: "Descargar",
       insecure: "No se pueden descargar los datos de este servidor por HTTP.",
       wipeUnderWay: "Este servidor se está borrando, así que ya no se pueden descargar sus datos.",
@@ -408,7 +408,7 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       planned:
         "Descarga os rexistros de facturación deste servidor que o novo servidor principal non ten.",
       waiting:
-        "Se outro servidor se fixo cargo do local mentres este estaba apagado ou sen conexión, pode que este teña datos que o outro non ten. Para conservalos, descárgaos aquí antes de borrar este servidor.",
+        "Se outro servidor tomou o relevo mentres este estaba apagado ou sen conexión, pode que este teña datos que o outro non ten. Para conservalos, descárgaos aquí antes de borrar este servidor.",
       action: "Descarga",
       insecure: "Non se poden descargar os datos deste servidor por HTTP.",
       wipeUnderWay: "Estanse a borrar os datos deste servidor e xa non se poden descargar.",
