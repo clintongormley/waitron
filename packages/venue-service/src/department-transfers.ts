@@ -294,8 +294,7 @@ export async function withdrawDepartmentTransfer(
   await assertDepartment(tx, request.sourceDepartmentId);
   if (request.sourceDepartmentId !== sender.departmentId)
     throw new AppError("department_transfer.not_allowed", {});
-  if (request.status !== "pending")
-    throw new AppError("department_transfer.not_pending", { requestId });
+  await assertPending(tx, request);
   const [withdrawn] = await tx
     .update(departmentTransferRequests)
     .set({
@@ -314,15 +313,32 @@ export async function withdrawDepartmentTransfer(
   return withdrawn!;
 }
 
-async function pendingRequest(tx: Transaction, requestId: string) {
+async function assertPending(tx: Transaction, request: DepartmentTransfer) {
+  if (request.status === "pending") return;
+  const tableLabel =
+    request.status === "accepted"
+      ? (await summarizeTransfers(tx, [request]))[0]!.summary?.tableLabel
+      : undefined;
+  throw new AppError("department_transfer.not_pending", {
+    requestId: request.id,
+    outcome: request.status,
+    ...(tableLabel === undefined ? {} : { tableLabel }),
+  });
+}
+
+async function pendingRequest(
+  tx: Transaction,
+  requestId: string,
+  receiver: DepartmentTransferReceiver,
+) {
   const [request] = await tx
     .select()
     .from(departmentTransferRequests)
     .where(eq(departmentTransferRequests.id, requestId));
   if (request === undefined) throw new AppError("department_transfer.not_found", { requestId });
   await assertDepartment(tx, request.destinationDepartmentId);
-  if (request.status !== "pending")
-    throw new AppError("department_transfer.not_pending", { requestId });
+  await checkReceiver(tx, request.destinationDepartmentId, receiver);
+  await assertPending(tx, request);
   return request;
 }
 
@@ -388,8 +404,7 @@ export async function acceptDepartmentTransfer(
     zoneConfirmation?: ClosedZoneConfirmation;
   },
 ) {
-  const request = await pendingRequest(tx, requestId);
-  await checkReceiver(tx, request.destinationDepartmentId, receiver);
+  const request = await pendingRequest(tx, requestId, receiver);
   const [tab] = await tx.select().from(workingOrders).where(eq(workingOrders.id, request.tabId));
   if (tab?.status === "settled" && input.checkPaid) await input.checkPaid(tx, tab.id);
   else if (tab === undefined || (tab.status !== "open" && tab.status !== "placed"))
@@ -471,8 +486,7 @@ export async function declineDepartmentTransfer(
   receiver: DepartmentTransferReceiver,
   reason?: string,
 ) {
-  const request = await pendingRequest(tx, requestId);
-  await checkReceiver(tx, request.destinationDepartmentId, receiver);
+  await pendingRequest(tx, requestId, receiver);
   return resolveRequest(tx, requestId, receiver, {
     status: "declined",
     reason: reason?.trim() || null,
@@ -606,8 +620,7 @@ export async function readIncomingDepartmentTransfer(
   requestId: string,
   receiver: DepartmentTransferReceiver,
 ) {
-  const request = await pendingRequest(tx, requestId);
-  await checkReceiver(tx, request.destinationDepartmentId, receiver);
+  const request = await pendingRequest(tx, requestId, receiver);
   return (await summarizeTransfers(tx, [request]))[0]!;
 }
 

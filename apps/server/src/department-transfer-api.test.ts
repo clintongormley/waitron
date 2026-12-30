@@ -1107,6 +1107,37 @@ describe("department transfer till writes", () => {
     expect((await state(f.tab)).tab!.departmentId).toBe(f.a);
   });
 
+  it("only tells the source and designated desk where an accepted order went", async () => {
+    const f = await paidCounter();
+    const id = await pending(f);
+    const tableLabel = "Garden";
+    const accepted = await post(f.desk.cookie, resolutionPath(id, "accept"), {
+      revision: (await state(f.tab)).tab!.revision,
+      zoneId: f.bz,
+      tableId: await v.table(tableLabel, f.bz),
+    });
+    expect(accepted.body).toMatchObject({ status: "accepted" });
+    const decline = resolutionPath(id, "decline");
+    for (const result of [
+      await post(f.other.cookie, decline),
+      await post(f.desk.cookie, resolutionPath(id, "withdraw")),
+    ]) {
+      expect(result.status).toBe(403);
+      expect(result.body.error).toEqual({ code: "department_transfer.not_allowed", params: {} });
+    }
+    const answer = {
+      status: 409,
+      body: {
+        error: {
+          code: "department_transfer.not_pending",
+          params: { requestId: id, outcome: "accepted", tableLabel },
+        },
+      },
+    };
+    expect(await post(f.source.cookie, resolutionPath(id, "withdraw"))).toMatchObject(answer);
+    expect(await post(f.desk.cookie, decline)).toMatchObject(answer);
+  });
+
   it("returns to ordinary pickup after leaving a paid transfer's table", async () => {
     const f = await paidCounter();
     await inTx(v, (tx) =>
@@ -1865,7 +1896,12 @@ describe("department transfer durable reads", () => {
         });
         expect(await get(desk.cookie, `/api/department-transfers/${id}`)).toMatchObject({
           status: 409,
-          body: { error: { code: "department_transfer.not_pending" } },
+          body: {
+            error: {
+              code: "department_transfer.not_pending",
+              params: { requestId: id, outcome: status },
+            },
+          },
         });
       }
     });
@@ -2635,8 +2671,8 @@ describe("human transfer identities", () => {
         status: 403,
       });
       expect(await get(source.cookie, `/api/department-transfers/${id}`)).toMatchObject({
-        status: 409,
-        body: { error: { code: "department_transfer.not_pending" } },
+        status: 403,
+        body: { error: { code: "department_transfer.not_allowed", params: {} } },
       });
     }
   });
