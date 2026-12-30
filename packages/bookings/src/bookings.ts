@@ -12,7 +12,13 @@ import {
   type InferSelectModel,
   type SQL,
 } from "drizzle-orm";
-import { billAdvances, tableInService, diningTables, type Transaction } from "@waitron/db";
+import {
+  billAdvances,
+  billPayments,
+  tableInService,
+  diningTables,
+  type Transaction,
+} from "@waitron/db";
 import { AppError, bookingPartyName, isValidGuestCount, type Decimal } from "@waitron/shared";
 import type {
   BookingAdvanceServices,
@@ -470,16 +476,19 @@ function outcomeOf(by: BookingCloser): "kept" | "given_back" {
 /** Every status Cancel closes from, which includes No-show's. */
 const CANCELLABLE: readonly (typeof bookings.$inferSelect)["status"][] = ["booked", "seated"];
 
-function linkedPayment(tx: Transaction) {
+function linkedPayment(tx: Transaction, currentBillId?: string) {
   return exists(
     tx
       .select({ id: bookingAdvances.id })
       .from(bookingAdvances)
       .innerJoin(billAdvances, eq(billAdvances.advanceSaleId, bookingAdvances.advanceSaleId))
+      .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
       .where(
         and(
           eq(bookingAdvances.bookingId, bookings.id),
+          // Reopening moves the payment but leaves the booking and advance on the printed bill.
           eq(billAdvances.workingOrderId, bookings.tabId),
+          currentBillId === undefined ? undefined : eq(billPayments.workingOrderId, currentBillId),
         ),
       ),
   );
@@ -489,7 +498,7 @@ export async function completeSeatedBill(tx: Transaction, billId: string): Promi
   await tx
     .update(bookings)
     .set({ status: "completed" })
-    .where(and(eq(bookings.tabId, billId), eq(bookings.status, "seated"), linkedPayment(tx)));
+    .where(and(eq(bookings.status, "seated"), linkedPayment(tx, billId)));
 }
 
 export async function cancelBooking(
