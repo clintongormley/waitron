@@ -5064,20 +5064,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   owner decision).
 - **Calendar:** `mockups/2026-11-29-calendar-colour/` `q1b`, `q2`, `q3`, `q4`, `q4b`, `s2`, `s3`,
   `s4`, `h1`, `d1`, `m1`. Spec: `2026-11-29-calendar-redesign-design.md` §3. Approved 29 Nov. Its Year/Month/Week switch and painter rows take
-  one-of-each round 10. Approved 30 Dec 2026 ("lgtm"), not built yet: the next entry, which wins
+  one-of-each round 10. Approved 30 Dec 2026 ("lgtm"), built in part: the next entry, which wins
   over these pictures wherever both draw the same thing.
-- **Calendar on a phone, its hours editors, and its Help words (not built, A2671):**
-  `mockups/2026-12-30-calendar-phone/pictures/`, with `design.md` in the folder above them, which
-  also describes the states with no picture. The editor of a season's hours: `01`–`07`, `09` and
-  `10`; Staffing: `08`, `08b`; a special day: `11`–`12d`; Month and Week: `13`–`15`; the wide
-  editors: `17`, `18` and `20`; Help: `16`, `19`; Spanish and dark: `90`–`96`. Approved 30 Dec 2026
-  ("lgtm"). Under 720 px wide or 480 px high an editor shows one day at a time: a strip of seven
-  days, then that day's hours as rows, each opening a window. The wide grid stays, and there a block
-  opens the same window in place of the "Change to" menu. No editor has instruction sentences or a
-  "Shaded: …" line at any width; how it works is in Help. "Close the whole venue" stands under a
-  special day's dates, above the department. Year and Month open at the top of the page at every
-  width, and only Today scrolls (this part is built: A2670, #7928). In `20` the ⋮ is drawn too near
-  the date: it stays at the column's right edge.
+- **Calendar on a phone, its hours editors, and its Help words (A2671; a season's hours are built; special days, Staffing and the Month and Week header are not):** `mockups/2026-12-30-calendar-phone/pictures/`, with `design.md` in the folder above them, which also describes the states with no picture. The editor of a season's hours: `01`–`07`, `09` and `10`; Staffing: `08`, `08b`; a special day: `11`–`12d`; Month and Week: `13`–`15`; the wide editors: `17`, `18` and `20`; Help: `16`, `19`; Spanish and dark: `90`–`96`. Approved 30 Dec 2026 ("lgtm"). Under 720 px wide or 480 px high an editor shows one day at a time: a strip of seven days, then that day's hours as rows, each opening a window. The day letters are the shared narrow weekday, as in the Calendar's Year («L M X J V S D»; Catalan "dl. dt. dc."). Under 480 px high the strip's columns are 24 px tall and its boxes 44 px. Add hours opens on the chosen period's hours from another weekday, or, when there are none or the day already has them, on the next free quarter hour after the day's hours. Add closed hours opens on the last open hour of the zone's last period, or, for a zone closed all through service, on the department's last open hour (the watcher, 30 Dec 2026 16:10). A zone's closure outside its department's hours has its own striped row on a day the department opens (these times and this row: the watcher, 30 Dec 2026 15:52 and 16:02; the case where the day already has them: lane P; not owner decisions). The wide grid stays, and there a block opens the same window in place of the "Change to" menu; its top and bottom handles never cover its hours. No editor has instruction sentences or a "Shaded: …" line at any width; how it works is in Help. "Close the whole venue" stands under a special day's dates, above the department. Year and Month open at the top of the page at every width, and only Today scrolls (this part is built: A2670, #7928). In `20` the ⋮ is drawn too near the date: it stays at the column's right edge.
 - **Table types (A1013 stage 1):** `mockups/2026-12-29-online-booking/pictures/` `07-table-types-*`,
   `08-table-type-*`, `09-floor-plan-*` and `09-add-tables-1280`, with `91-es-table-type-*` and
   `94-dark-table-type-*`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher"). Spec for this entry
