@@ -203,6 +203,8 @@ it("× puts the dish back with one request, and the focus goes to it", async () 
       return { revision: 8, party: { id: "v1", revision: 21 } };
     }),
   });
+  // As a person's press does; the × goes with the focus on it.
+  putBack(el)!.focus();
   putBack(el)!.click();
   putBack(el)!.click();
   await expect.poll(() => focused(el)?.getAttribute("data-sent-row")).toBe("wine");

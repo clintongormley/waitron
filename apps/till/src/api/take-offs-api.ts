@@ -23,7 +23,11 @@ export interface TakenOffDish
   name: string;
   quantity: string;
   unitPrecision: number | null;
-  extras: CurrentOrderRow["extras"];
+  /** What came off with it, without its prices. */
+  extras: Omit<
+    CurrentOrderRow["extras"][number],
+    "netAmount" | "unitPriceGross" | "priceQuantity"
+  >[];
 }
 
 export interface TakenOffDiscount extends TakenOffBase {

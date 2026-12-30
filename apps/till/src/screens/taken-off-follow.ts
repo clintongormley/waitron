@@ -67,7 +67,7 @@ export class TakenOffFollow implements ReactiveController {
     }
     // A window still open over the bill keeps the focus until it closes.
     const at = deepActiveElement();
-    if (this.#target && (!at || at.contains(this.host) || composedContains(this.host, at)))
+    if (this.#target && (!at || composedContains(at, this.host) || composedContains(this.host, at)))
       requestAnimationFrame(() => this.#move());
   }
 

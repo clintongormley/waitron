@@ -126,17 +126,7 @@ it("draws extras and options, several portions, a free dish, and one with no rea
           lineIds: ["wine", "wine-2"],
           amount: "0.00",
           reasonName: null,
-          extras: [
-            {
-              lineId: "milk",
-              name: "Oat milk",
-              quantity: "1.000",
-              perDish: 1,
-              netAmount: "0.50",
-              unitPriceGross: "0.50",
-              priceQuantity: "1.000",
-            },
-          ],
+          extras: [{ lineId: "milk", name: "Oat milk", quantity: "1.000", perDish: 1 }],
         },
       ],
     ),

@@ -34,10 +34,13 @@ export function takenOffRow(
   line: TabLine | undefined,
 ): TemplateResult {
   const { lineIds, amount, quantity, name, reasonName } = entry;
+  // The row shows an extra's words, never its price.
+  const unpriced = { netAmount: "0", unitPriceGross: "0", priceQuantity: "0" };
   const row = toRow([
     {
       row: {
         ...entry,
+        extras: entry.extras.map((extra) => ({ ...extra, ...unpriced })),
         lineId: lineIds[0]!,
         billStatus: "open",
         workingOrderId: "",
