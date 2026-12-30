@@ -15,6 +15,7 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 ## Navigation
 
 - Tabs: Owner, 12 Dec 2026, "Approve, lane D lands it (Recommended)" (desk `done/20261212-0536-d-5824-tab-warning.md`).
+- The number of approvals in the Dashboard's menu (A2676 part 2, #7985): owner, 30 Dec 2026 17:31, "Yes, as drawn (Recommended)", on `~/waitron-campaign-p/designs/a2676/pictures/` 01, 02 and 15. The open folded panel was not drawn. That the number moves there instead of showing twice comes from the builder notes and lane P's first read, not from the owner.
 
 ## Motion
 
@@ -477,6 +478,8 @@ The rest of this section was moved on 30 Dec 2026 (A2688) from DESIGN.md's Till 
 - Prep stations and Routes: §1 answer 12, "Remove it (Recommended)")
 - Calendar: Approved 29 Nov (desk `approvals/a1625-calendar-owner-words.md`).
 - Calendar on a phone (A2671, #7948 and #7969): the drawings, owner, 30 Dec 2026, "lgtm" (`~/waitron-campaign-d/queue.md`). Not owner decisions: the hours Add hours and Add closed hours open on, and the striped row for a zone's closure outside its department's hours, the watcher, 30 Dec 2026 15:52, 16:02 and 16:10; the case where the day already has those hours, lane P; Delete special day's label on two lines, lane D, after a CI run in a wider font pushed Save onto a second row (the drawing shows one line in Spanish at 360 px).
+- Calendar on a phone, Staffing (A2671, #7982): the area field, its label and moving a block come from the owner (30 Dec 2026, 14:34); no frame shows them. Not owner decisions: listing every area in Add, starting on the first period or the hour pressed, "No staffing" and "Closed" (the watcher, 30 Dec 2026, 18:30); the ten minutes of a 06:10 day start, which stay as they were (the watcher, 30 Dec 2026, 21:24); the thin handles on short blocks (lane D's answer to lane P's reads). "every year" in `12b` is not built.
+- Calendar on a phone, the Month and Week header (A2671, #7981; that Year and Month open at the top: A2670, #7928): the drawings, owner, 30 Dec 2026, "lgtm" (`~/waitron-campaign-d/queue.md`). Not owner decisions: the fade at the row's edges, which the drawings do not show, taken by lane P from the other sliding rows; and Year keeping its wrapped seasons, because `design.md` lists Year as not changed.
 - Copy previous week (A2681, #7967): owner, 30 Dec 2026 17:55, "Yes, all seven (Recommended)". The hours line, "No shifts copied" and the silence about closed areas: the watcher, 30 Dec 2026 19:01; not owner decisions.
 - Approvals, the page (A2676 part 1, #7971): the Dashboard's To approve became part of Approvals, so older records that name To approve on the Dashboard (#6383, #6386, #6402) now describe Approvals. The drawing: owner, 30 Dec 2026 17:31, "Yes, as drawn (Recommended)". The place of each refusal, how each stays or scrolls into view (after Choose a device, #6771), the one panel for four lists, and leaving out a heading with no rows: lane P, not owner decisions. The panel no longer speaks for staff names, because the page no longer reads them separately.
 - Add user, a failed read of the staff roles (A2681 parts 3 and 4, #7962): lane P's read, 30 Dec 2026; not an owner decision.
@@ -485,6 +488,7 @@ The rest of this section was moved on 30 Dec 2026 (A2688) from DESIGN.md's Till 
 - Approvals, the reason for a decline as the employee reads it (A2676 part 3a, #7966): owner, 30 Dec 2026 17:31, "Yes, as drawn (Recommended)". Which declined swaps the till lists: the watcher, 30 Dec 2026 18:50; not an owner decision.
 - Users, the Staff roles column (A2681 part 5, #7974): owner, 30 Dec 2026 17:55, "Yes, all seven (Recommended)".
 - Hours, the closing line, and Venue settings, the Staff hours card (A2677 part 2, #7968): owner, 30 Dec 2026 17:52, "Yes, as drawn, from 10 minutes (Recommended)". That the line always writes the day: lane P, not an owner decision. The export's From and To: #7960.
+- Hours, the manager's day window (A2677 part 4, #7987): the drawing, owner, 30 Dec 2026 17:52, "Yes, as drawn, from 10 minutes (Recommended)". Edit while a change waits for the employee, and closing after Approve and Save, follow the drawing (the watcher, 30 Dec 2026 21:54; not an owner decision).
 
 ## Guest, box and form pages
 
