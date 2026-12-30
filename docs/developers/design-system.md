@@ -3587,7 +3587,7 @@ so a late payment shows the right date. Show **No answer yet** and **Check again
 
 Import `paymentLines(payments, locale, href?, showNotes?)` from `@waitron/ui/src/booking-payment-line.js`. It
 labels each payment **Advance payment** and shows, under it, what became of the payment once it is used, kept or
-refunded, in its own words for the locale. `href(payment)` returns the document's address and makes
+refunded, in its own words for the locale. Pass the payment’s `correctionDue` to show the venue date beside each return awaiting correction. `href(payment)` returns the document's address and makes
 its number a link. Leave it out for plain text, as the till does. Pass `true` for `showNotes` on
 the Dashboard to show `payment.note` and `payment.outcome.note` under their respective lines.
 Leave it unset in the till’s booking window to hide both. Include `paymentLineStyles` in a

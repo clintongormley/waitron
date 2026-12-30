@@ -17,7 +17,15 @@ import { baseStyles, submitOnEnter } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { capitaliseFirst, conjunctionList } from "@waitron/shared";
+import {
+  capitaliseFirst,
+  conjunctionList,
+  decimal,
+  formatAbsoluteDate,
+  formatMoney,
+  sumDecimals,
+  type Decimal,
+} from "@waitron/shared";
 import {
   codeMessage,
   codeOf,
@@ -84,6 +92,10 @@ export function asksBeforeClosing(booking: Booking): boolean {
   return booking.payments.some((payment) => payment.waiting);
 }
 
+function correcting(active: ClosingBooking) {
+  return active.action === "refund" && active.payment.correctionDue;
+}
+
 type Method = "" | "cash" | "outside_waitron";
 type Choice = "keep" | "give_back";
 
@@ -124,6 +136,14 @@ function sendChoice(
       deposit: choice,
       ...(choice === "give_back" ? refund : {}),
     });
+  if (closing.payment.correctionDue) {
+    const { saleId, invoiceNumber, correctionDue } = closing.payment;
+    return api.refundBookingPayment(booking.id, saleId, {
+      amount: sumOf(correctionDue.map((r) => r.amount)),
+      invoiceNumber,
+      place: "already_returned",
+    });
+  }
   const [{ saleId, left, invoiceNumber }] = waiting as [BookingPayment];
   return api.refundBookingPayment(booking.id, saleId, { amount: left!, invoiceNumber, ...refund });
 }
@@ -168,6 +188,10 @@ function notSentOf(
  *   payment is left to confirm;
  * - `wt-close` when the person stops or it closes itself.
  */
+function sumOf(amounts: readonly string[]): Decimal {
+  return sumDecimals(amounts.map((a) => decimal(a)));
+}
+
 @customElement("dashboard-booking-payment-actions")
 export class BookingPaymentActions extends LitElement {
   static override styles = [
@@ -241,7 +265,8 @@ export class BookingPaymentActions extends LitElement {
       this.note = "";
       if (this.closing) {
         this.#shown = this.closing;
-        if (this.closing.action === "refund") void this.#openRefund(this.closing);
+        if (this.closing.action === "refund" && !this.closing.payment.correctionDue)
+          void this.#openRefund(this.closing);
         this.#from = this.date;
       }
     }
@@ -415,7 +440,10 @@ export class BookingPaymentActions extends LitElement {
     this.refused = null;
     try {
       const booking = this.reread ?? active.booking;
-      const waiting = this.#waiting(booking, active);
+      const waiting =
+        active.action === "refund" && active.payment.correctionDue
+          ? [active.payment]
+          : this.#waiting(booking, active);
       const answer = await sendChoice(
         this.api,
         active,
@@ -425,7 +453,7 @@ export class BookingPaymentActions extends LitElement {
         this.method === "cash" ? this.drawer : "outside_waitron",
         this.note,
       );
-      if (choice === "give_back" && this.method === "cash") rememberRefundDrawer(this.drawer);
+      if (this.refunding && this.method === "cash") rememberRefundDrawer(this.drawer);
       this.resumed = this.reread = null;
       const closed: BookingClosedDetail = {
         notice: notSentOf(waiting, answer, booking.contactName),
@@ -434,7 +462,12 @@ export class BookingPaymentActions extends LitElement {
       this.#emit("booking-closed", closed);
     } catch (error) {
       if (active.action === "refund" && codeOf(error) === "advance.not_waiting") {
-        this.#drop({ code: "advance.not_waiting", reread: true });
+        this.#drop({
+          code: active.payment.correctionDue
+            ? `booking.corrected_${active.payment.kind}`
+            : "advance.not_waiting",
+          reread: true,
+        });
         return;
       }
       if (codeOf(error) === "drawer.assignment_changed") {
@@ -459,7 +492,7 @@ export class BookingPaymentActions extends LitElement {
   }
 
   #press(choice: Choice): void {
-    if (choice === "give_back" && this.#active) {
+    if (choice === "give_back" && this.#active && !correcting(this.#active)) {
       if (!this.refunding) {
         void this.#openRefund(this.#active);
         return;
@@ -489,7 +522,11 @@ export class BookingPaymentActions extends LitElement {
       drawers: this.drawers,
     };
     const title =
-      choice === "keep" ? "permission_sign_in.keep" : "permission_sign_in.refund_booking";
+      active.action === "refund" && active.payment.correctionDue
+        ? (`permission_sign_in.correct_${active.payment.kind}` as const)
+        : choice === "keep"
+          ? "permission_sign_in.keep"
+          : "permission_sign_in.refund_booking";
     await signInInPlace(continuation, this.refused, title, { key: CARRIED_CHOICE, value });
     this.signingIn = null;
     if (this.isConnected) this.#resume(continuation.takeHandOver(CARRIED_CHOICE));
@@ -498,7 +535,7 @@ export class BookingPaymentActions extends LitElement {
   #resume(carried: unknown): void {
     if (carried === undefined) return;
     const { closing, choice, method, note, drawer, drawers } = carried as CarriedChoice;
-    this.refunding = choice === "give_back";
+    this.refunding = choice === "give_back" && !correcting(closing);
     this.method = method;
     this.note = note;
     this.drawer = drawer;
@@ -527,6 +564,14 @@ export class BookingPaymentActions extends LitElement {
     >`;
   }
 
+  #answers(amount: string) {
+    if (this.refunding) return this.drawers ? this.#methods(this.drawers) : this.#readNotice();
+    return html`<div class="answers">
+      ${this.#choice("keep", tf("payment.keep", { amount }))}
+      ${this.#choice("give_back", tf("payment.refund_choice", { amount }))}
+    </div>`;
+  }
+
   override render(): TemplateResult | typeof nothing {
     const shown = this.#shown;
     if (shown === null) return nothing;
@@ -534,11 +579,20 @@ export class BookingPaymentActions extends LitElement {
     const waiting = this.#waiting(this.reread ?? shown.booking, shown);
     const { amount, paidLine } = bookingAdvance(waiting, name, currentLocale());
     const refund = shown.action === "refund";
+    const due = refund && shown.payment.correctionDue;
     const heading = refund
-      ? t("payment.refund_heading_advance")
+      ? t(due ? `payment.correct_${shown.payment.kind}` : "payment.refund_heading_advance")
       : tf(shown.action === "no_show" ? "payment.no_show_heading" : "payment.cancel_heading", {
           name,
         });
+    const description = due
+      ? tf(due.every((r) => r.on === due[0]!.on) ? "payment.returned_on" : "payment.returned", {
+          amount: formatMoney(sumOf(due.map((r) => r.amount)), currentLocale()),
+          date: formatAbsoluteDate(due[0]!.on, currentLocale()),
+        })
+      : this.refunding
+        ? tf("payment.refund_to", { left: amount, name })
+        : paidLine;
     return html`<wt-modal
       size="compact"
       .open=${this.#active !== null}
@@ -549,18 +603,8 @@ export class BookingPaymentActions extends LitElement {
         this.#stop();
       }}
     >
-      <p>${this.refunding ? tf("payment.refund_to", { left: amount, name }) : paidLine}</p>
-
-      ${
-        this.refunding
-          ? !this.drawers
-            ? this.#readNotice()
-            : this.#methods(this.drawers)
-          : html`<div class="answers">
-              ${this.#choice("keep", tf("payment.keep", { amount }))}
-              ${this.#choice("give_back", tf("payment.refund_choice", { amount }))}
-            </div>`
-      }
+      <p>${description}</p>
+      ${due ? nothing : this.#answers(amount)}
       <wt-form-actions slot="footer" .error=${this.error}>
         <wt-button
           slot="cancel"
@@ -569,6 +613,7 @@ export class BookingPaymentActions extends LitElement {
           @click=${() => this.#back()}
           >${t("action.back")}</wt-button
         >
+        ${due ? this.#choice("give_back", heading, "primary") : nothing}
         ${
           this.refunding && this.drawers
             ? this.#choice(

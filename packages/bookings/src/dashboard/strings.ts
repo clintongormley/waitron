@@ -11,6 +11,11 @@ import {
 
 /** Carries its own `action.*` labels so `t` needs nothing from the app's string table. */
 const en = {
+  "payment.correct_ticket": "Issue corrected receipt",
+  "payment.correct_full": "Issue corrected invoice",
+  "payment.returned": "SumUp shows {amount} already refunded. No more money goes back.",
+  "payment.returned_on":
+    "SumUp shows {amount} already refunded on {date}. No more money goes back.",
   ...bookingPaymentWords.en,
   "nav.bookings": "Bookings",
   "booking.title": "Bookings",
@@ -133,6 +138,11 @@ const en = {
 } as const;
 
 const es: Record<keyof typeof en, string> = {
+  "payment.correct_ticket": "Emitir ticket corregido",
+  "payment.correct_full": "Emitir factura corregida",
+  "payment.returned": "En SumUp ya constan devueltos {amount}. No se devolverá más dinero.",
+  "payment.returned_on":
+    "En SumUp ya constan devueltos {amount} el {date}. No se devolverá más dinero.",
   ...bookingPaymentWords.es,
   "nav.bookings": "Reservas",
   "booking.title": "Reservas",
@@ -255,6 +265,11 @@ const es: Record<keyof typeof en, string> = {
 };
 
 const gl: Record<keyof typeof en, string> = {
+  "payment.correct_ticket": "Emitir tícket corrixido",
+  "payment.correct_full": "Emitir factura corrixida",
+  "payment.returned": "En SumUp xa constan devoltos {amount}. Non se devolverán máis cartos.",
+  "payment.returned_on":
+    "En SumUp xa constan devoltos {amount} o {date}. Non se devolverán máis cartos.",
   ...bookingPaymentWords.gl,
   "nav.bookings": "Reservas",
   "booking.title": "Reservas",
@@ -377,6 +392,12 @@ const gl: Record<keyof typeof en, string> = {
 };
 
 const eu: Record<keyof typeof en, string> = {
+  "payment.correct_ticket": "Jaulki tiket zuzendua",
+  "payment.correct_full": "Jaulki faktura zuzendua",
+  "payment.returned":
+    "SumUp-en arabera, {amount} itzuli dira dagoeneko. Ez da diru gehiago itzuliko.",
+  "payment.returned_on":
+    "SumUp-en arabera, {amount} itzuli dira dagoeneko ({date}). Ez da diru gehiago itzuliko.",
   ...bookingPaymentWords.eu,
   "nav.bookings": "Erreserbak",
   "booking.title": "Erreserbak",
@@ -500,6 +521,11 @@ const eu: Record<keyof typeof en, string> = {
 };
 
 const ca = {
+  "payment.correct_ticket": "Emetre tiquet corregit",
+  "payment.correct_full": "Emetre factura corregida",
+  "payment.returned": "A SumUp ja consten {amount} retornats. No es retornaran més diners.",
+  "payment.returned_on":
+    "A SumUp ja consten {amount} retornats el {date}. No es retornaran més diners.",
   ...bookingPaymentWords.ca,
   "nav.bookings": "Reserves",
   "booking.title": "Reserves",
@@ -623,6 +649,9 @@ const ca = {
 } satisfies Record<keyof typeof en, string>;
 
 const valencia = {
+  "payment.returned": "En SumUp ja consten {amount} retornats. No es retornaran més diners.",
+  "payment.returned_on":
+    "En SumUp ja consten {amount} retornats el {date}. No es retornaran més diners.",
   "booking.time_required": "Introduïx una hora vàlida.",
   "booking.date_required": "Introduïx una data vàlida.",
   "booking.find_customer": "Busca un client",
@@ -701,6 +730,22 @@ export const BOOKINGS_CODE_MESSAGES: Record<
       "Els pagaments d’esta reserva han canviat després de mostrar-se. No s’ha pogut fer el canvi.",
     "gl-ES":
       "Os pagamentos desta reserva cambiaron despois de mostrarse. Non se puido facer o cambio.",
+  },
+  "booking.corrected_ticket": {
+    en: "The corrected receipt has already been issued.",
+    es: "El ticket corregido ya se ha emitido.",
+    "gl-ES": "O tícket corrixido xa se emitiu.",
+    "eu-ES": "Tiket zuzendua jaulki da dagoeneko.",
+    "ca-ES": "El tiquet corregit ja s’ha emès.",
+    "ca-ES-valencia": "El tiquet corregit ja s’ha emés.",
+  },
+  "booking.corrected_full": {
+    en: "The corrected invoice has already been issued.",
+    es: "La factura corregida ya se ha emitido.",
+    "gl-ES": "A factura corrixida xa se emitiu.",
+    "eu-ES": "Faktura zuzendua jaulki da dagoeneko.",
+    "ca-ES": "La factura corregida ja s’ha emès.",
+    "ca-ES-valencia": "La factura corregida ja s’ha emés.",
   },
   "advance.not_waiting": {
     "eu-ES": "Ordainketa hau dagoeneko erabili, mantendu edo itzuli da.",

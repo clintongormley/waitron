@@ -499,9 +499,13 @@ export async function describeAdvances(
   }
   const billTables = await billTablesOf(tx, saleIds);
   const refunded = await refundedOf(tx, [...billTables.keys()]);
+  for (const [id, rows] of due) {
+    const returned = rows.reduce((sum, row) => sum + decimalToCents(row.amount), 0);
+    if (returned !== decimalToCents(uncorrected.get(id)!)) due.delete(id);
+  }
   const targets = await correctionTargetsFor(
     tx,
-    [...waiting.keys()].map((saleId) => brandSaleId(saleId)),
+    [...waiting.keys(), ...due.keys()].map((saleId) => brandSaleId(saleId)),
   );
   const venue = targets.size === 0 ? {} : await readVenuePrinters(tx);
   const described: DescribedAdvance[] = [];
@@ -533,9 +537,7 @@ export async function describeAdvances(
       total: centsToDecimal(row.total),
       kind: row.kind,
       waiting: left !== null,
-      ...(correctionDue &&
-        correctionDue.reduce((sum, item) => sum + decimalToCents(item.amount), 0) ===
-          decimalToCents(uncorrected.get(saleId)!) && { correctionDue }),
+      ...(correctionDue && { correctionDue }),
       left,
       ...(!used &&
         cardReturns.has(saleId) && {

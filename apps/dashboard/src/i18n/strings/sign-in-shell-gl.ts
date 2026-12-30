@@ -239,6 +239,8 @@ export const galicianSignInAndShell = {
   "permission_sign_in.refund": "devolver este pagamento",
   "permission_sign_in.delete_menu": "eliminar esta carta",
   "permission_sign_in.devices": "ver estes dispositivos",
+  "permission_sign_in.correct_ticket": "emitir o tícket corrixido",
+  "permission_sign_in.correct_full": "emitir a factura corrixida",
   "permission_sign_in.refund_booking": "devolver esta reserva",
   "permission_sign_in.keep": "conservar este pagamento",
   "permission_sign_in.disk": "liberar espazo no disco",

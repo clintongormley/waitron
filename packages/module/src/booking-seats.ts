@@ -92,8 +92,7 @@ export interface DescribedAdvance {
           | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
       }
     | null;
-  /** While it is waiting, how the corrective a No-show, Cancel or Refund… would file now goes,
-   * decided as that filing decides; null when it is not waiting. */
+  /** Delivery for a waiting payment or a stored return awaiting correction. */
   correctiveGoes: CorrectiveGoes | null;
   /** The bill that took it off, by its table's name as the bill's receipt names it (null when that
    * names none); null when no bill took it. What has gone back from it there is `refunded` in cash, `refundedCard` by card and

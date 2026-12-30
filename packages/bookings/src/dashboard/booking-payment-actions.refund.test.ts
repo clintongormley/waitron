@@ -200,6 +200,85 @@ describe("Refund… on a booking's payment", () => {
   });
 });
 
+describe("a completed booking with a stored card return", () => {
+  const payment: BookingPayment = {
+    ...S4,
+    place: "card",
+    waiting: false,
+    left: null,
+    cardReturns: ["40.00"],
+    correctionDue: [{ amount: "40.00", on: "2026-12-30" }],
+  };
+  const booking: Booking = { ...ANA, status: "completed", payments: [payment] };
+
+  it("issues only the correction for the amount already returned, without reading drawers", async () => {
+    const api = stubApi([booking], { readPaymentDelivery: vi.fn() });
+    const el = await mount(api);
+    expect(rowButtons(el, S4.saleId)).toEqual(["Issue corrected receipt…", "Email"]);
+    const state = el.shadowRoot!.querySelector('[data-test="payment-state"]');
+    expect(state?.textContent).toContain("30 Dec 2026");
+    await openRefund(el);
+    expect(openDialog(el)?.heading).toBe("Issue corrected receipt");
+    expect(text(el)).toContain(
+      "SumUp shows €40.00 already refunded on 30 Dec 2026. No more money goes back.",
+    );
+    expect(names(el)).toEqual(["Back", "Issue corrected receipt"]);
+    await press(el, "Issue corrected receipt");
+    expect(api.refundBookingPayment).toHaveBeenCalledExactlyOnceWith(ANA.id, S4.saleId, {
+      place: "already_returned",
+      amount: "40.00",
+      invoiceNumber: "S/4",
+    });
+    expect(api.readPaymentDelivery).not.toHaveBeenCalled();
+    expect(openDialog(el)).toBeNull();
+  });
+
+  it("asks to sign in to issue the receipt, without asking for a cash refund", async () => {
+    const signIn = vi.fn<DashboardPermissionContinuation["signIn"]>().mockResolvedValue("stopped");
+    const api = stubApi([booking], {
+      refundBookingPayment: vi.fn().mockRejectedValue({
+        code: "authorization.not_permitted",
+        params: { permission: "sale.rectify" },
+      }),
+    });
+    const el = await mount(api, {
+      signIn,
+      takeHandOver: () => undefined,
+      subscribe: () => () => {},
+      snapshot: () => ({ accountGeneration: 1, authenticated: true, permissions: [] }),
+    });
+    await openRefund(el);
+    await press(el, "Issue corrected receipt");
+    await press(el, "Issue corrected receipt");
+    expect(signIn.mock.calls[0]![0].permission).toBe("sale.rectify");
+    expect(signIn.mock.calls[0]![0].title).toBe("permission_sign_in.correct_ticket");
+  });
+
+  it("opens from the phone menu and reports an invoice already corrected elsewhere", async () => {
+    const invoice: BookingPayment = {
+      ...payment,
+      kind: "full",
+      cardReturns: ["10.00", "30.00"],
+      correctionDue: [
+        { amount: "10.00", on: "2026-12-29" },
+        { amount: "30.00", on: "2026-12-30" },
+      ],
+    };
+    const api = stubApi([{ ...booking, payments: [invoice] }], {
+      refundBookingPayment: vi.fn().mockRejectedValue({ code: "advance.not_waiting" }),
+    });
+    const el = await mount(api);
+    await page.viewport(390, 900);
+    await page.getByRole("button", { name: "Booking actions: Ana Lopez" }).click();
+    await page.getByRole("button", { name: "Issue corrected invoice…" }).click();
+    expect(text(el)).toContain("SumUp shows €40.00 already refunded. No more money goes back.");
+    await press(el, "Issue corrected invoice");
+    expect(openDialog(el)).toBeNull();
+    expect(api.listBookings).toHaveBeenCalledTimes(2);
+    expect(listRefusal(el)?.message).toBe("The corrected invoice has already been issued.");
+  });
+});
+
 describe("the refund dialog", () => {
   const bar = { id: "bar", name: "Bar", opening: "done" as const };
   it("does not choose a cash or outside refund for a card payment", async () => {

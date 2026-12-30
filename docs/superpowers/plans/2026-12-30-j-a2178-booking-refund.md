@@ -31,7 +31,7 @@ The completed booking’s **Issue corrected receipt…** or **Issue corrected in
 
 **2a-1** lets staff cancel on the till with Keep, Cash or Outside Waitron and see what already went back. Use the receipt for the original card. Send this part to P for the screens and L for the money before push.
 
-**2a-2** adds the original card and Check again. Start on F’s branch once A2617 PR 1 is pushed. Use its not-confirmed window and pass the result of `checkBeforeRefund` to `giveBackOnReader` as `recheckCard`. Reuse reservation, retry and recovery. Then build 2b. All parts stay together for the owner.
+**2a-2** adds the original card and Check again. Start on F’s branch once A2617 PR 1 is pushed. Use its not-confirmed window and pass the result of `checkBeforeRefund` to `giveBackOnReader` as `recheckCard`. Reuse reservation, retry and recovery. The watcher moved the completed booking action to the start of 2b on 30 December at 04:40. Build it on 2a-1 while F prepares its push. No part lands without this action. All parts stay together for the owner.
 
 ## PR 2a · Box and till Cancel
 
@@ -123,6 +123,8 @@ files:
 
 ## PR 2b · Dashboard
 
+- [x] **Completed bookings** · For a full stored return, offer the correction in the wide row and the phone menu. Show the dates and amount, ask for sign-in when needed, and refresh after another person issues it. The watcher added 145 product and 80 test lines for this action at 04:40. No part lands without it.
+
 - [ ] **Cancel, No-show and Refund…** · In `booking-payment-actions.refund.test.ts` “Two cards ending 1234”, check the original card choice and one independent receipt and correction per payment. Refund… preserves booking status and in-place sign-in. If one refund waits and the other fails, show amber **No answer yet** with **Check again** on the first and red **Did not go through** with **Refund…** on the second. Block combined payouts while either waits.
 - [ ] **Free the table** · Test both Cancel and No-show with every waiting payment already being refunded. Each closes immediately without another payout. Repeat the unanswered charge and immediate refusal checks from 2a.
 
@@ -133,6 +135,12 @@ Land-check:
 product: 140-425
 tests: 100-380
 files:
+- apps/server/src/booking-advance.ts
+- apps/server/src/till-booking-api.test.ts
+- apps/dashboard/src/i18n/strings.ts
+- apps/dashboard/src/i18n/strings/sign-in-shell*.ts
+- packages/module/src/booking-seats.ts
+- packages/dashboard-kit/src/contract.ts
 - packages/bookings/src/dashboard/booking*.ts
 - packages/bookings/src/dashboard/customer-bookings-view*.ts
 - packages/bookings/src/dashboard/client.ts

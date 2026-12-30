@@ -39,16 +39,22 @@ function paymentStateLine(payment: BookingPayment) {
   );
 }
 
-/** The ⋮'s items for each of the booking's payments: Refund… on one still waiting, then Email. */
+function paymentAction(b: Booking, payment: BookingPayment, menu = false) {
+  if (b.status === "completed" && payment.correctionDue)
+    return t(`payment.correct_${payment.kind}`);
+  if (!payment.waiting) return null;
+  return menu
+    ? tf("payment.refund_item_advance", { amount: formatMoney(payment.left!, currentLocale()) })
+    : t("payment.refund");
+}
+
 export function paymentMenuItems(b: Booking, on: PaymentHandlers): TemplateResult[] {
   return b.payments.map(
     (payment) =>
       html`${
-          payment.waiting
+          paymentAction(b, payment, true)
             ? html`<wt-button icon="menu-undo" @click=${() => on.refund(payment)}
-                >${tf("payment.refund_item_advance", {
-                  amount: formatMoney(payment.left!, currentLocale()),
-                })}…</wt-button
+                >${paymentAction(b, payment, true)}…</wt-button
               >`
             : nothing
         }<wt-button icon="menu-resend" @click=${() => on.email(payment)}
@@ -75,13 +81,13 @@ export function paymentPanel(
           </span>
           <span class="payment-actions">
             ${
-              payment.waiting
+              paymentAction(b, payment)
                 ? html`<wt-button
                     size="sm"
                     variant="secondary"
                     data-test=${`refund-payment-${payment.saleId}`}
                     @click=${() => on.refund(payment)}
-                    >${t("payment.refund")}…</wt-button
+                    >${paymentAction(b, payment)}…</wt-button
                   >`
                 : nothing
             }

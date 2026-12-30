@@ -791,6 +791,7 @@ it.each([
       ]),
     );
     const [beforeClose] = await inTx(venue, (tx) => services().describeAdvances(tx, ids));
+    if (action === "completed") expect(beforeClose!.correctiveGoes).not.toBeNull();
     expect(beforeClose!.correctionDue).toEqual(
       amount === 4000 ? [{ amount: "40.00", on: "2026-06-02" }] : undefined,
     );

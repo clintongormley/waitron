@@ -239,6 +239,8 @@ export const basqueSignInAndShell = {
   "permission_sign_in.refund": "ordainketa hau itzultzeko",
   "permission_sign_in.delete_menu": "karta hau ezabatzeko",
   "permission_sign_in.devices": "gailu hauek ikusteko",
+  "permission_sign_in.correct_ticket": "tiket zuzendua jaulkitzeko",
+  "permission_sign_in.correct_full": "faktura zuzendua jaulkitzeko",
   "permission_sign_in.refund_booking": "erreserba hau itzultzeko",
   "permission_sign_in.keep": "ordainketa hau mantentzeko",
   "permission_sign_in.disk": "diskoan lekua askatzeko",

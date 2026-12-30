@@ -25,6 +25,8 @@ export type PermissionSignInTitle =
   | "permission_sign_in.refund"
   | "permission_sign_in.delete_menu"
   | "permission_sign_in.devices"
+  | "permission_sign_in.correct_ticket"
+  | "permission_sign_in.correct_full"
   | "permission_sign_in.refund_booking"
   | "permission_sign_in.keep"
   | "permission_sign_in.disk"
@@ -421,8 +423,7 @@ export interface DashboardBookingPayment {
           | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
       }
     | null;
-  /** While it is waiting, whether its corrective would be emailed to the guest, printed on the
-   * named venue printer, or go neither way (`none`); null when it is not waiting. */
+  /** Delivery for a waiting payment or a stored return awaiting correction. */
   correctiveGoes: "email" | { kind: "print"; printer: string } | "none" | null;
   /** The bill that took it off, by its table's name (null when it names none), with what has gone
    * back from it there: `refunded` in cash, `refundedCard` to the card, `refundedOutside` outside Waitron. */

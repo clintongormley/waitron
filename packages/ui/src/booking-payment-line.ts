@@ -19,6 +19,7 @@ export interface BookingPaymentFacts {
   total: string;
   issuedOn: string;
   cardReturns?: string[];
+  correctionDue?: { amount: string; on: string }[];
   outcomeAmount?: string;
   outcome:
     | { kind: "kept"; on: string; place?: never }
@@ -205,11 +206,16 @@ export function paymentState(
 }
 
 export function paymentStates(payment: BookingPaymentFacts, locale: string) {
-  const returns = (payment.cardReturns ?? []).map((amount) =>
+  const due = payment.correctionDue ?? [];
+  const amounts = payment.cardReturns ?? [];
+  const line = (amount: string) =>
     fill(billMoneyWords(locale)["give_back.refunded_card_any"], {
       amount: formatMoney(amount, locale),
-    }),
-  );
+    });
+  const returns = [
+    ...amounts.slice(0, amounts.length - due.length).map(line),
+    ...due.map((r) => `${line(r.amount)} · ${formatAbsoluteDate(r.on, locale)}`),
+  ];
   const state = paymentState(payment, locale);
   if (state === null) return returns;
   return [

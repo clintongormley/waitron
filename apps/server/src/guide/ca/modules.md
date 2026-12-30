@@ -107,6 +107,8 @@ Si falta el correu de contacte i pots canviar la configuració del local, tria *
 
 Si la comprovació diària detecta una devolució a la targeta, la reserva la mostra per separat. Només et pots quedar el saldo o retornar-lo. Si ja s’ha retornat tot, pots cancel·lar la reserva o indicar que el client no s’ha presentat sense triar què fer amb el pagament.
 
+Si la reserva ha finalitzat i ja s’ha retornat tot el saldo a la targeta, tria **Emetre tiquet corregit…** o **Emetre factura corregida…**. S’emet el document sense retornar més diners.
+
 Quan encara queden diners per conservar o retornar en una reserva, **No s’ha presentat** i
 **Cancel·la** obren cadascun un diàleg que diu quant ha pagat el client. Tria **Quedar-se** l’import
 per conservar els diners, o **Retornar…** per triar d’on surten els diners. En tots dos casos, Waitron rectifica a zero el tiquet o la factura del pagament al moment.
