@@ -259,12 +259,8 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
       : nothing;
   }
 
-  private content(
-    read: SeasonStaffing | undefined,
-    shown: string,
-    chosen: string | undefined,
-    view: ReturnType<typeof html>,
-  ) {
+  private content(shown: string, chosen: string | undefined, view: ReturnType<typeof html>) {
+    const read = this.read;
     if (!read) return this.loadingFeedback();
     if (!read.areas.length)
       return html`<div data-test="no-areas">
@@ -380,8 +376,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
               })
             : nothing
         }
-        ${read && !phone ? this.startChanges(read) : nothing}
-        ${this.content(read, shown, chosen, view)}
+        ${read && !phone ? this.startChanges(read) : nothing} ${this.content(shown, chosen, view)}
       </painter-frame>
       ${this.roleDialog(shownArea?.area)}`;
   }

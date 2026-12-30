@@ -357,6 +357,7 @@ export class StaffingGrid extends LitElement {
       title=${title}
       aria-haspopup="dialog"
       data-resizable
+      ?data-short=${end - start < 4 * 60}
       style=${style}
       @click=${() => this.#select(column, index)}
       @keydown=${(event: KeyboardEvent) => this.#onBlockKeydown(event, column.key, index)}

@@ -417,17 +417,13 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     reason: "Spanish role summaries and deletion warnings",
     findings: 4,
   },
-  "packages/staffing/src/dashboard/staffing-grid.test.ts": {
-    reason: "the Spanish accessible name of the staffing stepper",
-    findings: 1,
-  },
   "packages/staffing/src/dashboard/staffing-month.test.ts": {
     reason: "Spanish dates and special day descriptions",
     findings: 4,
   },
   "packages/staffing/src/dashboard/staffing-season-painter.test.ts": {
-    reason: "Spanish season staffing instructions and actions",
-    findings: 6,
+    reason: "Spanish season staffing headings and actions",
+    findings: 5,
   },
   "packages/staffing/src/dashboard/staffing-special-day-painter.test.ts": {
     reason: "Spanish special day edits and discarded changes",

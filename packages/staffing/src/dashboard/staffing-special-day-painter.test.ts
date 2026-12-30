@@ -880,26 +880,18 @@ it.each([
         : "Christmas: special day, 24–⁠25 Dec",
     );
     const help = () => root(painter).querySelector("wt-help-tooltip");
-    if (readOnly) {
-      expect(help()).toBeNull();
-      expect(byTest(painter, "paint-row")).toBeNull();
-      await pick(painter, "station:st-kitchen");
-      expect(grid(painter).guideKind).toBe("station");
-      expect(help()).toBeNull();
-      return;
-    }
-    expect(help()?.closest(".paint")).toBeTruthy();
-    expect(help()?.getAttribute("mode")).toBe("help-mode");
-    expect(help()?.guideHref).toBe(`/help/${locale}/opening-hours#staffing`);
-    expect(help()?.textContent?.trim()).toBe(
-      STAFFING_STRINGS[locale === "es" ? "es" : "en"]["staffing.painter.guide_department"],
-    );
+    const words = STAFFING_STRINGS[locale === "es" ? "es" : "en"];
+    if (!readOnly) {
+      expect(help()?.closest(".paint")).toBeTruthy();
+      expect(help()?.getAttribute("mode")).toBe("help-mode");
+      expect(help()?.guideHref).toBe(`/help/${locale}/opening-hours#staffing`);
+      expect(help()?.textContent?.trim()).toBe(words["staffing.painter.guide_department"]);
+    } else expect(help()).toBeNull();
     await pick(painter, "station:st-kitchen");
     expect(grid(painter).guideKind).toBe("station");
     expect(grid(painter).guideDepartmentIds).toEqual(["dep-restaurant", "dep-bar"]);
-    expect(help()?.textContent?.trim()).toBe(
-      STAFFING_STRINGS[locale === "es" ? "es" : "en"]["staffing.painter.guide_station"],
-    );
+    if (readOnly) expect(help()).toBeNull();
+    else expect(help()?.textContent?.trim()).toBe(words["staffing.painter.guide_station"]);
     expect(root(painter).querySelector('[data-test="paint-row"]') === null).toBe(readOnly);
   },
 );

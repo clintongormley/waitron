@@ -77,11 +77,11 @@ export function staffingActions(
   host: PaintGridHost,
   columns: () => readonly StaffingColumn[],
   days: () => ReadonlyMap<string, readonly StaffingBlock[] | null>,
-  change: (key: string, blocks: StaffingBlock[] | null) => void,
+  change: (key: string, blocks: StaffingBlock[] | null, source: string) => void,
   modal = false,
 ) {
-  function apply(key: string, blocks: StaffingBlock[] | null) {
-    if (!sameBlocks(days().get(key), blocks)) change(key, blocks);
+  function apply(key: string, blocks: StaffingBlock[] | null, source = key) {
+    if (!sameBlocks(days().get(key), blocks)) change(key, blocks, source);
   }
   const chooser = new CopyChooser(host, {
     modal,
@@ -101,7 +101,7 @@ export function staffingActions(
     },
     copy: (from, to) => {
       const copied = copyDay(days(), from, to);
-      for (const key of to) apply(key, copied.get(key)!);
+      for (const key of to) apply(key, copied.get(key)!, from);
     },
   });
   return {

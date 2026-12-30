@@ -202,12 +202,8 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
     )!.seasonBlocks;
   }
 
-  private content(
-    read: SpecialDayStaffing | undefined,
-    shown: string,
-    chosen: string | undefined,
-    view: ReturnType<typeof html>,
-  ) {
+  private content(shown: string, chosen: string | undefined, view: ReturnType<typeof html>) {
+    const read = this.read;
     if (!read) return this.loadingFeedback();
     if (!read.areas.length)
       return html`<div data-test="no-areas">
@@ -314,7 +310,7 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
               })
             : nothing
         }
-        ${this.content(read, shown, chosen, view)}
+        ${this.content(shown, chosen, view)}
       </painter-frame>
       ${this.roleDialog(shownArea?.area)}`;
   }

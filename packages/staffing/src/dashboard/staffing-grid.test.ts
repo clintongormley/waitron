@@ -431,6 +431,13 @@ test("dragging a block's bottom edge resizes its end; its top edge resizes its s
   ]);
 });
 
+test("hover keeps a quarter hour inside its time", async () => {
+  const bar = block(await grid({ mon: [{ ...headChef, endsAt: "09:15" }] }), "mon");
+  const height = bar.offsetHeight;
+  await userEvent.hover(bar);
+  expect(bar.offsetHeight).toBe(height);
+});
+
 test("hover and keyboard focus reveal handles before opening the window, and the body still paints", async () => {
   const el = await grid({ mon: [headChef], tue: [sous] }, { chosen: "sc" });
   el.editBlock = () => expect.fail("opened the editor");

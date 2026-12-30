@@ -67,7 +67,10 @@ export const staffingGridStyles = css`
     font-variant-numeric: tabular-nums;
     border: 1px solid var(--wt-color-border);
   }
-  button.block[data-resizable]:is(:hover, :focus-visible) {
+  button.block[data-short] [data-edge]::after {
+    block-size: var(--wt-field-line-width-active);
+  }
+  button.block:not([data-short]):is(:hover, :focus-visible) {
     padding-block: calc(var(--wt-space-2) - var(--wt-field-line-width-active));
   }
   .block::before {

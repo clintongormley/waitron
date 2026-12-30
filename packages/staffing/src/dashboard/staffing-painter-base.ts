@@ -418,7 +418,8 @@ export abstract class StaffingPainterBase<
     this,
     () => this.columns(this.read!),
     () => this.draft.get(this.areaShown(this.read!))!,
-    (key, blocks) => {
+    (key, blocks, source) => {
+      this.selectedDay = source;
       const area = this.areaShown(this.read!);
       const next = this.copyDraft(this.draft);
       next.get(area)!.set(key, blocks);

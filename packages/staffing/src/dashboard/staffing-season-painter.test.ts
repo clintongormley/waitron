@@ -171,6 +171,10 @@ it("marks crossing blocks before saving and clears the mark when corrected", asy
     expect(strip.days.find((d) => d.key === "4")?.invalid).toBe(true);
     expect(strip.selected).toBe("4");
     expect(root(painter).querySelector("painter-day-list")!.rows[0]!.invalid).toBe(true);
+    const actions = root(painter).querySelectorAll<HTMLElement>("wt-row-actions wt-button");
+    [...actions].find((b) => b.textContent!.trim() === "Clear")!.click();
+    await settle(painter);
+    expect(strip.selected).toBe("4");
   } finally {
     await page.viewport(1280, 900);
   }
@@ -1080,26 +1084,18 @@ it.each([
       locale === "es" ? "Winter: semana estándar" : "Winter: standard week",
     );
     const help = () => root(painter).querySelector("wt-help-tooltip");
-    if (readOnly) {
-      expect(help()).toBeNull();
-      expect(byTest(painter, "paint-row")).toBeNull();
-      await pick(painter, "station:st-kitchen");
-      expect(grid(painter).guideKind).toBe("station");
-      expect(help()).toBeNull();
-      return;
-    }
-    expect(help()?.closest(".paint")).toBeTruthy();
-    expect(help()?.getAttribute("mode")).toBe("help-mode");
-    expect(help()?.guideHref).toBe(`/help/${locale}/opening-hours#staffing`);
-    expect(help()?.textContent?.trim()).toBe(
-      STAFFING_STRINGS[locale === "es" ? "es" : "en"]["staffing.painter.guide_department"],
-    );
+    const words = STAFFING_STRINGS[locale === "es" ? "es" : "en"];
+    if (!readOnly) {
+      expect(help()?.closest(".paint")).toBeTruthy();
+      expect(help()?.getAttribute("mode")).toBe("help-mode");
+      expect(help()?.guideHref).toBe(`/help/${locale}/opening-hours#staffing`);
+      expect(help()?.textContent?.trim()).toBe(words["staffing.painter.guide_department"]);
+    } else expect(help()).toBeNull();
     await pick(painter, "station:st-kitchen");
     expect(grid(painter).guideKind).toBe("station");
     expect(grid(painter).guideDepartmentIds).toEqual(["dep-restaurant", "dep-bar"]);
-    expect(help()?.textContent?.trim()).toBe(
-      STAFFING_STRINGS[locale === "es" ? "es" : "en"]["staffing.painter.guide_station"],
-    );
+    if (readOnly) expect(help()).toBeNull();
+    else expect(help()?.textContent?.trim()).toBe(words["staffing.painter.guide_station"]);
     expect(root(painter).querySelector('[data-test="paint-row"]') === null).toBe(readOnly);
   },
 );

@@ -8,6 +8,7 @@ import type { StaffingGrid } from "./staffing-grid.js";
 import type { StaffingSeasonPainter } from "./staffing-season-painter.js";
 import { headChef, seasonApi } from "../testing/season-staffing-fixture.js";
 import "./staffing-season-painter.js";
+import { STAFFING_STRINGS } from "./strings.js";
 import { useStaffingGrid } from "../testing/season-staffing-fixture.js";
 
 useStaffingGrid();
@@ -356,8 +357,9 @@ it("shows Spanish role search, count and actions with space between Delete and S
   await openEditor(painter);
   const modal = editor(painter);
   const role = modal.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=staff-role]")!;
-  expect(role.label).toBe("Rol de personal");
-  expect(modal.querySelector("wt-number-stepper")!.label).toBe("Cuántas personas");
+  const es = STAFFING_STRINGS.es;
+  expect(role.label).toBe(es["staffing.grid.staff_role"]);
+  expect(modal.querySelector("wt-number-stepper")!.label).toBe(es["staffing.grid.how_many"]);
   const buttons = [...modal.querySelectorAll("wt-form-actions wt-button")];
   expect(buttons.map((b) => b.textContent!.trim())).toEqual(["Cancelar", "Eliminar", "Guardar"]);
   expect(
@@ -365,8 +367,8 @@ it("shows Spanish role search, count and actions with space between Delete and S
   ).toBeGreaterThanOrEqual(12);
   await userEvent.click(role);
   const search = role.shadowRoot!.querySelector<HTMLInputElement>("input.search")!;
-  expect(search.placeholder).toBe("Buscar");
+  expect(search.placeholder).toBe(es["staffing.role.search"]);
   await userEvent.keyboard("zzz");
   await role.updateComplete;
-  expect(role.shadowRoot!.textContent).toContain("Sin resultados");
+  expect(role.shadowRoot!.textContent).toContain(es["staffing.role.no_results"]);
 });
