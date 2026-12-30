@@ -1182,11 +1182,9 @@ it.each([
   const root = approvalScreen(el);
   await expect.poll(() => location.pathname).toBe("/approvals");
   await finishedLink(root);
-  const alert = page
-    .elementLocator(root.querySelector(".screen")!)
-    .getByRole("alert")
-    .filter({ hasText: message });
+  const alert = page.getByRole("alert").filter({ hasText: message });
   await expect.element(alert).toBeVisible();
+  expect(alert.element()).toBe(root.querySelector(".screen wt-banner"));
   const heading = root
     .querySelector("workforce-hours-approval-queue")!
     .shadowRoot!.querySelector("header")!;
