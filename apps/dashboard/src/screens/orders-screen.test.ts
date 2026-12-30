@@ -1435,7 +1435,7 @@ describe("dashboard Orders", () => {
     picker.shadowRoot!.querySelector<HTMLElement>("[data-test=print]")!.click();
     await vi.waitFor(() =>
       expect(picker.shadowRoot!.textContent).toContain(
-        `Invoice ${ROW.invoiceNumber} queued for Bar printer.`,
+        `Receipt ${ROW.invoiceNumber} queued for Bar printer.`,
       ),
     );
     (api.background.listOrdersPage as ReturnType<typeof vi.fn>).mockResolvedValue({
@@ -1445,7 +1445,7 @@ describe("dashboard Orders", () => {
     api.liveData.invalidate([{ type: "working_orders", id: ROW.id }]);
     await vi.waitFor(() => expect(api.background.listOrdersPage).toHaveBeenCalled());
     expect(picker.shadowRoot!.textContent).toContain(
-      `Invoice ${ROW.invoiceNumber} queued for Bar printer.`,
+      `Receipt ${ROW.invoiceNumber} queued for Bar printer.`,
     );
     expect(api.getOrderPrinters).toHaveBeenCalledTimes(1);
   });

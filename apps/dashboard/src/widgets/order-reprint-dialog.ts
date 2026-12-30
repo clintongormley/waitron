@@ -359,7 +359,7 @@ export class OrderReprintDialog extends LitElement {
           : this.#renderPrinters()
       }
       ${this.unavailablePrinter ? html`<p role="status">${t("orders.print_document.unavailable")}</p>` : nothing}
-      ${this.sentTo === null ? nothing : html`<p role="status">${fill("orders.print_invoice.queued", this.sentTo)}</p>`}
+      ${this.sentTo === null ? nothing : html`<p role="status">${fill("orders.reprint.queued", this.sentTo)}</p>`}
       ${
         !this.readFailure &&
         this.mode !== "choose" &&

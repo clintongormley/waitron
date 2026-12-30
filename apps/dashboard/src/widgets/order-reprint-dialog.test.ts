@@ -121,7 +121,7 @@ it("prints a receipt on the selected printer and says where it went", async () =
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=print]")!.click();
   await vi.waitFor(() => expect(api.reprintOrder).toHaveBeenCalledWith("bill-1", "printer-2"));
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.textContent).toContain("Invoice A/12 queued for Kitchen."),
+    expect(el.shadowRoot!.textContent).toContain("Receipt A/12 queued for Kitchen."),
   );
 });
 
@@ -153,7 +153,7 @@ it("says the invoice the box printed and the printer it was sent to, though anot
   );
   finish(QUEUED);
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.textContent).toContain("Invoice A/12 queued for Bar printer."),
+    expect(el.shadowRoot!.textContent).toContain("Receipt A/12 queued for Bar printer."),
   );
   expect(el.shadowRoot!.textContent).not.toContain("queued for Kitchen");
 });
@@ -175,9 +175,37 @@ it("puts a bill label holding the invoice placeholder, and a printer name holdin
   expect(el.shadowRoot!.textContent).toContain("Bill Terrace {invoice} $&, invoice A/12");
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=print]")!.click();
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.textContent).toContain("Invoice A/12 queued for Bar printer $&."),
+    expect(el.shadowRoot!.textContent).toContain("Receipt A/12 queued for Bar printer $&."),
   );
 });
+
+it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+  "says a receipt was queued in %s",
+  async (locale) => {
+    setLocale(locale);
+    const message = t("orders.reprint.queued")
+      .replace("{invoice}", "A/12")
+      .replace("{printer}", "Bar printer");
+    const api = {
+      getOrderPrinters: vi.fn().mockResolvedValue([{ id: "printer-1", name: "Bar printer" }]),
+      reprintOrder: vi.fn().mockResolvedValue(QUEUED),
+      liveData: new LiveData(),
+    } as unknown as DashboardApi;
+    const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
+      api,
+      row,
+    });
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("wt-combobox")?.value).toBe("printer-1"),
+    );
+    printButton(el).click();
+    await vi.waitFor(() =>
+      expect(
+        [...el.shadowRoot!.querySelectorAll("p[role=status]")].map((line) => line.textContent),
+      ).toEqual([message]),
+    );
+  },
+);
 
 it("keeps a refused print open and shows the printer refusal under its control", async () => {
   setLocale("en-GB");

@@ -126,6 +126,7 @@ export const catalanOrders = {
   "orders.reprint.load_failed": "No s’han pogut carregar les impressores.",
   "orders.reprint.refresh": "Actualitza les impressores",
   "orders.reprint.print": "Imprimeix una còpia",
+  "orders.reprint.queued": "Tiquet {invoice} en cua per a {printer}.",
   "orders.print_invoice.title": "Imprimeix la factura",
   "orders.print_invoice.copy_title": "Imprimeix una còpia de la factura",
   "orders.print_invoice.print": "Imprimeix",
