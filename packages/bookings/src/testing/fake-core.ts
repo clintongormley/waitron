@@ -35,7 +35,12 @@ import type {
   CreditBookingAdvancesRequest,
   IssueBookingAdvanceRequest,
 } from "@waitron/module";
-import { createBooking, type BookingCloser } from "../bookings.js";
+import {
+  createBooking,
+  updateBooking,
+  type BookingCloser,
+  type UpdateBookingPatch,
+} from "../bookings.js";
 
 declare module "@waitron/shared" {
   interface ErrorParams {
@@ -271,4 +276,13 @@ export function createTestBooking(
 ) {
   const core = fakeCore({ nodeId: "unused" });
   return createBooking(tx, input, checkLayout, core.bookingRoom);
+}
+
+export function updateTestBooking(
+  tx: Transaction,
+  id: string,
+  patch: UpdateBookingPatch,
+  checkLayout?: CoreServices["bookingTableOffLayout"],
+) {
+  return updateBooking(tx, id, patch, checkLayout, fakeCore({ nodeId: "unused" }).bookingRoom);
 }

@@ -30,6 +30,7 @@ import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
 import {
   fakeCore,
   createTestBooking as createBooking,
+  updateTestBooking as updateBooking,
   UNPAID_CLOSER,
 } from "./testing/fake-core.js";
 import { BOOKINGS_TABLE_REMOVAL } from "./table-removal.js";
@@ -42,7 +43,6 @@ import {
   markNoShow,
   recordBookingAdvance,
   seatBooking,
-  updateBooking,
 } from "./bookings.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
 import "./errors.js";
@@ -1423,6 +1423,9 @@ describe("a table off the layout in force on the booking's day", () => {
     expect(asked).toEqual([]);
     expect((await scoped((tx) => getBooking(tx, id)))!).toMatchObject({
       bookingDate: "2026-08-21",
+      businessDay: "2026-08-21",
+      arrivesAt: "2026-08-21T20:00:00.000Z",
+      untilAt: "2026-08-21T22:00:00.000Z",
       tableId: null,
     });
   });

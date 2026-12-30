@@ -427,6 +427,19 @@ export async function getBooking(tx: Transaction, id: string): Promise<Booking |
   return row;
 }
 
+export function updateBooking(
+  tx: Transaction,
+  id: string,
+  patch: UpdateBookingPatch & { bookingDate?: never; bookingTime?: never },
+  checkLayout?: CoreServices["bookingTableOffLayout"],
+): Promise<void>;
+export function updateBooking(
+  tx: Transaction,
+  id: string,
+  patch: UpdateBookingPatch,
+  checkLayout: CoreServices["bookingTableOffLayout"] | undefined,
+  room: CoreServices["bookingRoom"],
+): Promise<void>;
 export async function updateBooking(
   tx: Transaction,
   id: string,
