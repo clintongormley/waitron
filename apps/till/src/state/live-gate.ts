@@ -6,6 +6,7 @@ export function liveRefresh(
     types: readonly string[];
     run(): void;
     immediate?: boolean;
+    refreshIfUp?: boolean;
     refreshOnEveryReady?: boolean;
   },
 ): { stop(): void } {
@@ -29,7 +30,7 @@ export function liveRefresh(
   connection?.addEventListener(readyEvent, refresh);
   connection?.addEventListener("down", refresh);
   connection?.addEventListener("change", change);
-  if (options.immediate || connection?.up) refresh();
+  if (options.immediate || (connection?.up && options.refreshIfUp !== false)) refresh();
   return {
     stop() {
       stopped = true;
@@ -48,6 +49,7 @@ export function liveGate(
     intervalMs: number;
     run(): void;
     quietWhileConnected: boolean;
+    refreshIfUp?: boolean;
   },
 ): { stop(): void } {
   const refresh = liveRefresh(connection, options);
