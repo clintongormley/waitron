@@ -157,7 +157,7 @@ function findBillsRelation(
           and (bp.state = 'pending'
             or (bp.state = 'received' and f.collection_candidate = 'waiting_for_payment')))`;
   return sql`with facts as (
-    select wo.id, (wo.reopened_from is not null or ${reopened}) as reopened, wo.collected_at, cs.cancelled_at as collection_cancelled_at, cs.wanted_at, cs.name as guest_name, wo.trusted_opened_at, case when wo.source = 'customer' and s.id is null and not ${fromTable} then wo.revision end as copy_revision, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.state as party_state, p.bill_requested_at,
+    select wo.id, wo.revision, p.revision as party_revision, (wo.reopened_from is not null or ${reopened}) as reopened, wo.collected_at, cs.cancelled_at as collection_cancelled_at, cs.wanted_at, cs.name as guest_name, wo.trusted_opened_at, case when wo.source = 'customer' and s.id is null and not ${fromTable} then wo.revision end as copy_revision, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.state as party_state, p.bill_requested_at,
       case when ud.id is null then wo.bill_name else coalesce(wo.bill_name, wo.label) end as bill_name,
       wo.delivery_table_id,
       case when ud.id is not null then
@@ -377,6 +377,8 @@ export async function openCandidates(
   const relation = findBillsRelation(await readPendingOff(tx), inZones, undefined, canAnswer, true);
   const { rows } = await tx.execute<
     RawBill & {
+      revision: number;
+      party_revision: number | null;
       bill_requested_at: string | null;
       awaiting_handover: number;
       reopened: number;
@@ -387,7 +389,7 @@ export async function openCandidates(
       owner_name: string | null;
     }
   >(sql`${relation}
-    select ${selection}, r.bill_requested_at,
+    select ${selection}, r.revision, r.party_revision, r.bill_requested_at,
       (r.party_id is null and r.departed_at is null
         and r.collected_at is null and r.collection_cancelled_at is null) as awaiting_handover,
       r.reopened, ${canConfirm ? exists(restoredCards(tx, sql`r.id`)) : sql`0`} as restored, ss.settled_at, d.owner_id as owner, p.display_name as owner_name,
@@ -405,6 +407,8 @@ export async function openCandidates(
       bill.staff.push({ id: owner, name: owner_name });
     return {
       ...bill,
+      revision: rows[i]!.revision,
+      partyRevision: rows[i]!.party_revision,
       awaitingHandover: !!rows[i]!.awaiting_handover,
       billRequested: rows[i]!.bill_requested_at !== null,
       reopened: rows[i]!.reopened === 1,

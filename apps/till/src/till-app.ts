@@ -2760,6 +2760,12 @@ export class TillApp extends TillStartup {
           this.errorKey = undefined;
         if (this.activeTabKey !== "counter" || this.drill !== undefined)
           this.#onTabSelect("counter", fromHistory, fromHistory, floor);
+        if (
+          order instanceof CustomEvent &&
+          order.type === "open-parked" &&
+          !this.#counterOrderInFlight()
+        )
+          void this.#loading.openFromFloor(order);
         return;
       }
       this.errorKey = hasItems ? "service_zone.basket_active" : "service_zone.order_in_progress";

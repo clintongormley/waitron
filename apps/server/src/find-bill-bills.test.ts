@@ -806,6 +806,13 @@ describe("Find Bills SQL paging", () => {
       expect(row.stillOwed).toBe(outstandingOf(balance.total, payments.received.get(id)));
     });
   });
+  it("leaves the bill choice open when one search result covers two bills", async () => {
+    const { partyId } = await joinedBills();
+    const { rows } = await openBills();
+    expect(rows).toMatchObject([{ bill: { partyId, total: "21.00" } }]);
+    expect(rows).not.toHaveProperty("0.bill.revision");
+  });
+
   it("opens a grouped table at the restored card even when a newer bill has no payment", async () => {
     const first = await joinedBills();
     await strandedPending(venue, first.tabId, 100);

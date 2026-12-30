@@ -347,11 +347,16 @@ it("searches only seated tables and follows changes while the payment choice sta
   await expect.element(page.getByRole("button", { name: "A table" })).toBeVisible();
 });
 
-async function paymentTable() {
+async function paymentTable(search?: Partial<import("../api/find-bill-types.js").BillRow>) {
+  if (search) await import("../screens/till-find-bill-screen.js");
   const { table, party } = await import("../../test/draft-app-fixture.js");
-  const { foundBooking, waitingDeposit } = await import("../../test/find-bill-fixtures.js");
+  const { foundBooking, waitingDeposit, billRow, openPage, billOptions } =
+    await import("../../test/find-bill-fixtures.js");
   const booking = foundBooking({ id: "booking-8", payments: [waitingDeposit()] });
   const api = {
+    findBillOptions: async () => billOptions,
+    listTransactions: async () =>
+      openPage([billRow({ tables: [], workingOrderId: "wo-4", revision: 7, ...search })]),
     getBooking: vi.fn(async () => ({ booking, authorizers: [] })),
     readCurrentOrders: vi.fn(async () => sentCurrent()),
     getPartyBills: vi.fn(async () => [partyBillOf("v1", "wo-4")]),
@@ -374,7 +379,7 @@ async function paymentTable() {
   const opened: unknown[] = [];
   el.addEventListener("open-table", (event) => opened.push((event as CustomEvent).detail));
   await page.getByRole("button", { name: "Put €40.00 on a bill" }).click();
-  await page.getByRole("button", { name: "A table" }).click();
+  await page.getByRole("button", { name: search ? "Find a bill" : "A table" }).click();
   return { api, booking, opened, el, dining: page.getByRole("button", { name: /Dining 4/ }) };
 }
 
@@ -433,6 +438,25 @@ it("retries the same payment after a lost reply even if the bill has changed", a
     .poll(() => opened, { timeout: 1500 })
     .toEqual([{ tableId: "t4", seated: true, billId: "wo-4" }]);
   expect(api.assignBookingPayments.mock.calls[1]).toEqual(api.assignBookingPayments.mock.calls[0]);
+});
+
+it("sends the newly chosen bill after losing the reply for another bill at the same table", async () => {
+  const { api, dining, booking, opened } = await paymentTable();
+  api.getPartyBills.mockResolvedValue([
+    partyBillOf("v1", "first", 1),
+    partyBillOf("v1", "wo-4", 2, { revision: 6 }),
+  ]);
+  api.assignBookingPayments.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  await dining.click();
+  await page.getByText("Bill 1").click();
+  await expect.element(page.getByRole("alert")).toHaveTextContent("The box did not answer.");
+  await page.getByText("Bill 2").click();
+  await expect.poll(() => opened).toEqual([{ tableId: "t4", seated: true, billId: "wo-4" }]);
+  expect(api.assignBookingPayments).toHaveBeenLastCalledWith(
+    booking,
+    { partyId: "v1", expectedPartyRevision: 3, workingOrderId: "wo-4", revision: 6 },
+    expect.any(String),
+  );
 });
 
 it("keeps the payment sheet open on Escape while the box is answering", async () => {
@@ -548,4 +572,73 @@ it("does not turn Seat into Move when another waiter assigned the same amount", 
   await dining.click();
   await expect.element(page.getByText(/This booking's payments changed/)).toBeVisible();
   expect(api.assignBookingPayments).not.toHaveBeenCalled();
+});
+
+it.each(["open", "placed"] as const)(
+  "retries the %s Counter bill with its original revision and opens it after success",
+  async (orderStatus) => {
+    const { api, el, booking } = await paymentTable({ orderStatus });
+    const opened: unknown[] = [];
+    el.addEventListener("open-parked", (event) => opened.push((event as CustomEvent).detail));
+    api.assignBookingPayments.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const row = page.getByRole("button", { name: /Lucy/ });
+    await row.click({ timeout: 2000 });
+    await expect
+      .element(page.getByRole("alert"), { timeout: 1500 })
+      .toHaveTextContent("The box did not answer.");
+    expect(opened).toEqual([]);
+    api.getBooking.mockResolvedValue({ booking: { ...booking, payments: [] }, authorizers: [] });
+    await row.click({ timeout: 2000 });
+    await expect
+      .poll(() => opened)
+      .toMatchObject([{ id: "wo-4", zoneId: "zone-1", placed: orderStatus === "placed" }]);
+    expect(api.assignBookingPayments).toHaveBeenCalledWith(
+      booking,
+      { workingOrderId: "wo-4", revision: 7 },
+      expect.any(String),
+    );
+    expect(api.assignBookingPayments.mock.calls[1]).toEqual(
+      api.assignBookingPayments.mock.calls[0],
+    );
+  },
+);
+
+it("uses the searched table bill and revisions even if the table now has another bill", async () => {
+  const { api, booking } = await paymentTable({
+    workingOrderId: "original",
+    partyId: "v1",
+    expectedPartyRevision: 2,
+  });
+  api.assignBookingPayments.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  const row = page.getByRole("button", { name: /Lucy/ });
+  await row.click({ timeout: 2000 });
+  await expect.element(page.getByRole("alert")).toHaveTextContent("The box did not answer.");
+  await row.click({ timeout: 2000 });
+  expect(api.assignBookingPayments.mock.calls[1]).toEqual(api.assignBookingPayments.mock.calls[0]);
+  expect(api.assignBookingPayments).toHaveBeenCalledWith(
+    booking,
+    { workingOrderId: "original", revision: 7, partyId: "v1", expectedPartyRevision: 2 },
+    expect.any(String),
+  );
+});
+
+it("refuses a departed printed bill from search without assigning to the remaining table", async () => {
+  const { api } = await paymentTable({
+    orderStatus: "placed",
+    partyId: "v1",
+    departedAt: "2026-10-15T13:00:00Z",
+    expectedPartyRevision: 2,
+  });
+  await page.getByRole("button", { name: /Lucy/ }).click({ timeout: 2000 });
+  await expect
+    .element(page.getByRole("alert"), { timeout: 1500 })
+    .toHaveTextContent("This bill is no longer open: it has been presented, paid or cancelled");
+  expect(api.assignBookingPayments).not.toHaveBeenCalled();
+  await expect
+    .element(page.getByRole("button", { name: "Close message" }), { timeout: 1500 })
+    .toBeVisible();
+  await page.getByRole("searchbox").fill("Lucy", { timeout: 1500 });
+  await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Back", exact: true }).click({ timeout: 2000 });
+  await expect.element(page.getByRole("button", { name: "A table" })).toBeVisible();
 });

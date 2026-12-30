@@ -513,7 +513,7 @@ export class TillSeatDialog extends LitElement {
                 </button>`
               : nothing
           }
-          ${showBooking && !this.chosen && this.booking?.paid ? html`<till-booking-payment-choice @booking-payments-changed=${() => (this.paymentsChanged = true)} .api=${this.api} .floor=${this.floor} .bookingId=${this.booking.id} .amount=${formatMoney(this.booking.paid, currentLocale())}></till-booking-payment-choice>` : nothing}
+          ${showBooking && !this.chosen && this.booking?.paid ? html`<till-booking-payment-choice @booking-payments-changed=${() => (this.paymentsChanged = true)} .api=${this.api} .floor=${this.floor} .guest=${this.booking.name} .bookingId=${this.booking.id} .amount=${formatMoney(this.booking.paid, currentLocale())}></till-booking-payment-choice>` : nothing}
           ${!inPad && this.paymentsChanged ? formMessage(codeMessage("booking.payments_changed")) : nothing}
           ${!inPad && this.warnings.length ? html`<div class="table-warning-bands">${this.warnings.map(bookingWarning)}</div>` : nothing}
           ${showBooking ? html`<p class="walk-in-divider">${t("seat.or_walk_in")}</p>` : nothing}

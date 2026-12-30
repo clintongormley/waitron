@@ -2409,16 +2409,13 @@ Si els clients ja estan asseguts, obre la reserva a **Comptes**. També pots fer
 
 Si has triat un compte equivocat, obre la reserva a **Comptes**. Quan aparegui **Mou 10,00 € a un altre compte**, prem aquesta opció i tria la taula i el compte correctes. Pots moure el pagament fins que el compte tingui un altre pagament, s’imprimeixi o es tanqui, o se’n torni una part o es deixi de propina.
 
+Per a una comanda del Taulell, tria **Cerca un compte** i selecciona el compte obert pel nom o el número de comanda. Si tries una taula amb diversos comptes, selecciona el que té els plats dels clients.
+
 Si el pagament es va facturar a un altre client, tria un compte al seu nom o fes servir **Retornar…** a **Reserves** del tauler i cobra l’àpat a part. Si el tiquet no duu nom i el client vol el pagament al seu nom, obre el tiquet a **Comptes** i tria **Passa a factura completa** si tens l’opció abans de tancar el compte.
 
-Mentre hi ha un pagament de reserva pendent d’aplicar, **Cobra** mostra **Posa el pagament d’una reserva en aquest compte** a dalt. Hi trobaràs els
-pagaments de les reserves d’avui i d’ahir que estan confirmades o ja assegudes i que encara no s’han utilitzat en
-cap compte. Primer surten els de les taules d’aquest compte. Cadascun mostra el número de factura, qui ha pagat, la data
-i el nombre de comensals de la reserva i l’import. Els pagaments de reserves cancel·lades o de grups que no s’han presentat no
-hi apareixen. La pantalla de la taula també indica si hi ha cap pagament de reserva pendent per a alguna de les seves taules.
+Al menú de la taula, tria **Reserva** i comprova el nom i l’import. El pagament s’aplica al compte que veus. Des de **Taules**, s’aplica al primer compte obert. Tria **Sense reserva** per tornar la reserva a la llista sense taula.
 
-Comprova qui ha pagat, la data i l’import abans de triar el pagament. Amb un toc afegeixes tot
-el pagament a aquest compte. No el pots passar a un altre. Si cal pagar els plats abans que vagin
+Si cal pagar els plats abans que vagin
 a la cuina, Waitron et pregunta primer per les al·lèrgies si encara no has respost per a aquest grup.
 
 Si el pagament cobreix el compte, Waitron envia de seguida a la cuina els plats pendents de pagament. El compte continua obert.

@@ -33,6 +33,7 @@ import {
   runServiceCommand,
   setPartyName,
 } from "./parties.js";
+import { withSentOrderOpen } from "./sent-order-open.js";
 import { requestCfg } from "./request-config.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { requireEditableOrder, refusePendingPartPayment } from "./working-order-edit-state.js";
@@ -89,19 +90,18 @@ export async function assignBookingPayments(
       return { saleId: requireBodyUuid(entry.saleId, "saleId").toLowerCase(), left: entry.left };
     })
     .sort((a, b) => a.saleId.localeCompare(b.saleId));
-  const partyId = requireBodyUuid(body.partyId, "partyId").toLowerCase();
+  const partyId =
+    body.partyId === undefined ? null : requireBodyUuid(body.partyId, "partyId").toLowerCase();
   const target =
-    body.workingOrderId === undefined
+    body.workingOrderId === undefined && partyId !== null
       ? null
       : requireBodyUuid(body.workingOrderId, "workingOrderId").toLowerCase();
   const revision =
     target === null ? 0 : whole(body.revision, "revision", 0, Number.MAX_SAFE_INTEGER);
-  const expectedPartyRevision = whole(
-    body.expectedPartyRevision,
-    "expectedPartyRevision",
-    0,
-    Number.MAX_SAFE_INTEGER,
-  );
+  const expectedPartyRevision =
+    partyId === null
+      ? null
+      : whole(body.expectedPartyRevision, "expectedPartyRevision", 0, Number.MAX_SAFE_INTEGER);
   const source =
     body.fromOrderId === undefined
       ? null
@@ -112,141 +112,158 @@ export async function assignBookingPayments(
   await checkZones(tx, session, [
     ...(source ? [source] : []),
     ...(target ? [{ orderId: target }] : []),
-    { partyId },
+    ...(partyId ? [{ partyId }] : []),
   ]);
   return runServiceCommand(
     tx,
-    target === null ? { kind: "party", partyId } : { kind: "bill", workingOrderId: target },
+    target === null
+      ? { kind: "party", partyId: partyId! }
+      : { kind: "bill", workingOrderId: target },
     submissionId,
     "booking.assign",
     { bookingId, partyId, revision, expectedPartyRevision, payments, source, choice },
-    async () => {
-      if (!(await isBookingPaymentDay(tx, deps.clock.now().instant, booking)))
-        throw new AppError("booking.invalid_transition", { bookingId });
-      await refuseUnansweredCopiedBill(
-        tx,
-        [source?.orderId, target].filter((id) => id != null),
-      );
-      const cfg = requestCfg(deps.cfg, session);
-      const family = await tx
-        .select({ id: workingOrders.id })
-        .from(workingOrders)
-        .where(notAbandonedInFamily(await partyFamily(tx, partyId)));
-      const expected = { expectedPartyRevision };
-      let workingOrderId = target;
-      if (workingOrderId === null) {
-        if (family.length) throw new AppError("booking.payments_changed", {});
-        workingOrderId = (await createPartyBill(tx, cfg, partyId, expected)).billId;
-      } else {
-        const bill = await requireEditableOrder(tx, workingOrderId, revision);
-        if (bill.partyId !== partyId) throw new AppError("bill.other_party", { workingOrderId });
-        await guardReopenedBillParty(tx, partyId, expected, { billId: workingOrderId });
-      }
-      await refusePendingPartPayment(tx, [workingOrderId], "any");
-      await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
-      await assertPaymentAllergyAnswered(tx, workingOrderId, partyId);
-      const release = async (
-        id: string,
-        orderId: string,
-        count: number,
-        destination: string | null,
-      ) => {
-        const detail = await bookingReleaseDetail(tx, seat, orderId, id);
-        if (detail.payments.length !== count) throw new AppError("booking.payments_changed", {});
-        try {
-          await tx.insert(orderEvents).values({
-            kind: "booking.released",
-            actorId: session.personId,
-            fromOrderId: orderId,
-            toOrderId: destination,
-            detail,
-          });
-        } catch (error) {
-          if (triggerRaised(error, "booking release refused"))
-            throw new AppError("booking.payments_changed", {});
-          throw error;
-        }
-      };
-      const ids = family.map(({ id }) => id);
-      const changed = new AppError("booking.payments_changed", {});
-      if (source) {
-        if (source.orderId === workingOrderId) throw changed;
-        await requireEditableOrder(tx, source.orderId, source.revision);
-      }
-      if (choice) {
-        const linked = await seat.read(tx, ids);
-        const old = linked[0];
-        if (
-          linked.length > 1 ||
-          (old?.id ?? null) !== choice.previous ||
-          booking.tableId !== choice.from ||
-          !(await memberTables(tx, partyId)).length ||
-          (source && old?.tabId !== source.orderId) ||
-          (choice.clear
-            ? old?.id !== bookingId
-            : booking.status !== "booked" && !(source && old?.id === bookingId))
-        )
-          throw changed;
-        if (old) {
-          const prior = source?.orderId ?? workingOrderId;
-          if (old.status !== "seated" || old.tabId !== prior) throw changed;
-          const held = await readPayments(old);
-          if (held.some((p) => p.usedOn)) {
-            const move = await bookingMove(tx, session, held);
-            if (move?.fromOrderId !== prior) throw changed;
-            await release(
-              old.id,
-              prior,
-              move.payments.length,
-              !choice.clear && old.id === bookingId ? workingOrderId : null,
-            );
-          }
-          await seat.unlinkSeatedBooking(tx, old.id, prior);
-          if (choice.clear) return { workingOrderId };
-        }
-      } else if (source) {
-        await release(bookingId, source.orderId, payments.length, workingOrderId);
-      }
-      const waiting = (await readPayments(booking)).filter((payment) => payment.waiting);
-      if (choice) {
-        if ((waiting.length ? sumDecimals(waiting.map((p) => p.left!)) : null) !== choice.paid)
-          throw changed;
-      } else {
-        const seen = new Map(payments.map((p) => [p.saleId, p.left]));
-        if (
-          seen.size !== payments.length ||
-          waiting.length !== seen.size ||
-          waiting.some((p) => seen.get(p.saleId) !== p.left)
-        )
-          throw new AppError("booking.payments_changed", {});
-      }
-      const movingSeat = booking.status === "seated" && booking.tabId === source?.orderId;
-      if (booking.status === "booked" || movingSeat) {
-        const [tableId] = await memberTables(tx, partyId);
-        if (tableId && !(await seat.read(tx, ids)).some((row) => row.id !== bookingId)) {
-          if (movingSeat && !choice) await seat.unlinkSeatedBooking(tx, bookingId, source.orderId);
-          await seat.linkSeatedBooking(tx, bookingId, tableId, workingOrderId);
-          const party = await tx
-            .select({ name: parties.name, revision: parties.revision })
-            .from(parties)
-            .where(eq(parties.id, partyId))
-            .get();
-          const name = bookingPartyName(booking.contactName);
-          if (party?.name === null && name)
-            await setPartyName(tx, { partyId, name, expectedPartyRevision: party.revision });
-        }
-      }
-      if (!waiting.length) return { workingOrderId };
-      await applySeatedAdvances(
-        tx,
-        deps,
-        cfg,
-        workingOrderId,
-        session.personId,
-        waiting.map((p) => p.saleId),
-      );
-      await releaseWhenNothingOwed(tx, deps, cfg, workingOrderId);
-      return { workingOrderId };
-    },
+    () => (target && partyId === null ? withSentOrderOpen(tx, target, assign) : assign()),
   );
+
+  async function assign() {
+    if (!(await isBookingPaymentDay(tx, deps.clock.now().instant, booking)))
+      throw new AppError("booking.invalid_transition", { bookingId });
+    await refuseUnansweredCopiedBill(
+      tx,
+      [source?.orderId, target].filter((id) => id != null),
+    );
+    const cfg = requestCfg(deps.cfg, session);
+    const family =
+      partyId === null
+        ? []
+        : await tx
+            .select({ id: workingOrders.id })
+            .from(workingOrders)
+            .where(notAbandonedInFamily(await partyFamily(tx, partyId)));
+    let workingOrderId = target;
+    if (workingOrderId === null) {
+      if (family.length) throw new AppError("booking.payments_changed", {});
+      workingOrderId = (
+        await createPartyBill(tx, cfg, partyId!, {
+          expectedPartyRevision: expectedPartyRevision!,
+        })
+      ).billId;
+    } else {
+      const bill = await requireEditableOrder(tx, workingOrderId, revision);
+      if (bill.partyId !== partyId) throw new AppError("bill.other_party", { workingOrderId });
+      if (partyId !== null)
+        await guardReopenedBillParty(
+          tx,
+          partyId,
+          { expectedPartyRevision: expectedPartyRevision! },
+          { billId: workingOrderId },
+        );
+    }
+    await refusePendingPartPayment(tx, [workingOrderId], "any");
+    await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
+    await assertPaymentAllergyAnswered(tx, workingOrderId, partyId);
+    const release = async (
+      id: string,
+      orderId: string,
+      count: number,
+      destination: string | null,
+    ) => {
+      const detail = await bookingReleaseDetail(tx, seat, orderId, id);
+      if (detail.payments.length !== count) throw new AppError("booking.payments_changed", {});
+      try {
+        await tx.insert(orderEvents).values({
+          kind: "booking.released",
+          actorId: session.personId,
+          fromOrderId: orderId,
+          toOrderId: destination,
+          detail,
+        });
+      } catch (error) {
+        if (triggerRaised(error, "booking release refused"))
+          throw new AppError("booking.payments_changed", {});
+        throw error;
+      }
+    };
+    const ids = family.map(({ id }) => id);
+    const changed = new AppError("booking.payments_changed", {});
+    if (source) {
+      if (source.orderId === workingOrderId) throw changed;
+      await requireEditableOrder(tx, source.orderId, source.revision);
+    }
+    if (choice) {
+      if (partyId === null) throw invalid("partyId");
+      const linked = await seat.read(tx, ids);
+      const old = linked[0];
+      if (
+        linked.length > 1 ||
+        (old?.id ?? null) !== choice.previous ||
+        booking.tableId !== choice.from ||
+        !(await memberTables(tx, partyId)).length ||
+        (source && old?.tabId !== source.orderId) ||
+        (choice.clear
+          ? old?.id !== bookingId
+          : booking.status !== "booked" && !(source && old?.id === bookingId))
+      )
+        throw changed;
+      if (old) {
+        const prior = source?.orderId ?? workingOrderId;
+        if (old.status !== "seated" || old.tabId !== prior) throw changed;
+        const held = await readPayments(old);
+        if (held.some((p) => p.usedOn)) {
+          const move = await bookingMove(tx, session, held);
+          if (move?.fromOrderId !== prior) throw changed;
+          await release(
+            old.id,
+            prior,
+            move.payments.length,
+            !choice.clear && old.id === bookingId ? workingOrderId : null,
+          );
+        }
+        await seat.unlinkSeatedBooking(tx, old.id, prior);
+        if (choice.clear) return { workingOrderId };
+      }
+    } else if (source) {
+      await release(bookingId, source.orderId, payments.length, workingOrderId);
+    }
+    const waiting = (await readPayments(booking)).filter((payment) => payment.waiting);
+    if (choice) {
+      if ((waiting.length ? sumDecimals(waiting.map((p) => p.left!)) : null) !== choice.paid)
+        throw changed;
+    } else {
+      const seen = new Map(payments.map((p) => [p.saleId, p.left]));
+      if (
+        seen.size !== payments.length ||
+        waiting.length !== seen.size ||
+        waiting.some((p) => seen.get(p.saleId) !== p.left)
+      )
+        throw new AppError("booking.payments_changed", {});
+    }
+    const movingSeat = booking.status === "seated" && booking.tabId === source?.orderId;
+    if (partyId !== null && (booking.status === "booked" || movingSeat)) {
+      const [tableId] = await memberTables(tx, partyId);
+      if (tableId && !(await seat.read(tx, ids)).some((row) => row.id !== bookingId)) {
+        if (movingSeat && !choice) await seat.unlinkSeatedBooking(tx, bookingId, source.orderId);
+        await seat.linkSeatedBooking(tx, bookingId, tableId, workingOrderId);
+        const party = await tx
+          .select({ name: parties.name, revision: parties.revision })
+          .from(parties)
+          .where(eq(parties.id, partyId))
+          .get();
+        const name = bookingPartyName(booking.contactName);
+        if (party?.name === null && name)
+          await setPartyName(tx, { partyId, name, expectedPartyRevision: party.revision });
+      }
+    }
+    if (!waiting.length) return { workingOrderId };
+    await applySeatedAdvances(
+      tx,
+      deps,
+      cfg,
+      workingOrderId,
+      session.personId,
+      waiting.map((p) => p.saleId),
+    );
+    await releaseWhenNothingOwed(tx, deps, cfg, workingOrderId);
+    return { workingOrderId };
+  }
 }

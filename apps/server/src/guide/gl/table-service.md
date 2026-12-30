@@ -2600,18 +2600,13 @@ Se os clientes xa están sentados, abre a reserva en **Contas**. Tamén podes us
 
 Se escolliches unha conta equivocada, abre a reserva en **Contas**. Cando apareza **Mover 10,00 € a outra conta**, preme esa opción e escolle a mesa e a conta correctas. Podes mover o pagamento ata que a conta teña outro pagamento, se imprima ou se peche, ou se devolva parte do pagamento ou se deixe como propina.
 
+Para un pedido do Mostrador, escolle **Busca unha conta** e selecciona a conta aberta polo nome ou polo número de pedido. Se escolles unha mesa con varias contas, selecciona a que ten os pratos dos clientes.
+
 Se o pagamento se facturou a outro cliente, escolle unha conta ao seu nome ou usa **Devolver…** en **Reservas** do panel e cobra a comida por separado. Se o tícket non leva nome e o cliente quere o pagamento ao seu nome, abre o tícket en **Contas** e escolle **Convérteo en factura completa** se tes a opción antes de pechar a conta.
 
-Se hai algún pagamento de reserva pendente de usar, na parte superior de **Cobra** verás
-**Poñer o pagamento dunha reserva nesta conta**. Aparecen os pagamentos aínda sen usar de reservas de hoxe e de
-onte que seguen reservadas ou cuxos comensais xa están sentados. Primeiro aparecen os das mesas
-desta conta. En cada pagamento verás o número de factura, quen pagou, a data e o número de
-comensais da reserva e o importe. Non aparecen os pagamentos de reservas canceladas nin de
-clientes que non se presentaron. A pantalla da mesa tamén avisa se hai algún pagamento de
-reserva pendente de usar nunha das súas mesas.
+No menú da mesa, escolle **Reserva** e comproba o nome e o importe. O pagamento aplícase á conta que ves. Desde **Mesas**, aplícase á primeira conta aberta. Escolle **Sen reserva** para devolver a reserva á lista sen mesa.
 
-Comproba quen pagou, a data e o importe antes de escoller o pagamento. Cun toque engades todo o
-pagamento a esta conta. Non podes pasalo a outra. Se hai que pagar os pratos antes de que vaian
+Se hai que pagar os pratos antes de que vaian
 á cociña, Waitron pregúntache primeiro polas alerxias se aínda non respondiches por este grupo.
 
 Se o pagamento cobre a conta, Waitron envía decontado á cociña os pratos pendentes de pagamento. A conta segue aberta.

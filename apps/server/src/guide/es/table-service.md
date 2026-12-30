@@ -2525,17 +2525,13 @@ Si los clientes ya están sentados, abre su reserva en **Cuentas**. También pue
 
 Si elegiste una cuenta equivocada, abre la reserva en **Cuentas**. Cuando aparezca **Mover 10,00 € a otra cuenta**, pulsa esa opción y elige la mesa y la cuenta correctas. Puedes mover el pago hasta que la cuenta tenga otro pago, se imprima o se cierre, o se devuelva parte del pago o se deje como propina.
 
+Para un pedido del mostrador, elige **Buscar cuenta** y selecciona la cuenta abierta por nombre o número de pedido. Si eliges una mesa con varias cuentas, selecciona la que tiene los platos de los clientes.
+
 Si el pago se facturó a otro cliente, elige una cuenta a su nombre o usa **Devolver…** en **Reservas** del panel y cobra la comida por separado. Si el ticket no lleva nombre y el cliente quiere el pago a su nombre, abre el ticket en **Cuentas** y elige **Pasar a factura completa** si aparece la opción antes de cerrar la cuenta.
 
-Mientras el pago de una reserva está pendiente, **Cobrar** lo muestra arriba, en **Poner el pago de una reserva en esta cuenta**.
-Lista los pagos de las reservas de hoy y de ayer que están reservadas o sentadas y que
-ninguna cuenta ha usado todavía, primero los de las mesas de esta cuenta. Cada uno muestra su
-número de factura, quién pagó, la fecha de la reserva y el número de comensales, y el importe. El
-pago de una reserva cancelada o no presentada no aparece. La pantalla de la mesa también avisa
-cuando el pago de una reserva está pendiente para una de sus mesas.
+En el menú de la mesa, elige **Reserva** y comprueba el nombre y el importe. El pago se aplica a la cuenta que ves. Desde **Mesas**, se aplica a la primera cuenta abierta. Elige **Sin reserva** para devolver la reserva a la lista sin mesa.
 
-Comprueba quién pagó, la fecha y el importe antes de elegir el pago. Con un toque se añade el
-pago completo a esta cuenta. No puedes pasarlo a otra. Si hay platos que deben pagarse antes de
+Si hay platos que deben pagarse antes de
 salir a cocina, Waitron pregunta primero por las alergias, salvo que ya hayas respondido para este grupo.
 
 Si el pago cubre la cuenta, Waitron envía a cocina los platos pendientes de pago en ese momento. La cuenta sigue abierta.

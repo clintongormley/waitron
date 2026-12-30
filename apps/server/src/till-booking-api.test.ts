@@ -6,9 +6,10 @@ import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { bookingAdvanceServices } from "./booking-advance.js";
 import { bookingReleaseDetail } from "./booking-release.js";
 import { BOOKINGS_CUSTOMERS, bookings } from "@waitron/bookings";
-import { seedBusinessDay } from "@waitron/db/testing/seed.js";
+import { seedBusinessDay, seedZone } from "@waitron/db/testing/seed.js";
 import {
   refunds,
   invoiceSeries,
@@ -36,14 +37,13 @@ import { adminSessionOf, fileCorrectiveOf } from "./testing/invoice-correction.j
 import { AppError, addDay, formatClockTime, saleId as brandSaleId } from "@waitron/shared";
 import { ALL_MODULE_PERMISSIONS } from "./modules.js";
 import * as pinCheck from "./pin-check-ahead.js";
-import { bookingAdvanceServices } from "./booking-advance.js";
-import { testTradingAdmission } from "./testing/trading-admission.js";
 import {
   cashPayment,
   inTx,
   partyRevisionOf,
   refundAsManager,
   seatedWith,
+  statusOf,
   send,
   strandedPending,
   takeCashContribution,
@@ -64,6 +64,10 @@ import {
   provisionOrderVenue,
   type OrderVenue,
 } from "./testing/order-venue.js";
+import { offerProducts } from "./testing/zone-offers.js";
+import { sentCounterOrder } from "./testing/exactly-paid-fixture.js";
+import { placeOrder } from "./testing/order-writer-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import { SESSION_COOKIE } from "./till-session.js";
 
 const suite = useVenueDb({
@@ -399,35 +403,75 @@ it.each([
   },
 );
 
-it("completes each paying booking when its bill closes, even without its own tab", async () => {
+it.each(["open", "placed"])("completes paying bookings at close (%s Counter)", async (state) => {
   const today = addDay(venueToday(), -1);
   const counter = await parked(venue, TORTE);
+  if (state === "placed")
+    await placeOrder(
+      { ...venue, admission: testTradingAdmission() },
+      venue.cfg,
+      counter,
+      venue.operatorId,
+    );
   const party = await seatedWith(venue, TORTE);
   const host = await book({ status: "seated", tableId: party.tableId, tabId: party.tabId });
-  const services = bookingAdvanceServices(venue.cfg, {
-    ...venue,
-    admission: testTradingAdmission(),
-  });
-  async function assign(billId: string, bookingDate = today, bookingTime = "21:00:00") {
+  async function assign(
+    billId: string,
+    target: object,
+    bookingDate = today,
+    applied = [100],
+    bookingTime = "21:00:00",
+  ) {
     const bookingId = await book({ bookingDate, bookingTime });
     const sale = await issueBookingPayment(
       { venue },
       { bookingId, tableId: terrace, day: venueToday() },
       { invoice: "ticket", amount: "1.00" },
     );
-    await inTx(venue, (tx) => services.applySeatedAdvances(tx, billId, venue.adminId, [sale]));
+    const page = await send(venue.app, venue.cookie, "GET", "/api/transactions?type=open");
+    expect(page.json.rows).toContainEqual(
+      expect.objectContaining({
+        bill: expect.objectContaining({
+          workingOrderId: billId,
+          revision: await billRevisionOf(venue, billId),
+          ...target,
+        }),
+      }),
+    );
+    const body = {
+      submissionId: randomUUID(),
+      workingOrderId: billId,
+      revision: await billRevisionOf(venue, billId),
+      ...target,
+      payments: [{ saleId: sale, left: "1.00" }],
+    };
+    const put = () =>
+      send(venue.app, venue.cookie, "POST", `/api/bookings/${bookingId}/assign`, body);
+    const result = await put();
+    expect(result).toEqual({ status: 200, json: { workingOrderId: billId } });
+    expect(await put()).toEqual(result);
+    expect(
+      await suite.db
+        .select({ applied: billPayments.applied })
+        .from(billPayments)
+        .where(eq(billPayments.workingOrderId, billId)),
+    ).toEqual(applied.map((amount) => ({ applied: amount })));
     expect(await stored(bookingId)).toMatchObject({ status: "booked", tabId: null });
     return bookingId;
   }
   const deferred = await parked(venue, TORTE);
-  const debtor = await assign(deferred);
+  const debtor = await assign(deferred, {});
   const kit = deferredCloseKit(venue, venue.zoneId);
   await kit.close(await kit.requestFor(deferred, "18.00", null));
   expect((await read(debtor)).json.booking).toHaveProperty("payments.0.usedOn", { table: null });
-  const guest = await assign(party.tabId);
-  const walkIn = await assign(counter);
-  const early = await assign(counter, venueToday(), "00:30:00");
-  const future = await assign(counter, venueToday());
+  const guest = await assign(party.tabId, {
+    partyId: party.partyId,
+    expectedPartyRevision: party.revision,
+  });
+  const walkIn = await assign(counter, {});
+  const early = await assign(counter, {}, venueToday(), [100, 100], "00:30:00");
+  const future = await assign(counter, {}, venueToday(), [100, 100, 100]);
+  expect(await statusOf(venue, counter)).toBe(state);
   async function settle(billId: string) {
     const answer = await cashPayment(venue, venue.cookie, billId, "20.00");
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -619,16 +663,9 @@ it("puts all waiting payments on a seated table’s bill once, only as seen", as
   };
   const put = (changes: object = {}) =>
     send(venue.app, venue.cookie, "POST", `/api/bookings/${id}/assign`, { ...body, ...changes });
-  const counter = await parked(venue, TORTE);
-  const [saved] = await suite.db.select().from(workingOrders).where(eq(workingOrders.id, counter));
-  expect(
-    await put({
-      partyId: undefined,
-      expectedPartyRevision: undefined,
-      workingOrderId: counter,
-      revision: saved!.revision,
-    }),
-  ).toEqual(refused(400, "management.request_invalid", { field: "partyId" }));
+  expect(await put({ partyId: undefined, expectedPartyRevision: undefined })).toEqual(
+    refused(409, "bill.other_party", { workingOrderId }),
+  );
   expect(await put({ payments: body.payments.slice(1) })).toEqual(
     refused(409, "booking.payments_changed"),
   );
@@ -793,12 +830,23 @@ it("checks both the booking and destination zones before assignment", async () =
     });
   const a = await deposit(far);
   const b = await deposit(near);
+  const bar = await inTx(venue, async (tx) =>
+    offerProducts(tx, {
+      zone: { zoneId: (await seedZone(tx, { name: "Terrace bar" })).id },
+      orderStart: "counter",
+      paidWhen: "ticket_then_pay",
+    }),
+  );
+  const sent = await sentCounterOrder(venue, bar.zoneId, [TORTE]);
   await onlyCounter(venue);
   const outside = refused(403, "service_zone.not_allowed", { zoneId: venue.zoneId });
+  expect(
+    await assign(near, b, {
+      workingOrderId: sent,
+      revision: await billRevisionOf(venue, sent),
+    }),
+  ).toEqual(refused(403, "service_zone.not_allowed", { zoneId: bar.zoneId }));
   expect(await assign(far, a, { workingOrderId: counter })).toEqual(outside);
-  expect(await assign(near, b, { workingOrderId: counter })).toEqual(
-    refused(400, "management.request_invalid", { field: "partyId" }),
-  );
   expect(
     await assign(near, b, {
       workingOrderId: party.tabId,
@@ -807,6 +855,12 @@ it("checks both the booking and destination zones before assignment", async () =
       expectedPartyRevision: party.revision,
     }),
   ).toEqual(outside);
+  expect(
+    await assign(near, b, {
+      workingOrderId: counter,
+      revision: await billRevisionOf(venue, counter),
+    }),
+  ).toEqual({ status: 200, json: { workingOrderId: counter } });
 });
 
 const moveCases = [

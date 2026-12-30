@@ -2405,16 +2405,13 @@ If the guests are already seated, open their booking in **Bills**. You can also 
 
 If you chose the wrong bill, open the booking in **Bills**. When **Move €10.00 to another bill** appears, choose it and select the correct table and bill. You can move the payment until the bill has another payment, is printed or is closed, or part of the payment is refunded or kept as a tip.
 
+For a Counter order, choose **Find a bill** and select the open bill by name or order number. If you choose a table with several bills, select the one with the guests’ dishes.
+
 If the payment was invoiced to another customer, choose a bill in their name or use **Refund…** in **Bookings** on the dashboard and charge the meal separately. If the receipt has no name and the guest wants the payment in their name, open the receipt in **Bills** and choose **Make it a full invoice** when available before closing the bill.
 
-While a booking's payment is waiting, **Pay** shows **Put a booking payment on this bill** at the top. It lists the
-payments of today's and yesterday's bookings that are booked or seated and that no bill has used
-yet, those for this bill's tables first. Each shows its invoice number, who paid, the booking's
-date and number of guests, and the amount. A cancelled booking's payment, or a no-show's, is not
-listed. The table's screen also says when a booking's payment is waiting for one of its tables.
+From the table menu, choose **Booking** and check the guest and amount. The payment goes on the bill on screen. From **Tables**, it goes on the first open bill. Choose **No booking** to return the booking to the list without a table.
 
-Check the payer, date and amount before you choose a payment. One tap adds the full payment to
-this bill. You can’t move it to another bill. If dishes need to be paid for before they go to
+If dishes need to be paid for before they go to
 the kitchen, Waitron asks about allergies first unless you’ve already answered for this party.
 
 If the payment covers the bill, Waitron sends the dishes waiting for payment to the kitchen straight away. The bill stays open.
