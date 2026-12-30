@@ -439,8 +439,6 @@ visitas anteriores. Pulsa la reserva para ver sus datos.
 Elige **Cambiar reserva** para cambiar los comensales, la fecha, la hora o la mesa y después
 **Guardar**. Elige **Cancelar reserva** para cancelarla. Si no tienes **Gestionar
 reservas**, la caja pide el PIN de alguien que lo tenga.
-Para conservar o devolver un pago a cuenta, también necesitas **Emitir tickets y facturas rectificativos**.
-Para devolverlo, necesitas además **Dar devoluciones en efectivo**.
 Antes de guardar, revisa las otras reservas de ese día que aparecen debajo de la mesa.
 
 Para cobrar un pago a cuenta con el datáfono, abre la reserva y pulsa **Cobrar con tarjeta**.
@@ -451,9 +449,14 @@ Si un pago con tarjeta indica **Sin respuesta aún**, pulsa **Comprobar de nuevo
 la reserva. Así consultas el pago original sin volver a cobrarlo.
 
 Si el cliente pagó por adelantado, **Cancelar reserva** muestra lo que queda tras las devoluciones.
-Elige **Quedarse con** para conservar ese importe o **Devolver…** para devolverlo en efectivo
+Elige **Quedarse con** para conservar ese importe o **Devolver…** para devolverlo a la tarjeta original o en efectivo
 o registrar una devolución hecha fuera de Waitron. **Atrás** deja la reserva como estaba
 ([Registrar el pago de una reserva](modules.md#booking-payment-record)).
+
+Para conservar o devolver un pago a cuenta, también necesitas **Emitir tickets y facturas rectificativos**.
+Para devolverlo, necesitas además **Dar devoluciones en efectivo**.
+
+Si la devolución a la tarjeta sigue pendiente, elige **Comprobar de nuevo** para ver si se ha realizado.
 
 ## Elegir un documento y una impresora {#invoice-printer}
 

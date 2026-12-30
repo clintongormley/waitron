@@ -311,6 +311,11 @@ export class TillFoundBookingDialog extends LitElement {
           !this.closed && needsSettlement(booking) ? new BookingCancel(booking, this) : undefined;
         return;
       }
+      if (this.cancelStep?.refusal) {
+        this.approval = undefined;
+        this.refusal = this.cancelStep.refusal;
+        return;
+      }
       if (result?.receiptFailed) {
         (this.cancelStep ??= new BookingCancel(this.found!.booking, this)).receiptFailed();
         this.refusal = t("paid.receipt_failed");

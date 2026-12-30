@@ -1407,3 +1407,88 @@ it("shows the emailed receipt and slip and refreshes the booking on Escape", asy
   await userEvent.keyboard("{Escape}");
   await vi.waitFor(() => expect(box.reads).toBe(2));
 });
+
+const advanceOnCard = waitingDeposit({
+  place: "card",
+  originalCard: { tenderId: "original", last4: "1234" },
+});
+
+it("repeats a lost booking card reply with the same request and checks only the pending refund", async () => {
+  const { el, box } = await opened({ payments: [advanceOnCard] }, [
+    () => Promise.reject(new TypeError("disconnected")),
+    () => json({ parts: [{ state: "not_started" }], rest: null, refusal: null }),
+    () =>
+      json({
+        parts: [{ state: "pending" }],
+        underWay: { legs: [{ state: "pending", id: "return" }] },
+      }),
+    () => json({ state: "completed" }),
+  ]);
+  await press(el, "cancel");
+  await press(el, "refund");
+  await vi.waitFor(() => expect(button(el, "confirm")).not.toBeNull());
+  expect(el.shadowRoot!.activeElement?.getAttribute("data-way")).toBe("card");
+  await expect.element(page.getByText("Card ending 1234")).toBeVisible();
+  await press(el, "confirm");
+  await vi.waitFor(() => expect(refusal(el)).toBe(t("bill_refund.unconfirmed")));
+  await press(el, "confirm");
+  await vi.waitFor(() => expect(refusal(el)).toBe(t("bill_refund.unconfirmed")));
+  await press(el, "confirm");
+  await vi.waitFor(() => expect(heading(el)).toBe("Refund waiting"));
+  expect(words(el.shadowRoot!.querySelector("wt-dialog"))).toContain("Booking cancelled");
+  expect(box.writes[0]?.body).toMatchObject({
+    place: "card",
+    tenderId: "original",
+    submissionId: expect.any(String),
+    payments: [{ saleId: "advance-4", amount: "40.00" }],
+  });
+  expect(box.writes[1]).toEqual(box.writes[0]);
+  await press(el, "check");
+  await vi.waitFor(() => expect(heading(el)).toBe("Refunded"));
+  expect(words(el.shadowRoot!.querySelector("wt-dialog"))).toContain("1234");
+  expect(box.writes[2]).toEqual(box.writes[0]);
+  expect(box.writes[3]?.path).toBe("/api/tender-refunds/return/retry");
+  expect(button(el, "check")).toBeNull();
+});
+
+it("keeps the booking open on card refusal and starts a fresh attempt", async () => {
+  const { el, box, closed } = await opened({ payments: [advanceOnCard] }, [
+    () => json({ parts: [{ state: "failed" }], refusal: { code: "give_back.refund_failed" } }),
+    () => json({ parts: [{ state: "completed" }] }),
+  ]);
+  await press(el, "cancel");
+  await press(el, "refund");
+  await vi.waitFor(() => expect(button(el, "confirm")).not.toBeNull());
+  await press(el, "confirm");
+  await vi.waitFor(() => expect(refusal(el)).toBe(codeMessage("give_back.refund_failed")));
+  expect(closed).toEqual([]);
+  await press(el, "confirm");
+  await vi.waitFor(() => expect(heading(el)).toBe("Refunded"));
+  expect(box.writes[1]?.body.submissionId).not.toBe(box.writes[0]?.body.submissionId);
+});
+
+it("does not offer one card for a combined refund", async () => {
+  const { el } = await opened({ payments: [advanceOnCard, waitingDeposit({ saleId: "other" })] });
+  await press(el, "cancel");
+  await press(el, "refund");
+  await vi.waitFor(() => expect(button(el, "confirm")).not.toBeNull());
+  expect(el.shadowRoot!.querySelector('[data-way="card"]')).toBeNull();
+});
+
+it("shows a late refusal without reopening the cancelled booking", async () => {
+  const { el } = await opened({ payments: [advanceOnCard] }, [
+    () =>
+      json({ parts: [{ state: "pending" }], underWay: { legs: [{ state: "pending", id: "r" }] } }),
+    () => json({ state: "failed" }),
+  ]);
+  await press(el, "cancel");
+  await press(el, "refund");
+  await vi.waitFor(() => expect(button(el, "confirm")).not.toBeNull());
+  await press(el, "confirm");
+  await vi.waitFor(() => expect(button(el, "check")).not.toBeNull());
+  await press(el, "check");
+  await vi.waitFor(() => expect(heading(el)).toBe(t("give_back.result_failed")));
+  expect(words(el.shadowRoot!.querySelector("[data-outcome]"))).toContain("Booking cancelled");
+  expect(button(el, "confirm")).toBeNull();
+  expect(button(el, "check")).toBeNull();
+});

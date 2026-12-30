@@ -465,8 +465,6 @@ anteriores. Preme a reserva para ver os seus datos.
 Escolle **Cambia a reserva** para cambiar os comensais, a data, a hora ou a mesa e despois **Garda**.
 Escolle **Cancela a reserva** para cancelala. Se non tes **Xestiona reservas**, o punto de
 venda pide o PIN de alguén que teña ese permiso.
-Para conservar ou devolver un pagamento a conta, tamén precisas **Emite tíckets e facturas rectificativas**.
-Para devolvelo, precisas ademais **Fai devolucións en efectivo**.
 Antes de gardar, revisa as outras reservas dese día que aparecen debaixo da mesa.
 
 Para cobrar un pagamento a conta co datáfono, abre a reserva e preme **Cobra con tarxeta**.
@@ -477,9 +475,14 @@ Se un pagamento con tarxeta indica **Aínda sen resposta**, preme **Comproba de 
 cancelar a reserva. Así consultas o pagamento orixinal sen volver cobralo.
 
 Se o cliente pagou por adiantado, **Cancela a reserva** amosa canto queda tras as devolucións.
-Escolle **Quedar con** para conservar ese importe ou **Devolver…** para devolvelo en efectivo
+Escolle **Quedar con** para conservar ese importe ou **Devolver…** para devolvelo á tarxeta orixinal ou en efectivo
 ou rexistrar unha devolución feita fóra de Waitron. Con **Atrás**, a reserva non cambia
 ([Rexistra o pagamento dunha reserva](modules.md#booking-payment-record)).
+
+Para conservar ou devolver un pagamento a conta, tamén precisas **Emite tíckets e facturas rectificativas**.
+Para devolvelo, precisas ademais **Fai devolucións en efectivo**.
+
+Se a devolución á tarxeta segue pendente, escolle **Comproba de novo** para ver se se fixo.
 
 ## Escoller un documento e unha impresora {#invoice-printer}
 

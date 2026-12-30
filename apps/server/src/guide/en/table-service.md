@@ -421,8 +421,6 @@ Press the booking to see its details.
 Choose **Change booking** to change the guests, date, time or table, then **Save**. Choose **Cancel
 booking** to cancel it. If you don't have **Manage bookings**, the till asks for the PIN of
 someone who has it.
-To keep or refund an advance payment, you also need **Issue corrective receipts and invoices**.
-For a refund, you need **Give cash refunds** too.
 Before you save, check the other bookings listed under the table for that day.
 
 To take an advance payment on the card reader, open the booking and choose **Take card payment**.
@@ -433,9 +431,14 @@ If a card payment shows **No answer yet**, press **Check again** before you canc
 This checks the original payment without charging the card again.
 
 If the guest paid in advance, **Cancel booking** shows what remains after any refunds.
-Choose **Keep** to keep that amount or **Refund…** to return it in cash or record a refund
-made outside Waitron. **Back** leaves the booking unchanged
+Choose **Keep** to keep that amount. With **Refund…**, you can return it to the original card,
+give it back in cash or record a refund made outside Waitron. **Back** leaves the booking unchanged
 ([Record a booking's payment](modules.md#booking-payment-record)).
+
+To keep or refund an advance payment, you also need **Issue corrective receipts and invoices**.
+For a refund, you need **Give cash refunds** too.
+
+If the card refund is still waiting, choose **Check again** to see whether it went through.
 
 ## Choose a document and printer {#invoice-printer}
 

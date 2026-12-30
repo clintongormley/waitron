@@ -193,9 +193,18 @@ export class FindBillApi extends DrawerApi {
     id: string,
     override?: TenderRefundRequest["override"],
     settlement?: { payments: readonly BookingBalance[] } & (
-      { deposit?: "keep" } | { deposit: "give_back"; place: string; note?: string }
+      | { deposit?: "keep" }
+      | {
+          deposit: "give_back";
+          place: string;
+          note?: string;
+          tenderId?: string;
+          submissionId?: string;
+        }
     ),
-  ): Promise<{ receiptFailed: true } | void> {
+  ): Promise<
+    (GiveBackOutcome & { receiptFailed?: never }) | { receiptFailed: true; parts?: never } | void
+  > {
     return this.#request(`/api/bookings/${encodeURIComponent(id)}/cancel`, "POST", {
       override,
       ...(settlement && { ...settlement, payments: namedPayments(settlement) }),
