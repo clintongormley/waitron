@@ -432,7 +432,7 @@ The rest of this section was moved on 30 Dec 2026 (A2688) from DESIGN.md's Till 
   - The unsent line: how it counts, lane P's read, A1984, #6623. None on the ticked bill: cleared by the watcher, 21 Dec 2026 02:03, inside spec §0 and `b2` frame 6, A1984, #6646; what it keeps, the watcher, 23 Dec 2026 14:24, A2311, #6951. Not the owner's.
   - Move this bill: owner, 24 Dec 2026 18:35, "Yes, table finishes itself"; A2379, #7136. On an overpaid paid bill: the watcher, 24 Dec 2026 20:41, not the owner's.
   - Move dishes from a new dish: the watcher, 16 Dec 2026 04:50, #6189; Another table, 16 Dec 2026 12:44, #6280; A1984.
-  - A move that leaves less than the bill's payments: the watcher, 15 Dec 2026 04:52 and 05:32, A1984, #6111. After money was given back: owner, 25 Dec 2026 10:38, "Yes, land it (Recommended)", A2387, #7179; Split the table's words, lane P's read, not the owner's.
+  - Move dishes from one portion of a saved line, and a move that leaves less than the bill's payments: the watcher, 15 Dec 2026 04:52 and 05:32, A1984, #6111. After money was given back: owner, 25 Dec 2026 10:38, "Yes, land it (Recommended)", A2387, #7179; Split the table's words, lane P's read, not the owner's.
   - On a reopened bill: a move and a split below another payment with its own receipt, the watcher, 25 Dec 2026 14:18; the places, lane P's reads; not the owner's; A2353, #7142; A2395, #7242.
   - On a bill that has not had its receipt yet: a bill may come to less than its advances, spec of 2 Dec 2026 §7, approved by the owner. The two refusals: the watcher, 29 Dec 2026 08:31 and 08:42, not the owner's; 3b, #7787.
   - Discount a set menu…: the watcher, 14 Dec 2026 02:07 and 04:08, A1984, #5990.
