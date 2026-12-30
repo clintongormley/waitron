@@ -116,6 +116,7 @@ export async function shareEqual(
       (r.state === "pending" || countedOpen(r)) &&
       r.tipAmount + r.appliedAmount === row.tipAmount + row.appliedAmount,
   );
+  if (!equal.some(countedOpen)) return answer;
   const free = matches.filter(
     (m) => !rows.some((r) => r.providerRefundRef === m.providerRefundRef),
   );

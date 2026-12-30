@@ -136,6 +136,8 @@ const COLUMNS: Record<string, { readonly in: string[]; readonly out: string[] }>
       "failed_at",
       "sent_at",
       "send_count",
+      "counted",
+      "last_lookup_answer",
       "refs_before_send",
       "provider_refund_ref",
       "provider_status",
