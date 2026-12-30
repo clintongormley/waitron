@@ -2450,6 +2450,30 @@ describe("Copy previous week", () => {
     live.invalidate([{ type: "roster_versions" }]);
     await vi.waitFor(() => expect(q(el, "[data-test=copy-week]")).toBeTruthy());
     expect(q(el, "[data-test=copy-notice]")).toBeNull();
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=week]"));
+  });
+  it("keeps the names when the first read of the copied shifts needs a retry", async () => {
+    const live = new LiveData();
+    let read = emptyWeek(),
+      offline = false;
+    const { api, request } = rotaApi(async () => {
+      if (offline) throw { code: "connection.failed" };
+      return read;
+    }, live);
+    const el = await mount(api);
+    offline = true;
+    request.mockResolvedValueOnce({
+      leftOut: [
+        { personId: "alex", name: "Alex", reason: "disabled", startsOn: el.week, endsOn: el.week },
+      ],
+    } as never);
+    q(el, "[data-test=copy-week]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=copy-notice]")).toBeTruthy());
+    offline = false;
+    read = rotaWeek();
+    live.invalidate([{ type: "roster_versions" }]);
+    await vi.waitFor(() => expect(q(el, "[data-test=copy-week]")).toBeNull());
+    expect(q(el, "[data-test=copy-notice]")?.textContent).toContain("Alex");
   });
   it("does not claim nothing was copied if the refreshed week could not be read", async () => {
     let offline = false;

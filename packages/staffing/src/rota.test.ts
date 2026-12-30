@@ -990,6 +990,25 @@ describe("copy previous week", () => {
       { personId: v.marc, reason: "hours", startsOn: "2026-12-13" },
     ]);
   });
+  it.each([false, true])(
+    "never puts a Sunday shift on Saturday when the day starts later (Saturday open: %s)",
+    async (open) => {
+      const v = await venue();
+      await tx(async (t) => {
+        await seedBusinessDay(t, { dayCutover: "02:00" });
+        await t
+          .insert(dayCutoverChanges)
+          .values({ effectiveBusinessDay: "2026-12-13", dayCutover: "04:00:00" });
+      });
+      await add(v, { startsAt: "03:00", endsAt: "08:00" });
+      if (open) await specialDay("Open Saturday", "2026-12-12");
+      const result = await copy(v.ana);
+      expect((await read(week)).shifts).toEqual([]);
+      expect(result.leftOut).toMatchObject(
+        open ? [{ personId: v.ana, reason: "hours", startsOn: "2026-12-13" }] : [],
+      );
+    },
+  );
   it("clips leave that began before Monday and skips an ordinary closed day", async () => {
     const v = await venue();
     await add(v, { businessDay: "2026-12-01", startsAt: "12:00", endsAt: "16:00" });

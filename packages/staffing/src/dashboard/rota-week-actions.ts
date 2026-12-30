@@ -13,6 +13,15 @@ export function canCopy(read: RotaWeek) {
     !read.version?.changedSincePublished
   );
 }
+export function copyExpired(before: RotaWeek | undefined, read: RotaWeek) {
+  return (
+    read.version?.status === "published" ||
+    (before && JSON.stringify(before.shifts) !== JSON.stringify(read.shifts))
+  );
+}
+export function focusWeek(root: ParentNode, notice = false) {
+  root.querySelector<HTMLElement>(notice ? "[data-test=copy-notice]" : "[data-test=week]")?.focus();
+}
 export function copyNotice(items?: OmittedShift[]) {
   if (!items) return nothing;
   const locale = currentLocale();

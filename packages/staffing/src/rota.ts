@@ -393,11 +393,7 @@ export async function copyPreviousWeek(tx: Transaction, week: string, actorId: s
     const omit = (reason: OmittedShift["reason"], startsOn = date, endsOn = date) => {
       leftOut.push({ personId: person.id, name: person.name, reason, startsOn, endsOn });
     };
-    if (
-      !day ||
-      shiftDate(date, day.cutover, start.time) !== calendar ||
-      shiftDate(date, day.cutover, end.time, true) !== addDays(end.date, 7)
-    ) {
+    if (!day) {
       omit("hours", addDays(businessDay, 7), addDays(businessDay, 7));
       continue;
     }
@@ -421,6 +417,13 @@ export async function copyPreviousWeek(tx: Transaction, week: string, actorId: s
     }
     if (!area || !match || !staffRoleId || !target.staffRoles.some((r) => r.id === staffRoleId)) {
       omit("removed");
+      continue;
+    }
+    if (
+      shiftDate(date, day.cutover, start.time) !== calendar ||
+      shiftDate(date, day.cutover, end.time, true) !== addDays(end.date, 7)
+    ) {
+      omit("hours", addDays(businessDay, 7), addDays(businessDay, 7));
       continue;
     }
     try {

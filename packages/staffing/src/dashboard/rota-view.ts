@@ -52,7 +52,7 @@ import {
   type Target,
 } from "./rota-model.js";
 import { rotaSetupStep, rotaSetupSteps, rotaSetupStyles } from "./rota-setup-steps.js";
-import { weekActionStyles, canCopy, copyNotice, rotaAttention } from "./rota-week-actions.js";
+import * as weekActions from "./rota-week-actions.js";
 import { t, tf } from "./strings.js";
 import { markCountTarget } from "./rota-by-area.js";
 import "./rota-by-person.js";
@@ -100,7 +100,7 @@ export class RotaView extends LitElement {
     firstReadNoticeStyles,
     periodStepperStyles,
     rotaSetupStyles,
-    weekActionStyles,
+    weekActions.weekActionStyles,
     css`
       :host {
         display: block;
@@ -289,6 +289,7 @@ export class RotaView extends LitElement {
   @state() private warnings?: { breaches: RosterBreach[]; ruleset: WorkTimeRuleset | null };
   @state() private warningsError?: ReturnType<typeof readFailure>;
   @state() private copying = false;
+  #awaitingCopyRead = false;
   @state() private omitted?: OmittedShift[];
   @state() private swapNotice: number | undefined;
   @state() private publishing = false;
@@ -488,11 +489,13 @@ export class RotaView extends LitElement {
       this.read?.week === week ? undefined : watchFirstRead((stage) => (this.firstRead = stage)));
     return this.api
       .watchRota(this.#queries, week, (read) => {
-        if (
-          read.version?.status === "published" ||
-          (this.omitted && JSON.stringify(this.read?.shifts) !== JSON.stringify(read.shifts))
-        )
+        const before = this.#awaitingCopyRead ? undefined : this.read;
+        if (this.omitted && weekActions.copyExpired(before, read)) {
+          if (this.shadowRoot?.activeElement?.matches("[data-test=copy-notice]"))
+            weekActions.focusWeek(this.renderRoot);
           this.omitted = undefined;
+        }
+        this.#awaitingCopyRead = false;
         this.read = read;
         this.loadError = undefined;
         if (week === this.week && !read.days.some((d) => d.businessDay === this.day)) {
@@ -732,7 +735,7 @@ export class RotaView extends LitElement {
       this.busy ||
       !this.canWrite ||
       !this.read ||
-      (copy ? !canCopy(this.read) : this.read.version?.status !== "published")
+      (copy ? !weekActions.canCopy(this.read) : this.read.version?.status !== "published")
     )
       return;
     this.clearShiftRefusal?.();
@@ -745,17 +748,11 @@ export class RotaView extends LitElement {
         if (generation !== this.#generation) return;
         await this.#watch();
         if (generation !== this.#generation) return;
-        this.omitted =
-          leftOut.length || (!this.loadError && this.read?.shifts.length === 0)
-            ? leftOut
-            : undefined;
+        this.#awaitingCopyRead = !!this.loadError;
+        const empty = !this.loadError && this.read?.shifts.length === 0;
+        this.omitted = leftOut.length || empty ? leftOut : undefined;
         await this.updateComplete;
-        if (generation === this.#generation)
-          this.renderRoot
-            .querySelector<HTMLElement>(
-              this.omitted ? "[data-test=copy-notice]" : "[data-test=week]",
-            )
-            ?.focus();
+        if (generation === this.#generation) weekActions.focusWeek(this.renderRoot, !!this.omitted);
         return;
       }
       const result = await this.api.changeRotaWeek(this.week);
@@ -771,8 +768,7 @@ export class RotaView extends LitElement {
       if (copy && (code === "roster.week_not_empty" || code === "roster.not_draft")) {
         await this.#watch();
         await this.updateComplete;
-        if (generation === this.#generation)
-          this.renderRoot.querySelector<HTMLElement>("[data-test=week]")?.focus();
+        if (generation === this.#generation) weekActions.focusWeek(this.renderRoot);
       }
     } finally {
       if (generation === this.#generation) {
@@ -866,7 +862,7 @@ export class RotaView extends LitElement {
         >${t("staffing.rota.change_week")}</wt-button
       >`;
     const ready = this.#checksReady && rotaModel(read, show).shiftCount > 0;
-    return html`${canCopy(read) ? html`<wt-button variant="secondary" data-test="copy-week" ?loading=${this.copying} ?disabled=${this.busy && !this.copying} @click=${() => void this.#changeWeek(true)}>${t("staffing.rota.copy_previous")}</wt-button>` : nothing}<wt-button
+    return html`${weekActions.canCopy(read) ? html`<wt-button variant="secondary" data-test="copy-week" ?loading=${this.copying} ?disabled=${this.busy && !this.copying} @click=${() => void this.#changeWeek(true)}>${t("staffing.rota.copy_previous")}</wt-button>` : nothing}<wt-button
         data-test="publish-week"
         variant=${ready ? "primary" : "secondary"}
         ?disabled=${this.busy || !ready}
@@ -1043,7 +1039,9 @@ export class RotaView extends LitElement {
     const show = read ? this.#showOf(read) : undefined;
     const setup = read ? rotaSetupStep(read) : 0;
     const attention =
-      read && show ? rotaAttention(read, show, (k) => void this.#step(read, show, k)) : undefined;
+      read && show
+        ? weekActions.rotaAttention(read, show, (k) => void this.#step(read, show, k))
+        : undefined;
     const published = read?.version?.status === "published";
     const action = read && !setup ? this.#action(read, show!) : nothing;
     const failure = panelReadFailure(this.loadError, this.warningsError);
@@ -1103,7 +1101,7 @@ export class RotaView extends LitElement {
       <span class="visually-hidden" role="status" data-test="attention-status"
         >${attention?.words ?? ""}</span
       >
-      ${copyNotice(this.omitted)}
+      ${weekActions.copyNotice(this.omitted)}
       ${this.swapNotice ? html`<p class="swap" role="status" data-test="swap-notice">${tf(this.swapNotice === 1 ? "staffing.rota.open_swap_one" : "staffing.rota.open_swaps", { count: String(this.swapNotice) })}</p>` : nothing}
       ${this.publishing ? nothing : notice}
       ${this.#refusals.render(this.#pick() ? "" : this.actionError, t("staffing.role.close_notice"))}

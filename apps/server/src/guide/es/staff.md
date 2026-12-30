@@ -373,7 +373,7 @@ La caja también vuelve al inicio de sesión tras 30 segundos sin tocar la panta
 
 Abre **Equipo** → **Turnos** o busca **Personal**. En **Semana** asignas personas y publicas los turnos. En **Mostrar**, elige si quieres ver todos los turnos o solo los de un área. En **Mes** ves cuántas personas necesita cada área. Encima de cada semana con turnos, comprueba si pone **Publicado** o **Borrador**. Elige una fecha para ver los roles y las horas, y selecciona **Turnos de esta semana** para abrir esa semana. **Hoy** te lleva a la semana o al mes actual.
 
-Para empezar una semana vacía, elige **Copiar la semana anterior**. Obtendrás un borrador de todas las áreas, aunque solo estés viendo una. Se copian los turnos publicados o, si no se publicaron, los del borrador. Antes de publicar, revisa los huecos por permisos aprobados y cuentas inactivas.
+Para empezar una semana vacía, elige **Copiar la semana anterior**. Obtendrás un borrador de todas las áreas, aunque solo estés viendo una. Se copian los turnos publicados o, si no se publicaron, los del borrador. Antes de publicar, revisa los huecos por permisos aprobados, cuentas inactivas u horarios que no encajan ese día.
 
 Para consultar el personal sin salir de la semana, haz clic en **Personal necesario** mientras mantienes pulsada la tecla Ctrl (Cmd en Mac). En **Mes**, selecciona una fecha y haz lo mismo con una temporada o un día especial.
 
