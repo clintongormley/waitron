@@ -133,7 +133,7 @@ export interface StaffingMonth {
 export interface OmittedShift {
   personId: string;
   name: string;
-  reason: "disabled" | "pending" | "leave" | "removed";
+  reason: "disabled" | "pending" | "leave" | "removed" | "hours";
   startsOn: string;
   endsOn: string;
 }

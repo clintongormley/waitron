@@ -234,6 +234,9 @@ async function assignmentTargets(
     );
   if (!role) throw new AppError("staff_role.not_found", { staffRoleId });
 }
+function shiftDate(businessDay: string, cutover: string, time: string, end = false) {
+  return time < cutover || (end && time === cutover) ? addDays(businessDay, 1) : businessDay;
+}
 async function times(tx: Transaction, businessDay: string, startsAt: string, endsAt: string) {
   for (const [field, value] of [
     ["startsAt", startsAt],
@@ -246,8 +249,7 @@ async function times(tx: Transaction, businessDay: string, startsAt: string, end
   const span = blockSpan({ startsAt, endsAt }, cutover);
   if (span.end <= span.start) throw invalid("endsAt");
   const instant = (time: string, field: string, end = false) => {
-    const date =
-      time < cutover || (end && time === cutover) ? addDays(businessDay, 1) : businessDay;
+    const date = shiftDate(businessDay, cutover, time, end);
     const at = localTimeOccurrences(date, time, clock.timeZone)[0];
     if (!at) throw invalid(field);
     return { at: at.toISOString(), offset: offsetMinutes(at.getTime(), clock.timeZone) };
@@ -380,12 +382,25 @@ export async function copyPreviousWeek(tx: Transaction, week: string, actorId: s
   for (const shift of source) {
     const person = accounts.find((p) => p.id === shift.personId)!;
     const { businessDay } = placeShift(shift, (d) => cutoverForBusinessDay(clock, d));
-    const day = target.days.find((d) => d.businessDay === addDays(businessDay, 7));
-    if (!day || day.closedAllDay) continue;
-    const date = day.businessDay;
+    if (businessDay < previous || businessDay >= week) continue;
+    const start = wall(shift.startsAt, shift.startsOffsetMinutes);
+    const end = wall(shift.endsAt, shift.endsOffsetMinutes);
+    const calendar = addDays(start.date, 7);
+    const date =
+      start.time < cutoverForBusinessDay(clock, calendar) ? addDays(calendar, -1) : calendar;
+    const day = target.days.find((d) => d.businessDay === date);
+    if (day?.closedAllDay) continue;
     const omit = (reason: OmittedShift["reason"], startsOn = date, endsOn = date) => {
       leftOut.push({ personId: person.id, name: person.name, reason, startsOn, endsOn });
     };
+    if (
+      !day ||
+      shiftDate(date, day.cutover, start.time) !== calendar ||
+      shiftDate(date, day.cutover, end.time, true) !== addDays(end.date, 7)
+    ) {
+      omit("hours", addDays(businessDay, 7), addDays(businessDay, 7));
+      continue;
+    }
     const { area, staffRoleId } = shift;
     const match = area && day.areas.find((a) => areaKey(a.area) === areaKey(area));
     if (match && !day.specialDay && !day.hasHours && !match.match.slots.length) continue;
@@ -415,12 +430,13 @@ export async function copyPreviousWeek(tx: Transaction, week: string, actorId: s
         personId: person.id,
         area,
         staffRoleId,
-        startsAt: wall(shift.startsAt, shift.startsOffsetMinutes).time,
-        endsAt: wall(shift.endsAt, shift.endsOffsetMinutes).time,
+        startsAt: start.time,
+        endsAt: end.time,
       });
       count++;
     } catch (e) {
       if (!(e instanceof AppError && e.code === "staffing.invalid")) throw e;
+      omit("hours");
     }
   }
   if (count) {

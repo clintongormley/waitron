@@ -289,7 +289,7 @@ export class RotaView extends LitElement {
   @state() private warnings?: { breaches: RosterBreach[]; ruleset: WorkTimeRuleset | null };
   @state() private warningsError?: ReturnType<typeof readFailure>;
   @state() private copying = false;
-  @state() private omitted: OmittedShift[] = [];
+  @state() private omitted?: OmittedShift[];
   @state() private swapNotice: number | undefined;
   @state() private publishing = false;
   @state() private publishError = "";
@@ -448,7 +448,7 @@ export class RotaView extends LitElement {
       this.publishing = false;
       this.swapNotice = undefined;
       this.copying = false;
-      this.omitted = [];
+      this.omitted = undefined;
       this.publishError = "";
       this.pendingFill = undefined;
       this.#warningQueries.release("rota-warnings");
@@ -490,9 +490,9 @@ export class RotaView extends LitElement {
       .watchRota(this.#queries, week, (read) => {
         if (
           read.version?.status === "published" ||
-          (this.omitted.length && JSON.stringify(this.read?.shifts) !== JSON.stringify(read.shifts))
+          (this.omitted && JSON.stringify(this.read?.shifts) !== JSON.stringify(read.shifts))
         )
-          this.omitted = [];
+          this.omitted = undefined;
         this.read = read;
         this.loadError = undefined;
         if (week === this.week && !read.days.some((d) => d.businessDay === this.day)) {
@@ -714,7 +714,7 @@ export class RotaView extends LitElement {
       if (generation !== this.#generation) return;
       this.picked = undefined;
       this.openDay = undefined;
-      this.omitted = [];
+      this.omitted = undefined;
       this.#watch();
     } catch (e) {
       if (generation === this.#generation)
@@ -745,12 +745,15 @@ export class RotaView extends LitElement {
         if (generation !== this.#generation) return;
         await this.#watch();
         if (generation !== this.#generation) return;
-        this.omitted = leftOut;
+        this.omitted =
+          leftOut.length || (!this.loadError && this.read?.shifts.length === 0)
+            ? leftOut
+            : undefined;
         await this.updateComplete;
         if (generation === this.#generation)
           this.renderRoot
             .querySelector<HTMLElement>(
-              leftOut.length ? "[data-test=copy-notice]" : "[data-test=week]",
+              this.omitted ? "[data-test=copy-notice]" : "[data-test=week]",
             )
             ?.focus();
         return;
@@ -858,7 +861,7 @@ export class RotaView extends LitElement {
       return html`<wt-button
         variant="secondary"
         data-test="change-week"
-        ?disabled=${this.busy}
+        ?loading=${this.busy}
         @click=${() => void this.#changeWeek()}
         >${t("staffing.rota.change_week")}</wt-button
       >`;
@@ -1222,7 +1225,7 @@ export class RotaView extends LitElement {
               @shift-close=${() => this.#closeShift()}
               @shift-saved=${() => {
                 this.#closeShift();
-                this.omitted = [];
+                this.omitted = undefined;
                 this.#watch();
               }}
             ></rota-shift-dialog>`

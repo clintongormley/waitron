@@ -955,21 +955,54 @@ describe("copy previous week", () => {
       { personId: v.ana, startsAt: "2026-03-29T10:00:00Z", endsAt: "2026-03-29T14:00:00Z" },
     ]);
   });
+  it("names the Saturday closer whose 02:00 end disappears on 28 March", async () => {
+    const v = await venue();
+    await add(v, {
+      week: "2027-03-15",
+      businessDay: "2027-03-20",
+      startsAt: "18:00",
+      endsAt: "02:00",
+    });
+    await specialDay("Open Saturday", "2027-03-27");
+    const result = await tx((t) => staffing.copyPreviousWeek(t, "2027-03-22", v.ana));
+    expect(result.leftOut).toMatchObject([
+      { personId: v.ana, reason: "hours", startsOn: "2027-03-27", endsOn: "2027-03-27" },
+    ]);
+    expect((await read("2027-03-22")).shifts).toEqual([]);
+  });
+  it("keeps Sunday morning on Sunday and reports a shift spanning the new day start", async () => {
+    const v = await venue();
+    await tx(async (t) => {
+      await seedBusinessDay(t, { dayCutover: "04:00" });
+      await t
+        .insert(dayCutoverChanges)
+        .values({ effectiveBusinessDay: week, dayCutover: "02:00:00" });
+    });
+    await add(v, { businessDay: "2026-12-05", startsAt: "02:30", endsAt: "03:30" });
+    await add(v, { personId: v.marc, startsAt: "22:00", endsAt: "03:00" });
+    await specialDay("Open Saturday", "2026-12-12");
+    await specialDay("Open Sunday", "2026-12-13");
+    const result = await copy(v.ana);
+    expect((await read(week)).shifts).toMatchObject([
+      { personId: v.ana, businessDay: "2026-12-13", startsAt: "2026-12-13T01:30:00Z" },
+    ]);
+    expect(result.leftOut).toMatchObject([
+      { personId: v.marc, reason: "hours", startsOn: "2026-12-13" },
+    ]);
+  });
   it("clips leave that began before Monday and skips an ordinary closed day", async () => {
     const v = await venue();
     await add(v, { businessDay: "2026-12-01", startsAt: "12:00", endsAt: "16:00" });
     await add(v, { businessDay: "2026-12-02", personId: v.marc });
     await seasonHours(v, await servicePeriod(v.departmentId), 2);
     await tx((t) =>
-      t
-        .insert(absences)
-        .values({
-          personId: v.ana,
-          kind: "holiday",
-          startsOn: "2026-12-05",
-          endsOn: "2026-12-08",
-          status: "approved",
-        }),
+      t.insert(absences).values({
+        personId: v.ana,
+        kind: "holiday",
+        startsOn: "2026-12-05",
+        endsOn: "2026-12-08",
+        status: "approved",
+      }),
     );
     expect((await copy(v.ana)).leftOut).toMatchObject([
       { personId: v.ana, reason: "leave", startsOn: week, endsOn: "2026-12-08" },

@@ -13,8 +13,8 @@ export function canCopy(read: RotaWeek) {
     !read.version?.changedSincePublished
   );
 }
-export function copyNotice(items: OmittedShift[]) {
-  if (!items.length) return nothing;
+export function copyNotice(items?: OmittedShift[]) {
+  if (!items) return nothing;
   const locale = currentLocale();
   const groups = new Map<string, OmittedShift[]>();
   for (const item of items) {
@@ -34,7 +34,9 @@ export function copyNotice(items: OmittedShift[]) {
         ${tf(`staffing.rota.not_copied_${reason}`, { name, dates: conjunctionList(dates, locale) })}
       </div>`;
     });
-  return html`<div class="swap" role="status" tabindex="-1" data-test="copy-notice">${lines}</div>`;
+  return html`<div class="swap" role="status" tabindex="-1" data-test="copy-notice">
+    ${lines.length ? lines : t("staffing.rota.none_copied")}
+  </div>`;
 }
 export function rotaAttention(
   read: RotaWeek,
