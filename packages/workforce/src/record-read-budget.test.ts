@@ -268,7 +268,7 @@ it("keeps a week's reads bounded on a year of clock history", async () => {
     ),
   );
   expect(everyone.result.people.find((p) => p.personId === worker)?.hours.workedMinutes).toBe(3420);
-  expect(everyone.rows).toBeLessThanOrEqual(80);
+  expect(everyone.rows).toBeLessThanOrEqual(56);
   const comparison = await timeRows(() =>
     withTransaction(suite.db, (tx) => readPeriodEntries(tx, { period })),
   );

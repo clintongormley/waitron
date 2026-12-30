@@ -1929,11 +1929,15 @@ it("holds back a no-show when the question belongs to last month's business day"
 it("checks the rest of the month for a rota even with weekly pay", async () => {
   await f.run((tx) => api.setPayPeriodSettings(tx, { frequency: "weekly", anchorDate: null }));
   await publishShift("2026-01-06T09:00:00Z", "2026-01-06T17:00:00Z");
-  await shift("2026-01-21");
-  const week = await managerMonth("2026-01-21");
+  await shift("2026-01-31");
+  await shift("2026-02-01");
+  const week = await managerMonth("2026-01-31");
   expect(
-    week.days.find((d) => d.date === "2026-01-21")?.comparison?.shifts[0]?.differences,
+    week.days.find((d) => d.date === "2026-01-31")?.comparison?.shifts[0]?.differences,
   ).toEqual([{ kind: "unplanned" }]);
+  expect(
+    week.days.find((d) => d.date === "2026-02-01")?.comparison?.shifts[0]?.differences,
+  ).toEqual([]);
 });
 
 it("matches an open clock-in at month end to tomorrow's published shift", async () => {
