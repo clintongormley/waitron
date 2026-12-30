@@ -109,13 +109,26 @@ async function requireTableOnLayout(
   }
 }
 
+async function requireArrival(
+  tx: Transaction,
+  room: CoreServices["bookingRoom"],
+  date: string,
+  time: string,
+) {
+  const arrival = await room.arrival(tx, { date, time });
+  if (!arrival) throw new AppError("booking.invalid", { field: "bookingTime" });
+  return arrival;
+}
+
 export async function createBooking(
   tx: Transaction,
   input: CreateBookingInput,
   checkLayout?: CoreServices["bookingTableOffLayout"],
+  room?: CoreServices["bookingRoom"],
 ): Promise<{ id: string }> {
   requireValidBooking(input);
   const time = storedTime(input.bookingTime);
+  if (room) await requireArrival(tx, room, input.bookingDate, time);
   if (input.tableId !== undefined) {
     await requireActiveTable(tx, input.tableId);
     await requireTableOnLayout(tx, checkLayout, {
@@ -382,6 +395,7 @@ export async function updateBooking(
   id: string,
   patch: UpdateBookingPatch,
   checkLayout?: CoreServices["bookingTableOffLayout"],
+  room?: CoreServices["bookingRoom"],
 ): Promise<void> {
   requireValidBooking(patch);
   const time = patch.bookingTime === undefined ? undefined : storedTime(patch.bookingTime);
@@ -404,6 +418,14 @@ export async function updateBooking(
       await requireActiveTable(tx, tableId);
     }
     const timeChanges = time !== undefined && time !== stored?.bookingTime;
+    if (room && stored?.status === "booked" && (dateChanges || timeChanges)) {
+      await requireArrival(
+        tx,
+        room,
+        patch.bookingDate ?? stored.bookingDate,
+        time ?? stored.bookingTime,
+      );
+    }
     if (
       stored?.status === "booked" &&
       tableId !== null &&

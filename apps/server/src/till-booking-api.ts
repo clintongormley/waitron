@@ -50,7 +50,7 @@ import type { Context, Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
 import { bookingDocument, bookingAdvanceServices } from "./booking-advance.js";
 import { assignBookingPayments, isBookingPaymentDay } from "./booking-choice.js";
-import { bookingTableOffLayout } from "./booking-floor-layout.js";
+import { bookingFloorServices } from "./booking-floor-layout.js";
 import { bookingsForDay } from "./floor-booking-warnings.js";
 import { bookingTime } from "./floor-booking-move-api.js";
 import { whole } from "./floor-today-api.js";
@@ -288,7 +288,13 @@ export function mountTillBookingApi(
           });
         }
         if (change.tableId) await checkZones(tx, current, [{ tableId: change.tableId }]);
-        return seat.change(tx, id, change, bookingTableOffLayout);
+        return seat.change(
+          tx,
+          id,
+          change,
+          bookingFloorServices.bookingTableOffLayout,
+          bookingFloorServices.bookingRoom,
+        );
       },
       settlement && (settlement.deposit ?? "correct"),
     );

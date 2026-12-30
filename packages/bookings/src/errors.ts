@@ -6,7 +6,7 @@ declare module "@waitron/shared" {
     /** `bookingId` is the caller's own id, not a secret. */
     "booking.not_found": { bookingId: string };
     /** A party size outside 1 to 999 or not whole, or a contact name blank after trimming. */
-    "booking.invalid": { partySize: number } | { field: "contactName" };
+    "booking.invalid": { partySize: number } | { field: "contactName" | "bookingTime" };
     /** A lifecycle move the reservation's status does not allow. */
     "booking.invalid_transition": { bookingId: string };
     /** The waiting payments a No-show or Cancel credits, or the one Refund… gives back, are not as its

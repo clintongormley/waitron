@@ -312,6 +312,16 @@ it.each([
   expect((await stored(id)).status).toBe("booked");
 });
 
+it("keeps the original booking when the new minute is skipped", async () => {
+  await seedBusinessDay(suite.db, { timeZone: "Europe/Madrid" });
+  const id = await book();
+  const before = await stored(id);
+  expect(
+    await change(id, { bookingDate: "2027-03-28", bookingTime: "02:30", ...approve() }),
+  ).toEqual(refused(400, "booking.invalid", { field: "bookingTime" }));
+  expect(await stored(id)).toEqual(before);
+});
+
 it("changes only what was sent, a date and its time together", async () => {
   const id = await book();
   const before = await stored(id);

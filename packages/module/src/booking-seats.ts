@@ -307,6 +307,7 @@ export interface CustomerBookings {
       tableId?: string | null;
     },
     checkLayout: BookingTableOffLayout,
+    room: import("./booking-room.js").BookingRoom,
   ): Promise<void>;
   /**
    * Only a booked party can cancel here. Pending card refunds can finish after cancellation.

@@ -213,7 +213,12 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
         throw new Error("unused floor deletion");
       },
     },
-    bookingRoom: { arrival: async () => null },
+    bookingRoom: {
+      arrival: async (_tx, { date, time }) => ({
+        instant: new Date(`${date}T${time}Z`),
+        businessDay: date,
+      }),
+    },
     bookingTableOffLayout: async () => undefined,
     async seatTable(tx: Transaction, req) {
       const [table] = await tx

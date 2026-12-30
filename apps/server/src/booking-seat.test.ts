@@ -16,7 +16,7 @@ import { floorZones, withTransaction } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
+import { seedBusinessDay, seedNode, seedVenue } from "@waitron/db/testing/seed.js";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { BOOKINGS_PERMISSIONS, BOOKINGS_ROUTES } from "@waitron/bookings";
 import { jobOrigin, nodeId as brandNodeId } from "@waitron/shared";
@@ -116,6 +116,33 @@ async function post(app: Hono, path: string, cookie: string, body?: unknown): Pr
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 }
+
+it("rejects a skipped minute on creation and a date-only edit without a table", async () => {
+  const v = await setupVenue();
+  await seedBusinessDay(db, { timeZone: "Europe/Madrid" });
+  const app = mountApp(v.ctx);
+  const url = "/management-api/bookings";
+  const draft = {
+    bookingDate: "2027-03-28",
+    bookingTime: "02:30",
+    partySize: 2,
+    contactName: "Lee",
+  };
+  const created = await post(app, url, v.managerCookie, { ...draft, bookingDate: "2027-03-27" });
+  expect(created.status).toBe(201);
+  const { id } = (await created.json()) as { id: string };
+  const edited = await app.request(`${url}/${id}`, {
+    method: "PATCH",
+    headers: { cookie: v.managerCookie, "content-type": "application/json" },
+    body: JSON.stringify({ bookingDate: draft.bookingDate }),
+  });
+  for (const response of [edited, await post(app, url, v.managerCookie, draft)]) {
+    expect.soft(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: { code: "booking.invalid", params: { field: "bookingTime" } },
+    });
+  }
+});
 
 describe("bookings seat route → real seatTable", () => {
   it("opens a real working-order tab and seats the booking with its tab id", async () => {
