@@ -318,9 +318,16 @@ export async function giveBackBookingAdvance(
   if (left.size === 0) {
     throw new AppError("advance.not_waiting", { advanceSaleId: req.saleId });
   }
+  const returned = req.place === "already_returned";
+  if (returned) {
+    await refuseUnlessConfirmed(tx, left, [req.payment]);
+    const { found } = await bookingBalance(tx, [req.saleId]);
+    if (found.reduce((sum, row) => sum + row.amount, 0) !== decimalToCents(req.payment.amount))
+      throw new AppError("booking.payments_changed", {});
+  }
   return creditBookingAdvances(tx, deps, cfg, {
     saleIds: [req.saleId],
-    payments: [req.payment],
+    payments: returned ? [] : [req.payment],
     place: req.place,
     note: req.note,
     outcome: "given_back",

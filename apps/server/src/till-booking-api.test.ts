@@ -609,6 +609,7 @@ it.each([
   ["full", 1000, "kept"],
   ["ticket", 4000, "cancel"],
   ["full", 4000, "no-show"],
+  ["ticket", 4000, "completed"],
 ] as const)(
   "settles a stored card return once on a %s, %i before %s",
   async (kind, amount, action) => {
@@ -641,7 +642,7 @@ it.each([
       code: "booking.payments_changed",
     });
     expect(await cancel(id)).toEqual(refused(409, "booking.payments_changed"));
-    if (action === "cancel" || action === "no-show") {
+    if (action === "cancel" || action === "no-show" || action === "completed") {
       const app = new Hono();
       BOOKINGS_ROUTES.mount(
         app,
@@ -655,22 +656,55 @@ it.each([
         },
         () => {},
       );
-      const close = (cookie: string) =>
-        send(app, cookie, "POST", "/management-api/bookings/" + id + "/" + action, {
-          payments: [],
+      if (action === "completed") {
+        const confirm = (value = "40.00") =>
+          send(
+            app,
+            venue.adminDashboard,
+            "POST",
+            "/management-api/bookings/" + id + "/payments/" + sale!.id + "/give-back",
+            {
+              place: "already_returned",
+              amount: value,
+              invoiceNumber: stale[0]!.invoiceNumber,
+            },
+          );
+        expect(await confirm()).toMatchObject({
+          status: 409,
+          json: { code: "booking.invalid_transition" },
         });
-      const { cookie } = await sessionHolding(venue.db, ["booking.manage"]);
-      expect(await close(cookie)).toMatchObject({
-        status: 403,
-        json: { code: "authorization.not_permitted", params: { permission: "sale.rectify" } },
-      });
-      expect((await stored(id)).status).toBe("booked");
-      expect(await suite.db.select().from(invoiceCorrectionRefunds)).toEqual([]);
-      expect(await close(venue.adminDashboard)).toMatchObject({
-        status: 200,
-        json: { correctives: [{ saleId: sale!.id }] },
-      });
-      expect((await stored(id)).status).toBe(action === "cancel" ? "cancelled" : "no_show");
+        await suite.db.update(bookings).set({ status: "completed" }).where(eq(bookings.id, id));
+        expect(await confirm("30.00")).toMatchObject({
+          status: 409,
+          json: { code: "booking.payments_changed" },
+        });
+        expect(await confirm()).toMatchObject({
+          status: 200,
+          json: { correctives: [{ saleId: sale!.id }] },
+        });
+        expect(await confirm()).toMatchObject({
+          status: 409,
+          json: { code: "advance.not_waiting" },
+        });
+        expect((await stored(id)).status).toBe("completed");
+      } else {
+        const close = (cookie: string) =>
+          send(app, cookie, "POST", "/management-api/bookings/" + id + "/" + action, {
+            payments: [],
+          });
+        const { cookie } = await sessionHolding(venue.db, ["booking.manage"]);
+        expect(await close(cookie)).toMatchObject({
+          status: 403,
+          json: { code: "authorization.not_permitted", params: { permission: "sale.rectify" } },
+        });
+        expect((await stored(id)).status).toBe("booked");
+        expect(await suite.db.select().from(invoiceCorrectionRefunds)).toEqual([]);
+        expect(await close(venue.adminDashboard)).toMatchObject({
+          status: 200,
+          json: { correctives: [{ saleId: sale!.id }] },
+        });
+        expect((await stored(id)).status).toBe(action === "cancel" ? "cancelled" : "no_show");
+      }
     } else {
       await credit(ids, { outcome: action });
       expect((await cancel(id)).status).toBe(204);
@@ -1220,7 +1254,7 @@ it.each(["part", "all"])(
     const [sale] = await suite.db.select().from(sales);
     const [payment] = await suite.db.select().from(payments);
     const ids = [sale!.id];
-    const { credit } = bookingPaymentCredit(
+    const { credit, services, shownFor } = bookingPaymentCredit(
       () => venue,
       () => venue.adminDashboard.split("=")[1]!,
     );
@@ -1235,6 +1269,7 @@ it.each(["part", "all"])(
       });
       expect((await press(sale!.id, body)).status).toBe(200);
     }
+    const [before] = await shownFor(ids);
     const now = new Date();
     const found = await inTx(venue, (tx) =>
       storeFoundRefunds(tx, { nodeId: venue.cfg.nodeId, now }, payment!.id, [
@@ -1242,6 +1277,19 @@ it.each(["part", "all"])(
       ]),
     );
     expect(found).toHaveLength(1);
+    if (before) {
+      await expect(
+        inTx(venue, (tx) =>
+          services().giveBackBookingAdvance(tx, {
+            saleId: sale!.id,
+            payment: before,
+            place: "already_returned",
+            authz: { managementSessionId: venue.adminDashboard.split("=")[1]! },
+            personId: venue.adminId,
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "booking.payments_changed" });
+    }
     expect(await credit(ids)).toEqual([]);
     expect(await suite.db.select().from(sales)).toHaveLength(2);
     expect(
@@ -1252,3 +1300,25 @@ it.each(["part", "all"])(
     ).toEqual([]);
   },
 );
+
+it("sends no second refund for a booking already returned in full by the provider", async () => {
+  const { take } = await readerBooking();
+  expect((await take()).json.outcome).toBe("received");
+  const [capture] = await suite.db.select().from(payments);
+  const saleId = capture!.saleId!;
+  const { pressBody, press, tenderOf } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+  Object.assign(venue.card, {
+    existingRefundRefs: async () => ["outside"],
+    lookupCompletedRefunds: async (processorRef: string) => ({
+      kind: "known",
+      processorRef,
+      captured: "40.00",
+      refunds: [{ providerRefundRef: "outside", amount: "40.00" }],
+    }),
+  });
+  await press(saleId, await pressBody(saleId, "40.00", await tenderOf(saleId)));
+  expect(await suite.db.select().from(refunds)).toMatchObject([
+    { state: "failed", providerStatus: "completed", sentAt: null },
+  ]);
+  expect(venue.card.refundCalls).toEqual([]);
+});
