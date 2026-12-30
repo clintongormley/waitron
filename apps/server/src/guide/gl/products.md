@@ -205,6 +205,8 @@ Podes crear unha unidade, unha lista de extras ou unha lista de opcións mentres
 Abre o formulario correspondente e garda o novo elemento. Ao volver, o produto xa o usa.
 Se cancelas ou non se pode gardar, conservas os campos do produto que aínda non gardaras.
 
+Se falta un extra, escolle **Novo produto…** na lista de extras. Garda o extra, despois a lista e por último o produto orixinal.
+
 ## Escolle a quenda de pratos {#course}
 
 Os locais novos en España comezan con **Bebidas**, **Pratos para compartir**, **Entrantes**,

@@ -17,6 +17,8 @@ or choose **New product…** to create one while you work on the list. Save the 
 your draft, then save the list. The product starts on no menu. If it has active variants, pick the
 one you want to add, for example **Wine (Glass)**.
 
+Type the name first to fill it in automatically. For example, search for Cheese and choose **New product “Cheese”**.
+
 Each entry takes its names, tax treatment, allergens, dietary labels and picture from the product.
 What you set on the entry is the terms of the
 offer: **Maximum quantity**, how many of it one dish may take (1 means "one or none");

@@ -165,7 +165,7 @@ export class MenuStructureProductEditor {
     return { units, courses, extraLists, optionLists };
   }
 
-  async openNew(current: () => boolean): Promise<void> {
+  async openNew(current: () => boolean, name: string): Promise<void> {
     const api = this.#background();
     const [lookups, categories, menuSettings] = await Promise.all([
       this.#readLookups(),
@@ -175,7 +175,7 @@ export class MenuStructureProductEditor {
     if (!current()) return;
     this.#lookup = lookups;
     this.#newChoices = { categories, menuSettings };
-    this.#dialog.openNew(null);
+    this.#dialog.openNew(null, name);
   }
 
   #focusTarget(): void {

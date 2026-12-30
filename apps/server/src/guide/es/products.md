@@ -218,6 +218,8 @@ Puedes crear una unidad, una lista de extras o una lista de opciones sin abandon
 editando. Abre el formulario anidado y guarda el elemento nuevo: cuando vuelves, el producto ya lo usa.
 Los campos del producto sin guardar siguen ahí si el guardado anidado falla o lo cancelas.
 
+Si falta un extra, selecciona **Nuevo producto…** en la lista de extras. Guarda el extra, luego la lista y por último el producto original.
+
 ## Elige el orden de plato {#course}
 
 Los locales nuevos en España empiezan con **Bebidas**, **Pica pica**, **Entradas**, **Platos

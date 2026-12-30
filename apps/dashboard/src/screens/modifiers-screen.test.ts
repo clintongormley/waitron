@@ -1300,7 +1300,8 @@ async function newExtraProduct(form: ExtraListForm): Promise<void> {
 
 async function openExtraProductEditor(screen: ModifiersScreen) {
   await newExtraProduct(extraForm(screen));
-  const editor = () => screen.shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor");
+  const editor = () =>
+    extraForm(screen).shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor");
   await vi.waitFor(() => expect(editor()?.open).toBe(true));
   return editor()!;
 }
@@ -1583,9 +1584,9 @@ it("keeps the extras draft open and reports a lookup failure at the picker", asy
   await vi.waitFor(() =>
     expect(form.shadowRoot!.querySelector("[data-first-read-failed]")).not.toBeNull(),
   );
-  expect(screen.shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor")?.open).toBe(
-    false,
-  );
+  expect(
+    extraForm(screen).shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor")?.open,
+  ).toBe(false);
   const errorPanel = form.shadowRoot!.querySelector("[data-first-read-failed]")!;
   expect(errorPanel.textContent).toContain(t("extras.new_product_load"));
   expect(
@@ -1595,9 +1596,9 @@ it("keeps the extras draft open and reports a lookup failure at the picker", asy
   expect(form.open).toBe(true);
   form.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await vi.waitFor(() =>
-    expect(screen.shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor")?.open).toBe(
-      true,
-    ),
+    expect(
+      extraForm(screen).shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor")?.open,
+    ).toBe(true),
   );
 });
 
@@ -1677,9 +1678,8 @@ it("keeps the original extras draft open when saving a list from the new product
   await modifiers.updateComplete;
   await userEvent.click(page.elementLocator(modifiers.shadowRoot!.querySelector("button")!));
   await userEvent.click(page.getByRole("option", { name: t("editor.create_extra_list") }));
-  const child = [...screen.shadowRoot!.querySelectorAll("dashboard-extra-list-form")].find(
-    (form) => form !== outer,
-  )!;
+  const child = outer.shadowRoot!.querySelector("dashboard-extra-list-form")!;
+  expect(child.canCreateProduct).toBe(false);
   await vi.waitFor(() => expect(child.open).toBe(true));
   await fillExtraDraftField(child, "name", saved.name);
   await chooseOption(child.shadowRoot!.querySelector('[name="add-product"]')!, BREAD);

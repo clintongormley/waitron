@@ -2136,6 +2136,79 @@ describe("menu-screen", () => {
     expect(list(el).optionLists).toEqual(optionLists);
   });
 
+  it("creates a missing topping by its search name without losing the product draft", async () => {
+    const cheese = {
+      ...products[0]!,
+      id: "cheese",
+      name: "Cheese",
+      variants: [],
+      unit: null,
+      unitId: null,
+    };
+    const api = stubApi({
+      listProducts: vi.fn().mockResolvedValueOnce([]).mockResolvedValue([cheese]),
+      createProductEditor: vi
+        .fn()
+        .mockResolvedValueOnce({ ...value, ...cheese })
+        .mockResolvedValue({ ...value, id: "burger" }),
+    });
+    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+    await flush(el);
+    emit(list(el), "add-product", { categoryId: null });
+    await flush(el);
+    const fillName = async (target: HTMLElement, name: string) => {
+      const field = target.shadowRoot!.querySelector('[name="name"]')!;
+      await userEvent.fill(field.shadowRoot!.querySelector("input")!, name);
+    };
+    const save = (target: HTMLElement) =>
+      target.shadowRoot!.querySelector<HTMLElement>('[data-test="save"]')!.click();
+    await fillName(editor(el), "Burger");
+    emit(editor(el), "wt-create-related", { kind: "extras" });
+    await flush(el);
+    const form = el.shadowRoot!.querySelector("dashboard-extra-list-form")!;
+    await fillName(form, "Toppings");
+    expect(form.products).toEqual([]);
+    const picker = form.shadowRoot!.querySelector('[name="add-product"]')!;
+    await userEvent.click(picker.shadowRoot!.querySelector("button")!);
+    await userEvent.type(picker.shadowRoot!.querySelector<HTMLInputElement>(".search")!, "Cheese");
+    const action = page.getByRole("option", { name: /Cheese/ });
+    expect(action.query()?.textContent).toContain(
+      t("extras.new_product_named").replace("{name}", "Cheese"),
+    );
+    await userEvent.click(action);
+    const nested = () => form.shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor")!;
+    await vi.waitFor(() => expect(nested()?.open).toBe(true));
+    expect(nested().currentValue.name).toBe("Cheese");
+    expect(nested().shadowRoot!.querySelector('[data-test="save"]')!.hasAttribute("disabled")).toBe(
+      false,
+    );
+    save(nested());
+    expect(api.createProductEditor).toHaveBeenCalledOnce();
+    await vi.waitFor(() =>
+      expect(form.shadowRoot!.querySelector("tbody")?.textContent).toContain("Cheese"),
+    );
+    save(form);
+    await vi.waitFor(() =>
+      expect(editor(el).currentValue.modifiers).toEqual([{ kind: "extras", id: "ex-new" }]),
+    );
+    expect(api.createExtraList).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        name: "Toppings",
+        items: [expect.objectContaining({ productId: "cheese" })],
+      }),
+    );
+    save(editor(el));
+    await vi.waitFor(() =>
+      expect(api.createProductEditor).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          name: "Burger",
+          modifiers: [{ kind: "extras", id: "ex-new" }],
+        }),
+      ),
+    );
+  });
+
   it("creates an extras list from inside the product editor and attaches it", async () => {
     const api = stubApi();
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });

@@ -1355,8 +1355,18 @@ it("draws a thin divider between the product choices and New product", async () 
   const create = page.getByRole("option", { name: "New product…" });
   await expect.element(create).toBeVisible();
   expect(getComputedStyle(product.element()).borderBlockStartWidth).toBe("0px");
-  expect(getComputedStyle(create.element()).borderBlockStartWidth).toBe("1px");
-  expect(getComputedStyle(create.element()).borderBlockStartStyle).toBe("solid");
+  expect(create.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    product.element().getBoundingClientRect().top,
+  );
+  expect(getComputedStyle(create.element()).borderBlockEndWidth).toBe("1px");
+  expect(getComputedStyle(create.element()).borderBlockEndStyle).toBe("solid");
+  await userEvent.type(
+    el
+      .shadowRoot!.querySelector('[name="add-product"]')!
+      .shadowRoot!.querySelector<HTMLInputElement>(".search")!,
+    "Cheese",
+  );
+  expect(page.getByRole("option", { name: /Cheese/ }).query()).not.toBeNull();
 });
 
 it("puts the minimum and maximum choices side by side as clearable steppers from 1, showing None and No limit while empty", async () => {

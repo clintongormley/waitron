@@ -82,6 +82,7 @@ export class ProductEditorDialog implements ReactiveController {
   busy = false;
   reading = false;
   #initialField = "";
+  #newName = "";
   #newCategoryId: string | null = null;
   #categorySeed = "";
   #categoryParent: string | null = null;
@@ -150,8 +151,9 @@ export class ProductEditorDialog implements ReactiveController {
     this.reading = false;
   }
 
-  openNew(categoryId: string | null): void {
+  openNew(categoryId: string | null, name = ""): void {
     this.close();
+    this.#newName = name;
     this.effects.clearError();
     this.#newCategoryId = this.effects.choices().categories.some(({ id }) => id === categoryId)
       ? categoryId
@@ -529,6 +531,7 @@ export class ProductEditorDialog implements ReactiveController {
         .dineInVatRate=${choices.menuSettings?.dineInVatRate ?? ""}
         .takeawayVatToday=${choices.menuSettings?.takeawayVatToday ?? null}
         .defaultColor=${choices.menuSettings?.defaultColor ?? null}
+        .newName=${this.#newName}
         .newCategoryId=${this.#newCategoryId}
         .readWarning=${readWarning}
         .fieldErrors=${this.#fieldErrors}
@@ -625,6 +628,9 @@ export class ProductEditorDialog implements ReactiveController {
                 .busy=${this.#child.busy}
                 .languages=${choices.contentLanguages}
                 .value=${this.#editingList?.kind === "extras" ? (this.#editingList.value as ExtraList) : null}
+                .api=${this.#api}
+                .canReadCourses=${this.effects.canReadCourses?.() ?? true}
+                .canCreateProduct=${!this.effects.draftParent}
                 .products=${choices.products}
                 .fieldErrors=${refusals.lists}
                 @wt-submit=${this.#submitExtraList}

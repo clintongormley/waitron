@@ -18,6 +18,8 @@ triar un producte existent o crear-ne un amb **Producte nou…** sense sortir de
 Desa el producte per afegir-lo a l’esborrany i després desa la llista. D’entrada, el producte
 no figura a cap carta. Si té variants actives, tria la que vols afegir, com ara **Vi (Copa)**.
 
+Escriu primer el nom perquè el camp ja surti emplenat. Per exemple, cerca Formatge i tria **Producte nou «Formatge»**.
+
 Cada extra pren del producte els noms, el tractament fiscal, els al·lèrgens, les etiquetes
 alimentàries i la foto. Per a cada extra, configura les condicions de l’oferta.
 **Quantitat màxima** indica quantes vegades es pot afegir a un plat. Amb 1 se’n pot triar

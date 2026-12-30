@@ -19,6 +19,8 @@ exista o selecciona **Nuevo producto…** para crearlo mientras editas la lista.
 para añadirlo al borrador y luego guarda la lista. El producto empieza fuera de todas las cartas.
 Si tiene variantes activas, elige la que quieres añadir, por ejemplo **Vino (Copa)**.
 
+Escribe primero el nombre para que aparezca ya rellenado. Por ejemplo, busca Queso y elige **Nuevo producto «Queso»**.
+
 Cada elemento toma del producto sus nombres, su IVA, sus alérgenos, sus etiquetas dietéticas y su
 foto. En el elemento fijas las
 condiciones de la oferta: **Cantidad máxima**, cuántas veces puede elegirse para un plato (1

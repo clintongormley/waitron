@@ -6982,6 +6982,7 @@ describe("the Structure tree", () => {
       await el.updateComplete;
       const form = q(el, selector)!;
       expect(form).not.toBeNull();
+      if (kind === "extras") expect(form).toMatchObject({ canCreateProduct: true });
       const reloading = deferred<(typeof saved)[]>();
       const requested = deferred<void>();
       const reload = () => {

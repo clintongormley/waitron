@@ -51,7 +51,8 @@ import {
   wholeWithin,
   type FieldContext,
 } from "./form-fields.js";
-import type { ExtraList, ExtraListInput, Product } from "../api/client.js";
+import { ExtraProductEditor } from "./extra-product-editor.js";
+import type { DashboardApi, ExtraList, ExtraListInput, Product } from "../api/client.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { extraProductChoices, type ExtraProductChoice } from "./extra-product-choices.js";
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
@@ -136,7 +137,7 @@ export class ExtraListForm extends LitElement {
         gap: var(--wt-space-3);
       }
       .picker::part(action-option) {
-        border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+        border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
       }
       table {
         --remove-button-width: max(
@@ -229,8 +230,10 @@ export class ExtraListForm extends LitElement {
   @property({ attribute: false }) productPickerError = "";
   @property({ attribute: false }) productPickerHint = "";
   @property({ attribute: false }) productReadError: { error: unknown } | null = null;
-  @property({ attribute: false }) retryProducts?: () => Promise<void>;
-  /** The server's refusal, keyed by the field path `parseExtraListInput` reports. */
+  @property({ attribute: false }) api?: DashboardApi;
+  @property({ type: Boolean }) canReadCourses = true;
+  @property({ attribute: false }) reloadProducts?: () => Promise<void>;
+  readonly #creator = new ExtraProductEditor(this);
   @property({ attribute: false }) fieldErrors: Record<string, string> = {};
   @state() private name = "";
   @state() private customerName: Record<string, string> = {};
@@ -305,6 +308,7 @@ export class ExtraListForm extends LitElement {
   );
 
   protected override willUpdate(changes: PropertyValues<this>): void {
+    if (changes.has("open")) this.#creator.reset();
     if (changes.has("products")) this.#productById = extraProductChoices(this.products);
     if (
       (changes.has("open") && this.open) ||
@@ -313,6 +317,7 @@ export class ExtraListForm extends LitElement {
     ) {
       this.#scope?.dispose();
       this.#scope = undefined;
+      if (!changes.has("open")) this.#creator.reset();
       this.#reseed();
     }
     // After the reseed, so an item path resolves against the items now on screen.
@@ -324,6 +329,7 @@ export class ExtraListForm extends LitElement {
   }
 
   protected override updated(changes: PropertyValues<this>): void {
+    if (changes.has("products")) this.#creator.productsChanged();
     if (changes.has("productReadError") && this.productReadError)
       requestAnimationFrame(() =>
         this.shadowRoot
@@ -334,8 +340,6 @@ export class ExtraListForm extends LitElement {
       void this.#focusFirstInvalid();
   }
 
-  /** A message under the items table or a row's product has no control of its own, so focus goes to
-   * the table when no control is invalid. */
   async #focusFirstInvalid(): Promise<void> {
     if ((await this.#feedback.focus(this.shadowRoot!)) === null)
       this.shadowRoot!.querySelector<HTMLElement>(".table-wrap")?.focus();
@@ -586,7 +590,6 @@ export class ExtraListForm extends LitElement {
     this.#feedback.dismiss(...keys);
   }
 
-  /** A change to the items answers a refusal about them as a whole. */
   #editItems(change: () => void, ...keys: string[]): void {
     this.#edit(change, "items", ...keys);
   }
@@ -609,10 +612,6 @@ export class ExtraListForm extends LitElement {
   addProduct(productId: string): void {
     if (this.busy || !productId) return;
     this.#editItems(() => {
-      // An item is given its id HERE, not by the server. `writeItems` deletes every item of the
-      // list and re-inserts the body's under `item.id ?? newRowId()`
-      // (packages/menu/src/extras.ts), so a row keeps its identity across a save only because
-      // the body carried an id for it.
       const item: DraftItem = {
         id: newRowId(),
         productId,
@@ -633,7 +632,6 @@ export class ExtraListForm extends LitElement {
     });
   }
 
-  /** The items array order IS the saved order, so a move rewrites the array rather than a rank. */
   #move(id: string, to: number): void {
     const from = this.items.findIndex((item) => item.id === id);
     if (from < 0) return;
@@ -1075,28 +1073,18 @@ export class ExtraListForm extends LitElement {
                 ? { disabled: true, description: t("extras.has_variants") }
                 : {}),
             })),
-            ...(this.canCreateProduct
-              ? [
-                  {
-                    value: "new-product",
-                    label: t("extras.new_product"),
-                    action: true,
-                    primary: true,
-                    disabled: this.creatingProduct,
-                  },
-                ]
-              : []),
+            ...(this.canCreateProduct ? [this.#creator.action()] : []),
           ]}
           .value=${""}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
             event.stopPropagation();
             this.addProduct(event.detail.value);
-            this.dispatchEvent(new Event("product-picked"));
+            this.#creator.picked();
             (event.currentTarget as HTMLElementTagNameMap["wt-combobox"]).value = "";
           }}
-          @wt-combobox-action=${(event: Event) => {
+          @wt-combobox-action=${(event: CustomEvent<{ text: string }>) => {
             event.stopPropagation();
-            this.dispatchEvent(new Event("new-product"));
+            void this.#creator.open(event.detail.text);
           }}
         ></wt-combobox>
         ${
@@ -1108,12 +1096,12 @@ export class ExtraListForm extends LitElement {
                     ...readStateCopy(currentLocale()),
                     connectionDetail: t("extras.new_product_reload"),
                   },
-                  this.retryProducts,
+                  this.#creator.retry,
                   true,
                 )
               : dashboardReadNotice(
                   this.productReadError.error,
-                  this.retryProducts,
+                  this.#creator.retry,
                   t(this.creatingProduct ? "extras.new_product_reload" : "extras.new_product_load"),
                 )
             : nothing
@@ -1122,6 +1110,10 @@ export class ExtraListForm extends LitElement {
   }
 
   override render() {
+    return html`${this.#listModal()}${this.#creator.render()}`;
+  }
+
+  #listModal() {
     const validation = this.#visibleValidation();
     const { errors, fieldKeys } = this.#messages(validation);
     const fields = this.#fields(errors);
@@ -1237,8 +1229,8 @@ export class ExtraListForm extends LitElement {
           @click=${(event: Event) => this.#submit(event)}
           >${t("action.save")}</wt-button
         ></wt-form-actions
-      >
-    </wt-modal>`;
+      ></wt-modal
+    >`;
   }
 }
 declare global {
