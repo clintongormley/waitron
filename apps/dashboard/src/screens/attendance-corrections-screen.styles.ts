@@ -5,32 +5,20 @@ export const attendanceCorrectionsStyles = css`
     display: block;
     color: var(--wt-color-text);
   }
-  h2 {
-    font-size: var(--wt-font-size-lg);
-  }
   h1,
-  h2,
   p {
     margin: 0;
     overflow-wrap: anywhere;
   }
-  .screen,
-  .selectors,
-  section,
-  article,
-  ul {
+  .screen {
     display: grid;
-    gap: var(--wt-space-3);
+    container: hours / inline-size;
+    max-inline-size: 760px;
+    gap: var(--wt-space-4);
     grid-template-columns: minmax(0, 1fr);
   }
-  .selectors {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--wt-form-max-width)), 1fr));
-  }
-  [data-read-error] {
-    margin-block: var(--wt-space-1);
-  }
-  .screen[hidden] {
-    display: none;
+  .screen[inert] {
+    visibility: hidden;
   }
   [data-month-close] {
     color: var(--wt-color-text-muted);
@@ -51,25 +39,28 @@ export const attendanceCorrectionsStyles = css`
     flex-wrap: wrap;
     gap: var(--wt-space-2);
   }
+  .selectors {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--wt-space-2);
+  }
+  @container hours (min-width: 500px) {
+    .selectors {
+      grid-template-columns: minmax(calc(var(--wt-tap-min) * 3.5), 32%) minmax(0, 1fr);
+      gap: var(--wt-space-1) var(--wt-space-4);
+      align-items: end;
+    }
+    [data-month-close] {
+      grid-column: 2;
+    }
+  }
+  .heading {
+    align-items: center;
+    justify-content: space-between;
+  }
   .period {
+    min-block-size: var(--wt-menu-row-height);
     flex-wrap: nowrap;
     align-items: center;
-  }
-  section,
-  article {
-    padding: var(--wt-space-3);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-surface);
-  }
-  ul {
-    padding-inline-start: var(--wt-space-4);
-    margin: 0;
-  }
-  li {
-    overflow-wrap: anywhere;
-  }
-  time {
-    font-variant-numeric: tabular-nums;
   }
 `;

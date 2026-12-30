@@ -73,7 +73,7 @@ it.each(["send", "resolved", "moved"])(
       expect(await owner.compose(claim.prepared, mail)).toEqual({
         subject: "Review hours for January 2026",
         html: expect.stringMatching(
-          /Madrid<.*1 issue is open.*5 Feb 2026 00:00 CET.*href="https:\/\/box\.test\/hours"[^>]*>Open Hours<\/a>/s,
+          /Madrid<.*1 issue is open.*5 Feb 2026 00:00 CET.*href="https:\/\/box\.test\/hours\/month\/2026-01"[^>]*>Open Hours<\/a>/s,
         ),
         staffNotice: {
           class: "monthly_hours_reminder",
@@ -89,7 +89,7 @@ it.each(["send", "resolved", "moved"])(
           },
         },
         text: expect.stringMatching(
-          /1 issue is open[\s\S]*5 Feb 2026 00:00 CET[\s\S]*\nOpen Hours\nhttps:\/\/box\.test\/hours/,
+          /1 issue is open[\s\S]*5 Feb 2026 00:00 CET[\s\S]*\nOpen Hours\nhttps:\/\/box\.test\/hours\/month\/2026-01$/,
         ),
       });
       await suite.db
@@ -100,7 +100,7 @@ it.each(["send", "resolved", "moved"])(
       const remote = await owner.claim(suite.db, mail, now);
       if (!remote || !("prepared" in remote)) throw new Error("Missing reminder");
       expect((await owner.compose(remote.prepared, mail)).text).toContain(
-        "https://staff.test/hours",
+        "https://staff.test/hours/month/2026-01",
       );
       outside = undefined;
       for (const [deadline, expiry] of [
@@ -129,10 +129,10 @@ it.each(["send", "resolved", "moved"])(
         );
         expect(april.subject).toBe("Revisa les hores d’abril del 2026");
         expect(april.text).toContain("Les hores d’abril del 2026 es tanquen");
-        expect(april.text).toContain(`\n${action} Hores\nhttps://box.test/hours`);
+        expect(april.text).toContain(`\n${action} Hores\nhttps://box.test/hours/month/2026-04`);
         expect(reminder.subject).toBe("Revisa les hores de gener del 2026");
         expect(reminder.text).toBe(
-          `Hi ha ${issue}. Les hores de gener del 2026 es tanquen el 5 de febr. 2026 00:00 CET.\n\n${action} Hores\nhttps://box.test/hours`,
+          `Hi ha ${issue}. Les hores de gener del 2026 es tanquen el 5 de febr. 2026 00:00 CET.\n\n${action} Hores\nhttps://box.test/hours/month/2026-01`,
         );
       }
       await suite.db.update(persons).set({ locale: "gl-ES" }).where(eq(persons.id, manager!.id));

@@ -114,6 +114,7 @@ async function mount(
     listPendingAbsences = vi.fn().mockResolvedValue([]),
     viewerId = "boss",
     earlier = true,
+    businessDay,
     commandReply,
     dayApprovalReply,
     own,
@@ -121,6 +122,7 @@ async function mount(
     listPendingAbsences?: DashboardApi["listPendingAbsences"];
     viewerId?: string;
     earlier?: boolean;
+    businessDay?: string;
     commandReply?: Promise<void>;
     dayApprovalReply?: Promise<void>;
     own?: (path: string, method: string) => Promise<unknown> | undefined;
@@ -190,6 +192,7 @@ async function mount(
       if (path.includes("/attendance/hours?"))
         return Response.json({
           ...managerHours(),
+          ...(businessDay && { businessDay }),
           monthClose: {
             graceDays: 3,
             canEdit: true,
@@ -551,21 +554,22 @@ function hoursScreen(app: DashboardApp) {
   return app.shadowRoot!.querySelector("dashboard-attendance-corrections-screen")!.shadowRoot!;
 }
 
-it.each(["picker", "worked day"])(
+it.each(["one person", "Everyone"])(
   "opens an Hours link from the %s with one Back step",
   async (source) => {
     const { el } = await mount(["workforce"], ["workforce.correct"], "supervisor", "/hours");
     const root = hoursScreen(el);
-    await expect.poll(() => root.querySelector("dashboard-hours-record")).not.toBeNull();
-    if (source === "picker") await change(root, "attendanceDay", "2026-01-05");
-    const host =
-      source === "picker"
-        ? root.querySelector("[data-open-day]")!
-        : root
-            .querySelector("dashboard-hours-record")!
-            .shadowRoot!.querySelector('[data-fix="2026-01-05"]')!;
-    const link = page.elementLocator(host).getByRole("link");
+    await expect.poll(() => root.querySelector("workforce-hours-view")).not.toBeNull();
+    if (source === "one person") {
+      await change(root, "attendancePerson", "worker");
+      await expect.poll(() => location.pathname).toBe("/hours/person/worker");
+    }
+    const list = root.querySelector("workforce-hours-view")!.shadowRoot!;
+    const host = list.querySelector<HTMLElement>('[data-target="worker"][data-day="2026-01-05"]')!;
+    const link = page.elementLocator(host);
     await expect.element(link, { timeout: 2000 }).toHaveAttribute("href", hoursDayAddress);
+    host.focus();
+    expect(list.activeElement).toBe(host);
     const push = vi.spyOn(history, "pushState");
     onTestFinished(() => push.mockRestore());
     await link.click();
@@ -577,10 +581,131 @@ it.each(["picker", "worked day"])(
     ]);
     history.back();
     await expect.poll(() => root.querySelector("workforce-hours-day-dialog")).toBeNull();
-    expect(location.pathname).toBe("/hours");
-    expect(root.querySelector('[name="attendanceDay"]')).toHaveProperty("value", "2026-01-05");
+    await expect.poll(() => list.activeElement === host).toBe(true);
+    expect(location.pathname).toBe(source === "one person" ? "/hours/person/worker" : "/hours");
+    expect(root.querySelector('[name="attendancePerson"]')).toHaveProperty(
+      "value",
+      source === "one person" ? "worker" : "",
+    );
+    expect(root.querySelector("[name=attendanceDay], [data-open-day]")).toBeNull();
   },
 );
+
+it("opens a day without a shift and returns to the selected person and month", async () => {
+  const saved = "/hours/month/2026-01/person/retained";
+  const { el } = await mount(["workforce"], ["workforce.correct"], "supervisor", saved);
+  const root = hoursScreen(el);
+  const row = () =>
+    root
+      .querySelector("workforce-hours-view")
+      ?.shadowRoot?.querySelector('[data-target="retained"][data-day="2026-01-05"]');
+  await expect.poll(() => row()?.textContent).toContain("No shift");
+  expect(row()?.getAttribute("href")).toBe(saved + "/day/2026-01-05");
+  root.querySelector("workforce-hours-view")!.style.marginBlockStart = "1500px";
+  const initialTop = row()!.getBoundingClientRect().top;
+  row()!.scrollIntoView({ block: "center" });
+  const top = row()!.getBoundingClientRect().top;
+  expect(top).toBeLessThan(initialTop);
+  for (const action of ["Back", "Close", "Edit"]) {
+    await userEvent.click(row()!);
+    await expect.poll(() => managerWindow(root)?.querySelector("[data-edit-day]")).toBeTruthy();
+    expect(location.pathname).toBe(saved + "/day/2026-01-05");
+    if (action === "Edit") {
+      await userEvent.click(managerWindow(root)!.querySelector("[data-edit-day]")!);
+      await expect.poll(() => approvalEditor(root).open).toBe(true);
+      history.back();
+      await expect.poll(() => approvalEditor(root).open).toBe(false);
+    }
+    if (action === "Back") history.back();
+    else await userEvent.click(managerWindow(root)!.querySelector('wt-button[slot="cancel"]')!);
+    await expect.poll(() => location.pathname).toBe(saved);
+    expect(managerWindow(root)).toBeUndefined();
+    expect(row()?.textContent).toContain("No shift");
+    await expect
+      .poll(() => root.querySelector("workforce-hours-view")?.shadowRoot?.activeElement === row())
+      .toBe(true);
+    expect(row()!.getBoundingClientRect().top).toBeCloseTo(top, 0);
+  }
+});
+
+it("restores Only differences on Back without losing the Hours month", async () => {
+  const month = "/hours/month/2026-01";
+  const { el } = await mount(["workforce"], ["workforce.correct"], "supervisor", month);
+  const toggle = page
+    .elementLocator(hoursScreen(el).host)
+    .getByRole("switch", { name: "Only differences" });
+  await expect.element(toggle, { timeout: 2000 }).toBeChecked();
+  await toggle.click();
+  await expect.poll(() => location.pathname).toBe(month + "/view/all");
+  await expect.element(toggle).not.toBeChecked();
+  history.back();
+  await expect.poll(() => location.pathname).toBe(month);
+  await expect.element(toggle).toBeChecked();
+});
+
+it("opens the closing month from the reminder on the first Hours read", async () => {
+  const { requests } = await mount(
+    ["workforce"],
+    ["workforce.correct"],
+    "supervisor",
+    "/hours/month/2026-01",
+  );
+  await expect
+    .poll(() => requests.find((url) => url.startsWith("/management-api/attendance/hours?")))
+    .toBe("/management-api/attendance/hours?kind=pay-period&date=2026-01-01");
+  expect(location.pathname).toBe("/hours/month/2026-01");
+});
+
+it("keeps the pay period in the address and returns to the reminder month on Back", async () => {
+  const { el, requests } = await mount(
+    ["workforce"],
+    ["workforce.correct"],
+    "supervisor",
+    "/hours/month/2026-01",
+  );
+  const root = hoursScreen(el);
+  const lastRead = () => requests.filter((url) => url.includes("/attendance/hours?")).at(-1);
+  const read = "/management-api/attendance/hours?kind=pay-period&date=";
+  await expect
+    .poll(() => root.querySelector("[data-hours-period]")?.textContent?.trim())
+    .toBe("January 2026");
+  await userEvent.click(root.querySelector<HTMLElement>('[data-step="previous"]')!);
+  await expect.poll(lastRead).toBe(read + "2025-12-31");
+  expect(location.pathname).toBe("/hours/period/2025-12-31");
+  history.back();
+  await expect.poll(lastRead).toBe(read + "2026-01-01");
+  expect(location.pathname).toBe("/hours/month/2026-01");
+});
+
+it("restores the Hours person and month on Back and prefills Export", async () => {
+  const saved = "/hours/month/2026-01/person/retained";
+  const { el } = await mount(
+    ["workforce", "workforce-es"],
+    ["workforce.correct", "report.export"],
+    "manager",
+    saved,
+  );
+  const root = hoursScreen(el);
+  const person = () => root.querySelector('[name="attendancePerson"]');
+  await expect.poll(person).toHaveProperty("value", "retained");
+  await change(root, "attendancePerson", "worker");
+  await expect.poll(() => location.pathname).toBe("/hours/month/2026-01/person/worker");
+  history.back();
+  await expect.poll(person).toHaveProperty("value", "retained");
+  expect(location.pathname).toBe(saved);
+  await userEvent.click(root.querySelector<HTMLElement>('[data-step="previous"]')!);
+  await expect.poll(() => location.pathname).toBe("/hours/period/2025-12-31/person/retained");
+  history.back();
+  await expect.poll(() => location.pathname).toBe(saved);
+  await expect.poll(() => root.querySelector("[data-export]")).toHaveProperty("disabled", false);
+  await userEvent.click(root.querySelector("[data-export]")!);
+  const dialog = root.querySelector("dashboard-attendance-export-dialog")!.shadowRoot!;
+  await expect
+    .poll(() => dialog.querySelector('[name="exportPerson"]'))
+    .toHaveProperty("value", "retained");
+  expect(dialog.querySelector('[name="exportFrom"]')).toHaveProperty("value", "2026-01-01");
+  expect(dialog.querySelector('[name="exportTo"]')).toHaveProperty("value", "2026-01-31");
+});
 
 it("uses the saved Hours day to choose the pay period on first load", async () => {
   const { el, requests } = await mount(
@@ -594,6 +719,73 @@ it("uses the saved Hours day to choose the pay period on first load", async () =
     .poll(() => managerWindow(root)?.querySelector("wt-dialog")?.heading ?? "")
     .toContain("17 Nov 2025");
   expect(requests).toContain("/management-api/attendance/hours?kind=pay-period&date=2025-11-17");
+});
+
+it.each(["day/2026-01-05", "request/request", "person/gone/day/2026-01-05"])(
+  "clears an invalid Hours %s while retaining the period and switch",
+  async (suffix) => {
+    const { el } = await mount(
+      ["workforce"],
+      ["workforce.correct"],
+      "supervisor",
+      "/hours/month/2026-01/" + suffix + "/view/all",
+    );
+    await expect.poll(() => hoursScreen(el).querySelector("wt-banner")).toBeTruthy();
+    expect(location.pathname).toBe("/hours/month/2026-01/view/all");
+  },
+);
+
+it("reads the linked day’s period on Forward before offering a decision on leave", async () => {
+  let hold = "";
+  let reply = deferred<void>();
+  onTestFinished(() => reply.resolve());
+  const { el } = await mount(
+    ["workforce"],
+    ["workforce.correct"],
+    "supervisor",
+    "/hours",
+    [],
+    undefined,
+    undefined,
+    {
+      dayApprovalReply: Promise.resolve(),
+      own: (path) => {
+        if (!path.includes("/attendance/hours?")) return;
+        const data = managerHours();
+        if (path.includes("date=2026-01-05"))
+          data.people[0]!.hours.days[0]!.leave = { kind: "holiday", status: "requested" };
+        else data.period = { start: "2026-02-01", end: "2026-03-01" };
+        if (data.period.start === hold) return reply.promise.then(() => data);
+        return Promise.resolve(data);
+      },
+    },
+  );
+  const root = hoursScreen(el);
+  const title = () => root.querySelector("[data-hours-period]")?.textContent;
+  await expect.poll(title).toContain("February");
+  await navigationGuardFor(window)!.write(new URL(hoursDayAddress, location.origin));
+  const windowForDay = () => managerWindow(root)?.querySelector("wt-dialog");
+  await expect.poll(windowForDay).toBeTruthy();
+  for (hold of ["", "2026-02-01"]) {
+    history.back();
+    await expect.poll(windowForDay).toBeFalsy();
+    history.forward();
+    await expect.poll(() => location.pathname).toBe(hoursDayAddress);
+    if (hold) reply.resolve();
+    await expect.poll(windowForDay).toBeTruthy();
+    expect(managerWindow(root)?.querySelector('[href="/approvals"]')).toBeTruthy();
+    expect(managerWindow(root)?.querySelector("[data-approve-day]")).toBeNull();
+  }
+  history.back();
+  await expect.poll(title).toContain("February");
+  hold = "2026-01-01";
+  reply = deferred<void>();
+  history.forward();
+  await expect.poll(() => location.pathname).toBe(hoursDayAddress);
+  history.back();
+  await expect.poll(() => location.pathname).toBe("/hours");
+  reply.resolve();
+  await expect.poll(title).toContain("February");
 });
 
 it("clears a refused Hours address and floats the message below the picker", async () => {
@@ -619,7 +811,7 @@ it("clears a refused Hours address and floats the message below the picker", asy
   expect(banner.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     picker.getBoundingClientRect().bottom,
   );
-  expect(location.pathname).toBe("/hours");
+  expect(location.pathname).toBe("/hours/period/2026-01-05");
   expect(requests).toContain("/management-api/attendance/day?personId=worker&date=2026-01-05");
   expect(root.querySelector("[data-first-read-retry]")).toBeNull();
   await userEvent.click(
@@ -629,52 +821,67 @@ it("clears a refused Hours address and floats the message below the picker", asy
   expect(record.getBoundingClientRect().top).toBe(recordTop);
 });
 
-it("protects the export draft when an Hours link changes the selected worker", async () => {
-  const { el } = await mount(
-    ["workforce", "workforce-es"],
-    ["workforce.correct", "report.export"],
-    "manager",
-    "/hours",
-  );
-  const root = hoursScreen(el);
-  await expect.poll(() => root.querySelector("[data-export]")).not.toBeNull();
-  await userEvent.click(root.querySelector("[data-export]")!);
-  const dialog = root.querySelector<AttendanceExportDialog>("dashboard-attendance-export-dialog")!;
-  await expect.poll(() => dialog.shadowRoot!.querySelector('[name="exportFrom"]')).not.toBeNull();
-  await change(dialog.shadowRoot!, "exportFrom", "2020-01-01");
-  await dialog.updateComplete;
-  const guard = navigationGuardFor(window)!;
-  const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-  void guard.write(new URL(hoursDayAddress, location.origin));
-  await expect.poll(() => location.pathname).toBe(hoursDayAddress);
-  expect(question.open).toBe(false);
-  const destination = "/hours/person/retained/day/2026-01-05";
-  const navigation = guard.write(new URL(destination, location.origin));
-  await expect.poll(() => question.open).toBe(true);
-  expect(location.pathname).toBe(hoursDayAddress);
-  expect(dialog.shadowRoot!.querySelector('[name="exportFrom"]')).toHaveProperty(
-    "value",
-    "2020-01-01",
-  );
-  question.dispatchEvent(
-    new CustomEvent("wt-unsaved-choice", {
-      detail: { decision: "discard" },
-      bubbles: true,
-      composed: true,
-    }),
-  );
-  await navigation;
-  expect(location.pathname).toBe(destination);
-  expect(root.querySelector('[name="attendancePerson"]')).toHaveProperty("value", "retained");
-});
+it.each([
+  ["/hours/person/worker", hoursDayAddress, "/hours/person/retained/day/2026-01-05"],
+  ["/hours/month/2026-01/person/retained", "/hours/period/2025-12-31/person/retained", "/hours"],
+])(
+  "protects the export draft when changing person from %s",
+  async (start, samePerson, destination) => {
+    const { el } = await mount(
+      ["workforce", "workforce-es"],
+      ["workforce.correct", "report.export"],
+      "manager",
+      start,
+    );
+    const root = hoursScreen(el);
+    await expect.poll(() => root.querySelector("[data-export]")).not.toBeNull();
+    await userEvent.click(root.querySelector("[data-export]")!);
+    const dialog = root.querySelector<AttendanceExportDialog>(
+      "dashboard-attendance-export-dialog",
+    )!;
+    await expect.poll(() => dialog.shadowRoot!.querySelector('[name="exportFrom"]')).not.toBeNull();
+    await change(dialog.shadowRoot!, "exportFrom", "2020-01-01");
+    await dialog.updateComplete;
+    const guard = navigationGuardFor(window)!;
+    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    void guard.write(new URL(samePerson, location.origin));
+    await expect.poll(() => location.pathname).toBe(samePerson);
+    expect(question.open).toBe(false);
+    const navigation = guard.write(new URL(destination, location.origin));
+    await expect.poll(() => question.open).toBe(true);
+    expect(location.pathname).toBe(samePerson);
+    expect(dialog.shadowRoot!.querySelector('[name="exportFrom"]')).toHaveProperty(
+      "value",
+      "2020-01-01",
+    );
+    question.dispatchEvent(
+      new CustomEvent("wt-unsaved-choice", {
+        detail: { decision: "discard" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await navigation;
+    expect(location.pathname).toBe(destination);
+    expect(root.querySelector('[name="attendancePerson"]')).toHaveProperty(
+      "value",
+      destination === "/hours" ? "" : "retained",
+    );
+  },
+);
 
 it("keeps the Venue settings link when opening an Hours day and protects an Edit draft on Back", async () => {
   const { el } = await mount(["workforce"], ["workforce.correct"], "supervisor", "/hours");
   const root = hoursScreen(el);
   const link = () => root.querySelector("[data-month-close] wt-button")?.getAttribute("href");
   await expect.poll(link).toBe("/venue-settings/view/venue");
-  await change(root, "attendanceDay", "2026-01-05");
-  await userEvent.click(root.querySelector("[data-open-day]")!);
+  await change(root, "attendancePerson", "worker");
+  await expect.poll(() => location.pathname).toBe("/hours/person/worker");
+  await userEvent.click(
+    root
+      .querySelector("workforce-hours-view")!
+      .shadowRoot!.querySelector('[data-day="2026-01-05"]')!,
+  );
   await expect.poll(() => location.pathname).toBe(hoursDayAddress);
   expect(link()).toBe("/venue-settings/view/venue");
   await expect.poll(() => managerWindow(root)!.querySelector("[data-edit-day]")).not.toBeNull();
@@ -718,8 +925,11 @@ it("keeps the day closed on Back after saving from Hours", async () => {
   await expect
     .poll(() => root.querySelector("[data-month-close] wt-button")?.getAttribute("href"))
     .toBe("/venue-settings/view/venue");
-  await change(root, "attendanceDay", "2026-01-05");
-  await userEvent.click(root.querySelector("[data-open-day]")!);
+  await userEvent.click(
+    root
+      .querySelector("workforce-hours-view")!
+      .shadowRoot!.querySelector('[data-day="2026-01-05"]')!,
+  );
   await expect.poll(() => managerWindow(root)?.querySelector("[data-edit-day]")).toBeTruthy();
   await userEvent.click(managerWindow(root)!.querySelector("[data-edit-day]")!);
   const editor = approvalEditor(root);
@@ -761,6 +971,9 @@ it("leaves a replaced Hours day closed when its held read returns after Back", a
   expect(root.querySelector("workforce-hours-day-dialog")).toBeNull();
 });
 
+const savedList = "/hours/period/2026-01-05/person/worker";
+const savedDay = savedList + "/day/2026-01-05";
+
 it("shows the decision in view when returning to the same Hours day from request details", async () => {
   const { el } = await mount(
     ["workforce"],
@@ -770,15 +983,12 @@ it("shows the decision in view when returning to the same Hours day from request
   );
   const root = hoursScreen(el);
   await expect.poll(() => managerWindow(root)?.querySelector("[data-waiting]")).toBeTruthy();
-  const record = root.querySelector("dashboard-hours-record")!;
+  const record = root.querySelector("workforce-hours-view")!;
   record.style.minHeight = "3000px";
   await userEvent.keyboard("{Escape}");
-  await expect.poll(() => location.pathname).toBe("/hours");
-  await page
-    .elementLocator(record.shadowRoot!.querySelector('[data-fix="2026-01-05"]')!)
-    .getByRole("link")
-    .click();
-  await expect.poll(() => location.pathname).toBe(hoursDayAddress);
+  await expect.poll(() => location.pathname).toBe(savedList);
+  await page.elementLocator(record.shadowRoot!.querySelector('[data-day="2026-01-05"]')!).click();
+  await expect.poll(() => location.pathname).toBe(savedDay);
   await expect
     .poll(
       () =>
@@ -787,7 +997,7 @@ it("shows the decision in view when returning to the same Hours day from request
     .toBeLessThanOrEqual(innerHeight);
 });
 
-it("retries a saved Hours day and opens correction Details in place", async () => {
+it("retries a saved Hours day and opens the correction from its row", async () => {
   let offline = true;
   const { el } = await mount(
     ["workforce"],
@@ -798,6 +1008,8 @@ it("retries a saved Hours day and opens correction Details in place", async () =
     () => {
       if (offline) throw new Error("offline");
     },
+    undefined,
+    { businessDay: "2026-02-05" },
   );
   const root = hoursScreen(el);
   const retry = () => root.querySelector("[data-read-error] [data-first-read-retry]");
@@ -807,9 +1019,12 @@ it("retries a saved Hours day and opens correction Details in place", async () =
   await userEvent.click(retry()!);
   await expect.poll(() => managerWindow(root)?.querySelector("[data-waiting]")).toBeTruthy();
   await userEvent.keyboard("{Escape}");
-  await expect.poll(() => location.pathname).toBe("/hours");
-  const details = page.elementLocator(root.querySelector("[data-detail]")!).getByRole("link");
-  await expect.element(details, { timeout: 2000 }).toHaveAttribute("href", hoursRequestAddress);
+  await expect.poll(() => location.pathname).toBe(savedList);
+  const list = root.querySelector("workforce-hours-view")!.shadowRoot!;
+  const details = page.elementLocator(
+    list.querySelector('[data-target="worker"][data-day="2026-01-05"]')!,
+  );
+  await expect.element(details, { timeout: 2000 }).toHaveAttribute("href", savedDay);
   const leaveClickToBrowser = (event: Event) => event.preventDefault();
   window.addEventListener("click", leaveClickToBrowser, { once: true });
   const modified = new MouseEvent("click", {
@@ -828,19 +1043,20 @@ it("retries a saved Hours day and opens correction Details in place", async () =
   );
   details.element().dispatchEvent(modified);
   expect(availableToBrowser).toBe(true);
-  expect(location.pathname).toBe("/hours");
+  expect(location.pathname).toBe(savedList);
   await details.click();
   await expect.poll(() => managerWindow(root)?.querySelector("[data-waiting]")).toBeTruthy();
-  expect(location.pathname).toBe(hoursRequestAddress);
+  expect(location.pathname).toBe(savedDay);
   history.back();
   await expect.poll(() => managerWindow(root)).toBeUndefined();
-  expect(location.pathname).toBe("/hours");
+  expect(location.pathname).toBe(savedList);
   await details.click();
-  await expect.poll(() => location.pathname).toBe(hoursRequestAddress);
+  await expect.poll(() => location.pathname).toBe(savedDay);
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => managerWindow(root)).toBeUndefined();
   await userEvent.click(root.querySelector('[data-step="next"]')!);
-  expect(location.pathname).toBe("/hours");
+  await expect.poll(() => root.querySelector("[data-day], workforce-hours-day-dialog")).toBeNull();
+  expect(location.pathname).toBe("/hours/period/2026-02-01/person/worker");
 });
 
 it.each([
@@ -924,7 +1140,7 @@ it.each([
 });
 
 it.each([
-  { address: hoursEditAddress, itemId: undefined, remaining: "/hours" },
+  { address: hoursEditAddress, itemId: undefined, remaining: savedList },
   { address: hoursRequestEditAddress, itemId: "request", remaining: hoursRequestAddress },
 ])("opens saved Hours Edit at $address", async ({ address, itemId, remaining }) => {
   const { el, requests } = await mount(
@@ -1041,11 +1257,11 @@ it("keeps Edit available after Forward while an approval is sending", async () =
   await popped;
   expect(location.pathname).toBe(hoursDayAddress);
   approval.resolve();
-  await expect.poll(() => location.pathname).toBe("/hours");
+  await expect.poll(() => location.pathname).toBe(savedList);
   await userEvent.click(
     root
-      .querySelector("dashboard-hours-record")!
-      .shadowRoot!.querySelector('[data-fix="2026-01-05"]')!,
+      .querySelector("workforce-hours-view")!
+      .shadowRoot!.querySelector('[data-day="2026-01-05"]')!,
   );
   await expect.poll(() => managerWindow(root)?.querySelector("[data-edit-day]")).toBeTruthy();
   await page
@@ -2105,7 +2321,7 @@ it("Back from My hours protects a dirty own request, then steps through the day 
     .poll(() => panel.shadowRoot!.querySelector("workforce-hours-view")?.view)
     .toBeTruthy();
   const record = panel.shadowRoot!.querySelector("workforce-hours-view")!;
-  await userEvent.click(record.shadowRoot!.querySelector('[data-fix="2026-01-05"]')!);
+  await userEvent.click(record.shadowRoot!.querySelector('[data-day="2026-01-05"]')!);
   const day = panel.shadowRoot!.querySelector("workforce-hours-day-dialog")!;
   const fix = page.elementLocator(day).getByRole("link", { name: "Fix my hours" });
   await expect.element(fix, { timeout: 2000 }).toBeVisible();
@@ -2168,9 +2384,9 @@ it("opens contributed manager Hours directly while preserving the Approvals rout
       () =>
         el
           .shadowRoot!.querySelector("dashboard-attendance-corrections-screen")
-          ?.shadowRoot?.querySelector("dashboard-hours-record")?.view,
+          ?.shadowRoot?.querySelector("workforce-hours-view")?.manager?.people.length,
     )
-    .toBeTruthy();
+    .toBe(2);
   expect(location.pathname).toBe("/hours");
   expect(requests.some((path) => path.includes("/attendance/hours?"))).toBe(true);
   expect(requests.some((path) => path.endsWith("/attendance/queue"))).toBe(false);

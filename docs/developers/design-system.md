@@ -635,6 +635,7 @@ that supplies the address opens the editor and handles its history. On the dashb
 queue’s `row-refusal` slot the result of `ListRefusalActions.render` to float the message.
 Set `refusalTarget` to `"finished"` for a finished day or `"page"` for a saved link. The default is
 `"hours"`. If the group disappears, the message goes above the groups. The dashboard queue’s `schedule` slot places shift swaps and absences between hour requests and finished days.
+Pass `incompatibleTimes` to explain why you cannot approve a request with `readyToApply: false`.
 Pass `dashboardHours` the translated **Hours** heading. Disputes appear in that list with an
 amber label. Use `approvalHeading(id, title, count)` with `approvalStyles` for the same
 count badge on each schedule list. Wrap each request in an `article` with a `header` for the
@@ -666,9 +667,9 @@ also clears its list refusal.
 On Dashboard **Approvals**, pass the same day address as `openDayHref` to
 `ManagerDayEditor.picker` once the worker and date are available. Plain click and Enter use the
 picker’s `openDay` callback. The browser handles opening the link in another tab.
-On Dashboard **Hours**, `dashboard-hours-record` accepts `dayHref(date)` for the same inline
-day link as the picker. A plain click still emits `hours-day`. Opening in place or using browser
-history within Hours keeps the displayed period. A fresh visit reads the linked day’s period.
+On Dashboard **Hours**, pass `everyone: true` to `ManagerDayEditor.personPicker` to put **Everyone**
+first. Its value is the empty string. Opening a day from the list keeps the displayed period.
+A fresh visit reads the linked day’s period.
 For a declined request in `workforce-hours-day-dialog`, supply the manager’s text in `declineReason` and the employee’s in `reason`.
 
 For a manager’s day, set `dashboard` and pass `manager` with `name` and the selected
@@ -681,9 +682,17 @@ Pass a pending leave notice in `manager.pendingLeave` to show it alongside any t
 these while reading the day and omits **Fix my hours** in this mode.
 Pass the signed-in person’s id in `manager.viewerId` for “You proposed”. Set `manager.closed`
 for a closed month and pass the name of approved leave in `manager.leave`.
-Use `manager.refusal` above the buttons for a refused Edit link, an approval refusal or a
-request that cannot yet be applied.
+Use `manager.refusal` above the buttons for a refused Edit link or an approval refusal.
 
+For the manager’s list in `workforce-hours-view`, set `dashboard` and pass `manager` with
+`people` from the Hours read, `absenceKindName`, `pendingSickLeave` and `href(personId, date)`. Each link emits
+`hours-day` with `personId` and `date` on a plain click. At 500 px and up, Everyone has a separate name column.
+Omit `personId` for Everyone and set
+`onlyDifferences: false` to include ordinary shifts. Listen for `hours-filter` and pass its boolean
+`detail` back as `onlyDifferences`. Dashboard records the off position as `/view/all`.
+Supply a `personId` to include that person’s
+days without shifts through the business day and show worked and rota totals. Set `monthly`
+for a calendar month so the current month reads “Worked this month”.
 On Dashboard **My hours**, pass `dayHref(date)` to `workforce-hours-view`, `fixHref` to
 `workforce-hours-day-dialog` and `editHref(questionId)` to `workforce-attendance-questions` to draw
 each day row and **Fix my hours** as links. A plain click still emits `hours-day`, `fix-entry` or

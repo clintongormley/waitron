@@ -118,6 +118,7 @@ export function monthlyHoursReminderMail(
     readRetry,
     async compose({ hoursUrl, logo, close, count, language, regionalLocale, venue }, mail) {
       const locale = regionalLocale ?? (language === "en" ? "en-GB" : "es-ES");
+      const monthUrl = new URL("/hours/month/" + close.period.start.slice(0, 7), hoursUrl).href;
       const { subject, text, label } = monthlyHoursEmail(
         regionalLocale ?? language,
         close.period.start,
@@ -128,9 +129,9 @@ export function monthlyHoursReminderMail(
       return {
         ...(await noticeEmail(venue, locale, { subject, text }, logo, undefined, {
           label,
-          url: hoursUrl,
+          url: monthUrl,
         })),
-        text: `${text}\n\n${label}\n${hoursUrl}`,
+        text: `${text}\n\n${label}\n${monthUrl}`,
         staffNotice: {
           class: "monthly_hours_reminder",
           displayName: venue,
@@ -142,6 +143,7 @@ export function monthlyHoursReminderMail(
             periodStart: close.period.start,
             scheduledCloseAt: close.scheduledCloseAt,
             count,
+            // Keep the Cloud notice on /hours until the relay supports month links.
             hoursUrl,
           },
         },

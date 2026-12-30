@@ -580,6 +580,7 @@ export class HoursApprovalScreen extends LitElement {
         .lookups=${this.lookups}
         .queue=${this.lookups ? this.queue : null}
         .refusalTarget=${this.addressRefusal ? "page" : this.#finishedRefusal ? "finished" : "hours"}
+        .incompatibleTimes=${t("attendance.sequence_blocked")}
         .dashboardHours=${t("hours.tab")}
         .dashboardEmpty=${!failed && !this.failedEdit && (!schedule || schedule.empty) ? t("approvals.empty") : ""}
         .reading=${(!this.lookups || !this.queue) && !hoursFailure}

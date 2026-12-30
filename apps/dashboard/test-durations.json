@@ -356,8 +356,6 @@
   "src/widgets/home-shortcut-picker.save-state.test.ts": 1.5,
   "src/widgets/home-shortcut-picker.test.ts": 1.7,
   "src/widgets/home-shortcut-picker.unsaved.test.ts": 0.9,
-  "src/widgets/hours-record.a11y.test.ts": 2.7,
-  "src/widgets/hours-record.test.ts": 1,
   "src/widgets/image-upload.a11y.test.ts": 2.6,
   "src/widgets/image-upload.test.ts": 5.9,
   "src/widgets/image-upload.unsaved.test.ts": 1.8,
