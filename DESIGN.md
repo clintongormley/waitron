@@ -2578,7 +2578,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 
 ### Till
 
-Who decided each point in the entries from here to "Close without paying", and the older drawings they set aside: [design-decisions.md](docs/developers/design-decisions.md#till).
+Who decided each point in the entries from here to "Discounts on the bill", and the older drawings they set aside: [design-decisions.md](docs/developers/design-decisions.md#till).
 
 - **Every till sheet's surface, how it comes in, and the screen behind it:** `mockups/2026-12-09-calmer-phone-till/` `m2b`, `m2e`, `m3a`–`m3f`. Approved 10 Dec. They win over every older picture below that draws a sheet over a dark layer, and over the round 1 sheet in "Shared pieces on every screen"; that picture keeps its contents and layout. Rules: Patterns, "Pop-ups, sheets and dialogs"; Motion.
 - **Floor, phone (map, jobs list):** `till/` `t` A, `z` 1, `aa`, `ag`, `ak`; `mockups/2026-12-01-floor-menu/` `floor-plan.html#phone`, `key.html`, `join-seats.html#phone`, `split.html`, `table-sheet.html`. Spec: till redesign §9, §14.3; `2026-12-01-till-floor-plan-fit-swipe-design.md`. Approved 26 Nov; 1 Dec. `mockups/2026-12-09-calmer-phone-till/` `f1`, `f3` (the map) and `f4` (the list's heading), approved 10 Dec, win over the older pictures; the arrows at the map's sides in these three are set aside.
@@ -2712,395 +2712,96 @@ Who decided each point in the entries from here to "Close without paying", and t
     - On an order that stays open it is the red line in the foot: the reason alone, or "Receipt could not print" for any other cause. The line shows behind the refund window and stays when that closes, until the next press on the order. A Counter order with no Pay or Send keeps the foot for it: the divider, 10 px, the line 12 px in from each side, then the foot's usual space below (22 px on a phone, 12 px in the wide order column).
     - When the refund that opened with the cancellation settles that Counter order, the floating red box shows on the screen the till returns to.
     - Nothing shows once the till has left that table or order, or for a full invoice (Alerts lists one that was not sent). A receipt the till asks for because a payment, a refund, Keep as tip or an edit closed the bill follows the Refusal line entry instead, also after the till has left. No frame.
-- **A receipt or invoice to correct (till):** `mockups/2026-12-24-a2369-close-button/` `4a` (the
-  map), `4b` (the jobs list), `4c` (the Bills picker) and `4d` (the Key; its "Sat down" is now Order
-  waiting, and it also names an invoice to issue). Approved 24 Dec 2026 15:59, "Yes, as drawn (Recommended)" (A2369). Later words win on a wide till: the list beside the map is as wide as the order column and meets the screen's right edge, with no right border and no rounded right corners, where `4a` draws a narrower list with a margin (lane P's read of #7520, not an owner decision; A2518).
-- **Table and bill menus, the bill switcher, Move dishes:**
-  `mockups/2026-12-09-order-screen-quieter/` `b2` frames 4–6 (⋮ the bill's menu, its first row
-  opening the table's menu, the title's arrow picking a bill); on a tablet or till, `b6` frame 14
-  (sheets open inside the order column). Frame 5 is also the floor plan's table menu, whose copy may
-  keep the unsent-order line, wrapped. That line, and the one under another bill in the bill
-  switcher, counts saved dishes as Send does: whole units by quantity, a weighed or fractional dish
-  once (A1984, #6623; lane P's read, not an owner decision). The ticked bill in the switcher shows
-  no unsent line and no Unsent mark, whoever saved the dishes, because its order is the one on
-  screen; it keeps its tick, name, any late-course alert, and what Pay names or "Card payment in
-  progress" (Patterns, Totals; A2311, #6951; the watcher, 23 Dec 2026 14:24) (A1984, #6646; cleared
-  by the watcher 21 Dec 2026 02:03, inside spec §0 and `b2` frame 6; not an owner decision). In both
-  menus the Kitchen note row shows the note on one line, cut with "…", and one clear gap, with no
-  line, sits above Finish table (approved 12 Dec). In both menus every row's icon is 22 px at the
-  default text size and grows with it, and the table's row and Guests carry the two-person icon
-  (`menu-guests`). The same action has the same icon in both: naming the tag, Move to another table
-  and Move dishes the → arrow, Join tables and Merge bills the two linked boxes, Bill requested the
-  outlined receipt, Finish table the circled tick (`b2` frames 4–5). Allergies keeps the till's
-  allergies icon and Kitchen note its pencil, not frame 5's (watcher, 20 Dec 2026 23:49, A2186; not
-  an owner decision). The first row of the bill's menu has its › at the far right, like every other
-  row. The floor plan's copy opens with the table and, on a line of its own, when it was seated
-  ("seated 15:17"); a free table shows its state, seats and shape there. An occupied table's heading
-  lines up with the row icons. Under it come any unsent-order line and the warning strip, then
-  **Open the order** and the rows. Outside the strip it has no lines for dishes to serve or ready, a
-  course due to fire, a booking or a delivery, and no signal chips (watcher, 20 Dec 2026 23:49,
-  building to frame 5; #6634). **Move this bill** also shows on a paid bill, in its usual place,
-  while a dish a kitchen station makes is neither served nor cancelled. Its only destination is then
-  The counter, with no "Closed" hint. The row is not shown on a reopened bill, nor on an overpaid
-  paid bill until the extra is refunded or kept as a tip (overpaid: the watcher, 24 Dec 2026 20:41;
-  not an owner decision). When the paid bill was the table's last, the table finishes and the till
-  goes back to the tables; with another bill left, the till stays at the table on that bill (frames
-  1, 2 and 5 of `mockups/2026-12-24-a2379-finish-table-counter/`; owner, 24 Dec 2026 18:35, "Yes,
-  table finishes itself", which wins over that folder's notes; A2379, #7136). Move dishes:
-  `till/h` 3. Opened from one portion of a saved line, it lists that portion alone, its count fixed at one
-  and its price in place of "n on the bill", with no "How many of each" heading; a served portion
-  reads "Sent", as a whole served dish does. Back returns to the portion's sheet. When the move
-  would leave the bill with less than its payments, Move is greyed and the line under the dish says
-  "This bill must keep €7.00 for payments received or reserved." (watcher, 15 Dec 2026 04:52 and
-  05:32, A1984, #6111; no frame). On a reopened bill that has already had money given back, that
-  money counts towards the limit and the line says so: with €11.70 paid and €8.00 given back, "This
-  bill must keep €19.70 for payments received, reserved or refunded." Split the table says the same
-  under a dish (these words: lane P's read, not an owner decision), and its "€11.70 paid" leaves out
-  what was given back (owner, 25 Dec 2026, 10:38, "Yes, land it (Recommended)", A2387, #7179). On a
-  reopened bill the box also refuses a move, a cancelled dish
-  or extra, or a discount that would leave the bill below a booking's payment after Keep the
-  difference. The red line then gives Finish table's sentence, "The booking's payment (€10.00) is
-  more
-  than this bill would come to (€3.90).": after a move, above Pay and Send; in the Cancel and
-  Discount sheets, above the button, or under the last row where the choices are rows. For any other
-  payment with its own receipt or invoice, a guest's or a booking's, a cancelled dish or a discount
-  goes through and the extra is refunded. Only a move or a split that leaves dishes worth less than
-  it is refused: "Part of this bill was paid with its own receipt or invoice (€10.00), so it cannot
-  come to less than that." (Move and split: the watcher, 25 Dec 2026, 14:18; the places: lane P's
-  reads; not owner decisions; A2353, #7142; A2395, #7242; no frame.) On a bill that has not had its receipt yet, a
-  payment with its own receipt or invoice, a guest's or a booking's, stops no cancelled dish or discount: the bill shows
-  Overpaid, with Refund and Keep as tip. The Move sheet still greys Move as above. While a card refund waits, a change is refused with "A card refund
-  on this bill is still waiting for the card provider." If the correction of that receipt stays
-  open, a change that would bring the bill below the payment is refused with "Part of this bill was
-  paid with its own receipt or invoice (€40.00), so it cannot come to less than that." (A bill may
-  come to less than its advances: spec of 2 Dec 2026 §7, approved by the owner. The two refusals:
-  the watcher, 29 Dec 2026 08:31 and 08:42, not owner decisions; 3b, #7787; no frame.) Opened from a new dish, it
-  lists that dish alone,
-  with its extras, then its options, and no "Sent". A row of several opens with all of them chosen
-  and "n on the bill"; one dish, or a weighed one, has its count fixed at one and its price instead.
-  It offers the table's other open bills, New bill and **Another table…** («Otra mesa…»). Another
-  table opens the shared table list; a table chosen there, free or occupied, takes the chip's place
-  under its name, and the button reads "Move 2 dishes to a new bill at 7". The dishes go to a new
-  bill at that table, still under New order, and the screen stays on the original bill. An existing
-  bill at the other table cannot be chosen. A closed area at the other table asks the same question
-  as a move of sent dishes ("Terrace closed at 22:00 / Do it anyway?"), and a refusal shows the same
-  line above the order's bottom bar ("7 needs moving.") with the dishes left where they were
-  (watcher, 16 Dec 2026 12:44, A1984, #6280; frame `till/h` 3; the question and refusal have no
-  frame). If the dish changes or goes while it is open, it says "No dishes to move". The dishes stay
-  under New order on the bill they move to (watcher, 16 Dec 2026 04:50, A1984, #6189). A table's
-  long-press sheet on the floor: `till/v` (sheets only). Spec:
-  `2026-12-09-phone-order-screen-quieter-design.md` §3, §10; till redesign §6. Approved 9 Dec
-  (`b2`); 26 Nov (`h`, `v`). Set aside: `till/` `i`, `j`. Under the bill's ⋮, after Discount the
-  bill and only when staff can discount a saved set menu, **Discount a set menu…** («Descuento en un
-  menú…») with the discount icon opens a sheet with the table menu's Back heading (no "…") and one
-  row per saved set menu: its name and price, with its saved dishes on a grey line below in the
-  Items review's order, joined by " · ". Nothing is highlighted until a row is tapped. Two menus
-  with the same name read "Menu of the day 1" and "Menu of the day 2", and the order's Discounts
-  foot names the discounted menu the same way. Choosing a row opens the Discount sheet (watcher, 14
-  Dec 2026 02:07 and 04:08, A1984, #5990; no frame).
-  **Show QR code** («Mostrar QR») in a table bill's ⋮: lane P's A2457 part 2 frames 1–3. Approved by
-  the owner 26 Dec 2026 22:58, "Yes, as drawn (Recommended)"; built in #7458. No restaurant can use
-  it yet. The row stands after Print bill, Invoice and Receipt and before New bill, with ›. It shows
-  for a table bill that is open or printed and has a dish, sent or not, or a payment on it, and for
-  a paid bill that staff reopened (the reopened bill: lane N's fix, not an owner decision). It does
-  not show for a bill that is still paid, cancelled or closed without paying, nor for a Counter
-  order, nor where table ordering is Off (owner, 26 Dec 2026 22:59, "show qr code shouldn't be
-  available if order-from-table is disabled"), nor while the restaurant has no online address. It
-  opens a `wt-step-sheet` with the same title, the table and the bill in bold, and the code as in
-  "Sharing the bill": on a white rounded square of 272 px, white in dark too, with a white border
-  four of its squares wide, smaller only where the window is too narrow or too low. It has no
-  button. While the box makes the link, a still grey square stands in the code's place, and the slow
-  notice lies on it, 12 px in from its top and sides, its lines starting at the left. A failure
-  takes the square away: the red line "Request unsuccessful, please try again." stands 16 px under
-  the foot's divider and 12 px above **Try again**, and the window becomes shorter. (Frame 3 draws
-  28 and 24 px; the red line's rule wins.) It closes by its bar, a tap outside or Escape, and by
-  itself when the bill is paid, cancelled, merged away or closed, or the table is finished. Not
-  shown to the owner, and not owner decisions: the failure, the grey square, the slow notice and the
-  sideways size.
-- **Payment (guest's bill, Pay, ways to pay, cash, reader, Paid):** `till/` `o`, `q` 1, 2, 4, `r`,
-  `k` 2–4, `ah`, `ba`, `bb`, `bc`, `bd`; sideways Cash `mockups/2026-12-04-o7c-tip-row/png/D-st-844-*`.
-  Spec: till redesign §7.1–7.11. Approved 26 Nov; on 4 Dec `ah` 3's tip caption went and the Cash
-  keypad became full size, compact sideways. Later
-  words win: Pay's first view is the guest's bill whether or not tips are on, and tips start on
-  for a new venue (owner, 9 Dec, A1984 spec §6). On the guest's bill each amount follows its dish,
-  `Estrella beer × 2`, with no amount column, where `o` 1 and `ah` 1 draw the amount first (owner,
-  25 Dec 2026 09:43, A2364, #7161; see Formats, "Quantities and weights"). A guest paying for their
-  dishes on Items sees the
-  share screen (`ba` 2) on the dishes' price, the line under "Your share" naming the table by its
-  long name as saved, with no word for table in any guest language, and the bill's total with no
-  guest's place: "Patio · bill €73.20"; the whole bill's line names it the same way (A2109, #6486). Pay the rest after that always shows the
-  whole-bill guest screen (`ah` 1) on what is left, nothing chosen, agreed tip or not (owner, 12 Dec).
-  The guest's words win over every drawing and the spec (owner, 13 Dec, A2035, #5939): the last tip
-  choice is "Other amount" («Otro importe»), declining is "No tip" («Sin propina»), and where no tip
-  is offered the guest's one button is "Done" («Listo»); no button says "hand back to your waiter"
-  in any language. Suggested tips: `mockups/2026-12-13-tip-rates/` G1–G5 (owner, 13 Dec, A2045,
-  #5997; spec `2026-12-13-a2045-tip-rates-design.md`). A tap on a suggested tip finishes: neither
-  the tip page nor the guest's share has Done. The tip page (G2, sideways G4) uses the share's
-  layout: the venue, "Your bill", the table and the total in large type, the tiles under "Leave a
-  tip?", and a small teal Back at the foot. The share's (`ba` 2) foot holds "No tip" alone, except
-  after **Change** (below); Skip shows only on the bill and on a share or dishes the guest is asked
-  about.
-  **One tip on a bill split equally:** `~/waitron-campaign-p/designs/a2277-tip/pictures/` (numbers
-  13 to 21). When the table has chosen a tip on the whole bill, Split equally asks no guest again.
-  In the list of guests, the row of the guest who is paying shows "Tip" («Propina») under their
-  name and the tip under their share, on the same right edge and in regular weight, with
-  **Change** («Cambiar») under it, 44 px to tap; the big amount is the two together. When the
-  table chose no tip or skipped it, when the waiter typed or removed the tip on the whole bill, or
-  when there is nothing left of it, each guest is asked on their share first, with nothing chosen
-  beforehand, and their tip then shows in the same way. A tip the table chose on a phone counts
-  too while guests are splitting there (below). After "No tip" or Skip nothing stands there: **‹
-  Split equally**, then **Start**, asks again, or brings back the table's tip. Change opens the
-  guest's share on the tip they have, with **No tip** and a small teal Back at the foot and no
-  Skip; held sideways, Back stands at the left of No tip. Back leaves the tip as it was. The page
-  brings the paying guest into view when the turn changes. If the table chose a percentage, every
-  guest gets that percentage of their own share; if it typed an amount, no guest's tip starts
-  above their equal part of it: with €10.00 for four, if one gives no tip or pays cash, the
-  others' rows still say €2.50; if one gives more, the others' go down, and can come back up to
-  €2.50. Another number of guests divides the amount again by everybody, those who have paid a
-  share since it was agreed included. If the table typed an amount on the till and somebody has
-  since paid by phone, each guest is asked, unless guests are splitting on their phones with a
-  tip. When a guest's share changes, the table's tip is worked out again without asking; a guest
-  who chose their own tip is asked again; one who left none is not. Cash takes no tip, and going
-  back from it brings the row back. On a till with no card reader that records what another card
-  machine took, no guest is asked, there is no row, and the tip is typed on Pay with **Enter
-  tip**, as before (the watcher, 28 Dec 2026 03:53; not an owner decision). The drawing: owner, 28
-  Dec 2026 02:19, "Yes, as drawn (Recommended)" (A2277, #7652).
-
-  **While guests split the bill on their phones**, Split equally on the till opens on their split.
-  It asks "How many guests are still to pay?" («¿Cuántos comensales quedan por pagar?»), also
-  above guests this till has already taken, and starts at the number the phones show. At 1, −
-  cannot be pressed. Guests who paid by phone are not in the till's list, and its Guest numbers do
-  not count them; their payments stand under Payments on this bill. The tip chosen on the phones
-  shows in the paying guest's row without asking, whatever was chosen, typed or removed on the
-  till's whole bill. With no tip chosen on the phones, the till's own rule above holds. Another
-  number is sent when **Start** is pressed, and the phones then show it too. While it is sent,
-  Start keeps its colour with its spinner, − and + are greyed, and Back works. If it fails, the
-  red line stands above Start and the number stays. When a phone pays, or guests change the number
-  or the tip on a phone, just before **Charge**, nothing is charged: "The bill changed while you
-  were paying." stands above the buttons, with the split worked out again. Once the bill is
-  printed or reopened, the phones' split is over and the till splits as before.
-
-  Who decided: a share taken on the till counts as one person paid, owner, 27 Dec 2026 18:17
-  (#7547). That the till opens the phones' split was in the spec the owner was told of on 22 Dec 2026. The phones' tip winning, and a number changed on the till changing the phones: the plan,
-  cleared by the watcher, 28 Dec 2026 14:15. The question above guests already taken, − at 1, the
-  spinner and the red line's place: lane P's reads, 28 Dec 2026. None of these but the first is an
-  owner decision (A2277, #7702).
-
-  Each tile shows its percentage over its amount. The venue's
-  one to three rates come smallest first, then "Other amount" in a full-width row, which shows a
-  typed tip beside its words; Other amount's keypad keeps Done, with Back centred under it. Other
-  amount is offered on any positive total that can take a tip, alone when every rate rounds to
-  €0.00 (watcher, 14 Dec 03:38). On Items, and on a share opened with **Change**, a table's
-  agreed rate shows highlighted and is announced as "pressed", with no label, even when the venue's
-  list no longer has it (watcher, 14 Dec 02:18 and 02:46). Held sideways (#5719, owner, 13 Dec): the venue's name, "Your share", the table's line and
-  the share on the left half; "Leave a tip?" over the rates across, with "Other amount" in a
-  full-width row under them, on the right half; four tiles sit in two rows of two. On an upright
-  phone, where the tips do not fit above the foot without scrolling, in this order: the tiles go
-  from 64 to 56 px; the venue's name goes, the tiles shrink to as little as 44 px and each amount
-  sits beside its percentage; the table's name is cut to one line ending in "…", over the guest number and the bill,
-  which always show in full; and where the guest number and the bill need both lines, the table's
-  name is not shown (screen readers still hear it). On an upright phone, when Pay's choices don't fit
-  above the buttons, Pay keeps `ah` 2's order and sizes (56 px ways, 52 px Charge and Cash) and
-  tightens only its spaces: 8 px above the amount and 4 px under it, 8 px above and below the ways
-  (4 px above them when the tip line shows), 4 px between the ways, and 8 px under the foot's last
-  line. At 390 px wide, with the tip line on one line, the tightened Pay fits from 632 px tall
-  (measured in Chromium, 13 Dec 2026, English and Spanish, with and without a tip); below that, or
-  with a refusal line in the foot, the body scrolls under the foot, which stays in place (owner
-  approved the preview 13 Dec 2026 18:18, A2041, #5969). The switch for the guest's own receipt in `bc` 1
-  is the pick-one bar "Part payment | Separate receipt" (owner, 5 Dec), or "Separate invoice"
-  (Patterns, "Choosing one"): `~/waitron-campaign-e/receipts/a1949/own-receipt-choice/look/r6/`
-  `keypad-390-*`, `pay-390-*` and `confirmation-*` (#5781), except that Pay and its confirmation
-  start on Part payment and drop the caption "Receipt for this amount" and its star, as the keypad
-  already does (owner, 13 Dec, A2031, #5960). On the Counter, **An amount** opens the same keypad
-  screen as a table's (`keypad-390-*` above) from three places: Pay on the Counter order (docked
-  beside the order); the amount still owed after a card reader takes less than it was asked for,
-  with the reader's ask and take in one line above the question and the rest filled in; and a
-  printed, partly paid table bill reopened from Bills (full screen). Only the subtitle's bill
-  name differs ("Counter · €35.00 to pay", "Ana · €70.00 to pay"). After a part payment from any of
-  them, the Counter shows the part-paid Paid screen, as a table does, whose Back reads **Counter** as
-  in the Counter Paid frame (**Bills** when Pay was opened from Bills), while Pay's own
-  Back keeps the zone ("Counter · {zone}"): **Pay the rest · {amount}**, **Another amount** and
-  **Back to** the same place. An unpaid parked Counter bill reopened from Bills keeps its older
-  Pay form, but **An amount** there opens the same keypad, full screen, with Back reading **Pay**;
-  confirming the amount returns to that form with it chosen (owner approved the pictures, 20 Dec 2026
-  23:39, A1988-2, #6618).
-  When the whole bill is paid on a device with no receipt printer, "Print receipt | Email receipt"
-  («Imprimir ticket | Enviar por correo») sits 16 px under the ways to pay, as wide as they are,
-  starting on Print. Choosing Email shows "Email for the receipt" («Correo para el ticket») under
-  it, with "Full invoice instead" below. Held sideways, all of it sits in the left half, under the
-  amount. The button at the top right shows a crossed-out printer from the start (drawings
-  `~/waitron-campaign-l/receipts/a2011/drawings/` `d1-pay-*`; owner, 22 Dec 2026 08:52, "Yes, build
-  them (Recommended)"; the built pages, owner, 23 Dec 2026 11:31, "Land it when green
-  (Recommended)"; A2289, #6880). Print still takes the money: Paid then says "No receipt printer
-  assigned" and offers email (owner, 22 Dec 2026, "Take the money (Recommended)", in place of the
-  drawings' red line). With Email chosen, on the first press an empty address turns red,
-  and a wrong one also gets its red sentence. All four ways to pay go pale until it is valid. After any refused payment on the
-  same bill, the choice and the address stay; Back out of Pay, sign-out and another bill clear them
-  (the watcher, 23 Dec 2026 00:42; not an owner decision). Where the device can neither print nor
-  email a receipt, one quiet line says "The receipt cannot be printed or emailed." and the payment
-  goes through (owner, 22 Dec 2026 17:38, "No, take the money"; the line's look is not an owner
-  decision). Full invoice instead is left out only when there is no office printer either (not an
-  owner decision). A device that may not print shows the address alone, with no star and no
-  crossed-out printer; an empty address pays, and a wrong one is refused (not an owner decision).
-  After payment, Paid says "Receipt sent by email." or, in red, "Receipt not sent". A device that
-  may print and has a receipt printer assigned, even switched off, shows none of the receipt choice.
-  When the whole bill has a full invoice and the box can email, at a table or at the Counter, the
-  customer's box shows "Full invoice · Acme SL" with Change and nothing about how it goes. On a
-  reopened bill the box says nothing about how the invoice goes either, and there is no Print invoice |
-  Email invoice choice. Otherwise "Print
-  invoice | Email invoice" («Imprimir factura | Enviar factura»), in the same words as Record a
-  payment, sits 8 px under it, with a printer assigned or not, then "Receipt instead" where the bill
-  may have a receipt. It starts on the way saved on the bill. Email shows "Email for the invoice" («Correo para la factura»),
-  required, 8 px under the bar and filled with the saved address (drawings
-  `~/waitron-campaign-l/receipts/a2011/drawings/` `d1-pay-full-invoice-*`; owner, 22 Dec 2026 08:52,
-  "Yes, build them (Recommended)"; the built pages, owner, 23 Dec 2026 11:32, "Land it when green
-  (Recommended)"; A2289, #6890). A changed choice is saved before any payment; a refused save takes
-  no money and keeps the address (not an owner decision). Another customer or "Receipt instead"
-  clears a typed address (not an owner decision). With no printer assigned, the crossed-out printer
-  shows from the start and Pay says nothing more: the press takes the money and Paid says so (owner,
-  22 Dec 2026 20:14, "Take the money (Recommended)"). A device that may not print and has no invoice
-  printer shows the address alone, with no star, and an empty one pays (not an owner decision). On a
-  phone held sideways, the whole address comes into view when Pay opens on Email and when Email is
-  chosen, with the amount still readable; there the two buttons fill the bar but take widths that
-  follow their labels, so each label stays on one line in every language, and elsewhere they are
-  equal halves (not an owner decision). When the box cannot email, the box under the customer's name
-  says how the invoice goes, and the choice stays on the customer's page.
-  Where Pay shows the receipt choice, a separate receipt on Split, An amount and the confirmation
-  window shows "Print receipt | Email receipt" 24 px under "Part payment | Separate receipt", then
-  "Full invoice instead". Chosen dishes show it under the dishes. An ordinary part payment asks
-  nothing; the payment that finishes the bill uses the bill's own choice. The confirmation's title
-  names the table, "Pay · Table 4" (drawings `~/waitron-campaign-l/receipts/a2011/drawings/`
-  `d1-split-guest-*`, `d1-amount-*`, `d1-items-no-printer-*` and `d1-confirmation-*`; owner, 22 Dec
-  2026 08:52, "Yes, build them (Recommended)"; the built pages, owner, 23 Dec 2026 16:33, "Land it
-  when green (Recommended)"; A2289, #6959). The drawings' red line is not built: the press takes the
-  money (owner, 22 Dec 2026 20:14, "Take the money (Recommended)").
-  Held sideways, Split's choices sit in the left half under the amount, 8 px apart, beside the
-  guests. The cash confirmation puts its three totals on one row, so the change shows before
-  scrolling to the choices. An address belongs to one payment and is empty for the next guest. Paid
-  says whether the email went, in red when it did not; the payment is kept either way (not owner
-  decisions).
-  A sent Counter order opened from Bills offers the same full invoice choice in Pay to a
-  person who can take orders and payments (one Pay for tables and Bills: owner, 21 Dec 2026
-  23:31, A2229; the built pages, owner, 23 Dec 2026 17:09, "Land it when green (Recommended)";
-  A2298, #6970). While its invoice is read, the window's Pay button shows its spinner for up to
-  three seconds and Bills still works. If the read fails or takes longer, Pay opens
-  anyway and shows a saved customer's name without Change or "Receipt instead" (the wait and this
-  read-only line are not owner decisions).
-  After a card reader times out on a table bill, the wide till opens Pay directly; the phone first
-  offers Take the next. An amount opens the shared keypad screen and keeps a typed amount when the
-  earlier card's result arrives: Received shows "Payment taken." above the question; Declined or
-  Failed shows the earlier card's sentence as the red line above the question, where the warning was,
-  so the keys do not move (on the Counter too; the watcher, 16 Dec 2026 12:45, A2081); Pay itself
-  keeps it above the buttons; a result before any typing opens Paid, or Pay with the full
-  balance. While a card waits, its row reads "Card · {total}" and, in amber, "Waiting for the card provider" («Esperando al proveedor de pagos»). Outside a bill's payments list (Patterns), once staff are offered the choice or have counted it as paid, it reads "Payment {n}: Card · No answer" («Sin respuesta») or "Payment {n}: Card · Pending: no answer yet", with "Amount {total}" («Importe {total}») under it. When the unanswered card belongs to a separate bill of selected dishes, its row reads "Payment 1: Card · No answer yet" («Sin respuesta aún») and its amount line names the bill first, as the till names a bill elsewhere: "Bill {n} · Amount {total}" («Cuenta {n} · Importe {total}»). The line breaks only after the dot, and Check again moves under the words where they would not otherwise fit. This applies on Pay and on the handheld's result. The Paid screen lists only its own bill's payments, so it names none, and an unnumbered Counter order's card keeps just its amount. On Pay, the sentence under the greyed Defer payment names that bill too: "A payment on Bill {n} could not be confirmed and may have gone through." («No se ha podido confirmar un pago de Cuenta {n} y puede que se haya cobrado.») (owner, 17 Dec 2026 22:37, "Land, then name the bill", on #6333; no frame; A2100, #6403). A card the reader has not answered is said once, on its own row, the status in amber, with **Check again** at the row's right, the words wrapping beside it, and under the words where the button cannot fit and always in a bill's payments list (Patterns); when the waiter is offered the choice below (Payment entry, **Count as paid**), its two buttons always sit under the words. No box or grey line repeats it. After a lost reply at the Counter, each row carries its own red line. The same row, 12 px in from each side, shows, where the bill's payments are not listed, on Pay, a guest's Split equally screen, the split result, the Paid screen after a part payment, the Counter's older form, the Counter's own foot and Pay for a separate bill of selected dishes. In Split equally the guest's line reads "No answer yet" in amber, and the split result shows no green tick while the card waits. Check again only asks the box and never charges the card (frames `2026-12-16-card-no-answer/6`, `7`, `8`; A2092, #6333).
-  Charge then asks "A card payment is in progress on this bill. Take another?" inside Pay, at every
-  width, with Pay's own header (Back named for the table, or "Back" from Bills; Pay's reader button at the right), in a
-  box 12 px in from each side above Cash, its Back and Take another 52 px like Cash (no frame,
-  built from Pay's pieces; the watcher, 14 Dec 2026 13:48 and 14:10, A2051, #6044).
-  (Owner, 9 Dec: "there should be no distinction between a counter and a table bill", cohesive Pay
-  review point 7; the watcher cleared the three entries and Paid, 14 Dec 03:32 and 04:13; A2031,
-  #6000.)
-  Pay's Hardware sheet opens by itself only when this device has no ready card reader and either has
-  readers to choose from or has a reason to show for the reader it lost. Printers alone never open
-  it; the button at Pay's top right does. On a wide till, a bill's Pay does not open it by itself. A
-  choice closed without picking stays closed after Cash or Other card machine. On a phone, and at
-  every width when paying a bill already presented, Charge with no ready reader is Unavailable
-  (Buttons): a tap sends nothing and the red line says "This device shows no card reader ready. No
-  card was charged." On a wide till's bill Pay, Charge keeps its full colour and a tap opens the
-  sheet with that sentence under Card reader. Where an earlier card on the bill has no answer, the
-  second sentence is "The first payment may have gone through.": in a phone's bill Pay whichever
-  device sent that card, and in a wide till's bill Pay or on a bill already presented when this
-  device sent it. (Opening with no reader: owner, 19 Oct 2026, A796. Printers alone, and the reason
-  on Charge: A2308, #6938; not an owner decision.)
-
-- **Demo card reader (demo and preparation boxes):** `mockups/2026-12-11-demo-card-reader/`, shown
-  where the real reader's screen would be, with Approve, Decline and No answer. Approved 11 Dec: the real
-  reader's Cancel payment link in place of the drawing's Back.
-- **Paid (after a card or cash payment, Split equally, Items Paid, the Counter's Paid, full screen
-  and docked):** the screen as #5508 built it on `main` (`apps/till/src/widgets/paid-screen.ts`),
-  drawn to `mockups/2026-12-08-paid-foot/` frame C (`C-*`); its pictures are
-  `~/waitron-campaign-o/receipts/o15a/r11d/` and `r11e/`. Spec: till redesign §7.11, §14.5.
-  Approved 8 Dec. Where the build and frame
-  C differ, the build wins: the slip link's tap is 44 px tall sideways, not C's 36 px. Two scrolls
-  are accepted: in the Counter's docked pane, on a window under 752 px tall, when a dish is still
-  owed or change shows; and at 1024×768, when two dishes on the paid card take three lines each,
-  the first owed dish sits partly under the foot until scrolled (the watcher, 9 Dec). Set aside: the slip link in the foot in `till/` `k` 4 and
-  `bc` 2, and the paid-foot drawings' `A-*` frames and `today/`.
-  - **A bill paid in two or more payments:** once nothing is left to pay, the large figure is
-    everything paid, tips included and refunds taken off, with no method beside it. Below come
-    Change and Still to pay on the table, when there are any, then one row per payment as in A
-    bill's payments. At the Counter, Change to give comes first, then the rows, then the order's
-    card, which shows the dishes' amount with the tip named apart. Held sideways, all of these are
-    in the right column, and with three or more payments the last rows may need a scroll. The rows
-    replace Paid by, the reader's name and the Tip line. A booking's payment counts as one. A card
-    not yet confirmed keeps its own screen. Dishes paid for separately are their own bill. (Owner,
-    30 Dec 2026, "Yes, land it (Recommended)", from pictures of the build; A2659, #7925.)
-  - **Still on Bill after Pay for items:** at a table and at the Counter, the rows add up to the
-    amount left. Each dish or set menu has its own discount under it. After the dishes come the
-    booking payment and other payments, each at the amount still applied after any refund; a payment
-    returned in full is not listed. On a reopened bill, money already given back is one Discount row
-    after the payments, as in View payments. Whole-bill discounts come last, under Discounts.
-    Payments and money given back are grey and in regular weight, and every deduction has the minus
-    sign. A card still waiting reads "Card" with "No answer yet" («Sin respuesta aún») in amber
-    under it. A card staff chose to replace is not listed; the Paid screen after a part payment
-    leaves it out of its sum too, but keeps its row with Check again. Amounts end on one line, and
-    there is no ×. When the rows do not add up to the amount left, the list is not shown: "The
-    balance for D2 could not be loaded." (at the Counter, "The balance for No. 7 could not be
-    loaded.") stands with Try again, and the only other button in the foot is Back to the table or
-    order. (The watcher, 27 Dec 2026 08:24, 09:24, 09:36 and 09:58; the look and the
-    replaced card's row, lane P's reads 1 and 2; A2500, #7492. Not owner decisions.)
-  - **The main button at a table:** after Pay for items, with dishes left on the bill, it is Next
-    guest. Otherwise it is **Pay** with the next bill's name while another bill still has an amount
-    to pay. When no bill at the table is left to pay, it is **New sale** («Nueva venta») on a till
-    that starts on Menu, and opens a blank order with the menu up. On any other till, or while a bill
-    with nothing to pay is still open or one is overpaid, it is **Back to** the table. A closed
-    bill whose extra is all held by an advance, or was set aside by the day close, does not count
-    as overpaid here, as in Finish table (A2397, #7392). The arrow at
-    the top always goes to the table. Until the bills have been read there is no main button, only
-    an outlined **Back to** the table. New sale and the arrow: the watcher, 26 Dec 2026 09:22, from
-    the owner's A2084 spec §5.8; not an owner decision (A2445, #7450).
-- **Full invoice printer list on Pay:** `~/waitron-campaign-o/receipts/o6-mockup/`
-  `1-phone-all-printers`, `2-phone-receipt-only`, `3-till-1024`. Spec: till redesign §7.4. Approved 30 Nov.
-- **Print or email on Pay:** `~/waitron-campaign-l/receipts/a2011/drawings/` `d1-pay-full-invoice-*`
-  (whole bill), `d1-split-guest-*`, `d1-amount-*`, `d1-items-no-printer-*` and `d1-confirmation-*`.
-  Approved 22 Dec, except their red line. The printer list above stays inside Reader and printer.
-- **Defer payment (its window):** `~/waitron-campaign-l/receipts/a2011/drawings/` `defer-confirm-*`.
-  Approved 22 Dec, except their red line; the built window, owner, 23 Dec 2026 16:33, "Land it when
-  green (Recommended)" (#6959). The summary shows Bill and Total. It asks Print or Email where Pay
-  would. A full invoice is Pay's own line above the bar, without Change. The button is "Issue
-  receipt and close" («Emitir ticket y cerrar») or "Issue invoice and close" («Emitir factura y
-  cerrar»). The reader-and-printer button ends the title row and shows a missing printer; nothing is
-  red before a press. Not owner decisions: held sideways, Bill and Total share one row, and the
-  whole address and its red sentence come into view; the main button waits up to five seconds for
-  the box to say how the document can go; a wrong address greys it until valid; a device that can
-  neither print nor email a receipt shows Pay's quiet line and still closes the bill.
-- **Discounts on the bill:** `mockups/2026-11-29-discounts-on-the-till/` `dt-a` to `dt-e`. Spec:
-  `2026-11-27-discounts-as-bill-lines-design.md`. Approved 29 Nov. Two things they draw on a
-  discount's line are replaced: its label ("10%", "Discount €10.00", "50% · Menú del día") and its
-  Remove button. The line reads **Discount** («Descuento»), then what came off (left empty for a percentage or a cut-down
-  amount while the box's sum is awaited, see Buttons), then an ×, never the
-  percentage or the amount it was given as: at a table and at the Counter, under a dish, an extra or
-  a set menu, and at the foot of the order. The × is the one a dish's row has (`removeX`,
-  `apps/till/src/widgets/remove-x.ts`), 44 by 44 px to touch, in the same column, and takes that
-  discount off at once. The amount ends where the dishes' prices end. On a full Counter row under
-  360 px wide, the × drops below the amount, as a dish's drops below its price. While a discount is
-  being removed, a spinner takes the ×'s place. In Pay for items the line under a set menu has no ×,
-  and its amount still ends with the prices. At the foot a set menu's name follows, "Discount ·
-  Daily menu"; where a dish's extras show only as words, the extra's name does, "Discount · Bacon".
-  A long name wraps. A dish, an extra or a set menu given with Free reads "Free" («Gratis»); one
-  discounted 100% reads "Discount", and so does the whole bill given with Free. The ×'s spoken name
-  keeps the value, "Remove 10% off the Steak", so that two discounts on one dish can be told apart.
-  The Discount sheet, and the headings and sentences that say which discount is meant, keep it too.
-  The answers in Check the discount, the cancel question and the changed dish question stay words,
-  never an ×. Receipts, printed bills, invoices and the bill the till shows a guest keep their own
-  wording. The word: owner, 25 Dec 2026 09:48, "I see a discount line in there saying 100%. We
-  agreed that it should just read Discount, didn't we?"
-  (`~/waitron-campaign-shared/desk/done/20261224-2313-n-7143-unsent-dish-date.md`). The ×: owner,
-  25 Dec 2026 14:24, "Replace the Remove button with an X" (`20261225-1316-c-a2393-discount-word.md`
-  there), and, shown it on every discount's line and told that it acts at once, 16:53, "Yes, land it"
-  (`20261225-1553-c-7194-x-on-discounts.md` there). The foot of the order, Free staying, and paper
-  and the guest's bill unchanged (the watcher, 25 Dec 2026 11:08), the dish's column and Remove's
-  spoken name (the watcher, 25 Dec 2026 14:24), and the rest are not owner decisions (A2393, #7194).
+- **A receipt or invoice to correct (till):** `mockups/2026-12-24-a2369-close-button/` `4a` (the map), `4b` (the jobs list), `4c` (the Bills picker) and `4d` (the Key; its "Sat down" is now Order waiting, and it also names an invoice to issue). Approved 24 Dec. On a wide till the list beside the map is as wide as the order column and meets the screen's right edge, with no right border and no rounded right corners, where `4a` draws a narrower list with a margin.
+- **Table and bill menus, the bill switcher, Move dishes:** `mockups/2026-12-09-order-screen-quieter/` `b2` frames 4–6 (⋮ the bill's menu, its first row opening the table's menu, the title's arrow picking a bill); on a tablet or till, `b6` frame 14 (sheets open inside the order column). A table's long-press sheet on the floor: `till/v` (sheets only). Move dishes: `till/h` 3. Spec: `2026-12-09-phone-order-screen-quieter-design.md` §3, §10; till redesign §6. Approved 9 Dec (`b2`); 26 Nov (`h`, `v`).
+  - **In both menus:** the Kitchen note row shows the note on one line, cut with "…", and one clear gap, with no line, sits above Finish table. Every row's icon is 22 px at the default text size and grows with it. The table's row and Guests carry the two-person icon (`menu-guests`). The same action has the same icon in both: naming the tag, Move to another table and Move dishes the → arrow, Join tables and Merge bills the two linked boxes, Bill requested the outlined receipt, Finish table the circled tick (`b2` frames 4–5). Allergies keeps the till's allergies icon and Kitchen note its pencil, not frame 5's. The first row of the bill's menu has its › at the far right, like every other row.
+  - **The floor plan's table menu** is frame 5 too. It opens with the table and, on a line of its own, when it was seated ("seated 15:17"); a free table shows its state, seats and shape there. An occupied table's heading lines up with the row icons. Under it come any unsent-order line, which may wrap, and the warning strip, then **Open the order** and the rows. Outside the strip it has no lines for dishes to serve or ready, a course due to fire, a booking or a delivery, and no signal chips.
+  - **The unsent line,** there and under another bill in the bill switcher, counts saved dishes as Send does: whole units by quantity, a weighed or fractional dish once. The ticked bill in the switcher shows no unsent line and no Unsent mark, whoever saved the dishes, because its order is the one on screen; it keeps its tick, name, any late-course alert, and what Pay names or "Card payment in progress" (Patterns, "A bill's payments", Totals).
+  - **Move this bill** also shows on a paid bill, in its usual place, while a dish a kitchen station makes is neither served nor cancelled. Its only destination is then The counter, with no "Closed" hint. The row is not shown on a reopened bill, nor on an overpaid paid bill until the extra is refunded or kept as a tip. When the paid bill was the table's last, the table finishes and the till goes back to the tables; with another bill left, the till stays at the table on that bill (frames 1, 2 and 5 of `mockups/2026-12-24-a2379-finish-table-counter/`, approved 24 Dec; this wins over that folder's notes).
+  - **Move dishes from one portion of a saved line** (no frame) lists that portion alone, its count fixed at one and its price in place of "n on the bill", with no "How many of each" heading; a served portion reads "Sent", as a whole served dish does. Back returns to the portion's sheet.
+  - **Move dishes from a new dish** lists that dish alone, with its extras, then its options, and no "Sent". A row of several opens with all of them chosen and "n on the bill"; one dish, or a weighed one, has its count fixed at one and its price instead. If the dish changes or goes while it is open, it says "No dishes to move".
+    - It offers the table's other open bills, New bill and **Another table…** («Otra mesa…»). The dishes stay under New order on the bill they move to.
+    - Another table opens the shared table list; a table chosen there, free or occupied, takes the chip's place under its name, and the button reads "Move 2 dishes to a new bill at 7". The dishes go to a new bill at that table, still under New order, and the screen stays on the original bill. An existing bill at the other table cannot be chosen.
+    - A closed area at the other table asks the same question as a move of sent dishes ("Terrace closed at 22:00 / Do it anyway?"), and a refusal shows the same line above the order's bottom bar ("7 needs moving.") with the dishes left where they were. The question and the refusal have no frame.
+  - **A move that leaves less than the bill's payments** (no frame): Move is greyed and the line under the dish says "This bill must keep €7.00 for payments received or reserved." On a reopened bill that has already had money given back, that money counts towards the limit and the line says so: with €11.70 paid and €8.00 given back, "This bill must keep €19.70 for payments received, reserved or refunded." Split the table says the same under a dish, and its "€11.70 paid" leaves out what was given back.
+  - **On a reopened bill** (no frame) the box also refuses a move, a cancelled dish or extra, or a discount that would leave the bill below a booking's payment after Keep the difference. The red line then gives Finish table's sentence, "The booking's payment (€10.00) is more than this bill would come to (€3.90).": after a move, above Pay and Send; in the Cancel and Discount sheets, above the button, or under the last row where the choices are rows. For any other payment with its own receipt or invoice, a guest's or a booking's, a cancelled dish or a discount goes through and the extra is refunded. Only a move or a split that leaves dishes worth less than it is refused: "Part of this bill was paid with its own receipt or invoice (€10.00), so it cannot come to less than that."
+  - **On a bill that has not had its receipt yet** (no frame), a payment with its own receipt or invoice, a guest's or a booking's, stops no cancelled dish or discount: the bill shows Overpaid, with Refund and Keep as tip. A bill may come to less than its advances. The Move sheet still greys Move as above. While a card refund waits, a change is refused with "A card refund on this bill is still waiting for the card provider." If the correction of that receipt stays open, a change that would bring the bill below the payment is refused with "Part of this bill was paid with its own receipt or invoice (€40.00), so it cannot come to less than that."
+  - **Discount a set menu…** («Descuento en un menú…», no frame), with the discount icon, stands under the bill's ⋮ after Discount the bill, only when staff can discount a saved set menu. It opens a sheet with the table menu's Back heading (no "…") and one row per saved set menu: its name and price, with its saved dishes on a grey line below in the Items review's order, joined by " · ". Nothing is highlighted until a row is tapped. Two menus with the same name read "Menu of the day 1" and "Menu of the day 2", and the order's Discounts foot names the discounted menu the same way. Choosing a row opens the Discount sheet.
+  - **Show QR code** («Mostrar QR») in a table bill's ⋮: lane P's A2457 part 2 frames 1–3, approved 26 Dec. No restaurant can use it yet. The row stands after Print bill, Invoice and Receipt and before New bill, with ›.
+    - It shows for a table bill that is open or printed and has a dish, sent or not, or a payment on it, and for a paid bill that staff reopened. It does not show for a bill that is still paid, cancelled or closed without paying, nor for a Counter order, nor where table ordering is Off, nor while the restaurant has no online address.
+    - It opens a `wt-step-sheet` with the same title, the table and the bill in bold, and the code as in "Sharing the bill" (the Customer menu entry): on a white rounded square of 272 px, white in dark too, with a white border four of its squares wide, smaller only where the window is too narrow or too low. It has no button.
+    - While the box makes the link, a still grey square stands in the code's place, and the slow notice lies on it, 12 px in from its top and sides, its lines starting at the left. A failure takes the square away: the red line "Request unsuccessful, please try again." stands 16 px under the foot's divider and 12 px above **Try again**, not frame 3's 28 and 24 px, and the window becomes shorter.
+    - It closes by its bar, a tap outside or Escape, and by itself when the bill is paid, cancelled, merged away or closed, or the table is finished.
+- **Payment (guest's bill, Pay, ways to pay, cash, reader, Paid):** `till/` `o`, `q` 1, 2, 4, `r`, `k` 2–4, `ah`, `ba`, `bb`, `bc`, `bd`; sideways Cash `mockups/2026-12-04-o7c-tip-row/png/D-st-844-*`. Spec: till redesign §7.1–7.11. Approved 26 Nov. Since 4 Dec `ah` 3 has no tip caption, and the Cash keypad is full size, compact sideways.
+  - **The guest's bill** is Pay's first view whether or not tips are on, and tips start on for a new venue. Each amount follows its dish, `Estrella beer × 2`, with no amount column, where `o` 1 and `ah` 1 draw the amount first (Formats, "Quantities and weights").
+  - **A guest paying for their dishes on Items** sees the share screen (`ba` 2) on the dishes' price, the line under "Your share" naming the table by its long name as saved, with no word for table in any guest language, and the bill's total with no guest's place: "Patio · bill €73.20"; the whole bill's line names it the same way. Pay the rest after that always shows the whole-bill guest screen (`ah` 1) on what is left, nothing chosen, agreed tip or not.
+  - **The guest's words** win over every drawing and the spec: the last tip choice is "Other amount" («Otro importe»), declining is "No tip" («Sin propina»), and where no tip is offered the guest's one button is "Done" («Listo»); no button says "hand back to your waiter" in any language.
+  - **Suggested tips:** `mockups/2026-12-13-tip-rates/` G1–G5, approved 13 Dec; spec `2026-12-13-a2045-tip-rates-design.md`. A tap on a suggested tip finishes: neither the tip page nor the guest's share has Done.
+    - The tip page (G2, sideways G4) uses the share's layout: the venue, "Your bill", the table and the total in large type, the tiles under "Leave a tip?", and a small teal Back at the foot. The share's (`ba` 2) foot holds "No tip" alone, except after **Change** (One tip on a bill split equally, below); Skip shows only on the bill and on a share or dishes the guest is asked about.
+    - Each tile shows its percentage over its amount. The venue's one to three rates come smallest first, then "Other amount" in a full-width row, which shows a typed tip beside its words; its keypad keeps Done, with Back centred under it. Other amount is offered on any positive total that can take a tip, alone when every rate rounds to €0.00.
+    - On Items, and on a share opened with **Change**, a table's agreed rate shows highlighted and is announced as "pressed", with no label, even when the venue's list no longer has it.
+    - Held sideways: the venue's name, "Your share", the table's line and the share on the left half; "Leave a tip?" over the rates across, with "Other amount" in a full-width row under them, on the right half; four tiles sit in two rows of two.
+    - On an upright phone, where the tips do not fit above the foot without scrolling, in this order: the tiles go from 64 to 56 px; the venue's name goes, the tiles shrink to as little as 44 px and each amount sits beside its percentage; the table's name is cut to one line ending in "…", over the guest number and the bill, which always show in full; and where the guest number and the bill need both lines, the table's name is not shown (screen readers still hear it).
+  - **One tip on a bill split equally:** `~/waitron-campaign-p/designs/a2277-tip/pictures/` (numbers 13 to 21), approved 28 Dec.
+    - When the table has chosen a tip on the whole bill, Split equally asks no guest again. In the list of guests, the row of the guest who is paying shows "Tip" («Propina») under their name and the tip under their share, on the same right edge and in regular weight, with **Change** («Cambiar») under it, 44 px to tap; the big amount is the two together. The page brings the paying guest into view when the turn changes.
+    - When the table chose no tip or skipped it, when the waiter typed or removed the tip on the whole bill, or when there is nothing left of it, each guest is asked on their share first, with nothing chosen beforehand, and their tip then shows in the same way. A tip the table chose on a phone counts too while guests are splitting there (While guests split the bill on their phones, below). After "No tip" or Skip nothing stands there: **‹ Split equally**, then **Start**, asks again, or brings back the table's tip.
+    - Change opens the guest's share on the tip they have, with **No tip** and a small teal Back at the foot and no Skip; held sideways, Back stands at the left of No tip. Back leaves the tip as it was.
+    - If the table chose a percentage, every guest gets that percentage of their own share. If it typed an amount, no guest's tip starts above their equal part of it: with €10.00 for four, if one gives no tip or pays cash, the others' rows still say €2.50; if one gives more, the others' go down, and can come back up to €2.50. Another number of guests divides the amount again by everybody, those who have paid a share since it was agreed included. If the table typed an amount on the till and somebody has since paid by phone, each guest is asked, unless guests are splitting on their phones with a tip.
+    - When a guest's share changes, the table's tip is worked out again without asking; a guest who chose their own tip is asked again; one who left none is not. Cash takes no tip, and going back from it brings the row back.
+    - On a till with no card reader that records what another card machine took, no guest is asked, there is no row, and the tip is typed on Pay with **Enter tip**.
+  - **While guests split the bill on their phones,** Split equally on the till opens on their split. It asks "How many guests are still to pay?" («¿Cuántos comensales quedan por pagar?»), also above guests this till has already taken, and starts at the number the phones show. At 1, − cannot be pressed.
+    - Guests who paid by phone are not in the till's list, and its Guest numbers do not count them; their payments stand under Payments on this bill. A share taken on the till counts as one person paid.
+    - The tip chosen on the phones shows in the paying guest's row without asking, whatever was chosen, typed or removed on the till's whole bill. With no tip chosen on the phones, the till's own rule above holds.
+    - Another number is sent when **Start** is pressed, and the phones then show it too. While it is sent, Start keeps its colour with its spinner, − and + are greyed, and Back works. If it fails, the red line stands above Start and the number stays.
+    - When a phone pays, or guests change the number or the tip on a phone, just before **Charge**, nothing is charged: "The bill changed while you were paying." stands above the buttons, with the split worked out again. Once the bill is printed or reopened, the phones' split is over and the till splits as before.
+  - **Pay on an upright phone,** when its choices don't fit above the buttons, keeps `ah` 2's order and sizes (56 px ways, 52 px Charge and Cash) and tightens only its spaces: 8 px above the amount and 4 px under it, 8 px above and below the ways (4 px above them when the tip line shows), 4 px between the ways, and 8 px under the foot's last line. At 390 px wide, with the tip line on one line, the tightened Pay fits from 632 px tall; below that, or with a refusal line in the foot, the body scrolls under the foot, which stays in place.
+  - **Part payment or a separate receipt:** in place of `bc` 1's switch, the pick-one bar in `~/waitron-campaign-e/receipts/a1949/own-receipt-choice/look/r6/` `keypad-390-*`, `pay-390-*` and `confirmation-*`, without the caption "Receipt for this amount" and its star. Its words and where it starts: Patterns, "Choosing one", "A choice names what it will do now".
+  - **An amount on the Counter** opens the same keypad screen as a table's (`keypad-390-*` above) from three places: Pay on the Counter order (docked beside the order); the amount still owed after a card reader takes less than it was asked for, with the reader's ask and take in one line above the question and the rest filled in; and a printed, partly paid table bill reopened from Bills (full screen). Only the subtitle's bill name differs ("Counter · €35.00 to pay", "Ana · €70.00 to pay").
+    - After a part payment from any of them, the Counter shows the part-paid Paid screen, as a table does: **Pay the rest · {amount}**, **Another amount** and **Back to** the same place. Its Back reads **Counter** as in the Counter Paid frame (**Bills** when Pay was opened from Bills), while Pay's own Back keeps the zone ("Counter · {zone}").
+    - An unpaid parked Counter bill reopened from Bills keeps its older Pay form, but **An amount** there opens the same keypad, full screen, with Back reading **Pay**; confirming the amount returns to that form with it chosen.
+  - **How the receipt goes when the whole bill is paid** (`~/waitron-campaign-l/receipts/a2011/drawings/` `d1-pay-*`, approved 22 Dec without their red line; the built pages 23 Dec). On a device with no receipt printer, "Print receipt | Email receipt" («Imprimir ticket | Enviar por correo») sits 16 px under the ways to pay, as wide as they are, starting on Print. The button at the top right shows a crossed-out printer from the start.
+    - Choosing Email shows "Email for the receipt" («Correo para el ticket») under it, with "Full invoice instead" below. Held sideways, the whole choice sits in the left half, under the amount.
+    - Print still takes the money: Paid then says "No receipt printer assigned" and offers email.
+    - With Email chosen, on the first press an empty address turns red, and a wrong one also gets its red sentence. All four ways to pay go pale until it is valid. After any refused payment on the same bill, the choice and the address stay; Back out of Pay, sign-out and another bill clear them.
+    - Where the device can neither print nor email a receipt, one quiet line says "The receipt cannot be printed or emailed." and the payment goes through. There, Full invoice instead is left out only when there is no office printer either.
+    - A device that may not print shows the address alone, with no star and no crossed-out printer; an empty address pays, and a wrong one is refused.
+    - After payment, Paid says "Receipt sent by email." or, in red, "Receipt not sent". A device that may print and has a receipt printer assigned, even switched off, shows none of the receipt choice.
+  - **How a full invoice for the whole bill goes,** at a table or at the Counter (`d1-pay-full-invoice-*` in the same folder, approved 22 Dec without their red line; the built pages 23 Dec). When the box can email, the customer's box shows "Full invoice · Acme SL" with Change and nothing about how it goes.
+    - On a reopened bill the box says nothing about how the invoice goes either, and there is no Print invoice | Email invoice choice.
+    - Otherwise "Print invoice | Email invoice" («Imprimir factura | Enviar factura»), in the same words as Record a payment, sits 8 px under it, with a printer assigned or not, then "Receipt instead" where the bill may have a receipt. It starts on the way saved on the bill. Email shows "Email for the invoice" («Correo para la factura»), required, 8 px under the bar and filled with the saved address.
+    - A changed choice is saved before any payment; a refused save takes no money and keeps the address. Another customer or "Receipt instead" clears a typed address.
+    - With no printer assigned, the crossed-out printer shows from the start and Pay says nothing more: the press takes the money and Paid says so. A device that may not print and has no invoice printer shows the address alone, with no star, and an empty one pays.
+    - On a phone held sideways, the whole address comes into view when Pay opens on Email and when Email is chosen, with the amount still readable; there the two buttons fill the bar but take widths that follow their labels, so each label stays on one line in every language. Elsewhere they are equal halves.
+    - When the box cannot email, the box under the customer's name says how the invoice goes, and the choice stays on the customer's page.
+  - **How a separate receipt goes** (`d1-split-guest-*`, `d1-amount-*`, `d1-items-no-printer-*` and `d1-confirmation-*` in the same folder, approved 22 Dec without their red line, because the press takes the money; the built pages 23 Dec): where Pay shows the receipt choice, a separate receipt on Split, An amount and the confirmation window shows "Print receipt | Email receipt" 24 px under "Part payment | Separate receipt", then "Full invoice instead". Chosen dishes show it under the dishes.
+    - An ordinary part payment asks nothing; the payment that finishes the bill uses the bill's own choice. The confirmation's title names the table, "Pay · Table 4".
+    - Held sideways, Split's choices sit in the left half under the amount, 8 px apart, beside the guests. The cash confirmation puts its three totals on one row, so the change shows before scrolling to the choices.
+    - An address belongs to one payment and is empty for the next guest. Paid says whether the email went, in red when it did not; the payment is kept either way.
+  - **A sent Counter order opened from Bills** offers the same full invoice choice in Pay to a person who can take orders and payments (the built pages, approved 23 Dec). While its invoice is read, the window's Pay button shows its spinner for up to three seconds and Bills still works. If the read fails or takes longer, Pay opens anyway and shows a saved customer's name without Change or "Receipt instead".
+  - **After a card reader times out** on a table bill, the wide till opens Pay directly; the phone first offers Take the next. An amount opens the shared keypad screen and keeps a typed amount when the earlier card's result arrives: Received shows "Payment taken." above the question; Declined or Failed shows the earlier card's sentence as the red line above the question, where the warning was, so the keys do not move (on the Counter too); Pay itself keeps it above the buttons; a result before any typing opens Paid, or Pay with the full balance.
+  - **A waiting or unanswered card's row** (frames `2026-12-16-card-no-answer/6`, `7`, `8`): while a card waits, its row reads "Card · {total}" and, in amber, "Waiting for the card provider" («Esperando al proveedor de pagos»).
+    - Outside a bill's payments list (Patterns), once staff are offered the choice or have counted it as paid, it reads "Payment {n}: Card · No answer" («Sin respuesta») or "Payment {n}: Card · Pending: no answer yet", with "Amount {total}" («Importe {total}») under it.
+    - When the unanswered card belongs to a separate bill of selected dishes (no frame), its row reads "Payment 1: Card · No answer yet" («Sin respuesta aún») and its amount line names the bill first, as the till names a bill elsewhere: "Bill {n} · Amount {total}" («Cuenta {n} · Importe {total}»). The line breaks only after the dot, and Check again moves under the words where they would not otherwise fit. This applies on Pay and on the handheld's result. The Paid screen lists only its own bill's payments, so it names none, and an unnumbered Counter order's card keeps just its amount. On Pay, the sentence under the greyed Defer payment names that bill too: "A payment on Bill {n} could not be confirmed and may have gone through." («No se ha podido confirmar un pago de Cuenta {n} y puede que se haya cobrado.»).
+    - A card the reader has not answered is said once, on its own row, the status in amber, with **Check again** at the row's right, the words wrapping beside it, and under the words where the button cannot fit and always in a bill's payments list (Patterns). When the waiter is offered the choice below (Payment entry, **Count as paid**), its two buttons always sit under the words. No box or grey line repeats it. After a lost reply at the Counter, each row carries its own red line. Check again only asks the box and never charges the card.
+    - The same row, 12 px in from each side, shows, where the bill's payments are not listed, on Pay, a guest's Split equally screen, the split result, the Paid screen after a part payment, the Counter's older form, the Counter's own foot and Pay for a separate bill of selected dishes. In Split equally the guest's line reads "No answer yet" in amber, and the split result shows no green tick while the card waits.
+    - Charge then asks "A card payment is in progress on this bill. Take another?" inside Pay, at every width, with Pay's own header (Back named for the table, or "Back" from Bills; Pay's reader button at the right), in a box 12 px in from each side above Cash, its Back and Take another 52 px like Cash (no frame, built from Pay's pieces).
+  - **Pay's Hardware sheet** opens by itself only when this device has no ready card reader and either has readers to choose from or has a reason to show for the reader it lost. Printers alone never open it; the button at Pay's top right does. On a wide till, a bill's Pay does not open it by itself. A choice closed without picking stays closed after Cash or Other card machine.
+    - On a phone, and at every width when paying a bill already presented, Charge with no ready reader is Unavailable (Buttons): a tap sends nothing and the red line says "This device shows no card reader ready. No card was charged." On a wide till's bill Pay, Charge keeps its full colour and a tap opens the sheet with that sentence under Card reader.
+    - Where an earlier card on the bill has no answer, the second sentence is "The first payment may have gone through.": in a phone's bill Pay whichever device sent that card, and in a wide till's bill Pay or on a bill already presented when this device sent it.
+- **Demo card reader (demo and preparation boxes):** `mockups/2026-12-11-demo-card-reader/`, shown where the real reader's screen would be, with Approve, Decline and No answer. Approved 11 Dec: the real reader's Cancel payment link in place of the drawing's Back.
+- **Paid (after a card or cash payment, Split equally, Items Paid, the Counter's Paid, full screen and docked):** the screen as built in #5508 (`apps/till/src/widgets/paid-screen.ts`), drawn to `mockups/2026-12-08-paid-foot/` frame C (`C-*`); its pictures are `~/waitron-campaign-o/receipts/o15a/r11d/` and `r11e/`. Spec: till redesign §7.11, §14.5. Approved 8 Dec. Where the build and frame C differ, the build wins: the slip link's tap is 44 px tall sideways, not C's 36 px. Two scrolls are accepted: in the Counter's docked pane, on a window under 752 px tall, when a dish is still owed or change shows; and at 1024×768, when two dishes on the paid card take three lines each, the first owed dish sits partly under the foot until scrolled. `till/` `k` 4 and `bc` 2 no longer count for the slip link in the foot.
+  - **A bill paid in two or more payments** (approved 30 Dec, from pictures of the build): once nothing is left to pay, the large figure is everything paid, tips included and refunds taken off, with no method beside it. Below come Change and Still to pay on the table, when there are any, then one row per payment as in A bill's payments. At the Counter, Change to give comes first, then the rows, then the order's card, which shows the dishes' amount with the tip named apart. Held sideways, all of these are in the right column, and with three or more payments the last rows may need a scroll. The rows replace Paid by, the reader's name and the Tip line. A booking's payment counts as one. A card not yet confirmed keeps its own screen. Dishes paid for separately are their own bill.
+  - **Still on Bill after Pay for items:** at a table and at the Counter, the rows add up to the amount left. Each dish or set menu has its own discount under it. After the dishes come the booking payment and other payments, each at the amount still applied after any refund; a payment returned in full is not listed. On a reopened bill, money already given back is one Discount row after the payments, as in View payments. Whole-bill discounts come last, under Discounts. Payments and money given back are grey and in regular weight, and every deduction has the minus sign. Amounts end on one line, and there is no ×.
+    - A card still waiting reads "Card" with "No answer yet" («Sin respuesta aún») in amber under it. A card staff chose to replace is not listed; the Paid screen after a part payment leaves it out of its sum too, but keeps its row with Check again.
+    - When the rows do not add up to the amount left, the list is not shown: "The balance for D2 could not be loaded." (at the Counter, "The balance for No. 7 could not be loaded.") stands with Try again, and the only other button in the foot is Back to the table or order.
+  - **The main button at a table:** after Pay for items, with dishes left on the bill, it is Next guest. Otherwise it is **Pay** with the next bill's name while another bill still has an amount to pay. When no bill at the table is left to pay, it is **New sale** («Nueva venta») on a till that starts on Menu, and opens a blank order with the menu up. On any other till, or while a bill with nothing to pay is still open or one is overpaid, it is **Back to** the table. A closed bill whose extra is all held by an advance, or was set aside by the day close, does not count as overpaid here, as in Finish table. The arrow at the top always goes to the table. Until the bills have been read there is no main button, only an outlined **Back to** the table.
+- **Full invoice printer list on Pay:** `~/waitron-campaign-o/receipts/o6-mockup/` `1-phone-all-printers`, `2-phone-receipt-only`, `3-till-1024`. Spec: till redesign §7.4. Approved 30 Nov. It stays inside Reader and printer. Print or email on Pay: the Payment entry.
+- **Defer payment (its window):** `~/waitron-campaign-l/receipts/a2011/drawings/` `defer-confirm-*`. Approved 22 Dec, except their red line; the built window 23 Dec. The summary shows Bill and Total; held sideways they share one row, and the whole address and its red sentence come into view. It asks Print or Email where Pay would. A full invoice is Pay's own line above the bar, without Change. The button is "Issue receipt and close" («Emitir ticket y cerrar») or "Issue invoice and close" («Emitir factura y cerrar»); it waits up to five seconds for the box to say how the document can go, and a wrong address greys it until valid. The reader-and-printer button ends the title row and shows a missing printer; nothing is red before a press. A device that can neither print nor email a receipt shows Pay's quiet line and still closes the bill.
+- **Discounts on the bill:** `mockups/2026-11-29-discounts-on-the-till/` `dt-a` to `dt-e`, except a discount line's label ("10%", "Discount €10.00", "50% · Menú del día") and its Remove button. Spec: `2026-11-27-discounts-as-bill-lines-design.md`. Approved 29 Nov.
+  - **The line** reads **Discount** («Descuento»), then what came off (left empty for a percentage or a cut-down amount while the box's sum is awaited, see Buttons), then an ×, never the percentage or the amount it was given as: at a table and at the Counter, under a dish, an extra or a set menu, and at the foot of the order. The amount ends where the dishes' prices end.
+  - **The ×** is the one a dish's row has (`removeX`, `apps/till/src/widgets/remove-x.ts`), 44 by 44 px to touch, in the same column, and takes that discount off at once. On a full Counter row under 360 px wide, it drops below the amount, as a dish's drops below its price. While a discount is being removed, a spinner takes its place. In Pay for items the line under a set menu has no ×, and its amount still ends with the prices.
+  - **Which discount it is:** at the foot a set menu's name follows, "Discount · Daily menu"; where a dish's extras show only as words, the extra's name does, "Discount · Bacon". A long name wraps. A dish, an extra or a set menu given with Free reads "Free" («Gratis»); one discounted 100% reads "Discount", and so does the whole bill given with Free. The ×'s spoken name keeps the value, "Remove 10% off the Steak", so that two discounts on one dish can be told apart. The Discount sheet, and the headings and sentences that say which discount is meant, keep it too.
+  - The answers in Check the discount, the cancel question and the changed dish question stay words, never an ×. Receipts, printed bills, invoices and the bill the till shows a guest keep their own wording.
 - **Counter (its list, its order screen, the one check at Pay or Send, the zone list and All
   zones, the number slip joined to the receipt):** `mockups/2026-12-09-counter/` `c1` to `c6`
   (`-dark` alike, rendered but not reviewed by the owner); the order foot's Pay and Send,
