@@ -26,6 +26,9 @@ import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { createStartReports } from "./start-reports.js";
 
 const hour = 3_600_000;
+/** For each `vi.waitFor` on what a start does in the background. */
+const patiently = { timeout: 10_000 };
+const realSetTimeout = setTimeout;
 const build = (version: string) => vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version });
 beforeEach(() => build("1.10.0"));
 afterEach(() => vi.unstubAllGlobals());
@@ -33,11 +36,13 @@ afterEach(() => vi.unstubAllGlobals());
 type Box = Awaited<ReturnType<typeof box>>;
 async function box() {
   const received: { id: unknown; body: string }[] = [];
+  let arrived = () => {};
   const reply = { status: 200, body: '{"accepted":true}', before: async () => {} };
   const cloud = await installationFixture(undefined, {
     remoteAccess: () => ({ state: "ready", configuration: {} }),
     errorReport: async (claims, _saved, _request, response) => {
       received.push({ id: claims[4], body: String(claims[7]) });
+      arrived();
       await reply.before();
       if (reply.status === 0) return void response.destroy();
       response.writeHead(reply.status).end(reply.body);
@@ -54,6 +59,17 @@ async function box() {
   const restart = () => createStartReports({ stateDir, baseEnv, now: () => new Date(clock.now) });
   return {
     ...{ cloud, baseEnv, received, reply, clock, at, choose, restart, reports: restart() },
+    /**
+     * Waits until Cloud has received `count` reports, or for a minute, after which the caller's
+     * check shows what is missing.
+     */
+    reported: async (count: number) => {
+      let waiting = true;
+      const limit = realSetTimeout(() => ((waiting = false), arrived()), 60_000);
+      while (waiting && received.length < count)
+        await new Promise<void>((resolve) => (arrived = resolve));
+      clearTimeout(limit);
+    },
     bodies: () => received.map(({ body }) => JSON.parse(body)),
     connection: async () => JSON.parse(await readFile(at(CLOUD_CONNECTION_FILE), "utf8")),
   };
@@ -335,18 +351,19 @@ describe("the program that starts Waitron", () => {
     const online = offline();
     for (let failure = 0; failure < 3; failure++) await expect(b.start(boom)).rejects.toThrow();
     expect(await (await openPage(b))()).toContain("Waitron did not start");
-    await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1), patiently);
     online();
     await vi.advanceTimersByTimeAsync(minute);
-    await vi.waitFor(() => expect(b.bodies()).toMatchObject([{ count: 3 }]));
+    await b.reported(1);
+    expect(b.bodies()).toMatchObject([{ count: 3 }]);
   });
 
   async function hangs(b: Awaited<ReturnType<typeof entryBox>>, times: number) {
     for (let failure = 1; failure <= times; failure++) {
-      void b.start(hang);
-      await vi.waitFor(async () =>
-        expect((await readRecoveryState(b.stateDir)).failures).toBe(failure),
-      );
+      await new Promise<void>((reached, failed) => {
+        void b.start(() => (reached(), hang())).catch(failed);
+      });
+      expect((await readRecoveryState(b.stateDir)).failures).toBe(failure);
     }
   }
 
@@ -356,7 +373,7 @@ describe("the program that starts Waitron", () => {
     expect([await b.waiting(), b.received]).toEqual([[], []]);
     await b.start(hang);
     const page = b.restart();
-    await vi.waitFor(async () => expect(await page.acceptedFor(hung)).toBe(true));
+    await vi.waitFor(async () => expect(await page.acceptedFor(hung)).toBe(true), patiently);
     b.clock.now += 25 * hour;
     await page.noteFailure(hung);
     expect([await send(page), await page.acceptedFor(hung)]).toEqual([false, true]);
@@ -369,7 +386,8 @@ describe("the program that starts Waitron", () => {
     await expect(b.start(boom)).rejects.toThrow();
     const page = await openPage(b);
     const crash = { code: "server.start_failed", count: 1 };
-    await vi.waitFor(() => expect(b.bodies()).toMatchObject([crash, { code: hung, count: 2 }]));
+    await b.reported(2);
+    expect(b.bodies()).toMatchObject([crash, { code: hung, count: 2 }]);
     expect(await page()).toMatch(sentence);
     expect((await page("en", "/?report")).replaceAll("<wbr>", "")).toContain("server.start_failed");
     expect(await page("en", "/recovery-api/report")).toContain(
@@ -401,11 +419,15 @@ describe("the program that starts Waitron", () => {
     for (let n = 0; n < failures; n++) await expect(b.start(boom)).rejects.toThrow();
     if (refused) await writeFile(b.at(ENVIRONMENT_RECOVERY_MOVE_FILE), "{");
     const page = await openPage(b, over);
-    await vi.waitFor(() => expect(b.received).toHaveLength(failures + 1));
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    await b.reported(failures + 1);
+    expect(b.received).toHaveLength(failures + 1);
+    const retry = [expect.any(Function), minute];
+    await vi.waitFor(() => expect(timers).toHaveBeenCalledWith(...retry), patiently);
     expect(await page()).not.toContain("A report has been sent");
     b.reply.status = 200;
     await vi.advanceTimersByTimeAsync(minute);
-    await vi.waitFor(async () => expect(await page()).toMatch(sentence));
+    await vi.waitFor(async () => expect(await page()).toMatch(sentence), patiently);
     expect(await page("es")).toContain("Se ha enviado un informe a Waitron.</p>");
     await b.choose({ enabled: false });
     expect(await page()).not.toContain("A report has been sent");
@@ -414,11 +436,12 @@ describe("the program that starts Waitron", () => {
   it("does not say so for another failure, nor keep its page waiting for Cloud", async () => {
     const b = await entryBox();
     const accepted = await openPage(b, diskFull);
-    await vi.waitFor(async () => expect(await accepted()).toMatch(sentence));
+    await vi.waitFor(async () => expect(await accepted()).toMatch(sentence), patiently);
     b.reply.before = hang;
     await writeFile(b.at(ENVIRONMENT_RECOVERY_MOVE_FILE), "{");
     const page = await openPage(b);
-    await vi.waitFor(() => expect(b.received).toHaveLength(2));
+    await b.reported(2);
+    expect(b.received).toHaveLength(2);
     const began = performance.now();
     expect(await page()).not.toContain("A report has been sent");
     expect(performance.now() - began).toBeLessThan(2_000);
@@ -436,7 +459,7 @@ describe("the program that starts Waitron", () => {
     const stuck = { readVenueHolder: () => holder(hour) };
     for (let n = 0; n < 3; n++) await expect(b.start(held, stuck)).rejects.toThrow();
     const page = await openPage(b);
-    await vi.waitFor(async () => expect(await page()).toMatch(sentence));
+    await vi.waitFor(async () => expect(await page()).toMatch(sentence), patiently);
     expect(b.bodies()).toMatchObject([{ code: "provisioning.database_holder_stalled", count: 1 }]);
   });
 
@@ -458,13 +481,14 @@ describe("the program that starts Waitron", () => {
     await vi.waitFor(async () => {
       expect(log.mock.calls.map(([, line]) => line)).toContain("server.start_waiting_for_clock");
       expect(await readFile(b.at(START_REPORTS_FILE), "utf8")).not.toContain("starting");
-    });
+    }, patiently);
     build("1.11.0");
     await b.start(serves);
     expect([await b.waiting(), b.received]).toMatchObject([[{ code: full, count: 1 }], []]);
     b.reply.before = hang;
     b.stayedUp[0]!();
-    await vi.waitFor(() => expect(b.received).toHaveLength(1));
+    await b.reported(1);
+    expect(b.received).toHaveLength(1);
     const began = performance.now();
     await restart!();
     expect(performance.now() - began).toBeLessThan(2_000);
@@ -480,8 +504,10 @@ describe("the program that starts Waitron", () => {
       if (cloud === "does not answer") b.reply.before = stall;
       else b.cloud.delay(stall);
       Object.assign(b.reply, { status: 403, body: '{"error":"revoked"}' });
-      const began = performance.now();
-      await expect(b.start(boom)).rejects.toThrow("Ana Smith");
+      let began = 0;
+      await expect(b.start(() => ((began = performance.now()), boom()))).rejects.toThrow(
+        "Ana Smith",
+      );
       expect(performance.now() - began).toBeLessThan(7_000);
       if (cloud === "does not answer") expect(await send(b.restart())).toBe(true);
       expect(performance.now() - began).toBeLessThan(12_000);
@@ -518,10 +544,8 @@ describe("the program that starts Waitron", () => {
             await expect(b.start(failing)).rejects.toThrow("Ana Smith");
             expect(await b.waiting()).toHaveLength(1);
           } else {
-            void b.start(failing).catch(() => {});
-            await vi.waitFor(async () => expect(await b.waiting()).toHaveLength(0), {
-              timeout: 10_000,
-            });
+            await hangs(b, 1);
+            expect(await b.waiting()).toHaveLength(0);
           }
           return ["stopped"];
         },
@@ -535,7 +559,8 @@ describe("the program that starts Waitron", () => {
     expect(result).toMatchObject({ target: "old", restored: true });
     expect(b.received).toEqual([]);
     b.stayedUp[0]!();
-    await vi.waitFor(() => expect(b.bodies()).toMatchObject([{ code, version: "1.11.0" }]));
+    await b.reported(1);
+    expect(b.bodies()).toMatchObject([{ code, version: "1.11.0" }]);
     expect(await readFile(b.at(START_REPORTS_FILE), "utf8")).not.toContain("starting");
   });
 });
