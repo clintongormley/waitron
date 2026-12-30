@@ -3,7 +3,11 @@ import { dirname, join, posix } from "node:path";
 import { expect, it } from "vitest";
 import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
-const excluded = new Set(["apps/dashboard/src/screens/floor-plan-editor.ts"]);
+const excluded = new Set([
+  "apps/dashboard/src/screens/floor-plan-editor.ts",
+  // "{name} is live" is larger than any other title: drawing approved by the owner, 29 December 2026.
+  "apps/dashboard/src/screens/go-live-pack.ts",
+]);
 const screen = "apps/dashboard/src/screens/content-languages-screen.ts";
 const compliant =
   'static override styles = [baseStyles, pageTitleStyles, css``]; html`<h1 class="title">Orders</h1>`';
