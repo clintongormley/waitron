@@ -1,3 +1,4 @@
+import { coffee, counter, defaultMenu, fixtureOffers } from "../test/till-app-fixture.js";
 import { balanceOf } from "../test/bill-pay-app.js";
 import { sheetRefusal } from "./widgets/test-helpers.js";
 import { openTestTable, waitForTableExit } from "../test/open-test-table.js";
@@ -2736,22 +2737,87 @@ it.each(["Bills", "Seat"])("refreshes changed booking payments from %s", async (
 it.each(["Bills", "Seat"])(
   "asks which bill to use for a grouped search result from %s",
   async (source) => {
-    const el = await chooseBookingBill(source, false, true);
+    const el = await chooseBookingBill(source, false, "group");
     await expect.poll(() => tableOrder(el)?.orderId, { timeout: 2000 }).toBe("wo-check");
   },
 );
 
-async function chooseBookingBill(source: string, changed: boolean, search = false) {
+it.each(["Bills", "Seat"])(
+  "opens the saved Counter balance after assignment from %s",
+  async (source) => {
+    const el = await chooseBookingBill(source, false, "counter");
+    await expect.poll(() => counter(el)?.store.id, { timeout: 2000 }).toBe("bill-1");
+    await expect.element(page.getByText("Still to pay"), { timeout: 2000 }).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: /Pay.*€20.00/ }), { timeout: 2000 })
+      .toBeVisible();
+  },
+);
+
+async function chooseBookingBill(source: string, changed: boolean, search?: "group" | "counter") {
   let used = false;
   const { foundBooking, waitingDeposit, billOptions, listPage, resolvedDates, openPage, billRow } =
     await import("../test/find-bill-fixtures.js");
   const booking = foundBooking({ payments: [waitingDeposit()] });
+  const saved = search === "counter";
+  const result = saved
+    ? billRow({
+        tables: [],
+        zoneId: "zone-counter",
+        label: "Group lunch",
+        state: "held",
+        revision: 3,
+        total: "60.00",
+        paid: "0.00",
+        stillOwed: "60.00",
+      })
+    : billRow({ partyId: "v1", label: "Group lunch" });
   const { el } = await mountApp({
+    ...(saved && {
+      listZoneOffers: async () =>
+        fixtureOffers(
+          { menus: [defaultMenu], products: [{ ...coffee, unitPrice: "30.00" }] },
+          { zoneId: "zone-counter" },
+        ),
+      retrieveWorkingOrder: async (id: string) => ({
+        kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 3 },
+        id,
+        zoneId: result.zoneId,
+        label: result.label,
+        total: result.total,
+        orderNumber: result.orderNumber,
+        revision: 3,
+        discounts: [],
+        lines: [{ menuItemId: coffee.menuItemId, productId: coffee.id, quantity: "2.000" }],
+      }),
+      listWorkingOrders: async () => [
+        {
+          id: result.workingOrderId,
+          orderNumber: result.orderNumber,
+          zoneId: result.zoneId,
+          label: result.label,
+          items: [],
+          signals: [],
+          total: result.total,
+          hasPayments: used,
+          outstanding: used ? "20.00" : "60.00",
+          partyId: null,
+          openedAt: result.openedAt,
+        },
+      ],
+      getBillBalance: async (workingOrderId: string) =>
+        balanceOf({
+          workingOrderId,
+          total: "60.00",
+          received: used ? "40.00" : "0.00",
+          outstanding: used ? "20.00" : "60.00",
+        }),
+    }),
     getTill: async () => ({ ...till, capabilities: ["take-orders", "print-receipt"] }),
     findBillOptions: async () => billOptions,
     listInvoiceCorrections: async () => ({ corrections: [], waitingRefunds: [] }),
     listTransactions: async () => ({
-      ...(search ? openPage([billRow({ partyId: "v1", label: "Group lunch" })]) : listPage([], 0)),
+      ...(search ? openPage([result]) : listPage([], 0)),
       dates: resolvedDates,
       upcoming: [booking],
     }),
@@ -2779,6 +2845,7 @@ async function chooseBookingBill(source: string, changed: boolean, search = fals
         used = true;
         throw { code: "booking.payments_changed" };
       }
+      if (saved) used = workingOrderId === result.workingOrderId;
       return { workingOrderId };
     },
   });
@@ -2801,6 +2868,6 @@ async function chooseBookingBill(source: string, changed: boolean, search = fals
     await page.getByRole("button", { name: "A table" }).click({ timeout: 2000 });
     await page.getByRole("button", { name: "4 Seated", exact: true }).click({ timeout: 2000 });
   }
-  await page.getByText("Bill 2").click({ timeout: 2000 });
+  if (!saved) await page.getByText("Bill 2").click({ timeout: 2000 });
   return el;
 }
