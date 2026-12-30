@@ -49,7 +49,11 @@ import { guestBuild } from "./testing/guest-build.js";
 import { scanTable } from "./testing/guest-scan.js";
 import { createTable } from "./testing/live-table.js";
 import { setPhonePaymentForTest, setTipsForTest } from "./testing/payment-settings.js";
-import { printed, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import {
+  printed,
+  reopenInPlace,
+  split as reopenPrinted,
+} from "./testing/split-after-print-fixture.js";
 import { tableSnapshot } from "./testing/table-snapshot.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
@@ -236,21 +240,36 @@ async function seatedPrepaid(grossPrice: number) {
   return { db, venue, tableId, partyId, tabId, bookingId, saleId };
 }
 
-it("keeps the booking payment on the printed bill until the remaining cash is paid", async () => {
-  const { db, venue, partyId, tabId, bookingId, saleId } = await seatedPrepaid(1400);
-  const services = bookingAdvanceServices(venue.cfg, {
-    ...venue,
-    admission: testTradingAdmission(),
-  });
-  const payment = () => inTx(venue, (tx) => services.describeAdvances(tx, [saleId]));
-  await printed(venue, { partyId, tabId });
-  expect(await payment()).toMatchObject([{ usedOn: { countsOnOpenBill: true } }]);
-  expect((await cashPayment(venue, venue.cookie, tabId, "4.00")).status).toBe(200);
-  expect((await payment())[0]!.usedOn?.countsOnOpenBill).toBeUndefined();
-  expect(await db.select().from(bookings).where(eq(bookings.id, bookingId)).get()).toMatchObject({
-    status: "completed",
-  });
-});
+it.each([false, true])(
+  "keeps the booking payment until the remaining cash is paid (reopen printed bill: %s)",
+  async (reopen) => {
+    const { db, venue, partyId, tabId, bookingId, saleId } = await seatedPrepaid(1400);
+    const services = bookingAdvanceServices(venue.cfg, {
+      ...venue,
+      admission: testTradingAdmission(),
+    });
+    const payment = () => inTx(venue, (tx) => services.describeAdvances(tx, [saleId]));
+    await printed(venue, { partyId, tabId });
+    expect(await payment()).toMatchObject([{ usedOn: { countsOnOpenBill: true } }]);
+    let current = tabId;
+    if (reopen) {
+      const result = await reopenPrinted(venue, tabId, venue.cookie);
+      expect(result.status).toBe(200);
+      current = result.json.billId as string;
+      expect.soft(await payment()).toMatchObject([{ usedOn: { countsOnOpenBill: true } }]);
+      expect(
+        await db.select().from(bookings).where(eq(bookings.id, bookingId)).get(),
+      ).toMatchObject({
+        status: "seated",
+      });
+    }
+    expect((await cashPayment(venue, venue.cookie, current, "4.00")).status).toBe(200);
+    expect((await payment())[0]!.usedOn?.countsOnOpenBill).toBeUndefined();
+    expect(await db.select().from(bookings).where(eq(bookings.id, bookingId)).get()).toMatchObject({
+      status: "completed",
+    });
+  },
+);
 
 it("splits only what remains after staff seat a party with a booking payment", async () => {
   const { db, venue, tableId, partyId, tabId } = await seatedPrepaid(1750);
