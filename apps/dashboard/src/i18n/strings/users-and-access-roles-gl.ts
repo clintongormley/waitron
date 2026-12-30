@@ -15,7 +15,7 @@ export const galicianUsersAndAccessRoles = {
   "permission.sale.void.help":
     "Anula unha venda rexistrada ou o tícket dunha conta impresa na que non se serviu nada. Tamén autoriza rexistrar que un grupo marchou sen pagar. O resto do persoal pode pedirche que o aprobes co teu PIN.",
   "permission.sale.refund.help":
-    "Devolve en efectivo un pagamento con tarxeta ou dun día anterior e rexistra devolucións noutro datáfono. Tamén permite rexistrar unha devolución feita fóra de Waitron, usar «Devolve a diferenza», cando o pagamento dunha reserva supera a conta, e comprobar ou rexistrar unha devolución pendente do provedor en «Comproba os pagamentos con tarxeta».",
+    "Devolve en efectivo un pagamento con tarxeta ou dun día anterior e rexistra devolucións noutro datáfono. Tamén permite rexistrar unha devolución feita fóra de Waitron, devolver o pagamento dunha reserva e comprobar ou rexistrar unha devolución pendente do provedor en «Comproba os pagamentos con tarxeta».",
   "permission.sale.rectify.help":
     "Autoriza emitir un tícket ou unha factura rectificativa. Unha devolución por pratos ou cortesía pode precisalo se supera o importe debido polos pratos cancelados ou se hai unha factura completa a nome do cliente. Devolver o pagamento require outro permiso.",
   "permission.order.custom_item.help":

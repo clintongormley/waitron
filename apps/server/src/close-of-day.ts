@@ -38,7 +38,13 @@ import {
   settleEmptyBill,
   settlingPayments,
 } from "./bill-payment-settlement.js";
-import { advancesTakenOff, readBillFigures, readHeld, stillOwedOf } from "./bill-payment-rows.js";
+import {
+  advancesTakenOff,
+  heldBookingPayments,
+  readBillFigures,
+  readHeld,
+  stillOwedOf,
+} from "./bill-payment-rows.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import { issuedBillStanding, overpaidBy } from "./bill-payment-money.js";
 import { queueDailyReportMail } from "./daily-report-mail.js";
@@ -51,7 +57,7 @@ import { abandonBill } from "./settle-empty-bill.js";
 import { handOverFinishedBills } from "./party-close.js";
 import { bumpPartyRevision } from "./parties.js";
 import { deliverDayCloseReceipt } from "./receipt-undelivered.js";
-import { latestAcceptance } from "./sale-day.js";
+import { bookedMealEnd, latestAcceptance } from "./sale-day.js";
 import { readIssuedSales } from "./sale-due.js";
 import { refuseBillPaymentInFlight, settleIssuedOrder } from "./till-sale.js";
 import { sentCounterOrderWithoutReceipt } from "./sent-order-open.js";
@@ -198,13 +204,16 @@ export async function issueBillAtClose(
     return { kind };
   }
 
-  // `closeOfDayEnd` dates a table bill and an overpaid Counter order.
+  const bookingPayments = heldBookingPayments(paid.held);
+  const counter = bill.partyId === null && standing !== "overpaid";
+  const paidByBooking = bookingPayments.length > 0 && !below && compareDecimal(owed, ZERO) === 0;
+  const received = settlingPayments(paid)
+    .concat(bookingPayments)
+    .map(({ row }) => row);
   const mealEndedAt =
-    bill.partyId === null && standing !== "overpaid"
-      ? ((await latestAcceptance(
-          tx,
-          settlingPayments(paid).map(({ row }) => row),
-        )) ?? dayEndedAt(rule.venueClock, bill.openedAt))
+    counter || paidByBooking
+      ? ((await (counter ? latestAcceptance(tx, received) : bookedMealEnd(tx, billId, received))) ??
+        dayEndedAt(rule.venueClock, bill.openedAt))
       : undefined;
   const invoice = await priceForIssuance(
     tx,

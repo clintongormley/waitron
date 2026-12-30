@@ -26,10 +26,12 @@ import type {
 } from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
 import {
+  finishBalance,
   mayHaveSaved,
   refusalOf,
   unansweredAfter,
   type RefundPress,
+  type RefundAsk,
   type RefundSubmission,
   moneyPlus,
   issuedRefund,
@@ -112,7 +114,6 @@ export function liveRefundRefusal(balance: BillBalance) {
     : "bill_refund.no_eligible_payment";
 }
 
-/** What the bill is paid over, but never more than `most`. */
 function excessUpTo(balance: BillBalance | null, most: string | undefined): string | null {
   const excess = refundableOverpaid(balance);
   if (excess === null || most === undefined) return excess;
@@ -154,8 +155,10 @@ export function directBillRefund(
   current: () => boolean,
   most?: string,
   sent?: RefundSubmission | null,
+  finish?: true,
 ): BillRefunding | { error: CounterError } {
-  const { balance, refusal } = pay;
+  const { refusal } = pay;
+  const balance = finish && pay.balance ? finishBalance(pay.balance) : pay.balance;
   if (refusal?.code === "network") return { error: "bill_pay.unconfirmed" };
   if (refusal?.code === "unread" || balance === null)
     return { error: "bill_pay.balance_unavailable" };
@@ -265,7 +268,7 @@ export function renderBillRefunding(view: RefundingView) {
       .overpaid=${overpaid && { ...overpaid, bill, excessOnly }}
       .takesCash=${view.takesCash}
       .noDrawer=${view.noDrawer}
-      .receiptOffer=${refundReceiptOffer(view)}
+      .receiptFor=${(asked: RefundAsk) => refundReceiptOffer(view, () => repaidParts({ ...open, asked }), asked.appliedAmount)}
       .devices=${view.deviceSheet.devices(overpaid ? 0 : view.panelInset)}
       @pay-equipment-pick=${view.deviceSheet.pick}
       @pay-equipment-sticker=${view.deviceSheet.sticker}
@@ -456,8 +459,6 @@ export class BillRefunds {
     );
   }
 
-  /** Over a payments list already open on the bill, the window of the one payment left in it, unless
-   * staff already opened a window from the list. */
   async refundCancelled(suggested: string, order: PayingOrder): Promise<number | undefined> {
     const open = this.app.billPaying?.billId === order.billId ? this.app.billPaying : null;
     if (open?.openingRefund) this.app.closeBillPaying();
@@ -512,7 +513,7 @@ export class BillRefunds {
     const { balance } = now;
     if (order !== undefined && !perPayment && balance?.cancelled !== true) {
       const sent = this.#sentFrom && stillUnanswered(this.#unansweredRefund, balance);
-      const direct = directBillRefund(++this.#billRefunds, now, order, current, most, sent);
+      const direct = directBillRefund(++this.#billRefunds, now, order, current, most, sent, finish);
       this.app.billPaying = null;
       this.app.refundedOn = undefined;
       if ("error" in direct) {
@@ -653,15 +654,12 @@ export class BillRefunds {
     const balance = refundBalance(open, this.app.billPaying);
     this.#unansweredRefund = stillUnanswered(this.#unansweredRefund, balance);
     if (!balance || balance.cancelled || !owing(balance)) return;
-    // Only bills with a booking payment still issue the bill's document at Refund.
-    if (
-      !balance.payments.some(
-        ({ method, state }) => method === "booking_advance" && state === "received",
-      )
-    )
-      return;
+    const booked = balance.payments.some(
+      (p) => p.method === "booking_advance" && p.state === "received",
+    );
+    if (!booked) return;
     const api = this.actions.api;
-    const read = () => readInvoiceDeliveryOptions(api, open.billId);
+    const read = () => readInvoiceDeliveryOptions(api, open.billId, true);
     const deliveryOptions = (await read()) ?? (this.#billRefundingNow(id) && (await read()));
     const now = this.#billRefundingNow(id);
     if (now && deliveryOptions && this.actions.api === api)
@@ -758,6 +756,7 @@ export class BillRefunds {
         const result = await this.#sendPart(open, submission, part.paymentId, override);
         const now = this.#billRefundingNow(open.id);
         if (!result || !now) return;
+        if (now.live?.undelivered) result.receipt = now.live.undelivered;
         if (result.refund.state !== "completed" || parts.length === 1) {
           if (part.request.drawer && result.refund.state === "completed")
             rememberRefundDrawer(part.request.drawer);
@@ -787,6 +786,7 @@ export class BillRefunds {
             ...now.live!,
             balance: result.balance,
             cashReturned: returned,
+            undelivered: result.receipt?.way === "listed" ? result.receipt : undefined,
             repaid: [
               ...(now.live!.repaid ?? []),
               { payment: part.payment, amount: result.refund.appliedAmount },
@@ -829,7 +829,7 @@ export class BillRefunds {
             paymentId,
             {
               ...submission.request,
-              ...refundReceiptRequest(open),
+              ...refundReceiptRequest(open, paymentId, submission.request.split),
               ...(override && { override }),
             },
             { signal },
@@ -925,13 +925,15 @@ export class BillRefunds {
       if (message && session === this.actions.operatorSession) this.app.say(message);
       return sale;
     }
-    if (open.live && open.surface === "counter") return this.app.refreshCounter();
-    await this.app.rereadPayingOrder(open, result.balance);
+    const counter = open.live && open.surface === "counter";
+    if (!counter) await this.app.rereadPayingOrder(open, result.balance);
     if (session !== this.actions.operatorSession) return;
     const listClosed =
       paying !== null && !paying.openingRefund && this.app.billPayingNow(paying.id) === null;
     const balance = listClosed ? null : result.balance;
-    const refresh = this.app.refundClosed(open.billId, open.payId, balance);
+    const refresh = counter
+      ? this.app.refreshCounter()
+      : this.app.refundClosed(open.billId, open.payId, balance);
     const said = listClosed ? this.app.say(did) : undefined;
     const { show, why, moved } = await unsent();
     if (show) this.app.unsay(said);

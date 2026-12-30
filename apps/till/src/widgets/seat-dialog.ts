@@ -1,11 +1,21 @@
+import type { PaymentFloor } from "./booking-payment-choice.js";
+import "./booking-payment-choice.js";
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import type { FloorSeatBooking } from "@waitron/module";
 import type { SeatBookings } from "../api/floor-api.js";
 import { warningStrip, tableWarningBandStyles } from "./table-status.js";
-import { PARTY_NAME_MAX } from "@waitron/shared";
-import { baseStyles, draftScopeFor, focusFirstInvalid, submitOnEnter } from "@waitron/ui";
+import { formatMoney, PARTY_NAME_MAX } from "@waitron/shared";
+import { codeMessage } from "../i18n/codes.js";
+import {
+  formMessage,
+  formMessageStyles,
+  baseStyles,
+  draftScopeFor,
+  focusFirstInvalid,
+  submitOnEnter,
+} from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -18,7 +28,7 @@ import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 
 export function guestPad(
   value: string,
@@ -52,8 +62,11 @@ const tileCounts = [1, 2, 3, 4, 5, 6, 7];
 
 @customElement("till-seat-dialog")
 export class TillSeatDialog extends LitElement {
+  @property({ attribute: false }) api?: import("./booking-payment-choice.js").PaymentApi;
+  @property({ attribute: false }) floor?: PaymentFloor;
   static override styles = [
     baseStyles,
+    formMessageStyles,
     ...firstReadNoticeStyles,
     tableWarningBandStyles,
     css`
@@ -250,6 +263,7 @@ export class TillSeatDialog extends LitElement {
   @property({ attribute: false }) seats: number | null = null;
 
   @state() private draft = emptyDraft;
+  @state() private paymentsChanged = false;
   @state() private attempted = false;
   @state() private active = true;
   @state() private bookingRead: FirstReadView = "quiet";
@@ -387,7 +401,7 @@ export class TillSeatDialog extends LitElement {
     </div>`;
   }
 
-  #bookingCard({ id, time, name, partySize, note }: FloorSeatBooking) {
+  #bookingCard({ id, time, name, partySize, note, paid }: FloorSeatBooking) {
     const table = this.booking?.tableLabel;
     const booked = fill(t("seat.booked_for"), { time });
     return html`
@@ -405,6 +419,7 @@ export class TillSeatDialog extends LitElement {
             String(partySize),
           )}
         </p>
+        ${paid ? html`<p class="booking-party-size">${fill(t("table.split_bill_part_paid"), { amount: formatMoney(paid, currentLocale()) })}</p>` : nothing}
         ${note ? html`<p class="booking-note"><q>${note}</q></p>` : nothing}
         <wt-button variant="primary" @click=${() => this.#emitConfirm({ bookingId: id })}>
           ${t("seat.booking_arrived")
@@ -468,6 +483,8 @@ export class TillSeatDialog extends LitElement {
         <div class="fields" ?hidden=${loading}>
           ${!inPad && this.retryBookings ? firstReadNotice({ failed: "seat.bookings_failed" }, this.retryBookings, true) : nothing}
           ${!inPad && this.booking != null ? this.#bookingCard(this.booking) : nothing}
+          ${showBooking && this.booking?.paid ? html`<till-booking-payment-choice @booking-payments-changed=${() => (this.paymentsChanged = true)} .api=${this.api} .floor=${this.floor} .bookingId=${this.booking.id} .amount=${formatMoney(this.booking.paid, currentLocale())}></till-booking-payment-choice>` : nothing}
+          ${!inPad && this.paymentsChanged ? formMessage(codeMessage("booking.payments_changed")) : nothing}
           ${!inPad && this.warnings.length ? html`<div class="table-warning-bands">${this.warnings.map(bookingWarning)}</div>` : nothing}
           ${showBooking ? html`<p class="walk-in-divider">${t("seat.or_walk_in")}</p>` : nothing}
           ${

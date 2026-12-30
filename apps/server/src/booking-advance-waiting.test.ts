@@ -10,9 +10,14 @@ import { saleLines, sales, tenders, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { advancesTakenOff } from "./advance-taken-off.js";
+import { bookingAdvanceServices } from "./booking-advance.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { recipientColumns } from "./working-order-invoice.js";
+import { currentDocuments } from "./booking-advance-left.js";
 import type { GiveBackRequest } from "./give-back-plan.js";
 import { advanceBills, printed, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, statusOf } from "./testing/bill-venue.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import {
   bookedParty,
   issueBookingPayment,
@@ -201,6 +206,72 @@ describe("Booking payments waiting on the bill balance", () => {
     expect(lines.filter((line) => line.includes(words))).toHaveLength(1);
   });
 
+  it("checks the passport issuing country on replacement invoices before applying both payments", async () => {
+    const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "10.00" });
+    const second = await issueBookingPayment(
+      at,
+      { ...party, day: venueToday() },
+      {
+        invoice: "ticket",
+        amount: "5.00",
+      },
+    );
+    const cookie = await inTx(venue(), (tx) => adminTillCookie(tx, venue()));
+    const identity = { taxId: "AB12345", identifierType: "passport", identifierCountryCode: "FR" };
+    const recipient = {
+      ...identity,
+      legalName: "Customer",
+      countryCode: "ES",
+      address: "2 Main Street, 28013 Madrid, Madrid",
+    };
+    const ids = [party.advanceSaleId, second];
+    for (const id of ids) {
+      const answer = await send(
+        venue().app,
+        cookie,
+        "POST",
+        `/api/transactions/${id}/full-invoice`,
+        { recipient },
+      );
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    }
+    const documents = await inTx(venue(), (tx) => currentDocuments(tx, ids));
+    expect(documents.get(party.advanceSaleId)).toMatchObject(identity);
+
+    const services = bookingAdvanceServices(venue().cfg, {
+      ...venue(),
+      admission: testTradingAdmission(),
+    });
+    const assign = () =>
+      inTx(venue(), (tx) => services.applySeatedAdvances(tx, party.billId, venue().adminId, ids));
+    const nameBill = (identifierCountryCode: string) =>
+      inTx(venue(), (tx) =>
+        tx
+          .update(workingOrders)
+          .set({
+            invoiceType: "F1",
+            ...recipientColumns({ ...recipient, legalName: "Customer Ltd", identifierCountryCode }),
+          })
+          .where(eq(workingOrders.id, party.billId)),
+      );
+    await nameBill("DE");
+    await expect(assign()).rejects.toMatchObject({
+      code: "advance.customer_different",
+      params: { legalName: "Customer Ltd" },
+    });
+    expect((await waitingOn(party.billId)).map((p) => p.saleId)).toEqual(
+      expect.arrayContaining(ids),
+    );
+    await nameBill("FR");
+    await assign();
+    expect((await balanceOf(party.billId)).payments).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ applied: "10.00" }),
+        expect.objectContaining({ applied: "5.00" }),
+      ]),
+    );
+  });
+
   it("a cancelled booking's payment is not listed", async () => {
     const party = await bookedParty(at, "Set dinner");
     await inTx(venue(), (tx) =>
@@ -332,6 +403,7 @@ describe("Booking payments waiting on the bill balance", () => {
     const booking = { bookingId, tableId, day: venueToday() };
     const waiting = await issueBookingPayment(at, booking, { amount: "30.00" });
     expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
+    expect((await pressClose(venue(), venue().cookie, billId)).status).toBe(200);
     expect((await fixture.reopenInPlace(venue(), billId)).status).toBe(200);
     const steps = settledBillSteps(venue);
     expect((await steps.billDiscount(billId, "25.00")).status).toBe(200);
@@ -346,6 +418,8 @@ describe("Booking payments waiting on the bill balance", () => {
     expect(refundDestinations).toMatchObject({ overpaid });
 
     expect((await steps.refund(billId, paymentId, "25.00", { overpaid: true })).status).toBe(200);
+    expect(await correctivesAgainst(advanceSaleId)).toEqual([]);
+    expect((await pressClose(venue(), venue().cookie, billId)).status).toBe(200);
     expect(await correctivesAgainst(advanceSaleId)).toHaveLength(1);
     expect(await correctivesAgainst(waiting)).toEqual([]);
     const listed = (await waitingOn(billId)).find(({ saleId }) => saleId === waiting);
@@ -385,6 +459,7 @@ describe("Booking payments waiting on the bill balance", () => {
     const [first, second] = [await paid("30.00", "Bo Li"), await paid("20.00", "Ada Roy")];
     const saleIds = [second.advanceSaleId, first.advanceSaleId];
     for (const saleId of saleIds) expect((await takeOff(first.billId, saleId)).status).toBe(200);
+    expect((await pressClose(venue(), venue().cookie, first.billId)).status).toBe(200);
     expect((await fixture.reopenInPlace(venue(), first.billId)).status).toBe(200);
     const find = vi.spyOn(BOOKINGS_CUSTOMERS, "find");
     onTestFinished(() => find.mockRestore());

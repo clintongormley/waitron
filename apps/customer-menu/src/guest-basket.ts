@@ -33,7 +33,7 @@ import {
   type SavedDish,
 } from "./guest-dish.js";
 import { TableParty } from "./guest-table-party.js";
-import type { GuestTable } from "./guest-table.js";
+import { orderPayments, type GuestTable } from "./guest-table.js";
 import * as checks from "./customer-menu-page-basket.js";
 import { findSet, SetSelection, type GuestSet } from "./guest-set-menu.js";
 import * as display from "./customer-menu-dish.js";
@@ -817,7 +817,7 @@ export class GuestBasket {
                   table: table?.table,
                   rows,
                   total: expectedTotal,
-                  needsWaiter: table?.payFirst ? result?.needsWaiter !== false : undefined,
+                  ...checks.tablePayment(table?.payFirst, result),
                   draftKey: this.storageKey ?? basketKey(this.edition),
                   more: !!more,
                 }),
@@ -871,7 +871,7 @@ export class GuestBasket {
           const body = pay ? { ...basket, collection: { ...collection, name, email } } : basket;
           void this.#verify(pass, ids, body, pay, target ? menu.language : undefined, !!target);
         }}
-        >${combined && !sheet ? html`<span class="order-summary"><span>${text.save}</span> <span>${combined}</span></span>` : pay || (table?.payFirst && this.#needsWaiter === false) ? text.payTotal!.replace("{price}", total) : table?.payFirst ? text.sendOrder : target ? text.sendKitchen : text.checkOrder}</wt-button
+        >${combined && !sheet ? html`<span class="order-summary"><span>${text.save}</span> <span>${combined}</span></span>` : result?.owed === "0.00" ? text.sendKitchen : pay || (table?.payFirst && this.#needsWaiter === false) ? text.payTotal!.replace("{price}", money(result?.owed ?? expectedTotal)) : table?.payFirst ? text.sendOrder : target ? text.sendKitchen : text.checkOrder}</wt-button
       >
     `;
     const hasFoot =
@@ -985,7 +985,7 @@ export class GuestBasket {
               ${missing && result?.key === String(i) ? html`<span class="order-announcement" role="status">${dish.name}: ${text.soldOut}</span>` : nothing}
             </div>`;
           })}
-          ${lines.length || !this.#lost.length ? html`<strong class="order-summary"><span lang=${language}>${text.orderTotal}</span>${total}</strong>` : nothing}
+          ${result?.paid && sameBasket ? orderPayments({ total: expectedTotal, paid: result.paid, owed: result.owed }, language, text.toReturn!) : lines.length || !this.#lost.length ? html`<strong class="order-summary"><span lang=${language}>${text.orderTotal}</span>${total}</strong>` : nothing}
           ${
             pay
               ? html`${contactField("name", text.collectionName!, name ? "" : text.nameRequired!)}

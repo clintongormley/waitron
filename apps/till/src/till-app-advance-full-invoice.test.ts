@@ -642,15 +642,15 @@ describe("till-app: a part payer's own full invoice", () => {
         vi.mocked(api.getBillBalance).mockResolvedValueOnce(
           balanceOf({ reserved: "30.00", outstanding: "90.00", payments: [pending] }),
         );
-        await dialog(el)!.keep!.reread();
+        await dialog(el)!.rereadBalance!();
         await expect.poll(() => dialog(el)?.taken?.pending).toBe("30.00");
         expect(email).not.toHaveBeenCalled();
       }
       vi.mocked(api.getBillBalance).mockResolvedValue(
         balanceOf({ received: "30.00", outstanding: "90.00", payments: [paid] }),
       );
-      await dialog(el)!.keep!.reread();
-      await dialog(el)!.keep!.reread();
+      await dialog(el)!.rereadBalance!();
+      await dialog(el)!.rereadBalance!();
       await expect.poll(() => dialog(el)?.taken?.paymentId).toBe(paid.id);
       expect(sent()).toHaveLength(1);
       expect(email.mock.calls).toEqual([["sale-ana", "ana@example.org", expect.any(String)]]);

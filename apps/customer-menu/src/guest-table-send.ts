@@ -20,6 +20,8 @@ export type Pending = {
       description: string;
     }[];
     total: string;
+    paid?: string;
+    owed?: string;
     needsWaiter?: boolean;
     draftKey: string;
   };
@@ -33,6 +35,19 @@ export function waitingMessage(summary: Pending["summary"]) {
 }
 
 type OrderWords = Record<string, string | undefined>;
+export function orderRetryLabel(
+  pending: Pending | null | false | undefined,
+  text: OrderWords,
+  language: string,
+) {
+  if (!pending) return text.tryAgain;
+  const { summary } = pending;
+  if (summary?.needsWaiter === undefined) return text.sendKitchen;
+  return summary.needsWaiter
+    ? text.sendOrder
+    : text.payTotal!.replace("{price}", formatMoney(summary.owed ?? summary.total, language));
+}
+
 export function orderChanges(summary: Pending["summary"], text: OrderWords, language: string) {
   const gone = summary?.unavailable ?? [];
   const singular = gone.length === 1 && gone[0]!.count === 1;
@@ -106,6 +121,7 @@ export async function sendTableOrder(
           .json()
           .catch(() => null)) as {
           state?: string;
+          owed?: string;
           submissionId?: string;
           table?: { bill?: { billId: string } };
           lineIds?: string[];
@@ -123,6 +139,7 @@ export async function sendTableOrder(
           result.submissionId ===
             (JSON.parse(pending.body) as { submissionId: string }).submissionId
         ) {
+          if (pending.summary && result.state === "pay") pending.summary.owed = result.owed;
           sessionStorage.setItem(
             storage(),
             JSON.stringify({
@@ -202,6 +219,8 @@ export async function tableDecision(action?: "withdraw", approved = false) {
     throw reply;
   }
   const decision = (await reply.json()) as {
+    owed?: string;
+    paid?: string;
     revision?: { total: string; lines: { key: string; price: string }[] };
     changes?: CheckoutChanges;
     submissionId: string;
@@ -248,6 +267,15 @@ export async function tableDecision(action?: "withdraw", approved = false) {
         total: revision.total,
         needsWaiter: true,
       };
+    }
+    if (
+      current.summary &&
+      payable &&
+      (current.summary.owed !== decision.owed || current.summary.paid !== decision.paid)
+    ) {
+      current.summary.paid = decision.paid;
+      current.summary.owed = decision.owed;
+      revised = true;
     }
     if (revised || payable !== current.payable)
       sessionStorage.setItem(storage(), JSON.stringify({ ...current, payable }));

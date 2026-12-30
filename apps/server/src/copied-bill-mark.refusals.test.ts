@@ -1,3 +1,4 @@
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -692,10 +693,15 @@ describe("a marked bill paid off by an edit holds its invoice until it is answer
     return { billId, paymentId };
   }
 
-  async function expectHeldThenIssued(billId: string) {
+  async function expectHeldThenIssued(billId: string, manual = false) {
     expect(await salesOf(billId)).toEqual([]);
     expect(await statusOf(venue, billId)).toBe("open");
     await answerNormal(billId);
+    if (manual) {
+      expect(await salesOf(billId)).toEqual([]);
+      expect(await statusOf(venue, billId)).toBe("open");
+      expect((await pressClose(venue, venue.cookie, billId)).status).toBe(200);
+    }
     expect(await salesOf(billId)).toHaveLength(1);
     expect(await statusOf(venue, billId)).toBe("settled");
   }
@@ -734,7 +740,7 @@ describe("a marked bill paid off by an edit holds its invoice until it is answer
     );
 
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);
-    await expectHeldThenIssued(billId);
+    await expectHeldThenIssued(billId, true);
   });
 
   it("a refund that leaves the bill exactly paid is served, its invoice held", async () => {
@@ -755,7 +761,7 @@ describe("a marked bill paid off by an edit holds its invoice until it is answer
     );
 
     expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
-    await expectHeldThenIssued(billId);
+    await expectHeldThenIssued(billId, true);
   });
 
   it("closing an advance's correction with nothing given back", async () => {

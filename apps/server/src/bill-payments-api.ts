@@ -23,7 +23,6 @@ import {
   parseDiscountApprover,
 } from "./changed-dish-approver.js";
 import { requireDining } from "./order-dining.js";
-import { OUTSIDE_WAITRON } from "./give-back-read.js";
 import { invalid, ZERO } from "./bill-allocation.js";
 import {
   closeZeroBill,
@@ -73,7 +72,6 @@ import {
   moneyField,
   overridePinAttempts,
   parseClosedZoneConfirmation,
-  parseOutsideNote,
   parseOverrideField,
   requireRevision,
   submissionIdOf,
@@ -855,60 +853,19 @@ export function mountBillPaymentsApi(
       if (typeof body.advanceSaleId !== "string" || !isUuid(body.advanceSaleId))
         throw invalid("advanceSaleId");
       const advanceSaleId = body.advanceSaleId;
-      if (body.keepDifference !== undefined && typeof body.keepDifference !== "boolean")
-        throw invalid("keepDifference");
-      const keepDifference = body.keepDifference === true;
-      const { refundDifference } = body;
-      if (
-        refundDifference !== undefined &&
-        (keepDifference || (refundDifference !== "cash" && refundDifference !== OUTSIDE_WAITRON))
-      )
-        throw invalid("refundDifference");
-      const outsideNote = parseOutsideNote(body, refundDifference === OUTSIDE_WAITRON);
-      const { drawer } = body;
-      if (drawer !== undefined && typeof drawer !== "string") throw invalid("drawer");
-      if (refundDifference === "cash") assertTakesTender(session.device, "cash");
-      const permission = keepDifference
-        ? "sale.rectify"
-        : refundDifference === undefined
-          ? undefined
-          : "sale.refund";
-      const expectedKept =
-        permission === undefined ? undefined : moneyField(body.expectedKept, "expectedKept");
-      const override = parseOverrideField(body.override);
       const saleCfg = sendingCfg(requestCfg(deps.cfg, session), c, session.device);
-      const attempts = overridePinAttempts(pinThrottle, session.deviceId);
-      const toCheck =
-        permission === undefined
-          ? undefined
-          : await overrideToCheck(deps.db, { sessionId: session.sessionId, permission }, override);
       return c.json(
-        await withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
-          withIssuanceTransaction(
-            deps.db,
-            (tx) =>
-              takeOffBookingAdvance(
-                tx,
-                { ...fiscal, bookingPayments: deps.bookingPayments ?? [] },
-                saleCfg,
-                {
-                  workingOrderId: id,
-                  advanceSaleId,
-                  submissionId,
-                  keepDifference,
-                  ...(refundDifference === undefined ? {} : { refundDifference }),
-                  ...outsideNote,
-                  ...(drawer === undefined ? {} : { drawer }),
-                  requireDrawer:
-                    refundDifference === "cash" &&
-                    profileAllows(session.device, "open-cash-drawer"),
-                  ...(expectedKept === undefined ? {} : { expectedKept: decimal(expectedKept) }),
-                  override: withCheck(override, checked),
-                },
-                { personId: session.personId, sessionId: session.sessionId, attempts },
-              ),
-            log,
-          ),
+        await withIssuanceTransaction(
+          deps.db,
+          (tx) =>
+            takeOffBookingAdvance(
+              tx,
+              { ...fiscal, bookingPayments: deps.bookingPayments ?? [] },
+              saleCfg,
+              { workingOrderId: id, advanceSaleId, submissionId },
+              { personId: session.personId, sessionId: session.sessionId },
+            ),
+          log,
         ),
       );
     }),

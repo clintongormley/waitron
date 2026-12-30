@@ -1,16 +1,21 @@
-import { isUuid } from "@waitron/shared";
+import { issueBookingPayment } from "./testing/booked-party.js";
+import { AppError, isUuid } from "@waitron/shared";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { Hono } from "hono";
-import { bookings } from "@waitron/bookings";
+import { bookingAdvanceServices } from "./booking-advance.js";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { BOOKINGS_ROUTES, bookings } from "@waitron/bookings";
 import { and, eq, isNull } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { seedDevice } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { TrustedClock } from "@waitron/fiscal";
 import {
+  billAdvances,
+  billPayments,
   diningTables,
   floorResetTables,
   floorZones,
@@ -19,7 +24,7 @@ import {
   workingOrders,
 } from "@waitron/db";
 import { setProfileServiceAccess } from "@waitron/venue-service";
-import { loginWithPin, registerModulePermissions } from "@waitron/identity";
+import { startManagementSession, loginWithPin, registerModulePermissions } from "@waitron/identity";
 import {
   ALL_MODULES,
   ALL_MODULE_PERMISSIONS,
@@ -58,10 +63,10 @@ useVenueDb({
   },
 });
 
-function mountedApi(floorAnnotators = enabledFloorAnnotators(ALL_MODULES)): Hono {
+function mountedApi(floorAnnotators = enabledFloorAnnotators(ALL_MODULES), now = NOW): Hono {
   // Fixed so a run across the venue's 05:00 day change keeps the room it read:
   // docs/developers/testing-guide.md#a-floor-test-pins-the-till-apis-clock-away-from-the-day-change
-  const clock: TrustedClock = { ...v.clock, now: () => ({ ...v.clock.now(), instant: NOW }) };
+  const clock: TrustedClock = { ...v.clock, now: () => ({ ...v.clock.now(), instant: now }) };
   const mounted = new Hono();
   mountTillApi(
     mounted,
@@ -632,6 +637,145 @@ it("reads private booking details only on opening a free table's seating screen"
   expect(await (await readSeatBooking(a)).json()).toBeNull();
   const [booking] = await inTx(v, (tx) => tx.select().from(bookings).where(eq(bookings.id, id)));
   expect(booking).toMatchObject({ status: "booked", tabId: null, tableId: a });
+});
+
+async function prepaidTable(time?: string) {
+  const { a } = await threeTables();
+  const bookingId = await book(a, "Mia", time);
+  const issue = (amount: string) =>
+    issueBookingPayment(
+      { venue: { ...v, adminId: OPERATOR } },
+      { bookingId, tableId: a, day: "2026-10-10" },
+      { invoice: "ticket", amount },
+    );
+  return { a, bookingId, first: await issue("4.00"), second: await issue("6.00") };
+}
+
+it("offers the payment for a booking after midnight in the same business day", async () => {
+  const { a, bookingId } = await prepaidTable("02:45");
+  const early = mountedApi(undefined, new Date("2026-10-10T00:30:00Z"));
+  const answer = await early.request(`/api/tables/${a}/seat-booking`, { headers: { cookie } });
+  const { booking } = await answer.json();
+  expect(booking.id).toBe(bookingId);
+  expect(booking.paid).toBe("10.00");
+});
+
+it("keeps the next business day's payment off Seat even within the half-hour window", async () => {
+  const { a, bookingId } = await prepaidTable("05:00");
+  const early = mountedApi(undefined, new Date("2026-10-10T02:45:00Z"));
+  const answer = await early.request(`/api/tables/${a}/seat-booking`, { headers: { cookie } });
+  const { booking } = await answer.json();
+  expect(booking.id).toBe(bookingId);
+  expect(booking).not.toHaveProperty("paid");
+});
+
+it("seats a booking with both payments on its open bill exactly once", async () => {
+  const { a, bookingId, first, second } = await prepaidTable();
+  expect(await (await readSeatBooking(a)).json()).toMatchObject({
+    booking: { id: bookingId, paid: "10.00" },
+  });
+  const seat = () => post(`/api/tables/${a}/seat`, { bookingId });
+  const answer = await seat();
+  expect(answer.status, await answer.clone().text()).toBe(200);
+  const { tabId } = (await answer.json()) as { tabId: string };
+  expect(await refusal(seat())).toMatchObject({
+    body: { error: { code: "booking.invalid_transition" } },
+  });
+  const rows = await v.db
+    .select({
+      sale: billAdvances.advanceSaleId,
+      amount: billPayments.applied,
+      by: billPayments.requestedBy,
+      at: billPayments.receivedAt,
+      device: billPayments.deviceId,
+    })
+    .from(billPayments)
+    .innerJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
+    .where(eq(billPayments.workingOrderId, tabId))
+    .orderBy(billPayments.applied);
+  const actor = { by: operatorId, at: NOW.toISOString(), device: expect.any(String) };
+  expect(rows).toEqual([
+    { ...actor, sale: first, amount: 400 },
+    { ...actor, sale: second, amount: 600 },
+  ]);
+  expect(await v.db.select().from(bookings).where(eq(bookings.id, bookingId)).get()).toMatchObject({
+    status: "seated",
+    tabId,
+  });
+});
+
+it("rolls back prepaid seating while the clock waits but allows an unpaid arrival", async () => {
+  const { a, bookingId } = await prepaidTable();
+  const { b } = await threeTables();
+  const unpaid = await book(b, "Leo");
+  using gate = vi
+    .spyOn(v.backend, "refuseUntilRecordable")
+    .mockRejectedValue(new AppError("clock.unconfirmed", {}));
+  const answer = await post(`/api/tables/${a}/seat`, { bookingId });
+  expect(answer.status).toBe(409);
+  expect(await holders(a)).toEqual([null]);
+  expect(await answer.json()).toMatchObject({ error: { code: "clock.unconfirmed" } });
+  expect(await v.db.select().from(bookings).where(eq(bookings.id, bookingId)).get()).toMatchObject({
+    status: "booked",
+    tabId: null,
+  });
+  expect((await post(`/api/tables/${b}/seat`, { bookingId: unpaid })).status).toBe(200);
+  expect(gate).toHaveBeenCalledTimes(1);
+});
+
+it("credits the booking when a manager seats it from Dashboard", async () => {
+  const { bookingId } = await prepaidTable();
+  const { manager, token } = await inTx(v, async (tx) => {
+    const [manager] = await seedPersons(tx, {
+      displayName: "Manager",
+      role: "manager",
+      pinHash: fixturePinHash("5555"),
+    });
+    const { token } = await startManagementSession(tx, {
+      method: "password",
+      personId: manager!.id,
+    });
+    return { manager: manager!.id, token };
+  });
+  const dashboard = new Hono();
+  BOOKINGS_ROUTES.mount(
+    dashboard,
+    {
+      db: v.db,
+      cfg: {},
+      core: {
+        ...moduleCoreServices(v.cfg, REMOVALS, () => NOW),
+        bookingAdvances: bookingAdvanceServices(v.cfg, { ...v, admission: testTradingAdmission() }),
+      },
+    },
+    () => {},
+  );
+  const response = await dashboard.request(`/management-api/bookings/${bookingId}/seat`, {
+    method: "POST",
+    headers: { cookie: `${MANAGEMENT_COOKIE}=${token}` },
+  });
+  expect(response.status, await response.clone().text()).toBe(200);
+  const { tabId } = (await response.json()) as { tabId: string };
+  const payments = await v.db
+    .select()
+    .from(billPayments)
+    .where(eq(billPayments.workingOrderId, tabId))
+    .orderBy(billPayments.applied);
+  const actor = { requestedBy: manager, source: "dashboard", deviceId: null };
+  expect(payments).toMatchObject([
+    { ...actor, applied: 400 },
+    { ...actor, applied: 600 },
+  ]);
+  const change = (action: string) =>
+    dashboard.request(`/management-api/bookings/${bookingId}/${action}`, {
+      method: "POST",
+      headers: { cookie: `${MANAGEMENT_COOKIE}=${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ payments: [] }),
+    });
+  const cancel = await change("cancel");
+  expect(await cancel.json()).toMatchObject({ error: { code: "booking.invalid_transition" } });
+  expect(cancel.status).toBe(409);
+  expect((await change("complete")).status).toBe(204);
 });
 
 it("uses the booking's saved party data and links its newly opened bill", async () => {

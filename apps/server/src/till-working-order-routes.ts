@@ -14,7 +14,10 @@ import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { AppError } from "@waitron/shared";
 import { submissionIdOf } from "./bill-payments-api.js";
-import { readCorrectionDue } from "./bill-reopen-close.js";
+import { hasInvoice } from "./sent-order-open.js";
+import { readHeld } from "./bill-payment-rows.js";
+import { readEmailNow, readWayOf } from "./corrective-delivery.js";
+import { readCorrectionDue, type CorrectionDue } from "./bill-reopen-close.js";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
 import { checkChangedDishApprover, parseDiscountApprover } from "./changed-dish-approver.js";
 import {
@@ -391,6 +394,8 @@ export function mountTillWorkingOrderRoutes(
       );
       const asked = c.req.query("zoneId");
       const zoneId = asked === undefined ? undefined : requireUuidParam(asked, "ServiceZoneId");
+      const showAddress = await maySeeCorrectionAddress(deps, c, session);
+      const bookingRefund = c.req.query("refund") === "booking";
       const answer = await deps.db.withWriteLock(async () => {
         const tx = deps.db;
         const [saved] = await tx
@@ -414,18 +419,37 @@ export function mountTillWorkingOrderRoutes(
             : { kind: "order", orderId },
           transport,
         );
+        const bookingCorrections: Record<string, CorrectionDue & { emailAvailable: boolean }> = {};
+        if (bookingRefund && saved && !(await hasInvoice(tx, orderId))) {
+          const { held, advances } = await readHeld(tx, [orderId]);
+          for (const { row } of held) {
+            if (row.method !== "booking_advance" || row.state !== "received") continue;
+            const advance = advances.payments.get(row.id)!;
+            const target = advance.fullInvoiceSaleId ?? advance.saleId;
+            const mail = await readEmailNow(tx, fiscal, target);
+            const way =
+              showAddress && mail.emailAvailable ? (await readWayOf(tx, target)).way : null;
+            bookingCorrections[row.id] = {
+              fullInvoice: advance.ticket.kind === "full",
+              emailAvailable: mail.emailAvailable,
+              ...(way?.medium === "email" && way.recipient && { emailedTo: way.recipient }),
+            };
+          }
+        }
         return {
           deviceId: origin.deviceId,
           printers,
           emailAvailable,
           emailNeedsReceiptContact: transport && !emailAvailable,
+          ...(bookingRefund && { bookingCorrections }),
         };
       });
+      if (bookingRefund) return c.json(answer);
       const correction = await readCorrectionDue(
         fiscal,
         requestCfg(deps.cfg, session),
         orderId,
-        await maySeeCorrectionAddress(deps, c, session),
+        showAddress,
       );
       return c.json({ ...answer, ...correction });
     }),

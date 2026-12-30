@@ -1,3 +1,4 @@
+import { ZERO } from "./bill-allocation.js";
 import "./errors.js";
 import { recordBookingCash } from "./booking-drawer.js";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
@@ -7,6 +8,7 @@ import {
   advanceOutcomes,
   advancePlaces,
   billAdvances,
+  billPayments,
   diningTables,
   orderTableLabels,
   refunds,
@@ -26,12 +28,14 @@ import type { Logger } from "@waitron/server-kit";
 import {
   AppError,
   centsToDecimal,
+  decimalToCents,
   jobOrigin,
   localCalendarDate,
   saleId as brandSaleId,
   type Decimal,
 } from "@waitron/shared";
 import { advancesLeftWaiting, currentDocuments } from "./booking-advance-left.js";
+import { applySeatedAdvances } from "./booking-advance-take-off.js";
 import { paymentOnAccountLines } from "./bill-advances.js";
 import { checkBookingDelivery, readBookingPaymentDelivery } from "./booking-payment-delivery.js";
 import { wholeCreditGoes } from "./cancel-credit.js";
@@ -276,6 +280,7 @@ async function billTablesOf(tx: Transaction, saleIds: readonly string[]) {
     .select({
       saleId: billAdvances.advanceSaleId,
       id: workingOrders.id,
+      status: workingOrders.status,
       partyId: workingOrders.partyId,
       deliveryTableId: workingOrders.deliveryTableId,
       deliveryTableLabel: workingOrders.deliveryTableLabel,
@@ -283,12 +288,19 @@ async function billTablesOf(tx: Transaction, saleIds: readonly string[]) {
       issued: sql<number>`exists (select 1 from ${sales} where ${sales.workingOrderId} = ${workingOrders.id})`,
     })
     .from(billAdvances)
-    .innerJoin(workingOrders, eq(workingOrders.id, billAdvances.workingOrderId))
+    .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
+    .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
     .where(inArray(billAdvances.advanceSaleId, [...saleIds]));
   const open = rows.filter((row) => !row.issued);
   const labels = open.length === 0 ? new Map() : await orderTableLabels(tx, open);
   return new Map(
-    rows.map((row) => [row.saleId, row.issued ? row.label || null : (labels.get(row.id) ?? null)]),
+    rows.map((row) => [
+      row.saleId,
+      {
+        table: row.issued ? row.label || null : (labels.get(row.id) ?? null),
+        open: row.status === "open" || row.status === "placed",
+      },
+    ]),
   );
 }
 
@@ -317,7 +329,10 @@ export async function describeAdvances(
     const row = byId.get(saleId)!;
     const left = waiting.get(saleId) ?? null;
     const target = targets.get(brandSaleId(saleId));
-    const used = billTables.has(saleId);
+    const used = billTables.get(saleId);
+    const back = refunded.get(saleId);
+    const returned =
+      decimalToCents(back?.refunded ?? ZERO) + decimalToCents(back?.refundedOutside ?? ZERO);
     described.push({
       saleId,
       ...places.get(saleId)!,
@@ -333,7 +348,13 @@ export async function describeAdvances(
         target === undefined
           ? null
           : await wholeCreditGoes(tx, deps, cfg, brandSaleId(saleId), target, venue),
-      usedOn: used ? { table: billTables.get(saleId)!, ...refunded.get(saleId) } : null,
+      usedOn: used
+        ? {
+            table: used.table,
+            ...back,
+            ...(used.open && returned < row.total && { countsOnOpenBill: true as const }),
+          }
+        : null,
     });
   }
   return described;
@@ -347,6 +368,8 @@ export function bookingAdvanceServices(
   const fromDashboard = (): SaleOriginConfig => ({ ...cfg, origin: jobOrigin("dashboard") });
   return {
     withIssuance: (db, fn) => withIssuanceTransaction(db, fn, deps.log),
+    applySeatedAdvances: (tx, tabId, personId, saleIds) =>
+      applySeatedAdvances(tx, deps, fromDashboard(), tabId, personId, saleIds),
     readBookingPaymentDelivery: async (tx, tableId) =>
       readBookingPaymentDelivery(tx, deps, (await receiptFacts(tx, tableId)).departmentId),
     issueBookingAdvance: (tx, req) => issueBookingAdvance(tx, deps, fromDashboard(), req),

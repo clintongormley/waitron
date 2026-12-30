@@ -1,10 +1,6 @@
-import {
-  addDecimal,
-  decimal,
-  formatMoney,
-  formatWeekdayDate,
-  MAX_GUEST_COUNT,
-} from "@waitron/shared";
+import { waitingAmount, type PaymentFloor } from "./booking-payment-choice.js";
+
+import { formatWeekdayDate, MAX_GUEST_COUNT } from "@waitron/shared";
 import {
   baseStyles,
   detailListStyles,
@@ -81,21 +77,11 @@ function changeOf(booking: FoundBooking, draft: Draft): BookingChange {
 const sameDraft = (a: Draft, b: Draft) =>
   (Object.keys(a) as (keyof Draft)[]).every((key) => a[key] === b[key]);
 
-/** Why a booking cannot be cancelled here, or "" when no payment on it waits. */
-function waitingText({ payments }: FoundBooking): string {
-  const waiting = payments.filter((payment) => payment.waiting);
-  if (waiting.length === 0) return "";
-  const amount = waiting.reduce(
-    (total, payment) => addDecimal(total, decimal(payment.left ?? payment.total)),
-    decimal("0.00"),
-  );
-  return fill(t("found_booking.has_advance"), { amount: formatMoney(amount, currentLocale()) });
-}
-
 /** A booking found by Find a bill, to read, change or cancel. `found-booking-close` says whether
  * the results it was opened from may be out of date. */
 @customElement("till-found-booking-dialog")
 export class TillFoundBookingDialog extends LitElement {
+  @property({ attribute: false }) floor?: PaymentFloor;
   static override styles = [
     baseStyles,
     detailListStyles,
@@ -118,6 +104,9 @@ export class TillFoundBookingDialog extends LitElement {
       }
       dl.details {
         margin-block: 0;
+      }
+      till-booking-payment-choice {
+        margin-block-start: var(--wt-space-4);
       }
       dl.details + [part="booking-payment-line"],
       .body > .first-read-notice.inline {
@@ -290,7 +279,16 @@ export class TillFoundBookingDialog extends LitElement {
     }
   }
 
+  #canAssign(booking: FoundBooking, amount: string) {
+    return (
+      booking.paymentDay &&
+      amount !== "" &&
+      ["booked", "seated", "completed"].includes(booking.status)
+    );
+  }
+
   #facts(booking: FoundBooking) {
+    const amount = waitingAmount(booking);
     const row = (label: string, value: string | number | null) =>
       value === null || value === "" ? nothing : detailRow(label, value);
     return html`<dl class="details">
@@ -302,7 +300,24 @@ export class TillFoundBookingDialog extends LitElement {
         ${row(t("found_booking.table"), booking.tableName)}
         ${row(t("found_booking.notes"), booking.notes)}
       </dl>
-      ${bookingText.paymentLines(booking.payments, currentLocale())}`;
+      ${bookingText.paymentLines(booking.payments, currentLocale())}
+      ${
+        this.#canAssign(booking, amount)
+          ? html`<till-booking-payment-choice
+              @booking-payments-changed=${() => {
+                this.#refuse("booking.payments_changed");
+                this.found = undefined;
+                void this.#read();
+              }}
+              .api=${this.api}
+              .booking=${booking}
+              .floor=${this.floor}
+              .bookingId=${booking.id}
+              .amount=${amount}
+              .disabled=${this.busy}
+            ></till-booking-payment-choice>`
+          : nothing
+      }`;
   }
 
   #fields(draft: Draft) {
@@ -395,11 +410,12 @@ export class TillFoundBookingDialog extends LitElement {
   }
 
   #factActions(booking: FoundBooking | undefined) {
-    const waiting = booking ? waitingText(booking) : "";
+    const amount = booking ? waitingAmount(booking) : "";
+    const waiting = amount ? fill(t("found_booking.has_advance"), { amount }) : "";
     return html`<wt-form-actions
       slot="footer"
       ?stacked=${this.#phone.matches}
-      .error=${this.closed ? t("found_booking.closed") : this.refusal}
+      .error=${this.closed && booking && !this.#canAssign(booking, amount) ? t("found_booking.closed") : this.refusal}
     >
       <wt-button
         slot="cancel"

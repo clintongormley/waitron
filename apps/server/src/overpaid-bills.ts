@@ -1,8 +1,10 @@
+import { readBillBalance } from "./bill-balance.js";
 import { tableNames } from "./receipt-order.js";
 import {
   businessDayAt,
   businessDayBounds,
   centsToDecimal,
+  decimalToCents,
   type BusinessDayClock,
 } from "@waitron/shared";
 import { readIssuedSales } from "./sale-due.js";
@@ -53,7 +55,18 @@ export async function openExcess(tx: Transaction, clock: BusinessDayClock, now: 
     cross join working_orders ew on ew.id = ep.working_order_id
     left join sales es on es.working_order_id = ew.id
     where ew.status = 'settled' and ${advanceExcessCentsSql(sql`es.id`, sql`ew.id`)} > 0`);
+  const holds = await tx.execute<{ id: string }>(sql`
+    select distinct wo.id from bill_payments bp
+    join working_orders wo on wo.id = bp.working_order_id
+    where bp.held > 0 and bp.state = 'received' and wo.status = 'open' and wo.before_restore = 0
+      and not exists (select 1 from sales where working_order_id = wo.id)`);
+  const unissued = [];
+  for (const { id } of holds.rows) {
+    const { overpaid } = await readBillBalance(tx, id, { now });
+    unissued.push({ id, cents: decimalToCents(overpaid) });
+  }
   return JSON.stringify([
+    ...unissued,
     ...[...money].map(([id, { owed }]) => ({ id, cents: -owed })),
     ...closedAgain,
     ...overAdvances,

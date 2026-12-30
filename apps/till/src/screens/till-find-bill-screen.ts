@@ -53,6 +53,7 @@ import { billRefundCompactStyles } from "../widgets/bill-refund-compact.js";
 import { DialogKeysFit } from "../widgets/compact-keys.js";
 import { typedAmountEntryStyles } from "../widgets/till-amount-entry.js";
 import {
+  bookingGroups,
   findBillRow,
   paymentRow,
   findBillRowStyles,
@@ -231,7 +232,8 @@ export class TillFindBillScreen extends LitElement {
     const tick = () => {
       if (
         (!changed && live?.up) ||
-        (!this.#openOnly &&
+        (this.booking === undefined &&
+          !this.#openOnly &&
           this.kind !== "bills" &&
           this.kind !== "pending" &&
           (this.#shownPreset === "any" ||
@@ -866,7 +868,10 @@ export class TillFindBillScreen extends LitElement {
           </div>`;
     const disabled = this.busy || !this.active;
     const heading = (text: string) => html`<p class="order">${text}</p>`;
-    const grouped = this.rows.length > 0 && this.upcoming.length > 0;
+    const { coming, past } = bookingGroups(this.upcoming, this.rows, timeZone);
+    const grouped = coming.length > 0 && past.length > 0;
+    const bookingRow = (booking: UpcomingBooking) =>
+      upcomingBookingRow(booking, { timeZone, disabled, open: () => (this.booking = booking.id) });
     return html`${
         this.kind === "open" || !this.found
           ? nothing
@@ -879,22 +884,14 @@ export class TillFindBillScreen extends LitElement {
           data-transactions
           ?data-other-days=${this.upcoming.length > 0 || this.rows.some((row) => showsAnotherDay(row, timeZone))}
         >
-          ${repeat(
-            this.upcoming,
-            (booking) => booking.id,
-            (booking) =>
-              upcomingBookingRow(booking, {
-                timeZone,
-                disabled,
-                open: () => (this.booking = booking.id),
-              }),
-          )}
+          ${repeat(coming, (booking) => booking.id, bookingRow)}
           ${grouped ? heading(label("past")) : nothing}
           ${repeat(
-            this.rows,
-            (row) => row.transactionId,
-            (row) =>
-              "payment" in row
+            past,
+            (row) => ("bookingDate" in row ? row.id : row.transactionId),
+            (row) => {
+              if ("bookingDate" in row) return bookingRow(row);
+              return "payment" in row
                 ? paymentRow(row, timeZone, disabled, this.kind === "any", (name, detail) => {
                     if (this.busy || !this.active) return;
                     this.#opened = row.transactionId;
@@ -921,7 +918,8 @@ export class TillFindBillScreen extends LitElement {
                           });
                         }
                       },
-                    }),
+                    });
+            },
           )}
         </div>
       </div>
@@ -981,6 +979,7 @@ export class TillFindBillScreen extends LitElement {
           ? nothing
           : html`<till-found-booking-dialog
               .api=${this.api}
+              .floor=${this.snapshot}
               .bookingId=${this.booking}
               @found-booking-close=${(event: CustomEvent<{ changed: boolean }>) => {
                 this.booking = undefined;

@@ -431,9 +431,10 @@ factura que no se haya enviado por correo y elige **Enviar por correo electróni
 
 ## Buscar, cambiar o cancelar una reserva {#find-booking}
 
-Cuando un cliente llame por una reserva, abre **Cuentas** y escribe su nombre o su teléfono. Las
-reservas de hoy en adelante salen las primeras, bajo **Próximas** si la búsqueda encuentra también
-visitas anteriores. Pulsa la reserva para ver sus datos.
+Cuando un cliente llame por una reserva, abre **Cuentas** y escribe su nombre o su teléfono.
+Si también encuentras visitas anteriores, en **Próximas** verás las reservas de hoy en adelante cuyos clientes aún no se han sentado.
+Pulsa la reserva para ver sus datos.
+También puedes buscar las reservas de ayer con un pago pendiente o ya añadido a una cuenta.
 
 Elige **Cambiar reserva** para cambiar los comensales, la fecha, la hora o la mesa y después
 **Guardar**. Elige **Cancelar reserva** para cancelarla al momento. Si no tienes **Gestionar
@@ -2510,47 +2511,40 @@ una devolución en curso. Si la cuenta no tiene platos después de devolver todo
 la cierra sin ticket.
 
 Si no queda nada por pagar después de devolver el dinero de más o dejarlo de propina, cierra la cuenta.
-Al cerrarla, elige cómo entregar el ticket o la factura. Si descontaste un pago de una reserva, la cuenta
-se cierra sola al devolver todo el exceso o dejarlo de propina.
+Al cerrarla, elige cómo entregar el ticket o la factura.
 
-## Descontar el pago de una reserva {#booking-payment}
+## Usar el pago de una reserva en una cuenta {#booking-payment}
 
-A veces una empresa paga su reserva antes del día, por transferencia. Un encargado registra ese
-pago en la reserva ([Registrar el pago de una reserva](modules.md#booking-payment-record)) y
-Waitron emite en ese momento el ticket o la factura completa a la empresa. La noche de la reserva el
-dinero ya ha llegado, así que no se vuelve a cobrar: se descuenta el pago de la cuenta de la mesa.
+Antes de sentar al grupo desde la reserva, comprueba cuánto ha pagado. Waitron añade el pago a la cuenta automáticamente. Si los comensales piden por el móvil por un importe de 17,50 € y ya han pagado 10,00 €, el móvil les pide 7,50 € ([Registrar el pago de una reserva](modules.md#booking-payment-record)).
 
-Mientras el pago de una reserva está pendiente, **Cobrar** lo muestra arriba, en **Pagos de
-reservas**. Lista los pagos de las reservas de hoy y de ayer que están reservadas o sentadas y que
-ninguna cuenta ha descontado todavía, primero los de las mesas de esta cuenta. Cada uno muestra su
+Si los clientes ya están sentados, abre su reserva en **Cuentas**. También puedes usar la ficha de la reserva al sentar al grupo. Elige **Poner 10,00 € en una cuenta** → **Una mesa**. Solo ves mesas con clientes sentados. Solo aparecen las cuentas abiertas. Elige la que tiene sus platos. Waitron añade todos los pagos pendientes juntos y abre la cuenta.
+
+Si el pago se facturó a otro cliente, elige una cuenta a su nombre o usa **Devolver…** en **Reservas** del panel y cobra la comida por separado. Si el ticket no lleva nombre y el cliente quiere el pago a su nombre, abre el ticket en **Cuentas** y elige **Pasar a factura completa** si aparece la opción antes de cerrar la cuenta.
+
+Mientras el pago de una reserva está pendiente, **Cobrar** lo muestra arriba, en **Poner el pago de una reserva en esta cuenta**.
+Lista los pagos de las reservas de hoy y de ayer que están reservadas o sentadas y que
+ninguna cuenta ha usado todavía, primero los de las mesas de esta cuenta. Cada uno muestra su
 número de factura, quién pagó, la fecha de la reserva y el número de comensales, y el importe. El
 pago de una reserva cancelada o no presentada no aparece. La pantalla de la mesa también avisa
 cuando el pago de una reserva está pendiente para una de sus mesas.
 
-Elige el pago, comprueba quién pagó y cuánto, y elige **Aplicar**, o **Parar** para dejar la
-cuenta como estaba. **Queda por pagar** baja en el importe del pago, y cobras el resto con
-**Cobrar** como siempre. Si el pago cubre toda la cuenta, Waitron emite en ese momento la factura de
-la cuenta por 0,00 € y la cuenta queda pagada. En los dos casos, la factura de la cuenta lista los
-platos y después descuenta el pago con su número de factura, su fecha y su importe.
+Comprueba quién pagó, la fecha y el importe antes de elegir el pago. Con un toque se añade el
+pago completo a esta cuenta. No puedes pasarlo a otra. Si hay platos que deben pagarse antes de
+salir a cocina, Waitron pregunta primero por las alergias, salvo que ya hayas respondido para este grupo.
 
-Si hay platos que esperan el pago para salir a cocina, Waitron te pregunta por las alergias
-antes de **Aplicar**, **Quedarse con la diferencia** o **Devolver la diferencia**, aunque el pago cubra solo una parte de la
-cuenta. Los platos salen a cocina cuando la cuenta queda pagada. Si ya has respondido para este
-grupo, no vuelve a preguntarte.
+Si el pago cubre la cuenta, Waitron envía a cocina los platos pendientes de pago en ese momento. La cuenta sigue abierta.
 
-Descontarlo es definitivo. El pago se queda en esta cuenta: ninguna caja puede volver a descontarlo
-y, si se reabre la cuenta impresa, sigue en la cuenta reabierta. Esa noche no mueve dinero, así que
-el arqueo del día no lo incluye.
+Supón que una empresa pagó 10,00 € al reservar.
 
-Cuando ningún otro pago de la reserva sigue pendiente, la reserva pasa a **Completada** por sí sola
-([Registrar el pago de una reserva](modules.md#booking-payment-record)).
+- Si la comida cuesta 14,00 €, cobra los 4,00 € pendientes en **Cobrar**.
+- Si cuesta 10,00 €, la cuenta sigue abierta. Ciérrala cuando terminen los comensales.
+- Si cuesta 6,00 €, elige **Devolver 4,00 €** o **Dejar 4,00 € de propina**.
+  Waitron corrige el ticket o la factura de la empresa. Cierra la cuenta cuando termines.
 
-Se rechaza descontarlo cuando la cuenta ya no está abierta, cuando un pago con tarjeta de la cuenta
-no ha terminado, cuando el pago ya no está pendiente, por ejemplo porque otra caja lo ha
-descontado, cuando sigue abierta la corrección de un pago que ya está en la cuenta, y cuando el
-pago, junto con lo que la cuenta ya ha recibido, supera el total de la cuenta. Una cuenta cobrada
-entera sin descontarlo conserva su factura por toda la comida, y el pago ya no se puede descontar
-de esa cuenta.
+Añadir el pago no mueve efectivo, así que no vuelve a contar en el cierre de caja del día.
+Si otro terminal ya ha usado el pago, Waitron rechaza el segundo intento.
+
+Si se van sin pedir, elige **Cerrar mesa** para devolver el pago o dejarlo de propina.
 
 **Devolver parte del pago.** Cuando la empresa pagó más de lo que llegó a la mesa, puedes devolver
 la diferencia en efectivo, o elegir **Fuera de Waitron** si la envías tú, por ejemplo por
@@ -2567,26 +2561,6 @@ por Acme SL** o **Comensales 5,00 € · Acme SL 3,00 €**.
 
 Si en la cuenta hay pagos de varias empresas, Waitron elige cuál devolver. Para elegirlo tú, abre
 **Ver pagos** y elige **Devolver** junto al pago de esa empresa.
-
-**Quedarse con la diferencia.** Cuando el pago de la reserva es mayor que lo que queda por pagar de la
-cuenta, puede que el local haya acordado con la empresa quedarse con todo el pago. Elige **Quedarse con la diferencia**.
-Necesitas **Emitir tickets y facturas rectificativos**; si no lo tienes, elige a alguien que lo
-tenga y pídele que introduzca su PIN. Waitron descuenta solo lo que la cuenta aún debe, emite en ese
-momento la factura de la cuenta y cierra la cuenta, aunque la comida no haya terminado:
-lo que se pida después va en una cuenta nueva. Una cuenta que aún tiene platos sin enviar a cocina
-no se cierra en ese momento, y lo que se pida después va en ella. La diferencia queda en la factura de la empresa, y
-Waitron no la devuelve. No puedes quedarte con la diferencia mientras otra cuenta del mismo grupo está abierta o impresa, ni
-cuando el dinero que la cuenta ya ha recibido cubre la comida.
-
-**Devolver la diferencia.** Elige **Devolver la diferencia** si prefieres devolver lo que la cuenta
-no necesita. Elige **Fuera de Waitron** si envías tú el dinero, o **Efectivo**. Con **Fuera de
-Waitron**, puedes añadir una referencia en **Nota**. Necesitas **Dar devoluciones en efectivo**; si no
-lo tienes, elige a alguien que lo tenga y pídele que introduzca su PIN. Waitron corrige el ticket o la
-factura del pago, emite la factura de la cuenta y cierra la cuenta. Una cuenta que aún tiene platos sin
-enviar a cocina sigue abierta. Si devuelves en efectivo, entrega el dinero.
-Si aparece **Origen del efectivo**, elige el cajón del que sacarás el dinero.
-Lo que pagaron los propios comensales no se devuelve.
-Puedes hacerlo aunque otra cuenta del mismo grupo esté abierta.
 
 ## Aplazar el pago {#deferred-payment}
 

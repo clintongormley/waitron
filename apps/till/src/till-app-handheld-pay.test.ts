@@ -1411,7 +1411,7 @@ describe("till-app: paying a table from a handheld", () => {
       await pressPaySheet(el, order);
       await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("120.00");
       getBillBalance.mockRejectedValueOnce(failure);
-      await dialog(el)!.keep!.reread();
+      await dialog(el)!.rereadBalance!();
       await expect.poll(() => dialog(el)?.refusal?.code).toBe("unread");
       expect(dialog(el)?.balance?.outstanding).toBe("120.00");
       await expect.poll(() => inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);

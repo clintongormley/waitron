@@ -281,7 +281,7 @@ export async function deliverPartialCorrective(
   },
 ): Promise<void> {
   const { saleId, fullInvoice } = corrective;
-  if (fullInvoice) {
+  if (fullInvoice || request.delivery?.medium === "email") {
     if (request.requestedBy === null || cfg.origin.source === "customer")
       throw new AppError("origin.invalid", cfg.origin);
     await sendFiledCorrective(

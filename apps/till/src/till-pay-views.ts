@@ -1,14 +1,13 @@
 import { payConnectionNotice } from "./widgets/main-server-notice.js";
+import { mayHaveSaved } from "./state/bill-payment.js";
 import { payWholeAfterAnswer } from "./state/payment-allergy.js";
 import { payFullRecipient } from "./state/pay-invoice-printer.js";
 import { tablesTitle } from "./state/floor-today.js";
-import { bookingDifferenceRefunded } from "./screens/booking-difference-refunded.js";
 import { readRefundBalance } from "./screens/till-bill-refund.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
 import type { ReopenedPaymentWay } from "./state/till-app-types.js";
 import { defaultReceiptGuestCount } from "./state/receipt-guests.js";
 import { needsReceiptChoice } from "./widgets/pay-delivery.js";
-import { withoutDrawer } from "./widgets/refund-payout.js";
 import type { EquipmentCode } from "./state/equipment-nfc.js";
 import { billLabel, issuedTableBill } from "./state/bill-state.js";
 import type { StringKey } from "./i18n/strings.js";
@@ -32,7 +31,7 @@ import { t } from "./i18n/t.js";
 import { compareDecimal, decimal } from "@waitron/shared";
 import { canFilm } from "@waitron/ui";
 import { type TemplateResult, html, nothing } from "lit";
-import type { BillBalance, BillPaymentView, BookingKeep } from "./api/payments-api.js";
+import type { BillBalance, BillPaymentView } from "./api/payments-api.js";
 import type { PayEquipmentPick, PaymentSlipAction } from "./widgets/pay-equipment.js";
 import type { TillApp } from "./till-app.js";
 import { requestBillReaderStop, type BillReaderStop } from "./state/bill-reader-stop.js";
@@ -55,8 +54,20 @@ export class TillPayViews {
     };
   }
 
-  /** The last Take off that got no result: the same choice again finds what the box did. */
   #takeOffSent?: { key: string; id: string };
+
+  #bookingKey(open: BillPaying, saleId: string) {
+    return JSON.stringify([open.id, open.billId, saleId]);
+  }
+
+  async #bookingApplied(open: BillPaying, balance: BillBalance) {
+    const { app, placement } = this.options;
+    const session = placement.operatorSession();
+    this.#takeOffSent = undefined;
+    if (compareDecimal(decimal(balance.outstanding), decimal("0")) > 0) return;
+    await this.options.paymentChecks().rereadPayingOrder(open, balance);
+    if (app.isConnected && session === placement.operatorSession()) this.#dismissPay(open);
+  }
 
   #offer?: {
     id: number;
@@ -163,6 +174,11 @@ export class TillPayViews {
     );
   }
 
+  #dismissPay(open: BillPaying) {
+    if (this.options.billPaying?.id === open.id && !this.options.opening().backToCollection(open))
+      this.options.placement.navigation.dismissPay(open.surface);
+  }
+
   renderBillPaying(): unknown {
     const open = this.options.billPaying;
     if (open === null || open.openingRefund) return this.options.refunds().renderBillRefunding();
@@ -232,7 +248,21 @@ export class TillPayViews {
         .checkTimeOffered=${this.options.bill.checkTimeOffered}
         .retryBalance=${
           open.refusal?.balanceRead && !open.refunding && !open.asked
-            ? () => this.options.paymentChecks().retryBalance(open)
+            ? async () => {
+                await this.options.paymentChecks().retryBalance(open);
+                const now = this.options.bill.billPayingNow(open.id);
+                const pending = this.#takeOffSent;
+                if (
+                  pending &&
+                  now?.balance?.payments.some(
+                    (p) =>
+                      p.method === "booking_advance" &&
+                      p.saleId !== undefined &&
+                      pending.key === this.#bookingKey(open, p.saleId),
+                  )
+                )
+                  await this.#bookingApplied(open, now.balance);
+              }
             : undefined
         }
         .refreshChoice=${async () => {
@@ -293,11 +323,11 @@ export class TillPayViews {
           if (this.options.billPaying?.id === open.id)
             this.options.billPaying = { ...this.options.billPaying, guestHandedBack: true };
         }}
-        .keep=${{ drawerApi: this.options.app.api, noDrawer: withoutDrawer(this.options.bill.deviceEquipment, this.options.bill.capabilities), approvers: (right: "sale.rectify" | "sale.refund") => this.options.app.api.listApprovers(right), unsentRound: this.options.unsentOnScreen(open.billId), reread: () => results.rereadBillPaying(open.id, open.billId) }}
-        .takeOff=${async (saleId: string, keep?: BookingKeep) => {
+        .rereadBalance=${() => results.rereadBillPaying(open.id, open.billId)}
+        .takeOff=${async (saleId: string) => {
           const { id, billId } = open;
-          const { app, refunds, bill, placement } = this.options;
-          const key = `${[id, billId, saleId, keep?.refundDifference, keep?.expectedKept, keep?.drawer, keep?.outsideNote]}`;
+          const { app, bill, placement } = this.options;
+          const key = this.#bookingKey(open, saleId);
           if (this.#takeOffSent?.key !== key) this.#takeOffSent = { key, id: crypto.randomUUID() };
           const sent = this.#takeOffSent.id;
           const session = placement.operatorSession();
@@ -305,17 +335,26 @@ export class TillPayViews {
             app.isConnected &&
             session === placement.operatorSession() &&
             bill.billPayingNow(id)?.billId === billId;
-          const taken = await payWholeAfterAnswer(
-            this.options.tableAllergy(),
-            billId,
-            current,
-            () => app.api.takeOffBookingPayment(billId, sent, saleId, keep),
-          );
-          if (!taken) return;
-          this.#takeOffSent = undefined;
-          await results.showBillPayingBalance(open.id, open.billId, taken, results.nextTick());
-          if (keep?.refundDifference)
-            await bookingDifferenceRefunded(refunds().app, open, taken, keep);
+          let taken: BillBalance | null;
+          try {
+            taken = await payWholeAfterAnswer(this.options.tableAllergy(), billId, current, () =>
+              app.api.takeOffBookingPayment(billId, sent, saleId),
+            );
+            if (!taken) return;
+          } catch (error) {
+            if (!mayHaveSaved(error, false) || !current()) throw error;
+            const refreshed = await results.rereadBillPaying(id, billId);
+            if (
+              !refreshed?.payments.some(
+                (p) => p.method === "booking_advance" && p.saleId === saleId,
+              )
+            )
+              throw error;
+            if (current()) await this.#bookingApplied(open, refreshed);
+            return;
+          }
+          await results.showBillPayingBalance(id, billId, taken, results.nextTick());
+          if (current()) await this.#bookingApplied(open, taken);
         }}
         .zeroClose=${counterZeroPay(
           open,
@@ -422,13 +461,7 @@ export class TillPayViews {
         @bill-pay-reader-missing=${() => this.options.paymentChecks().onBillPayReaderMissing(open)}
         @bill-pay-edit=${() => this.options.paymentChecks().onBillPayEdit()}
         @bill-pay-deferred=${(event: Event) => this.options.deferredClose().openFromBillPay(this.#receipt(open, event, true))}
-        @bill-pay-close=${() => {
-          if (
-            this.options.billPaying?.id === open.id &&
-            !this.options.opening().backToCollection(open)
-          )
-            this.options.placement.navigation.dismissPay(open.surface);
-        }}
+        @bill-pay-close=${() => this.#dismissPay(open)}
         @bill-refund=${(event: Event) => this.options.refunds().onBillRefund(event)}
         @bill-refund-acknowledgment-close=${() => void this.options.refunds().closeBillRefundAcknowledgment(true)}
         @bill-refund-acknowledgment=${(event: CustomEvent<{ refundId: string }>) =>

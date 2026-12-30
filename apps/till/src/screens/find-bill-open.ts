@@ -8,6 +8,7 @@ import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js
 import type { TillLiveConnection } from "../api/live-connection.js";
 
 export interface BillSnapshot {
+  zones?: readonly import("../api/floor-api.js").FloorZone[];
   tables: readonly TableState[];
   orders: (CounterWaitingOrder | HeldOrderSummary)[];
   live?: TillLiveConnection | undefined;
@@ -68,6 +69,7 @@ export function billSnapshot(
   [live, waiting, held, refunds, refreshCounter, canOpen]: BillSources,
 ): BillSnapshot {
   return {
+    zones: h.zones(),
     tables: h.opening.tables(),
     orders: [...waiting, ...held],
     live,

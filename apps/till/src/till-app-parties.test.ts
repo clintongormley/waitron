@@ -1,8 +1,10 @@
+import { balanceOf } from "../test/bill-pay-app.js";
 import { sheetRefusal } from "./widgets/test-helpers.js";
 import { openTestTable, waitForTableExit } from "../test/open-test-table.js";
 import { shownView } from "./screens/till-table-order-screen.test-helpers.js";
 import { billChoiceText } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { sentCurrent } from "../test/sent-row-fixtures.js";
 import { page, userEvent } from "vitest/browser";
 import type { WtDialog } from "@waitron/ui";
 import {
@@ -628,6 +630,8 @@ describe("till-app: the party's bills and Finish table", () => {
 
   it("says a bill owing nothing still holds money when Finish is refused for it, in its own words", async () => {
     const { el } = await mountApp({
+      getBillBalance: async (workingOrderId: string) =>
+        balanceOf({ workingOrderId, total: "0.00", outstanding: "0.00" }),
       finishTable: vi.fn().mockRejectedValue({
         code: "bill.payments_received",
         status: 409,
@@ -2711,3 +2715,75 @@ describe("the way each table bill sells (A1522)", () => {
     expect(order.shadowRoot!.querySelector("[data-dining-label]")).toBeNull();
   });
 });
+
+it.each(["Bills", "Seat"])("opens the assigned bill from %s", async (source) => {
+  const el = await chooseBookingBill(source, false);
+  await expect.poll(() => tableOrder(el)?.orderId, { timeout: 2000 }).toBe("wo-check");
+  const actions = page.getByRole("button", { name: "Bill actions" });
+  await actions.click({ timeout: 2000 });
+  await expect.element(actions, { timeout: 2000 }).toHaveAttribute("aria-expanded", "true");
+});
+
+it.each(["Bills", "Seat"])("refreshes changed booking payments from %s", async (source) => {
+  await chooseBookingBill(source, true);
+  await expect
+    .element(page.getByText(/This booking's payments changed/), { timeout: 2000 })
+    .toBeVisible();
+  expect(page.getByRole("button", { name: "Put €40.00 on a bill" }).elements()).toHaveLength(0);
+  expect(page.getByText(/€40.00/).elements()).toHaveLength(0);
+});
+
+async function chooseBookingBill(source: string, changed: boolean) {
+  let used = false;
+  const { foundBooking, waitingDeposit, billOptions, listPage, resolvedDates } =
+    await import("../test/find-bill-fixtures.js");
+  const booking = foundBooking({ payments: [waitingDeposit()] });
+  const { el } = await mountApp({
+    getTill: async () => ({ ...till, capabilities: ["take-orders", "print-receipt"] }),
+    findBillOptions: async () => billOptions,
+    listInvoiceCorrections: async () => ({ corrections: [], waitingRefunds: [] }),
+    listTransactions: async () => ({
+      ...listPage([], 0),
+      dates: resolvedDates,
+      upcoming: [booking],
+    }),
+    getBooking: async () => ({
+      booking: used ? { ...booking, payments: [] } : booking,
+      authorizers: [],
+    }),
+    getSeatBooking: async () => ({
+      booking: {
+        id: booking.id,
+        name: booking.contactName,
+        partySize: 4,
+        time: "21:00",
+        note: null,
+        paid: used ? undefined : "40.00",
+      },
+      warnings: [],
+    }),
+    readCurrentOrders: async () => sentCurrent(),
+    assignBookingPayments: async (
+      _booking: unknown,
+      { workingOrderId }: Pick<PartyBill, "workingOrderId">,
+    ) => {
+      if (changed) {
+        used = true;
+        throw { code: "booking.payments_changed" };
+      }
+      return { workingOrderId };
+    },
+  });
+  const screen = await toFloor(el);
+  if (source === "Seat")
+    screen.shadowRoot!.querySelector<HTMLElement>('[data-table="t9"]')!.click();
+  else {
+    emit(shell(el)!, "find-bill");
+    await page.getByRole("button", { name: /Marta Ruiz/ }).click({ timeout: 2000 });
+  }
+  await page.getByRole("button", { name: "Put €40.00 on a bill" }).click({ timeout: 2000 });
+  await page.getByRole("button", { name: "A table" }).click({ timeout: 2000 });
+  await page.getByRole("button", { name: "4 Seated", exact: true }).click({ timeout: 2000 });
+  await page.getByText("Bill 2").click({ timeout: 2000 });
+  return el;
+}

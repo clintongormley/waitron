@@ -11,9 +11,10 @@ export interface FloorSeatBooking {
   name: string;
   partySize: number;
   note: string | null;
+  paid?: string;
 }
 
-export type FloorMoveBooking = Omit<FloorSeatBooking, "note">;
+export type FloorMoveBooking = Omit<FloorSeatBooking, "note" | "paid">;
 
 export type FloorDestinationBooking = Omit<FloorMoveBooking, "id"> & { tableId: string };
 
@@ -54,13 +55,22 @@ export interface FloorAnnotator {
     ): Promise<void>;
   };
   seating?: {
-    read(tx: Transaction, now: Date, tableId: string): Promise<FloorSeatBooking | null>;
+    read(
+      tx: Transaction,
+      now: Date,
+      tableId: string,
+      waitingTotal?: (
+        saleIds: readonly string[],
+        bookingDate: string,
+        bookingTime: string,
+      ) => Promise<string | undefined>,
+    ): Promise<FloorSeatBooking | null>;
     open<T extends { tabId: string }>(
       tx: Transaction,
       now: Date,
       tableId: string,
       bookingId: string,
-      seat: (party: { name: string; partySize: number }) => Promise<T>,
+      seat: (party: { name: string; partySize: number }, saleIds: readonly string[]) => Promise<T>,
     ): Promise<T>;
   };
 }

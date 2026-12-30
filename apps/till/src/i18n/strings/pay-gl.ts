@@ -88,7 +88,7 @@ export const galicianPay = {
   "bill_pay.booking_for": "Reserva para o {date} · {guests}",
   "bill_pay.booking_guest_one": "1\u00a0comensal",
   "bill_pay.booking_guests": "{n}\u00a0comensais",
-  "bill_pay.booking_payments": "Pagamentos da reserva",
+  "bill_pay.booking_payments": "Poñer o pagamento dunha reserva nesta conta",
   "bill_pay.cancel_reader": "Cancela o pagamento",
   "bill_pay.card_declined": "Rexeitouse a tarxeta.",
   "bill_pay.card_in_progress_ask":
@@ -142,20 +142,6 @@ export const galicianPay = {
   "bill_pay.items_select": "Escolle os pratos",
   "bill_pay.items_set_menu_dish":
     "Co desconto de {dishName}, ese prato só se pode pagar xunto co seu menú pechado.",
-  "bill_pay.keep": "Conserva a diferenza",
-  "bill_pay.keep_comes_to": "Esta conta suma",
-  "bill_pay.keep_question":
-    "Esta conta queda en {total} e péchase agora. A diferenza de {difference} queda en {number}. Os pedidos posteriores van nunha conta nova.",
-  "bill_pay.keep_question_unsent":
-    "Esta conta queda en {total}. A diferenza de {difference} queda en {number}.",
-  "bill_pay.keep_stays_full": "Queda na factura completa {number}",
-  "bill_pay.keep_stays_ticket": "Queda no tícket {number}",
-  "bill_pay.refund_difference": "Devolve a diferenza",
-  "bill_pay.refund_question":
-    "Devólvense {difference} e {number} corríxese a {left}. Esta conta quedará en {total} e pecharase agora.",
-  "bill_pay.refund_question_unsent":
-    "Devólvense {difference} e {number} corríxese a {left}. Esta conta quedará en {total}.",
-  "bill_pay.keep_title": "Conserva a diferenza",
   "bill_pay.kind_full": "Factura completa",
   "bill_pay.kind_ticket": "Tícket",
   "bill_pay.late_not_charged": "Rexeitouse o pagamento anterior de {amount} con tarxeta.",
@@ -237,13 +223,6 @@ export const galicianPay = {
     "O lector de tarxetas non está listo para cancelar o pagamento.",
   "bill_pay.stop_unknown": "Pode que o lector siga á espera.",
   "bill_pay.take": "Cobra",
-  "bill_pay.take_off": "Desconta",
-  "bill_pay.take_off_bill": "Esta conta",
-  "bill_pay.take_off_left": "Por pagar despois do desconto",
-  "bill_pay.take_off_more_than_owed":
-    "O pagamento da reserva ({advances}) supera o importe pendente desta conta ({owed}).",
-  "bill_pay.take_off_question": "Descontar os {amount} que pagou {payer}? Non se pode desfacer.",
-  "bill_pay.take_off_stop": "Para",
   "bill_pay.take_on_reader": "Cobra {amount} en {reader}",
   "bill_pay.taken": "Pagamento cobrado.",
   "bill_pay.taken_change": "Pagamento cobrado. Devolve {amount} de cambio.",

@@ -355,7 +355,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
       tipAmount: "4.00",
       state: "completed",
     } as BillPaymentView["refunds"][number]);
-    await dialog(el)!.keep!.reread();
+    await dialog(el)!.rereadBalance!();
     await tipTaken(el, 2, 4, "2.50");
   });
 
@@ -372,7 +372,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
     box.payments.push(
       cardPaymentOf({ id: "phone", applied: "13.30", tip: "0.00", entry: "online" }),
     );
-    await dialog(el)!.keep!.reread();
+    await dialog(el)!.rereadBalance!();
     await guestAsked(el, 1, 4);
     expect(chosen(el)).toBeNull();
     await tap(el, "[data-guest-skip]");
@@ -387,7 +387,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
     const el = await tenEurosForFour(box);
     box.phones.split = { people: 4, tip: "8.00" };
     box.phonePays();
-    await dialog(el)!.keep!.reread();
+    await dialog(el)!.rereadBalance!();
     await tipTaken(el, 1, 3, "2.00");
   });
 
@@ -770,7 +770,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
       return { box, el, paidElsewhere };
     }
     const reread = async (el: TillApp) => {
-      await dialog(el)!.keep!.reread();
+      await dialog(el)!.rereadBalance!();
       await flush(el);
     };
     const tenPercent = async (el: TillApp) => {
@@ -1115,7 +1115,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
       await expect.poll(() => box.sent()).toHaveLength(n);
       if (n === 1) {
         box.payments[0]!.refunds.push(refund("refund-2", "0.00", "2.00"));
-        await dialog(el)!.keep!.reread();
+        await dialog(el)!.rereadBalance!();
       }
       if (n < 3) await next(el);
     }

@@ -304,6 +304,7 @@ export {
   beforeCurrentBusinessDay,
   earlierBusinessDayCheck,
   businessDayAt,
+  businessDayOfLocal,
   businessDayBoundaryAt,
   businessDayBounds,
   cutoverForBusinessDay,

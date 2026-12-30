@@ -1168,8 +1168,8 @@ Owner-approved [design](https://github.com/clintongormley/waitron/blob/ebd0cc11d
 The original design asked only at tables and stored no seat data (owner, 2026-10-14).
 A1988 §5 adds the question at Counter Pay for orders that need preparation and have no answer.
 A2466 uses the same question in Pay and Find a bill when a table has no answer and payment
-would send dishes. At pay-first tables with waiting dishes, Take off, Keep the difference
-and Refund the difference ask before applying even a partial booking payment (A2472). Guest payments by phone still bypass the question.
+would send dishes. At pay-first tables with waiting dishes, the box requires an allergy answer
+before it adds a booking payment, even a partial one (A2472). Guest payments by phone still bypass the question.
 **A2053.** Table Send, Change, table-name Allergies, Move and Counter Pay use the wider sheet.
 Staff choose dishes one guest at a time. Send, Move and Counter Pay show a separate allergy alert.
 Edit shows each warning on the assigned dish. Review the Catalan, Valencian and Galician

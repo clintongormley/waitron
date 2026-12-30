@@ -14,6 +14,7 @@ import {
 } from "@waitron/shared";
 import type {
   FoundPayment,
+  FoundRow,
   SalePlace,
   TransactionRow,
   UpcomingBooking,
@@ -299,6 +300,20 @@ export function documentRow(
       >${row.invoiceNumber ? receiptNumber(row.invoiceNumber) : (options.part ?? nothing)}</span
     >
   </button>`;
+}
+
+export function bookingGroups(bookings: UpcomingBooking[], rows: FoundRow[], timeZone: string) {
+  const coming = bookings.filter((booking) => !booking.past);
+  const recent = bookings.filter((booking) => booking.past).reverse();
+  if (!recent.length) return { coming, past: rows };
+  const past: (UpcomingBooking | FoundRow)[] = [];
+  let next = 0;
+  for (const row of rows) {
+    const day = calendarDateKey(new Date(row.issuedAt), timeZone);
+    while (next < recent.length && recent[next]!.bookingDate >= day) past.push(recent[next++]!);
+    past.push(row);
+  }
+  return { coming, past: past.concat(recent.slice(next)) };
 }
 
 export function upcomingBookingRow(

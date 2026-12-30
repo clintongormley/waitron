@@ -446,6 +446,7 @@ const ROUTES: readonly Row[] = [
   ordering("POST", `/api/tables/${id}/move-booking`),
   ordering("PATCH", `/api/bookings/${id}`),
   ordering("POST", `/api/bookings/${id}/cancel`),
+  ordering("POST", `/api/bookings/${id}/assign`),
   ordering("POST", `/api/tables/${id}/today/move`),
   ordering("POST", `/api/tables/${id}/today/rotate`),
   ordering("POST", `/api/tables/${id}/today/take-off`),
@@ -791,9 +792,9 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
   },
   {
     proof: "matching request (source)",
-    actions: ["take-cash", "print-receipt"],
+    actions: [],
     basis:
-      'Take off puts a booking\'s payment, whose money came on its own invoice, on the bill as a received payment of method booking_advance: it takes no money. Conditional on the answer sent: only Refund the difference in cash needs take-cash, handing money out and opening a drawer; a plain Take off, Keep the difference and Refund the difference outside Waitron go through on a till that takes no cash, booking-advance-refund.test.ts "a device that takes no cash is refused only Cash, writing nothing". print-receipt never refuses: a refund files the payment\'s corrective and queues it only when the profile allows print-receipt; booking-advance-refund.test.ts "$way, $invoice, by $by, print-receipt $prints: 4.00 goes back once, the document says 6.00 before the bill closes at 0.00, its corrective queued only with print-receipt". When that leaves the bill paid it issues the bill\'s invoice through issueWhenFullyPaid, as Keep as tip does, which queues no receipt; booking-advance-take-off.test.ts "E3: a meal of exactly the payment issues the €0.00 rest at once" and "while the box waits for its time, Take off is refused and writes nothing"',
+      "Putting an existing booking payment on a bill takes no new money and leaves even an exact bill open. See booking-advance-take-off.test.ts E3.",
     routes: ["POST /api/working-orders/:id/booking-payments"],
   },
   {

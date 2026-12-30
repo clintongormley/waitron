@@ -34,6 +34,7 @@ export async function readSeatBooking(
 
 export function floorSeatDialog(
   seating: FloorSeating | null,
+  api: TillApi | undefined,
   tables: readonly TableState[],
   zones: readonly FloorZone[],
   confirm: (detail: SeatConfirmDetail, seating: FloorSeating) => void,
@@ -42,12 +43,16 @@ export function floorSeatDialog(
 ) {
   if (seating === null) return nothing;
   return html`<till-seat-dialog
+    .api=${api}
+    .floor=${{ tables, zones }}
     .tableLabel=${seating.heading}
     .booking=${seating.booking}
     .warnings=${seating.warnings ?? []}
     .retryBookings=${seating.failed ? () => retry(seating) : undefined}
     .room=${zones.find((zone) => zone.id === seating.table.zoneId)?.name ?? ""}
     .seats=${seatingCapacity(tables, seating.table.id, seating.withTableIds)}
+    @booking-payments-changed=${() => retry(seating)}
+    @open-table=${cancel}
     @seat-confirm=${(event: CustomEvent<SeatConfirmDetail>) => {
       event.stopPropagation();
       confirm(event.detail, seating);

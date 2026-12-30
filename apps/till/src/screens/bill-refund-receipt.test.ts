@@ -62,7 +62,6 @@ const keyed = cardPaymentOf({ entry: "manual", applied: "120.00" });
 const offer = { method: "cash", maximum: "10.00", available: true, reason: null } as const;
 const cashOffer = (over: object) => ({ ...offer, ...over });
 const cardOffer = { ...cashOffer({ paymentId: keyed.id }), method: "card" as const };
-// A mixed bill still issues its document at Refund.
 const booking = paymentOf({
   id: "booking",
   submissionId: "booking-1",
@@ -913,6 +912,88 @@ function listedReads(invoiceType?: "R4" | "F1") {
   };
 }
 
+it.each([false, true])(
+  "opens the earlier booking correction after cash refund, second print also failed: %s",
+  async (both) => {
+    const reads = listedReads("R4");
+    const second = { ...booking, id: "second", saleId: "other-sale", submissionId: "other" };
+    const shares = [
+      { paymentId: booking.id, amount: "6.00" },
+      { paymentId: second.id, amount: "4.00" },
+    ];
+    const due = { fullInvoice: true, emailAvailable: false };
+    const { el, api } = await openApp(
+      {
+        getBillBalance: answers({ ...over([second], [cashOffer({ shares })]), saleId: undefined }),
+        getInvoiceDeliveryOptions: answers({ bookingCorrections: { booking: due, second: due } }),
+        getDeviceEquipment: answers({ roles: unset }),
+        getTransactionReceipt: answers({ ...invoiceOf("-6.00"), invoiceType: "R4" }),
+        getTransactionDeliveries: reads.getInvoiceDeliveries,
+        getTransactionReceiptPrint: reads.getReceiptPrintStatus,
+        refundBillPayment: (request: BillRefundRequest, id: string) =>
+          id === booking.id
+            ? {
+                ...staysOpen(request, id),
+                balance: {
+                  ...over([second], [cashOffer({ paymentId: second.id, maximum: "4.00" })], "4.00"),
+                  saleId: undefined,
+                },
+                receipt: { way: "listed", saleId: "first-correction" },
+              }
+            : {
+                ...staysOpen(request, id),
+                ...(both && { receipt: { way: "listed", saleId: "second-correction" } }),
+              },
+      },
+      ["payment.take", "sale.refund"],
+    );
+    await openRefund(el);
+    await pressRefund(el);
+    await expect.poll(() => sent.map(({ paymentId }) => paymentId)).toEqual(["booking", "second"]);
+    await expect.poll(() => documentWindow(el)).not.toBeNull();
+    expect(api.getTransactionReceipt).toHaveBeenCalledWith("first-correction");
+  },
+);
+
+it.each(["table", "counter"])(
+  "at %s opens the booking correction itself when Print fails before the meal closes",
+  async (surface) => {
+    const reads = listedReads("R4");
+    const options = {
+      getBillBalance: answers({
+        ...over([cashPaid], [cashOffer({ paymentId: booking.id })]),
+        saleId: undefined,
+      }),
+      getInvoiceDeliveryOptions: answers({
+        ...due(),
+        bookingCorrections: { booking: { fullInvoice: true, emailAvailable: true } },
+      }),
+      getDeviceEquipment: answers({ roles: unset }),
+      getTransactionReceipt: answers({ ...invoiceOf("-10.00"), invoiceType: "R4" }),
+      getTransactionDeliveries: reads.getInvoiceDeliveries,
+      getTransactionReceiptPrint: reads.getReceiptPrintStatus,
+      refundBillPayment: (request: BillRefundRequest, id: string) => ({
+        ...staysOpen(request, id),
+        receipt: { way: "listed", saleId: "booking-correction" },
+      }),
+    };
+    const el =
+      surface === "counter"
+        ? await openAtCounter(options, "10.00", ["payment.take", "sale.refund"])
+        : (await openApp(options, ["payment.take", "sale.refund"])).el;
+    if (surface === "table") await openRefund(el);
+    await expect.poll(() => inSheet(el, ".receipt-way")).not.toBeNull();
+    await pressRefund(el);
+    await expect.poll(() => sent.map(({ paymentId }) => paymentId)).toEqual(["booking"]);
+    await expect.poll(() => documentWindow(el)).not.toBeNull();
+    expect(options.getTransactionReceipt).toHaveBeenCalledWith("booking-correction");
+    await expect
+      .poll(() => options.getTransactionDeliveries)
+      .toHaveBeenCalledWith("booking-correction");
+    expect(said(el)).toBe("No receipt printer is assigned to this device to print the invoice on.");
+  },
+);
+
 const bar = (over = {}) => [roleOf("receipt", { ...BAR_PRINTER, ...over }, [BAR_PRINTER])];
 const unset = [roleOf("receipt", null, [BAR_PRINTER])];
 it.each([
@@ -1038,23 +1119,35 @@ async function refundFromPayments(el: TillApp) {
 }
 const counter = (el: TillApp) => el.shadowRoot!.querySelector("till-counter-screen")!;
 
-async function openAtCounter(over: Record<string, unknown> = {}, excess: string | null = "10.00") {
+async function openAtCounter(
+  over: Record<string, unknown> = {},
+  excess: string | null = "10.00",
+  permissions?: string[],
+) {
   const held = { id: "wo-4", zoneId: null, orderNumber: 5, label: "Ana", hasPayments: true };
   const waiting = [{ ...held, items: [], signals: [], outstanding: "-10.00" }];
-  const { el } = await openApp({
-    ...listedReads(),
-    // Reading the held orders again after the refund gets no answer.
-    listWorkingOrders: vi.fn(async () => (sent.length ? new Promise(() => {}) : waiting)),
-    retrieveWorkingOrder: answers({
-      ...held,
-      revision: 0,
-      discounts: [],
-      expectedEdit: null,
-      kitchenNote: { scope: { workingOrderId: "wo-4" }, note: null, revision: 0, ownerRevision: 0 },
-      lines: [],
-    }),
-    ...over,
-  });
+  const { el } = await openApp(
+    {
+      ...listedReads(),
+      // Reading the held orders again after the refund gets no answer.
+      listWorkingOrders: vi.fn(async () => (sent.length ? new Promise(() => {}) : waiting)),
+      retrieveWorkingOrder: answers({
+        ...held,
+        revision: 0,
+        discounts: [],
+        expectedEdit: null,
+        kitchenNote: {
+          scope: { workingOrderId: "wo-4" },
+          note: null,
+          revision: 0,
+          ownerRevision: 0,
+        },
+        lines: [],
+      }),
+      ...over,
+    },
+    permissions,
+  );
   emit(shell(el), "screen-select", { screen: "counter" });
   await flush(el);
   emit(counter(el), "retrieve-order", { id: "wo-4" });
@@ -1174,12 +1267,129 @@ const holdFromPay = (el: TillApp, billId = "wo-4") => {
   const { viewOptions: view } = el as unknown as { viewOptions: TillApp["viewOptions"] };
   view.documentDelivery().payEmail.set(billId, ana, view.placement.operatorSession());
 };
+const mixedOptions = async (_id: string, options?: { bookingRefund?: boolean }) =>
+  options?.bookingRefund
+    ? {
+        ...due(),
+        bookingCorrections: {
+          booking: { fullInvoice: false, emailAvailable: true, emailedTo: ana },
+        },
+      }
+    : due();
 const firstReceipt = {
   getInvoiceDeliveryOptions: answers(due()),
   getBillBalance: answers(noReceipt()),
 };
+
 const refusedEmail = () => ({ requestEmailDelivery: vi.fn().mockRejectedValue({ code: "x" }) });
 const failedEmail = { requestEmailDelivery: answers({ status: "failed" }) };
+it.each([
+  ["email", "queued"],
+  ["print", "assigned"],
+  ["email", "refused"],
+  ["email", "failed"],
+  ["print", "unassigned"],
+] as const)(
+  "a mixed bill delivers its first receipt by %s only at Close (%s)",
+  async (way, result) => {
+    const bill = billOf(extra);
+    let balance = noReceipt();
+    const { el, api } = await openApp({
+      getPartyBills: vi.fn(async () => [{ ...bill }]),
+      getBillBalance: vi.fn(async () => balance),
+      getInvoiceDeliveryOptions: vi.fn(mixedOptions),
+      getDeviceEquipment: answers({ roles: result === "assigned" ? bar() : unset }),
+      ...listedReads(),
+      getFiledTicket: answers(invoiceOf("110.00")),
+      getReceiptPrintStatus: answers({ status: "not_queued" }),
+      requestEmailDelivery: answers({ status: "queued" }),
+      ...(result === "refused"
+        ? refusedEmail()
+        : result === "failed"
+          ? { requestEmailDelivery: answers({ status: "failed" }) }
+          : {}),
+      refundBillPayment: (request: BillRefundRequest, id: string) => {
+        const { refund } = staysOpen(request, id);
+        bill.outstanding = "0.00";
+        bill.overpaid = "0.00";
+        balance = {
+          ...balanceOf({
+            received: "120.00",
+            outstanding: "0.00",
+            payments: [{ ...cashPaid, refunds: [refund] }, booking],
+          }),
+          saleId: undefined,
+        };
+        return { refund, balance };
+      },
+      closeZeroBill: vi.fn(async () => {
+        bill.status = "settled";
+        return invoiceOf("110.00");
+      }),
+    });
+    holdFromPay(el);
+    await openRefund(el);
+    expect(inSheet(el, ".receipt-way, .receipt-unavailable")).toBeNull();
+    await refundAndClose(el);
+    const close = () =>
+      tableOrder(el).shadowRoot!.querySelector<HTMLElement>(`[data-foot="close-${way}"]`);
+    await expect.poll(close).not.toBeNull();
+    expect(sent).toMatchObject([{ paymentId: cashPaid.id, request: { appliedAmount: "10.00" } }]);
+    expect(receipts()).toEqual([undefined]);
+    expect(api.closeZeroBill).not.toHaveBeenCalled();
+    expect(emailed(api)).toEqual([]);
+    expect(api.printReceipt).not.toHaveBeenCalled();
+    pastEarlyPress();
+    close()!.click();
+    if (way === "email") {
+      const email = () => tableOrder(el).shadowRoot!.querySelector("wt-invoice-email-dialog");
+      await expect.poll(email).not.toBeNull();
+      await email()!.send!(eva);
+    }
+    await expect.poll(() => api.closeZeroBill).toHaveBeenCalledOnce();
+    if (result === "unassigned" || result === "refused" || result === "failed") {
+      const reason =
+        result === "unassigned"
+          ? "No receipt printer is assigned to this device."
+          : "Receipt not sent";
+      await expect.poll(() => text(inWindow(el, "[data-undelivered]"))).toBe(reason);
+      await expect
+        .poll(() => text(inWindow(el, '[data-test="email-invoice"]')))
+        .toBe("Send by email");
+      expect(emailed(api)).toEqual(way === "email" ? [["wo-4", eva]] : []);
+      expect(api.printReceipt).not.toHaveBeenCalled();
+      return;
+    }
+    await expect
+      .poll(() => [emailed(api), vi.mocked(api.printReceipt).mock.calls])
+      .toEqual(way === "email" ? [[["wo-4", eva]], []] : [[], [["wo-4", OWED_PRINT]]]);
+    expect(documentWindow(el)).toBeNull();
+  },
+);
+
+it("leaves a mixed bill without a meal receipt while the €10 card refund is pending", async () => {
+  const balance = { ...cardPaid(), saleId: undefined };
+  const { el, api } = await openApp({
+    getBillBalance: answers(balance),
+    getInvoiceDeliveryOptions: answers({ ...due(), bookingCorrections: {} }),
+    getDeviceEquipment: answers({ roles: unset }),
+    closeZeroBill: vi.fn(),
+    requestEmailDelivery: answers({ status: "queued" }),
+    ...cardRefunds(["pending"], balance),
+  });
+  holdFromPay(el);
+  await openRefund(el);
+  expect(inSheet(el, ".receipt-way, .receipt-unavailable")).toBeNull();
+  await refundAndClose(el);
+  await expectRefundMade(el, "bill", pendingText);
+  expect(sent).toMatchObject([{ paymentId: reader.id, request: { appliedAmount: "10.00" } }]);
+  expect(receipts()).toEqual([undefined]);
+  expect(api.closeZeroBill).not.toHaveBeenCalled();
+  expect(emailed(api)).toEqual([]);
+  expect(api.printReceipt).not.toHaveBeenCalled();
+  expect(documentWindow(el)).toBeNull();
+});
+
 const pendingCard = cardRefunds(["pending"], noReceipt());
 
 it.each([
@@ -1276,6 +1486,54 @@ it.each([
   expect(counter(el).store.id).toBe("wo-4");
   expect(counter(el).refundOutcome ?? "").toBe(says);
 });
+
+it.each(["cash", "card"] as const)(
+  "keeps the Counter order open without offering the booking address for a €10 guest %s refund",
+  async (method) => {
+    const card = method === "card";
+    let balance = { ...(card ? cardPaid() : cashOverpaid()), saleId: undefined };
+    const getInvoiceDeliveryOptions = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockImplementation(mixedOptions);
+    const requestEmailDelivery = vi.fn();
+    const printReceipt = vi.fn();
+    const el = await openAtCounter({
+      getBillBalance: vi.fn(async () => balance),
+      getInvoiceDeliveryOptions,
+      getDeviceEquipment: answers({ roles: unset }),
+      requestEmailDelivery,
+      printReceipt,
+      refundBillPayment: (request: BillRefundRequest, id: string) => {
+        const { refund } = staysOpen(request, id);
+        const completed = { ...refund, method };
+        balance = {
+          ...balanceOf({
+            received: "120.00",
+            outstanding: "0.00",
+            payments: [{ ...(card ? reader : cashPaid), refunds: [completed] }, booking],
+          }),
+          saleId: undefined,
+        };
+        return { refund: completed, balance };
+      },
+    });
+    await expect.poll(() => getInvoiceDeliveryOptions).toHaveBeenCalledTimes(2);
+    await flush(el);
+    expect(inSheet(el, ".receipt-way, .receipt-unavailable")).toBeNull();
+    await refundAndClose(el);
+    await expect
+      .poll(() => text(counter(el).shadowRoot!.querySelector("[data-bill-received]")))
+      .toContain("€120.00");
+    expect(sent).toMatchObject([
+      { paymentId: card ? reader.id : cashPaid.id, request: { appliedAmount: "10.00" } },
+    ]);
+    expect(receipts()).toEqual([undefined]);
+    expect(counter(el).store.id).toBe("wo-4");
+    expect(requestEmailDelivery).not.toHaveBeenCalled();
+    expect(printReceipt).not.toHaveBeenCalled();
+  },
+);
 
 it("holds the Counter's new sale only so long for an email that gets no answer", async () => {
   onTestFinished(() => void vi.useRealTimers());

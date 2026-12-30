@@ -42,7 +42,7 @@ export const catalanPay = {
   "bill_pay.booking_for": "Reserva per al {date} · {guests}",
   "bill_pay.booking_guest_one": "1\u00a0persona",
   "bill_pay.booking_guests": "{n}\u00a0persones",
-  "bill_pay.booking_payments": "Pagaments de la reserva",
+  "bill_pay.booking_payments": "Posa el pagament d’una reserva en aquest compte",
   "bill_pay.cancel_reader": "Cancel·la el pagament",
   "bill_pay.card_declined": "S’ha rebutjat la targeta.",
   "bill_pay.card_in_progress_ask":
@@ -94,20 +94,6 @@ export const catalanPay = {
   "bill_pay.items_select": "Tria els plats",
   "bill_pay.items_set_menu_dish":
     "Pel descompte de {dishName}, el plat només es pot pagar amb el seu menú.",
-  "bill_pay.keep": "Conserva la diferència",
-  "bill_pay.keep_comes_to": "Total del compte",
-  "bill_pay.keep_question":
-    "El compte quedarà a {total} i es tancarà ara. La diferència de {difference} queda a {number}. El que es demani a partir d’ara anirà en un compte nou.",
-  "bill_pay.keep_question_unsent":
-    "El compte quedarà a {total}. La diferència de {difference} queda a {number}.",
-  "bill_pay.keep_stays_full": "Queda a la factura completa {number}",
-  "bill_pay.keep_stays_ticket": "Queda al tiquet {number}",
-  "bill_pay.refund_difference": "Retorna la diferència",
-  "bill_pay.refund_question":
-    "Es retornen {difference} i {number} es corregeix a {left}. El compte quedarà a {total} i es tancarà ara.",
-  "bill_pay.refund_question_unsent":
-    "Es retornen {difference} i {number} es corregeix a {left}. El compte quedarà a {total}.",
-  "bill_pay.keep_title": "Conserva la diferència",
   "bill_pay.kind_full": "Factura completa",
   "bill_pay.kind_ticket": "Tiquet",
   "bill_pay.late_not_charged": "S’ha rebutjat el pagament anterior de {amount} amb targeta.",
@@ -192,14 +178,6 @@ export const catalanPay = {
     "El lector de targetes no està preparat per cancel·lar el pagament.",
   "bill_pay.stop_unknown": "És possible que el lector encara estigui esperant.",
   "bill_pay.take": "Cobra",
-  "bill_pay.take_off": "Descompta",
-  "bill_pay.take_off_bill": "Aquest compte",
-  "bill_pay.take_off_left": "Pendent després del descompte",
-  "bill_pay.take_off_more_than_owed":
-    "El pagament de la reserva ({advances}) supera l’import pendent del compte ({owed}).",
-  "bill_pay.take_off_question":
-    "Vols descomptar els {amount} que ha pagat {payer}? No es pot desfer.",
-  "bill_pay.take_off_stop": "Atura",
   "bill_pay.take_on_reader": "Cobra {amount} amb {reader}",
   "bill_pay.taken": "Pagament cobrat.",
   "bill_pay.taken_change": "Pagament cobrat. Torna {amount} de canvi.",
@@ -514,6 +492,7 @@ export const catalanPay = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianPay = {
+  "bill_pay.booking_payments": "Posa el pagament d’una reserva en este compte",
   "bill_pay.online_held": "Este compte s’està pagant en línia.",
   "payment.print_invoice": "Imprimix la factura",
   "close_paid.print_corrected_receipt": "Imprimix el tiquet corregit",
@@ -567,12 +546,6 @@ export const valencianPay = {
   "bill_pay.items_invoice_save": "Fes servir per a este pagament",
   "bill_pay.items_none": "No hi ha plats per triar en este compte.",
   "bill_pay.items_question": "Toca els plats que paga este comensal",
-  "bill_pay.keep_question":
-    "El compte quedarà a {total} i es tancarà ara. La diferència de {difference} queda a {number}. El que es demane a partir d’ara anirà en un compte nou.",
-  "bill_pay.refund_question":
-    "Es retornen {difference} i {number} es corregix a {left}. El compte quedarà a {total} i es tancarà ara.",
-  "bill_pay.refund_question_unsent":
-    "Es retornen {difference} i {number} es corregix a {left}. El compte quedarà a {total}.",
   "bill_pay.not_received": "La sol·licitud de pagament ha fallat.",
   "bill_pay.not_checked":
     "El servidor no ha pogut comprovar el pagament. És possible que s’haja fet el primer cobrament.",
@@ -597,7 +570,6 @@ export const valencianPay = {
   "bill_pay.stop_unavailable_at_reader":
     "El lector de targetes no està preparat per a cancel·lar el pagament.",
   "bill_pay.stop_unknown": "És possible que el lector encara estiga esperant.",
-  "bill_pay.take_off_bill": "Este compte",
   "bill_pay.tip_invalid": "La propina ha de ser zero o més i tindre com a màxim dos decimals.",
   "bill_pay.unsent": "No es pot cobrar el compte mentre tinga plats sense enviar.",
   "bill_pay.waiting_prompt": "Acosta o inserix la targeta",

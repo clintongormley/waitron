@@ -465,3 +465,43 @@ it.each([1180, 390])("draws its three buttons in their order at %i px", async (w
     expect(change.left - cancel.right).toBeGreaterThan(48);
   }
 });
+
+it.each(["booked", "seated", "completed"])(
+  "offers only the waiting balance when %s",
+  async (status) => {
+    const { el, box } = await opened({
+      status,
+      payments: [
+        waitingDeposit({ left: "7.00" }),
+        waitingDeposit({ saleId: "second", left: "3.00" }),
+        waitingDeposit({
+          saleId: "spent",
+          waiting: false,
+          left: null,
+          usedOn: { table: "Garden" },
+        }),
+      ],
+    });
+    expect(Boolean(button(el, "change"))).toBe(status === "booked");
+    expect(refusal(el)).toBe("");
+    const put = page.getByRole("button", { name: "Put €10.00 on a bill" });
+    expect(put.elements()).toHaveLength(1);
+    await put.click();
+    await expect.element(page.getByRole("button", { name: "A table" })).toBeVisible();
+    expect(page.getByRole("button", { name: "Find a bill" }).elements()).toHaveLength(0);
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect.element(put).toBeVisible();
+    expect(box.writes).toEqual([]);
+  },
+);
+
+it.each(["cancelled", "no_show"])("keeps the payment off the menu when %s", async (status) => {
+  await opened({ status, payments: [waitingDeposit()] });
+  expect(page.getByRole("button", { name: /Put .* on a bill/ }).elements()).toHaveLength(0);
+});
+
+it("keeps a future booking visible without offering its waiting payment", async () => {
+  const { el } = await opened({ paymentDay: false, payments: [waitingDeposit()] });
+  expect(button(el, "change")).toBeTruthy();
+  expect(page.getByRole("button", { name: /Put .* on a bill/ }).elements()).toHaveLength(0);
+});

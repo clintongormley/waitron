@@ -21,6 +21,7 @@ import { readJsonBody, readRawJsonBody } from "@waitron/server-kit";
 import {
   type JoinSide,
   JOIN_SIDES,
+  sumDecimals,
   isUuid,
   AppError,
   bookingPartyName,
@@ -104,6 +105,9 @@ import { checkQuietTable, snoozeTableWarning } from "./table-warnings.js";
 import { listTablesWithState } from "./working-order-table-state.js";
 import { profileAllows } from "@waitron/layouts";
 import { readZoneScope, inScope, checkZones } from "./zone-access.js";
+import { isBookingPaymentDay } from "./booking-choice.js";
+import { advancesLeftWaiting } from "./booking-advance-left.js";
+import { applySeatedAdvances } from "./booking-advance-take-off.js";
 import { saleDepsOf } from "./working-order-context.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { Logger } from "./logger.js";
@@ -317,7 +321,18 @@ export function mountTillTableRoutes(
         )
           return null;
         const now = deps.clock.now().instant;
-        const card = warningsOnly || others.length ? null : await bookingSeating.read(tx, now, id);
+        const card =
+          warningsOnly || others.length
+            ? null
+            : await bookingSeating.read(tx, now, id, async (saleIds, bookingDate, bookingTime) => {
+                if (
+                  !saleIds.length ||
+                  !(await isBookingPaymentDay(tx, now, { bookingDate, bookingTime }))
+                )
+                  return undefined;
+                const left = await advancesLeftWaiting(tx, saleIds);
+                return left.size ? sumDecimals([...left.values()]) : undefined;
+              });
         const window = await seatBookingWindow(tx, first.departmentId, now);
         const rows = window
           ? await bookingsInWindow(tx, deps.tableRemovals ?? [], ids, window)
@@ -394,10 +409,11 @@ export function mountTillTableRoutes(
                 deps.clock.now().instant,
                 id.toLowerCase(),
                 bookingId,
-                async (booking) => ({
-                  ...(await open(booking.partySize, bookingPartyName(booking.name))),
-                  guestCount: booking.partySize,
-                }),
+                async (booking, saleIds) => {
+                  const party = await open(booking.partySize, bookingPartyName(booking.name));
+                  await applySeatedAdvances(tx, deps, cfg, party.tabId, personId, saleIds);
+                  return { ...party, guestCount: booking.partySize };
+                },
               );
         const kitchenNote =
           initialNote === undefined

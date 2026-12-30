@@ -1,8 +1,14 @@
+import { releasePaidTableRound } from "./till-sale.js";
 import { phonePaymentAvailable } from "./table-payment.js";
 import { checkoutChanges } from "./guest-pay-first-settlement.js";
 import { survivingParty } from "./party-allergy.js";
 import { ensureToday } from "./floor-today-store.js";
-import { unusedSeat, abandonUnusedSeat, awaitingReview } from "./guest-reservations.js";
+import {
+  prepaidRound,
+  roundSeat,
+  abandonUnusedSeat,
+  awaitingReview,
+} from "./guest-reservations.js";
 import { approvalTables, closeEndedOrders, recentTableOrders } from "./guest-approval.js";
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import { seatGuests } from "./guest-seat.js";
@@ -16,7 +22,6 @@ import {
   departments,
   floorZones,
   guestTableOrders,
-  workingOrders,
   parties,
   withTransaction,
   type Transaction,
@@ -360,6 +365,11 @@ function tableAnswer<T>(work: () => Promise<T>) {
   });
 }
 
+async function roundBalance(...args: Parameters<typeof prepaidRound>) {
+  const round = await prepaidRound(...args);
+  return round ? { owed: round.owed, paid: round.paid } : {};
+}
+
 export function checkTableOrder(deps: TableDeps, pass: string, value: unknown) {
   return tableAnswer(() =>
     deps.db.withReadTransaction(async (tx) => {
@@ -367,7 +377,11 @@ export function checkTableOrder(deps: TableDeps, pass: string, value: unknown) {
       if (!order.header.payFirst || !order.quote.lines.length) return order.quote;
       const previous = recentTableOrders(tx, order.tableId, deps.now());
       const { reason } = await tableApproval(tx, order, previous);
-      return { ...order.quote, needsWaiter: !!reason };
+      return {
+        ...order.quote,
+        needsWaiter: !!reason,
+        ...(await roundBalance(tx, order.partyId, order.quote.total)),
+      };
     }),
   );
 }
@@ -420,7 +434,16 @@ export function placeTableOrder(
               ...row,
               pending: { ...pending, partyId: prepared.partyId, approved: true },
             });
-            return { state: "pay", submissionId } as const;
+            return approvedRound(
+              tx,
+              deps,
+              order,
+              prepared.partyId,
+              submissionId,
+              pass,
+              at,
+              language,
+            );
           }
           await tx.insert(guestTableOrders).values({ ...row, pending });
           return { state: "waiting", submissionId } as const;
@@ -510,7 +533,7 @@ export function acceptTableOrder(
           .update(guestTableOrders)
           .set({ pending: { ...row.pending, body: seated, partyId, approved: true } })
           .where(key);
-        return { state: "pay", submissionId } as const;
+        return approvedRound(tx, deps, checked, partyId, submissionId, pass, at);
       }
       const result = await sendQuoted(tx, deps, checked, pass, at);
       await tx
@@ -520,6 +543,29 @@ export function acceptTableOrder(
       return result;
     }),
   );
+}
+
+async function approvedRound(
+  tx: Transaction,
+  deps: TableDeps,
+  order: Awaited<ReturnType<typeof quoteTableOrder>>,
+  partyId: string | null,
+  submissionId: string,
+  pass: string,
+  at: Date,
+  language?: string,
+) {
+  const round = await prepaidRound(tx, partyId, order.quote.total);
+  if (!partyId || round?.owed !== "0.00")
+    return { state: "pay", submissionId, ...(round && { owed: round.owed }) } as const;
+
+  const { billId } = round;
+  const result = await sendQuoted(tx, deps, order, pass, at, language, { partyId, billId });
+  await tx
+    .update(guestTableOrders)
+    .set({ sentAt: at.toISOString(), pending: null, acceptedBillId: billId })
+    .where(eq(guestTableOrders.submissionId, submissionId));
+  return result;
 }
 
 async function prepareParty(
@@ -728,11 +774,7 @@ export async function reserveApprovedOrder(
   const partyId = row.pending.partyId && (await survivingParty(tx, row.pending.partyId));
   if (!partyId || visit.partyId !== partyId || visit.tableId !== row.tableId)
     refuse(410, "visit.ended", {});
-  const seat = await tx
-    .select({ id: workingOrders.id })
-    .from(workingOrders)
-    .where(unusedSeat(tx, partyId, row.pending))
-    .get();
+  const seat = await roundSeat(tx, partyId, row.pending);
   const billId =
     seat?.id ??
     (await insertPartyBill(
@@ -764,8 +806,9 @@ async function sendQuoted(
   pass: string,
   at: Date,
   language?: string,
+  covered?: { partyId: string; billId: string },
 ) {
-  const { partyId, billId: existing } = await prepareParty(tx, deps, order, at);
+  const { partyId, billId: existing } = covered ?? (await prepareParty(tx, deps, order, at));
   const billId =
     existing ??
     (await insertPartyBill(
@@ -775,6 +818,8 @@ async function sendQuoted(
     ));
   if (order.billName) await VENUE_SERVICE.setBillName(tx, billId, order.billName);
   const { ids: lineIds } = await placeQuoted(tx, deps, order, partyId, billId);
+  if (covered && (await releasePaidTableRound(tx, deps.cfg, billId)))
+    refuse(409, "order.changed", order.quote);
   const result = await tableSummary(deps.ring, deps)(tx, pass, at, billId, language);
   if ("error" in result) refuse(409, "bill.closed", { billId });
   return { table: result.table, lineIds };
@@ -872,8 +917,19 @@ async function visitOrder(
   if (row.pending?.approved) {
     if (row.reason === "staff" && row.acceptedBillId)
       return { state: "bill", submissionId, billId: row.acceptedBillId } as const;
-    if (!withdraw || !approved || row.acceptedBillId)
-      return { state: "pay", submissionId, ...revision() } as const;
+    if (!withdraw || !approved || row.acceptedBillId) {
+      const party = row.pending.partyId;
+      const balance =
+        !row.acceptedBillId && party
+          ? await roundBalance(
+              tx,
+              await survivingParty(tx, party),
+              row.pending.body.expectedTotal as string,
+              row.pending,
+            )
+          : {};
+      return { state: "pay", submissionId, ...revision(), ...balance } as const;
+    }
   }
   if (row.pending && withdraw) {
     await tx.update(guestTableOrders).set({ pending: null, reason: "withdrawn" }).where(key);

@@ -68,7 +68,12 @@ async function openRefund(
     takesCash = true,
     drawer,
     outside,
+    bookingCorrections,
   }: {
+    bookingCorrections?: Record<
+      string,
+      { fullInvoice: boolean; emailAvailable: boolean; emailedTo: string }
+    >;
     permissions?: string[];
     refuse?: { code: string; status: number };
     takesCash?: boolean;
@@ -159,6 +164,14 @@ async function openRefund(
       ],
     }),
     getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [], ...drawer }),
+    ...(bookingCorrections && {
+      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
+        printers: [],
+        emailAvailable: false,
+        emailNeedsReceiptContact: false,
+        bookingCorrections,
+      }),
+    }),
     getPartyBills: vi.fn(async () => [bill()]),
     getBillBalance: vi.fn(async () => balance()),
     listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
@@ -187,6 +200,91 @@ async function pressRefund(el: TillApp) {
 }
 const outcome = (el: TillApp) =>
   text(tableOrder(el)?.shadowRoot!.querySelector("[data-refund-outcome]") ?? null);
+
+it("returns the unused €10 through Finish table with the booking's correction", async () => {
+  const refundBillPayment = vi.fn(() => new Promise<never>(() => {}));
+  const api = stubApi({
+    getTill: vi.fn().mockResolvedValue(orderTakingTill),
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([
+        billOf({ total: "0.00", outstanding: "0.00", hasPayments: true, holdsMoney: true }),
+      ]),
+    getBillBalance: vi.fn().mockResolvedValue(
+      balanceOf({
+        total: "0.00",
+        received: "10.00",
+        outstanding: "-10.00",
+        payments: [booked()],
+      }),
+    ),
+    finishTable: vi.fn().mockRejectedValue({ code: "bill.payments_received", status: 409 }),
+    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
+      printers: [],
+      emailAvailable: false,
+      emailNeedsReceiptContact: false,
+      bookingCorrections: {
+        booking: { fullInvoice: true, emailAvailable: true, emailedTo: "ana@example.com" },
+      },
+    }),
+    refundBillPayment,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openTable(el, ["payment.take", "sale.refund"]);
+  expect(tableOrder(el).shadowRoot!.querySelector("[data-give-back]")).toBeNull();
+  emit(tableOrder(el), "finish-table");
+  await flush(el, 8);
+  el.shadowRoot!.querySelector<HTMLElement>("[data-overpaid-bill] wt-button")!.click();
+  await flush(el, 8);
+  await pressRefund(el);
+  expect(refundBillPayment.mock.calls[0]?.slice(0, 3)).toMatchObject([
+    "wo-4",
+    "booking",
+    {
+      appliedAmount: "10.00",
+      outside: true,
+      receipt: { medium: "email", recipient: "ana@example.com" },
+    },
+  ]);
+});
+
+it("asks only for the booking actually reached by the amount, even on a partial refund", async () => {
+  const ana = { fullInvoice: true, emailAvailable: true, emailedTo: "ana@example.com" };
+  const { el, refundBillPayment, api } = await openRefund(
+    [booked(), booked({ id: "second" }), guestCash],
+    [
+      { paymentId: "guest", amount: "2.00" },
+      { paymentId: "booking", amount: "6.00" },
+      { paymentId: "second", amount: "2.00" },
+    ],
+    { bookingCorrections: { booking: ana, second: { ...ana, emailedTo: "bo@example.com" } } },
+  );
+  const root = sheet(el)!.shadowRoot!;
+  const amount = async (value: string) => {
+    const input = root.querySelector('[name="amount"]')!.shadowRoot!.querySelector("input")!;
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await flush(el);
+  };
+  expect(api.getInvoiceDeliveryOptions).toHaveBeenCalledWith(
+    expect.any(String),
+    expect.objectContaining({ bookingRefund: true }),
+  );
+  expect(root.querySelector(".receipt-way")).toBeNull();
+  await amount("2");
+  expect(root.querySelector(".receipt-way")).toBeNull();
+  await amount("3");
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-input"]>('wt-input[name="email"]')?.value,
+  ).toBe("ana@example.com");
+  await pressRefund(el);
+  await expect
+    .poll(() => refundBillPayment.mock.calls.map(([, id, request]) => [id, request.receipt]))
+    .toEqual([
+      ["guest", undefined],
+      ["booking", { medium: "email", recipient: "ana@example.com" }],
+    ]);
+});
 
 it("gives the guests' money back, then two booking payments', in one press on one Cash choice", async () => {
   const { el, sent } = await openRefund(
@@ -222,6 +320,21 @@ it("gives the guests' money back, then two booking payments', in one press on on
       ["Refunded in cash", "−€2.00"],
     ]);
   expect(outcome(el)).toBe("");
+});
+
+it("names the only payer when choosing delivery of the booking's corrected receipt", async () => {
+  const { el } = await openRefund(
+    [booked({ payer: "Acme SL" })],
+    [{ paymentId: "booking", amount: "4.00" }],
+    {
+      bookingCorrections: {
+        booking: { fullInvoice: false, emailAvailable: true, emailedTo: "acme@example.com" },
+      },
+    },
+  );
+  const root = sheet(el)!.shadowRoot!;
+  await expect.poll(() => root.querySelector(".receipt-way")).not.toBeNull();
+  expect(text(root.querySelector("[data-way-detail]"))).toBe("Paid by Acme SL");
 });
 
 it("names the booking's customer when the guests' own extra is already a tip", async () => {
@@ -438,6 +551,32 @@ describe("in the payments of an unpaid bill", () => {
     await expect.poll(() => dialog(el) && inDialog(el, '[data-payment="booking"]')).toBeTruthy();
     return { el, api, refund: inDialog(el, '[data-payment-refund="booking"]') };
   }
+
+  it("leaves an unused booking payment for Finish table", async () => {
+    const { refund } = await openPayments("10.00", { total: "0.00", outstanding: "-10.00" });
+    expect(refund).toBeNull();
+  });
+
+  it("keeps the booking for the next order while the sold-out phone order is overpaid", async () => {
+    const { el, refund } = await openPayments("10.00", {
+      total: "0.00",
+      received: "30.00",
+      outstanding: "-30.00",
+      overpaid: "20.00",
+      refundDestinations: {
+        keptTip: [],
+        overpaid: [
+          { method: "card", paymentId: "phone", maximum: "20.00", available: true, reason: null },
+        ],
+      },
+      payments: [
+        booked({ refundableWithoutOwing: "0.00" }),
+        cardPaymentOf({ id: "phone", entry: "online", applied: "0.00", held: "20.00" }),
+      ],
+    });
+    expect(text(tableOrder(el).shadowRoot!.querySelector("[data-give-back]"))).toContain("€20.00");
+    expect(refund).toBeNull();
+  });
 
   it("opens Refund on its own receipt", async () => {
     const { el, api, refund } = await openPayments("10.00");
