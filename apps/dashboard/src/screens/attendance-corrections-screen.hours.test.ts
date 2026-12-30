@@ -66,16 +66,50 @@ it("opens the configured pay period, counted automatic hours and retained worker
   await expect.poll(() => view.shadowRoot!.activeElement).toBe(row);
 });
 
-it.each([true, false])(
-  "a kept day stays editable without a second decision (worker agreed: %s)",
-  async (workerAgreed) => {
+it.each([
+  { workerAgreed: true, noHours: false, keptByName: undefined, expected: "Approved" },
+  { workerAgreed: false, noHours: false, keptByName: undefined, expected: "Approved · Disputed" },
+  {
+    workerAgreed: true,
+    noHours: false,
+    keptByName: "Marta Ruiz",
+    expected: "Hours kept as clocked by Marta Ruiz.",
+  },
+  {
+    workerAgreed: false,
+    noHours: false,
+    keptByName: "Marta Ruiz",
+    expected: "Disputed · Hours kept as clocked by Marta Ruiz.",
+  },
+  {
+    workerAgreed: true,
+    noHours: true,
+    keptByName: "Marta Ruiz",
+    expected: "Marta Ruiz counted no hours.",
+  },
+  {
+    workerAgreed: false,
+    noHours: true,
+    keptByName: "Marta Ruiz",
+    expected: "Disputed · Marta Ruiz counted no hours.",
+  },
+])(
+  "a kept day stays editable without a second decision ($expected)",
+  async ({ workerAgreed, noHours, keptByName, expected }) => {
     const m = await mountManagerHours();
     await record(m.root);
     const items = m.data.hours.people[0]!.hours.pending.items;
-    items[0] = { ...items[0]!, direction: "manager_proposal", status: "kept", workerAgreed };
+    items[0] = {
+      ...items[0]!,
+      direction: "manager_proposal",
+      status: "kept",
+      workerAgreed,
+      noHours,
+      keptByName,
+    };
     const day = await openDay(m.root);
     const history = day.querySelector(".day-history")!;
-    expect(history.textContent).toContain(workerAgreed ? "Approved" : "Approved · Disputed");
+    expect(history.textContent).toContain(expected);
     expect(history.textContent!.includes("Disputed")).toBe(!workerAgreed);
     expect(day.querySelector("[data-approve], [data-decline]")).toBeNull();
     await click(day, "[data-edit-day]");
