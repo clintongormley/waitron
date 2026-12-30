@@ -75,7 +75,7 @@ export const bookings = table(
       foreignColumns: [workingOrders.id],
       name: "bookings_tab_fk",
     }),
-    index("bookings_date_idx").on(t.bookingDate),
+    index("bookings_date_idx").on(t.businessDay, t.arrivesAt, t.id),
     // `../floor.ts`'s reserved-on-floor read filters on the first three and ranges on the time.
     index("bookings_table_status_date_time_idx").on(
       t.tableId,

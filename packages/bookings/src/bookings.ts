@@ -200,11 +200,11 @@ export function bookingsWhere(tx: Transaction, which: SQL) {
     .from(bookings)
     .leftJoin(diningTables, eq(diningTables.id, bookings.tableId))
     .where(which)
-    .orderBy(asc(bookings.bookingDate), asc(bookings.bookingTime), asc(bookings.id));
+    .orderBy(asc(bookings.arrivesAt), asc(bookings.id));
 }
 
 export function bookingsOnDay(tx: Transaction, date: string) {
-  return bookingsWhere(tx, eq(bookings.bookingDate, date));
+  return bookingsWhere(tx, eq(bookings.businessDay, date));
 }
 
 /** `rows` in their order, each with its payments. */

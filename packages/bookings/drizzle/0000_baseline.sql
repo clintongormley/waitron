@@ -24,7 +24,7 @@ CREATE TABLE `bookings` (
 	CONSTRAINT "bookings_status_ck" CHECK("bookings"."status" in ('booked', 'seated', 'completed', 'no_show', 'cancelled'))
 );
 --> statement-breakpoint
-CREATE INDEX `bookings_date_idx` ON `bookings` (`booking_date`);--> statement-breakpoint
+CREATE INDEX `bookings_date_idx` ON `bookings` (`business_day`,`arrives_at`,`id`);--> statement-breakpoint
 CREATE INDEX `bookings_table_status_date_time_idx` ON `bookings` (`table_id`,`status`,`booking_date`,`booking_time`);--> statement-breakpoint
 CREATE TABLE `booking_advances` (
 	`id` text PRIMARY KEY NOT NULL,

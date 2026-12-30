@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "af39db44-2f92-4f15-a48c-83e93984eeec",
+  "id": "db4dcd3a-bac5-4889-962b-b0ca927412f7",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "bookings": {
@@ -132,7 +132,9 @@
         "bookings_date_idx": {
           "name": "bookings_date_idx",
           "columns": [
-            "booking_date"
+            "business_day",
+            "arrives_at",
+            "id"
           ],
           "isUnique": false
         },

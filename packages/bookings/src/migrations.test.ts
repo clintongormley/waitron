@@ -73,7 +73,7 @@ describe("the full manifest carries the bookings module's table and every FK", (
       withColumns.push([name, info.rows.map((r) => r.name)]);
     }
     expect(withColumns).toEqual([
-      ["bookings_date_idx", ["booking_date"]],
+      ["bookings_date_idx", ["business_day", "arrives_at", "id"]],
       [
         "bookings_table_status_date_time_idx",
         ["table_id", "status", "booking_date", "booking_time"],

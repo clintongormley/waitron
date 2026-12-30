@@ -237,6 +237,28 @@ describe("createBooking + listBookings", () => {
     expect(listed.map((b) => b.bookingTime)).toEqual(["18:15:00", "18:15:00"]);
   });
 
+  it("lists the evening and its after-midnight arrivals together in arrival order", async () => {
+    const { createdBy } = await setupVenue();
+    const date = "2026-08-20";
+    await scoped(async (tx) => {
+      for (const [day, time] of [
+        ["2026-08-21", "00:15"],
+        [date, "23:50"],
+      ] as const) {
+        await tx.insert(bookings).values({
+          ...(await bookingSlot(tx, day, time)),
+          businessDay: date,
+          partySize: 2,
+          contactName: time,
+          createdBy,
+        });
+      }
+    });
+    const list = (day: string) => scoped((tx) => listBookings(tx, { date: day }, LISTING_CORE));
+    expect((await list(date)).map((row) => row.contactName)).toEqual(["23:50", "00:15"]);
+    expect(await list("2026-08-21")).toEqual([]);
+  });
+
   it("plans the day list on the date index, not a scan", async () => {
     await setupVenue();
     const plan = await withTransaction(db, async (tx) => {
