@@ -11,7 +11,7 @@ import {
   withCorrectionAccess,
   withCorrectionAuthorization,
 } from "./invoice-correction-authorization.js";
-import { readCorrectionRow } from "./invoice-correction-legs.js";
+import { readCorrectionLegs, readCorrectionRow } from "./invoice-correction-legs.js";
 import {
   correctionCashPermission,
   giveCorrectionCash,
@@ -108,18 +108,22 @@ export function mountInvoiceCorrectionApi(
             ? undefined
             : await correctionCashPermission(tx, correctionId, ask, deps.clock.now().instant),
       }));
-      await withTransaction(deps.db, (tx) => checkAccess(tx, session, saleId));
-      await checkBeforeRefund(
-        {
-          ...correctionDeps,
-          cfg,
-          refundProviderFor: refundProvidersOf({
-            simulator: deps.refundSimulator ?? deps.cardProvider,
-            pool: deps.pool,
-          }),
-        },
-        { saleId },
-      );
+      const stored = await withTransaction(deps.db, async (tx) => {
+        await checkAccess(tx, session, saleId);
+        return (await readCorrectionLegs(tx, correctionId)).requestIds.includes(ask.submissionId);
+      });
+      if (!stored)
+        await checkBeforeRefund(
+          {
+            ...correctionDeps,
+            cfg,
+            refundProviderFor: refundProvidersOf({
+              simulator: deps.refundSimulator ?? deps.cardProvider,
+              pool: deps.pool,
+            }),
+          },
+          { saleId },
+        );
       const operator = {
         personId: session.personId,
         sessionId: session.sessionId,

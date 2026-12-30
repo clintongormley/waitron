@@ -278,7 +278,7 @@ it("checks before keeping the difference from the Dashboard", async () => {
   expect(s.rows()[0]?.state).toBe("completed");
 });
 
-it.each(["receipt", "give back", "correction"])(
+it.each(["receipt", "give back", "correction", "card retry", "cash retry"])(
   "checks an earlier refund before paying on a %s",
   async (way) => {
     const v = at.venue;
@@ -303,9 +303,9 @@ it.each(["receipt", "give back", "correction"])(
       },
       v.cookie,
     );
-    const card = () =>
+    const card = (submissionId = randomUUID()) =>
       send(v.app, v.cookie, "POST", `/api/transactions/${sale}/refunds`, {
-        submissionId: randomUUID(),
+        submissionId,
         tenderId,
         appliedAmount: "10.00",
         tipAmount: "0.00",
@@ -313,23 +313,39 @@ it.each(["receipt", "give back", "correction"])(
         override,
         invoiceCorrectionId: correction,
       });
-    const start = await card();
+    const press = randomUUID();
+    const cash = () =>
+      send(v.app, v.cookie, "POST", `/api/invoice-corrections/${correction}/cash`, {
+        submissionId: press,
+        amount: "10.00",
+        cashInstead: true,
+        override,
+      });
+    const start = await card(way === "card retry" ? press : randomUUID());
     expect(start.status, JSON.stringify(start.json)).toBe(200);
     const first = await s.count();
+    if (way === "cash retry") {
+      const paid = await cash();
+      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    }
     s.events.push({
       id: "seen",
       amount: decimal("10.00"),
       status: "REFUNDED",
       timestamp: first.sentAt!,
     });
+    if (way === "card retry" || way === "cash retry") {
+      s.reads.length = 0;
+      const repeat = await (way === "card retry" ? card(press) : cash());
+      expect(repeat.status, JSON.stringify(repeat.json)).toBe(200);
+      expect(s.reads).toEqual([]);
+      expect(s.posts).toHaveLength(1);
+      expect(v.db.select().from(refunds).all()).toHaveLength(way === "card retry" ? 1 : 2);
+      return;
+    }
     const answer =
       way === "correction"
-        ? await send(v.app, v.cookie, "POST", `/api/invoice-corrections/${correction}/cash`, {
-            submissionId: randomUUID(),
-            amount: "10.00",
-            cashInstead: true,
-            override,
-          })
+        ? await cash()
         : way === "receipt"
           ? await card()
           : await on.press(sale, body);
