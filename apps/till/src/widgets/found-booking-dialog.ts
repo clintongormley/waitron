@@ -173,7 +173,7 @@ export class TillFoundBookingDialog extends LitElement {
   readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
   readonly #loading = new FirstListRead(
     this,
-    () => !this.found && !this.readError && !this.refusal,
+    () => !!this.cancelStep?.loading || (!this.found && !this.readError && !this.refusal),
     { locale: currentLocale },
   );
 
@@ -904,6 +904,7 @@ export class TillFoundBookingDialog extends LitElement {
         }
       };
       return html`${cancel.dialog(
+        this.#loading.view,
         this.busy,
         this.#phone.matches,
         this.refusal,

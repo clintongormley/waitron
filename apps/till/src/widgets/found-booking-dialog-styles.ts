@@ -8,6 +8,9 @@ export const bookingDialogStyles = css`
     );
     max-inline-size: 100%;
   }
+  .field-loading > .first-read-notice {
+    position: static;
+  }
   .answers {
     --wt-tap-min: var(--wt-form-actions-button-height, inherit);
     --wt-action-font-size: var(--wt-form-actions-button-font-size, inherit);

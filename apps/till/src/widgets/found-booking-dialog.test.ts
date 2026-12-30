@@ -318,10 +318,38 @@ it("opens while loading and retries a failed drawer read with cash unavailable",
   const read = deferred<Response>();
   box.drawerRead = read.promise;
   await press(el, "cancel");
-  await press(el, "refund");
-  expect(el.shadowRoot!.querySelector("wt-placeholder")).not.toBeNull();
+  const root = el.shadowRoot!;
+  const width = () =>
+    root.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!.offsetWidth;
+  const before = width();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    await press(el, "refund");
+    expect(before).toBeGreaterThan(0);
+    expect(width()).toBe(before);
+    expect(button(el, "back")).toBeVisible();
+    expect(root.querySelector("wt-placeholder")).toBeNull();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(root.querySelector("wt-placeholder")!.clientHeight).toBeGreaterThan(0);
+    await vi.advanceTimersByTimeAsync(4700);
+    const shape = root.querySelector("wt-placeholder")!.getBoundingClientRect();
+    const notice = root.querySelector('[data-stage="waiting"]')!.getBoundingClientRect();
+    expect(notice.top - shape.bottom).toBeCloseTo(8);
+  } finally {
+    vi.useRealTimers();
+  }
   read.resolve(refuse("server.internal", 500));
-  await vi.waitFor(() => expect(refusal(el)).toBe("The drawers could not be loaded."));
+  await expect.element(page.getByText("The drawers could not be loaded.")).toBeVisible();
+  expect(width()).toBe(before);
+  expect(button(el, "back")).toBeVisible();
+  expect(button(el, "confirm")).toBeNull();
+  const offline = deferred<Response>();
+  box.drawerRead = offline.promise;
+  await page.getByText("Try again").click();
+  offline.reject(new TypeError("disconnected"));
+  await vi.waitFor(() =>
+    expect(words(root.querySelector("[role=alert]"))).toContain("Can't reach the box."),
+  );
   box.drawerRead = undefined;
   box.drawers = null;
   await page.getByText("Try again").click();
@@ -366,7 +394,7 @@ it("keeps the drawer refusal after retrying a failed refresh with no choices lef
   await page.getByText("Cash", { exact: true }).click();
   box.drawerRead = Promise.resolve(refuse("server.internal", 500));
   await press(el, "confirm");
-  await vi.waitFor(() => expect(refusal(el)).toBe("The drawers could not be loaded."));
+  await expect.element(page.getByText("The drawers could not be loaded.")).toBeVisible();
   box.drawerRead = undefined;
   box.drawers = [];
   await page.getByText("Try again").click();
