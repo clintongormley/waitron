@@ -88,7 +88,8 @@ export async function refundRefused(tx: Transaction, deps: TenderRefundDeps): Pr
 }
 
 /** What is known of a card refund, from which design §6b's table decides its outcome. `returned`:
- * this one made nothing, and the provider lists refunds adding up to the whole payment. */
+ * this one made nothing, and the provider lists refunds adding up to the whole payment.
+ * On an unsent attempt, only the new `foundRefs` that stopped it belong in refsBeforeSend. */
 export type RefundEvidence = { returned?: true } & (
   | { kind: "never_sent"; foundRefs?: string[] }
   | { kind: "answer"; answer: RefundAnswer; sendCount: number }

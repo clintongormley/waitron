@@ -72,7 +72,7 @@ type GiveBackApi = Pick<TillApi, "giveBack" | "previewGiveBack"> & {
 };
 
 /**
- * Forget a refused press when it sent nothing. A newly found provider return can leave
+ * These refusals prove no money went back under this press. A newly found return can leave
  * a failed attempt and a discarded correction under the press's ids.
  * `venue.time_zone_not_ready` is in no set here: a card reader's first part commits its refund
  * before `requireEconomicWrite` can raise it (apps/server/src/tender-refund-sends.ts).
