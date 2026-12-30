@@ -46,6 +46,8 @@ export class TableTypesSection extends LitElement {
   @property() departmentId!: string;
   @property({ attribute: false }) draftParent?: object;
   @property({ type: Boolean }) readOnly = false;
+  @property({ type: Boolean }) pageReadFailed = false;
+  @property({ attribute: false }) unavailable!: (message: string) => void;
   @state() private rows?: TableType[];
   @state() private failure?: { error: unknown };
   @state() private edit?: TableType | "add";
@@ -83,7 +85,10 @@ export class TableTypesSection extends LitElement {
     const id = this.#address.id;
     if (!this.rows || this.edit === "add" || this.edit?.id === id) return;
     this.edit = this.readOnly ? undefined : this.rows.find((row) => row.id === id);
-    if (id && !this.edit) void this.#address.clear(id);
+    if (id && !this.edit) {
+      this.unavailable(t(this.readOnly ? "special.view_denied" : "types.gone"));
+      void this.#address.clear(id);
+    }
   }
   private href(row: TableType) {
     return `/venue-operations/department/${encodePathSegment(this.departmentId)}/view/floor-plans/table-type/${encodePathSegment(row.id)}`;
@@ -156,7 +161,7 @@ export class TableTypesSection extends LitElement {
         .columns=${columns}
         .rows=${this.rows ?? []}
         .loading=${!this.rows && !this.failure}
-        .readError=${this.failure ? { ...readFailure(this.failure.error, t("types.load"), ""), retry: () => this.api.rereadTableTypes() } : undefined}
+        .readError=${this.failure && !this.pageReadFailed ? { ...readFailure(this.failure.error, t("types.load"), ""), retry: () => this.api.rereadTableTypes() } : undefined}
         .emptyMessage=${t("types.empty")}
         .phoneRow=${(r: TableType) => ({ title: r.name, detail: format(r.seats === 1 ? "types.place" : "types.places", { n: String(r.seats) }), end: format(r.tables === 1 ? "types.one" : "types.count", { n: String(r.tables) }) })}
         .rowKey=${(r: TableType) => r.id}

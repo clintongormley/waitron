@@ -578,6 +578,11 @@ it("opens a linked type and asks before leaving its changed name", async () => {
   expect(name.value).toBe("Window booth");
   expect(app.leave.coordinator.isDirty()).toBe(true);
   const modal = root.querySelector("wt-modal")!;
+  const away = navigationGuardFor(window)!.write("/venue-operations/department/bar/view/periods");
+  await choose("keep");
+  await away;
+  expect(location.pathname).toBe(tab + "/table-type/booth");
+  expect(name.value).toBe("Window booth");
   const keep = modal.requestClose("escape");
   await choose("keep");
   expect(await keep).toBe(false);

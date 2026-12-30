@@ -1,3 +1,4 @@
+import { page } from "vitest/browser";
 import "./table-type-dialog.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { applyTokens } from "@waitron/ui";
@@ -10,8 +11,8 @@ afterEach(() => {
   setLocale("en");
 });
 
-async function mount(type?: TableType) {
-  setLocale("en");
+async function mount(type?: TableType, locale: "en" | "es" | "eu-ES" = "en") {
+  setLocale(locale);
   const el = document.createElement("wt-table-type-dialog");
   const request = vi.fn().mockResolvedValue({ id: "new" });
   const saved = vi.fn();
@@ -98,7 +99,8 @@ it("reports Cancel to the editor without creating a type", async () => {
   expect(request).not.toHaveBeenCalled();
 });
 
-it("gives both steppers the width of the name field", async () => {
+it("gives both steppers the width of the name field on a phone", async () => {
+  await page.viewport(390, 844);
   const { field } = await mount(bench);
   await document.fonts.ready;
   const width = field("name").getBoundingClientRect().width;
@@ -107,4 +109,41 @@ it("gives both steppers the width of the name field", async () => {
     const box = field(key).shadowRoot!.querySelector(".field")!;
     expect(box.getBoundingClientRect().width).toBeCloseTo(width, 0);
   }
+});
+
+it("shows the chairs for three twelve-seat tables", async () => {
+  const { root } = await mount({ ...bench, seats: 12 });
+  expect(root.textContent).toContain("2 joined seat 22. 3 joined seat 32.");
+  expect(root.querySelectorAll("circle")).toHaveLength(32);
+});
+
+it("places seats and loss side by side on desktop", async () => {
+  await page.viewport(1280, 900);
+  const { field } = await mount(bench);
+  await document.fonts.ready;
+  const seats = field("seats").getBoundingClientRect();
+  const loss = field("lostPerSide").getBoundingClientRect();
+  expect(loss.top).toBe(seats.top);
+  expect(loss.left).toBeGreaterThan(seats.right);
+});
+
+it("keeps the caption in place while retyping the seat count", async () => {
+  const { root, change } = await mount(bench);
+  const caption = root.querySelector("figcaption")!;
+  const top = caption.getBoundingClientRect().top;
+  await change("seats", "");
+  expect(root.querySelector("figcaption")).toBe(caption);
+  expect(caption.textContent).toBe("");
+  expect(caption.getBoundingClientRect().top).toBeCloseTo(top, 0);
+  await change("seats", "6");
+  expect(caption.getAttribute("aria-live")).toBe("polite");
+  expect(caption.textContent).toContain("3 joined seat 14.");
+});
+
+it.each(["es", "eu-ES"] as const)("keeps the joined side label readable in %s", async (locale) => {
+  await page.viewport(1280, 900);
+  const { field } = await mount(bench, locale);
+  await document.fonts.ready;
+  const label = field("lostPerSide").shadowRoot!.querySelector(".field-label-text")!;
+  expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
 });

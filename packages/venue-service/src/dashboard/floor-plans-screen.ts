@@ -304,7 +304,13 @@ export class FloorPlansScreen extends LitElement {
   readonly #rename = new ItemAddress(this.#url, "venue-operations", "rename");
   #pendingRename?: Promise<void>;
   blocksNavigation() {
-    return this.#pendingRename?.catch(() => {}) ?? false;
+    return (
+      this.#pendingRename?.catch(() => {}) ??
+      this.shadowRoot
+        ?.querySelector("wt-table-types-section")
+        ?.shadowRoot?.querySelector("wt-table-type-dialog")?.pending ??
+      false
+    );
   }
 
   private restoreRename() {
@@ -619,6 +625,10 @@ export class FloorPlansScreen extends LitElement {
               : this.grid(department, headingId)
       }
       <wt-table-types-section
+        .pageReadFailed=${this.pageReadFailed}
+        .unavailable=${(message: string) => {
+          this.actionError = { message };
+        }}
         .api=${this.api}
         .departmentId=${department.id}
         .readOnly=${this.readOnly}

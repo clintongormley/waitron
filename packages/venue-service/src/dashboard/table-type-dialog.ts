@@ -44,6 +44,18 @@ export class TableTypeDialog extends LitElement {
         gap: var(--wt-space-4);
         padding-block: var(--wt-space-3);
       }
+      .numbers {
+        display: grid;
+        gap: var(--wt-space-4);
+      }
+      @media (min-width: 600px) {
+        .numbers {
+          grid-template-columns: var(--wt-stepper-field-width) minmax(0, 1fr);
+        }
+      }
+      figcaption {
+        min-height: 1lh;
+      }
       wt-number-stepper {
         --wt-stepper-field-width: 100%;
       }
@@ -143,6 +155,7 @@ export class TableTypeDialog extends LitElement {
       ? invalid(field, this.draft[field])
       : "";
   }
+  pending?: Promise<void>;
   private async save() {
     if (this.busy || saveActionState(this.scope).unchanged) return;
     this.feedback.press();
@@ -152,6 +165,11 @@ export class TableTypeDialog extends LitElement {
       return;
     }
     this.busy = true;
+    this.pending = this.write();
+    await this.pending;
+    this.pending = undefined;
+  }
+  private async write() {
     const input = {
       name: this.draft.name.trim(),
       seats: Number(this.draft.seats),
@@ -221,8 +239,8 @@ export class TableTypeDialog extends LitElement {
           ?disabled=${this.busy}
           @wt-change=${(e: CustomEvent) => this.change("name", e)}
         ></wt-input>
-        ${this.number("seats")}${this.number("lostPerSide")}
-        ${invalid("seats", seats) || invalid("lostPerSide", lostPerSide) ? nothing : joinedTablesPicture({ seats: Number(seats), lostPerSide: Number(lostPerSide) })}
+        <div class="numbers">${this.number("seats")}${this.number("lostPerSide")}</div>
+        ${joinedTablesPicture(invalid("seats", seats) || invalid("lostPerSide", lostPerSide) ? undefined : { seats: Number(seats), lostPerSide: Number(lostPerSide) })}
       </div>
       <wt-form-actions
         slot="footer"

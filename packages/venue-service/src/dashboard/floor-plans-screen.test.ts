@@ -1245,3 +1245,52 @@ it.each([0, 1, 10])("only offers deletion for an unused type (%i tables)", async
     ]);
   }
 });
+
+it("waits for the seat change to finish before Back can offer Discard", async () => {
+  history.replaceState(null, "", floorTab + "/table-type/booth");
+  let finish!: () => void;
+  const saving = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const { screen, root, writes } = await mountScreen({ types: () => [booth], write: () => saving });
+  const section = root.querySelector("wt-table-types-section")!.shadowRoot!;
+  await expect.poll(() => section.querySelector("wt-table-type-dialog")).toBeTruthy();
+  const dialog = section.querySelector("wt-table-type-dialog")!;
+  dialog
+    .shadowRoot!.querySelector('[name="seats"]')!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "5" } }));
+  await dialog.updateComplete;
+  dialog.shadowRoot!.querySelector<HTMLElement>("[data-save]")!.click();
+  expect(writes[0]?.method).toBe("PATCH");
+  const hold = screen.blocksNavigation();
+  finish();
+  expect(hold).toBeInstanceOf(Promise);
+  await hold;
+  await expect.poll(() => screen.blocksNavigation()).toBe(false);
+});
+
+it.each([true, false])(
+  "explains an unavailable table type address (viewer %s)",
+  async (readOnly) => {
+    history.replaceState(null, "", floorTab + "/table-type/booth");
+    const { root } = await mountScreen({ readOnly, types: () => (readOnly ? [booth] : []) });
+    await expect.poll(() => location.pathname).toBe(floorTab);
+    expect(root.querySelector("wt-banner")?.message).toBe(
+      readOnly ? "You don't have permission to do that." : "This table type no longer exists.",
+    );
+  },
+);
+
+it("lets the page report a shared failure once", async () => {
+  const { screen, root } = await mountScreen({
+    types: () => {
+      throw new Error("offline");
+    },
+  });
+  const table = root
+    .querySelector("wt-table-types-section")!
+    .shadowRoot!.querySelector("wt-data-table")!;
+  await expect.poll(() => table.readError).toBeTruthy();
+  screen.pageReadFailed = true;
+  await expect.poll(() => table.readError).toBeUndefined();
+});

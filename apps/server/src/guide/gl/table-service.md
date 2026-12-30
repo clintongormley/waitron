@@ -2048,7 +2048,7 @@ cargalos.
 
 ## Tipos de mesa {#table-types}
 
-En **Departamentos**, escolle o teu departamento e abre **Planos de sala**. En **Tipos de mesa**, escolle **Engadir tipo de mesa** ou abre un tipo para cambiar todas as mesas que o usan.
+En **Departamentos**, escolle o teu departamento e abre **Planos de sala**. En **Tipos de mesa**, escolle **Engade un tipo de mesa** ou abre un tipo para cambiar todas as mesas que o usan.
 
 Conta as prazas que perdes en cada lado que toca outra mesa. Se unha mesa ten catro prazas e perde unha por lado unido, dúas mesas xuntas teñen seis prazas e tres teñen oito.
 

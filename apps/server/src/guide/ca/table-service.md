@@ -1909,7 +1909,7 @@ Si veus **No s’han pogut carregar els plànols de sala**, tria **Torna-ho a pr
 
 ## Tipus de taula {#table-types}
 
-A **Departaments**, tria el teu departament i obre **Plànols de sala**. A **Tipus de taula**, tria **Afegir tipus de taula** o obre un tipus per canviar totes les taules que el fan servir.
+A **Departaments**, tria el teu departament i obre **Plànols de sala**. A **Tipus de taula**, tria **Afegeix un tipus de taula** o obre un tipus per canviar totes les taules que el fan servir.
 
 Compta les places que perds a cada costat que toca una altra taula. Si una taula té quatre places i en perd una per costat unit, dues taules juntes tenen sis places i tres en tenen vuit.
 
