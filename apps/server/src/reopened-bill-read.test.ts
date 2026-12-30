@@ -46,6 +46,8 @@ import { TORTE } from "./testing/venue-dessert.js";
 import { attestTenderRefund } from "./tender-refund-sends.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { systemClock } from "./till-backend.js";
+import { requestEmailDelivery } from "./invoice-delivery-actions.js";
+import { reopeningsOf } from "./testing/bill-reopenings.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -993,6 +995,65 @@ describe("who may read GET /api/working-orders/:id/reopening", () => {
     allow(held);
     expect(ok(seen).correction).toMatchObject(correction);
     expect(seen.json.correction).not.toHaveProperty("recipient");
+  });
+
+  it("says the close by Email emailed its correction, under the key the till sent", async () => {
+    const bill = await finished();
+    await reopen(bill.tabId);
+    ok(await discountDish(bill.tabId, "Octopus", "9.50"));
+    ok(await refundOverpaid(bill.tabId, bill.cardId, "9.50"));
+    ok(
+      await send(
+        emailing(),
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${bill.tabId}/close-reopened`,
+        {
+          how: "email",
+          recipient: "guest@example.test",
+          requestKey: randomUUID(),
+          expectedRevision: await billRevisionOf(venue, bill.tabId),
+        },
+      ),
+    );
+    expect(ok(await reopening(bill.tabId)).correction).toMatchObject({
+      saleId: corrections(bill.tabId)[0]!.id,
+      way: "emailed",
+      recipient: "guest@example.test",
+    });
+  });
+
+  it("says a correction was printed when its email failed, also once a copy is emailed", async () => {
+    const bill = await finished();
+    await reopen(bill.tabId);
+    ok(await discountDish(bill.tabId, "Octopus", "9.50"));
+    ok(await refundOverpaid(bill.tabId, bill.cardId, "9.50"));
+    const recipient = "guest@example.test";
+    venue.db.run(sql`create trigger refuse_email before insert on outgoing_mail
+      begin select raise(abort, 'refused'); end`);
+    try {
+      const till = { db: venue.db, app: emailing() };
+      const receipt = { medium: "email", recipient };
+      ok(await pressClose(till, venue.cookie, bill.tabId, { receipt }));
+    } finally {
+      venue.db.run(sql`drop trigger refuse_email`);
+    }
+    const { id } = corrections(bill.tabId)[0]!;
+    const printed = { saleId: id, way: "printed" };
+    expect(ok(await reopening(bill.tabId)).correction).toMatchObject(printed);
+    expect(reopeningsOf(venue.db, bill.tabId).at(-1)).toMatchObject({ closedHow: "emailed" });
+    venue.db.run(sql`update print_jobs set status = 'done' where sale_id = ${id}`);
+    await inTx(venue, (tx) =>
+      requestEmailDelivery(tx, id, {
+        requestKey: randomUUID(),
+        personId: venue.operatorId,
+        recipient,
+        transport: () => Promise.resolve(true),
+      }),
+    );
+    const copies = sql`select designation, medium from invoice_deliveries where sale_id = ${id}`;
+    expect(venue.db.all(copies)).toEqual([{ designation: "duplicate", medium: "email" }]);
+    expect(ok(await reopening(bill.tabId)).correction).toMatchObject(printed);
   });
 
   it("is refused to a request that does not prove the till's device", async () => {
