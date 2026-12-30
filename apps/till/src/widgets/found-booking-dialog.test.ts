@@ -240,35 +240,40 @@ it("moves focus through Cancel and back to the action that opened each step", as
   expect(el.shadowRoot!.activeElement).toBe(button(el, "cancel"));
 });
 
-it("checks both refunds and asks again only for the unanswered amount", async () => {
-  const payments = ["40.00", "20.00"].map((amount, i) => {
-    const saleId = String(i);
-    const pendingRefund = { id: saleId, amount };
-    return waitingDeposit({ saleId, place: "card", left: amount, total: amount, pendingRefund });
-  });
-  const done = () => json({ state: "completed", filedCorrection: true });
-  const cancel = () => new Response(null, { status: 204 });
-  const pending = () => json({ state: "pending" });
-  const { el, box } = await opened({ payments }, [cancel, done, pending, done]);
+const pendingDeposit = (amount: string, saleId = "r") =>
+  waitingDeposit({ saleId, place: "card", pendingRefund: { id: saleId, amount } });
+const cancel = () => new Response(null, { status: 204 });
+const done = () => json({ state: "completed", filedCorrection: true });
+const pending = () => json({ state: "pending" });
+
+it.each(["completed", "failed"])("checks only the unanswered refund until %s", async (state) => {
+  const second = { ...pendingDeposit("20.00", "1"), left: "20.00", total: "20.00" };
+  const payments = [pendingDeposit("40.00", "0"), second];
+  const last = state === "completed" ? done : () => json({ state });
+  const { el, box } = await opened({ payments }, [cancel, done, pending, last]);
   await press(el, "cancel");
   await expect.element(page.getByText("€60.00 still waiting")).toBeVisible();
   await press(el, "check");
   await expect.element(page.getByText("€20.00 still waiting")).toBeVisible();
   expect(el.shadowRoot!.querySelector("[data-completed]")).toBeNull();
   await press(el, "check");
-  await vi.waitFor(() => expect(heading(el)).toBe("Refunded"));
+  if (state === "completed") await vi.waitFor(() => expect(heading(el)).toBe("Refunded"));
+  else {
+    await vi.waitFor(() => expect(heading(el)).toBe("Partly refunded"));
+    expect(words(el.shadowRoot!.querySelector("[data-outcome]"))).toContain("€40.00 refunded");
+    expect(refusal(el)).toContain("€20.00 · ");
+    expect(el.shadowRoot!.querySelector("[data-completed]")).toBeNull();
+  }
   expect(box.writes.slice(1).map((w) => w.path)).toEqual(
     ["0", "1", "1"].map((id) => `/api/tender-refunds/${id}/retry`),
   );
 });
 
 it("cancels without a second payout when the whole advance is being refunded", async () => {
-  const { el, box, closed } = await opened(
-    {
-      payments: [waitingDeposit({ place: "card", pendingRefund: { id: "r", amount: "40.00" } })],
-    },
-    [() => new Response(null, { status: 204 }), () => json({ state: "completed" })],
-  );
+  const { el, box, closed } = await opened({ payments: [pendingDeposit("40.00")] }, [
+    cancel,
+    () => json({ state: "completed" }),
+  ]);
   await press(el, "cancel");
   await vi.waitFor(() => expect(heading(el)).toBe("Refund waiting"));
   expect(words(el.shadowRoot!.querySelector("[data-outcome]"))).toContain("€40.00 still waiting");
@@ -285,12 +290,7 @@ it("cancels without a second payout when the whole advance is being refunded", a
 });
 
 it("checks a partial card refund before offering Keep or Refund on the remaining balance", async () => {
-  const { el, box } = await opened(
-    {
-      payments: [waitingDeposit({ place: "card", pendingRefund: { id: "r", amount: "10.00" } })],
-    },
-    [() => json({ state: "completed" })],
-  );
+  const { el, box } = await opened({ payments: [pendingDeposit("10.00")] }, [done]);
   await press(el, "cancel");
   expect(heading(el)).toBe("Refund waiting");
   expect(button(el, "keep")).toBeNull();
@@ -298,6 +298,12 @@ it("checks a partial card refund before offering Keep or Refund on the remaining
   expect(words(el.shadowRoot!.querySelector(".body"))).toContain(
     "€10.00 is waiting for the card company's answer.",
   );
+  box.down = true;
+  await press(el, "check");
+  await vi.waitFor(() => expect(refusal(el)).toBeTruthy());
+  expect(heading(el)).toBe("Refund waiting");
+  expect(words(el.shadowRoot!.querySelector(".body"))).toContain("€10.00 still waiting");
+  box.down = false;
   box.booking.payments = [waitingDeposit({ place: "card", left: "30.00", cardReturns: ["10.00"] })];
   await press(el, "check");
   await vi.waitFor(() => expect(words(button(el, "keep"))).toContain("€30.00"));
@@ -1607,4 +1613,13 @@ it("shows the amount already returned on immediate refusal", async () => {
   await chooseRefund(el);
   await press(el, "confirm");
   await vi.waitFor(() => expect(refusal(el)).toBe("SumUp shows €40.00 already refunded."));
+});
+
+it("omits the tick when only recording the refund is pending", async () => {
+  const reply = () => json({ parts: [{ state: "pending" }] });
+  const { el } = await opened({ payments: [advanceOnCard] }, [reply]);
+  await chooseRefund(el);
+  await press(el, "confirm");
+  await vi.waitFor(() => expect(heading(el)).toBe("Refunded"));
+  expect(el.shadowRoot!.querySelector("[data-completed]")).toBeNull();
 });

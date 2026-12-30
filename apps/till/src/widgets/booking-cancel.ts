@@ -23,6 +23,7 @@ import { receiptPrinterOf } from "./give-back-steps.js";
 import { currentLocale, elsewhereText, fill, t } from "../i18n/t.js";
 import {
   refundResult,
+  resultTitle,
   refundResultStyles,
   refundedHeading,
   cashToHandOver,
@@ -80,6 +81,8 @@ export class BookingCancel {
   private submissionId = crypto.randomUUID();
   private checks: { id: string; amount: string; correction?: string | undefined }[];
   private failed = false;
+  private returned: string[] = [];
+  private initialChecks;
   private recorded = true;
   unanswered = false;
   private choices: { id: string; name: string }[] = [];
@@ -90,7 +93,7 @@ export class BookingCancel {
     private host: TillFoundBookingDialog,
   ) {
     this.drawer = new RefundDrawer(host);
-    this.checks = booking.payments.flatMap((p) =>
+    this.initialChecks = this.checks = booking.payments.flatMap((p) =>
       p.pendingRefund ? [{ ...p.pendingRefund }] : [],
     );
   }
@@ -107,11 +110,21 @@ export class BookingCancel {
   get hasRefund() {
     return this.draft || this.booking.payments.some((p) => p.pendingRefund);
   }
+  private get waiting() {
+    return this.pending && !this.checks.length ? this.initialChecks : this.checks;
+  }
+  private get ending() {
+    return resultTitle({
+      waiting: !!this.waiting.length,
+      back: !this.failed || !!this.returned.length,
+      left: this.failed,
+      unrecorded: !this.recorded,
+    });
+  }
   get heading() {
-    if (this.checks.length) return t("give_back.result_waiting");
-    if (this.failed) return t("give_back.result_failed");
+    if (this.waiting.length || (this.done && this.hasRefund)) return t(this.ending.title);
     return this.done
-      ? t(this.hasRefund ? "give_back.refunded" : "found_booking.cancelled")
+      ? t("found_booking.cancelled")
       : fill(bookingWords(currentLocale())["payment.cancel_heading"], {
           name: this.booking.contactName,
         });
@@ -184,7 +197,7 @@ export class BookingCancel {
     );
     const reason = (why?: "provider_balance_unavailable") =>
       why ? " " + t("refund.provider_balance_unavailable") : "";
-    if (this.checks.length) {
+    if (this.checks.length || this.pending) {
       const open = this.checks.some((c) => !c.correction)
         ? await api.listInvoiceCorrections().catch(() => undefined)
         : undefined;
@@ -197,16 +210,22 @@ export class BookingCancel {
         this.checks = this.checks.filter((c) => c !== check);
         if (answer.state === "failed") {
           this.failed = true;
-          this.refusal = answer.returned
+          const message = answer.returned
             ? elsewhereText(answer.returned)
             : codeMessage("give_back.refund_failed") + reason(answer.refusalReason);
+          const prefix =
+            this.initialChecks.length > 1 ? formatMoney(check.amount, currentLocale()) + " · " : "";
+          this.refusal = [this.refusal, prefix + message].filter(Boolean).join(" ");
           continue;
         }
+        this.returned.push(check.amount);
         const filed = check.correction
           ? await api.getInvoiceCorrection(check.correction).catch(() => undefined)
           : undefined;
         this.recorded &&= !!answer.filedCorrection || filed?.state === "filed";
-        this.refusal ||= filingReceiptNote(filed?.receiptPrint, printer);
+        const note = filingReceiptNote(filed?.receiptPrint, printer);
+        if (note && !this.refusal.includes(note))
+          this.refusal = [this.refusal, note].filter(Boolean).join(" ");
       }
       this.unanswered = !!this.checks.length;
       this.host.requestUpdate();
@@ -239,9 +258,9 @@ export class BookingCancel {
         return result;
       }
       const part = result.parts[0]!;
-      this.recorded = part.state === "completed" || part.state === "pending";
       this.refusal = filingReceiptNote(part.receiptPrint, printer);
       const leg = result.underWay?.legs.find((l) => l.state === "pending");
+      this.recorded = part.state === "completed" || !!leg;
       if (leg)
         this.checks.push({
           id: leg.id,
@@ -292,9 +311,9 @@ export class BookingCancel {
     );
     const draft = this.draft;
     if (this.done || this.pending) {
-      const waiting = this.checks.length;
+      const waiting = this.waiting.length;
       const sum = formatMoney(
-        sumDecimals(this.checks.map((c) => decimal(c.amount))),
+        sumDecimals(this.waiting.map((c) => decimal(c.amount))),
         currentLocale(),
       );
       const way = draft?.method || "card";
@@ -304,19 +323,20 @@ export class BookingCancel {
             !this.hasRefund
               ? nothing
               : refundResult({
-                  title: "give_back.refunded",
+                  ...this.ending,
                   heading: waiting
                     ? fill(t("give_back.waiting_amount"), { amount: sum })
-                    : this.failed
+                    : this.failed && !this.returned.length
                       ? amount
                       : refundedHeading([
                           {
-                            amount: balance,
+                            amount: this.returned.length
+                              ? sumDecimals(this.returned.map((v) => decimal(v)))
+                              : balance,
                             way,
                             card: refundCardDigits(draft?.card?.last4),
                           },
                         ]),
-                  mark: !waiting && !this.failed && this.recorded,
                   now: way === "cash" ? [cashToHandOver(balance)] : [],
                   details: [
                     waiting
