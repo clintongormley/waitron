@@ -796,6 +796,24 @@ it("does not wait for the records of a second box whose refund of the payment fa
   expect(await said(third)).toEqual([GIVEN_BACK]);
 });
 
+it("waits for all the records after the latest switch of a box replaced twice", async () => {
+  const { old, now, other, payments } = await usedTwiceAlone();
+  await dishesOff(old, other, 1);
+  await refundAdvance(old, other, payments[0]!, "5.00");
+  await returnedTo(now, old);
+  const { db } = now.venue;
+  const again = randomUUID();
+  db.run(sql`insert into handover_activations select ${again}, scenario, source_node_id,
+    destination_node_id, evidence, person_id, activated_at from handover_activations`);
+  const batch = (index: number) =>
+    db.run(sql`insert into handover_return_batches
+      select ${again}, 'again', ${index}, 2, batch_digest from handover_return_batches limit 1`);
+  batch(0);
+  expect(await said(now)).toEqual([]);
+  batch(1);
+  expect(await said(now)).toEqual([ALERT]);
+});
+
 /** One bill with a payment the old box gave back and one it used too. */
 async function bothFaults() {
   const options = { paid: ["5.00", "4.00"], settled: 1, rest: "6.00" };
