@@ -23,8 +23,14 @@ import {
 } from "@waitron/db";
 import { MDNS_TTL_SECONDS, type MdnsQuerySocket } from "./box-lookup.js";
 import type { MainAskResult } from "./main-silence-watch.js";
-import { readNodeMode, setNodeMode, writeMirrorLink } from "@waitron/node-db";
-import { deletePairLinkTx, loadKeyRing, writePairLinkTx } from "@waitron/credentials";
+import type { PeerStatusBody } from "./peer-status-api.js";
+import { box, pinPrimaryKeyTx, readNodeMode, setNodeMode, writeMirrorLink } from "@waitron/node-db";
+import {
+  deletePairLinkTx,
+  loadKeyRing,
+  sealNodeSigningKeyTx,
+  writePairLinkTx,
+} from "@waitron/credentials";
 import {
   persons,
   dashboardSessions,
@@ -32,6 +38,8 @@ import {
   hashSessionToken,
   resolveManagementSession,
 } from "@waitron/identity";
+import { signEnvelope } from "@waitron/handover";
+import { generateNodeKeyPair } from "@waitron/membership";
 import { drain } from "@waitron/fiscal-verifactu";
 import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { poll } from "./testing/boot-poll.js";
@@ -47,6 +55,7 @@ import { MIRROR_VIEWER_PERSON_ID, MIRROR_VIEWER_SESSION_ID } from "./mirror-sess
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { mintSelfSignedServerCert } from "./self-signed-cert.js";
 import { ensureBoxSecrets } from "./box-secrets.js";
+import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { freePort, freePorts } from "./testing/free-ports.js";
 import { retainHttpListener } from "./testing/retained-http-listener.js";
 import { adoptRetainedListeners } from "./testing/retained-http-adoption.mjs";
@@ -1012,6 +1021,74 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
         await server.close();
       }
     } finally {
+      await removeChart();
+    }
+  }, 60_000);
+
+  it("a spare answers its main box with its version and whether its own upgrade has ended", async () => {
+    const removeChart = await holdMainBoxChart("mirror");
+    const main = { nodeId: MIRROR_ORIGIN_NODE, ...generateNodeKeyPair() };
+    const { node } = stores.mirror;
+    const nodeId = TILL_ENV.WAITRON_NODE_ID;
+    await withNodeTransaction(node, async (tx) => {
+      await sealNodeSigningKeyTx(
+        tx,
+        loadKeyRing(KEY_ENV),
+        nodeId,
+        generateNodeKeyPair().privateKey,
+      );
+      await pinPrimaryKeyTx(tx, nodeId, {
+        primaryNodeId: main.nodeId,
+        publicKey: main.publicKey,
+      });
+    });
+    try {
+      const server = await startServer(
+        {
+          ...KEY_ENV,
+          WAITRON_VENUE_DIR: venueDir.mirror,
+          WAITRON_HTTP_PORT: String(await freePort()),
+          WAITRON_MIGRATIONS_DIR: migrationsRoot,
+        },
+        {},
+        {
+          ...scriptedMainBox().seam,
+          boxHost: {
+            ...synchronisedBoxHost(),
+            upgradeStatus: async () => ({ result: null, waiting: null }),
+          },
+          builtRelease: { bundled: true, version: "1.2.3" },
+        },
+      );
+      try {
+        const upgrade = async () => {
+          const query = signEnvelope("query", { nonce: "q".repeat(20), atMs: Date.now() }, main);
+          const response = await fetch(`http://127.0.0.1:${httpPort()}/api/node/peer-status`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(query),
+          });
+          expect(response.status).toBe(200);
+          return ((await response.json()) as { body: PeerStatusBody }).body.upgrade;
+        };
+        expect(await upgrade()).toEqual({ version: "1.2.3", finished: false, result: null });
+        await vi.waitFor(async () =>
+          expect(await upgrade()).toEqual({ version: "1.2.3", finished: true, result: null }),
+        );
+      } finally {
+        await server.close();
+      }
+    } finally {
+      await node.update(box).set({
+        primaryNodeId: null,
+        primaryPublicKey: null,
+        primaryPinnedAt: null,
+        signingKeyCiphertext: null,
+        signingKeyIv: null,
+        signingKeyAuthTag: null,
+        signingKeyVersion: null,
+        signingKeyChangedAt: null,
+      });
       await removeChart();
     }
   }, 60_000);

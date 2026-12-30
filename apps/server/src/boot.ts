@@ -226,7 +226,9 @@ import { mountHandoverPage } from "./handover-page-mount.js";
 import { createPasswordThrottle } from "./password-throttle.js";
 import { createHandoverGate } from "./handover-gate.js";
 import { mountNodeEnrolApi } from "./node-enrol-api.js";
+import { createTurnMemory } from "./pair-turn.js";
 import { mountPeerStatusApi } from "./peer-status-api.js";
+import { createUpgradeAnswer } from "./peer-status-upgrade.js";
 import { mountPrintAgentEnrolApi } from "./print-agent-enrol-api.js";
 import { compareFinalCopy } from "./handover-compare.js";
 import { mountHandoverDestinationApi } from "./handover-destination-api.js";
@@ -1454,7 +1456,10 @@ async function bootServer(
     );
   }
   await endMirrorViewer(db);
-  const askMainBox = createMainBoxAsk(peerDeps, config, seams.boxLookup);
+  const release = seams.builtRelease ?? builtRelease();
+  const ownTurn = createTurnMemory();
+  const mainTurn = createTurnMemory(2 * MAIN_ASK_INTERVAL_MS);
+  const askMainBox = createMainBoxAsk(peerDeps, config, seams.boxLookup, mainTurn.set);
   const mainNodeId =
     isMirror && heldMembership !== null ? servingPrimaryNodeId(heldMembership) : undefined;
   // Set once the trading responder starts, which announces a silence found before then.
@@ -2095,6 +2100,10 @@ async function bootServer(
       ...peerDeps,
       followNow: now,
       readFollow: () => spareFollow?.progress() ?? null,
+      readTurn: ownTurn.current,
+      ...(isMirror
+        ? { readUpgrade: createUpgradeAnswer(hostClient, release.bundled ? release.version : null) }
+        : {}),
       readEmergencySpare: emergencySpareReader(
         peerDeps,
         config,
@@ -3299,7 +3308,6 @@ async function bootServer(
     now,
   );
   const stuckBills = { current: [] };
-  const release = seams.builtRelease ?? builtRelease();
   const serverAlertSources: AlertSource[] = [
     ...jobAndBillAlertSources(() => jobRunner.views(), now, stuckBills),
     clockSyncAlertSource({

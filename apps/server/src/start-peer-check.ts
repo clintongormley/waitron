@@ -16,6 +16,7 @@ import {
   readHandoverRestriction,
   readMirrorLink,
   readOpenHandoverOperation,
+  readPairLink,
   recordHandoverRestrictionTx,
   type HandoverOperation,
 } from "@waitron/node-db";
@@ -38,6 +39,7 @@ import { abandonHandover, type HandoverRefusal } from "./handover-store.js";
 import type { Logger } from "./logger.js";
 import type { MainAskResult } from "./main-silence-watch.js";
 import { CheckedAddresses, type BoxLookup } from "./mirror-bundle-fetch.js";
+import { readableTurn, type PairTurn } from "./pair-turn.js";
 import { postMembershipChart } from "./membership-post.js";
 import { firstStartPending } from "./restore-flow.js";
 import { trimTrailingSlashes } from "./trim-trailing-slashes.js";
@@ -173,6 +175,8 @@ export function createMainBoxAsk(
   deps: NodeDeps & { db: Database; ring: KeyRing },
   config: { stateDir: string; managementOrigin: string },
   lookup?: BoxLookup,
+  /** Told each ask's turn: `null` for none, for silence, and from a box this one does not follow. */
+  hear?: (turn: PairTurn | null) => void,
 ): (mainId: string) => Promise<MainAskResult> {
   const { db, nodeId } = deps;
   let mainAskAuthority: Promise<string | undefined> | undefined;
@@ -194,6 +198,11 @@ export function createMainBoxAsk(
         reason = why;
       },
     })({ nodeId: mainId, url: main?.contactUrl ?? "", standing: "serving-primary" });
+    if (hear) {
+      const link = answer?.turn === undefined ? null : await readPairLink(deps.node, nodeId);
+      const isFollowed = link?.role === "serves" && link.peerNodeId === mainId;
+      hear(isFollowed ? readableTurn(answer?.turn) : null);
+    }
     return answer === null ? reason : "answered";
   };
 }
