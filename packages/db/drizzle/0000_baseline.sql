@@ -2130,6 +2130,8 @@ CREATE TABLE `refunds` (
 	`refs_before_send` text,
 	`provider_refund_ref` text,
 	`provider_status` text,
+	`last_lookup_answer` text,
+	`counted` integer DEFAULT false NOT NULL,
 	`last_lookup_at` text,
 	`next_retry_at` text,
 	`drawer_opened_at` text,
@@ -2155,7 +2157,12 @@ CREATE TABLE `refunds` (
 	CONSTRAINT "refunds_amounts_ck" CHECK(typeof("refunds"."applied_amount") = 'integer' and typeof("refunds"."tip_amount") = 'integer' and "refunds"."applied_amount" >= 0 and typeof("refunds"."kept_tip_amount") = 'integer' and "refunds"."kept_tip_amount" between 0 and "refunds"."tip_amount" and "refunds"."applied_amount" + "refunds"."tip_amount" between 1 and 99999999999999),
 	CONSTRAINT "refunds_reason_ck" CHECK(length(trim("refunds"."reason")) > 0),
 	CONSTRAINT "refunds_completed_at_ck" CHECK(("refunds"."state" = 'completed') = ("refunds"."completed_at" is not null)),
-	CONSTRAINT "refunds_failed_at_ck" CHECK(("refunds"."state" = 'failed') = ("refunds"."failed_at" is not null)),
+	CONSTRAINT "refunds_failed_at_ck" CHECK(("refunds"."state" = 'failed' or
+      ("refunds"."state" = 'completed' and "refunds"."attested_by" is not null and "refunds"."sent_at" is not null
+       and "refunds"."provider_status" is 'completed' and "refunds"."provider_refund_ref" is not null and "refunds"."failed_at" is not null))
+       = ("refunds"."failed_at" is not null)),
+	CONSTRAINT "refunds_counted_ck" CHECK("refunds"."counted" = 0 or ("refunds"."counted" = 1 and "refunds"."attested_by" is not null and "refunds"."failed_at" is not null and "refunds"."sent_at" is not null)),
+	CONSTRAINT "refunds_lookup_answer_ck" CHECK("refunds"."last_lookup_answer" in ('none', 'pending', 'ambiguous', 'unreachable')),
 	CONSTRAINT "refunds_sent_ck" CHECK(typeof("refunds"."send_count") = 'integer' and "refunds"."send_count" >= 0 and ("refunds"."send_count" = 0) = ("refunds"."sent_at" is null)),
 	CONSTRAINT "refunds_provider_ck" CHECK(("refunds"."manual" in (0, 1)) and ("refunds"."method" = 'card' or "refunds"."manual" = 0) and (("refunds"."method" = 'card' and "refunds"."manual" = 0 and coalesce(length(trim("refunds"."provider")), 0) > 0 and coalesce(length(trim("refunds"."provider_payment_ref")), 0) > 0) or (("refunds"."method" <> 'card' or "refunds"."manual" = 1) and "refunds"."provider" is null and "refunds"."provider_payment_ref" is null))),
 	CONSTRAINT "refunds_provider_status_ck" CHECK("refunds"."provider_status" in ('pending', 'completed', 'failed')),
@@ -3996,12 +4003,27 @@ BEGIN
         AND new.refs_before_send IS old.refs_before_send
         AND new.provider_refund_ref IS old.provider_refund_ref
         AND new.provider_status IS old.provider_status
+        AND new.counted IS old.counted
+        AND new.last_lookup_answer IS old.last_lookup_answer
         AND new.last_lookup_at IS old.last_lookup_at
         AND new.next_retry_at IS old.next_retry_at
         AND new.attested_by IS old.attested_by
         AND new.attestation_note IS old.attestation_note
         AND new.completed_at IS old.completed_at
         AND new.failed_at IS old.failed_at)
+      OR (old.state = 'failed' AND old.attested_by IS NOT NULL AND old.sent_at IS NOT NULL
+        AND old.method = 'card' AND old.manual = 0
+        AND (old.provider_status IS NULL OR old.provider_status = 'pending')
+        AND new.attested_by IS old.attested_by AND new.attestation_note IS old.attestation_note
+        AND new.counted IS old.counted AND new.failed_at IS old.failed_at
+        AND new.sent_at IS old.sent_at AND new.send_count IS old.send_count
+        AND new.refs_before_send IS old.refs_before_send
+        AND (old.provider_refund_ref IS NULL OR new.provider_refund_ref IS old.provider_refund_ref)
+        AND ((new.state = 'failed' AND new.provider_status IS old.provider_status
+             AND new.provider_refund_ref IS old.provider_refund_ref)
+          OR (((new.provider_status IS new.state AND new.state IN ('failed', 'completed'))
+               OR (new.state = 'failed' AND new.provider_status IS 'pending'))
+             AND coalesce(length(trim(new.provider_refund_ref)), 0) > 0)))
       OR (old.state = 'pending'
         AND (old.sent_at IS NULL OR new.sent_at IS old.sent_at)
         AND (old.sent_at IS NULL OR new.refs_before_send IS old.refs_before_send)

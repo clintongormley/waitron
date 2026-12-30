@@ -623,7 +623,9 @@ export function excessRefunds(tx: Transaction) {
     left join bill_advances a on a.advance_sale_id = s.id and p.id is null
     left join bill_payments advance on advance.id = a.bill_payment_id
     where r.state = 'completed'
-    group by t.id having excess > 0 and not exists (select 1 from incidents a
+    group by t.id having excess > 0
+      and excess > sum(case when r.failed_at is not null then r.applied_amount + r.tip_amount else 0 end)
+      and not exists (select 1 from incidents a
       where a.code = 'bill.excess_refund' and a.sale_id = s.id
         and a.params ->> 'paymentId' = coalesce(p.id, t.id) and round(a.params ->> 'amount' * 100) >= excess)
     order by excess desc`);

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "6490db25-8603-4283-b7f5-08a3997415e3",
+  "id": "8bab4759-299a-4146-804f-4951c8d10cb5",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -13872,6 +13872,21 @@
           "notNull": false,
           "autoincrement": false
         },
+        "last_lookup_answer": {
+          "name": "last_lookup_answer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "counted": {
+          "name": "counted",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
         "last_lookup_at": {
           "name": "last_lookup_at",
           "type": "text",
@@ -14110,7 +14125,15 @@
         },
         "refunds_failed_at_ck": {
           "name": "refunds_failed_at_ck",
-          "value": "(\"refunds\".\"state\" = 'failed') = (\"refunds\".\"failed_at\" is not null)"
+          "value": "(\"refunds\".\"state\" = 'failed' or\n      (\"refunds\".\"state\" = 'completed' and \"refunds\".\"attested_by\" is not null and \"refunds\".\"sent_at\" is not null\n       and \"refunds\".\"provider_status\" is 'completed' and \"refunds\".\"provider_refund_ref\" is not null and \"refunds\".\"failed_at\" is not null))\n       = (\"refunds\".\"failed_at\" is not null)"
+        },
+        "refunds_counted_ck": {
+          "name": "refunds_counted_ck",
+          "value": "\"refunds\".\"counted\" = 0 or (\"refunds\".\"counted\" = 1 and \"refunds\".\"attested_by\" is not null and \"refunds\".\"failed_at\" is not null and \"refunds\".\"sent_at\" is not null)"
+        },
+        "refunds_lookup_answer_ck": {
+          "name": "refunds_lookup_answer_ck",
+          "value": "\"refunds\".\"last_lookup_answer\" in ('none', 'pending', 'ambiguous', 'unreachable')"
         },
         "refunds_sent_ck": {
           "name": "refunds_sent_ck",
