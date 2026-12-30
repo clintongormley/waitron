@@ -280,8 +280,6 @@ which box sent the first live filing.
 - **Main box address updates outside an active backup pair.** A main without an active backup
   stream still leaves its former address in the list. When an active pair exists, other boxes still
   need to receive the new address.
-- **Restart after a wipe.** Check how the box recognises an interrupted wipe on restart
-  and whether it needs a permanent record of the wipe.
 - **Fiscal-certificate distribution.** The old distribution design was reverted. The spare gets
   the shared ring at join, but later ring changes, restore onto Cloud and the dormant certificate's
   protection still need the [distribution work](#fiscal-certificate-distribution).
@@ -706,7 +704,7 @@ Slice 3.
   trust when its list is out of date. If an optional peer refuses the request without proof of removal, the returning box can log the refusal and continue without showing a waiting page.
   [Detail](replication-cloud.md#setup-replay-incomplete-adoption-and-membership-trust)
 - **Replication, membership & failover residuals.** Check simultaneous setup and joining,
-  retirement and rejoining, restart after a wipe, address changes, certificates and payments.
+  retirement and rejoining, address changes, certificates and payments.
   [Detail](replication-cloud.md#replication-membership--failover--residuals-afterwards)
 - **SQLite slice 2 Task 9a.** Restore fencing, membership trust and term handling.
   [Detail](replication-cloud.md#loose-ends-left-by-sqlite-slice-2-task-9a)
