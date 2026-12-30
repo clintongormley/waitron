@@ -1,3 +1,4 @@
+import { calendarDays, contractParts } from "@waitron/workforce/contract-hours";
 import { recordActivity, staffRoles } from "@waitron/db";
 import { and, asc, eq, gte, lte, inArray, or, isNull, isNotNull } from "drizzle-orm";
 import { readVenueClock, type Transaction } from "@waitron/db";
@@ -12,7 +13,7 @@ import {
   readSeasons,
   resolveDepartmentsDays,
 } from "@waitron/venue-service";
-import { WorkforceBackend, absences, employments, shifts, shiftSwaps } from "@waitron/workforce";
+import { WorkforceBackend, absences, readWorkRules, shifts, shiftSwaps } from "@waitron/workforce";
 import {
   listStaffingAreas,
   resolveStaffing,
@@ -88,11 +89,15 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
     .from(persons)
     .where(eq(persons.status, "active"))
     .orderBy(asc(persons.displayName), asc(persons.id));
-  const contracts = await tx
-    .select()
-    .from(employments)
-    .where(and(lte(employments.startDate, addDays(week, 6))))
-    .orderBy(asc(employments.startDate), asc(employments.id));
+  const rules = await readWorkRules(tx, { personIds: people.map((p) => p.personId) });
+  const period = { start: week, end: addDays(week, 7) };
+  function contractedMinutes(personId: string) {
+    const parts = contractParts(rules, personId, period);
+    if (parts.length < 2) return parts[0]?.minutesPerWeek ?? null;
+    return Math.round(
+      parts.reduce((sum, part) => sum + part.minutesPerWeek * calendarDays(part), 0) / 7,
+    );
+  }
   const leave = await tx
     .select({ personId: absences.personId, startsOn: absences.startsOn, endsOn: absences.endsOn })
     .from(absences)
@@ -201,10 +206,7 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
     people: people.map((p) => ({
       ...p,
       staffRoleIds: roles.filter((r) => r.holderIds.includes(p.personId)).map((r) => r.id),
-      contractedMinutes:
-        contracts
-          .filter((c) => c.personId === p.personId && (c.endDate === null || c.endDate >= week))
-          .at(-1)?.contractedMinutesPerWeek ?? null,
+      contractedMinutes: contractedMinutes(p.personId),
       plannedMinutes: placed
         .filter((s) => s.personId === p.personId)
         .reduce((n, s) => n + (Date.parse(s.endsAt) - Date.parse(s.startsAt)) / 60000, 0),

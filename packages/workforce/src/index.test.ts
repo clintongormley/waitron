@@ -24,6 +24,8 @@ describe("the public surface", () => {
         "contractHours",
         "plannedMinutes",
         "readBreakRule",
+        "readWorkRules",
+        "readCountryWork",
         "setBreakRule",
         "readPaidBreakPolicy",
         "WORKFORCE_SETTINGS",

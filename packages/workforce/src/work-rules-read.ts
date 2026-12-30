@@ -1,0 +1,59 @@
+import type { Database, Transaction } from "@waitron/db";
+import { asc, eq, inArray } from "drizzle-orm";
+import { readBreakRule } from "./pay-periods.js";
+import { employments, employmentTerms, ruleProfiles, ruleProfileVersions } from "./schema/index.js";
+import type { WorkRulesData } from "./work-rules.js";
+
+export { readCountryWork } from "./pay-periods.js";
+
+export async function readWorkRules(
+  tx: Database | Transaction,
+  input: { personIds?: readonly string[] } = {},
+): Promise<WorkRulesData> {
+  const profiles = new Map<string, WorkRulesData["profiles"][number]>();
+  const versions = await tx
+    .select({
+      id: ruleProfiles.id,
+      name: ruleProfiles.name,
+      version: { startsOn: ruleProfileVersions.startsOn, figures: ruleProfileVersions.figures },
+    })
+    .from(ruleProfiles)
+    .leftJoin(ruleProfileVersions, eq(ruleProfileVersions.profileId, ruleProfiles.id))
+    .orderBy(asc(ruleProfiles.id), asc(ruleProfileVersions.startsOn));
+  for (const { id, name, version } of versions) {
+    const profile = profiles.get(id) ?? { id, name, versions: [] };
+    if (version) profile.versions.push(version);
+    profiles.set(id, profile);
+  }
+
+  const contracts = new Map<string, WorkRulesData["contracts"][number]>();
+  const rows = await tx
+    .select({
+      personId: employments.personId,
+      employmentId: employments.id,
+      startDate: employments.startDate,
+      endDate: employments.endDate,
+      terms: {
+        id: employmentTerms.id,
+        startsOn: employmentTerms.startsOn,
+        fullTime: employmentTerms.fullTime,
+        minutesPerWeek: employmentTerms.minutesPerWeek,
+        profileId: employmentTerms.profileId,
+        differences: employmentTerms.differences,
+      },
+    })
+    .from(employments)
+    .leftJoin(employmentTerms, eq(employmentTerms.employmentId, employments.id))
+    .where(input.personIds && inArray(employments.personId, [...input.personIds]))
+    .orderBy(asc(employments.startDate), asc(employmentTerms.startsOn));
+  for (const { terms, ...row } of rows) {
+    const contract = contracts.get(row.employmentId) ?? { ...row, terms: [] };
+    if (terms) contract.terms.push(terms);
+    contracts.set(row.employmentId, contract);
+  }
+  return {
+    profiles: [...profiles.values()],
+    contracts: [...contracts.values()],
+    breakRule: await readBreakRule(tx),
+  };
+}

@@ -112,6 +112,7 @@ export type {
 export type { WorkTimeRuleset, PaidBreakPolicy } from "./ruleset.js";
 export { parseRuleDifferences, parseRuleFigures, rulesOn } from "./work-rules.js";
 export type { RuleDifferences, RuleSource, RulesOn, WorkRulesData } from "./work-rules.js";
+export { readWorkRules, readCountryWork } from "./work-rules-read.js";
 export { contractHours, contractParts, plannedMinutes } from "./contract-hours.js";
 export type { ContractHours, ContractPart } from "./contract-hours.js";
 export { validateRoster } from "./roster-validation.js";
