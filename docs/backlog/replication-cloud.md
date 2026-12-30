@@ -724,9 +724,7 @@ Slice 3.
 
 ## Bundle: Remaining setup and failover gaps
 
-- **Reset a removed spare without a terminal (A2656).** Require a current administrator.
-  The spare’s original copy can still accept a suspended administrator. Startup clears the
-  newer copy in scratch storage before the spare checks for removal.
+- **Reset a removed spare without a terminal.** Check that the administrator still has access before allowing the reset (left open by A2656, #7919).
 - **Setup replay, incomplete adoption and membership trust.** Check which replies a box can
   trust when its list is out of date, especially after a restore or when each box removed the other.
   [Detail](replication-cloud.md#setup-replay-incomplete-adoption-and-membership-trust)
