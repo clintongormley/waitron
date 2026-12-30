@@ -47,6 +47,7 @@ import {
  * person's statement (Ruling R16): it is signed evidence, and a known handover cannot be undone.
  */
 export type CarryOnTurn =
+  | { kind: "live" | "failed" }
   /** A re-ask answered other than `wait`: the start goes on with that answer. */
   | { kind: "answered"; outcome: StartPeerCheckOutcome }
   /** An earlier carry-on already ended the wait. */
@@ -406,6 +407,13 @@ export function mountCarryOn(app: Hono, deps: CarryOnDeps): WaitingPageSection {
 
     const turn = await deps.beginCarryOn();
     switch (turn.kind) {
+      case "failed":
+        return page(
+          formSection({ ...view, message: words.failed }, other, words, destination, shutdown),
+          500,
+        );
+      case "live":
+        return page(formLine(words.peerAnsweredTitle), 409);
       case "stopped":
         return restarting();
       case "carried-on":

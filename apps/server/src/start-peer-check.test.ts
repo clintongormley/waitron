@@ -584,9 +584,27 @@ describe("the real start check's inputs", () => {
         Response.json({ error: { code } }, { status }),
       );
       expect(outcome.result).toBe(result);
-      if (result === "wait") expect(outcome.waitingOn).toEqual([PEER.nodeId]);
+      if (result === "wait") {
+        expect(outcome.waitingOn).toEqual([PEER.nodeId]);
+        expect(outcome.peerAnswered).toBe(true);
+      }
     },
   );
+
+  it("a signed reply without a list blocks takeover but silence does not", async () => {
+    const b = await box(suite);
+    expect(
+      await check(
+        suite,
+        b,
+        peerFetch(() => ({})),
+      ),
+    ).toMatchObject({
+      result: "wait",
+      peerAnswered: true,
+    });
+    expect((await check(suite, b, peerFetch("silent"))).peerAnswered).toBeUndefined();
+  });
 
   it("a box that activated as destination does not count the operation's source, and proceeds with that source silent", async () => {
     const b = await box(suite, { peerStanding: "sell-only", heldSignedByPeer: true });

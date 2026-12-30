@@ -827,7 +827,7 @@ describe("the start check on a real start", () => {
       });
       expect(carried.status).toBe(200);
       await vi.waitFor(async () => expect(await acceptingSales()).toBe(true), { timeout: 30_000 });
-      expect(first).toHaveBeenCalledTimes(1);
+      expect(first).toHaveBeenCalledTimes(2);
       expect(await suite.node.select().from(nodeHandoverEvents)).toMatchObject([
         { kind: "carried_on_without_peer", detail: { peerNodeIds: [SPARE.nodeId], chartTerm: 1 } },
       ]);

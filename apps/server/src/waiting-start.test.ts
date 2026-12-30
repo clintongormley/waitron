@@ -782,7 +782,7 @@ describe("the waiting start", () => {
         .from(persons)
         .where(eq(persons.email, "owner@example.test"));
       adminId = admin!.id;
-      h = harness(() => new Promise(() => {}), {
+      h = harness(() => Promise.resolve(WAIT), {
         node: suite.node,
         intervalMs: 60_000,
         carryOn: {
@@ -867,10 +867,46 @@ describe("the waiting start", () => {
         ]),
       ).toBe("waiting");
 
+    it("checks again after sign-in and permits takeover only once the other box falls silent", async () => {
+      await h.waiting.server.close();
+      let live = true;
+      h = harness(async () => (live ? { ...WAIT, peerAnswered: true } : WAIT), {
+        node: suite.node,
+        intervalMs: 60_000,
+        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
+      });
+      const refused = await post({ ...ADMIN, ...BOTH });
+      expect(refused.status).toBe(409);
+      expect(await refused.text()).not.toContain('action="/carry-on"');
+      expect(await events()).toEqual([]);
+      await stillWaiting();
+      live = false;
+      expect((await post({ ...ADMIN, ...BOTH })).status).toBe(200);
+      expect(await events()).toHaveLength(1);
+    });
+
+    it("keeps the sign-in form available if the final check fails", async () => {
+      await h.waiting.server.close();
+      const check = vi
+        .fn<() => Promise<StartPeerCheckOutcome>>()
+        .mockRejectedValueOnce(new Error("cannot read membership"))
+        .mockResolvedValue(WAIT);
+      h = harness(check, {
+        node: suite.node,
+        intervalMs: 60_000,
+        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
+      });
+      const failed = await post({ ...ADMIN, ...BOTH });
+      expect(failed.status).toBe(500);
+      expect(await failed.text()).toContain('action="/carry-on"');
+      expect(await events()).toEqual([]);
+      expect((await post({ ...ADMIN, ...BOTH })).status).toBe(200);
+    });
+
     it("a newer backup main refuses carry-on without restricting the waiting box, and releases its turn", async () => {
       await h.waiting.server.close();
       let newer = true;
-      h = harness(() => new Promise(() => {}), {
+      h = harness(() => Promise.resolve(WAIT), {
         node: suite.node,
         intervalMs: 60_000,
         carryOn: {
@@ -1579,7 +1615,7 @@ describe("the waiting start", () => {
       const reachedClaim = new Promise<void>((done) => (claimed = done));
       let carryOnGoes: () => void = () => {};
       const stepdownBegun = new Promise<void>((done) => (carryOnGoes = done));
-      h = harness(() => new Promise(() => {}), {
+      h = harness(() => Promise.resolve(WAIT), {
         node: suite.node,
         intervalMs: 60_000,
         carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
@@ -1627,7 +1663,7 @@ describe("the waiting start", () => {
       ["the decision cannot be recorded", 500, "Request unsuccessful, please try again."],
     ])("carries on nowhere when, after the sign-in, %s", async (_, status, shown) => {
       await h.waiting.server.close();
-      h = harness(() => new Promise(() => {}), {
+      h = harness(() => Promise.resolve(WAIT), {
         node: suite.node,
         intervalMs: 60_000,
         ...(status === 500 && { readMembership: () => Promise.reject(new Error("unreadable")) }),

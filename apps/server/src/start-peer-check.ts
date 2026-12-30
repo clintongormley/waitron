@@ -205,6 +205,7 @@ export function createMainBoxAsk(
 export interface StartPeerCheckOutcome {
   result: StartCheckResult;
   pauseSales?: true;
+  peerAnswered?: true;
   hasCountedPeer?: true;
   /** For `superseded`, the box the restriction names, or `null` (see `successorAfterCheck`). */
   successorNodeId: string | null;
@@ -227,6 +228,7 @@ export async function runStartPeerCheck(deps: StartPeerCheckDeps): Promise<Start
   const waiting: StartPeerCheckOutcome = {
     result: "wait",
     hasCountedPeer: true,
+    peerAnswered: true,
     waitingOn: [peer.nodeId],
     successorNodeId: null,
   };
@@ -280,6 +282,7 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
   const askWhy = new Map<string, SilentReason>();
   const charts = new Map<string, SignedMembershipDocument>();
   const unknownTo = new Set<string>();
+  let signedReply = false;
   const result = await checkPeersAtStart({
     unknownTo,
     held,
@@ -302,6 +305,7 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
         lookup: deps.lookup,
         timeoutMs,
       })(peer);
+      if (status !== null) signedReply = true;
       if (status?.heldMembership != null) charts.set(peer.nodeId, status.heldMembership);
       return status;
     },
@@ -351,6 +355,9 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
   });
   const outcome: StartPeerCheckOutcome = {
     result,
+    ...(result === "wait" && (signedReply || answers.some((a) => a.answer === "pause"))
+      ? { peerAnswered: true as const }
+      : {}),
     ...(result === "wait" && answers.some((a) => a.answer === "pause")
       ? { pauseSales: true as const }
       : {}),

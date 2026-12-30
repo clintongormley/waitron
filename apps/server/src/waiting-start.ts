@@ -361,6 +361,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
     if (timer === undefined && !inAsk && !carrying && !leaving) schedule();
   };
 
+  let lastCheck: StartPeerCheckOutcome | null = null;
   const ask = async (): Promise<void> => {
     inAsk = true;
     let outcome: StartPeerCheckOutcome | null = null;
@@ -369,6 +370,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
     } catch (error) {
       log("warn", "waiting_start.recheck_failed", { errorCode: codeOf(error) });
     }
+    lastCheck = outcome;
     inAsk = false;
     if (leaving || steppingDown) return;
     if (outcome !== null && outcome.result !== "wait") {
@@ -392,6 +394,10 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
     // Not awaited: an await here would itself give a re-ask answered by the seam time to finish.
     void Promise.resolve(deps.onCarryOn?.("turn")).catch(() => {});
     await asking;
+    if (!leaving && !steppingDown && deps.recheck !== undefined) {
+      asking = ask();
+      await asking;
+    }
     const done = (): void => {
       carrying = false;
       if (!leaving && !steppingDown) schedule();
@@ -402,6 +408,10 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
       done();
       if (end?.kind === "checked") return { kind: "answered", outcome: end.outcome };
       return end?.kind === "carried-on" ? { kind: "carried-on" } : { kind: "stopped" };
+    }
+    if (deps.recheck !== undefined && (lastCheck === null || lastCheck.peerAnswered)) {
+      done();
+      return { kind: lastCheck === null ? "failed" : "live" };
     }
     return {
       kind: "go",
