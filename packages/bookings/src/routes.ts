@@ -222,6 +222,12 @@ function paymentPlace(body: Record<string, unknown>): { place: string; note?: st
   return { place: body.place, ...(note && { note }) };
 }
 
+export function readBookingSettlement(body: Record<string, unknown>) {
+  const payments = requirePayments(body.payments);
+  const deposit = requireDeposit(body.deposit, payments.length > 0);
+  return { payments, deposit, ...(deposit === "give_back" ? paymentPlace(body) : {}) };
+}
+
 /** No-show's or Cancel's choice for the payments it names: required when it names any, refused
  * otherwise. */
 function requireDeposit(v: unknown, named: boolean): "keep" | "give_back" | undefined {
@@ -475,9 +481,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
           const sessionId = requireManagementSession(c);
           const id = requireUuidParam(c.req.param("id"), "BookingId");
           const body = requireBodyObject(await readJsonBody<unknown>(c));
-          const payments = requirePayments(body.payments);
-          const deposit = requireDeposit(body.deposit, payments.length > 0);
-          const refund = deposit === "give_back" ? paymentPlace(body) : {};
+          const { payments, deposit, ...refund } = readBookingSettlement(body);
           const correctives = await gated(
             sessionId,
             (tx, { authorizedBy }) =>

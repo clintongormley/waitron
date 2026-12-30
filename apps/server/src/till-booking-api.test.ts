@@ -1,3 +1,4 @@
+import { readRefundDrawers } from "./drawer-close-reminders.js";
 import { Hono } from "hono";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { moduleCoreServices } from "./parties.js";
@@ -418,6 +419,58 @@ it("paid Cancel checks rights and zone before refunding outside Waitron", async 
   expect(await suite.db.select().from(refunds)).toEqual([]);
   expect(await suite.db.select().from(advanceOutcomes)).toEqual([]);
 });
+
+it.each(["keep", "outside_waitron", "cash"])(
+  "settles paid Cancel by %s on the requesting till",
+  async (way) => {
+    const id = await book();
+    const saleId = await deposit(id);
+    const { shownFor } = bookingPaymentCredit(
+      () => venue,
+      () => venue.adminDashboard.split("=")[1]!,
+    );
+    const place = way === "cash" ? (await inTx(venue, readRefundDrawers))[0]!.id : way;
+    if (way === "cash")
+      expect(
+        await cancel(id, {
+          payments: await shownFor([saleId]),
+          deposit: "give_back",
+          place: randomUUID(),
+          ...approve(),
+        }),
+      ).toEqual(refused(409, "drawer.assignment_changed"));
+    const result = await cancel(id, {
+      payments: await shownFor([saleId]),
+      ...(way === "keep" ? { deposit: "keep" } : { deposit: "give_back", place }),
+      ...approve(),
+    });
+    expect(result.status, JSON.stringify(result.json)).toBe(204);
+    expect((await stored(id)).status).toBe("cancelled");
+    const origin = { source: "device", deviceId: venue.deviceId, authorizedBy: venue.adminId };
+    expect(await suite.db.select().from(advanceOutcomes)).toMatchObject([
+      {
+        advanceSaleId: saleId,
+        outcome: way === "keep" ? "kept" : "given_back",
+        amount: 4000,
+        recordedBy: venue.operatorId,
+      },
+    ]);
+    if (way !== "keep") {
+      expect(await suite.db.select().from(refunds)).toMatchObject([
+        {
+          ...origin,
+          requestedBy: venue.operatorId,
+          method: way,
+          appliedAmount: 4000,
+          state: "completed",
+        },
+      ]);
+    }
+    expect(
+      await suite.db.select().from(sales).where(eq(sales.correctsSaleId, saleId)),
+    ).toMatchObject([origin]);
+  },
+);
 
 it("refuses to cancel while a payment waits, also one paid since the read, and credits nothing", async () => {
   const id = await book();
