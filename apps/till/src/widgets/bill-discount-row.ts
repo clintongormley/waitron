@@ -4,6 +4,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-course-heading.js";
 import { decimal, negateDecimal, type PendingDiscountView } from "@waitron/shared";
+import type { TakenOff, TakenOffDiscount } from "../api/take-offs-api.js";
 import type { QuotedDiscount } from "../api/drafts-api.js";
 import { fill, t } from "../i18n/t.js";
 import { discountNames, discountValueText, money } from "../state/discount-check-words.js";
@@ -13,6 +14,11 @@ import { removeX, removeXStyles } from "./remove-x.js";
 export interface RemoveDiscountDetail {
   discountId: string;
   counter: boolean;
+}
+
+/** The × of what came off a reopened bill. */
+export interface PutBackDetail {
+  recordId: string;
 }
 
 /** A bill's pending discounts as one surface draws them. */
@@ -28,6 +34,8 @@ export interface BillDiscountsView {
   removable?: readonly string[];
   /** The box has not said what the bill comes to with the dishes shown. */
   unpriced?: boolean;
+  /** What came off the bill since it was reopened: its discounts are drawn after those held. */
+  takenOff?: readonly TakenOff[];
 }
 
 export const NO_DISCOUNTS: readonly PendingDiscountView[] = Object.freeze([]);
@@ -66,13 +74,37 @@ export function billDiscountsViews(): (
   };
 }
 
-const fixed = ({ readOnly, removable }: BillDiscountsView, { id }: PendingDiscountView) =>
-  readOnly === true || removable?.includes(id) === false;
+const fixed = (
+  { readOnly, removable }: BillDiscountsView,
+  { id }: PendingDiscountView,
+  removed?: TakenOff,
+) => (removed ? !removed.canPutBack : readOnly === true || removable?.includes(id) === false);
+
+interface DrawnDiscount {
+  discount: PendingDiscountView;
+  removed?: TakenOffDiscount;
+}
+
+/** The discounts held, then those taken off, each of these named by its record. */
+const drawnDiscounts = ({ discounts, takenOff = [] }: BillDiscountsView): DrawnDiscount[] => [
+  ...discounts.map((discount) => ({ discount })),
+  ...takenOff.flatMap((removed) =>
+    removed.kind === "discount"
+      ? [
+          {
+            discount: { ...removed.discount, id: removed.recordId, holds: "yes" as const },
+            removed,
+          },
+        ]
+      : [],
+  ),
+];
 
 /** The word a discount's row shows, never its percentage or its amount: "Free" for a dish, extra or
  * set menu given with Free, "Discount" for any other. Free on the whole bill is held as 100% off, so
  * it reads "Discount". */
-function discountWord(discount: PendingDiscountView): string {
+function discountWord(discount: PendingDiscountView, removed?: TakenOff): string {
+  if (removed) return t("taken_off.discount");
   return t(discount.action === "comp" ? "comp.free" : "bill_discount.on_dish");
 }
 
@@ -101,8 +133,8 @@ export function discountFoot(
   setMenus: readonly string[] = [],
   drawnLines?: ReadonlySet<string>,
 ): TemplateResult | typeof nothing {
-  const shown = view.discounts.filter(
-    (discount) =>
+  const shown = drawnDiscounts(view).filter(
+    ({ discount }) =>
       discount.target.kind === "bill" ||
       (discount.target.kind === "set_menu" &&
         (discount.target.lineId === null || !setMenus.includes(discount.target.lineId))) ||
@@ -115,11 +147,13 @@ export function discountFoot(
     <wt-course-heading level="3">${t("bill_discount.heading")}</wt-course-heading>
     ${repeat(
       shown,
-      (discount) => discount.id,
-      (discount) =>
+      ({ discount }) => discount.id,
+      ({ discount, removed }) =>
         html`<till-bill-discount-row
           .discount=${discount}
-          .label=${atFoot(discountWord(discount), discount, view.nameOf)}
+          .takenOff=${removed}
+          ?quiet=${removed !== undefined}
+          .label=${atFoot(discountWord(discount, removed), discount, view.nameOf)}
           .footName=${atFoot(
             discount.origin === "bill_share" ? discountWord(discount) : discountValueText(discount),
             discount,
@@ -127,7 +161,7 @@ export function discountFoot(
           )}
           .removing=${view.removing}
           .counter=${view.counter}
-          .readOnly=${fixed(view, discount)}
+          .readOnly=${fixed(view, discount, removed)}
           .unpriced=${view.unpriced === true}
         ></till-bill-discount-row>`,
     )}
@@ -178,27 +212,28 @@ export function discountsUnder(
   extrasInRow: readonly string[] = [],
 ): TemplateResult | typeof nothing {
   if (view === null) return nothing;
-  const shown = view.discounts.flatMap((whole) => {
+  const shown = drawnDiscounts(view).flatMap(({ discount: whole, removed }) => {
     if (whole.target.kind !== "line") return [];
     const share = lineDiscountShare(whole, lineIds);
     if (share === null) return [];
     const on = view.nameOf(whole.target.lineId) ?? view.nameOf(share.lineId) ?? "";
-    return [{ ...share, wholeTakes: whole.takes, on }];
+    return [{ ...share, removed, wholeTakes: whole.takes, on }];
   });
   if (shown.length === 0) return nothing;
-  return html`${shown.map(({ discount, lineId, wholeTakes, on }) => {
+  return html`${shown.map(({ discount, removed, lineId, wholeTakes, on }) => {
     const name = view.nameOf(lineId);
-    const label = discountWord(discount);
+    const label = discountWord(discount, removed);
     return html`<till-bill-discount-row
       form="dish"
-      ?quiet=${quiet}
+      .takenOff=${removed}
+      ?quiet=${quiet || removed !== undefined}
       .discount=${discount}
       .label=${extrasInRow.includes(lineId) && name !== undefined ? `${label} · ${name}` : label}
       .dishName=${on}
       .wholeTakes=${wholeTakes}
       .removing=${view.removing}
       .counter=${view.counter}
-      .readOnly=${fixed(view, discount)}
+      .readOnly=${fixed(view, discount, removed)}
       .unpriced=${view.unpriced === true}
     ></till-bill-discount-row>`;
   })}`;
@@ -211,21 +246,25 @@ export function setMenuDiscountsUnder(
   menuName: string,
 ): TemplateResult | typeof nothing {
   const shown =
-    view?.discounts.filter(
-      (discount) => discount.target.kind === "set_menu" && discount.target.lineId === lineId,
-    ) ?? [];
+    view === null
+      ? []
+      : drawnDiscounts(view).filter(
+          ({ discount: { target } }) => target.kind === "set_menu" && target.lineId === lineId,
+        );
   if (view === null || shown.length === 0) return nothing;
   return html`${shown.map(
-    (discount) =>
+    ({ discount, removed }) =>
       html`<till-bill-discount-row
         form="dish"
         data-set-menu-discount
+        .takenOff=${removed}
+        ?quiet=${removed !== undefined}
         .discount=${discount}
-        .label=${discountWord(discount)}
+        .label=${discountWord(discount, removed)}
         .dishName=${menuName}
         .removing=${view.removing}
         .counter=${view.counter}
-        .readOnly=${fixed(view, discount)}
+        .readOnly=${fixed(view, discount, removed)}
         .unpriced=${view.unpriced === true}
       ></till-bill-discount-row>`,
   )}`;
@@ -303,6 +342,9 @@ export class TillBillDiscountRow extends LitElement {
       :host([quiet]) .amount {
         color: var(--wt-color-text-muted);
       }
+      :host([removed]) .amount {
+        text-decoration: line-through;
+      }
       .remove {
         grid-column: var(--till-discount-x-column, 3);
       }
@@ -327,12 +369,16 @@ export class TillBillDiscountRow extends LitElement {
   @property({ type: Boolean }) counter = false;
   @property({ type: Boolean }) readOnly = false;
   @property({ type: Boolean }) unpriced = false;
+  /** What this row says came off a reopened bill: its × puts it back. */
+  @property({ attribute: false }) takenOff?: TakenOff;
 
   protected override willUpdate(): void {
+    this.toggleAttribute("removed", this.takenOff?.kind === "discount");
     this.toggleAttribute("marked", this.discount.holds !== "yes");
   }
 
   #name(): string {
+    if (this.takenOff?.kind === "dish") return this.dishName;
     if (this.form !== "dish") return this.footName;
     const kind = this.discount.target.kind === "set_menu" ? "set_menu" : "dish";
     const { what } = discountNames(
@@ -344,6 +390,12 @@ export class TillBillDiscountRow extends LitElement {
 
   #remove(): void {
     if (this.removing !== null) return;
+    const { takenOff } = this;
+    if (takenOff) {
+      const detail: PutBackDetail = { recordId: takenOff.recordId };
+      this.dispatchEvent(new CustomEvent("put-back", { detail, bubbles: true, composed: true }));
+      return;
+    }
     const detail: RemoveDiscountDetail = {
       discountId: this.discount.id,
       counter: this.counter,
@@ -351,6 +403,13 @@ export class TillBillDiscountRow extends LitElement {
     this.dispatchEvent(
       new CustomEvent("remove-discount", { detail, bubbles: true, composed: true }),
     );
+  }
+
+  /** To its ×; false where it has none. */
+  focusRemove(): boolean {
+    const x = this.renderRoot.querySelector<HTMLElement>(".remove");
+    x?.focus();
+    return x !== null;
   }
 
   override render() {
@@ -377,10 +436,12 @@ export class TillBillDiscountRow extends LitElement {
         this.readOnly
           ? nothing
           : removeX(
-              fill(t("bill_discount.remove_named"), { name: this.#name() }),
+              fill(t(this.takenOff ? "taken_off.put_back" : "bill_discount.remove_named"), {
+                name: this.#name(),
+              }),
               () => this.#remove(),
               {
-                discount: this.discount.id,
+                [this.takenOff ? "putBack" : "discount"]: this.discount.id,
                 loading: this.removing === this.discount.id,
                 disabled: this.removing !== null,
               },

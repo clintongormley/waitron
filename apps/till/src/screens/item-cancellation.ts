@@ -31,7 +31,10 @@ import { refusalField } from "../state/adjustment-refusal-field.js";
 import { cancelLeft, type CancelItemChoice } from "../state/cancel-answers.js";
 import { approverRefusal } from "../widgets/supervisor-override-dialog.js";
 
-export type CancelItemDetail = Pick<CancellingItem, "lineId" | "lineIds" | "preparationStarted"> & {
+export type CancelItemDetail = Pick<
+  CancellingItem,
+  "lineId" | "lineIds" | "preparationStarted" | "offBill"
+> & {
   selection?: CancelSelection;
 };
 

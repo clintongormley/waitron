@@ -1,3 +1,4 @@
+import type { PutBackAnswer, PutBackCommand } from "./take-offs-api.js";
 import type { RecipientIdentifierType } from "@waitron/country";
 import type { AllergyCommand, AllergyPatch } from "@waitron/module";
 import type {
@@ -697,6 +698,20 @@ export class OrdersApi extends FloorApi {
   ): Promise<void> {
     const body = { how: "unchanged", expectedRevision };
     return this.#request(`/api/working-orders/${id}/close-reopened`, "POST", body, options.signal);
+  }
+  /** Puts back on a reopened bill what one of its `takenOff` entries names. */
+  putBack(
+    billId: string,
+    recordId: string,
+    command: PutBackCommand,
+    options: ReadOptions = {},
+  ): Promise<PutBackAnswer> {
+    return this.#request(
+      `/api/working-orders/${billId}/take-offs/${recordId}/put-back`,
+      "POST",
+      command,
+      options.signal,
+    );
   }
   askOrderDeadEnds(workingOrderId: string, toZoneId?: string): Promise<DeadEndAnswer> {
     return this.#request("/api/dead-ends/order", "POST", {

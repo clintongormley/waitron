@@ -26,14 +26,17 @@ import { optionNames } from "../widgets/option-snapshot.js";
 import { renderOrderFoot, type OrderFoot } from "../widgets/order-foot.js";
 import { renderPayInvoiceLine } from "../widgets/pay-invoice-line.js";
 import { orderRefusals } from "../widgets/refusal-box.js";
-import { sentDishSheet, sentFactsLines } from "../widgets/sent-dish-sheet.js";
+import { sentDishSheet, sentFactsLines, type SentSheetChoice } from "../widgets/sent-dish-sheet.js";
 import { sentOrdersStyles } from "../widgets/sent-orders-styles.js";
 import { sentRow, sentRowDiscounts } from "../widgets/sent-row.js";
+import { takenOffDishes, takenOffRow, takenOffViews } from "../widgets/taken-off-rows.js";
 import { coursePriceText } from "../widgets/set-menu-presentation.js";
 import { billOrderTotals } from "./bill-money-notice.js";
 import { dayOrTime } from "./find-bill-row.js";
 import { billActionRow, orderBillSheet, orderBillSheetStyles } from "./order-bill-sheet.js";
 import { orderBack, orderColumn, orderTopBar, placeColumnPanels } from "./order-column.js";
+import type { CancelItemDetail } from "./item-cancellation.js";
+import { TakenOffFollow } from "./taken-off-follow.js";
 import type { AdjustDetail } from "./till-table-order-screen.js";
 import { tableOrderStyleSheets } from "./table-order-screen-styles.js";
 
@@ -147,6 +150,9 @@ export class TillReopenedBillScreen extends LitElement {
   @property({ attribute: false }) viewPayments!: () => void;
   /** Opens the discount of a dish or of the bill; without it neither is offered. */
   @property({ attribute: false }) discount?: (on: AdjustDetail) => void;
+  /** Asks why a dish comes off the bill; without it none can. */
+  @property({ attribute: false }) takeOff?: (on: CancelItemDetail) => void;
+  /** The discount being removed, or what is being put back. */
   @property({ attribute: false }) removing: string | null = null;
   /** Opens the refund of what is overpaid; without it the foot offers none. */
   @property({ attribute: false }) refund?: (excess: string) => void;
@@ -154,20 +160,32 @@ export class TillReopenedBillScreen extends LitElement {
 
   readonly #refusals = orderRefusals(this);
   readonly #discounts = billDiscountsViews();
+  readonly #withTakenOff = takenOffViews();
+  readonly #follow = new TakenOffFollow(this, () => ({
+    bill: this.bill?.bill,
+    removing: this.removing,
+    roots: [this.renderRoot],
+    otherwise: () => this.#focusTitle(),
+  }));
   #focused?: string;
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     // What held the focus, a dish's sheet or its Discount, can go without giving it back.
-    const lost = this.opened === null && document.activeElement === document.body;
+    const lost =
+      this.opened === null && document.activeElement === document.body && !this.#follow.moving;
     if (!this.bill || (this.#focused === this.billId && !lost)) return;
     this.#focused = this.billId;
+    this.#focusTitle();
+  }
+
+  #focusTitle(): void {
     this.renderRoot
       .querySelector<HTMLElement>(".order-table-title")
       ?.focus({ preventScroll: true });
   }
 
-  #dishes(bill: OwnScreenBill, change: this["discount"]) {
+  #dishes(bill: OwnScreenBill, change: this["discount"], takeOff: this["takeOff"]) {
     const lines = bill.tab.lines.map((line) => ({ ...line, nutrition: undefined }));
     const { discounts, setMenus } = bill.bill;
     const inMenu = new Set(setMenus?.dishes.map(({ lineId }) => lineId));
@@ -183,11 +201,16 @@ export class TillReopenedBillScreen extends LitElement {
       return (line && key(line)) ?? slice.row.lineId;
     };
     const view = {
-      ...this.#discounts(discounts, lines, this.removing),
+      ...this.#withTakenOff(
+        this.#discounts(discounts, lines, this.removing),
+        bill.bill.takenOff,
+        this.moneyMoves,
+      ),
       removable: change ? bill.removable : [],
     };
     const named = ({ name = "" }: TabLine) => name;
     const rows = portionGroups(slices, portionKey, ({ row }) => row.lineNo).map((portions) => {
+      const { lineNo } = portions[0]!.row;
       // A dish taken off and still charged reads as an ordinary one too.
       const row = toRow(portions.map((slice) => ({ ...slice, kind: "fired" })));
       const dish = row.lead.row;
@@ -199,7 +222,25 @@ export class TillReopenedBillScreen extends LitElement {
       const target = discountTarget(on, lines, dish.name, named, named, discounts ?? []);
       const free = Number(target.total) <= 0 || heldLinesFree(on, lines, discounts ?? []);
       const give = free ? undefined : change;
-      return sentRow({
+      const ids = on.map(({ id }) => id);
+      const take =
+        takeOff &&
+        (() => {
+          this.#follow.taking(ids);
+          takeOff({
+            lineId: dish.lineId,
+            ...(ids.length > 1 && { lineIds: ids }),
+            offBill: true,
+          });
+        });
+      const choices: SentSheetChoice[] = [
+        ...(give ? [{ action: "comp" as const, act: () => give({ kind: "comp", target }) }] : []),
+        ...(take
+          ? [{ action: "void" as const, words: "cancel.off_bill" as const, act: take }]
+          : []),
+      ];
+      const opens = choices.length > 0;
+      const drawn = sentRow({
         row,
         heading: "fired",
         now: 0,
@@ -212,14 +253,14 @@ export class TillReopenedBillScreen extends LitElement {
         press() {},
         open() {},
         opened: false,
-        sheetVisible: give !== undefined && this.opened === row.id,
+        sheetVisible: opens && this.opened === row.id,
         under: sentRowDiscounts(view, row),
-        disabled: !give,
-        end: give
+        disabled: !opens,
+        end: opens
           ? html`<wt-icon class="served-mark" name="chevron-right" aria-hidden="true"></wt-icon>`
           : nothing,
         sheet: (opener) =>
-          give
+          opens
             ? html`<wt-row-actions
                 data-sent-dish-sheet
                 data-sent-more
@@ -244,17 +285,25 @@ export class TillReopenedBillScreen extends LitElement {
                   served: undefined,
                   allergy: undefined,
                   disabled: false,
-                  choices: [{ action: "comp", act: () => give({ kind: "comp", target }) }],
+                  choices,
                 })}</wt-row-actions
               >`
             : opener,
       });
+      return { lineNo, drawn };
     });
-    const drawn = new Set(
-      slices.flatMap(({ row }) => [row, ...row.extras]).map(({ lineId }) => lineId),
-    );
+    const off = takenOffDishes(view);
+    for (const entry of off) {
+      const line = lines.find(({ id }) => id === entry.lineIds[0]);
+      rows.push({ lineNo: entry.lineNo, drawn: takenOffRow(entry, view, line) });
+    }
+    rows.sort((a, b) => a.lineNo - b.lineNo);
+    const drawn = new Set([
+      ...slices.flatMap(({ row }) => [row, ...row.extras]).map(({ lineId }) => lineId),
+      ...off.flatMap(({ lineIds }) => lineIds),
+    ]);
     return html`<ul class="dishes">
-        ${rows}
+        ${rows.map((row) => row.drawn)}
       </ul>
       ${discountFoot(view, [], drawn)}`;
   }
@@ -310,7 +359,7 @@ export class TillReopenedBillScreen extends LitElement {
 
   protected override render(): TemplateResult {
     const { bill } = this;
-    const discount = this.moneyMoves ? undefined : this.discount;
+    const [discount, takeOff] = this.moneyMoves ? [] : [this.discount, this.takeOff];
     const foot = bill && this.#foot(bill);
     return orderColumn({
       wide: false,
@@ -335,7 +384,7 @@ export class TillReopenedBillScreen extends LitElement {
             : nothing,
       }),
       rows: bill
-        ? html`${this.#dishes(bill, discount)}
+        ? html`${this.#follow.render()} ${this.#dishes(bill, discount, takeOff)}
           ${billOrderTotals({
             balance: bill.balance,
             takesPayment: false,

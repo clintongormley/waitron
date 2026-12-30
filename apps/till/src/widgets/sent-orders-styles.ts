@@ -8,6 +8,7 @@ import { sentRowStyles } from "./sent-row.js";
 import { rowLineBleed } from "./row-text.js";
 import { sentOpenStyles } from "./sent-row-open.js";
 import { sentUnfoldStyles } from "./sent-row-unfold.js";
+import { takenOffRowStyles } from "./taken-off-rows.js";
 
 export const sentOrdersStyles = [
   baseStyles,
@@ -15,6 +16,7 @@ export const sentOrdersStyles = [
   setMenuTagStyles,
   allergyMarkStyles,
   sentRowStyles,
+  takenOffRowStyles,
   sentOpenStyles,
   sentUnfoldStyles,
   courseHeadingDragStyles,

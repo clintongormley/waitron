@@ -1,3 +1,4 @@
+import type { TakenOff } from "./take-offs-api.js";
 import type { RecipientIdentifierType } from "@waitron/country";
 import type {
   FloorDestinationBooking,
@@ -111,6 +112,8 @@ export interface PartyBill {
   setMenuCopies?: ServedSetMenuCopy[];
   /** Its pending discounts; none on a settled or abandoned bill. */
   discounts: PendingDiscountView[];
+  /** Oldest first; absent when nothing is off, and on a bill that is not reopened. */
+  takenOff?: TakenOff[];
   workingOrderId: string;
   revision: number;
   /** The bill's own way, whatever its department now says. */

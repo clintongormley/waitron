@@ -96,6 +96,8 @@ export interface SentSheetChoice {
   act: (event: Event) => void;
   /** The tap leads to another step of the same sheet rather than closing it. */
   keepOpen?: boolean;
+  /** In place of the action's own. */
+  words?: StringKey;
 }
 
 /** Which part of a partly served row Cancel dish or Discount… takes. */
@@ -278,8 +280,8 @@ export function dishSheetAction(icon: string, label: string, opens: boolean, bus
     <wt-menu-row label=${label.replace(/…$/, "")} ?chevron=${opens} ?busy=${busy}></wt-menu-row>`;
 }
 
-function choice(view: SentDishSheetView, { action, act, keepOpen }: SentSheetChoice) {
-  const { icon, words } = CHOICES[action];
+function choice(view: SentDishSheetView, { action, act, keepOpen, ...given }: SentSheetChoice) {
+  const { icon, words } = { ...CHOICES[action], ...given };
   // `action` is one of CHOICES' keys, never outside text.
   const marker = unsafeStatic(`data-sent-line-${action}`);
   const busy =
