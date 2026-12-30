@@ -17,6 +17,8 @@ import {
 } from "../testing/seed.js";
 import { useVenueDb } from "../testing/venue-db.js";
 import { isRefusal } from "../unique-violation.js";
+import { billAdvances } from "./bill-advances.js";
+import { billReopenings } from "./bill-reopenings.js";
 import { billPayments } from "./bill-payments.js";
 import { invoiceCorrectionRefunds } from "./invoice-correction-refunds.js";
 import { invoiceCorrections } from "./invoice-corrections.js";
@@ -584,6 +586,135 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
     );
     expect(isRefusal(error, FOREIGN_KEY_VIOLATION)).toBe(true);
   });
+
+  it.each([
+    "cash",
+    "card",
+    "closed again",
+    "another bill",
+    "unsettled",
+    "reopened",
+    "receipt",
+    "advance",
+    "held",
+    "pending payment",
+    "booking",
+    "completed",
+    "tip",
+    "discarded",
+    "dashboard correction",
+    "dashboard refund",
+  ])(
+    "links only a pending meal refund of a separate payment on the settled bill: %s",
+    async (scenario) => {
+      const order = await seedWorkingOrder(
+        db,
+        scenario === "unsettled" ? {} : { status: "settled", settledAt: AT },
+      );
+      const [original] = await db.select().from(sales).where(eq(sales.id, originalSaleId));
+      const [receipt] = await db
+        .insert(sales)
+        .values({ ...original!, id: randomUUID(), invoiceNumber: 3, workingOrderId: order.id })
+        .returning();
+      const saleId = receipt!.id;
+      if (scenario === "reopened" || scenario === "closed again") {
+        const [row] = await db
+          .insert(billReopenings)
+          .values({
+            workingOrderId: order.id,
+            reopenedAt: AT,
+            reopenedBy: refunder,
+            authorizedBy: refunder,
+            statusBefore: "settled",
+            settledAtBefore: AT,
+            reopenedVersionId: saleId,
+          })
+          .returning();
+        if (scenario === "closed again")
+          await db
+            .update(billReopenings)
+            .set({ closedAt: AT, closedBy: refunder, closedHow: "unchanged" })
+            .where(eq(billReopenings.id, row!.id));
+      }
+      const method =
+        scenario === "card" ? "card" : scenario === "booking" ? "booking_advance" : "cash";
+      const [payment] = await db
+        .insert(billPayments)
+        .values({
+          workingOrderId:
+            scenario === "another bill"
+              ? (await seedWorkingOrder(db, { status: "settled", settledAt: AT })).id
+              : order.id,
+          submissionId: randomUUID(),
+          fingerprint: "extra",
+          kind: "contribution",
+          method,
+          applied: 385,
+          held: scenario === "held" ? 1 : 0,
+          tendered: method === "cash" ? 400 : null,
+          state: scenario === "pending payment" ? "pending" : "received",
+          receivedAt: scenario === "pending payment" ? null : AT,
+          source: "device",
+          deviceId,
+          requestedBy: refunder,
+        })
+        .returning();
+      const billPaymentId = payment!.id;
+      if (scenario === "receipt")
+        await db
+          .insert(tenders)
+          .values({ saleId, billPaymentId, method: "cash", amount: 385, settledAt: AT });
+      if (scenario === "advance")
+        await db
+          .insert(billAdvances)
+          .values({ workingOrderId: order.id, billPaymentId, advanceSaleId: originalSaleId });
+      const [correction] = await open({
+        originalSaleId: saleId,
+        gross: 385,
+        ...(scenario === "dashboard correction" ? { source: "dashboard", deviceId: null } : {}),
+      });
+      if (scenario === "discarded")
+        await db
+          .update(invoiceCorrections)
+          .set({ state: "discarded", endedBy: refunder, endedAt: AT })
+          .where(eq(invoiceCorrections.id, correction!.id));
+      const reserve = async () => {
+        const [row] = await db
+          .insert(refunds)
+          .values({
+            billPaymentId,
+            submissionId: randomUUID(),
+            fingerprint: "later payment",
+            method: method === "card" ? "card" : "cash",
+            manual: method === "card",
+            appliedAmount: 385,
+            tipAmount: scenario === "tip" ? 1 : 0,
+            reason: "Wrong dish",
+            requestedBy: refunder,
+            authorizedBy: refunder,
+            nodeId,
+            source: scenario === "dashboard refund" ? "dashboard" : "device",
+            deviceId: scenario === "dashboard refund" ? null : deviceId,
+            state: scenario === "completed" ? "completed" : "pending",
+            completedAt: scenario === "completed" ? AT : null,
+          })
+          .returning();
+        return row!.id;
+      };
+      const id = await reserve();
+      const attach = (refundId: string) => link(correction!.id, { tenderRefundId: refundId });
+      if (["cash", "card", "closed again"].includes(scenario)) {
+        expect(await attach(id)).toMatchObject([{ tenderRefundId: id }]);
+        const second = await reserve();
+        expect(await attach(second)).toMatchObject([{ tenderRefundId: second }]);
+      } else {
+        const error = await captureError(() => attach(id));
+        expect(triggerRaised(error, "an invoice correction refund must name a sale refund")).toBe(
+          true,
+        );
+      }
+    },
+  );
 
   it("links a sale refund to a correction and refuses a bill refund", async () => {
     const order = await seedWorkingOrder(db);

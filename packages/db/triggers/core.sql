@@ -676,7 +676,19 @@ BEFORE INSERT ON invoice_correction_refunds
 FOR EACH ROW
 WHEN EXISTS (SELECT 1 FROM refunds WHERE id = NEW.tender_refund_id AND bill_payment_id IS NOT NULL)
 BEGIN
-  SELECT raise(abort, 'an invoice correction refund must name a sale refund');
+  SELECT raise(abort, 'an invoice correction refund must name a sale refund')
+  WHERE NOT EXISTS (
+    SELECT 1 FROM refunds r
+    JOIN bill_payments p ON p.id = r.bill_payment_id
+    JOIN invoice_corrections c ON c.id = NEW.invoice_correction_id
+    JOIN sales s ON s.id = c.original_sale_id AND s.working_order_id = p.working_order_id
+    JOIN working_orders w ON w.id = p.working_order_id AND w.status = 'settled'
+    WHERE r.id = NEW.tender_refund_id AND r.state = 'pending' AND r.tip_amount = 0 AND r.source = 'device'
+      AND c.state = 'open' AND c.source = 'device'
+      AND p.state = 'received' AND p.held = 0 AND p.method IN ('cash', 'card')
+      AND NOT EXISTS (SELECT 1 FROM bill_reopenings b WHERE b.working_order_id = w.id AND b.closed_at IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM tenders t WHERE t.bill_payment_id = p.id)
+      AND NOT EXISTS (SELECT 1 FROM bill_advances a WHERE a.bill_payment_id = p.id));
 END;
 --> statement-breakpoint
 CREATE TRIGGER invoice_corrections_guard_update
