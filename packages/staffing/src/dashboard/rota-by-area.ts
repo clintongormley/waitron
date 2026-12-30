@@ -130,6 +130,7 @@ export class RotaByArea extends LitElement {
         border-inline-start: var(--wt-space-1) solid var(--wt-color-warning);
       }
       .card[data-kind="unfilled"] {
+        align-content: center;
         border: 1px dashed var(--wt-color-warning);
         background: var(--wt-color-surface);
         color: var(--wt-color-warning);

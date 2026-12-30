@@ -326,6 +326,11 @@ describe("the Rota by area", () => {
     expect(area(el).shadowRoot!.querySelector("[data-slot=empty]")!.textContent).toContain(
       "Unfilled",
     );
+    const card = area(el).shadowRoot!.querySelector("[data-slot=empty]")!;
+    const words = box(card.querySelector("strong")!);
+    expect(
+      Math.abs(words.top + words.height / 2 - box(card).top - box(card).height / 2),
+    ).toBeLessThanOrEqual(1);
     expect(el.shadowRoot!.textContent).toContain("Published");
   });
   it("keeps the new week's snapshot when an older read answers late", async () => {
@@ -1358,6 +1363,30 @@ describe("the Rota's count buttons and day headers", () => {
 
 describe("the Rota's empty weeks", () => {
   type Staffing = View & { canWriteStaffing: boolean; canOpenStaffing: boolean };
+  it.each([false, true])(
+    "keeps the planned role when its only places fall on a closed day (draft %s)",
+    async (draft) => {
+      const read = noShifts();
+      if (!draft) read.version = null;
+      const day = read.days[4]!;
+      day.specialDay = { id: "fest", name: "Festival" };
+      day.closedAllDay = true;
+      day.hasHours = false;
+      day.areas[0]!.match.closedRoleIds = ["sous"];
+      const el = await mount(
+        rotaApi(async () => read).api,
+        "1280px",
+        {},
+        "rota-by-area, [data-test=unpainted], [data-test=rota-setup-steps]",
+      );
+      expect(q(el, "[data-test=rota-setup-steps]")).toBeNull();
+      expect(q(el, "[data-test=unpainted]")).toBeNull();
+      expect(text(el)).toContain("Sous chef");
+      expect(text(el)).toContain("Festival");
+      expect(area(el).shadowRoot!.querySelector(".add")).toBeTruthy();
+      expect(normal(q(el, "[data-test=attention]")!.textContent!)).toBe("Nothing to fill");
+    },
+  );
   const unpainted = (change: (r: RotaWeek) => void = () => undefined) =>
     rotaApi(async (w) => {
       const r = noShifts(w);

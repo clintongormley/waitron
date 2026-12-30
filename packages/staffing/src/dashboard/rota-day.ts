@@ -66,6 +66,10 @@ export class RotaDay extends LitElement {
       button.person {
         cursor: pointer;
       }
+      .person .add {
+        margin-block-start: var(--wt-space-2);
+        align-content: center;
+      }
       .person small {
         font-weight: var(--wt-font-weight-normal);
       }

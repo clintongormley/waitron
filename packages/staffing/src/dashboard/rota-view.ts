@@ -43,6 +43,7 @@ import {
   EVERYONE,
   attentionTargets,
   chosenShow,
+  hasStaffing,
   openSlots,
   paintTarget,
   rotaModel,
@@ -1069,7 +1070,7 @@ export class RotaView extends LitElement {
                     </p>`
                   : nothing
               }
-              ${show!.kind === "area" && !rotaModel(read, show!).hasSlots ? this.#unpainted(read, show!) : nothing}
+              ${show!.kind === "area" && !hasStaffing(read, show!) ? this.#unpainted(read, show!) : nothing}
               ${this.#grid(read, show!)}
               <rota-popup
                 .heading=${this.picked ? slotHeading(read, this.picked) : this.openDay ? openHeading(read, this.openDay.personId, this.openDay.businessDay) : ""}

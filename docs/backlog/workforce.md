@@ -250,8 +250,8 @@ In one area the rota does not show a person's weekly labour warnings (weekly max
 cap, weekly rest), which have no cell there; the bar's labour count and the publish dialog still
 include them, and Everyone shows them under the name (A763, 2026-10-17). A rota day's header reads
 "Closed" on a special day when the whole venue is closed. Week keeps assigned shifts and drops
-unfilled places on that day. On other days the header reads "Closed" when no active department
-opens and the shown area (or Everyone) has no slot (`isClosed`, `packages/staffing/src/dashboard/rota-model.ts`; A763).
+unfilled places on that day. On a day that is not a special day, the header reads "Closed"
+when no active department opens and the shown area (or Everyone) has no slot (`isClosed`, `packages/staffing/src/dashboard/rota-model.ts`; A763).
 The Rota's bar takes two rows when the view is narrower than its words: its end (the state, the
 counts, the labour line and Publish) wraps whole onto a second line. The words are kept rather than shortened (A763).
 

@@ -2,14 +2,14 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { conjunctionList } from "@waitron/shared";
 import type { RotaWeek } from "../staffing-types.js";
-import { paintTarget } from "./rota-model.js";
+import { hasStaffing, paintTarget } from "./rota-model.js";
 import { t } from "./strings.js";
 
 export function rotaSetupStep(read: RotaWeek): number {
   if (read.version || read.shifts.length) return 0;
   if (!read.staffRoles.length) return 1;
   if (!read.people.some((person) => person.staffRoleIds.length)) return 2;
-  return read.days.some((day) => day.areas.some(({ match }) => match.slots.length)) ? 0 : 3;
+  return hasStaffing(read, { kind: "everyone" }) ? 0 : 3;
 }
 
 export const rotaSetupStyles = css`

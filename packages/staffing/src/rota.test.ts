@@ -185,6 +185,18 @@ async function addSeason(name: string, startsOn: string) {
 const hours = (r: RotaWeek) => r.days.map((d) => [d.businessDay, d.hasHours]);
 
 describe("the rota week", () => {
+  it("keeps the planned role when only the closed day has staffing", async () => {
+    const v = await venue();
+    await specialDay("Festival", "2026-12-06", true);
+    const match = (await read()).days[6]!.areas[0]!.match;
+    expect(match.slots).toEqual([]);
+    expect(match.closedRoleIds).toEqual([v.staffRoleId]);
+  });
+  it("keeps unfilled places on an open special day", async () => {
+    await venue();
+    await specialDay("Festival", "2026-12-06");
+    expect((await read()).days[6]!.areas[0]!.match.slots[0]!.status.kind).toBe("unfilled");
+  });
   it("keeps an assigned shift but drops only the unfilled place on a venue closure", async () => {
     const v = await venue();
     await tx((t) =>

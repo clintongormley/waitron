@@ -143,8 +143,10 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
             ),
             holds,
           );
-          if (special?.closedAllDay)
+          if (special?.closedAllDay) {
+            match.closedRoleIds = [...new Set(match.slots.map((s) => s.slot.staffRoleId))];
             match.slots = match.slots.filter((s) => s.status.kind !== "unfilled");
+          }
           return { area, match };
         }),
         notInSlot: placed
