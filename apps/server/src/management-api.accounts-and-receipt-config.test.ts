@@ -1,3 +1,4 @@
+import { createStarterStaffRole, listStaffRoles } from "@waitron/staffing";
 import { signedRegistration } from "@waitron/identity/test/passkey-signer.js";
 import { mountMeApi } from "./me-api.js";
 import { generateSync, verifySync } from "otplib";
@@ -10,7 +11,11 @@ import {
   setBuiltInRoleForTest,
 } from "@waitron/identity/test/person-rows.js";
 import { seedSessionDevice } from "@waitron/identity/test/fixtures.js";
-import { seedVenueSettings, seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
+import {
+  ensureFixtureJobRole,
+  seedVenueSettings,
+  seedDepartmentReceipt,
+} from "@waitron/db/testing/seed.js";
 import { createStaffApp } from "./cloud-remote.js";
 import { departments, readPrintedDepartmentReceipt } from "@waitron/venue-service";
 /**
@@ -168,6 +173,7 @@ function mountApp(
   accountMailMode?: ManagementApiDeps["accountMailMode"],
   assertAccountMailPrimary?: ManagementApiDeps["assertAccountMailPrimary"],
   accountActionRateLimiters?: ManagementApiDeps["accountActionRateLimiters"],
+  staffingEnabled = true,
 ): Hono & MountedManagementApi & { flushMail(send?: MailTransport): Promise<void> } {
   const app = new Hono();
   const mounted = mountManagementApi(
@@ -182,6 +188,7 @@ function mountApp(
       accountMailMode: accountMailMode ?? (sink ? async () => "smtp" : undefined),
       assertAccountMailPrimary,
       accountActionRateLimiters,
+      staffingEnabled,
       passwordThrottle,
       credentialKeyRing: { current: { version: 1, key: TOTP_KEY } },
       ...(google === undefined
@@ -1184,6 +1191,92 @@ describe("Management API staff + session routes", () => {
     const listed = await app.request("/management-api/staff", { headers: { cookie } });
     const people = (await listed.json()) as { personId: string; email: string | null }[];
     expect(people.find((p) => p.personId === id)?.email).toBe("owner@x.com");
+  });
+
+  it("saves details and both role lists together or leaves all three alone", async () => {
+    const { staffId } = await setupVenue();
+    const role = await withTransaction(suite.db, (tx) => createStarterStaffRole(tx, "Host"));
+    const app = mountApp();
+    const cookie = await login(app, "owner@example.test", "dashPass123");
+    const headers = { "content-type": "application/json", cookie };
+    const edit = (expectedStaffRoleIds: string[]) =>
+      app.request(`/management-api/staff/${staffId}`, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({
+          ...invitationBody("New clerk", STAFF_EMAIL),
+          accessRoles: { roleIds: [builtIns.supervisor], expectedRoleIds: [builtIns.staff] },
+          staffRoles: { staffRoleIds: [role], expectedStaffRoleIds },
+        }),
+      });
+    const check = async (displayName: string, access: string, holders: string[]) => {
+      const result = await app.request("/management-api/staff", { headers });
+      expect(await result.json()).toContainEqual(
+        expect.objectContaining({ personId: staffId, displayName, roleIds: [access] }),
+      );
+      expect(await withTransaction(suite.db, listStaffRoles)).toContainEqual(
+        expect.objectContaining({ id: role, holderIds: holders }),
+      );
+    };
+    const stale = await edit([role]);
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ error: { code: "person.job_roles_changed" } });
+    await check("The Clerk", builtIns.staff, []);
+    expect((await edit([await ensureFixtureJobRole(suite.db)])).status).toBe(204);
+    await check("New clerk", builtIns.supervisor, [staffId]);
+  });
+
+  it("assigns staff roles on invitation and leaves no account for a missing role", async () => {
+    await setupVenue();
+    const role = await withTransaction(suite.db, (tx) => createStarterStaffRole(tx, "Host"));
+    const app = mountApp();
+    const cookie = await login(app, "owner@example.test", "dashPass123");
+    const invite = (id: string) =>
+      app.request("/management-api/staff", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify(invitationBody("Host", "host@example.test", { staffRoleIds: [id] })),
+      });
+    expect((await invite(randomUUID())).status).toBe(404);
+    const created = await invite(role);
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+    expect(await withTransaction(suite.db, listStaffRoles)).toContainEqual(
+      expect.objectContaining({ id: role, holderIds: [id] }),
+    );
+  });
+
+  it("edits staff roles alone only with schedule permission and staffing running", async () => {
+    const { staffId } = await setupVenue();
+    const app = mountApp();
+    const cookie = await login(app, MANAGER_EMAIL);
+    const role = await withTransaction(suite.db, (tx) => createStarterStaffRole(tx, "Host"));
+    const expectedStaffRoleIds = [await ensureFixtureJobRole(suite.db)];
+    const edit = (server: Hono) =>
+      server.request(`/management-api/staff/${staffId}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({ staffRoles: { staffRoleIds: [role], expectedStaffRoleIds } }),
+      });
+    const disabled = mountApp(
+      undefined,
+      undefined,
+      undefined,
+      noopLog,
+      undefined,
+      undefined,
+      undefined,
+      false,
+    );
+    expect((await edit(disabled)).status).toBe(400);
+    expect((await edit(app)).status).toBe(204);
+    await suite.db
+      .update(roles)
+      .set({
+        permissions: defaultPermissionsFor("manager").filter((p) => p !== "schedule.manage"),
+      })
+      .where(eq(roles.builtInKey, "manager"));
+    expect((await edit(app)).status).toBe(403);
   });
 
   it("PUT saves a complete administrative edit atomically", async () => {

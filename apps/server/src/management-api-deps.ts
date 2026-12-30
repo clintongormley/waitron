@@ -31,6 +31,7 @@ export interface ManagementApiDeps {
   /** Venue default used when the recipient has not chosen their own UI language. */
   venueLocale?: string;
   paymentsEnabled?: boolean;
+  staffingEnabled?: boolean;
   invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>;
   tableCodeCloud?: { isPrimary: () => boolean; status: () => Promise<CustomerMenuCloudStatus> };
   accountMailMode?: (
