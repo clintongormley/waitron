@@ -1,8 +1,15 @@
 import { bookingWords } from "./i18n/guest-email.js";
 import { guestMenuWords } from "@waitron/shared/src/i18n/guest-menu.js";
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { WAITRON_DEFAULTS } from "../theme/waitron.js";
 import { bookingEmail, type BookingEmail } from "../email.js";
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-11T22:59:59Z") });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const venue = { displayName: "Green House", locale: "en", timeZone: "Europe/Madrid" };
 const facts = {
@@ -260,4 +267,37 @@ it.each([
   expect(bookingEmail(WAITRON_DEFAULTS, { ...input, locale, fallback: "es-ES" })).toEqual(
     bookingEmail(WAITRON_DEFAULTS, { ...input, locale: expected }),
   );
+});
+
+it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+  "changes the %s reminder at midnight in the venue's time zone",
+  (locale) => {
+    const reminder = () =>
+      bookingEmail(WAITRON_DEFAULTS, { ...venue, locale, class: "booking_reminder", facts });
+    const tomorrow = bookingWords[locale].booking_reminder;
+    expect(reminder().subject).toBe(tomorrow);
+    vi.setSystemTime(new Date("2027-01-11T23:00:00Z"));
+    const mail = reminder();
+    const today = bookingWords[locale].reminderToday;
+    expect(today).toBeTruthy();
+    expect(mail.subject).toBe(today);
+    for (const part of [mail.html, mail.text]) {
+      expect(part).toContain(today);
+      expect(part).not.toContain(tomorrow);
+    }
+  },
+);
+
+it("keeps today from the booking evening through a table just after midnight", () => {
+  const reminder = () =>
+    bookingEmail(WAITRON_DEFAULTS, {
+      ...venue,
+      class: "booking_reminder",
+      facts: { ...facts, arrival: "2027-01-12T23:15:00Z", until: "2027-01-13T01:15:00Z" },
+    });
+  expect(reminder().subject).toBe("See you tomorrow");
+  vi.setSystemTime(new Date("2027-01-12T17:00:00Z"));
+  expect(reminder().subject).toBe("See you today");
+  vi.setSystemTime(new Date("2027-01-12T23:05:00Z"));
+  expect(reminder().subject).toBe("See you today");
 });
