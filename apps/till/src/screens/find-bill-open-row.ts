@@ -11,12 +11,22 @@ import { documentRow, kindBadge, placeName, rowTime } from "./find-bill-row.js";
 const orderNumber = (number: number) =>
   fill(t("find_page.order_number"), { number: String(number) });
 
-/** What a bill reopened away from its table is overpaid by or still owes; "" for neither. */
-function leftToDo({ total, paid, stillOwed }: BillRow): string {
+/** What still stands between a bill reopened away from its table and its close; "" for one with
+ * nothing changed. */
+function leftToDo(
+  { total, paid, stillOwed, invoiceType }: BillRow,
+  { correctionDue }: NonNullable<BillRow["offTable"]>,
+): string {
   const over = subtractDecimal(decimal(paid), decimal(total));
   if (compareDecimal(over, decimal("0")) > 0)
     return fill(t("table.bill_overpaid"), { amount: formatMoney(over, currentLocale()) });
-  return Number(stillOwed) > 0 ? counterBalance(stillOwed) : "";
+  if (Number(stillOwed) > 0) return counterBalance(stillOwed);
+  if (!correctionDue) return "";
+  return t(
+    invoiceType === "F1"
+      ? "table.finish_corrected_invoice_to_print"
+      : "table.finish_corrected_receipt_to_print",
+  );
 }
 
 export function openRow(
@@ -119,7 +129,7 @@ export function openRow(
   const due = b.unpriced
     ? ""
     : b.offTable
-      ? leftToDo(b)
+      ? leftToDo(b, b.offTable)
       : b.deferred
         ? t("table.bill_deferred")
         : Number(b.stillOwed) === 0

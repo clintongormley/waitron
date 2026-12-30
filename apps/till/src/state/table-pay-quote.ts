@@ -50,7 +50,10 @@ export interface PayingOrder {
     /** View payments offers no refund. */
     readOnly?: true;
     /** A finished table's bill: takes over once a refund has saved, with why its document stayed. */
-    refunded?: (sent: Promise<{ show?: () => unknown; why?: string }>) => unknown;
+    refunded?: (
+      sent: Promise<{ show?: () => unknown; why?: string }>,
+      did: import("../screens/refund-outcome.js").RefundDid,
+    ) => unknown;
   };
   /** This Pay does not show the guest's bill again. */
   guestHandedBack?: boolean;

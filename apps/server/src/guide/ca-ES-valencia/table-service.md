@@ -1666,6 +1666,13 @@ Mentres hi ha un pagament amb targeta o una devolució en curs, no pots canviar 
 tanca, el compte diu **Reobert** en la llista **Oberts** de **Comptes**: toca’l per a continuar. El tiquet d’una
 comanda de taulell no oferix **Reobri el compte**.
 
+En **Comptes**, **Tiquet corregit per imprimir** o **Factura corregida per imprimir** al costat del compte vol dir que
+només falta tancar-lo.
+
+Quan tanques el compte amb els botons de la seua pantalla, s’obri el seu tiquet. Una línia damunt diu on va el
+tiquet o la factura corregits, o que no ha canviat res. Si el document no s’ha pogut enviar, el punt de venda ho
+indica.
+
 ## Respon «La taula ja ha pagat?» {#copied-bill}
 
 Després d’un canvi d’emergència o d’una restauració, este servidor comença a partir d’una còpia de
