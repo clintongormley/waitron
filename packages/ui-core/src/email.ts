@@ -460,11 +460,14 @@ export function bookingEmail(defaults: WaitronDefaults, input: BookingEmail) {
     FALLBACK_LOCALE,
   );
   const words = mailWords(bookingWords, mailLanguage(language));
-  const subject = words[kind];
   const day = (instant: string) => calendarDateKey(instant, timeZone);
   const time = (instant: string) => formatClockTime(instant, timeZone, language);
   const count = numberFormat(language, {});
   const arrivalDay = day(facts.arrival);
+  const subject =
+    kind === "booking_reminder" && calendarDateKey(Date.now(), timeZone) >= facts.businessDay
+      ? words.reminderToday
+      : words[kind];
   const arrival = time(facts.arrival);
   // Keep the clocks together when a narrow email wraps at the dash.
   const hours = facts.until

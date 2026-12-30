@@ -480,6 +480,6 @@ the offered shift and any return shift have yet to start.
 
 ## Email
 
-Use [bookingEmail](../../packages/ui-core/src/email.ts) for guest bookings. It returns a subject, HTML and plain text for the box and Cloud.
+Use [bookingEmail](../../packages/ui-core/src/email.ts) for guest bookings. It returns a subject, HTML and plain text for the box and Cloud. Render a reminder just before sending so its heading reflects the date at the venue.
 
 Use [invoiceEmail](../../packages/ui-core/src/email.ts) for receipts, invoices, corrections and copies. It uses `renderEmail` for the layout. It shows the sender’s name even when the mail reader blocks images. For a cancelled collection order refunded in full by card, use its opening above the corrective receipt. For staff account emails, put the roles in `subtitle` below the greeting and the code expiry in `deadline`. For warnings and test messages, omit `highlight`. Pass `rows` as pairs of labels and values for report figures and bank details. A row with one text and no value is a sentence about the row above it: it runs across both columns, with no line above it. Use `body` for details above a button. Put the word for a practice document or a copy in `badge`. For receipts and codes, use the same labelled total or code in HTML and plain text. Let the reader display the attached PDF.
