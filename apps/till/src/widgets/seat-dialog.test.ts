@@ -400,6 +400,25 @@ it.each([true, false])(
   },
 );
 
+it("stops before assignment when less is left than the button showed", async () => {
+  const { api, booking, dining, opened } = await paymentTable();
+  const { waitingDeposit } = await import("../../test/find-bill-fixtures.js");
+  api.getBooking.mockResolvedValueOnce({
+    booking: { ...booking, payments: [waitingDeposit({ left: "30.00" })] },
+    authorizers: [],
+  });
+  await dining.click();
+  await expect
+    .element(
+      page.getByText(
+        "This booking's payments changed after they were shown, so that change can't be made.",
+      ),
+    )
+    .toBeVisible();
+  expect(api.assignBookingPayments).not.toHaveBeenCalled();
+  expect(opened).toEqual([]);
+});
+
 it("retries the same payment after a lost reply even if the bill has changed", async () => {
   const { api, dining, opened, booking } = await paymentTable();
   api.assignBookingPayments.mockRejectedValueOnce(new TypeError("Failed to fetch"));

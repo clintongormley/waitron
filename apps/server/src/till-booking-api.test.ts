@@ -24,6 +24,7 @@ import {
   partyRevisionOf,
   seatedWith,
   send,
+  strandedPending,
   takeCashContribution,
 } from "./testing/bill-venue.js";
 import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
@@ -344,24 +345,32 @@ it.each(["kept", "given_back"] as const)(
   },
 );
 
-it("rejects payments outside this and the previous business day before cutover", async () => {
-  await seedBusinessDay(suite.db, { dayCutover: "15:00" });
-  const { partyId, revision, tabId } = await seatedWith(venue);
-  for (const offset of [0, -3, -2]) {
-    const id = await book({ bookingDate: addDay(venueToday(), offset) });
-    expect.soft((await read(id)).json).toMatchObject({ booking: { paymentDay: offset === -2 } });
-    const answer = await send(venue.app, venue.cookie, "POST", `/api/bookings/${id}/assign`, {
-      submissionId: randomUUID(),
-      workingOrderId: tabId,
-      revision: await billRevisionOf(venue, tabId),
-      partyId,
-      expectedPartyRevision: revision,
-      payments: [{ saleId: await deposit(id), left: "40.00" }],
-    });
-    if (offset === -2) expect(answer.status).toBe(200);
-    else expect(answer).toEqual(refused(409, "booking.invalid_transition", { bookingId: id }));
-  }
-});
+it.each([
+  ["21:00:00", [0, -3], -2],
+  ["00:30:00", [1, -2], 0],
+] as const)(
+  "checks the business day of a %s booking before cutover",
+  async (bookingTime, denied, allowed) => {
+    await seedBusinessDay(suite.db, { dayCutover: "15:00" });
+    const { partyId, revision, tabId } = await seatedWith(venue);
+    for (const offset of [...denied, allowed]) {
+      const id = await book({ bookingDate: addDay(venueToday(), offset), bookingTime });
+      expect
+        .soft((await read(id)).json)
+        .toMatchObject({ booking: { paymentDay: offset === allowed } });
+      const answer = await send(venue.app, venue.cookie, "POST", `/api/bookings/${id}/assign`, {
+        submissionId: randomUUID(),
+        workingOrderId: tabId,
+        revision: await billRevisionOf(venue, tabId),
+        partyId,
+        expectedPartyRevision: revision,
+        payments: [{ saleId: await deposit(id), left: "40.00" }],
+      });
+      if (offset === allowed) expect(answer.status).toBe(200);
+      else expect(answer).toEqual(refused(409, "booking.invalid_transition", { bookingId: id }));
+    }
+  },
+);
 
 it("completes each paying booking when its bill closes, even without its own tab", async () => {
   const today = addDay(venueToday(), -1);
@@ -372,8 +381,8 @@ it("completes each paying booking when its bill closes, even without its own tab
     ...venue,
     admission: testTradingAdmission(),
   });
-  async function assign(billId: string, bookingDate = today) {
-    const bookingId = await book({ bookingDate });
+  async function assign(billId: string, bookingDate = today, bookingTime = "21:00:00") {
+    const bookingId = await book({ bookingDate, bookingTime });
     const sale = await issueBookingPayment(
       { venue },
       { bookingId, tableId: terrace, day: venueToday() },
@@ -385,6 +394,7 @@ it("completes each paying booking when its bill closes, even without its own tab
   }
   const guest = await assign(party.tabId);
   const walkIn = await assign(counter);
+  const early = await assign(counter, venueToday(), "00:30:00");
   const future = await assign(counter, venueToday());
   async function settle(billId: string) {
     const answer = await cashPayment(venue, venue.cookie, billId, "20.00");
@@ -392,6 +402,7 @@ it("completes each paying booking when its bill closes, even without its own tab
   }
   await seedBusinessDay(suite.db, { dayCutover: "15:00" });
   await settle(counter);
+  expect.soft((await stored(early)).status).toBe("completed");
   expect.soft((await stored(future)).status).toBe("booked");
   expect.soft((await stored(walkIn)).status).toBe("completed");
   expect((await stored(guest)).status).toBe("booked");
@@ -399,6 +410,27 @@ it("completes each paying booking when its bill closes, even without its own tab
   expect((await stored(guest)).status).toBe("completed");
   expect(await stored(host)).toMatchObject({ status: "seated", tabId: party.tabId });
 });
+
+it.each(["bill.other_party", "order.payment_in_flight"])(
+  "refuses booking assignment with %s",
+  async (code) => {
+    const party = await seatedWith(venue, TORTE);
+    const workingOrderId =
+      code === "bill.other_party" ? (await seatedWith(venue, TORTE)).tabId : party.tabId;
+    if (code === "order.payment_in_flight") await strandedPending(venue, workingOrderId, 1800);
+    const id = await book({ bookingDate: venueToday() });
+    const payments = [{ saleId: await deposit(id), left: "40.00" }];
+    const answer = await send(venue.app, venue.cookie, "POST", `/api/bookings/${id}/assign`, {
+      submissionId: randomUUID(),
+      workingOrderId,
+      revision: await billRevisionOf(venue, workingOrderId),
+      partyId: party.partyId,
+      expectedPartyRevision: party.revision,
+      payments,
+    });
+    expect(answer).toEqual(refused(409, code, { workingOrderId }));
+  },
+);
 
 it("puts all waiting payments on a seated table’s bill once, only as seen", async () => {
   const {

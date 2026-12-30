@@ -8,7 +8,6 @@ import {
   exists,
   getTableColumns,
   inArray,
-  lte,
   sql,
   type InferSelectModel,
   type SQL,
@@ -25,6 +24,7 @@ import {
   AppError,
   bookingPartyName,
   businessDayAt,
+  businessDayOfLocal,
   isValidGuestCount,
   type Decimal,
 } from "@waitron/shared";
@@ -506,21 +506,24 @@ export async function completeSeatedBill(
   billId: string,
   stillWaiting: (saleIds: readonly string[]) => Promise<boolean>,
 ): Promise<void> {
-  const today = businessDayAt(await readVenueClock(tx), new Date());
+  const clock = await readVenueClock(tx);
+  const today = businessDayAt(clock, new Date());
   const paying = await tx
-    .selectDistinct({ id: bookingAdvances.bookingId })
+    .selectDistinct({
+      id: bookings.id,
+      status: bookings.status,
+      date: bookings.bookingDate,
+      time: bookings.bookingTime,
+    })
     .from(billPayments)
     .innerJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
     .innerJoin(bookingAdvances, eq(bookingAdvances.advanceSaleId, billAdvances.advanceSaleId))
     .innerJoin(bookings, eq(bookings.id, bookingAdvances.bookingId))
     .where(
-      and(
-        eq(billPayments.workingOrderId, billId),
-        lte(bookings.bookingDate, today),
-        inArray(bookings.status, ["booked", "seated"]),
-      ),
+      and(eq(billPayments.workingOrderId, billId), inArray(bookings.status, ["booked", "seated"])),
     );
-  for (const { id } of paying) {
+  for (const { id, status, date, time } of paying) {
+    if (status === "booked" && businessDayOfLocal(clock, date, time) > today) continue;
     if (!(await stillWaiting(await bookingSaleIds(tx, id)))) await completeAfterUse(tx, id);
   }
 }

@@ -324,8 +324,11 @@ export function mountTillTableRoutes(
         const card =
           warningsOnly || others.length
             ? null
-            : await bookingSeating.read(tx, now, id, async (saleIds, date) => {
-                if (!saleIds.length || !(await isBookingPaymentDay(tx, now, date)))
+            : await bookingSeating.read(tx, now, id, async (saleIds, bookingDate, bookingTime) => {
+                if (
+                  !saleIds.length ||
+                  !(await isBookingPaymentDay(tx, now, { bookingDate, bookingTime }))
+                )
                   return undefined;
                 const left = await advancesLeftWaiting(tx, saleIds);
                 return left.size ? sumDecimals([...left.values()]) : undefined;

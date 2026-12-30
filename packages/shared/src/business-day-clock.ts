@@ -124,6 +124,11 @@ export function businessDayAt(clock: BusinessDayClock, at: Date): string {
   return invalid("outside_boundaries");
 }
 
+/** The business day of the venue-local `time` (`HH:MM:SS`) on the calendar day `date`. */
+export function businessDayOfLocal(clock: BusinessDayClock, date: string, time: string): string {
+  return time < cutoverForBusinessDay(clock, date) ? addDay(date, -1) : date;
+}
+
 /** Whether a time falls before the trading day running at `now`, that day's start worked out once
  * for every time asked. */
 export function earlierBusinessDayCheck(

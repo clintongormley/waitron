@@ -1,7 +1,13 @@
 import { eq } from "drizzle-orm";
 import { parties, readVenueClock, workingOrders, type Transaction } from "@waitron/db";
 import type { CustomerBooking, CustomerBookings, CustomerBookingPayment } from "@waitron/module";
-import { addDay, AppError, bookingPartyName, businessDayAt } from "@waitron/shared";
+import {
+  addDay,
+  AppError,
+  bookingPartyName,
+  businessDayAt,
+  businessDayOfLocal,
+} from "@waitron/shared";
 import { requireBodyUuid } from "@waitron/server-kit";
 import { invalid } from "./bill-allocation.js";
 import { refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
@@ -24,8 +30,14 @@ import { requireEditableOrder, refusePendingPartPayment } from "./working-order-
 import { checkZones } from "./zone-access.js";
 import type { requireSession } from "./till-session.js";
 
-export async function isBookingPaymentDay(tx: Transaction, now: Date, date: string) {
-  const today = businessDayAt(await readVenueClock(tx), now);
+export async function isBookingPaymentDay(
+  tx: Transaction,
+  now: Date,
+  booking: Pick<CustomerBooking, "bookingDate" | "bookingTime">,
+) {
+  const clock = await readVenueClock(tx);
+  const today = businessDayAt(clock, now);
+  const date = businessDayOfLocal(clock, booking.bookingDate, booking.bookingTime);
   return date === today || date === addDay(today, -1);
 }
 
@@ -75,7 +87,7 @@ export async function assignBookingPayments(
     "booking.assign",
     { bookingId, partyId, revision, expectedPartyRevision, payments },
     async () => {
-      if (!(await isBookingPaymentDay(tx, deps.clock.now().instant, booking.bookingDate)))
+      if (!(await isBookingPaymentDay(tx, deps.clock.now().instant, booking)))
         throw new AppError("booking.invalid_transition", { bookingId });
       const cfg = requestCfg(deps.cfg, session);
       const family = await tx

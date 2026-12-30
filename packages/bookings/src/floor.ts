@@ -156,7 +156,9 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
         .limit(1);
       if (booking === undefined || clockMinutes(booking.time) > clockMinutes(time) + 30)
         return null;
-      const paid = waitingTotal && (await waitingTotal(await bookingSaleIds(tx, booking.id), date));
+      const paid =
+        waitingTotal &&
+        (await waitingTotal(await bookingSaleIds(tx, booking.id), date, booking.time));
       return { ...booking, time: booking.time.slice(0, 5), ...(paid && { paid }) };
     },
     async open(tx, now, tableId, bookingId, seat) {
