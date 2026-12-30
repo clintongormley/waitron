@@ -4785,6 +4785,14 @@ describe("sending", () => {
       expect(api.previewGiveBack).toHaveBeenCalledTimes(previews);
     });
 
+    it("reports a change for a correction without a payout", async () => {
+      const api = refusing();
+      const el = await ready(api);
+      api.readGiveBack.mockResolvedValue({ ...LATER, unpaidIds: ["other"] });
+      submit(el).click();
+      await vi.waitFor(() => expect(bottom(el)).toBe(CHANGED));
+    });
+
     it("says only that it changed when the receipt read again lists no other refund", async () => {
       const api = refusing();
       const el = await ready(api, "cash", "40");

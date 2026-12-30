@@ -1,3 +1,4 @@
+import { bookedParty } from "./testing/booked-party.js";
 import { randomUUID } from "node:crypto";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { eq, sql } from "drizzle-orm";
@@ -257,6 +258,8 @@ it.each([
   const second = await preview();
   const before = v.card.refundCalls.length;
   expect((await send(v.app, cookie, "POST", url, first)).status).toBe(200);
+  const reread = (await send(v.app, cookie, "GET", url)).json;
+  expect(reread.unpaidIds).toEqual([expect.any(String)]);
   expect(await send(v.app, cookie, "POST", url, second)).toMatchObject({
     status: 409,
     json: { code: "give_back.changed" },
@@ -268,6 +271,12 @@ it.each([
     owed: returned === "5.00" ? 0 : 700,
   });
 });
+
+const brokenRecords = {
+  ok: false,
+  checked: 1,
+  issues: [{ code: "predecessor-hash-mismatch", params: {} }],
+} as Awaited<ReturnType<typeof advanceVenue.venue.backend.checkIntegrity>>;
 
 it.each(["cash", "difference", "declined", "plain"] as const)(
   "keeps the earlier return separate for %s",
@@ -283,12 +292,7 @@ it.each(["cash", "difference", "declined", "plain"] as const)(
     const before = drawer();
     const calls = v.card.refundCalls.length;
     using integrity = vi.spyOn(v.backend, "checkIntegrity");
-    if (mode === "plain")
-      integrity.mockResolvedValue({
-        ok: false,
-        checked: 1,
-        issues: [{ code: "predecessor-hash-mismatch", params: {} }],
-      } as Awaited<ReturnType<typeof v.backend.checkIntegrity>>);
+    if (mode === "plain") integrity.mockResolvedValue(brokenRecords);
     if (mode === "declined") v.card.scriptNextRefund({ made: "failed", answer: "made" });
     const request = ask(
       "goodwill",
@@ -347,29 +351,54 @@ it("returns the tip alone and still files the covered correction", async () => {
   expect(correctedTotals(saleId)).toEqual([{ total: -500 }]);
 });
 
-it.each(["before", "during", "split", "cash", "final card"])(
+it.each(["before", "during", "split", "cash", "final card", "plain after credit", "booking"])(
   "credits the deposit and final receipt (%s)",
   async (when) => {
     const v = venue();
-    const bill = await seated("Wine box");
+    const options = { amount: "10.00", dishes: ["Wine box", "Wine"] };
+    const party = when === "booking" && (await bookedParty(advanceVenue, "Set dinner", options));
+    const bill = party ? party.billId : await seated("Wine box");
+    if (party) {
+      const body = { submissionId: randomUUID(), advanceSaleId: party.advanceSaleId };
+      const route = `/api/working-orders/${bill}/booking-payments`;
+      expect((await send(v.app, v.cookie, "POST", route, body)).status).toBe(200);
+    }
     const deposit = await cardDeposit(bill, "10.00", "reader");
     const finalCard = await card(bill, "15.00");
     const { saleId, id: way } = await steps.tenderOf(finalCard);
     const [first] = await v.db.select().from(tenders).where(eq(tenders.saleId, deposit));
     const discover = () => learn(first!.billPaymentId!, [listed("5.00")]);
     const { cookie, reason, url } = await refundWindow(saleId);
+    const destination = when === "cash" ? { way: "cash", cashInstead: true as const } : { way };
+    const preview = (amount: string) =>
+      send(v.app, cookie, "POST", url + "/preview", ask("goodwill", amount, { way }));
     const press = async (amount: string) => {
-      const request = ask(
-        "goodwill",
-        amount,
-        when === "cash" ? { way: "cash", cashInstead: true } : { way },
-      );
+      const request = ask("goodwill", amount, destination);
       const body = await giveBackBody(v, cookie, saleId, request, reason);
       const result = await send(v.app, cookie, "POST", url, body);
       expect(result.status, JSON.stringify(result.json)).toBe(200);
       return result.json;
     };
     const start = v.card.refundCalls.length;
+    if (party) {
+      await discover();
+      expect((await preview("20.00")).status).toBe(400);
+      expect((await preview("15.00")).status).toBe(200);
+      return;
+    }
+    if (when === "plain after credit") {
+      await discover();
+      await press("16.00");
+      using check = vi.spyOn(v.backend, "checkIntegrity");
+      check.mockResolvedValue(brokenRecords);
+      await press("4.00");
+      check.mockRestore();
+      const request = ask("goodwill", "4.00", { way: "cash", cashInstead: true });
+      const next = await send(v.app, cookie, "POST", url + "/preview", request);
+      expect(next.status).toBe(200);
+      expect(next.json.returned).toBeUndefined();
+      return;
+    }
     if (when === "final card") {
       expect((await press("5.00")).underWay).toBeNull();
       await learn(finalCard, [listed("7.00")]);
@@ -387,11 +416,7 @@ it.each(["before", "during", "split", "cash", "final card"])(
       );
     } else {
       await discover();
-      for (const amount of ["5.00", "18.00"])
-        expect(
-          (await send(v.app, cookie, "POST", url + "/preview", ask("goodwill", amount, { way })))
-            .status,
-        ).toBe(200);
+      for (const amount of ["5.00", "18.00"]) expect((await preview(amount)).status).toBe(200);
       if (when === "split") {
         expect((await press("15.00")).underWay).toBeNull();
         expect((await press("5.00")).underWay).toBeNull();
@@ -429,21 +454,16 @@ it("counts the deferred balance as paid when refunding a dish", async () => {
   const party = v.db.select().from(workingOrders).where(eq(workingOrders.id, bill)).get()!.partyId;
   await kit.close(await kit.requestFor(bill, "25.00", party, { partyFinish: null }));
   const { saleId, id: way } = await steps.tenderOf(paid);
-  const cookie = await inTx(v, (tx) => adminTillCookie(tx, v));
-  const url = `/api/transactions/${saleId}/give-back`;
+  const { cookie, url } = await refundWindow(saleId);
   const view = await send(v.app, cookie, "GET", url);
   const plate = (view.json.lines as { id: string; gross: string }[]).find(
     (line) => line.gross === "5.00",
   )!;
-  expect(
-    await send(
-      v.app,
-      cookie,
-      "POST",
-      url + "/preview",
-      ask("dishes", "5.00", { way, lineIds: [plate.id] }),
-    ),
-  ).toMatchObject({ status: 200, json: { leftUnderWay: "0.00" } });
+  const request = ask("dishes", "5.00", { way, lineIds: [plate.id] });
+  expect(await send(v.app, cookie, "POST", url + "/preview", request)).toMatchObject({
+    status: 200,
+    json: { leftUnderWay: "0.00" },
+  });
 });
 
 it.each([
@@ -476,13 +496,8 @@ it.each([
     const { saleId, id: way } = await steps.tenderOf(paid);
     await learn(paid, [listed("5.00")]);
     const { cookie, reason, url } = await refundWindow(saleId);
-    const body = await giveBackBody(
-      v,
-      cookie,
-      saleId,
-      ask("goodwill", amount, { way, extra }),
-      reason,
-    );
+    const request = ask("goodwill", amount, { way, extra });
+    const body = await giveBackBody(v, cookie, saleId, request, reason);
     using interrupted = vi
       .spyOn(filing, "fileCorrectionAutomatically")
       .mockRejectedValueOnce(new Error("interrupted"));
@@ -497,6 +512,9 @@ it.each([
     const deps = { ...v, admission: testTradingAdmission() };
     await filing.sweepInvoiceCorrections(deps, v.clock.now().instant);
     expect(correctedTotals(saleId)).toEqual([{ total }]);
+    const route = `/api/invoice-corrections/${(result.json.underWay as { id: string }).id}`;
+    const filed = await send(v.app, cookie, "GET", route);
+    expect(filed.json).toMatchObject({ state: "filed", covered: "5.00" });
   },
 );
 

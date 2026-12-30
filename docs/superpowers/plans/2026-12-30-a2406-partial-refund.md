@@ -59,3 +59,11 @@ A provider return on an applied advance allows the exact credit to zero. Check b
 receipts and VAT. Include filed corrections that paid nothing in the window’s list
 so a second press sees the first correction even when both previews show €0 to send.
 The same limits apply to these changes in core and server.
+
+On 30 December at 11:45 and 11:50 the watcher allowed 350 product and 570 test
+lines for the rule, including the test helper. Count a reversed deposit when working
+out how much of a provider return a correction used. Limit the preview to the
+remaining lines when the booking payment prevents reversing deposits. Show the
+provider return on the split ending and distinguish a correction without a payout
+from another refund when the window changes. Lane P checks the split ending.
+Lane L checks the difference for money and filing.

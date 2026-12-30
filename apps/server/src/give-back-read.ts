@@ -120,6 +120,7 @@ export interface GiveBackView {
   underWay: InvoiceCorrectionView | null;
   /** Refunds and filed corrections without a payout, sent back as `refundsSeen`. */
   refundIds: string[];
+  unpaidIds?: string[];
   choices: Record<GiveBackPurpose, Availability>;
   refundDestinations: Record<
     GiveBackPurpose,
@@ -856,5 +857,5 @@ export async function readGiveBack(
     includeDishDetails: true,
     eitherPayout: true,
   });
-  return { ...view, refundIds: await refundIdsOn(tx, paying) };
+  return { ...view, ...(await refundIdsOn(tx, paying)) };
 }

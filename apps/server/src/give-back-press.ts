@@ -290,7 +290,7 @@ export async function refuseUnseenRefunds(
   saleId: SaleId,
   known: readonly string[],
 ): Promise<void> {
-  const now = await refundIdsOn(tx, await correctionPaymentSales(tx, saleId));
+  const { refundIds: now } = await refundIdsOn(tx, await correctionPaymentSales(tx, saleId));
   if (now.some((id) => !known.includes(id))) throw new AppError("give_back.changed", { saleId });
 }
 

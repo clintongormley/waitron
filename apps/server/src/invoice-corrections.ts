@@ -581,8 +581,7 @@ function summaryFrom(row: InvoiceCorrectionRow, { refunds, money }: CorrectionLe
     // A reopened bill's advance can have given back more than its first refund asked.
     gross: centsToDecimal(Math.max(row.gross, back + pending)),
     moneyBack: centsToDecimal(back - money.kept),
-    ...(row.state === "open" &&
-      row.source !== "customer" &&
+    ...(row.source !== "customer" &&
       money.covered > 0 && {
         covered: centsToDecimal(money.covered),
       }),

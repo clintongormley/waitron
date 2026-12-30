@@ -4121,6 +4121,19 @@ describe("an open refund SumUp already made", () => {
     expect(text(root(el))).toContain("SumUp shows €5.00 already refunded.");
   });
 
+  it.each(["cash", "stop"] as const)("shows the outside part once after %s", async (action) => {
+    const open = { ...FILING, gross: "20.00", left: "3.00", moneyBack: "12.00", covered: "5.00" };
+    const api = returnedApi(open, TENDERS);
+    const moneyBack = action === "stop" ? "12.00" : "15.00";
+    const correction = { ...open, state: "filed" as const, moneyBack, left: "0.00" };
+    api.fileInvoiceCorrection.mockResolvedValue(correction);
+    api.giveInvoiceCorrectionCash.mockResolvedValue({ correction, refunds: [], replayed: false });
+    const { el } = await mount(open, api);
+    press(el, action);
+    await vi.waitFor(() => expect(outcome(el)).toContain(correction.moneyBack));
+    expect(outcome(el).split("SumUp shows €5.00 already refunded.")).toHaveLength(2);
+  });
+
   it("counts the provider return once when staff cancelled the order", async () => {
     const open = { ...OPEN, gross: "25.00", left: "20.00", covered: "5.00", returned: "5.00" };
     const { el } = await mount(

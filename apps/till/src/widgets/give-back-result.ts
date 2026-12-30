@@ -236,6 +236,7 @@ export function correctionEnding(
       ...(earlier?.collectionCancelled
         ? cancellationLines(left, correction.returned, false, correction.covered)
         : []),
+      ...(correction.covered && !correction.returned ? [elsewhereText(correction.covered)] : []),
       ...(cash.last === null ? [] : [cashToHandOver(cash.last, cash.replayed)]),
       ...(correction.returned && !earlier?.collectionCancelled
         ? [elsewhereText(correction.returned)]

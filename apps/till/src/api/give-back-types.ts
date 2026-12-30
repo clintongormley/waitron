@@ -66,6 +66,7 @@ export interface GiveBackView {
   underWay: InvoiceCorrectionView | null;
   /** Refunds and filed corrections without a payout, sent back as `refundsSeen`. */
   refundIds: string[];
+  unpaidIds?: string[];
   choices: Record<GiveBackPurpose, GiveBackAvailability>;
   refundDestinations?: Record<
     GiveBackPurpose,

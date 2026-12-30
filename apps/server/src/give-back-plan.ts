@@ -513,6 +513,12 @@ export async function planWithRights(
       );
       const total = combined ? facts.combinedTotal : sumCents(usable.map((row) => row.moneyLeft));
       covered = alreadyBackCents(tx, saleId, rest);
+      if (
+        covered &&
+        !facts.paying.some((sale) => sale.advance?.standing) &&
+        rest > sumCents(view.lines.map((line) => line.left))
+      )
+        throw invalid("amount");
       if (rest - covered > total - extraApplied) throw invalid("amount");
       const named = ticked.filter((line) => cents(line.left) > 0);
       const linesHold = named.reduce((total, line) => total + cents(line.left), 0) >= rest;

@@ -106,10 +106,7 @@ async function isBookingPayment(tx: Transaction, advanceId: string): Promise<boo
   return payment !== undefined;
 }
 
-export async function refundIdsOn(
-  tx: Transaction,
-  paying: readonly PaymentSale[],
-): Promise<string[]> {
+export async function refundIdsOn(tx: Transaction, paying: readonly PaymentSale[]) {
   // The bill can hold money on a payment that never became a tender on the receipt.
   const held = tx
     .select({ id: billPayments.id })
@@ -138,7 +135,8 @@ export async function refundIdsOn(
       sql`, `,
     )})
       and not exists (select 1 from invoice_correction_refunds l where l.invoice_correction_id = c.id)`);
-  return [...rows, ...unpaid].map((row) => row.id);
+  const refundIds = [...rows, ...unpaid].map((row) => row.id);
+  return { refundIds, ...(unpaid.length && { unpaidIds: unpaid.map((row) => row.id) }) };
 }
 
 /**

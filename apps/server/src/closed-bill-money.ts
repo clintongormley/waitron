@@ -377,7 +377,7 @@ export function alreadyBackSql(sale: SQL) {
       where r.source = 'payment_check' and r.state = 'completed' and
         (r.sale_id = orig.id or r.sale_id in (select a.advance_sale_id from bill_advances a
           join bill_payments p on p.id = a.bill_payment_id where p.working_order_id = wo.id)))
-    - (select coalesce(sum(max(0, -s.total - coalesce((select sum(r.applied_amount)
+    - (select coalesce(sum(max(0, -s.total - ${deductedBySql(sql`s.id`)} - coalesce((select sum(r.applied_amount)
         from invoice_correction_refunds l join refunds r on r.id = l.tender_refund_id
         where l.invoice_correction_id = prior.id and r.state = 'completed'), 0)
         - coalesce((select sum(k.amount) from bill_kept_tips k where k.invoice_correction_id = prior.id), 0))), 0)

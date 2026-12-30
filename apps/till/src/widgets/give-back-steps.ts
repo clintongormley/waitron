@@ -204,7 +204,9 @@ export const changedRefusal = (
   now: GiveBackView | undefined,
 ): SendRefusal => ({
   ...refusal,
-  another: now?.refundIds.some((id) => refusal.refundsSeen?.includes(id) === false),
+  another: now?.refundIds.some(
+    (id) => !now.unpaidIds?.includes(id) && refusal.refundsSeen?.includes(id) === false,
+  ),
 });
 /** What a press's refusal says. A fiscal conflict or a change thrown at a press proves nothing went
  * back under it (a reader’s later part reports earlier progress in the answer),
