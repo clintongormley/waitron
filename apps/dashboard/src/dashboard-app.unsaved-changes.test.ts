@@ -10,6 +10,7 @@ import { deferred } from "./testing/department-receipt-editor-fixture.js";
 import { observeNavigation } from "@waitron/ui/src/navigation-guard.js";
 import {
   chooseOption,
+  formMessageOf,
   mediaTestReference,
   useMediaPresentations,
 } from "@waitron/ui/src/test-helpers.js";
@@ -2709,6 +2710,58 @@ describe("Products browser history", () => {
     await editor().updateComplete;
     expect(editor().currentValue.name).toBe(value);
   }
+
+  it.each([
+    { code: "connection.failed", table: true },
+    { code: "server.internal", status: 404, table: true },
+    { code: "server.waiting_for_clock", status: 503, table: false },
+  ])(
+    "keeps an edited product when returning to the tab during $code",
+    async ({ table, ...failure }) => {
+      const liveData = new LiveData();
+      const m = await onProducts("/products", { liveData });
+      await editBurger(m);
+      const editor = m.editor();
+      const address = location.pathname;
+      const check = vi.spyOn(m.app.api, "getMe").mockRejectedValueOnce(failure);
+      const read = vi
+        .spyOn(m.app.api, table ? "listProducts" : "listUnits")
+        .mockRejectedValueOnce(failure);
+      liveData.refresh();
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(check).toHaveBeenCalledOnce();
+      const alert = () => deep(m.products().shadowRoot!, "[data-first-read-failed] [role=alert]");
+      const subject = table ? "Products could not be loaded." : "Units could not be loaded.";
+      await expect
+        .poll(() => alert()?.textContent?.trim())
+        .toBe(failure.status ? subject : "Can't reach the box.");
+      expect(location.pathname).toBe(address);
+      expect(m.editor()).toBe(editor);
+      expect(editor.currentValue.name).toBe("Edited Burger");
+      const message = () => formMessageOf(editor.shadowRoot!.querySelector("wt-form-actions")!);
+      expect(await message()).toBeNull();
+      const retry = editor.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+      expect(retry?.textContent?.trim()).toBe("Try again");
+      expect(editor.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+        alert()?.textContent?.trim(),
+      );
+      if (failure.status === 404) liveData.refresh();
+      else {
+        retry!.focus();
+        retry!.click();
+        await expect
+          .poll(
+            () =>
+              editor.shadowRoot!.querySelector("wt-modal")!.shadowRoot!.activeElement?.localName,
+          )
+          .toBe("h2");
+      }
+      await expect.poll(() => alert()).toBeNull();
+      expect(await message()).toBeNull();
+      expect(read).toHaveBeenCalledTimes(2);
+      await changeProductName(m.editor, "Burger after reconnect");
+    },
+  );
 
   it("opens and revisits a variant Edit link over an unsaved Products editor", async () => {
     const product = { ...menuProduct, variants: [menuProductVariant] };

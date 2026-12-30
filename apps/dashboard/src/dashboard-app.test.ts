@@ -10652,7 +10652,7 @@ describe("dashboard-app: session signals", () => {
   });
 
   it.each([
-    ["no notice when the re-check cannot reach the server", "connection.failed", null],
+    ["no notice when the box requires sign-in", "management_session.required", null],
     [
       "the suspension notice when the re-check finds a suspension",
       "person.suspended",
@@ -10669,6 +10669,66 @@ describe("dashboard-app: session signals", () => {
     expect(getMe).toHaveBeenCalledTimes(2);
     expect(login(el)).not.toBeNull();
     expect(notice(el)).toBe(shown === null ? null : codeMessage(shown));
+  });
+
+  it("leaves the manager page if invoice-only access cannot be confirmed", async () => {
+    const getMe = vi
+      .fn()
+      .mockResolvedValueOnce(meResponse)
+      .mockRejectedValue({ code: "connection.failed" });
+    const { el } = await signedIn({ getMe });
+    sessionInvalid("authorization.inspection_only");
+    tabVisible();
+    await flush(el);
+    expect(login(el)).not.toBeNull();
+    expect(overview(el)).toBeNull();
+  });
+
+  it("keeps the profile when the read after saving it fails", async () => {
+    history.replaceState(null, "", "/profile");
+    const getMe = vi
+      .fn()
+      .mockResolvedValueOnce(meResponse)
+      .mockRejectedValueOnce({ code: "connection.failed" });
+    const { el } = await signedIn({ getMe });
+    const profile = el.shadowRoot!.querySelector("dashboard-profile-screen")!;
+    profile.dispatchEvent(new Event("profile-updated"));
+    await flush(el);
+    expect(getMe).toHaveBeenCalledTimes(2);
+    expect(profile.isConnected).toBe(true);
+  });
+
+  it("reads changed invoice-only access once the box answers again", async () => {
+    const liveData = new LiveData();
+    const getMe = vi
+      .fn()
+      .mockResolvedValueOnce(meResponse)
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockResolvedValue({ ...meResponse, permissions: ["invoice.inspect"] });
+    const { el } = await signedIn({ getMe, liveData });
+    tabVisible();
+    await flush(el);
+    liveData.refresh();
+    await flush(el);
+    expect(getMe).toHaveBeenLastCalledWith({ passive: true });
+    expect(el.shadowRoot!.querySelector("dashboard-tax-office-screen")).not.toBeNull();
+  });
+
+  it("does not repeat a failed retry on later live refreshes", async () => {
+    const liveData = new LiveData();
+    const getMe = vi
+      .fn()
+      .mockResolvedValueOnce(meResponse)
+      .mockRejectedValue({ code: "connection.failed" });
+    const { el } = await signedIn({ getMe, liveData });
+    tabVisible();
+    await flush(el);
+    liveData.refresh();
+    await flush(el);
+    liveData.refresh();
+    await flush(el);
+    expect(getMe).toHaveBeenCalledTimes(3);
+    expect(overview(el)).not.toBeNull();
   });
 
   it("drops a re-check failure that lands after the session has already ended", async () => {

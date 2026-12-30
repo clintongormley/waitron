@@ -919,7 +919,6 @@ export class DashboardApp extends LitElement {
       this.contentLanguageError = { error };
     },
   );
-  /** A stable field, so the chooser's `loadLocales` property does not change on every render. */
   readonly #loadLocales = () => this.api.getLocales().then((r) => r.locales);
   @state() private alerts: AlertView[] = [];
   @state() private alertsVisible = false;
@@ -1018,6 +1017,8 @@ export class DashboardApp extends LitElement {
   });
   #signingOut = false;
   #sessionRead = 0;
+  #roleCut = false;
+  #retrySession = false;
   @state() private tradingAdmission: TradingAdmissionView = { state: "ready" };
 
   /** Set once this page is navigating away, to the handover page or onto the box's own page. */
@@ -1068,8 +1069,10 @@ export class DashboardApp extends LitElement {
     // The person's roles were cut to invoice.inspect alone: the session still stands, and reading
     // it again draws the Invoices-only layout.
     if (code === "authorization.inspection_only") {
-      if (this.sessionPersonId !== undefined && !this.#confinedToInvoices())
+      if (this.sessionPersonId !== undefined && !this.#confinedToInvoices()) {
+        this.#roleCut = true;
         void this.#probeSession();
+      }
       return;
     }
     // An ended or absent session answers `required`: while signed out, or while signing out (which
@@ -1328,13 +1331,14 @@ export class DashboardApp extends LitElement {
 
   #historyNavigationCount = 0;
 
-  async #probeSession(preference?: PendingLoginPreference): Promise<void> {
+  async #probeSession(preference?: PendingLoginPreference, retry = false): Promise<void> {
     const generation = this.sessionGeneration;
     const localeChoice = this.#sessionLocaleChoice;
     const wasAuthenticated = this.sessionPersonId !== undefined;
     const read = ++this.#sessionRead;
+    this.#retrySession = false;
     try {
-      const me = await this.api.getMe();
+      const me = await this.api.getMe(retry ? { passive: true } : undefined);
       if (!this.isConnected || generation !== this.sessionGeneration || read !== this.#sessionRead)
         return;
       const historyNavigationCount = this.#historyNavigationCount;
@@ -1346,14 +1350,11 @@ export class DashboardApp extends LitElement {
       if (!this.isConnected || generation !== this.sessionGeneration || read !== this.#sessionRead)
         return;
       const code = codeOf(error);
-      if (
-        wasAuthenticated ||
-        code === "management_session.expired" ||
-        code === "person.suspended"
-      ) {
-        this.#returnToLogin(
-          code === "management_session.expired" || code === "person.suspended" ? code : null,
-        );
+      if (code === "management_session.expired" || code === "person.suspended") {
+        this.#returnToLogin(code);
+      } else if (wasAuthenticated) {
+        if (this.#roleCut || code === "management_session.required") this.#returnToLogin(null);
+        else this.#retrySession = !retry;
       } else {
         // Boot starts on login. A later refusal leaves the recorded sign-in screen in place.
         if (this.checkingSession) diag.record("info", "nav", { screen: "login" });
@@ -1362,10 +1363,6 @@ export class DashboardApp extends LitElement {
     }
   }
 
-  /** Restore a permitted URL destination after authentication and apply the person's language.
-   * The disconnect guard protects both browser history and the shared locale from a late response,
-   * and `mayApplyLocale` is false when the probe predates a signed-in language pick, whose answer
-   * still carries the language from before it. */
   #applyMe(
     me: {
       personId: string;
@@ -1408,6 +1405,7 @@ export class DashboardApp extends LitElement {
       }
     }
     this.sessionNoticeCode = null;
+    this.#roleCut = false;
     this.myPersonId = me.personId;
     if (preference !== undefined && typeof me.email === "string") {
       rememberSuccessfulLogin(
@@ -1512,6 +1510,7 @@ export class DashboardApp extends LitElement {
     this.contentLanguageError = null;
     void this.#languageQueries
       .watch("getContentLanguages", [], (config) => {
+        if (this.#retrySession) void this.#probeSession(undefined, true);
         setContentLanguages(config);
         this.contentLanguagesReady = true;
         this.contentLanguageError = null;
@@ -1751,6 +1750,7 @@ export class DashboardApp extends LitElement {
     this.#liveAccountEpoch = undefined;
     clearTimeout(this.sessionExpiryTimer);
     this.sessionExpiryTimer = undefined;
+    this.#roleCut = this.#retrySession = false;
     this.sessionPersonId = undefined;
     this.#sessionDisplayName = undefined;
     this.#sessionEmail = undefined;
