@@ -211,6 +211,7 @@ export {
 export { WORKFORCE_BACKUP_VERIFICATION } from "./backup-verification.js";
 
 export { approveAttendanceDay } from "./day-approvals.js";
+export { approvalCount } from "./approval-count.js";
 export { approveAttendanceDays, readAttendanceManagerQueue } from "./attendance-approval-queue.js";
 export type { DayApproval } from "./attendance-contract.js";
 export { maySelfApproveAttendance } from "./corrections.js";

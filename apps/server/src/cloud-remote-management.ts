@@ -13,7 +13,7 @@ allow(
   `
 departments/:id/table-types
 absences access-roles adjustments/reasons adjustments/reasons/:reasonId/delete-impact
-adjustments/report adjustments/report/entries adjustments/settings alerts alerts/handled
+adjustments/report adjustments/report/entries adjustments/settings alerts alerts/handled approvals/count
 attendance/commands/:commandId attendance/day attendance/export attendance/hours
 attendance/lookups attendance/month-close attendance/queue bookings bookings/:id bookings/:id/payment-delivery categories
 categories/:id cloud/billing cloud/customer-menu cloud/emergency cloud/emergency/people

@@ -294,6 +294,8 @@ it("forwards only listed management paths with their Dashboard methods", async (
     ["POST", "email/settings/test", 200],
     ["GET", "events", 200],
     ["HEAD", "me/attendance/inbox", 200],
+    ["GET", "approvals/count", 200],
+    ["POST", "approvals/count", 404],
     ["POST", "me/schedule/swaps/one/accept", 200],
     ["GET", "session/me", 200],
     ["GET", "demo-printer/jobs", 200],

@@ -7,9 +7,17 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { and, eq } from "drizzle-orm";
 import { AppError } from "@waitron/shared";
 import { withTransaction, type Database, type Transaction } from "@waitron/db";
-import { authorizeManager, type Permission } from "@waitron/identity";
+import {
+  authorizeManager,
+  holds,
+  resolveManagementSession,
+  type Permission,
+} from "@waitron/identity";
 import {
   WorkforceBackend,
+  approvalCount,
+  maySelfApproveAttendance,
+  readAttendanceManagerQueue,
   decideSwap,
   listPendingSwaps,
   setAbsenceStatus,
@@ -27,6 +35,7 @@ import type { Logger } from "./logger.js";
 import { markAttendanceSourceChanged } from "./attendance-source-changes.js";
 
 export interface WorkforceApiDeps {
+  attendanceEnabled?: boolean;
   exporter?: ModuleTimeRecordExport;
   resolveRules?: typeof resolveWorkTimeRuleset;
   db: Database;
@@ -307,6 +316,33 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
         return breaches;
       });
       return c.json({ breaches });
+    }),
+  );
+
+  app.get("/management-api/approvals/count", (c) =>
+    run(c, log, async () => {
+      const token = requireManagementSession(c);
+      const count = await withTransaction(deps.db, async (tx) => {
+        const { personId, authority } = await resolveManagementSession(tx, token, { touch: false });
+        const schedule = holds(authority, SCHEDULE_PERMISSION);
+        const hours = deps.attendanceEnabled && holds(authority, "workforce.correct");
+        if (!schedule && !hours)
+          throw new AppError("authorization.not_permitted", { permission: SCHEDULE_PERMISSION });
+        let total = 0;
+        if (schedule) {
+          total += (await listPendingSwaps(tx)).filter((swap) => !swap.paused).length;
+          total += (await listPendingAbsences(tx)).length;
+        }
+        if (hours) {
+          const viewer = { personId, canSelfApprove: await maySelfApproveAttendance(tx, personId) };
+          const queue = await readAttendanceManagerQueue(tx, {
+            paidBreakPolicy: (await deps.exporter?.paidBreakPolicy?.(tx)) ?? null,
+          });
+          total += approvalCount(personId, { viewer }, queue);
+        }
+        return total;
+      });
+      return c.json({ count });
     }),
   );
 

@@ -2,6 +2,14 @@ import { detailListStyles, detailRow } from "@waitron/ui/src/detail-list.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import type { ApprovalHours } from "../attendance-contract.js";
 import { repeat } from "lit/directives/repeat.js";
+import {
+  canApproveDay,
+  canEdit,
+  canSettle,
+  requestCount,
+  type ApprovalDecision,
+} from "../approval-count.js";
+export { approvalCount, canEdit, canSettle, type ApprovalDecision } from "../approval-count.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
@@ -101,7 +109,6 @@ export function approvalHeading(id: string, title: string, count: number) {
 
 type StringKey = keyof typeof hoursViewEnglish;
 type Named = { personId: string; displayName: string };
-export type ApprovalDecision = "approve" | "decline";
 export interface ApprovalEdit {
   personId: string;
   date: string;
@@ -127,55 +134,6 @@ export function personName(
 
 export function firstName(name: string): string {
   return name.split(" ")[0]!;
-}
-
-function canApproveDay(
-  viewerId: string,
-  lookups: AttendanceLookups | null,
-  personId: string,
-): boolean {
-  return personId !== viewerId || lookups?.viewer.canSelfApprove === true;
-}
-
-export function canSettle(
-  viewerId: string,
-  lookups: AttendanceLookups | null,
-  item: CorrectionItem,
-  action: ApprovalDecision,
-): boolean {
-  if (item.status === "disputed")
-    return action === "approve" && item.personId !== viewerId && item.workerVersion !== undefined;
-  if (item.status !== "waiting-manager") return false;
-  return action === "approve"
-    ? canApproveDay(viewerId, lookups, item.personId) && item.readyToApply
-    : item.personId !== viewerId;
-}
-
-export function canEdit(viewerId: string, item: CorrectionItem): boolean {
-  return (
-    item.personId !== viewerId && (item.status === "waiting-manager" || item.status === "disputed")
-  );
-}
-
-function requestCount(
-  viewerId: string,
-  lookups: AttendanceLookups | null,
-  items: CorrectionItem[],
-): number {
-  return items.filter(
-    (item) => canEdit(viewerId, item) || canSettle(viewerId, lookups, item, "approve"),
-  ).length;
-}
-
-export function approvalCount(
-  viewerId: string,
-  lookups: AttendanceLookups | null,
-  queue: AttendanceManagerQueue,
-): number {
-  return (
-    queue.finishedDays.filter((day) => canApproveDay(viewerId, lookups, day.personId)).length +
-    requestCount(viewerId, lookups, queue.items)
-  );
 }
 
 function recordedEntry(item: CorrectionItem, change: AttendanceChange) {

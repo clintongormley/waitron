@@ -2809,6 +2809,7 @@ async function bootServer(
     app,
     {
       db,
+      attendanceEnabled: workforceEnabled && isSingletonPrimary,
       cfg: { nodeId: tradingContext.nodeId },
       exporter: timeRecordExporter,
       ...(enabledAtStart.some((module) => module.name === "workforce-es")
