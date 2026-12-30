@@ -417,14 +417,12 @@ export class GoLiveScreen extends LitElement {
     if (!ended.stopped) {
       const page = await this.api.getGoLivePage(true).catch(() => undefined);
       if (generation !== this.#generation) return;
-      if (
-        page &&
-        "legalName" in page &&
-        sameDetails(page, ended.pressed) &&
-        this.#letters.refused(ended.failed, page, this.api)
-      ) {
+      if (paramsOf(ended.failed)?.reason === "letters_taken") {
         this.#failure = { error: ended.failed, pressed: ended.pressed };
         this.run = undefined;
+        if (!page || !("legalName" in page) || !sameDetails(page, ended.pressed))
+          return this.#read(false, page);
+        this.#letters.refused(ended.failed, page, this.api);
         this.form = page;
         this.understood = this.#feedback.attempted;
         this.#feedback.press();

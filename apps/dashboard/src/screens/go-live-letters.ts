@@ -119,16 +119,17 @@ export class GoLiveLetters {
     return !!this.clash;
   }
 
-  refused(error: unknown, page: { letters: string; taxId: string }, api: DashboardApi): boolean {
+  refused(error: unknown, page: { letters: string; taxId: string }, api: DashboardApi): void {
     const params = paramsOf(error);
-    if (params?.reason !== "letters_taken") return false;
     this.failed = true;
     this.#matches.touched = true;
     this.open(page, api, true);
-    this.clash = { name: typeof params.name === "string" ? params.name : null, letters: this.sent };
+    this.clash = {
+      name: typeof params?.name === "string" ? params.name : null,
+      letters: this.sent,
+    };
     this.#matches.refused(this.clash);
     this.#host.requestUpdate();
-    return true;
   }
 
   #message(): string {

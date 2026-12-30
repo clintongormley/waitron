@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 import { refuseGoLive } from "./go-live-refused.js";
 import { runCloudConnectionForTest } from "./testing/cloud-connection-job.js";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
@@ -12,48 +12,39 @@ const connected = () =>
 
 it("asks without reserving letters and sends even an explicit choice of none", async () => {
   const f = await connected();
-  try {
-    await f.client.refresh();
-    const venues = [
-      { name: "Bar A", letters: "" },
-      { name: null, letters: null },
-    ];
-    f.patch({ sameTaxId: venues });
-    const before = f.requests.length;
-    for (const letters of [undefined, "", "B2"])
-      expect(await f.client.sameTaxId(taxId, letters)).toEqual(venues);
-    expect(f.requests.slice(before).map((request) => request[7])).toEqual(sameTaxIdBodies);
-    f.patch({ sameTaxId: [{ name: "Bar A", letters: 3 }] });
-    expect(await f.client.sameTaxId(taxId)).toBeUndefined();
-  } finally {
-    await f.close();
-  }
+  onTestFinished(() => f.close());
+  await f.client.refresh();
+  const venues = [
+    { name: "Bar A", letters: "" },
+    { name: null, letters: null },
+  ];
+  f.patch({ sameTaxId: venues });
+  const before = f.requests.length;
+  for (const letters of [undefined, "", "B2"])
+    expect(await f.client.sameTaxId(taxId, letters)).toEqual(venues);
+  expect(f.requests.slice(before).map((request) => request[7])).toEqual(sameTaxIdBodies);
+  f.patch({ sameTaxId: [{ name: "Bar A", letters: 3 }] });
+  expect(await f.client.sameTaxId(taxId)).toBeUndefined();
 });
 
 it("keeps the pass when an older Cloud refuses the question", async () => {
   const f = await connected();
-  try {
-    await f.client.refresh();
-    f.fail("invalid_proof");
-    expect(await f.client.sameTaxId(taxId)).toBeUndefined();
-    f.fail("");
-    f.patch({ sameTaxId: [] });
-    const before = f.requests.length;
-    expect(await f.client.sameTaxId(taxId)).toEqual([]);
-    expect(f.requests.slice(before).map((request) => request[2])).toEqual(["configuration"]);
-  } finally {
-    await f.close();
-  }
+  onTestFinished(() => f.close());
+  await f.client.refresh();
+  f.fail("invalid_proof");
+  expect(await f.client.sameTaxId(taxId)).toBeUndefined();
+  f.fail("");
+  f.patch({ sameTaxId: [] });
+  const before = f.requests.length;
+  expect(await f.client.sameTaxId(taxId)).toEqual([]);
+  expect(f.requests.slice(before).map((request) => request[2])).toEqual(["configuration"]);
 });
 
 it("sends nothing before pairing", async () => {
   const f = await installationFixture(undefined, { unpaired: true });
-  try {
-    expect(await f.client.sameTaxId(taxId)).toBeUndefined();
-    expect(f.requests).toEqual([]);
-  } finally {
-    await f.close();
-  }
+  onTestFinished(() => f.close());
+  expect(await f.client.sameTaxId(taxId)).toBeUndefined();
+  expect(f.requests).toEqual([]);
 });
 
 it.each([true, false])(
@@ -97,62 +88,56 @@ it("reports live letters on regular contact, retries a missing answer and then s
   const errors: unknown[] = [];
   const failure = new Error("unreadable venue");
   const certificates: number[] = [];
-  try {
-    await runCloudConnectionForTest({
-      connection: { ...f.client, staffCertificate: async () => true },
-      onStaffCertificate: () => certificates.push(counts.length),
-      isPrimary: () => true,
-      live: true,
-      onError: (error) => errors.push(error),
-      liveVenue: async () => {
-        if (counts.length === 2) throw failure;
-        if (counts.length === 1) refuseGoLive("business_day_waiting");
-        return { taxId, letters: "B2" };
-      },
-      signal: controller.signal,
-      sleep: async () => {
-        counts.push(attempts());
-        if (counts.length === 1) {
-          await f.client.start();
-          f.approve();
-          const { requestId } = await f.client.check();
-          await f.client.complete(
-            {
-              requestId: requestId!,
-              organisationId: f.organisationId,
-              legalBusinessId: f.legalBusinessId,
-            },
-            async () => {},
-          );
-        }
-        if (counts.length === 4) f.patch({ sameTaxId: [] });
-        if (counts.length === 6) controller.abort();
-      },
-    });
-    expect(counts).toEqual([0, 0, 0, 1, 2, 2]);
-    expect(errors).toEqual([failure]);
-    expect(certificates).toContain(2);
-    expect((await f.client.status()).installation?.state).toBe("active");
-  } finally {
-    await f.close();
-  }
+  onTestFinished(() => f.close());
+  await runCloudConnectionForTest({
+    connection: { ...f.client, staffCertificate: async () => true },
+    onStaffCertificate: () => certificates.push(counts.length),
+    isPrimary: () => true,
+    live: true,
+    onError: (error) => errors.push(error),
+    liveVenue: async () => {
+      if (counts.length === 2) throw failure;
+      if (counts.length === 1) refuseGoLive("business_day_waiting");
+      return { taxId, letters: "B2" };
+    },
+    signal: controller.signal,
+    sleep: async () => {
+      counts.push(attempts());
+      if (counts.length === 1) {
+        await f.client.start();
+        f.approve();
+        const { requestId } = await f.client.check();
+        await f.client.complete(
+          {
+            requestId: requestId!,
+            organisationId: f.organisationId,
+            legalBusinessId: f.legalBusinessId,
+          },
+          async () => {},
+        );
+      }
+      if (counts.length === 4) f.patch({ sameTaxId: [] });
+      if (counts.length === 6) controller.abort();
+    },
+  });
+  expect(counts).toEqual([0, 0, 0, 1, 2, 2]);
+  expect(errors).toEqual([failure]);
+  expect(certificates).toContain(2);
+  expect((await f.client.status()).installation?.state).toBe("active");
 });
 
 it("Preparation makes regular contact without reserving letters", async () => {
   const f = await connected();
   const controller = new AbortController();
-  try {
-    await runCloudConnectionForTest({
-      connection: f.client,
-      isPrimary: () => true,
-      live: false,
-      liveVenue: async () => ({ taxId, letters: "" }),
-      signal: controller.signal,
-      sleep: async () => controller.abort(),
-    });
-    expect((await f.client.status()).installation?.state).toBe("active");
-    expect(f.requests.map((v) => v[7])).not.toContain(sameTaxIdBodies[1]);
-  } finally {
-    await f.close();
-  }
+  onTestFinished(() => f.close());
+  await runCloudConnectionForTest({
+    connection: f.client,
+    isPrimary: () => true,
+    live: false,
+    liveVenue: async () => ({ taxId, letters: "" }),
+    signal: controller.signal,
+    sleep: async () => controller.abort(),
+  });
+  expect((await f.client.status()).installation?.state).toBe("active");
+  expect(f.requests.map((v) => v[7])).not.toContain(sameTaxIdBodies[1]);
 });

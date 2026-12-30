@@ -1409,11 +1409,7 @@ What each element sends, and what its code does not show at a glance:
   pass `printer` to show a printer list or omit it to use the assigned printer.
   Update your form from `event.detail.value` in `onWay`, `onEmail` and `printer.onChange`.
   Use `onKeydown` to handle Enter in the address field.
-- `sharedTaxIdFields` (`packages/ui/src/shared-tax-id-fields.ts`) draws the switch and field for a
-  venue that shares its tax ID. Pass `value`, `locale`, `error` (from `lettersError`), `change` and
-  `onLeave`; `disabled` and `onKeydown` are optional. The host styles `.field`, `.field.with-hint`
-  and `.field-hint`, or passes `withLine` to draw the switch with its line (a Dashboard page:
-  `switchWithHint`).
+- [Shared tax ID](#shared-tax-id) covers the switch and invoice letters.
 - `wt-invoice-recipient-fields`: it draws in light DOM, so the host includes
   `invoiceRecipientFieldsStyles`. Pass `labels` and `locale` from the app's own strings. `check()`
   marks the fields and returns nothing, or returns the recipient and the send choice; `commit()`
@@ -2571,6 +2567,9 @@ Import `@waitron/venue-service/dashboard/table-type-dialog`. Mount a fresh `wt-t
 ### Shared tax ID
 
 Use `sharedTaxIdFields` from `@waitron/ui/src/shared-tax-id-fields.js` for the switch and invoice letters.
+Pass `value`, `locale`, `error` (from `lettersError`), `change` and `onLeave`. You can also pass `disabled`
+and `onKeydown`. Style `.field`, `.field.with-hint` and `.field-hint` in the host or pass `withLine` to
+draw the switch with its line. On the Dashboard, pass `switchWithHint`.
 Keep the typed letters when the switch is off. Pass a refusal in `error` while the field is visible
 or in `switchError` while it is hidden. Include `fieldFeedbackStyles` for the line below the switch.
 The switch reads that line as its description. Clear the refusal when the person edits the field or switch.
