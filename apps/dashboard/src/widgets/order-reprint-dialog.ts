@@ -225,7 +225,7 @@ export class OrderReprintDialog extends LitElement {
       return;
     const document = this.mode;
     const opening = this.#opening;
-    const { id: billId, invoiceNumber, invoiceType } = this.row;
+    const { id: billId, invoiceType } = this.row;
     const printerId = this.printerId;
     const printerName = this.printers?.find((printer) => printer.id === printerId)?.name ?? "";
     this.#sending = {
@@ -249,7 +249,7 @@ export class OrderReprintDialog extends LitElement {
           attempt.designation === "original"
             ? "orders.print_invoice.queued"
             : "orders.print_invoice.copy_queued",
-          { invoice: invoiceNumber ?? "", printer: printerName },
+          { invoice: attempt.invoiceNumber, printer: printerName },
         );
       } else printed = (await this.api.reprintOrder(billId, printerId)).invoiceNumber;
       rememberDocumentPrinter(document, printerId);

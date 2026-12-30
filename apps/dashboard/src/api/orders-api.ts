@@ -430,7 +430,7 @@ export class OrdersApi extends ReportingApi {
     id: string,
     printerId: string,
     requestKey: string,
-  ): Promise<OrderDeliveryAttempt> {
+  ): Promise<OrderDeliveryAttempt & { invoiceNumber: string }> {
     return this.#request(
       `/management-api/orders/${encodeURIComponent(id)}/invoice-deliveries`,
       "POST",

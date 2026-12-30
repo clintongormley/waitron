@@ -2099,7 +2099,7 @@ it.each([
 );
 
 it("asks for a bill's full invoice on the chosen printer under the given request key", async () => {
-  const attempt = { id: "delivery-1", medium: "a4", status: "queued" };
+  const attempt = { id: "delivery-1", medium: "a4", status: "queued", invoiceNumber: "A/12" };
   const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(attempt));
   const api = new DashboardApi("", fetchImpl);
 

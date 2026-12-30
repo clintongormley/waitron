@@ -1620,7 +1620,8 @@ describe("dashboard Orders", () => {
           personName: null,
           printerHold: null,
           lateSuccess: false,
-        } satisfies OrderDeliveryAttempt),
+          invoiceNumber: full.invoiceNumber!,
+        } satisfies OrderDeliveryAttempt & { invoiceNumber: string }),
       });
       const { el } = await mountWidget<OrdersScreen>("dashboard-orders-screen", { api });
       const table = el.shadowRoot!.querySelector("wt-data-table")!;

@@ -5,12 +5,13 @@ import { placeOrder } from "./testing/order-writer-fixture.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   drawerOpens,
+  invoiceDeliveries,
   invoiceSeries,
   kitchenPrintJobs,
   printJobs,
@@ -40,6 +41,7 @@ import {
   reopenInPlace,
 } from "./testing/split-after-print-fixture.js";
 import { addDish } from "./testing/added-dish.js";
+import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 
 import { decodeTicket } from "./testing/decode-ticket.js";
@@ -623,20 +625,70 @@ describe("a dashboard receipt copy of a receipt corrected by differences", () =>
   });
 });
 
-it("answers the invoice number on the paper of a reopened and corrected bill, not the first invoice's", async () => {
-  venue.db.run(sql`update device_profiles
-    set capabilities = json_insert(capabilities, '$[#]', 'print-receipt') where name = 'Counter till'`);
-  const party = await printed(venue, await seatedWith(venue, TORTE));
-  expect((await reopenInPlace(venue, party.tabId)).status).toBe(200);
-  await addDish(venue, party, venue.offerFor("Croquettes"), "fire");
-  expect((await printReopened(venue, party.tabId)).status).toBe(200);
-  const list = await send(venue.orders, venue.adminDashboard, "GET", "/management-api/orders");
-  const { rows } = list.json as { rows: { id: string; invoiceNumber: string }[] };
+describe("the invoice number answered for a reopened and corrected bill", () => {
+  const correct = async (party: Awaited<ReturnType<typeof seatedWith>>) => {
+    expect((await reopenInPlace(venue, party.tabId)).status).toBe(200);
+    await addDish(venue, party, venue.offerFor("Croquettes"), "fire");
+    expect((await printReopened(venue, party.tabId)).status).toBe(200);
+  };
+  const delivered = async () => {
+    await venue.db.update(printJobs).set({ status: "done" });
+    await venue.db.update(invoiceDeliveries).set({ status: "sent" });
+  };
+  const listedNumber = async (billId: string) => {
+    const list = await send(venue.orders, venue.adminDashboard, "GET", "/management-api/orders");
+    const { rows } = list.json as { rows: { id: string; invoiceNumber: string }[] };
+    return rows.find(({ id }) => id === billId)!.invoiceNumber;
+  };
 
-  const answer = await post(venue.adminDashboard, party.tabId, venue.printerId);
+  beforeAll(() => {
+    venue.db.run(sql`update device_profiles
+      set capabilities = json_insert(capabilities, '$[#]', 'print-receipt') where name = 'Counter till'`);
+  });
 
-  const { jobId, invoiceNumber } = answer.json as { jobId: string; invoiceNumber: string };
-  const [job] = await venue.db.select().from(printJobs).where(eq(printJobs.id, jobId));
-  expect(invoiceNumber).not.toBe(rows.find(({ id }) => id === party.tabId)!.invoiceNumber);
-  expect(decodeTicket(job!.payload)).toContain(invoiceNumber);
+  it("is the one on the receipt's paper, not the first invoice's", async () => {
+    const party = await printed(venue, await seatedWith(venue, TORTE));
+    await correct(party);
+
+    const answer = await post(venue.adminDashboard, party.tabId, venue.printerId);
+
+    const { jobId, invoiceNumber } = answer.json as { jobId: string; invoiceNumber: string };
+    const [job] = await venue.db.select().from(printJobs).where(eq(printJobs.id, jobId));
+    expect(invoiceNumber).not.toBe(await listedNumber(party.tabId));
+    expect(decodeTicket(job!.payload)).toContain(invoiceNumber);
+  });
+
+  it("is the one on the full invoice's paper, also when the request is sent again after another correction", async () => {
+    venue.db.run(sql`update taxpayer set taxpayer_domicile = '8 Tax Street, Madrid'`);
+    const party = await seatedWith(venue, TORTE);
+    await chooseFullInvoice(venue, party.tabId);
+    await printed(venue, party);
+    await delivered();
+    await correct(party);
+    await delivered();
+    const requestKey = randomUUID();
+    const print = () =>
+      send(
+        venue.orders,
+        venue.adminDashboard,
+        "POST",
+        `/management-api/orders/${party.tabId}/invoice-deliveries`,
+        { medium: "print", requestKey, printerId: venue.printerId },
+      );
+
+    const answer = await print();
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { id, invoiceNumber } = answer.json as { id: string; invoiceNumber: string };
+    const [paper] = await venue.db
+      .select({ payload: printJobs.payload })
+      .from(invoiceDeliveries)
+      .innerJoin(printJobs, eq(printJobs.id, invoiceDeliveries.printJobId))
+      .where(eq(invoiceDeliveries.id, id));
+    expect(invoiceNumber).not.toBe(await listedNumber(party.tabId));
+    expect(decodeTicket(paper!.payload)).toContain(invoiceNumber);
+    await delivered();
+    await correct(party);
+    expect((await print()).json).toMatchObject({ id, invoiceNumber });
+  });
 });

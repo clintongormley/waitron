@@ -894,10 +894,13 @@ describe("printing a full invoice", () => {
       history: [],
     },
   });
+  type PrintedAttempt = Awaited<ReturnType<DashboardApi["requestOrderPrintDelivery"]>>;
   const deliveryAttempt = (
     status: OrderDeliveryAttempt["status"],
     designation: OrderDeliveryAttempt["designation"] = "original",
-  ): OrderDeliveryAttempt => ({
+    invoiceNumber = "A/12",
+  ): PrintedAttempt => ({
+    invoiceNumber,
     id: "delivery-1",
     medium: "receipt",
     designation,
@@ -957,17 +960,17 @@ describe("printing a full invoice", () => {
   };
   /** A print request that answers only when the test says so. */
   const heldPrint = () => {
-    let answer!: (attempt: OrderDeliveryAttempt) => void;
+    let answer!: (attempt: PrintedAttempt) => void;
     let refuse!: (error: unknown) => void;
     const request = vi.fn().mockReturnValue(
-      new Promise<OrderDeliveryAttempt>((resolve, reject) => {
+      new Promise<PrintedAttempt>((resolve, reject) => {
         answer = resolve;
         refuse = reject;
       }),
     );
     return {
       request,
-      answer: (attempt: OrderDeliveryAttempt) => answer(attempt),
+      answer: (attempt: PrintedAttempt) => answer(attempt),
       refuse: (error: unknown) => refuse(error),
     };
   };
@@ -1574,10 +1577,12 @@ describe("printing a full invoice", () => {
     expect(queued).toHaveBeenCalledExactlyOnceWith("Invoice A/12 queued for Office printer.");
   });
 
-  it("calls a print a copy when the server answers that it made a copy", async () => {
+  it("calls a print a copy, of the invoice the box printed, when the server answers that it made a copy", async () => {
     setLocale("en-GB");
     const api = invoiceApi(invoiceDetail([OFFICE_PRINTER], OFFICE_PRINTER.id, "original"), {
-      requestOrderPrintDelivery: vi.fn().mockResolvedValue(deliveryAttempt("queued", "duplicate")),
+      requestOrderPrintDelivery: vi
+        .fn()
+        .mockResolvedValue(deliveryAttempt("queued", "duplicate", "FR/1")),
     });
     const el = await openInvoice(api);
     const queued = printNotice(el);
@@ -1585,7 +1590,7 @@ describe("printing a full invoice", () => {
     printButton(el).click();
     await vi.waitFor(() =>
       expect(queued).toHaveBeenCalledExactlyOnceWith(
-        "Copy of invoice A/12 queued for Office printer.",
+        "Copy of invoice FR/1 queued for Office printer.",
       ),
     );
   });
@@ -1640,7 +1645,9 @@ describe("printing a full invoice", () => {
       expect(await errorMessage(el)).toBeNull();
       expect(chooser(el)!.error).toBe("");
       expect(printButton(el).loading).toBe(false);
-      api.requestOrderPrintDelivery.mockResolvedValue(deliveryAttempt("queued"));
+      api.requestOrderPrintDelivery.mockResolvedValue(
+        deliveryAttempt("queued", "original", "A/13"),
+      );
       printButton(el).click();
       await vi.waitFor(() =>
         expect(queued).toHaveBeenCalledExactlyOnceWith("Invoice A/13 queued for Bar printer."),
