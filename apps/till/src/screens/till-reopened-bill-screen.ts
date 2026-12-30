@@ -6,7 +6,7 @@ import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import type { CurrentOrderRow, TabLine } from "../api/kitchen-api.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { payOfferedAmount, refundableOverpaid } from "../state/bill-state.js";
+import { payOfferedAmount } from "../state/bill-state.js";
 import { billGross } from "../state/adjust-target.js";
 import { discountTarget, heldLinesFree } from "../state/discounted-whole.js";
 import { firstReadFailed, type FirstReadView } from "../state/first-read.js";
@@ -96,7 +96,7 @@ export class TillReopenedBillScreen extends LitElement {
         opacity: 1;
         cursor: default;
       }
-      .foot-bar :is([data-foot="refund"], [data-foot="pay"]) {
+      .foot-bar [data-foot="pay"] {
         flex: 1 1 auto;
       }
       wt-top-bar[inert] [data-table-menu],
@@ -354,14 +354,15 @@ export class TillReopenedBillScreen extends LitElement {
   }
 
   #foot(bill: OwnScreenBill): TemplateResult | undefined {
-    const { close, refund } = this;
+    const { close } = this;
     const nobody: OrderFoot = {
       payAmount: null,
       sendCount: null,
       onSend() {},
       message: this.#refusals.lines,
     };
-    if (close && !this.moneyMoves) return renderOrderFoot({ ...nobody, reopened: close });
+    if (close && !this.moneyMoves)
+      return renderOrderFoot({ ...nobody, reopened: close, busy: this.keeping });
     const payAmount = payOfferedAmount(bill.balance);
     if (this.pay && payAmount !== null)
       return renderOrderFoot({
@@ -380,18 +381,7 @@ export class TillReopenedBillScreen extends LitElement {
           }
         },
       });
-    const excess = refundableOverpaid(bill.balance);
-    if (this.moneyMoves || excess === null || !refund) return undefined;
-    return renderOrderFoot({
-      ...nobody,
-      extraAction: html`<wt-button
-        data-foot="refund"
-        ?disabled=${this.keeping}
-        variant="primary"
-        @click=${() => refund(excess)}
-        >${t("table.give_back").replace("{amount}", formatMoney(excess, currentLocale()))}</wt-button
-      >`,
-    });
+    return undefined;
   }
 
   protected override render(): TemplateResult {
@@ -440,8 +430,8 @@ export class TillReopenedBillScreen extends LitElement {
               takesPayment: !!this.keep && !this.moneyMoves,
               busy: this.busy,
               keeping: this.keeping,
-              refundInFoot: true,
-              onGiveBack: () => this.viewPayments(),
+              onGiveBack: (excess) =>
+                excess === null ? this.viewPayments() : this.refund?.(excess),
               onKeepAsTip: (amount) => this.keep?.(amount),
             })}`
         : firstReadFailed(this.stage)

@@ -946,8 +946,7 @@ Set `CounterFoot.sendLoading` while the till sends the order. The shared foot sh
 Set `CounterFoot.payAmountPending` to centre the label without the amount while Pay remains available to open the payment window.
 For a sent Counter order you can edit, pass its balance as `sentBalance` to `billOrderTotals`.
 This shows the payment breakdown without adding refund controls to the order.
-On a reopened bill’s own screen, pass `refundInFoot: true` to `billOrderTotals` and supply `onKeepAsTip`.
-The foot offers **Refund** and the totals can still offer **Keep as tip**.
+A reopened bill’s own screen offers **Refund** and **Keep as tip** in `billOrderTotals` and **Close** in its foot, as a table does.
 While Pay opens or Keep as tip saves, set `BillDiscountsView.busy` and disable `orderBack`.
 Reserve `moneyMoves` for payment activity that hides the option to put an item back.
 On tables and at the Counter, the last line uses the title size for both the label and the amount

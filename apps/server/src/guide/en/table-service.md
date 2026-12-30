@@ -1583,8 +1583,8 @@ Open its receipt and choose **Reopen bill**. You need the same permissions. For 
   **Change** beside their name on the page **Close** opens.
 - If the guests paid too much, choose **Refund**. To refund a particular payment, open **View payments**
   and choose **Refund** beside it. You can also see when each refund went through.
-- If the guests want to leave the rest as a tip, choose **Keep as tip**. Once the extra is settled,
-  **Close** is at the bottom.
+- If the guests want to leave the rest as a tip, choose **Keep as tip**. If you close the
+  bill first, the extra is in **Bills**, under **Overpaid**.
 - Choose **Close** to finish. If you changed nothing, it closes the bill at once. Otherwise it opens the
   same page as at a table, where you choose how to send the corrected receipt or invoice. Going back to **Bills** also closes a bill you
   just reopened from its receipt.

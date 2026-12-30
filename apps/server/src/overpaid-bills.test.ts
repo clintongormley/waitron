@@ -1,7 +1,7 @@
 import { guestHistory } from "./guest-order-money.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   billKeptTips,
   billPayments,
@@ -51,7 +51,7 @@ import * as fixture from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { readTillPartyBills } from "./till-party-bills.js";
-import { placeOrder } from "./working-order-counter.js";
+import { handOverOrder, placeOrder } from "./working-order-counter.js";
 import { parkOrder } from "./working-order-open.js";
 
 let venue: BillVenue;
@@ -1024,3 +1024,159 @@ it("never lists a paid bill reopened and closed exactly paid", async () => {
     expect(await shown(billId)).toEqual(nowhere());
   }
 });
+
+/** A paid €30.00 bill off its table, made cheaper the next day and closed while €9.50 overpaid. */
+describe.each(["finished table", "Counter"])("an overpaid %s bill closed by hand", (place) => {
+  const openRow = async (billId: string) => {
+    const read = await send(venue.app, venue.cookie, "GET", "/api/transactions?type=open");
+    const { rows } = read.json as unknown as { rows: { bill?: { workingOrderId: string } }[] };
+    return rows.filter((row) => row.bill?.workingOrderId === billId).length;
+  };
+  async function closedOverpaid(later: boolean): Promise<PaidBill> {
+    await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+    let bill: PaidBill;
+    if (place === "Counter") {
+      const { db, backend, clock, cfg, operatorId } = venue;
+      const deps = { db, backend, clock, admission: testTradingAdmission() };
+      const billId = randomUUID();
+      const lines = ["Octopus", "Croquettes"].map((name) => ({
+        menuItemId: venue.offerFor(name),
+        quantity: "1",
+      }));
+      await parkOrder(deps, cfg, { id: billId, lines, zoneId: venue.zoneId, operatorId });
+      await issueOrderInvoice(deps, cfg, billId, operatorId);
+      await placeOrder(
+        deps,
+        cfg,
+        billId,
+        operatorId,
+        await inTx(venue, (tx) => readBillEditState(tx, billId)),
+      );
+      bill = {
+        billId,
+        payments: [await takeContribution(venue, billId, "30.00", { method: "card" })],
+      };
+      await inTx(venue, (tx) => handOverOrder(tx, cfg, billId));
+    } else {
+      const party = await steps.settledCardBill();
+      expectOk(await fixture.serve(venue, party, party.tabId));
+      await fixture.finishTable(venue, party);
+      bill = { billId: party.tabId, payments: [party.cardId] };
+    }
+    if (later) nextDay();
+    expectOk(await fixture.reopenInPlace(venue, bill.billId, later ? adminPin() : undefined));
+    expectOk(await steps.discountDish(bill.billId, "Octopus", "10.00"));
+    expect(await openRow(bill.billId)).toBe(1);
+    await steps.closeReopenedByPrint(bill.billId);
+    expect(await openRow(bill.billId)).toBe(0);
+    return bill;
+  }
+  const dayAfter = () => at("2027-01-14T05:00:00.000Z");
+
+  it.each([true, false])(
+    "is listed at once, reopened on a later day %s, and filed once",
+    async (later) => {
+      const { billId } = await closedOverpaid(later);
+      expect(await shown(billId)).toEqual(everywhere("10.00"));
+      dayAfter();
+      expect(await newDayCloseJob(venue, { at: new Date() }).pass()).toBeNull();
+      expect(await shown(billId)).toEqual(everywhere("10.00"));
+      expect(closes(billId)).toEqual({ how: ["printed"], filed: 1 });
+    },
+  );
+
+  it("dates its alert by when it was closed, never by a time still to come", async () => {
+    const { billId } = await closedOverpaid(false);
+    const alert = await inTx(venue, async (tx) =>
+      (await overpaidBillAlertSource().read({ tx, now: new Date() })).find(
+        ({ code }) => code === "bill.overpaid",
+      ),
+    );
+    expect(alert).toMatchObject({ since: "2027-01-12T12:00:00.000Z" });
+    expect(alert!.params.billIds).toContain(billId);
+  });
+
+  it.each([
+    ["refund", false],
+    ["refund", true],
+    ["keep", false],
+    ["keep", true],
+  ] as const)(
+    "settles by %s, after the next day close %s, filing nothing",
+    async (settle, wait) => {
+      const { billId, payments } = await closedOverpaid(true);
+      if (wait) dayAfter();
+      if (wait) expect(await newDayCloseJob(venue, { at: new Date() }).pass()).toBeNull();
+      expectOk(
+        settle === "keep"
+          ? await keepAsTip(billId, "10.00")
+          : await refund(billId, payments[0]!, "10.00"),
+      );
+      expect(await shown(billId)).toEqual(nowhere("0.00", settle === "keep" ? ["10.00"] : []));
+      expect(closes(billId)).toEqual({ how: ["printed"], filed: 1 });
+    },
+  );
+});
+
+it("never lists a finished table's bill reopened and closed exactly paid", async () => {
+  const party = await steps.settledCardBill();
+  expectOk(await fixture.serve(venue, party, party.tabId));
+  await fixture.finishTable(venue, party);
+  expectOk(await fixture.reopenInPlace(venue, party.tabId));
+  await steps.closeReopenedByPrint(party.tabId);
+  expect(await shown(party.tabId)).toEqual(nowhere());
+});
+
+/** A €20.00 bill at a finished table, €10.00 of it a booking's payment and €10.00 in cash. */
+async function finishedBooking() {
+  const { billId, advanceSaleId } = await bookedParty(
+    { venue, offerFor: () => venue.offerFor("Salad bowl") },
+    "Set dinner",
+    { quantity: "1", amount: "10.00" },
+  );
+  const path = `/api/working-orders/${billId}/booking-payments`;
+  const body = { submissionId: randomUUID(), advanceSaleId };
+  expectOk(await send(venue.app, venue.cookie, "POST", path, body));
+  const cash = await takeContribution(venue, billId, "10.00");
+  const { partyId } = venue.db.get<{ partyId: string }>(
+    sql`select party_id as partyId from working_orders where id = ${billId}`,
+  )!;
+  const party = { partyId, tabId: billId } as Parameters<typeof fixture.serve>[1];
+  expectOk(await fixture.serve(venue, party, billId));
+  await fixture.finishTable(venue, party);
+  const { id: advance } = venue.db.get<{ id: string }>(
+    sql`select bill_payment_id as id from bill_advances where advance_sale_id = ${advanceSaleId}`,
+  )!;
+  return { billId, cash, advance };
+}
+
+it.each(["refund", "keep"])(
+  "closes a finished table's bill once a booking's part of the extra is refunded, lists the rest at once, and a %s settles it",
+  async (settle) => {
+    await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+    const { billId, advance, cash } = await finishedBooking();
+    expectOk(await fixture.reopenInPlace(venue, billId));
+    expectOk(await steps.discountDish(billId, "Salad bowl", "14.00"));
+    expect(await fixture.printReopened(venue, billId)).toMatchObject({
+      status: 409,
+      json: { code: "bill.overpaid" },
+    });
+    expect(closes(billId)).toEqual({ how: [null], filed: 0 });
+
+    const outside = { overpaid: true, outside: true } as const;
+    expectOk(await refundAsManager(venue, billId, advance, "4.00", outside));
+    await steps.closeReopenedByPrint(billId);
+    expect(await shown(billId)).toEqual(everywhere("10.00"));
+    const records = () => venue.db.get(sql`select count(*) as n from verifactu_records`);
+    const before = records();
+    expectOk(
+      settle === "keep" ? await keepAsTip(billId, "10.00") : await refund(billId, cash, "10.00"),
+    );
+    const settled = nowhere("0.00", settle === "keep" ? ["10.00"] : []);
+    expect(await shown(billId)).toEqual(settled);
+    await dayCloses();
+    expect(closes(billId)).toEqual({ how: ["printed"], filed: 1 });
+    expect(records()).toEqual(before);
+    expect(await shown(billId)).toEqual(settled);
+  },
+);

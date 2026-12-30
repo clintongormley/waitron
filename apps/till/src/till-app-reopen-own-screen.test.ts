@@ -48,6 +48,7 @@ import {
   closePage,
   inPage,
   foot,
+  refundOffered,
   inOwn,
   line,
   openBills,
@@ -564,7 +565,7 @@ it("Back says nothing when that close fails", async () => {
   expect(banner(el)).toBeNull();
 });
 
-it.each<[string, () => void, [string, string][]]>([
+it.each<[string, () => void, [string, string][], string?]>([
   [
     "it was changed",
     () => {
@@ -572,20 +573,21 @@ it.each<[string, () => void, [string, string][]]>([
       box.bill = { outstanding: "-20.00", overpaid: "20.00", total: "40.00" };
       box.balance = { total: "40.00", outstanding: "-20.00", overpaid: "20.00" };
     },
-    [["Refund €20.00", "primary"]],
+    CLOSE,
+    "Refund €20.00",
   ],
   [
     "a payment has no answer yet",
     () => (box.balance = { reserved: "60.00", payments: [{ ...card, state: "pending" }] }),
     [],
   ],
-])("Back leaves the bill open when %s", async (_, change, left) => {
+])("Back leaves the bill open when %s", async (_, change, left, refund) => {
   const stream = liveReadFixture();
   const { el, api } = await reopenAfterFinish({ readLiveEvents: stream.read });
   change();
   stream.event("ready");
   stream.event("change", '[{"type":"working_orders"}]');
-  await expect.poll(() => foot(el)).toEqual(left);
+  await expect.poll(() => [foot(el), refundOffered(el)]).toEqual([left, refund]);
   back(el);
   await expect.poll(() => billsShown(el)).toBe(true);
   await flush(el);
@@ -701,7 +703,8 @@ it("announces another till's revision without moving focus", async () => {
   box.unchanged = false;
   stream.event("ready");
   stream.event("change", '[{"type":"working_orders"}]');
-  await expect.poll(() => foot(el)).toEqual([["Refund €20.00", "primary"]]);
+  await expect.poll(() => refundOffered(el)).toBe("Refund €20.00");
+  expect(foot(el)).toEqual(CLOSE);
   expect(message()).toBe("Changed on another device.");
   expect(inOwn(el, "[data-bill-changed]")!.getAttribute("role")).toBe("status");
   expect(own(el)!.shadowRoot!.activeElement).toBe(title);

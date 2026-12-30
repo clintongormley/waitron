@@ -5,7 +5,7 @@ import type { PartyBill } from "../api/floor-api.js";
 import type { ClosingCorrection, TransactionReceipt } from "../api/payments-api.js";
 import { clockTime, fill, t } from "../i18n/t.js";
 import { reopenedBillKind, reopenedBillOf } from "../navigation.js";
-import { moneyMoves, overpaidOf } from "../state/bill-state.js";
+import { moneyMoves } from "../state/bill-state.js";
 import { PaidBillClose, refusalOf, type PaidBillCloseTill } from "../state/close-paid-bill.js";
 import { heldInvoiceOf } from "../state/held-invoice.js";
 import { keepBillTip } from "../state/keep-bill-tip.js";
@@ -318,11 +318,11 @@ export class ReopenedBillNavigation {
     };
   }
 
-  /** Close, as it stands; undefined while the bill's money differs from what was paid, unless it did
-   * when it was last closed, or when nobody here may close it. */
+  /** Close, as it stands; undefined while a changed bill owes money, or when nobody here may close
+   * it. */
   #foot(session: ReopenedBillSession) {
     const { billId, bill } = session;
-    if (!bill || moneyMoves(bill.balance) || overpaidOf(bill.balance) !== null) return undefined;
+    if (!bill || moneyMoves(bill.balance)) return undefined;
     if (!this.app.bill.permissions.includes("payment.take")) return undefined;
     const { waiting, correction } = this.#close.buttons(billId);
     const unchanged = correction === "unchanged";

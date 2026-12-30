@@ -1648,8 +1648,8 @@ permisos. En los pedidos para recoger, **Reabrir cuenta** aparece después de la
   **Cambiar** junto a su nombre en la página que abre **Cerrar**.
 - Si los clientes han pagado de más, elige **Devolver**. Para devolver un pago concreto, abre **Ver pagos**
   y elige **Devolver** junto a ese pago. Ahí también puedes ver la hora de cada devolución.
-- Si los clientes quieren dejar el resto de propina, elige **Dejar de propina**. Una vez resuelto el exceso,
-  **Cerrar** está en la parte inferior.
+- Si los clientes quieren dejar el resto de propina, elige **Dejar de propina**. Si antes cierras la
+  cuenta, el importe extra está en **Cuentas**, en **Pagado de más**.
 - Elige **Cerrar** para terminar. Si no has cambiado nada, cierra la cuenta al momento. Si algo ha cambiado, abre
   la misma página que en una mesa, donde eliges cómo entregar el ticket o la factura corregidos. Volver a **Cuentas** también cierra una cuenta que
   acabas de reabrir desde su ticket.
