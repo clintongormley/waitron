@@ -1,3 +1,4 @@
+import { party } from "../../test/draft-app-fixture.js";
 import { slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
@@ -174,7 +175,7 @@ async function mount(
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull());
   return { el, writes };
 }
-it("shows a placeholder while the detail loads, then shows empty work and sent lists", async () => {
+it("shows a placeholder while the detail loads and one empty message for an empty list", async () => {
   const { el } = await mount(undefined, [], undefined, [], false, false);
   const root = el.shadowRoot!;
   let answer!: (value: DepartmentTransferDetail) => void;
@@ -190,7 +191,7 @@ it("shows a placeholder while the detail loads, then shows empty work and sent l
   expect(root.querySelector("wt-placeholder")).toBeNull();
   const messages = () =>
     [...root.querySelectorAll(".empty-read-message")].map((row) => row.textContent);
-  expect(messages()).toEqual([t("department_transfer.no_work")]);
+  expect(messages()).toEqual([]);
   el.snapshot = { ...el.snapshot, incoming: [] };
   await el.updateComplete;
   expect(messages()).toContain(t("department_transfer.none_waiting"));
@@ -259,7 +260,7 @@ it("opens on Destination and keeps the selected place on Back from Decline", asy
   await el.updateComplete;
   const root = el.shadowRoot!;
   const dialog = root.querySelector("wt-step-sheet")!;
-  expect(dialog.textContent).toContain("3 held · 2 ready");
+  expect(dialog.querySelector("wt-disclosure")!.summary).toBe("3 held · 2 ready");
   expect(dialog.ariaLabel).toBe("Move request from Deli");
   await change(el, "destination", "zone:terrace");
   click(el, "[data-decline]");
@@ -272,6 +273,9 @@ it("opens on Destination and keeps the selected place on Back from Decline", asy
   expect(root.querySelector("wt-textarea")).not.toBeNull();
   dialog.querySelector<HTMLElement>(".heading-back")!.click();
   await vi.waitFor(() => expect(root.querySelector("wt-combobox")?.value).toBe("zone:terrace"));
+  expect(dialog.closeLabel).toBe("");
+  dialog.querySelector<HTMLElement>(".heading-back")!.click();
+  await vi.waitFor(() => expect(root.querySelector("[data-incoming]")).not.toBeNull());
   expect(writes).toEqual([]);
 });
 
@@ -405,6 +409,7 @@ it("keeps the acceptance visible while the receiving zone is being saved", async
   await vi.waitFor(() => expect(accept).toHaveBeenCalledOnce());
 
   const modal = root.querySelector("wt-step-sheet")!;
+  expect(modal.querySelector("wt-button[data-save-transfer]")?.hasAttribute("loading")).toBe(true);
   expect(await modal.requestClose("navigation")).toBe(false);
   expect(modal.open).toBe(true);
   expect(root.querySelector("[data-current-tab]")?.textContent).toContain("Lunch");
@@ -421,7 +426,25 @@ it("keeps the acceptance visible while the receiving zone is being saved", async
   expect(root.querySelector("wt-step-sheet")).toBeNull();
 });
 
-it("a never-answering table read is bounded and closing the dialog aborts it", async () => {
+it("can return to the list during the reread after a refused acceptance", async () => {
+  const { el } = await mount("working_order.out_of_date");
+  let signal: AbortSignal | undefined;
+  vi.spyOn(el.api, "getDepartmentTransfer").mockImplementationOnce((_id, options) => {
+    signal = options?.signal;
+    return new Promise(() => {});
+  });
+  const close = vi.fn();
+  el.addEventListener("close-transfers", close);
+  await change(el, "destination", "zone:terrace");
+  click(el, "[data-save-transfer]");
+  await vi.waitFor(() => expect(signal).toBeDefined());
+  await el.shadowRoot!.querySelector("wt-step-sheet")!.requestClose("navigation");
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-view]")).not.toBeNull());
+  expect(close).not.toHaveBeenCalled();
+  expect(signal!.aborted).toBe(true);
+});
+
+it("a never-answering table read is bounded and Back aborts it", async () => {
   let tableSignal: AbortSignal | undefined;
   const api = new TillApi("", async (url, init) => {
     if (String(url).endsWith("/tables/state")) {
@@ -473,7 +496,8 @@ it("a never-answering table read is bounded and closing the dialog aborts it", a
     el.open = false;
   });
   await el.shadowRoot!.querySelector("wt-step-sheet")!.requestClose("navigation");
-  await vi.waitFor(() => expect(closes).toBe(1));
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-view]")).not.toBeNull());
+  expect(closes).toBe(0);
   expect(retried.aborted).toBe(true);
 });
 
@@ -565,18 +589,21 @@ async function acceptAtTable(label = "1") {
   return { el, writes, question };
 }
 
-it.each(["table.needs_moving", "table.inactive", "party.out_of_date", "service_zone.closed"])(
-  "shows %s under Destination when the box names no field",
-  async (code) => {
-    const { el } = await acceptAtTable();
-    await change(el, "destination", "table-one");
-    vi.spyOn(el.api, "previewTransferAllergy").mockRejectedValueOnce({ code });
-    click(el, "[data-save-transfer]");
-    const root = el.shadowRoot!;
-    await expect.poll(() => root.querySelector("wt-combobox")!.error).toBe(codeMessage(code));
-    expect(root.querySelector("wt-form-actions")!.error).toBe("");
-  },
-);
+it.each([
+  "table.needs_moving",
+  "table.inactive",
+  "tab.already_open",
+  "party.out_of_date",
+  "service_zone.closed",
+])("shows %s under Destination when the box names no field", async (code) => {
+  const { el } = await acceptAtTable();
+  await change(el, "destination", "table-one");
+  vi.spyOn(el.api, "previewTransferAllergy").mockRejectedValueOnce({ code });
+  click(el, "[data-save-transfer]");
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("wt-combobox")!.error).toBe(codeMessage(code));
+  expect(root.querySelector("wt-form-actions")!.error).toBe("");
+});
 
 it("acceptance sends a selected table in its chosen zone", async () => {
   const { el, writes, question } = await acceptAtTable("Table 1");
@@ -670,6 +697,7 @@ it("offers the zone's tables in number order before no table", async () => {
   el.serviceZones = [{ ...zones[0]!, id: "hall", name: "Hall" }, ...el.serviceZones];
   el.floorZones = [
     { id: "terrace", closed: true },
+    { id: "deli-counter", closed: true },
     { id: "hall", closed: false },
   ];
   await vi.waitFor(() =>
@@ -695,7 +723,7 @@ it("offers the zone's tables in number order before no table", async () => {
   expect(
     [...picker.shadowRoot!.querySelectorAll("[role=option]")].map((row) => row.textContent?.trim()),
   ).toEqual([
-    "Deli",
+    "DeliClosed",
     "T1Free",
     "T2Free",
     "T10Free",
@@ -765,6 +793,14 @@ it("allows clearing but disables moving and keeps the selected condition visible
         ? { ...row, condition: "needs_clearing" as const }
         : row,
   );
+  floor.push({
+    ...tableRow(),
+    id: "taken",
+    label: "Z",
+    shortName: "Z",
+    party: party({ name: "Marta" }),
+    condition: "needs_clearing",
+  });
   const { el } = await mount(undefined, floor);
   await vi.waitFor(() =>
     expect(
@@ -780,11 +816,13 @@ it("allows clearing but disables moving and keeps the selected condition visible
     "c5",
     "long",
     "stool-2",
+    "taken",
     "zone:terrace",
   ]);
-  expect(picker.options.slice(-3, -1)).toMatchObject([
+  expect(picker.options.slice(-4, -1)).toMatchObject([
     { trailing: t("floor.needs_clearing"), disabled: false },
     { trailing: t("floor.needs_moving"), disabled: true },
+    { trailing: "Seated: Marta · Needs clearing", disabled: false },
   ]);
   await change(el, "destination", "long");
   await picker.updateComplete;
@@ -1033,7 +1071,17 @@ it("a failed transfer detail read shows the shared failed-load panel and its Ret
     open: true,
     serviceZones: zones,
     snapshot: {
-      incoming: [request],
+      incoming: [
+        {
+          ...request,
+          summary: {
+            orderNumber: 12,
+            tabLabel: "Lunch",
+            sourceDepartmentName: "Deli",
+            destinationDepartmentName: "Restaurant",
+          },
+        },
+      ],
       receivingAllowed: true,
       sent: [],
       notifications: [],
@@ -1047,6 +1095,8 @@ it("a failed transfer detail read shows the shared failed-load panel and its Ret
     ),
   );
   expect(el.shadowRoot!.querySelector("[data-save-transfer]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[slot=heading]")?.textContent).toContain("Lunch");
+  expect(notice(el)?.textContent).toContain("This order could not be loaded.");
   click(el, ".first-read-notice [data-first-read-retry]");
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-current-tab]")?.textContent).toContain("Lunch"),
@@ -1363,14 +1413,12 @@ it("a tab retry that succeeds leaves focus the person moved while it waited", as
   el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(reads).toBe(2));
-  const close = el
-    .shadowRoot!.querySelector("wt-step-sheet")!
-    .shadowRoot!.querySelector("wt-icon-button")!;
-  close.focus();
+  const back = el.shadowRoot!.querySelector<HTMLElement>(".heading-back")!;
+  back.focus();
   answer();
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull());
-  expect(close.getRootNode()).toBe(el.shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot);
-  expect(composedContains(close, deepActiveElement())).toBe(true);
+  expect(back.getRootNode()).toBe(el.shadowRoot);
+  expect(composedContains(back, deepActiveElement())).toBe(true);
 });
 
 it("a choices retry that succeeds moves keyboard focus to the form's first field", async () => {
@@ -1537,9 +1585,7 @@ it("shows the receiving zone after accepting a long transfer", async () => {
   await userEvent.click(dishes.shadowRoot!.querySelector("button")!);
   await dishes.whenSettled();
   expect(dishes.querySelector("[data-current-lines]")?.textContent).toContain("Soup");
-  expect(dishes.querySelector(".empty-read-message")?.textContent).toContain(
-    t("department_transfer.no_work"),
-  );
+  expect(dishes.querySelector(".empty-read-message")).toBeNull();
   await userEvent.click(root.querySelector("[data-save-transfer]")!);
   await vi.waitFor(() => {
     const field = root.querySelector("[name=destination]")!.getBoundingClientRect();

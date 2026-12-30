@@ -2,7 +2,7 @@ import { readSettings, VENUE_SETTINGS } from "@waitron/db";
 import { seedNode, seedPerson } from "@waitron/db/testing/seed.js";
 import { seedBusinessDay, seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { addProductToMenu, createMenu, createProduct, units } from "@waitron/menu";
 import type { Dining, DiningPolicy } from "@waitron/shared";
@@ -39,6 +39,14 @@ const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
   timeoutMs: 60_000,
 });
+
+function pendingRows(tx: Transaction, departmentId: string) {
+  const rows = departmentTransferRequests;
+  return tx
+    .select()
+    .from(rows)
+    .where(and(eq(rows.destinationDepartmentId, departmentId), eq(rows.status, "pending")));
+}
 
 /** A second call in one case reuses the venue's row and names its departments and zones apart. */
 async function venue() {
@@ -221,7 +229,7 @@ describe("departmental tab transfers", () => {
         receivingProfileId: null,
         destinationDepartmentIds: [v.b],
       });
-      expect(await service.listDepartmentTransfers(tx, v.b)).toEqual([request]);
+      expect(await pendingRows(tx, v.b)).toEqual([request]);
     });
   });
   async function ready() {
@@ -434,9 +442,7 @@ describe("departmental tab transfers", () => {
       }),
     );
     expect(next.id).not.toBe(request.id);
-    expect(
-      await withTransaction(suite.db, (tx) => service.listDepartmentTransfers(tx, v.b)),
-    ).toEqual([next]);
+    expect(await withTransaction(suite.db, (tx) => pendingRows(tx, v.b))).toEqual([next]);
   });
 
   it.each(["wrong_department", "retired", "shared", "self", "missing", "inactive"] as const)(
@@ -519,9 +525,7 @@ describe("departmental tab transfers", () => {
     expect(
       await withTransaction(suite.db, (tx) => service.readDepartmentTransferSettings(tx, v.b)),
     ).toEqual({ departmentId: v.b, receivingProfileId: null, destinationDepartmentIds: [] });
-    expect(
-      await withTransaction(suite.db, (tx) => service.listDepartmentTransfers(tx, v.b)),
-    ).toEqual([request]);
+    expect(await withTransaction(suite.db, (tx) => pendingRows(tx, v.b))).toEqual([request]);
   });
 
   async function pending() {
@@ -848,9 +852,7 @@ describe("departmental tab transfers", () => {
       resolvedBy: null,
       resolvedAt: expect.any(String),
     });
-    expect(
-      await withTransaction(suite.db, (tx) => service.listDepartmentTransfers(tx, v.b)),
-    ).toEqual([]);
+    expect(await withTransaction(suite.db, (tx) => pendingRows(tx, v.b))).toEqual([]);
     await expect(accept(v)).rejects.toMatchObject({ code: "department_transfer.not_pending" });
     await withTransaction(suite.db, (tx) =>
       service.withdrawPendingDepartmentTransfers(tx, [v.tab]),
@@ -1017,9 +1019,7 @@ describe("departmental tab transfers", () => {
         .where(eq(workingOrderLines.workingOrderId, v.tab)),
     ).toEqual([before]);
     await expect(accept(v, 4)).rejects.toMatchObject({ code: "department_transfer.not_pending" });
-    expect(
-      await withTransaction(suite.db, (tx) => service.listDepartmentTransfers(tx, v.b)),
-    ).toEqual([]);
+    expect(await withTransaction(suite.db, (tx) => pendingRows(tx, v.b))).toEqual([]);
   });
 
   it("admits a placed outstanding tab without reopening it", async () => {

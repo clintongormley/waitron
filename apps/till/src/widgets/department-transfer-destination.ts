@@ -1,6 +1,6 @@
 import { html, nothing } from "lit";
 import { staffPresentationName } from "@waitron/shared";
-import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
+import { awaitingClearing } from "../state/table-precedence.js";
 import { dishQuantityText } from "./dish-format.js";
 import type { OrderStateCounts } from "../api/orders-api.js";
 import type { DepartmentTransferDetail } from "../api/department-transfers-api.js";
@@ -37,10 +37,15 @@ export function transferDestinations(
   tablesOnly: boolean,
 ) {
   const options: ComboboxOption[] = [];
+  const closed = (id: string) => floor.some((row) => row.id === id && row.closed);
   if (!tablesOnly) {
     for (const zone of zones) {
       if (zone.serviceMode !== "table_tab")
-        options.push({ value: `zone:${zone.id}`, label: zone.name });
+        options.push({
+          value: `zone:${zone.id}`,
+          label: zone.name,
+          ...(closed(zone.id) ? { trailing: t("floor.closed") } : {}),
+        });
     }
   }
   const order = new Map(floor.map((zone, index) => [zone.id, index]));
@@ -48,9 +53,7 @@ export function transferDestinations(
     .filter((zone) => zone.serviceMode === "table_tab")
     .sort((a, b) => (order.get(a.id) ?? floor.length) - (order.get(b.id) ?? floor.length));
   for (const zone of areas) {
-    const group = floor.some((row) => row.id === zone.id && row.closed)
-      ? `${zone.name} · ${t("floor.closed")}`
-      : zone.name;
+    const group = closed(zone.id) ? `${zone.name} · ${t("floor.closed")}` : zone.name;
     for (const table of tables
       .filter((row) => row.zoneId === zone.id)
       .sort((a, b) => inNumberOrder(shownName(a), shownName(b)))) {
@@ -58,7 +61,15 @@ export function transferDestinations(
         value: table.id,
         group,
         label: shownName(table),
-        trailing: tableTargetHint(table),
+        trailing:
+          table.party && awaitingClearing(table)
+            ? [
+                table.party.name === null
+                  ? t("floor.status_seated")
+                  : fill(t("table.held_by"), { party: table.party.name }),
+                t("floor.needs_clearing"),
+              ].join(" · ")
+            : tableTargetHint(table),
         disabled: needsMovingToday(table),
       });
     }
@@ -90,31 +101,38 @@ export function transferDishes(detail: DepartmentTransferDetail, counts?: OrderS
     ]
       .filter(Boolean)
       .join(" · ");
-  return html` <wt-disclosure
-      .heading=${countText(counts?.ordered ?? detail.lines.length, "order_counts.items", "order_counts.items_one")}
-    >
-      <ul data-current-lines>
-        ${detail.lines.map((line) => html`<li><div class="description">${dishQuantityText(staffPresentationName(line), line.quantity, line)}${line.note === null ? nothing : html`<p>${line.note}</p>`}</div></li>`)}
-      </ul>
-      <h3>${t("department_transfer.work")}</h3>
-      <ul data-current-work>
-        ${detail.outstandingWork.map(
+  const station = (work: DepartmentTransferDetail["outstandingWork"][number]) =>
+    html`<div data-station>
+      ${work.stationName ?? t("department_transfer.unrecorded_station")} ·
+      ${work.firedAt === null ? t(work.requestedAt !== null ? "pass.waiting_for_pass" : "pass.column.held") : t(`station.state.${work.state}`)}
+    </div>`;
+  return html`<wt-disclosure
+    .heading=${countText(counts?.ordered ?? detail.lines.length, "order_counts.items", "order_counts.items_one")}
+    .summary=${progress || ""}
+  >
+    <ul data-current-lines>
+      ${detail.lines.map((line) => {
+        const work = detail.outstandingWork.filter((row) => row.lineId === line.id);
+        const notes = new Set([line.note, ...work.map((row) => row.note)]);
+        return html`<li>
+          <div class="description">
+            ${dishQuantityText(staffPresentationName(line), line.quantity, line)}
+            ${[...notes].map((note) => (note ? html`<p>${note}</p>` : nothing))}
+          </div>
+          <div>${work.map(station)}</div>
+        </li>`;
+      })}
+      ${detail.outstandingWork
+        .filter((work) => !detail.lines.some((line) => line.id === work.lineId))
+        .map(
           (work) =>
             html`<li>
               <div class="description">
-                ${(() => {
-                  const line = detail.lines.find((line) => line.id === work.lineId);
-                  return line === undefined
-                    ? t("department_transfer.unrecorded_item")
-                    : staffPresentationName(line);
-                })()}
-                · ${work.stationName ?? t("department_transfer.unrecorded_station")} ·
-                ${work.firedAt === null ? t(work.requestedAt !== null ? "pass.waiting_for_pass" : "pass.column.held") : t(`station.state.${work.state}`)}${work.note === null ? nothing : html`<p>${work.note}</p>`}
+                ${t("department_transfer.unrecorded_item")}${work.note ? html`<p>${work.note}</p>` : nothing}
               </div>
+              ${station(work)}
             </li>`,
         )}
-      </ul>
-      ${detail.outstandingWork.length === 0 ? emptyReadMessage(t("department_transfer.no_work")) : nothing}
-    </wt-disclosure>
-    ${progress ? html`<small>${progress}</small>` : nothing}`;
+    </ul>
+  </wt-disclosure>`;
 }

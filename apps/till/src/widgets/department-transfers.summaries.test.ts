@@ -153,22 +153,22 @@ for (const locale of ["en-GB", "es-ES"]) {
           );
           el.shadowRoot!.querySelector<HTMLElement>("[data-view]")!.click();
           await vi.waitFor(() =>
-            expect(el.shadowRoot!.querySelector("[data-current-work]")?.textContent).toContain(
+            expect(el.shadowRoot!.querySelector("[data-current-lines] li")?.textContent).toContain(
               "Deli grill / Plancha",
             ),
           );
           expect(el.shadowRoot!.querySelector("[data-current-lines]")?.textContent).toContain(
             `Soup / Sopa (Half)\u00a0${locale === "es-ES" ? "0,5" : "0.5"}\u00a0l`,
           );
-          expect(el.shadowRoot!.querySelector("[data-current-work]")?.textContent).toContain(
+          expect(el.shadowRoot!.querySelector("[data-current-lines] li")?.textContent).toContain(
             "Soup / Sopa (Half)",
           );
-          expect(el.shadowRoot!.querySelector("[data-current-work]")?.textContent).toContain(
+          expect(el.shadowRoot!.querySelector("[data-current-lines] li")?.textContent).toContain(
             "Collect at deli / Recoger en mostrador",
           );
-          expect(el.shadowRoot!.querySelector("[data-current-work]")?.textContent).not.toContain(
-            "kitchen-uuid",
-          );
+          expect(
+            el.shadowRoot!.querySelector("[data-current-lines] li")?.textContent,
+          ).not.toContain("kitchen-uuid");
           await slidIn(slideOf(el).sheet);
           await expectNoA11yViolations(host);
           expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
@@ -283,6 +283,7 @@ for (const locale of ["en-GB", "es-ES"]) {
             requestedAt: "2026-10-07T09:05:00.000Z",
             firedAt: "2026-10-07T09:06:00.000Z",
           },
+          { ...work, id: "other", lineId: "no-longer-listed", stationName: null },
         ],
       };
       const api = new TillApi(
@@ -306,10 +307,14 @@ for (const locale of ["en-GB", "es-ES"]) {
       await el.updateComplete;
       el.shadowRoot!.querySelector<HTMLElement>("[data-view]")!.click();
       const rows = () =>
-        [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-current-work] li")].map((row) =>
-          row.textContent!.replace(/\s+/g, " "),
-        );
-      await vi.waitFor(() => expect(rows()).toHaveLength(3));
+        [
+          ...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-current-lines] [data-station]"),
+        ].map((row) => row.textContent!.replace(/\s+/g, " "));
+      await vi.waitFor(() => expect(rows()).toHaveLength(4));
+      const dishes = el.shadowRoot!.querySelectorAll("[data-current-lines] li");
+      expect(dishes).toHaveLength(2);
+      expect(dishes[1]?.textContent).toContain(words["department_transfer.unrecorded_item"]);
+      expect(rows()[3]).toContain(words["department_transfer.unrecorded_station"]);
       expect(rows()[0]).toContain(words["pass.waiting_for_pass"]);
       expect(rows()[1]).toContain(words["pass.column.held"]);
       expect(rows()[1]).not.toContain(words["station.state.queued"]);

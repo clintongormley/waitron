@@ -1677,7 +1677,7 @@ and keeps any payments. If the table already has a bill, the new bill stays sepa
 To decline, tap **Decline**. You can enter a reason for the sending department before you
 tap **Decline** again. The back arrow keeps the destination you chose.
 
-If **Department transfers** cannot load a list, a tab or its choices, choose **Try again** in the panel.
+If **Department transfers** cannot load a list, an order or its choices, choose **Try again** in the panel.
 
 If the **Transfers** tab in the Dashboard can’t load a department’s settings, choose **Try again**
 there. You keep your edits on the other tabs.

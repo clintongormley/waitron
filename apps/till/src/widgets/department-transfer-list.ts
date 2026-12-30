@@ -229,7 +229,7 @@ export function withdrawalSheet(
     focus-sheet
     style=${styleMap(insets ? orderSheetPlacement(insets) : {})}
     .ariaLabel=${title}
-    close-label=${t("department_transfer.close")}
+    close-label=${entry.reminder && !insets ? t("department_transfer.close") : ""}
     ?busy=${busy}
     @wt-step-sheet-dismiss=${close}
   >

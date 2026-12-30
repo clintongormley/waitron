@@ -71,7 +71,7 @@ class TransferLeaveApp extends LitElement {
 }
 customElements.define("transfer-leave-test-app", TransferLeaveApp);
 afterEach(cleanupWidgets);
-async function mount() {
+async function mount(choose = false) {
   const { el: app } = await mountWidget<TransferLeaveApp>("transfer-leave-test-app", {});
   const form = app.shadowRoot!.querySelector<TillDepartmentTransfers>("till-department-transfers")!;
   await form.updateComplete;
@@ -80,6 +80,22 @@ async function mount() {
     expect(form.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull(),
   );
   await slidIn(slideOf(form).sheet);
+  if (choose) {
+    form.serviceZones = [
+      {
+        id: "terrace",
+        name: "Terrace",
+        departmentId: "restaurant",
+        departmentName: "Restaurant",
+        serviceMode: "table_tab",
+      },
+    ];
+    await form.updateComplete;
+    form
+      .shadowRoot!.querySelector("wt-combobox")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "zone:terrace" } }));
+    await form.updateComplete;
+  }
   form.shadowRoot!.querySelector<HTMLElement>("[data-decline]")!.click();
   await form.updateComplete;
   const field = form.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
@@ -153,4 +169,16 @@ it("a refused decline and a parent rerender keep the typed reason protected", as
   form.remove();
   await expect.poll(() => app.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(false);
   expect(unload()).toBe(false);
+});
+
+it("discarding a decline reason on Back preserves the chosen destination", async () => {
+  const { app, form } = await mount(true);
+  form.shadowRoot!.querySelector<HTMLElement>(".heading-back")!.click();
+  const q = await question(app);
+  await expect.poll(() => q.open).toBe(true);
+  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+  await expect
+    .poll(() => form.shadowRoot!.querySelector("wt-combobox")?.value)
+    .toBe("zone:terrace");
+  expect(app.writes).toEqual([]);
 });

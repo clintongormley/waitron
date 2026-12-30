@@ -1756,7 +1756,7 @@ taula i conserva els pagaments. Si la taula ja té un compte, el compte nou qued
 Per a rebutjar el traspàs, toca **Rebutja**. Pots escriure un motiu per al departament
 d’origen abans de tornar a tocar **Rebutja**. La fletxa arrere conserva la destinació triada.
 
-Si **Traspassos entre departaments** no pot carregar una llista, un compte o les seues opcions, tria
+Si **Traspassos entre departaments** no pot carregar una llista, una comanda o les seues opcions, tria
 **Torna-ho a provar** en el panell.
 
 Si la pestanya **Traspassos** del tauler no pot carregar la configuració d’un departament, tria

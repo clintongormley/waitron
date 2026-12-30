@@ -264,20 +264,6 @@ export async function requestDepartmentTransfer(
   return request!;
 }
 
-export async function listDepartmentTransfers(tx: Transaction, destinationDepartmentId: string) {
-  await assertDepartment(tx, destinationDepartmentId);
-  return tx
-    .select()
-    .from(departmentTransferRequests)
-    .where(
-      and(
-        eq(departmentTransferRequests.destinationDepartmentId, destinationDepartmentId),
-        eq(departmentTransferRequests.status, "pending"),
-      ),
-    )
-    .orderBy(asc(departmentTransferRequests.createdAt), asc(departmentTransferRequests.id));
-}
-
 export async function readDepartmentTransfer(
   tx: Transaction,
   requestId: string,

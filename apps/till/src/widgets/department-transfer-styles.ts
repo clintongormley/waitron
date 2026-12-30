@@ -82,19 +82,30 @@ export const departmentTransferStyles = css`
     font-size: var(--wt-font-size-md);
     margin: var(--wt-space-4) 0 var(--wt-space-2);
   }
-  [data-current-tab] {
+  wt-step-sheet:not(.bill-menu) > div[slot="heading"] {
+    margin-block: var(--wt-space-2) var(--wt-space-3);
+  }
+  [data-current-lines] :is(p, [data-station]) {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+    overflow-wrap: anywhere;
+  }
+  [data-current-lines] li > div:last-child {
+    max-inline-size: 55%;
+    text-align: end;
+    overflow-wrap: anywhere;
+  }
+  [data-current-tab],
+  [data-listed-order] {
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
     font-weight: var(--wt-font-weight-normal);
-    margin: 0;
+    margin: calc(var(--wt-space-1) / 2) 0 0;
   }
   section > wt-disclosure {
     display: block;
+    margin-block: calc(-1 * var(--wt-space-4)) var(--wt-space-4);
     margin-inline: calc(-1 * var(--wt-space-4));
-  }
-  section > small {
-    display: block;
-    margin-bottom: var(--wt-space-3);
   }
   wt-step-sheet > h3 {
     margin: var(--wt-space-4) 0 0;

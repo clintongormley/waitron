@@ -1748,7 +1748,7 @@ Si la mesa ya tiene una cuenta, la nueva queda aparte.
 Para rechazar el traspaso, toca **Rechazar**. Puedes escribir un motivo para el departamento
 de origen antes de volver a tocar **Rechazar**. La flecha atrás conserva el destino elegido.
 
-Si **Traspasos entre departamentos** no puede cargar una lista, una cuenta o sus opciones, pulsa **Reintentar** en el panel.
+Si **Traspasos entre departamentos** no puede cargar una lista, un pedido o sus opciones, pulsa **Reintentar** en el panel.
 
 Si la pestaña **Traslados** del panel no puede cargar los ajustes de un departamento, pulsa
 **Reintentar** en esa pestaña. Conservas los cambios de las demás pestañas.

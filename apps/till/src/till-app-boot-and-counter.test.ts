@@ -5866,10 +5866,12 @@ describe("department transfers across operator lifetimes", () => {
     );
     expect(read).toHaveBeenCalledWith("request-1", { signal: expect.any(AbortSignal) });
     expect(transferRoot(el)?.querySelector("[data-current-lines]")?.textContent).toContain("Soup");
-    expect(transferRoot(el)?.querySelector("[data-current-work]")?.textContent).toContain("Soup");
-    expect(transferRoot(el)?.querySelector("[data-current-work]")?.textContent).toContain(
-      "No salt",
-    );
+    expect(
+      transferRoot(el)?.querySelector("[data-current-lines] li:has([data-station])")?.textContent,
+    ).toContain("Soup");
+    expect(
+      transferRoot(el)?.querySelector("[data-current-lines] li:has([data-station])")?.textContent,
+    ).toContain("No salt");
     expect(accept).not.toHaveBeenCalled();
     expect(decline).not.toHaveBeenCalled();
     desk.empty();
@@ -6315,6 +6317,9 @@ describe("department transfers across operator lifetimes", () => {
     transferRoot(el)!.querySelector<HTMLElement>("[data-incoming=request-1] [data-view]")!.click();
     await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
     await transferRoot(el)!.querySelector("wt-step-sheet")!.requestClose("navigation");
+    await vi.waitFor(() => expect(transferRoot(el)?.querySelector("[data-view]")).not.toBeNull());
+    expect(read.mock.calls[0]![1].signal.aborted).toBe(true);
+    await transferRoot(el)!.querySelector("wt-step-sheet")!.requestClose("navigation");
     await vi.waitFor(() => expect(transferRoot(el)?.querySelector("wt-step-sheet")).toBeNull());
     expect(read.mock.calls[0]![1].signal.aborted).toBe(true);
     await openTransfers(el);
@@ -6705,6 +6710,16 @@ describe("department transfers across operator lifetimes", () => {
     await queue.updateComplete;
     return [...queue.shadowRoot!.querySelectorAll<HTMLButtonElement>("[data-transfer-job] button")];
   }
+
+  it("hides the incoming notice only while the Counter shows its transfer row", async () => {
+    const { el } = await mountApp(transfers().calls);
+    await signIn(el);
+    await counterTransferRows(el);
+    const notice = () => transferRoot(el)?.querySelector("[data-notification=request-1]");
+    await vi.waitFor(() => expect(notice()).toBeNull());
+    counter(el)!.openBasket("basket");
+    await vi.waitFor(() => expect(notice()).not.toBeNull());
+  });
 
   it("opens the transfer tapped in Counter and removes only that request after acceptance", async () => {
     const desk = transfers();

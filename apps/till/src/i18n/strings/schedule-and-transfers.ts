@@ -52,7 +52,7 @@ export const catalanScheduleAndTransfers = {
   "department_transfer.withdraw": "Retira la sol·licitud",
   "department_transfer.destinations_read_failed":
     "No s’han pogut carregar els departaments de destinació.",
-  "department_transfer.tab_read_failed": "No s’ha pogut carregar aquest compte.",
+  "department_transfer.tab_read_failed": "No s’ha pogut carregar aquesta comanda.",
   "department_transfer.accept": "Accepta",
   "department_transfer.decline": "Rebutja",
   "department_transfer.decline_order": "Rebutja aquesta comanda",
@@ -80,8 +80,6 @@ export const catalanScheduleAndTransfers = {
   "department_transfer.from_short": "Origen: {department}",
   "department_transfer.to_short": "Destinació: {department}",
   "department_transfer.unpaid_order": "{order} · sense pagar",
-  "department_transfer.work": "Feina pendent a l’estació",
-  "department_transfer.no_work": "No hi ha feina pendent a l’estació.",
   "department_transfer.unrecorded_item": "Producte no registrat",
   "department_transfer.unrecorded_station": "Estació no registrada",
   "department_transfer.close": "Tanca",
@@ -100,7 +98,7 @@ export const valencianScheduleAndTransfers = {
   "schedule.absences_title": "Les meues absències",
   "department_transfer.local_copy_message":
     "S’ha traspassat el compte sense els teus canvis. Esta còpia només és de consulta. Revisa-la abans de descartar-la.",
-  "department_transfer.tab_read_failed": "No s’ha pogut carregar este compte.",
+  "department_transfer.tab_read_failed": "No s’ha pogut carregar esta comanda.",
 } satisfies Partial<Record<keyof typeof catalanScheduleAndTransfers, string>>;
 
 export const galicianScheduleAndTransfers = {
@@ -153,7 +151,7 @@ export const galicianScheduleAndTransfers = {
   "department_transfer.withdraw": "Retira a solicitude",
   "department_transfer.destinations_read_failed":
     "Non se puideron cargar os departamentos de destino.",
-  "department_transfer.tab_read_failed": "Non se puido cargar esta conta.",
+  "department_transfer.tab_read_failed": "Non se puido cargar este pedido.",
   "department_transfer.accept": "Acepta",
   "department_transfer.decline": "Rexeita",
   "department_transfer.decline_order": "Rexeita este pedido",
@@ -181,8 +179,6 @@ export const galicianScheduleAndTransfers = {
   "department_transfer.from_short": "Orixe: {department}",
   "department_transfer.to_short": "Destino: {department}",
   "department_transfer.unpaid_order": "{order} · sen pagar",
-  "department_transfer.work": "Traballo pendente na estación",
-  "department_transfer.no_work": "Non hai traballo pendente na estación.",
   "department_transfer.unrecorded_item": "Produto sen rexistrar",
   "department_transfer.unrecorded_station": "Estación sen rexistrar",
   "department_transfer.close": "Pecha",

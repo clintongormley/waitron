@@ -1794,7 +1794,7 @@ xa tiña unha conta, a nova queda á parte.
 Para rexeitar o traspaso, toca **Rexeita**. Podes escribir un motivo para o departamento
 de orixe antes de volver tocar **Rexeita**. A frecha atrás mantén o destino que escolliches.
 
-Se en **Traspasos entre departamentos** non se pode cargar unha lista, unha conta ou as súas
+Se en **Traspasos entre departamentos** non se pode cargar unha lista, un pedido ou as súas
 opcións, escolle **Téntao de novo** no panel.
 
 Se na lapela **Traspasos** do panel de control non se poden cargar os axustes dun departamento,

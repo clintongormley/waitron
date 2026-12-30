@@ -1,3 +1,4 @@
+import { transferOrderName } from "../screens/counter-transfer-menu.js";
 import {
   askSheet,
   departmentTransferList,
@@ -455,13 +456,14 @@ export class TillDepartmentTransfers extends LitElement {
         this.actionError = t("department_transfer.not_accepted_changed");
         this.attempted = false;
         this.detail = undefined;
-        await this.#readDetail(detail.request.id);
+        void this.#readDetail(detail.request.id);
         return;
       }
       const message = transferMessage(error, this.destinations);
       let field = response?.field;
       if (this.action === "accept") {
-        if (code?.startsWith("table.") || code?.startsWith("party.")) field = "tableId";
+        if (code === "tab.already_open" || code?.startsWith("table.") || code?.startsWith("party."))
+          field = "tableId";
         if (code?.startsWith("service_zone.")) field = "zoneId";
       }
       if (
@@ -513,8 +515,9 @@ export class TillDepartmentTransfers extends LitElement {
       this.#switchStep("accept");
       this.#scope?.changed();
     } else if (await this.#beforeClose(leaveReason)) {
+      const fromList = this.entry?.requestId !== this.selected;
       this.#clearDetail();
-      this.#emit("close-transfers");
+      if (!fromList) this.#emit("close-transfers");
     }
   }
 
@@ -784,6 +787,7 @@ export class TillDepartmentTransfers extends LitElement {
       ${accepting ? html`<wt-button slot="cancel" data-decline variant="secondary" ?disabled=${this.busy} @click=${() => this.#switchStep("decline")}>${t("department_transfer.decline")}</wt-button>` : nothing}
       <wt-button
         data-save-transfer
+        ?loading=${this.#saving && !this.allergy}
         variant="primary"
         ?disabled=${this.busy || (this.attempted && this.#invalid())}
         @click=${() => void this.#save()}
@@ -871,6 +875,10 @@ export class TillDepartmentTransfers extends LitElement {
       : nothing;
     const source = this.#source();
     const declining = this.action === "decline";
+    const back = declining || this.entry?.requestId !== this.selected;
+    const listed = transferOrderName(
+      snapshot.incoming.find((row) => row.id === this.selected)?.summary,
+    );
     const title = declining
       ? t("department_transfer.decline_order")
       : source
@@ -946,14 +954,14 @@ export class TillDepartmentTransfers extends LitElement {
                 focus-sheet
                 .ariaLabel=${title}
                 .busy=${this.#saving}
-                close-label=${t("department_transfer.close")}
+                close-label=${back ? "" : t("department_transfer.close")}
                 @wt-step-sheet-dismiss=${(event: CustomEvent<{ reason: string }>) => void this.#dismiss(event.detail.reason)}
               >
                 <div slot="heading">
-                  ${declining ? headingBack(t("action.back"), this.busy, () => void this.#dismiss("navigation")) : nothing}
+                  ${back ? headingBack(t("action.back"), this.#saving, () => void this.#dismiss("navigation")) : nothing}
                   <div>
                     <h2>${title}</h2>
-                    ${this.detail ? transferSubtitle(this.detail) : nothing}
+                    ${this.detail ? transferSubtitle(this.detail) : listed ? html`<h3 data-listed-order>${listed}</h3>` : nothing}
                   </div>
                 </div>
                 ${list} ${this.#currentTab()} ${this.detail ? this.#footer() : nothing}

@@ -235,23 +235,25 @@ describe.each(["en-GB", "es-ES"])("A765 native table names %s", (locale) => {
           },
           theme,
         );
+        const checkName = (selector: string) => {
+          const row = moved.el.shadowRoot!.querySelector<HTMLElement>(selector)!;
+          expect(row.querySelector("wt-answer-row")?.label ?? row.textContent).toContain(
+            tableLabel,
+          );
+          expect(row.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+        };
+        const earlier = moved.el.shadowRoot!.querySelector("wt-disclosure")!;
+        earlier.open = true;
+        await earlier.updateComplete;
+        checkName("[data-incoming=transfer]");
+        checkName("[data-sent=sent]");
         await userEvent.click(moved.el.shadowRoot!.querySelector<HTMLElement>("[data-view]")!);
         await vi.waitFor(() =>
           expect(moved.el.shadowRoot!.querySelector("[data-current-tab]")?.textContent).toContain(
             tableLabel,
           ),
         );
-        for (const selector of [
-          "[data-current-tab]",
-          "[data-incoming=transfer]",
-          "[data-sent=sent]",
-        ]) {
-          const row = moved.el.shadowRoot!.querySelector<HTMLElement>(selector)!;
-          expect(row.querySelector("wt-answer-row")?.label ?? row.textContent).toContain(
-            tableLabel,
-          );
-          expect(row.getBoundingClientRect().right).toBeLessThanOrEqual(width);
-        }
+        checkName("[data-current-tab]");
         await expectNoA11yViolations(moved.host);
         await page.screenshot({
           path: `__screenshots__/a765-table-names/${locale}-${theme}-${width}-transfer.png`,
