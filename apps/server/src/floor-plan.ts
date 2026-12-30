@@ -29,6 +29,7 @@ export interface PlanTable {
   liveTableId: string | null;
   label: string;
   shortName: string | null;
+  typeId?: string;
   seats: number | null;
   fixed: boolean;
   placement: Placement | null;
@@ -198,6 +199,7 @@ async function planTables(tx: Transaction, masters: LayoutTable[]): Promise<Plan
     liveTableId: followers.get(master.id) ?? null,
     label: master.label,
     shortName: master.shortName,
+    ...(master.typeId === null ? {} : { typeId: master.typeId }),
     seats: master.seats,
     fixed: master.fixed,
     placement: master.placement,
@@ -507,34 +509,7 @@ export async function saveLayout(
     }
   }
   const saved = await writeSave(tx, at, checked, now);
-  if (shared) {
-    const sets = await VENUE_SERVICE.readFloorPlanSets(tx, {
-      departmentId: checked.departmentId,
-    });
-    const others = sets.map((s) => s.setId).filter((id) => id !== at.setId);
-    if (others.length > 0) {
-      const existing = await tx
-        .select({ setId: floorPlans.setId })
-        .from(floorPlans)
-        .where(and(eq(floorPlans.zoneId, at.zoneId), inArray(floorPlans.setId, others)));
-      await tx
-        .update(floorPlans)
-        .set({ revision: sql`${floorPlans.revision} + 1` })
-        .where(and(eq(floorPlans.zoneId, at.zoneId), inArray(floorPlans.setId, others)));
-      const held = new Set(existing.map((row) => row.setId));
-      const missing = others.filter((id) => !held.has(id));
-      if (missing.length > 0) {
-        await tx.insert(floorPlans).values(
-          missing.map((setId) => ({
-            zoneId: at.zoneId,
-            setId,
-            revision: 1,
-            savedAt: now.toISOString(),
-          })),
-        );
-      }
-    }
-  }
+  if (shared) await bumpLayoutRevisions(tx, checked.departmentId, at.zoneId, now, at.setId);
   await firstSaveReset(tx, removals, at.zoneId, now);
   const answer: SavedLayout = { revision: saved.revision, ids: saved.ids };
   const layouts = [];
@@ -692,4 +667,39 @@ function changedShared(masters: LayoutTable[], tables: CheckedTable[]): boolean 
   return tables.some(
     (table) => masterOf.get(table.id!)!.partOf !== (parentOf.get(table.key) ?? null),
   );
+}
+
+export async function bumpLayoutRevisions(
+  tx: Transaction,
+  departmentId: string,
+  zoneId: string,
+  now: Date,
+  savedSet?: string,
+) {
+  const sets = await VENUE_SERVICE.readFloorPlanSets(tx, {
+    departmentId: departmentId,
+  });
+  const others = sets.map((s) => s.setId).filter((id) => id !== savedSet);
+  if (others.length > 0) {
+    const existing = await tx
+      .select({ setId: floorPlans.setId })
+      .from(floorPlans)
+      .where(and(eq(floorPlans.zoneId, zoneId), inArray(floorPlans.setId, others)));
+    await tx
+      .update(floorPlans)
+      .set({ revision: sql`${floorPlans.revision} + 1` })
+      .where(and(eq(floorPlans.zoneId, zoneId), inArray(floorPlans.setId, others)));
+    const held = new Set(existing.map((row) => row.setId));
+    const missing = others.filter((id) => !held.has(id));
+    if (missing.length > 0) {
+      await tx.insert(floorPlans).values(
+        missing.map((setId) => ({
+          zoneId: zoneId,
+          setId,
+          revision: 1,
+          savedAt: now.toISOString(),
+        })),
+      );
+    }
+  }
 }

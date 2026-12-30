@@ -2,6 +2,7 @@ import { readBusinessDayScheduleRevision } from "@waitron/venue-service";
 
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import {
+  tableTypes,
   categories,
   deviceProfiles,
   floorZones,
@@ -10,6 +11,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import {
+  seedTableTypes,
   createServiceZone,
   departments,
   createFloorPlanSet,
@@ -73,6 +75,20 @@ export async function seedFloor(
   if (deliDepartmentId === undefined)
     throw new Error("seedFloor: failed to create deli department");
 
+  await seedTableTypes(tx, deliDepartmentId, locale);
+  const restaurantId = defaultPolicy.department_id;
+  const types = new Map(
+    (await tx.select().from(tableTypes).where(eq(tableTypes.departmentId, restaurantId))).map(
+      (t) => [t.seats, t.id],
+    ),
+  );
+  const missing = [...new Set(floor.tables.map((t) => t.capacity))].filter(
+    (seats) => !types.has(seats),
+  );
+  if (missing.length) {
+    for (const type of await seedTableTypes(tx, restaurantId, locale, missing))
+      types.set(type.seats, type.id);
+  }
   const zoneIds = new Map<string, string>();
   for (const zone of floor.zones) {
     const zoneId =
@@ -295,6 +311,7 @@ export async function seedFloor(
       tables: tables.map((table) => ({
         key: plain(table.label),
         label: plain(table.label),
+        typeId: types.get(table.capacity)!,
         seats: table.capacity,
         fixed: table.fixed,
         placement: table.placement,

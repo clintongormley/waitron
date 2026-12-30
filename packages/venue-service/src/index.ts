@@ -167,3 +167,4 @@ export { readCollectionTimes } from "./collection-times.js";
 
 export { COLLECTION_SETTINGS, COLLECTION_PAUSE, collectionPause } from "./collection-settings.js";
 export { VENUE_SERVICE_HANDOVER } from "./collection-return.js";
+export { seedTableTypes } from "./provisioning-table-types.js";

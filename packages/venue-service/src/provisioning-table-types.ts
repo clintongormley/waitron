@@ -6,14 +6,18 @@ export async function seedTableTypes(
   tx: Transaction,
   departmentId: string,
   language: StarterStaffLanguage,
+  capacities: readonly number[] = [2, 4, 6],
 ) {
   const pattern = starterName(STARTER_TABLE_NAMES, "Table for N", language);
-  await tx.insert(tableTypes).values(
-    [2, 4, 6].map((seats) => ({
-      departmentId,
-      name: pattern.replace("N", String(seats)),
-      seats,
-      lostPerSide: seats === 2 ? 0 : 1,
-    })),
-  );
+  return tx
+    .insert(tableTypes)
+    .values(
+      capacities.map((seats) => ({
+        departmentId,
+        name: pattern.replace("N", String(seats)),
+        seats,
+        lostPerSide: seats <= 2 ? 0 : 1,
+      })),
+    )
+    .returning({ id: tableTypes.id, seats: tableTypes.seats });
 }

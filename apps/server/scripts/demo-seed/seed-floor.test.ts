@@ -612,3 +612,32 @@ describe("seedFloor", () => {
     },
   );
 });
+
+it("gives both demo departments types and matches each table to its capacity", async () => {
+  await provisionVenue();
+  await withTransaction(suite.db, async (tx) => {
+    await seedFloor(tx, {
+      locale: LOCALE,
+      departmentTradingNames: TRADING_NAMES,
+      dataSet: CASA_DELGADO_ES,
+    });
+    const types = await tx.all<{ name: string; seats: number; lost: number }>(sql`
+      select name, seats, lost_per_side as lost from table_types order by seats`);
+    expect(types).toEqual([
+      { name: "Table for 2", seats: 2, lost: 0 },
+      { name: "Table for 2", seats: 2, lost: 0 },
+      { name: "Table for 4", seats: 4, lost: 1 },
+      { name: "Table for 4", seats: 4, lost: 1 },
+      { name: "Table for 6", seats: 6, lost: 1 },
+      { name: "Table for 6", seats: 6, lost: 1 },
+      { name: "Table for 8", seats: 8, lost: 1 },
+    ]);
+    const rows = await tx.all<{ label: string; seats: number }>(sql`
+      select p.label,t.seats from floor_plan_tables p
+      join floor_zones z on z.id=p.zone_id
+      join table_types t on t.id=p.type_id and t.department_id=z.department_id`);
+    expect(rows).toHaveLength(DEMO_TABLES.length);
+    for (const table of DEMO_TABLES)
+      expect(rows).toContainEqual({ label: table.label.en, seats: table.capacity });
+  });
+});
