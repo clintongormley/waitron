@@ -15,6 +15,12 @@ export interface FloorSeatBooking {
   paid?: string;
 }
 
+export interface FloorBookingChoice extends FloorSeatBooking {
+  phone: string | null;
+  tableId: string | null;
+  tableLabel: string | null;
+}
+
 export type FloorMoveBooking = Omit<FloorSeatBooking, "note" | "paid">;
 
 export type FloorDestinationBooking = Omit<FloorMoveBooking, "id"> & { tableId: string };
@@ -61,13 +67,7 @@ export interface FloorAnnotator {
       now: Date,
       scope: ReadonlySet<string> | null,
       waiting: (saleIds: string[]) => Promise<ReadonlyMap<string, Decimal>>,
-    ): Promise<
-      (FloorSeatBooking & {
-        phone: string | null;
-        tableId: string | null;
-        tableLabel: string | null;
-      })[]
-    >;
+    ): Promise<FloorBookingChoice[]>;
     read(
       tx: Transaction,
       now: Date,

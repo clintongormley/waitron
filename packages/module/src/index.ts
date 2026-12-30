@@ -1,5 +1,6 @@
 export type {
   FloorAnnotator,
+  FloorBookingChoice,
   FloorDestinationBooking,
   FloorMoveBooking,
   FloorSeatBooking,

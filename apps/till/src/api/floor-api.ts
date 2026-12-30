@@ -1,5 +1,6 @@
 import type { RecipientIdentifierType } from "@waitron/country";
 import type {
+  FloorBookingChoice,
   FloorDestinationBooking,
   FloorMoveBooking,
   FloorSeatBooking,
@@ -484,9 +485,19 @@ export class FloorApi extends InvoiceDeliveryApi {
   }
   getSeatBooking(
     tableId: string,
-    withTableIds: string[] = [],
+    withTableIds: string[],
+    mode: "choices",
+  ): Promise<{ choices: FloorBookingChoice[] } | null>;
+  getSeatBooking(
+    tableId: string,
+    withTableIds?: string[],
     mode?: "warningsOnly",
-  ): Promise<SeatBookings | null> {
+  ): Promise<SeatBookings | null>;
+  getSeatBooking(
+    tableId: string,
+    withTableIds: string[] = [],
+    mode?: "warningsOnly" | "choices",
+  ): Promise<SeatBookings | { choices: FloorBookingChoice[] } | null> {
     const query = new URLSearchParams();
     for (const id of withTableIds) query.append("withTableIds", id);
     if (mode) query.set(mode, "1");
@@ -498,10 +509,15 @@ export class FloorApi extends InvoiceDeliveryApi {
   seatBooking(
     tableId: string,
     bookingId: string,
-    { kitchenNote, closedZoneId }: Omit<SeatOptions, "name"> = {},
+    {
+      kitchenNote,
+      closedZoneId,
+      fromTableId,
+    }: Omit<SeatOptions, "name"> & { fromTableId?: string | null } = {},
   ): Promise<SeatResult> {
     return this.#request(`/api/tables/${tableId}/seat`, "POST", {
       bookingId,
+      ...(fromTableId === undefined ? {} : { fromTableId }),
       ...(kitchenNote === undefined ? {} : { kitchenNote }),
       ...(closedZoneId === undefined ? {} : { closedZoneId }),
     });

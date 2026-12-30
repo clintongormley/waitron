@@ -900,6 +900,42 @@ it("leaves a booking and table untouched when Bookings is switched off", async (
   expect(await heldRows(a)).toBe(0);
 });
 
+async function cookieForZone(zoneId: string) {
+  const limited = await inTx(v, async (tx) => {
+    const { deviceId, profileId } = await seedDevice(tx, { capabilities: ["take-orders"] });
+    const [zone] = await tx
+      .select({ departmentId: floorZones.departmentId })
+      .from(floorZones)
+      .where(eq(floorZones.id, zoneId));
+    await setProfileServiceAccess(tx, profileId, {
+      departmentId: zone!.departmentId,
+      allowedZoneIds: [zoneId],
+      startingZoneId: zoneId,
+    });
+    return loginWithPin(tx, { deviceId, personId: operatorId, pin: "5555" });
+  });
+  return sessionCookieForTest(v.db, limited.token);
+}
+
+it("limits booking choices and seating from another table to the device's zones", async () => {
+  const { zoneId, a, b, c } = await threeTables();
+  const { a: outside } = await threeTables();
+  const near = await book(b, "Rae", "12:00");
+  const far = await book(outside, "Ellis", "13:00");
+  const free = await book(c, "Mia", "14:00");
+  await v.db.update(bookings).set({ tableId: null }).where(eq(bookings.id, free));
+  const headers = { cookie: await cookieForZone(zoneId), "content-type": "application/json" };
+  const read = await app.request(`/api/tables/${a}/seat-booking?choices=1`, { headers });
+  expect.soft(await read.json()).toMatchObject({ choices: [{ id: near }, { id: free }] });
+  const result = await app.request(`/api/tables/${a}/seat`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ bookingId: far, fromTableId: outside }),
+  });
+  expect(await result.json()).toMatchObject({ error: { code: "service_zone.not_allowed" } });
+  expect(await heldRows(a)).toBe(0);
+});
+
 it("opens a due booking on an occupied table and moves only that booking after approval", async () => {
   const { zoneId, a, b, c } = await threeTables();
   const { a: outside } = await threeTables();
@@ -917,20 +953,7 @@ it("opens a due booking on an occupied table and moves only that booking after a
       role: "manager",
     }),
   );
-  const limited = await inTx(v, async (tx) => {
-    const { deviceId, profileId } = await seedDevice(tx, { capabilities: ["take-orders"] });
-    const [zone] = await tx
-      .select({ departmentId: floorZones.departmentId })
-      .from(floorZones)
-      .where(eq(floorZones.id, zoneId));
-    await setProfileServiceAccess(tx, profileId, {
-      departmentId: zone!.departmentId,
-      allowedZoneIds: [zoneId],
-      startingZoneId: zoneId,
-    });
-    return loginWithPin(tx, { deviceId, personId: operatorId, pin: "5555" });
-  });
-  const scopedCookie = await sessionCookieForTest(v.db, limited.token);
+  const scopedCookie = await cookieForZone(zoneId);
   const path = `/api/tables/${a}/move-booking`;
   const read = await app.request(`${path}?time=13:45`, { headers: { cookie: scopedCookie } });
   expect(read.status).toBe(200);
