@@ -56,7 +56,7 @@ Pictures in `~/waitron-campaign-shared/mockups/2026-12-29-online-booking/picture
 | | Pull request | Needs | Product | Tests |
 | --- | --- | --- | ---: | ---: |
 | 1 | Table types, stored and served | – | 330–600 | 350–700 |
-| 2 | Table types on the Floor plans tab | 1 | 380–560 | 330–520 |
+| 2 | Table types on the Floor plans tab | 1 | 740–820 | 330–520 |
 | 3 | Type in the floor plan editor | 1, 2 | 150–280 | 200–360 |
 | 4 | The arranger | – | 320–480 | 500–800 |
 | 5a | A booking has a department, a business day and an end | lanes I and J, below | 280–430 | 300–480 |
@@ -221,10 +221,10 @@ Pictures 07, 08. **Files.** New in `packages/venue-service/src/dashboard/`: `tab
 
 **Pieces used.** `wt-data-table` rows with `wt-row-actions`, as the plans above it; the dialog and footer of `floor-plan-set-dialog.ts`; `wt-number-input`. **New piece:** `joined-tables-picture.ts`, two and three tables in a line with their chairs and the totals. Nothing draws chairs from figures today.
 
-- [ ] The list shows each type's seats, seats lost and how many tables use it, and "Add table type".
+- [ ] At both widths the list shows seats under each type’s name, how many tables use it on the right, and "Add table type" below. Edit shows seats lost (picture 07, watcher 30 December 02:09).
 - [ ] The dialog's two sentences come from `lineSeats`: for 4 and 1, "2 joined seat 6, 3 joined seat 8". They follow the boxes while typing. The picture says the same to a screen reader.
 - [ ] A new type's Seats lost starts at 0 for 1 or 2 seats and at 1 from 3, and stops following Seats once changed by hand.
-- [ ] Delete… of a type in use says "10 tables are Tables for 4. Give them another type first." with only Close. It uses the saved type name.
+- [ ] Delete… of a type in use says "10 tables use 'Table for 4'." with only Close. It uses the saved type name.
 - [ ] A person without the floor plan permission sees the list read-only. Unsaved changes ask before leaving, as the plan dialog does.
 - [ ] Guide: `table-service.md` gains "Table types" with a shared `{#id}`.
 
@@ -232,9 +232,16 @@ Pictures 07, 08. **Files.** New in `packages/venue-service/src/dashboard/`: `tab
 
 ```
 Land-check:
-product: 380-560
+product: 740-820
 tests: 330-520
 files:
+- apps/dashboard/src/navigation.ts
+- packages/venue-service/package.json
+- packages/venue-service/src/dashboard/venue-departments-shell*
+- packages/venue-service/src/dashboard/department-viewer.ts
+- docs/developers/design-system.md
+- docs/backlog.md
+- docs/superpowers/plans/2026-12-30-a1013-1-diary-that-counts.md
 - packages/venue-service/src/dashboard/table-type*
 - packages/venue-service/src/dashboard/joined-tables-picture*
 - packages/venue-service/src/dashboard/floor-plans-screen*

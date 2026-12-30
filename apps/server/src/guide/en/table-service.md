@@ -1906,6 +1906,12 @@ or let them use the default. The tables stay. Confirm **Delete**.
 
 If you see **Floor plans could not be loaded**, choose **Try again** to reload your floor plans.
 
+## Table types {#table-types}
+
+In **Departments**, choose your department and open **Floor plans**. Under **Table types**, choose **Add table type** or open a type to change every table that uses it.
+
+Count the seats you lose on each side that touches another table. If a table seats four and loses one seat on each joined side, two tables seat six and three seat eight.
+
 ## Reset a zone to today's plan {#zone-reset}
 
 When the next service starts, the map puts free tables back according to that service’s plan.

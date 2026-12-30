@@ -36,7 +36,7 @@ import type { DepartmentDialog } from "./department-dialogs.js";
 
 type EditorTarget = { departmentId?: string };
 type EditorOrigin = { id: string; row?: boolean };
-const editorWords = ["view", "zone", "period", "rename"] as const;
+const editorWords = ["view", "zone", "period", "rename", "table-type"] as const;
 
 type View =
   | "settings"
@@ -83,7 +83,7 @@ export function resolveDepartmentTab(
   void url.write(
     active.length === 1
       ? { department: active[0]!.id }
-      : { view: null, period: null, rename: null },
+      : { view: null, period: null, rename: null, "table-type": null },
     true,
   );
   return true;
@@ -285,7 +285,10 @@ export class VenueDepartmentsShell extends LitElement {
     pairs.delete("view");
     const next = tabOf(view as View | null);
     const period = pairs.get("period") ?? null;
-    if (next === "floor-plans") pairs.delete("rename");
+    if (next === "floor-plans") {
+      pairs.delete("rename");
+      pairs.delete("table-type");
+    }
     if (next === "periods") pairs.delete("period");
     if (!(
       pairs.size === 1 &&
@@ -298,7 +301,14 @@ export class VenueDepartmentsShell extends LitElement {
       ?.querySelector("department-page")
       ?.shadowRoot?.querySelector("department-settings");
     const floor = settings?.shadowRoot?.querySelector("dashboard-floor-plans-screen");
-    if (floor && floor.shadowRoot?.querySelector("dashboard-floor-plan-set-dialog")) return [floor];
+    if (
+      floor &&
+      (floor.shadowRoot?.querySelector("dashboard-floor-plan-set-dialog") ||
+        floor.shadowRoot
+          ?.querySelector("wt-table-types-section")
+          ?.shadowRoot?.querySelector("wt-table-type-dialog"))
+    )
+      return [floor];
     const list = settings?.periods;
     return next === "periods" && list && list.openPeriod !== period ? [list] : [];
   }
@@ -481,6 +491,7 @@ export class VenueDepartmentsShell extends LitElement {
         zone: "zone",
         period: "period",
         rename: "rename",
+        "table-type": "table-type",
       },
     },
   });
@@ -509,7 +520,10 @@ export class VenueDepartmentsShell extends LitElement {
         !resolveDepartmentTab(this.#url, this.model.departments) &&
         (this.#url.read("view") || this.#url.read("zone"))
       )
-        void this.#url.write({ view: null, zone: null, period: null, rename: null }, true);
+        void this.#url.write(
+          { view: null, zone: null, period: null, rename: null, "table-type": null },
+          true,
+        );
       if (previous) {
         const origin = this.#editorOrigin;
         const refresh = this.#refreshOnClose;
@@ -524,7 +538,7 @@ export class VenueDepartmentsShell extends LitElement {
     if (id)
       await this.#history.writeStep(
         id,
-        { period: null, rename: null, ...changes },
+        { period: null, rename: null, "table-type": null, ...changes },
         { start: !this.departmentId, replace },
       );
     else await this.#url.write(changes, replace);
@@ -587,7 +601,14 @@ export class VenueDepartmentsShell extends LitElement {
     } else if (toOpener && this.#closeToOpener()) return;
     else if (this.#url.read("department") === this.departmentId)
       await this.#url.write(
-        { department: null, view: null, zone: null, period: null, rename: null },
+        {
+          department: null,
+          view: null,
+          zone: null,
+          period: null,
+          rename: null,
+          "table-type": null,
+        },
         true,
         ["back"],
       );

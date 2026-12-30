@@ -128,6 +128,11 @@ const allowed = new Map<string, Reason>([
     "packages/venue-service/src/dashboard/floor-plans-screen.ts | ${department.name}",
     "nothing to offer",
   ],
+  // At both widths each type is one summary row with no columns to choose.
+  [
+    'packages/venue-service/src/dashboard/table-types-section.ts | ${t("types.title")}',
+    "nothing to offer",
+  ],
 ]);
 function missingIn(path: string, source: string): string[] {
   return tablesIn(source)

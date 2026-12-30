@@ -156,3 +156,11 @@ it("reads a period's floor plan choices again on a set, zone or table change, no
     "floor_plan_sets",
   ]);
 });
+
+it("refreshes table types when their figures, department or table counts change", () => {
+  expect(QUERY_DEPENDENCIES["table-types"]).toEqual([
+    "table_types",
+    "departments",
+    "floor_plan_tables",
+  ]);
+});
