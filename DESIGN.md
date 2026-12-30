@@ -4028,13 +4028,15 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   (Watcher, 30 Dec 2026 04:56, not an owner decision; A2011.)
   **Orders' print window:** for a receipt the title is "Print the receipt" («Imprimir el ticket»)
   and the button "Print on Comedor" («Imprimir en Comedor»), because the window cannot know whether
-  the original or a copy will print. Once the box takes the print, the window stays open and a line
-  inside it says "Receipt A/1207 queued for Comedor." («Ticket A/1207 puesto en cola para
-  Comedor.»). For a full invoice the window does know: "Print on Comedor" for the original, "Print a
-  copy on Comedor" («Imprimir una copia en Comedor») for a copy. After it, the sentence is "Invoice
-  A/1207 queued for Comedor." («Factura A/1207 puesta en cola para Comedor.»), or "Copy of invoice
-  A/1207 queued for Comedor." for a copy. A refused print keeps the window open. (Lane N's build and
-  lane P's reads, not an owner decision; A2011.)
+  the original or a copy will print. For a full invoice it does know: "Print on Comedor" for the
+  original, "Print a copy on Comedor" («Imprimir una copia en Comedor») for a copy. Once the box
+  takes the print, the window closes and a `wt-toast` says "Receipt A/1207 queued for Comedor."
+  («Ticket A/1207 puesto en cola para Comedor.»). A full invoice says "Invoice A/1207 queued for
+  Comedor." («Factura A/1207 puesta en cola para Comedor.»), or "Copy of invoice A/1207 queued for
+  Comedor." for a copy. From a row in Orders, or from a bill's details in Orders or Find a customer,
+  the toast floats at the foot of the screen. In the Invoices preview it sits in the window's foot,
+  above the buttons, and never covers them. A refused print keeps the window open. (Lane N's build
+  and lane P's reads, not an owner decision; A2011, #7907.)
   The on-screen receipt's tables (no frame): a price, amount, unit or figure heading never breaks
   while its row can fit on one line; a dish's name wraps between words in the width left. Where the
   card is too narrow for its text (a 320 px phone, or larger text), each dish on a full invoice keeps
