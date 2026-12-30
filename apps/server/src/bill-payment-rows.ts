@@ -245,6 +245,13 @@ export async function readPaymentsAndRefunds(
 /** A pending payment, one being replaced by another left out. */
 const isReserved = ({ row }: PaymentMoney) =>
   row.state === "pending" && row.readerChoice !== "replace";
+
+// Refunding a hold cannot undo money applied to food. An advance given back
+// by two boxes can itself be negative, and its bill owes that too.
+function appliedToFood({ netApplied, ofAdvance }: PaymentMoney): Decimal {
+  return ofAdvance || compareDecimal(netApplied, ZERO) > 0 ? netApplied : ZERO;
+}
+
 export function fundsOf(
   workingOrderId: string,
   total: Decimal,
@@ -253,16 +260,7 @@ export function fundsOf(
   return {
     workingOrderId,
     total,
-    received: sumDecimals(
-      money
-        // A refund of money the day close set aside leaves its payment below nothing. An advance two
-        // boxes gave back stands below nothing itself, and its bill owes that too.
-        .filter(
-          ({ row, netApplied, ofAdvance }) =>
-            row.state === "received" && (ofAdvance || compareDecimal(netApplied, ZERO) > 0),
-        )
-        .map((payment) => payment.netApplied),
-    ),
+    received: sumDecimals(money.filter(({ row }) => row.state === "received").map(appliedToFood)),
     reserved: sumDecimals(money.filter(isReserved).map(({ row }) => centsToDecimal(row.applied))),
   };
 }
@@ -463,7 +461,7 @@ export async function readPaymentsByBill(
       const waiting = money.advances.payments.get(payment.row.id)?.waitingTip ?? ZERO;
       received.set(
         bill,
-        addDecimal(received.get(bill) ?? ZERO, subtractDecimal(payment.netApplied, waiting)),
+        addDecimal(received.get(bill) ?? ZERO, subtractDecimal(appliedToFood(payment), waiting)),
       );
     }
     if (isReserved(payment))

@@ -458,3 +458,30 @@ it("keeps the phone refund apart when adding an €8 draft to €24 of food", ()
   expect(text(host)).toContain("Phone payment for sold-out dishes");
   expect(text(host)).toContain("€20.00");
 });
+
+it.each([
+  { total: "0.00", outstanding: "-10.00", overpaid: "20.00" },
+  { total: "8.00", outstanding: "-2.00", overpaid: "22.00" },
+])(
+  "separates the phone hold from unused booking money when adding dishes to €$total",
+  ({ total, outstanding, overpaid: extra }) => {
+    overpaid({
+      draftTotal: "24.00",
+      balance: balance({
+        total,
+        received: "30.00",
+        outstanding,
+        overpaid: extra,
+        payments: [
+          card("10.00"),
+          cardPaymentOf({ id: "phone", entry: "online", applied: "0.00", held: "20.00" }),
+        ],
+      }),
+    });
+    expect.soft(text(host.querySelector("[data-bill-received]"))).toContain("€10.00");
+    expect(text(host)).toContain("€14.00");
+    expect(text(host.querySelector(".bill-money-notice"))).toContain(
+      "Phone payment for sold-out dishes €20.00",
+    );
+  },
+);

@@ -4252,6 +4252,10 @@ it("does not pay for extra dishes with money due back after a phone sell-out", a
   await pay(visit.pass, "0.00", "20.00");
   await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
   expect(await recover()).toMatchObject({ received: 1, errors: [] });
+  expect.soft(await inTx((tx) => readBillBalance(tx, billId, { now: at }))).toMatchObject({
+    overpaid: "22.00",
+    keepAsTip: "0.00",
+  });
   await inTx(async (tx) => {
     await placeGroups(tx, v.cfg, partyId, {
       billId,
@@ -4272,6 +4276,9 @@ it("does not pay for extra dishes with money due back after a phone sell-out", a
     outstanding: "14.00",
     overpaid: "0.00",
   });
+  expect(
+    await inTx((tx) => readTillPartyBills(tx, paymentDeps, v.cfg, vi.fn(), partyId)),
+  ).toMatchObject([{ workingOrderId: billId, outstanding: "14.00" }]);
   expect(await firedTicketLineIds(partyId)).toHaveLength(1);
 });
 
