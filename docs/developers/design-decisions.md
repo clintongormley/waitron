@@ -166,7 +166,7 @@ The following decisions use the pattern's topic names. The December placements t
 - **Payment methods** — owner, 27 Dec 2026 16:38, A2514, #7517.
 - **After payment** — A1799, #7401; not an owner decision.
 - **Booking and open bills** — #7385, A1799; not an owner decision.
-- **Refunds** — Reason — built in #6771, lane H's A2240, and moved in #6856; not an owner decision. Find a customer — #6969; not an owner decision.
+- **Refunds** — Reason — built in #6771, lane H's A2240, and moved in #6856; not an owner decision. Finish table amounts — #6969; not an owner decision.
 - **Clock out and times** — Clock out — the watcher, 22 Dec 2026 03:27, #6760; not an owner decision. Answer later — lane P's reading, #6760; not an owner decision.
 - **Focus on failure** — The approval queue, the correction windows' own Retry read, the till's own correction window and Menus joined the list with lane O's item A2144, queued by the watcher (20 Dec 2026, #6566; not an owner decision). Adjustment report — lane P's read 1, 17 Dec 2026, #6373; not an owner decision. Wi-Fi and Diagnostics — lane I, as built, #6783; not an owner decision. Cloud services — lane P's read 1, agreed by the watcher, 22 Dec 2026 10:08; A2225, #6797; not an owner decision.
 - **Exception** — All zones as built in #6245 (17 Dec 2026), not an owner decision.
