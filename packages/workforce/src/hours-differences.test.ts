@@ -115,5 +115,5 @@ it("waits for the end of the shift and respects leave and outstanding questions"
 it("shares the shift wording with Approvals", async () => {
   const { hoursDifferenceText } = await import("./hours-ui/strings.js");
   expect(hoursDifferenceText("en-GB", { kind: "late", minutes: 25 })).toBe("25 min late");
-  expect(hoursDifferenceText("es-ES", { kind: "no-show" })).toBe("No se presentó");
+  expect(hoursDifferenceText("en-GB", { kind: "no-show" })).toBe("No-show");
 });

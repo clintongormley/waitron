@@ -157,3 +157,10 @@ it("a cached query retains the selection represented by its key", async () => {
   await query.read();
   expect(calls[0]!.path).toBe("/box/management-api/me/attendance/hours?kind=week&date=2026-01-05");
 });
+
+it("renders each shift difference through the shared Hours and Approvals wording", async () => {
+  const { hoursDifferenceText } = await import("@waitron/dashboard-modules/hours-ui");
+  expect(hoursDifferenceText("en-GB", { kind: "early", minutes: 75 })).toBe(
+    "Left 1 h 15 min early",
+  );
+});
