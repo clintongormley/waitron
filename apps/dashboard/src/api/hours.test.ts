@@ -84,6 +84,7 @@ it("query keys distinguish each selected scope and every hours source is declare
   for (const query of [own, inbox, manager]) {
     const expected =
       query === inbox ? dependencies : [...dependencies, "settings.workforce", "taxpayer"];
+    if (query === manager) expected.push("shifts", "roster_versions");
     expect(query.dependencies.map((d) => d.type).sort()).toEqual([...expected].sort());
     await query.read();
   }

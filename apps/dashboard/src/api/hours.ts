@@ -44,7 +44,11 @@ export class HoursApi {
   invalidate(): void {
     this.liveData?.invalidate(ATTENDANCE_QUERY_DEPENDENCIES.hours.map((type) => ({ type })));
   }
-  #query<T>(name: "hours" | "ownInbox", args: unknown[], read: () => Promise<T>): ResourceQuery<T> {
+  #query<T>(
+    name: "hours" | "managerHours" | "ownInbox",
+    args: unknown[],
+    read: () => Promise<T>,
+  ): ResourceQuery<T> {
     return {
       key: JSON.stringify(["attendance", name, args]),
       dependencies: ATTENDANCE_QUERY_DEPENDENCIES[name].map((type) => ({ type })),
@@ -62,7 +66,7 @@ export class HoursApi {
   }
   managerQuery(selection: HoursSelection): ResourceQuery<ManagerHours> {
     const selected = { ...selection };
-    return this.#query("hours", ["manager", selected.kind, selected.date ?? null], () =>
+    return this.#query("managerHours", ["manager", selected.kind, selected.date ?? null], () =>
       this.manager(selected),
     );
   }
