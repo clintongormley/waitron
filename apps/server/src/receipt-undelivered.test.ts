@@ -1212,13 +1212,15 @@ describe("a payer's own receipt", () => {
     },
   );
 
-  it("whose printer was deleted, and may have printed it, prints a copy after its email failed", async () => {
+  it("whose printer was deleted, and may have printed it, prints the original after its email failed", async () => {
     const saleId = await own().then(gaveUp);
     await reportJob((await receiptsOf(saleId))[0]!.id, { lastError: PRINTER_DELETED });
     ok(await email(saleId));
     await mailEnds(venue, "failed", saleId);
     ok(await post(`/api/transactions/${saleId}/reprint`, {}));
-    expect((await receiptsOf(saleId)).map(({ copy }) => copy)).toEqual([false, true]);
+    const papers = await receiptsOf(saleId);
+    expect(papers.map(({ copy }) => copy)).toEqual([false, false]);
+    expect(decodeTicket(papers[1]!.payload!)).not.toContain("DUPLICADO");
   });
 
   it("whose print was never handed out can be emailed, and still prints a copy from Find a bill", async () => {
@@ -2100,9 +2102,9 @@ describe("a receipt whose print gave up", () => {
   };
   const GAVE_UP: [string, (jobId: string, tabId: string) => Promise<unknown>, boolean][] = [
     ["without power", noPower, false],
-    ["without power, after a copy from Orders printed", copiedFirst, false],
-    ["with no reason given", jobGaveUp, true],
-    ["after the printer stopped answering", failedWith("print_job.stopped_answering"), true],
+    ["without power, after a copy from Orders printed", copiedFirst, true],
+    ["with no reason given", jobGaveUp, false],
+    ["after the printer stopped answering", failedWith("print_job.stopped_answering"), false],
     ["when its printer was deleted before collecting it", deleted, false],
     [
       "when its printer was deleted after collecting it",
@@ -2110,7 +2112,7 @@ describe("a receipt whose print gave up", () => {
         await reportJob(jobId, { status: "printing", claimedAt: new Date().toISOString() });
         await deleted();
       },
-      true,
+      false,
     ],
   ];
 
