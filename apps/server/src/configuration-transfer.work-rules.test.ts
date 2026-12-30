@@ -110,6 +110,22 @@ async function venueWithContracts() {
 const byDay = (a: { startsOn: string }, b: { startsOn: string }) =>
   a.startsOn.localeCompare(b.startsOn);
 
+it("leaves all dated pay fields out of the file", async () => {
+  const { bundle } = await venueWithContracts();
+  const rows = bundle.tables.employment_terms!;
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows)
+    for (const field of [
+      "pay_unit",
+      "pay_amount",
+      "payments_per_year",
+      "extra_hour_pay",
+      "social_security_rate",
+      "pay_to_check",
+    ])
+      expect(row).not.toHaveProperty(field);
+});
+
 it("brings profiles, their versions, contracts and their terms, and not who typed them", async () => {
   const from = await venueWithContracts();
   await setUpImporting(target, from.importInto(from.bundle));

@@ -625,3 +625,132 @@ it("keeps who typed terms sent back with the same values in another order", asyn
   }));
   expect(rows).toEqual([byAna, byAna]);
 });
+
+const salary = {
+  unit: "month",
+  amountCents: 150000,
+  paymentsPerYear: 14,
+  extraHourCents: 1800,
+  socialSecurityBasisPoints: 0,
+};
+
+async function payAccess() {
+  const limited = await manager();
+  const { app, cookie } = await routed(suite.db, "admin");
+  const url = "/management-api/contracts";
+  const one = url + "/" + limited.ana;
+  const read = async (all = false) =>
+    (await app.request(all ? url : one, { headers: { cookie } })).json();
+  const save = (revision: number, draft: unknown) =>
+    app.request(one, {
+      method: "PUT",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ revision, contracts: [draft] }),
+    });
+  const first = terms("2026-01-01", { minutesPerWeek: 2400 });
+  const initial = contract(first.startsOn, null, [first]);
+  return { limited, read, save, initial, first };
+}
+
+it("refuses even a pay removal or confirmation without the right, including the rest of the save", async () => {
+  const { limited, initial, first } = await payAccess();
+  for (const patch of [{ pay: null }, { pay: salary }, { keepPay: true }]) {
+    expect((await limited.save(0, [{ ...initial, terms: [{ ...first, ...patch }] }])).status).toBe(
+      403,
+    );
+  }
+  expect(await limited.read()).toMatchObject({ revision: 0, contracts: [] });
+});
+
+it.each([
+  [salary, true],
+  [{ ...salary, unit: "year", paymentsPerYear: null, amountCents: 2100000 }, true],
+  [{ ...salary, unit: "hour", paymentsPerYear: null, amountCents: 1200 }, false],
+] as const)("copies %j when hours change without pay access, check = %s", async (pay, toCheck) => {
+  const { limited, read, save, initial, first } = await payAccess();
+  expect((await save(0, { ...initial, terms: [{ ...first, pay }] })).status).toBe(200);
+  const hidden = async (response: Response, expected = 200) => {
+    expect(response.status).toBe(expected);
+    expect(await response.text()).not.toMatch(
+      /"pay|extra_hour_pay|social_security_rate|socialSecurityBasisPoints/i,
+    );
+  };
+  await hidden(await limited.request("GET", ""));
+  await hidden(await limited.request("GET", "/" + limited.ana));
+  const [stored] = (await limited.read()).contracts;
+  const change = [{ ...stored, terms: [...stored!.terms, terms("2026-02-01")] }];
+  await hidden(await limited.save(1, change));
+  await hidden(await limited.save(1, change), 409);
+  const contracts = [
+    { terms: [{ pay: { ...pay, toCheck: false } }, { pay: { ...pay, toCheck } }] },
+  ];
+  expect(await read()).toMatchObject({ revision: 2, socialSecurityBasisPoints: 3223, contracts });
+  const list = (await read(true)) as { people: { personId: string }[] };
+  expect(list).toMatchObject({ socialSecurityBasisPoints: 3223 });
+  expect(list.people.find((row) => row.personId === limited.ana)).toMatchObject({ contracts });
+});
+
+it("checks pay input before saving and lets a pay holder clear it", async () => {
+  const { read, save, initial, first } = await payAccess();
+  const create = (pay: unknown) => save(0, { ...initial, terms: [{ ...first, pay }] });
+  for (const pay of [
+    false,
+    { ...salary, unit: "week" },
+    { ...salary, amountCents: 0 },
+    { ...salary, paymentsPerYear: 11 },
+    { ...salary, unit: "hour" },
+    { ...salary, extraHourCents: 1.2 },
+    { ...salary, socialSecurityBasisPoints: 10001 },
+  ]) {
+    expect((await create(pay)).status).toBe(400);
+  }
+  expect((await create(salary)).status).toBe(200);
+  const {
+    contracts: [row],
+  } = (await read()) as Window;
+  expect((await save(1, { ...row, terms: [{ ...row!.terms[0], pay: null }] })).status).toBe(200);
+  expect(await read()).toMatchObject({ contracts: [{ terms: [{ pay: null }] }] });
+});
+
+it("keeps a different later salary marked and confirms matching pay without adding terms", async () => {
+  const { limited, read, save, initial, first } = await payAccess();
+  const higher = { ...salary, amountCents: 170000 };
+  const rows = [first, terms("2026-03-01"), terms("2026-05-01")].map((row, i) => ({
+    ...row,
+    pay: i === 2 ? higher : salary,
+  }));
+  expect((await save(0, { ...initial, terms: rows })).status).toBe(200);
+  const [stored] = (await limited.read()).contracts;
+  const profile = await floorProfile();
+  const updated = stored!.terms.map((row, i) =>
+    i === 0 ? { ...row, profileId: profile.id } : { ...row, minutesPerWeek: 1500 },
+  );
+  updated.splice(1, 0, terms("2026-02-01"));
+  expect((await limited.save(1, [{ ...stored, terms: updated }])).status).toBe(200);
+  const check = async (revision: number, marks: boolean[]) => {
+    expect(await read()).toMatchObject({
+      revision,
+      contracts: [
+        {
+          terms: marks.map((toCheck, i) => ({ pay: { ...(i === 3 ? higher : salary), toCheck } })),
+        },
+      ],
+    });
+  };
+  await check(2, [false, true, true, true]);
+  const [draft] = (await limited.read()).contracts;
+  const edit = (revision: number, index: number, patch: object) =>
+    save(revision, {
+      ...draft,
+      terms: draft!.terms.map((row, i) => (i === index ? { ...row, ...patch } : row)),
+    });
+  expect((await edit(2, 1, { pay: salary })).status).toBe(200);
+  await check(3, [false, true, true, true]);
+  expect((await edit(3, 1, { keepPay: true })).status).toBe(200);
+  await check(4, [false, false, false, true]);
+  expect((await edit(4, 3, { pay: salary })).status).toBe(200);
+  expect(await read()).toMatchObject({
+    revision: 5,
+    contracts: [{ terms: Array(4).fill({ pay: { ...salary, toCheck: false } }) }],
+  });
+});

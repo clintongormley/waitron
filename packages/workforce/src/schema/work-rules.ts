@@ -1,7 +1,22 @@
 import { sql } from "drizzle-orm";
 import { check, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 import type { RuleFigures } from "@waitron/country";
-import { count, day, flag, id, json, label, newId, nowIso, table, tsString } from "@waitron/db";
+import {
+  count,
+  day,
+  enumCheck,
+  enumText,
+  money,
+  rate,
+  flag,
+  id,
+  json,
+  label,
+  newId,
+  nowIso,
+  table,
+  tsString,
+} from "@waitron/db";
 import { persons } from "@waitron/identity";
 import type { RuleDifferences } from "../work-rules.js";
 import { employments } from "./employments.js";
@@ -58,6 +73,12 @@ export const employmentTerms = table(
     fullTime: flag("full_time").notNull(),
     minutesPerWeek: count("minutes_per_week").notNull(),
     profileId: id("profile_id").references(() => ruleProfiles.id, { onDelete: "restrict" }),
+    payUnit: enumText("pay_unit", ["hour", "month", "year"]),
+    payAmount: money("pay_amount"),
+    paymentsPerYear: count("payments_per_year"),
+    extraHourPay: money("extra_hour_pay"),
+    socialSecurityRate: rate("social_security_rate"),
+    payToCheck: flag("pay_to_check").notNull().default(false),
     differences: json<RuleDifferences>("differences").notNull().default({}),
     createdByPersonId: createdByPersonId(),
     createdAt: createdAt(),
@@ -69,6 +90,23 @@ export const employmentTerms = table(
       "employment_terms_minutes_ck",
       sql`typeof(${t.minutesPerWeek}) = 'integer' and ${t.minutesPerWeek} between 0 and 10080`,
     ),
+    check("employment_terms_unit_ck", enumCheck(t.payUnit)),
+    check(
+      "employment_terms_pay_ck",
+      sql`(${t.payUnit} is null) = (${t.payAmount} is null) and ${t.payAmount} > 0`,
+    ),
+    check(
+      "employment_terms_payments_ck",
+      sql`case when ${t.payUnit} = 'month'
+      then ${t.paymentsPerYear} is not null and ${t.paymentsPerYear} between 12 and 16
+      else ${t.paymentsPerYear} is null end`,
+    ),
+    check(
+      "employment_terms_extras_ck",
+      sql`${t.payAmount} is not null or
+      (${t.extraHourPay} is null and ${t.socialSecurityRate} is null)`,
+    ),
+    check("employment_terms_rate_ck", sql`${t.socialSecurityRate} between 0 and 10000`),
   ],
 );
 

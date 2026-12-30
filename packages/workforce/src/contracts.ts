@@ -7,6 +7,13 @@ import { refuseOverlaps } from "./contract-overlaps.js";
 import { type Dated, inForce, nextAfter } from "./dated-changes.js";
 import "./errors.js";
 import { readClosures } from "./pay-period-reads.js";
+import {
+  type ContractPay,
+  readContractPay,
+  readSocialSecurity,
+  savedPay,
+  payColumns,
+} from "./contract-pay.js";
 import { isRecordDate } from "./record-dates.js";
 import { readProfileVersions, venueToday } from "./rule-profiles.js";
 import { employments } from "./schema/employments.js";
@@ -15,6 +22,7 @@ import { SHOWN_RULES } from "./shown-rules.js";
 import { parseRuleDifferences, type RuleDifferences } from "./work-rules.js";
 
 type DraftTerms = Dated & {
+  pay?: ContractPay | null;
   fullTime: boolean;
   minutesPerWeek: number;
   profileId: string | null;
@@ -33,14 +41,25 @@ function invalid(field: string): never {
 }
 
 /** The contracts of these people, earliest first, by person. */
-async function readStored(tx: Transaction, personIds: string[]) {
+async function readStored(tx: Transaction, personIds: string[], withPay: boolean) {
+  const pay = withPay ? await readContractPay(tx, { personIds }) : undefined;
   const contracts = await tx
     .select()
     .from(employments)
     .where(inArray(employments.personId, personIds))
     .orderBy(asc(employments.startDate), asc(employments.id));
   const rows = await tx
-    .select({ terms: employmentTerms })
+    .select({
+      terms: {
+        id: employmentTerms.id,
+        employmentId: employmentTerms.employmentId,
+        startsOn: employmentTerms.startsOn,
+        fullTime: employmentTerms.fullTime,
+        minutesPerWeek: employmentTerms.minutesPerWeek,
+        profileId: employmentTerms.profileId,
+        differences: employmentTerms.differences,
+      },
+    })
     .from(employmentTerms)
     .innerJoin(employments, eq(employmentTerms.employmentId, employments.id))
     .where(inArray(employments.personId, personIds))
@@ -49,6 +68,7 @@ async function readStored(tx: Transaction, personIds: string[]) {
   for (const { terms } of rows)
     termsOf.get(terms.employmentId)!.push({
       id: terms.id,
+      ...(pay && { pay: pay.get(terms.id) ?? null }),
       startsOn: terms.startsOn,
       fullTime: terms.fullTime,
       minutesPerWeek: terms.minutesPerWeek,
@@ -63,7 +83,7 @@ async function readStored(tx: Transaction, personIds: string[]) {
 
 const person = { personId: persons.id, name: persons.displayName, status: persons.status };
 
-export async function readContracts(tx: Transaction) {
+export async function readContracts(tx: Transaction, withPay = false) {
   const people = await tx
     .select(person)
     .from(persons)
@@ -72,29 +92,32 @@ export async function readContracts(tx: Transaction) {
   const contracts = await readStored(
     tx,
     people.map(({ personId }) => personId),
+    withPay,
   );
   return {
     today: await venueToday(tx),
+    ...(withPay && { socialSecurityBasisPoints: await readSocialSecurity(tx) }),
     people: people.map((row) => ({ ...row, contracts: contracts.get(row.personId)! })),
     profiles: (await readProfileVersions(tx)).map(({ id, name }) => ({ id, name })),
   };
 }
 
-async function requirePerson(tx: Transaction, personId: string) {
+async function requirePerson(tx: Transaction, personId: string, withPay = false) {
   const [found] = await tx.select(person).from(persons).where(eq(persons.id, personId));
   if (!found) throw new AppError("person.not_found", { personId });
   const [saved] = await tx
     .select({ revision: contractRevisions.revision })
     .from(contractRevisions)
     .where(eq(contractRevisions.personId, personId));
-  const contracts = (await readStored(tx, [personId])).get(personId)!;
+  const contracts = (await readStored(tx, [personId], withPay)).get(personId)!;
   return { person: found, revision: saved?.revision ?? 0, contracts };
 }
 
-export async function readPersonContracts(tx: Transaction, personId: string) {
+export async function readPersonContracts(tx: Transaction, personId: string, withPay = false) {
   return {
     today: await venueToday(tx),
-    ...(await requirePerson(tx, personId)),
+    ...(withPay && { socialSecurityBasisPoints: await readSocialSecurity(tx) }),
+    ...(await requirePerson(tx, personId, withPay)),
     profiles: await readProfileVersions(tx),
   };
 }
@@ -125,15 +148,15 @@ function parseTerms(
   contract: Omit<ContractDraft, "terms">,
   stored: StoredContract["terms"],
   profileIds: ReadonlySet<unknown>,
+  canManagePay: boolean,
 ): DraftTerms[] {
   if (!Array.isArray(input) || !input.length) invalid("terms");
   const unclaimed = byId(stored);
+  const confirmed: ContractPay[] = [];
   let previous = "";
   return input.map((item: unknown, i) => {
-    const { id, startsOn, fullTime, minutesPerWeek, profileId, differences } = record(
-      item,
-      "terms",
-    );
+    const fields = record(item, "terms");
+    const { id, startsOn, fullTime, minutesPerWeek, profileId, differences } = fields;
     const existing = claim(id, unclaimed);
     if (!isRecordDate(startsOn) || startsOn <= previous) invalid("startsOn");
     // Only the first terms move, with the contract's own start.
@@ -151,9 +174,22 @@ function parseTerms(
       invalid("minutesPerWeek");
     if (profileId !== null && !profileIds.has(profileId)) invalid("profileId");
     const source = existing ?? inForce(stored, startsOn) ?? stored[0];
+    const pay = savedPay(
+      fields,
+      canManagePay,
+      source?.pay ?? null,
+      source?.minutesPerWeek !== minutesPerWeek,
+    );
+    if (fields.keepPay === true && pay) confirmed.push({ ...pay, toCheck: false });
+    if (
+      pay?.toCheck &&
+      confirmed.some((value) => isDeepStrictEqual(value, { ...pay, toCheck: false }))
+    )
+      pay.toCheck = false;
     return {
       id: existing?.id ?? null,
       startsOn,
+      pay,
       fullTime,
       minutesPerWeek,
       profileId: profileId as string | null,
@@ -169,6 +205,7 @@ function parseContracts(
   input: unknown,
   stored: readonly StoredContract[],
   profileIds: ReadonlySet<unknown>,
+  canManagePay: boolean,
 ): ContractDraft[] {
   if (!Array.isArray(input)) invalid("contracts");
   const unclaimed = byId(stored);
@@ -180,7 +217,7 @@ function parseContracts(
     const contract = { id: existing?.id ?? null, startDate, endDate };
     return {
       ...contract,
-      terms: parseTerms(terms, contract, existing?.terms ?? [], profileIds),
+      terms: parseTerms(terms, contract, existing?.terms ?? [], profileIds, canManagePay),
     };
   });
 }
@@ -230,11 +267,17 @@ export async function savePersonContracts(
   managerId: string,
   personId: string,
   body: Record<string, unknown>,
+  canManagePay = false,
 ) {
-  const { revision: current, contracts: stored } = await requirePerson(tx, personId);
+  const { revision: current, contracts: stored } = await requirePerson(tx, personId, true);
   if (body.revision !== current) throw new AppError("contract.changed", {});
   const profiles = await readProfileVersions(tx);
-  const drafts = parseContracts(body.contracts, stored, new Set(profiles.map(({ id }) => id)));
+  const drafts = parseContracts(
+    body.contracts,
+    stored,
+    new Set(profiles.map(({ id }) => id)),
+    canManagePay,
+  );
   const today = await venueToday(tx);
   refuseStartedChanges(stored, drafts, today);
   await refuseClosedStartLeftOut(tx, stored, drafts);
@@ -261,10 +304,15 @@ export async function savePersonContracts(
         .returning({ id: employments.id });
       employmentId = added!.id;
     }
-    for (const { id: termsId, ...row } of terms) {
-      const recorded = { ...row, createdByPersonId: managerId, createdAt: nowIso() };
+    for (const { id: termsId, pay, ...row } of terms) {
+      const recorded = {
+        ...row,
+        ...payColumns(pay ?? null),
+        createdByPersonId: managerId,
+        createdAt: nowIso(),
+      };
       if (!termsId) await tx.insert(employmentTerms).values({ ...recorded, employmentId });
-      else if (!isDeepStrictEqual({ id: termsId, ...row }, storedTerms.get(termsId)))
+      else if (!isDeepStrictEqual({ id: termsId, pay, ...row }, storedTerms.get(termsId)))
         await tx.update(employmentTerms).set(recorded).where(eq(employmentTerms.id, termsId));
     }
   }
