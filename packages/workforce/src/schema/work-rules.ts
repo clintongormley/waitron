@@ -93,12 +93,13 @@ export const employmentTerms = table(
     check("employment_terms_unit_ck", enumCheck(t.payUnit)),
     check(
       "employment_terms_pay_ck",
-      sql`(${t.payUnit} is null) = (${t.payAmount} is null) and ${t.payAmount} > 0`,
+      sql`(${t.payUnit} is null and ${t.payAmount} is null) or
+      (${t.payUnit} is not null and typeof(${t.payAmount}) = 'integer' and ${t.payAmount} > 0)`,
     ),
     check(
       "employment_terms_payments_ck",
       sql`case when ${t.payUnit} = 'month'
-      then ${t.paymentsPerYear} is not null and ${t.paymentsPerYear} between 12 and 16
+      then typeof(${t.paymentsPerYear}) = 'integer' and ${t.paymentsPerYear} between 12 and 16
       else ${t.paymentsPerYear} is null end`,
     ),
     check(
@@ -106,7 +107,16 @@ export const employmentTerms = table(
       sql`${t.payAmount} is not null or
       (${t.extraHourPay} is null and ${t.socialSecurityRate} is null)`,
     ),
-    check("employment_terms_rate_ck", sql`${t.socialSecurityRate} between 0 and 10000`),
+    check(
+      "employment_terms_rate_ck",
+      sql`${t.socialSecurityRate} is null or
+      (typeof(${t.socialSecurityRate}) = 'integer' and ${t.socialSecurityRate} between 0 and 10000)`,
+    ),
+    check(
+      "employment_terms_extra_hour_ck",
+      sql`${t.extraHourPay} is null or
+      (typeof(${t.extraHourPay}) = 'integer' and ${t.extraHourPay} >= 0)`,
+    ),
   ],
 );
 

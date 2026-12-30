@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { eq, inArray, isNotNull, and } from "drizzle-orm";
 import { readSettings, type Database, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
-import { readWorkDefaults, WORKFORCE_SETTINGS } from "./pay-periods.js";
+import { readCountryWork, WORKFORCE_SETTINGS } from "./pay-periods.js";
 import { employments } from "./schema/employments.js";
 import { employmentTerms as terms } from "./schema/work-rules.js";
 import type { PayTerms } from "./work-cost.js";
@@ -13,7 +13,7 @@ export interface ContractPay extends PayTerms {
 
 export async function readSocialSecurity(tx: Database | Transaction) {
   const { doc } = await readSettings(tx, WORKFORCE_SETTINGS);
-  return doc.socialSecurityBasisPoints ?? (await readWorkDefaults(tx)).socialSecurityBasisPoints;
+  return doc.socialSecurityBasisPoints ?? (await readCountryWork(tx)).socialSecurityBasisPoints;
 }
 
 export async function readContractPay(
