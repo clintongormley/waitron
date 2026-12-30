@@ -116,16 +116,12 @@ export { contractHours, contractParts, plannedMinutes } from "./contract-hours.j
 export type { ContractHours, ContractPart } from "./contract-hours.js";
 export { validateRoster } from "./roster-validation.js";
 export type {
-  BreakOwedBreach,
   ExceedsDailyMaxBreach,
   ExceedsWeeklyMaxBreach,
-  NightWorkBreach,
-  OvertimeCapExceededBreach,
   PlannedShift,
   RestTooShortBreach,
   RosterBreach,
   RosterBreachKind,
-  WeeklyRestInsufficientBreach,
 } from "./roster-validation.js";
 export {
   hoursDifferences,

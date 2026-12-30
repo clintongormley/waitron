@@ -63,6 +63,19 @@ export function contractParts(
 export const calendarDays = ({ from, before }: Pick<ContractPart, "from" | "before">) =>
   (midnight(before) - midnight(from)) / DAY_MS;
 
+/** What the contracts ask for in the week `parts` were cut to: their weekly minutes shared by the
+ * days they cover, so a week only partly under contract asks for the full week. `null` without any. */
+export function contractedWeekMinutes(parts: readonly ContractPart[]): number | null {
+  let covered = 0;
+  let weighted = 0;
+  for (const part of parts) {
+    const days = calendarDays(part);
+    covered += days;
+    weighted += part.minutesPerWeek * days;
+  }
+  return covered ? Math.round(weighted / covered) : null;
+}
+
 /** What the contract asks for on `days` days, less `publicHolidayDays`: not rounded. */
 export function unroundedMinutes(
   minutesPerWeek: number,

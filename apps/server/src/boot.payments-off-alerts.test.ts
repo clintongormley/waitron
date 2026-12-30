@@ -9,7 +9,7 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { devices, withTransaction, saveSettings } from "@waitron/db";
 import { loadKeyRing, putCredential } from "@waitron/credentials";
-import { workTimeRulesConfig, WORK_TIME_RULES_NOT_FOUND } from "@waitron/workforce-es";
+import { workTimeRulesConfig } from "@waitron/workforce-es";
 import { mountTillApi } from "./till-api.js";
 import { resolveCardCollector } from "./till-card-collector.js";
 import { failAttempting, PAYMENTS_SETTINGS, readPaymentsSettings } from "@waitron/payments";
@@ -191,8 +191,8 @@ describe.each(["absent", "off", "safe"])("Payments unavailable (%s)", (mode) => 
       const rules = await fetch(`${base}/management-api/roster/breaches?period=2026-11-09`, {
         headers: { cookie: venue.managerCookie },
       });
-      expect(rules.status).toBe(409);
-      expect(await rules.json()).toMatchObject({ error: { code: WORK_TIME_RULES_NOT_FOUND } });
+      expect(rules.status).toBe(200);
+      expect(await rules.json()).toMatchObject({ breaches: [], rules: { contracts: [] } });
       const events = await fetch(
         `${base}/management-api/events?resources=${encodeURIComponent(JSON.stringify(["settings.modules", "settings.payments", ...(installed ? ["payments"] : [])].map((type) => ({ type }))))}`,
         { headers: { cookie: venue.managerCookie } },

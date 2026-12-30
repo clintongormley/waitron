@@ -1,607 +1,662 @@
+import { NEUTRAL_WORK_RULES } from "@waitron/country";
+import type { RuleFigures } from "@waitron/country";
+import { getCountryPack } from "@waitron/country-packs";
+import { businessDayAt } from "@waitron/shared";
 import { describe, expect, it } from "vitest";
-import { makeRuleset } from "../test/fixtures.js";
-import { validateRoster, type PlannedShift, type RosterBreach } from "./roster-validation.js";
+import {
+  validateRoster,
+  weekStartOf,
+  type PlannedShift,
+  type RosterBreach,
+} from "./roster-validation.js";
+import type { WorkRulesData } from "./work-rules.js";
+
+const country = getCountryPack("ES")!.work!;
+const OFF = NEUTRAL_WORK_RULES.profileStart;
+const BAR = { kind: "profile", name: "Bar" };
+const MON = "2026-01-05";
+
+type Contract = WorkRulesData["contracts"][number];
+type Terms = Contract["terms"][number];
+
+const terms = (more: Partial<Terms> = {}): Terms => ({
+  id: "terms",
+  startsOn: "2025-01-01",
+  fullTime: true,
+  minutesPerWeek: 2400,
+  profileId: "bar",
+  differences: {},
+  ...more,
+});
+const contract = (personId: string, more: Partial<Contract> = {}): Contract => ({
+  personId,
+  employmentId: `job-${personId}`,
+  startDate: "2025-01-01",
+  endDate: null,
+  terms: [terms()],
+  ...more,
+});
+/** The profile "Bar" has every rule off but `figures`; p1 and p2 are on it unless told otherwise. */
+const rules = (
+  figures: Partial<RuleFigures> = {},
+  contracts: Contract[] = [contract("p1"), contract("p2")],
+  later: { startsOn: string; figures: Partial<RuleFigures> }[] = [],
+): WorkRulesData => ({
+  profiles: [
+    {
+      id: "bar",
+      name: "Bar",
+      versions: [
+        { startsOn: "2025-01-01", figures: { ...OFF, ...figures } },
+        ...later.map((version) => ({ ...version, figures: { ...OFF, ...version.figures } })),
+      ],
+    },
+  ],
+  contracts,
+  breakRule: country.breakRule,
+});
+const split = (limits: Partial<RuleFigures["split"]>) => ({ split: { ...OFF.split, ...limits } });
 
 let seq = 0;
 
-/** Offsets default to 0, so a test that does not care about local dates reads as bare instants. */
+/** Offsets default to 0 and the business day to the date in `startsAt`. */
 function shift(
   personId: string,
   startsAt: string,
   endsAt: string,
-  opts: { shiftId?: string; startsOffsetMinutes?: number; endsOffsetMinutes?: number } = {},
+  more: Partial<PlannedShift> = {},
 ): PlannedShift {
   seq += 1;
   return {
-    shiftId: opts.shiftId ?? `s${seq}`,
+    shiftId: `s${seq}`,
     personId,
+    businessDay: startsAt.slice(0, 10),
     startsAt,
-    startsOffsetMinutes: opts.startsOffsetMinutes ?? 0,
+    startsOffsetMinutes: 0,
     endsAt,
-    endsOffsetMinutes: opts.endsOffsetMinutes ?? 0,
+    endsOffsetMinutes: 0,
+    ...more,
   };
 }
 
-function ofKind<K extends RosterBreach["kind"]>(
-  breaches: RosterBreach[],
-  kind: K,
-): Extract<RosterBreach, { kind: K }>[] {
-  return breaches.filter((b): b is Extract<RosterBreach, { kind: K }> => b.kind === kind);
+/** One shift of `minutes`, from 08:00 plus `from` minutes. */
+function part(
+  shiftId: string,
+  from: number,
+  minutes: number,
+  { personId = "p1", day = MON }: { personId?: string; day?: string } = {},
+): PlannedShift {
+  const at = (offset: number) =>
+    new Date(Date.parse(`${day}T08:00:00Z`) + offset * 60_000).toISOString();
+  return shift(personId, at(from), at(from + minutes), { shiftId, businessDay: day });
 }
 
-describe("validateRoster — aggregate behaviour", () => {
-  it("returns an empty array for a clean roster (one ordinary day, no guardrail touched)", () => {
-    expect(
-      validateRoster(
-        [shift("p1", "2026-01-05T09:00:00Z", "2026-01-05T14:00:00Z")], // 5h: under every limit
-        makeRuleset(),
-      ),
-    ).toEqual([]);
+/** One 08:00 shift of `minutes` per given day. */
+const daysOf = (personId: string, dates: string[], minutes: number): PlannedShift[] =>
+  dates.map((day) => part(`${personId}-${day}`, 0, minutes, { personId, day }));
+
+/** `total` minutes in the week of `MON`: eight hours a day from Monday, the rest on the last day. */
+function weekOf(total: number, personId = "p1"): PlannedShift[] {
+  const shifts: PlannedShift[] = [];
+  for (let left = total, day = 5; left > 0; left -= 480, day += 1) {
+    const date = `2026-01-${String(day).padStart(2, "0")}`;
+    shifts.push(...daysOf(personId, [date], Math.min(left, 480)));
+  }
+  return shifts;
+}
+
+/** Asks for every week that has a shift, unless told which. */
+const check = (
+  shifts: PlannedShift[],
+  data: WorkRulesData,
+  weeks = [...new Set(shifts.map((s) => weekStartOf(s.businessDay)))],
+): RosterBreach[] => validateRoster(shifts, { data, weeks });
+
+describe("validateRoster — every check", () => {
+  /** `broken` is one minute past `limit`, `kept` one minute inside it. */
+  interface Check {
+    figures: Partial<RuleFigures>;
+    limit: number;
+    kept: number;
+    broken: number;
+    shifts(measured: number, personId: string): PlannedShift[];
+    breach: Record<string, unknown>;
+  }
+  const named = (personId: string) => (id: string, from: number, minutes: number) =>
+    part(`${personId}-${id}`, from, minutes, { personId });
+  const twoParts = (first: number, gap: number, second: number, personId: string) => [
+    named(personId)("a", 0, first),
+    named(personId)("b", first + gap, second),
+  ];
+  const checks: Record<string, Check> = {
+    "shortest rest": {
+      figures: { minRestMinutes: 720 },
+      limit: 720,
+      kept: 721,
+      broken: 719,
+      shifts: (rest, personId) => [
+        named(personId)("a", 0, 480),
+        { ...named(personId)("b", 480 + rest, 480), businessDay: "2026-01-06" },
+      ],
+      breach: {
+        kind: "rest_too_short",
+        previousShiftId: "p1-a",
+        shiftId: "p1-b",
+        businessDay: "2026-01-06",
+        restMinutes: 719,
+        requiredMinutes: 720,
+      },
+    },
+    "longest day": {
+      figures: { maxDayMinutes: 540 },
+      limit: 540,
+      kept: 539,
+      broken: 541,
+      shifts: (minutes, personId) => daysOf(personId, [MON], minutes),
+      breach: {
+        kind: "exceeds_daily_max",
+        businessDay: MON,
+        plannedMinutes: 541,
+        maxMinutes: 540,
+      },
+    },
+    "longest week": {
+      figures: { maxWeekMinutes: 1200 },
+      limit: 1200,
+      kept: 1199,
+      broken: 1201,
+      shifts: weekOf,
+      breach: {
+        kind: "exceeds_weekly_max",
+        weekStart: MON,
+        plannedMinutes: 1201,
+        maxMinutes: 1200,
+      },
+    },
+    "shortest part": {
+      figures: split({ minPartMinutes: 180 }),
+      limit: 180,
+      kept: 181,
+      broken: 179,
+      shifts: (minutes, personId) => twoParts(minutes, 90, 200, personId),
+      breach: {
+        kind: "split_segment_too_short",
+        shiftId: "p1-a",
+        businessDay: MON,
+        plannedMinutes: 179,
+        limitMinutes: 180,
+      },
+    },
+    "longest part": {
+      figures: split({ maxPartMinutes: 300 }),
+      limit: 300,
+      kept: 299,
+      broken: 301,
+      shifts: (minutes, personId) => twoParts(200, 90, minutes, personId),
+      breach: {
+        kind: "split_segment_too_long",
+        shiftId: "p1-b",
+        businessDay: MON,
+        plannedMinutes: 301,
+        limitMinutes: 300,
+      },
+    },
+    "shortest gap": {
+      figures: split({ minGapMinutes: 90 }),
+      limit: 90,
+      kept: 91,
+      broken: 89,
+      shifts: (gap, personId) => twoParts(180, gap, 180, personId),
+      breach: {
+        kind: "split_gap_too_short",
+        shiftId: "p1-b",
+        businessDay: MON,
+        gapMinutes: 89,
+        requiredMinutes: 90,
+      },
+    },
+    "longest gap": {
+      figures: split({ maxGapMinutes: 240 }),
+      limit: 240,
+      kept: 239,
+      broken: 241,
+      shifts: (gap, personId) => twoParts(180, gap, 180, personId),
+      breach: {
+        kind: "split_gap_too_long",
+        shiftId: "p1-b",
+        businessDay: MON,
+        gapMinutes: 241,
+        maxMinutes: 240,
+      },
+    },
+  };
+
+  describe.each(Object.entries(checks))("%s", (_name, { figures, limit, kept, broken, ...of }) => {
+    const breach = { ...of.breach, personId: "p1", source: BAR };
+
+    it("is quiet inside the limit and exactly at it, and warns one minute past it", () => {
+      expect(check(of.shifts(kept, "p1"), rules(figures))).toEqual([]);
+      expect(check(of.shifts(limit, "p1"), rules(figures))).toEqual([]);
+      expect(check(of.shifts(broken, "p1"), rules(figures))).toEqual([breach]);
+    });
+
+    it("is not made when the rule is off, without a profile or without a contract", () => {
+      const shifts = of.shifts(broken, "p1");
+      const noProfile = contract("p1", { terms: [terms({ profileId: null })] });
+      expect(check(shifts, rules())).toEqual([]);
+      expect(check(shifts, rules(figures, [noProfile]))).toEqual([]);
+      expect(check(shifts, rules(figures, [contract("p2")]))).toEqual([]);
+    });
+
+    it("warns about one person only when the rule is theirs", () => {
+      const own = contract("p1", { terms: [terms({ differences: figures })] });
+      const shifts = [...of.shifts(broken, "p1"), ...of.shifts(broken, "p2")];
+      const [key] = Object.keys(figures) as (keyof RuleFigures)[];
+      const source = { kind: "person", profileFigure: OFF[key!], profileName: "Bar" };
+      expect(check(shifts, rules({}, [own, contract("p2")]))).toEqual([{ ...breach, source }]);
+    });
+
+    it("leaves out one person when it is off for them", () => {
+      const own = contract("p2", { terms: [terms({ differences: OFF })] });
+      const shifts = [...of.shifts(broken, "p1"), ...of.shifts(broken, "p2")];
+      expect(check(shifts, rules(figures, [contract("p1"), own]))).toEqual([breach]);
+    });
+  });
+
+  it("finds nothing in one ordinary day under a new Spanish profile", () => {
+    expect(check([part("a", 0, 300)], rules(country.profileStart))).toEqual([]);
   });
 
   it("collects breaches of several kinds from one roster", () => {
-    // 04:00–19:00 trips daily-max, break, overtime and night at once; a second shift 8h later trips
-    // inter-shift rest.
-    const kinds = new Set(
-      validateRoster(
-        [
-          shift("p1", "2026-01-05T04:00:00Z", "2026-01-05T19:00:00Z"),
-          shift("p1", "2026-01-06T03:00:00Z", "2026-01-06T08:00:00Z"),
-        ],
-        makeRuleset({ annualOvertimeCapHours: 2 }), // 120-min cap, so the day's 360 overtime breaches
-      ).map((b) => b.kind),
-    );
-    for (const kind of [
-      "exceeds_daily_max",
-      "break_owed",
-      "overtime_cap_exceeded",
-      "night_work",
+    const shifts = [
+      shift("p1", "2026-01-05T04:00:00Z", "2026-01-05T19:00:00Z"),
+      shift("p1", "2026-01-06T03:00:00Z", "2026-01-06T08:00:00Z"),
+    ];
+    const data = rules({ ...country.profileStart, maxWeekMinutes: 600 });
+    expect(check(shifts, data).map((b) => b.kind)).toEqual([
       "rest_too_short",
-    ] as const) {
-      expect(kinds).toContain(kind);
-    }
-  });
-});
-
-describe("validateRoster — inter-shift rest (art. 34.3)", () => {
-  it("flags two consecutive shifts closer than the minimum rest, naming both shifts and the gap", () => {
-    const breaches = validateRoster(
-      [
-        shift("p1", "2026-01-05T09:00:00Z", "2026-01-05T17:00:00Z", { shiftId: "a" }),
-        // 11h after a's end.
-        shift("p1", "2026-01-06T04:00:00Z", "2026-01-06T12:00:00Z", { shiftId: "b" }),
-      ],
-      makeRuleset({ minInterShiftRestMinutes: 720 }),
-    );
-    expect(ofKind(breaches, "rest_too_short")).toEqual([
-      {
-        kind: "rest_too_short",
-        personId: "p1",
-        previousShiftId: "a",
-        shiftId: "b",
-        restMinutes: 660,
-        requiredMinutes: 720,
-      },
+      "exceeds_daily_max",
+      "exceeds_weekly_max",
     ]);
   });
 
-  it("does not flag a gap of exactly the minimum, nor one a minute over (12h01 passes, 11h59 fails)", () => {
-    const under = validateRoster(
-      [
-        shift("p1", "2026-01-05T09:00:00Z", "2026-01-05T17:00:00Z"),
-        shift("p1", "2026-01-06T04:59:00Z", "2026-01-06T12:00:00Z"), // 11h59 = 719 min
-      ],
-      makeRuleset({ minInterShiftRestMinutes: 720 }),
-    );
-    const exact = validateRoster(
-      [
-        shift("p1", "2026-01-05T09:00:00Z", "2026-01-05T17:00:00Z"),
-        shift("p1", "2026-01-06T05:00:00Z", "2026-01-06T12:00:00Z"), // 12h00 = 720 min
-      ],
-      makeRuleset({ minInterShiftRestMinutes: 720 }),
-    );
-    const over = validateRoster(
-      [
-        shift("p1", "2026-01-05T09:00:00Z", "2026-01-05T17:00:00Z"),
-        shift("p1", "2026-01-06T05:01:00Z", "2026-01-06T12:00:00Z"), // 12h01 = 721 min
-      ],
-      makeRuleset({ minInterShiftRestMinutes: 720 }),
-    );
-    expect(ofKind(under, "rest_too_short")).toHaveLength(1);
-    expect(ofKind(exact, "rest_too_short")).toHaveLength(0);
-    expect(ofKind(over, "rest_too_short")).toHaveLength(0);
+  it("returns only the breaches of the weeks asked for", () => {
+    const shifts = ["2026-01-05", "2026-01-12", "2026-01-19"].flatMap((day) => [
+      part(`${day}-a`, 0, 100, { day }),
+      part(`${day}-b`, 110, 100, { day }),
+    ]);
+    const data = rules({
+      maxDayMinutes: 60,
+      maxWeekMinutes: 60,
+      ...split({ minGapMinutes: 90, minPartMinutes: 120 }),
+    });
+    const found = (weeks: string[]) =>
+      check(shifts, data, weeks).map((b) =>
+        "businessDay" in b ? [b.kind, b.businessDay] : [b.kind, b.weekStart],
+      );
+    const of = (day: string) => [
+      ["exceeds_daily_max", day],
+      ["exceeds_weekly_max", day],
+      ["split_gap_too_short", day],
+      ["split_segment_too_short", day],
+      ["split_segment_too_short", day],
+    ];
+    expect(found(["2026-01-12"])).toEqual(of("2026-01-12"));
+    expect(found(["2026-01-05", "2026-01-19"])).toHaveLength(10);
+    expect(found(["2026-01-26"])).toEqual([]);
   });
+
+  it("returns a short rest when either of its days is in a week asked for", () => {
+    const shifts = [
+      shift("p1", "2026-01-11T15:00:00Z", "2026-01-11T23:00:00Z", { shiftId: "sunday" }),
+      shift("p1", "2026-01-12T06:00:00Z", "2026-01-12T10:00:00Z", { shiftId: "monday" }),
+    ];
+    const found = (week: string) => check(shifts, rules({ minRestMinutes: 720 }), [week]);
+    const breach = {
+      kind: "rest_too_short",
+      personId: "p1",
+      previousShiftId: "sunday",
+      shiftId: "monday",
+      businessDay: "2026-01-12",
+      restMinutes: 420,
+      requiredMinutes: 720,
+      source: BAR,
+    };
+    expect(found("2026-01-05")).toEqual([breach]);
+    expect(found("2026-01-12")).toEqual([breach]);
+    expect(found("2025-12-29")).toEqual([]);
+    expect(found("2026-01-19")).toEqual([]);
+  });
+});
+
+describe("validateRoster — rest between working days", () => {
+  const data = rules({ minRestMinutes: 720 });
 
   it("measures rest per person — one person's shifts never pair against another's", () => {
-    const breaches = validateRoster(
-      [
-        shift("p1", "2026-01-05T09:00:00Z", "2026-01-05T17:00:00Z"),
-        shift("p2", "2026-01-05T18:00:00Z", "2026-01-06T02:00:00Z"),
-      ],
-      makeRuleset({ minInterShiftRestMinutes: 720 }),
-    );
-    expect(ofKind(breaches, "rest_too_short")).toHaveLength(0);
+    const shifts = [
+      shift("p1", "2026-01-05T09:00:00Z", "2026-01-05T17:00:00Z"),
+      shift("p2", "2026-01-06T00:00:00Z", "2026-01-06T08:00:00Z"),
+    ];
+    expect(check(shifts, data)).toEqual([]);
+    const same = shifts.map((s) => ({ ...s, personId: "p1" }));
+    expect(check(same, data)).toMatchObject([{ kind: "rest_too_short", source: BAR }]);
   });
 
-  it("does not flag a same-day split shift under a real inter-shift floor", () => {
-    // A split shift is ONE working day with an intra-day break: art. 34.3's rest is between working
-    // DAYS, so the 16:00→20:00 gap must not breach even under the full 12h floor.
-    const breaches = validateRoster(
-      [
-        shift("p1", "2026-01-05T12:00:00Z", "2026-01-05T16:00:00Z"),
-        shift("p1", "2026-01-05T20:00:00Z", "2026-01-06T00:00:00Z"),
-      ],
-      makeRuleset({ minInterShiftRestMinutes: 720 }),
-    );
-    expect(ofKind(breaches, "rest_too_short")).toHaveLength(0);
+  it("does not flag a same-day split shift", () => {
+    // A split shift is one working day: the rest is between days, never the gap inside one.
+    const shifts = [
+      shift("p1", "2026-01-05T12:00:00Z", "2026-01-05T16:00:00Z"),
+      shift("p1", "2026-01-05T20:00:00Z", "2026-01-06T00:00:00Z"),
+    ];
+    expect(check(shifts, data)).toEqual([]);
   });
 
-  it("measures inter-workday rest from the LAST shift of one day to the FIRST of the next", () => {
-    // Rest is measured from the day's LAST end, so the breach names the 20:00–24:00 shift.
-    const breaches = validateRoster(
-      [
-        shift("p1", "2026-01-05T12:00:00Z", "2026-01-05T16:00:00Z", { shiftId: "d-early" }),
-        shift("p1", "2026-01-05T20:00:00Z", "2026-01-06T00:00:00Z", { shiftId: "d-late" }),
-        shift("p1", "2026-01-06T06:00:00Z", "2026-01-06T10:00:00Z", { shiftId: "next" }),
-      ],
-      makeRuleset({ minInterShiftRestMinutes: 720 }),
-    );
-    expect(ofKind(breaches, "rest_too_short")).toEqual([
+  it.each([
+    ["in order", "2026-01-05T20:00:00Z"],
+    ["inside a longer shift", "2026-01-05T11:00:00Z"],
+  ])("measures from the last end of one day to the first start of the next: %s", (_name, at) => {
+    const shifts = [
+      shift("p1", "2026-01-05T12:00:00Z", "2026-01-05T16:00:00Z", { shiftId: "d-early" }),
+      shift("p1", at, "2026-01-06T00:00:00Z", { shiftId: "d-late" }),
+      shift("p1", "2026-01-06T11:30:00Z", "2026-01-06T12:00:00Z", { shiftId: "later" }),
+      shift("p1", "2026-01-06T06:00:00Z", "2026-01-06T10:00:00Z", { shiftId: "next" }),
+    ];
+    expect(check(shifts, data)).toEqual([
       {
         kind: "rest_too_short",
         personId: "p1",
         previousShiftId: "d-late",
         shiftId: "next",
+        businessDay: "2026-01-06",
         restMinutes: 360,
         requiredMinutes: 720,
+        source: BAR,
       },
+    ]);
+  });
+
+  it("uses the figures of the later day", () => {
+    const shifts = daysOf("p1", ["2026-01-05", "2026-01-06", "2026-01-07"], 780); // 11 h between
+    const later = [{ startsOn: "2026-01-06", figures: { minRestMinutes: 720 } }];
+    const changed = rules({}, undefined, [
+      ...later,
+      { startsOn: "2026-01-07", figures: { minRestMinutes: 600 } },
+    ]);
+    expect(check(shifts, changed)).toMatchObject([
+      { shiftId: "p1-2026-01-06", businessDay: "2026-01-06", requiredMinutes: 720, source: BAR },
     ]);
   });
 });
 
-describe("validateRoster — max ordinary daily minutes (art. 34.3)", () => {
-  it("flags a day whose planned minutes exceed the ordinary daily maximum", () => {
-    const breaches = validateRoster(
-      [shift("p1", "2026-01-05T09:00:00Z", "2026-01-05T19:00:00Z")], // 10h = 600 min
-      makeRuleset({ maxOrdinaryDailyMinutes: 540 }),
-    );
-    expect(ofKind(breaches, "exceeds_daily_max")).toEqual([
+describe("validateRoster — business days", () => {
+  const clock = { timeZone: "Europe/Madrid", dayCutover: "06:00", cutoverChanges: [] };
+  const placed = (startsAt: string, endsAt: string, shiftId: string) =>
+    shift("p1", startsAt, endsAt, {
+      shiftId,
+      businessDay: businessDayAt(clock, new Date(startsAt)),
+    });
+  /** 18:00–23:30 and 00:30–02:00 in Madrid, in winter. */
+  const evening = (day: string, next: string) => [
+    placed(`${day}T17:00:00Z`, `${day}T22:30:00Z`, "evening"),
+    placed(`${day}T23:30:00Z`, `${next}T01:00:00Z`, "after midnight"),
+  ];
+
+  it("takes Friday 18:00–23:30 and 00:30–02:00 as one day, with no short rest", () => {
+    const shifts = evening("2026-01-09", "2026-01-10");
+    const data = rules({
+      minRestMinutes: 720,
+      maxDayMinutes: 400,
+      ...split({ minGapMinutes: 90 }),
+    });
+    const friday = { personId: "p1", businessDay: "2026-01-09", source: BAR };
+    expect(check(shifts, data)).toEqual([
+      { ...friday, kind: "exceeds_daily_max", plannedMinutes: 420, maxMinutes: 400 },
       {
-        kind: "exceeds_daily_max",
-        personId: "p1",
-        workDate: "2026-01-05",
-        plannedMinutes: 600,
-        maxMinutes: 540,
+        ...friday,
+        kind: "split_gap_too_short",
+        shiftId: "after midnight",
+        gapMinutes: 60,
+        requiredMinutes: 90,
       },
     ]);
   });
 
-  it("sums a split shift (two shifts on the same local day) before comparing", () => {
-    const breaches = validateRoster(
-      [
-        shift("p1", "2026-01-05T09:00:00Z", "2026-01-05T14:00:00Z"), // 5h
-        shift("p1", "2026-01-05T17:00:00Z", "2026-01-05T22:00:00Z"), // 5h → 10h total
-      ],
-      makeRuleset({ maxOrdinaryDailyMinutes: 540 }),
-    );
-    expect(ofKind(breaches, "exceeds_daily_max")).toEqual([
-      expect.objectContaining({ workDate: "2026-01-05", plannedMinutes: 600, maxMinutes: 540 }),
+  it("counts Sunday's work after midnight in Sunday's week", () => {
+    const shifts = evening("2026-01-11", "2026-01-12");
+    expect(check(shifts, rules({ maxWeekMinutes: 400 }))).toMatchObject([
+      { weekStart: MON, plannedMinutes: 420, source: BAR },
     ]);
   });
 
-  it("does not flag a day of exactly the maximum, but flags one minute over (9h passes, 9h01 fails)", () => {
-    const exact = validateRoster(
-      [shift("p1", "2026-01-05T09:00:00Z", "2026-01-05T18:00:00Z")], // 9h = 540
-      makeRuleset({ maxOrdinaryDailyMinutes: 540 }),
-    );
-    const over = validateRoster(
-      [shift("p1", "2026-01-05T09:00:00Z", "2026-01-05T18:01:00Z")], // 9h01 = 541
-      makeRuleset({ maxOrdinaryDailyMinutes: 540 }),
-    );
-    expect(ofKind(exact, "exceeds_daily_max")).toHaveLength(0);
-    expect(ofKind(over, "exceeds_daily_max")).toHaveLength(1);
-  });
-
-  it("groups by LOCAL date via the wall offset, not the UTC instant", () => {
-    // 23:30Z at +120 is local 01-06; grouped by UTC date, neither day would breach.
-    const breaches = validateRoster(
-      [
-        shift("p1", "2026-01-05T23:30:00Z", "2026-01-06T04:30:00Z", {
-          startsOffsetMinutes: 120,
-          endsOffsetMinutes: 120,
-        }), // 5h, local day 01-06
-        shift("p1", "2026-01-06T10:00:00Z", "2026-01-06T15:00:00Z", {
-          startsOffsetMinutes: 120,
-          endsOffsetMinutes: 120,
-        }), // 5h, local day 01-06 → 10h total
-      ],
-      makeRuleset({ maxOrdinaryDailyMinutes: 540 }),
-    );
-    expect(ofKind(breaches, "exceeds_daily_max")).toEqual([
-      expect.objectContaining({ workDate: "2026-01-06", plannedMinutes: 600 }),
-    ]);
-  });
-});
-
-/** One 09:00 shift per given day; the 16h gaps never trip the inter-shift-rest guard. */
-function daysOf(personId: string, dates: string[], minutes: number): PlannedShift[] {
-  return dates.map((date) => {
-    const startsAt = `${date}T09:00:00Z`;
-    const endsAt = new Date(Date.parse(startsAt) + minutes * 60_000).toISOString();
-    return shift(personId, startsAt, endsAt.replace(".000Z", "Z"));
-  });
-}
-
-describe("validateRoster — max weekly minutes (art. 34.1)", () => {
-  const MON = "2026-01-05"; // a Monday (2026-01-01 is a Thursday)
-
-  it("flags a Monday-anchored week whose planned minutes exceed the weekly maximum", () => {
-    // Six 7h days = 2520 > 2400, each under the 540 daily max.
-    const week = [
-      "2026-01-05",
-      "2026-01-06",
-      "2026-01-07",
-      "2026-01-08",
-      "2026-01-09",
-      "2026-01-10",
+  it("adds up the day it is given, not the date of the instant", () => {
+    const shifts = [
+      shift("p1", "2026-01-05T23:30:00Z", "2026-01-06T04:30:00Z", { businessDay: "2026-01-06" }),
+      shift("p1", "2026-01-06T10:00:00Z", "2026-01-06T15:00:00Z"),
     ];
-    const breaches = validateRoster(
-      daysOf("p1", week, 420),
-      makeRuleset({ maxWeeklyMinutes: 2400 }),
-    );
-    expect(ofKind(breaches, "exceeds_weekly_max")).toEqual([
-      {
-        kind: "exceeds_weekly_max",
-        personId: "p1",
-        weekStart: MON,
-        plannedMinutes: 2520,
-        maxMinutes: 2400,
-      },
+    expect(check(shifts, rules({ maxDayMinutes: 540 }))).toMatchObject([
+      { businessDay: "2026-01-06", plannedMinutes: 600, source: BAR },
     ]);
   });
 
-  it("does not flag a week of exactly the maximum, but flags one minute over (2400 passes, 2401 fails)", () => {
-    const weekdays = ["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09"];
-    const exact = validateRoster(
-      daysOf("p1", weekdays, 480),
-      makeRuleset({ maxWeeklyMinutes: 2400 }),
-    );
-    const over = validateRoster(
-      [...daysOf("p1", weekdays.slice(1), 480), ...daysOf("p1", weekdays.slice(0, 1), 481)],
-      makeRuleset({ maxWeeklyMinutes: 2400 }),
-    );
-    expect(ofKind(exact, "exceeds_weekly_max")).toHaveLength(0);
-    expect(ofKind(over, "exceeds_weekly_max")).toHaveLength(1);
+  it.each([
+    // Saturday 23:00 to Sunday 09:00 on the clock.
+    ["forward", "2027-03-27T14:00:00Z", "2027-03-27T22:00:00Z", "2027-03-28T07:00:00Z", 540],
+    ["back", "2027-10-30T13:00:00Z", "2027-10-30T21:00:00Z", "2027-10-31T08:00:00Z", 660],
+  ])("measures the real rest when the clocks go %s", (_name, from, to, next, restMinutes) => {
+    const end = new Date(Date.parse(next) + 14_400_000).toISOString();
+    const shifts = [placed(from, to, "saturday"), placed(next, end, "sunday")];
+    const sunday = next.slice(0, 10);
+    const breach = { shiftId: "sunday", businessDay: sunday, restMinutes, source: BAR };
+    expect(check(shifts, rules({ minRestMinutes: restMinutes }))).toEqual([]);
+    expect(check(shifts, rules({ minRestMinutes: restMinutes + 1 }))).toMatchObject([breach]);
   });
+});
+
+describe("validateRoster — the longest day", () => {
+  it("sums a split shift before comparing", () => {
+    const shifts = [part("a", 0, 300), part("b", 480, 300)];
+    expect(check(shifts, rules({ maxDayMinutes: 540 }))).toMatchObject([
+      { businessDay: MON, plannedMinutes: 600, maxMinutes: 540, source: BAR },
+    ]);
+  });
+
+  it("uses the figures of its own day", () => {
+    const later = [{ startsOn: "2026-01-08", figures: { maxDayMinutes: 480 } }];
+    const shifts = daysOf("p1", ["2026-01-07", "2026-01-08"], 500);
+    expect(check(shifts, rules({ maxDayMinutes: 540 }, undefined, later))).toMatchObject([
+      { businessDay: "2026-01-08", maxMinutes: 480, source: BAR },
+    ]);
+  });
+});
+
+describe("validateRoster — the longest week", () => {
+  const CONTRACT = { kind: "contract" };
+  const hours = (minutesPerWeek: number, more: Partial<Terms> = {}) => [
+    contract("p1", { terms: [terms({ minutesPerWeek, ...more })] }),
+  ];
+  const over = (plannedMinutes: number, maxMinutes: number, source: unknown) => [
+    {
+      kind: "exceeds_weekly_max",
+      personId: "p1",
+      weekStart: MON,
+      plannedMinutes,
+      maxMinutes,
+      source,
+    },
+  ];
 
   it("buckets a Sunday into the PREVIOUS Monday's week, not the following one", () => {
-    // Mon–Fri is exactly 2400; the Sunday hour breaches only if it lands in the SAME week.
-    const weekdays = ["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09"];
-    const breaches = validateRoster(
-      [...daysOf("p1", weekdays, 480), ...daysOf("p1", ["2026-01-11"], 60)],
-      makeRuleset({ maxWeeklyMinutes: 2400 }),
-    );
-    expect(ofKind(breaches, "exceeds_weekly_max")).toEqual([
-      expect.objectContaining({ weekStart: MON, plannedMinutes: 2460 }),
-    ]);
-  });
-});
-
-describe("validateRoster — annual overtime cap (art. 35.2)", () => {
-  // Overtime is the minutes beyond the ordinary daily maximum (art. 35.1), summed across the roster.
-  const ruleset = makeRuleset({ annualOvertimeCapHours: 2, maxOrdinaryDailyMinutes: 540 });
-
-  it("flags a person whose summed daily overtime exceeds the cap", () => {
-    // 60 over the 540 max on each of three days = 180 > the 120-min cap.
-    const breaches = validateRoster(
-      daysOf("p1", ["2026-01-05", "2026-01-06", "2026-01-07"], 600),
-      ruleset,
-    );
-    expect(ofKind(breaches, "overtime_cap_exceeded")).toEqual([
-      { kind: "overtime_cap_exceeded", personId: "p1", overtimeMinutes: 180, capMinutes: 120 },
-    ]);
+    const shifts = [...weekOf(2400), ...daysOf("p1", ["2026-01-11"], 60)];
+    expect(check(shifts, rules({ maxWeekMinutes: 2400 }))).toEqual(over(2460, 2400, BAR));
   });
 
-  it("does not flag overtime exactly at the cap, but flags a minute over (120 passes, 180 fails)", () => {
-    const atCap = validateRoster(daysOf("p1", ["2026-01-05", "2026-01-06"], 600), ruleset); // 120
-    const overCap = validateRoster(
-      daysOf("p1", ["2026-01-05", "2026-01-06", "2026-01-07"], 600),
-      ruleset,
-    ); // 180
-    expect(ofKind(atCap, "overtime_cap_exceeded")).toHaveLength(0);
-    expect(ofKind(overCap, "overtime_cap_exceeded")).toHaveLength(1);
+  it("warns at the first minute over the contract when no extra hours are allowed", () => {
+    const data = rules({ maxExtraWeekMinutes: 0 }, hours(1800));
+    expect(check(weekOf(1800), data)).toEqual([]);
+    expect(check(weekOf(1801), data)).toEqual(over(1801, 1800, CONTRACT));
   });
 
-  it("accrues zero overtime for days at or under the ordinary daily maximum", () => {
-    // Exactly 540 a day accrues nothing: the threshold is the ordinary daily max, not hours worked.
-    const dates = Array.from({ length: 10 }, (_, i) => `2026-02-${String(i + 1).padStart(2, "0")}`);
-    const breaches = validateRoster(daysOf("p1", dates, 540), ruleset);
-    expect(ofKind(breaches, "overtime_cap_exceeded")).toHaveLength(0);
+  it("adds the extra hours allowed to the contract's", () => {
+    const data = rules({ maxExtraWeekMinutes: 120 }, hours(1800));
+    expect(check(weekOf(1920), data)).toEqual([]);
+    expect(check(weekOf(1921), data)).toEqual(over(1921, 1920, CONTRACT));
   });
 
-  it("accrues per person — one person over the cap does not implicate another", () => {
-    const breaches = validateRoster(
-      [
-        ...daysOf("p1", ["2026-01-05", "2026-01-06", "2026-01-07"], 600), // 180 > 120
-        ...daysOf("p2", ["2026-01-05"], 600), // 60 < 120
-      ],
-      ruleset,
-    );
-    const over = ofKind(breaches, "overtime_cap_exceeded");
-    expect(over).toHaveLength(1);
-    expect(over[0]!.personId).toBe("p1");
-  });
-});
-
-describe("validateRoster — break threshold (art. 34.4)", () => {
-  // Planned shifts do not model a within-shift break, so this surfaces the owed break rather than
-  // detecting a missing one.
-  it("flags a shift longer than the break threshold, naming the owed minimum break", () => {
-    const breaches = validateRoster(
-      [shift("p1", "2026-01-05T09:00:00Z", "2026-01-05T16:00:00Z", { shiftId: "x" })], // 7h = 420
-      makeRuleset({ breakThresholdMinutes: 360, minBreakMinutes: 15 }),
-    );
-    expect(ofKind(breaches, "break_owed")).toEqual([
-      {
-        kind: "break_owed",
-        personId: "p1",
-        shiftId: "x",
-        plannedMinutes: 420,
-        thresholdMinutes: 360,
-        minBreakMinutes: 15,
-      },
-    ]);
+  it("has no contract limit when the extra hours are off", () => {
+    expect(check(weekOf(3360), rules({ maxExtraWeekMinutes: null }, hours(1800)))).toEqual([]);
   });
 
-  it("does not flag a shift of exactly the threshold, but flags one minute over (6h passes, 6h01 fails)", () => {
-    const exact = validateRoster(
-      [shift("p1", "2026-01-05T09:00:00Z", "2026-01-05T15:00:00Z")], // 6h = 360
-      makeRuleset({ breakThresholdMinutes: 360 }),
-    );
-    const over = validateRoster(
-      [shift("p1", "2026-01-05T09:00:00Z", "2026-01-05T15:01:00Z")], // 6h01 = 361
-      makeRuleset({ breakThresholdMinutes: 360 }),
-    );
-    expect(ofKind(exact, "break_owed")).toHaveLength(0);
-    expect(ofKind(over, "break_owed")).toHaveLength(1);
-  });
-});
-
-describe("validateRoster — night window (art. 36)", () => {
-  // The default window 22:00–06:00 wraps midnight.
-  it("does not flag a daytime shift wholly outside the night window", () => {
-    const breaches = validateRoster(
-      [shift("p1", "2026-01-05T09:00:00Z", "2026-01-05T17:00:00Z")],
-      makeRuleset(),
-    );
-    expect(ofKind(breaches, "night_work")).toHaveLength(0);
+  it("allows no extra hours without a profile", () => {
+    const data = rules({}, hours(1800, { profileId: null }));
+    expect(check(weekOf(1800), data)).toEqual([]);
+    expect(check(weekOf(1801), data)).toEqual(over(1801, 1800, CONTRACT));
   });
 
-  it("flags a shift spanning the whole night window with its overlap minutes (22:00–06:00 → 480)", () => {
-    const breaches = validateRoster(
-      [shift("p1", "2026-01-05T22:00:00Z", "2026-01-06T06:00:00Z", { shiftId: "n" })],
-      makeRuleset(),
-    );
-    expect(ofKind(breaches, "night_work")).toEqual([
-      { kind: "night_work", personId: "p1", shiftId: "n", nightMinutes: 480 },
-    ]);
-  });
-
-  it("counts only the part inside the window for a partially-nocturnal shift (20:00–24:00 → 120)", () => {
-    const breaches = validateRoster(
-      [shift("p1", "2026-01-05T20:00:00Z", "2026-01-06T00:00:00Z", { shiftId: "n" })],
-      makeRuleset(),
-    );
-    expect(ofKind(breaches, "night_work")).toEqual([
-      expect.objectContaining({ shiftId: "n", nightMinutes: 120 }),
-    ]);
-  });
-
-  it("does not flag boundary-touching shifts (…–22:00 and 06:00–… are wholly outside)", () => {
-    const endsAtStart = validateRoster(
-      [shift("p1", "2026-01-05T14:00:00Z", "2026-01-05T22:00:00Z")], // ends exactly 22:00
-      makeRuleset(),
-    );
-    const startsAtEnd = validateRoster(
-      [shift("p1", "2026-01-05T06:00:00Z", "2026-01-05T14:00:00Z")], // starts exactly 06:00
-      makeRuleset(),
-    );
-    expect(ofKind(endsAtStart, "night_work")).toHaveLength(0);
-    expect(ofKind(startsAtEnd, "night_work")).toHaveLength(0);
-  });
-
-  it("handles a NON-wrapping night window (e.g. a ruleset defining night as 00:00–06:00)", () => {
-    // start (0) < end (360): the non-wrapping branch. 02:00–08:00 overlaps it for 240 min.
-    const breaches = validateRoster(
-      [shift("p1", "2026-01-05T02:00:00Z", "2026-01-05T08:00:00Z", { shiftId: "n" })],
-      makeRuleset({ nightWindowStartMinute: 0, nightWindowEndMinute: 360 }),
-    );
-    expect(ofKind(breaches, "night_work")).toEqual([
-      expect.objectContaining({ shiftId: "n", nightMinutes: 240 }),
-    ]);
-  });
-
-  it("resolves the night window against LOCAL wall time via the offset", () => {
-    // Local 00:00–06:00 at +720; the raw UTC instant is midday and would score zero.
-    const breaches = validateRoster(
-      [
-        shift("p1", "2026-01-05T12:00:00Z", "2026-01-05T18:00:00Z", {
-          shiftId: "n",
-          startsOffsetMinutes: 720,
-          endsOffsetMinutes: 720,
-        }),
-      ],
-      makeRuleset(),
-    );
-    expect(ofKind(breaches, "night_work")).toEqual([
-      expect.objectContaining({ shiftId: "n", nightMinutes: 360 }),
-    ]);
-  });
-});
-
-/** Consecutive daily 09:00 shifts: at the 480-min default the gaps are 16h, never a weekly rest. */
-function consecutiveDays(
-  personId: string,
-  startDate: string,
-  count: number,
-  minutes = 480,
-): PlannedShift[] {
-  return Array.from({ length: count }, (_, i) => {
-    const startsAt = new Date(Date.parse(`${startDate}T09:00:00Z`) + i * 86_400_000).toISOString();
-    const endsAt = new Date(Date.parse(startsAt) + minutes * 60_000).toISOString();
-    return shift(personId, startsAt, endsAt);
-  });
-}
-
-describe("validateRoster — weekly rest (art. 37.1)", () => {
-  // Only a MIDDLE week (shifts on both sides) is judged; the first and last are excused by the
-  // unbounded rest outside the roster.
-  it("flags a middle week with no rest gap of the required length (three weeks worked every day)", () => {
-    const breaches = validateRoster(
-      consecutiveDays("p1", "2026-01-05", 21),
-      makeRuleset({ weeklyRestMinutes: 2160 }),
-    );
-    expect(ofKind(breaches, "weekly_rest_insufficient")).toEqual([
-      {
-        kind: "weekly_rest_insufficient",
-        personId: "p1",
-        weekStart: "2026-01-12",
-        longestRestMinutes: 960,
-        requiredMinutes: 2160,
-      },
-    ]);
-  });
-
-  it("does not flag when each week carries a long rest (three weeks of Mon–Fri, weekends off)", () => {
-    // The 64h Fri→Mon gap overlaps each week: the control against the every-day roster above.
-    const weekdays = (mon: string): string[] =>
-      Array.from({ length: 5 }, (_, i) =>
-        new Date(Date.parse(`${mon}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10),
-      );
-    const shifts = [
-      ...daysOf("p1", weekdays("2026-01-05"), 480),
-      ...daysOf("p1", weekdays("2026-01-12"), 480),
-      ...daysOf("p1", weekdays("2026-01-19"), 480),
-    ];
-    const breaches = validateRoster(shifts, makeRuleset({ weeklyRestMinutes: 2160 }));
-    expect(ofKind(breaches, "weekly_rest_insufficient")).toHaveLength(0);
-  });
-
-  it("treats a rest of exactly the minimum as sufficient, one minute under as a breach", () => {
-    // Every other gap is <= 20h, so the Mon 17:00 → Wed START gap alone decides the middle week:
-    // 05:00 gives 36h00, 04:59 gives 35h59.
-    const scenario = (wedStart: string): PlannedShift[] => [
-      shift("p1", "2026-01-11T09:00:00Z", "2026-01-11T17:00:00Z"), // W1 anchor (excused)
-      shift("p1", "2026-01-12T09:00:00Z", "2026-01-12T17:00:00Z"), // Mon
-      shift("p1", `2026-01-14T${wedStart}:00Z`, "2026-01-14T13:00:00Z"), // Wed (Tue off)
-      shift("p1", "2026-01-15T09:00:00Z", "2026-01-15T17:00:00Z"),
-      shift("p1", "2026-01-16T09:00:00Z", "2026-01-16T17:00:00Z"),
-      shift("p1", "2026-01-17T09:00:00Z", "2026-01-17T17:00:00Z"),
-      shift("p1", "2026-01-18T09:00:00Z", "2026-01-18T17:00:00Z"), // Sun
-      shift("p1", "2026-01-19T09:00:00Z", "2026-01-19T17:00:00Z"), // W3 anchor (excused)
-    ];
-    const sufficient = validateRoster(scenario("05:00"), makeRuleset({ weeklyRestMinutes: 2160 }));
-    const insufficient = validateRoster(
-      scenario("04:59"),
-      makeRuleset({ weeklyRestMinutes: 2160 }),
-    );
-    expect(ofKind(sufficient, "weekly_rest_insufficient")).toHaveLength(0);
-    expect(ofKind(insufficient, "weekly_rest_insufficient")).toEqual([
-      expect.objectContaining({ weekStart: "2026-01-12", longestRestMinutes: 2159 }),
-    ]);
-  });
-});
-
-describe("split stretches", () => {
-  const rules = () => ({
-    ...makeRuleset(),
-    splitMinSegmentMinutes: 180,
-    splitMaxSegmentMinutes: 300,
-    splitMinGapMinutes: 90,
-  });
-  const at = (minutes: number) =>
-    new Date(Date.parse("2026-01-05T08:00:00Z") + minutes * 60000).toISOString();
-  const part = (id: string, start: number, end: number) =>
-    shift("p1", at(start), at(end), { shiftId: id });
-  const split = (rows: PlannedShift[]) =>
-    validateRoster(rows, rules()).filter((b) => b.kind.startsWith("split_"));
   it.each([
-    [179, "split_segment_too_short"],
-    [180, null],
-    [300, null],
-    [301, "split_segment_too_long"],
-  ] as const)("checks inclusive segment boundary %s", (length, kind) => {
-    const breaches = split([part("a", 0, length), part("b", length + 90, length + 270)]);
-    expect(breaches).toEqual(
-      kind === null
-        ? []
-        : [
-            {
-              kind,
-              personId: "p1",
-              shiftId: "a",
-              plannedMinutes: length,
-              limitMinutes: kind === "split_segment_too_short" ? 180 : 300,
-            },
-          ],
-    );
+    ["the contract's when lower", 60, 1800, 1860, CONTRACT],
+    ["the profile's when lower", 120, 2400, 2400, BAR],
+    ["the contract's when equal", 0, 2400, 2400, CONTRACT],
+  ])("warns once past both limits, with %s", (_name, extra, minutesPerWeek, limit, source) => {
+    const figures = { maxWeekMinutes: 2400, maxExtraWeekMinutes: extra };
+    const data = rules(figures, hours(minutesPerWeek));
+    expect(check(weekOf(limit), data)).toEqual([]);
+    expect(check(weekOf(2700), data)).toEqual(over(2700, limit, source));
   });
+
+  it("takes only the profile's week for a contract of no hours", () => {
+    const data = rules({ maxWeekMinutes: 2400, maxExtraWeekMinutes: 0 }, hours(0));
+    expect(check(weekOf(1500), data)).toEqual([]);
+    expect(check(weekOf(2460), data)).toEqual(over(2460, 2400, BAR));
+  });
+
+  /** `first` hours until Wednesday, `second` from Thursday. */
+  const changing = (first: number, second: number) => [
+    contract("p1", {
+      terms: [
+        terms({ minutesPerWeek: first }),
+        terms({ minutesPerWeek: second, startsOn: "2026-01-08" }),
+      ],
+    }),
+  ];
+
   it.each([
-    [89, 1],
-    [90, 0],
-    [-10, 1],
-  ] as const)("attaches gap %s to the later shift", (gap, count) => {
-    const rows = split([part("a", 0, 180), part("b", 180 + gap, 360 + gap)]);
-    expect(rows).toEqual(
-      count
-        ? [
-            {
-              kind: "split_gap_too_short",
-              personId: "p1",
-              shiftId: "b",
-              gapMinutes: gap,
-              requiredMinutes: 90,
-            },
-          ]
-        : [],
-    );
+    [0, 1200],
+    [1200, 0],
+  ])("has no contract limit in a week that goes from %i to %i minutes", (first, second) => {
+    const data = rules({ maxWeekMinutes: 2400, maxExtraWeekMinutes: 0 }, changing(first, second));
+    expect(check(weekOf(2400), data)).toEqual([]);
+    expect(check(weekOf(2401), data)).toEqual(over(2401, 2400, BAR));
   });
+
+  it("shares the week's hours by days when they change from 40 to 20 on Thursday", () => {
+    const data = rules({ maxExtraWeekMinutes: 0 }, changing(2400, 1200));
+    expect(check(weekOf(1714), data)).toEqual([]);
+    expect(check(weekOf(1715), data)).toEqual(over(1715, 1714, CONTRACT));
+  });
+
+  it("checks the week a contract ends in, with the figures of its last day", () => {
+    const ended = [contract("p1", { endDate: "2026-01-07" })];
+    const later = [{ startsOn: "2026-01-08", figures: { maxWeekMinutes: 600 } }];
+    const data = rules({ maxWeekMinutes: 1200 }, ended, [
+      { startsOn: "2026-01-07", figures: { maxWeekMinutes: 1300 } },
+      ...later,
+    ]);
+    expect(check(weekOf(1300), data)).toEqual([]);
+    expect(check(weekOf(1301), data)).toEqual(over(1301, 1300, BAR));
+  });
+});
+
+describe("validateRoster — split shifts", () => {
+  const limits = split({ minPartMinutes: 180, maxPartMinutes: 300, minGapMinutes: 90 });
+  const found = (shifts: PlannedShift[], figures: Partial<RuleFigures> = limits) =>
+    check(shifts, rules(figures));
+  const shortGap = (shiftId: string, gapMinutes: number) => ({
+    kind: "split_gap_too_short",
+    personId: "p1",
+    shiftId,
+    businessDay: MON,
+    gapMinutes,
+    requiredMinutes: 90,
+    source: BAR,
+  });
+
+  it("reports an overlap as a gap below zero on the later shift, whatever its shortest gap", () => {
+    const shifts = [part("a", 0, 180), part("b", 170, 180)];
+    expect(found(shifts)).toEqual([shortGap("b", -10)]);
+    expect(found(shifts, split({ minGapMinutes: 0 }))).toEqual([
+      { ...shortGap("b", -10), requiredMinutes: 0 },
+    ]);
+    expect(found(shifts, split({ maxGapMinutes: 60, minPartMinutes: 400 }))).toEqual([]);
+  });
+
   it("treats touching assignments as one stretch and leaves a single eight-hour shift alone", () => {
-    expect(split([part("a", 0, 240), part("b", 240, 480)])).toEqual([]);
-    expect(split([part("a", 0, 480)])).toEqual([]);
-    expect(split([part("a", 0, 90), part("b", 90, 180), part("c", 270, 450)])).toEqual([]);
+    expect(found([part("a", 0, 240), part("b", 240, 240)])).toEqual([]);
+    expect(found([part("a", 0, 480)])).toEqual([]);
+    expect(found([part("a", 0, 90), part("b", 90, 90), part("c", 270, 180)])).toEqual([]);
   });
+
   it("measures the next gap from the latest end, even across a nested assignment", () => {
-    const rows = split([part("a", 0, 300), part("nested", 60, 240), part("b", 390, 570)]);
-    expect(rows.filter((b) => "shiftId" in b && b.shiftId === "b")).toEqual([]);
-    expect(rows).toContainEqual({
-      kind: "split_gap_too_short",
+    const shifts = [part("a", 0, 300), part("nested", 60, 180), part("b", 390, 180)];
+    expect(found(shifts)).toEqual([shortGap("nested", -240)]);
+    const sooner = [...shifts.slice(0, 2), part("b", 380, 180)];
+    expect(found(sooner)).toEqual([shortGap("nested", -240), shortGap("b", 80)]);
+  });
+
+  it("measures the whole of a stretch that ends with a later assignment", () => {
+    const shifts = [part("a", 0, 200), part("b", 200, 101), part("c", 391, 180)];
+    expect(found(shifts)).toMatchObject([
+      { kind: "split_segment_too_long", shiftId: "a", plannedMinutes: 301, source: BAR },
+    ]);
+  });
+
+  it("keeps different people or days out of split checks", () => {
+    const rows = [part("a", 0, 60), part("b", 70, 60)];
+    expect(found(rows)).toHaveLength(3);
+    expect(found([rows[0]!, { ...rows[1]!, personId: "p2" }])).toEqual([]);
+    expect(found([rows[0]!, { ...rows[1]!, businessDay: "2026-01-06" }])).toEqual([]);
+  });
+
+  describe("when they are not allowed", () => {
+    const refused = split({ allowed: false, minPartMinutes: 180, minGapMinutes: 90 });
+    const notAllowed = (shiftId: string) => ({
+      kind: "split_not_allowed",
       personId: "p1",
-      shiftId: "nested",
-      gapMinutes: -240,
-      requiredMinutes: 90,
+      shiftId,
+      businessDay: MON,
+      source: BAR,
     });
-  });
-  it.each([
-    { splitMinSegmentMinutes: 180 },
-    { splitMinSegmentMinutes: 180, splitMaxSegmentMinutes: 300 },
-  ])("does not invent absent split bounds %j", (partial) => {
-    expect(
-      validateRoster([part("a", 0, 60), part("b", 70, 130)], {
-        ...makeRuleset(),
-        ...partial,
-      }).filter((b) => b.kind.startsWith("split_")),
-    ).toEqual([]);
-  });
-  it("keeps different people or local start days out of split checks", () => {
-    expect(split([part("a", 0, 60), { ...part("b", 150, 210), personId: "other" }])).toEqual([]);
-    expect(
-      split([part("a", 0, 60), { ...part("b", 150, 210), startsOffsetMinutes: -840 }]),
-    ).toEqual([]);
-    expect(
-      validateRoster([part("a", 0, 60), part("b", 150, 210)], makeRuleset()).filter((b) =>
-        b.kind.startsWith("split_"),
-      ),
-    ).toEqual([]);
+
+    it("warns once for each part after the first, and says nothing else", () => {
+      expect(found([part("a", 0, 60), part("b", 70, 60)], refused)).toEqual([notAllowed("b")]);
+      expect(
+        found(
+          [part("a", 0, 60), part("b", 70, 60), part("c", 130, 60), part("d", 300, 60)],
+          refused,
+        ),
+      ).toEqual([notAllowed("b"), notAllowed("d")]);
+    });
+
+    it("says nothing about one part, touching or overlapping shifts, or two days", () => {
+      expect(found([part("a", 0, 60)], refused)).toEqual([]);
+      expect(found([part("a", 0, 60), part("b", 60, 60)], refused)).toEqual([]);
+      expect(found([part("a", 0, 60), part("b", 30, 60)], refused)).toEqual([]);
+      expect(found(daysOf("p1", ["2026-01-05", "2026-01-06"], 60), refused)).toEqual([]);
+    });
+
+    it("warns nobody without a profile, and one person when only theirs says so", () => {
+      const rows = ["p1", "p2"].flatMap((personId) => [
+        part(`${personId}-a`, 0, 60, { personId }),
+        part(`${personId}-b`, 70, 60, { personId }),
+      ]);
+      const own = contract("p1", { terms: [terms({ differences: refused })] });
+      const without = contract("p2", { terms: [terms({ profileId: null })] });
+      expect(check(rows, rules({}, [own, contract("p2")]))).toEqual([
+        {
+          ...notAllowed("p1-b"),
+          source: { kind: "person", profileFigure: OFF.split, profileName: "Bar" },
+        },
+      ]);
+      expect(check(rows, rules(refused, [contract("p1"), without]))).toEqual([notAllowed("p1-b")]);
+    });
   });
 });

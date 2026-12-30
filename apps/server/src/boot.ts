@@ -334,7 +334,7 @@ import { createTaxOfficeMonthBuilds } from "./tax-office-month-builds.js";
 import { lowestFreeBytes } from "./start-space.js";
 import { mountCustomerCopyApi } from "./customer-copy-api.js";
 import { mountOrdersApi } from "./orders-api.js";
-import { mountWorkforceApi, WORK_TIME_RULES_NOT_FOUND } from "./workforce-api.js";
+import { mountWorkforceApi } from "./workforce-api.js";
 import { mountManagementAttendanceApi } from "./management-attendance-api.js";
 import { mountScheduleApi } from "./schedule-api.js";
 import { mountMeApi } from "./me-api.js";
@@ -2810,13 +2810,6 @@ async function bootServer(
       db,
       attendanceEnabled: workforceEnabled && isSingletonPrimary,
       cfg: { nodeId: tradingContext.nodeId },
-      ...(enabledAtStart.some((module) => module.name === "workforce-es")
-        ? {}
-        : {
-            resolveRules: async () => {
-              throw new AppError(WORK_TIME_RULES_NOT_FOUND, {});
-            },
-          }),
     },
     log,
   );
