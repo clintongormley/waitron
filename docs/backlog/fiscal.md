@@ -1314,12 +1314,15 @@ switch, or has no sent time. What is still wrong:
   taken off again is no change.
 - When money was given back here after the first close, 3.00 of the 36.00 above, the bill reopened unchanged closes at
   33.00. With a 4.00 snack sold here it closes at 31.00, and with the side entered here too at the right 37.00 (run).
-- No alert comes when the old box made only a full invoice and corrected nothing: this box can file its own earlier
-  correction a second time once the bill is changed here. A 4.00 snack sold before that invoice came back and another
-  after it leave 42.00 where 38.00 is right; after the swap between VAT rates above, a snack leaves 44.00 at 10% and
-  -10.00 at 21%. If that first snack is taken off instead, nothing is filed: 34.00 stays where 30.00 is right, with no
-  alert either (run). The alert's sentence would be untrue there, because only one box corrected the sale, so it needs a
-  sentence of its own.
+- What this box filed on the receipt before the old box's full invoice came back counts once: 5.00 given back here and
+  a 4.00 snack leave 29.00; a snack before and one after leave 38.00; after the swap above, a snack leaves 34.00 at 10%.
+- If only the first snack is sold here and it is then taken off again, 34.00 stays filed where 30.00 is right, with no alert (run).
+- If both boxes gave back the same 5.00, the old one before its full invoice, a 4.00 snack leaves 29.00 where 24.00 is
+  right: the bill asks for that 5.00 again (run).
+- If both boxes took the 10.00 wine off and this box then made the full invoice, a 4.00 snack leaves 14.00 where 24.00
+  is right (run).
+- A printed, unpaid bill sold a snack here before the full invoice came, 3.00 of its deposit then given back: that
+  3.00 waits and Pay is refused until staff reopen and close the bill, at the right 34.00 (run).
 - A booking payment. This box takes a 10.00 one off a 15.00 meal and prints 5.00, or the day close files it. When the
   old box's records say that box gave the 10.00 back, or kept it as a charge for not coming, this box corrects the
   receipt to 15.00 by itself and Pay asks 15.00; 10.00 when only 5.00 went back (A2652). It names nobody and no alert

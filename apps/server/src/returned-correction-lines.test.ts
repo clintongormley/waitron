@@ -349,8 +349,8 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
   });
 
   it.each<[string, Parameters<typeof back>[1], number[], Record<string, number>, string]>([
-    ["a swap between VAT rates", swappedHere, [0, 400], { "10.00": 4400, "21.00": -1000 }, "34.00"],
-    ["another snack", { there: madeFull, here: sellSnack }, [400, 800], { "10.00": 4200 }, "42.00"],
+    ["a swap between VAT rates", swappedHere, [0, 400], { "10.00": 3400 }, "34.00"],
+    ["another snack", { there: madeFull, here: sellSnack }, [400, 400], { "10.00": 3800 }, "38.00"],
   ])(
     "closes a bill sold a snack here after %s and the old box's full invoice, with no alert",
     async (_what, did, filed, rates, agencyHolds) => {

@@ -71,6 +71,27 @@ export async function documentsBefore(tx: Transaction, invoiceId: SaleId): Promi
   return rows.map(({ id }) => brandSaleId(id));
 }
 
+/** Whether this box, or one it took over from, corrected a document of {@link documentsBefore} before
+ * `invoiceId`, made from it by an earlier box, came back: the invoice holds none of those
+ * corrections. Once a box has the invoice it corrects that instead (`correctionTargetFor`). */
+export function correctedBeforeInvoiceCame(tx: Transaction, invoiceId: SaleId): boolean {
+  const step = sql`select ${documentCancelledBy(sql`link.credit_sale_id`)},
+    (select credit.node_id from sales credit where credit.id = link.credit_sale_id)`;
+  const missed = tx.get(sql`
+    with recursive earlier(id, maker) as (
+      ${step} from sale_reissues link where link.invoice_sale_id = ${invoiceId}
+      union ${step} from earlier join sale_reissues link on link.invoice_sale_id = earlier.id),
+    later(id, node) as (
+      select earlier.id, taken.destination_node_id from earlier
+        join handover_activations taken on taken.source_node_id = earlier.maker
+      union select later.id, taken.destination_node_id from later
+        join handover_activations taken on taken.source_node_id = later.node)
+    select 1 from later join sales c on c.node_id = later.node
+      and ${ownCorrectivesOf(sql`c`, sql`later.id`)}
+      where not exists (select 1 from sale_reissues own where own.credit_sale_id = c.id) limit 1`);
+  return missed !== undefined;
+}
+
 /** A condition true when the `sales` row is one of `documents`' own correctives
  * ({@link ownCorrectivesOf}), each link's credit included; false when there are none. */
 export function ownCorrectivesOfAny(documents: readonly SaleId[]) {

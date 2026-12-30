@@ -244,8 +244,9 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
   {
     file: "apps/server/src/sale-payments.ts",
     fragment: "ownCorrectivesOf(",
-    lines: 1,
-    reason: "ownCorrectivesOfAny building on it",
+    lines: 2,
+    reason:
+      "ownCorrectivesOfAny building on it; and correctedBeforeInvoiceCame, which asks only whether one exists",
   },
   {
     file: "apps/server/src/sale-payments.ts",

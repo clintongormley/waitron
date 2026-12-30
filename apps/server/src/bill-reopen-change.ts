@@ -44,7 +44,11 @@ import { shareOfPortion, type BillFiling } from "./cancellation-refund-value.js"
 import { copiedRowSources, dishLinesOfRows } from "./copied-row-dishes.js";
 import { withReceiptListPrices } from "./receipt-lines.js";
 import { UNCHANGED, readReturnedCorrections } from "./returned-corrections.js";
-import { documentsBefore, ownCorrectivesOfAny } from "./sale-payments.js";
+import {
+  correctedBeforeInvoiceCame,
+  documentsBefore,
+  ownCorrectivesOfAny,
+} from "./sale-payments.js";
 import { priceForIssuance, type PricedInvoice } from "./working-order-invoice.js";
 import "./errors.js";
 import { groupBy } from "./group-by.js";
@@ -140,7 +144,8 @@ export interface Draft {
  * Throws a plain `Error` for a bill not reopened. Refuses `sale.correction_unsupported` for one
  * whose invoice is not the one corrections of its own sale are filed against
  * (`correctionTargetFor`): an `AppError`, so a settle close it stops keeps the money just moved. Refuses `sale.correction_history_unusable` when
- * a correction took money off naming no row, named a row that is none of the bill's, or took off an
+ * this box corrected the bill before another box's full invoice of it came
+ * ({@link correctedBeforeInvoiceCame}), a correction took money off naming no row, named a row that is none of the bill's, or took off an
  * added row what `lowerAdded` refuses, and `bill.dish_holds_goodwill` when a row would be charged
  * less than give-backs took off it, unless the difference is exactly what came back, as above.
  *
@@ -246,6 +251,10 @@ export async function changeSinceLastClose(
     drafts.push(...deductions);
     settled = settleBases(drafts, split, most);
   }
+  // `readClosed` would read what this box filed before that invoice came as already in it.
+  const replacement = closed.replacedId ?? correctsSaleId;
+  if (settled.split.length > 0 && correctedBeforeInvoiceCame(tx, brandSaleId(replacement)))
+    unusable();
   const lineNoOf = new Map(drafts.map((draft, index) => [draft.source, index + 1]));
   const lines = drafts.map((draft, index) => ({
     ...draft.line,
@@ -535,6 +544,7 @@ async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
   }
   return {
     figures,
+    replacedId,
     deductions: [...receipt.values()].filter(
       ({ row, gross, goodwill }) =>
         row.advanceRole === "deduction" && gross !== 0 && goodwill === 0,

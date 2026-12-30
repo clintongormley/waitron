@@ -12,7 +12,13 @@ import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, strandedPending, type Answer } from "./testing/bill-venue.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { pressClose, storeCash } from "./testing/exactly-paid-fixture.js";
-import { madeFullInvoiceOf } from "./testing/full-invoice-give-back.js";
+import {
+  adminTillCookie,
+  madeFullInvoiceOf,
+  payPart,
+  pressChange,
+  tenderOf,
+} from "./testing/full-invoice-give-back.js";
 import { billRevisionOf, payInCash } from "./testing/split-after-print-fixture.js";
 import {
   answerNotPaid,
@@ -113,6 +119,8 @@ async function switched(bill: {
   beforePaid?: Step;
   there: Step;
   here?: Step;
+  /** What a third box does, which took over from this one before those records came back to it. */
+  onThird?: Step;
 }) {
   const old = await provisionOldBox(main.db);
   const { seated, seatedTakeaway, cardDeposit, payRest } = on(old).advances;
@@ -124,8 +132,10 @@ async function switched(bill: {
   const box = await takeOverOnCopy(old);
   await bill.there(old, billId);
   await bill.here?.(box, billId);
-  await returnedTo(box, old);
-  return { box, billId, old };
+  const last = bill.onThird ? await takeOverOnCopy(box, "M") : box;
+  await bill.onThird?.(last, billId);
+  await returnedTo(last, old);
+  return { box: last, billId, old };
 }
 
 const isOpen = (box: AdvanceVenue, billId: string) => on(box).reopeningOf(billId).how === null;
@@ -420,4 +430,151 @@ it("changes nothing on a box that never switched: both refusals stay", async () 
   await steps(goodwill("10.00"), reopen)(box, given);
   await expect(takeOff("Wine")(box, given)).rejects.toThrow("bill.dish_holds_goodwill");
   expect(byRate(box, given)).toEqual({ "10.00": 2000 });
+});
+
+const fullSeriesOn = ({ venue: { db, cfg } }: AdvanceVenue) =>
+  db.run(sql`insert into invoice_series (id, node_id, code, purpose)
+    values (${randomUUID()}, ${cfg.nodeId}, 'NI', 'full')`);
+const cardGoodwill =
+  (amount: string, sale: (box: AdvanceVenue, billId: string) => Promise<string>): Step =>
+  async (box, billId) => {
+    const id = await sale(box, billId);
+    await on(box).advances.giveBack(id, amount, tenderOf(box.venue, id, "card"));
+  };
+const ownSale = (box: AdvanceVenue, billId: string) => on(box).receipts.ownSale(billId);
+const depositOf = async (box: AdvanceVenue, billId: string) =>
+  (await on(box).advances.advancesOf(billId))[0]!;
+const changeCustomer: Step = async (box, billId) => {
+  const { venue } = box;
+  fullSeriesOn(box);
+  const cookie = await inTx(venue, (tx) => adminTillCookie(tx, venue));
+  const { id } = venue.db.get<{ id: string }>(
+    sql`select invoice_sale_id as id from sale_reissues
+      where original_sale_id = ${await ownSale(box, billId)}`,
+  )!;
+  const recipient = {
+    taxId: "A58818501",
+    legalName: "Harbour Foods",
+    address: "2 Main Street, 28013 Madrid, Madrid",
+    countryCode: "ES",
+  };
+  const body = { submissionId: randomUUID(), recipient };
+  on(box).ok(await pressChange(venue.app, cookie, `/api/transactions/${id}/customer-change`, body));
+};
+const snack = steps(reopen, add("Snack"));
+
+it.each<[string, Parameters<typeof switched>[0], Step, Record<string, number>]>([
+  ["5.00 back, a snack", { there: madeFull, here: goodwill("5.00") }, snack, { "10.00": 2900 }],
+  ["25.00 back, a snack", { there: madeFull, here: goodwill("25.00") }, snack, { "10.00": 900 }],
+  [
+    "5.00 back on a takeaway at two rates, a snack",
+    { takeaway: true, there: madeFull, here: goodwill("5.00") },
+    snack,
+    { "10.00": 2067, "21.00": 833 },
+  ],
+  [
+    "25.00 back on a takeaway at two rates, a snack",
+    { takeaway: true, there: madeFull, here: goodwill("25.00") },
+    snack,
+    { "10.00": 733, "21.00": 167 },
+  ],
+  [
+    "25.00 back, 10.00 of it from the deposit, a snack",
+    {
+      beforePaid: (old, id) => on(old).advances.advance(id, "10.00"),
+      there: madeFull,
+      here: goodwill("25.00"),
+    },
+    snack,
+    { "10.00": 900 },
+  ],
+  [
+    "5.00 back, a dish of 5.00",
+    { there: madeFull, here: goodwill("5.00") },
+    steps(reopen, add("Small plate")),
+    { "10.00": 3000 },
+  ],
+  [
+    "3.00 back, 5.00 more given back before the switch, which the invoice left out",
+    {
+      beforePaid: ({ venue }, id) => payPart(venue, id, { reader: "15.00" }),
+      before: goodwill("5.00"),
+      there: madeFull,
+      here: cardGoodwill("3.00", ownSale),
+    },
+    snack,
+    { "10.00": 2600 },
+  ],
+  [
+    "5.00 back, the old box having corrected its receipt twice and made no full invoice, a snack",
+    {
+      there: steps(sideSold, reopen, takeOff("Side"), handBack("6.00"), print),
+      here: goodwill("5.00"),
+    },
+    snack,
+    { "10.00": 2900 },
+  ],
+  [
+    "5.00 back, the customer then changed here, a snack",
+    { there: madeFull, here: goodwill("5.00") },
+    steps(changeCustomer, snack),
+    { "10.00": 2900 },
+  ],
+  [
+    "5.00 back on a third box, a snack",
+    { there: madeFull, onThird: goodwill("5.00") },
+    snack,
+    { "10.00": 2900 },
+  ],
+  [
+    "a snack sold, then a side",
+    { there: madeFull, here: steps(reopen, add("Snack"), print) },
+    steps(reopen, add("Side")),
+    { "10.00": 4000 },
+  ],
+])(
+  "counts once what was filed here before the old box's records came: %s",
+  async (_, bill, here, rates) => {
+    const { box, billId } = await switched(bill);
+    await here(box, billId);
+    await print(box, billId);
+    expect(byRate(box, billId)).toEqual(rates);
+    const cents = Object.values(rates).reduce((sum, rate) => sum + rate, 0);
+    expect(await agencyHolds(box)).toBe((cents / 100).toFixed(2));
+  },
+);
+
+it("names the dish on the paper when the full invoice was made here", async () => {
+  const { box, billId } = await switched({
+    there: goodwill("5.00"),
+    here: steps(async (now) => fullSeriesOn(now), madeFull),
+  });
+  await steps(snack, print)(box, billId);
+  expect(byRate(box, billId)).toEqual({ "10.00": 2900 });
+  const { id } = box.venue.db.get<{ id: string }>(
+    sql`select id from sales order by rowid desc limit 1`,
+  )!;
+  expect((await on(box).advances.readTicket(id)).lines.at(-1)).toMatchObject({
+    descriptions: { "es-ES": "Snack (customer)" },
+    gross: "4.00",
+  });
+});
+
+it("files a snack once when money of the deposit is given back after the old box's full invoice came", async () => {
+  const old = await provisionOldBox(main.db);
+  const { seated, cardDeposit } = on(old).advances;
+  const billId = await seated("Salad bowl", "Wine");
+  await cardDeposit(billId, "10.00", "reader");
+  await on(old).onAdvance.print(billId);
+  const box = await takeOverOnCopy(old);
+  await madeFull(old, billId);
+  await answerNotPaid(box, billId);
+  await steps(reopen, add("Snack"), print)(box, billId);
+  await returnedTo(box, old);
+  await cardGoodwill("3.00", depositOf)(box, billId);
+  expect(byRate(box, billId)).toEqual({ "10.00": 3400 });
+  await steps(reopen, print)(box, billId);
+  expect(filedHere(box)).toEqual([400, -300, 300]);
+  expect(byRate(box, billId)).toEqual({ "10.00": 3400 });
+  expect(await money(box, billId)).toBe("placed 34.00, 27.00 owed, 0.00 over");
 });
