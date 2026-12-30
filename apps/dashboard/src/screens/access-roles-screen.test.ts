@@ -6,7 +6,6 @@ import type { DashboardApi } from "../api/client.js";
 import type { AccessRole } from "../api/staff-api.js";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import { es } from "../i18n/strings.js";
 import { CODE_MESSAGES } from "../i18n/codes.js";
 import {
@@ -20,7 +19,7 @@ import type { AccessRolesScreen } from "./access-roles-screen.js";
 import "./access-roles-screen.js";
 
 registerIcons(DASHBOARD_ICONS);
-it.each(["en-GB", "es-ES"])("offers permission help and role-page links (%s)", async (locale) => {
+it.each(["en-GB", "es-ES"])("offers permission help and guide links (%s)", async (locale) => {
   const permissions = Object.keys(PERMISSION_TEXT);
   const discountLabels =
     locale === "es-ES"
@@ -35,16 +34,6 @@ it.each(["en-GB", "es-ES"])("offers permission help and role-page links (%s)", a
     [...permissions, "venue.view"],
     locale,
   );
-  const link = el.shadowRoot!.querySelector<HTMLAnchorElement>('a[href="/staff-roles"]');
-  expect(link?.textContent?.trim()).toBe(
-    locale === "es-ES"
-      ? es["access_roles.job_roles"]
-      : "Staff roles put people on the rota and on devices; they grant no permissions.",
-  );
-  const staffRoles = DASHBOARD_MODULES.flatMap(({ strings }) =>
-    Object.entries(strings[locale === "es-ES" ? "es" : "en"]),
-  ).find(([key]) => key === "nav.staff_roles")![1];
-  expect(link?.textContent?.toLowerCase()).toContain(`${staffRoles.toLowerCase()} p`);
   q(el, "create").click();
   await el.updateComplete;
   expect
@@ -158,8 +147,7 @@ it.each([390, 1440])("heads the list with the shared title spacing at %i px", as
   expect(Math.min(box(".heading > h1").top, q(el, "create").getBoundingClientRect().top)).toBe(top);
   expect(heading.bottom).toBe(q(el, "create").getBoundingClientRect().bottom);
   expect([...el.shadowRoot!.querySelectorAll(".actions > wt-button")]).toEqual([q(el, "create")]);
-  expect(box('p:has(> a[href="/staff-roles"])').top - heading.bottom).toBe(16);
-  expect(box("wt-data-table").top - box('p:has(> a[href="/staff-roles"])').bottom).toBe(16);
+  expect(box("wt-data-table").top - heading.bottom).toBe(16);
 });
 it("keeps the role editor's buttons and title spaced apart", async () => {
   const { el } = await mount();
@@ -175,10 +163,13 @@ it("does not offer Staff roles when the viewer cannot open it", async () => {
   const { el } = await mount({}, ["person.admin"]);
   expect(el.shadowRoot!.querySelector('a[href="/staff-roles"]')).toBeNull();
 });
-it.each(["venue.view", "schedule.manage"])("links to Staff roles with %s", async (permission) => {
-  const { el } = await mount({}, ["person.admin", permission]);
-  expect(el.shadowRoot!.querySelector('a[href="/staff-roles"]')).not.toBeNull();
-});
+it.each(["venue.view", "schedule.manage"])(
+  "omits the Staff roles introduction even with %s",
+  async (permission) => {
+    const { el } = await mount({}, ["person.admin", permission]);
+    expect(el.shadowRoot!.querySelector('a[href="/staff-roles"]')).toBeNull();
+  },
+);
 const locale = currentLocale();
 afterEach(() => {
   cleanupWidgets();
@@ -880,7 +871,7 @@ it("offers Reload after a stale refusal and saves a new edit against the refresh
   expect((q(el, "permission-payment.take") as HTMLElementTagNameMap["wt-switch"]).checked).toBe(
     true,
   );
-  expect(q(el, "reload")).not.toBeNull();
+  expect(q(el, "reload").closest("wt-form-actions")).toBe(q(el, "form-actions"));
   q(el, "reload").click();
   await expect
     .poll(() => (q(el, "permission-node.manage") as HTMLElementTagNameMap["wt-switch"]).checked)
@@ -1057,4 +1048,22 @@ it("lists the first five holders and shows everyone on the role page", async () 
     .click();
   await el.updateComplete;
   expect(el.shadowRoot!.textContent).toContain(holderNames.join(", "));
+});
+
+it("shows No people alone in the phone list and on an empty role", async () => {
+  await atWidth(390);
+  const { el } = await mount({
+    listAccessRoles: async () => [
+      roles[0]!,
+      roles[1]!,
+      { ...roles[2]!, holderNames: [], holderCount: 0 },
+    ],
+  });
+  const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  await expect.poll(() => table.hasAttribute("phone-rows")).toBe(true);
+  expect
+    .soft(table.shadowRoot!.querySelectorAll('[part="phone-row-detail"]')[2]?.textContent?.trim())
+    .toBe("No people");
+  await edit(el, "accounts");
+  expect(el.shadowRoot!.querySelector(".note")?.textContent?.trim()).toBe("No people");
 });

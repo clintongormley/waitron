@@ -72,7 +72,7 @@ The window says which reason applies. If **Validate again** is shown, select it 
 repeat the check.
 
 If you can read the card but do not have **Manage backups, updates and certificates**, select
-**Sign in with “Manage backups, updates and certificates”**. This can change the dashboard account.
+**Sign in as a manager**. This can change the dashboard account.
 
 **Valid** describes the certificate at that moment and does not promise that a later filing will
 succeed. [Box status explains the waiting records](box-status.md#retry-now).

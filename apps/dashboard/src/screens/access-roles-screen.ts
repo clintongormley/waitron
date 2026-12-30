@@ -61,8 +61,13 @@ function roleBadge(qualifier?: string) {
     : nothing;
 }
 
-function peopleCell(role: AccessRole) {
-  return role.holderNames ? holderNames(role.holderNames) : String(role.holderCount);
+function peopleDetail(role: AccessRole, shown?: number) {
+  if (role.holderNames?.length === 0) return holderNames(role.holderNames);
+  return phoneRowLabelled(t("access_roles.people"), peopleCell(role, shown));
+}
+
+function peopleCell(role: AccessRole, shown?: number) {
+  return role.holderNames ? holderNames(role.holderNames, shown) : String(role.holderCount);
 }
 
 @customElement("dashboard-access-roles-screen")
@@ -88,12 +93,6 @@ export class AccessRolesScreen extends LitElement {
       }
       .toolbar {
         margin-block: var(--wt-space-4);
-      }
-      .staff-roles {
-        margin: 0 0 var(--wt-space-4);
-      }
-      a {
-        color: var(--wt-color-primary-text);
       }
       h1 {
         margin: var(--wt-space-4) 0;
@@ -558,7 +557,7 @@ export class AccessRolesScreen extends LitElement {
         choosable: "shown",
         label: t("access_roles.people"),
         numeric: !this.roles.some((role) => role.holderNames),
-        cell: peopleCell,
+        cell: (role) => peopleCell(role),
         sortValue: (role) => role.holderCount,
       },
       {
@@ -641,7 +640,6 @@ export class AccessRolesScreen extends LitElement {
           @click=${() => void this.#close()}
           >${t("action.back")}</wt-button
         >
-        ${clash ? html`<wt-button data-test="reload" variant="secondary" ?disabled=${this.busy} @click=${() => void this.#reloadEditor()}>${t("access_roles.reload")}</wt-button>` : nothing}
         ${
           role
             ? html`<wt-button
@@ -655,7 +653,7 @@ export class AccessRolesScreen extends LitElement {
             : nothing
         }
       </div>
-      ${holders ? html`<p class="note">${phoneRowLabelled(t("access_roles.people"), holders.holderNames ? holderNames(holders.holderNames, holders.holderCount) : String(holders.holderCount))}</p>` : nothing}
+      ${holders ? html`<p class="note">${peopleDetail(holders, holders.holderCount)}</p>` : nothing}
       <form
         @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector("[data-test=save]"))}
         @submit=${(e: Event) => {
@@ -705,6 +703,7 @@ export class AccessRolesScreen extends LitElement {
                 data-test="form-actions"
                 error=${this.#feedback.message({ request: this.error, name: nameError }, new Set(nameError ? ["name"] : []), invalidFieldsMessage)}
               >
+                ${clash ? html`<wt-button slot="cancel" data-test="reload" variant="secondary" ?disabled=${this.busy} @click=${() => void this.#reloadEditor()}>${t("access_roles.reload")}</wt-button>` : nothing}
                 <wt-button
                   slot="cancel"
                   variant="secondary"
@@ -831,7 +830,6 @@ export class AccessRolesScreen extends LitElement {
                 >
               </div>
             </div>
-            ${this.viewerPermissions.some((p) => p === "venue.view" || p === "schedule.manage") ? html`<p class="staff-roles"><a href="/staff-roles">${t("access_roles.job_roles")}</a></p>` : nothing}
             <wt-data-table
               noMatchesMessage=${tableNoMatches()}
               viewKey="waitron.access-roles.table"
@@ -852,13 +850,7 @@ export class AccessRolesScreen extends LitElement {
                 const { name, qualifier } = accessRoleNameParts(role, this.roles);
                 return {
                   title: name,
-                  detail: phoneRowJoined(
-                    [
-                      roleBadge(qualifier),
-                      phoneRowLabelled(t("access_roles.people"), peopleCell(role)),
-                    ],
-                    " · ",
-                  ),
+                  detail: phoneRowJoined([roleBadge(qualifier), peopleDetail(role)], " · "),
                 };
               }}
               .rowKey=${(role: AccessRole) => role.id}

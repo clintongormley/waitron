@@ -14,7 +14,7 @@ const en = {
   "aeat_certificate.validate.test_unreachable": "Waitron could not reach AEAT's test service.",
   "aeat_certificate.validate.other_taxpayer": "This certificate is for another tax ID.",
   "aeat_certificate.validate.revision_changed": "The installed certificate changed.",
-  "aeat_certificate.validate.sign_in": "Sign in with “Manage backups, updates and certificates”",
+  "aeat_certificate.validate.sign_in": "Sign in as a manager",
   "aeat_certificate.validate.authority":
     "Sign in to validate this certificate. Sign-in can change the dashboard account.",
 
@@ -398,8 +398,7 @@ const es: Record<AeatCertificateKey, string> = {
     "Waitron no ha podido contactar con el servicio de pruebas de la AEAT.",
   "aeat_certificate.validate.other_taxpayer": "Este certificado es de otro NIF.",
   "aeat_certificate.validate.revision_changed": "El certificado instalado ha cambiado.",
-  "aeat_certificate.validate.sign_in":
-    "Iniciar sesión con «Gestionar copias de seguridad, actualizaciones y certificados»",
+  "aeat_certificate.validate.sign_in": "Iniciar sesión como encargado",
   "aeat_certificate.validate.authority":
     "Inicia sesión para validar este certificado. Esto puede cambiar la cuenta del panel.",
 

@@ -81,7 +81,7 @@ A xanela indica cal é o motivo. Se aparece **Valida de novo**, prémeo para rep
 comprobación.
 
 Se podes ler a ficha pero non tes **Xestiona as copias de seguridade, as actualizacións e os certificados**, preme
-**Inicia sesión con «Xestiona as copias de seguridade, as actualizacións e os certificados»**. Isto pode cambiar a conta do Panel.
+**Inicia sesión como responsable**. Isto pode cambiar a conta do Panel.
 
 **Válido** describe o certificado nese momento e non garante que un envío posterior vaia saír ben.
 [Estado do servidor explica que rexistros quedan á espera](box-status.md#retry-now).

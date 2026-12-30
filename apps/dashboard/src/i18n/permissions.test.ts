@@ -108,11 +108,14 @@ it("distinguishes system access from managing boxes and explains the other power
   const { label, help } = PERMISSION_TEXT["system.manage"];
   expect(en[label]).toBe("Manage backups, updates and certificates");
   expect(en[help!]).toContain("export the configuration");
-  expect(en[help!]).toContain("month closes");
+  expect(en[help!]).toContain("working days");
+  expect(en[help!]).toContain("Wi-Fi");
   const previous = currentLocale();
   onTestFinished(() => setLocale(previous));
   for (const locale of Object.keys(catalogues)) {
     setLocale(locale);
+    expect(t(help!), locale).toContain(t("permission.venue.configure"));
+    expect(t("permission.fiscal.view.help"), locale).toContain(t("permission.venue.configure"));
     expect(t("permission.node.manage.help"), locale).toContain(t(label));
   }
 });

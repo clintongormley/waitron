@@ -74,7 +74,7 @@ La ventana indica cuál es el motivo. Si aparece **Validar de nuevo**, púlsalo 
 repetir la comprobación.
 
 Si puedes leer la ficha pero no tienes **Gestionar copias de seguridad, actualizaciones y certificados**, pulsa
-**Iniciar sesión con «Gestionar copias de seguridad, actualizaciones y certificados»**. Esto puede cambiar la cuenta del panel.
+**Iniciar sesión como encargado**. Esto puede cambiar la cuenta del panel.
 
 **Válido** describe el certificado en ese momento y no garantiza que una presentación posterior vaya a
 funcionar. [Estado del servidor explica los registros pendientes](box-status.md#retry-now).

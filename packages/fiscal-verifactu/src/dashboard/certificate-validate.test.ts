@@ -232,6 +232,7 @@ it("a reader signs in in place, and a permission lost later asks again", async (
   expect(words("p")).toEqual([
     "Sign in to validate this certificate. Sign-in can change the dashboard account.",
   ]);
+  expect(find("validate-sign-in")!.textContent!.trim()).toBe("Sign in as a manager");
   await press("validate-sign-in");
   expect(signIn.mock.calls[0]![0].permission).toBe("system.manage");
   auth.change(["system.manage"]);

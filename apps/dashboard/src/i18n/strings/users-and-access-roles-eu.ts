@@ -15,8 +15,6 @@ export const basqueUsersAndAccessRoles = {
   "table.previous_page": "Aurreko orria",
   "table.next_page": "Hurrengo orria",
   "table.page_range": "{from}–{to} (guztira {total})",
-  "access_roles.job_roles":
-    "Lan-rolek langileak txanden egutegian eta gailuetan esleitzeko balio dute. Ez dute baimenik ematen.",
   "access_roles.reload": "Kargatu berriro",
   "access_roles.title": accessRoles,
   "access_roles.add": "Gehitu sarbide-rola",
@@ -65,7 +63,7 @@ export const basqueUsersAndAccessRoles = {
   "permission.report.export.help":
     "Deskargatu kontabilitateko esportazioak, ordainketa-aldeak, fakturak eta beste langileen lanaldi-erregistroak. Bidali fakturak posta elektronikoz «Eskaerak» atalean. Ikusi erabilitako helbideak bertan eta «Bilatu bezero bat» atalean. Ireki BEZaren aitorpenaren eta AEATri bidaltzeko orriak ere.",
   "permission.fiscal.view.help":
-    "Ikusi zerga-ziurtagiriaren xehetasunak eta zerga-alertak. Ziurtagiri bat instalatzeko edo ordezteko, «Kudeatu segurtasun-kopiak, eguneratzeak eta ziurtagiriak» baimena behar duzu.",
+    "Ikusi zerga-ziurtagiriaren xehetasunak eta zerga-alertak. Ziurtagiri bat instalatzeko edo ordezteko, «Kudeatu segurtasun-kopiak, eguneratzeak eta ziurtagiriak» eta «Aldatu lokalaren ezarpenak» baimenak behar dituzu.",
   "permission.invoice.inspect.help":
     "Bilatu, ireki, deskargatu eta inprimatu lokalak jaulkitako faktura guztiak Zerga Agentziarentzat. Baimen hau bakarrik baduzu, «Fakturak» atala eta zure kontuaren ezarpenak soilik ikusiko dituzu.",
   "permission.fiscal.remedy.help":
@@ -99,7 +97,7 @@ export const basqueUsersAndAccessRoles = {
   "permission.booking.manage.help":
     "Sortu erreserbak «Erreserbak» atalean eta aldatu bertan, «Bilatu bezero bat» atalean edo salmenta-puntuko terminaleko «Kontuak» atalean. Ikusi «Eskaerak» atalean nork erreserbatu duen mahaia. Eseri bezeroak, utzi erreserba bertan behera edo adierazi erreserba amaitu dela edo bezeroak ez direla agertu. Bezeroak agertu ez direla adierazteak, erreserba bertan behera uzteak edo itzulketa egiteak erreserbaren ordainketa zuzentzen badu, «Jaulki tiket eta faktura zuzentzaileak» baimena behar da.",
   "permission.system.manage.help":
-    "Kudeatu segurtasun-kopiak eta hodeiko konexioa, deskargatu berreskuratzeko fitxategiak, kontsultatu diagnostikoa eta berrabiarazi Waitron zerbitzaria. Instalatu zerga-ziurtagiriak eta saiatu berriro zerga-erregistroak bidaltzen. Instalatu eguneraketak, kudeatu arazoen txostenak eta esportatu konfigurazioa. Ezarri zenbat egun dauden orduak zuzentzeko hilabetea itxi aurretik. Erlojua edo posta-zerbitzaria aldatzeko, «Kudeatu Waitron zerbitzariak» baimena behar duzu.",
+    "Kudeatu segurtasun-kopiak, eguneratzeak, hodeiko konexioa eta Waitron zerbitzariaren wifia. Deskargatu berreskuratzeko fitxategiak, berrabiarazi Waitron zerbitzaria, kontsultatu diagnostikoa, kudeatu arazoen txostenak eta esportatu konfigurazioa. Instalatu zerga-ziurtagiriak («Aldatu lokalaren ezarpenak» baimena ere behar da) eta saiatu berriro zerga-erregistroak bidaltzen. Ezarri zenbat lanegun igaro behar diren orduen hileko itxieraren aurretik. Erlojua edo posta-zerbitzaria aldatzeko, «Kudeatu Waitron zerbitzariak» baimena behar duzu.",
   "permission.node.manage.help":
     "Prestatu ordezko Waitron zerbitzari bat edo ispilu bat, eskualdatu zerbitzua, hartu erreleboa ordezko Waitron zerbitzariarekin edo kendu, ezabatu edo berrezarri Waitron zerbitzari bat. Berretsi edo zuzendu erlojua eta aldatu posta-zerbitzaria. «Waitron zerbitzariaren egoera» irekitzeko, «Kudeatu segurtasun-kopiak, eguneratzeak eta ziurtagiriak» baimena behar duzu. «Posta elektronikoa» irekitzeko, «Kudeatu langileen datuak» baimena behar duzu. «Posta-zerbitzaria» azpiatalean sartzeko, «Kudeatu segurtasun-kopiak, eguneratzeak eta ziurtagiriak» baimena ere behar duzu.",
   "permission.payments.providers.manage": "Kudeatu ordainketa-hornitzaileak",

@@ -1,7 +1,7 @@
 import { and, count, eq, inArray, isNotNull, isNull, ne, notInArray, sql } from "drizzle-orm";
 import { persons, personRoles, roles, recordActivity, type Transaction } from "@waitron/db";
 import "./errors.js";
-import { AppError, BUILT_IN_ROLE_NAMES } from "@waitron/shared";
+import { AppError, BUILT_IN_ROLE_NAMES, createLabelComparator } from "@waitron/shared";
 import { foldForUniqueness } from "./fold.js";
 import {
   declaredPermissions,
@@ -42,6 +42,7 @@ export async function listAccessRoles(tx: Transaction, managementSessionId: stri
     throw new AppError("authorization.not_permitted", { permission: "person.manage" });
   const showNames =
     holds(session.authority, "person.manage") && holds(session.authority, "person.admin");
+  const compare = createLabelComparator();
   const rows = await tx
     .select({
       id: roles.id,
@@ -51,11 +52,10 @@ export async function listAccessRoles(tx: Transaction, managementSessionId: stri
       holderCount: count(personRoles.personId),
       ...(showNames
         ? {
-            holderNames:
-              sql`json_group_array(${persons.displayName} order by ${persons.displayName})
-          filter (where ${persons.id} is not null)`.mapWith(
-                (value: string) => JSON.parse(value) as string[],
-              ),
+            holderNames: sql`json_group_array(${persons.displayName})
+          filter (where ${persons.id} is not null)`.mapWith((value: string) =>
+              (JSON.parse(value) as string[]).sort(compare),
+            ),
           }
         : {}),
     })
