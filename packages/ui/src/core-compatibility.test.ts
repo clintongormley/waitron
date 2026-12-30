@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "vitest";
 import * as core from "@waitron/ui-core";
 import * as legacy from "./index.js";
+import * as details from "./detail-list.js";
 import { cleanup, mount } from "./test-helpers.js";
 import * as banner from "./components/wt-banner.js";
 import * as lozenge from "./components/wt-lozenge.js";
@@ -22,6 +23,13 @@ import * as selecting_header from "./components/wt-selecting-header.js";
 import * as row_actions from "./components/wt-row-actions.js";
 
 afterEach(cleanup);
+
+test("the detail list has one implementation across entry points", () => {
+  expect(core.detailRow).toBe(legacy.detailRow);
+  expect(core.detailRow).toBe(details.detailRow);
+  expect(core.detailListStyles).toBe(legacy.detailListStyles);
+  expect(core.detailListStyles).toBe(details.detailListStyles);
+});
 
 test("wt-button has one implementation across entry points", () => {
   expect(core.WtButton).toBe(legacy.WtButton);
