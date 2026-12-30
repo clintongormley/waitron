@@ -24,6 +24,7 @@ export function removeX(
     disabled?: boolean;
     loading?: boolean;
     discount?: string;
+    putBack?: string;
     removeExtra?: string;
     cancelLine?: string;
     cancelExtra?: string;
@@ -37,6 +38,7 @@ export function removeX(
     variant="ghost"
     size="md"
     data-discount-remove=${given.discount ?? nothing}
+    data-put-back=${given.putBack ?? nothing}
     data-remove-extra=${given.removeExtra ?? nothing}
     data-cancel-line=${given.cancelLine ?? nothing}
     data-cancel-extra=${given.cancelExtra ?? nothing}

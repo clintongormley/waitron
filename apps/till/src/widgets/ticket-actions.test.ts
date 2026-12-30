@@ -144,3 +144,22 @@ describe("Change customer on a past full invoice", () => {
     expect(readCustomerChange).not.toHaveBeenCalled();
   });
 });
+
+it.each([
+  ["may be reopened", () => undefined, { refund: false, reopen: true }],
+  ["may not be reopened", undefined, { refund: true, reopen: false }],
+])("offers Refund on a past receipt only where its bill %s", async (_which, reopen, offered) => {
+  const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
+    result,
+    historical: true,
+    refundable: true,
+    refundableTenders: [],
+    reopen,
+    saleId: "sale-1",
+  });
+  const offers = (selector: string) => el.shadowRoot!.querySelector(selector) !== null;
+  expect({
+    refund: offers("[data-give-back]"),
+    reopen: offers('[data-test="reopen-bill"]'),
+  }).toEqual(offered);
+});

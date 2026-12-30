@@ -51,6 +51,8 @@ import {
   REOPENED_FROM_REFUSAL,
   REOPENING_CHANGE_REFUSAL,
   REOPENING_DELETE_REFUSAL,
+  TAKE_OFF_CHANGE_REFUSAL,
+  TAKE_OFF_DELETE_REFUSAL,
   REOPENING_INSERT_REFUSAL,
   TRANSITION_REFUSAL,
   VARIANT_LOCALES_REFUSAL,
@@ -179,6 +181,8 @@ const EXPECTED_TRIGGERS = [
   "bill_reopenings_check_insert",
   "bill_reopenings_guard_update",
   "bill_reopenings_no_delete",
+  "reopening_take_offs_guard_update",
+  "reopening_take_offs_no_delete",
   "sales_customer_correction_insert",
   "sales_recipient_identity_insert",
   "sales_restatement_names_latest",
@@ -2353,6 +2357,31 @@ describe("bill_reopenings_no_delete", () => {
         `delete from bill_reopenings where id = 'reopening-wo-delete-reopening'`,
       ),
     ).toBe(REOPENING_DELETE_REFUSAL);
+  });
+});
+
+describe("reopening_take_offs_guard_update and reopening_take_offs_no_delete", () => {
+  it("lets a take-off be marked put back once, and refuses its deletion", () => {
+    reopenedBill("wo-take-off");
+    connection.exec(
+      `insert into adjustments (id, working_order_id, splits, reason_id, reason_name, ` +
+        ` policy_snapshot, action, before_amount, after_amount, reduction, nominal_value, ` +
+        ` requested_by, created_at) values ('off', 'wo-take-off', '[]', 'reason', 'Reason', '{}', ` +
+        ` 'discount_amount', 100, 0, 100, 100, 'person', '${STAMP}')`,
+    );
+    connection.exec(
+      `insert into reopening_take_offs (record_id, reopening_id, "before", can_put_back) ` +
+        `values ('off', 'reopening-wo-take-off', '{}', 1)`,
+    );
+    const mark = `update reopening_take_offs set put_back_at = '${STAMP}' where record_id = 'off'`;
+    const remove = `delete from reopening_take_offs where record_id = 'off'`;
+    expect(refusalFor(connection, remove)).toBe(TAKE_OFF_DELETE_REFUSAL);
+    expect(refusalFor(connection, `update reopening_take_offs set can_put_back = 0`)).toBe(
+      TAKE_OFF_CHANGE_REFUSAL,
+    );
+    connection.exec(mark);
+    expect(refusalFor(connection, mark)).toBe(TAKE_OFF_CHANGE_REFUSAL);
+    expect(refusalFor(connection, remove)).toBe(TAKE_OFF_DELETE_REFUSAL);
   });
 });
 

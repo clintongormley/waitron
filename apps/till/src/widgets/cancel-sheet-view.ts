@@ -7,7 +7,7 @@ import type { CancelBelowPaidView } from "../state/cancel-below-paid.js";
 import type { RemoveDiscountDetail } from "./bill-discount-row.js";
 import "./cancel-sheet.js";
 import { countedNameText } from "./dish-format.js";
-import { counterStep, orderStep, sentDishStep } from "./sent-dish-step.js";
+import { counterStep, orderStep, ownScreenStep, sentDishStep } from "./sent-dish-step.js";
 
 export interface CancelSheetView {
   /** Where the table or Counter screen is drawn. */
@@ -59,7 +59,11 @@ export function cancelSheetView(view: CancelSheetView): TemplateResult {
           { showing: view.showing, close },
           view.dismissed,
         )
-      : sentDishStep(view.root, open.lineId, { showing: view.showing, close, busy });
+      : (open.offBill ? ownScreenStep : sentDishStep)(view.root, open.lineId, {
+          showing: view.showing,
+          close,
+          busy,
+        });
   return html`<till-cancel-sheet
     style=${styleMap(step.style)}
     .anchor=${step.anchor}
@@ -82,6 +86,7 @@ export function cancelSheetView(view: CancelSheetView): TemplateResult {
     .belowPaid=${view.belowPaid}
     .counter=${counter}
     .preparationStarted=${open.preparationStarted === true}
+    .offBill=${open.offBill === true}
     .approval=${open.approval ?? null}
     @cancel-item-choice=${choose}
     @cancel-item-reasons=${reasons}

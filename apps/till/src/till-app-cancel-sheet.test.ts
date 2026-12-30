@@ -1565,6 +1565,9 @@ describe("a table's dish cancel", () => {
     await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
     await tapInSheet(el, `[data-reason="${cancelReason.id}"]`);
     await expect.poll(() => approval(el)).not.toBeNull();
+    expect(approval(el)!.shadowRoot!.textContent).toContain(
+      "This needs the PIN of someone who can approve it.",
+    );
     emit(approval(el)!, "override-confirm", { personId: "m-1", pin: "5678" });
     await flush(el);
     await expect.poll(() => cancelSheet(el)).toBeNull();

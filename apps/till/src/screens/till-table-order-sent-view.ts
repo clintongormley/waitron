@@ -34,6 +34,8 @@ import { sentFallbackRows } from "../widgets/sent-row-prices.js";
 import { CourseCompletion } from "../widgets/sent-course-sections.js";
 import "../widgets/sent-orders.js";
 import type { SentLineInfo, SentReorderDetail } from "../widgets/sent-orders.js";
+import type { CancelItemDetail } from "./item-cancellation.js";
+import { TakenOffFollow } from "./taken-off-follow.js";
 import type { DishSources } from "./table-order-sources.js";
 import type { FireGroupDetail, ReorderGroupsDetail } from "./table-service-details.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -64,7 +66,19 @@ export class TableOrderSentView {
   readonly #folded = new Set<string>();
   readonly #courseCompletion = new CourseCompletion();
 
-  constructor(private readonly options: SentViewOptions) {}
+  readonly #follow: TakenOffFollow;
+
+  constructor(private readonly options: SentViewOptions) {
+    const { host } = options;
+    this.#follow = new TakenOffFollow(host, () => ({
+      bill: host.bills.find((bill) => bill.workingOrderId === host.orderId),
+      removing: host.discountRemoving,
+      roots: [host.renderRoot.querySelector("till-sent-orders")?.shadowRoot, host.renderRoot],
+    }));
+    host.addEventListener("cancel-item", (event) => {
+      this.#follow.taking((event as CustomEvent<CancelItemDetail>).detail);
+    });
+  }
 
   render(hasDraft = false): TemplateResult {
     const { host } = this.options;
@@ -177,6 +191,7 @@ export class TableOrderSentView {
           if (group !== undefined) this.options.requestFireGroup(group);
         }}
       ></till-sent-orders>
+      ${this.#follow.render()}
     </div>`;
   }
 

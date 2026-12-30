@@ -91,7 +91,7 @@ export async function changeBack(tx: Transaction, billId: string): Promise<Waiti
 }
 
 /** So that other tills read the bill again. */
-async function raiseRevisions(tx: Transaction, billId: string): Promise<void> {
+export async function raiseRevisions(tx: Transaction, billId: string): Promise<void> {
   await bumpRevisionKeepingPayment(tx, [billId]);
   const partyId = await partyOfOrder(tx, billId);
   if (partyId !== null) await bumpPartyRevision(tx, partyId);

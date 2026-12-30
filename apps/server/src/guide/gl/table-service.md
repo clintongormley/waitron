@@ -862,6 +862,8 @@ desa mesa. Ao cobrar, envíanse os pratos en espera.
 ## Devolver diñeiro desde un tícket {#give-money-back}
 
 Nun tícket anterior, escolle **Devolución**. En **Que se devolve?** tes tres opcións.
+Un tícket que mostra **Reabre a conta** non ten **Devolución**: [reabre a conta](table-service.md#print-bill),
+retira o prato ou aplica un desconto, e devolve alí o que se pagou de máis.
 
 - **Pratos**. Marca un prato servido para aplicarlle un desconto. Onde vexas **−** e **+**, úsaos
   para escoller sobre cantas racións calculas o desconto. En **Importe que se devolve** aparece de entrada o
@@ -1698,8 +1700,13 @@ aí **Reabre a conta**. Precisas os mesmos permisos. A conta ábrese nunha panta
 está aberta.
 
 - **Para descontar cartos,** toca un prato e escolle **Aplica un desconto…**, ou abre **⋮** e escolle **Desconto
-  na conta**. O **×** ao lado dun desconto aplicado despois de reabrir a conta retírao, ata que se devolvan
-  cartos.
+  na conta**. O **×** ao lado dun desconto retírao, ata que se devolvan cartos ou se deixen de propina.
+- **Para retirar un prato,** tócao, escolle **Retírao da conta** e indica por que. Pode facer falta o PIN de alguén
+  con **Aproba descontos**.
+- **Para desfacer calquera dos dous cambios,** toca o **×** que ten ao lado. O que estaba no tícket segue na lista
+  ata que se pecha a conta, riscado e con **Retirado** ou **Desconto retirado**, e volve exactamente como estaba. Se
+  non hai **×**, non podes volver poñelo, por exemplo cando xa se devolveron cartos ou se deixaron de propina. Para
+  volver poñer un desconto, ou un prato que o tiña, pode facer falta un PIN se mentres tanto se aplicou outro.
 - **Se os comensais pagaron de máis,** o botón de abaixo di **Devolve** e o importe. Cando se devolveu todo ese
   importe, escolle **Imprime o tícket corrixido** ou **Envía o tícket corrixido** para pechar a conta. Cunha factura
   completa, os botóns din factura. A corrección non se emite ata entón.

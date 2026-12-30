@@ -9,6 +9,7 @@ import type { BillRow } from "./find-bill-types.js";
 import type { Logger } from "./logger.js";
 import { readCurrentOrdersWithState, type CurrentOrderRow } from "./order-group-reads.js";
 import { newestDocumentsOf } from "./receipt-version.js";
+import { refundedSinceReopening } from "./reopening-take-offs.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { readTillPartyBills } from "./till-party-bills.js";
 import type { SaleOriginConfig, TradingContext } from "./trading-context.js";
@@ -40,7 +41,8 @@ export type BillReopening =
       receipt?: NewestReceipt;
       dishes: CurrentOrderRow[];
       edit: Awaited<ReturnType<typeof readBillEditState>>;
-      /** The held discounts that may be taken off without the bill owing more than it did. */
+      /** The held discounts that may be taken off: none once money was refunded, or kept as a tip,
+       * since the reopening. */
       removable: string[];
     };
 
@@ -111,18 +113,12 @@ async function reopenable(tx: Transaction, billId: string): Promise<boolean> {
   }
 }
 
-/** Taking one off after a refund would leave the bill owing what was refunded. */
+/** Taking one off after a refund or a kept tip would leave the bill owing that much. */
 export async function removableDiscounts(tx: Transaction, billId: string) {
-  const paid = sql`(select id from bill_payments where working_order_id = ${billId})`;
   const { rows } = await tx.execute<{ id: string }>(sql`
     select d.id from bill_discounts d left join working_order_lines l on l.id = d.line_id
     where coalesce(d.working_order_id, l.working_order_id) = ${billId}
-      and d.reapplies_adjustment_id is null
-      and not exists (select 1 from refunds r where r.state <> 'failed'
-        and r.created_at >= (select reopened_at from bill_reopenings
-          where working_order_id = ${billId} and closed_at is null)
-        and (r.bill_payment_id in ${paid}
-          or r.tender_id in (select id from tenders where bill_payment_id in ${paid})))
+      and not ${refundedSinceReopening(billId)}
     order by d.rowid`);
   return rows.map(({ id }) => id);
 }

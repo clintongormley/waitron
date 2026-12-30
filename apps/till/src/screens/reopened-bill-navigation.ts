@@ -12,6 +12,7 @@ import { shownInvoiceFor } from "../state/pay-invoice-choice.js";
 import { ReopenedBillSession, type OwnScreenBill } from "../state/reopened-bill-session.js";
 import { counterZeroTender, type PayingOrder } from "../state/table-pay-quote.js";
 import { receiptSubtitle } from "./find-bill-row.js";
+import type { CancelItemDetail } from "./item-cancellation.js";
 import type { AdjustDetail } from "./till-table-order-screen.js";
 import type { TillApp } from "../till-app.js";
 import { renderCloseEmailDialog } from "../widgets/invoice-email-dialog.js";
@@ -292,6 +293,7 @@ export class ReopenedBillNavigation {
         .moneyMoves=${session.bill !== undefined && moneyMoves(session.bill.balance)}
         .retry=${() => session.read()}
         .discount=${(detail: AdjustDetail) => void app.tillAdjustments().onAdjust(new CustomEvent("adjust", { detail }))}
+        .takeOff=${(detail: CancelItemDetail) => void app.itemCancellation().onCancelItem(new CustomEvent("cancel-item", { detail }))}
         .removing=${app.placement.billDiscounts.removing}
         .refund=${(excess: string) => this.#refund(session, excess)}
         .viewPayments=${() => this.#viewPayments(session)}

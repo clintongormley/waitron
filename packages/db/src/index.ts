@@ -238,6 +238,7 @@ export { billAdvances } from "./schema/bill-advances.js";
 export { advancePlaces } from "./schema/advance-places.js";
 export { advanceOutcome, advanceOutcomes } from "./schema/advance-outcomes.js";
 export { billReopenings } from "./schema/bill-reopenings.js";
+export { reopeningTakeOffs } from "./schema/reopening-take-offs.js";
 export { copiedBillAnswer, copiedBillAnswers } from "./schema/copied-bill-answers.js";
 export { returnedRefundMatches, returnedSaleBills } from "./schema/returned-sale-bills.js";
 export { CORE_ALERTS } from "./alerts.js";

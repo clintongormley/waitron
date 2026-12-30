@@ -297,20 +297,21 @@ describe("GET /api/working-orders/:id/reopening on a reopened bill", () => {
     expect(await reopening(counter)).toMatchObject({ json: { code: "bill.not_at_table" } });
   });
 
-  it("lists a discount given since as one that may go, but not the receipt's own", async () => {
+  it("lists every discount as one that may go, the receipt's own and one given since", async () => {
     const party = await seatedWith(venue, "Octopus", "Croquettes", TORTE);
     ok(await discountDish(party.tabId, "Octopus", "5.00"));
     ok(await serve(venue, party, party.tabId));
     await pay(party.tabId, "card", "43.00");
     await finishTable(venue, party);
     await reopen(party.tabId);
-    expect(ok(await reopening(party.tabId))).toMatchObject({ removable: [] });
+    const [own] = heldDiscounts(party.tabId);
+    expect(ok(await reopening(party.tabId))).toMatchObject({ removable: [own] });
 
     ok(await billDiscount(party.tabId, "3.00"));
 
     const [given] = venue.db.all<{ id: string }>(sql`select id from bill_discounts
       where working_order_id = ${party.tabId} and reapplies_adjustment_id is null`);
-    expect(ok(await reopening(party.tabId))).toMatchObject({ removable: [given!.id] });
+    expect(ok(await reopening(party.tabId))).toMatchObject({ removable: [own, given!.id] });
   });
 
   it("lists no discount as one that may go once part of the money was refunded, but does after an earlier refund", async () => {
@@ -336,7 +337,7 @@ describe("GET /api/working-orders/:id/reopening on a reopened bill", () => {
     await reopen(bill.tabId);
     ok(await billDiscount(bill.tabId, "3.00"));
 
-    expect(ok(await reopening(bill.tabId)).removable).toHaveLength(1);
+    expect(ok(await reopening(bill.tabId)).removable).toHaveLength(2);
   });
 });
 

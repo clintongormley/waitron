@@ -27,6 +27,7 @@ import {
   placeLineDiscounts,
   placeSetMenuDiscount,
   readPendingDiscounts,
+  restorePendingDiscounts,
   setDiscountTotal,
   type NewPendingDiscount,
 } from "./pending-discounts.js";
@@ -419,6 +420,32 @@ describe("pending-discounts: the store's writer of bill_discounts", () => {
     expect(await held([source, target])).toEqual([
       { id: from, billId: source, amount: 1000, sharedFrom: null },
     ]);
+  });
+
+  it("undoes a change to held discounts, a share's own row before the share", async () => {
+    const orderId = await bill();
+    const from = await give({ workingOrderId: orderId, ...amountOff(1000) });
+    const onSame = await values({ workingOrderId: orderId });
+    const share = await inTx((tx) => moveShare(tx, from, 300, onSame));
+    const other = await give({ workingOrderId: orderId, ...amountOff(50) });
+    const all = () => inTx((tx) => readPendingDiscounts(tx, [orderId]));
+    const byId = <R extends { id: string }>(rows: R[]) =>
+      [...rows].sort((a, b) => a.id.localeCompare(b.id));
+    const before = await all();
+    const row = (id: string) => before.find((held) => held.id === id)!;
+    await inTx((tx) => deletePendingDiscounts(tx, [share, from]));
+    await inTx((tx) => approvePendingDiscounts(tx, [other], WAITER));
+    const added = await give({ workingOrderId: orderId, ...amountOff(20) });
+
+    await inTx((tx) =>
+      restorePendingDiscounts(tx, {
+        deleted: [row(share), row(from)],
+        changed: [{ id: other, was: { approvedBy: null } }],
+        added: [added],
+      }),
+    );
+
+    expect(byId(await all())).toEqual(byId(before));
   });
 
   it("shares a used-up share's own shares from the row it was shared from, and keeps a part-used one's", async () => {

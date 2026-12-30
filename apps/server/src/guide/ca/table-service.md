@@ -786,6 +786,8 @@ envia els plats pendents.
 ## Retorna diners des d’un tiquet {#give-money-back}
 
 En un tiquet anterior, tria **Devolució**. **Què es retorna?** ofereix tres opcions.
+Un tiquet que mostra **Reobre el compte** no té **Devolució**: [reobre el compte](table-service.md#print-bill),
+treu el plat o aplica un descompte, i retorna-hi el que s’ha pagat de més.
 
 - **Plats**. Marca un plat servit per fer-hi un descompte. Quan apareguin **−** i **+**, fes-los servir per
   triar en quantes racions es basa el descompte. **Import per retornar** comença amb el valor d’aquestes racions i el pots
@@ -1585,8 +1587,14 @@ tria-hi **Reobre el compte**. Et calen els mateixos permisos. El compte s’obre
 seva taula ja no està oberta.
 
 - **Per descomptar diners,** toca un plat i tria **Aplica un descompte…**, o obre **⋮** i tria **Aplica un
-  descompte al compte**. La **×** del costat d’un descompte aplicat després de reobrir el compte el treu, fins que
-  es retornin diners.
+  descompte al compte**. La **×** del costat d’un descompte el treu, fins que es retornin diners o es deixin de
+  propina.
+- **Per treure un plat,** toca’l, tria **Treu-lo del compte** i indica per què. Pot caldre el PIN d’algú amb
+  **Aprova descomptes**.
+- **Per desfer qualsevol dels dos canvis,** toca la **×** del costat. El que hi havia al tiquet es queda a la llista
+  fins que es tanca el compte, ratllat i amb **Tret** o **Descompte tret**, i torna exactament com estava. Si no hi ha
+  cap **×**, no ho pots tornar a posar, per exemple quan ja s’han retornat diners o s’han deixat de propina. Per
+  tornar a posar un descompte, o un plat que en tenia, pot caldre un PIN si mentrestant se n’ha aplicat un altre.
 - **Si els clients han pagat de més,** el botó de baix diu **Retorna** i l’import. Quan s’ha retornat tot aquest
   import, tria **Imprimeix el tiquet corregit** o **Envia el tiquet corregit** per tancar el compte. Amb una factura
   completa, els botons diuen factura. La correcció no s’emet fins aleshores.

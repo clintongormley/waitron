@@ -46,6 +46,10 @@ export interface CancellingItem {
   lineIds?: string[];
   /** Staff already said, on the table screen, that the kitchen has started the dish. */
   preparationStarted?: true;
+  /** Asked on a reopened bill's own screen, which only takes the dish off the bill. */
+  offBill?: true;
+  /** What asked for it, on a table's bill. */
+  asked?: import("../screens/item-cancellation.js").CancelItemDetail;
   name: string;
   wholeLine: boolean;
   unit?: DishUnit;
@@ -64,6 +68,7 @@ export interface CancellingItem {
   approval?: {
     choice: CancelItemChoice;
     reduction?: string;
+    reason?: string;
     authorizers: StaffMember[];
     error: ApproverRefusal | null;
   };

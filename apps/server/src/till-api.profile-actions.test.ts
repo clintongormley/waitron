@@ -244,6 +244,7 @@ const ROUTES: readonly Row[] = [
   ordering("PUT", `/api/working-orders/${id}`),
   ordering("DELETE", `/api/working-orders/${id}`),
   ordering("DELETE", `/api/working-orders/${id}/discounts/${id}`),
+  ordering("POST", `/api/working-orders/${id}/take-offs/${id}/put-back`),
   ordering("PUT", `/api/working-orders/${id}/invoice-choice`),
   ordering("PUT", `/api/working-orders/${id}/receipt-language`),
   ordering("PUT", `/api/working-orders/${id}/label`),

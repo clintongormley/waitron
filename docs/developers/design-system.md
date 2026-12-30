@@ -3938,7 +3938,8 @@ through `--sent-panel-padding-end` and draws a divider across the order before t
 The heading uses the same band at every width (`table-order-screen-styles.ts`).
 
 Draw the × at the right edge of a dish's, an extra's or a discount's line with `removeX`
-(`apps/till/src/widgets/remove-x.ts`). Pass the words a screen reader says, and what to do on a
+(`apps/till/src/widgets/remove-x.ts`), and with `putBack` beside what was taken off a reopened bill,
+which it puts back. Pass the words a screen reader says, and what to do on a
 press. Include `removeXStyles` in the styles of the component that draws it: they keep the focus
 ring inside the button, which can end at the screen's edge, and put the spinner in the ×'s place
 while `loading` is set.

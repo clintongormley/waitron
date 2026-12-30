@@ -8,6 +8,7 @@ import {
 } from "../state/portion-groups.js";
 import { type SentSection, sentSections } from "../state/sent-sections.js";
 import type { BillDiscountsView } from "./bill-discount-row.js";
+import { takenOffDishes } from "./taken-off-rows.js";
 import type { sentMenuDishes } from "../state/set-menus.js";
 
 export interface SentModel {
@@ -38,6 +39,7 @@ export function buildSentModel(
     (slice) =>
       sentRowPortionKey(slice, lines, apart(slice), sentSliceNotPrinted(slice, unprintedLineIds)),
     setMenuDishes,
+    takenOffDishes(discounts),
   );
   const courseNames = new Map<string, string>();
   for (const course of current.retainedCourses)

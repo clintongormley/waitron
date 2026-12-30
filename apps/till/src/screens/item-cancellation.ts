@@ -15,6 +15,7 @@ import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import type { CancelItemRequest } from "../api/line-cancel-types.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import { codeMessage, refusalForDisplay } from "../i18n/codes.js";
+import { t } from "../i18n/t.js";
 import { failedTillRead } from "../state/first-read.js";
 import { hasWholePortions } from "../state/adjust-target.js";
 import { isBillMoneyRefusal } from "../state/bill-payment.js";
@@ -32,8 +33,13 @@ import { refusalField } from "../state/adjustment-refusal-field.js";
 import { cancelLeft, cancelRemaining, type CancelItemChoice } from "../state/cancel-answers.js";
 import { approverRefusal } from "../widgets/supervisor-override-dialog.js";
 
-export type CancelItemDetail = Pick<CancellingItem, "lineId" | "lineIds" | "preparationStarted"> & {
+export type CancelItemDetail = Pick<
+  CancellingItem,
+  "lineId" | "lineIds" | "preparationStarted" | "offBill"
+> & {
   selection?: CancelSelection;
+  /** Set once this is heard: whether a request taking the dish off is out or was answered. */
+  sent?: boolean;
 };
 
 type CancellationScope = Pick<
@@ -54,14 +60,14 @@ const DISH_GONE: ReadonlySet<unknown> = new Set([
   "tab.not_open",
 ]);
 
-interface ItemCancellationHost {
+export interface ItemCancellationHost {
   readonly api: TillApi;
   readonly isConnected: boolean;
   readonly operatorSession: number;
   readonly orderVisit: number;
   readonly counterShown: boolean;
   readonly store: Pick<WorkingOrderStore, "dirty" | "id" | "loadGeneration" | "revision">;
-  readonly orderParty: TableParty | null;
+  readonly orderParty: Pick<TableParty, "id"> | null;
   readonly activeTabId: string | undefined;
   readonly tabLines: readonly TabLine[];
   readonly partyBills: readonly PartyBill[];
@@ -154,6 +160,7 @@ export class ItemCancellation {
   }
 
   async onCancelItem(event: CustomEvent<CancelItemDetail>): Promise<void> {
+    event.detail.sent = false;
     try {
       await this.#open(event);
     } finally {
@@ -189,6 +196,7 @@ export class ItemCancellation {
       session: this.host.operatorSession,
       visit: this.host.orderVisit,
       api: this.host.api,
+      asked: event.detail,
       controller: new AbortController(),
     };
     this.host.cancelItemRead = opening;
@@ -231,7 +239,10 @@ export class ItemCancellation {
         id: ++this.host.cancelItems,
         lineId,
         ...lineIds,
-        ...(event.detail.preparationStarted ? { preparationStarted: true as const } : {}),
+        ...(event.detail.preparationStarted || event.detail.offBill
+          ? { preparationStarted: true as const }
+          : {}),
+        ...(event.detail.offBill ? { offBill: true as const } : {}),
         name: line?.name ?? recorded?.name ?? "",
         wholeLine: !hasWholePortions({
           unitPrecision: line?.unitPrecision ?? recorded?.unitPrecision ?? 0,
@@ -362,6 +373,7 @@ export class ItemCancellation {
           reduction: preview.reduction,
           authorizers,
           error: null,
+          reason: t("adjust.approval_any"),
         },
       };
     } catch (error) {
@@ -453,6 +465,7 @@ export class ItemCancellation {
     const lastDishes = open.counter !== undefined && this.#cancelsLastDishes(open, choice);
     try {
       if (open.counter !== undefined) this.#sentCounterCancel = open;
+      if (open.asked) open.asked.sent = choice.outcome === "remove_charge";
       const answer = await this.host.resend(
         (signal) =>
           open.selected
@@ -678,6 +691,8 @@ export class ItemCancellation {
     signal?: AbortSignal,
     approverId?: string,
   ): Promise<void> {
+    // Unanswered, it may have been done.
+    if (open.asked && !isNetworkFailure(error)) open.asked.sent = false;
     if (!this.itemCancellationShown(open)) return;
     const asked = open.approval;
     const refused = error as { code?: string; field?: unknown; reason?: unknown } | undefined;

@@ -789,6 +789,8 @@ sends the waiting dishes.
 ## Refund from a receipt {#give-money-back}
 
 On a past receipt, choose **Refund**. **What is the refund for?** offers three choices.
+A receipt that shows **Reopen bill** has no **Refund**: [reopen the bill](table-service.md#print-bill), take the
+dish off or give a discount, and refund the extra there.
 
 - **Dishes**. Tick a served dish to discount it. Where **−** and **+** appear, use them to
   choose how many portions to base the discount on. **Refund** starts at their value, and you can
@@ -1582,8 +1584,13 @@ choose **Reopen bill** there. You need the same permissions. The bill opens on a
 table is no longer open.
 
 - **To take money off,** tap a dish and choose **Discount…**, or open **⋮** and choose **Discount the bill**.
-  The **×** beside a discount given since you reopened the bill takes it off again, until any money has been
-  refunded.
+  The **×** beside a discount takes it off, until any money has been refunded or kept as a tip.
+- **To take a dish off,** tap it, choose **Take it off the bill** and say why. You may need the PIN of someone
+  with **Approve discounts**.
+- **To undo either,** tap the **×** beside it. What was on the receipt stays in the list until the bill closes,
+  crossed out and marked **Taken off** or **Discount removed**, and comes back exactly as it was. Where there is no
+  **×**, you cannot put it back, for example once money has been refunded or kept as a tip. Putting back a
+  discount, or a dish that had one, can need a PIN when another was given meanwhile.
 - **When the guests have paid too much,** the button at the bottom says **Refund** and the amount. Once the whole
   amount has gone back, choose **Print corrected receipt** or **Email corrected receipt** to close the bill. A full
   invoice's buttons say invoice. The correction is issued only then.

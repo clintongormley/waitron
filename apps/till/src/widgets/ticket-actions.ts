@@ -20,7 +20,8 @@ export interface TicketActions extends EventTarget {
   refundableTenders: RefundableTender[];
   /** Draws Pay on a finished bill that owes again. */
   history?: ReturnType<typeof closedBillHistory>;
-  /** Reopens its bill; undefined unless the box says it may be reopened here. */
+  /** Reopens its bill, which is then where its refund is; undefined unless the box says it may be
+   * reopened here. */
   reopen?: (() => void) | undefined;
 }
 
@@ -52,5 +53,6 @@ export function ticketActions(
       : nothing
   }
   ${a.reopen ? reopenRow(a.reopen) : nothing}
-  ${a.refundable ? refundRow(a.refundableTenders, giveBack) : nothing} ${a.history?.payButton()}`;
+  ${a.refundable && !a.reopen ? refundRow(a.refundableTenders, giveBack) : nothing}
+  ${a.history?.payButton()}`;
 }

@@ -129,6 +129,7 @@ export interface BillVenue {
     disk?: DiskFullState;
     log?: Logger;
     workforceEnabled?: boolean;
+    attendance?: import("../till-api-deps.js").TillApiDeps["attendance"];
     /** In place of the venue's own seat, as a wrapped seat is handed to the routes. */
     backend?: FiscalBackend;
     clockUnconfirmed?: () => boolean;
@@ -342,6 +343,7 @@ export async function provisionBillVenue(
     disk,
     log = quiet,
     workforceEnabled,
+    attendance,
     backend: seat = backend,
     clockUnconfirmed,
     practiceMode,
@@ -377,6 +379,7 @@ export async function provisionBillVenue(
         floorAnnotators: enabledFloorAnnotators(ALL_MODULES),
         ...(disk === undefined ? {} : { disk }),
         ...(workforceEnabled === undefined ? {} : { workforceEnabled }),
+        ...(attendance === undefined ? {} : { attendance }),
         ...(clockUnconfirmed === undefined ? {} : { clockUnconfirmed }),
         ...(invoiceEmailAvailable === undefined ? {} : { invoiceEmailAvailable }),
         ...(pinThrottle === undefined ? {} : { pinThrottle }),

@@ -28,6 +28,8 @@ import { sendingCfg } from "./made-here.js";
 import { withCheckUnder, withPinCheckAhead } from "./pin-check-ahead.js";
 import { withPlacedOrderOpenForDiscounts } from "./sent-order-open.js";
 import { readBillsOffTable, removableDiscounts } from "./reopened-bill-read.js";
+import { discountTakeOff, readDiscountTakingOff } from "./reopening-discount-take-off.js";
+import { keepTakeOff } from "./reopening-take-offs.js";
 import { requestCfg } from "./request-config.js";
 import { regroupBills } from "./set-menu-regroup.js";
 import type { BillEditExpected } from "./order-drafts.js";
@@ -59,7 +61,7 @@ import "./errors.js";
  * with no sale. A Remove sent again under its
  * submission id is answered as it was the first time. One naming a discount the bill no longer
  * holds, sent against an older revision, is `working_order.out_of_date`, so the till reads again; so is
- * one given since the reopening once {@link removableDiscounts} bars it off the table.
+ * one {@link removableDiscounts} bars off the table.
  * A Remove that would take another held discount past its limit needs an approver's PIN, as the
  * comp window's discount would (`adjustment.approval_required`, naming those discounts).
  */
@@ -186,7 +188,6 @@ async function planRemoval(tx: Transaction, ask: RemoveAsk) {
   }
   const named = bill!.held.get(discountId)!;
   const refundedSince =
-    named.reappliesAdjustmentId === null &&
     (await readBillsOffTable(tx, [orderId])).has(orderId) &&
     !(await removableDiscounts(tx, orderId)).includes(discountId);
   if (refundedSince || revision !== expectedRevision) {
@@ -204,7 +205,7 @@ async function planRemoval(tx: Transaction, ask: RemoveAsk) {
     changed: gone,
     operatorId: personId,
   });
-  return { removed, gone, past, named };
+  return { removed, gone, past, named, held: { bill: bill!, worked } };
 }
 
 /** Takes the discount off as {@link mountBillDiscountsApi} says, its checks made first, and has
@@ -216,14 +217,18 @@ export async function removeHeldDiscount(
   ask: RemoveAsk & { approver: AdjustmentArgs["approver"] },
 ) {
   const { orderId, personId, approver } = ask;
-  const { removed, gone, past, named } = await planRemoval(tx, ask);
+  const { removed, gone, past, named, held } = await planRemoval(tx, ask);
   const approved = past === null ? null : await approvedBy(tx, past.approval, approver, past.named);
+  const at = deps.attendance === undefined ? undefined : deps.clock.now().instant;
+  const takingOff = await readDiscountTakingOff(tx, orderId, held, gone);
   // Regrouping writes lines, so a placed bill is opened for it while it still holds the discount.
   await withPlacedOrderOpenForDiscounts(tx, orderId, async () => {
     await deletePendingDiscounts(tx, [...gone]);
     await regroupBills(tx, [orderId]);
   });
-  await recordDiscountTakenOff(tx, orderId, named, personId, approved);
+  const recordId = await recordDiscountTakenOff(tx, orderId, named, personId, approved);
+  if (recordId !== null && takingOff !== null)
+    await keepTakeOff(tx, recordId, await discountTakeOff(tx, orderId, takingOff));
   // A dish back in a set menu can leave the bill cheaper than with its discount.
   await refuseBelowAdvances(tx, orderId, () => storedOrderTotal(tx, orderId));
   await tx
@@ -232,7 +237,6 @@ export async function removeHeldDiscount(
     .where(and(eq(workingOrders.id, orderId), inArray(workingOrders.status, ["open", "placed"])));
   const partyId = await partyOfOrder(tx, orderId);
   if (partyId !== null) await bumpPartyRevision(tx, partyId);
-  const at = deps.attendance === undefined ? undefined : deps.clock.now().instant;
   await recordActivity(tx, {
     ...(at === undefined ? {} : { at }),
     kind: "discount.removed",

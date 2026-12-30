@@ -817,6 +817,8 @@ en la zona de esa mesa. Al cobrarla se envían los platos pendientes.
 ## Devolución desde un ticket {#give-money-back}
 
 En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tres opciones.
+Un ticket que muestra **Reabrir cuenta** no tiene **Devolución**: [reabre la cuenta](table-service.md#print-bill),
+quita el plato o aplica un descuento, y devuelve allí lo pagado de más.
 
 - **Platos**. Marca un plato servido para aplicarle un descuento. Si aparecen **−** y **+**,
   úsalos para elegir en cuántas porciones se basa el descuento. **A devolver** se rellena con su
@@ -1645,8 +1647,14 @@ elige ahí **Reabrir cuenta**. Necesitas los mismos permisos. La cuenta se abre 
 mesa ya no está abierta.
 
 - **Para descontar dinero,** toca un plato y elige **Descuento…**, o abre **⋮** y elige **Descuento en la
-  cuenta**. La **×** junto a un descuento aplicado después de reabrir la cuenta lo quita, hasta que se devuelva
-  algo de dinero.
+  cuenta**. La **×** junto a un descuento lo quita, hasta que se devuelva dinero o se deje de propina.
+- **Para quitar un plato,** tócalo, elige **Quitarlo de la cuenta** e indica por qué. Puede hacer falta el PIN de
+  alguien con **Aprobar descuentos**.
+- **Para deshacer cualquiera de los dos,** toca la **×** que tiene al lado. Lo que estaba en el ticket sigue en la
+  lista hasta que se cierra la cuenta, tachado y con **Quitado** o **Descuento quitado**, y vuelve exactamente como
+  estaba. Si no hay **×**, no puedes volver a ponerlo, por ejemplo cuando ya se ha devuelto dinero o se ha dejado de
+  propina. Volver a poner un descuento, o un plato que lo tenía, puede necesitar un PIN si mientras tanto se ha
+  aplicado otro.
 - **Si los clientes han pagado de más,** el botón de abajo dice **Devolver** y el importe. Cuando se ha devuelto
   todo ese importe, elige **Imprimir ticket corregido** o **Enviar ticket corregido** para cerrar la cuenta. Con una
   factura completa, los botones dicen factura. La corrección no se emite hasta entonces.
