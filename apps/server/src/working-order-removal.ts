@@ -572,12 +572,8 @@ async function recordRemoval(
     // Later cancels of the press are handed the run too, so only the last has to record it.
     if (run !== null && !(keep && known)) {
       const kept = await regroupRun(tx, tabId, run, keep);
-      const last = events.at(-1);
-      if (last) Object.assign(last.detail, { run: kept });
+      Object.assign(events.at(-1)!.detail, { run: kept });
     } else if (!keep) await regroupBills(tx, [tabId]);
-    // A row whose portions differ by now is cancelled one by one, each told it is the last: the
-    // next then carries on from this one's event.
-    if (!keep) delete menuRegroup?.run;
     await insertInChunks(tx, orderEvents, events);
     return keep ? 0 : before - (await linesTotal(tx, tabId));
   };

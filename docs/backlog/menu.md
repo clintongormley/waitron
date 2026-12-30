@@ -195,9 +195,10 @@ retain the earlier scope and the six follow-ups.
 - **The Counter sells set menus for Eat here and Take away** (owner, 2026-12-06).
   [A1515-6 decision](../superpowers/plans/2026-12-06-e-a1515-6-counter-set-menus.md).
 
-- **The total can still depend on which sent dish is cancelled first in three cases:** a set-menu dish
-  is added between the two cancels, a set menu is given a discount between them, or the bill holds a
-  share of another bill's discount (A2616, watcher, 2026-12-30).
+- **The total can still depend on which sent dish is cancelled first** when, between the two cancels,
+  a dish a set menu can hold is added or changed (its quantity, or a discount on it), a set menu is
+  given a discount, or the bill is paid and reopened; and when the bill holds a share of another
+  bill's discount (A2616, watcher, 2026-12-30).
   [Design, section 6.7](../superpowers/specs/2026-11-27-discounts-as-bill-lines-design.md).
 
 ### Filters keeps a fixed breakpoint
