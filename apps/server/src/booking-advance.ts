@@ -1,3 +1,11 @@
+import { refusal } from "./give-back-plan.js";
+import { BOOKINGS_CUSTOMERS as seat } from "@waitron/bookings";
+import { withTransaction } from "@waitron/db";
+import { authorizeManager, holds } from "@waitron/identity";
+import { readStoredGiveBack } from "./give-back-press.js";
+import { readCorrectionRow } from "./invoice-correction-legs.js";
+import { creditedDocuments } from "./booking-advance-outcome.js";
+import type { RefundProviderFor } from "./bill-refunds.js";
 import "./errors.js";
 import { tenderRefundIsLive } from "./tender-refund-sends.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
@@ -584,10 +592,54 @@ export async function refuseLiveBookingRefund(tx: Transaction, db: Database, boo
 /** Core's booking-payment verbs, filed from the dashboard under `cfg` as it reads at each call. */
 export function bookingAdvanceServices(
   cfg: TradingContext,
-  deps: BookingAdvanceDeps & { db: Database },
+  deps: BookingAdvanceDeps & { db: Database; refundProviderFor?: RefundProviderFor },
 ): BookingAdvanceServices {
   const fromDashboard = () => ({ ...cfg, origin: jobOrigin("dashboard") });
   return {
+    async refundCard(id, body, action, managementSessionId) {
+      const { bookingCardRequest, refundBookingCard } = await import("./booking-advance-card.js");
+      const request = bookingCardRequest(id, body, action);
+      const { check, checkResend, ask, saleId } = request;
+      const verify = async (tx: Transaction, initial = false) => {
+        const { authorizedBy, authority } = await authorizeManager(tx, {
+          managementSessionId,
+          permission: "booking.manage",
+        });
+        for (const permission of ["sale.refund", "sale.rectify"] as const)
+          if (!holds(authority, permission))
+            throw new AppError("authorization.not_permitted", { permission });
+        const stored = initial && (await readStoredGiveBack(tx, saleId, ask.ids));
+        if (stored) checkResend(stored);
+        else {
+          const booking = (await seat.find(tx, [id])).found.find((row) => row.id === id);
+          if (!booking) throw new AppError("booking.not_found", { bookingId: id });
+          await check(tx, seat, booking, this);
+        }
+        return { replay: !!stored, authorizedBy };
+      };
+      const { replay, authorizedBy } = await withTransaction(deps.db, (tx) => verify(tx, true));
+      const result = await refundBookingCard(
+        { ...deps, cfg, clockUnconfirmed: cfg.clockUnconfirmed },
+        fromDashboard(),
+        request,
+        replay,
+        authorizedBy,
+        authorizedBy,
+        async (tx) => {
+          await verify(tx);
+          return { rectify: { authorizedBy, permission: "sale.rectify", viaOverride: false } };
+        },
+      );
+      const part = result.parts[0]!;
+      if (result.refusal) throw refusal(result.refusal);
+      if (part.state === "failed") throw new AppError("booking.payments_changed", {});
+      if (part.state === "not_started")
+        throw new AppError("tender.refund_in_progress", { tenderId: request.part.way });
+      return withTransaction(deps.db, async (tx) => {
+        const { correctiveSaleId } = await readCorrectionRow(tx, part.correctionId!);
+        return correctiveSaleId ? creditedDocuments(tx, [{ saleId, correctiveSaleId }]) : [];
+      });
+    },
     withIssuance: (db, fn) => withIssuanceTransaction(db, fn, deps.log),
     readBookingPaymentDelivery: async (tx, tableId) =>
       readBookingPaymentDelivery(tx, deps, (await receiptFacts(tx, tableId)).departmentId),

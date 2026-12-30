@@ -1,15 +1,9 @@
-import { bookingCardRequest } from "./booking-advance-card.js";
+import { bookingCardRequest, refundBookingCard } from "./booking-advance-card.js";
 import { readStoredGiveBack } from "./give-back-press.js";
-import { giveBackOnReader } from "./give-back-reader.js";
-import {
-  checkCorrectionOpenable,
-  insertCorrection,
-  readInvoiceCorrection,
-} from "./invoice-corrections.js";
 import { requireTaxpayerDomicile } from "@waitron/core";
-import { checkBeforeRefund, checkBookingRefunds } from "./counted-refunds.js";
+import { checkBookingRefunds } from "./counted-refunds.js";
 import { refundProvidersOf } from "./bill-refunds.js";
-import { checkedAdvance, creditBookingAdvances } from "./booking-advance-outcome.js";
+import { creditBookingAdvances } from "./booking-advance-outcome.js";
 import { readBookingSettlement, readReaderRequest, bookingAdvances } from "@waitron/bookings";
 import { findPaymentByBillPayment } from "@waitron/payments";
 import { eq } from "drizzle-orm";
@@ -45,7 +39,7 @@ import {
   requirePeriod,
   requireUuidParam,
 } from "@waitron/server-kit";
-import { decimalToCents, decimal, AppError, MAX_GUEST_COUNT } from "@waitron/shared";
+import { decimal, AppError, MAX_GUEST_COUNT } from "@waitron/shared";
 import type { Context, Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
 import { bookingDocument, bookingAdvanceServices } from "./booking-advance.js";
@@ -132,8 +126,8 @@ export function mountTillBookingApi(
     const change = action === "change" ? parseChange(body) : undefined;
     if (action === "cancel" && body.place === "card") {
       await assertRequestDevice(deps, c, session);
-      const { ask, part, payment, print, check, checkResend, saleId, submissionId } =
-        bookingCardRequest(id, body);
+      const request = bookingCardRequest(id, body);
+      const { ask, check, checkResend, saleId, payment } = request;
       const cfg = requestCfg(deps.cfg, session);
       const refundProviderFor = refundProvidersOf({
         simulator: deps.refundSimulator ?? deps.cardProvider,
@@ -163,14 +157,14 @@ export function mountTillBookingApi(
         },
         "give_back",
       );
-      const recheckCard = replay
-        ? undefined
-        : await checkBeforeRefund(refundDeps, { saleId }, true);
-      const personId = session.personId;
-      const result = await giveBackOnReader({ ...refundDeps, recheckCard }, cfg, saleId, ask, {
-        personId,
-        checkResend: async (_tx, _reading, stored) => checkResend(stored),
-        authorize: async (tx) => {
+      const result = await refundBookingCard(
+        refundDeps,
+        cfg,
+        request,
+        replay,
+        session.personId,
+        authorizedBy,
+        async (tx) => {
           const current = await recheckFireSession(tx, session);
           assertTakesTender(current.device, "reader-card");
           const { seat, booking } = await found(tx, current, id);
@@ -183,49 +177,7 @@ export function mountTillBookingApi(
           await check(tx, seat, booking, core);
           return { rectify: { ...rectify, viaOverride } };
         },
-        open: async (tx, reading, _part, authorization) => {
-          await checkedAdvance(tx, refundDeps, cfg, saleId, personId);
-          const preview = await checkCorrectionOpenable(
-            tx,
-            deps.backend,
-            cfg,
-            reading,
-            saleId,
-            { gross: payment.amount },
-            decimalToCents(payment.amount),
-          );
-          const row = await insertCorrection(
-            tx,
-            { deps: refundDeps, cfg, actor: { personId, authorization } },
-            saleId,
-            { submissionId },
-            preview,
-            print,
-            payment.invoiceNumber,
-            reading.instant.toISOString(),
-          );
-          return {
-            correction: await readInvoiceCorrection(tx, deps.backend, cfg, row.id),
-            replayed: false,
-          };
-        },
-        parts: [
-          {
-            part,
-            refund: (correctionId) => ({
-              actor: { requestedBy: personId, authorizedBy },
-              request: {
-                submissionId,
-                tenderId: part.way,
-                appliedAmount: payment.amount,
-                tipAmount: "0.00",
-                reason: payment.invoiceNumber,
-                invoiceCorrection: { id: correctionId, requestId: submissionId },
-              },
-            }),
-          },
-        ],
-      });
+      );
       if (!result.refusal && result.parts[0]?.state !== "not_started")
         await authorized(
           session,

@@ -340,6 +340,12 @@ export async function creditBookingAdvances(
     });
     credited.push({ saleId, correctiveSaleId });
   }
+  return creditedDocuments(tx, credited);
+}
+export async function creditedDocuments(
+  tx: Transaction,
+  credited: { saleId: string; correctiveSaleId: string }[],
+) {
   const correctives = credited.map((each) => each.correctiveSaleId);
   const deliveries = await readInvoiceDeliveriesFor(tx, correctives, {
     emailAvailable: false,

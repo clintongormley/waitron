@@ -1,3 +1,4 @@
+import { unusedBookingAdvances } from "@waitron/module/src/testing/booking-advances.js";
 // A stand-in for boot's `core.seatTable` (apps/server/src/parties.ts), which a module cannot import.
 // It reproduces the table read, the `table.not_found`/`table.inactive`/`tab.already_open` guards on
 // a table a party holds, and these writes of seating: a party, the `working_orders` insert whose id
@@ -111,6 +112,7 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
     emailed,
     credited,
     bookingAdvances: {
+      ...unusedBookingAdvances(),
       withIssuance: (db, fn) => withTransaction(db, fn),
       async readBookingPaymentDelivery(_tx, tableId) {
         waysAsked.push(tableId);

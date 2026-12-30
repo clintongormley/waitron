@@ -319,6 +319,28 @@ describe("the refund dialog", () => {
     await vi.waitFor(() => expect(rowButtons(el, "sale-s4")).toEqual(["Refund…", "Email"]));
   });
 
+  it("keeps the card request after a lost reply and starts a fresh one after a decline", async () => {
+    const payment = {
+      ...S4,
+      place: "card" as const,
+      originalCard: { tenderId: "t4", last4: null },
+    };
+    const api = stubApi([{ ...ANA, payments: [payment] }]);
+    const refund = vi.mocked(api.refundBookingPayment);
+    refund
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockRejectedValueOnce({ code: "give_back.refund_failed" });
+    const el = await mount(api);
+    await openRefund(el, "sale-s4");
+    await press(el, "Refund €40.00");
+    await press(el, "Refund €40.00");
+    expect(await refusalLine(el)).toBe("Did not go through");
+    await press(el, "Refund €40.00");
+    const ids = refund.mock.calls.map(([, , body]) => body.submissionId);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[1]);
+    expect(ids).toHaveLength(3);
+  });
   it("Two cards ending 1234 each refund only the selected payment", async () => {
     const payments = [S4, F3].map((p) => ({
       ...p,

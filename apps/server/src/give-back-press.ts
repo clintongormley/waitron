@@ -1,3 +1,4 @@
+import type { ActingConfig } from "./acting-person.js";
 import { createHash } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import {
@@ -99,7 +100,7 @@ export interface GiveBackOutcome {
     left?: string;
   }[];
   /** A later part refused after an earlier one moved money. */
-  refusal: { code: string; params: object } | null;
+  refusal: WaitReason | null;
   /** Why the card company made no refund; only the answer to the send it refused says so. */
   refusalReason?: RefundRefusalReason;
   underWay: InvoiceCorrectionView | null;
@@ -365,7 +366,7 @@ function restOf(ask: GiveBackWrite, notStarted: readonly boolean[]): GiveBackReq
 export async function outcomeOf(
   tx: Transaction,
   deps: GiveBackWriteDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   stored: StoredGiveBack,
   ask: GiveBackWrite,
   legs: PressLegs,
@@ -533,7 +534,7 @@ export async function openCorrectionPart(
 export async function readGiveBackOutcomeOf(
   tx: Transaction,
   deps: GiveBackWriteDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   saleId: SaleId,
   ask: GiveBackWrite,
   replayed: boolean,

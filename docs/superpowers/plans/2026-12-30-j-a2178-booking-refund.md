@@ -128,14 +128,29 @@ files:
 - [ ] **Cancel, No-show and Refund…** · In `booking-payment-actions.refund.test.ts` “Two cards ending 1234”, check the original card choice and one independent receipt and correction per payment. Refund… preserves booking status and in-place sign-in. If one refund waits and the other fails, show amber **No answer yet** with **Check again** on the first and red **Did not go through** with **Refund…** on the second. Block combined payouts while either waits.
 - [ ] **Free the table** · Test both Cancel and No-show with every waiting payment already being refunded. Each closes immediately without another payout. Repeat the unanswered charge and immediate refusal checks from 2a.
 
+On 30 December at 07:16 the watcher cleared 530 product and 470 test lines for 2b. Share the reader call between the till and Dashboard. Each checks its own permissions. Exercise separate receipts, lost replies, refusals and pending results through the Dashboard routes in `till-booking-api.test.ts`.
+
 <details><summary>2b · Estimated additions</summary>
 
 ```
 Land-check:
-product: 140-425
-tests: 100-380
+product: 140-530
+tests: 100-470
 files:
 - apps/server/src/booking-advance.ts
+- apps/server/src/booking-advance-card.ts
+- apps/server/src/booking-advance-outcome.ts
+- apps/server/src/boot.ts
+- apps/server/src/give-back-plan.ts
+- apps/server/src/give-back-press.ts
+- apps/server/src/give-back-reader.ts
+- apps/server/src/till-booking-api.ts
+- apps/server/src/testing/booking-payment-credit.ts
+- apps/till/src/widgets/booking-cancel.ts
+- apps/till/src/widgets/found-booking-dialog.test.ts
+- packages/module/src/testing/booking-advances.ts
+- packages/bookings/src/testing/fake-core.ts
+- packages/bookings/src/routes.ts
 - apps/server/src/till-booking-api.test.ts
 - apps/dashboard/src/i18n/strings.ts
 - apps/dashboard/src/i18n/strings/sign-in-shell*.ts

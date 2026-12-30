@@ -28,7 +28,8 @@ import { refuseUnlessProviderRefunds, type TenderRefundDeps } from "./tender-ref
 import { claimTenderRefund, resolveClaimedTenderRefund } from "./tender-refund-sends.js";
 import { holdCorrectionFiling } from "./correction-filing-hold.js";
 import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
+import type { ActingConfig } from "./acting-person.js";
+import { isDeviceConfig } from "./trading-context.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 
 /** One reader part's refund: what it asks for, and who asks and authorizes it. */
@@ -90,7 +91,7 @@ interface ReaderSequence {
  */
 export async function giveBackOnReader(
   deps: TenderRefundDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   saleId: SaleId,
   ask: GiveBackWrite,
   sequence: ReaderSequence,
@@ -112,7 +113,7 @@ export async function giveBackOnReader(
 
 async function runReaderParts(
   deps: TenderRefundDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   saleId: SaleId,
   ask: GiveBackWrite,
   sequence: ReaderSequence,
@@ -137,15 +138,17 @@ async function runReaderParts(
     if (settled === null) break;
     refusalReason = settled.refusalReason;
     if (settled.correctionId !== undefined && settled.state === "completed")
-      await fileCorrectionAutomatically(deps, settled.correctionId, cfg.origin).catch(
-        (error: unknown) => {
-          deps.log?.("error", "invoice_correction.automatic_filing_failed", {
-            correctionId: settled.correctionId,
-            refundId: settled.id,
-            errorCode: codeOf(error),
-          });
-        },
-      );
+      await fileCorrectionAutomatically(
+        deps,
+        settled.correctionId,
+        isDeviceConfig(cfg) ? cfg.origin : null,
+      ).catch((error: unknown) => {
+        deps.log?.("error", "invoice_correction.automatic_filing_failed", {
+          correctionId: settled.correctionId,
+          refundId: settled.id,
+          errorCode: codeOf(error),
+        });
+      });
     if (settled.correctionId !== undefined && settled.state === "failed") {
       const correctionId = settled.correctionId;
       // Refused (a stepdown, say), the correction stays open and the answer shows it under way.
@@ -179,7 +182,7 @@ async function runReaderParts(
  * correction from the background pass (`holdCorrectionFiling`), its release added to `holds`. */
 async function readerPart(
   deps: TenderRefundDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   saleId: SaleId,
   ask: GiveBackWrite,
   sequence: ReaderSequence,
@@ -232,6 +235,7 @@ async function readerPart(
       );
       if (begun.replayed) return "repeated";
       if (orderId !== undefined) {
+        if (!isDeviceConfig(cfg)) throw new AppError("origin.invalid", cfg.origin);
         await stopCollection(tx, cfg, orderId, sequence.personId, reading.instant);
       }
       if (correctionId !== undefined) holds.push(holdCorrectionFiling(deps.db, correctionId));

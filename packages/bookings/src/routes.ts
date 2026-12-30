@@ -451,6 +451,15 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         const saleId = requireUuidParam(c.req.param("saleId"), "SaleId");
         const body = requireBodyObject(await readJsonBody<unknown>(c));
         const payment = requireGiveBack(saleId, body);
+        if (body.place === "card")
+          return c.json({
+            correctives: await core.bookingAdvances.refundCard(
+              id,
+              { ...body, payments: [payment], deposit: "give_back" },
+              "refund",
+              sessionId,
+            ),
+          });
         const refund =
           body.place === "already_returned" ? { place: body.place } : paymentPlace(body);
         const correctives = await gated(
@@ -474,7 +483,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
     // No-show and cancel may file correctives for the booking's waiting payments, so a refused
     // filing rolls the status back and records its incident.
     const mountClosingVerb = (
-      suffix: string,
+      suffix: "cancel" | "no-show",
       verb: (tx: Transaction, id: string, by: BookingCloser) => Promise<ClosedPayment[]>,
     ): void => {
       app.post(`/management-api/bookings/:id/${suffix}`, (c) =>
@@ -482,6 +491,28 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
           const sessionId = requireManagementSession(c);
           const id = requireUuidParam(c.req.param("id"), "BookingId");
           const body = requireBodyObject(await readJsonBody<unknown>(c));
+          if (body.place === "card") {
+            const correctives = await core.bookingAdvances.refundCard(id, body, suffix, sessionId);
+            await gated(
+              sessionId,
+              async (tx, { authorizedBy }) => {
+                if (
+                  (await getBooking(tx, id))?.status ===
+                  (suffix === "cancel" ? "cancelled" : "no_show")
+                )
+                  return;
+                await verb(tx, id, {
+                  core: core.bookingAdvances,
+                  payments: [],
+                  managementSessionId: sessionId,
+                  personId: authorizedBy,
+                });
+              },
+              core.bookingAdvances.withIssuance,
+              "sale.refund",
+            );
+            return c.json({ correctives });
+          }
           const { payments, deposit, ...refund } = readBookingSettlement(body);
           const correctives = await gated(
             sessionId,

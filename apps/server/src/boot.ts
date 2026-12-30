@@ -2660,6 +2660,7 @@ async function bootServer(
     core: {
       ...moduleCoreServices(tradingContext, tableRemovals, () => tillClock.now().instant),
       bookingAdvances: bookingAdvanceServices(tradingContext, {
+        refundProviderFor: refundProvidersOf({ simulator: cardSimulator, pool: cardPool }),
         db,
         admission: tradingAdmission,
         backend: nodeBackend,

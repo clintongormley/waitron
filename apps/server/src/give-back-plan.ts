@@ -201,7 +201,7 @@ export function parseGiveBackRequest(body: Record<string, unknown>): GiveBackReq
   };
 }
 
-function refusal(reason: WaitReason): AppError {
+export function refusal(reason: WaitReason): AppError {
   return new AppError(reason.code, (reason.params ?? {}) as never);
 }
 

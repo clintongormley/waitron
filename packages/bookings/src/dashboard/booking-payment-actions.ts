@@ -495,7 +495,10 @@ export class BookingPaymentActions extends LitElement {
         void this.updateComplete.then(() => this.#focusRefund());
         return;
       }
-      this.error = codeMessage(codeOf(error));
+      if (codeOf(error) === "give_back.refund_failed") {
+        this.#submissionId = crypto.randomUUID();
+        this.error = billMoneyWords(currentLocale())["bill_pay.refund_failed_row"];
+      } else this.error = codeMessage(codeOf(error));
       this.#paymentsChanged = codeOf(error) === "booking.payments_changed";
       const permission = refusedPermission(error);
       if (permission !== undefined && this.permissionContinuation) this.refused = permission;

@@ -13,6 +13,8 @@ export function bookingPaymentCredit(venue: () => BillVenue, adminSession: () =>
   ) {
     return bookingAdvanceServices(venue().cfg, {
       db: venue().db,
+      refundProviderFor: async (name) =>
+        name === venue().card.provider ? venue().card : undefined,
       admission: opts.admission ?? testTradingAdmission(),
       backend: opts.backend ?? venue().backend,
       clock: venue().clock,

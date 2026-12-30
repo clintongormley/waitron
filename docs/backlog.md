@@ -215,8 +215,8 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 - **A447. A part payment whose payer wants a receipt is an advance.** Fiscal: the owner lands it.
   [Detail](backlog/fiscal.md#a447-a-part-payment-whose-payer-wants-a-receipt-is-an-advance).
 
-- **A2178. Cancel a paid booking on the till, offer Refund to card on No-show, Cancel and Refund, show the last four card digits and take a booking’s card payment from the Dashboard** (owner, 2026-12-20: "Build now, card later"). Fiscal: the owner lands it.
-  In server tests, a card refund stored by the daily check reduces what staff can keep or refund on a booking. Cancel and No-show file the correction even when nothing remains. On a completed booking, the Dashboard lets you issue the corrected receipt or invoice for a full return without sending money again.
+- **A2178. Take a booking’s card payment from the Dashboard** (owner, 2026-12-20: "Build now, card later"). Fiscal: the owner lands it.
+  In simulator tests, you can refund a booking payment to the original card from Cancel on the till or from Cancel, No-show or Refund on the Dashboard. In server tests, a card refund stored by the daily check reduces what staff can keep or refund on a booking. Cancel and No-show file the correction even when nothing remains. On a completed booking, the Dashboard lets you issue the corrected receipt or invoice for a full return without sending money again.
   A booking payment recorded outside Waitron says **Other** on the receipt and emailed document, as in Bills.
 
 - **A448. Whether a customer's email address alone satisfies TRLGDCU art. 63.3 for an emailed full invoice.**
