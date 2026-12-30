@@ -45,6 +45,7 @@ async function opened(
   };
   const fetcher = vi.fn<typeof fetch>(async (url, init) => {
     const path = new URL(String(url), location.origin).pathname;
+    if (path === "/api/address-lookup") return json({ available: false });
     if (path === "/api/tables/state" && !box.down) {
       await box.tables;
       return json([
@@ -703,4 +704,64 @@ it("reports a reader lost during review without charging", async () => {
   await page.getByRole("button", { name: "Charge €10.00" }).click();
   expect(refusal(el)).toBe(t("bill_pay.reader_not_shown"));
   expect(box.writes).toEqual([]);
+});
+
+it("requires a receipt address before charging without printing", async () => {
+  const { el, box } = await reviewCard(() => json({ outcome: "declined" }));
+  el.devices = { ...el.devices!, capabilities: ["integrated-card-payment"] };
+  await el.updateComplete;
+  const charge = page.getByRole("button", { name: "Charge €10.00" });
+  await charge.click();
+  const email = el.shadowRoot!.querySelector('wt-input[name="email"]');
+  expect(email).not.toBeNull();
+  expect(field(el, "wt-input", "email").error).toBe(EMPTY_REQUIRED);
+  expect(box.writes).toEqual([]);
+  send(email!, "wt-change", { value: " guest@example.test " });
+  await charge.click();
+  expect(box.writes[0]?.body).toMatchObject({
+    invoice: { kind: "ticket" },
+    delivery: { medium: "email", recipient: "guest@example.test" },
+  });
+});
+
+it("keeps the full invoice and email on retry after a decline", async () => {
+  const decline = () => json({ outcome: "declined" });
+  const { el, box } = await reviewCard(decline, decline);
+  el.devices = { ...el.devices!, fullInvoices: true };
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  expect(root.querySelector("till-pay-invoice-line")).not.toBeNull();
+  await page.getByRole("button", { name: "Full invoice instead" }).click();
+  const recipient = {
+    taxId: "B12345674",
+    legalName: "Customer",
+    address: "2 Main Street, Paris",
+    countryCode: "FR",
+  };
+  const screen = root.querySelector("till-invoice-details-screen")!;
+  for (const [name, value] of Object.entries({
+    legalName: "Customer",
+    address: "2 Main Street",
+    locality: "Paris",
+    countryCode: "FR",
+    taxId: "B12345674",
+  })) {
+    send(screen.shadowRoot!.querySelector(`[name=${name}]`)!, "wt-change", { value });
+    await screen.updateComplete;
+  }
+  screen.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
+  await el.updateComplete;
+  send(root.querySelector("wt-segmented-control")!, "wt-change", { value: "email" });
+  await el.updateComplete;
+  send(field(el, "wt-input", "email"), "wt-change", { value: "guest@example.test" });
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  await vi.waitFor(() => expect(refusal(el)).toBe(t("bill_pay.card_declined")));
+  pastEarlyPress();
+  await page.getByRole("button", { name: t("bill_pay.retry") }).click();
+  expect(box.writes).toHaveLength(2);
+  for (const { body } of box.writes)
+    expect(body).toMatchObject({
+      invoice: { kind: "full", recipient },
+      delivery: { medium: "email", recipient: "guest@example.test" },
+    });
 });

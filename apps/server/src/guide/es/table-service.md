@@ -440,6 +440,10 @@ Elige **Cambiar reserva** para cambiar los comensales, la fecha, la hora o la me
 reservas**, la caja pide el PIN de alguien que lo tenga.
 Antes de guardar, revisa las otras reservas de ese día que aparecen debajo de la mesa.
 
+Para cobrar un anticipo con el datáfono, abre la reserva y pulsa **Cobrar con tarjeta**.
+Introduce el importe. Antes de cobrar, elige cómo entregar el ticket o la factura completa.
+Si no tienes impresora, introduce el correo del cliente.
+
 Si un pago con tarjeta indica **Sin respuesta aún**, pulsa **Comprobar de nuevo** antes de cancelar
 la reserva. Así consultas el pago original sin volver a cobrarlo.
 

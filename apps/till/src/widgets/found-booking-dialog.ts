@@ -1,3 +1,8 @@
+import { deliveryChoice } from "@waitron/ui/src/components/wt-delivery-choice.js";
+import { deliveryEmailError } from "./delivery-email-error.js";
+import { renderPayInvoiceLine } from "./pay-invoice-line.js";
+import "./invoice-details-screen.js";
+import type { InvoiceRecipientDetail } from "./invoice-details-screen.js";
 import "./paid-screen.js";
 import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
 import { paidPayment } from "../state/paid-payment.js";
@@ -11,6 +16,7 @@ import { amountPay, amountPayStyles } from "./amount-pay.js";
 import { AmountFeedback } from "./till-amount-entry.js";
 import { quietPay, quietPayStyles, quietTenderActions } from "./quiet-pay.js";
 import {
+  isValidEmail,
   addDecimal,
   decimal,
   formatMoney,
@@ -163,11 +169,19 @@ export class TillFoundBookingDialog extends LitElement {
   ];
 
   @property({ attribute: false }) api!: TillApi;
-  @property({ attribute: false }) devices?: PayDeviceSheetInputs & { active(id?: string): void };
+  @property({ attribute: false }) devices?: PayDeviceSheetInputs & {
+    active(id?: string): void;
+    fullInvoices?: boolean;
+  };
   @state() private payStep?: "amount" | "review";
   @state() private amount = "";
   @state() private waiting?: { card: SentCard; stop: BillReaderStop };
   @state() private paid?: { amount: string; reader: string; document: string };
+  @state() private recipient?: InvoiceRecipientDetail["recipient"];
+  @state() private editingInvoice = false;
+  @state() private byEmail = false;
+  @state() private email = "";
+  @state() private invalidEmail = false;
   @state() private retry = false;
   readonly #amountFeedback = new AmountFeedback(this);
   @property() bookingId = "";
@@ -389,6 +403,9 @@ export class TillFoundBookingDialog extends LitElement {
                 .label=${t("found_booking.take_card")}
                 .disabled=${this.busy}
                 @click=${() => {
+                  this.recipient = undefined;
+                  this.email = "";
+                  this.byEmail = this.invalidEmail = this.editingInvoice = this.retry = false;
                   this.#amountFeedback.attempted = false;
                   this.payStep = "amount";
                 }}
@@ -399,15 +416,94 @@ export class TillFoundBookingDialog extends LitElement {
       }`;
   }
 
+  #printer() {
+    const devices = this.devices!;
+    const printer = payPrinterOf(devices.equipment);
+    return printer.kind === "ready" && devices.capabilities.includes("print-receipt")
+      ? printer
+      : undefined;
+  }
+
+  #document(billName: string) {
+    const recipient = this.recipient;
+    const printer = this.#printer();
+    const email = !printer || this.byEmail;
+    const line = recipient
+      ? {
+          name: recipient.legalName,
+          delivery: null,
+          receiptAllowed: true,
+        }
+      : null;
+    return html`<div
+      class="receipt-way"
+      @pay-choose-invoice=${() => (this.editingInvoice = true)}
+      @pay-receipt-instead=${() => (this.recipient = undefined)}
+    >
+      ${renderPayInvoiceLine(!!this.devices?.fullInvoices, this.busy, line, null)}
+      ${deliveryChoice({
+        labels: recipient
+          ? {
+              sendHeading: t("invoice.send_heading"),
+              sendPrint: t("payment.print_invoice"),
+              sendEmail: t("payment.email_invoice"),
+              email: t("payment.invoice_address"),
+            }
+          : {
+              sendHeading: t("document.receipt"),
+              sendPrint: t("action.print_receipt"),
+              sendEmail: t("payment.email_receipt"),
+              email: t("payment.receipt_address"),
+            },
+        medium: email ? "email" : "print",
+        showWays: !!printer,
+        email: this.email,
+        emailError: this.invalidEmail ? deliveryEmailError(this.email) : "",
+        onWay: ({ detail }) => {
+          this.byEmail = detail.value === "email";
+          this.invalidEmail = false;
+        },
+        onEmail: ({ detail }) => {
+          this.email = detail.value;
+          this.invalidEmail &&= !isValidEmail(this.email.trim());
+        },
+      })}
+      ${
+        this.editingInvoice
+          ? html`<till-invoice-details-screen
+              .billName=${billName}
+              .backLabel=${t("action.pay")}
+              .deliveryOnPay=${true}
+              .savedRecipient=${recipient}
+              .lookupAddress=${this.api.addressLookup.bind(this.api)}
+              @invoice-recipient-confirm=${({ detail }: CustomEvent<InvoiceRecipientDetail>) => {
+                this.recipient = detail.recipient;
+                this.editingInvoice = false;
+              }}
+              @invoice-recipient-cancel=${() => (this.editingInvoice = false)}
+            ></till-invoice-details-screen>`
+          : nothing
+      }
+    </div>`;
+  }
+
   #charge() {
     const devices = this.devices!;
     const reader = payReaderOf(devices.equipment);
-    const printer = payPrinterOf(devices.equipment);
+    const printer = this.#printer();
     if (reader.kind !== "ready") {
       this.refusal = devices.readerReason ?? readerNotShown(false);
       return;
     }
-    if (printer.kind !== "ready" || !devices.capabilities.includes("print-receipt")) return;
+    const delivery =
+      printer && !this.byEmail
+        ? { medium: "print" as const, printerId: printer.id }
+        : { medium: "email" as const, recipient: this.email.trim() };
+    if (delivery.medium === "email" && !isValidEmail(delivery.recipient)) {
+      this.invalidEmail = true;
+      return;
+    }
+    const recipient = this.recipient;
     const submissionId = crypto.randomUUID();
     const amount = typedMoney(this.amount)!;
     void this.#send(t("found_booking.take_card"), async (override) => {
@@ -422,8 +518,8 @@ export class TillFoundBookingDialog extends LitElement {
             submissionId,
             readerId: reader.id,
             amount,
-            invoice: { kind: "ticket" },
-            delivery: { medium: "print", printerId: printer.id },
+            invoice: recipient ? { kind: "full", recipient } : { kind: "ticket" },
+            delivery,
             override,
           },
           { signal: limit.signal },
@@ -514,7 +610,7 @@ export class TillFoundBookingDialog extends LitElement {
         title: t("action.pay"),
         subtitle: billName,
         back: t("bill_pay.amount"),
-        wrapBack: true,
+        wrapBack: false,
         close: () => {
           this.retry = false;
           this.refusal = "";
@@ -522,6 +618,7 @@ export class TillFoundBookingDialog extends LitElement {
         },
         amount,
         ...(this.devices && { equipment: renderDeviceSheet(this, this.devices, this.busy) }),
+        body: this.#document(billName),
         actions: quietTenderActions(amount, this.busy, false, {
           card: { retry: this.retry, run: () => this.#charge() },
           message: html`<wt-form-actions slot="message" .error=${this.refusal}></wt-form-actions>`,
