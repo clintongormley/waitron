@@ -316,7 +316,7 @@ it("offers to ask the tax agency again after its refusal of a run, until it acce
   await userEvent.click(ask()!);
   const check = () => row()!.querySelector("dashboard-aeat-certificate-validate");
   await vi.waitFor(() => expect(check()).not.toBeNull());
-  m.box.run = { ...failed(agency), pressed: { ...pressed, certificateAccepted: true } };
+  m.box.run = { ...failed(agency), pressed: { ...pressed, certificateAccepted: true as const } };
   check()!.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
   await vi.waitFor(() => expect(m.find("[data-test=go-live]")).not.toBeNull());
   expect(ask()).toBeNull();
