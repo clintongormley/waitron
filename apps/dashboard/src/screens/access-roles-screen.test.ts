@@ -861,6 +861,7 @@ it("locks every switch on a role whose full grant list the viewer lacks", async 
   expect(sw.checked).toBe(false);
 });
 it("offers Reload after a stale refusal and saves a new edit against the refreshed snapshot", async () => {
+  await atWidth(1280);
   const refreshed = roles.map((r) =>
     r.id === "accounts" ? { ...r, permissions: ["report.view", "node.manage"] } : r,
   );
@@ -870,6 +871,11 @@ it("offers Reload after a stale refusal and saves a new edit against the refresh
   });
   const { el } = await mount({ listAccessRoles: list, setAccessRolePermissions: save });
   await edit(el, "accounts");
+  q(el, "permission-payment.take").focus();
+  await page.viewport(390, 844);
+  const sections = () =>
+    [...el.shadowRoot!.querySelectorAll("wt-disclosure")].map((part) => part.open);
+  await expect.poll(sections).toEqual([true, false, false, false]);
   change(el, "permission-payment.take", true);
   await el.updateComplete;
   q(el, "save").click();
@@ -884,6 +890,7 @@ it("offers Reload after a stale refusal and saves a new edit against the refresh
     .poll(() => (q(el, "permission-node.manage") as HTMLElementTagNameMap["wt-switch"]).checked)
     .toBe(true);
   expect(el.shadowRoot!.activeElement).toBe(q(el, "editor").querySelector("h1"));
+  expect(sections()).toEqual([true, false, false, false]);
   expect(q(el, "reload")).toBeNull();
   change(el, "permission-payment.take", true);
   await el.updateComplete;
@@ -894,6 +901,8 @@ it("offers Reload after a stale refusal and saves a new edit against the refresh
     ["node.manage", "payment.take", "report.view"],
     ["report.view", "node.manage"],
   ]);
+  await edit(el, "staff");
+  expect(sections()).toEqual([false, false, false, false]);
 });
 it("returns to the list after a list copy and a cancelled list delete", async () => {
   const { el } = await mount({ createAccessRole: vi.fn().mockResolvedValue({ id: "copy" }) });

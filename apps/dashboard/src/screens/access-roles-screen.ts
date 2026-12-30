@@ -379,7 +379,6 @@ export class AccessRolesScreen extends LitElement {
   }
 
   #open(role: AccessRole | "new"): void {
-    this.#openSections.clear();
     this.linkUnavailable = false;
     this.pageError = "";
     this.editing = role === "new" ? "new" : structuredClone(role);
@@ -403,6 +402,7 @@ export class AccessRolesScreen extends LitElement {
     this.#leave = draft.coordinator;
   }
   #clearEditor(): void {
+    this.#openSections.clear();
     this.editing = null;
     this.#scope?.dispose();
     this.#scope = undefined;
