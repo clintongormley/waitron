@@ -2,7 +2,7 @@ import type { Hono } from "hono";
 import { type Logger, requireManagementSession, readJsonBody } from "@waitron/server-kit";
 import type { ManagementApiDeps } from "./management-api-deps.js";
 import { run } from "./management-api-errors.js";
-import { withVenueAuth } from "./management-request-fields.js";
+import { withVenueAuth, withVenueReadAuth } from "./management-request-fields.js";
 import { addTableType, changeTableType, deleteTableType, listTableTypes } from "./table-types.js";
 
 export function mountTableTypeRoutes(app: Hono, deps: ManagementApiDeps, log: Logger) {
@@ -12,7 +12,7 @@ export function mountTableTypeRoutes(app: Hono, deps: ManagementApiDeps, log: Lo
     run(c, log, async () => {
       const id = c.req.param("id");
       return c.json(
-        await withVenueAuth(deps, requireManagementSession(c), (tx) => listTableTypes(tx, id)),
+        await withVenueReadAuth(deps, requireManagementSession(c), (tx) => listTableTypes(tx, id)),
       );
     }),
   );

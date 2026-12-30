@@ -171,9 +171,26 @@ Conditions the spec implies that are easy to miss. Each has its test in the pull
 
 ```
 Land-check:
-product: 330-480
-tests: 350-550
+product: 330-600
+tests: 350-700
 files:
+- docs/superpowers/plans/2026-12-30-a1013-1-diary-that-counts.md
+- packages/provisioning/src/configuration-transfer*
+- packages/provisioning/test/configuration-bundle.ts
+- packages/venue-service/src/index.ts
+- packages/venue-service/src/move-table-types.ts
+- packages/venue-service/src/service-delete.ts
+- scripts/transferred-fields.ts
+- scripts/personal-log-params.test.ts
+- scripts/schema-constraints.test.ts
+- apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts
+- apps/server/scripts/demo-seed/testing/madrid-semantics.ts
+- apps/server/src/cloud-remote-management.ts
+- apps/server/src/configuration-import.test.ts
+- apps/server/src/configuration-transfer.test.ts
+- apps/server/src/first-setup-command-start-again.test.ts
+- apps/server/src/service-delete.integration.test.ts
+- apps/server/src/testing/clear-provision-fixture.ts
 - packages/shared/src/table-type*
 - packages/shared/src/index.ts
 - packages/db/src/schema/table-types*

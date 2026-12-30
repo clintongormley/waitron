@@ -1,3 +1,4 @@
+import { outsideManagement } from "./cloud-remote-management.js";
 import { setPhonePaymentForTest } from "./testing/payment-settings.js";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -63,6 +64,7 @@ async function provisionVenue(): Promise<TradingContext> {
     for (const [displayName, email, role] of [
       ["The Manager", MANAGER_EMAIL, "manager"],
       ["The Clerk", STAFF_EMAIL, "staff"],
+      ["The Supervisor", "supervisor@x.com", "supervisor"],
     ] as const) {
       await seedPersons(tx, {
         displayName,
@@ -703,7 +705,16 @@ describe("table types", () => {
     }
   });
 
-  it("requires venue.configure to read or change types", async () => {
+  it("lets a supervisor read types and reserves changes for venue.configure", async () => {
+    const supervisor = await login("supervisor@x.com");
+    const url = await department();
+    const response = await request(url, "GET", undefined, supervisor);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject([{ seats: 2 }, { seats: 4 }, { seats: 6 }]);
+    expect((await request(url, "POST", figures, supervisor)).status).toBe(403);
+  });
+
+  it("refuses staff without floor plan access on every route", async () => {
     const url = await department();
     const item = "table-types/" + randomUUID();
     for (const [method, target] of [
@@ -720,7 +731,10 @@ describe("table types", () => {
       );
       expect(response.status).toBe(403);
       expect(await response.json()).toEqual({
-        error: { code: "authorization.not_permitted", params: { permission: "venue.configure" } },
+        error: {
+          code: "authorization.not_permitted",
+          params: { permission: method === "GET" ? "venue.view" : "venue.configure" },
+        },
       });
     }
   });
@@ -743,6 +757,56 @@ describe("table types", () => {
         error: { code: "table_type.invalid", params: { field } },
       });
     }
+  });
+
+  it("keeps a type on a label edit, and revises other plans for a same-size type change", async () => {
+    const { standard, dinner, zoneId, departmentId } = await setsDepartment(
+      { db: suite.db },
+      new Date(),
+    );
+    const url = "departments/" + departmentId + "/table-types";
+    const create = async (name: string) => {
+      const response = await request(url, "POST", { ...figures, name });
+      expect(response.status).toBe(201);
+      return ((await response.json()) as { id: string }).id;
+    };
+    const first = await create("First");
+    const second = await create("Second");
+    const save = async (revision: number, table: Partial<ZonePlanSave["tables"][number]>) => {
+      const body = {
+        revision,
+        tables: [
+          {
+            key: "t",
+            label: "Bench",
+            seats: 5,
+            fixed: false,
+            placement: PLACE,
+            partKeys: [],
+            ...table,
+          },
+        ],
+      };
+      const response = await layout(
+        { setId: standard, zoneId },
+        { method: "PUT", body: JSON.stringify(body) },
+        managerCookie,
+      );
+      expect(response.status).toBe(200);
+      return ((await response.json()) as SavedLayout).ids.t!;
+    };
+    const other = async () =>
+      await (await layout({ setId: dinner, zoneId }, { method: "GET" }, managerCookie)).json();
+    const id = await save(0, { typeId: first });
+    await save(1, { id, label: "Bench A" });
+    expect(await other()).toMatchObject({
+      revision: 2,
+      tables: [{ typeId: first, label: "Bench A" }],
+    });
+    await save(2, { id, label: "Bench A", typeId: second });
+    expect(await other()).toMatchObject({ revision: 3, tables: [{ typeId: second, seats: 5 }] });
+    expect((await request("table-types/" + second, "PATCH", figures)).status).toBe(204);
+    expect(await other()).toMatchObject({ revision: 3 });
   });
 
   it("counts ten tables once across plans, updates both revisions and keeps the booking through reset", async () => {
@@ -821,4 +885,15 @@ describe("table types", () => {
       booking,
     ]);
   });
+});
+
+it("allows outside access only for the four table type operations", () => {
+  const list = "/management-api/departments/" + randomUUID() + "/table-types";
+  const item = "/management-api/table-types/" + randomUUID();
+  expect(outsideManagement("GET", list)).toBe(true);
+  expect(outsideManagement("POST", list)).toBe(true);
+  expect(outsideManagement("PATCH", item)).toBe(true);
+  expect(outsideManagement("DELETE", item)).toBe(true);
+  expect(outsideManagement("DELETE", list)).toBe(false);
+  expect(outsideManagement("GET", item)).toBe(false);
 });

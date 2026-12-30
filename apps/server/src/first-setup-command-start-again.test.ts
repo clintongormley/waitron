@@ -452,7 +452,7 @@ async function filesBeforeActivation(stateDir: string) {
     migrationOptionsFor(manifestSets(), null),
   );
   const bundle = {
-    version: 75 as const,
+    version: 76 as const,
     contentLanguages: null,
     holidayArea: null,
     bankAccount: null,

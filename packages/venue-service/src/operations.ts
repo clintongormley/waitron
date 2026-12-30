@@ -1,3 +1,4 @@
+import { moveTableTypes } from "./move-table-types.js";
 import { seedTableTypes } from "./provisioning-table-types.js";
 import { waitingCollections } from "./department-collections.js";
 import { clearZoneMenus } from "./service-delete-settings.js";
@@ -381,6 +382,7 @@ export async function configureZone(
     if (blocked !== undefined)
       throw new AppError("zone.profile_in_use", { zoneId: zone.id, profileId: blocked.id });
     await clearZoneMenus(tx, [zone.id]);
+    await moveTableTypes(tx, zone.id, input.departmentId);
   }
   await tx
     .update(floorZones)

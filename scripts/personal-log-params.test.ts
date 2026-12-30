@@ -161,6 +161,8 @@ const NOT_PERSONAL: ReadonlyMap<string, string> = new Map([
   ["table.label_taken.takenBy", "the name of the table holding the label"],
   ["table.short_name_taken.shortName", "a table's short name"],
   ["table.short_name_taken.takenBy", "the name of the table holding the short name"],
+  ["table_type.in_use.name", "the name of a table type"],
+  ["table_type.name_taken.name", "the name of a table type"],
   ["ticket.already_fired.stationName", "the name of a prep station"],
   ["ticket.already_started.stationName", "the name of a prep station"],
   ["unit.name_taken.name", "the name of a unit"],

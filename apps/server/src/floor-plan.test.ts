@@ -1723,3 +1723,18 @@ it("refuses a type from another department even with the same seat count", async
     ).rejects.toMatchObject({ code: "floor_plan.invalid", params: { field: "tables.0.typeId" } });
   });
 });
+
+it("refuses a department type on a joined table with its own seat count", async () => {
+  await inTx(v, async (tx) => {
+    const dept = await createDepartment(tx, { name: fresh("Joined") });
+    const zone = await createServiceZone(tx, { departmentId: dept.id, name: fresh("Room") });
+    const [type] = await tx.select().from(tableTypes).where(eq(tableTypes.departmentId, dept.id));
+    const at = await defaultLayout(tx, zone.id);
+    const tables = longTableEntries();
+    tables[3]!.typeId = type!.id;
+    await expect(checkLayoutSave(tx, [], at, { revision: 0, tables }, NOW)).rejects.toMatchObject({
+      code: "floor_plan.invalid",
+      params: { field: "tables.3.typeId" },
+    });
+  });
+});
