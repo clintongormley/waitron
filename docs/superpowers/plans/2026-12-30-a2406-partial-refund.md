@@ -53,3 +53,9 @@ and cash, a repeated press and a fresh correction. Reuse the Refund window and i
 for lane P’s zero payout, partial and split wording. Cover ordinary cash extras, lost cash
 replies, staff cancellation and interrupted filing after a tip. Lane L settles the deposit
 rule. Keep the provider decision, other card lookup, late list and automatic filing as agreed.
+
+Lane E questions.md, watcher at 11:21 on 30 December, clears lane L’s deposit rule.
+A provider return on an applied advance allows the exact credit to zero. Check both
+receipts and VAT. Include filed corrections that paid nothing in the window’s list
+so a second press sees the first correction even when both previews show €0 to send.
+The same limits apply to these changes in core and server.

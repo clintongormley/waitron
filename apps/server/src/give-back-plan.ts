@@ -1,5 +1,5 @@
 import { alreadyBackCents } from "./closed-bill-money.js";
-import { shareByMenuPrice, standsAtCents, correctionTargetFor } from "@waitron/core";
+import { shareByMenuPrice } from "@waitron/core";
 import { inArray } from "drizzle-orm";
 import { tenders } from "@waitron/db";
 import type { InvoiceCorrectionAllocation, Transaction } from "@waitron/db";
@@ -513,8 +513,6 @@ export async function planWithRights(
       );
       const total = combined ? facts.combinedTotal : sumCents(usable.map((row) => row.moneyLeft));
       covered = alreadyBackCents(tx, saleId, rest);
-      if (covered > 0 && rest > (await standsAtCents(tx, await correctionTargetFor(tx, saleId))))
-        throw invalid("amount");
       if (rest - covered > total - extraApplied) throw invalid("amount");
       const named = ticked.filter((line) => cents(line.left) > 0);
       const linesHold = named.reduce((total, line) => total + cents(line.left), 0) >= rest;

@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, ne, or } from "drizzle-orm";
+import { and, eq, gt, inArray, ne, or, sql } from "drizzle-orm";
 import {
   correctionTargetFor,
   correctionDeductions,
@@ -26,6 +26,7 @@ import {
 } from "@waitron/shared";
 import { advancesTakenOff, stoppedTakingOff } from "./advance-taken-off.js";
 import { creditToZero } from "./cancel-credit.js";
+import { alreadyBackCents } from "./closed-bill-money.js";
 import { correctionOpenedOn } from "./correction-opened-on.js";
 import { correctionSelection } from "./invoice-correction-legs.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
@@ -130,7 +131,14 @@ export async function refundIdsOn(
         ne(refunds.state, "failed"),
       ),
     );
-  return rows.map((row) => row.id);
+  // Two previews can still show the same payout after a correction that paid nothing.
+  const unpaid = tx.all<{ id: string }>(sql`select c.id from invoice_corrections c
+    where c.state = 'filed' and c.original_sale_id in (${sql.join(
+      paying.map((sale) => sql`${sale.saleId}`),
+      sql`, `,
+    )})
+      and not exists (select 1 from invoice_correction_refunds l where l.invoice_correction_id = c.id)`);
+  return [...rows, ...unpaid].map((row) => row.id);
 }
 
 /**
@@ -207,11 +215,9 @@ export async function earlierPaymentHolding(
 }
 
 /**
- * `selection` as core previews it for a correction of the invoice `saleId` whose refunds, given
- * back, pending or about to be made, are on the sales `refundSaleIds`: with `backOut` when those
- * include an advance not yet backed out, or, before any refund, when it asks more than the
- * invoice's own payments hold and an advance is not yet backed out. `paying`, when given, is
- * {@link correctionPaymentSales} as the caller read it in this transaction. Throws
+ * Reverse the deductions together if the refund draws on an advance or the credit
+ * exceeds the remaining invoice. A return found at the provider has no refund leg.
+ * Throws
  * {@link AdvanceNotStanding} when a refund is on a sale `paying` no longer holds.
  */
 export async function withBackOut(
@@ -228,11 +234,14 @@ export async function withBackOut(
     .filter((sale) => sale.advance?.standing === true)
     .map((sale) => sale.saleId);
   if (standing.length === 0) return selection;
+  const gross = decimalToCents(selection.gross);
   const backOut =
     refundSaleIds.length > 0
       ? refundSaleIds.some((id) => standing.includes(id))
-      : decimalToCents(selection.gross) > (await paymentMoneyLeft(tx, saleId));
-  return backOut ? { ...selection, backOut: true } : selection;
+      : gross - alreadyBackCents(tx, saleId, gross) > (await paymentMoneyLeft(tx, saleId));
+  const beyondReceipt = async () =>
+    gross > (await standsAtCents(tx, await correctionTargetFor(tx, brandSaleId(saleId))));
+  return backOut || (await beyondReceipt()) ? { ...selection, backOut: true } : selection;
 }
 
 /**

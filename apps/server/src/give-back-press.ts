@@ -169,7 +169,7 @@ export interface GiveBackWrite {
   ids: GiveBackSubmissionIds;
   expected: ComparablePart[];
   returned?: string;
-  /** The refunds the press knows of: those its window had read (`GiveBackView.refundIds`) and, for a
+  /** The ids the press knows of: those its window had read (`GiveBackView.refundIds`) and, for a
    * rest, those its first press made. */
   refundsSeen: string[];
   /** Staff have already refunded the money on the separate terminal. */
@@ -283,8 +283,8 @@ export async function readStoredGiveBack(
   return { refund: of(ids.refund), extra: of(ids.extra), correction };
 }
 
-/** Refuses `give_back.changed` when the receipt or an advance it can draw on has a refund that is
- * not in `known`. */
+/** Refuses `give_back.changed` when the receipt or an advance it can draw on has a new refund
+ * or a newly filed correction without a payout. */
 export async function refuseUnseenRefunds(
   tx: Transaction,
   saleId: SaleId,

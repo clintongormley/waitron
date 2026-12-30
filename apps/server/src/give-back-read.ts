@@ -118,7 +118,7 @@ export interface GiveBackView {
     destinations: NonNullable<BillBalance["refundDestinations"]>["overpaid"];
   };
   underWay: InvoiceCorrectionView | null;
-  /** The refunds this read counts; a press sends them back as `refundsSeen`. */
+  /** Refunds and filed corrections without a payout, sent back as `refundsSeen`. */
   refundIds: string[];
   choices: Record<GiveBackPurpose, Availability>;
   refundDestinations: Record<

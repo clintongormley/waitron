@@ -1,4 +1,4 @@
-import { alreadyBackSql } from "./closed-bill-money.js";
+import { alreadyBackSql, deductedBySql } from "./closed-bill-money.js";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import {
   invoiceCorrectionRefunds,
@@ -165,7 +165,7 @@ export async function readCorrectionLegsOf(
     gross: number;
     filed: number | null;
   }>(sql`
-    select c.id, c.gross, -s.total as filed,
+    select c.id, c.gross, -s.total - ${deductedBySql(sql`s.id`)} as filed,
       case when c.state = 'open' then ${alreadyBackSql(sql`c.original_sale_id`)} end as available
     from invoice_corrections c left join sales s on s.id = c.corrective_sale_id
     where c.id in (select value from json_each(${JSON.stringify(correctionIds)}))

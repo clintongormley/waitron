@@ -376,7 +376,7 @@ async function resendRights(
  * recorded completed and the correction is left for the caller to file after commit. A first press
  * asks the rights the preview works out (5.4, D9), and is refused `give_back.changed` when its parts
  * differ from `body.expected` or, except when recording a hand-keyed card's refund, the receipt has a
- * refund not in `body.refundsSeen`. A resend of the same ids asks the rights worked out from the rows
+ * refund or payout-free correction missing from `body.refundsSeen`. A resend of the same ids asks the rights worked out from the rows
  * the first press wrote, its refund's permission judged as of that press; the person who wrote every
  * one of those rows is let through while they hold that permission or `payment.take`. A resend writes
  * nothing here and answers what those rows say now, marked `replayed`; on a separate terminal a

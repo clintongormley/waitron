@@ -84,9 +84,10 @@ async function unheard(
   saleId: string,
   way: string,
   state: "pending" | "completed" | "failed" = "completed",
+  amount = "5.00",
 ) {
   box.card.scriptNextRefund({ made: "completed", answer: "throw" });
-  const { id, createdAt } = await giveBack(box, saleId, "5.00", way);
+  const { id, createdAt } = await giveBack(box, saleId, amount, way);
   if (state !== "pending")
     box.db.run(sql`update refunds set state = ${state},
       ${sql.identifier(`${state}_at`)} = ${createdAt} where id = ${id}`);
@@ -194,7 +195,7 @@ it("keeps the old box's refund beside an equal one that box had found itself", a
   const { old, saleId, card } = await twoBoxes();
   await finds(old, ["in-app", "5.00"]);
   const now = await takeOver(old, "M");
-  await unheard(old, saleId, card);
+  await unheard(old, saleId, card, "completed", "10.00");
 
   await comesBack(old, now);
 
@@ -244,7 +245,7 @@ it("does not list as missing money a refund it matched", async () => {
 it("counts once a refund both boxes found at the provider", async () => {
   const { old, now, saleId, card } = await twoBoxes();
   await finds(old, ["in-app", "5.00"]);
-  await giveBack(old, saleId, "4.00", card);
+  await giveBack(old, saleId, "9.00", card);
   await finds(now, ["in-app", "5.00"]);
 
   await comesBack(old, now);
@@ -291,7 +292,7 @@ it("matches the first box's refund where the second had found it too", async () 
   const { old, second, third, saleId, card } = await threeBoxes();
   const given = await unheard(old, saleId, card);
   await finds(second, ["one", "5.00"]);
-  await giveBack(second, saleId, "4.00", card);
+  await giveBack(second, saleId, "9.00", card);
   await finds(third, ["one", "5.00"]);
 
   await comesBack(second, third);
@@ -307,7 +308,7 @@ it.each(["first", "second"])(
     const { old, second, third, saleId, card } = await threeBoxes();
     const given = await giveBack(old, saleId, "5.00", card);
     await finds(second, [given.providerRefundRef!, "5.00"]);
-    await giveBack(second, saleId, "4.00", card);
+    await giveBack(second, saleId, "9.00", card);
 
     const boxes = earlier === "first" ? [old, second] : [second, old];
     for (const box of boxes) await comesBack(box, third);

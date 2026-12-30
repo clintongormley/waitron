@@ -64,7 +64,7 @@ export interface GiveBackView {
     destinations: import("./payments-api.js").RefundDestination[];
   };
   underWay: InvoiceCorrectionView | null;
-  /** The refunds this read counts; a press sends them back as `refundsSeen`. */
+  /** Refunds and filed corrections without a payout, sent back as `refundsSeen`. */
   refundIds: string[];
   choices: Record<GiveBackPurpose, GiveBackAvailability>;
   refundDestinations?: Record<
@@ -163,7 +163,7 @@ export interface GiveBackAsk {
   /** The parts the preview answered; the write refuses `give_back.changed` when they differ. */
   expected: GiveBackPart[];
   returned?: string;
-  /** The refunds the window had read at the press or, for a rest, those its first press had seen and
+  /** The ids the window had read at the press or, for a rest, those its first press had seen and
    * made, until a refusal has the receipt read again; the write refuses `give_back.changed` on
    * another, except when recording a hand-keyed card's refund. */
   refundsSeen: string[];

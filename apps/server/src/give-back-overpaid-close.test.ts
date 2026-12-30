@@ -1513,6 +1513,25 @@ describe("combined Cash when SumUp already returned one of the receipt's two car
     expect(drawerJobs()).toBe(jobs);
   });
 
+  it("pays a €16 overpayment in cash across two €15 cards", async () => {
+    const { tabId } = await seatedWith(venue, "Octopus", "Croquettes");
+    for (const n of [1, 2]) {
+      await takeContribution(venue, tabId, "15.00", { method: "card" });
+      await inTx(venue, (tx) => serveLine(tx, venue.cfg, tabId, n));
+    }
+    ok(await reopenInPlace(venue, tabId));
+    ok(await settled.discountDish(tabId, "Octopus", "16.00"));
+    await settled.closeReopenedByPrint(tabId);
+    const saleId = await receiptOf(tabId);
+    expect(await cashOffered(saleId, "extra")).toMatchObject({ maximum: "16.00", available: true });
+    ok(
+      await sendPress(
+        saleId,
+        await pressBody(saleId, "extra", "16.00", "cash", { cashInstead: true }),
+      ),
+    );
+  });
+
   it("gives back only what the other card holds of €9.50 paid on top", async () => {
     const { cardId, saleId } = await closedOverpaid({ second: { amount: "5.00" } });
     const [first] = (await windowOf(saleId)).ways;
