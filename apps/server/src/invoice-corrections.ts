@@ -698,8 +698,7 @@ export async function fileCorrectionIn(
   /** In place of the way the correction holds, which cannot be changed. */
   delivery?: InvoiceCorrectionDelivery,
 ): Promise<SaleId> {
-  const opened = await openCorrection(tx, correctionId);
-  const correction = delivery ? { ...opened, delivery } : opened;
+  const correction = { ...(await openCorrection(tx, correctionId)), ...(delivery && { delivery }) };
   if (!("advanceCorrectionId" in authz)) {
     const advance = await billOfAdvance(tx, correction.originalSaleId);
     if (advance) await refuseReopenedBills(tx, [advance.workingOrderId]);
