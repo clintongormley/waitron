@@ -77,8 +77,8 @@ export class HoursApprovalScreen extends LitElement {
       settle: (item, action) => {
         if (this.#blocked || !this.lookups) return;
         const send = (reason?: string) =>
-          void this.#decide("hours-" + item.id, action, () => this.#settle(item, action, reason));
-        if (action !== "decline") return send();
+          this.#decide("hours-" + item.id, action, () => this.#settle(item, action, reason));
+        if (action !== "decline") return void send();
         const name = personName(item.personId, this.lookups.people);
         this.#decline.ask(
           fill("approvals.decline_request", { name }),
@@ -492,7 +492,8 @@ export class HoursApprovalScreen extends LitElement {
       view = await this.#api!.background.day(item.personId, workerDate(item));
     } catch (error) {
       if (generation === this.#generation) {
-        this.#commands.actionError = codeMessage(codeOf(error));
+        const message = codeMessage(codeOf(error));
+        if (!this.#decline.refuse(message)) this.#commands.actionError = message;
         this.#commands.busy = false;
       }
       return;
@@ -517,11 +518,11 @@ export class HoursApprovalScreen extends LitElement {
     const command = settleCommand(view, current, action);
     if (command.action === "decline" && reason) command.reason = reason;
     const refusal = await this.#commands.send(command);
-    if (
-      generation !== this.#generation ||
-      (refusal !== "attendance.state_changed" && refusal !== "correction.not_pending")
-    )
+    if (generation !== this.#generation || !refusal) return;
+    if (refusal !== "attendance.state_changed" && refusal !== "correction.not_pending") {
+      if (this.#decline.refuse(codeMessage(refusal))) this.#commands.actionError = "";
       return;
+    }
     this.#commands.busy = true;
     try {
       const fresh = await this.#api!.background.day(item.personId, workerDate(item)).catch(

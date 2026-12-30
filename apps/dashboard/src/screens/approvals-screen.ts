@@ -314,7 +314,9 @@ export class ApprovalsScreen extends LitElement {
     } catch (error) {
       this.#refusedQueue = "listPendingSwaps";
       if (this.#firstDecision(error, s, decision)) return;
-      this.errorKey = codeOf(error);
+      const code = codeOf(error);
+      if (code !== "swap.not_found" && this.#decline.refuse(codeMessage(code))) return;
+      this.errorKey = code;
     } finally {
       this.deciding = undefined;
     }
@@ -344,7 +346,9 @@ export class ApprovalsScreen extends LitElement {
     } catch (error) {
       this.#refusedQueue = "listPendingAbsences";
       if (this.#firstDecision(error, a, decision)) return;
-      this.errorKey = codeOf(error);
+      const code = codeOf(error);
+      if (code !== "absence.not_found" && this.#decline.refuse(codeMessage(code))) return;
+      this.errorKey = code;
       if (this.errorKey === "absence.shifts_changed") await this.#read(["listPendingAbsences"]);
     } finally {
       this.deciding = undefined;
@@ -456,11 +460,8 @@ export class ApprovalsScreen extends LitElement {
         .loading=${this.deciding?.id === id && this.deciding.decision === "rejected"}
         @click=${() => {
           if (!this.busy)
-            this.#decline.ask(
-              heading,
-              description,
-              reasonLabel,
-              (reason) => void decide("rejected", reason),
+            this.#decline.ask(heading, description, reasonLabel, (reason) =>
+              decide("rejected", reason),
             );
         }}
         >${t("approvals.decline")}</wt-button

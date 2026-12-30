@@ -600,6 +600,41 @@ describe("approvals-screen — remaining decisions", () => {
     expect(api.decideSwap).not.toHaveBeenCalled();
   });
 
+  it.each(["swap", "absence"] as const)(
+    "keeps a failed %s decline open for retry",
+    async (kind) => {
+      const api = stubApi();
+      const send = kind === "swap" ? api.decideSwap : api.decideAbsence;
+      vi.mocked(send).mockRejectedValueOnce({ code: "connection.failed" });
+      const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+      await flush(el);
+      await userEvent.click(
+        find(
+          el,
+          kind === "swap" ? "[data-test=reject-swap-sw1]" : "[data-test=reject-absence-ab1]",
+        )!,
+      );
+      const field = el.shadowRoot!.querySelector("wt-textarea")!;
+      await userEvent.fill(
+        page.elementLocator(field.shadowRoot!.querySelector("textarea")!),
+        "No cover",
+      );
+      await userEvent.click(find(el, "[data-confirm-decline]")!);
+      await expect
+        .poll(
+          () =>
+            el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
+              "wt-modal[open] wt-form-actions",
+            )?.error,
+        )
+        .toBe(codeMessage("connection.failed"));
+      expect(el.shadowRoot!.querySelector("wt-textarea")?.value).toBe("No cover");
+      await userEvent.click(find(el, "[data-confirm-decline]")!);
+      await expect.poll(() => find(el, "wt-modal")).toBeNull();
+      expect(vi.mocked(send).mock.calls[1]?.at(-1)).toBe("No cover");
+    },
+  );
+
   it("rejects a swap → calls decideSwap with 'rejected' and reloads the queues", async () => {
     const api = stubApi();
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });

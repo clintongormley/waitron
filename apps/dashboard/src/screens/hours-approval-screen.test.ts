@@ -972,6 +972,31 @@ it.each([
   expect(m.view.textContent).toContain(item.reason);
 });
 
+it("keeps the hours decline reason beside a refusal until the retry succeeds", async () => {
+  const m = await mount();
+  m.refuse("correction.not_permitted");
+  await press(m.view, "Decline…");
+  const field = m.root.querySelector("wt-textarea")!;
+  await userEvent.fill(
+    page.elementLocator(field.shadowRoot!.querySelector("textarea")!),
+    "No cover",
+  );
+  await press(m.root, "Decline request");
+  await expect
+    .poll(
+      () =>
+        m.root.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
+          "wt-modal[open] wt-form-actions",
+        )?.error,
+    )
+    .toBe("You cannot authorise this change.");
+  expect(m.root.querySelector("wt-textarea")?.value).toBe("No cover");
+  m.refuse(null);
+  await press(m.root, "Decline request");
+  await expect.poll(() => m.root.querySelector("wt-modal")).toBeNull();
+  expect(m.commands[1]).toMatchObject({ action: "decline", reason: "No cover" });
+});
+
 it.each(["lost", "invalid-json", "after-commit-error"])(
   "an uncertain POST (%s) checks its command receipt before any retry and never sends automatically",
   async (failure) => {
@@ -993,6 +1018,7 @@ it.each(["lost", "invalid-json", "after-commit-error"])(
     );
   },
 );
+
 
 it("the queue's own Retry read clears the list refusal and hands keyboard focus to the screen's heading", async () => {
   const m = await mount();

@@ -18,13 +18,15 @@ export function declineTime(date: string, times: string) {
 
 export class ApprovalDecline {
   #request?: {
+    sending: boolean;
+    error: string;
     change: (text: string) => void;
     scope: DraftScope<string>;
     beforeClose: (reason: LeaveReason) => Promise<boolean>;
     heading: string;
     description: string;
     label: string;
-    send: (reason?: string) => void;
+    send: (reason?: string) => Promise<void> | void;
   };
 
   constructor(private readonly host: ReactiveControllerHost & HTMLElement) {
@@ -36,7 +38,12 @@ export class ApprovalDecline {
     this.#request = undefined;
   }
 
-  ask(heading: string, description: string, label: string, send: (reason?: string) => void) {
+  ask(
+    heading: string,
+    description: string,
+    label: string,
+    send: (reason?: string) => Promise<void> | void,
+  ) {
     let value = "";
     const { coordinator, scope } = draftScopeFor<string>(this.host, {
       id: {},
@@ -52,6 +59,8 @@ export class ApprovalDecline {
       !coordinator ||
       (await coordinator.request({ scopes: [scope.id], reason, proceed() {} })) === "proceeded";
     this.#request = {
+      sending: false,
+      error: "",
       heading,
       description,
       label,
@@ -64,6 +73,12 @@ export class ApprovalDecline {
       },
     };
     this.host.requestUpdate();
+  }
+
+  refuse(message: string) {
+    if (!this.#request?.sending) return false;
+    this.#request.error = message;
+    return true;
   }
 
   render() {
@@ -80,31 +95,44 @@ export class ApprovalDecline {
       heading=${request.heading}
       description=${request.description}
       description-subtitle
+      .dismissible=${!request.sending}
       .beforeClose=${request.beforeClose}
       @wt-close=${close}
     >
       <wt-textarea
         name="declineReason"
+        .disabled=${request.sending}
         @wt-change=${(event: CustomEvent<{ value: string }>) => request.change(event.detail.value)}
         .label=${request.label}
         maxlength="500"
       ></wt-textarea>
-      <wt-form-actions slot="footer">
+      <wt-form-actions slot="footer" .error=${request.error}>
         <wt-button
           slot="cancel"
           data-cancel-decline
+          .disabled=${request.sending}
           variant="secondary"
           @click=${(event: Event) => void (event.currentTarget as HTMLElement).closest("wt-modal")!.requestClose("cancel")}
           >${t("action.cancel")}</wt-button
         >
         <wt-button
           data-confirm-decline
+          .loading=${request.sending}
           variant="danger"
           @click=${async (event: Event) => {
             const modal = (event.currentTarget as HTMLElement).closest("wt-modal")!;
             const reason = modal.querySelector("wt-textarea")!.value.trim();
-            if (this.#request === request && (await modal.requestClose("cancel")))
-              request.send(reason || undefined);
+            if (this.#request !== request || request.sending) return;
+            request.sending = true;
+            request.error = "";
+            this.host.requestUpdate();
+            try {
+              await request.send(reason || undefined);
+              if (this.#request === request && !request.error) modal.open = false;
+            } finally {
+              request.sending = false;
+              this.host.requestUpdate();
+            }
           }}
           >${t("approvals.confirm_decline")}</wt-button
         >
