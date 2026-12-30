@@ -232,8 +232,6 @@ describe("Workforce API — the schedule.manage gates, the decider columns", () 
   });
 
   it("refuses the swap + absence routes to a staff-role session — 403", async () => {
-    // Three separate gate mechanisms stand behind these five routes: the shared `gated` helper and the
-    // inline swap-decide and absence-decide composes.
     const { staffCookie } = await setupVenue();
     const app = mountApp();
     const missing = "00000000-0000-0000-0000-000000000000";

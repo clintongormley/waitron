@@ -781,7 +781,13 @@ describe("Hours against the published rota", () => {
     });
     await publishWeek();
     await seedSession(worker, "2026-03-04T09:00:00Z", "2026-03-04T12:00:00Z");
+    const offRota = await seedPerson(suite.db, `off-rota-${crypto.randomUUID()}`);
+    await seedSession(offRota, "2026-03-04T09:00:00Z", "2026-03-04T12:00:00Z");
     const rows = await comparison();
+    expect(rows.find((r) => r.personId === offRota && r.workDate === "2026-03-04")).toMatchObject({
+      workedMinutes: 180,
+      shifts: [{ differences: [] }],
+    });
     const noShow = rows.find((r) => r.personId === worker && r.workDate === "2026-03-03")!;
     expect(noShow.shifts).toMatchObject([{ differences: [{ kind: "no-show" }] }]);
     expect(noShow.workedMinutes).toBe(0);
