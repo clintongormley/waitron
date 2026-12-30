@@ -1015,7 +1015,7 @@ export class SetupVenueScreen extends LitElement {
         country: selectedPack.countryCode,
         taxId: normalizedTaxId,
         legalName: this.values.legalName,
-        taxpayerDomicile: this.#demo ? null : registeredLine(pack, this.values, this.sameAsVenue),
+        taxpayerDomicile: registeredLine(pack, this.values, this.#demo || this.sameAsVenue),
         name: this.values.name,
         fiscalTerritory: selectedJurisdiction.id,
         invoiceLocales: this.#receiptLanguages(this.#receiptRules(pack, area)),

@@ -671,10 +671,6 @@ declare module "@waitron/shared" {
     "table.delivery_other_zone": Record<string, never>;
     /** Mark moved would join separate tables while a member has an open delivery order. */
     "table.open_delivery_order": { tableId: string };
-    /**
-     * The table still needs clearing (`dining_tables.needs_clearing_since` is set), so
-     * no party may be seated at it, moved to it or joined to it until Mark cleared.
-     */
     "table.needs_clearing": { tableId: string };
     /**
      * The table's reset row waits for Mark moved, so no party may be seated at it, moved to it or

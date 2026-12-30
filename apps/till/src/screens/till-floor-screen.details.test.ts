@@ -348,6 +348,41 @@ describe("till-floor-screen's details sheet", () => {
     }
   });
 
+  it.each(["t4", "t5"])(
+    "opens the joined order and shows clearing on %s after the seating time",
+    async (dirty) => {
+      const openedAt = "2026-10-10T18:24:00.000Z";
+      const tableIds = ["t4", "t5"];
+      const el = await mount(
+        tableIds.map((id) =>
+          table(id, {
+            ...seated,
+            today: joined,
+            party: party({ openedAt, tableIds }),
+            signals: id === dirty ? [{ kind: "needs_clearing", since: openedAt }] : [],
+          }),
+        ),
+      );
+      const opened = vi.fn();
+      el.addEventListener("open-table", opened);
+      el.shadowRoot!.querySelector("wt-floor-map")!.dispatchEvent(
+        new CustomEvent("wt-table-tap", {
+          detail: { tableId: "t4" },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      expect(opened.mock.calls[0]?.[0].detail).toMatchObject({ tableId: "t4", seated: true });
+      const sheet = await askDetails(el, "t4");
+      expect(sheetText(sheet, "[data-table-summary]")).toBe(
+        `seated ${clockTime(new Date(openedAt))} · Needs clearing`,
+      );
+      await expect
+        .element(page.getByRole("button", { name: "Open the order", exact: true }))
+        .toBeVisible();
+    },
+  );
+
   it.for([390, 1180])("table and seating time at %i px", async (width, { onTestFinished }) => {
     onTestFinished(resetPage);
     await pageAt(width, 844);

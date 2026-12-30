@@ -1659,25 +1659,36 @@ other table's dishes.
 
 ## Transfer a Counter bill to another department {#department-transfers}
 
-Open a saved bill on **Counter**, then choose **⋮ → Transfers → Request transfer**. Select the
-**Destination department** and choose **Save**. Your department remains responsible until the
-receiving desk accepts. To withdraw a pending request, open **More** (☰) on the Counter
-list. Choose **Department transfers → Withdraw request**.
+Open the saved order on **Counter** and choose **⋮ → Move to another department**.
+Tap **Ask Restaurant** to send the request straight away. Your department keeps the order
+until Restaurant accepts.
+
+To take back the request, choose **⋮ → Waiting for Restaurant → Withdraw request**.
+After three minutes without an answer, you can also tap the reminder on **Tables** or
+**Counter** to withdraw it. Restaurant can still answer while you wait.
+
+Open **More → Department transfers** to see pending requests in both directions.
+Expand **Earlier** to see requests answered or withdrawn this business day.
+
+To review a request while you’re on another screen, tap **Open** in the notice.
+If several requests arrive, tap the count to see the list. Closing the notice leaves the
+request pending.
 
 You can also transfer a paid Counter order once you’ve sent all the dishes and the kitchen
-still has food for you to serve. The bill stays paid. If you leave the table blank, the order
-goes to the receiving department’s Counter. If it has no counter, choose a table.
+still has food for you to serve. The bill stays paid.
 
-To review an incoming bill, tap **Accept transfer** on **Tables** or in the **Counter** queue. You can
-also open **Department transfers** and choose **View current tab** beside the incoming request. Check
-**Ordered items** and **Outstanding station work**, then choose **Accept transfer**. Confirm or
-choose the **Destination zone** and, if needed, a **Destination table**, then tap **Save**.
+To review a request from Bar, tap **Move request from Bar** on **Tables** or in the **Counter** queue. You can
+also open **Department transfers** and tap the request under **To answer**.
+Tap the item count to check the order and outstanding work.
+Choose a counter or table under **Destination**, then tap **Accept**. For an unpaid order,
+you can also choose a zone without a table.
 If you choose a table, confirm any allergies when asked. The order becomes a bill there
 and keeps any payments. If the table already has a bill, the new bill stays separate.
 
-To refuse the transfer, choose **Decline transfer**, enter the **Reason for declining** and tap **Save**.
+To decline, tap **Decline**. You can enter a reason for the sending department before you
+tap **Decline** again. The back arrow keeps the destination you chose.
 
-If **Department transfers** cannot load a list, a tab or its choices, choose **Try again** in the panel.
+If **Department transfers** cannot load a list, an order or its choices, choose **Try again** in the panel.
 
 If the **Transfers** tab in the Dashboard can’t load a department’s settings, choose **Try again**
 there. You keep your edits on the other tabs.
@@ -1825,7 +1836,7 @@ dishes. Answer the allergy prompt if one appears. Tap **Pay** to open payment fo
 still owing. Tap the rest of a row to open the table, or a count with an arrow to find a seated or
 free table.
 
-Tap an **Accept transfer** row to review the request. The time beside its title shows how
+Tap a **Move request from Bar** row to review the request. The time beside its title shows how
 long the request has been waiting. Find the row in the jobs list or above the map if you are
 using the map on a narrow screen.
 

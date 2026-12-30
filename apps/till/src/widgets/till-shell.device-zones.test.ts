@@ -83,7 +83,7 @@ it("keeps the Floor More sheet open through group changes and restores focus on 
     await page.getByRole("button", { name: "Back" }).click();
     await expect.element(bills).toBeVisible();
     expect(menu.querySelector(".find-bill")).toBeNull();
-    expect(menu.querySelector("[data-open-transfers]")).toBeNull();
+    expect(menu.querySelector("[data-open-transfers]")).not.toBeNull();
     await bills.click();
     const back = page.getByRole("button", { name: "Back" });
     await expect.poll(() => back.query()?.matches(":focus")).toBe(true);
@@ -106,6 +106,7 @@ it("keeps the Floor More sheet open through group changes and restores focus on 
     expect(findBill).toHaveBeenCalledOnce();
     expect(menuOpen(menu)).toBe(false);
     el.affordances = [];
+    el.transferAvailable = false;
     el.canCloseDrawer = false;
     await trigger.click();
     await expect.element(dialog, { timeout: 1_000 }).toBeVisible();

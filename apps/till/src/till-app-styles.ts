@@ -48,6 +48,24 @@ export const tillAppStyles = css`
     z-index: 10;
   }
 
+  [data-transfer-confirmation] {
+    position: fixed;
+    left: calc(var(--till-foot-left, 0px) + var(--wt-space-3));
+    width: calc(var(--till-foot-width, 100%) - 2 * var(--wt-space-3));
+    bottom: var(
+      --till-foot-above,
+      calc(
+        var(--wt-space-2) + var(--wt-till-page-bottom, 0px) +
+          max(
+            var(--order-bar-reach, 0px),
+            var(--wt-order-dock-height, 0px),
+            env(safe-area-inset-bottom)
+          )
+      )
+    );
+    z-index: 10;
+  }
+
   [data-kitchen-pin-toast] {
     position: fixed;
     inset-inline: var(--wt-space-3);

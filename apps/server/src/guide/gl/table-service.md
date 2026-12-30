@@ -1773,27 +1773,38 @@ pratos en grupo. Ao enviar os dunha mesa non se envía ningún da outra.
 
 ## Traspasar unha conta de Mostrador a outro departamento {#department-transfers}
 
-Abre unha conta gardada no **Mostrador** e escolle **⋮ → Traspasos → Solicita o traspaso**.
-Escolle o **Departamento de destino** e preme **Garda**. O teu departamento segue a cargo da
-conta ata que a acepten no outro. Para retirar unha solicitude pendente, abre **Máis** (☰) na
-lista do Mostrador e escolle **Traspasos entre departamentos → Retira a solicitude**.
+Abre o pedido gardado no **Mostrador** e escolle **⋮ → Move a outro departamento**.
+Toca **Solicita a Restaurante** para enviar a solicitude ao momento. O teu departamento
+segue a cargo do pedido ata que Restaurante acepte.
+
+Para retirala, escolle **⋮ → Agardando resposta: Restaurante → Retira a solicitude**.
+Se pasan tres minutos sen resposta, tamén podes tocar o aviso en **Mesas** ou no
+**Mostrador** para retirala. Restaurante aínda pode responder.
+
+Abre **Máis → Traspasos entre departamentos** para ver as solicitudes pendentes que
+enviaches e recibiches. Desprega **Anteriores** para ver as que se responderon ou
+retiraron na xornada actual.
+
+Para ver unha solicitude desde outra pantalla, toca **Abrir** no aviso.
+Se chegan varias, toca o número para ver a lista. Se pechas o aviso, a solicitude
+segue pendente.
 
 Tamén podes traspasar un pedido de Mostrador xa pagado se enviaches todos os pratos
-e aínda quedan pratos de cociña por servir. A conta segue pagada. Se deixas a mesa en branco,
-o pedido pasa ao Mostrador do departamento de destino. Se non ten mostrador, escolle unha mesa.
+e aínda quedan pratos de cociña por servir. A conta segue pagada.
 
-Para revisar unha conta entrante, toca **Acepta o traspaso** en **Mesas** ou na cola do
-**Mostrador**. Tamén podes abrir **Traspasos entre departamentos** e escoller **Mostra a conta
-actual** a carón da solicitude entrante. Revisa **Produtos do pedido** e **Traballo pendente na
-estación**. Escolle **Acepta o traspaso**. Confirma ou escolle a **Zona de destino** e, se cómpre,
-unha **Mesa de destino**. Toca **Garda**. Se escolles unha mesa, confirma as alerxias
+Para revisar unha solicitude de Bar, toca **Solicitude de traspaso de Bar** en **Mesas** ou na cola do
+**Mostrador**. Tamén podes abrir **Traspasos entre departamentos** e tocar a solicitude en **Por responder**.
+Toca o número de produtos para revisar o pedido e o traballo pendente.
+En **Destino**, escolle un mostrador ou unha mesa e toca **Acepta**. Se o pedido está sen pagar,
+tamén podes escoller unha zona sen mesa.
+Se escolles unha mesa, confirma as alerxias
 cando cho pidan. O pedido pasa a ser unha conta nesa mesa e conserva os pagamentos. Se a mesa
 xa tiña unha conta, a nova queda á parte.
 
-Para rexeitar o traspaso, escolle **Rexeita o traspaso**, escribe o **Motivo do rexeitamento**
-e toca **Garda**.
+Para rexeitar o traspaso, toca **Rexeita**. Podes escribir un motivo para o departamento
+de orixe antes de volver tocar **Rexeita**. A frecha atrás mantén o destino que escolliches.
 
-Se en **Traspasos entre departamentos** non se pode cargar unha lista, unha conta ou as súas
+Se en **Traspasos entre departamentos** non se pode cargar unha lista, un pedido ou as súas
 opcións, escolle **Téntao de novo** no panel.
 
 Se na lapela **Traspasos** do panel de control non se poden cargar os axustes dun departamento,
@@ -1957,7 +1968,7 @@ alerxias se aparece. Toca **Cobra** para abrir o pagamento da primeira conta que
 pagar. Toca o resto da fila para abrir a mesa ou unha cifra cunha frecha para buscar unha
 mesa ocupada ou libre.
 
-Toca unha fila de **Acepta o traspaso** para revisar a solicitude. O tempo a carón do título
+Toca a fila **Solicitude de traspaso de Bar** para revisar a solicitude. O tempo a carón do título
 indica canto leva pendente. Busca a fila na lista de tarefas ou, se usas o plano nunha pantalla
 estreita, enriba do plano.
 

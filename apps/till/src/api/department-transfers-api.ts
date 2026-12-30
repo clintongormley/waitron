@@ -5,6 +5,9 @@ import { type OrderStateCounts, OrdersApi } from "./orders-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
 
 export interface DepartmentTransfer {
+  /** The sending till keeps these names until the list supplies its summary. */
+  localOrderLabel?: string;
+  localDestination?: string;
   currentDepartmentId?: string;
   /** Present only where the viewer may see the tab. */
   counts?: OrderStateCounts;
@@ -83,6 +86,7 @@ export class DepartmentTransfersApi extends OrdersApi {
   listIncomingDepartmentTransfers(options: ReadOptions = {}): Promise<{
     receiving: boolean;
     count: number;
+    receivedHistory?: DepartmentTransfer[];
     requests: DepartmentTransfer[];
   }> {
     return this.#request("/api/department-transfers/incoming", "GET", undefined, options.signal);
@@ -119,17 +123,24 @@ export class DepartmentTransfersApi extends OrdersApi {
   requestDepartmentTransfer(
     tabId: string,
     destinationDepartmentId: string,
+    options: ReadOptions = {},
   ): Promise<DepartmentTransfer> {
     return this.#request(
       `/api/working-orders/${encodeURIComponent(tabId)}/department-transfers`,
       "POST",
       { destinationDepartmentId },
+      options.signal,
     );
   }
-  withdrawDepartmentTransfer(requestId: string): Promise<DepartmentTransfer> {
+  withdrawDepartmentTransfer(
+    requestId: string,
+    options: ReadOptions = {},
+  ): Promise<DepartmentTransfer> {
     return this.#request(
       `/api/department-transfers/${encodeURIComponent(requestId)}/withdraw`,
       "POST",
+      undefined,
+      options.signal,
     );
   }
   previewTransferAllergy(
@@ -164,11 +175,16 @@ export class DepartmentTransfersApi extends OrdersApi {
       options.signal,
     );
   }
-  declineDepartmentTransfer(requestId: string, reason: string): Promise<DepartmentTransfer> {
+  declineDepartmentTransfer(
+    requestId: string,
+    reason: string,
+    options: ReadOptions = {},
+  ): Promise<DepartmentTransfer> {
     return this.#request(
       `/api/department-transfers/${encodeURIComponent(requestId)}/decline`,
       "POST",
       { reason },
+      options.signal,
     );
   }
 }

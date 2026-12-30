@@ -239,7 +239,8 @@ export function floorJobs(tables: readonly TableState[], now: number, jobs?: Ord
     );
     const has = (kind: MapKind) => group.filter((member) => listed.get(member)!.includes(kind));
     const guest = rest.filter(
-      (kind) => kind === "calling" || kind === "sat_down" || kind === "allergy",
+      (kind) =>
+        kind === "calling" || kind === "sat_down" || kind === "allergy" || kind === "clearing",
     );
     const marks = jobMarks(
       rest.filter((kind) => !guest.some((job) => job === kind)),

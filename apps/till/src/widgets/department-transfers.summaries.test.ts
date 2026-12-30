@@ -1,3 +1,5 @@
+import { transferNotice } from "./department-transfer-notice.js";
+import { slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
@@ -99,44 +101,74 @@ for (const locale of ["en-GB", "es-ES"]) {
             },
             theme,
           );
-          const check = (selector: string, number: number, label: string) => {
-            const text = el.shadowRoot!.querySelector(selector)?.textContent;
-            expect(text).toContain(`${locale === "es-ES" ? "Cuenta" : "Tab"} ${number}`);
-            expect(text).toContain(label);
-            expect(text).toContain("Deli counter / Mostrador");
-            expect(text).toContain("Restaurant desk / Restaurante");
-          };
-          check("[data-notification=incoming-1]", 12, incoming.summary.tabLabel);
-          check("[data-notification=sent-1]", 34, sent.summary.tabLabel);
-          await expectNoA11yViolations(host);
-          await page.screenshot({
-            path: `../../__screenshots__/w101-transfer-summaries/${locale}-${theme}-${width}-notices.png`,
-          });
+          expect(el.shadowRoot!.querySelector(".notices")).toBeNull();
+          expect(transferNotice(incoming)).toContain(incoming.summary.sourceDepartmentName);
+          expect(transferNotice(incoming)).toContain(incoming.summary.tabLabel);
+          expect(transferNotice(sent)).toContain(sent.summary.destinationDepartmentName);
+          expect(transferNotice(sent)).toContain(sent.summary.tabLabel);
+          expect(transferNotice(sent)).toContain(sent.reason);
           el.open = true;
           await el.updateComplete;
-          check("[data-incoming=incoming-1]", 12, incoming.summary.tabLabel);
-          check("[data-sent=sent-1]", 34, sent.summary.tabLabel);
+          await el.shadowRoot!.querySelector("wt-step-sheet")!.updateComplete;
+          const { sheet } = slideOf(el);
+          await slidIn(sheet);
+          const first = el.shadowRoot!.querySelector("wt-step-sheet > h3")!;
+          expect(parseFloat(getComputedStyle(first).marginTop)).toBeLessThan(12);
+          for (const heading of el.shadowRoot!.querySelectorAll("wt-step-sheet > h3")) {
+            expect(parseFloat(getComputedStyle(heading).letterSpacing)).toBeGreaterThan(0);
+          }
+          const bounds = sheet.getBoundingClientRect();
+          if (width === 390) expect(bounds.bottom).toBeCloseTo(window.innerHeight, 0);
+          else expect(bounds.top + bounds.bottom).toBeCloseTo(window.innerHeight, 0);
+          await expectNoA11yViolations(host);
+          await page.screenshot({
+            path: `../../__screenshots__/w101-transfer-summaries/${locale}-${theme}-${width}-list.png`,
+          });
+          const row = el.shadowRoot!.querySelector("wt-answer-row")!;
+          const title = el.shadowRoot!.querySelector("h2")!;
+          const close = el
+            .shadowRoot!.querySelector("wt-step-sheet")!
+            .shadowRoot!.querySelector("wt-icon-button")!
+            .getBoundingClientRect();
+          expect(title.getBoundingClientRect().top).toBeGreaterThan(close.top);
+          expect(title.getBoundingClientRect().left).toBeCloseTo(
+            row.shadowRoot!.querySelector("[part=label]")!.getBoundingClientRect().left,
+            0,
+          );
+          expect(row.label).toContain(locale === "es-ES" ? "N.º\u00a012" : "No.\u00a012");
+          expect(row.label).toContain(incoming.summary.tabLabel);
+          expect(row.description).toContain(incoming.summary.sourceDepartmentName);
+          const answer = el.shadowRoot!.querySelector("[data-sent=sent-1]")!.textContent!;
+          expect(answer).toContain(locale === "es-ES" ? "N.º\u00a034" : "No.\u00a034");
+          expect(answer).toContain(sent.summary.tabLabel);
+          expect(answer).toContain(sent.summary.destinationDepartmentName);
           expect(el.shadowRoot!.querySelector("[data-sent=sent-1]")?.textContent).toContain(
             sent.reason,
           );
           el.shadowRoot!.querySelector<HTMLElement>("[data-view]")!.click();
           await vi.waitFor(() =>
-            expect(el.shadowRoot!.querySelector("[data-current-work]")?.textContent).toContain(
+            expect(el.shadowRoot!.querySelector("[data-current-lines] li")?.textContent).toContain(
               "Deli grill / Plancha",
             ),
+          );
+          const note = el.shadowRoot!.querySelector("[data-current-lines] p")!;
+          expect(getComputedStyle(note).marginTop).toBe("0px");
+          expect(getComputedStyle(note).fontSize).toBe(
+            getComputedStyle(note.parentElement!).fontSize,
           );
           expect(el.shadowRoot!.querySelector("[data-current-lines]")?.textContent).toContain(
             `Soup / Sopa (Half)\u00a0${locale === "es-ES" ? "0,5" : "0.5"}\u00a0l`,
           );
-          expect(el.shadowRoot!.querySelector("[data-current-work]")?.textContent).toContain(
+          expect(el.shadowRoot!.querySelector("[data-current-lines] li")?.textContent).toContain(
             "Soup / Sopa (Half)",
           );
-          expect(el.shadowRoot!.querySelector("[data-current-work]")?.textContent).toContain(
+          expect(el.shadowRoot!.querySelector("[data-current-lines] li")?.textContent).toContain(
             "Collect at deli / Recoger en mostrador",
           );
-          expect(el.shadowRoot!.querySelector("[data-current-work]")?.textContent).not.toContain(
-            "kitchen-uuid",
-          );
+          expect(
+            el.shadowRoot!.querySelector("[data-current-lines] li")?.textContent,
+          ).not.toContain("kitchen-uuid");
+          await slidIn(slideOf(el).sheet);
           await expectNoA11yViolations(host);
           expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
           await page.screenshot({
@@ -172,21 +204,11 @@ for (const locale of ["en-GB", "es-ES"]) {
           error: undefined,
         },
       });
-      const chips = (selector: string) =>
-        [...el.shadowRoot!.querySelectorAll<HTMLElement>(`${selector} [data-count]`)].map(
-          (chip) => [chip.dataset.count, chip.textContent],
-        );
-      const expected = [
-        ["ordered", words["order_counts.items"].replace("{n}", "5")],
-        ["unsent", words["order_counts.unsent_one"]],
-        ["waiting", words["order_counts.waiting"].replace("{n}", "2")],
-        ["ready", words["order_counts.ready_one"]],
-      ];
-      expect(chips("[data-notification=incoming-1]")).toEqual(expected);
-      expect(el.shadowRoot!.querySelector("[data-notification=sent-1] .counts")).toBeNull();
       el.open = true;
       await el.updateComplete;
-      expect(chips("[data-incoming=incoming-1]")).toEqual(expected);
+      expect(el.shadowRoot!.querySelector("wt-answer-row")?.description).toContain(
+        words["order_counts.items"].replace("{n}", "5"),
+      );
       expect(el.shadowRoot!.querySelector("[data-sent=sent-1] .counts")).toBeNull();
     } finally {
       setLocale(previous);
@@ -195,13 +217,13 @@ for (const locale of ["en-GB", "es-ES"]) {
 }
 
 it.each([
-  ["en-GB", "Today 21:00"],
-  ["es-ES", "Hoy 21:00"],
-])("shows a transfer from today on the 24-hour clock in %s", async (locale, label) => {
+  ["en-GB", "From Deli counter / Mostrador · 2 min ago"],
+  ["es-ES", "Origen: Deli counter / Mostrador · hace 2 min"],
+])("shows the source and age of a pending transfer in %s", async (locale, label) => {
   const previous = currentLocale();
   const todayAtNine = new Date(2026, 11, 2, 21);
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date(2026, 11, 2, 22));
+  vi.setSystemTime(new Date(2026, 11, 2, 21, 2));
   try {
     setLocale(locale);
     const api = new TillApi("", async () => new Response("{}"));
@@ -217,7 +239,7 @@ it.each([
     });
     el.open = true;
     await el.updateComplete;
-    const shown = el.shadowRoot!.querySelector("[data-incoming=incoming-1] time")!.textContent!;
+    const shown = el.shadowRoot!.querySelector("wt-answer-row")?.description;
     expect(shown).toBe(label);
   } finally {
     setLocale(previous);
@@ -250,6 +272,7 @@ for (const locale of ["en-GB", "es-ES"]) {
             requestedAt: "2026-10-07T09:05:00.000Z",
             firedAt: "2026-10-07T09:06:00.000Z",
           },
+          { ...work, id: "other", lineId: "no-longer-listed", stationName: null },
         ],
       };
       const api = new TillApi(
@@ -273,10 +296,14 @@ for (const locale of ["en-GB", "es-ES"]) {
       await el.updateComplete;
       el.shadowRoot!.querySelector<HTMLElement>("[data-view]")!.click();
       const rows = () =>
-        [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-current-work] li")].map((row) =>
-          row.textContent!.replace(/\s+/g, " "),
-        );
-      await vi.waitFor(() => expect(rows()).toHaveLength(3));
+        [
+          ...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-current-lines] [data-station]"),
+        ].map((row) => row.textContent!.replace(/\s+/g, " "));
+      await vi.waitFor(() => expect(rows()).toHaveLength(4));
+      const dishes = el.shadowRoot!.querySelectorAll("[data-current-lines] li");
+      expect(dishes).toHaveLength(2);
+      expect(dishes[1]?.textContent).toContain(words["department_transfer.unrecorded_item"]);
+      expect(rows()[3]).toContain(words["department_transfer.unrecorded_station"]);
       expect(rows()[0]).toContain(words["pass.waiting_for_pass"]);
       expect(rows()[1]).toContain(words["pass.column.held"]);
       expect(rows()[1]).not.toContain(words["station.state.queued"]);
@@ -288,3 +315,91 @@ for (const locale of ["en-GB", "es-ES"]) {
     }
   });
 }
+
+it("folds both directions of history by answer time and leaves pending requests outside", async () => {
+  const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
+    api: new TillApi("", async () => new Response("{}")),
+    open: true,
+    snapshot: {
+      incoming: [incoming],
+      sent: [
+        { ...sent, resolvedAt: "2026-10-07T09:05:00.000Z" },
+        { ...incoming, id: "waiting" },
+      ],
+      receivedHistory: [
+        {
+          ...incoming,
+          id: "withdrawn",
+          status: "withdrawn",
+          createdAt: "2026-10-07T08:30:00.000Z",
+          resolvedAt: "2026-10-07T09:10:00.000Z",
+        },
+        { ...incoming, id: "accepted", status: "accepted", resolvedAt: "2026-10-07T09:02:00.000Z" },
+      ],
+      receivingAllowed: true,
+      notifications: [],
+      error: undefined,
+    },
+  });
+  const root = el.shadowRoot!;
+  const headings = () =>
+    [...root.querySelectorAll("wt-step-sheet > h3")].map((heading) => heading.textContent);
+  expect(headings()).toEqual(["To answer", "Sent, not answered yet"]);
+  const earlier = () => root.querySelector("wt-disclosure");
+  expect(earlier()?.open).toBe(false);
+  expect(root.querySelector("wt-answer-row[data-review]")?.getAttribute("description")).toContain(
+    "To Restaurant desk / Restaurante",
+  );
+  expect(root.querySelector("[data-incoming] [data-view]")).not.toBeNull();
+  earlier()!.shadowRoot!.querySelector("button")!.click();
+  await expect.poll(() => earlier()?.open).toBe(true);
+  expect([...earlier()!.querySelectorAll("time")].map((time) => time.dateTime)).toEqual([
+    "2026-10-07T09:10:00.000Z",
+    "2026-10-07T09:05:00.000Z",
+    "2026-10-07T09:02:00.000Z",
+  ]);
+  expect(earlier()!.textContent).toContain("Withdrawn by Deli counter / Mostrador");
+  expect(earlier()!.textContent).toContain("Restaurant desk / Restaurante accepted");
+  expect(earlier()!.textContent).toContain(
+    "Restaurant desk / Restaurante declined: " + sent.reason,
+  );
+  expect(earlier()!.querySelector("wt-button")).toBeNull();
+  root.querySelector<HTMLElement>("[data-review]")!.click();
+  await el.updateComplete;
+  expect(root.querySelector("[data-withdraw-transfer]")).not.toBeNull();
+  expect(root.querySelector("wt-step-sheet")!.closeLabel).toBe("");
+  root.querySelector<HTMLElement>(".heading-back")!.click();
+  await el.updateComplete;
+  el.open = false;
+  await el.updateComplete;
+  el.open = true;
+  await el.updateComplete;
+  expect(earlier()?.open).toBe(false);
+  el.snapshot = { ...el.snapshot, sent: [], receivedHistory: [] };
+  await el.updateComplete;
+  expect(earlier()).toBeNull();
+  expect(headings()).toEqual(["To answer"]);
+  el.snapshot = { ...el.snapshot, incoming: [] };
+  await el.updateComplete;
+  expect(headings()).toEqual([]);
+  expect(root.querySelector(".empty-read-message")?.textContent).toBe("No transfers waiting.");
+});
+
+it("shows a loading status until the first list arrives", async () => {
+  const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
+    open: true,
+    snapshot: {
+      incoming: [],
+      sent: [],
+      notifications: [],
+      receivingAllowed: undefined,
+      error: undefined,
+    },
+  });
+  const reading = () => el.shadowRoot!.querySelector("[role=status] wt-placeholder");
+  expect(reading()).not.toBeNull();
+  el.snapshot = { ...el.snapshot, receivingAllowed: false };
+  await el.updateComplete;
+  expect(reading()).toBeNull();
+  expect(el.shadowRoot!.querySelector(".empty-read-message")).not.toBeNull();
+});

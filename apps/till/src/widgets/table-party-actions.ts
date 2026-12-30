@@ -23,6 +23,7 @@ const actionIcons: Partial<Record<StringKey, string>> = {
   "bill.print": "menu-print",
   "close_without_paying.title": "menu-logout",
   "deferred_close.title": "card-clock",
+  "department_transfer.move": "menu-open",
   "held.move_to_table": "menu-move",
   "invoice.full": "page",
   "kitchen_note.menu_title": "pencil",

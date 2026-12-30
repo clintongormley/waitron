@@ -1801,13 +1801,18 @@ export class TillApp extends TillStartup {
     this.#refusals.closed = undefined;
   }
   #errorKey?: CounterError;
-  readonly #refusals = new RefusalBox(this, () => {
-    const closedTag = this.nfcNotice?.scanUnavailable === true && this.#paySheetKey() === undefined;
-    const remembered = this.errorKey !== undefined;
-    if (closedTag) this.nfcNotice = null;
-    if (closedTag && !remembered) return false;
-    this.errorKey = undefined;
-  });
+  readonly #refusals = new RefusalBox(
+    this,
+    () => {
+      const closedTag =
+        this.nfcNotice?.scanUnavailable === true && this.#paySheetKey() === undefined;
+      const remembered = this.errorKey !== undefined;
+      if (closedTag) this.nfcNotice = null;
+      if (closedTag && !remembered) return false;
+      this.errorKey = undefined;
+    },
+    () => this.#transfers.noticePlaced(),
+  );
   @state() private servedCommand: ServedCommand | null = null;
   @state() private deviceEquipment: DeviceEquipment | null = null;
   @state() private staffNotices: readonly StaffNotice[] = [];
@@ -3925,6 +3930,13 @@ export class TillApp extends TillStartup {
   });
 
   readonly #transfers = new TillDepartmentTransferFlow({
+    refused: (text) => (this.errorKey = { code: "department_transfer.not_pending", text }),
+    issuerNif: () => this.issuer?.nif,
+    orderInsets: () =>
+      this.renderRoot.querySelector("till-counter-screen")?.orderSheetInsets ?? {
+        start: 0,
+        end: 0,
+      },
     host: this,
     store: this.#store,
     floorRead: this.#floorRead,
@@ -3939,19 +3951,19 @@ export class TillApp extends TillStartup {
       if (this.#tableMenuActive() || this.drill !== undefined) return false;
       return this.#activeTab() === "counter" && this.stage === "order";
     },
-    sourceTransferred: (sourceId) => {
+    sourceTransferred: (sourceId, summary) => {
       this.#loading.cancelRetrievals(sourceId);
       if (this.activeTabId === sourceId) {
         const draft = this.#tableDraft();
         if (draft !== null && draft.lines.length > 0)
-          this.#transfers.keepCopy(draft, this.#orderPartyTitle());
+          this.#transfers.keepCopy(draft, this.#orderPartyTitle(), summary);
         this.#resetPartylessDraft();
         this.#forgetParty();
         if (this.#tableMenuActive()) this.#returnToFloor();
       }
       if (this.#store.persisted && this.#store.id === sourceId) {
         if (this.#store.dirty || basketPayload(this.#store) !== this.#basketBaseline)
-          this.#transfers.keepCopy(this.#store, this.#shownCounterBill()?.name ?? "");
+          this.#transfers.keepCopy(this.#store, this.#shownCounterBill()?.name ?? "", summary);
         this.#stationChoices.dismiss();
         this.#counterSends++;
         this.#clearBasket();
@@ -3959,7 +3971,7 @@ export class TillApp extends TillStartup {
         this.collectFlow = undefined;
       }
     },
-    counterBillName: () => this.#shownCounterBill()?.name,
+    floorZones: () => this.zones,
     serviceZones: () => this.deviceZoneSelection?.zones ?? this.profileServiceZones,
     logout: () => void this.#onLogout(),
     inShell: () => this.#inShell(),
@@ -6013,6 +6025,11 @@ export class TillApp extends TillStartup {
         ? approvalRead.count
         : null;
     const transfers = this.transferSnapshot;
+    const transferJobsVisible =
+      this.drill === undefined &&
+      (this.#activeTab() === "floor" ||
+        (this.#activeTab() === "counter" &&
+          this.renderRoot.querySelector("till-counter-screen[data-counter-floor]") !== null));
     const openingScreen = signingIn ? this.#navigation.requestedTab() : undefined;
     const shellFormFactor = this.#inShell() || signingIn ? this.formFactor : undefined;
     const navigation = this.#deviceNavigation();
@@ -6628,15 +6645,15 @@ export class TillApp extends TillStartup {
                           .canCloseDrawer=${this.deviceEquipment?.drawerPrinterId != null}
                           .waiterFloat=${signingIn ? undefined : { api: this.api, session: this.#operatorSession, canMove: this.#mayOpenDrawer }}
                           .transferAvailable=${transfers !== undefined}
-                          .floorTransferActionable=${this.#transfers.actionable}
+                          @counter-ticket-change=${() => this.requestUpdate()}
                           @open-transfers=${this.#transfers.open}
-                          .transferCount=${this.#transfers.incoming?.length}
+                          .transferCount=${this.#transfers.jobs?.length}
                           .loadLocales=${this.#languages.loadLocales}
                           @screen-select=${this.#selectScreen}
                         >
                           ${this.deviceMode ? nothing : this.#renderNoticeStrip()}
-                          ${this.#transfers.renderQueue()} ${this.#renderDrawerDialog()}
-                          ${this.#bodies.activeTabBody(openingScreen)}
+                          ${this.#transfers.renderQueue(transferJobsVisible)}
+                          ${this.#renderDrawerDialog()} ${this.#bodies.activeTabBody(openingScreen)}
                           ${this.#opening.findBillBody(this.#box.live, this.counterWaiting, this.heldOrders, this.#refunds, this.#counterListRefresh.forFloor(counters), (zone, id) => this.#canOpenCounterZone(zone, false, new CustomEvent("open-parked", { detail: { id } })))}${this.#bodies.drillBody(onReceipt ? messages : nothing)}${this.#hoursApprovalBody()}
                         </till-shell>`,
                       )

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, primaryKey, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { check, foreignKey, index, primaryKey, uniqueIndex } from "drizzle-orm/sqlite-core";
 import {
   count,
   enumCheck,
@@ -93,6 +93,7 @@ export const departmentTransferRequests = table(
       foreignColumns: [persons.id],
       name: "department_transfer_requests_resolved_by_fk",
     }).onDelete("restrict"),
+    index("department_transfer_requests_resolved_idx").on(t.resolvedAt),
     uniqueIndex("department_transfer_requests_one_pending_key")
       .on(t.tabId)
       .where(sql`${t.status} = 'pending'`),
@@ -107,7 +108,7 @@ export const departmentTransferRequests = table(
     ),
     check(
       "department_transfer_requests_decline_reason_ck",
-      sql`${t.status} <> 'declined' or (${t.reason} is not null and length(trim(${t.reason})) > 0)`,
+      sql`${t.reason} is null or length(trim(${t.reason}, char(9,10,11,12,13,32,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288,65279))) > 0`,
     ),
   ],
 );

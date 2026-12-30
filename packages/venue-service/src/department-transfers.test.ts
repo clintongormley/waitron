@@ -2,7 +2,7 @@ import { readSettings, VENUE_SETTINGS } from "@waitron/db";
 import { seedNode, seedPerson } from "@waitron/db/testing/seed.js";
 import { seedBusinessDay, seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { addProductToMenu, createMenu, createProduct, units } from "@waitron/menu";
 import type { Dining, DiningPolicy } from "@waitron/shared";
@@ -39,6 +39,14 @@ const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
   timeoutMs: 60_000,
 });
+
+function pendingRows(tx: Transaction, departmentId: string) {
+  const rows = departmentTransferRequests;
+  return tx
+    .select()
+    .from(rows)
+    .where(and(eq(rows.destinationDepartmentId, departmentId), eq(rows.status, "pending")));
+}
 
 /** A second call in one case reuses the venue's row and names its departments and zones apart. */
 async function venue() {
@@ -102,7 +110,7 @@ describe("departmental tab transfers", () => {
         departmentId: v.a,
         personId: "sender",
       });
-      for (const row of [incoming![0], detail, sent[0], history[0]]) {
+      for (const row of [incoming!.requests[0], detail, sent[0], history[0]]) {
         expect(row?.summary?.tabLabel).toBe("Alex");
         expect(row?.summary?.counter).toBe(true);
         expect(row?.summary).not.toHaveProperty("tableLabel");
@@ -137,7 +145,7 @@ describe("departmental tab transfers", () => {
           departmentId: v.a,
           personId: "sender",
         });
-        for (const row of [incoming![0], detail, sent[0], history[0]])
+        for (const row of [incoming!.requests[0], detail, sent[0], history[0]])
           expect(row?.summary).toMatchObject({ tabLabel: "Alex", tableLabel: tableName });
       });
     },
@@ -221,7 +229,7 @@ describe("departmental tab transfers", () => {
         receivingProfileId: null,
         destinationDepartmentIds: [v.b],
       });
-      expect(await service.listDepartmentTransfers(tx, v.b)).toEqual([request]);
+      expect(await pendingRows(tx, v.b)).toEqual([request]);
     });
   });
   async function ready() {
@@ -249,7 +257,7 @@ describe("departmental tab transfers", () => {
     );
     await withTransaction(suite.db, async (tx) => {
       const desk = { departmentId: v.b, personId: "receiver", profileId: v.profile };
-      expect(await service.listIncomingDepartmentTransfers(tx, desk)).toMatchObject([
+      expect((await service.listIncomingDepartmentTransfers(tx, desk))?.requests).toMatchObject([
         { id: request.id, status: "pending" },
       ]);
       expect(
@@ -434,9 +442,7 @@ describe("departmental tab transfers", () => {
       }),
     );
     expect(next.id).not.toBe(request.id);
-    expect(
-      await withTransaction(suite.db, (tx) => service.listDepartmentTransfers(tx, v.b)),
-    ).toEqual([next]);
+    expect(await withTransaction(suite.db, (tx) => pendingRows(tx, v.b))).toEqual([next]);
   });
 
   it.each(["wrong_department", "retired", "shared", "self", "missing", "inactive"] as const)(
@@ -519,9 +525,7 @@ describe("departmental tab transfers", () => {
     expect(
       await withTransaction(suite.db, (tx) => service.readDepartmentTransferSettings(tx, v.b)),
     ).toEqual({ departmentId: v.b, receivingProfileId: null, destinationDepartmentIds: [] });
-    expect(
-      await withTransaction(suite.db, (tx) => service.listDepartmentTransfers(tx, v.b)),
-    ).toEqual([request]);
+    expect(await withTransaction(suite.db, (tx) => pendingRows(tx, v.b))).toEqual([request]);
   });
 
   async function pending() {
@@ -626,10 +630,12 @@ describe("departmental tab transfers", () => {
     ).toMatchObject({ status: "accepted", destinationZoneId: v.bz });
   });
 
-  it("keeps every pending request but bounds department-wide resolved history to the newest 100", async () => {
+  it("keeps overnight pending requests and all answers since the venue day began", async () => {
     const v = await pending();
-    const ids = Array.from({ length: 105 }, () => randomUUID());
+    vi.setSystemTime(new Date("2026-10-08T01:00:00Z"));
+    const ids = Array.from({ length: 102 }, () => randomUUID());
     await withTransaction(suite.db, async (tx) => {
+      await seedBusinessDay(tx, { timeZone: "Europe/Madrid", dayCutover: "06:00" });
       await tx
         .update(departmentTransferRequests)
         .set({ createdAt: "2020-01-01T00:00:00.000Z" })
@@ -642,8 +648,8 @@ describe("departmental tab transfers", () => {
           destinationDepartmentId: v.b,
           senderId: "sender",
           status: "withdrawn" as const,
-          createdAt: "2026-10-07T08:00:00.000Z",
-          resolvedAt: new Date(Date.UTC(2026, 9, 7, 8, 0, index)).toISOString(),
+          createdAt: "2026-10-07T03:00:00.000Z",
+          resolvedAt: new Date(Date.UTC(2026, 9, 7, 4, 0, index - 1)).toISOString(),
         })),
       );
     });
@@ -651,18 +657,23 @@ describe("departmental tab transfers", () => {
     const rows = await withTransaction(suite.db, (tx) =>
       service.listDepartmentSentTransfers(tx, sender),
     );
-    expect(rows).toHaveLength(101);
+    expect(rows).toHaveLength(102);
     expect(rows.find((row) => row.id === v.request.id)?.status).toBe("pending");
     expect(
       rows
         .filter((row) => row.status !== "pending")
         .map((row) => row.id)
         .sort(),
-    ).toEqual(ids.slice(5).sort());
+    ).toEqual(ids.slice(1).sort());
     const history = await withTransaction(suite.db, (tx) =>
       service.listSentDepartmentTransfers(tx, v.tab, sender),
     );
-    expect(history).toHaveLength(106);
+    expect(history).toHaveLength(103);
+    const desk = await withTransaction(suite.db, (tx) =>
+      service.listIncomingDepartmentTransfers(tx, receiver(v)),
+    );
+    expect(desk?.requests.map((row) => row.id)).toEqual([v.request.id]);
+    expect(desk?.receivedHistory.map((row) => row.id).sort()).toEqual(ids.slice(1).sort());
     expect(history.some((row) => row.id === ids[0])).toBe(true);
   });
 
@@ -841,9 +852,7 @@ describe("departmental tab transfers", () => {
       resolvedBy: null,
       resolvedAt: expect.any(String),
     });
-    expect(
-      await withTransaction(suite.db, (tx) => service.listDepartmentTransfers(tx, v.b)),
-    ).toEqual([]);
+    expect(await withTransaction(suite.db, (tx) => pendingRows(tx, v.b))).toEqual([]);
     await expect(accept(v)).rejects.toMatchObject({ code: "department_transfer.not_pending" });
     await withTransaction(suite.db, (tx) =>
       service.withdrawPendingDepartmentTransfers(tx, [v.tab]),
@@ -1010,9 +1019,7 @@ describe("departmental tab transfers", () => {
         .where(eq(workingOrderLines.workingOrderId, v.tab)),
     ).toEqual([before]);
     await expect(accept(v, 4)).rejects.toMatchObject({ code: "department_transfer.not_pending" });
-    expect(
-      await withTransaction(suite.db, (tx) => service.listDepartmentTransfers(tx, v.b)),
-    ).toEqual([]);
+    expect(await withTransaction(suite.db, (tx) => pendingRows(tx, v.b))).toEqual([]);
   });
 
   it("admits a placed outstanding tab without reopening it", async () => {
@@ -1214,14 +1221,16 @@ describe("departmental tab transfers", () => {
       await withTransaction(suite.db, (tx) => getOrderServiceContext(tx, v.tab)),
     ).toMatchObject({ departmentId: v.a, zoneId: v.az });
   });
-  it("requires a decline reason and records the receiving person without moving the tab", async () => {
+  it("stores a blank decline reason as null", async () => {
+    const v = await pending();
+    const result = await withTransaction(suite.db, (tx) =>
+      service.declineDepartmentTransfer(tx, v.request.id, receiver(v), "  "),
+    );
+    expect(result).toMatchObject({ status: "declined", reason: null, resolvedBy: "receiver" });
+  });
+  it("trims a decline reason and records the receiving person without moving the tab", async () => {
     const v = await pending();
     expect(service).toHaveProperty("declineDepartmentTransfer", expect.any(Function));
-    await expect(
-      withTransaction(suite.db, (tx) =>
-        service.declineDepartmentTransfer(tx, v.request.id, receiver(v), "  "),
-      ),
-    ).rejects.toMatchObject({ code: "department_transfer.reason_required" });
     const result = await withTransaction(suite.db, (tx) =>
       service.declineDepartmentTransfer(tx, v.request.id, receiver(v), "  Closing soon  "),
     );

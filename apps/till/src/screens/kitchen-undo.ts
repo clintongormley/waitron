@@ -90,12 +90,14 @@ export class KitchenUndo<T = StationMoveResult> {
 export const kitchenUndoStyles = css`
   .screen {
     --kitchen-undo-height: 60px;
+    margin-block-end: var(--transfer-room, 0px);
     --kitchen-undo-gap: calc(var(--wt-space-5) + var(--wt-space-1) / 2);
     --kitchen-undo-action: light-dark(
       var(--wt-color-toast-bar-action),
       var(--wt-color-kitchen-undo-on-light)
     );
   }
+
   .screen:has(> .undo-bar)::after {
     content: "";
     flex: none;

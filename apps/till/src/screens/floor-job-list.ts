@@ -1,3 +1,4 @@
+import { transferOrderName } from "./counter-transfer-menu.js";
 import { formatDayLength } from "@waitron/shared";
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
@@ -30,7 +31,6 @@ import {
 } from "../state/table-signals.js";
 import { LANDSCAPE_PHONE, POS_WIDE } from "../widgets/chooser-styles.js";
 import { dishQuantityText } from "../widgets/dish-format.js";
-import { orderLabel } from "../widgets/order-label.js";
 import type { FloorBookingMove } from "../widgets/floor-move-booking.js";
 import {
   answeringWarning,
@@ -284,6 +284,8 @@ export function floorStationList(
 }
 
 function guestAnswer({ kind, table, name, text }: FloorOtherJob, actions: ListActions) {
+  if (kind === "clearing")
+    return action(t("floor.job_cleared"), name, () => actions.clear(table), actions.offline);
   const answer = actions.answer;
   if (!answer || (kind !== "calling" && kind !== "sat_down" && kind !== "allergy")) return nothing;
   const reply: WarningReply = { answer: "acknowledge", warning: signalOf(table.signals, kind)! };
@@ -363,23 +365,19 @@ function otherRows({ other, orders }: Jobs, actions: ListActions, now: number) {
                 ? actionFor(t(direct.kind === "fire" ? "table.group_fire" : "action.pay"), () =>
                     actions.open(table, { floorAction: direct }),
                   )
-                : kind === "clearing"
-                  ? actionFor(t("floor.job_cleared"), () => actions.clear(table))
-                  : kind === "moving" && actions.move
-                    ? actionFor(
-                        t("floor.mark_moved"),
-                        () => actions.move!(table),
-                        actions.moving(table),
+                : kind === "moving" && actions.move
+                  ? actionFor(
+                      t("floor.mark_moved"),
+                      () => actions.move!(table),
+                      actions.moving(table),
+                    )
+                  : warning && actions.answer
+                    ? warningAnswers(table, warning, actions.answer, (text, run) =>
+                        actionFor(text, run, answeringWarning(actions.answering, table, warning)),
                       )
-                    : warning && actions.answer
-                      ? warningAnswers(table, warning, actions.answer, (text, run) =>
-                          actionFor(text, run, answeringWarning(actions.answering, table, warning)),
-                        )
-                      : kind === "delivery" &&
-                          actions.moveDelivery &&
-                          table.movableDeliveries?.length
-                        ? actionFor(t("floor.move_delivery"), () => actions.moveDelivery!(table))
-                        : guestAnswer(job, actions);
+                    : kind === "delivery" && actions.moveDelivery && table.movableDeliveries?.length
+                      ? actionFor(t("floor.move_delivery"), () => actions.moveDelivery!(table))
+                      : guestAnswer(job, actions);
             return tableRow(job, actions, button, details);
           },
         )}
@@ -405,58 +403,63 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
   const stations = jobs.stations;
   return html`<div class="floor-jobs" data-floor-job-list>
     ${undoCollection(collect, actions.offline)}
+    ${transferJobs(actions.transfers, now, actions.zoneId, actions.offline)}
     ${
       stations.length === 0
         ? nothing
         : html`<h2 class="floor-job-section">${t("floor.job_to_collect")}</h2>
             ${stationRows(stations, now, actions)}`
     }
-    ${stations.length > 0 && (jobs.orders.length > 0 || jobs.other.length > 0 || actions.transfers.length > 0) ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
-    ${transferJobs(actions.transfers, now, actions.zoneId, actions.offline)}
+    ${stations.length > 0 && (jobs.orders.length > 0 || jobs.other.length > 0) ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
     ${otherRows(jobs, actions, now)} ${tableCount(jobs.calm, seated, actions.card)}
     ${tableCount(jobs.free, free, actions.card)}
   </div>`;
 }
 
 export function transferJobs(
-  rows: readonly DepartmentTransfer[],
+  rows: readonly (DepartmentTransfer & { reminder?: boolean })[],
   now: number,
   zoneId?: string,
   offline = false,
 ) {
   if (rows.length === 0) return nothing;
-  return html`<ul class="transfer-jobs" aria-label=${t("department_transfer.incoming")}>
+  return html`<ul class="floor-job-rows transfer-jobs" aria-label=${t("department_transfer.title")}>
     ${repeat(
       rows,
       ({ id }) => id,
-      ({ id, summary, createdAt }) => {
+      ({ id, summary, createdAt, reminder }) => {
         const since = Date.parse(createdAt);
-        const time = Number.isFinite(since) ? elapsedAgo(since, now) : undefined;
-        const title =
-          summary === undefined
-            ? t("department_transfer.incoming_notice")
-            : fill(t("department_transfer.accept_from"), {
+        const name = transferOrderName(summary);
+        const words = !summary
+          ? t("department_transfer.title")
+          : reminder
+            ? fill(t("department_transfer.unanswered"), {
+                department: summary.destinationDepartmentName,
+              })
+            : fill(t("department_transfer.move_request"), {
                 department: summary.sourceDepartmentName,
               });
-        return html`<li class="floor-job" data-transfer-job=${id}>
+        return html`<li class="floor-job" data-job="transfer" data-transfer-job=${id}>
           <button
-            class="floor-job-open"
+            class="floor-job-open floor-job-table"
             type="button"
             aria-disabled=${offline ? "true" : nothing}
             @click=${(event: Event) => {
               if (offline) return;
               event.currentTarget!.dispatchEvent(
                 new CustomEvent("open-transfers", {
-                  detail: { requestId: id, zoneId },
+                  detail: reminder ? { requestId: id, reminder: true } : { requestId: id, zoneId },
                   bubbles: true,
                   composed: true,
                 }),
               );
             }}
           >
-            ${jobTitle(title, time)}
-            <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
-            ${summary === undefined ? nothing : html`<span class="floor-job-detail"><strong>${orderLabel({ label: summary.tabLabel, tableLabel: summary.tableLabel }) ?? fill(t("department_transfer.tab"), { number: String(summary.orderNumber) })}</strong></span>`}
+            <span class="floor-job-name">${name}</span>
+            <span class="floor-job-words"
+              >${words}${Number.isFinite(since) ? html` · <span class="floor-job-time">${formatDayLength(elapsedMinutes(since, now))}</span>` : nothing}</span
+            >
+            <span class="floor-job-marks"></span>
           </button>
         </li>`;
       },
@@ -560,6 +563,7 @@ export const floorJobListStyles = css`
     --job-color: var(--wt-color-danger);
   }
   .floor-job:is(
+    [data-job="transfer"],
     [data-job="fire"],
     [data-job="calling"],
     [data-job="allergy"],
@@ -579,7 +583,7 @@ export const floorJobListStyles = css`
     --job-color: var(--wt-color-table-bill);
   }
   .floor-job[data-job="nothing-needed"]:not([data-guest-payment]),
-  .floor-job:is([data-job="not-sent"], [data-job="delivery"], [data-transfer-job]) {
+  .floor-job:is([data-job="not-sent"], [data-job="delivery"]) {
     --job-color: var(--wt-color-table-seated);
   }
   .floor-job:has(> .floor-job-answers) {
@@ -605,18 +609,6 @@ export const floorJobListStyles = css`
   .floor-job-open:focus-visible {
     outline: var(--pointer-focus-ring, 1px solid var(--wt-color-focus));
     outline-offset: -1px;
-  }
-  [data-transfer-job] > button {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: var(--wt-space-2);
-  }
-  [data-transfer-job] wt-icon {
-    align-self: start;
-    font-size: var(--wt-font-size-till-action);
-    margin-block-start: calc((1lh - var(--wt-font-size-lg)) / 2);
   }
   .floor-job-rows {
     --floor-job-name-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
@@ -716,9 +708,6 @@ export const floorJobListStyles = css`
   }
   .floor-job[data-job-warning] .floor-job-time {
     color: var(--wt-color-warning);
-  }
-  [data-transfer-job] .floor-job-time {
-    color: var(--wt-color-text-muted);
   }
   .floor-job-detail {
     display: block;

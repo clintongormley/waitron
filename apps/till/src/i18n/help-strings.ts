@@ -34,7 +34,7 @@ export const helpEn = {
   "help.more.equipment":
     "Chooses what this device prints receipts, payment slips and invoices on, which card reader it uses and which cash drawer it opens. Pick each from the list; a printer or card reader can also be scanned by its sticker.",
   "help.more.transfers":
-    "Asks another department to take over the current tab, and shows the tabs other departments send you to accept or decline. Your department stays responsible for a tab until the other accepts it.",
+    "Shows the orders other departments ask you to take, and the ones you have asked them to take. Your department keeps an order until the other accepts it.",
   "help.kitchen.card":
     "Use Start or Ready beside a dish, or the button below for the whole card. Undo returns one row to Preparing. On a Ready card, Back to Preparing returns all its dishes. A dashed card is on hold. Cards turn amber, then red, as they wait.",
   "help.kitchen.cards_part": "Cards",
@@ -82,7 +82,7 @@ export const helpEs: Record<HelpKey, string> = {
   "help.more.equipment":
     "Elige dónde imprime este dispositivo los tickets, los justificantes de pago y las facturas, qué lector de tarjetas usa y qué cajón abre. Elige cada uno de la lista; una impresora o un lector de tarjetas también se puede escanear por su pegatina.",
   "help.more.transfers":
-    "Pide a otro departamento que se haga cargo de la cuenta actual y muestra las cuentas que otros departamentos te envían para aceptarlas o rechazarlas. Tu departamento sigue siendo responsable hasta que el otro la acepte.",
+    "Muestra los pedidos que otros departamentos te piden que aceptes y los que tú les has enviado. Tu departamento conserva el pedido hasta que el otro lo acepte.",
   "help.kitchen.card":
     "Toca Empezar o Listo junto a un plato, o el botón de abajo para toda la tarjeta. Deshacer devuelve una fila a Preparando. En una tarjeta lista, Devolver a Preparando devuelve todos los platos. Una tarjeta con borde discontinuo está en espera. Las tarjetas pasan a ámbar y luego a rojo mientras esperan.",
   "help.kitchen.cards_part": "Tarjetas",
@@ -104,7 +104,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
   "es-ES": helpEs,
   "ca-ES": {
     "help.more.transfers":
-      "Sol·licita el traspàs del compte actual a un altre departament. Els traspassos entrants es poden acceptar o rebutjar. El teu departament continua sent responsable del compte fins que l’altre accepti el traspàs.",
+      "Mostra les comandes que altres departaments et demanen que acceptis i les que els has enviat. El teu departament conserva la comanda fins que l’altre l’accepti.",
     "help.deferred_close":
       "Per a clients que pagaran més tard, fora de Waitron. En confirmar, tanques el compte definitivament amb la factura i no s’hi registra cap altre pagament. Els pagaments fets es mantenen. Al tauler, «Descarrega per a la gestoria (XLSX)» de «Vendes i cobraments» inclou un full amb els comptes ajornats.",
     "help.give_money_back":
@@ -147,7 +147,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
   },
   "ca-ES-valencia": {
     "help.more.transfers":
-      "Sol·licita el traspàs del compte actual a un altre departament. Els traspassos entrants es poden acceptar o rebutjar. El teu departament continua sent responsable del compte fins que l’altre accepte el traspàs.",
+      "Mostra les comandes que altres departaments et demanen que acceptes i les que els has enviat. El teu departament conserva la comanda fins que l’altre l’accepte.",
     "help.deferred_close":
       "Per a clients que pagaran més tard, fora de Waitron. En confirmar, tanques el compte definitivament amb la factura i no s’hi registra cap altre pagament. Els pagaments fets es mantenen. En el tauler, «Descarrega per a la gestoria (XLSX)» de «Vendes i cobraments» inclou un full amb els comptes ajornats.",
     "help.give_money_back":
@@ -203,7 +203,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.more.equipment":
       "Aukeratu gailu honek non inprimatzen dituen tiketak, ordainagiriak eta fakturak, zein txartel-irakurgailu erabiltzen duen eta zein diru-tiradera irekitzen duen. Hautatu bakoitza zerrendan. Inprimagailuaren edo txartel-irakurgailuaren eranskailua ere eskanea dezakezu.",
     "help.more.transfers":
-      "Beste sail bati uneko kontua hartzeko eskatzen dio eta beste sailek bidalitako kontuak erakusten dizkizu, onartu edo bazter ditzazun. Zure sailak du kontuaren ardura besteak onartu arte.",
+      "Beste sailek zuri onartzeko eskatu dizkizuten eskaerak eta zuk haiei bidalitakoak erakusten ditu. Zure sailak eskaera mantentzen du besteak onartu arte.",
     "help.menu.dishes":
       "Sakatu plater bat gehitzeko. Alergenoak eta dieta etiketak lehenago ikusteko, eduki platera sakatuta edo sakatu Maius+F10 haren gainean. Bilaketak eskaera egiteko erabil ditzakezun beste kartetako emaitzak ere erakusten ditu.",
     "help.order.send":
@@ -256,7 +256,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.order.send":
       "Con «Envía» envíanse todos os pratos novos que poden saír. Unha quenda de pratos en espera queda pendente de preparar. Con «Envía agora» pides que a preparen. Mantén premido un prato para seleccionalo e enviar, mover ou retirar só os pratos que selecciones.",
     "help.more.transfers":
-      "Solicita o traspaso da conta actual a outro departamento e mostra os traspasos entrantes para que os aceptes ou rexeites. O teu departamento segue sendo responsable da conta ata que o outro acepte o traspaso.",
+      "Mostra os pedidos que outros departamentos che piden que aceptes e os que lles enviaches. O teu departamento conserva o pedido ata que o outro o acepte.",
     "help.kitchen.card":
       "Toca Comezar ou Listo xunto a un prato, ou o botón de abaixo para toda a tarxeta. Desfai devolve unha fila a En preparación. Nunha tarxeta lista, Volve a En preparación devolve todos os pratos. O bordo descontinuo indica unha espera. As tarxetas pasan a ámbar e logo a vermello mentres esperan.",
     "help.kitchen.cards_part": "Tarxetas",

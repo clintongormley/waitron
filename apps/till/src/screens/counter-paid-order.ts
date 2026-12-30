@@ -1,4 +1,4 @@
-import { canRequestTransfer } from "../state/department-transfer-monitor.js";
+import { transferMenuLabel, transferMenuRow } from "./counter-transfer-menu.js";
 import { orderPreview } from "../widgets/order-preview.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
@@ -187,6 +187,14 @@ export class CounterPaidOrder {
       this.#cancelling = asking;
       host.requestUpdate();
     };
+    const name = orderLabel(order);
+    const title = [orderLabelFor(order.orderNumber), name].filter(Boolean).join(" · ");
+    const transferLabel = transferMenuLabel(
+      id,
+      host.sentTransfers,
+      host.incomingTransfers,
+      this.#tab?.transferableFood === true,
+    );
     const items = [
       host.canEditKitchenNote &&
       order.collection &&
@@ -205,22 +213,8 @@ export class CounterPaidOrder {
             action: "kitchen-note",
           })
         : nothing,
-      !order.collection &&
-      order.collectedAt === null &&
-      this.#tab?.transferableFood &&
-      canRequestTransfer(id, host.sentTransfers)
-        ? billActionRow(
-            "department_transfer.short",
-            () =>
-              host.dispatchEvent(
-                new CustomEvent("open-transfers", {
-                  bubbles: true,
-                  composed: true,
-                  detail: { paidId: id, label: title },
-                }),
-              ),
-            { action: "transfers" },
-          )
+      !order.collection && order.collectedAt === null && transferLabel
+        ? transferMenuRow(host, { tabId: id, label: title }, transferLabel)
         : nothing,
       host.canMoveStation && order.movableDishes.length
         ? billActionRow("table.move_station_heading", () => send("move-waiting-order"), {
@@ -240,8 +234,6 @@ export class CounterPaidOrder {
           })
         : nothing,
     ] as const;
-    const name = orderLabel(order);
-    const title = [orderLabelFor(order.orderNumber), name].filter(Boolean).join(" · ");
     const ids = order.unsentLineIds;
     const unsent = order.items.filter((item) => ids?.includes(item.lineId));
     const manual =

@@ -596,7 +596,7 @@ export interface VenueServiceContribution {
   listIncomingDepartmentTransfers(
     tx: Transaction,
     receiver: DepartmentTransferReceiver,
-  ): Promise<DepartmentTransfer[] | null>;
+  ): Promise<{ requests: DepartmentTransfer[]; receivedHistory: DepartmentTransfer[] } | null>;
   readIncomingDepartmentTransfer(
     tx: Transaction,
     requestId: string,
@@ -649,7 +649,7 @@ export interface VenueServiceContribution {
     tx: Transaction,
     requestId: string,
     receiver: DepartmentTransferReceiver,
-    reason: string,
+    reason?: string,
   ): Promise<DepartmentTransfer>;
   listServiceZones(tx: Transaction): Promise<readonly ServiceZoneSummary[]>;
   /** Null means no running period could be identified. Check zone hours and publication separately.

@@ -1,3 +1,4 @@
+import { slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
@@ -70,7 +71,7 @@ class TransferLeaveApp extends LitElement {
 }
 customElements.define("transfer-leave-test-app", TransferLeaveApp);
 afterEach(cleanupWidgets);
-async function mount() {
+async function mount(choose = false) {
   const { el: app } = await mountWidget<TransferLeaveApp>("transfer-leave-test-app", {});
   const form = app.shadowRoot!.querySelector<TillDepartmentTransfers>("till-department-transfers")!;
   await form.updateComplete;
@@ -78,6 +79,23 @@ async function mount() {
   await vi.waitFor(() =>
     expect(form.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull(),
   );
+  await slidIn(slideOf(form).sheet);
+  if (choose) {
+    form.serviceZones = [
+      {
+        id: "terrace",
+        name: "Terrace",
+        departmentId: "restaurant",
+        departmentName: "Restaurant",
+        serviceMode: "table_tab",
+      },
+    ];
+    await form.updateComplete;
+    form
+      .shadowRoot!.querySelector("wt-combobox")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "zone:terrace" } }));
+    await form.updateComplete;
+  }
   form.shadowRoot!.querySelector<HTMLElement>("[data-decline]")!.click();
   await form.updateComplete;
   const field = form.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
@@ -99,11 +117,12 @@ function unload() {
   window.dispatchEvent(e);
   return e.defaultPrevented;
 }
-for (const action of ["Escape", "Close"]) {
+for (const action of ["Escape", "Back"]) {
   it(`${action} keeps a decline draft, then discards without writing`, async () => {
     const { app, form, input } = await mount();
     expect(unload()).toBe(true);
-    await userEvent.keyboard("{Escape}");
+    if (action === "Escape") await userEvent.keyboard("{Escape}");
+    else await form.shadowRoot!.querySelector("wt-step-sheet")!.requestClose("navigation");
     const q = await question(app);
     await expect.poll(() => q.open).toBe(true);
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
@@ -111,7 +130,8 @@ for (const action of ["Escape", "Close"]) {
     expect(input.value).toBe("Closing soon");
     expect(app.closes).toBe(0);
     expect(app.writes).toEqual([]);
-    await userEvent.keyboard("{Escape}");
+    if (action === "Escape") await userEvent.keyboard("{Escape}");
+    else await form.shadowRoot!.querySelector("wt-step-sheet")!.requestClose("navigation");
     await expect.poll(() => q.open).toBe(true);
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
     await expect.poll(() => form.shadowRoot!.querySelector("wt-textarea")).toBeNull();
@@ -149,4 +169,16 @@ it("a refused decline and a parent rerender keep the typed reason protected", as
   form.remove();
   await expect.poll(() => app.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(false);
   expect(unload()).toBe(false);
+});
+
+it("discarding a decline reason on Back preserves the chosen destination", async () => {
+  const { app, form } = await mount(true);
+  form.shadowRoot!.querySelector<HTMLElement>(".heading-back")!.click();
+  const q = await question(app);
+  await expect.poll(() => q.open).toBe(true);
+  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+  await expect
+    .poll(() => form.shadowRoot!.querySelector("wt-combobox")?.value)
+    .toBe("zone:terrace");
+  expect(app.writes).toEqual([]);
 });

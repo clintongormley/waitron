@@ -3,6 +3,7 @@ import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection
 import { liveGate } from "./live-gate.js";
 import type { TillApi } from "../api/client.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
+import { readSetting, writeSetting } from "./local-storage.js";
 import { limited } from "./draft-sync.js";
 
 export function canRequestTransfer(
@@ -18,8 +19,10 @@ export function canRequestTransfer(
 
 export interface TransferSnapshot {
   incoming: DepartmentTransfer[];
+  receivedHistory?: DepartmentTransfer[];
   receivingAllowed: boolean | undefined;
   sent: DepartmentTransfer[];
+  selected?: DepartmentTransfer[];
   notifications: DepartmentTransfer[];
   error: unknown;
 }
@@ -27,6 +30,7 @@ interface Options {
   api: TillApi;
   live?: TillLiveConnection;
   changed(): void;
+  issuerNif?(): string | undefined;
   currentSource?(): string | undefined;
   onAccessLost?(code: string): void;
 }
@@ -77,6 +81,7 @@ export class DepartmentTransferMonitor {
   #sourceFlight?: object;
   #incomingDirty = false;
   #sourceDirty = false;
+  #firstRead = true;
   #dismissed = new Set<string>();
 
   constructor(private readonly options: Options) {}
@@ -110,6 +115,7 @@ export class DepartmentTransferMonitor {
     this.#sourceFlight = undefined;
     this.#incomingDirty = false;
     this.#sourceDirty = false;
+    this.#firstRead = true;
     this.#dismissed.clear();
     this.#sourceTabId = undefined;
     this.#wholeDepartment = false;
@@ -130,7 +136,7 @@ export class DepartmentTransferMonitor {
     this.#sourceError = undefined;
     this.#sourceFlight = undefined;
     this.#sourceDirty = false;
-    this.#update({ sent: [] });
+    this.#update({ sent: [], selected: [] });
     this.#readSource();
   }
 
@@ -147,9 +153,42 @@ export class DepartmentTransferMonitor {
     this.#update({});
   }
 
-  refresh(): void {
+  refresh(result?: DepartmentTransfer): void {
+    if (result) {
+      // A read started before the write can undo its result. A live answer can also beat the reply.
+      this.#sourceFlight = undefined;
+      this.#sourceDirty = false;
+      const { sent } = this.#snapshot;
+      if (result.status === "pending") {
+        if (!sent.some((row) => row.id === result.id)) this.#update({ sent: [...sent, result] });
+      } else {
+        this.#update({
+          sent: sent.map((row) =>
+            row.id === result.id ? { ...row, ...result, summary: row.summary } : row,
+          ),
+        });
+      }
+    }
     void this.#readIncoming();
     this.#readSource();
+  }
+
+  #answerKey(department: string): string | null {
+    const nif = this.options.issuerNif?.();
+    return nif ? `waitron.transferAnswers.${nif}.${department}` : null;
+  }
+
+  #restoreAnswers(sent: DepartmentTransfer[]): void {
+    const remembered = new Map<string, Set<string>>();
+    for (const row of sent) {
+      const department = row.sourceDepartmentId;
+      if (!remembered.has(department)) {
+        const saved = readSetting(this.#answerKey(department));
+        remembered.set(department, new Set(saved?.split("\n")));
+      }
+      if (row.status !== "pending" && !remembered.get(department)!.has(row.id))
+        this.#dismissed.add(notificationKey(row));
+    }
   }
 
   #update(patch: Partial<TransferSnapshot>): void {
@@ -158,6 +197,30 @@ export class DepartmentTransferMonitor {
       ...next.incoming,
       ...next.sent.filter((row) => row.status !== "pending"),
     ].filter((row) => !this.#dismissed.has(notificationKey(row)));
+    if (
+      this.#wholeDepartment &&
+      (patch.sent || next.notifications.length < this.#snapshot.notifications.length)
+    ) {
+      const departments = new Set(
+        [...this.#snapshot.sent, ...next.sent].map((row) => row.sourceDepartmentId),
+      );
+      for (const department of departments) {
+        const ids = next.sent
+          .filter(
+            (row) =>
+              row.sourceDepartmentId === department &&
+              (row.status === "pending" || !this.#dismissed.has(notificationKey(row))),
+          )
+          .map((row) => row.id);
+        const key = this.#answerKey(department);
+        // Until the first department read, local sends tell us nothing about older answers.
+        if (this.#firstRead) {
+          const saved = readSetting(key);
+          if (saved) ids.push(...saved.split("\n"));
+        }
+        writeSetting(key, [...new Set(ids)].join("\n"));
+      }
+    }
     this.#snapshot = next;
     this.options.changed();
   }
@@ -201,13 +264,17 @@ export class DepartmentTransferMonitor {
       );
       if (this.#active !== active || this.#incomingFlight !== flight) return;
       this.#incomingError = undefined;
-      this.#update({ incoming: answer.requests, receivingAllowed: answer.receiving });
+      this.#update({
+        incoming: answer.requests,
+        receivedHistory: answer.receivedHistory ?? [],
+        receivingAllowed: answer.receiving,
+      });
     } catch (error) {
       if (this.#active !== active || this.#incomingFlight !== flight) return;
       if (sessionLost(error)) this.#loseAccess(codeOf(error)!);
       else if (codeOf(error) === "department_transfer.not_allowed") {
         this.#incomingError = undefined;
-        this.#update({ incoming: [], receivingAllowed: false });
+        this.#update({ incoming: [], receivedHistory: [], receivingAllowed: false });
       } else {
         this.#incomingError = error;
         this.#update({});
@@ -235,17 +302,14 @@ export class DepartmentTransferMonitor {
     const flight = {};
     this.#sourceFlight = flight;
     void this.#bounded(active, async (signal) => {
-      if (!wholeDepartment) return this.options.api.listSentDepartmentTransfers(tabId!, { signal });
-      const department = await this.options.api.listDepartmentSentTransfers({ signal });
-      if (tabId === undefined) return department;
-      const selected = await this.options.api.listSentDepartmentTransfers(tabId, { signal });
-      return {
-        requests: [
-          ...new Map(
-            [...department.requests, ...selected.requests].map((row) => [row.id, row]),
-          ).values(),
-        ],
-      };
+      const sent = wholeDepartment
+        ? await this.options.api.listDepartmentSentTransfers({ signal })
+        : await this.options.api.listSentDepartmentTransfers(tabId!, { signal });
+      const selected =
+        wholeDepartment && tabId !== undefined
+          ? await this.options.api.listSentDepartmentTransfers(tabId, { signal })
+          : undefined;
+      return { sent: sent.requests, selected: selected?.requests ?? [] };
     })
       .then((answer) => {
         if (this.#active === active && this.#sourceFlight === flight) {
@@ -254,7 +318,11 @@ export class DepartmentTransferMonitor {
             return;
           }
           this.#sourceError = undefined;
-          this.#update({ sent: answer.requests });
+          if (wholeDepartment && this.#firstRead) {
+            this.#restoreAnswers(answer.sent);
+            this.#firstRead = false;
+          }
+          this.#update(answer);
         }
       })
       .catch((error: unknown) => {
@@ -262,7 +330,7 @@ export class DepartmentTransferMonitor {
         if (sessionLost(error)) this.#loseAccess(codeOf(error)!);
         else if (codeOf(error) === "department_transfer.not_allowed") {
           this.#sourceError = undefined;
-          this.#update({ sent: [] });
+          this.#update({ sent: [], selected: [] });
         } else {
           this.#sourceError = error;
           this.#update({});

@@ -3180,9 +3180,10 @@ CREATE TABLE `department_transfer_requests` (
 	CONSTRAINT "department_transfer_requests_status_ck" CHECK("department_transfer_requests"."status" in ('pending', 'accepted', 'declined', 'withdrawn')),
 	CONSTRAINT "department_transfer_requests_different_ck" CHECK("department_transfer_requests"."source_department_id" <> "department_transfer_requests"."destination_department_id"),
 	CONSTRAINT "department_transfer_requests_resolved_ck" CHECK(("department_transfer_requests"."status" = 'pending') = ("department_transfer_requests"."resolved_at" is null)),
-	CONSTRAINT "department_transfer_requests_decline_reason_ck" CHECK("department_transfer_requests"."status" <> 'declined' or ("department_transfer_requests"."reason" is not null and length(trim("department_transfer_requests"."reason")) > 0))
+	CONSTRAINT "department_transfer_requests_decline_reason_ck" CHECK("department_transfer_requests"."reason" is null or length(trim("department_transfer_requests"."reason", char(9,10,11,12,13,32,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288,65279))) > 0)
 );
 --> statement-breakpoint
+CREATE INDEX `department_transfer_requests_resolved_idx` ON `department_transfer_requests` (`resolved_at`);--> statement-breakpoint
 CREATE UNIQUE INDEX `department_transfer_requests_one_pending_key` ON `department_transfer_requests` (`tab_id`) WHERE "department_transfer_requests"."status" = 'pending';--> statement-breakpoint
 CREATE TABLE `seasons` (
 	`id` text PRIMARY KEY NOT NULL,

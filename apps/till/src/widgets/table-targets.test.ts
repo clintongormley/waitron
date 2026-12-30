@@ -185,6 +185,15 @@ describe("tableTarget", () => {
   };
   const blocked = [
     ["needs_clearing", tableRow("t6", "Table 6", { condition: "needs_clearing" })],
+    [
+      "needs_clearing",
+      tableRow("t7", "Table 7", {
+        condition: "held",
+        state: "open-tab",
+        party: luis,
+        signals: [{ kind: "needs_clearing", since: "2026-12-29T12:00:00Z" }],
+      }),
+    ],
     ["needs_moving", tableRow("t5", "Table 5", { today })],
   ] as const;
   const hosts: HTMLElement[] = [];

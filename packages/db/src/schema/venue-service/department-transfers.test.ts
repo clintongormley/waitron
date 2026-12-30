@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { restrictRefused } from "../../constraint-target.js";
 import { CORE_MIGRATIONS } from "../../migrations.js";
-import { FOREIGN_KEY_VIOLATION } from "../../sql-state.js";
+import { CHECK_VIOLATION, FOREIGN_KEY_VIOLATION } from "../../sql-state.js";
 import { withTransaction } from "../../tenancy.js";
 import { captureError } from "../../testing/errors.js";
 import { seedPerson, seedVenue, seedWorkingOrder } from "../../testing/seed.js";
@@ -52,3 +52,29 @@ it.each(["senderId", "resolvedBy"] as const)(
     expect(restrictRefused(deletion)).toBe(true);
   },
 );
+
+it("allows a decline without a reason but rejects stored blank text", async () => {
+  const { db } = suite;
+  await seedVenue(db, { name: "Dining room", invoiceLocales: ["en"] });
+  await db.insert(departments).values([
+    { id: "source", name: "Source", tradingName: "Source" },
+    { id: "destination", name: "Destination", tradingName: "Destination" },
+  ]);
+  const bill = await seedWorkingOrder(db, { source: "dashboard" });
+  const senderId = await seedPerson(db);
+  const decline = (reason: string | null) =>
+    withTransaction(db, (tx) =>
+      tx.insert(departmentTransferRequests).values({
+        tabId: bill.id,
+        sourceDepartmentId: "source",
+        destinationDepartmentId: "destination",
+        senderId,
+        status: "declined",
+        resolvedAt: "2026-11-18T12:00:00.000Z",
+        reason,
+      }),
+    );
+  await decline(null);
+  for (const reason of ["", "  ", "\t\n"])
+    expect(isRefusal(await captureError(() => decline(reason)), CHECK_VIOLATION)).toBe(true);
+});
