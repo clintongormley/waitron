@@ -782,9 +782,7 @@ export class PaintGrid extends LitElement {
               @contextmenu=${this.changeHours && !this.readOnly ? preventTouchContextMenu : nothing}
               ?data-adding=${this.#addHours.key === column.key}
               @click=${(event: MouseEvent) => this.#clickDay(event, column)}
-              @lostpointercapture=${(event: PointerEvent) => {
-                if (event.target === event.currentTarget) this.#stroke.abort(event);
-              }}
+              @lostpointercapture=${this.#stroke.abort}
               @pointerdown=${(event: PointerEvent) => this.#startStroke(event, column.key)}
               @keydown=${(event: KeyboardEvent) => this.#onGridKeydown(event, column)}
             >

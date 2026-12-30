@@ -1741,6 +1741,44 @@ test("sideways scrolling puts a whole day's start beside the pinned time ruler",
     .toBeLessThan(1);
 });
 
+test("holding to paint suppresses the touch menu but leaves right-click alone", async () => {
+  const el = await grid();
+  el.editBlock = vi.fn();
+  await el.updateComplete;
+  const menu = (pointerType: string) =>
+    column(el, "mon").dispatchEvent(
+      new PointerEvent("contextmenu", { pointerType, cancelable: true }),
+    );
+  expect(menu("mouse")).toBe(true);
+  expect(menu("touch")).toBe(false);
+});
+
+test.each([false, true])("a vertical touch paints only after a hold (held %s)", async (held) => {
+  const el = await grid({ mon: [] }, { headcount: 2 });
+  el.editBlock = vi.fn();
+  el.style.height = "340px";
+  await el.updateComplete;
+  const seen = changes(el);
+  const day = column(el, "mon");
+  const scroll = el.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+  day.scrollIntoView({ block: "center" });
+  const before = scroll.scrollTop;
+  await commands.touchGesture({
+    at: 'staffing-grid .day[data-column="mon"]',
+    moveBy: { x: 0, y: -day.getBoundingClientRect().height / 12 },
+    holdMs: held ? 550 : 0,
+  });
+  expect(el.editBlock).not.toHaveBeenCalled();
+  if (held) {
+    expect(seen).toEqual([
+      { key: "mon", blocks: [{ ...sous, startsAt: "16:00", endsAt: "18:00" }] },
+    ]);
+  } else {
+    expect(seen).toEqual([]);
+    await expect.poll(() => scroll.scrollTop).toBeGreaterThan(before);
+  }
+});
+
 test("a sideways swipe on a day reveals more of the week without painting", async () => {
   const old = [innerWidth, innerHeight];
   try {

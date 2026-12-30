@@ -20,9 +20,8 @@ export const staffingGridStyles = css`
     width: 100%;
     min-width: var(--staffing-min-width);
   }
-  /* The browser pans across days while the painter owns vertical strokes. */
   .day {
-    touch-action: pan-x;
+    touch-action: auto;
   }
   .layout > .day,
   .dated-column {

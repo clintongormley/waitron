@@ -359,6 +359,8 @@ export class ColumnStroke implements ReactiveController {
     if (stretch) this.#options.released(stretch);
   };
   abort = (event: PointerEvent): void => {
+    // A child gives up touch capture when the column takes over the drag.
+    if (event.type === "lostpointercapture" && event.target !== event.currentTarget) return;
     if (event.pointerId === this.#gesture?.pointerId) this.stop();
   };
   /** Ends any stroke without keeping it. */

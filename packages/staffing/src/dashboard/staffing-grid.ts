@@ -4,7 +4,7 @@ import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { saveActionState, submitOnEnter } from "@waitron/ui";
+import { preventTouchContextMenu, saveActionState, submitOnEnter } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -137,6 +137,7 @@ export class StaffingGrid extends LitElement {
   readonly #guideResize = new ResizeObserver(() => this.#hideCoveredGuideLabels());
   readonly #stroke = new ColumnStroke(this, {
     includeChangeover: false,
+    opensHours: () => !!this.editBlock,
     cutover: (key) => this.#cutover(key),
     canStart: () => !this.readOnly,
     canRelease: () => !this.readOnly && (this.#resizing !== null || this.chosen !== undefined),
@@ -843,6 +844,7 @@ export class StaffingGrid extends LitElement {
                 .join(" ")}
               data-column=${column.key}
               tabindex=${this.readOnly || !this.editBlock ? "-1" : "0"}
+              @contextmenu=${this.editBlock && !this.readOnly ? preventTouchContextMenu : nothing}
               @lostpointercapture=${this.#stroke.abort}
               @pointerdown=${(event: PointerEvent) => this.#onPointerdown(event, column.key)}
               @keydown=${(event: KeyboardEvent) => {
