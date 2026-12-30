@@ -66,7 +66,7 @@ const catalanReadme: ReadmeWords = {
     },
     "employment.json": {
       holds:
-        "els teus contractes: el tipus de contracte, els minuts setmanals contractats, les dates d’inici i de fi i la retribució.",
+        "els teus contractes: el tipus de contracte, els minuts setmanals contractats, les dates d’inici i de fi i la retribució, i des de cada data en què van canviar: jornada completa o parcial, minuts setmanals, el perfil de regles, les regles que són diferents per a tu i qui els va registrar.",
       use: "Serveix per gestionar el teu contracte i la teva retribució; els teus minuts contractats són la base per calcular les hores extres.",
       sentTo: [
         `${CONFIG_EXPORT} els teus contractes, amb la retribució, també després que te’n vagis.`,
@@ -257,7 +257,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "employment.json": {
         holds:
-          "your employment contracts: the contract type, contracted minutes per week, start and end dates and pay rate.",
+          "your employment contracts: the contract type, contracted minutes per week, start and end dates and pay rate, and from each date they changed: full or part time, minutes per week, the rule profile, the rules that differ for you and who recorded them.",
         use: "Used to manage your employment and pay; your contracted minutes are the baseline for overtime.",
         sentTo: [
           "A manager or admin can download a configuration export that holds your employment contracts, pay rate included, including after you leave.",
@@ -447,7 +447,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "employment.json": {
         holds:
-          "tus contratos: el tipo de contrato, los minutos semanales contratados, las fechas de inicio y fin y la retribución.",
+          "tus contratos: el tipo de contrato, los minutos semanales contratados, las fechas de inicio y fin y la retribución, y desde cada fecha en que cambiaron: jornada completa o parcial, minutos semanales, el perfil de reglas, las reglas que son distintas para ti y quién los registró.",
         use: "Sirve para gestionar tu contrato y tu retribución; tus minutos contratados son la base para calcular las horas extra.",
         sentTo: [
           "Un encargado o un administrador puede descargar una exportación de la configuración que contiene tus contratos, con la retribución, también después de que te vayas.",
