@@ -36,6 +36,7 @@ export {
   addRotaShift,
   updateRotaShift,
   removeRotaShift,
+  copyPreviousWeek,
   changeRotaWeek,
 } from "./rota.js";
 export { STAFFING_BACKUP_VERIFICATION } from "./backup-verification.js";

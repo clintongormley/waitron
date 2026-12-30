@@ -14,6 +14,7 @@ import { AppError, normaliseUuid } from "@waitron/shared";
 import { parseCalendarMonth } from "@waitron/venue-service";
 import {
   addRotaShift,
+  copyPreviousWeek,
   changeRotaWeek,
   isRotaWeek,
   readRotaWeek,
@@ -66,6 +67,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "season.not_found": 404,
   "shift.not_found": 404,
   "shift.invalid": 400,
+  "roster.week_not_empty": 409,
   "roster.not_draft": 409,
   "roster.not_found": 404,
   "roster.draft_exists": 409,
@@ -201,6 +203,18 @@ export const STAFFING_ROUTES: ModuleRoutes = {
         const week = c.req.query("week");
         if (!isRotaWeek(week)) throw new AppError("management.request_invalid", { field: "week" });
         return c.json(await gatedBy("schedule.manage", sessionId, (tx) => readRotaWeek(tx, week)));
+      }),
+    );
+    app.post(`${ROOT}/rota/copy-previous-week`, (c) =>
+      run(c, log, async () => {
+        const sessionId = requireManagementSession(c);
+        const body = await readRawJsonBody<unknown>(c);
+        onlyKeys(body, ["week"]);
+        const week = body.week;
+        if (!isRotaWeek(week)) throw new AppError("management.request_invalid", { field: "week" });
+        return c.json(
+          await gated(sessionId, (tx, actor) => copyPreviousWeek(tx, week, actor.personId)),
+        );
       }),
     );
     app.post(`${ROOT}/rota/change-week`, (c) =>

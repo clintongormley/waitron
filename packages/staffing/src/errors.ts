@@ -2,6 +2,7 @@ import type { ErrorParams } from "@waitron/shared";
 
 declare module "@waitron/shared" {
   interface ErrorParams {
+    "roster.week_not_empty": Record<string, never>;
     "staff_role.not_found": { staffRoleId: string };
     "staff_role.name_taken": { name: string };
     "staff_role.places_required": Record<string, never>;

@@ -120,7 +120,7 @@ sections/:id/sections sections/delete session session/me/fresh-sign-in
 session/me/fresh-sign-in/passkey-options session/me/passkey-offer session/me/profile/email/confirm
 session/me/recovery-codes session/me/totp/begin session/me/totp/finish staff staff/:id/deactivate
 staff/:id/invitation staff/:id/reactivate staff/:id/reset-login staff/:id/reset-pin
-staffing/rota/change-week staffing/rota/shifts staffing/staff-roles stations stations/:id/default
+staffing/rota/change-week staffing/rota/copy-previous-week staffing/rota/shifts staffing/staff-roles stations stations/:id/default
 stations/:sid/printers/:pid swaps/:swapId/decide table-codes/print table-codes/replace
 tax-office/invoices/:saleId/pdf tax-office/months/:month themes units units/:id/products/reassign
 venue-details/time-zone-repair

@@ -130,7 +130,15 @@ export interface StaffingMonth {
   }[];
 }
 
+export interface OmittedShift {
+  personId: string;
+  name: string;
+  reason: "disabled" | "pending" | "leave" | "removed" | "hours";
+  startsOn: string;
+  endsOn: string;
+}
 export interface RotaWeek {
+  previousWeekHasShifts: boolean;
   timeZone: string;
   week: string;
   version: { id: string; status: "draft" | "published"; changedSincePublished: boolean } | null;

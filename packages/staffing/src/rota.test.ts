@@ -1,5 +1,6 @@
 import { seedRosterWeek } from "@waitron/workforce/test/fixtures.js";
-import { dayCutoverChanges, personStaffRoles, staffRoles } from "@waitron/db";
+import { persons } from "@waitron/identity";
+import { activityLog, dayCutoverChanges, personStaffRoles, staffRoles } from "@waitron/db";
 import { randomUUID } from "node:crypto";
 import { eq, isNotNull } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -863,4 +864,192 @@ it("moving a shift from a department to a station clears the department", async 
       stationId: v.stationId,
     },
   ]);
+});
+
+describe("copy previous week", () => {
+  const week = "2026-12-07";
+  const copy = (personId: string) => tx((t) => staffing.copyPreviousWeek(t, week, personId));
+
+  it("uses the published shifts across areas even while they are being changed, once and as draft", async () => {
+    const v = await venue();
+    expect((await read(week)).previousWeekHasShifts).toBe(false);
+    await seasonHours(v, await servicePeriod(v.departmentId), 0);
+    await add(v);
+    const station = { kind: "station" as const, id: v.stationId };
+    await add(v, { personId: v.marc, area: station, startsAt: "12:00", endsAt: "16:00" });
+    const original = (await read()).version!.id;
+    await tx((t) => backend.publishRoster(t, { versionId: original }));
+    await tx((t) => api.changeRotaWeek(t, "2026-11-30"));
+    for (const shift of (await read()).shifts)
+      await tx((t) => api.removeRotaShift(t, shift.shiftId));
+    await expect(
+      tx((t) => staffing.copyPreviousWeek(t, "2026-11-30", v.ana)),
+    ).rejects.toMatchObject({ code: "roster.not_draft" });
+    expect((await read(week)).previousWeekHasShifts).toBe(true);
+    expect(await copy(v.ana)).toEqual({ leftOut: [] });
+    const result = await read(week);
+    expect(result.version).toMatchObject({ status: "draft", changedSincePublished: false });
+    expect(
+      await suite.db.select().from(activityLog).where(eq(activityLog.kind, "roster.week_copied")),
+    ).toMatchObject([
+      { personId: v.ana, subjectId: result.version!.id, data: { week, shifts: 2 } },
+    ]);
+    expect(result.shifts).toMatchObject([
+      {
+        personId: v.marc,
+        area: station,
+        staffRoleId: v.staffRoleId,
+        businessDay: "2026-12-13",
+        startsAt: "2026-12-13T11:00:00Z",
+        endsAt: "2026-12-13T15:00:00Z",
+      },
+      {
+        personId: v.ana,
+        area: v.area,
+        businessDay: "2026-12-13",
+        startsAt: "2026-12-14T00:00:00Z",
+      },
+    ]);
+    await expect(copy(v.ana)).rejects.toMatchObject({ code: "roster.week_not_empty" });
+    await tx((t) => backend.publishRoster(t, { versionId: result.version!.id }));
+    await expect(copy(v.ana)).rejects.toMatchObject({ code: "roster.not_draft" });
+  });
+
+  it("names pending and disabled accounts without saving their shifts", async () => {
+    const v = await venue();
+    await add(v);
+    await add(v, { personId: v.marc, startsAt: "16:00", endsAt: "21:00" });
+    await tx(async (t) => {
+      await t.update(persons).set({ status: "pending" }).where(eq(persons.id, v.ana));
+      await t.update(persons).set({ status: "suspended" }).where(eq(persons.id, v.marc));
+    });
+    expect((await copy(v.ana)).leftOut).toMatchObject([
+      { personId: v.marc, name: expect.stringMatching(/^Marc /), reason: "disabled" },
+      { personId: v.ana, name: expect.stringMatching(/^Ana /), reason: "pending" },
+    ]);
+    expect((await read(week)).shifts).toEqual([]);
+  });
+  it.each(["role", "area"])("names a removed %s and leaves its place empty", async (removed) => {
+    const v = await venue();
+    await add(v);
+    await seasonHours(v, await servicePeriod(v.departmentId), 0);
+    if (removed === "area")
+      await tx((t) =>
+        t.update(departments).set({ active: false }).where(eq(departments.id, v.departmentId)),
+      );
+    else await tx((t) => deleteStaffRole(t, v.staffRoleId, { personId: null }));
+    expect((await copy(v.ana)).leftOut).toMatchObject([
+      { personId: v.ana, reason: "removed", startsOn: "2026-12-13", endsOn: "2026-12-13" },
+    ]);
+    expect((await read(week)).shifts).toEqual([]);
+  });
+  it("keeps local noon across spring forward and skips a missing local time", async () => {
+    const v = await venue();
+    const source = { week: "2026-03-16", businessDay: "2026-03-22" };
+    await add(v, { ...source, startsAt: "12:00", endsAt: "16:00" });
+    await add(v, { ...source, businessDay: "2026-03-21", startsAt: "02:00", endsAt: "04:00" });
+    await specialDay("Open Saturday", "2026-03-28");
+    await specialDay("Open Sunday", "2026-03-29");
+    await tx((t) => staffing.copyPreviousWeek(t, "2026-03-23", v.ana));
+    expect((await read("2026-03-23")).shifts).toMatchObject([
+      { personId: v.ana, startsAt: "2026-03-29T10:00:00Z", endsAt: "2026-03-29T14:00:00Z" },
+    ]);
+  });
+  it("names the Saturday closer whose 02:00 end disappears on 28 March", async () => {
+    const v = await venue();
+    await add(v, {
+      week: "2027-03-15",
+      businessDay: "2027-03-20",
+      startsAt: "18:00",
+      endsAt: "02:00",
+    });
+    await specialDay("Open Saturday", "2027-03-27");
+    const result = await tx((t) => staffing.copyPreviousWeek(t, "2027-03-22", v.ana));
+    expect(result.leftOut).toMatchObject([
+      { personId: v.ana, reason: "hours", startsOn: "2027-03-27", endsOn: "2027-03-27" },
+    ]);
+    expect((await read("2027-03-22")).shifts).toEqual([]);
+  });
+  it("keeps Sunday morning on Sunday and reports a shift spanning the new day start", async () => {
+    const v = await venue();
+    await tx(async (t) => {
+      await seedBusinessDay(t, { dayCutover: "04:00" });
+      await t
+        .insert(dayCutoverChanges)
+        .values({ effectiveBusinessDay: week, dayCutover: "02:00:00" });
+    });
+    await add(v, { businessDay: "2026-12-05", startsAt: "02:30", endsAt: "03:30" });
+    await add(v, { personId: v.marc, startsAt: "22:00", endsAt: "03:00" });
+    await specialDay("Open Saturday", "2026-12-12");
+    await specialDay("Open Sunday", "2026-12-13");
+    const result = await copy(v.ana);
+    expect((await read(week)).shifts).toMatchObject([
+      { personId: v.ana, businessDay: "2026-12-13", startsAt: "2026-12-13T01:30:00Z" },
+    ]);
+    expect(result.leftOut).toMatchObject([
+      { personId: v.marc, reason: "hours", startsOn: "2026-12-13" },
+    ]);
+  });
+  it.each([false, true])(
+    "never puts a Sunday shift on Saturday when the day starts later (Saturday open: %s)",
+    async (open) => {
+      const v = await venue();
+      await tx(async (t) => {
+        await seedBusinessDay(t, { dayCutover: "02:00" });
+        await t
+          .insert(dayCutoverChanges)
+          .values({ effectiveBusinessDay: "2026-12-13", dayCutover: "04:00:00" });
+      });
+      await add(v, { startsAt: "03:00", endsAt: "08:00" });
+      if (open) await specialDay("Open Saturday", "2026-12-12");
+      const result = await copy(v.ana);
+      expect((await read(week)).shifts).toEqual([]);
+      expect(result.leftOut).toMatchObject(
+        open ? [{ personId: v.ana, reason: "hours", startsOn: "2026-12-13" }] : [],
+      );
+    },
+  );
+  it("clips leave that began before Monday and skips an ordinary closed day", async () => {
+    const v = await venue();
+    await add(v, { businessDay: "2026-12-01", startsAt: "12:00", endsAt: "16:00" });
+    await add(v, { businessDay: "2026-12-02", personId: v.marc });
+    await seasonHours(v, await servicePeriod(v.departmentId), 2);
+    await tx((t) =>
+      t.insert(absences).values({
+        personId: v.ana,
+        kind: "holiday",
+        startsOn: "2026-12-05",
+        endsOn: "2026-12-08",
+        status: "approved",
+      }),
+    );
+    expect((await copy(v.ana)).leftOut).toMatchObject([
+      { personId: v.ana, reason: "leave", startsOn: week, endsOn: "2026-12-08" },
+    ]);
+    expect((await read(week)).shifts).toEqual([]);
+  });
+  it("skips approved leave clipped to this week, closed days, but keeps pending leave", async () => {
+    const v = await venue();
+    await add(v);
+    await add(v, { personId: v.marc });
+    await add(v, { businessDay: "2026-11-30" });
+    await specialDay("Closed", "2026-12-07", true);
+    await tx(async (t) => {
+      await t.insert(absences).values([
+        {
+          personId: v.ana,
+          kind: "holiday",
+          startsOn: "2026-12-11",
+          endsOn: "2026-12-15",
+          status: "approved",
+        },
+        { personId: v.marc, kind: "holiday", startsOn: "2026-12-13", endsOn: "2026-12-13" },
+      ]);
+    });
+    expect((await read(week)).previousWeekHasShifts).toBe(true);
+    expect((await copy(v.ana)).leftOut).toMatchObject([
+      { personId: v.ana, reason: "leave", startsOn: "2026-12-11", endsOn: "2026-12-13" },
+    ]);
+    expect((await read(week)).shifts).toMatchObject([{ personId: v.marc }]);
+  });
 });

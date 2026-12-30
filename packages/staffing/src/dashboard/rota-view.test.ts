@@ -839,6 +839,19 @@ describe("the Rota's bar", () => {
       "All slots filled",
     );
   });
+  it("keeps Change this week focused while waiting for the draft", async () => {
+    const read = rotaWeek();
+    read.version = { id: "pub", status: "published", changedSincePublished: false };
+    const { api } = rotaApi(async () => read);
+    const el = await mount(api);
+    vi.spyOn(api, "changeRotaWeek").mockReturnValueOnce(new Promise(() => undefined));
+    const change = q<Button>(el, "[data-test=change-week]")!;
+    change.focus();
+    change.click();
+    await el.updateComplete;
+    expect(change.loading).toBe(true);
+    expect(el.shadowRoot!.activeElement).toBe(change);
+  });
   it("the open-swaps notice sits under the bar", async () => {
     await useViewport(1280, 900);
     let changed = false;
@@ -2359,4 +2372,195 @@ it("links a saved shift in station%3Akitchen and opens it once", async () => {
   );
   card.click();
   expect(edits).toHaveBeenCalledTimes(1);
+});
+
+describe("Copy previous week", () => {
+  function emptyWeek() {
+    const week = noShifts();
+    week.version = null;
+    week.previousWeekHasShifts = true;
+    week.days[4]!.areas[0]!.match = rotaWeek().days[4]!.areas[0]!.match;
+    return week;
+  }
+  it.each(["1280px", "390px"])(
+    "copies once, groups omissions by name and reason and focuses the notice at %s",
+    async (width) => {
+      let read = emptyWeek();
+      const { api, request } = rotaApi(async () => read);
+      const el = await mount(api, width);
+      const button = q(
+        el,
+        width === "390px" ? ".foot [data-test=copy-week]" : ".end [data-test=copy-week]",
+      );
+      expect(button?.textContent?.trim()).toBe("Copy previous week");
+      const item = {
+        personId: "lucy",
+        name: "Lucy",
+        reason: "leave",
+        startsOn: "2026-12-01",
+        endsOn: "2026-12-03",
+      };
+      read = rotaWeek();
+      request.mockResolvedValueOnce({
+        leftOut: [item, item, { ...item, personId: "alex", name: "Alex", reason: "pending" }],
+      } as never);
+      button!.click();
+      await vi.waitFor(() => expect(q(el, "[data-test=copy-week]")).toBeNull());
+      expect(request).toHaveBeenCalledWith(
+        "/management-api/staffing/rota/copy-previous-week",
+        "POST",
+        { week: el.week },
+      );
+      const notice = q(el, "[data-test=copy-notice]");
+      expect(el.shadowRoot!.activeElement).toBe(notice);
+      expect(normal(notice!.textContent!)).toMatch(
+        /Not copied: Alex \(invitation pending\).*Not copied: Lucy, 1.*3 Dec 2026 \(on leave\)/,
+      );
+      expect(notice!.textContent!.split("Lucy")).toHaveLength(2);
+      await vi.waitFor(() =>
+        expect(q<Button>(el, "[data-test=publish-week]")!.disabled).toBe(false),
+      );
+    },
+  );
+  it("keeps the loading button focused and clears the notice after a live edit", async () => {
+    let read = emptyWeek();
+    const live = new LiveData();
+    const { api } = rotaApi(async () => read, live);
+    const el = await mount(api);
+    const button = q<Button>(el, "[data-test=copy-week]")!;
+    type CopyResult = Awaited<ReturnType<StaffingApi["copyPreviousWeek"]>>;
+    let finish!: (value: CopyResult) => void;
+    const pending = new Promise<CopyResult>((resolve) => {
+      finish = resolve;
+    });
+    vi.spyOn(api, "copyPreviousWeek").mockReturnValueOnce(pending);
+    button.focus();
+    button.click();
+    await el.updateComplete;
+    expect(button.loading).toBe(true);
+    expect(el.shadowRoot!.activeElement).toBe(button);
+    read = rotaWeek();
+    finish({
+      leftOut: [
+        { personId: "alex", name: "Alex", reason: "disabled", startsOn: el.week, endsOn: el.week },
+      ],
+    });
+    await vi.waitFor(() => expect(q(el, "[data-test=copy-notice]")).toBeTruthy());
+    read = emptyWeek();
+    live.invalidate([{ type: "roster_versions" }]);
+    await vi.waitFor(() => expect(q(el, "[data-test=copy-week]")).toBeTruthy());
+    expect(q(el, "[data-test=copy-notice]")).toBeNull();
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=week]"));
+  });
+  it("keeps the names when the first read of the copied shifts needs a retry", async () => {
+    const live = new LiveData();
+    let read = emptyWeek(),
+      offline = false;
+    const { api, request } = rotaApi(async () => {
+      if (offline) throw { code: "connection.failed" };
+      return read;
+    }, live);
+    const el = await mount(api);
+    offline = true;
+    request.mockResolvedValueOnce({
+      leftOut: [
+        { personId: "alex", name: "Alex", reason: "disabled", startsOn: el.week, endsOn: el.week },
+      ],
+    } as never);
+    q(el, "[data-test=copy-week]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=copy-notice]")).toBeTruthy());
+    offline = false;
+    read = rotaWeek();
+    live.invalidate([{ type: "roster_versions" }]);
+    await vi.waitFor(() => expect(q(el, "[data-test=copy-week]")).toBeNull());
+    expect(q(el, "[data-test=copy-notice]")?.textContent).toContain("Alex");
+  });
+  it("does not claim nothing was copied if the refreshed week could not be read", async () => {
+    let offline = false;
+    const { api, request } = rotaApi(async () => {
+      if (offline) throw { code: "connection.failed" };
+      return emptyWeek();
+    });
+    const el = await mount(api);
+    offline = true;
+    request.mockResolvedValueOnce({ leftOut: [] } as never);
+    q(el, "[data-test=copy-week]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).toBeTruthy());
+    await vi.waitFor(() => expect(q<Button>(el, "[data-test=copy-week]")!.loading).toBe(false));
+    expect(q(el, "[data-test=copy-notice]")).toBeNull();
+  });
+  it("explains an empty copy and shows the hours reason instead when available", async () => {
+    const read = emptyWeek();
+    const { api, request } = rotaApi(async () => read);
+    const el = await mount(api);
+    request.mockResolvedValueOnce({ leftOut: [] } as never);
+    q(el, "[data-test=copy-week]")!.click();
+    const notice = () => q(el, "[data-test=copy-notice]");
+    await vi.waitFor(() => expect(notice()?.textContent?.trim()).toBe("No shifts copied"));
+    expect(el.shadowRoot!.activeElement).toBe(notice());
+    request.mockResolvedValueOnce({
+      leftOut: [
+        {
+          personId: "alex",
+          name: "Alex",
+          reason: "hours",
+          startsOn: "2026-12-01",
+          endsOn: "2026-12-01",
+        },
+      ],
+    } as never);
+    q(el, "[data-test=copy-week]")!.click();
+    await vi.waitFor(() =>
+      expect(normal(notice()!.textContent!)).toBe(
+        "Not copied: Alex, 1 Dec 2026 (hours do not fit that day)",
+      ),
+    );
+  });
+  it("returns focus to the week when everyone was copied", async () => {
+    let read = emptyWeek();
+    const { api, request } = rotaApi(async () => read);
+    const el = await mount(api);
+    read = rotaWeek();
+    request.mockResolvedValueOnce({ leftOut: [] } as never);
+    q(el, "[data-test=copy-week]")!.click();
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=week]")));
+  });
+  it("hides copy for a viewer, a published week, a draft changing it, another area's shift or an empty source", async () => {
+    const read = emptyWeek();
+    const live = new LiveData();
+    const el = await mount(rotaApi(async () => ({ ...read }), live).api);
+    expect(q(el, "[data-test=copy-week]")).toBeTruthy();
+    el.canWrite = false;
+    await el.updateComplete;
+    expect(q(el, "[data-test=copy-week]")).toBeNull();
+    el.canWrite = true;
+    for (const patch of [
+      { version: { id: "old", status: "published", changedSincePublished: false } },
+      { version: rotaWeek().version },
+      {
+        version: null,
+        shifts: [{ ...rotaWeek().shifts[0]!, area: { kind: "department", id: "other" } }],
+      },
+      { shifts: [], previousWeekHasShifts: false },
+    ]) {
+      Object.assign(read, patch);
+      live.invalidate([{ type: "roster_versions" }]);
+      await vi.waitFor(() =>
+        expect((area(el) as LitElement & { week: RotaWeek }).week).toMatchObject(patch),
+      );
+      expect(q(el, "[data-test=copy-week]")).toBeNull();
+    }
+  });
+  it("refreshes a filled week on refusal and leaves the reason visible", async () => {
+    let read = emptyWeek();
+    const { api, request } = rotaApi(async () => read);
+    const el = await mount(api);
+    read = rotaWeek();
+    request.mockRejectedValueOnce({ code: "roster.week_not_empty", status: 409, params: {} });
+    expect(q(el, "[data-test=copy-week]")).toBeTruthy();
+    q(el, "[data-test=copy-week]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=copy-week]")).toBeNull());
+    expect(el.shadowRoot!.querySelector("wt-banner")?.message).toContain("Could not copy the week");
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=week]"));
+  });
 });

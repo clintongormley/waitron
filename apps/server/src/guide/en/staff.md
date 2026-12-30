@@ -354,6 +354,8 @@ It also returns to sign-in after 30 seconds without a touch or key press.
 
 Open **Team** → **Rota**, or search for **Staffing**. **Week** is where you assign people and publish a rota. Use **Show** to choose **Everyone** or an area. **Month** shows how many people each area needs. Above each week with a rota, check whether it is **Published** or **Draft**. Select a date to see its roles and times, and choose **Rota for this week** to open that week. **Today** returns you to the current week or month.
 
+To start an empty week, choose **Copy previous week**. You get a draft for all areas, even if you’re viewing just one. It uses the published shifts, or the draft if nothing was published. Before publishing, check for gaps where someone is on leave, their account is inactive or their hours no longer fit that day.
+
 To check staffing without leaving the week, Ctrl-click **Staffing needs** (Cmd-click on a Mac). In **Month**, you can do the same with a season or special day after selecting a date.
 
 If the week, month or labour warnings fail to load, select **Try again** below the date controls.

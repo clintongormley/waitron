@@ -79,6 +79,7 @@ export interface ActivityKindData {
   };
   readonly "access_role.permission_added": { readonly permission: string };
   readonly "access_role.permission_removed": { readonly permission: string };
+  readonly "roster.week_copied": { readonly week: string; readonly shifts: number };
   readonly "job_role.created": { readonly name: string };
   readonly "job_role.renamed": { readonly from: string; readonly to: string };
   readonly "job_role.deleted": { readonly name: string };
@@ -250,6 +251,7 @@ export const ACTIVITY_KINDS = {
   "access_role.deleted": { subject: "access_role" },
   "access_role.permission_added": { subject: "access_role" },
   "access_role.permission_removed": { subject: "access_role" },
+  "roster.week_copied": { subject: "roster_version" },
   "job_role.created": { subject: "job_role" },
   "job_role.renamed": { subject: "job_role" },
   "job_role.deleted": { subject: "job_role" },

@@ -7,7 +7,12 @@ import type { RotaShift } from "./slots.js";
 export const mondayOf = (date: string): string =>
   addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
 
-export async function readRotaRows(tx: Transaction, first: string, last: string) {
+export async function readRotaRows(
+  tx: Transaction,
+  first: string,
+  last: string,
+  preferPublished?: string,
+) {
   const versions = await tx
     .select()
     .from(rosterVersions)
@@ -20,7 +25,10 @@ export async function readRotaRows(tx: Transaction, first: string, last: string)
     );
   const selected = new Map<string, (typeof versions)[number]>();
   for (const version of versions) {
-    if (!selected.has(version.periodStart) || version.status === "draft")
+    if (
+      !selected.has(version.periodStart) ||
+      version.status === (version.periodStart === preferPublished ? "published" : "draft")
+    )
       selected.set(version.periodStart, version);
   }
   const ids = [...selected.values()].map((v) => v.id);
