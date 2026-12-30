@@ -268,27 +268,72 @@ async function kitchenDisplay(
   return { el, stream };
 }
 
-it("changes subscriptions when the same device switches between till and kitchen", async () => {
+it.each(["signed out", "session ended", "setup retry"])(
+  "Grill opens Station on a devices change and switches subscriptions back (%s)",
+  switchGrill,
+);
+
+async function switchGrill(scenario: string) {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   const stream = liveReadFixture();
   const pos = { deviceId: "device-1", formFactor: "pos" };
   const identity = vi.fn().mockResolvedValue(pos);
+  const equipment = vi.fn().mockResolvedValue({ ...pos, roles: [] });
   const setup = vi.fn().mockResolvedValue(till("pos"));
+  const group = allergyQueue();
+  const station = {
+    ...grill(),
+    queue: [
+      { ...group, label: "Pat", items: [{ ...group.items[0], allergy: null, name: "Burger" }] },
+    ],
+  };
   const { el } = await mountApp({
     getDeviceIdentity: identity,
+    getDeviceEquipment: equipment,
+    listIncomingDepartmentTransfers: vi.fn().mockResolvedValue({ receiving: false, requests: [] }),
+    listDepartmentSentTransfers: vi.fn().mockResolvedValue({ requests: [] }),
     getTill: setup,
     readLiveEvents: stream.read,
-    getDeviceStationScreen: vi.fn().mockResolvedValue({ stations: [] }),
+    getDeviceStationScreen: vi.fn().mockResolvedValue({ stations: [station] }),
   });
   await flush(el);
+  stream.event("ready");
+  await flush(el);
+  if (scenario === "session ended") await signIn(el);
   expect(stream.reads.at(-1)!.types).toContain("bill_payments");
+  expect(stream.reads.at(-1)!.types).toContain("devices");
+  const changed = () => stream.event("change", '[{"type":"devices"}]');
+  api.listStaff!.mockResolvedValue([]);
+  changed();
+  await flush(el);
+  if (scenario !== "session ended") expect(lock(el)).not.toBeNull();
   identity.mockResolvedValue({
     ...pos,
     formFactor: "kds",
     kitchenScreens: [{ kind: "station", available: true, stations: [], zones: null }],
   });
+  equipment.mockResolvedValue({ ...pos, formFactor: "kds", roles: [] });
   setup.mockResolvedValue(till("kds"));
-  emit(lock(el)!, "kitchen-screen-changed");
+  if (scenario === "setup retry") setup.mockRejectedValueOnce(new Error("offline"));
+  changed();
   await flush(el);
+  if (scenario === "session ended") {
+    expect(shell(el)).not.toBeNull();
+    api.listIncomingDepartmentTransfers!.mockRejectedValue({
+      code: "session.required",
+      status: 401,
+    });
+    await vi.advanceTimersByTimeAsync(15_000);
+  }
+  if (scenario === "setup retry") {
+    expect(lock(el)).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(15_000);
+  }
+  await flush(el);
+  const screen = el.shadowRoot!.querySelector("till-station-screen");
+  expect(
+    screen?.shadowRoot?.querySelector<TillStationQueue>("till-station-queue")?.groups[0],
+  ).toMatchObject({ label: "Pat", items: [{ name: "Burger" }] });
   expect(stream.reads.at(-2)!.signal?.aborted).toBe(true);
   expectKitchenTypes(stream.reads.at(-1)!.types);
   identity.mockResolvedValue(pos);
@@ -297,10 +342,49 @@ it("changes subscriptions when the same device switches between till and kitchen
   await flush(el);
   expect(stream.reads.at(-2)!.signal?.aborted).toBe(true);
   expect(stream.reads.at(-1)!.types).toContain("bill_payments");
-});
+}
 
-it("a kitchen display shows orders and cancellations live and polls through an outage", async () => {
-  const station = {
+it.each(["pass", "pass_monitor"] as const)(
+  "a devices change opens %s from sign-in",
+  async (kind) => {
+    const stream = liveReadFixture();
+    const pos = { deviceId: "device-1", formFactor: "pos" };
+    const identity = vi.fn().mockResolvedValue(pos);
+    const equipment = vi.fn().mockResolvedValue({ ...pos, roles: [] });
+    const setup = vi.fn().mockResolvedValue(till("pos"));
+    const board = passBoard({ inProgress: [passCard()] });
+    const read = vi.fn().mockResolvedValue({ board, stations: [], zones: null });
+    const { el } = await mountApp({
+      getDeviceIdentity: identity,
+      getDeviceEquipment: equipment,
+      getTill: setup,
+      readLiveEvents: stream.read,
+      getDevicePassBoard: read,
+      getDevicePassMonitorBoard: read,
+    });
+    await flush(el);
+    stream.event("ready");
+    await flush(el);
+    expect(lock(el)).not.toBeNull();
+    identity.mockResolvedValue({
+      ...pos,
+      formFactor: "kds",
+      kitchenScreens: [{ kind, available: true, stations: [], zones: null }],
+    });
+    setup.mockResolvedValue(till("kds"));
+    equipment.mockResolvedValue({ ...pos, formFactor: "kds", roles: [] });
+    stream.event("change", '[{"type":"devices"}]');
+    await flush(el);
+    const display = el
+      .shadowRoot!.querySelector("till-pass-screen")
+      ?.shadowRoot?.querySelector<TillPassBoard>("till-pass-board");
+    expect(display?.mode).toBe(kind === "pass" ? "pass" : "monitor");
+    expect(display?.board.inProgress[0]?.key).toBe("bill:order-1");
+  },
+);
+
+function grill() {
+  return {
     id: "station-1",
     name: "Grill",
     available: true,
@@ -309,6 +393,10 @@ it("a kitchen display shows orders and cancellations live and polls through an o
     queue: [],
     notices: [],
   };
+}
+
+it("a kitchen display shows orders and cancellations live and polls through an outage", async () => {
+  const station = grill();
   const empty = { stations: [station] };
   const group = allergyQueue();
   const order = {

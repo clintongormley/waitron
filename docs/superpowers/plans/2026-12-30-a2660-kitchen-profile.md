@@ -1,4 +1,6 @@
-# A2660 — Open Grill’s board and describe pairing accurately
+# A2660 — Open the assigned kitchen board without reloading
+
+The watcher cleared the board change on 30 December at 12:55 and included Pass and View only at 14:09. Pairing stays as it is.
 
 ## Reuse search
 
@@ -9,18 +11,16 @@
 ## Current design
 
 - `DESIGN.md:4785` — A1851 parts 1–4, d1–d5 and m3–m6, owner approved 4 Dec 2026, number wording 6 Dec.
-- `DESIGN.md:4708–4734` — chooser p2 (10 Dec), A2010 §1–4 s1 and A2008 §3 k1, k7–k9 (11 Dec 2026), owner approved. Keep layouts, formats and controls. The development hint awaits watcher clearance.
+- `DESIGN.md:4708–4734` — chooser p2 (10 Dec), A2010 §1–4 s1 and A2008 §3 k1, k7–k9 (11 Dec 2026), owner approved. Keep layouts, formats and controls.
 
 ## Pieces used
 
-- `screens/till-device-chooser.ts` hosts `till-enrol-screen.ts`. Reuse its hint, name field, actions, status and confirmation (`packages/ui/src/components/wt-{dialog,input,form-actions,foot-button-bar,button,spinner}.ts`, `success-mark.ts`).
 - Keep the lock screen’s roster and `packages/ui/src/empty-read-message.ts`. Reuse `screens/till-station-screen.ts` and `widgets/{kitchen-device-header,station-queue,kitchen-card}.ts` for Grill and its orders.
 
 ## Failing tests first, then fixes
 
 - [ ] **“Grill opens Station on a devices change”** in `till-app-live-connection.test.ts`. Start at the staff list with `liveReadFixture` and supply `getDeviceEquipment` in the test. Send the subscribed change instead of synthesising `kitchen-screen-changed`. Expect Pat’s dish without login or reload. Keep the subscription and reverse-switch assertions. An empty Counter stays at sign-in. Cover a signed-in device after the session ends and a failed first `getTill` followed by a successful poll.
-- [ ] **“Equipment reports the assigned form factor”** in `device-api.test.ts`. See both failures, then include the authenticated device’s `formFactor` on equipment GET. In `till-device-equipment.ts` and `till-app.ts`, use optional `DeviceEquipmentRead.formFactor` on GET only. A current reply for this device with `kds` on lock, empty operator name and no login pending calls `boot()` even if setup already says Kitchen. This replaces any working-hours visit. Restart the PIN poll if still connected and signed out on lock after failure.
-- [ ] **“Only dev advertises automatic pairing”** in `device-api.test.ts` and **“Automatic pairing skips number directions”** in `till-device-chooser.test.ts`. First see the missing flag and misleading instructions. Pass `autoPair` from the same dev check through the chooser response into enrolment. Before submit, explain that a new device pairs automatically with the Counter starter profile and **Hardware → Devices → Edit → Device profile** for Kitchen. On automatic acceptance call `#confirmPairing(joinId)` directly. Keep number matching and status checks for manual pairing. Translate across all six till languages including Basque. Leave the normal pairing flow and its guides alone.
+- [ ] **“Equipment reports the assigned form factor”** in `device-api.test.ts`. See both failures, then include the authenticated device’s `formFactor` on equipment GET. In `till-device-equipment.ts` and `till-app.ts`, use optional `DeviceEquipmentRead.formFactor` on GET only. A current reply for this device with `kds` on lock, empty operator name and no login pending calls `boot()` even if setup already says Kitchen. This replaces any working-hours visit. Check that Pass and View only open in their assigned modes. Restart the PIN poll if still connected and signed out on lock after failure.
 - [ ] Rerun changed suites individually with `pnpm --filter @waitron/<package> exec vitest run <file> --maxWorkers=2`, plus `till-enrol-screen.test.ts` and `join-e2e.test.ts`. Repeat the two-device walk headlessly in both themes at phone and desktop widths in English, Spanish and Galician. Lane P reads before push. Request landing after its pass.
 
 Land-check:
@@ -30,12 +30,9 @@ files:
 - apps/server/src/device-api.ts
 - apps/server/src/device-api.test.ts
 - apps/till/src/api/device-session-api.ts
+- apps/till/src/state/equipment-poll.ts
+- apps/till/src/state/live-gate.ts
 - apps/till/src/till-app.ts
 - apps/till/src/till-app-live-connection.test.ts
 - apps/till/src/screens/till-device-equipment.ts
-- apps/till/src/screens/till-device-chooser.ts
-- apps/till/src/screens/till-device-chooser.test.ts
-- apps/till/src/screens/till-enrol-screen.ts
-- apps/till/src/i18n/strings.ts
-- apps/till/src/i18n/strings/sign-in*.ts
 - docs/superpowers/plans/2026-12-30-a2660-kitchen-profile.md

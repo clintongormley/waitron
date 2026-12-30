@@ -44,6 +44,7 @@ interface TillDeviceEquipmentCallbacks {
   live(): TillLiveConnection | undefined;
   deviceId(): string | undefined;
   deviceMode(): boolean;
+  openKitchen(): void;
   operatorSession(): number;
   operatorName(): string;
   loginPending(): boolean;
@@ -205,6 +206,10 @@ export class TillDeviceEquipment {
     live: () => this.callbacks.live(),
     read: (signal) => this.callbacks.api().getDeviceEquipment({ signal }),
     onEquipment: (read) => {
+      if (read.formFactor === "kds" && read.deviceId === this.callbacks.deviceId()) {
+        this.callbacks.openKitchen();
+        return;
+      }
       this.callbacks.setWaitingTables(read.waitingTables ?? []);
       this.callbacks.setPinClockNotice(waitingStartNotice(this.callbacks.pinClockNotice(), read));
       this.callbacks.setPinNotices(
@@ -224,13 +229,13 @@ export class TillDeviceEquipment {
       this.callbacks.setPinNotices([]);
     },
   });
-  startPinScreenPoll(): void {
+  startPinScreenPoll(refreshIfUp = true): void {
     if (
       this.callbacks.deviceId() !== undefined &&
       !this.callbacks.deviceMode() &&
       !this.#equipmentPoll.running
     )
-      this.#pinScreenPoll.start();
+      this.#pinScreenPoll.start(false, refreshIfUp);
   }
 
   stopPinScreenPoll(): void {

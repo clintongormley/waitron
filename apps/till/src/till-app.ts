@@ -1880,8 +1880,23 @@ export class TillApp extends TillStartup {
     themeHash: () => this.themeHash,
     canChooseKitchenDevice: () => this.#canChooseKitchenDevice(),
   });
+  async #openKitchenFromLock(): Promise<void> {
+    const locked = () =>
+      this.isConnected &&
+      this.screen === "lock" &&
+      !this.frontDoor &&
+      this.operatorName === "" &&
+      !this.loginPending &&
+      !this.booting;
+    if (!locked()) return;
+    await this.boot();
+    // A failed setup read stops the poll. An immediate live refresh would retry in a loop.
+    if (locked()) this.#equipmentFlow.startPinScreenPoll(false);
+  }
+
   readonly #equipmentFlow = new TillDeviceEquipment({
     ...this.#deviceHost,
+    openKitchen: () => void this.#openKitchenFromLock(),
     operatorSession: () => this.#operatorSession,
     operatorName: () => this.operatorName,
     loginPending: () => this.loginPending,
