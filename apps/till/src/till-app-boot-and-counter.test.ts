@@ -5943,12 +5943,16 @@ describe("department transfers across operator lifetimes", () => {
     );
     const field = transferRoot(el)!.querySelector<
       HTMLElement & { options: { value: string; label: string }[] }
-    >("[name=zoneId]")!;
-    expect(field.options).toEqual([{ value: "terrace", label: "Terrace" }]);
-    emit(field, "wt-change", { value: "terrace" });
+    >("[name=destination]")!;
+    expect(field.options).toContainEqual({
+      value: "zone:terrace",
+      label: t("department_transfer.zone_no_table").replace("{zone}", "Terrace"),
+      group: "Terrace",
+    });
+    emit(field, "wt-change", { value: "zone:terrace" });
     await vi.waitFor(() =>
       expect(field.getAttribute("value") ?? (field as unknown as { value: string }).value).toBe(
-        "terrace",
+        "zone:terrace",
       ),
     );
     return { el, accept, status };
@@ -5961,7 +5965,7 @@ describe("department transfers across operator lifetimes", () => {
     accept.mockRejectedValueOnce({ code, field: "tableId" });
     const save = root.querySelector("[data-save-transfer]")!;
     await userEvent.click(save.shadowRoot!.querySelector("button")!);
-    const table = root.querySelector("[name=tableId]")!;
+    const table = root.querySelector("[name=destination]")!;
     await expect.poll(() => table.shadowRoot!.textContent).toContain(codeMessage(code));
     const rect = (el: Element) => el.getBoundingClientRect();
     await expect.poll(() => rect(table).bottom <= rect(save.parentElement!).top).toBe(true);

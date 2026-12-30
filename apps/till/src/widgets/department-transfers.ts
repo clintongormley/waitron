@@ -38,14 +38,13 @@ import type {
   DepartmentTransfer,
   DepartmentTransferDetail,
 } from "../api/department-transfers-api.js";
-import type { TableState } from "../api/floor-api.js";
+import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { ServiceZoneSummary } from "../api/menu-api.js";
 import { canRequestTransfer, type TransferSnapshot } from "../state/department-transfer-monitor.js";
 import { definitelyRefused } from "../state/write-answer.js";
 import { limited, TABLE_REQUEST_LIMIT_MS, asRefusal } from "../state/draft-sync.js";
 import { writeWithClosedZone, type LateSendPrompt } from "./late-send-prompts.js";
-import { transferTables } from "./department-transfer-destination.js";
-import { needsMovingToday } from "../state/floor-today.js";
+import { transferDestinations } from "./department-transfer-destination.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -116,6 +115,7 @@ export class TillDepartmentTransfers extends LitElement {
   @property({ attribute: false }) api!: TillApi;
   @property({ attribute: false }) showLateSendPrompt?: (prompt: LateSendPrompt) => void;
   @property({ attribute: false }) snapshot!: TransferSnapshot;
+  @property({ attribute: false }) floorZones: readonly Pick<FloorZone, "id" | "closed">[] = [];
   @property({ attribute: false }) serviceZones: ServiceZoneSummary[] = [];
   @property({ type: Boolean }) open = false;
   @property({ attribute: false }) jobsVisible = false;
@@ -143,9 +143,8 @@ export class TillDepartmentTransfers extends LitElement {
   @state() private destinationDepartmentId = "";
   @state() private requested?: DepartmentTransfer;
   @state() private destinations: { id: string; name: string }[] = [];
-  @state() private zoneId = "";
+  @state() private destination = "";
   #pickupRefused = false;
-  @state() private tableId = "";
   @state() private reason = "";
   @state() private tables: TableState[] = [];
   @state() private attempted = false;
@@ -167,7 +166,7 @@ export class TillDepartmentTransfers extends LitElement {
   };
 
   #draft(): string[] {
-    return [this.zoneId, this.tableId, this.reason.trim()];
+    return [this.destination, this.reason.trim()];
   }
 
   @state() private allergy?: Partial<AllergyFailure> & {
@@ -188,11 +187,10 @@ export class TillDepartmentTransfers extends LitElement {
     this.#write = undefined;
     this.#saving = false;
     this.action = undefined;
-    this.zoneId = "";
+    this.destination = "";
     this.destinationDepartmentId = "";
     this.destinations = [];
     this.#pickupRefused = false;
-    this.tableId = "";
     this.reason = "";
     this.tables = [];
     this.attempted = false;
@@ -223,8 +221,10 @@ export class TillDepartmentTransfers extends LitElement {
     this.#resetAction();
     this.action = action;
     if (action === "accept" && this.entry && this.entry.requestId === this.selected) {
-      this.zoneId = this.entry.zoneId ?? "";
-      if (!this.#validZone()) this.zoneId = "";
+      const counter = this.#zones().find(
+        (zone) => zone.id === this.entry?.zoneId && zone.serviceMode !== "table_tab",
+      );
+      if (counter) this.destination = `zone:${counter.id}`;
     }
     if (action === "request") {
       void this.#loadChoices();
@@ -237,7 +237,7 @@ export class TillDepartmentTransfers extends LitElement {
       snapshot: (value) => [...value],
       equal: (a, b) => a.every((value, index) => value === b[index]),
       restore: (value) => {
-        [this.zoneId, this.tableId, this.reason] = value as [string, string, string];
+        [this.destination, this.reason] = value as [string, string];
       },
     });
     this.#scope?.commit(this.#draft());
@@ -293,11 +293,19 @@ export class TillDepartmentTransfers extends LitElement {
     }
   }
 
-  #validZone(): boolean {
-    return this.serviceZones.some(
-      (zone) =>
-        zone.id === this.zoneId &&
-        zone.departmentId === this.detail?.request.destinationDepartmentId,
+  #zones() {
+    return this.serviceZones.filter(
+      (zone) => zone.departmentId === this.detail?.request.destinationDepartmentId,
+    );
+  }
+
+  #options() {
+    return transferDestinations(
+      this.#zones(),
+      this.floorZones,
+      this.tables,
+      this.detail?.tab.status === "settled",
+      this.#pickupRefused,
     );
   }
 
@@ -305,36 +313,15 @@ export class TillDepartmentTransfers extends LitElement {
     return this.action === "request"
       ? !this.destinations.some((row) => row.id === this.destinationDepartmentId)
       : this.action === "accept"
-        ? !this.#validZone() || !this.#validTable()
+        ? !this.#options().some((option) => option.value === this.destination && !option.disabled)
         : false;
   }
 
-  #tableRequired(): boolean {
-    if (this.#pickupRefused) return true;
-    return (
-      this.detail?.tab.status === "settled" &&
-      !this.serviceZones.some(
-        (zone) =>
-          zone.departmentId === this.detail!.request.destinationDepartmentId &&
-          zone.serviceMode !== "table_tab",
-      )
-    );
-  }
-
-  #validTable(): boolean {
-    if (!this.tableId) return !this.#tableRequired();
-    return this.tables.some(
-      (table) =>
-        table.id === this.tableId && table.zoneId === this.zoneId && !needsMovingToday(table),
-    );
-  }
-
-  #change(field: "zoneId" | "tableId" | "reason", event: CustomEvent<{ value: string }>): void {
+  #change(field: "destination" | "reason", event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
     if (!this.isConnected || !this.action || this.busy) return;
     this[field] = event.detail.value;
-    if (field === "zoneId") this.tableId = "";
-    if (this.fieldRefusal?.field === field) this.fieldRefusal = undefined;
+    this.fieldRefusal = undefined;
     this.#scope?.changed();
   }
 
@@ -376,10 +363,11 @@ export class TillDepartmentTransfers extends LitElement {
         requestId = detail.request.id;
         if (this.action === "accept") {
           const api = this.api;
+          const table = this.tables.find((row) => row.id === this.destination);
           const choice = {
             revision: detail.tab.revision,
-            zoneId: this.zoneId,
-            tableId: this.tableId || null,
+            zoneId: table?.zoneId ?? this.destination.slice("zone:".length),
+            tableId: table?.id ?? null,
           };
           const current = () => this.#write === identity && this.open && this.api === api;
           const bounded = <T>(send: (signal: AbortSignal) => Promise<T>) => {
@@ -466,8 +454,10 @@ export class TillDepartmentTransfers extends LitElement {
         if (
           field === "tableId" &&
           asRefusal(error)?.refused === "department_transfer.table_required"
-        )
+        ) {
           this.#pickupRefused = true;
+          this.destination = "";
+        }
         const refusal = { field, message };
         this.fieldRefusal = refusal;
         void this.updateComplete.then(async () => {
@@ -739,22 +729,8 @@ export class TillDepartmentTransfers extends LitElement {
   #actionForm() {
     const refusal = (field: string) =>
       this.fieldRefusal?.field === field ? this.fieldRefusal.message : "";
-    const zoneError =
-      this.attempted && !this.#validZone()
-        ? this.zoneId === ""
-          ? EMPTY_REQUIRED
-          : t("department_transfer.choose_zone")
-        : refusal("zoneId");
-    const paid = this.detail?.tab.status === "settled";
-    const required = this.#tableRequired();
-    const noTable = t("department_transfer.no_table");
-    const label = paid ? `${noTable}: ${t("tab.counter")}` : noTable;
-    const tableError =
-      this.attempted && !this.#validTable()
-        ? this.tableId
-          ? t("department_transfer.choose_table")
-          : refusal("tableId") || EMPTY_REQUIRED
-        : refusal("tableId");
+    const destinationError =
+      this.fieldRefusal?.message ?? (this.attempted && this.#invalid() ? EMPTY_REQUIRED : "");
 
     return html`<div
       class="fields"
@@ -763,31 +739,18 @@ export class TillDepartmentTransfers extends LitElement {
       ${
         this.action === "accept"
           ? html`<wt-combobox
-                name="zoneId"
-                required
-                search="never"
-                .label=${t("department_transfer.zone")}
-                .value=${this.zoneId}
-                .options=${this.serviceZones.filter((zone) => zone.departmentId === this.detail!.request.destinationDepartmentId).map((zone) => ({ value: zone.id, label: zone.name }))}
-                .error=${zoneError}
-                ?disabled=${this.busy}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("zoneId", event)}
-              ></wt-combobox>
-              <wt-combobox
-                name="tableId"
-                ?required=${required}
-                ?show-empty-option=${paid && !required}
-                search="never"
-                .label=${required ? t("department_transfer.destination_table") : t("department_transfer.table")}
-                .value=${this.tableId}
-                .options=${[
-                  ...(required ? [] : [{ value: "", label }]),
-                  ...transferTables(this.tables, this.zoneId),
-                ]}
-                .error=${tableError}
-                ?disabled=${this.busy || !this.#validZone()}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("tableId", event)}
-              ></wt-combobox>`
+              name="destination"
+              .searchPlaceholder=${t("floor.destination_search")}
+              .noResultsLabel=${t("form.combobox_no_results")}
+              preserve-order
+              required
+              .label=${t("department_transfer.destination")}
+              .value=${this.destination}
+              .options=${this.#options()}
+              .error=${destinationError}
+              ?disabled=${this.busy}
+              @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("destination", event)}
+            ></wt-combobox>`
           : html`<wt-textarea
               name="reason"
               .label=${fill(t("department_transfer.reason_optional"), { department: this.detail!.request.summary?.sourceDepartmentName ?? this.serviceZones.find((zone) => zone.departmentId === this.detail!.request.sourceDepartmentId)?.departmentName ?? "" })}

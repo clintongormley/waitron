@@ -3964,6 +3964,7 @@ export class TillApp extends TillStartup {
         this.collectFlow = undefined;
       }
     },
+    floorZones: () => this.zones,
     serviceZones: () => this.deviceZoneSelection?.zones ?? this.profileServiceZones,
     logout: () => void this.#onLogout(),
     inShell: () => this.#inShell(),

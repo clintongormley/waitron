@@ -59,10 +59,11 @@ const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
 
 it.each([
-  ["terrace", "terrace"],
+  ["terrace", ""],
+  ["bar", "zone:bar"],
   ["deli-counter", ""],
 ])(
-  "opens the targeted request, pre-fills only an eligible zone (%s), and clears when closed",
+  "opens the targeted request, pre-fills only its own counter (%s), and clears when closed",
   async (zoneId, expectedZone) => {
     const other = { ...request, id: "incoming-2", tabId: "tab-2" };
     const api = new TillApi("", async (url) => {
@@ -75,7 +76,7 @@ it.each([
     });
     const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
       api,
-      serviceZones: zones,
+      serviceZones: [...zones, { ...zones[1]!, id: "bar", departmentId: "restaurant" }],
       open: true,
       snapshot: {
         incoming: [request, other],
@@ -112,7 +113,7 @@ it.each([
     expect(Math.max(decline.left - accept.right, decline.top - accept.bottom)).toBeGreaterThan(0);
     click(el, "[data-accept]");
     await el.updateComplete;
-    expect(root.querySelector<HTMLElement & { value: string }>("[name=zoneId]")?.value).toBe(
+    expect(root.querySelector<HTMLElement & { value: string }>("[name=destination]")?.value).toBe(
       expectedZone,
     );
     const closed = new Promise<void>((resolve) =>
@@ -122,7 +123,7 @@ it.each([
     await closed;
     await el.updateComplete;
     expect(root.querySelector("[data-current-tab]")).toBeNull();
-    expect(root.querySelector("[name=zoneId]")).toBeNull();
+    expect(root.querySelector("[name=destination]")).toBeNull();
   },
 );
 async function mount(
@@ -215,23 +216,18 @@ it.each([true, false])(
     const { el, writes } = await mount(undefined, [], undefined, [], true);
     if (pickup) el.serviceZones = [...zones, { ...zones[1]!, departmentId: "restaurant" }];
     click(el, "[data-accept]");
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[name=zoneId]")).toBeTruthy());
-    await change(el, "zoneId", "terrace");
-    const table =
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=tableId]")!;
-    expect(table.required).toBe(!pickup);
-    if (!pickup) expect(table.label).not.toBe(t("department_transfer.table"));
-    if (pickup) {
-      expect(table.shadowRoot!.querySelector(".trigger")!.textContent).toContain(
-        t("department_transfer.no_table") + ": " + t("tab.counter"),
-      );
-    } else {
-      expect(table.options.some((option) => option.value === "")).toBe(false);
-      click(el, "[data-save-transfer]");
-      await el.updateComplete;
-      expect(table.error).toBe(EMPTY_REQUIRED);
-      expect(writes).toEqual([]);
-    }
+    await el.updateComplete;
+    const fields = el.shadowRoot!.querySelectorAll("wt-combobox");
+    expect(fields).toHaveLength(1);
+    const field = fields[0]!;
+    await expect.poll(() => field.disabled).toBe(false);
+    expect(field.required).toBe(true);
+    expect(field.value).toBe("");
+    expect(field.options).toEqual(pickup ? [{ value: "zone:deli-counter", label: "Deli" }] : []);
+    click(el, "[data-save-transfer]");
+    await el.updateComplete;
+    expect(field.error).toBe(EMPTY_REQUIRED);
+    expect(writes).toEqual([]);
   },
 );
 
@@ -241,17 +237,18 @@ it("keeps a table required for this transfer when the box refuses counter pickup
   el.serviceZones = [...zones, { ...zones[1]!, departmentId: "restaurant" }];
   click(el, "[data-accept]");
   const root = el.shadowRoot!;
-  await vi.waitFor(() => expect(root.querySelector("[name=zoneId]")).toBeTruthy());
-  await change(el, "zoneId", "terrace");
-  const table = root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=tableId]")!;
+  await vi.waitFor(() => expect(root.querySelector("[name=destination]")).toBeTruthy());
+  await change(el, "destination", "zone:deli-counter");
+  const table = root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=destination]")!;
   const save = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-save-transfer]")!;
-  expect(table.required).toBe(false);
+  expect(table.required).toBe(true);
   click(el, "[data-save-transfer]");
   await expect.poll(() => table.error).toBe(codeMessage(code));
   expect(table.required).toBe(true);
-  expect(table.options.some((option) => option.value === "")).toBe(false);
+  expect(table.value).toBe("");
+  expect(table.options.map((o) => o.value)).toEqual([tableRow().id]);
   expect(save.disabled).toBe(true);
-  await change(el, "tableId", tableRow().id);
+  await change(el, "destination", tableRow().id);
   expect(table.error).toBe("");
   expect(table.required).toBe(true);
   expect(save.disabled).toBe(false);
@@ -271,9 +268,9 @@ it("acceptance requires an explicit receiving zone and submits the displayed tab
   await el.updateComplete;
   expect(writes).toEqual([]);
   expect(
-    el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=zoneId]")!.error,
+    el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=destination]")!.error,
   ).toBe(EMPTY_REQUIRED);
-  await change(el, "zoneId", "terrace");
+  await change(el, "destination", "zone:terrace");
   click(el, "[data-save-transfer]");
   await vi.waitFor(() =>
     expect(writes).toEqual([
@@ -331,19 +328,21 @@ it("a destination refusal marks the named field without disabling a valid retry"
         ?.disabled,
     ).toBe(false),
   );
-  await change(el, "zoneId", "terrace");
+  await change(el, "destination", "zone:terrace");
   click(el, "[data-save-transfer]");
   await vi.waitFor(() => expect(writes).toHaveLength(1));
   await vi.waitFor(() =>
     expect(
-      el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=zoneId]")!.error,
+      el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=destination]")!.error,
     ).not.toBe(""),
   );
   expect(
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=zoneId]")!.error,
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=destination]")!.error,
   ).toBe("That zone cannot receive the transfer.");
   expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
-  await vi.waitFor(() => expect(el.shadowRoot!.activeElement?.getAttribute("name")).toBe("zoneId"));
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.activeElement?.getAttribute("name")).toBe("destination"),
+  );
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")!
       .disabled,
@@ -351,9 +350,9 @@ it("a destination refusal marks the named field without disabling a valid retry"
 
   el.serviceZones = [...zones, { ...zones[0]!, id: "dining-room", name: "Dining room" }];
   await el.updateComplete;
-  await change(el, "zoneId", "dining-room");
+  await change(el, "destination", "zone:dining-room");
   expect(
-    el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=zoneId]")!.error,
+    el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=destination]")!.error,
   ).toBe("");
 });
 
@@ -370,7 +369,7 @@ it("keeps the acceptance visible while the receiving zone is being saved", async
       root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-save-transfer]")?.disabled,
     ).toBe(false),
   );
-  await change(el, "zoneId", "terrace");
+  await change(el, "destination", "zone:terrace");
   click(el, "[data-save-transfer]");
   await vi.waitFor(() => expect(accept).toHaveBeenCalledOnce());
 
@@ -378,8 +377,8 @@ it("keeps the acceptance visible while the receiving zone is being saved", async
   expect(await modal.requestClose("navigation")).toBe(false);
   expect(modal.open).toBe(true);
   expect(root.querySelector("[data-current-tab]")?.textContent).toContain("Lunch");
-  expect(root.querySelector<HTMLElement & { value: string }>("[name=zoneId]")?.value).toBe(
-    "terrace",
+  expect(root.querySelector<HTMLElement & { value: string }>("[name=destination]")?.value).toBe(
+    "zone:terrace",
   );
 
   answer({ ...request, status: "accepted" });
@@ -487,7 +486,7 @@ it.each(["success", "refusal"])(
         root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-save-transfer]")?.disabled,
       ).toBe(false),
     );
-    await change(el, "zoneId", "terrace");
+    await change(el, "destination", "zone:terrace");
     click(el, "[data-save-transfer]");
     await vi.waitFor(() => expect(accept).toHaveBeenCalledOnce());
 
@@ -514,13 +513,13 @@ it("a table outside the chosen zone is refused locally beside the table field", 
         ?.disabled,
     ).toBe(false),
   );
-  await change(el, "zoneId", "terrace");
-  await change(el, "tableId", "foreign-table");
+  await change(el, "destination", "zone:terrace");
+  await change(el, "destination", "foreign-table");
   click(el, "[data-save-transfer]");
   await el.updateComplete;
   expect(writes).toEqual([]);
   expect(
-    el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=tableId]")!.error,
+    el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=destination]")!.error,
   ).not.toBe("");
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")!
@@ -538,7 +537,7 @@ async function acceptAtTable() {
         ?.disabled,
     ).toBe(false),
   );
-  await change(el, "zoneId", "terrace");
+  await change(el, "destination", "zone:terrace");
   const question = () =>
     vi.waitUntil(() => el.shadowRoot!.querySelector("till-party-allergy-dialog"));
   return { el, writes, question };
@@ -548,13 +547,19 @@ it("acceptance sends a selected table in its chosen zone", async () => {
   const { el, writes, question } = await acceptAtTable();
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { options: { value: string; label: string }[] }>(
-      "[name=tableId]",
+      "[name=destination]",
     )!.options,
   ).toEqual([
-    { value: "", label: expect.any(String) },
-    { value: "table-one", label: "1", trailing: t("floor.free"), disabled: false },
+    {
+      value: "table-one",
+      label: "1",
+      group: "Terrace",
+      trailing: t("floor.free"),
+      disabled: false,
+    },
+    { value: "zone:terrace", label: "Terrace, no table", group: "Terrace" },
   ]);
-  await change(el, "tableId", "table-one");
+  await change(el, "destination", "table-one");
   click(el, "[data-save-transfer]");
   const first = await question();
   await userEvent.click(first.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!);
@@ -593,7 +598,7 @@ it("acceptance sends a selected table in its chosen zone", async () => {
   await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
 });
 
-it("offers the zone's tables in number order after no table", async () => {
+it("offers the zone's tables in number order before no table", async () => {
   const table = (id: string, label: string): TableState => ({
     id,
     label,
@@ -615,7 +620,14 @@ it("offers the zone's tables in number order after no table", async () => {
     table("t1", "T1"),
     table("t10", "T10"),
     table("t2", "T2"),
+    table("window", "Window"),
   ]);
+  el.serviceZones = [...zones, { ...zones[1]!, departmentId: "restaurant" }];
+  el.serviceZones = [{ ...zones[0]!, id: "hall", name: "Hall" }, ...el.serviceZones];
+  el.floorZones = [
+    { id: "terrace", closed: true },
+    { id: "hall", closed: false },
+  ];
   click(el, "[data-accept]");
   await vi.waitFor(() =>
     expect(
@@ -623,12 +635,31 @@ it("offers the zone's tables in number order after no table", async () => {
         ?.disabled,
     ).toBe(false),
   );
-  await change(el, "zoneId", "terrace");
   expect(
     el
-      .shadowRoot!.querySelector<HTMLElement & { options: { value: string }[] }>("[name=tableId]")!
+      .shadowRoot!.querySelector<HTMLElement & { options: { value: string }[] }>(
+        "[name=destination]",
+      )!
       .options.map((option) => option.value),
-  ).toEqual(["", "t1", "t2", "t10"]);
+  ).toEqual(["zone:deli-counter", "t1", "t2", "t10", "window", "zone:terrace", "zone:hall"]);
+  const picker = el.shadowRoot!.querySelector("wt-combobox")!;
+  expect(picker.options[1]?.group).toBe("Terrace · Closed");
+  picker.shadowRoot!.querySelector<HTMLElement>(".trigger")!.click();
+  await picker.updateComplete;
+  expect(picker.shadowRoot!.querySelector("input")!.placeholder).toBe(
+    t("floor.destination_search"),
+  );
+  expect(
+    [...picker.shadowRoot!.querySelectorAll("[role=option]")].map((row) => row.textContent?.trim()),
+  ).toEqual([
+    "Deli",
+    "T1Free",
+    "T2Free",
+    "T10Free",
+    "WindowFree",
+    "Terrace, no table",
+    "Hall, no table",
+  ]);
 });
 
 const joinedFloor = (): TableState[] => {
@@ -675,12 +706,13 @@ it("offers real tables under their own ids as destination tables", async () => {
         ?.disabled,
     ).toBe(false),
   );
-  await change(el, "zoneId", "terrace");
   expect(
     el
-      .shadowRoot!.querySelector<HTMLElement & { options: { value: string }[] }>("[name=tableId]")!
+      .shadowRoot!.querySelector<HTMLElement & { options: { value: string }[] }>(
+        "[name=destination]",
+      )!
       .options.map((option) => option.value),
-  ).toEqual(["", "c3", "c4", "c5", "long", "stool-2"]);
+  ).toEqual(["c3", "c4", "c5", "long", "stool-2", "zone:terrace"]);
 });
 
 it("allows clearing but disables moving and keeps the selected condition visible", async () => {
@@ -699,22 +731,21 @@ it("allows clearing but disables moving and keeps the selected condition visible
         ?.disabled,
     ).toBe(false),
   );
-  await change(el, "zoneId", "terrace");
   const picker =
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=tableId]")!;
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=destination]")!;
   expect(picker.options.map((option) => option.value)).toEqual([
-    "",
     "c3",
     "c4",
     "c5",
     "long",
     "stool-2",
+    "zone:terrace",
   ]);
-  expect(picker.options.slice(-2)).toMatchObject([
+  expect(picker.options.slice(-3, -1)).toMatchObject([
     { trailing: t("floor.needs_clearing"), disabled: false },
     { trailing: t("floor.needs_moving"), disabled: true },
   ]);
-  await change(el, "tableId", "long");
+  await change(el, "destination", "long");
   await picker.updateComplete;
   expect(picker.shadowRoot!.querySelector(".trigger")!.textContent).toContain(
     t("floor.needs_clearing"),
@@ -730,13 +761,19 @@ it.each(["removed", "moving"])("refuses a retained table now %s", async (state) 
   const preview = vi.spyOn(el.api, "previewTransferAllergy");
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { options: { value: string; label: string }[] }>(
-      "[name=tableId]",
+      "[name=destination]",
     )!.options,
   ).toEqual([
-    { value: "", label: expect.any(String) },
-    { value: "table-one", label: "1", trailing: t("floor.free"), disabled: false },
+    {
+      value: "table-one",
+      label: "1",
+      group: "Terrace",
+      trailing: t("floor.free"),
+      disabled: false,
+    },
+    { value: "zone:terrace", label: "Terrace, no table", group: "Terrace" },
   ]);
-  await change(el, "tableId", "table-one");
+  await change(el, "destination", "table-one");
   const save = el.shadowRoot!.querySelector<HTMLElement>("[data-save-transfer]")!;
   Object.assign(el, {
     tables:
@@ -756,11 +793,12 @@ it.each(["removed", "moving"])("refuses a retained table now %s", async (state) 
   expect(writes).toEqual([]);
   expect(preview).not.toHaveBeenCalled();
   expect(
-    el.shadowRoot!.querySelector<HTMLElement & { value: string; error: string }>("[name=tableId]")!
-      .value,
+    el.shadowRoot!.querySelector<HTMLElement & { value: string; error: string }>(
+      "[name=destination]",
+    )!.value,
   ).toBe("table-one");
   expect(
-    el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=tableId]")!.error,
+    el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=destination]")!.error,
   ).not.toBe("");
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")!
@@ -777,14 +815,14 @@ it("refuses a retained accept action after the receiving zone is deleted", async
         ?.disabled,
     ).toBe(false),
   );
-  await change(el, "zoneId", "terrace");
+  await change(el, "destination", "zone:terrace");
   el.serviceZones = zones.filter((zone) => zone.id !== "terrace");
   await el.updateComplete;
   click(el, "[data-save-transfer]");
   await el.updateComplete;
   expect(writes).toEqual([]);
   expect(
-    el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=zoneId]")!.error,
+    el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=destination]")!.error,
   ).not.toBe("");
 });
 
@@ -792,7 +830,7 @@ it.each([false, true])("explains a vanished transfer (allergy %s)", async (askin
   const { el, writes, question } = await acceptAtTable();
   const save = el.shadowRoot!.querySelector<HTMLElement>("[data-save-transfer]")!;
   if (asking) {
-    await change(el, "tableId", "table-one");
+    await change(el, "destination", "table-one");
     save.click();
     await question();
   }
@@ -820,15 +858,21 @@ it("offers a table renamed for today by its name, sorted by it", async () => {
         ?.disabled,
     ).toBe(false),
   );
-  await change(el, "zoneId", "terrace");
+  await change(el, "destination", "zone:terrace");
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { options: { value: string; label: string }[] }>(
-      "[name=tableId]",
+      "[name=destination]",
     )!.options,
   ).toEqual([
-    { value: "", label: expect.any(String) },
-    { value: "stool-2", label: "Stool 2", trailing: t("floor.free"), disabled: false },
-    { value: "c4", label: "Window", trailing: t("floor.free"), disabled: false },
+    {
+      value: "stool-2",
+      label: "Stool 2",
+      group: "Terrace",
+      trailing: t("floor.free"),
+      disabled: false,
+    },
+    { value: "c4", label: "Window", group: "Terrace", trailing: t("floor.free"), disabled: false },
+    { value: "zone:terrace", label: "Terrace, no table", group: "Terrace" },
   ]);
 });
 
@@ -863,18 +907,16 @@ it("titles tables named by digits alone and keeps them in their own names' numbe
         ?.disabled,
     ).toBe(false),
   );
-  await change(el, "zoneId", "terrace");
   expect(
-    el
-      .shadowRoot!.querySelector<HTMLElement & { options: { value: string; label: string }[] }>(
-        "[name=tableId]",
-      )!
-      .options.slice(1),
+    el.shadowRoot!.querySelector<HTMLElement & { options: { value: string; label: string }[] }>(
+      "[name=destination]",
+    )!.options,
   ).toEqual([
-    { value: "t2", label: "2", trailing: t("floor.free"), disabled: false },
-    { value: "t9", label: "9", trailing: t("floor.free"), disabled: false },
-    { value: "t10", label: "10", trailing: t("floor.free"), disabled: false },
-    { value: "t12a", label: "12A", trailing: t("floor.free"), disabled: false },
+    { value: "t2", label: "2", group: "Terrace", trailing: t("floor.free"), disabled: false },
+    { value: "t9", label: "9", group: "Terrace", trailing: t("floor.free"), disabled: false },
+    { value: "t10", label: "10", group: "Terrace", trailing: t("floor.free"), disabled: false },
+    { value: "t12a", label: "12A", group: "Terrace", trailing: t("floor.free"), disabled: false },
+    { value: "zone:terrace", label: "Terrace, no table", group: "Terrace" },
   ]);
 });
 
@@ -931,12 +973,13 @@ it("a failed table read shows the shared failed-load panel and its Retry reads t
   click(el, ".first-read-notice [data-first-read-retry]");
   await vi.waitFor(() => expect(notice(el)).toBeNull());
   expect(tableReads).toBe(2);
-  await change(el, "zoneId", "terrace");
   expect(
     el
-      .shadowRoot!.querySelector<HTMLElement & { options: { value: string }[] }>("[name=tableId]")!
+      .shadowRoot!.querySelector<HTMLElement & { options: { value: string }[] }>(
+        "[name=destination]",
+      )!
       .options.map((option) => option.value),
-  ).toEqual(["", "t1"]);
+  ).toEqual(["t1", "zone:terrace"]);
 });
 
 it("a failed transfer detail read shows the shared failed-load panel and its Retry shows the tab", async () => {
@@ -1114,12 +1157,13 @@ it("a choices read that cannot reach the box, under a list that cannot either, s
   expect(saveDisabled()).toBe(true);
   await vi.waitFor(() => expect(saveDisabled()).toBe(false));
   expect(tableReads).toBe(2);
-  await change(el, "zoneId", "terrace");
   expect(
     el
-      .shadowRoot!.querySelector<HTMLElement & { options: { value: string }[] }>("[name=tableId]")!
+      .shadowRoot!.querySelector<HTMLElement & { options: { value: string }[] }>(
+        "[name=destination]",
+      )!
       .options.map((option) => option.value),
-  ).toEqual(["", "t1"]);
+  ).toEqual(["t1", "zone:terrace"]);
 });
 
 it("a tab read refused for its own reason keeps its own panel under a list that cannot reach the box", async () => {
@@ -1316,7 +1360,7 @@ it("a choices retry that succeeds moves keyboard focus to the form's first field
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(notice(el)).toBeNull());
   expect(tableReads).toBe(2);
-  expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("[name=zoneId]"));
+  expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("[name=destination]"));
 });
 
 it("a list that recovers while its Try again has focus moves focus to the list's first heading", async () => {
@@ -1407,7 +1451,7 @@ it.each(["allergy.invalid", "party.out_of_date", "offline"])(
     const { el, writes, question } = await acceptAtTable();
     const error = code === "offline" ? new TypeError() : { code, field: "guests.0.who" };
     vi.spyOn(el.api, "acceptDepartmentTransfer").mockRejectedValueOnce(error);
-    await change(el, "tableId", "table-one");
+    await change(el, "destination", "table-one");
     click(el, "[data-save-transfer]");
     const dialog = await question();
     const root = dialog.shadowRoot!;
@@ -1447,7 +1491,7 @@ it("shows the receiving zone after accepting a long transfer", async () => {
   const root = el.shadowRoot!;
   await userEvent.click(root.querySelector("[data-accept]")!);
   await vi.waitFor(() => {
-    const field = root.querySelector("[name=zoneId]")!.getBoundingClientRect();
+    const field = root.querySelector("[name=destination]")!.getBoundingClientRect();
     expect(field.top).toBeGreaterThanOrEqual(0);
     expect(field.bottom).toBeLessThanOrEqual(innerHeight);
   });

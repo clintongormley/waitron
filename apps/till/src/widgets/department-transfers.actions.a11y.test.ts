@@ -149,9 +149,9 @@ for (const locale of ["en-GB", "es-ES"])
           await page.screenshot({
             path: `../../__screenshots__/w101-transfer-actions/${locale}-${theme}-${width}-accept.png`,
           });
-          el.shadowRoot!.querySelector("[name=zoneId]")!.dispatchEvent(
+          el.shadowRoot!.querySelector("[name=destination]")!.dispatchEvent(
             new CustomEvent("wt-change", {
-              detail: { value: "terrace" },
+              detail: { value: "zone:terrace" },
               bubbles: true,
               composed: true,
             }),

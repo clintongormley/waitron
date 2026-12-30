@@ -38,6 +38,7 @@ interface Options {
   counterOrderShown(): boolean;
   sourceTransferred(tabId: string): void;
   orderInsets(): OrderSheetInsets;
+  floorZones(): readonly import("../api/floor-api.js").FloorZone[];
   serviceZones(): readonly ServiceZoneSummary[];
   logout(): void;
   inShell(): boolean;
@@ -253,6 +254,7 @@ export class TillDepartmentTransferFlow {
             .currentTabId=${order?.tabId}
             .orderInsets=${this.#options.orderInsets}
             .currentTabLabel=${order?.label ?? ""}
+            .floorZones=${this.#options.floorZones()}
             .serviceZones=${this.#options.serviceZones()}
             @transfer-changed=${(
               event: CustomEvent<{ result?: DepartmentTransfer; sentTo?: string }>,
