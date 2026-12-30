@@ -16,7 +16,11 @@ import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
 import { correctionSaleOf } from "./sale-payments.js";
 import type { Logger } from "./logger.js";
 import { requestCfg } from "./request-config.js";
-import { checkAccess, withTenderRefundAuthorization } from "./tender-refund-authorization.js";
+import {
+  checkAccess,
+  tenderToRefund,
+  withTenderRefundAuthorization,
+} from "./tender-refund-authorization.js";
 import { readSaleRefundableTenders } from "./correction-refundable-tenders.js";
 import { correctionOfLeg } from "./tender-refund-reservation.js";
 import { refundSettledTender, toTenderRefundView } from "./tender-refunds.js";
@@ -171,7 +175,11 @@ export function mountTenderRefundApi(
           .get();
         return { id: sale, stored };
       });
-      if (!stored) await checkBeforeRefund(commandDeps, { saleId: id }, true);
+      if (!stored) {
+        const tender = await tenderToRefund(deps.db, id, req.tenderId);
+        if (tender?.kind !== "hand-keyed-card" || !req.manualConfirmed)
+          await checkBeforeRefund(commandDeps, { saleId: id }, tender?.kind === "reader-card");
+      }
       return c.json(
         await refundSettledTender(commandDeps, cfg, id, req, {
           personId: session.personId,
