@@ -677,8 +677,12 @@ export function recoveryApp(given: RecoveryDeps) {
     };
     const showBackup =
       !asked && pages.backup && secure && !requestFromBox(c) && (await canSave(view.offers));
-    const result =
-      showBackup && c.req.query("preparing") !== undefined ? backup?.result(c) : undefined;
+    const preparing = c.req.query("preparing") !== undefined;
+    const copy =
+      showBackup && (preparing || c.req.query("saved") !== undefined)
+        ? backup?.result(c)
+        : undefined;
+    const result = preparing || (typeof copy === "object" && "name" in copy) ? copy : undefined;
     const links = new URLSearchParams(asked === undefined ? {} : { [asked]: "" });
     if (view.useKey) links.set("key", "");
     if (result) links.set("preparing", "");
