@@ -655,7 +655,9 @@ it(
       expect(await confirmTime(31_000, "set")).toEqual({ status: 409, body: reason });
     });
     expect(written).toMatch(/"reason":"money_open"/);
-    for (const secret of ["Terrace 4", "18.40"]) expect(written).not.toContain(secret);
+    // A line's time can hold the amount's digits, as in 00:51:18.408Z.
+    const untimed = written.replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, "");
+    for (const secret of ["Terrace 4", "18.40"]) expect(untimed).not.toContain(secret);
   },
 );
 
