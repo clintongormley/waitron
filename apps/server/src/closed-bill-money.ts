@@ -178,6 +178,13 @@ export function keptCentsSql(sale: SQL, bill: SQL, advancesOf = bill, counted = 
       and not exists(select 1 from bill_advances ka where ka.bill_payment_id = kp.id)))`;
 }
 
+/** A payment taken after settlement has no receipt tender. Only its correction links the refund to a sale. */
+export function refundSaleSql(refund: SQL) {
+  return sql<string>`coalesce(${refund}.sale_id, (select c.original_sale_id
+    from invoice_correction_refunds l join invoice_corrections c on c.id = l.invoice_correction_id
+    where l.tender_refund_id = ${refund}.id))`;
+}
+
 /** Per refund: `covered`, the cents its bill no longer declares (it can exceed the refund, and
  * counts money the guest paid again), and its sale's correctives' VAT rows, as JSON. Nothing is
  * covered if a correction names the refund, or if this box lacks the bill or the origin of a
@@ -187,7 +194,7 @@ export function readRefundCoverage(tx: Transaction, refunds: readonly { id: stri
     with asked as materialized (
       select r.id, s.id as sale, coalesce(p.working_order_id, s.working_order_id) as family
       from json_each(${JSON.stringify(refunds.map(({ id }) => id))}) j
-      join refunds r on r.id = j.value join sales s on s.id = r.sale_id left join bill_advances a
+      join refunds r on r.id = j.value join sales s on s.id = ${refundSaleSql(sql`r`)} left join bill_advances a
         on a.advance_sale_id = s.id left join bill_payments p on p.id = a.bill_payment_id
     ), own as materialized (
       select distinct family, s.id as sale from asked join sales s on s.working_order_id = family

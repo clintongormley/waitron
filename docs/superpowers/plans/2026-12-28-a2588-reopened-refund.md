@@ -1,6 +1,6 @@
 # A2588 · Refund the full price after Reopen bill
 
-The watcher cleared the build on 30 December at 10:04 after #7871, following lane L’s six changes to the plan. At 12:27 the watcher allowed up to 520 added test lines, with replacement and changed-customer variants only as rows of one test. A2652 covers the emergency switch. Lane L reviews the change. The owner lands it.
+The watcher cleared the build on 30 December at 10:04 after #7871, following lane L’s six changes to the plan. At 12:27 the watcher limited replacement and changed-customer variants to rows of one test and at 13:47 raised the allowance to 620 added test lines. A2652 covers the emergency switch. Lane L reviews the change. The owner lands it.
 
 Lane L returned all €38.50 on `8fdaeb9824` through Reopen bill by removing the three dishes and refunding each payment. The goal is to do this directly in Refund.
 
@@ -52,7 +52,7 @@ END
 
 Land-check:
 product: 280-490
-tests: 210-520
+tests: 210-620
 files:
 - docs/superpowers/plans/2026-12-28-a2588-reopened-refund.md
 - apps/server/src/reopened-discount-item-card.test.ts

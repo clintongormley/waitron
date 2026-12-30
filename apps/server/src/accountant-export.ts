@@ -33,7 +33,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { SQL_VARIABLE_LIMIT } from "@waitron/store";
-import { readRefundCoverage } from "./closed-bill-money.js";
+import { readRefundCoverage, refundSaleSql } from "./closed-bill-money.js";
 import { advancesTakenOff, type TakenOffBy } from "./advance-taken-off.js";
 import { formatInvoiceNumber, restate, storedFigures } from "@waitron/core";
 import { listPurchaseInvoices } from "@waitron/purchasing";
@@ -775,7 +775,7 @@ export function refundsWithoutCorrectiveQuery(tx: Transaction, window: (column: 
       reason: sql`${refunds.reason}`.mapWith(refunds.reason),
       requestedBy: requester.displayName,
       authorizedBy: authorizer.displayName,
-      saleId: sql<string>`${refunds.saleId}`,
+      saleId: sales.id,
       code: invoiceSeries.code,
       number: sales.invoiceNumber,
       customerName: sales.counterpartyLegalName,
@@ -783,7 +783,7 @@ export function refundsWithoutCorrectiveQuery(tx: Transaction, window: (column: 
       vatBreakdown: sales.vatBreakdown,
     })
     .from(sql`${refunds} indexed by refunds_completed_at_idx`)
-    .innerJoin(sales, eq(sales.id, refunds.saleId))
+    .innerJoin(sales, eq(sales.id, refundSaleSql(sql`${refunds}`)))
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
     .leftJoin(requester, eq(requester.id, refunds.requestedBy))
     .leftJoin(authorizer, eq(authorizer.id, refunds.authorizedBy))
@@ -817,7 +817,7 @@ export function refundsWithoutCorrectiveQuery(tx: Transaction, window: (column: 
     .orderBy(asc(refunds.completedAt), asc(refunds.id));
 }
 
-/** A bill refund is left out because it makes the money due on the bill again. */
+/** A direct bill refund with no sale or correction makes the money due again. */
 async function listRefundsWithoutCorrective(
   tx: Transaction,
   window: (column: SQL) => SQL,
