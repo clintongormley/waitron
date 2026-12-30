@@ -14,11 +14,11 @@ export function changeLabel(day: string) {
 
 export function changesCard<T extends Dated>(
   rows: readonly T[],
-  today: string,
+  today: string | undefined,
   describe: (row: T) => string,
   open: (row: T) => void,
 ) {
-  const current = inForce(rows, today);
+  const current = today === undefined ? undefined : inForce(rows, today);
   return settingsCard({
     id: "changes",
     heading: t("changes"),

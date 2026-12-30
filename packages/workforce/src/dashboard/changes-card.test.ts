@@ -70,3 +70,16 @@ it("describes a change that already applies without counting people for a contra
     "From 31 Dec 2026, the change already entered applies instead: Kitchen.",
   );
 });
+
+it("marks no row as current between contracts", async () => {
+  setLocale("en");
+  const host = document.createElement("div");
+  document.body.append(host);
+  applyTokens(host);
+  render(
+    changesCard(rows, undefined, (row) => row.summary, vi.fn()),
+    host,
+  );
+  await expect.poll(() => page.getByRole("button").elements().length).toBe(3);
+  expect(page.getByText("Now", { exact: true }).elements()).toHaveLength(0);
+});
