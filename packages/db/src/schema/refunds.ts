@@ -58,6 +58,10 @@ export const refunds = table(
     refsBeforeSend: labelList("refs_before_send"),
     providerRefundRef: label("provider_refund_ref"),
     providerStatus: refundState("provider_status"),
+    lastLookupAnswer: enumType(["none", "pending", "ambiguous", "unreachable"])(
+      "last_lookup_answer",
+    ),
+    counted: flag("counted").notNull().default(false),
     lastLookupAt: tsString("last_lookup_at"),
     nextRetryAt: tsString("next_retry_at"),
     drawerOpenedAt: tsString("drawer_opened_at"),
@@ -143,7 +147,18 @@ export const refunds = table(
       "refunds_completed_at_ck",
       sql`(${t.state} = 'completed') = (${t.completedAt} is not null)`,
     ),
-    check("refunds_failed_at_ck", sql`(${t.state} = 'failed') = (${t.failedAt} is not null)`),
+    check(
+      "refunds_failed_at_ck",
+      sql`(${t.state} = 'failed' or
+      (${t.state} = 'completed' and ${t.attestedBy} is not null and ${t.sentAt} is not null
+       and ${t.providerStatus} is 'completed' and ${t.providerRefundRef} is not null and ${t.failedAt} is not null))
+       = (${t.failedAt} is not null)`,
+    ),
+    check(
+      "refunds_counted_ck",
+      sql`${t.counted} = 0 or (${t.counted} = 1 and ${t.attestedBy} is not null and ${t.failedAt} is not null and ${t.sentAt} is not null)`,
+    ),
+    check("refunds_lookup_answer_ck", enumCheck(t.lastLookupAnswer)),
     check(
       "refunds_sent_ck",
       sql`typeof(${t.sendCount}) = 'integer' and ${t.sendCount} >= 0 and (${t.sendCount} = 0) = (${t.sentAt} is null)`,

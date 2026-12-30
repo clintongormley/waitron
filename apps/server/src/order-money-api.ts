@@ -1,3 +1,4 @@
+import { checkBeforeRefund } from "./counted-refunds.js";
 import { terminalNotice } from "./terminal-refund-notice.js";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
 import type { Hono } from "hono";
@@ -183,6 +184,13 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
       const submissionId = submissionIdOf(body);
       const overpaid = optionalMoney(body.overpaid, "overpaid");
       if (overpaid === undefined) throw invalid("overpaid");
+      await withTransaction(deps.db, (tx) =>
+        visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id),
+      );
+      await checkBeforeRefund(
+        { ...money, db: deps.db, backend: deps.backend, cfg: deps.tradingContext, log },
+        id,
+      );
       return c.json(
         await withTransaction(deps.db, async (tx) => {
           const personId = await visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id);

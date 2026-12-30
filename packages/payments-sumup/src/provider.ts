@@ -780,16 +780,20 @@ export class SumUpCloudProvider implements PaymentProvider {
         !query.excludeRefs.includes(event.id) &&
         !(query.refsBeforeSend?.includes(event.id) ?? false),
     );
-    return refundLookupOf(
-      candidates,
-      (event) => ({
+    const matches = candidates
+      .map((event) => ({
+        kind: "match" as const,
         providerRefundRef: event.id,
+        at: new Date(event.timestamp),
         outcome: refundOutcomeOf(event.status),
         providerStatus: event.status,
-      }),
-      query.refsBeforeSend === undefined &&
-        candidates.some((event) => Date.parse(event.timestamp) < sentAt),
-    );
+      }))
+      .sort((a, b) => a.at.getTime() - b.at.getTime());
+    const uncertain =
+      query.refsBeforeSend === undefined && matches.some((m) => m.at.getTime() < sentAt);
+    if (!uncertain && matches.length > 1)
+      return { kind: "ambiguous", candidates: matches.length, matches };
+    return refundLookupOf(matches, (m) => m, uncertain);
   }
 
   /** void / refund / partialRefund all share one reversal path (`reverseViaSumUp`); a `void` is a

@@ -1,7 +1,7 @@
 import { hasInvoice } from "./sent-order-open.js";
 import { refundableOf } from "./bill-balance.js";
 import { advancesTakenOff, readPaymentRows } from "./bill-payment-rows.js";
-import { refundsOfPayments } from "./closed-bill-money.js";
+import { lateAdvanceSql, refundsOfPayments } from "./closed-bill-money.js";
 import { reopenedMoneyAt, waitingAdvanceRefundSql } from "./reopened-bill-money.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { deliverCustomerReceipt, type CustomerPaymentConfig } from "./bill-payment-customer.js";
@@ -263,6 +263,7 @@ export interface AdvancePaymentMoney {
   /** What is left of its advance: the advance's total plus its correctives; once they bring it to
    * zero, what its payment took less the refunds filed corrections gave back from it. */
   left: Decimal;
+  lateRefund?: Decimal;
   /** Still part of the issued advance until the correction is filed. */
   waitingTip?: Decimal;
   /** The tips, in cents, of the completed `refunds` against its tender on the advance. */
@@ -338,6 +339,7 @@ export async function readBillAdvances(
   const refundsBack = await tx
     .select({
       saleId: refunds.saleId,
+      late: lateAdvanceSql(sql`${refunds.saleId}`).mapWith(Number),
       tips: sql<number>`sum(${refunds.tipAmount})`.mapWith(Number),
       filed:
         sql<number>`sum(case when ${invoiceCorrections.state} = 'filed' then ${refunds.appliedAmount} else 0 end)`.mapWith(
@@ -398,10 +400,13 @@ export async function readBillAdvances(
       },
       // A backed-out advance stands at zero, yet what is left on its payment pays the invoice that
       // took it off.
-      left:
+      left: subtractDecimal(
         compareDecimal(gross, ZERO) === 0
           ? centsToDecimal(advance.applied - (givenBack?.filed ?? 0))
           : gross,
+        centsToDecimal(givenBack?.late ?? 0),
+      ),
+      ...(givenBack?.late ? { lateRefund: centsToDecimal(givenBack.late) } : {}),
       tipGivenBack: givenBack?.tips ?? 0,
       givenBack: givenBack?.plain ?? 0,
     });
