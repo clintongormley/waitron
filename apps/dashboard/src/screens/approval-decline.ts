@@ -1,10 +1,17 @@
+import { TIME_RANGE_SEPARATOR } from "@waitron/shared";
 import { html, nothing, type ReactiveControllerHost } from "lit";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { t } from "../i18n/t.js";
 
 export function declineTime(date: string, times: string) {
-  return date.replaceAll(" ", "\u00a0") + " · " + times.replaceAll(" (", "\u00a0(");
+  return (
+    date.replaceAll(" ", "\u00a0") +
+    " · " +
+    times
+      .replaceAll(TIME_RANGE_SEPARATOR, "\u2060" + TIME_RANGE_SEPARATOR + "\u2060")
+      .replaceAll(" (", "\u00a0(")
+  );
 }
 
 export class ApprovalDecline {
@@ -49,10 +56,9 @@ export class ApprovalDecline {
         <wt-button
           data-confirm-decline
           variant="danger"
-          @click=${() => {
-            if (this.#request !== request) return;
-            close();
-            request.send();
+          @click=${async (event: Event) => {
+            const modal = (event.currentTarget as HTMLElement).closest("wt-modal")!;
+            if (this.#request === request && (await modal.requestClose("cancel"))) request.send();
           }}
           >${t("approvals.confirm_decline")}</wt-button
         >

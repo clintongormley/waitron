@@ -265,6 +265,7 @@ export class HoursApprovalScreen extends LitElement {
     return this.#editor.retryRead();
   }
   readonly #cards = new ApprovalCards();
+  #lastRefusal: Element | null = null;
   @state() private deciding?: { id: string; action: ApprovalDecision | "all" };
 
   @state() private message = "";
@@ -275,6 +276,11 @@ export class HoursApprovalScreen extends LitElement {
     const queue = this.renderRoot.querySelector("workforce-hours-approval-queue")!;
     if (schedule) schedule.hoursLoading = queue.reading && !queue.queue;
     void queue.updateComplete.then(() => {
+      const refusal = queue.querySelector(".list-refusal > wt-banner");
+      if (refusal !== this.#lastRefusal) {
+        this.#lastRefusal = refusal;
+        refusal?.scrollIntoView({ block: "nearest" });
+      }
       if (this.isConnected)
         this.#cards.sync(
           this.shadowRoot!,
@@ -559,7 +565,6 @@ export class HoursApprovalScreen extends LitElement {
       hoursFailure,
     );
     const screen = html`<div class="screen" ?hidden=${editor.open}>
-      ${this.#decline.render()}
       <h1 tabindex="-1">${t("nav.approvals")}</h1>
       ${editor.staleNotice()}
       ${failed || !this.failedEdit ? nothing : dashboardReadNotice(this.failedEdit.error, this.failedEdit.retry, t("attendance.corrections_load_failed"), disabled)}
@@ -614,7 +619,7 @@ export class HoursApprovalScreen extends LitElement {
         })}
       </div>
     </div>`;
-    return html`${screen}
+    return html`${screen} ${this.#decline.render()}
     ${pageToast(!!this.message, this.message, () => {
       this.message = "";
     })}

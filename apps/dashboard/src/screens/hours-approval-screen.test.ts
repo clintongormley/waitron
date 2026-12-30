@@ -253,8 +253,11 @@ it.each(["approve", "decline"] as const)(
   "%s sends the exact command with the day's current revision and refreshes without a feed",
   async (action) => {
     const m = await mount();
+    const title = m.root.querySelector("h1")!;
+    const top = title.getBoundingClientRect().top;
     await press(m.view, action === "approve" ? "Approve" : "Decline…");
     if (action === "decline") {
+      expect(title.getBoundingClientRect().top).toBe(top);
       expect(m.root.querySelector("wt-modal[open]")?.getAttribute("heading")).toContain(
         "Ana Worker",
       );
@@ -285,6 +288,13 @@ it.each(["approve", "decline"] as const)(
   },
 );
 
+it("moves focus to the next hours request name after approval", async () => {
+  const m = await mount({ items: [item, { ...item, id: "second" }] });
+  await press(m.view, "Approve");
+  await expect.poll(() => m.view.querySelectorAll("article").length).toBe(1);
+  expect(m.view.activeElement).toBe(m.view.querySelector("article h3"));
+});
+
 it("names an overnight shift in the Decline question", async () => {
   const m = await mount({
     items: [
@@ -299,7 +309,7 @@ it("names an overnight shift in the Decline question", async () => {
   });
   await press(m.view, "Decline…");
   expect(m.root.querySelector("wt-modal[open]")?.getAttribute("description")).toBe(
-    "Wed 14 Oct · 18:30–01:15 (+1)",
+    "Wed 14 Oct · 18:30\u2060–\u206001:15 (+1)",
   );
 });
 
@@ -391,6 +401,9 @@ it.each(["current", "changed"] as const)(
       expect(
         section().querySelector<HTMLSlotElement>('slot[name="row-refusal"]')?.assignedElements(),
       ).toHaveLength(1);
+      expect(m.queue.querySelector("wt-banner")!.getBoundingClientRect().top).toBe(
+        section().querySelector("ul")!.getBoundingClientRect().top,
+      );
       m.refuse(null);
       await expect.poll(() => section().textContent).toContain("20:00");
       await expect
@@ -503,6 +516,7 @@ it.each([
           box(".chooser").top - rect(".finished").bottom,
         ])
         .toEqual([24, 12, 24, 12, 24]);
+      if (!oneLine) expect(rect(".day-facts").height).toBeGreaterThanOrEqual(64);
       if (!oneLine)
         expect(rect(".day-facts time").top).toBeGreaterThanOrEqual(
           rect(".day-facts strong").bottom,
@@ -895,9 +909,13 @@ it("a changed live day preserves an edited proposal, blocks its stale submission
 
 it("a refusal survives a later successful passive read", async () => {
   const m = await mount({ live: true });
+  m.host.style.cssText = "height:100px;overflow:auto";
   m.refuse("attendance.state_changed");
   await press(m.view, "Approve");
   await expect.poll(() => rowMessage(m)).toBeTruthy();
+  expect(m.queue.querySelector("wt-banner")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    m.host.getBoundingClientRect().top,
+  );
   const message = rowMessage(m);
   const count = m.reads.filter((r) => r.path.endsWith("/queue")).length;
   m.liveData!.invalidate([{ type: "time_entries" }]);

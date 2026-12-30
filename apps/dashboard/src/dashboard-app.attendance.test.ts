@@ -248,7 +248,15 @@ it.each([
 ])(
   "opens schedule approvals with $permissions and modules $modules",
   async ({ modules, permissions, hours }) => {
-    const { el, requests } = await mount(modules, permissions, "staff", "/approvals");
+    const { el, requests } = await mount(
+      modules,
+      permissions,
+      "staff",
+      "/approvals",
+      [finishedDay],
+      undefined,
+      requestItem,
+    );
     expect(el.shadowRoot!.querySelector("[data-test=nav-approvals]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("dashboard-approvals-screen")).not.toBeNull();
     expect(!!el.shadowRoot!.querySelector("dashboard-hours-approval-screen")).toBe(hours);
@@ -265,6 +273,11 @@ it.each([
           ?.assignedElements({ flatten: true }),
       ).toContain(schedule);
       await expect.poll(() => requests.some((p) => p.endsWith("/attendance/queue"))).toBe(true);
+      await expect.poll(() => schedule.empty).toBe(true);
+      const view = queue.shadowRoot!;
+      await expect.poll(() => view.querySelector("article")).not.toBeNull();
+      const bounds = (selector: string) => view.querySelector(selector)!.getBoundingClientRect();
+      expect(bounds("[data-finished-days]").top - bounds("article").bottom).toBe(24);
     } else {
       expect(requests).toEqual([]);
     }

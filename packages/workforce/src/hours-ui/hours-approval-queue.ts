@@ -1,6 +1,7 @@
 import { detailListStyles, detailRow } from "@waitron/ui/src/detail-list.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import type { ApprovalHours } from "../attendance-contract.js";
+import { repeat } from "lit/directives/repeat.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
@@ -394,7 +395,7 @@ export class HoursApprovalQueue extends LitElement {
       slot[name="row-refusal"] {
         display: block;
         position: absolute;
-        inset-block-start: 100%;
+        inset-block-start: calc(100% + var(--wt-space-3));
         inset-inline: 0;
         z-index: 4;
       }
@@ -525,6 +526,8 @@ export class HoursApprovalQueue extends LitElement {
         [data-edit-day]::part(button) {
           grid-template-columns: minmax(0, 1fr) auto var(--chevron);
           row-gap: var(--wt-space-1);
+          min-block-size: calc(2 * var(--wt-space-6));
+          padding-block: var(--wt-space-3);
         }
         .day-facts [data-approval-name] {
           grid-column: 1 / -1;
@@ -908,7 +911,11 @@ export class HoursApprovalQueue extends LitElement {
                 ${this.dashboard ? approvalHeading("asked", this.dashboardHours, requestCount(this.personId, this.lookups, asked)) : html`<h2 id="asked">${this.#t("hours.asked")} · ${asked.length}</h2>`}
                 ${atHours ? rowRefusal : nothing}
               </header>
-              ${asked.map((item) => this.#item(item, blocked))}
+              ${repeat(
+                asked,
+                (item) => item.id,
+                (item) => this.#item(item, blocked),
+              )}
             </section>`
           : nothing
       }
@@ -938,7 +945,11 @@ export class HoursApprovalQueue extends LitElement {
               </header>
               ${empty ? emptyReadMessage(this.#t("hours.no_approvals")) : nothing}
               <ul class="finished" role="list">
-                ${finishedDays.map((day) => this.#finishedDay(day, blocked))}
+                ${repeat(
+                  finishedDays,
+                  (day) => day.personId + "-" + day.date,
+                  (day) => this.#finishedDay(day, blocked),
+                )}
               </ul>
             </section>`
           : nothing

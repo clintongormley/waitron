@@ -236,12 +236,25 @@ describe("approvals-screen", () => {
     const modal = find(el, "wt-modal")!;
     expect(modal.getAttribute("description")?.split("\n")).toEqual([
       fill("approvals.instead", { a: "Ben Carter", b: "Ana Ruiz" }) +
-        " · lun 7 dic · 22:00–02:00 (+1)",
-      fill("approvals.instead", { a: "Ana Ruiz", b: "Ben Carter" }) + " · mié 9 dic · 00:00–13:15",
+        " · lun 7 dic · 22:00\u2060–\u206002:00 (+1)",
+      fill("approvals.instead", { a: "Ana Ruiz", b: "Ben Carter" }) +
+        " · mié 9 dic · 00:00\u2060–\u206013:15",
     ]);
     expect(
       getComputedStyle(modal.shadowRoot!.querySelector('[part="description"]')!).whiteSpace,
     ).toBe("pre-line");
+  });
+
+  it("moves focus to the next absence name instead of its Approve button", async () => {
+    const next = { ...absence, id: "ab2", displayName: "Ben Carter" };
+    const api = stubApi({
+      listPendingAbsences: vi.fn().mockResolvedValueOnce([absence, next]).mockResolvedValue([next]),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    await userEvent.click(find(el, "[data-test=approve-absence-ab1]")!);
+    await flush(el);
+    expect(el.shadowRoot!.activeElement).toBe(find(el, "[data-test=absence-ab2] h3"));
   });
 
   it("holds the request pushed down into another request's place", async () => {
@@ -452,14 +465,16 @@ describe("approvals-screen", () => {
     expect((el as unknown as { errorKey: string | null }).errorKey).toBe("swap.not_decidable");
     // busy was released in the finally, so this second decide fires rather than being single-flighted
     // away — proven both by decideAbsence being called and by the banner switching to its code.
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=reject-absence-ab1]")!.click();
+    const decline = find(el, "[data-test=reject-absence-ab1]")!;
+    await userEvent.click(decline);
     await flush(el);
     expect(api.decideAbsence).not.toHaveBeenCalled();
     expect(find(el, "wt-modal")?.getAttribute("heading")).toContain("Ana Ruiz");
-    find(el, "[data-confirm-decline]")!.click();
+    await userEvent.click(find(el, "[data-confirm-decline]")!);
     await flush(el);
     expect(api.decideAbsence).toHaveBeenCalledWith("ab1", "rejected");
     expect((el as unknown as { errorKey: string | null }).errorKey).toBe("absence.not_found");
+    expect(el.shadowRoot!.activeElement).toBe(decline);
   });
 });
 
@@ -491,7 +506,7 @@ describe("approvals-screen — remaining decisions", () => {
     expect(find(el, "wt-modal")?.getAttribute("description")).toContain("Ben Carter");
     find(el, "[data-cancel-decline]")!.click();
     await flush(el);
-    await expect.poll(() => find(el, "wt-modal[open]")).toBeNull();
+    await expect.poll(() => find(el, "wt-modal")).toBeNull();
     await expect.poll(() => el.shadowRoot!.activeElement === opener).toBe(true);
     expect(api.decideSwap).not.toHaveBeenCalled();
     find(el, "[data-test=reject-swap-sw1]")!.click();
@@ -896,6 +911,24 @@ describe("approvals-screen — loading and failed loads", () => {
       expect(errorText(el)).toBeUndefined();
     },
   );
+
+  it("scrolls a refused absence back into view", async () => {
+    const api = stubApi({
+      decideAbsence: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+    });
+    const { el, host } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    host.style.cssText = "height:120px;overflow:auto";
+    await flush(el);
+    host.scrollTop = host.scrollHeight;
+    expect(find(el, "#absences-h")!.getBoundingClientRect().bottom).toBeLessThan(
+      host.getBoundingClientRect().top,
+    );
+    find(el, "[data-test=approve-absence-ab1]")!.click();
+    await flush(el);
+    expect(find(el, ".list-refusal wt-banner")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      host.getBoundingClientRect().top,
+    );
+  });
 
   it("shows a refused absence only under Absences", async () => {
     const api = stubApi({

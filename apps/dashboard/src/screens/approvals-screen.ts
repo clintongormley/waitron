@@ -1,3 +1,4 @@
+import { repeat } from "lit/directives/repeat.js";
 import { pageToast, pageToastStyles, syncPageToast } from "../widgets/page-toast.js";
 import { ApprovalDecline, declineTime } from "./approval-decline.js";
 import { ApprovalCards } from "./approval-cards.js";
@@ -59,6 +60,9 @@ export class ApprovalsScreen extends LitElement {
       :host {
         display: block;
         max-inline-size: 760px;
+      }
+      :host([hidden]) {
+        display: none;
       }
       wt-modal::part(description) {
         white-space: pre-line;
@@ -254,6 +258,7 @@ export class ApprovalsScreen extends LitElement {
     syncPageToast(this.renderRoot.querySelector("wt-toast.page-toast"));
     if (!this.embedded)
       this.#cards.sync(this.shadowRoot!, this.shadowRoot, null, this.deciding?.id);
+    this.hidden = this.embedded && this.empty;
     if (this.embedded) this.dispatchEvent(new Event("schedule-read", { bubbles: true }));
   }
 
@@ -444,7 +449,11 @@ export class ApprovalsScreen extends LitElement {
                   swaps.length === 0
                     ? nothing
                     : html`<ul>
-                        ${swaps.map((item) => this.#swap(item))}
+                        ${repeat(
+                          swaps,
+                          (item) => item.id,
+                          (item) => this.#swap(item),
+                        )}
                       </ul>`
                 }
               </section>`
@@ -462,7 +471,11 @@ export class ApprovalsScreen extends LitElement {
                   absences.length === 0
                     ? nothing
                     : html`<ul>
-                        ${absences.map((item) => this.#absence(item))}
+                        ${repeat(
+                          absences,
+                          (item) => item.id,
+                          (item) => this.#absence(item),
+                        )}
                       </ul>`
                 }
               </section>`
