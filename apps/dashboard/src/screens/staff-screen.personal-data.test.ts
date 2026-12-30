@@ -250,6 +250,10 @@ describe("staff-screen: download their data", () => {
   });
 
   it("offers an administrator's sign-in on a permission refusal", async () => {
+    sessionStorage.setItem(
+      "waitron.staff.table",
+      JSON.stringify({ filters: { status: "current" } }),
+    );
     const { el, host } = await mount(
       stubApi(() => Promise.reject({ code: "authorization.not_permitted" })),
     );
