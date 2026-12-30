@@ -365,7 +365,7 @@ export class LoginScreen extends LitElement {
     // An initial session probe may report absence after anonymous typing begins.
     if (
       code === "management_session.required" &&
-      !this.busy &&
+      (!this.busy || this.#submitting) &&
       (this.step === "email" || this.step === "password" || this.#changingCredentials())
     )
       return;

@@ -1800,6 +1800,37 @@ describe("login-screen", () => {
   });
 });
 
+it.each(["management_session.required", "management_session.expired"])(
+  "continues a submitted password only for an absent session when %s arrives before configuration",
+  async (code) => {
+    const config = deferred<{ configured: boolean }>();
+    const api = stubApi({ getGoogleConfig: vi.fn().mockReturnValue(config.promise) });
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
+    const loggedIn = vi.fn();
+    el.addEventListener("logged-in", loggedIn);
+    await continueWithEmail(el);
+    input(el, "password", "secret");
+    click(el, "submit");
+    expect(api.login).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new CustomEvent("waitron-session-invalid", { detail: { code } }));
+    config.resolve({ configured: false });
+    await flush(el);
+
+    if (code === "management_session.required") {
+      expect(api.login).toHaveBeenCalledExactlyOnceWith({
+        email: "owner@x.com",
+        password: "secret",
+      });
+      expect(loggedIn).toHaveBeenCalledTimes(1);
+    } else {
+      expect(field(el, "email").value).toBe("");
+      expect(api.login).not.toHaveBeenCalled();
+      expect(loggedIn).not.toHaveBeenCalled();
+    }
+  },
+);
+
 it("Enter submits current shadow input values once while login is pending", async () => {
   let resolve!: (value: { personId: string; offerPasskey: boolean }) => void;
   const login = vi.fn(
