@@ -1,16 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { listOpenIncidents } from "@waitron/core";
 import { readVenueClock } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import * as returns from "@waitron/fiscal-verifactu/src/handover-return.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
 import {
   computeCategorySales,
   computeTopSellers,
   computeVatSummaryForPeriod,
 } from "@waitron/reporting";
 import { readBillEditState } from "./bill-editing.js";
+import { raiseCorrectedTwice } from "./bill-refund-alerts.js";
+import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { outstandingBills } from "./overpaid-bills.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
@@ -37,6 +41,7 @@ import {
   standInAgency,
   takeOverOnCopy,
 } from "./testing/taken-over-box.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
 
 const main = useVenueDb({
@@ -284,6 +289,18 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
     (await on(box).onAdvance.balance(billId)).outstanding;
   const close = ({ venue }: AdvanceVenue, billId: string) =>
     pressClose(venue, venue.cookie, billId);
+  const print: Edit = async (box, billId) => on(box).ok(await printReopened(box.venue, billId));
+  const leaveUnpaid: Edit = async (box, billId) =>
+    on(box).ok(await on(box).settled.leaveUnpaid(on(box).partyOf(billId), billId));
+
+  /** What Alerts says once the payment check has run. */
+  async function alerts({ venue }: AdvanceVenue) {
+    await raiseCorrectedTwice(venue.db, new Date());
+    return (await inTx(venue, listOpenIncidents)).map(({ code, params }) => ({ code, params }));
+  }
+  const correctedTwice = (billId: string, invoice = "A/1") => [
+    { code: "bill.corrected_twice", params: { invoice, receipt: true, orderId: billId } },
+  ];
 
   it("asks for the side the old box sold and files nothing: 36.00 stays 36.00", async () => {
     const { now, billId, own, holds } = await back(["Salad bowl", "Wine"], {
@@ -331,38 +348,43 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
     expect(await holds()).toBe("30.00");
   });
 
-  it("refuses to close when a snack is sold here after that, and keeps the VAT as filed", async () => {
-    const { now, billId, own } = await back(["Salad bowl", "Wine"], swappedHere);
-    await reopened(now, billId, (box, id) => add(box, id, "Snack"));
-    expect(await printReopened(now.venue, billId)).toMatchObject({
-      status: 409,
-      json: { code: "sale.correction_unsupported" },
-    });
-    expect(own()).toEqual([0]);
-    expect(on(now).onAdvance.filedByRate(billId)).toEqual({ "10.00": 3000 });
-  });
+  it.each<[string, Parameters<typeof back>[1], number[], Record<string, number>, string]>([
+    ["a swap between VAT rates", swappedHere, [0, 400], { "10.00": 4400, "21.00": -1000 }, "34.00"],
+    ["another snack", { there: madeFull, here: sellSnack }, [400, 800], { "10.00": 4200 }, "42.00"],
+  ])(
+    "closes a bill sold a snack here after %s and the old box's full invoice, with no alert",
+    async (_what, did, filed, rates, agencyHolds) => {
+      const { now, billId, own, holds } = await back(["Salad bowl", "Wine"], did);
+      await reopened(now, billId, (box, id) => add(box, id, "Snack"));
+      await print(now, billId);
+      expect(own()).toEqual(filed);
+      expect(on(now).onAdvance.filedByRate(billId)).toEqual(rates);
+      expect(await holds()).toBe(agencyHolds);
+      expect(await alerts(now)).toEqual([]);
+    },
+  );
 
-  it.each<[string, Edit, string, Edit?]>([
-    ["a snack is sold here", (box, billId) => add(box, billId, "Snack"), "36.00"],
+  it.each<[string, Edit, number, string, Edit?]>([
+    ["a snack is sold here", (box, billId) => add(box, billId, "Snack"), -200, "34.00"],
     [
       "the receipt's 5.00 discount is taken off here",
       removeDiscount,
-      "31.00",
+      -100,
+      "30.00",
       (box, billId) => on(box).onAdvance.discount(billId, "Wine", "5.00"),
     ],
-    ["a dish is swapped here for the same price", swapWine, "36.00"],
-  ])("refuses to close, filing nothing, when %s", async (_what, edit, agencyHolds, unpaid) => {
+    ["a dish is swapped here for the same price", swapWine, -600, "30.00"],
+  ])("closes and raises an alert when %s", async (_what, edit, filed, agencyHolds, unpaid) => {
     const { now, billId, own, holds } = await back(["Salad bowl", "Wine"], {
       unpaid,
       there: invoiced(sellSide),
     });
     await reopened(now, billId, edit);
-    expect(await printReopened(now.venue, billId)).toMatchObject({
-      status: 409,
-      json: { code: "sale.correction_unsupported" },
-    });
-    expect(own()).toEqual([]);
+    expect(await alerts(now)).toEqual([]);
+    await print(now, billId);
+    expect(own()).toEqual([filed]);
     expect(await holds()).toBe(agencyHolds);
+    expect(await alerts(now)).toEqual(correctedTwice(billId));
   });
 
   const plateAndBack: Edit = async (box, billId) => {
@@ -391,13 +413,15 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
     },
   );
 
-  it.each<[string, Edit]>([
+  it.each<[string, Edit, number, string]>([
     [
       "a dish of the receipt is taken off and sold again",
       async (box, billId) => {
         await takeOff("Wine")(box, billId);
         await add(box, billId, "Wine");
       },
+      -600,
+      "30.00",
     ],
     [
       "a dish of the receipt is taken off as well",
@@ -405,6 +429,8 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
         await plateAndBack(box, billId);
         await takeOff("Wine")(box, billId);
       },
+      -1600,
+      "20.00",
     ],
     [
       "one of two is taken off again",
@@ -412,21 +438,24 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
         await add(box, billId, "Small plate");
         await plateAndBack(box, billId);
       },
+      -100,
+      "35.00",
     ],
-  ])("still refuses to close after a dish sold here when %s", async (_what, edit) => {
-    const { now, billId, own, holds } = await back(["Salad bowl", "Wine"], {
-      there: invoiced(sellSide),
-    });
-    await reopened(now, billId, edit);
-    expect(await printReopened(now.venue, billId)).toMatchObject({
-      status: 409,
-      json: { code: "sale.correction_unsupported" },
-    });
-    expect(own()).toEqual([]);
-    expect(await holds()).toBe("36.00");
-  });
+  ])(
+    "closes and raises an alert after a dish sold here when %s",
+    async (_what, edit, filed, agencyHolds) => {
+      const { now, billId, own, holds } = await back(["Salad bowl", "Wine"], {
+        there: invoiced(sellSide),
+      });
+      await reopened(now, billId, edit);
+      await print(now, billId);
+      expect(own()).toEqual([filed]);
+      expect(await holds()).toBe(agencyHolds);
+      expect(await alerts(now)).toEqual(correctedTwice(billId));
+    },
+  );
 
-  it("still refuses when a dish ordered before the reopening is moved here and taken off", async () => {
+  it("closes when a dish ordered before the reopening is moved here and taken off", async () => {
     let other = "";
     const movePlate = async (box: AdvanceVenue, from: string, to: string | null) => {
       const { venue } = box;
@@ -456,16 +485,14 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
       await movePlate(box, other, id);
       await takeOff("Small plate")(box, id);
     });
-    expect(await printReopened(now.venue, billId)).toMatchObject({
-      status: 409,
-      json: { code: "sale.correction_unsupported" },
-    });
-    expect(own()).toEqual([]);
-    expect(await holds()).toBe("36.00");
+    await print(now, billId);
+    expect(own()).toEqual([-600]);
+    expect(await holds()).toBe("30.00");
+    expect(await alerts(now)).toEqual(correctedTwice(billId));
   });
 
-  it("still refuses when a dish ordered while the clock was ahead is taken off beside a discount of the same money", async () => {
-    const { now, billId, own } = await back(["Salad bowl", "Wine", "Small plate"], {
+  it("closes when a dish ordered while the clock was ahead is taken off beside a discount of the same money", async () => {
+    const { now, billId, own, holds } = await back(["Salad bowl", "Wine", "Small plate"], {
       takeaway: true,
       seatedAt: daysOn(1 / 8),
       unpaid: (box, id) => on(box).onAdvance.discount(id, "Wine", "5.00"),
@@ -475,11 +502,11 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
       await removeDiscount(box, id);
       await takeOff("Small plate")(box, id);
     });
-    expect(await printReopened(now.venue, billId)).toMatchObject({
-      status: 409,
-      json: { code: "sale.correction_unsupported" },
-    });
-    expect(own()).toEqual([]);
+    await print(now, billId);
+    expect(own()).toEqual([-600]);
+    expect(on(now).onAdvance.filedByRate(billId)).toEqual({ "10.00": 2000, "21.00": 1000 });
+    expect(await holds()).toBe("30.00");
+    expect(await alerts(now)).toEqual(correctedTwice(billId));
   });
 
   const onAccount: Edit = (box, billId) => on(box).advances.advance(billId, "10.00");
@@ -524,71 +551,98 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
     },
   );
 
-  it("refuses to leave unpaid a snack sold here after the old box gave a payment on account back", async () => {
-    const { now, billId, own, holds } = await back(["Salad bowl", "Wine"], {
-      unpaid: onAccount,
-      there: wineBack,
-    });
-    await reopened(now, billId, (box, id) => add(box, id, "Snack"));
-    expect(await on(now).settled.leaveUnpaid(on(now).partyOf(billId), billId)).toMatchObject({
-      status: 409,
-      json: { code: "sale.correction_unsupported" },
-    });
-    expect(own()).toEqual([]);
-    expect(await holds()).toBe("20.00");
-  });
-
   const WAYS: [string, (amount: string) => object][] = [
     ["cash", (tendered) => ({ method: "cash", tendered })],
     ["a typed-in card", () => ({ method: "card", entry: "manual" })],
     ["the card reader", () => ({ method: "card", entry: "reader" })],
   ];
-  const TOOK_MORE: [string, string, { unpaid?: Edit; there: Edit }, string][] = [
-    [
-      "a payment on account the old box gave back",
-      "14.00",
-      { unpaid: onAccount, there: wineBack },
-      "20.00",
-    ],
-    ["the old box's full invoice", "4.00", { there: invoiced(sellSide) }, "36.00"],
-  ];
   const payments = ({ venue }: AdvanceVenue) => venue.db.all(sql`select id from bill_payments`);
-  /** Both the preview and the payment of each of `amounts` are refused. */
-  async function refusesToTake(
+  const contribute = (
     { venue: { app, cookie } }: AdvanceVenue,
     billId: string,
-    amounts: string[],
+    amount: string,
     by: (amount: string) => object,
-  ) {
-    const refused = { status: 409, json: { code: "sale.correction_history_unusable" } };
-    const url = `/api/working-orders/${billId}/payments`;
-    for (const amount of amounts) {
-      const ask = { kind: "contribution", amount, ...by(amount) };
-      const paid = { ...ask, applied: amount, tip: "0.00", submissionId: randomUUID() };
-      expect(await send(app, cookie, "POST", `${url}/preview`, ask)).toMatchObject(refused);
-      expect(await send(app, cookie, "POST", url, paid)).toMatchObject(refused);
-    }
-  }
+  ) =>
+    send(app, cookie, "POST", `/api/working-orders/${billId}/payments`, {
+      ...{ kind: "contribution", amount, applied: amount, tip: "0.00" },
+      ...by(amount),
+      submissionId: randomUUID(),
+    });
+  /** The venue's card reader keeps its payments on the first box; this has it keep them on `box`. */
+  const readerOn = ({ venue: { card, db } }: AdvanceVenue) =>
+    vi
+      .spyOn(card, "collect")
+      .mockImplementation((asked) => new FakePaymentProvider(db).collect(asked));
+  const take =
+    (by: (amount: string) => object, ...amounts: string[]): Edit =>
+    async (box, billId) => {
+      for (const amount of amounts) on(box).ok(await contribute(box, billId, amount, by));
+    };
 
-  it.each(
-    TOOK_MORE.flatMap(([what, owed, did, agencyHolds]) =>
-      WAYS.map(([how, by]) => [how, what, owed, did, agencyHolds, by] as const),
-    ),
-  )(
-    "takes nothing by %s for a snack sold here after %s (A2638)",
-    async (_how, _what, owed, did, agencyHolds, by) => {
-      const { now, billId, own, holds } = await back(["Salad bowl", "Wine"], did);
+  it.each<[string, Edit]>([
+    ...WAYS.flatMap(([how, by]): [string, Edit][] => [
+      [`paid whole by ${how}`, take(by, "4.00")],
+      [`paid in parts by ${how}`, take(by, "1.00", "3.00")],
+    ]),
+    ["left unpaid", leaveUnpaid],
+  ])(
+    "closes a snack sold here after the old box's full invoice, %s, and raises an alert",
+    async (_how, finish) => {
+      const { now, billId, own, holds } = await back(["Salad bowl", "Wine"], {
+        there: invoiced(sellSide),
+      });
       await reopened(now, billId, (box, id) => add(box, id, "Snack"));
-      expect(await outstanding(now, billId)).toBe(owed);
-      const asked = vi.spyOn(now.venue.card, "collect");
-      const before = payments(now);
-      await refusesToTake(now, billId, ["1.00", owed], by);
-      expect(asked).not.toHaveBeenCalled();
-      expect(payments(now)).toEqual(before);
-      expect(own()).toEqual([]);
-      expect(await holds()).toBe(agencyHolds);
+      expect(await outstanding(now, billId)).toBe("4.00");
+      readerOn(now);
+      await finish(now, billId);
+      expect(on(now).reopeningOf(billId).how).not.toBeNull();
+      expect(own()).toEqual([-200]);
+      expect(await holds()).toBe("34.00");
+      expect(await alerts(now)).toEqual(correctedTwice(billId));
     },
   );
+
+  /** A 4.00 snack sold here after the old box gave the 10.00 on account back: Pay asks for both. */
+  async function snackAfterGiveBack() {
+    const bill = await back(["Salad bowl", "Wine"], { unpaid: onAccount, there: wineBack });
+    await reopened(bill.now, bill.billId, (box, id) => add(box, id, "Snack"));
+    expect(await outstanding(bill.now, bill.billId)).toBe("14.00");
+    return bill;
+  }
+  async function closedAt34({ now, billId, own, holds }: Awaited<ReturnType<typeof back>>) {
+    expect(on(now).reopeningOf(billId).how).not.toBeNull();
+    expect(own()).toEqual([1400]);
+    expect(await holds()).toBe("34.00");
+    expect(await alerts(now)).toEqual(correctedTwice(billId, "A/2"));
+  }
+  const historyUnusable = { status: 409, json: { code: "sale.correction_history_unusable" } };
+
+  it.each(WAYS.slice(0, 2))(
+    "takes nothing of the whole by %s after a payment on account was given back, but a part, and Leave unpaid closes it (A2638)",
+    async (_how, by) => {
+      const bill = await snackAfterGiveBack();
+      const { now, billId } = bill;
+      const before = payments(now);
+      expect(await contribute(now, billId, "14.00", by)).toMatchObject(historyUnusable);
+      expect(payments(now)).toEqual(before);
+      await take(by, "1.00")(now, billId);
+      await leaveUnpaid(now, billId);
+      await closedAt34(bill);
+    },
+  );
+
+  it("refuses the whole at the card reader only once charged, and the next payment check closes the bill (A2638)", async () => {
+    const bill = await snackAfterGiveBack();
+    const { now, billId } = bill;
+    const charged = readerOn(now);
+    expect(await contribute(now, billId, "14.00", WAYS[2]![1])).toMatchObject(historyUnusable);
+    expect(charged).toHaveBeenCalledOnce();
+    expect(on(now).reopeningOf(billId).how).toBeNull();
+    expect(
+      await settlePendingBillPayments({ ...now.venue, admission: testTradingAdmission() }),
+    ).toMatchObject({ received: 1, errors: [] });
+    await closedAt34(bill);
+  });
 
   /** 2.00 of the payment on account given back while the wine was off the bill: its correction waits
    * for the close. */
@@ -601,23 +655,22 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
   const waitingCorrections = ({ venue }: AdvanceVenue) =>
     venue.db.all(sql`select state from invoice_corrections where state = 'open'`).length;
 
-  it("takes nothing while a refund made here waits for its correction and the close would refuse", async () => {
+  it("files a refund made here that waits for its correction when the last of the bill is paid", async () => {
     const { now, billId, own, holds } = await back(["Salad bowl", "Wine"], {
       unpaid: onAccount,
       there: invoiced(sellSide),
     });
     await reopened(now, billId, partBackThenWine);
     expect(await outstanding(now, billId)).toBe("2.00");
-    expect(await printReopened(now.venue, billId)).toMatchObject({
-      status: 409,
-      json: { code: "sale.correction_unsupported" },
-    });
-    const before = payments(now);
-    await refusesToTake(now, billId, ["1.00", "2.00"], WAYS[0]![1]);
-    expect(payments(now)).toEqual(before);
+    await take(WAYS[0]![1], "1.00")(now, billId);
     expect(waitingCorrections(now)).toBe(1);
     expect(own()).toEqual([]);
-    expect(await holds()).toBe("36.00");
+    await take(WAYS[0]![1], "1.00")(now, billId);
+    expect(on(now).reopeningOf(billId).how).not.toBeNull();
+    expect(waitingCorrections(now)).toBe(0);
+    expect(own()).toEqual([-200, -400]);
+    expect(await holds()).toBe("30.00");
+    expect(await alerts(now)).toEqual(correctedTwice(billId, "A/2"));
   });
 
   it("takes money while such a refund waits on a box that never switched", async () => {

@@ -126,7 +126,8 @@ export interface Draft {
  * correction of it but its give-backs, which stay given. Closing files exactly this, and "nothing
  * changed" is `changed` false. It is also nothing when another box's returned corrections stand
  * ({@link readReturnedCorrections}), even where correcting an advance since moved a cent between
- * base and VAT at a rate, which stays unfiled.
+ * base and VAT at a rate, which stays unfiled; and when nobody changed the bill here and the
+ * difference is exactly what those corrections, and any the invoice leaves out, come to.
  *
  * It writes what `priceForIssuance` writes: the discounts the bill holds, into its lines.
  *
@@ -138,12 +139,10 @@ export interface Draft {
  *
  * Throws a plain `Error` for a bill not reopened. Refuses `sale.correction_unsupported` for one
  * whose invoice is not the one corrections of its own sale are filed against
- * (`correctionTargetFor`), and, where a correction of an earlier document or of a payment on
- * account came back or the invoice leaves one out, for a change here it cannot tell from those: an
- * `AppError`, so a settle close it stops keeps the money just moved. Refuses
- * `sale.correction_history_unusable` when a correction took money off naming no row, named a row
- * that is none of the bill's, or took off an added row what `lowerAdded` refuses, and
- * `bill.dish_holds_goodwill` when a row would be charged less than give-backs took off it.
+ * (`correctionTargetFor`): an `AppError`, so a settle close it stops keeps the money just moved. Refuses `sale.correction_history_unusable` when
+ * a correction took money off naming no row, named a row that is none of the bill's, or took off an
+ * added row what `lowerAdded` refuses, and `bill.dish_holds_goodwill` when a row would be charged
+ * less than give-backs took off it.
  *
  * `dishesOnly` is for a caller that only compares dishes and undoes what this writes. It leaves the
  * bill's advances out of both sides, and refuses nothing for one waiting to be corrected or worth
@@ -213,13 +212,12 @@ export async function changeSinceLastClose(
     await standingFigures(tx, ownId),
     reversed(await standingFigures(tx, correctsSaleId)),
   );
-  if (leftOut.vatBreakdown.length > 0 || (returned.elsewhere && !sameRows)) {
-    const leftOutCents = decimalToCents(leftOut.total);
-    if (returned.untouched && decimalToCents(total) - leftOutCents === -returned.deltaCents)
-      return nothing;
-    const reason = "changed_after_return";
-    throw new AppError("sale.correction_unsupported", { saleId: correctsSaleId }, { reason });
-  }
+  if (
+    returned.untouched &&
+    (leftOut.vatBreakdown.length > 0 || (returned.elsewhere && !sameRows)) &&
+    decimalToCents(total) - decimalToCents(leftOut.total) === -returned.deltaCents
+  )
+    return nothing;
   // Core refuses a split that moves at a rate holding no line (`checkPartialCorrectionBreakdown`).
   const represented = new Set([...drafts, ...deductions].map((draft) => draft.rate));
   const bare = new Set([...rates].filter((rate) => !represented.has(rate)));

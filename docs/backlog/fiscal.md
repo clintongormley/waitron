@@ -1273,7 +1273,7 @@ stays open:
 
 - Changed here, by a beer sold for example, it stays refused: the 3.00 is taken, no receipt comes, the table
   stays taken and the till does not say why. Where the old box's correction is of an earlier receipt or of a payment
-  on account, nothing is taken (A2635 and A2638, below).
+  on account, the bill can be closed (A2635 and A2638, below).
 - A dish of the receipt taken off and ordered again leaves it refused too, as does a receipt's discount taken off
   and given again. A beer ordered by mistake since the reopening and taken off again does not, unless the bill was
   open at an emergency switch, nor does a new discount given and removed: the bill is as it was.
@@ -1304,17 +1304,23 @@ stays open:
   took a 10.00 wine off and gave back a 10.00 payment on account: Pay asks nothing and 20.00 stays 20.00 (A2638).
   If this box had swapped a 10.00 wine at 21% for 10.00 of food at 10% before that invoice came back, the swap is
   not filed again.
-- Changed here after that, such a bill refuses to close and files nothing (`sale.correction_unsupported`): a
-  dish sold, a dish of the receipt cancelled or moved, even if it is ordered again, or a receipt's discount changed.
-  A snack rung up since the reopening and taken off again does not count. A 4.00 snack leaves 36.00 filed
-  where 40.00 is right. Ringing up again a side the old box had sold is refused too, as is a dish ordered
-  on another bill before the reopening, moved here and taken off. With a full invoice, it still closes when the same
-  dish the old box took off is taken off here. Without one, after a payment on account was given back, that is
-  refused too, and 20.00 stays filed, which is right.
-- A bill refused this way can be neither paid on the till nor closed until the one rule for these bills
-  (A2629) comes: cash, a typed-in card and the card reader are refused before any money moves
-  (`sale.correction_history_unusable`), also for a part. After the 10.00 payment on account was given back, a 4.00
-  snack sold here makes Pay ask 14.00, which counts the 10.00 again; nothing is taken and 20.00 stays filed.
+- Changed here after that, such a bill closes and files what it did before A2635, which can be wrong (the owner,
+  30 December 2026: nobody may be left stuck, and a small wrong amount after an emergency switch is accepted). With
+  the 6.00 side sold on the old box, a 4.00 snack sold here leaves 34.00 filed where 40.00 is right. Alerts then says
+  the sale on the receipt was corrected on more than one box. A snack rung up since the reopening and taken off
+  again is no change. The one rule for these bills (A2629) is still to come.
+- No alert comes when the old box made only a full invoice and corrected nothing: this box files its own earlier
+  correction a second time once the bill is changed here. A 4.00 snack sold before that invoice came back and another
+  after it leave 42.00 where 38.00 is right; after the swap between VAT rates above, a snack leaves 44.00 at 10% and
+  -10.00 at 21%. The alert's sentence would be untrue there, because only one box corrected the sale, so it needs a
+  sentence of its own.
+- After the 10.00 payment on account was given back with no full invoice, a 4.00 snack sold here makes Pay ask 14.00,
+  which counts the 10.00 again. **Print** and paying the 14.00 are refused (`sale.correction_history_unusable`); a
+  part can be paid, and **Leave unpaid** closes it with 34.00 filed where 24.00 is right, and an alert. At the card reader
+  the 14.00 is charged before the refusal; the next payment check takes it and closes the bill (run, on `main` too).
+- Such a bill whose wine is taken off here as well owes nothing, and **Print**, **Close** and **Leave unpaid** are all
+  refused. 20.00 stays filed, which is right. Ordering the wine again lets **Leave unpaid** close it, at 30.00 (run, on
+  `main` too).
 - A printed, unpaid 30.00 bill the old box made a full invoice, with a 4.00 snack filed here before that came back:
   when every dish is then moved to another bill, it closes and the agency keeps 4.00 for it where nothing is right,
   with no alert (run, on `main` too).
@@ -1489,7 +1495,7 @@ correction, and the same check catches the others. Such a bill does not hold bac
 payment under way. It has no alert, unless it now owes nothing and staff changed it here without sending the corrected
 receipt: Alerts then names it from an hour after the day ends, and the day close still files nothing (A2369). The other ways to close it, such as a payment,
 a refund, a full invoice, a change of customer, **Close without paying** or the server's close route, have no such check: before the old box's records are back they can file the correction a second time, and after they are back most bills nobody here changed close and file nothing, but one changed here, or listed under A2463 above, can be
-refused (`sale.correction_breakdown_invalid`, or for the bills of A2635 and A2638 `sale.correction_unsupported`)._
+refused (`sale.correction_breakdown_invalid`, or for the bills of A2638 `sale.correction_history_unusable`)._
 
 - _**A ticket from the old box counts even after a full invoice from this one.** A reopened bill whose ticket the
   old box issued stays open although this box has since made it a full invoice: the check reads the ticket._

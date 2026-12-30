@@ -12,7 +12,7 @@ import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { assertPaymentAllergyAnswered } from "./bill-payment-allergy.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
-import { refuseGoodwillGivenAway, refusePayingUnclosable } from "./bill-reopen-goodwill.js";
+import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
 import { mayCoverBill, refuseSourcesNotClosing } from "./bill-reopen-close.js";
 import { reopenedChainIds } from "./reopened-bills.js";
 import { readTillBalance } from "./guest-split.js";
@@ -551,13 +551,13 @@ export async function checkBillPayable(
 
 /** The third step of {@link checkTradingFor}'s four: the time check, the full-disk stop, and, for a
  * bill with no invoice yet, the invoice the payment would issue and its department's operation
- * description, or for a reopened one {@link refusePayingUnclosable}, even for a part of it. */
+ * description. */
 export async function checkIssuable(
   tx: Transaction,
-  deps: BillPaymentDeps,
+  deps: Pick<BillPaymentDeps, "backend">,
   cfg: TradingContext,
   workingOrderId: string,
-  bill: { payable: Partial<PayableBill>; total: Decimal; reading: TrustedReading },
+  bill: { payable: { invoiced?: true }; total: Decimal; reading: TrustedReading },
   refusals: { diskFull: () => boolean; log?: Logger },
 ): Promise<void> {
   deps.backend.assertRecordableAt(bill.reading);
@@ -565,7 +565,7 @@ export async function checkIssuable(
   if (!bill.payable.invoiced) {
     await selectOrderInvoice(tx, deps.backend, cfg, workingOrderId, bill.total);
     await readSaleOperationDescription(tx, cfg, { kind: "order", orderId: workingOrderId });
-  } else if (bill.payable.reopened) await refusePayingUnclosable(tx, deps, cfg, workingOrderId);
+  }
 }
 
 /** The fourth step of {@link checkTradingFor}'s four, for a payment that pays the bill off: what
