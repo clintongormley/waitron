@@ -11,12 +11,14 @@
 
 ## Watcher · lane E questions.md, 30 December, 08:02
 
-1. **Dishes and Goodwill, cash, either card and Counter without a table.** Count every refund. Show and recheck how much the guest has overpaid after the change. Return at most what staff requested. After SumUp returns €5 of €25, removing a €5 plate leaves €20 paid on €20. File and deliver −€5 once, without paying out, opening the drawer or reopening the bill. A second €5 plate pays €5. Test €7 off instead (€2 back), retries and recovery.
-2. **One SumUp read before first send**, outside the write lock (`tender-refund-sends.ts`). Keep prior IDs and times. For a new part, mark the attempt unsent before `storeFoundRefunds` in one transaction (receipt before tip). Discard the unused correction and reload with `give_back.changed`. No answer stops only the card refund.
-3. **FakeSumUp tests first.** Reverse “sends when the provider answers with %s” for “part of the payment returned” and “the payment returned without its tip” (`tender-refunds.test.ts:1007–1025`). Expect one read, zero sends. Check stored and newly visible returns before pressing and after reload. Keep ordinary, full-return, mismatch and cancellation controls.
-4. **Late list.** Lane E’s `receipts/a2406/daily.log:9–58` shows two €5 returns. While ours was pending, the daily check raised no refund alert. After manager confirmation and recovery, the next check reused the saved answer. Assert one send, one correction, €15 paid, €5 due and one alert.
+1. **Rule first (120–175 product, 175–240 test lines).** On main use one calculation with lane L. For Dishes and Goodwill on any card, cash or Counter, correct up to the remaining receipt value. Pay only the excess after the change, capped at the request and available money. €25 paid, €5 returned, €5 plate off means −€5 filed and delivered once with no payout. A second €5 plate pays €5. Test €7 off (€2 back), €20 already returned, replay and recovery.
+   - Track the amount already covered separately from new money in correction legs, filing and the recovery sweep. Bound it by the outstanding balance and remaining correction while open, use the filed total afterwards. File directly at zero. Retain correction or deposit refund rights. No drawer for zero. Keep failed attempts discardable.
+   - Proposed zero button, title and heading are “Correct receipt”, “Receipt corrected”, “Nothing was refunded”. For €2 paid on €7 off use “Refund €2.00”, “Refunded”, “€2.00 refunded to the card”. Check preview and result in Chromium. A fully returned payment has no row. Ask before extending to that case.
+2. **Before first send (60–85 product, 90–125 test lines).** One provider check outside the write lock. Keep IDs and times. Ignore only this pending attempt when checking for new events. If new, fail it as unsent then store the return once in the same transaction. Discard its unused correction. First part reloads with `give_back.changed`, later parts keep progress. Preserve cancelled order and remaining amount, existing failure for bills and tips, guest cancellation status. No answer stops only the card refund.
+   - FakeSumUp first. Reverse “sends when the provider answers with %s” for “part of the payment returned” and “the payment returned without its tip” (`tender-refunds.test.ts:1007–1025`, watcher 08:02). Expect one check, zero sends. Keep ordinary, full, mismatch and cancellation controls. Use optional event time for existing doubles.
+3. **Late list (0 product, 35–55 test lines).** In Lane E’s `receipts/a2406/daily.log` both €5 returns went through and the daily check skipped the pending one. After explicit confirmation and recovery the next check used the saved answer. Check one send and correction, €15 paid, €5 due and one alert. Document the saved-answer time limit in the backlog.
 
-**Likely over 150 product and 300 test lines** for payout, filing and recovery. Seek watcher clearance. Lane L reviews, lane P checks the screen and the owner lands.
+Watcher clearance needed on size and scope. Lane L reviews, P checks the words and the owner lands.
 
 Land-check:
 product: 180-260
@@ -32,6 +34,9 @@ files:
 - apps/server/src/payment-check-duties.test.ts
 - apps/server/src/collection-view.test.ts
 - apps/server/src/bill-refunds.card.test.ts
+- apps/server/src/guide/*/table-service.md
+- apps/till/src/i18n/strings*.ts
+- apps/till/src/i18n/strings/*.ts
 - apps/till/src/api/give-back-types.ts
 - apps/till/src/state/give-back.ts
 - apps/till/src/widgets/give-back*.ts
