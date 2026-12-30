@@ -117,6 +117,42 @@ async function post(app: Hono, path: string, cookie: string, body?: unknown): Pr
   });
 }
 
+it("stores the department and two elapsed hours on both clock changes", async () => {
+  const v = await setupVenue();
+  await seedBusinessDay(db, { timeZone: "Europe/Madrid", dayCutover: "05:00:00" });
+  const { departmentId } = await seedZone(db, { name: "Dining room" });
+  const app = mountApp(v.ctx);
+  const url = "/management-api/bookings";
+  const created = await post(app, url, v.managerCookie, {
+    bookingDate: "2026-03-29",
+    bookingTime: "01:30",
+    partySize: 2,
+    contactName: "Lee",
+  });
+  expect(created.status).toBe(201);
+  const { id } = (await created.json()) as { id: string };
+  const saved = async () =>
+    (await db.execute(sql`select * from bookings where id = ${id}`)).rows[0];
+  expect(await saved()).toMatchObject({
+    department_id: departmentId,
+    business_day: "2026-03-28",
+    arrives_at: "2026-03-29T00:30:00.000Z",
+    until_at: "2026-03-29T02:30:00.000Z",
+  });
+  const edited = await app.request(`${url}/${id}`, {
+    method: "PATCH",
+    headers: { cookie: v.managerCookie, "content-type": "application/json" },
+    body: JSON.stringify({ bookingDate: "2026-10-25", bookingTime: "02:30" }),
+  });
+  expect(edited.status).toBe(204);
+  expect(await saved()).toMatchObject({
+    department_id: departmentId,
+    business_day: "2026-10-24",
+    arrives_at: "2026-10-25T00:30:00.000Z",
+    until_at: "2026-10-25T02:30:00.000Z",
+  });
+});
+
 it("rejects a skipped minute on creation and a date-only edit without a table", async () => {
   const v = await setupVenue();
   await seedBusinessDay(db, { timeZone: "Europe/Madrid" });

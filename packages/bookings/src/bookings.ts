@@ -158,13 +158,13 @@ async function requireArrival(
 export async function createBooking(
   tx: Transaction,
   input: CreateBookingInput,
-  checkLayout?: CoreServices["bookingTableOffLayout"],
-  room?: CoreServices["bookingRoom"],
+  checkLayout: CoreServices["bookingTableOffLayout"] | undefined,
+  room: CoreServices["bookingRoom"],
 ): Promise<{ id: string }> {
   requireValidBooking(input);
   const time = storedTime(input.bookingTime);
-  if (room) await requireArrival(tx, room, input.bookingDate, time);
-  await bookingDepartment(tx, input.departmentId, input.tableId);
+  const stay = await requireArrival(tx, room, input.bookingDate, time);
+  const departmentId = await bookingDepartment(tx, input.departmentId, input.tableId);
   if (input.tableId !== undefined) {
     await requireTableOnLayout(tx, checkLayout, {
       tableId: input.tableId,
@@ -175,6 +175,8 @@ export async function createBooking(
   const [row] = await tx
     .insert(bookings)
     .values({
+      ...stay,
+      departmentId,
       bookingDate: input.bookingDate,
       bookingTime: time,
       partySize: input.partySize,
@@ -434,6 +436,8 @@ export async function updateBooking(
 ): Promise<void> {
   requireValidBooking(patch);
   const time = patch.bookingTime === undefined ? undefined : storedTime(patch.bookingTime);
+  let stay: Awaited<ReturnType<typeof requireArrival>> | undefined;
+  let departmentId: string | undefined;
   let tableLabel: null | undefined;
   if (
     patch.departmentId !== undefined ||
@@ -455,11 +459,11 @@ export async function updateBooking(
     const dateChanges =
       patch.bookingDate !== undefined && patch.bookingDate !== stored?.bookingDate;
     if (patch.departmentId !== undefined || (tableId !== null && (tableChanges || dateChanges))) {
-      await bookingDepartment(tx, patch.departmentId, tableId ?? undefined);
+      departmentId = await bookingDepartment(tx, patch.departmentId, tableId ?? undefined);
     }
     const timeChanges = time !== undefined && time !== stored?.bookingTime;
     if (room && stored?.status === "booked" && (dateChanges || timeChanges)) {
-      await requireArrival(
+      stay = await requireArrival(
         tx,
         room,
         patch.bookingDate ?? stored.bookingDate,
@@ -485,6 +489,8 @@ export async function updateBooking(
     .update(bookings)
     .set({
       // Drizzle skips an `undefined` value, leaving that column untouched.
+      ...stay,
+      departmentId,
       bookingDate: patch.bookingDate,
       bookingTime: time,
       partySize: patch.partySize,
