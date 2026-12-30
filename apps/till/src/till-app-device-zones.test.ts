@@ -1,3 +1,4 @@
+import { rowSettled } from "./screens/till-table-order-screen.test-helpers.js";
 import { pendingTransfer } from "../test/department-transfer.js";
 import { doneness } from "../test/dish-options.js";
 import { bill as lunchBill, daily } from "../test/set-menu-widgets.js";
@@ -7058,9 +7059,7 @@ describe("a handheld's zones", () => {
         await floor(el).updateComplete;
         const box = floor(el).shadowRoot!.querySelector("[data-floor-refusal]")!;
         expect(box).toBeVisible();
-        await new Promise<void>((done) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => done())),
-        );
+        await rowSettled(confirmation()!);
         expect(box.getBoundingClientRect().top - bottom()).toBeCloseTo(8, 0);
         Object.assign(el, { errorKey: undefined });
         await el.updateComplete;

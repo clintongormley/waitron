@@ -1,3 +1,4 @@
+import { slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { transferNotice } from "./department-transfer-notice.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -253,6 +254,7 @@ describe.each(["en-GB", "es-ES"])("A765 native table names %s", (locale) => {
           ),
         );
         checkName("[data-current-tab]");
+        await slidIn(slideOf(moved.el).sheet);
         await expectNoA11yViolations(moved.host);
         await page.screenshot({
           path: `__screenshots__/a765-table-names/${locale}-${theme}-${width}-transfer.png`,

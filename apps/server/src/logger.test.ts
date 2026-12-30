@@ -111,6 +111,7 @@ describe("createLogger personal data", () => {
     ["taxId", "12345678Z", "1***Z"],
     ["idEmisorFactura", "12345678Z", "1***Z"],
     ["todayName", "Spencer", "S***r"],
+    ["tableLabel", "Spencer", "S***r"],
     ["layoutName", "Alex Morgan", "A***x M***n"],
   ])("masks %s %j as %j", (key, value, masked) => {
     const line = writeLine({ [key]: value });
@@ -251,6 +252,7 @@ describe("stringifyMasked", () => {
     seasonName: "M***a S***r",
     layoutName: "M***a S***r",
     tableName: "M***a S***r",
+    tableLabel: "M***a S***r",
     dishes: "M***a S***r",
   };
 
