@@ -855,6 +855,8 @@ importe cuando la cuenta ya está pagada, usa **Devolución** en el ticket de la
 Elige un motivo en **Por qué**. Si eliges uno como **Otro motivo**, escribe también una nota. Pulsa
 **Siguiente**.
 
+Si SumUp indica que ya se han devuelto 5 € y descuentas 7 € del ticket, devuelves 2 €. Si descuentas 5 €, elige **Corregir ticket** o **Corregir factura**. No se devuelve más dinero.
+
 En **Cómo devolver**, elige una opción. Cada una muestra su importe máximo.
 Con **Platos** o **Un importe**, activa el interruptor para devolver también la propina, lo pagado de más o ambos, según lo que aparece al lado.
 

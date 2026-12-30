@@ -6,6 +6,7 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import type {
+  GiveBackPreview,
   GiveBackPurpose,
   GiveBackView,
   GiveBackWaitReason,
@@ -17,7 +18,7 @@ import type { ReceiptRefundStatus } from "./payment-taken.js";
 import type { StringKey } from "../i18n/strings.js";
 import { REASON_MAX, moneyPlus, typedMoney } from "../state/bill-payment.js";
 import { money, sumOf, refusalLines, refundFoot, type RefundFoot } from "./give-back-result.js";
-import { recoveryLinkOf, recoveryText, type SendRefusal } from "./give-back-steps.js";
+import { sentNow, recoveryLinkOf, recoveryText, type SendRefusal } from "./give-back-steps.js";
 import {
   OUTSIDE_WAITRON,
   PURPOSES,
@@ -290,7 +291,7 @@ export function refundDetails(
         options.fixed || purpose === "dishes" || errors.has("amount")
           ? nothing
           : html`<p class="muted" data-up-to>
-              ${fill(t("give_back.up_to"), { amount: options.limit })}
+              ${fill(t(view.returned && purpose === "goodwill" ? "receipt_screen.refund_up_to" : "give_back.up_to"), { amount: options.limit })}
             </p>`
       }
     </div>`;
@@ -339,6 +340,30 @@ export function refundDetailsActions(
     >`;
 }
 
+export function methodAmounts(
+  answer: GiveBackPreview | null,
+  amount: string | null,
+  paid: string | undefined,
+  extra: string,
+  split: boolean,
+) {
+  const remainder =
+    paid && amount && !answer?.returned
+      ? subtractDecimal(decimal(amount), decimal(paid))
+      : answer?.leftUnderWay;
+  const left = remainder && positive(remainder) ? remainder : null;
+  const total =
+    answer && (answer.returned || (left && !paid))
+      ? sentNow({
+          expected: answer.parts,
+          leftUnderWay: moneyPlus(answer.leftUnderWay, answer.returned ?? "0.00"),
+        })
+      : amount === null || (split && !answer)
+        ? null
+        : moneyPlus(paid ?? amount, extra);
+  return { left, total, correct: !!answer?.returned && total === "0.00" && !left };
+}
+
 export function refundMethodActions(
   error: readonly string[],
   recovery: TemplateResult | typeof nothing,
@@ -352,14 +377,21 @@ export function refundMethodActions(
     cancelling,
     way,
     returned,
-    zero,
-  }: { cancelling: boolean; way: string; returned: string | undefined; zero: boolean },
+    correct,
+    fullInvoice,
+  }: {
+    cancelling: boolean;
+    way: string;
+    returned: string | undefined;
+    correct: boolean;
+    fullInvoice: boolean;
+  },
 ) {
   return html`<wt-form-actions .error=${error}>
       ${
         returned || left
           ? html`<p slot="above" data-left>
-              ${returned ? elsewhereText(returned) : nothing}
+              ${returned ? elsewhereText(returned) : nothing}${returned && left ? html`<br />` : nothing}
               ${left ? fill(t("give_back.uw_left"), { amount: formatMoney(left, currentLocale()) }) : nothing}
             </p>`
           : nothing
@@ -373,7 +405,7 @@ export function refundMethodActions(
       .loading=${busy}
       .disabled=${busy || disabled}
       @click=${submit}
-      >${returned && zero ? t("table.preview_confirm") : amount === null ? t("give_back.submit_any") : cancelling ? fill(t("cancel_item.refund"), { amount }) : refundText(amount, wayMethod(way))}</wt-button
+      >${correct ? t(fullInvoice ? "give_back.correct_invoice" : "give_back.correct_receipt") : amount === null ? t("give_back.submit_any") : cancelling ? fill(t("cancel_item.refund"), { amount }) : refundText(amount, wayMethod(way))}</wt-button
     >`;
 }
 
@@ -390,6 +422,7 @@ export function refundPanelHeadings(
   ticket: {
     view?: GiveBackView | null;
     collection?: string;
+    correction?: "invoice" | "receipt" | undefined;
     receipt: string;
     place: string;
     amount: string;
@@ -426,12 +459,18 @@ export function refundPanelHeadings(
     };
   const amount = typedMoney(ticket.amount);
   return {
-    heading: t("give_back.how"),
+    heading: t(
+      ticket.correction === "invoice"
+        ? "give_back.corrective_heading"
+        : ticket.correction
+          ? "find_page.correction"
+          : "give_back.how",
+    ),
     backLabel: details,
     backName: null,
     wrapBack: true,
     subtitle: withContext(
-      refund,
+      ticket.correction ? "" : refund,
       amount === null ? "" : formatMoney(moneyPlus(amount, ticket.extra), currentLocale()),
     ),
   };
@@ -442,6 +481,8 @@ export function refundWays(
   options: {
     purpose: GiveBackPurpose;
     requested: string | null;
+    correct: boolean;
+    returned: string | undefined;
     includeExtra: boolean;
     drawer?: TemplateResult;
     busy: boolean;
@@ -451,7 +492,10 @@ export function refundWays(
   },
 ) {
   const locale = currentLocale();
-  const { busy, draft, set } = options;
+  if (options.correct) return nothing;
+  const { busy, draft, set, returned, requested } = options;
+  const payout =
+    returned && requested ? subtractDecimal(decimal(requested), decimal(returned)) : requested;
   const noted = draft.way === OUTSIDE_WAITRON;
   const rows = ways.map((payment) => ({
     id: payment.way,
@@ -460,7 +504,7 @@ export function refundWays(
       options.purpose === "extra"
         ? refundMaximum(payment.extraLeft, options.requested)
         : moneyPlus(
-            refundMaximum(payment.moneyLeft, options.requested),
+            refundMaximum(payment.moneyLeft, payout),
             options.includeExtra ? payment.extraLeft : "0.00",
           ),
     reason: usable(payment)

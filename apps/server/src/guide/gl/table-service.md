@@ -899,6 +899,8 @@ cando a conta xa está pagada, usa **Devolución** no tícket da conta.
 Escolle unha opción en **Motivo**. Algúns motivos, como **Outro**, tamén piden unha nota. Escolle
 **Seguinte**.
 
+Se SumUp indica que xa se devolveron 5 € e descontas 7 € do tícket, devolves 2 €. Se descontas 5 €, escolle **Corrixir tícket** ou **Corrixir factura**. Non se devolve máis diñeiro.
+
 En **Como devolver**, escolle un método. Cada un indica canto podes devolver dese xeito.
 Con **Pratos** ou **Un importe**, activa o interruptor para devolver tamén a propina, o importe pagado de máis ou os dous, segundo o que aparece a carón.
 

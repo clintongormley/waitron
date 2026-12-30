@@ -463,9 +463,10 @@ export function panelResult(
   step: Step | null,
   underWay: boolean,
   ended: StringKey | undefined,
+  fullInvoice = false,
 ): StringKey | undefined {
   if (underWay) return ended;
-  return step?.kind === "done" ? pressTitle(step).title : undefined;
+  return step?.kind === "done" ? pressTitle(step, fullInvoice).title : undefined;
 }
 
 /** What a device that may not print receipts has to print a receipt on. */
@@ -486,10 +487,13 @@ export const receiptPrinterOf = (
 ): RoleEquipment | undefined =>
   mayPrint ? equipment?.roles.find(({ role }) => role === "receipt") : NO_RECEIPT_PRINTER;
 
-function pressTitle(step: Done) {
+function pressTitle(step: Done, fullInvoice: boolean): Pick<RefundEnding, "title" | "mark"> {
   const { outcome } = step;
   if (outcome.parts.some((p) => p.returned) && !positive(givenSoFar(step)))
-    return { title: "give_back.done" as const, mark: true };
+    return {
+      title: fullInvoice ? "give_back.invoice_corrected" : "give_back.receipt_corrected",
+      mark: true,
+    };
   return resultTitle({
     back: positive(givenSoFar(step)),
     waiting: waitsForCard(outcome) || positive(atCard(outcome)),
@@ -580,7 +584,8 @@ const returnedOf = ({ refusal, parts }: GiveBackOutcome) =>
     : parts.find((p) => p.returned)?.returned;
 function pressEnding(step: Done, way: GiveBackWay | undefined, fullInvoice: boolean): RefundEnding {
   const { outcome } = step;
-  const title = pressTitle(step);
+  const title = pressTitle(step, fullInvoice);
+  const returned = returnedOf(outcome);
   const given = givenBack(step, way);
   const waiting = title.title === "give_back.result_waiting";
   const pending = atCard(outcome);
@@ -589,8 +594,11 @@ function pressEnding(step: Done, way: GiveBackWay | undefined, fullInvoice: bool
     ...title,
     heading: waiting
       ? fill(t("give_back.waiting_amount"), { amount: money(sumOf([pending, rest])) })
-      : refundedHeading(given, step.manualConfirmed, returnedOf(outcome)),
+      : refundedHeading(given, step.manualConfirmed, returned),
     now: [
+      ...(returned && given.length && outcome.refusal?.code !== "tender.refunded_elsewhere"
+        ? [elsewhereText(returned)]
+        : []),
       ...given
         .filter((part) => part.way === "cash")
         .map((part) => cashToHandOver(part.amount, outcome.replayed)),
