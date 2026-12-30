@@ -1200,9 +1200,9 @@ it.each([1280, 390])(
   },
 );
 
-it("shows Lunch and Dinner without clipped times when space is tight on desktop", async () => {
+it.each([870, 1030, 1200])("shows whole Lunch and Dinner labels at %i px", async (width) => {
   const el = await mount({ date: "2026-12-07", departmentId: "rest" });
-  el.style.width = "870px";
+  el.style.width = width + "px";
   await document.fonts.ready;
   await frames();
   const bars = track(el, "2026-12-07", "rest");
@@ -1213,7 +1213,15 @@ it("shows Lunch and Dinner without clipped times when space is tight on desktop"
     expect(label.checkVisibility({ visibilityProperty: true }), name).toBe(true);
     expect(label.clientWidth).toBeGreaterThan(0);
     expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
-    expect(label.nextElementSibling!.checkVisibility({ visibilityProperty: true })).toBe(false);
+    const time = label.nextElementSibling!;
+    const visible =
+      time.checkVisibility() &&
+      time.getBoundingClientRect().top < label.parentElement!.getBoundingClientRect().bottom;
+    if (width <= 1030) expect(visible).toBe(false);
+    if (visible)
+      expect(time.getBoundingClientRect().right).toBeLessThanOrEqual(
+        label.parentElement!.getBoundingClientRect().right + 1,
+      );
   }
 });
 

@@ -642,6 +642,13 @@ describe("from the Week to the Month, the Year and the day box", () => {
 });
 
 describe("Open this week from the day box", () => {
+  it("keeps the Year season key wrapped on phones", async () => {
+    await toPhone();
+    const el = await mountView("/opening-hours/view/year/year/2026");
+    const row = el.shadowRoot!.querySelector("season-chips")!.shadowRoot!.querySelector(".row")!;
+    expect(getComputedStyle(row).flexWrap).toBe("wrap");
+  });
+
   /** Mounts the Month or the Year; with `holdMonths`, no month read ever answers, and with
    *  `monthGate`, a month read answers once the gate settles. */
   async function mountView(
@@ -1625,8 +1632,11 @@ it("swiping the seasons scrolls to Add without changing Week", async () => {
   const row = chips.shadowRoot!.querySelector<HTMLElement>(".row")!;
   await commands.touchGesture({
     at: 'season-chips [data-season="winter"]',
-    moveBy: { x: -80, y: 0 },
+    moveBy: { x: -200, y: 0 },
   });
-  await expect.poll(() => row.scrollLeft).toBeGreaterThan(0);
+  const add = row.querySelector("[data-test=add-season]")!;
+  await expect
+    .poll(() => add.getBoundingClientRect().right)
+    .toBeLessThanOrEqual(row.getBoundingClientRect().right + 1);
   expect(week(el)!.date).toBe("2026-12-02");
 });

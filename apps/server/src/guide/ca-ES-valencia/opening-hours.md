@@ -85,7 +85,7 @@ Revisa els festius oficials després de canviar la ciutat del local. Si tries un
 
 ## Edita les temporades {#seasons}
 
-Al mòbil, llisca el dit per la fila de temporades per vore les altres temporades o **+ Afig una temporada**. A Setmana continues veient el mateix dia.
+Al mòbil, a Mes o Setmana, llisca el dit per la fila de temporades per vore les altres temporades o **+ Afig una temporada**.
 
 A **Calendari**, tria una temporada i selecciona **Definix l’horari** per editar-ne la setmana habitual. Selecciona **Edita el nom, el color i les dates** per canviar quan comença. Abans de guardar, consulta la previsualització per veure quins dies seguiran un horari diferent.
 

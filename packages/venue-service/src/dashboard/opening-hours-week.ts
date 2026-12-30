@@ -333,11 +333,15 @@ export class OpeningHoursWeekView extends LitElement {
       }
       .text {
         display: flex;
-        gap: var(--wt-space-1);
+        flex-wrap: wrap;
+        block-size: 1lh;
+        overflow: hidden;
+        column-gap: var(--wt-space-1);
         min-inline-size: 0;
         white-space: nowrap;
       }
       .period-name {
+        max-inline-size: 100%;
         overflow: hidden;
         text-overflow: ellipsis;
       }

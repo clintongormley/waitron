@@ -388,7 +388,9 @@ it("keeps every season and Add on one scrolling phone row starting at the curren
     const add = row.querySelector<HTMLElement>("[data-test=add-season]")!;
     expect(chips().map((chip) => chip.dataset.season)).toEqual(["su", "a", "w", "sp"]);
     const current = chips()[0]!.getBoundingClientRect();
-    expect(current.left).toBeCloseTo(row.getBoundingClientRect().left, -1);
+    expect(current.left).toBeCloseTo(el.getBoundingClientRect().left, 0);
+    expect(row.querySelector(".spoken")!.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    await expect.poll(() => row.dataset.overflow).toBe("end");
     expect(current.right).toBeLessThanOrEqual(row.getBoundingClientRect().right);
     for (const item of [...chips(), add]) {
       const rect = item.getBoundingClientRect();

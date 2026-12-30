@@ -1262,10 +1262,7 @@ export class OpeningHoursScreen extends LitElement {
       this.view === "year"
         ? String(this.shownYear()).padStart(4, "0")
         : this.switchMonth().slice(0, 4);
-    return seasons.map((season) => ({
-      ...season,
-      lastDay: lastDayIn(year, seasons, season.startsOn),
-    }));
+    return seasons.map((s) => ({ ...s, lastDay: lastDayIn(year, seasons, s.startsOn) }));
   }
   private calendarHeader() {
     const model = this.model!;
@@ -1277,6 +1274,7 @@ export class OpeningHoursScreen extends LitElement {
         ${this.#seasonRefusals.render(seasonLinks.seasonNotice(this.seasonActionError), t("venue.close_notice"))}
         ${this.now.render(model, department, stationsOnly)}
         <season-chips
+          .year=${this.view === "year"}
           .editHref=${this.editHref}
           .weekHref=${this.weekHref}
           .seasons=${this.seasonChips()}
