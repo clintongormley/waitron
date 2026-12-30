@@ -6,7 +6,7 @@ import { billLabel, owing } from "../state/bill-state.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
 import { shownName } from "../state/floor-today.js";
 import { pickableTables, tablePicker, tablePickerStyles } from "./table-picker.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { LitElement, css, html, nothing } from "lit";
@@ -43,19 +43,26 @@ export interface PaymentFloor {
 export class BookingPaymentChoice extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     findBillHeading,
     actionChoiceStyles,
     tablePickerStyles,
     css`
+      .form-message {
+        width: auto;
+        --wt-form-message-margin: var(--wt-space-4);
+      }
       .tables {
         display: grid;
         gap: var(--wt-space-3);
-        padding: var(--wt-space-4);
+        padding-inline: var(--wt-space-4);
       }
       :host {
         display: block;
       }
       :host > button[data-row-choice] {
+        background: var(--wt-color-surface);
+        border-radius: var(--wt-radius-md);
         border: var(--wt-field-line-width) solid var(--wt-color-border);
       }
     `,
@@ -140,7 +147,12 @@ export class BookingPaymentChoice extends LitElement {
       this.refusal =
         code === "party.not_open" || code === "party.not_found"
           ? t("party.changed_gone")
-          : codeMessage(code);
+          : codeMessage(code, currentLocale(), {
+              legalName:
+                error && typeof error === "object" && "legalName" in error
+                  ? error.legalName
+                  : undefined,
+            });
     } finally {
       this.busy = false;
     }
@@ -218,7 +230,7 @@ export class BookingPaymentChoice extends LitElement {
                         ${partyActionRow("table", "floor.destination_table", null, () => (this.query = ""))}
                       </div>`
               }
-              ${this.refusal ? html`<p data-sheet-message data-tone="danger" role="alert">${this.refusal}</p>` : nothing}
+              ${formMessage(this.refusal)}
             </wt-step-sheet>`
           : nothing
       }`;
