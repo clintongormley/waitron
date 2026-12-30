@@ -23,6 +23,7 @@ import { VENUE_SERVICE } from "./modules.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { addDish } from "./testing/added-dish.js";
 import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
+import { bookingAdvanceServices } from "./booking-advance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
@@ -189,7 +190,7 @@ const refusal = (code: string, params: object = {}, status = 409) => ({
 
 const INVALID = refusal("request.invalid", { field: "body" }, 400);
 
-it("splits only what remains after staff seat a party with a booking payment", async () => {
+async function seatedPrepaid(grossPrice: number) {
   const db = suite.db;
   const venue = await provisionBillVenue(db, { printReceipts: true });
   const { id: tableId } = await inTx(venue, (tx) =>
@@ -208,7 +209,7 @@ it("splits only what remains after staff seat a party with a booking payment", a
     })
     .returning()
     .get();
-  await issueBookingPayment(
+  const saleId = await issueBookingPayment(
     { venue },
     { bookingId, tableId, day },
     { invoice: "ticket", amount: "10.00" },
@@ -225,13 +226,34 @@ it("splits only what remains after staff seat a party with a booking payment", a
   await inTx(venue, async (tx) => {
     const { menuId } = await tx
       .update(menuItems)
-      .set({ grossPrice: 1750 })
+      .set({ grossPrice })
       .where(eq(menuItems.id, dish))
       .returning({ menuId: menuItems.menuId })
       .get();
     await publishWorkingMenu(tx, menuId);
   });
   await addDish(venue, { partyId, tabId }, dish, "fire");
+  return { db, venue, tableId, partyId, tabId, bookingId, saleId };
+}
+
+it("keeps the booking payment on the printed bill until the remaining cash is paid", async () => {
+  const { db, venue, partyId, tabId, bookingId, saleId } = await seatedPrepaid(1400);
+  const services = bookingAdvanceServices(venue.cfg, {
+    ...venue,
+    admission: testTradingAdmission(),
+  });
+  const payment = () => inTx(venue, (tx) => services.describeAdvances(tx, [saleId]));
+  await printed(venue, { partyId, tabId });
+  expect(await payment()).toMatchObject([{ usedOn: { countsOnOpenBill: true } }]);
+  expect((await cashPayment(venue, venue.cookie, tabId, "4.00")).status).toBe(200);
+  expect((await payment())[0]!.usedOn?.countsOnOpenBill).toBeUndefined();
+  expect(await db.select().from(bookings).where(eq(bookings.id, bookingId)).get()).toMatchObject({
+    status: "completed",
+  });
+});
+
+it("splits only what remains after staff seat a party with a booking payment", async () => {
+  const { db, venue, tableId, partyId, tabId } = await seatedPrepaid(1750);
   const { read, set, share, settle, pay, initiate } = await phonesAt(venue, {
     tableId,
     partyId,
