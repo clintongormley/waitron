@@ -270,8 +270,10 @@ export class GoLiveScreen extends LitElement {
   /** Only why going live cannot start is out of date. The restart made the box forget a failed run. */
   async #safeModeEnded(): Promise<void> {
     const { ended } = this;
-    if ([this.form, this.clocks, this.run, this.checkingLive, this.live].some(Boolean)) return;
-    await (ended && "failed" in ended && !ended.stopped ? this.#end(ended, true) : this.#load());
+    const going = !ended && this.run;
+    if ([this.form, this.clocks, going, this.checkingLive, this.live].some(Boolean)) return;
+    const other = ended && "failed" in ended && paramsOf(ended.failed)?.reason !== "safe_mode";
+    await (other && !ended.stopped ? this.#end(ended, true) : this.#load());
   }
 
   override updated(): void {
@@ -297,9 +299,7 @@ export class GoLiveScreen extends LitElement {
     this.clocks = undefined;
     this.timeState = undefined;
     this.clockError = undefined;
-    this.failedRead = undefined;
-    this.refused = undefined;
-    this.run = undefined;
+    this.failedRead = this.refused = this.run = undefined;
     // While Preparation stays closed, the failure stands until the box says otherwise.
     if (!(this.ended && "failed" in this.ended && this.ended.stopped)) this.ended = undefined;
     this.checkingLive = undefined;

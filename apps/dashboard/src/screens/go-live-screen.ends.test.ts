@@ -765,6 +765,62 @@ describe("safe mode ends while the page is open", () => {
     expect(m.buttons()).toEqual(["secondary Go back to Preparation", "primary Start again"]);
   });
 
+  const tick = (m: Awaited<ReturnType<typeof mount>>) =>
+    m.find<HTMLInputElement>("input[name=understand]");
+  /** Go live is pressed, and the box takes it up. */
+  async function press() {
+    const m = await mount(goLiveIdle, { safeMode: true });
+    await vi.waitFor(() => expect(tick(m)).not.toBeNull());
+    m.box.run = goLiveChecking;
+    await userEvent.click(tick(m));
+    await userEvent.click(m.main());
+    await vi.waitFor(() => expect(m.progress()).not.toBeNull());
+    return m;
+  }
+  /** The pressed run fails at the box, which is in safe mode until its restart forgets the run. */
+  async function pressFails(error: GoLiveView["error"], line: string) {
+    const m = await press();
+    m.box.run = failed(error);
+    m.box.page = { refusal: refused("safe_mode") };
+    await vi.waitFor(() => expect(m.line()).toBe(line), { timeout: 5000 });
+    m.box.run = goLiveIdle;
+    m.box.page = goLivePage;
+    return m;
+  }
+
+  it("shows the plain form after a pressed run that safe mode refused", async () => {
+    const m = await pressFails(
+      refused("safe_mode"),
+      "Going live failed because Waitron is in safe mode.",
+    );
+    expect(m.buttons()).toEqual(["secondary Go back to Preparation"]);
+    m.el.safeMode = false;
+    await vi.waitFor(() => expect(m.buttons()).toEqual(["secondary Cancel", "primary Go live"]));
+    expect(tick(m).checked).toBe(false);
+    expect(m.line()).toBeFalsy();
+  });
+
+  it("keeps a pressed run's failure with another cause, and Start again works", async () => {
+    const line = "Going live failed because a card reader is being tested.";
+    const m = await pressFails(refused("reader_test"), line);
+    expect(m.buttons()).not.toContain("primary Start again");
+    m.el.safeMode = false;
+    await vi.waitFor(() =>
+      expect(m.buttons()).toEqual(["secondary Go back to Preparation", "primary Start again"]),
+    );
+    expect(m.line()).toBe(line);
+    await userEvent.click(m.main());
+    await vi.waitFor(() => expect(m.buttons()).toEqual(["secondary Cancel", "primary Go live"]));
+    expect(tick(m).checked).toBe(false);
+  });
+
+  it("keeps the steps of a pressed run that still goes", async () => {
+    const m = await press();
+    const shown = m.progress();
+    await ends(m);
+    expect(m.progress()).toBe(shown);
+  });
+
   it("asks the box again while Preparation stays closed", async () => {
     const m = await mount(full, { safeMode: true });
     await vi.waitFor(() => expect(m.line()).toBe(FULL));
