@@ -146,6 +146,8 @@ const en = {
   "special.open": "Open",
   "special.zone_gone": "This zone no longer exists.",
   "special.season_error": "The season's hours could not be loaded.",
+  "special.phone_explain":
+    "Hours marked ↳ come from the season. Change one and it applies to this date only. Close the whole venue closes every department.",
   "special.explain":
     "Each date starts with its season's usual hours, shown faded. Drag down a day to paint the hours you want instead, or drag over a block to replace it. Paint Closed to shut part of a day, or tick Closed under a date to close this department all day. Close the whole venue is separate.",
   "special.zone_explain":
@@ -1232,6 +1234,8 @@ const es: Record<keyof typeof en, string> = {
   "special.open": "Abierto",
   "special.zone_gone": "Esta zona ya no existe.",
   "special.season_error": "No se ha podido cargar el horario de la temporada.",
+  "special.phone_explain":
+    "Las horas marcadas con ↳ vienen de la temporada. Si las cambias, solo cambia esta fecha. Cerrar todo el establecimiento cierra todos los departamentos.",
   "special.explain":
     "Cada fecha empieza con el horario habitual de su temporada, en tenue. Arrastra por un día para pintar el horario que quieras, o sobre un bloque para sustituirlo. Pinta Cerrado para cerrar parte del día, o marca Cerrado bajo una fecha para cerrar este departamento todo el día. Cerrar todo el establecimiento es una opción aparte.",
   "special.zone_explain":
@@ -2572,6 +2576,8 @@ const ca = {
   "special.open": "Obert",
   "special.zone_gone": "Aquesta zona ja no existeix.",
   "special.season_error": "No s’han pogut carregar els horaris de la temporada.",
+  "special.phone_explain":
+    "Les hores marcades amb ↳ venen de la temporada. Si les canvies, només canvia aquesta data. Tanca tot el local tanca tots els departaments.",
   "special.explain":
     "Cada data mostra de fons l’horari habitual de la temporada. Arrossega el cursor cap avall en un dia per pintar-hi l’horari que vols o sobre un bloc per substituir-lo. Pinta amb Tancat per tancar una part del dia o marca Tancat sota una data per tancar aquest departament tot el dia. Tanca tot el local és una opció a part.",
   "special.zone_explain":
@@ -3465,6 +3471,8 @@ const valencian = {
   "special.replacement_pending":
     "Encara no s’han carregat els horaris de substitució. Es tornarà a provar quan guardes.",
   "special.zone_gone": "Esta zona ja no existix.",
+  "special.phone_explain":
+    "Les hores marcades amb ↳ venen de la temporada. Si les canvies, només canvia esta data. Tanca tot el local tanca tots els departaments.",
   "special.explain":
     "Cada data mostra de fons l’horari habitual de la temporada. Arrossega el cursor cap avall en un dia per pintar-hi l’horari que vols o sobre un bloc per substituir-lo. Pinta amb Tancat per tancar una part del dia o marca Tancat sota una data per tancar este departament tot el dia. Tanca tot el local és una opció a part.",
   "special.zone_explain":
@@ -4592,6 +4600,8 @@ const gl = {
   "special.open": "Aberto",
   "special.zone_gone": "Esta zona xa non existe.",
   "special.season_error": "Non se puido cargar o horario da temporada.",
+  "special.phone_explain":
+    "As horas marcadas con ↳ veñen da temporada. Se as cambias, só cambia esta data. Pechar todo o local pecha todos os departamentos.",
   "special.explain":
     "Cada data parte do horario habitual da súa temporada, que se amosa atenuado. Arrastra cara abaixo nun día para marcar outro horario ou sobre un bloque para substituílo. Marca Pechado para pechar parte do día ou selecciona Pechado debaixo da data para pechar o departamento todo o día. Pechar todo o local é unha opción á parte.",
   "special.zone_explain":
@@ -5673,6 +5683,8 @@ const eu = {
   "special.open": "Irekita",
   "special.zone_gone": "Eremu hau jada ez da existitzen.",
   "special.season_error": "Ezin izan da sasoiko ordutegia kargatu.",
+  "special.phone_explain":
+    "↳ ikurra duten orduak sasoikoak dira. Aldaketek data honetan bakarrik dute eragina. «Itxi lokal osoa» aukerak sail guztiak ixten ditu.",
   "special.explain":
     "Data bakoitzean, sasoiko ohiko ordutegia lausotuta ageri da. Arrastatu beherantz egunaren gainean beste ordutegi bat margotzeko, edo bloke baten gainean hura ordezteko. Margotu «Itxita» egunaren zati bat ixteko, edo markatu «Itxita» dataren azpian saila egun osoan ixteko. «Itxi lokal osoa» aparteko aukera da.",
   "special.zone_explain":

@@ -1,7 +1,7 @@
 import { formatTimeRange } from "@waitron/shared";
 import { stepSpan } from "../day-paint.js";
 import { paintStretch, type Paint } from "../paint-model.js";
-import type { PaintPeriod } from "./paint-grid.js";
+import type { PaintPot } from "./paint-row.js";
 import { closedGap, type PainterDayRow } from "./painter-day-list.js";
 import { t } from "./strings.js";
 
@@ -12,7 +12,9 @@ export function specialRows(
   season: readonly Paint[],
   changes: readonly Paint[],
   cutover: string,
-  periods: readonly PaintPeriod[],
+  periods: readonly PaintPot[],
+  zone: boolean,
+  edit?: (hour: Paint) => void,
 ): PainterDayRow[] {
   // Keep the boundary even when a change names the same period as the season.
   const inherited = changes.reduce<readonly Paint[]>(
@@ -32,6 +34,11 @@ export function specialRows(
       striped: hour.periodId === null,
       times: formatTimeRange(hour.startsAt, hour.endsAt),
       inherited: inherited.includes(hour),
+      startsAt: hour.startsAt,
+      open:
+        edit && (!zone || hour.periodId === null || !inherited.includes(hour))
+          ? () => edit(hour)
+          : undefined,
     });
   }
   return rows.length ? rows : [{ name: t("hours.closed"), muted: true }];

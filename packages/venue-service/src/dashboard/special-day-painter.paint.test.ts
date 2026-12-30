@@ -665,23 +665,24 @@ describe("the department and zone picker", () => {
   });
 
   it.each([844, 667])(
-    "keeps the paint brushes visible when a %ipx phone scrolls down to the grid",
+    "keeps the editable zone closure in view at the bottom of a %ipx phone",
     async (height) => {
       const old = [window.innerWidth, window.innerHeight];
       try {
-        await page.viewport(390, height);
         const { painter } = await mount();
         painter.otherView = { label: "Staffing", open: () => {} };
+        await page.viewport(390, height);
+        await expect.poll(() => painter.shadowRoot!.querySelector("painter-day-list")).toBeTruthy();
         await pick(painter, "zone:z2");
         const scroller = painter.shadowRoot!.querySelector<HTMLElement>(".body")!;
         scroller.scrollTop = scroller.scrollHeight;
-        expect(scroller.scrollTop).toBeGreaterThan(0);
         const visible = scroller.getBoundingClientRect();
-        for (const key of ["paint-open", "paint-closed"]) {
-          const button = chip(painter, key).getBoundingClientRect();
-          expect(button.top).toBeGreaterThanOrEqual(visible.top);
-          expect(button.bottom).toBeLessThanOrEqual(visible.bottom);
-        }
+        const button = scroller
+          .querySelector("painter-day-list")!
+          .shadowRoot!.querySelector("button")!;
+        expect(button.textContent).toContain("↳ Closed");
+        expect(button.getBoundingClientRect().top).toBeGreaterThanOrEqual(visible.top);
+        expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(visible.bottom);
       } finally {
         await page.viewport(old[0]!, old[1]!);
       }
@@ -1688,3 +1689,76 @@ it.each(["season", "stored special day"])(
     }
   },
 );
+
+it("shortens inherited Dinner on a phone and saves its Closed tail only with the date", async () => {
+  const { painter, writes } = await mount();
+  const previous = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(390, 844);
+    const root = painter.shadowRoot!;
+    const list = () => root.querySelector("painter-day-list")?.shadowRoot;
+    await expect.poll(() => list()?.querySelector("button")?.textContent).toContain("↳ Dinner");
+    list()!.querySelector("button")!.click();
+    await settle(painter);
+    const to = root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=to]")!;
+    expect(to.value).toBe("23:30");
+    to.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "22:30" } }));
+    await settle(painter);
+    part(painter, "apply-hours")!.click();
+    await settle(painter);
+    expect(Array.from(list()!.querySelectorAll("b"), (b) => b.textContent?.trim())).toEqual([
+      "Dinner",
+      "Closed",
+    ]);
+    expect(writes).toHaveLength(0);
+    saveButton(painter).click();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]!.body).toMatchObject({
+      paint: [
+        {
+          departmentId: "d1",
+          date: DEC_14,
+          ranges: [dinner("20:00", "22:30"), closed("22:30", "23:30")],
+        },
+      ],
+    });
+  } finally {
+    await page.viewport(...previous);
+  }
+});
+
+it("opens a zone's inherited closure on the phone without offering to delete the season", async () => {
+  const { painter, writes } = await mount();
+  await pick(painter, "zone:z2");
+  const previous = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(390, 844);
+    const root = painter.shadowRoot!;
+    const list = () => root.querySelector("painter-day-list")?.shadowRoot;
+    await expect.poll(() => list()?.querySelector("button")?.textContent).toContain("↳ Closed");
+    list()!.querySelector("button")!.click();
+    await settle(painter);
+    expect(part(painter, "delete-hours")).toBeNull();
+    const period = root.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      "wt-combobox[name=period]",
+    )!;
+    expect(period.options.map((o) => o.label)).toEqual(["Open", "Closed"]);
+    period.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "open" } }));
+    await settle(painter);
+    part(painter, "apply-hours")!.click();
+    await settle(painter);
+    saveButton(painter).click();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]!.body).toMatchObject({
+      zonePaint: [
+        {
+          zoneId: "z2",
+          date: DEC_14,
+          ranges: [{ kind: "open", startsAt: "21:00", endsAt: "22:00" }],
+        },
+      ],
+    });
+  } finally {
+    await page.viewport(...previous);
+  }
+});

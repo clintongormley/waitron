@@ -1333,11 +1333,14 @@ it("at 390px the side panel sits above the dates and nothing scrolls sideways", 
     expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth);
     const panel = part(painter, "panel")!.getBoundingClientRect();
     expect(panel.right).toBeLessThanOrEqual(390);
-    expect(panel.bottom).toBeLessThanOrEqual(grid(painter).getBoundingClientRect().top + 1);
+    expect(panel.bottom).toBeLessThanOrEqual(
+      painter.shadowRoot!.querySelector("painter-day-list")!.getBoundingClientRect().top + 1,
+    );
     setHelpMode(true);
     const help = painter.shadowRoot!.querySelector("wt-help-tooltip")!;
     await help.updateComplete;
     await userEvent.click(help.shadowRoot!.querySelector("button")!);
+    expect(help.textContent).toContain("↳");
     const scroller = painter.shadowRoot!.querySelector<HTMLElement>(".body")!;
     expect(scroller.scrollWidth).toBeLessThanOrEqual(scroller.clientWidth);
     expect(scroller.scrollLeft).toBe(0);
@@ -1445,9 +1448,9 @@ it("starts a new dated day on the phone with its details open and no early error
     probe.remove();
     expect(getComputedStyle(heading, "::before").content).toBe('"*" / ""');
     expect(painter.shadowRoot!.querySelector("painter-day-strip")).toBeNull();
-    const gridBox = grid(painter).getBoundingClientRect();
+    const listBox = painter.shadowRoot!.querySelector("painter-day-list")!.getBoundingClientRect();
     const saveBox = saveButton(painter).getBoundingClientRect();
-    expect(saveBox.top - gridBox.top).toBeGreaterThan(100);
+    expect(saveBox.top - listBox.top).toBeGreaterThan(100);
     tick(painter, "2026-12-14").click();
     await settle(painter);
     expect(details.open).toBe(false);

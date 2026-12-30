@@ -1,3 +1,5 @@
+import { fieldFeedbackStyles } from "@waitron/ui";
+import { paintGridFill } from "./painter-parts.js";
 import { css, html, nothing } from "lit";
 import type { LocalDate } from "../hours-types.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
@@ -75,35 +77,112 @@ export function departmentTick(
   >`;
 }
 
-export const specialPhoneStyles = css`
-  @media (width < 720px), (height < 480px) {
-    wt-button[slot="actions"]::part(button) {
-      padding-inline: var(--wt-space-2);
+export const specialPhoneStyles = [
+  css`
+    div[slot="hint"] {
+      margin-top: var(--wt-space-4);
+    }
+    :host {
+      display: contents;
+    }
+    .body,
+    .edit-layout {
+      display: flex;
+      gap: var(--wt-space-4);
+      min-height: 0;
     }
     .body {
-      container-type: size;
-      overflow-y: auto;
-    }
-    .body > * {
-      flex-shrink: 0;
-    }
-    .body[data-date-picker] {
-      border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
-    }
-    .edit-layout {
-      flex: none;
       flex-direction: column;
     }
-    .panel {
-      inline-size: auto;
-      overflow-y: visible;
+    .edit-layout {
+      flex: 1 1 0;
     }
-    .dates:has(painter-day-list) {
-      block-size: auto;
+    .panel {
+      ${fieldFeedbackStyles}
+      flex: none;
+      inline-size: calc(var(--wt-space-6) * 9);
+      display: flex;
+      flex-direction: column;
+      gap: var(--wt-space-4);
+      overflow-y: auto;
+      /* Keep the Name field's outer focus ring inside the scroller. */
+      padding: var(--wt-space-1);
     }
     .dates {
-      flex: none;
-      block-size: min(100cqb, var(--wt-space-6) * 16);
+      flex: 1 1 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--wt-space-2);
     }
-  }
-`;
+    paint-grid {
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 0;
+      container-type: size;
+      --paint-grid-fill: ${paintGridFill(2)};
+    }
+    p {
+      margin: 0;
+    }
+    .notice {
+      color: var(--wt-color-text-muted);
+      font-size: var(--wt-font-size-sm);
+    }
+    .closure-ticks {
+      display: flex;
+      flex-direction: column;
+    }
+    .venue-closures {
+      display: flex;
+      flex: none;
+      align-items: center;
+      gap: var(--wt-space-4);
+      white-space: nowrap;
+      overflow-x: auto;
+    }
+    .tick:has(input:disabled) {
+      color: var(--wt-color-text-muted);
+      cursor: default;
+    }
+    .tick {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--wt-space-1);
+      min-block-size: var(--wt-tap-min);
+      cursor: pointer;
+    }
+  `,
+  css`
+    @media (width < 720px), (height < 480px) {
+      wt-button[slot="actions"]::part(button) {
+        padding-inline: var(--wt-space-2);
+      }
+      .body {
+        container-type: size;
+        overflow-y: auto;
+      }
+      .body > * {
+        flex-shrink: 0;
+      }
+      .body[data-date-picker] {
+        border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+      }
+      .edit-layout {
+        flex: none;
+        flex-direction: column;
+      }
+      .panel {
+        inline-size: auto;
+        overflow-y: visible;
+      }
+      .dates:has(painter-day-list) {
+        block-size: auto;
+      }
+      .dates {
+        flex: none;
+        block-size: min(100cqb, var(--wt-space-6) * 16);
+      }
+    }
+  `,
+];

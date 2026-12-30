@@ -1,10 +1,9 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { cutoverForBusinessDay, formatAbsoluteDate, formatWeekday } from "@waitron/shared";
 import { codeOf, currentLocale, readFailure } from "@waitron/dashboard-kit";
 import {
   baseStyles,
-  fieldFeedbackStyles,
   bottomMessage,
   draftScopeFor,
   EMPTY_REQUIRED,
@@ -42,6 +41,8 @@ import {
 } from "../paint-model.js";
 import type { SpecialDayDetail, SpecialDayInput, SpecialDaySummary } from "../special-days.js";
 import { phoneArea } from "./season-painter-phone.js";
+import { HoursEdit } from "./paint-hours-dialog.js";
+import { addHoursStyles } from "./paint-grid-add-hours.js";
 import { byStart, specialRows } from "./special-day-hours.js";
 import { departmentTick, phoneDates, specialPhoneStyles } from "./special-day-phone.js";
 import type { AddDates, RemoveDates } from "./add-dates-calendar.js";
@@ -54,7 +55,7 @@ import {
   watchPainterZoneStrips,
   zoneBrushHint,
 } from "./painter-zone-picker.js";
-import { paintGridFill, painterViewSwitch, type PainterAlternate } from "./painter-parts.js";
+import { painterViewSwitch, type PainterAlternate } from "./painter-parts.js";
 import { PeriodEditing } from "./period-editing.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { guideHref } from "./help-guide.js";
@@ -263,81 +264,7 @@ export class SpecialDayPainter extends LitElement {
     painterZonePickerStyles,
     calendarTickStyles,
     specialDayDetailsStyles,
-    css`
-      div[slot="hint"] {
-        margin-top: var(--wt-space-4);
-      }
-      :host {
-        display: contents;
-      }
-      .body,
-      .edit-layout {
-        display: flex;
-        gap: var(--wt-space-4);
-        min-height: 0;
-      }
-      .body {
-        flex-direction: column;
-      }
-      .edit-layout {
-        flex: 1 1 0;
-      }
-      .panel {
-        ${fieldFeedbackStyles}
-        flex: none;
-        inline-size: calc(var(--wt-space-6) * 9);
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-4);
-        overflow-y: auto;
-        /* Keep the Name field's outer focus ring inside the scroller. */
-        padding: var(--wt-space-1);
-      }
-      .dates {
-        flex: 1 1 0;
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-2);
-      }
-      paint-grid {
-        flex: 1 1 0;
-        min-width: 0;
-        min-height: 0;
-        container-type: size;
-        --paint-grid-fill: ${paintGridFill(2)};
-      }
-      p {
-        margin: 0;
-      }
-      .notice {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      .closure-ticks {
-        display: flex;
-        flex-direction: column;
-      }
-      .venue-closures {
-        display: flex;
-        flex: none;
-        align-items: center;
-        gap: var(--wt-space-4);
-        white-space: nowrap;
-        overflow-x: auto;
-      }
-      .tick:has(input:disabled) {
-        color: var(--wt-color-text-muted);
-        cursor: default;
-      }
-      .tick {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--wt-space-1);
-        min-block-size: var(--wt-tap-min);
-        cursor: pointer;
-      }
-    `,
+    addHoursStyles,
     specialPhoneStyles,
   ];
 
@@ -369,12 +296,19 @@ export class SpecialDayPainter extends LitElement {
 
   /** A period id, {@link ZONE_OPEN}, `null` for Closed, or `undefined` for the first period. */
   @state() private chosen: string | null | undefined = undefined;
+  @state() private editing?: HoursEdit;
+  private closeHours() {
+    this.editing?.dispose();
+    this.editing = undefined;
+  }
   private periods = new PeriodEditing(this, {
     api: () => this.api,
     model: () => this.model,
     readOnly: () => this.readOnly,
+    draftParent: () => this.editing?.scopeId,
     chose: (id) => {
-      this.chosen = id;
+      if (this.editing) this.editing.choosePeriod(id);
+      else this.chosen = id;
     },
   });
   /** Each date's season hours, without any special day; drawn faded under the paint. */
@@ -452,6 +386,7 @@ export class SpecialDayPainter extends LitElement {
   }
   override disconnectedCallback() {
     this.clearFirstRead();
+    this.closeHours();
     this.scope?.dispose();
     this.scope = undefined;
     this.coordinator = undefined;
@@ -492,6 +427,20 @@ export class SpecialDayPainter extends LitElement {
       scope.commit(copyDraft(this.baseline));
     }
     if (this.open) this.readSeason();
+    const edit = this.editing;
+    const department = this.department();
+    const zone = department && this.zone(department);
+    if (
+      edit &&
+      (!this.open ||
+        this.readOnly ||
+        !department ||
+        edit.target !==
+          this.seeded + "/" + (zone ? zoneKey(zone.id) : departmentKey(department.id)) ||
+        !this.draft.dates.some((d) => d.date === edit.key && !d.closedAllDay) ||
+        edit.cutover !== this.columnCutover(edit.key))
+    )
+      this.closeHours();
     if (this.isConnected && this.open && this.loading) {
       this.stopFirstRead ??= watchFirstRead((stage) => (this.firstRead = stage));
     } else this.clearFirstRead();
@@ -1285,7 +1234,9 @@ export class SpecialDayPainter extends LitElement {
   }
   private paint(owner: string, event: CustomEvent<PaintChange>) {
     event.stopPropagation();
-    const { key: date, day } = event.detail;
+    this.setHours(owner, event.detail.key, event.detail.day);
+  }
+  private setHours(owner: string, date: string, day: Paint[]) {
     const paint = new Map(this.draft.paint);
     paint.set(owner, new Map(paint.get(owner)).set(date, day));
     this.change({ ...this.draft, paint });
@@ -1573,23 +1524,47 @@ export class SpecialDayPainter extends LitElement {
             (checked) => this.setDepartmentClosed(owner!, date, checked),
           )
         : nothing;
+    const help = html`<wt-help-tooltip
+      mode="help-mode"
+      aria-label=${t("painter.help")}
+      guide-href=${guideHref("opening-hours")}
+      guide-label=${t("painter.guide")}
+      >${t(phoneDate ? "special.phone_explain" : zone ? "special.zone_explain" : "special.explain")}</wt-help-tooltip
+    >`;
     if (phoneDate && department) {
       if (this.seasonPending || this.seasonFailed) return notices;
       if (shut.has(phoneDate) || (zone && !this.closedWithin(department).get(phoneDate)?.length))
-        return html`<strong>${columnLabel(phoneDate)}</strong>${tick(phoneDate)}
+        return html`<strong>${columnLabel(phoneDate)} ${help}</strong>${tick(phoneDate)}
           <painter-day-list
             .rows=${[{ name: t("hours.closed"), muted: true }]}
           ></painter-day-list>`;
-      if (this.readOnly) {
-        const rows = specialRows(
-          this.underlay(department, zone?.id).get(phoneDate) ?? [],
-          this.draft.paint.get(owner!)?.get(phoneDate) ?? [],
-          this.columnCutover(phoneDate),
-          zone ? this.zonePeriods(department) : department.periods,
-        );
-        return html`<strong>${columnLabel(phoneDate)}</strong>${tick(phoneDate)}
-          <painter-day-list .rows=${rows}></painter-day-list>`;
-      }
+      const cutover = this.columnCutover(phoneDate);
+      const changes = this.draft.paint.get(owner!)?.get(phoneDate) ?? [];
+      const periods = zone ? this.zonePeriods(department) : this.periods.pots(department);
+      const rows = specialRows(
+        this.underlay(department, zone?.id).get(phoneDate) ?? [],
+        changes,
+        cutover,
+        periods,
+        !!zone,
+        locked
+          ? undefined
+          : (hour) => {
+              this.editing = new HoursEdit(
+                this,
+                this.scope?.id,
+                this.seeded + "/" + owner,
+                phoneDate,
+                hour,
+                cutover,
+                () => this.closeHours(),
+                false,
+                true,
+              );
+            },
+      );
+      return html`<strong>${columnLabel(phoneDate)} ${help}</strong>${tick(phoneDate)}
+        <painter-day-list .rows=${rows}></painter-day-list>`;
     }
     const ticks = phoneDate
       ? nothing
@@ -1632,13 +1607,7 @@ export class SpecialDayPainter extends LitElement {
       this.readOnly
         ? nothing
         : paintRow({
-            help: html`<wt-help-tooltip
-              mode="help-mode"
-              aria-label=${t("painter.help")}
-              guide-href=${guideHref("opening-hours")}
-              guide-label=${t("painter.guide")}
-              >${t(zone ? "special.zone_explain" : "special.explain")}</wt-help-tooltip
-            >`,
+            help,
             pots: [
               ...(zone ? [periods.at(-1)!] : this.periods.pots(department)),
               { id: null, name: t("hours.closed") },
@@ -1717,6 +1686,22 @@ export class SpecialDayPainter extends LitElement {
         columns: dates.map(([date, cutover]) => ({ key: date, label: columnLabel(date), cutover })),
       };
     return this.dateColumns.columns;
+  }
+
+  private hoursDialog() {
+    const edit = this.editing;
+    const department = this.department();
+    if (!edit || !department) return nothing;
+    const zone = this.zone(department);
+    const owner = zone ? zoneKey(zone.id) : departmentKey(department.id);
+    return edit.render(
+      columnLabel(edit.key),
+      this.draft.paint.get(owner)?.get(edit.key) ?? [],
+      zone ? [this.zonePeriods(department).at(-1)!] : this.periods.pots(department),
+      !!zone,
+      () => this.periods.open(department),
+      (next) => this.setHours(owner, edit.key, next),
+    );
   }
 
   private heading(): string {
@@ -1979,7 +1964,7 @@ export class SpecialDayPainter extends LitElement {
           }
         </div>
       </painter-frame>
-      ${this.deleteDialog()}${this.periods.render()}`;
+      ${this.deleteDialog()}${this.hoursDialog()}${this.periods.render()}`;
   }
 }
 

@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, beforeAll, expect, it } from "vitest";
 import { applyTokens } from "@waitron/ui";
 import { LiveData, setLocale } from "@waitron/dashboard-kit";
 import type { LocalDate } from "../hours-types.js";
@@ -14,9 +14,12 @@ import {
   settle,
   specialDayApi,
   storedDay,
+  widePainter,
   type Write,
 } from "../testing/special-day-painter-fixture.js";
 import "./special-day-painter.js";
+
+beforeAll(widePainter);
 
 let painter: SpecialDayPainter | undefined;
 let detach: (() => void) | undefined;

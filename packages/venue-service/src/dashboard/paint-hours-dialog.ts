@@ -21,6 +21,7 @@ export class HoursEdit {
     readonly cutover: string,
     private close: () => void,
     readonly adding = false,
+    private special = false,
   ) {
     this.draft = { ...original };
     this.leave = draftScopeFor(host, {
@@ -79,7 +80,7 @@ export class HoursEdit {
         b <= start
       )
         continue;
-      const name = periods.find((p) => p.id === block.periodId)?.name;
+      const name = periods.find((p) => p.id === block.periodId)?.name ?? t("hours.closed");
       const text = format("paint.replaces", {
         names: `${name} ${time(Math.max(start, a), Math.min(end, b))}`,
       });
@@ -105,24 +106,29 @@ export class HoursEdit {
     const [start, end] = stepSpan(this.draft, this.cutover);
     const error = start >= end ? t("paint.add_range_error") : "";
     const { scope } = this.leave;
-    const rest = this.adding ? [...day] : deleteBlock(day, index);
-    const changed = paintStretch(rest, this.draft, this.cutover, !zone);
+    const closedOnly = zone && !this.special;
+    const rest = this.adding
+      ? [...day]
+      : this.special && !zone && this.original.periodId !== null
+        ? paintStretch(day, { ...this.original, periodId: null }, this.cutover, false)
+        : deleteBlock(day, index);
+    const changed = paintStretch(rest, this.draft, this.cutover, !zone && !this.special);
     const disabled =
       !!error ||
       (this.adding ? samePaint(day, changed) : !scope.isDirty()) ||
       (this.draft.periodId !== null && !selected);
     const submit = (remove: boolean) => {
-      if ((!this.adding && index < 0) || (!remove && disabled)) return;
+      if ((!this.special && !this.adding && index < 0) || (!remove && disabled)) return;
       const next = remove ? rest : changed;
       const near = next.find((p) => stepSpan(p, this.cutover)[1] > start) ?? next.at(-1);
       apply(next, near);
       this.close();
     };
     const title = this.adding
-      ? zone
+      ? closedOnly
         ? "paint.add_closed_on_day"
         : "paint.add_on_day"
-      : zone
+      : closedOnly
         ? "paint.change_closed"
         : "paint.change_on_day";
     return html`<wt-modal
@@ -136,13 +142,13 @@ export class HoursEdit {
       }}
     >
       ${
-        zone
+        closedOnly
           ? nothing
           : html`<div class="hours-period">
               <wt-combobox
                 name="period"
                 label=${t("paint.add_period")}
-                .options=${[...periods.map((p) => ({ value: p.id, label: p.name })), { value: "", label: t("hours.closed") }, { value: "add", label: t("painter.new_period") + "…", action: true }]}
+                .options=${[...periods.map((p) => ({ value: p.id, label: p.name })), { value: "", label: t("hours.closed") }, ...(zone ? [] : [{ value: "add", label: t("painter.new_period") + "…", action: true }])]}
                 .value=${this.draft.periodId ?? ""}
                 search="never"
                 show-empty-option
@@ -156,11 +162,11 @@ export class HoursEdit {
       }
       ${hoursFields(this.draft, this.cutover, error, (edge, value) => this.change({ [edge]: value }))}
       ${error ? nothing : html`<strong>${this.preview(day, periods)}</strong>`}
-      ${this.draftActions(disabled, submit)}
+      ${this.draftActions(disabled, submit, this.adding || (zone && index < 0))}
     </wt-modal>`;
   }
 
-  private draftActions(disabled: boolean, submit: (remove: boolean) => void) {
+  private draftActions(disabled: boolean, submit: (remove: boolean) => void, hideDelete: boolean) {
     return html`<wt-form-actions slot="footer">
       <wt-button
         slot="cancel"
@@ -169,7 +175,7 @@ export class HoursEdit {
         >${t("hours.cancel")}</wt-button
       >
       ${
-        this.adding
+        hideDelete
           ? nothing
           : html`<wt-button
               slot="cancel"

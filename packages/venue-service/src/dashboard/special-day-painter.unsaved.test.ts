@@ -1,5 +1,5 @@
 import { userEvent } from "vitest/browser";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { LitElement, html } from "lit";
 import { applyTokens, LeaveController } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
@@ -14,9 +14,12 @@ import {
   settle,
   specialDayApi,
   storedDay,
+  widePainter,
   type Write,
 } from "../testing/special-day-painter-fixture.js";
 import "./special-day-painter.js";
+
+beforeAll(widePainter);
 
 /** Awaited before a season days read answers, while set. */
 let seasonHold: Promise<unknown> | undefined;
