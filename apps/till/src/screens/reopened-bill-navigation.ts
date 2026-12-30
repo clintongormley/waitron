@@ -21,7 +21,7 @@ import { reopenedBillName } from "./till-reopened-bill-screen.js";
 export class ReopenedBillNavigation {
   session?: ReopenedBillSession | undefined;
   /** The bill this till reopened to show it here: leaving it unchanged closes it again. */
-  #reopenedHere?: string | undefined;
+  #closeOnBack?: string | undefined;
   /** A read found the bill closed, and this is its newest receipt. */
   #found?: { receipt: NewestReceipt | undefined } | undefined;
   /** A refund has saved, and its document may still be on its way. */
@@ -41,7 +41,7 @@ export class ReopenedBillNavigation {
   open(billId: string, here?: boolean): void {
     const navigation = this.app.navigation();
     if (here !== undefined) {
-      if (here) this.#reopenedHere = billId;
+      if (here) this.#closeOnBack = billId;
       // The finished table's or the receipt's address goes, so Back finds Bills behind the bill.
       navigation.pushDrill({ kind: "find-bill" }, true);
     }
@@ -57,13 +57,13 @@ export class ReopenedBillNavigation {
     if (session?.billId === billId && session?.api === app.app.api) return;
     if (session) {
       if (kind === "find-bill") this.#closeIfUnchanged(session);
-      if (billId === undefined) this.#reopenedHere = undefined;
+      if (billId === undefined) this.#closeOnBack = undefined;
       session.stop();
       this.#close.leave();
       this.session = this.#found = undefined;
     }
     if (billId === undefined) return;
-    if (this.#reopenedHere !== billId) this.#reopenedHere = undefined;
+    if (this.#closeOnBack !== billId) this.#closeOnBack = undefined;
     const opened = new ReopenedBillSession(billId, app.app.api, app.box().live, {
       changed: () => app.app.requestUpdate(),
       left: (at) => {
@@ -84,14 +84,14 @@ export class ReopenedBillNavigation {
   /** Neither its failure nor its receipt is said; after a failure Bills still lists it as Reopened. */
   #closeIfUnchanged(session: ReopenedBillSession): void {
     const { billId, api, bill } = session;
-    if (this.#reopenedHere !== billId || this.#foot(session)?.correction !== "unchanged") return;
+    if (this.#closeOnBack !== billId || this.#foot(session)?.correction !== "unchanged") return;
     const readBills = () =>
       this.app.app.renderRoot.querySelector("till-find-bill-screen")?.readAgain();
     void api.closeReopenedUnchanged(billId, bill!.bill.revision).then(readBills, readBills);
   }
 
   #toBills(): void {
-    this.#reopenedHere = undefined;
+    this.#closeOnBack = undefined;
     this.app.navigation().pushDrill({ kind: "find-bill" }, true);
   }
 
@@ -130,6 +130,7 @@ export class ReopenedBillNavigation {
     const stillCurrent = () => this.session === session;
     // The read alone opens the receipt, unless its document needs a window of its own.
     const refunded: NonNullable<PayingOrder["found"]>["refunded"] = async (sent) => {
+      if (stillCurrent()) this.#closeOnBack = undefined;
       this.#refunded = true;
       const { show, why } = await sent.finally(() => (this.#refunded = false));
       if (show && stillCurrent()) this.#toBills();

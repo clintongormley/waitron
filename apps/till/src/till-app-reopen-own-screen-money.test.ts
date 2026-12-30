@@ -9,6 +9,7 @@ import type { BillPaymentView, BillRefundResult, BillRefundView } from "./api/pa
 import type { TillApp } from "./till-app.js";
 import {
   ID,
+  back,
   balance,
   bills,
   billsShown,
@@ -77,7 +78,6 @@ const refundOf = (over: Partial<BillRefundView> = {}): BillRefundView => ({
   ...over,
 });
 
-/** An overpaid bill that also holds a booking's payment, so the box closes it at the refund. */
 function overpaidWithBooking() {
   overpaid();
   const [paid] = box.balance.payments!;
@@ -88,7 +88,6 @@ function overpaidWithBooking() {
   ];
 }
 
-/** The box once the refund has gone through on any other bill: exactly paid, and still open. */
 function paidExactly() {
   const money = { total: "40.00", outstanding: "0.00", overpaid: "0.00" };
   box.bill = { ...box.bill, ...money };
@@ -138,8 +137,28 @@ const receiptsRead = (api: Awaited<ReturnType<typeof openFromBills>>["api"]) =>
   api.getTransactionReceipt!.mock.calls.map(([saleId]) => saleId as string);
 
 describe("Refund on a finished table's reopened bill", () => {
+  it("Back leaves a refunded bill open even when its receipt needs no change", async () => {
+    overpaidWithBooking();
+    const { el, api } = await reopenAfterFinish({
+      refundBillPayment: vi.fn(async () => {
+        const [paid, booking] = box.balance.payments!;
+        paidExactly();
+        box.balance.payments = [{ ...paid!, refunds: [refundOf()] }, booking!];
+        box.unchanged = true;
+        return answer(refundOf());
+      }),
+    });
+    await openRefund(el);
+    await sendRefund(el);
+    await expect.poll(() => foot(el)).toEqual([["Close, no changes", "secondary"]]);
+    back(el);
+    await expect.poll(() => billsShown(el)).toBe(true);
+    await flush(el);
+    expect(api.closeReopenedUnchanged!).not.toHaveBeenCalled();
+  });
+
   it.each(["after", "before"])(
-    "closes a bill with a booking's payment and opens its corrected receipt once, when the box's news comes %s its answer",
+    "opens the corrected receipt once for a bill closed elsewhere with a booking's payment, when the box's news comes %s its answer",
     async (order) => {
       overpaidWithBooking();
       const stream = liveReadFixture();
