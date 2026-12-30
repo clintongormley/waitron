@@ -2042,6 +2042,7 @@ it("allows Keep for the full advance only after staff mark a silent partial refu
 
 it("checks for a late card return before paying outside on till Cancel", async () => {
   const { id, saleId } = await countedBookingRefund();
+  expect((await read(id)).json.booking).not.toMatchObject({ payments: [{ refundFailed: true }] });
   const { shownFor } = bookingPaymentCredit(
     () => venue,
     () => venue.adminDashboard.split("=")[1]!,

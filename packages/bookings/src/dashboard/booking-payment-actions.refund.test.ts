@@ -1,3 +1,4 @@
+import { billSettlementMessages } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
@@ -287,7 +288,53 @@ describe("a completed booking with a stored card return", () => {
 
 describe("the refund dialog", () => {
   const bar = { id: "bar", name: "Bar", opening: "done" as const };
+  it.each([
+    ["tender.refunded_elsewhere", "SumUp shows €12.00 already refunded."],
+    ["bill.refund_confirmed", "SumUp confirmed the refund of €12.00."],
+    ["bill.refund_not_sent", "SumUp did not answer, so the card refund was not sent."],
+  ])("shows the reader's answer on Refund for %s", async (code, message) => {
+    const el = await mount(
+      stubApi(
+        [
+          {
+            ...ANA,
+            payments: [{ ...S4, place: "card", originalCard: { tenderId: "t4", last4: null } }],
+          },
+        ],
+        {
+          refundBookingPayment: vi
+            .fn()
+            .mockRejectedValue({ code, params: { provider: "sumup", money: "12.00" } }),
+        },
+      ),
+    );
+    await openRefund(el);
+    await press(el, "Refund €40.00");
+    expect(await refusalLine(el)).toBe(message);
+  });
+
+  it("Check again shows what already went back even after the list refreshes", async () => {
+    const pending = { ...S4, place: "card" as const, pendingRefund: { id: "r4", amount: "40.00" } };
+    const api = stubApi([{ ...ANA, payments: [pending] }], {
+      checkRefund: vi.fn().mockResolvedValue({ outcome: "failed", returned: "12.00" }),
+    });
+    const el = await mount(api);
+    vi.mocked(api.listBookings).mockResolvedValue([{ ...ANA, payments: [S4] }]);
+    await page.viewport(390, 900);
+    await page.getByRole("button", { name: "Booking actions: Ana Lopez" }).click();
+    const menu = el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+    const check = [...menu.querySelectorAll("wt-button")].find((b) =>
+      b.textContent!.includes("Check again"),
+    )!;
+    expect.soft(check.getAttribute("icon")).toBe("menu-retry");
+    check.click();
+    await page.viewport(1280, 900);
+    await vi.waitFor(() => expect(rowButtons(el, "sale-s4")).toEqual(["Refund…", "Email"]));
+    expect(listRefusal(el)?.message).toBe("SumUp shows €12.00 already refunded.");
+  });
+
   it("checks only the pending refund and still offers the declined payment separately", async () => {
+    registerCodeMessages(billSettlementMessages);
     const pending = { ...S4, place: "card" as const, pendingRefund: { id: "r4", amount: "10.00" } };
     const declined = {
       ...F3,
@@ -300,16 +347,20 @@ describe("the refund dialog", () => {
     });
     const el = await mount(api);
     const rows = el.shadowRoot!.querySelectorAll(".payment");
-    expect(rows[0]!.textContent).toContain("No answer yet");
+    expect.soft(rows[0]!.textContent).toContain("Refund to the card · No answer yet");
     expect(rows[0]!.textContent).toContain("€10.00");
-    expect(rows[1]!.textContent).toContain("Did not go through");
+    expect.soft(rows[1]!.textContent).toContain("Refund to the card · Did not go through");
     expect(rowButtons(el, "sale-s4")).toEqual(["Check again", "Email"]);
     expect(rowButtons(el, "sale-f3")).toEqual(["Refund…", "Email"]);
     el.shadowRoot!.querySelector<HTMLElement>('[data-test="cancel-bk-ana"]')!.click();
     await flush(el);
-    expect(names(el)).toEqual(["Back"]);
-    expect(text(el)).toContain("No answer yet");
-    await press(el, "Back");
+    const waiting = "A card refund of this payment is still waiting for the card company's answer.";
+    expect(openDialog(el)).toBeNull();
+    expect(listRefusal(el)?.message).toBe(waiting);
+    vi.mocked(api.checkRefund).mockRejectedValueOnce({ code: "tender.refund_outcome_unconfirmed" });
+    await openRefund(el);
+    expect(listRefusal(el)?.message).toBe(waiting);
+    expect(rows[1]!.textContent).toContain("card ending 1234");
     vi.mocked(api.listBookings).mockResolvedValue([
       { ...ANA, payments: [{ ...S4, left: "30.00" }, declined] },
     ]);
@@ -334,7 +385,7 @@ describe("the refund dialog", () => {
     await openRefund(el, "sale-s4");
     await press(el, "Refund €40.00");
     await press(el, "Refund €40.00");
-    expect(await refusalLine(el)).toBe("Did not go through");
+    expect(await refusalLine(el)).toBe("SumUp refused the refund.");
     await press(el, "Refund €40.00");
     const ids = refund.mock.calls.map(([, , body]) => body.submissionId);
     expect(ids[1]).toBe(ids[0]);

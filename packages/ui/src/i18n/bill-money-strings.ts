@@ -1,5 +1,22 @@
 import { formatMoney, pickStaffText } from "@waitron/shared";
 
+export function returnedMoneyText(amount: string, locale: string) {
+  return fill(
+    pickStaffText(
+      {
+        en: "SumUp shows {amount} already refunded.",
+        es: "En SumUp ya constan devueltos {amount}.",
+        "ca-ES": "A SumUp ja consten {amount} retornats.",
+        "ca-ES-valencia": "En SumUp ja consten {amount} retornats.",
+        "gl-ES": "En SumUp xa constan devoltos {amount}.",
+        "eu-ES": "SumUp-en arabera, {amount} itzuli dira dagoeneko.",
+      },
+      locale,
+    ),
+    { amount: formatMoney(amount, locale) },
+  );
+}
+
 export function refundCheckMessage(
   code: "bill.refund_confirmed" | "bill.refund_not_sent",
   locale: string,

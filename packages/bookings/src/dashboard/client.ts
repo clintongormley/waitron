@@ -194,8 +194,8 @@ export class BookingApi {
     );
   }
 
-  checkRefund(id: string): Promise<void> {
-    return this.#request<void>(
+  checkRefund(id: string) {
+    return this.#request<{ outcome: "completed" | "failed"; returned?: string }>(
       `/management-api/payments/tender-refunds/${encodeURIComponent(id)}/resolve`,
       "POST",
     );

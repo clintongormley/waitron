@@ -340,6 +340,24 @@ it.each([
   },
 );
 
+it("reports money already returned when the original request is declined on retry", async () => {
+  const t = await pending();
+  venue.card.scriptLookups({ kind: "none" });
+  venue.card.scriptNextRefund({ made: "failed", answer: "made" });
+  Object.assign(venue.card, {
+    lookupCompletedRefunds: async (processorRef: string) => ({
+      kind: "known",
+      processorRef,
+      captured: "10.00",
+      refunds: [{ providerRefundRef: "outside", amount: "10.00" }],
+    }),
+  });
+  expect(await resolve(t.id)).toMatchObject({
+    status: 200,
+    json: { outcome: "failed", returned: "10.00" },
+  });
+});
+
 it("resends only the original stable key within the provider window", async () => {
   const t = await pending();
   venue.card.scriptLookups({ kind: "none" });

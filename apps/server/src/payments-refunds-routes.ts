@@ -226,7 +226,7 @@ export function mountPaymentsRefundRoutes(
         const refund = await resolveClaimedTenderRefund(refundDeps, id, "manager", held);
         if (refund.state === "pending")
           throw new AppError("tender.refund_outcome_unconfirmed", { refundId: id });
-        return c.json({ outcome: refund.state });
+        return c.json({ outcome: refund.state, returned: refund.returned });
       } catch (error) {
         release?.();
         throw error;

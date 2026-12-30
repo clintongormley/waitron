@@ -10,7 +10,11 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { customElement, property, state } from "lit/decorators.js";
 import { rememberRefundDrawer } from "@waitron/ui/src/bill-money/cash-from.js";
 import { wayLinesStyles } from "@waitron/ui/src/bill-money/way-lines.js";
-import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
+import {
+  billMoneyWords,
+  refundCheckMessage,
+  returnedMoneyText,
+} from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -497,8 +501,18 @@ export class BookingPaymentActions extends LitElement {
       }
       if (codeOf(error) === "give_back.refund_failed") {
         this.#submissionId = crypto.randomUUID();
-        this.error = billMoneyWords(currentLocale())["bill_pay.refund_failed_row"];
-      } else this.error = codeMessage(codeOf(error));
+        this.error = t("payment.refused");
+      } else {
+        const code = codeOf(error);
+        const params = (error as { params?: { money?: unknown; provider?: unknown } } | null)
+          ?.params;
+        this.error =
+          (code === "tender.refunded_elsewhere" && typeof params?.money === "string"
+            ? returnedMoneyText(params.money, currentLocale())
+            : code === "bill.refund_confirmed" || code === "bill.refund_not_sent"
+              ? refundCheckMessage(code, currentLocale(), params)
+              : undefined) ?? codeMessage(code);
+      }
       this.#paymentsChanged = codeOf(error) === "booking.payments_changed";
       const permission = refusedPermission(error);
       if (permission !== undefined && this.permissionContinuation) this.refused = permission;
@@ -606,17 +620,14 @@ export class BookingPaymentActions extends LitElement {
       : tf(shown.action === "no_show" ? "payment.no_show_heading" : "payment.cancel_heading", {
           name,
         });
-    const pending = waiting.find((p) => p.pendingRefund)?.pendingRefund;
-    const description = pending
-      ? t("payment.no_answer") + " · " + formatMoney(pending.amount, currentLocale())
-      : due
-        ? tf(due.every((r) => r.on === due[0]!.on) ? "payment.returned_on" : "payment.returned", {
-            amount: formatMoney(sumOf(due.map((r) => r.amount)), currentLocale()),
-            date: formatAbsoluteDate(due[0]!.on, currentLocale()).replaceAll(" ", "\u00a0"),
-          })
-        : this.refunding
-          ? tf("payment.refund_to", { left: amount, name })
-          : paidLine;
+    const description = due
+      ? tf(due.every((r) => r.on === due[0]!.on) ? "payment.returned_on" : "payment.returned", {
+          amount: formatMoney(sumOf(due.map((r) => r.amount)), currentLocale()),
+          date: formatAbsoluteDate(due[0]!.on, currentLocale()).replaceAll(" ", "\u00a0"),
+        })
+      : this.refunding
+        ? tf("payment.refund_to", { left: amount, name })
+        : paidLine;
     return html`<wt-modal
       size="compact"
       .open=${this.#active !== null}
@@ -628,7 +639,7 @@ export class BookingPaymentActions extends LitElement {
       }}
     >
       <p>${description}</p>
-      ${pending || due ? nothing : this.#answers(amount, waiting)}
+      ${due ? nothing : this.#answers(amount, waiting)}
       <wt-form-actions slot="footer" .error=${this.error}>
         <wt-button
           slot="cancel"
@@ -639,7 +650,7 @@ export class BookingPaymentActions extends LitElement {
         >
         ${due ? this.#choice("give_back", heading, "primary") : nothing}
         ${
-          !pending && this.refunding && this.drawers
+          this.refunding && this.drawers
             ? this.#choice(
                 "give_back",
                 tf(

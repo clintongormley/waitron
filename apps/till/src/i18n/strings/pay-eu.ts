@@ -1,7 +1,6 @@
 import type { StringKey } from "../strings.js";
 
 export const basquePay = {
-  "tender.refunded_elsewhere": "SumUp-en arabera, {amount} itzuli dira dagoeneko.",
   "paid.receipt_sending": "Tiketa bidaltzen.",
   "paid.receipt_emailed": "Tiketa posta elektronikoz bidali da.",
   "paid.receipt_active": "Tiketa dagoeneko bidaltzeko zain dago.",

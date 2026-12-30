@@ -106,8 +106,7 @@ On a **Completed** booking, choose **Issue corrected receipt…** or **Issue cor
 
 When a booking still has money to keep or refund, **No-show** and **Cancel** each open a
 dialog that says what the guest paid. Choose **Keep** to keep the money, or **Refund…** to
-choose where the money comes from. Either way, Waitron corrects the payment's receipt or invoice to zero
-straight away. **Back** in the dialog closes it and leaves the booking as it was. On a phone,
+choose where the money comes from. Either way, Waitron corrects the payment's receipt or invoice to zero. **Back** in the dialog closes it and leaves the booking as it was. On a phone,
 **Cancel** is **Cancel booking** in the booking's row menu.
 
 On such a booking, **No-show** and **Cancel** need the **Issue corrective receipts and invoices**
@@ -118,12 +117,14 @@ If a card refund shows **No answer yet**, choose **Check again** on that payment
 
 A payment still waiting has **Refund…**, whatever the booking's status. On a phone, it is in the
 booking's row menu, for example **Refund €40.00 advance payment…**. It opens a dialog that says
-how much to refund to the guest. You refund the whole amount left. Waitron corrects the payment's receipt or invoice to zero straight away. **Refund…** needs
+how much to refund to the guest. You refund the whole amount left. Waitron corrects the payment's receipt or invoice to zero. **Refund…** needs
 **Manage bookings** and **Issue corrective receipts and invoices**.
 
 For either refund you also need **Give cash refunds**. Check the selected method before you confirm.
 Choose **Cash** and the drawer you take the money from. If you already returned the money another way,
 choose **Outside Waitron**. You can add a reference in **Note**.
+
+To refund a payment taken on Waitron's card reader to its original card, choose the card. If several payments are waiting, use **Refund…** on each one. The receipt or invoice is corrected once the card company confirms the refund. **Check again** also needs **Give cash refunds**; on a phone, it is in the booking's row menu.
 
 The corrected receipt or invoice is emailed to the address the original was emailed to. If the
 original was not emailed, it prints on the venue's receipt printer (a receipt) or invoice printer (a full invoice)

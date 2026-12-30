@@ -1,3 +1,4 @@
+import { refundMethodName } from "./bill-money/way-lines.js";
 import { firstReadNotice } from "./first-read-notice.js";
 import { readStateCopy } from "./i18n/read-state-strings.js";
 import { guard } from "lit/directives/guard.js";
@@ -21,6 +22,7 @@ export interface BookingPaymentFacts {
   cardReturns?: { amount: string; on: string }[];
   pendingRefund?: { amount: string };
   refundFailed?: boolean;
+  originalCard?: { last4: string | null };
   correctionDue?: { amount: string; on: string }[];
   outcomeAmount?: string;
   outcome:
@@ -66,10 +68,12 @@ export const paymentLineStyles = css`
   }
   [part="booking-refund-failed"],
   wt-data-table::part(booking-refund-failed) {
+    font-weight: var(--wt-font-weight-bold);
     color: var(--wt-color-danger);
   }
   [part="booking-refund-pending"],
   wt-data-table::part(booking-refund-pending) {
+    font-weight: var(--wt-font-weight-bold);
     color: var(--wt-color-warning);
   }
   [part="booking-payment-word"] {
@@ -159,7 +163,7 @@ export function paymentLine(
     amount: formatMoney(payment.total, locale),
     place:
       payment.place === "card"
-        ? billMoneyWords(locale)["tender.card"].toLocaleLowerCase(locale)
+        ? refundMethodName(locale, "card", payment.originalCard?.last4).toLocaleLowerCase(locale)
         : payment.place === "outside_waitron"
           ? said["payment.place_outside"]
           : billMoneyWords(locale)
@@ -231,15 +235,12 @@ export function paymentStates(payment: BookingPaymentFacts, locale: string) {
   if (payment.pendingRefund)
     returns.push(
       html`<span part="booking-refund-pending"
-        >${words(locale)["payment.no_answer"]} ·
-        ${formatMoney(payment.pendingRefund.amount, locale)}</span
+        >${words(locale)["payment.no_answer"]}${payment.pendingRefund.amount === payment.total ? nothing : " · " + formatMoney(payment.pendingRefund.amount, locale)}</span
       >`,
     );
   else if (payment.refundFailed)
     returns.push(
-      html`<span part="booking-refund-failed"
-        >${billMoneyWords(locale)["bill_pay.refund_failed_row"]}</span
-      >`,
+      html`<span part="booking-refund-failed">${words(locale)["payment.refund_failed"]}</span>`,
     );
   const state = paymentState(payment, locale);
   if (state === null) return returns;

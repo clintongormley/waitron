@@ -21,7 +21,7 @@ import { cardSaleMoment, type CardTiming } from "./sale-day.js";
 import { recordBookingCash } from "./booking-drawer.js";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
 import { advancePlacesOf, refundDrawers } from "./refund-drawers.js";
-import { and, eq, inArray, isNotNull, sql, sum } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql, sum } from "drizzle-orm";
 import {
   advanceOutcomes,
   advancePlaces,
@@ -475,6 +475,7 @@ export async function describeAdvances(
             eq(refunds.method, "card"),
             eq(refunds.manual, false),
             eq(refunds.state, "failed"),
+            isNull(refunds.attestedBy),
             sql`not exists (select 1 from refunds newer where newer.sale_id = ${refunds.saleId} and newer.rowid > ${refunds}.rowid)`,
           ),
         )

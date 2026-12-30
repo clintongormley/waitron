@@ -114,7 +114,7 @@ Nunha reserva **Completada**, escolle **Emitir tícket corrixido…** ou **Emiti
 Se aínda quedan cartos por conservar ou devolver na reserva, tanto **Non se presentou**
 como **Cancela** abren unha xanela co importe que pagou o cliente. Escolle **Quedar con**
 o importe para conservar os cartos ou **Devolver…** para escoller de onde saen os cartos.
-Nos dous casos, Waitron rectifica decontado o tícket ou a factura do pagamento para deixar
+Nos dous casos, Waitron rectifica o tícket ou a factura do pagamento para deixar
 o importe a cero. **Atrás** pecha a xanela e deixa a reserva como estaba. Nun móbil,
 **Cancela** é **Cancela a reserva**, no menú da fila da reserva.
 
@@ -126,13 +126,14 @@ Se unha devolución á tarxeta indica **Aínda sen resposta**, escolle **Comprob
 
 Cada pagamento pendente ten a opción **Devolver…**, sexa cal sexa o estado da reserva.
 Nun móbil, está no menú da fila da reserva, por exemplo **Devolver o pagamento a conta de 40,00 €…**.
-Ábrese unha xanela que indica canto tes que devolverlle ao cliente. Devolves todo o que queda. Waitron rectifica
-decontado o tícket ou a factura do pagamento para deixar o importe a cero. Para usar **Devolver…**
+Ábrese unha xanela que indica canto tes que devolverlle ao cliente. Devolves todo o que queda. Waitron rectifica o tícket ou a factura do pagamento para deixar o importe a cero. Para usar **Devolver…**
 precisas **Xestiona reservas** e **Emite tíckets e facturas rectificativas**.
 
 Para ambas as devolucións tamén precisas **Fai devolucións en efectivo**. Comproba o método antes de confirmar.
 Escolle **Efectivo** e o caixón do que sacas os cartos. Se xa os devolviches por outro medio,
 escolle **Fóra de Waitron**. Podes engadir unha referencia en **Nota**.
+
+Para devolver á tarxeta orixinal un pagamento cobrado no lector de Waitron, escolle a tarxeta. Se hai varios pagamentos pendentes, usa **Devolver…** en cada un. O tícket ou a factura rectifícase cando o provedor da tarxeta confirma a devolución. **Comproba de novo** tamén precisa **Fai devolucións en efectivo**; nun móbil, está no menú da fila da reserva.
 
 A rectificación envíase ao mesmo enderezo que o orixinal. Se non se enviou por correo,
 imprímese na impresora de tíckets do local para un tícket ou na de facturas para unha factura

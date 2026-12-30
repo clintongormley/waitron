@@ -1,4 +1,10 @@
-import { codeMessage, codeOf, type DashboardModuleContext } from "@waitron/dashboard-kit";
+import { returnedMoneyText } from "@waitron/ui/src/i18n/bill-money-strings.js";
+import {
+  currentLocale,
+  codeMessage,
+  codeOf,
+  type DashboardModuleContext,
+} from "@waitron/dashboard-kit";
 import { encodePathSegment, itemEditLink, rowActionTail } from "@waitron/ui";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { html, nothing, type LitElement, type TemplateResult } from "lit";
@@ -90,6 +96,7 @@ export class BookingActions {
   @redrawsHost seatingId: string | null = null;
   @redrawsHost private seatTableId = "";
   noTablesOffered = false;
+  @redrawsHost returned: string | null = null;
   @redrawsHost errorKey: string | null = null;
   @redrawsHost private closeNotice: NotSent | null = null;
   /** A save's refusal naming the table, which the form shows under its Table field. */
@@ -122,6 +129,7 @@ export class BookingActions {
   /** What the page says of the last action, or null. `seating` while `seatDialog` says it. */
   refusal(seating: boolean): string | null {
     return (
+      (this.returned ? returnedMoneyText(this.returned, currentLocale()) : null) ??
       (!seating && this.errorKey ? codeMessage(this.errorKey) : null) ??
       (this.closeNotice && notSentText(this.closeNotice))
     );
@@ -130,6 +138,7 @@ export class BookingActions {
   /** Takes away what `refusal` says. */
   clearRefusal(): void {
     this.noTablesOffered = false;
+    this.returned = null;
     this.errorKey = null;
     this.closeNotice = null;
   }
@@ -283,7 +292,9 @@ export class BookingActions {
       await op(id);
       await this.page.changed();
     } catch (error) {
-      this.errorKey = codeOf(error);
+      const code = codeOf(error);
+      this.errorKey =
+        code === "tender.refund_outcome_unconfirmed" ? "tender.refund_in_progress" : code;
       this.#rereadIfBookingChanged(error);
     } finally {
       this.busy = false;
@@ -300,7 +311,8 @@ export class BookingActions {
       return;
     }
     this.#startAction();
-    this.closing = { booking: b, action };
+    if (b.payments.some((p) => p.pendingRefund)) this.errorKey = "tender.refund_in_progress";
+    else this.closing = { booking: b, action };
   }
 
   openPayment(b: Booking): void {
@@ -501,7 +513,9 @@ export class BookingActions {
       email: (payment) => this.#openEmail(b.id, payment),
       refund: (payment) => {
         if (payment.pendingRefund) {
-          void this.#lifecycle((id) => this.api.checkRefund(id), payment.pendingRefund.id);
+          void this.#lifecycle(async (id) => {
+            this.returned = (await this.api.checkRefund(id)).returned ?? null;
+          }, payment.pendingRefund.id);
           return;
         }
         this.#startAction();

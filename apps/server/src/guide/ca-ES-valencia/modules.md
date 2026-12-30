@@ -111,8 +111,7 @@ En una reserva **Completada**, tria **Emetre tiquet corregit…** o **Emetre fac
 
 Quan encara queden diners per conservar o retornar en una reserva, **No s’ha presentat** i
 **Cancel·la** obren cadascun un diàleg que diu quant ha pagat el client. Tria **Quedar-se** l’import
-per a conservar els diners, o **Retornar…** per a triar d’on ixen els diners. En tots dos casos, Waitron rectifica a zero el tiquet o la factura del pagament al
-moment. **Arrere** al diàleg el tanca i deixa la reserva com estava. Al mòbil, **Cancel·la** és
+per a conservar els diners, o **Retornar…** per a triar d’on ixen els diners. En tots dos casos, Waitron rectifica a zero el tiquet o la factura del pagament. **Arrere** al diàleg el tanca i deixa la reserva com estava. Al mòbil, **Cancel·la** és
 **Cancel·la la reserva**, al menú de la fila de la reserva.
 
 En esta reserva, **No s’ha presentat** i **Cancel·la** necessiten el permís **Emet rebuts i
@@ -124,13 +123,14 @@ Si una devolució a la targeta indica **Encara sense resposta**, tria **Comprova
 
 Un pagament pendent té **Retornar…**, siga quin siga l’estat de la reserva. Al mòbil, és al
 menú de la fila de la reserva, per exemple **Retornar el pagament a compte de 40,00 €…**. Obri un diàleg que diu
-quant retornar al client. Retornes tot el que queda. Waitron rectifica a zero el tiquet o la factura del pagament al
-moment. **Retornar…** necessita **Gestiona les reserves** i **Emet rebuts i factures
+quant retornar al client. Retornes tot el que queda. Waitron rectifica a zero el tiquet o la factura del pagament. **Retornar…** necessita **Gestiona les reserves** i **Emet rebuts i factures
 rectificatius**.
 
 Per a tots dos retorns també necessites **Fes devolucions en efectiu**. Comprova el mètode abans de confirmar.
 Tria **Efectiu** i el calaix d’on traus els diners. Si ja els has retornat per un altre mitjà,
 tria **Fora de Waitron**. Pots afegir una referència a **Nota**.
+
+Per a retornar a la targeta original un pagament cobrat amb el lector de Waitron, tria la targeta. Si hi ha diversos pagaments pendents, usa **Retornar…** en cadascun. El tiquet o la factura es rectifica quan el proveïdor de la targeta confirma la devolució. **Comprova-ho de nou** també necessita **Fes devolucions en efectiu**; al mòbil, és al menú de la fila de la reserva.
 
 El tiquet o la factura corregits s’envien per correu a l’adreça on es va enviar l’original. Si
 l’original no es va enviar per correu, s’imprimixen a la impressora de tiquets del local (un tiquet)

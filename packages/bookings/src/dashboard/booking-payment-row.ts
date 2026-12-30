@@ -58,7 +58,7 @@ export function paymentMenuItems(b: Booking, on: PaymentHandlers): TemplateResul
       html`${
           paymentAction(b, payment, true)
             ? html`<wt-button
-                icon=${payment.correctionDue ? "menu-bill" : "menu-undo"}
+                icon=${payment.pendingRefund ? "menu-retry" : payment.correctionDue ? "menu-bill" : "menu-undo"}
                 @click=${() => on.refund(payment)}
                 >${paymentAction(b, payment, true)}${payment.pendingRefund ? nothing : "…"}</wt-button
               >`

@@ -109,8 +109,7 @@ En una reserva **Completada**, elige **Emitir ticket corregido…** o **Emitir f
 
 Cuando aún queda dinero por conservar o devolver en una reserva, **No presentada** y
 **Cancelar** abren cada uno un diálogo que dice cuánto pagó el cliente. Elige **Quedarse con** el
-importe para conservar el dinero, o **Devolver…** para elegir de dónde sale el dinero. En los dos casos, Waitron rectifica a cero el ticket o la factura del pago en
-ese momento. **Volver** en el diálogo lo cierra y deja la reserva como estaba. En el móvil,
+importe para conservar el dinero, o **Devolver…** para elegir de dónde sale el dinero. En los dos casos, Waitron rectifica a cero el ticket o la factura del pago. **Volver** en el diálogo lo cierra y deja la reserva como estaba. En el móvil,
 **Cancelar** es **Cancelar reserva**, en el menú de la fila de la reserva.
 
 En esa reserva, **No presentada** y **Cancelar** necesitan el permiso **Emitir tickets y facturas
@@ -122,12 +121,13 @@ Si una devolución a la tarjeta indica **Sin respuesta aún**, elige **Comprobar
 
 Un pago pendiente tiene **Devolver…**, sea cual sea el estado de la reserva. En el móvil, está en
 el menú de la fila de la reserva, por ejemplo **Devolver el pago a cuenta de 40,00 €…**. Abre un diálogo que dice
-cuánto devolver al cliente. Devuelves todo lo que queda. Waitron rectifica a cero el ticket o la factura del pago en ese
-momento. **Devolver…** necesita **Gestionar reservas** y **Emitir tickets y facturas rectificativos**.
+cuánto devolver al cliente. Devuelves todo lo que queda. Waitron rectifica a cero el ticket o la factura del pago. **Devolver…** necesita **Gestionar reservas** y **Emitir tickets y facturas rectificativos**.
 
 Para ambas devoluciones también necesitas **Dar devoluciones en efectivo**. Comprueba el método antes de confirmar.
 Elige **Efectivo** y el cajón del que sacas el dinero. Si ya lo devolviste por otro medio,
 elige **Fuera de Waitron**. Puedes añadir una referencia en **Nota**.
+
+Para devolver a la tarjeta original un pago cobrado en el lector de Waitron, elige la tarjeta. Si hay varios pagos pendientes, usa **Devolver…** en cada uno. El ticket o la factura se rectifica cuando la compañía de la tarjeta confirma la devolución. **Comprobar de nuevo** también necesita **Dar devoluciones en efectivo**; en el móvil, está en el menú de la fila de la reserva.
 
 El ticket o la factura corregidos se envían por correo a la dirección a la que se envió el
 original. Si el original no se envió por correo, se imprimen en la impresora de tickets del local (un ticket)
