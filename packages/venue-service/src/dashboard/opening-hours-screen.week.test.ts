@@ -75,6 +75,7 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-02T12:00:00Z"));
 });
+afterEach(() => commands.parkTouch());
 afterEach(async () => {
   vi.useRealTimers();
   vi.restoreAllMocks();
