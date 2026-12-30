@@ -243,9 +243,9 @@ export async function applyUpgrade({ directory, paths, mode, host, versions, res
   validateInputs({ mode, paths });
   await fs.mkdir(directory, { mode: 0o700 });
   await syncDirectory(dirname(directory));
-  let images, unhealthyBefore, hasVenue, spare, marker;
+  let images, unhealthyBefore, hasVenue, spare, main, marker;
   try {
-    ({ unhealthyBefore, hasVenue, spare, ...images } = await host.prepareImages());
+    ({ unhealthyBefore, hasVenue, spare, main, ...images } = await host.prepareImages());
     validateMarker({ mode, paths, images, phase: "copying", copied: false });
     marker = await record(directory, {
       mode,
@@ -258,6 +258,7 @@ export async function applyUpgrade({ directory, paths, mode, host, versions, res
       unhealthyBefore,
       hasVenue,
       spare,
+      main,
       ...(versions === undefined ? {} : { versions }),
     });
     await host.checkBackupPermission?.();

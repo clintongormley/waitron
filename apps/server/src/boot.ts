@@ -404,6 +404,7 @@ import {
 import { landingHostFor, startLandingListener } from "./landing-listener.js";
 import { closeListener } from "./close-listener.js";
 import { listenForUpgradeBackup, readUpgradeTargets } from "./upgrade-backup.js";
+import { listenForMainUpgrade } from "./upgrade-main.js";
 import { listenForSpareUpgrade } from "./upgrade-spare.js";
 import { adminShutdownDuties } from "./admin-shutdown-duties.js";
 import { clearShutdownMark, hasShutdownMark } from "./admin-shutdown-hold.js";
@@ -3409,6 +3410,22 @@ async function bootServer(
     });
     if (closeUpgradeSpare) undoOnFailure.push(closeUpgradeSpare);
   }
+  let closeUpgradeMain: (() => Promise<void>) | undefined;
+  const mainSocket =
+    seams.upgradeMainSocket ?? (onInstalledBox ? "/tmp/waitron-upgrade-main.sock" : undefined);
+  if (mainSocket !== undefined && spareFollow !== undefined && !fencedOrMirror) {
+    closeUpgradeMain = await listenForMainUpgrade(mainSocket, {
+      node: store.node,
+      nodeId: node.nodeId,
+      isMain: () => !handoverGate.isClosed() && holders.singletonRole.current === "primary",
+      turn: ownTurn,
+      askSpare: spareFollow.askUpgrade,
+    }).catch((error: unknown) => {
+      log("warn", "upgrade.main_listener_failed", { errorCode: codeOf(error) });
+      return undefined;
+    });
+    if (closeUpgradeMain) undoOnFailure.push(closeUpgradeMain);
+  }
 
   const shutdown = adminShutdownDuties({
     db,
@@ -4371,6 +4388,7 @@ async function bootServer(
           () => closingShutdown,
           () => closeUpgradeBackup?.(),
           () => closeUpgradeSpare?.(),
+          () => closeUpgradeMain?.(),
           () => closingGoLive,
           () =>
             stopBackgroundDuties(duties, (name) => {

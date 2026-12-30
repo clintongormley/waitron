@@ -7,6 +7,7 @@ import fsPromises from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { DatabaseSync } from "node:sqlite";
 import {
+  access,
   lstat,
   mkdtemp,
   mkdir,
@@ -2706,6 +2707,8 @@ describe("a chosen version that does not open", () => {
         if (docker.down(args)) throw new Error("Cannot connect to the Docker daemon");
         return { stdout };
       }
+      if (args.at(-1).includes("/tmp/waitron-upgrade-main.sock"))
+        return { stdout: docker.main?.(args.at(-1)) ?? "" };
       if (docker.producer && args.at(-1) === "{{json .Config}}")
         return { stdout: docker.producer(args[2]) };
       if (args.at(-1).includes("/recovery-api/status")) return { stdout: docker.page?.() ?? "" };
@@ -2757,6 +2760,8 @@ describe("a chosen version that does not open", () => {
         return { stdout: "" };
       }
       if (args.at(-1) === "sale" && docker.refuseSale) throw new Error("sale refused");
+      if (args.at(-1) === "trial" && docker.refuseTrial) throw new Error("trial refused");
+      if (args.at(-1) === "sale" && args[0] === "run") await docker.trialSale?.(args);
       for (const check of ["readiness", "sale"])
         if (args.at(-1) === check) return { stdout: JSON.stringify([{ name: check, ok: true }]) };
       if (file === "du" && calls.filter((call) => call[0] === "-sk").length === 2) {
@@ -4208,6 +4213,288 @@ describe("a chosen version that does not open", () => {
       expect(await result(box)).toMatchObject({ status: "rolled-back", reason: "spare" });
       expect(await box.attempts()).toEqual([]);
       if (moment === "cleaning up") expect(box.calls.filter(asks)).toHaveLength(asked);
+    });
+  });
+
+  describe("on the main box of a pair, at night", () => {
+    const paired = "paired upgrades are not available";
+    const isQuestion = (args) => args.at(-1).includes("/tmp/waitron-upgrade-main.sock");
+    const isTrialSale = (args) => args[0] === "run" && args.at(-1) === "sale";
+    const waits = { status: "deferred", reason: "spare-not-ready" };
+    const offered = { status: "offered", version: "1.2.3" };
+    const chart = (serving, other) =>
+      JSON.stringify({
+        body: {
+          nodes: [
+            { nodeId: serving, standing: "serving-primary" },
+            { nodeId: other, standing: "serving-secondary" },
+          ],
+        },
+      });
+
+    /** At night, beside a spare. `turn` is what the running Waitron holds and hears of its spare. */
+    async function mainBox({ named = null, ready = false } = {}) {
+      const box = await night();
+      box.sql(`create table nodes (id); insert into nodes values ('one'), ('two');
+        create table node_membership (id, document);
+        insert into node_membership values (1, '${chart("one", "two")}')`);
+      const node = join(box.root, "state/venue/node.db");
+      box.sql("insert into box values ('one', 'primary', 'primary')", node);
+      const baseline = "../../../packages/node-db/drizzle/0000_baseline.sql";
+      const tables = readFileSync(new URL(baseline, import.meta.url), "utf8");
+      box.sql(tables.match(/CREATE TABLE `node_handover_operations`[^;]+;/)[0], node);
+      const operation = (state) => {
+        const row = `'one', '${state}', 'source', 'controlled', 'one', 'two', '{}', ''`;
+        box.sql(
+          `insert into node_handover_operations values (${row}, '${state}', '', '', '')`,
+          node,
+        );
+      };
+      REAL_CLOSED_STATES.forEach(operation);
+      const turn = { named, ready };
+      box.docker.main = (script) => {
+        turn.named = /name ([\d.]+)/.exec(script)?.[1] ?? turn.named;
+        return JSON.stringify({ main: true, ...turn }) + "\n";
+      };
+      return { ...box, turn, node, operation, questions: () => box.calls.filter(isQuestion) };
+    }
+    const untouched = async (box) => {
+      expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 0 });
+      expect(box.calls.some((args) => args.includes("stop"))).toBe(false);
+      expect(await box.attempts()).toEqual([]);
+    };
+
+    it("tries the version with a test sale on a copy without a network, and only then names it", async () => {
+      const box = await mainBox();
+      expect(await box.check()).toEqual(offered);
+      expect(box.turn.named).toBeNull();
+      expect(await box.apply()).toEqual(waits);
+      expect(box.turn.named).toBe("1.2.3");
+      await untouched(box);
+      const sale = box.calls.find(isTrialSale);
+      const copy = `${box.root}.upgrade-trial`;
+      expect(sale[sale.indexOf("--network") + 1]).toBe("none");
+      expect(sale.filter((arg) => arg === "--network")).toHaveLength(1);
+      expect(sale.filter((_, at) => sale[at - 1] === "--mount")).toEqual([
+        `type=bind,src=${copy}/state,dst=/var/lib/waitron/state`,
+        `type=bind,src=${copy}/clock,dst=/run/waitron-box,readonly`,
+      ]);
+      expect(sale.some((arg) => /^(-v|--volume|--volumes-from)/.test(arg))).toBe(false);
+      expect(sale.slice(-3)).toEqual(["sha256:app:new", "/app/upgrade-checks.js", "sale"]);
+      const naming = box.calls.findIndex((args) => isQuestion(args) && /name 1/.test(args.at(-1)));
+      expect(naming).toBeGreaterThan(box.calls.indexOf(sale));
+      await expect(access(copy)).rejects.toMatchObject({ code: "ENOENT" });
+    });
+
+    it("answers the trial's sale that the time is kept, whatever the host says", async () => {
+      const box = await mainBox();
+      let answer;
+      box.docker.trialSale = async (args) => {
+        const clock = args.find((arg) => arg.includes("dst=/run/waitron-box"));
+        const client = createConnection(join(clock.match(/src=([^,]+)/)[1], "box.sock"));
+        client.write("clock.status\n");
+        answer = "";
+        for await (const chunk of client) answer += chunk;
+      };
+      await box.apply();
+      expect(JSON.parse(answer)).toMatchObject({ ok: true, synchronised: true });
+    });
+
+    it.each(["trial", "sale"])("names nothing after a failed %s, and stays open", async (check) => {
+      const box = await mainBox();
+      if (check === "sale") box.docker.refuseSale = true;
+      else box.docker.refuseTrial = true;
+      await expect(box.apply()).rejects.toThrow(`Online migration ${check} failed`);
+      expect(box.turn.named).toBeNull();
+      expect(await box.waiting()).toMatchObject({ version: "1.2.3", reason: "checks" });
+      await untouched(box);
+    });
+
+    it("tries nothing again while the spare is not ready, and goes on or starts over by itself", async () => {
+      const box = await mainBox({ named: "1.2.3" });
+      expect(await box.check()).toEqual(waits);
+      expect(await box.waiting()).toMatchObject({ version: "1.2.3", reason: "other" });
+      box.turn.ready = true;
+      expect(await box.check()).toEqual(offered);
+      Object.assign(box.turn, { named: null, ready: false }); // Waitron restarted: the turn is lost.
+      expect(await box.check()).toEqual(offered);
+      box.turn.named = "1.2.2"; // The offer has moved on.
+      expect(await box.check()).toEqual(offered);
+    });
+
+    it("installs once its spare is ready, and asks it last of all before closing", async () => {
+      const box = await mainBox({ named: "1.2.3", ready: true });
+      expect(await box.apply()).toEqual({ status: "upgraded" });
+      expect(box.docker.app).toMatchObject(opensAgain);
+      const last = box.calls.findLastIndex(isQuestion);
+      const held = box.calls.findIndex((args) => args[1] === "--restart=no");
+      const closing = box.calls.findIndex((args) => args[0] === "stop");
+      expect(last).toBeGreaterThan(held);
+      expect(closing).toBeGreaterThan(last);
+      const between = box.calls.slice(last + 1, closing);
+      expect(
+        between.every((args) => ["inspect", "logs"].includes(args[0]) || args.includes("ps")),
+      ).toBe(true);
+      expect(box.questions().at(-1).at(-1)).not.toContain("name ");
+      expect(box.calls.filter((args) => args.at(-1) === "sale")).toHaveLength(2);
+      const boot = new URL("../../../apps/server/src/boot.ts", import.meta.url);
+      const socket = readFileSync(boot, "utf8").match(/"([^"]+upgrade-main\.sock)"/)?.[1];
+      expect(box.questions()[0].at(-1)).toContain(JSON.stringify(socket));
+    });
+
+    it.each([
+      ["nothing", ""],
+      ["that it is no main box", '{"main":false}'],
+      ["that the spare is not ready", '{"main":true,"named":"1.2.3","ready":false}'],
+      ["another version", '{"main":true,"named":"1.2.4","ready":true}'],
+      ["no version", '{"main":true,"named":null,"ready":true}'],
+    ])("stays open when the last answer before closing is %s", async (_, last) => {
+      const box = await mainBox({ named: "1.2.3", ready: true });
+      const { main } = box.docker;
+      box.docker.main = (script) => (box.docker.app.rule === "no" ? last : main(script));
+      expect(await box.apply()).toEqual(waits);
+      await untouched(box);
+    });
+
+    it("installs on a main box that never saved a role", async () => {
+      const box = await mainBox({ named: "1.2.3", ready: true });
+      box.sql("delete from box", box.node);
+      expect(await box.apply()).toEqual({ status: "upgraded" });
+    });
+
+    it("names nothing when Waitron stopped before the trial", async () => {
+      const box = await mainBox();
+      const { main } = box.docker;
+      box.docker.main = (script) => {
+        box.docker.app.running = false;
+        return main(script);
+      };
+      expect(await box.apply()).toEqual({ status: "deferred", reason: "backup" });
+      expect(box.turn.named).toBeNull();
+    });
+
+    it("still needs its own backup, a quiet hour and the night", async () => {
+      const box = await mainBox({ named: "1.2.3", ready: true });
+      box.docker.backup = () => "failed";
+      expect(await box.apply()).toEqual({ status: "deferred", reason: "backup" });
+      box.docker.backup = undefined;
+      await rm(`${box.root}.upgrade-waiting.json`);
+      box.sql("insert into working_orders values ('open', '2026-11-21T03:44:00.000Z', null)");
+      const busy = "venue has recent or unresolved trading activity";
+      expect(await box.check()).toEqual({ status: "deferred", reason: busy });
+      expect(await box.apply()).toEqual({ status: "deferred", reason: busy });
+      const asked = box.questions().length;
+      vi.setSystemTime(start + 8 * 3_600_000);
+      expect((await box.check()).reason).toContain("outside");
+      expect(box.questions()).toHaveLength(asked);
+      await untouched(box);
+    });
+
+    const switches = [
+      [
+        "no longer the main box",
+        (box) => box.sql("update box set singleton_role = 'secondary'", box.node),
+      ],
+      [
+        "behind a chart that names the spare",
+        (box) => box.sql(`update node_membership set document = '${chart("two", "one")}'`),
+      ],
+      ["part way through a handover", (box) => box.operation("prepared")],
+    ];
+    it.each(switches)("is not closed once it is %s", async (_, act) => {
+      const box = await mainBox({ named: "1.2.3", ready: true });
+      const { main } = box.docker;
+      box.docker.main = (script) => {
+        if (box.docker.app.rule === "no") act(box);
+        return main(script);
+      };
+      expect(await box.apply()).toEqual({ status: "deferred", reason: paired });
+      await untouched(box);
+      expect(await box.check()).toEqual({ status: "deferred", reason: paired });
+    });
+
+    it.each(switches)("opens again at once if, while closing, it is %s", async (_, act) => {
+      const box = await mainBox({ named: "1.2.3", ready: true });
+      let saved;
+      box.docker.stopping = () => act(box);
+      box.docker.returning = () =>
+        (saved = readdirSync(`${box.root}.upgrades`, { recursive: true }).join());
+      expect(await box.apply()).toEqual({ status: "deferred-at-stop", reason: paired });
+      expect(saved).toContain("attempt.json");
+      expect(saved).not.toContain("copies");
+      expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 1 });
+      expect(await box.attempts()).toEqual([]);
+    });
+
+    it("starts again when it had closed itself to restart", async () => {
+      const box = await mainBox({ named: "1.2.3", ready: true });
+      const { main } = box.docker;
+      box.docker.main = (script) => {
+        if (box.docker.app.rule !== "no") return main(script);
+        box.docker.app.running = false;
+        return "";
+      };
+      expect(await box.apply()).toEqual(waits);
+      expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 1 });
+    });
+
+    it.each([
+      "",
+      "current",
+      '{"main":false}',
+      '{"main":false,"named":"1.2.3","ready":true}',
+      '{"main":"yes","named":"1.2.3","ready":true}',
+      '{"main":true,"named":"1.2.3"}',
+      '{"main":true,"named":"1.2.3","ready":"yes"}',
+    ])("is refused as before after the answer %j", async (answer) => {
+      const box = await mainBox();
+      box.docker.main = () => answer;
+      expect(await box.check()).toEqual({ status: "deferred", reason: paired });
+      await expect(box.apply()).rejects.toThrow(paired);
+      expect(box.calls.some(isTrialSale)).toBe(false);
+      await untouched(box);
+    });
+
+    it("is refused by hand, and names nothing", async () => {
+      const box = await mainBox({ named: "1.2.3", ready: true });
+      await expect(box.applyByHand(() => true)).rejects.toThrow(paired);
+      expect(box.questions()).toEqual([]);
+      expect(box.calls.some(isTrialSale)).toBe(false);
+      await untouched(box);
+    });
+
+    it("refuses a version from another producer, and names nothing", async () => {
+      const box = await mainBox();
+      box.docker.producer = (image) =>
+        JSON.stringify({
+          Env: [`WAITRON_PRODUCER_TAX_ID=${image}`],
+          Labels: { "org.opencontainers.image.ref.name": "v1.2.3" },
+        });
+      expect(await box.apply()).toEqual({ status: "deferred", reason: paired });
+      expect(box.turn.named).toBeNull();
+      await untouched(box);
+    });
+
+    it.each([
+      ["closing", "sha256:app:old"],
+      ["opening", "sha256:app:new"],
+    ])("recovers without asking after a power cut while %s", async (moment, image) => {
+      const box = await mainBox({ named: "1.2.3", ready: true });
+      const silent = () => (box.docker.down = () => true);
+      box.docker[moment === "opening" ? "opening" : "stopping"] = silent;
+      await expect(box.apply()).rejects.toThrow("Cannot connect to the Docker daemon");
+      for (const name of ["app", "print-agent"]) box.docker[name].running = false;
+      Object.assign(box.docker, { down: () => false, opening: () => {}, stopping: () => {} });
+      // The process a real cut ends lets go of these; this one still holds them.
+      for (const lock of ["recovery.lock", "venue/venue.lock"])
+        await rm(join(box.root, "state", lock), { force: true });
+      const asked = box.questions().length;
+      box.docker.main = () => "";
+      await box.recover("offline-recovery");
+      await box.recover();
+      expect(box.questions()).toHaveLength(asked);
+      expect(box.docker.app).toMatchObject({ image, running: true, rule: "unless-stopped" });
+      expect(await box.attempts()).toEqual([]);
     });
   });
 

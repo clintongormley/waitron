@@ -26,7 +26,7 @@ import { MDNS_TTL_SECONDS, type MdnsQuerySocket } from "./box-lookup.js";
 import type { MainAskResult } from "./main-silence-watch.js";
 import type { PeerStatusApiDeps } from "./peer-status-api.js";
 import type { createMainBoxAsk } from "./start-peer-check.js";
-import { readNodeMode, setNodeMode, writeMirrorLink } from "@waitron/node-db";
+import { readNodeMode, setNodeMode, writeMirrorLink, type PairLink } from "@waitron/node-db";
 import { deletePairLinkTx, loadKeyRing, writePairLinkTx } from "@waitron/credentials";
 import {
   persons,
@@ -76,6 +76,7 @@ const joinWiring = vi.hoisted(() => ({
   turns: undefined as unknown,
   streamApiTurns: undefined as unknown,
   readUpgrade: undefined as PeerStatusApiDeps["readUpgrade"],
+  readTurn: undefined as PeerStatusApiDeps["readTurn"],
   hearTurn: undefined as Parameters<typeof createMainBoxAsk>[3],
 }));
 vi.mock("./start-peer-check.js", async (importOriginal) => {
@@ -94,6 +95,7 @@ vi.mock("./peer-status-api.js", async (importOriginal) => {
     ...actual,
     mountPeerStatusApi: (...args: Parameters<typeof actual.mountPeerStatusApi>) => {
       joinWiring.readUpgrade = args[1].readUpgrade;
+      joinWiring.readTurn = args[1].readTurn;
       return actual.mountPeerStatusApi(...args);
     },
   };
@@ -213,12 +215,14 @@ async function fakeVersitygw(): Promise<{ bin: string; dir: string }> {
 }
 
 /** Gives `venue`'s node a pair link that serves its main box, for one case; returns its removal. */
-async function servePair(venue: VenueName): Promise<() => Promise<void>> {
+async function servePair(
+  venue: VenueName,
+  side: Pick<PairLink, "role" | "state"> = { role: "serves", state: "awaiting_copy" },
+): Promise<() => Promise<void>> {
   const ring = loadKeyRing(KEY_ENV);
   await withNodeTransaction(stores[venue].node, (tx) =>
     writePairLinkTx(tx, ring, TILL_ENV.WAITRON_NODE_ID, {
-      role: "serves",
-      state: "awaiting_copy",
+      ...side,
       peerNodeId: MIRROR_ORIGIN_NODE,
       peerPublicKey: "pub",
       storeUrl: "https://box-7777.waitron.local:7443",
@@ -1118,6 +1122,50 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
       }
     } finally {
       await db.mirror.execute(sql`delete from node_membership`);
+      await rm(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("a started main box names a version to its spare for the installer, until it closes (control: a spare opens no such line)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "um-"));
+    const upgradeMainSocket = join(dir, "s");
+    const start = async (venue: VenueName) =>
+      startServer(
+        {
+          ...KEY_ENV,
+          WAITRON_VENUE_DIR: venueDir[venue],
+          WAITRON_HTTP_PORT: String(await freePort()),
+          WAITRON_MIGRATIONS_DIR: migrationsRoot,
+        },
+        {},
+        { upgradeMainSocket },
+      );
+    const say = async (line: string) => {
+      const client = connectTcp(upgradeMainSocket);
+      client.write(line);
+      let answer = "";
+      for await (const chunk of client) answer += String(chunk);
+      return answer;
+    };
+    try {
+      const main = await start("primary");
+      const removePair = await servePair("primary", { role: "streams", state: "streaming" });
+      try {
+        expect(joinWiring.readTurn!()).toBeNull();
+        expect(await say("name 1.2.3\n")).toBe('{"main":true,"named":"1.2.3","ready":false}\n');
+        expect(joinWiring.readTurn!()).toEqual({ kind: "waitron", version: "1.2.3" });
+      } finally {
+        await removePair();
+        await main.close();
+      }
+      await expect(say("look\n")).rejects.toThrow();
+      const spare = await start("mirror");
+      try {
+        await expect(say("look\n")).rejects.toThrow();
+      } finally {
+        await spare.close();
+      }
+    } finally {
       await rm(dir, { recursive: true, force: true });
     }
   }, 60_000);

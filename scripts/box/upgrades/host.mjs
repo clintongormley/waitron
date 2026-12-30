@@ -288,27 +288,51 @@ export async function showsFailurePage(compose, run) {
   );
 }
 
+/** The JSON the started Waitron answers on `socket` to `line`; `{}` for any other answer or none. */
+async function askInstallerLine(boxDirectory, run, socket, line = "") {
+  // Ending `docker exec` may leave the script running, so it also ends itself.
+  const script = `setTimeout(()=>process.exit(),8000).unref();const c=require("node:net").connect(${JSON.stringify(socket)});c.write(${JSON.stringify(line)});c.pipe(process.stdout)`;
+  const args = [...composeFor(boxDirectory), "exec", "-T", "app", "node", "-e", script];
+  try {
+    return JSON.parse((await run("docker", args, undefined, { timeout: 10_000 })).stdout) ?? {};
+  } catch {
+    return {}; // An older, joining or stopped Waitron has no such line.
+  }
+}
+
 /**
  * What a started spare's main box names for it to install, or `null` for nothing. `undefined` for
  * any other answer or none: then nothing shows that this box is a spare.
  */
 export async function spareVersion(boxDirectory, run = command) {
-  // Ending `docker exec` may leave the script running, so it also ends itself.
-  const script =
-    'setTimeout(()=>process.exit(),8000).unref();require("node:net").connect("/tmp/waitron-upgrade-spare.sock").pipe(process.stdout)';
-  const args = [...composeFor(boxDirectory), "exec", "-T", "app", "node", "-e", script];
-  try {
-    const { stdout } = await run("docker", args, undefined, { timeout: 10_000 });
-    const { spare, version } = JSON.parse(stdout);
-    if (spare !== true) return undefined;
-    if (version === null) return null;
-    // Only a stable release: an offered install refuses any other.
-    if (typeof version === "string" && !version.includes("-") && RELEASE_REF.test(`v${version}`))
-      return version;
-  } catch {
-    // An older, joining or stopped Waitron has no such line.
-  }
+  const socket = "/tmp/waitron-upgrade-spare.sock";
+  const { spare, version } = await askInstallerLine(boxDirectory, run, socket);
+  if (spare !== true) return undefined;
+  if (version === null) return null;
+  // Only a stable release: an offered install refuses any other.
+  if (typeof version === "string" && !version.includes("-") && RELEASE_REF.test(`v${version}`))
+    return version;
   return undefined;
+}
+
+export const spareNotReady = "spare-not-ready";
+
+/**
+ * The version a started main box last named to its spare, and whether the spare, asked just now, is
+ * ready for it. With `name`, it first names that version. `undefined` for any other answer or none:
+ * then nothing shows that this is the main box of a pair.
+ */
+export async function mainBoxTurn(boxDirectory, run = command, name = undefined) {
+  const socket = "/tmp/waitron-upgrade-main.sock";
+  const line = name === undefined ? "look\n" : `name ${name}\n`;
+  const { main, named, ready } = await askInstallerLine(boxDirectory, run, socket, line);
+  return main === true && typeof ready === "boolean" ? { named, ready } : undefined;
+}
+
+async function assertSpareReady(boxDirectory, run, version, name) {
+  const turn = await mainBoxTurn(boxDirectory, run, name);
+  if (turn?.ready !== true || turn.named !== version)
+    throw new OfferedUpgradeDeferred(spareNotReady);
 }
 
 const changeDuringBackup =
@@ -422,12 +446,18 @@ function recentCardActivity(db, since, waits) {
   return false;
 }
 
-/** Answers `true` only for a box that shows the failure page. */
-export async function checkInstalledUpgradeQuiet(boxDirectory, run = command, now = Date.now()) {
+/** Answers `true` only for a box that shows the failure page. `main`: of a pair, by its own word. */
+export async function checkInstalledUpgradeQuiet(
+  boxDirectory,
+  run = command,
+  now = Date.now(),
+  main = false,
+) {
   const compose = composeFor(boxDirectory);
   if (!(await appIsRunning(compose, run))) throw new Error("app is stopped");
   const state = await installedStateDirectory(boxDirectory, run);
-  await assertSingleBox(state);
+  if (main) await assertStillMain(state);
+  await assertSingleBox(state, main);
   const page = await showsFailurePage(compose, run);
   assertUpgradeQuiet(state, now, page);
   return page || undefined;
@@ -470,10 +500,13 @@ export async function createUpgradeHost({
   backupPermission,
   confirmBackupRisk,
   spareInstalls,
+  mainFollows,
   run = command,
 }) {
   const compose = composeFor(boxDirectory);
   const spare = spareInstalls !== undefined;
+  const main = mainFollows !== undefined;
+  const paired = spare || main;
   const config = await composeConfig(boxDirectory, run);
   let rawCandidate = typeof candidate === "string" ? candidate : JSON.stringify(candidate);
   const volumePaths = new Map();
@@ -544,7 +577,7 @@ export async function createUpgradeHost({
     releaseState = undefined;
   };
   let identityNote = null;
-  let spareRan = false;
+  let pairedRan = false;
   return {
     paths,
     host: {
@@ -552,7 +585,7 @@ export async function createUpgradeHost({
         try {
           await restoreRestartPolicies(boxDirectory, run);
           // A switch closes Waitron and counts on Docker, which was told not to start it again.
-          if (spareRan && !(await appIsRunning(compose, run)))
+          if (pairedRan && !(await appIsRunning(compose, run)))
             await run("docker", [...compose, "start", "app"]);
         } finally {
           await Promise.allSettled(tags.splice(0).map((tag) => removeImageTag(tag, run)));
@@ -597,18 +630,20 @@ export async function createUpgradeHost({
           await assertCopyRoom(paths, dirname(directory), { run });
           pinnedCompose(rawCandidate, next);
           identityNote = await identityChangeNote(old.app, next.app, paths[0], run);
-          if (spare && identityNote !== null)
+          if (paired && identityNote !== null)
             throw new OfferedUpgradeDeferred("paired upgrades are not available");
-          if (await appIsRunning(compose, run))
+          if (await appIsRunning(compose, run)) {
             await runOnlineTrial({
               work: trial,
               state: paths[0],
               image: next.app,
               environment: candidateConfig.services.app.environment,
               identityNote,
+              sale: main,
               run,
             });
-          else process.stderr.write("App already stopped; using final stopped checks\n");
+            if (main) await assertSpareReady(boxDirectory, run, mainFollows, mainFollows);
+          } else process.stderr.write("App already stopped; using final stopped checks\n");
           const ids = (
             await run("docker", [...compose, "--profile", "staff-tunnel", "ps", "-a", "-q"])
           ).stdout
@@ -626,7 +661,7 @@ export async function createUpgradeHost({
           }
           let hasVenue;
           if (confirmBackupRisk || beforeAutomaticStop) {
-            ({ hasVenue } = await assertSingleBox(paths[0], spare));
+            ({ hasVenue } = await assertSingleBox(paths[0], paired));
             if (hasVenue && !page && !spare) {
               const allowed = await backupPermission?.();
               const copy = await upgradeBackup(
@@ -663,9 +698,16 @@ export async function createUpgradeHost({
           const unhealthyBefore = await notHealthy(compose, run);
           if (bypass && unhealthyBefore.includes("stopped"))
             throw new OfferedUpgradeDeferred("backup");
-          spareRan = spare && !unhealthyBefore.includes("stopped");
+          pairedRan = paired && !unhealthyBefore.includes("stopped");
           if (ids.length > 0) await run("docker", ["update", "--restart=no", ...ids]);
-          return { old, candidate: next, unhealthyBefore, hasVenue, spare: spare || undefined };
+          return {
+            old,
+            candidate: next,
+            unhealthyBefore,
+            hasVenue,
+            spare: spare || undefined,
+            main: main || undefined,
+          };
         } catch (error) {
           await Promise.allSettled(tags.splice(0).map((tag) => removeImageTag(tag, run)));
           throw error;
@@ -677,6 +719,10 @@ export async function createUpgradeHost({
         if (spare) await assertStillSpare(paths[0]);
         if (bypass && (await backupPermission()) !== bypass)
           throw new OfferedUpgradeDeferred("backup");
+        if (main) {
+          await assertSpareReady(boxDirectory, run, mainFollows);
+          await assertStillMain(paths[0]); // A handover may have begun while the spare was asked.
+        }
       },
       async stop() {
         await writeFileDurable(join(directory, "candidate-compose.json"), {
@@ -699,8 +745,9 @@ export async function createUpgradeHost({
           }
         }
         if (!releaseState) {
-          releaseState = await holdUpgradeState(paths[0], paths[0], spare);
+          releaseState = await holdUpgradeState(paths[0], paths[0], paired);
           if (spare) await assertStillSpare(paths[0]);
+          if (main) await assertStillMain(paths[0]);
           await assertNoGoLive(paths[0]); // One may have begun during the download.
           if (backedUpCount !== undefined && backedUpCount !== recordCount(paths[0]))
             throw new Error(beforeAutomaticStop ? busyVenue : changeDuringBackup);
@@ -713,7 +760,7 @@ export async function createUpgradeHost({
       checkCandidate,
       ...openingSteps(boxDirectory, run, {
         release,
-        hold: async () => (releaseState = await holdUpgradeState(paths[0], paths[0], spare)),
+        hold: async () => (releaseState = await holdUpgradeState(paths[0], paths[0], paired)),
       }),
       async cleanup() {
         for (const tag of tags) await removeImageTag(tag, run);
@@ -841,7 +888,7 @@ async function discardAttempt(directory) {
 export async function holdUpgradeState(
   stateDirectory,
   membershipDirectory = stateDirectory,
-  spare = false,
+  paired = false,
 ) {
   const locks = [];
   const release = () => {
@@ -870,7 +917,7 @@ export async function holdUpgradeState(
       locks.push(lock);
       lock.exec("pragma busy_timeout = 0; begin immediate");
     }
-    await assertSingleBox(membershipDirectory, spare);
+    await assertSingleBox(membershipDirectory, paired);
     return release;
   } catch (error) {
     release();
@@ -898,6 +945,13 @@ export const HANDOVER_CLOSED_STATES = [
   "abandoned",
 ];
 
+const noOpenHandover = (node, nodeId) =>
+  !hasTable(node, "node_handover_operations") ||
+  node
+    .prepare("select state from node_handover_operations where node_id = ?")
+    .all(nodeId)
+    .every(({ state }) => HANDOVER_CLOSED_STATES.includes(state));
+
 /** Staff can switch to the spare at any moment. What cannot be read counts as a switch. */
 async function assertStillSpare(stateDirectory) {
   let waiting = false;
@@ -912,13 +966,7 @@ async function assertStillSpare(stateDirectory) {
     const node = new DatabaseSync(join(stateDirectory, "venue", "node.db"), { readOnly: true });
     try {
       const { mode } = node.prepare("select mode from box where node_id = ?").get(nodeId);
-      const operations = hasTable(node, "node_handover_operations")
-        ? node.prepare("select state from node_handover_operations where node_id = ?").all(nodeId)
-        : [];
-      waiting =
-        mode === "mirror" &&
-        staged?.source === undefined &&
-        operations.every(({ state }) => HANDOVER_CLOSED_STATES.includes(state));
+      waiting = mode === "mirror" && staged?.source === undefined && noOpenHandover(node, nodeId);
     } finally {
       node.close();
     }
@@ -928,10 +976,44 @@ async function assertStillSpare(stateDirectory) {
   if (!waiting) throw new OfferedUpgradeDeferred("offer-changed");
 }
 
-/** `spare` is for a spare whose main box named the version, before it closed, and for nothing else. */
-async function assertSingleBox(stateDirectory, spare = false) {
+/** Its running Waitron said that it is the main box; what cannot be read counts as a switch. */
+async function assertStillMain(stateDirectory) {
+  let main = false;
+  try {
+    const nodeId = await readBoxId(stateDirectory);
+    const venue = new DatabaseSync(join(stateDirectory, "venue", "venue.db"), { readOnly: true });
+    const node = new DatabaseSync(join(stateDirectory, "venue", "node.db"), { readOnly: true });
+    try {
+      const { document } = venue.prepare("select document from node_membership where id = 1").get();
+      const serving = JSON.parse(document).body.nodes.filter(
+        ({ standing }) => standing === "serving-primary",
+      );
+      const role = node
+        .prepare("select mode, singleton_role from box where node_id = ? and mode is not null")
+        .get(nodeId);
+      main =
+        serving.length === 1 &&
+        serving[0].nodeId === nodeId &&
+        // A box that never changed its role may have none saved.
+        (role === undefined || (role.mode === "primary" && role.singleton_role === "primary")) &&
+        noOpenHandover(node, nodeId);
+    } finally {
+      node.close();
+      venue.close();
+    }
+  } catch {
+    // Not shown to be the main box.
+  }
+  if (!main) throw new OfferedUpgradeDeferred("paired upgrades are not available");
+}
+
+/**
+ * `paired` is for a box of a pair that its running Waitron let go on, before it closed: a spare
+ * whose main box named the version, or a main box at night. By hand it is never given.
+ */
+async function assertSingleBox(stateDirectory, paired = false) {
   const nodeId = await readBoxId(stateDirectory);
-  if (spare === true) return { hasVenue: nodeId !== undefined };
+  if (paired === true) return { hasVenue: nodeId !== undefined };
   let sole = false;
   try {
     await fs.access(join(stateDirectory, "venue", "venue.db"));
@@ -1222,7 +1304,7 @@ const synchronisedReply = () =>
     nowMs: Date.now(),
   }) + "\n";
 
-/** `answerSynchronised` is for the stopped checks' copy alone: the live server asks the host. */
+/** `answerSynchronised` is for the copy a check runs on alone: the live server asks the host. */
 export async function clockStatusRelay({
   directory,
   socketPath = "/run/waitron-box/box.sock",
@@ -1306,12 +1388,13 @@ export function upgradeEnvironment(environment = {}) {
   );
 }
 
-async function runOnlineTrial({ work, state, image, environment, identityNote, run }) {
+/** With `sale`, the copy also makes the test sale, while this box goes on selling. */
+async function runOnlineTrial({ work, state, image, environment, identityNote, sale, run }) {
   const prefix =
     "waitron-upgrade-trial-" + createHash("sha256").update(work).digest("hex").slice(0, 16);
   const started = [];
   let operation = "capture";
-  let failure;
+  let failure, relay;
   try {
     await fs.mkdir(work, { mode: 0o755 });
     const copy = join(work, "state");
@@ -1333,7 +1416,9 @@ async function runOnlineTrial({ work, state, image, environment, identityNote, r
         db?.close();
       }
     }
-    for (operation of ["capture", "trial"]) {
+    const clock = join(work, "clock");
+    if (sale) relay = await clockStatusRelay({ directory: clock, answerSynchronised: true });
+    for (operation of ["capture", "trial", ...(sale ? ["sale"] : [])]) {
       if (operation === "trial" && identityNote !== null)
         await writeIdentityNote(copy, identityNote);
       const name = `${prefix}-${operation}`;
@@ -1345,6 +1430,7 @@ async function runOnlineTrial({ work, state, image, environment, identityNote, r
               `type=bind,src=${copy},dst=/upgrade-copy`,
             ]
           : [`type=bind,src=${copy},dst=/var/lib/waitron/state`];
+      if (operation === "sale") mounts.push(`type=bind,src=${clock},dst=/run/waitron-box,readonly`);
       const { stdout } = await run(
         "docker",
         [
@@ -1390,6 +1476,7 @@ async function runOnlineTrial({ work, state, image, environment, identityNote, r
       }
     }
     try {
+      await relay?.close();
       await fs.rm(work, { recursive: true, force: true });
     } catch (error) {
       failure ??= error;

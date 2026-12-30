@@ -166,7 +166,16 @@ export async function checkUpgradeSale(
   if (!answersSynchronised(status)) throw new Error("Upgrade sale clock.unconfirmed");
   const fixture = await prepareSale(config);
   const server = await startServerOrFirstSetupResolution(env, env, {
-    startServer: (effective, base) => startServer(effective, base, { boxHost: clock }),
+    startServer: (effective, base) =>
+      startServer(effective, base, {
+        boxHost: clock,
+        // A copy has no network, so its spare would never answer. Only this test sale may skip it.
+        peerCheck: async () => ({
+          result: "proceed",
+          successorNodeId: null,
+          hasCountedPeer: true,
+        }),
+      }),
   });
   const base = new URL(`https://127.0.0.1:${config.httpPort}`).origin;
   const cookies = new Map<string, string>();

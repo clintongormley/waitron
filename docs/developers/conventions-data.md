@@ -8385,6 +8385,15 @@ place before the upgrade, so it is the older server that answers. Guard: the "on
 cases in `scripts/box/upgrades/host.test.mjs`, weaker than the rule: they compare the socket path in one
 commit's two sides, never an earlier release's.
 
+A started main box answers on `/tmp/waitron-upgrade-main.sock` (`apps/server/src/upgrade-main.ts`), read
+by `mainBoxTurn` in the same `host.mjs`. The installer says `look`, or `name <version>` once its own
+trial of that version, test sale included, has passed on a copy; the server then tells its spare that
+version. The answer is `{"main":false}` or `{"main":true,"named":"1.2.3","ready":true}`: `named` is held
+in memory only, and `ready` means that the spare, asked for this answer, has ended its own upgrade on
+that version and follows this box's sales. The installer asks last just before it closes the box, then
+reads the box's own role, chart and open handovers from its files. Without a matching `ready` answer the
+box stays open. Guard: the "on the main box of a pair" cases there, with the same limit.
+
 ## A main box that waits for its spare says so
 
 A main box whose start waits for a box it counts still answers `/health` with 200, so an upgrade would

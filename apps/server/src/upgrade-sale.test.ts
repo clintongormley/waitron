@@ -6,9 +6,10 @@ import {
 } from "@waitron/fiscal-verifactu/src/software-identity.js";
 import { seedNamedFixtureSif } from "@waitron/fiscal-verifactu/test/sif-fixture.js";
 import { seedModuleSettings } from "../test/module-settings.js";
-import { access, mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { access, mkdtemp, mkdir, readdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { get } from "node:https";
 import { createServer } from "node:net";
 import { beforeAll, afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { eq, ne, sql } from "drizzle-orm";
@@ -23,10 +24,12 @@ import {
   writeNodeMembership,
   type Transaction,
 } from "@waitron/db";
+import { loadKeyRing } from "@waitron/credentials";
 import { nodeId, saleId } from "@waitron/shared";
 import { writeContentLanguages } from "@waitron/menu";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { generateNodeKeyPair, signDocumentBody } from "@waitron/membership";
 import { mintMtlsMaterial } from "@waitron/server-kit/testing/mtls.js";
 import { provisionOrderVenue, billlessSale, type OrderVenue } from "./testing/order-venue.js";
 import { copyMigrationsRoot } from "./testing/boot-harness.js";
@@ -38,8 +41,20 @@ import { acceptFiledRecords, filedRecordOf } from "./testing/fiscal-fixtures.js"
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { loadConfig } from "./config.js";
 import { systemClock } from "./till-backend.js";
+import { startServer } from "./boot.js";
+import { boxHostClient } from "./box-host-client.js";
+import { leafHostnamesFor } from "./box-name.js";
+import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
+import { writeTlsSet } from "./testing/box-tls.js";
+import { mintSelfSignedServerCert } from "./self-signed-cert.js";
 import { checkUpgradeSale } from "./upgrade-sale.js";
+import { captureUpgradeTrial } from "./upgrade-trial.js";
 import * as upgradeChecks from "./upgrade-checks.js";
+
+vi.mock("./boot.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./boot.js")>();
+  return { ...real, startServer: vi.fn(real.startServer) };
+});
 
 type RecordSale = VerifactuBackend["recordSale"];
 
@@ -377,6 +392,108 @@ it("accepts a sale recorded just after another record joined the chain", async (
     recorder.mockRestore();
     await f.close();
   }
+});
+
+describe("a copy of a main box whose spare does not answer", () => {
+  const spareId = "77777777-7777-4777-8777-777777777777";
+
+  /** The copy the trial takes of a selling main box, and the settings it is given. */
+  async function captured() {
+    const f = await fixture();
+    const main = venue.cfg.nodeId;
+    const ring = loadKeyRing(f.env);
+    const box = await openVenueDatabase(f.config.venueDir);
+    try {
+      await establishNodeIdentity({ ownerDb: box.venue, node: box.node, ring }, main);
+      const { publicKey } = generateNodeKeyPair();
+      await box.venue.insert(nodes).values({ id: spareId, name: "Spare", publicKey });
+      const standing = { [main]: "serving-primary", [spareId]: "serving-secondary" } as const;
+      const body = {
+        term: 1,
+        nodes: [main, spareId].map((id) => ({
+          nodeId: id,
+          contactUrl: "http://127.0.0.1:1",
+          standing: standing[id]!,
+        })),
+      };
+      const key = await readNodeIdentityKey(box.node, ring, main);
+      await writeNodeMembership(box.venue, {
+        body,
+        signerNodeId: main,
+        signature: signDocumentBody(body, key),
+        endorsements: [],
+      });
+    } finally {
+      await box.close();
+    }
+    const names = { hostnames: leafHostnamesFor(main), ipAddresses: [], now: new Date() };
+    await writeTlsSet(f.env.WAITRON_STATE_DIR, mintSelfSignedServerCert(names));
+    const copy = await mkdtemp(join(root, "trial-"));
+    await captureUpgradeTrial(f.config, copy);
+    const own = { WAITRON_TLS_CERT_FILE: "", WAITRON_TLS_KEY_FILE: "" };
+    const env: Record<string, string> = { ...f.env, ...own, WAITRON_STATE_DIR: copy };
+    return { ...f, env, config: loadConfig(env, env.WAITRON_MIGRATIONS_DIR!, copy) };
+  }
+
+  it("makes its sale, and an ordinary start on the same files and settings still waits for the spare", async () => {
+    const t = await captured();
+    try {
+      expect(await checkUpgradeSale(t.config, t.env, { socketPath: t.socketPath })).toMatchObject({
+        total: "1.00",
+        fiscalRecords: 2,
+      });
+      const lookalikes = Object.fromEntries(
+        ["PEER_CHECK", "SKIP_PEER_CHECK", "UPGRADE_CHECK", "UPGRADE_SALE"].flatMap((name) =>
+          [name, `WAITRON_${name}`].map((variable) => [variable, "proceed"]),
+        ),
+      );
+      const env = { ...t.env, ...lookalikes };
+      const server = await startServer(env, env, {
+        boxHost: boxHostClient({ socketPath: t.socketPath }),
+        waitingStart: { intervalMs: 60_000 },
+      });
+      try {
+        const answer = await new Promise<string>((done, reject) => {
+          const url = `https://127.0.0.1:${t.config.httpPort}/api/node`;
+          get(url, { rejectUnauthorized: false }, (res) => {
+            let text = "";
+            res.on("data", (chunk) => (text += String(chunk))).on("end", () => done(text));
+          }).on("error", reject);
+        });
+        expect(JSON.parse(answer)).toMatchObject({ acceptingSales: false });
+      } finally {
+        await server.close();
+      }
+    } finally {
+      await t.close();
+    }
+  }, 60_000);
+
+  it("is told that the spare was counted, so it does not wait for a backup it cannot reach", async () => {
+    const t = await captured();
+    try {
+      vi.mocked(startServer).mockClear();
+      await checkUpgradeSale(t.config, t.env, { socketPath: t.socketPath });
+      const [, , seams] = vi.mocked(startServer).mock.calls[0]!;
+      expect(await seams!.peerCheck!()).toEqual({
+        result: "proceed",
+        successorNodeId: null,
+        hasCountedPeer: true,
+      });
+    } finally {
+      await t.close();
+    }
+  }, 60_000);
+
+  it("is the only start of the shipped server that does not ask", async () => {
+    const files = await readdir(import.meta.dirname, { recursive: true });
+    const named = [];
+    for (const file of files)
+      if (/\.ts$/.test(file) && !/\.test\.ts$|^testing\//.test(file))
+        if (/\bpeerCheck\b/.test(await readFile(join(import.meta.dirname, file), "utf8")))
+          named.push(file);
+    expect(named.sort()).toEqual(["boot.ts", "start-server-seams.ts", "upgrade-sale.ts"]);
+  });
 });
 
 describe("a production copy whose record another producer filed", () => {
