@@ -126,9 +126,6 @@ export class StaffRolesScreen extends LitElement {
         justify-content: space-between;
         gap: var(--wt-space-3);
       }
-      a {
-        color: var(--wt-color-primary-text);
-      }
       h1 {
         margin: 0;
       }
@@ -158,7 +155,6 @@ export class StaffRolesScreen extends LitElement {
 
   @property({ attribute: false }) api!: StaffingApi;
   @property({ type: Boolean }) readOnly = false;
-  @property({ type: Boolean }) canOpenAccessRoles = false;
   readonly roleUrl = new UrlStateController(this, () => this.#restoreAddress(), staffRolesPath);
   @property({ attribute: false }) editHistory = new DialogEntryHistory(this.roleUrl, "role");
   @state() private list?: StaffRolesList;
@@ -482,6 +478,7 @@ export class StaffRolesScreen extends LitElement {
           this.readOnly
             ? nothing
             : html`<wt-button
+                variant="primary"
                 data-test="new-staff-role"
                 @click=${() => {
                   this.#listRefusals.clear();
@@ -491,7 +488,6 @@ export class StaffRolesScreen extends LitElement {
               >`
         }
       </div>
-      ${this.canOpenAccessRoles ? html`<p><a href="/access-roles">${t("staffing.role.access_roles")}</a></p>` : nothing}
       ${
         staffRoles && visible
           ? html`<div class="load-alert" data-test="load-alert">

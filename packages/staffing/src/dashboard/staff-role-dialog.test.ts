@@ -300,7 +300,7 @@ describe("staff-role dialog", () => {
 
   it("opens an existing staff role with its values, keeping a suspended holder offered", async () => {
     await mount(waiter);
-    expect(el.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Edit staff role");
+    expect(el.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Edit Waiter");
     expect(field("wt-input", "name").value).toBe("Waiter");
     expect(chooser().value).toBe("green");
     const people = field("wt-combobox", "people");
@@ -386,7 +386,7 @@ describe("staff-role dialog", () => {
     );
     expect(el.open).toBe(true);
     expect(saved).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Edit staff role");
+    expect(el.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Edit Runner");
     expect(save().disabled).toBe(false);
     expect(field("wt-input", "name").error).toBe("");
 
@@ -633,7 +633,7 @@ describe("staff-role dialog", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     document.body.append(el);
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Edit staff role");
+    expect(el.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Edit Runner");
     const close = closed();
     await press();
     await close;
@@ -659,7 +659,7 @@ describe("staff-role dialog", () => {
     expect(api.createStaffRole).toHaveBeenCalledTimes(1);
     settle({ ...waiter, id: "role-runner", name: "Runner", holderIds: [] });
     await vi.waitFor(() => expect(save().disabled).toBe(false));
-    expect(el.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Edit staff role");
+    expect(el.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Edit Runner");
     const close = closed();
     await press();
     await close;
@@ -911,7 +911,7 @@ describe("staff-role dialog", () => {
     await chooseOptions(field("wt-combobox", "people"), ["p-ana"]);
     await press();
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Edit staff role"),
+      expect(el.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Edit Runner"),
     );
     el.staffRoles = [
       { id: "role-new", name: "Runner", colour: "blue" },

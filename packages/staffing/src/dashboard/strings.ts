@@ -4,7 +4,6 @@ import type { RegionalStaffText } from "@waitron/shared";
 // Registers its catalogue and code messages at load, so importing `t` is enough to resolve them.
 
 const en = {
-  "staffing.role.access_roles": "Access roles decide what people may do.",
   "staffing.rota.everyone": "Everyone",
   "staffing.rota.everyone_search": "Everyone",
   "staffing.shift.edit": "Edit shift",
@@ -199,7 +198,6 @@ const en = {
   "staffing.role.holders_none": "No people",
   "staffing.role.holders_more": "{names} plus {count} more",
   "staffing.role.heading_new": "Add staff role",
-  "staffing.role.heading_edit": "Edit staff role",
   "staffing.role.name": "Name",
   "staffing.role.name_required": "Enter a name",
   "staffing.role.colour": "Colour",
@@ -278,7 +276,6 @@ const en = {
 };
 
 const es: Record<keyof typeof en, string> = {
-  "staffing.role.access_roles": "Los roles de acceso deciden lo que puede hacer cada persona.",
   "staffing.rota.everyone": "Todo el equipo",
   "staffing.rota.everyone_search": "Turnos de todo el equipo",
   "staffing.shift.edit": "Editar turno",
@@ -475,7 +472,6 @@ const es: Record<keyof typeof en, string> = {
   "staffing.role.holders_none": "Sin personas",
   "staffing.role.holders_more": "{names} y {count} más",
   "staffing.role.heading_new": "Añadir rol de personal",
-  "staffing.role.heading_edit": "Editar rol de personal",
   "staffing.role.name": "Nombre",
   "staffing.role.name_required": "Escribe un nombre",
   "staffing.role.colour": "Color",
@@ -557,7 +553,6 @@ const es: Record<keyof typeof en, string> = {
 };
 
 const eu: Record<keyof typeof en, string> = {
-  "staffing.role.access_roles": "Sarbide-rolek zehazten dute pertsona bakoitzak zer egin dezakeen.",
   "staffing.rota.everyone": "Denak",
   "staffing.rota.everyone_search": "Denak",
   "staffing.shift.edit": "Editatu txanda",
@@ -753,7 +748,6 @@ const eu: Record<keyof typeof en, string> = {
   "staffing.role.holders_none": "Inor ez",
   "staffing.role.holders_more": "{names} eta beste {count}",
   "staffing.role.heading_new": "Gehitu lan-rol bat",
-  "staffing.role.heading_edit": "Editatu lan-rola",
   "staffing.role.name": "Izena",
   "staffing.role.name_required": "Idatzi izen bat",
   "staffing.role.colour": "Kolorea",
@@ -835,7 +829,6 @@ const eu: Record<keyof typeof en, string> = {
 };
 
 const gl: Record<keyof typeof en, string> = {
-  "staffing.role.access_roles": "Os roles de acceso determinan o que pode facer cada persoa.",
   "staffing.rota.everyone": "Todo o persoal",
   "staffing.rota.everyone_search": "Todo o persoal",
   "staffing.shift.edit": "Edita a quenda",
@@ -1030,7 +1023,6 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.role.holders_none": "Ningunha persoa",
   "staffing.role.holders_more": "{names} e {count} máis",
   "staffing.role.heading_new": "Engade un rol do persoal",
-  "staffing.role.heading_edit": "Edita o rol do persoal",
   "staffing.role.name": "Nome",
   "staffing.role.name_required": "Introduce un nome",
   "staffing.role.colour": "Cor",
@@ -1111,7 +1103,6 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.painter.no_dates": "Este día especial aínda non ten datas.",
 };
 const ca: Record<keyof typeof en, string> = {
-  "staffing.role.access_roles": "Els rols d’accés determinen què pot fer cada persona.",
   "staffing.rota.everyone": "Tothom",
   "staffing.rota.everyone_search": "Tothom",
   "staffing.shift.edit": "Edita el torn",
@@ -1308,7 +1299,6 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.role.holders_none": "Cap persona",
   "staffing.role.holders_more": "{names} i {count} més",
   "staffing.role.heading_new": "Afegeix un rol de personal",
-  "staffing.role.heading_edit": "Edita el rol de personal",
   "staffing.role.name": "Nom",
   "staffing.role.name_required": "Introdueix un nom",
   "staffing.role.colour": "Color",
