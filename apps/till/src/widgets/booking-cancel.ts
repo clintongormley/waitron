@@ -1,3 +1,5 @@
+import { failedReadPanel, fieldLoading, firstReadNotice } from "./first-read-notice.js";
+import type { FirstReadView } from "@waitron/ui/src/first-read.js";
 import type { LeaveReason } from "@waitron/ui";
 import { trackDialog } from "./track-dialog.js";
 import { bookingWords } from "@waitron/ui/src/i18n/booking-payment-strings.js";
@@ -130,7 +132,11 @@ export class BookingCancel {
     this.host.requestUpdate();
     return result;
   };
+  get loading() {
+    return this.drawer.loading;
+  }
   dialog(
+    stage: FirstReadView,
     busy: boolean,
     phone: boolean,
     error: string,
@@ -188,18 +194,26 @@ export class BookingCancel {
       return windowFor(result);
     }
     const asking = this.step === "ask";
-    if (!asking && (this.drawer.loading || (!draft && !this.drawer.error)))
-      return windowFor(html`<wt-placeholder></wt-placeholder>`);
-    if (!asking && this.drawer.choices === undefined)
+    const reading = !asking && (!draft || this.drawer.choices === undefined);
+    const retry = () => this.refund(draft?.unavailable);
+    const sentence = asking ? paidLine : fill(words["payment.refund_to"], { name, left: amount });
+    if (reading)
       return windowFor(
-        html`<wt-form-actions slot="footer" .error=${words["payment.drawers_load_failed"]}>
-          <wt-button slot="cancel" variant="secondary" data-booking-back @click=${back}
-            >${t("action.back")}</wt-button
-          >
-          <wt-button @click=${() => this.refund(draft?.unavailable)}
-            >${t("server.try_again")}</wt-button
-          >
-        </wt-form-actions>`,
+        html`<div class="body">
+            <p>${sentence}</p>
+            ${
+              this.loading || this.drawer.choices !== undefined
+                ? fieldLoading(stage)
+                : this.drawer.unreachable
+                  ? firstReadNotice("box-unreachable", retry, true)
+                  : failedReadPanel(words["payment.drawers_load_failed"], retry)
+            }
+          </div>
+          <wt-form-actions slot="footer">
+            <wt-button slot="cancel" variant="secondary" data-booking-back @click=${back}
+              >${t("action.back")}</wt-button
+            >
+          </wt-form-actions>`,
       );
     const missing = !draft?.method || (draft.method === "cash" && !draft.drawer);
     const reason = fill(
@@ -213,7 +227,7 @@ export class BookingCancel {
       { amount },
     );
     const choices = html`<div class="body">
-        <p>${asking ? paidLine : fill(words["payment.refund_to"], { name, left: amount })}</p>
+        <p>${sentence}</p>
         ${
           asking
             ? html`<div class="answers">

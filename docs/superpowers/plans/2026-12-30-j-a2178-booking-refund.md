@@ -23,7 +23,7 @@ Both screens preselect an eligible original card between Cash and Outside Waitro
 
 ## PR 2a split cleared by the watcher on 30 December at 04:15
 
-The watcher cleared up to 1,170 product lines and 1,050 test lines for 2a-1 at 05:34 on 30 December. After P’s fixes I expect about 1,170 product and 1,050 test lines, reusing the Dashboard’s words, the till’s RefundDrawer and its refund result. When the whole payment already went back, Cancel files the stored return and closes the booking in one press. A filing refusal leaves it open.
+The watcher cleared up to 1,170 product lines and 1,050 test lines for 2a-1 at 05:34 on 30 December. At 06:10 the watcher cleared 1,190 product and 1,090 test lines for P’s drawer loading and failure states. Keep the Dashboard’s words, the till’s RefundDrawer and its refund result. When the whole payment already went back, Cancel files the stored return and closes the booking in one press. A filing refusal leaves it open.
 
 The size includes 46 translation lines moved from Dashboard to UI and the booking draft helpers moved out of the dialog (24 lines removed, 30 added with imports, exports and formatting). The PIN window uses the till’s existing approver lookup for all the permissions the box checks.
 
@@ -49,8 +49,8 @@ For both PRs, make each named test fail first, then pass.
 
 ```
 Land-check:
-product: 430-1100
-tests: 380-1020
+product: 430-1190
+tests: 380-1090
 files:
 - apps/server/src/testing/booking-payment-credit.ts
 - apps/server/src/testing/booked-party.ts
@@ -79,6 +79,7 @@ files:
 - apps/till/src/api/find-bill-*.ts
 - apps/till/src/widgets/found-booking-dialog*.ts
 - apps/till/src/widgets/booking-cancel*.ts
+- apps/till/src/widgets/refund-payout.ts
 - apps/till/src/widgets/give-back-steps.ts
 - apps/till/src/widgets/give-back-result.ts
 - apps/till/src/i18n/strings.ts
@@ -129,8 +130,8 @@ files:
 
 ```
 Land-check:
-product: 140-180
-tests: 100-150
+product: 140-425
+tests: 100-380
 files:
 - packages/bookings/src/dashboard/booking*.ts
 - packages/bookings/src/dashboard/customer-bookings-view*.ts
