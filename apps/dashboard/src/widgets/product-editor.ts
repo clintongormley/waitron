@@ -261,6 +261,9 @@ export class ProductEditor extends LitElement {
         flex-direction: column;
         gap: var(--wt-space-3);
       }
+      wt-modal > .first-read-notice.inline {
+        margin-block-end: var(--wt-space-3);
+      }
       .form {
         gap: var(--wt-space-4);
       }
@@ -389,11 +392,8 @@ export class ProductEditor extends LitElement {
   /** Whether the venue's region charges takeaway VAT. Off, the field is not drawn and a save sends
    * the stored rate as it was read. */
   @property({ attribute: false }) takeawayVat = false;
-  /** The takeaway rates a person may pick: the menu-settings answer's `vatRates`. */
   @property({ attribute: false }) vatRates: readonly string[] = [];
-  /** The rate a new product's takeaway VAT starts at: the answer's `defaultTakeawayVatRate`. */
   @property({ attribute: false }) defaultTakeawayVatRate = "";
-  /** The menu-settings answer's `dineInVatRate`, the one rate everything eaten here is charged. */
   @property({ attribute: false }) dineInVatRate = "";
   /** The menu-settings answer's `takeawayVatToday`: the venue's day, never the browser's. */
   @property({ attribute: false }) takeawayVatToday: string | null = null;
@@ -407,6 +407,7 @@ export class ProductEditor extends LitElement {
   @property({ attribute: false }) extraLists: Pick<ExtraList, "id" | "name" | "items">[] = [];
   @property({ attribute: false }) optionLists: ModifierListChoice[] = [];
   @property({ attribute: false }) courses: ProductRoutingChoice[] = [];
+  @property({ attribute: false }) readWarning: ReturnType<typeof html> | typeof nothing = nothing;
   @property({ attribute: false }) fieldErrors: Record<string, string> = {};
   @property({ attribute: false }) api?: DashboardApi;
   @property({ attribute: false }) canExport = false;
@@ -415,7 +416,6 @@ export class ProductEditor extends LitElement {
   @property() initialField = "";
   @state() private imageOpen = false;
   @state() private unitPickerOpen = false;
-  /** Which button opened the unit chooser, where focus goes back once it shuts. */
   #unitOpener: "price" | "heading" = "price";
   /** The attached row, and which of its controls, that asked for the list editor now open. */
   #relatedOpener: { key: string; via: "row" | "menu" } | null = null;
@@ -432,7 +432,6 @@ export class ProductEditor extends LitElement {
   @property({ attribute: false }) variantId: string | null = null;
   readonly #variantSelection = new ProductVariantSelection(this);
   @state() private variantOpen = false;
-  /** Which variant the variant window is editing, or null while it is adding a new one. */
   @state() private variantIndex: number | null = null;
   #detailsStartOpen = false;
   private submitted = false;
@@ -443,7 +442,6 @@ export class ProductEditor extends LitElement {
   #errorsNow: Record<string, string> = {};
   /** The keys of `#errorsNow` shown under a field, as of this render. */
   #fieldKeysNow: readonly string[] = [];
-  /** The variant rows marked as of this render. */
   #rowsNow: Record<number, string> = {};
   #listNames: ReadonlyMap<string, string> = new Map();
   #categoryNodes: ReadonlyMap<string, CategorySummary> = new Map();
@@ -1906,7 +1904,7 @@ export class ProductEditor extends LitElement {
           }
         }}
       >
-        ${this.#variantSelection.notice()}
+        ${this.readWarning} ${this.#variantSelection.notice()}
         <div class="form">
           <wt-card raised data-section="identity">
             ${

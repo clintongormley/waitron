@@ -652,6 +652,7 @@ export class ProductsScreen extends LitElement {
     const leavingRetry =
       focus instanceof ShadowRoot &&
       composedContains(this, focus.host) &&
+      !this.#editor.open &&
       focus.host.hasAttribute("data-first-read-retry") &&
       (focus.host.closest('[data-test="routing-unavailable"]')
         ? this.routingError === null
@@ -676,6 +677,24 @@ export class ProductsScreen extends LitElement {
         true,
         !!(tableOffline && relatedOffline),
       );
+    const relatedNotice =
+      related && !(tableOffline && relatedOffline)
+        ? dashboardReadNotice(
+            related.error,
+            () => this.#retryTable(!!(relatedOffline && routingOffline), false, true),
+            related.subject,
+            this.retrying !== null,
+          )
+        : nothing;
+    const editorWarning =
+      readError && (!relatedOffline || tableOffline)
+        ? dashboardReadNotice(
+            readError.error,
+            retry,
+            t("products.load_error"),
+            this.retrying !== null,
+          )
+        : relatedNotice;
     const locales = this.contentLanguages?.languages ?? [];
     const readyToAdd = this.productsLoaded && this.menuSettings !== null;
     const hasUnits = this.units.length > 0;
@@ -755,20 +774,9 @@ export class ProductsScreen extends LitElement {
           this.#openDelete(event.detail.productId);
         }}
       >
-        <div slot="toolbar-bottom">
-          ${
-            related && !(tableOffline && relatedOffline)
-              ? dashboardReadNotice(
-                  related.error,
-                  () => this.#retryTable(!!(relatedOffline && routingOffline), false, true),
-                  related.subject,
-                  this.retrying !== null,
-                )
-              : nothing
-          }
-        </div>
+        <div slot="toolbar-bottom">${relatedNotice}</div>
       </dashboard-product-browser>
-      ${this.#editor.render(this.#editorChoices(), this.busy)}
+      ${this.#editor.render(this.#editorChoices(), this.busy, editorWarning)}
       <dashboard-add-to-menus
         @wt-close=${() => this.#refocusAdd()}
         .open=${this.placing !== null}

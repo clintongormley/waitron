@@ -394,9 +394,11 @@ between removals the directory keeps demo rows written weeks and branches ago. A
 migrations here carry no data-preservation code on purpose (`CLAUDE.md` §3 — no
 backwards-compatibility or data-migration code until Waitron is in production), so one that adds a
 column no existing row can fill stops the boot dead inside `applyMigrations`. Vite keeps serving the pages, so the dashboard still loads
-while its calls fail — vite logs each one as `http proxy error … ECONNREFUSED`. On screen it shows
-nothing: `#probeSession` (`apps/dashboard/src/dashboard-app.ts`) catches the rejection and drops to
-the login screen without a banner. The failure only becomes words at sign-in, where no code comes
+while its calls fail — vite logs each one as `http proxy error … ECONNREFUSED`. When you first open
+the dashboard, `#probeSession` (`apps/dashboard/src/dashboard-app.ts`) catches the connection failure
+and shows the login screen without a banner. If you return to a signed-in Products tab during the
+same outage, the editor keeps your draft and shows **Try again** when the product list fails to load.
+At sign-in, no code comes
 back and the dashboard falls back to `server.internal` — "Request unsuccessful, please try again."
 (`apps/dashboard/src/screens/login-screen.ts`, `apps/dashboard/src/i18n/codes.ts`; the fallback is
 carried both by the request primitive and by `codeOf`). `wa-wt reset demo <name>` rebuilds the

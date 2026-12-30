@@ -12,6 +12,9 @@ a product or variant row or **Edit** in its row menu. The editor opens in a new 
 use your browser’s **Back** button to return to the list. If you’ve made changes, choose **Keep editing** or **Discard changes**. When you open a
 variant from its product, **Back** returns to the product.
 
+If you return to the tab and the editor cannot load the data, choose **Try again**.
+Your edits stay in the form. Save them separately.
+
 The editor holds three cards. The first holds Name with its photo, **Category**, and **Available**.
 The third holds the price, **Variants** and **Extras and options**. Between them, **Details** holds the rest:
 the prep station, how the product appears on the menu, allergens and diet, VAT, and ordering.

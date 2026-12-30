@@ -13,6 +13,9 @@ noutra lapela. Se o abres na mesma, usa **Atrás** no navegador para volver á l
 cambios, escolle **Continúa editando** ou **Descarta os cambios**. Se abres unha variante desde
 o produto, **Atrás** devólvete ao produto.
 
+Se ao volver á lapela o editor non pode cargar os datos, escolle **Téntao de novo**.
+Os cambios seguen no formulario. Gárdaos á parte.
+
 O editor ten tres tarxetas. Na primeira tes o nome coa foto, **Categoría** e **Dispoñible**.
 Na terceira tes o prezo, **Variantes** e **Extras e opcións**. Na do medio, **Detalles**, tes
 a estación de preparación, a presentación na carta, os alérxenos e a dieta, o IVE e os pedidos.
