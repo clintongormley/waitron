@@ -193,9 +193,10 @@ export function detailRow(
 }
 
 export function serviceRows(
-  { installation, remoteAccessEnabled }: CloudConnectionStatus,
+  { installation, remoteAccessEnabled, isPrimary }: CloudConnectionStatus,
   details: unknown[],
   remoteOnAt: number,
+  planRefused: boolean,
 ) {
   const now = Date.now();
   const cutoff = now - 300_000;
@@ -213,7 +214,9 @@ export function serviceRows(
         ? ""
         : health === "degraded"
           ? t("cloud.health_degraded")
-          : t("cloud.health_failed");
+          : isPrimary && !planRefused
+            ? t("cloud.health_failed")
+            : "";
   const recent =
     installation?.state === "active"
       ? installation.services.filter(

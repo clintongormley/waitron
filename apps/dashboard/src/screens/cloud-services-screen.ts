@@ -911,6 +911,7 @@ export class CloudServicesScreen extends LitElement {
       s,
       details.filter((row) => row !== nothing),
       this.#remoteOnAt,
+      s.remoteAccessPlanRequired === true || this.error === "cloud.tunnel_plan_required",
     );
     return html`${connectionCard(
       s,

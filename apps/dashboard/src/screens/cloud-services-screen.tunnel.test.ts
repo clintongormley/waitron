@@ -172,6 +172,7 @@ for (const locale of ["en", "es"] as const)
             configured: true,
             isPrimary: true,
             code: "",
+            remoteAccessEnabled: code === "cloud.tunnel_plan_required",
             legalBusinessName: "Test venue",
             installation: { state: "active", revision: 1, services: [] },
           });
@@ -185,6 +186,7 @@ for (const locale of ["en", "es"] as const)
         await expect
           .poll(() => el.shadowRoot!.querySelector("[data-test=cloud-error]")?.textContent?.trim())
           .toBe(message);
+        expect(el.shadowRoot!.querySelector("[data-test=remote-access-status]")).toBeNull();
         expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
         el.shadowRoot!.querySelector<HTMLElement>("#stop-access")!
           .shadowRoot!.querySelector("button")!
@@ -219,6 +221,7 @@ it("shows the free-trial reason on opening Cloud services and clears it after re
   const remote = () => root.querySelector<HTMLElementTagNameMap["wt-switch"]>("#remote-access");
   await expect.poll(() => remote()?.checked).toBe(true);
   expect(reason()?.textContent?.trim()).toBe(codeMessage("cloud.tunnel_plan_required"));
+  expect(remote()?.description).toBe("");
   expect(reason()?.querySelector("a")?.href).toBe(status.accountUrl);
   const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
   expect(reason()!.getBoundingClientRect().left).toBeCloseTo(
@@ -229,6 +232,7 @@ it("shows the free-trial reason on opening Cloud services and clears it after re
   await expectNoA11yViolations(host);
   root.querySelector<HTMLElement>("#refresh")!.click();
   await expect.poll(reason).toBeNull();
+  expect(remote()?.description).toBe(t("cloud.health_failed"));
   expect(remote()?.checked).toBe(true);
 });
 
@@ -281,7 +285,6 @@ it("gives a newly enabled service a minute to report before showing trouble", as
       state: "complete",
       configured: true,
       isPrimary: true,
-      code: "",
       remoteAccessEnabled: String(url).endsWith("/remote-access"),
       installation: {
         state: "active",
@@ -393,6 +396,7 @@ for (const [isPrimary, state] of [
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>("#remote-access");
     if (state === "revoked") expect(remote).toBeNull();
     else expect(remote?.disabled).toBe(true);
+    expect(el.shadowRoot!.querySelector("[data-test=remote-access-status]")).toBeNull();
     expect(el.shadowRoot!.textContent!.includes(t("cloud.ended"))).toBe(state === "revoked");
   });
 
