@@ -1,6 +1,6 @@
 import type { TableBooking } from "@waitron/ui/src/booking-payment-line.js";
 import type { InvoiceRecipient } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
-import type { BillPaymentResult } from "./payments-api.js";
+import type { BillPaymentRequest, BillPaymentResult } from "./payments-api.js";
 import { DrawerApi } from "./drawer-api.js";
 import type {
   BillsQuery,
@@ -147,7 +147,9 @@ export class FindBillApi extends DrawerApi {
     );
   }
   /** `authorizers` are who may approve a change by PIN. */
-  getBooking(id: string): Promise<{ booking: FoundBooking; authorizers: StaffMember[] }> {
+  getBooking(
+    id: string,
+  ): Promise<{ emailAvailable: boolean; booking: FoundBooking; authorizers: StaffMember[] }> {
     return this.#request(`/api/bookings/${encodeURIComponent(id)}`, "GET");
   }
   takeBookingPayment(
@@ -155,7 +157,8 @@ export class FindBillApi extends DrawerApi {
     request: {
       submissionId: string;
       amount: string;
-      readerId: string;
+      readerId?: string;
+      simulationOutcome?: BillPaymentRequest["simulationOutcome"];
       invoice: { kind: "ticket" } | { kind: "full"; recipient: InvoiceRecipient };
       delivery: CorrectiveDelivery;
       override?: TenderRefundRequest["override"];

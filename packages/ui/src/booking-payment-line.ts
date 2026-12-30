@@ -71,6 +71,8 @@ function words(locale: string): BookingPaymentWords {
     : bookingPaymentWords.en;
 }
 
+export const advanceLabel = (locale: string) => words(locale)["payment.purpose_advance"];
+
 const paymentWord = (value: string | TemplateResult | undefined) =>
   html`<span part="booking-payment-word">${value}</span>`;
 
@@ -151,7 +153,7 @@ export function paymentLine(
     amount: formatMoney(payment.total, locale),
     place:
       payment.place === "card"
-        ? billMoneyWords(locale)["tender.card"]
+        ? billMoneyWords(locale)["tender.card"].toLocaleLowerCase(locale)
         : payment.place === "outside_waitron"
           ? said["payment.place_outside"]
           : billMoneyWords(locale)

@@ -208,7 +208,7 @@ it("shows the card on the advance and its refund before or after use", () => {
       ),
     )
     .toEqual([
-      "Advance payment: Receipt S/4 · €40.00 · Card · 7 Dec 2026",
+      "Advance payment: Receipt S/4 · €40.00 · card · 7 Dec 2026",
       "Refunded to the card · 14 Dec 2026",
     ]);
   expect(lines({ ...card, usedOn: { table: null, refundedCard: "4.00" } }, "en-GB")[1]).toBe(
