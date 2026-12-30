@@ -713,8 +713,11 @@ describe("startServer, against a migrated venue directory", () => {
           WAITRON_HTTP_PORT: String(port),
           WAITRON_MIGRATIONS_DIR: migrationsRoot,
           WAITRON_CLOUD_ORIGIN: "https://cloud.example.test",
+          WAITRON_TUNNEL_CONTROL_DIR: join(stateDir, "tunnel"),
         });
-        expect(replacement).toHaveBeenCalledWith(expect.objectContaining({ environment }));
+        expect(replacement).toHaveBeenCalledWith(
+          expect.objectContaining({ environment, tunnelDir: join(stateDir, "tunnel") }),
+        );
         const response = await fetchHealthOk(`http://127.0.0.1:${httpPort()}/health`);
         expect(response.status).toBe(200);
       } finally {

@@ -9,6 +9,7 @@ import { createCloudConnection } from "./cloud-client.js";
 import { createCloudReplacement } from "./cloud-replacement.js";
 import * as cloudRecovery from "./cloud-recovery.js";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
+import { publishFreshKey } from "./testing/tunnel-program.js";
 
 vi.mock("./cloud-recovery.js", { spy: true });
 
@@ -125,6 +126,7 @@ async function fixture(
     origin: cloudOrigin,
     nodeId,
     environment,
+    tunnelDir: undefined,
     fetch: fetchImpl as typeof fetch,
   };
   const connection = createCloudConnection({
@@ -192,17 +194,21 @@ it("matches a live replacement to its saved venue, box and digest across restart
 
 it("persists new keys before sending dual signatures and reuses them after a lost reply", async () => {
   const f = await fixture();
+  const tunnelDir = join(f.stateDir, "tunnel");
+  await mkdir(tunnelDir);
+  const restarted = () =>
+    createCloudReplacement({ ...f.options, tunnelDir, connection: f.connection });
   f.setMode("lost");
-  await expect(
-    createCloudReplacement({ ...f.options, connection: f.connection }).prepare(),
-  ).rejects.toMatchObject({ code: "cloud.unavailable" });
+  const press = expect(restarted().prepare()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  const tunnelKey = await publishFreshKey(tunnelDir);
+  await press;
   const saved = JSON.parse(await readFile(join(f.stateDir, "cloud/replacement.json"), "utf8"));
   expect((await stat(join(f.stateDir, "cloud/replacement.json"))).mode & 0o777).toBe(0o600);
   expect(saved.privateKey).toBeTruthy();
-  expect(saved.peerPrivateKey).toBeTruthy();
+  expect(saved.peerPublicKey).toBe(tunnelKey);
   expect(saved.publicKey).not.toBe(f.publicKey);
   f.setMode("awaiting_owner");
-  const view = await createCloudReplacement({ ...f.options, connection: f.connection }).prepare();
+  const view = await restarted().prepare();
   expect(view.state).toBe("awaiting_owner");
   expect(JSON.stringify(view)).not.toContain(saved.privateKey);
   expect(view.requestId).toBe(f.requestId);
@@ -448,7 +454,7 @@ it("retrieves owner confirmation after a lost status reply with the saved propos
   ).toEqual(registration);
   const after = JSON.parse(await readFile(join(f.stateDir, "cloud/replacement.json"), "utf8"));
   expect(after.privateKey).toBe(before.privateKey);
-  expect(after.peerPrivateKey).toBe(before.peerPrivateKey);
+  expect(after.peerPublicKey).toBe(before.peerPublicKey);
 });
 
 it("offers only the original public approval code and Cloud link after restart", async () => {
@@ -727,7 +733,9 @@ async function reconnecting() {
 
 it("Connect again sets a completed replacement aside, so a later start cannot bring the old Cloud venue back", async () => {
   const { f, boot, first, old, venue } = await reconnecting();
-  const again = await first.connection.start(false, () => first.replacement.retire());
+  const again = await first.replacement.exclusive((retire) =>
+    first.connection.start(false, retire),
+  );
   expect(again.state).toBe("awaiting_cloud");
   expect(venue()).toBeNull();
   const { connection, replacement } = boot();
@@ -744,7 +752,7 @@ it("Connect again sets a completed replacement aside, so a later start cannot br
 
 it("a start after Connect again forgot the Cloud venue, but before it saved the new pairing, pairs afresh", async () => {
   const { boot, first, old, venue, forget } = await reconnecting();
-  await first.replacement.retire();
+  await first.replacement.exclusive((retire) => retire());
   await forget();
   const { connection, replacement } = boot();
   await replacement.resume();
@@ -759,14 +767,14 @@ it("Connect again leaves an unfinished or unreadable replacement request where i
   const f = await fixture();
   const client = createCloudReplacement({ ...f.options, connection: f.connection });
   const path = join(f.stateDir, "cloud/replacement.json");
-  await client.retire();
+  await client.exclusive((retire) => retire());
   await expect(stat(path)).rejects.toMatchObject({ code: "ENOENT" });
   await client.prepare();
   const waiting = await readFile(path, "utf8");
-  await client.retire();
+  await client.exclusive((retire) => retire());
   expect(await readFile(path, "utf8")).toBe(waiting);
   await chmod(path, 0o640);
-  await client.retire();
+  await client.exclusive((retire) => retire());
   expect(await readFile(path, "utf8")).toBe(waiting);
   expect(await setAside(f.stateDir)).toEqual([]);
 });

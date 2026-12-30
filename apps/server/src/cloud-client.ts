@@ -20,6 +20,7 @@ import {
   requestPairing,
   leaveEndedPairing,
   newPairing,
+  savedNewPairing,
   startConnected,
   type ConnectedStart,
   pairingBytes,
@@ -166,6 +167,7 @@ export async function writeCloudConnection(
 
 const connectionTurns = new Map<string | symbol, Promise<void>>();
 
+type Recheck = () => Promise<void>;
 /** One server process owns a node state directory. */
 export function createCloudConnection(input: CloudConnectionOptions) {
   const options = checkedCloudOptions(input, read);
@@ -872,7 +874,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
       });
     },
     /** `reconnect` is Connect again; `refused` is the refused request its press warned about. */
-    async start(restart = false, reconnect?: () => Promise<void>, refused?: string) {
+    async start(restart = false, reconnect?: Recheck, refused?: string, authorize?: Recheck) {
       return run(async () => {
         const saved = await readState();
         if (!saved && options.signIn?.demo) throw new AppError("cloud.not_configured", {});
@@ -908,7 +910,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
           }
           if (await signIn.signInDue()) return signIn.resetSignIn();
           state = state.goLive
-            ? await newPairing(options, false)
+            ? await newPairing(options, false, authorize)
             : {
                 ...state,
                 venueId: (await options.readVenueId()) ?? "",
@@ -920,8 +922,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
         }
         if (!state) {
           if (await signIn.signInDue()) return signIn.resetSignIn();
-          state = await newPairing(options, await remoteAccessWasOff());
-          await save(state);
+          state = await savedNewPairing(options, await remoteAccessWasOff(), save, authorize);
         }
         state.view = await exchange(state, "start");
         await savePairing(state);

@@ -194,6 +194,7 @@ else if (request.command === "stage") {
       environment: "preproduction",
       nodeId,
       connection,
+      tunnelDir: undefined,
     });
     const view =
       request.command === "prepareReplacement"

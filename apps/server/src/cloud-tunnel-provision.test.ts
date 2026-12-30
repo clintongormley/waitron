@@ -9,6 +9,7 @@ import { settleOrRelease } from "../test/settle-or-release.js";
 import { createCloudConnection } from "./cloud-client.js";
 import { readTunnelPublicKey } from "./cloud-tunnel.js";
 import { cloudConnectionJob } from "./cloud-worker.js";
+import { publishFreshKey } from "./testing/tunnel-program.js";
 
 async function fixture(environment: "test" | "production" = "test") {
   let mode = "ok";
@@ -317,15 +318,6 @@ it("stops retrying a placement conflict across refreshes and restarts", async ()
     await f.close();
   }
 });
-
-/** Stands in for the tunnel container, which publishes a new key when asked for one. */
-async function publishFreshKey(directory: string) {
-  const fresh = randomBytes(32).toString("base64");
-  await vi.waitFor(() => stat(join(directory, "rotate-key")));
-  await writeFile(join(directory, "public-key"), fresh + "\n");
-  await rm(join(directory, "rotate-key"));
-  return fresh;
-}
 
 it("asks Cloud once with a fresh key on each press after a refusal, and never from the minute's job", async () => {
   const f = await fixture();

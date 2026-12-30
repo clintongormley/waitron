@@ -1,5 +1,6 @@
 import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
 import { generateKeyPairSync, randomInt, randomUUID } from "node:crypto";
+import { join } from "node:path";
 import {
   pairingPayload,
   pairingVenueName,
@@ -7,6 +8,8 @@ import {
   type PairingAction,
 } from "@waitron/contract";
 import { AppError } from "@waitron/shared";
+import { CLOUD_REPLACEMENT_FILE } from "@waitron/store";
+import { fileExists } from "./box-tls-install.js";
 import { cloudArchiveAvailable } from "./cloud-archive-target.js";
 import { installationClient, projectCloudInstallation } from "./cloud-installation.js";
 import type { CloudChoice, CloudConnectionStatus } from "./cloud-client.js";
@@ -77,6 +80,7 @@ export async function leaveEndedPairing(
 export async function newPairing(
   options: CloudConnectionOptions,
   remoteAccessOff: boolean,
+  authorize?: () => Promise<void>,
 ): Promise<SavedCloudState> {
   const venueId = await options.readVenueId();
   const source = venueId === null ? await preparation(options) : undefined;
@@ -86,6 +90,7 @@ export async function newPairing(
       options.tunnelDir &&
       (await freshHandoverTunnelKey(options.tunnelDir, AbortSignal.timeout(8000)));
     if (!tunnelPublicKey) throw new AppError("cloud.tunnel_unavailable", {});
+    await authorize?.();
     goLive = {
       sourceInstallationId: source.installationId,
       nodeId: source.nodeId,
@@ -101,6 +106,28 @@ export async function newPairing(
         ? { remoteAccessEnabled: false }
         : {}),
   };
+}
+
+/** Except for Go live, which saves the key itself, the pairing is saved before the key changes: an
+ * earlier reconnection request is then refused, so it cannot finish with the discarded key. */
+export async function savedNewPairing(
+  options: CloudConnectionOptions,
+  remoteAccessOff: boolean,
+  save: Save,
+  authorize?: () => Promise<void>,
+): Promise<SavedCloudState> {
+  const state = await newPairing(options, remoteAccessOff, authorize);
+  await save(state);
+  if (
+    !state.goLive &&
+    options.tunnelDir &&
+    (await fileExists(join(options.stateDir, CLOUD_REPLACEMENT_FILE)))
+  ) {
+    // Cloud refuses a key that a reconnection request has named, approved or not.
+    await freshHandoverTunnelKey(options.tunnelDir, AbortSignal.timeout(8000));
+    await authorize?.();
+  }
+  return state;
 }
 
 function freshPairing(

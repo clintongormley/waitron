@@ -2,8 +2,7 @@
 
 After recovering a backup, you still need to reach the replacement at the right address and
 reconnect any Cloud services. The restore entry, local certificate repair and first-start address
-rebinding already exist. The remaining operator work is configuring replacement addresses and
-installing a replacement Cloud tunnel and staff certificate.
+rebinding already exist. The remaining operator work is configuring replacement addresses.
 
 **6 November 2026:** A951-S's separate staff entrance adds an automatic certificate worker for
 connected test installations. Follow the [current staff-certificate workflow](cloud-connection.md#local-remote-access-integration)
@@ -61,11 +60,9 @@ the replacement's address against these settings. A917 owns chosen local names; 
 failover addressing. Neither a successful database restore nor certificate repair chooses these
 deployment settings for you.
 
-**Cloud replacement.** This audit exercised reconnection after a test venue’s managed snapshot. A
-completed registration still leaves
-the new WireGuard tunnel and staff TLS certificate as operator steps. The same guide's
-[staff-certificate procedure](cloud-connection.md#reissue-staff-tls-after-a-restore) explains why
-the old staff key is excluded. Final-write handover remains in the Cloud integration backlog.
+**Cloud replacement.** This audit exercised reconnection after a test venue’s managed snapshot. The
+Cloud guide's [staff-certificate procedure](cloud-connection.md#reissue-staff-tls-after-a-restore)
+explains why the old staff key is excluded. Final-write handover remains in the Cloud integration backlog.
 
 ## Qualification limits
 

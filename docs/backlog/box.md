@@ -464,8 +464,7 @@ secure-connection section.
 Replace manual configuration of
 the public management address and passkey domain with a recovery step that checks they
 match the replacement's address. Local certificate repair and authenticated restore entry already
-have surfaces; Cloud tunnel and staff-certificate installation remain under the Cloud integration
-loose ends below. Coordinate naming with A917 and failover addressing with A947.
+have surfaces. Coordinate naming with A917 and failover addressing with A947.
 [Tested steps and remaining limits](../developers/cold-restore-surfaces.md).
 
 ## Loose ends left by SQLite slice 2 Task 5 (#569, `@waitron/stream`).

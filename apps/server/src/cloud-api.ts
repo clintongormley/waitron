@@ -52,7 +52,7 @@ export interface CloudApiDeps {
     | "check"
     | "reissue"
     | "recordStop"
-    | "retire"
+    | "exclusive"
   >;
   managementOrigin: string;
   signInCallback?: boolean;
@@ -509,6 +509,23 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
         if (action === "start" || action === "complete" || action === "revoke")
           await requireConfirmation(c);
         if (action === "revoke") deps.closeOutsideStreams?.();
+        const recheck = async () => {
+          await authorize(c, true);
+          primary();
+          await requireConfirmation(c);
+        };
+        const start = (retire?: () => Promise<void>) =>
+          client.start(
+            data.restart === true,
+            data.reconnect === true
+              ? async () => {
+                  await recheck();
+                  await retire?.();
+                }
+              : undefined,
+            data.refusedRequestId as string | undefined,
+            recheck,
+          );
         const result =
           action === "refresh"
             ? await client.refresh(undefined, undefined, async () => {
@@ -523,39 +540,21 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
                   await endOutsideSessions(c);
                 })
               : action === "start"
-                ? await client.start(
-                    data.restart === true,
-                    data.reconnect === true
-                      ? async () => {
-                          await authorize(c, true);
-                          primary();
-                          await requireConfirmation(c);
-                          await deps.replacement?.retire();
-                        }
-                      : undefined,
-                    data.refusedRequestId as string | undefined,
-                  )
+                ? await (deps.replacement?.exclusive(start) ?? start())
                 : action === "check"
                   ? await client.check()
-                  : await client.complete(
-                      data as unknown as CloudChoice,
-                      async () => {
-                        await authorize(c, true);
-                        primary();
-                        await requireConfirmation(c);
-                      },
-                      () =>
-                        withTransaction(deps.db, async (tx) => {
-                          const source = (await readVenueSettings(tx)).doc.preparation;
-                          if (!source) throw new AppError("cloud.binding_conflict", {});
-                          const { authorizedBy } = await authorizeManager(tx, {
-                            managementSessionId: requireManagementSession(c),
-                            permission: source.menus.some((m) => m.published)
-                              ? "menu.manage"
-                              : "system.manage",
-                          });
-                          return authorizedBy;
-                        }),
+                  : await client.complete(data as unknown as CloudChoice, recheck, () =>
+                      withTransaction(deps.db, async (tx) => {
+                        const source = (await readVenueSettings(tx)).doc.preparation;
+                        if (!source) throw new AppError("cloud.binding_conflict", {});
+                        const { authorizedBy } = await authorizeManager(tx, {
+                          managementSessionId: requireManagementSession(c),
+                          permission: source.menus.some((m) => m.published)
+                            ? "menu.manage"
+                            : "system.manage",
+                        });
+                        return authorizedBy;
+                      }),
                     );
         // Stop has already ended the caller's session. Return only the outcome.
         if (action === "revoke" && isRemoteStaffRequest(c))

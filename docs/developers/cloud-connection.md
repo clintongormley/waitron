@@ -768,9 +768,12 @@ a local manager with `system.manage`, the screen open at `WAITRON_MANAGEMENT_ORI
 server holding the primary role.
 
 1. Open the Cloud services screen on the restored server and choose **Request reconnection**.
-   If the restore has not yet been reported to Cloud, the server reports it first. Before it
-   sends the reconnection request, it saves a fresh installation key and a fresh WireGuard key in
-   `cloud/replacement.json` under `WAITRON_STATE_DIR`, with mode 0600.
+   If the restore has not yet been reported to Cloud, the server reports it first. It then asks
+   its tunnel program for a fresh WireGuard key. Before it sends the reconnection request, it
+   saves a fresh installation key and the public half of the WireGuard key in
+   `cloud/replacement.json` under `WAITRON_STATE_DIR`, with mode 0600; the private half stays with
+   the tunnel program. If the tunnel program gives no key within 8 seconds, nothing is saved or
+   sent to Cloud as a reconnection request, and you can press again.
 2. The screen shows the previous installation, the organisation and the business, together with
    the original recovery code and an **Open Cloud** link. Use them so the owner of the Cloud
    venue can approve the replacement in Cloud.
@@ -791,25 +794,29 @@ finishes.
 You have one hour from the Cloud owner’s approval of the restore to finish reconnection.
 If that hour has passed, choose **Connect to Cloud** (or **Sign in to Waitron Cloud**) and
 select the existing restaurant. You can also use this option while waiting for approval or
-if the box cannot read the saved request. Keep the previous server out of service throughout.
+if the box cannot read the saved request. While `cloud/replacement.json` exists, **Connect
+to Cloud** also asks the tunnel program for a fresh WireGuard key when it starts a new pairing,
+because Cloud refuses it a key that a reconnection request has named. Keep the previous
+server out of service throughout.
 
 If the screen says the saved reconnection request cannot be read, choose **Get a fresh
 reconnection request**. The server keeps the unreadable `cloud/replacement.json` under a second
 name in the same folder (`replacement.json.set-aside-<time>`), leaving `cloud/recovery.json` and
-`cloud/connection.json` alone, saves a fresh installation key and WireGuard key in its place, then
-asks Cloud to reissue the request; the Cloud owner approves it as in step 2. After a lost reply,
-**Check reconnection** sends the reissue again with the same keys. A fresh request does not carry
-a stop recorded only in the unreadable file.
+`cloud/connection.json` alone, saves a fresh installation key and the public half of a fresh
+WireGuard key from the tunnel program in its place, then asks Cloud to reissue the request; the
+Cloud owner approves it as in step 2. After a lost reply, **Check reconnection** sends the reissue
+again with the same keys. A fresh request does not carry a stop recorded only in the unreadable
+file.
 
 When **Connect again** is available, choosing it sets a completed `cloud/replacement.json` aside
 under the same kind of second name (`replacement.json.set-aside-<time>`), so the next start does
 not import the old connection. Its contents stay until a reset.
 
-Reconnecting registers the replacement with Cloud. Installing the new WireGuard tunnel remains
-an operator step. For a test installation using the separate staff entrance, the certificate
-worker requests its new chain after reconnection. Cloud access and backups need their own checks
-afterwards. Cloud owns route placement and fencing. Continuous complete-server recovery and
-planned handover of the final writes remain separate work.
+Reconnecting registers the replacement with Cloud. On a live box Remote access starts off: turn it
+on, or the printed menu address stays closed. For a test installation using the separate staff
+entrance, the certificate worker requests its new chain after reconnection. Cloud access and
+backups need their own checks afterwards. Cloud owns route placement and fencing. Continuous
+complete-server recovery and planned handover of the final writes remain separate work.
 
 ### Reissue staff TLS after a restore
 

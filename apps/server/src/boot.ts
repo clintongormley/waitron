@@ -3636,6 +3636,7 @@ async function bootServer(
           nodeId: tradingContext.nodeId,
           readMembership: async () => (firstStart.mayStream ? readNodeMembership(db) : null),
           connection: cloudConnection,
+          tunnelDir: config.tunnelControlDir,
         })
       : undefined;
   try {
