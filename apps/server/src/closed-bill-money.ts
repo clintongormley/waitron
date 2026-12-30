@@ -425,9 +425,11 @@ export async function closedBillMoney(
 
 // A controlled handover copies the final balance. After an emergency switch even a
 // failed copy can have completed on the sending box. A refund sent before the switch stops blocking
-// once the provider's own record (`provider_status`) says it failed, unless `failed_at` shows a
-// replaced box could have known and paid another way; its clock running ahead hides that. If only
-// this box sent it, that answer says nothing of a send by the old box. A cancelled collection keeps
+// once the provider's own record (`provider_status`) says it failed. If only this box sent it, that
+// answer says nothing of a send by the old box. A manager's word that it was not made
+// (`attested_by`) frees it too, sent or not: both boxes send it under one refund id, and the word is
+// about that refund. Neither counts if `failed_at` shows a replaced box could have known and paid
+// another way; its clock running ahead hides that. A cancelled collection keeps
 // `canRetryCollection`'s rule.
 export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
   return new Set(
@@ -437,7 +439,8 @@ export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
     select r.tender_id as id from refunds r
     join handover_activations a on a.source_node_id = r.node_id
     where a.scenario = 'emergency' and r.sale_id in (select value from json_each(${JSON.stringify(saleIds)})) and r.tender_id is not null
-      and (r.provider_status = 'failed' and r.sent_at <= a.activated_at
+      and ((r.provider_status = 'failed' and r.sent_at <= a.activated_at
+          or r.attested_by is not null and r.provider_status is not 'completed')
         and r.failed_at > (select max(l.activated_at) from handover_activations l where l.scenario = 'emergency')
         and not exists (select 1 from sales s join collection_schedule c on c.order_id = s.working_order_id
           where s.id = r.sale_id and c.cancelled_at is not null)) is not true

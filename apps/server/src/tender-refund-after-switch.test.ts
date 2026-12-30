@@ -6,6 +6,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { refundAsManager, send } from "./testing/bill-venue.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
+import { managementPayments } from "./testing/later-sale-date-fixture.js";
 import { answerNotPaid, provisionOldBox, takeOverOnCopy } from "./testing/taken-over-box.js";
 import "./errors.js";
 
@@ -20,7 +21,8 @@ const refundsOn = ({ venue }: AdvanceVenue) =>
     order by rowid`);
 
 /** €35.00 taken on a card, a €5.00 dish taken off, and its refund to the card unanswered when the
- * old box is replaced. `declined` asks again on the new box, and the card company says no. */
+ * old box is replaced. `declined` asks again on the new box, and the card company says no.
+ * `confirmed` has a manager there record the outcome, with no answer from the card company. */
 async function waitingAtTheSwitch(kept = false) {
   const old = await provisionOldBox(main.db);
   const billId = await on(old).advances.seated("Salad bowl", "Wine", "Small plate");
@@ -58,19 +60,30 @@ async function waitingAtTheSwitch(kept = false) {
     });
     await answerNotPaid(now, billId);
   };
-  return { now, billId, refund: refund.bind(null, now), declined };
+  const confirmed = async (outcome: "completed" | "failed") => {
+    const [asked] = now.venue.db.all<{ id: string }>(sql`select id from refunds`);
+    const manage = await managementPayments(now.venue, new Date().toISOString());
+    const word = { outcome, note: "The card company said so by phone", pin: "1234" };
+    expect(
+      await manage(`/management-api/payments/tender-refunds/${asked!.id}/attest`, word),
+    ).toEqual({ status: 200, json: { outcome } });
+    await answerNotPaid(now, billId);
+  };
+  return { now, billId, refund: refund.bind(null, now), declined, confirmed };
 }
 
 it.each([
-  ["cash", { cashInstead: true }],
-  ["card", {}],
-  ["outside_waitron", { outside: true, outsideNote: "By hand" }],
+  ["cash", "the card company declines", { cashInstead: true }],
+  ["card", "the card company declines", {}],
+  ["outside_waitron", "the card company declines", { outside: true, outsideNote: "By hand" }],
+  ["cash", "a manager denies", { cashInstead: true }],
+  ["card", "a manager denies", {}],
 ] as const)(
-  "gives 5.00 back once by %s after the card company declines the old box's refund",
-  async (method, way) => {
-    const { now, billId, refund, declined } = await waitingAtTheSwitch();
+  "gives 5.00 back once by %s after %s the old box's refund",
+  async (method, said, way) => {
+    const { now, billId, refund, declined, confirmed } = await waitingAtTheSwitch();
     expect(await refund(way)).toMatchObject(WAITING);
-    await declined();
+    await (said === "the card company declines" ? declined() : confirmed("failed"));
     const { refundDestinations } = await on(now).onAdvance.balance(billId);
     expect(refundDestinations?.overpaid).toContainEqual(
       expect.objectContaining({ method, maximum: "5.00" }),
@@ -89,6 +102,20 @@ it.each([
     expect(on(now).advances.keptAndDeclared(billId)).toEqual({ kept: 3000, declared: 3000 });
   },
 );
+
+it("offers and accepts nothing more once a manager confirms the old box's refund was made", async () => {
+  const { now, billId, refund, confirmed } = await waitingAtTheSwitch();
+  await confirmed("completed");
+  const once = [{ state: "completed", method: "card", cents: 500 }];
+  const { refundDestinations } = await on(now).onAdvance.balance(billId);
+  expect(refundDestinations?.overpaid ?? []).toEqual([]);
+  for (const way of [{ cashInstead: true }, {}] as const)
+    expect(await refund(way)).toMatchObject({ json: { code: "bill.overpaid_changed" } });
+  expect(refundsOn(now)).toEqual(once);
+  on(now).ok(await on(now).onAdvance.close(billId));
+  expect(await on(now).correctionsOf(billId)).toMatchObject([{ total: -500 }]);
+  expect(on(now).advances.keptAndDeclared(billId)).toEqual({ kept: 3000, declared: 3000 });
+});
 
 it("offers a kept tip back, and gives it back, only once its waiting refund is declined", async () => {
   const { now, billId, refund, declined } = await waitingAtTheSwitch(true);

@@ -378,7 +378,10 @@ who kept a tip or when. The tip total can be wrong if the bill history is missin
 After an emergency switch, a refund the old box recorded after settlement blocks more refunds on that payment,
 even if it failed or was already in the copy. There are two exceptions. A refund the old box had sent
 before the switch stops blocking once the card company's own record says it failed and a box recorded that after
-the latest emergency switch. One a manager confirms was not made still blocks. In server tests, if the old box heard
+the latest emergency switch. One waiting at the switch, sent or not, also stops blocking when a manager confirms on
+the new box that it was not made, unless the card company lists the payment as returned. One that ends with neither
+the card company's answer nor a manager's word still blocks: the new box's own background check ends one the copy
+shows as unsent in that way. In server tests, if the old box heard
 the decline after its last copy and gave the money back in cash, the new box can give it back again.
 If the old box's clock ran ahead, a refund it already knew had failed can stop blocking too; if the
 new box's clock is put back after the switch, a declined refund can keep blocking.
