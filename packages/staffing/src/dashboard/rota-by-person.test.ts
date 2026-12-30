@@ -269,8 +269,8 @@ it("a grid reports a target it does not draw", async () => {
   expect(people.focusTarget({ businessDay: "2026-12-04", slotKey: "empty" })).toBe(false);
   expect(people.focusTarget({ businessDay: "2026-12-04", shiftId: "gone" })).toBe(false);
   el.params = { area: "station:kitchen" };
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("rota-by-area")).toBeTruthy());
-  const byArea = el.shadowRoot!.querySelector("rota-by-area") as unknown as {
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("rota-by-role")).toBeTruthy());
+  const byArea = el.shadowRoot!.querySelector("rota-by-role") as unknown as {
     focusTarget(t: object): boolean;
   };
   expect(byArea.focusTarget({ businessDay: "2026-12-04", slotKey: "gone" })).toBe(false);

@@ -559,3 +559,55 @@ describe("how long a slot is", () => {
     expect(slotMinutes(week, { ...slot, startsAt: "02:30", start: 1230 })).toBe(210);
   });
 });
+
+describe("layout and area are independent", () => {
+  for (const scope of [EVERYONE, "station:kitchen"]) {
+    it(`steps to days by person and to individual places by role in ${scope}`, () => {
+      const week = rotaWeek();
+      const show = chosenShow(week, scope);
+      const businessDay = week.days[4]!.businessDay;
+      expect(attentionTargets(week, show, "unfilled", "person")).toEqual([
+        { businessDay, header: true },
+      ]);
+      expect(attentionTargets(week, show, "unfilled", "role")).toEqual([
+        { businessDay, slotKey: "empty", area: week.areas[0]!.area },
+      ]);
+      const person = rotaModel(week, show, "person");
+      const role = rotaModel(week, show, "role");
+      expect(person.roles).toEqual([]);
+      expect(role.roles.map((r) => r.id)).toEqual(["head", "sous"]);
+      expect(person.days.get(businessDay)?.counts.unfilled).toBe(1);
+      expect(role.days.get(businessDay)?.counts.unfilled).toBe(1);
+    });
+  }
+});
+
+it.each(["partly", "over"] as const)(
+  "steps through %s by role even when the people stand in the opposite order",
+  (kind) => {
+    const week = rotaWeek();
+    const day = week.days[1]!;
+    const match = day.areas[0]!.match;
+    const [head, sous] = match.slots;
+    week.shifts.find((s) => s.shiftId === "filled")!.personId = "joan";
+    week.shifts.find((s) => s.shiftId === "part")!.personId = "ana";
+    if (kind === "over") {
+      match.slots = [];
+      match.over = ["part", "filled"];
+    } else {
+      head!.status = {
+        kind: "partly_uncovered",
+        shiftId: "filled",
+        outsideRole: false,
+        uncovered: [{ start: 180, end: 240 }],
+      };
+      match.slots = [sous!, head!];
+    }
+    const ids = (layout: "person" | "role") =>
+      attentionTargets(week, { kind: "everyone" }, kind, layout)
+        .filter((t) => t.businessDay === day.businessDay)
+        .map((t) => t.shiftId);
+    expect(ids("person")).toEqual(["part", "filled"]);
+    expect(ids("role")).toEqual(["filled", "part"]);
+  },
+);

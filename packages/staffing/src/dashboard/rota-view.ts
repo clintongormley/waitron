@@ -43,10 +43,11 @@ import type { StaffingApi } from "./client.js";
 import {
   EVERYONE,
   attentionTargets,
+  layoutFor,
+  type Layout,
   chosenShow,
   hasStaffing,
   openSlots,
-  paintTarget,
   rotaModel,
   type Show,
   type Target,
@@ -54,7 +55,7 @@ import {
 import { rotaSetupStep, rotaSetupSteps, rotaSetupStyles } from "./rota-setup-steps.js";
 import * as weekActions from "./rota-week-actions.js";
 import { t, tf } from "./strings.js";
-import { markCountTarget } from "./rota-by-area.js";
+import { unpainted, markCountTarget } from "./rota-by-role.js";
 import "./rota-by-person.js";
 import "./rota-day.js";
 import "./rota-popup.js";
@@ -179,6 +180,7 @@ export class RotaView extends LitElement {
       .unpainted h3 {
         margin: 0 0 var(--wt-space-2);
       }
+      .unpainted h3:has(+ .actions),
       .unpainted p {
         margin: 0 0 var(--wt-space-3);
       }
@@ -262,6 +264,7 @@ export class RotaView extends LitElement {
   ];
   @property({ attribute: false }) api!: StaffingApi;
   @property() week = "";
+  @property() layout?: Layout;
   @property() today = "";
   @property({ type: Boolean }) canOpenUsers = false;
   @property({ attribute: false }) openSetupPage?: (path: string) => void;
@@ -332,7 +335,7 @@ export class RotaView extends LitElement {
       this.renderRoot.querySelector<HTMLElement>(".list-refusal") ??
       this.querySelector<HTMLElement>(".list-refusal");
     if (!notice) return;
-    const grid = this.renderRoot.querySelector("rota-day, rota-by-person, rota-by-area");
+    const grid = this.renderRoot.querySelector("rota-day, rota-by-person, rota-by-role");
     const heading = grid?.shadowRoot?.querySelector("[data-day-head]");
     placeRotaNotice(notice, heading);
   }
@@ -387,7 +390,7 @@ export class RotaView extends LitElement {
 
   async #restoreFocus(id: string) {
     await this.updateComplete;
-    const grid = this.renderRoot.querySelector<LitElement>("rota-day,rota-by-area,rota-by-person");
+    const grid = this.renderRoot.querySelector<LitElement>("rota-day,rota-by-role,rota-by-person");
     await grid?.updateComplete;
     const card = grid?.shadowRoot?.querySelector<HTMLElement>(`a[data-shift="${CSS.escape(id)}"]`);
     if (card) card.focus();
@@ -584,7 +587,7 @@ export class RotaView extends LitElement {
   #pick(): PopupPick | undefined {
     if (this.picked) {
       const selector = `[data-slot="${this.picked.key}"]`;
-      const grid = this.narrow ? "rota-day" : "rota-by-area";
+      const grid = this.narrow ? "rota-day" : "rota-by-role";
       return { key: this.picked.key, grid, selector, fallback: selector };
     }
     if (this.openDay && this.narrow) {
@@ -816,7 +819,7 @@ export class RotaView extends LitElement {
     return this.#shown.show;
   }
   async #step(read: RotaWeek, show: Show, kind: "unfilled" | "partly" | "over") {
-    const targets = attentionTargets(read, show, kind);
+    const targets = attentionTargets(read, show, kind, this.layout);
     const same = (a: Target, b: Target | undefined) =>
       !!b && (["businessDay", "slotKey", "shiftId", "header"] as const).every((k) => a[k] === b[k]);
     const next =
@@ -834,7 +837,11 @@ export class RotaView extends LitElement {
       return;
     }
     const grid = this.renderRoot.querySelector<Grid>(
-      this.narrow ? "rota-day" : show.kind === "everyone" ? "rota-by-person" : "rota-by-area",
+      this.narrow
+        ? "rota-day"
+        : (this.layout ?? layoutFor(show)) === "person"
+          ? "rota-by-person"
+          : "rota-by-role",
     )!;
     await grid.updateComplete;
     if (this.narrow) {
@@ -875,49 +882,6 @@ export class RotaView extends LitElement {
         }}
         >${t(read.version?.changedSincePublished ? "staffing.rota.publish_changes" : "staffing.rota.publish")}</wt-button
       >`;
-  }
-  /** Why an area with no slots this week has nothing to fill, and the painter that gives it some. */
-  #unpainted(read: RotaWeek, show: Show & { kind: "area" }) {
-    const target = paintTarget(read, this.narrow ? this.day : undefined);
-    const words = { area: show.name, season: target?.name ?? "" };
-    const label =
-      target?.painter === "season"
-        ? this.canWriteStaffing
-          ? "staffing.rota.paint_week"
-          : "staffing.day.show_week"
-        : this.canWriteStaffing
-          ? "staffing.day.edit_special"
-          : "staffing.day.show_special";
-    return html`<section class="unpainted" data-test="unpainted">
-      <h3>${tf("staffing.rota.unpainted_title", { area: show.name })}</h3>
-      <p>
-        ${tf(target?.painter === "season" ? "staffing.rota.unpainted_season" : "staffing.rota.unpainted_plain", words)}
-      </p>
-      <div class="actions">
-        ${
-          target && this.canOpenStaffing
-            ? staffingLink(
-                {
-                  month: this.week.slice(0, 7),
-                  area: show.key,
-                  painter: target.painter,
-                  [target.painter]: target.id,
-                },
-                this.open,
-                tf(label, { season: target.name, name: target.name }),
-                "primary",
-                "paint",
-              )
-            : nothing
-        }
-        <wt-button
-          variant="secondary"
-          data-test="show-everyone"
-          @click=${() => this.#go(this.week, EVERYONE)}
-          >${t("staffing.rota.show_everyone")}</wt-button
-        >
-      </div>
-    </section>`;
   }
   /** The phone's week: a button per day, marked when it needs attention and muted when Closed. */
   #strip(read: RotaWeek, show: Show) {
@@ -992,9 +956,13 @@ export class RotaView extends LitElement {
         .today=${this.today}
         .week=${read}
         .show=${show}
+        .layout=${this.layout}
         .businessDay=${this.day}
         @add-shift=${() => {
-          if (show.kind === "area") this.editor = { businessDay: this.day, area: show.area };
+          this.editor = {
+            businessDay: this.day,
+            area: show.kind === "area" ? show.area : undefined,
+          };
         }}
         .breaches=${breaches}
         .editable=${editable}
@@ -1005,8 +973,9 @@ export class RotaView extends LitElement {
         @open-day=${this.#openDay}
         @pointerdown=${(e: PointerEvent) => this.#swipe.start(e)}
       ></rota-day>`;
-    if (show.kind === "everyone")
+    if ((this.layout ?? layoutFor(show)) === "person")
       return html`<rota-by-person
+        .show=${show}
         .today=${this.today}
         .week=${read}
         .canAdd=${read.areas.length > 0}
@@ -1016,9 +985,12 @@ export class RotaView extends LitElement {
         @edit-shift=${this.#editShift}
         @open-day=${this.#openDay}
       ></rota-by-person>`;
-    if (rotaModel(read, show).roles.length === 0 && !read.days.some((d) => d.notInSlot.length > 0))
+    if (
+      rotaModel(read, show, "role").roles.length === 0 &&
+      !read.days.some((d) => d.notInSlot.length > 0)
+    )
       return nothing;
-    return html`<rota-by-area
+    return html`<rota-by-role
       .today=${this.today}
       .week=${read}
       .breaches=${breaches}
@@ -1027,12 +999,12 @@ export class RotaView extends LitElement {
       ?inert=${this.busy}
       @edit-shift=${this.#editShift}
       @add-shift=${(
-        e: CustomEvent<{ businessDay: string; area: AreaRef; staffRoleId: string }>,
+        e: CustomEvent<{ businessDay: string; area?: AreaRef; staffRoleId: string }>,
       ) => {
         this.editor = e.detail;
       }}
       @pick-slot=${this.#pickSlot}
-    ></rota-by-area>`;
+    ></rota-by-role>`;
   }
   override render() {
     const read = this.read?.week === this.week ? this.read : undefined;
@@ -1133,7 +1105,7 @@ export class RotaView extends LitElement {
         read && !setup
           ? html`${read.areas.length === 0 ? html`<wt-card>${emptyReadMessage(t("staffing.rota.empty"))}</wt-card>` : nothing}
               ${
-                show!.kind === "everyone" &&
+                (this.layout ?? layoutFor(show!)) === "person" &&
                 read.areas.length > 0 &&
                 this.canWrite &&
                 rotaModel(read, show!).shiftCount === 0
@@ -1142,7 +1114,7 @@ export class RotaView extends LitElement {
                     </p>`
                   : nothing
               }
-              ${show!.kind === "area" && !hasStaffing(read, show!) ? this.#unpainted(read, show!) : nothing}
+              ${(this.layout ?? layoutFor(show!)) === "role" && read.areas.length > 0 && !hasStaffing(read, show!) ? unpainted(read, show!, this.narrow ? this.day : undefined, this, () => this.#go(this.week, EVERYONE)) : nothing}
               ${this.#grid(read, show!)}
               <rota-popup
                 .heading=${this.picked ? slotHeading(read, this.picked) : this.openDay ? openHeading(read, this.openDay.personId, this.openDay.businessDay) : ""}

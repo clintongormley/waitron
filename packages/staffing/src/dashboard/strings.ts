@@ -143,6 +143,7 @@ const en = {
   "staffing.rota.show_everyone": "Everyone",
   "staffing.rota.week_link": "Rota for this week",
   "staffing.rota.empty": "No active areas.",
+  "staffing.rota.no_needs": "No area has staffing needs this week",
   "staffing.rota.unpainted_title": "No staffing is painted for {area} this week",
   "staffing.rota.unpainted_season":
     "Slots come from the staffing you paint: who {area} needs, and when. Paint {season}'s standard week once and every week of the season gets its slots. You can still add shifts in Everyone.",
@@ -435,6 +436,7 @@ const es: Record<keyof typeof en, string> = {
   "staffing.rota.show_everyone": "Mostrar a todo el equipo",
   "staffing.rota.week_link": "Turnos de esta semana",
   "staffing.rota.empty": "No hay áreas activas.",
+  "staffing.rota.no_needs": "Ningún área tiene definido el personal necesario para esta semana",
   "staffing.rota.unpainted_title": "No hay personal pintado para {area} esta semana",
   "staffing.rota.unpainted_season":
     "Los puestos salen del personal que pintas: a quién necesita {area} y cuándo. Pinta una vez la semana estándar de {season} y cada semana de la temporada tendrá sus puestos. Puedes seguir añadiendo turnos en Todo el equipo.",
@@ -731,6 +733,7 @@ const eu: Record<keyof typeof en, string> = {
   "staffing.rota.show_everyone": "Denak",
   "staffing.rota.week_link": "Aste honetako txanden egutegia",
   "staffing.rota.empty": "Ez dago eremu aktiborik.",
+  "staffing.rota.no_needs": "Aste honetan ez dago langile-beharrik eremu bakar batean ere",
   "staffing.rota.unpainted_title": "Aste honetan ez dago langile-beharrik markatuta: {area}",
   "staffing.rota.unpainted_season":
     "Markatutako beharrek zehazten dituzte lanpostuak. Eremua: {area}. Adierazi nor behar den eta noiz. Markatu behin denboraldiko aste eredua ({season}) eta aste guztiek izango dituzte lanpostu horiek. «Denak» atalean txandak gehi ditzakezu oraindik.",
@@ -1023,6 +1026,7 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.rota.show_everyone": "Todo o persoal",
   "staffing.rota.week_link": "Cadro de quendas desta semana",
   "staffing.rota.empty": "Non hai zonas activas.",
+  "staffing.rota.no_needs": "Ningunha zona ten definido o persoal necesario para esta semana",
   "staffing.rota.unpainted_title": "Non se definiu o persoal necesario para {area} esta semana",
   "staffing.rota.unpainted_season":
     "As quendas saen do persoal que marcas para {area} en cada momento. Marca os bloques da semana habitual de {season} unha vez e cada semana da tempada terá as súas quendas. Tamén podes engadir quendas en «Todo o persoal».",
@@ -1315,6 +1319,8 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.rota.show_everyone": "Tothom",
   "staffing.rota.week_link": "Quadrant d’aquesta setmana",
   "staffing.rota.empty": "No hi ha àrees actives.",
+  "staffing.rota.no_needs":
+    "Cap àrea té definides les necessitats de personal per a aquesta setmana",
   "staffing.rota.unpainted_title":
     "No s’han definit les necessitats de personal de {area} per a aquesta setmana",
   "staffing.rota.unpainted_season":
@@ -1508,6 +1514,7 @@ const valencia: Partial<typeof ca> = {
   "staffing.rota.open_other": "Altres places lliures este dia",
   "staffing.rota.no_open": "No hi ha places lliures este dia.",
   "staffing.rota.week_link": "Quadrant d’esta setmana",
+  "staffing.rota.no_needs": "Cap àrea té definides les necessitats de personal per a esta setmana",
   "staffing.rota.unpainted_title":
     "No s’han definit les necessitats de personal de {area} per a esta setmana",
   "staffing.rota.no_shifts_hint":

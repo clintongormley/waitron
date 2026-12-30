@@ -108,7 +108,7 @@ async function mount(
   el.canWrite = true;
   el.open = () => undefined;
   frame.append(el);
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("rota-by-area")).toBeTruthy());
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("rota-by-role")).toBeTruthy());
   return { el, live, request, actions, initial: () => initialWarnings! };
 }
 const click = (el: Element, selector: string) => {
@@ -222,7 +222,7 @@ it("closes an open shift editor when another manager publishes its week", async 
     },
   });
   await ready(el);
-  const area = el.shadowRoot!.querySelector("rota-by-area")!;
+  const area = el.shadowRoot!.querySelector("rota-by-role")!;
   click(area, "[data-slot=filled]");
   await el.updateComplete;
   const editor = () =>
@@ -241,7 +241,7 @@ const popupOpen = (el: RotaView) =>
     .shadowRoot!.querySelector("[popover]")!
     .matches(":popover-open");
 async function openPicker(el: RotaView) {
-  const area = el.shadowRoot!.querySelector<RotaView>("rota-by-area")!;
+  const area = el.shadowRoot!.querySelector<RotaView>("rota-by-role")!;
   await area.updateComplete;
   click(area, "[data-slot=empty]");
   await vi.waitFor(() => expect(popupOpen(el)).toBe(true));
@@ -259,7 +259,7 @@ it.each(["lands", "is refused"])(
     el.week = B;
     await vi.waitFor(() =>
       expect(
-        el.shadowRoot!.querySelector<RotaView & { week: { week: string } }>("rota-by-area")?.week
+        el.shadowRoot!.querySelector<RotaView & { week: { week: string } }>("rota-by-role")?.week
           .week,
       ).toBe(B),
     );
@@ -292,7 +292,7 @@ function without(gone: Set<string>, taken: Set<string> = new Set()) {
   };
 }
 const shownAreas = (el: RotaView) =>
-  el.shadowRoot!.querySelector<RotaView & { week: RotaWeek }>("rota-by-area")?.week.areas.length;
+  el.shadowRoot!.querySelector<RotaView & { week: RotaWeek }>("rota-by-role")?.week.areas.length;
 it("closes the slot picker when its area stops being active, and keeps it when another area does", async () => {
   const gone = new Set<string>();
   const { el, live } = await mount({ read: without(gone) });
@@ -337,7 +337,7 @@ it.each(["lands", "is refused"])(
     live.invalidate([{ type: "kitchen_stations" }]);
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("rota-by-person")).toBeTruthy());
     await new Promise(requestAnimationFrame);
-    expect(el.shadowRoot!.querySelector("rota-by-area")).toBeNull();
+    expect(el.shadowRoot!.querySelector("rota-by-role")).toBeNull();
     expect(el.shadowRoot!.querySelector("slot-picker")).toBeNull();
     await vi.waitFor(() => expect(popupOpen(el)).toBe(false));
     if (outcome === "lands") fill.resolve({ shiftId: "new" });
@@ -412,7 +412,7 @@ it.each(["idle", "in flight"])(
     await vi.waitFor(() =>
       expect(
         el
-          .shadowRoot!.querySelector<RotaView>("rota-by-area")!
+          .shadowRoot!.querySelector<RotaView>("rota-by-role")!
           .shadowRoot!.querySelector("[data-slot=empty]")!.textContent,
       ).toContain("18:00"),
     );
@@ -492,7 +492,7 @@ function repainted(change: "times" | "changeover") {
   };
 }
 const shownFriday = (el: RotaView) =>
-  el.shadowRoot!.querySelector<RotaView & { week: RotaWeek }>("rota-by-area")?.week.days[4];
+  el.shadowRoot!.querySelector<RotaView & { week: RotaWeek }>("rota-by-role")?.week.days[4];
 it.each([
   ["other times", "idle", "times"],
   ["other times", "in flight", "times"],
@@ -527,7 +527,7 @@ it("hands the grid and the publication dialog the same empty warnings on every d
   const warnings = deferred<Warnings>();
   const { el } = await mount({ warnings: () => warnings.promise });
   type Shown = Element & { breaches: RosterBreach[] };
-  const grid = () => el.shadowRoot!.querySelector<Shown>("rota-by-area")!;
+  const grid = () => el.shadowRoot!.querySelector<Shown>("rota-by-role")!;
   const dialog = () => el.shadowRoot!.querySelector<Shown>("rota-publish-dialog")!;
   const before = [grid().breaches, dialog().breaches];
   el.requestUpdate();
@@ -548,7 +548,7 @@ it("retries the week in place and returns focus to the page heading", async () =
   live.invalidate([{ type: "shifts" }]);
   const root = el.shadowRoot!;
   await expect.poll(() => root.textContent).toContain("The rota could not be loaded.");
-  expect(root.querySelector("rota-by-area")).toBeTruthy();
+  expect(root.querySelector("rota-by-role")).toBeTruthy();
   root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => document.activeElement === heading).toBe(true);
@@ -676,7 +676,7 @@ it("marks both overlapping shifts and lists conflicts and staffing gaps even wit
   });
   const { el } = await mount({ read: async () => week });
   await ready(el);
-  const grid = el.shadowRoot!.querySelector("rota-by-area")!.shadowRoot!;
+  const grid = el.shadowRoot!.querySelector("rota-by-role")!.shadowRoot!;
   for (const id of ["filled", "part"])
     expect(grid.querySelector('[data-slot="' + id + '"]')!.textContent).toContain("also working ");
   expect(grid.querySelector("[data-slot=outside]")!.textContent).toContain("on leave");

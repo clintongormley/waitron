@@ -2,8 +2,8 @@ import { LitElement, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import type { RotaWeek } from "../staffing-types.js";
-import { RotaByArea, dayHead, focusIn } from "./rota-by-area.js";
-import { peopleInOrder, type Target } from "./rota-model.js";
+import { RotaByRole, dayHead, focusIn } from "./rota-by-role.js";
+import { peopleInOrder, type Show, type Target } from "./rota-model.js";
 import { dateLabel } from "./format.js";
 import { hours } from "./rota-format.js";
 import {
@@ -16,8 +16,9 @@ import {
 import { t, tf } from "./strings.js";
 @customElement("rota-by-person")
 export class RotaByPerson extends LitElement {
-  static override styles = RotaByArea.styles;
+  static override styles = RotaByRole.styles;
   @property() today = "";
+  @property({ attribute: false }) show: Show = { kind: "everyone" };
   @property({ attribute: false }) week!: RotaWeek;
   @property({ attribute: false }) breaches: RosterBreach[] = [];
   @property({ type: Boolean }) editable = false;
@@ -42,7 +43,7 @@ export class RotaByPerson extends LitElement {
         <thead>
           <tr>
             <th scope="col">${t("staffing.shift.personId")}</th>
-            ${this.week.days.map((d) => dayHead(this.week, { kind: "everyone" }, d.businessDay, this.today))}
+            ${this.week.days.map((d) => dayHead(this.week, this.show, d.businessDay, this.today))}
           </tr>
         </thead>
         <tbody>

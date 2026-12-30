@@ -1,6 +1,6 @@
 import { conflict, keepTimesTogether } from "./rota-conflicts.js";
 import { itemEditLink } from "@waitron/ui";
-import { EVERYONE, type Show } from "./rota-model.js";
+import { EVERYONE, compareRoleCards, rotaModel, type Show } from "./rota-model.js";
 import { rotaPath } from "./rota-path.js";
 import { formatTimeRange } from "@waitron/shared";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
@@ -125,17 +125,61 @@ export function areaCard(host: CardHost, shiftId: string, content: unknown, kind
       </div>`;
 }
 
+export function roleCards(
+  host: CardHost & { show: Show },
+  day: RotaWeek["days"][number],
+  roleId: string,
+) {
+  const { week, show } = host;
+  const areas = rotaModel(week, show, "role").roleAreas.get(roleId)!;
+  const cards: { start: number; end: number; name: string; card: TemplateResult }[] = [];
+  for (const { area, match } of day.areas) {
+    const key = areaKey(area);
+    if (!areas.has(key)) continue;
+    const label =
+      areas.size > 1
+        ? html`<small>${week.areas.find((a) => areaKey(a.area) === key)?.name}</small>`
+        : nothing;
+    for (const { slot, status } of match.slots)
+      if (slot.staffRoleId === roleId)
+        cards.push({
+          start: slot.start,
+          end: slot.end,
+          name: status.kind === "unfilled" ? "" : personName(week, status.shiftId),
+          card: slotCard(host, slot, status, day.cutover, label),
+        });
+    for (const id of match.over) {
+      const shift = shiftOf(week, id);
+      if (shift.staffRoleId === roleId)
+        cards.push({
+          start: shift.start,
+          end: shift.end,
+          name: personName(week, id),
+          card: overCard(host, shift, label),
+        });
+    }
+  }
+  return cards.sort(compareRoleCards).map((c) => c.card);
+}
+
 /** A slot in an area: dashed with "Fill" while unfilled, else its time and person. */
-export function slotCard(host: CardHost, slot: Slot, status: SlotStatus, cutover: string) {
+export function slotCard(
+  host: CardHost,
+  slot: Slot,
+  status: SlotStatus,
+  cutover: string,
+  label: TemplateResult | typeof nothing,
+) {
   const assigned =
     status.kind === "unfilled"
-      ? nothing
-      : html` <strong>${personName(host.week, status.shiftId)}</strong>
+      ? html`·
+          <strong>${t(host.editable ? "staffing.rota.fill" : "staffing.rota.unfilled")}</strong
+          >${label}`
+      : html` <strong>${personName(host.week, status.shiftId)}</strong>${label}
           ${status.kind === "partly_uncovered" ? html`<small class="danger">${tf("staffing.rota.uncovered", { times: status.uncovered.map((u) => formatTimeRange(minuteTime(u.start, cutover), minuteTime(u.end, cutover))).join(", ") })}</small>` : nothing}
           ${status.outsideRole ? html`<small class="warning">${t("staffing.rota.outside_role")}</small>` : nothing}
           ${areaNotes(host, status.shiftId)}`;
-  const content = html`<span>${formatTimeRange(slot.startsAt, slot.endsAt)}</span>
-    ${status.kind === "unfilled" ? html`· <strong>${t(host.editable ? "staffing.rota.fill" : "staffing.rota.unfilled")}</strong>` : assigned}`;
+  const content = html`<span>${formatTimeRange(slot.startsAt, slot.endsAt)}</span> ${assigned}`;
   if (!host.editable)
     return html`<div class="card" data-kind=${status.kind} data-slot=${slot.key}>${content}</div>`;
   if (status.kind !== "unfilled")
@@ -151,12 +195,13 @@ export function slotCard(host: CardHost, slot: Slot, status: SlotStatus, cutover
 }
 
 /** A shift beyond its area's slots for its staff role. */
-export function overCard(host: CardHost, s: Shift) {
+export function overCard(host: CardHost, s: Shift, label: TemplateResult | typeof nothing) {
   return areaCard(
     host,
     s.shiftId,
-    html`${shiftTime(s)} <strong>${personName(host.week, s.shiftId)}</strong
-      ><small>${t("staffing.rota.over")}</small>`,
+    html`${shiftTime(s)} <strong>${personName(host.week, s.shiftId)}</strong>${label}<small
+        >${t("staffing.rota.over")}</small
+      >`,
     "over",
   );
 }

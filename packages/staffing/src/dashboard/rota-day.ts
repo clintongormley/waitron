@@ -1,24 +1,28 @@
-import { compareNamedLabels } from "@waitron/shared";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { areaKey } from "../slots.js";
+
 import type { RotaWeek } from "../staffing-types.js";
-import { RotaByArea, dayNote, focusIn } from "./rota-by-area.js";
+import { RotaByRole, dayNote, focusIn } from "./rota-by-role.js";
 import {
   dailyBreaches,
   notInSlotCard,
-  overCard,
+  roleCards,
   personDayShifts,
   personShiftCard,
-  shiftOf,
-  slotCard,
   warnings,
   weekBreaches,
 } from "./rota-cards.js";
 import { dateLabel } from "./format.js";
 import { hours } from "./rota-format.js";
-import { peopleInOrder, type Show, type Target } from "./rota-model.js";
+import {
+  layoutFor,
+  rotaModel,
+  type Layout,
+  peopleInOrder,
+  type Show,
+  type Target,
+} from "./rota-model.js";
 import { t } from "./strings.js";
 
 type Day = RotaWeek["days"][number];
@@ -27,7 +31,7 @@ type Day = RotaWeek["days"][number];
 @customElement("rota-day")
 export class RotaDay extends LitElement {
   static override styles = [
-    ...RotaByArea.styles,
+    ...RotaByRole.styles,
     css`
       :host {
         display: flex;
@@ -78,6 +82,7 @@ export class RotaDay extends LitElement {
   @property() today = "";
   @property({ attribute: false }) week!: RotaWeek;
   @property({ attribute: false }) show!: Show;
+  @property() layout?: Layout;
   @property() businessDay = "";
   @property({ attribute: false }) breaches: RosterBreach[] = [];
   @property({ type: Boolean }) editable = false;
@@ -85,26 +90,21 @@ export class RotaDay extends LitElement {
   @property({ attribute: false }) canAdd = true;
 
   focusTarget(target: Target): boolean {
-    return focusIn(this.renderRoot as ShadowRoot, target, this.show.kind === "area");
+    return focusIn(
+      this.renderRoot as ShadowRoot,
+      target,
+      (this.layout ?? layoutFor(this.show)) === "role",
+    );
   }
-  #area(day: Day, show: Show & { kind: "area" }) {
-    const match = day.areas.find((a) => areaKey(a.area) === show.key)?.match;
-    const shifts = (match?.over ?? []).map((id) => shiftOf(this.week, id));
-    const groups = this.week.staffRoles
-      .filter(
-        (r) =>
-          match?.slots.some((s) => s.slot.staffRoleId === r.id) ||
-          shifts.some((s) => s.staffRoleId === r.id),
-      )
-      .sort(compareNamedLabels);
+  #role(day: Day) {
+    const groups = rotaModel(this.week, this.show, "role")
+      .roles.map((role) => ({ role, cards: roleCards(this, day, role.id) }))
+      .filter((g) => g.cards.length);
     return html`${this.editable && this.canAdd ? html`<button class="add" @click=${() => this.dispatchEvent(new CustomEvent("add-shift"))}>${t("staffing.rota.add_here")}</button>` : nothing}${groups.map(
-      (role) =>
+      ({ role, cards }) =>
         html`<section data-role=${role.id}>
           <h4><span class="swatch" data-colour=${role.colour}></span>${role.name}</h4>
-          ${match!.slots
-            .filter((s) => s.slot.staffRoleId === role.id)
-            .map((s) => slotCard(this, s.slot, s.status, day.cutover))}
-          ${shifts.filter((s) => s.staffRoleId === role.id).map((s) => overCard(this, s))}
+          ${cards}
         </section>`,
     )}${
       day.notInSlot.length > 0
@@ -155,6 +155,6 @@ export class RotaDay extends LitElement {
     return html`<h3 data-day-head=${day.businessDay}>
         ${dateLabel(day.businessDay)}${dayNote(this.week, this.show, day.businessDay, this.today)}
       </h3>
-      ${this.show.kind === "area" ? this.#area(day, this.show) : this.#everyone(day)}`;
+      ${(this.layout ?? layoutFor(this.show)) === "role" ? this.#role(day) : this.#everyone(day)}`;
   }
 }

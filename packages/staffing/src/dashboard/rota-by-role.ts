@@ -1,14 +1,16 @@
+import type { RotaView } from "./rota-view.js";
+import { staffingLink } from "./staffing-link.js";
 import { todayStyles } from "./rota-today.js";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import { periodColourStyles } from "@waitron/venue-service/painter";
-import { areaKey } from "../slots.js";
+
 import type { RotaWeek, StaffRole } from "../staffing-types.js";
 import { dateLabel, gridDayLabel } from "./format.js";
-import { notInSlotCard, overCard, shiftOf, slotCard } from "./rota-cards.js";
-import { rotaModel, type Show, type Target } from "./rota-model.js";
+import { notInSlotCard, roleCards } from "./rota-cards.js";
+import { paintTarget, rotaModel, type Show, type Target } from "./rota-model.js";
 import { countWords, t, tf } from "./strings.js";
 
 /** What a day's header says below the date: its attention in scope, in the warning colour, or
@@ -58,8 +60,8 @@ export function focusIn(root: ShadowRoot, target: Target, bySlot: boolean): bool
   return true;
 }
 
-@customElement("rota-by-area")
-export class RotaByArea extends LitElement {
+@customElement("rota-by-role")
+export class RotaByRole extends LitElement {
   static override styles = [
     baseStyles,
     todayStyles,
@@ -213,27 +215,28 @@ export class RotaByArea extends LitElement {
   @property() today = "";
   @property({ attribute: false }) week!: RotaWeek;
   @property({ attribute: false }) breaches: RosterBreach[] = [];
-  @property({ attribute: false }) show!: Show & { kind: "area" };
+  @property({ attribute: false }) show!: Show;
   @property({ type: Boolean }) editable = false;
   focusTarget(target: Target): boolean {
     return focusIn(this.renderRoot as ShadowRoot, target, true);
   }
   #add(day: string, role: StaffRole) {
+    const areas = rotaModel(this.week, this.show, "role").roleAreas.get(role.id)!;
     this.dispatchEvent(
       new CustomEvent("add-shift", {
-        detail: { businessDay: day, area: this.show.area, staffRoleId: role.id },
+        detail: {
+          businessDay: day,
+          area: areas.size === 1 ? areas.values().next().value : undefined,
+          staffRoleId: role.id,
+        },
         bubbles: true,
         composed: true,
       }),
     );
   }
   #cell(role: StaffRole, day: RotaWeek["days"][number]) {
-    const match = day.areas.find((a) => areaKey(a.area) === this.show.key)?.match;
     return html`<div class="cell">
-      ${match?.slots.filter((s) => s.slot.staffRoleId === role.id).map((s) => slotCard(this, s.slot, s.status, day.cutover))}${match?.over
-        .map((id) => shiftOf(this.week, id))
-        .filter((s) => s.staffRoleId === role.id)
-        .map((s) => overCard(this, s))}${
+      ${roleCards(this, day, role.id)}${
         this.editable
           ? html`<button
               class="add"
@@ -264,7 +267,7 @@ export class RotaByArea extends LitElement {
           </tr>
         </thead>
         <tbody>
-          ${rotaModel(this.week, this.show).roles.map(
+          ${rotaModel(this.week, this.show, "role").roles.map(
             (role) =>
               html`<tr>
                 <th scope="row">
@@ -287,4 +290,60 @@ export class RotaByArea extends LitElement {
       </table>
     </div>`;
   }
+}
+
+export function unpainted(
+  read: RotaWeek,
+  show: Show,
+  day: string | undefined,
+  host: Pick<RotaView, "canWriteStaffing" | "canOpenStaffing" | "open">,
+  everyone: () => void,
+) {
+  const target = paintTarget(read, day);
+  const words = { area: show.kind === "area" ? show.name : "", season: target?.name ?? "" };
+  const label =
+    target?.painter === "season"
+      ? host.canWriteStaffing
+        ? "staffing.rota.paint_week"
+        : "staffing.day.show_week"
+      : host.canWriteStaffing
+        ? "staffing.day.edit_special"
+        : "staffing.day.show_special";
+  return html`<section class="unpainted" data-test="unpainted">
+    <h3>
+      ${show.kind === "area" ? tf("staffing.rota.unpainted_title", words) : t("staffing.rota.no_needs")}
+    </h3>
+    ${
+      show.kind === "area"
+        ? html`<p>
+            ${tf(target?.painter === "season" ? "staffing.rota.unpainted_season" : "staffing.rota.unpainted_plain", words)}
+          </p>`
+        : nothing
+    }
+    <div class="actions">
+      ${
+        target && host.canOpenStaffing
+          ? staffingLink(
+              {
+                month: read.week.slice(0, 7),
+                ...(show.kind === "area" ? { area: show.key } : {}),
+                painter: target.painter,
+                [target.painter]: target.id,
+              },
+              host.open,
+              tf(label, { season: target.name, name: target.name }),
+              "primary",
+              "paint",
+            )
+          : nothing
+      }
+      ${
+        show.kind === "area"
+          ? html`<wt-button variant="secondary" data-test="show-everyone" @click=${everyone}
+              >${t("staffing.rota.show_everyone")}</wt-button
+            >`
+          : nothing
+      }
+    </div>
+  </section>`;
 }

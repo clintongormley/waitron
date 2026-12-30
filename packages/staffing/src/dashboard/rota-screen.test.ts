@@ -313,7 +313,7 @@ it.each(["roles", "holders", "paint"] as const)(
       }[step],
     );
     expect(current.querySelector("wt-button")?.variant).toBe("primary");
-    expect(week(screen)?.renderRoot.querySelector("rota-by-area")).toBeNull();
+    expect(week(screen)?.renderRoot.querySelector("rota-by-role")).toBeNull();
     expect(week(screen)?.renderRoot.querySelector("[data-test=publish-week]")).toBeNull();
     if (step === "paint") {
       const paint = current.querySelector("wt-button")!;
@@ -418,7 +418,7 @@ it("a refresh cannot reopen a closing shift while Back is pending", async () => 
 
 it.each([
   [1280, "everyone", "rota-by-person"],
-  [1280, "station%3Akitchen", "rota-by-area"],
+  [1280, "station%3Akitchen", "rota-by-role"],
   [390, "everyone", "rota-day"],
 ] as const)(
   "keeps day headings above the missing shift notice at %i in %s",
