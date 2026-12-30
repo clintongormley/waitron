@@ -228,8 +228,6 @@ export function parseRefundSource(body: Record<string, unknown>, req: BillRefund
   return req;
 }
 
-/** The bill payment a refund names, with the advance it paid if any, and its card's provider
- * record. */
 export async function readRefundPayment(
   tx: Transaction,
   workingOrderId: string,
