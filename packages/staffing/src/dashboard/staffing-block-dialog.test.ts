@@ -1,8 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "lit";
 import { setLocale } from "@waitron/dashboard-kit";
-import { headChef, STAFF_ROLES } from "../testing/season-staffing-fixture.js";
+import { headChef, seasonApi, STAFF_ROLES } from "../testing/season-staffing-fixture.js";
 import { AREAS, restaurant, kitchen } from "../testing/staffing-month-fixture.js";
+import { staffRoleDialog } from "./painter-parts.js";
 import { blockFields } from "./staffing-block-dialog.js";
 
 const host = document.createElement("div");
@@ -69,4 +70,41 @@ it("keeps the edited count and both quarter-hour times when changing areas", asy
     endsAt: "21:45",
   });
   expect([count.value, field("from").value, field("to").value]).toEqual(["3", "17:15", "21:45"]);
+});
+
+it("rejects equal, off-quarter and out-of-day times but accepts overnight staffing", () => {
+  const { field } = open(false);
+  const change = (name: string, value: string) =>
+    field(name).dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+  for (const end of ["09:00", "06:10", "08:45"]) {
+    change("to", end);
+    expect(field("to").error, end).toBeTruthy();
+  }
+  change("to", "06:00");
+  expect(field("to").error).toBe("");
+  change("from", "06:10");
+  expect(field("from").error).toBeTruthy();
+});
+
+it("returns from Save with the new role selected only when it works in the chosen area", async () => {
+  const { draft, pick } = open(true);
+  pick("department:dep-bar");
+  const { api } = seasonApi();
+  const bar = AREAS.find(({ name }) => name === "Bar")!.area;
+  render(staffRoleDialog(api, true, undefined, STAFF_ROLES, bar, vi.fn(), vi.fn(), draft), host);
+  const dialog = host.querySelector("staff-role-dialog")!;
+  await dialog.updateComplete;
+  expect(dialog.shadowRoot!.querySelector("[data-test=save-staff-role]")!.textContent?.trim()).toBe(
+    "Save",
+  );
+  const saved = (worksIn: (typeof bar)[]) =>
+    dialog.dispatchEvent(
+      new CustomEvent("staff-role-saved", {
+        detail: { ...STAFF_ROLES[1], worksIn },
+      }),
+    );
+  saved([kitchen]);
+  expect(draft.staffRoleId).toBe("");
+  saved([bar]);
+  expect(draft).toEqual({ ...headChef, area: "department:dep-bar", staffRoleId: "sc" });
 });

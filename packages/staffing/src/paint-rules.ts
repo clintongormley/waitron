@@ -1,10 +1,9 @@
 import { AppError, isUuid } from "@waitron/shared";
-import { MAX_HEADCOUNT } from "./block-model.js";
+import { MAX_HEADCOUNT, STEP_TIME } from "./block-model.js";
 import { blockFitsDay, type AreaRef, type StaffingBlock } from "./slots.js";
 import "./errors.js";
 
 const invalid = (field: string) => new AppError("staffing.invalid", { field });
-const STEP_TIME = /^(?:[01]\d|2[0-3]):(?:00|15|30|45)$/;
 const BLOCK_KEYS = new Set(["staffRoleId", "headcount", "startsAt", "endsAt"]);
 const AREA_KEYS = new Set(["kind", "id"]);
 

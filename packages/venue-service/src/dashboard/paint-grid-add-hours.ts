@@ -216,7 +216,7 @@ export function hoursFields(
   cutover: string,
   error: string,
   change: (edge: "startsAt" | "endsAt", value: string) => void,
-  { quartersOnly = false } = {},
+  { quartersOnly = false, startError = "" } = {},
 ) {
   const choices = quarterSteps(cutover)
     .map((step) => clockAt(step, cutover))
@@ -228,7 +228,7 @@ export function hoursFields(
       label=${t(edge === "startsAt" ? "paint.add_from" : "paint.add_to")}
       .value=${draft[edge]}
       .options=${options(times)}
-      .error=${edge === "endsAt" ? error : ""}
+      .error=${edge === "endsAt" ? error : startError}
       .searchPlaceholder=${t("paint.search_time")}
       .noResultsLabel=${t("paint.no_time_matches")}
       preserve-order

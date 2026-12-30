@@ -1,5 +1,6 @@
 import { html } from "lit";
-import { areaKey, roleWorksIn, type AreaRef, type StaffingBlock } from "../slots.js";
+import { areaKey, blockFitsDay, roleWorksIn, type AreaRef, type StaffingBlock } from "../slots.js";
+import { STEP_TIME } from "../block-model.js";
 import type { StaffRole } from "../staffing-types.js";
 import { hoursFields } from "@waitron/venue-service/painter";
 import { areaPicker, headcountField } from "./painter-parts.js";
@@ -14,6 +15,11 @@ export function blockFields(
   update: () => void,
   cutover: string,
 ) {
+  const startError = STEP_TIME.test(draft.startsAt) ? "" : t("staffing.shift.invalid_startsAt");
+  const endError =
+    !STEP_TIME.test(draft.endsAt) || (!startError && !blockFitsDay(draft, cutover))
+      ? t("staffing.shift.invalid_endsAt")
+      : "";
   const role = roles.find((r) => r.id === draft.staffRoleId);
   const accepts = (area: AreaRef) => !role || roleWorksIn(role.worksIn, area);
   const choices = adding ? areas : areas.filter(({ area }) => accepts(area));
@@ -54,12 +60,12 @@ export function blockFields(
     ${hoursFields(
       draft,
       cutover,
-      "",
+      endError,
       (edge, value) => {
         draft[edge] = value;
         update();
       },
-      { quartersOnly: true },
+      { quartersOnly: true, startError },
     )}
   `;
 }

@@ -5,7 +5,7 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
 import { MAX_HEADCOUNT } from "../block-model.js";
 import { areaOptions } from "./area-options.js";
-import type { AreaRef } from "../slots.js";
+import { roleWorksIn, type AreaRef, type StaffingBlock } from "../slots.js";
 import type { StaffRole, StaffingGuideRange } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
 import { showHeadcount } from "./headcount-control.js";
@@ -230,6 +230,7 @@ export function staffRoleDialog(
   paintArea: AreaRef | undefined,
   saved: (staffRole: StaffRole) => void,
   close: () => void,
+  block?: StaffingBlock,
 ) {
   return html`<staff-role-dialog
     .api=${api}
@@ -237,9 +238,11 @@ export function staffRoleDialog(
     .parentError=${parentError}
     .staffRoles=${staffRoles}
     .paintArea=${paintArea}
-    .createLabel=${catalogueText("painter.add_and_paint")}
+    .createLabel=${block ? "" : catalogueText("painter.add_and_paint")}
     @staff-role-saved=${(event: CustomEvent<StaffRole>) => {
       event.stopPropagation();
+      if (block && paintArea && roleWorksIn(event.detail.worksIn, paintArea))
+        block.staffRoleId = event.detail.id;
       saved(event.detail);
     }}
     @staff-role-close=${(event: Event) => {

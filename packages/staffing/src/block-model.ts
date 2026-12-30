@@ -2,6 +2,7 @@
 import { compareNamedLabels } from "@waitron/shared";
 import { blockSpan, minuteOfServiceDay, type StaffingBlock } from "./slots.js";
 
+export const STEP_TIME = /^(?:[01]\d|2[0-3]):(?:00|15|30|45)$/;
 const STEP_MINUTES = 15;
 const DAY_MINUTES = 1440;
 /** The server refuses a block whose start and end are the same clock time, so one never spans

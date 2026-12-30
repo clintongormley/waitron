@@ -2991,7 +2991,7 @@ Import `hoursFields` from the same package for From and To. Pass the draft times
 start, the error for To and a callback that receives `startsAt` or `endsAt` and the chosen time.
 By default you can choose the business day’s boundary even at 06:10. Pass `{ quartersOnly: true }`
 as the fifth argument to offer only quarter hours. For a day starting at 06:10, the earliest start
-is 06:15 and the latest end is 06:00 the following morning. Check the chosen pair before saving.
+is 06:15 and the latest end is 06:00 the following morning. Check the chosen pair before saving. Pass `startError` in the same options to mark From.
 
 Import `PainterDayList` from the same package and pass `rows` in business-day order.
 Give each row a `name` and, for part of a day, `times`. Use `colour` for a period,
