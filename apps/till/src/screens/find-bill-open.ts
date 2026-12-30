@@ -69,7 +69,11 @@ export function billSnapshot(
   [live, waiting, held, refunds, refreshCounter, canOpen]: BillSources,
 ): BillSnapshot {
   return {
-    devices: { ...h.deviceSheet.devices(0), active: h.bookingPayActive },
+    devices: {
+      ...h.deviceSheet.devices(0),
+      active: h.bookingPayActive,
+      fullInvoices: h.placement.fullInvoices(),
+    },
     tables: h.opening.tables(),
     orders: [...waiting, ...held],
     live,
