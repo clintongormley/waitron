@@ -556,10 +556,9 @@ export const en = {
   "department_transfer.cannot_receive": "{department} cannot take this order.",
   "department_transfer.ask": "Ask {department}",
   "department_transfer.no_departments": "No other department can take it.",
-  "department_transfer.local_copy": "Unsent edits on a transferred tab",
+  "department_transfer.local_copy": "Changes not sent",
   "department_transfer.local_copy_message":
-    "The tab was transferred. Your unsaved edits were not sent. This local copy is for reference only; review it before dismissing it.",
-  "department_transfer.dismiss_local_copy": "Dismiss local copy",
+    "{order} was transferred to {department} before these changes were sent.",
   "department_transfer.withdraw": "Withdraw request",
   "department_transfer.destinations_read_failed":
     "The destination departments could not be loaded.",
@@ -3755,10 +3754,9 @@ export const es: Record<StringKey, string> = {
   "department_transfer.cannot_receive": "{department} no puede aceptar este pedido.",
   "department_transfer.ask": "Solicitar a {department}",
   "department_transfer.no_departments": "Ningún otro departamento puede recibirlo.",
-  "department_transfer.local_copy": "Cambios sin enviar de una cuenta traspasada",
+  "department_transfer.local_copy": "Cambios no enviados",
   "department_transfer.local_copy_message":
-    "La cuenta se ha traspasado. Tus cambios sin guardar no se han enviado. Esta copia local es solo de consulta; revísala antes de descartarla.",
-  "department_transfer.dismiss_local_copy": "Descartar copia local",
+    "{order} pasó a {department} antes de enviar estos cambios.",
   "department_transfer.withdraw": "Retirar solicitud",
   "department_transfer.destinations_read_failed":
     "No se pudieron cargar los departamentos de destino.",

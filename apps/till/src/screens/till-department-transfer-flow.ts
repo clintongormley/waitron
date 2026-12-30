@@ -37,7 +37,7 @@ interface Options {
   mayWatch(): boolean;
   operatorSession(): number;
   counterOrderShown(): boolean;
-  sourceTransferred(tabId: string): void;
+  sourceTransferred(tabId: string, summary: DepartmentTransfer["summary"]): void;
   orderInsets(): OrderSheetInsets;
   floorZones(): readonly import("../api/floor-api.js").FloorZone[];
   serviceZones(): readonly ServiceZoneSummary[];
@@ -56,12 +56,16 @@ export class TillDepartmentTransferFlow {
   snapshot?: TransferSnapshot;
   #confirmation = "";
   #queue: boolean | TransferEntry | TransferSource = false;
-  readonly #copies: { label: string; lines: OrderLine[] }[] = [];
+  readonly #copies: { label: string; department?: string; lines: OrderLine[] }[] = [];
   get hasCopies() {
     return this.#copies.length > 0;
   }
-  keepCopy(store: WorkingOrderStore, label: string) {
-    this.#copies.push({ label, lines: store.lines.map((line) => structuredClone(line)) });
+  keepCopy(store: WorkingOrderStore, label: string, summary: DepartmentTransfer["summary"]) {
+    this.#copies.push({
+      label: transferOrderName(summary) ?? label,
+      department: summary?.destinationDepartmentName,
+      lines: store.lines.map((line) => structuredClone(line)),
+    });
     this.#options.host.requestUpdate();
   }
   stop(): void {
@@ -125,7 +129,7 @@ export class TillDepartmentTransferFlow {
             prior.get(row.id)?.status !== "accepted",
         );
         for (const row of accepted) {
-          this.#options.sourceTransferred(row.tabId);
+          this.#options.sourceTransferred(row.tabId, row.summary);
           if (
             typeof this.#queue === "object" &&
             "tabId" in this.#queue &&

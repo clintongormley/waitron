@@ -1,5 +1,5 @@
 import { html, nothing } from "lit";
-import { t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import { trackDialog } from "./track-dialog.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -10,7 +10,7 @@ import { lineProductName } from "./product-name.js";
 import { optionAnswers } from "./option-snapshot.js";
 
 export function transferLocalCopy(
-  copy: { label: string; lines: OrderLine[] },
+  copy: { label: string; department?: string; lines: OrderLine[] },
   dismiss: () => void,
 ) {
   return html`<wt-dialog
@@ -20,8 +20,9 @@ export function transferLocalCopy(
     .dismissible=${false}
     .heading=${t("department_transfer.local_copy")}
   >
-    <p>${t("department_transfer.local_copy_message")}</p>
-    <p>${copy.label}</p>
+    <p>
+      ${copy.department ? fill(t("department_transfer.local_copy_message"), { order: copy.label, department: copy.department }) : copy.label}
+    </p>
     <ul>
       ${copy.lines.map(
         (line) =>
@@ -34,8 +35,8 @@ export function transferLocalCopy(
       )}
     </ul>
     <wt-form-actions slot="footer"
-      ><wt-button data-dismiss-local-copy @click=${dismiss}
-        >${t("department_transfer.dismiss_local_copy")}</wt-button
+      ><wt-button data-dismiss-local-copy variant="secondary" @click=${dismiss}
+        >${t("unsaved.discard")}</wt-button
       ></wt-form-actions
     >
   </wt-dialog>`;

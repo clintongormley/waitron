@@ -7015,6 +7015,7 @@ describe("department transfers across operator lifetimes", () => {
           requests: [
             {
               ...request,
+              summary: transferSummary,
               tabId: "counter-tab",
               status: accepted ? "accepted" : "pending",
               revision: accepted ? 1 : 0,
@@ -7064,6 +7065,15 @@ describe("department transfers across operator lifetimes", () => {
       await vi.waitFor(() => expect(c.store.persisted).toBe(false));
       const copy = () => el.shadowRoot!.querySelector<HTMLElement>("[data-transfer-local-copy]");
       expect(copy()).not.toBeNull();
+      if (locale === "en-GB") {
+        expect(copy()?.textContent?.replaceAll("\u00a0", " ")).toContain(
+          "No. 11 · Lunch was transferred to Restaurant before these changes were sent.",
+        );
+        expect(copy()).toHaveProperty("heading", "Changes not sent");
+        expect(copy()?.querySelector("[data-dismiss-local-copy]")?.textContent?.trim()).toBe(
+          "Discard changes",
+        );
+      }
       expect(copy()?.textContent).toContain("Lunch");
       expect(copy()?.textContent).toContain("No sugar");
       expect(copy()?.textContent).toContain("Milk");

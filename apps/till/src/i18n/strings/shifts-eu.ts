@@ -48,10 +48,9 @@ export const basqueShifts = {
   "department_transfer.cannot_receive": "{department}: ezin du eskaera hau onartu.",
   "department_transfer.ask": "Eskatu sail honi: {department}",
   "department_transfer.no_departments": "Ez dago jaso dezakeen beste sailik.",
-  "department_transfer.local_copy": "Eskualdatutako kontu batean bidali gabeko aldaketak",
+  "department_transfer.local_copy": "Bidali gabeko aldaketak",
   "department_transfer.local_copy_message":
-    "Kontua eskualdatu da. Gorde gabeko aldaketak ez dira bidali. Tokiko kopia hau kontsultatzeko soilik da. Berrikusi baztertu aurretik.",
-  "department_transfer.dismiss_local_copy": "Baztertu tokiko kopia",
+    "{order} eskualdatu zen aldaketa hauek bidali baino lehen. Helmuga: {department}.",
   "department_transfer.withdraw": "Erretiratu eskualdaketa-eskaera",
   "department_transfer.destinations_read_failed": "Ezin izan dira helmugako sailak kargatu.",
   "department_transfer.tab_read_failed": "Ezin izan da eskaera hau kargatu.",

@@ -45,10 +45,9 @@ export const catalanScheduleAndTransfers = {
   "department_transfer.cannot_receive": "{department} no pot acceptar aquesta comanda.",
   "department_transfer.ask": "Sol·licita a {department}",
   "department_transfer.no_departments": "Cap altre departament la pot rebre.",
-  "department_transfer.local_copy": "Canvis sense enviar d’un compte traspassat",
+  "department_transfer.local_copy": "Canvis no enviats",
   "department_transfer.local_copy_message":
-    "S’ha traspassat el compte sense els teus canvis. Aquesta còpia només és de consulta. Revisa-la abans de descartar-la.",
-  "department_transfer.dismiss_local_copy": "Descarta la còpia local",
+    "{order} va passar a {department} abans d’enviar aquests canvis.",
   "department_transfer.withdraw": "Retira la sol·licitud",
   "department_transfer.destinations_read_failed":
     "No s’han pogut carregar els departaments de destinació.",
@@ -97,7 +96,7 @@ export const valencianScheduleAndTransfers = {
   "schedule.cover_colleague": "Oferix a",
   "schedule.absences_title": "Les meues absències",
   "department_transfer.local_copy_message":
-    "S’ha traspassat el compte sense els teus canvis. Esta còpia només és de consulta. Revisa-la abans de descartar-la.",
+    "{order} va passar a {department} abans d’enviar estos canvis.",
   "department_transfer.tab_read_failed": "No s’ha pogut carregar esta comanda.",
 } satisfies Partial<Record<keyof typeof catalanScheduleAndTransfers, string>>;
 
@@ -144,10 +143,9 @@ export const galicianScheduleAndTransfers = {
   "department_transfer.cannot_receive": "{department} non pode aceptar este pedido.",
   "department_transfer.ask": "Solicita a {department}",
   "department_transfer.no_departments": "Ningún outro departamento pode recibilo.",
-  "department_transfer.local_copy": "Cambios sen enviar dunha conta traspasada",
+  "department_transfer.local_copy": "Cambios non enviados",
   "department_transfer.local_copy_message":
-    "Traspasouse a conta sen enviar os teus cambios. Esta copia local é só para consulta. Revísaa antes de descartala.",
-  "department_transfer.dismiss_local_copy": "Descarta a copia local",
+    "{order} pasou a {department} antes de enviar estes cambios.",
   "department_transfer.withdraw": "Retira a solicitude",
   "department_transfer.destinations_read_failed":
     "Non se puideron cargar os departamentos de destino.",

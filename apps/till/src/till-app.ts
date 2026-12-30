@@ -3945,19 +3945,19 @@ export class TillApp extends TillStartup {
       if (this.#tableMenuActive() || this.drill !== undefined) return false;
       return this.#activeTab() === "counter" && this.stage === "order";
     },
-    sourceTransferred: (sourceId) => {
+    sourceTransferred: (sourceId, summary) => {
       this.#loading.cancelRetrievals(sourceId);
       if (this.activeTabId === sourceId) {
         const draft = this.#tableDraft();
         if (draft !== null && draft.lines.length > 0)
-          this.#transfers.keepCopy(draft, this.#orderPartyTitle());
+          this.#transfers.keepCopy(draft, this.#orderPartyTitle(), summary);
         this.#resetPartylessDraft();
         this.#forgetParty();
         if (this.#tableMenuActive()) this.#returnToFloor();
       }
       if (this.#store.persisted && this.#store.id === sourceId) {
         if (this.#store.dirty || basketPayload(this.#store) !== this.#basketBaseline)
-          this.#transfers.keepCopy(this.#store, this.#shownCounterBill()?.name ?? "");
+          this.#transfers.keepCopy(this.#store, this.#shownCounterBill()?.name ?? "", summary);
         this.#stationChoices.dismiss();
         this.#counterSends++;
         this.#clearBasket();
