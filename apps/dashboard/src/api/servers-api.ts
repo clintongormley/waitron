@@ -494,9 +494,11 @@ export class ServersApi extends PrintingApi {
   getRecoveryStatus(): Promise<unknown> {
     return this.#request("/recovery-api/status", "GET", undefined, FOLLOWED);
   }
-  getGoLivePage(passive = false): Promise<GoLivePage> {
+  /** `reread`: the page was open already, so the box does not restart its wait for an invoice code. */
+  getGoLivePage(passive = false, reread = false): Promise<GoLivePage> {
     const followed = passive ? FOLLOWED : undefined;
-    return this.#request("/api/box/go-live/page", "GET", undefined, followed);
+    const path = `/api/box/go-live/page${reread ? "?reread=1" : ""}`;
+    return this.#request(path, "GET", undefined, followed);
   }
   goLiveClockChallenge(): Promise<{ challengeId: string; boxAt: number }> {
     return this.#request("/api/box/go-live/clock/challenge", "POST", {});

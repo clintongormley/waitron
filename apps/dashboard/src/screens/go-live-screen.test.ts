@@ -245,7 +245,8 @@ describe("the window for the tax details", () => {
     expect(redLine(m)).toBe("");
     expect(button(m).loading).toBe(false);
     expect(tick(m).getAttribute("aria-invalid")).not.toBe("true");
-    expect(m.read.mock.calls).toEqual([[false], [false]]);
+    // The box counts the wait for an invoice code from an opening, which this reading is not.
+    expect(m.read.mock.calls).toEqual([[false], [false, true]]);
     await userEvent.click(button(m));
     await vi.waitFor(() => expect(strip()).toBe(""));
   });
@@ -329,6 +330,8 @@ describe("the press", () => {
     }
     await userEvent.click(button(m));
     await vi.waitFor(() => expect(m.press).toHaveBeenCalledTimes(3));
+    // The box counts the wait for an invoice code from an opening, which these two reads are not.
+    expect(m.read.mock.calls).toEqual([[false], [false, true], [false, true]]);
     expect(m.press.mock.calls).toEqual([
       [{ shown }],
       [{ shown }],

@@ -699,23 +699,27 @@ const nameIn = async (folder: string) =>
     await readFile(join(folder, "flows/setup/record.json"), "utf8"),
   )![1];
 
-it("two boxes for one tax number: the second begins just after the first has its name; the names differ", async () => {
+it("two boxes for one tax number: the second's page is opened just after the first has its name; the names differ", async () => {
   const { administrator } = await practiceInUse();
-  /** A box whose page was opened, and its count begun, ten minutes ago. */
-  const box = async (at: number, name: string) => {
+  /** A box whose page was opened ten minutes ago, and perhaps again now. */
+  const box = async (at: number, name: string, openedAgain = false) => {
     clock = createHourTestClock(at - 600_000);
     const deps = await liveDeps({ venue: source.db, node: source.node }, join(root, name));
     deps.nameWait.restart();
     clock.advance(600_000);
+    if (openedAgain) deps.nameWait.restart();
     const prepared = await prepareLive(deps, asked(administrator), signal);
     await prepared.close();
     return nameIn(prepared.folder);
   };
   const first = await box(clock.wall(), "first");
-  expect(await box(clock.wall(), "second")).not.toBe(first);
+  expect(await box(clock.wall(), "second", true)).not.toBe(first);
 });
 
-it("a run that failed after it had a name, tried again at once, tests under another invoice number, waits and takes another name", async () => {
+it.each([
+  ["at once: it does not wait", false],
+  ["with the page asked again: it waits and takes another name", true],
+])("a failed run is tried again %s, under another test invoice number", async (_, openedAgain) => {
   const practice = await practiceInUse();
   practice.slotDeps.nameWait.restart();
   clock.advance(600_000);
@@ -727,10 +731,13 @@ it("a run that failed after it had a name, tried again at once, tests under anot
   await practice.discard();
   agency.saves = true;
   waits = [];
+  if (openedAgain) practice.slotDeps.nameWait.restart();
   const again = await practice.prepare();
   await again.close();
-  expect(waits).not.toEqual([]);
-  expect(await nameIn(again.folder)).not.toBe(first);
+  if (openedAgain) {
+    expect(waits).not.toEqual([]);
+    expect(await nameIn(again.folder)).not.toBe(first);
+  } else expect(waits).toEqual([]);
   expect(agency.series).toHaveLength(2);
   // The part before the dash: what follows it names the minute, which may have turned.
   const [test, next] = agency.series.map((code) => code.split("-")[0]);
