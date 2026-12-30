@@ -879,6 +879,7 @@ it("offers Reload after a stale refusal and saves a new edit against the refresh
     .poll(() => (q(el, "permission-node.manage") as HTMLElementTagNameMap["wt-switch"]).checked)
     .toBe(true);
   expect(el.shadowRoot!.activeElement).toBe(q(el, "editor").querySelector("h1"));
+  expect(q(el, "reload")).toBeNull();
   change(el, "permission-payment.take", true);
   await el.updateComplete;
   q(el, "save").click();
@@ -1046,6 +1047,9 @@ it("lists the first five holders and shows everyone on the role page", async () 
   const table = el.shadowRoot!.querySelector("wt-data-table")!;
   await table.updateComplete;
   expect(table.shadowRoot!.textContent).toContain("Alex, Bea, Chris, Dan, Emma plus 1 more");
+  expect(
+    table.shadowRoot!.querySelector('tr[data-row-key="accounts"] td[data-numeric]'),
+  ).toBeNull();
   table
     .shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="accounts"] .row-activate')!
     .click();

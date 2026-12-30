@@ -225,7 +225,7 @@ the season painter continues saving through the season-week route._
 
 - **The Staff roles list shows five holders' names, then "plus N more" ([A753 plan](https://github.com/clintongormley/waitron/blob/ebd0cc11d3bb50e77f2ace2b2ed8cb764b65375f/docs/superpowers/plans/2026-10-17-a753-calendar-colours.md), Decision 7;
   chosen on the screen, 2026-10-17, and sent to the owner as an FYI).** `HOLDER_NAMES_SHOWN`
-  (`packages/staffing/src/dashboard/staff-roles-screen.ts`) stays 5, chosen on the demo venue: at
+  (`packages/dashboard-kit/src/table-strings.ts`) stays 5, chosen on the demo venue: at
   1280 px wide, ten names (a role held by 12 people) overflowed the People cell and hid "plus 2
   more", while five fit on one line. The pictures are in #1828. On a phone the same names wrap
   under the role's name (A1920).

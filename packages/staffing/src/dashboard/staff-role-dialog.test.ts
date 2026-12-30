@@ -533,6 +533,7 @@ describe("staff-role dialog", () => {
     await vi.waitFor(() =>
       expect(field("wt-combobox", "people").error).toBe("Algunas de estas personas ya no existen"),
     );
+    expect(el.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Editar Jefe de sala");
     expect(await bottom()).toBe("");
   });
 

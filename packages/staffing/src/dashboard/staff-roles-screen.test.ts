@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
+  HOLDER_NAMES_SHOWN,
   LiveData,
   codeMessage,
   currentLocale,
@@ -16,7 +17,7 @@ import {
   type StaffPerson,
   type StaffRole,
 } from "./client.js";
-import { HOLDER_NAMES_SHOWN, type StaffRolesScreen } from "./staff-roles-screen.js";
+import type { StaffRolesScreen } from "./staff-roles-screen.js";
 import { STAFFING_STRINGS } from "./strings.js";
 import "./staff-roles-screen.js";
 

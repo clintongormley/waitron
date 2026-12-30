@@ -43,9 +43,6 @@ import { staffRoleDeleteCopy } from "./staff-role-delete-copy.js";
 import { t, tf } from "./strings.js";
 import "./staff-role-dialog.js";
 
-/** How many holders' names the People column shows before "plus N more". */
-export { HOLDER_NAMES_SHOWN } from "@waitron/dashboard-kit";
-
 const NO_STAFF_ROLES: readonly ListedStaffRole[] = [];
 
 function placeLabels(places: readonly StaffingArea[]) {
