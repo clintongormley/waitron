@@ -1977,6 +1977,7 @@ file alone is in `docs/superpowers/specs/`.
 ### Search and pick
 
 - **Use:** search: `wt-input type="search" variant="outlined"` (white outlined box, magnifier, hint inside, ✕ to clear). Pick one or several: `wt-combobox`; closed, a multiple pick shows "Manager, Staff +1". A pop-up whose whole job is picking uses `tickList` (`packages/ui/src/tick-list.ts`).
+- **Making a new item from a picker:** in a product's Category picker and an extras list's Product picker, the action that makes a new one comes first, above the matches, in the link colour with a plus and no line under it. It stays while the person types and then names what was typed, in quotation marks: New product “Cheese” («Nuevo producto «Queso»»). The window it opens has that name filled in. (Lane P's read, 30 Dec 2026, A2661, #7924; not an owner decision.)
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 7.
 
 ### Number entry
@@ -4973,6 +4974,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   which is for that portion, shows none: `€4.20`. A product sold by the each has no portion to type
   and keeps its short name beside the price, `€0.50 ea`. This replaces §3.3's units beside the price
   for a product with a portion (as built: owner, 25 Dec 2026 09:44, #7169).
+  On a phone, a product with no unit shows its price alone, `€0.50`; the wide table still says Each
+  («Sin unidad»). (The watcher, 30 Dec 2026 14:19, A2661, #7924; not an owner decision.)
 - **Image library:** `mockups/2026-11-28-image-library/` `f1`–`f11`. Spec:
   `2026-11-28-image-library-design.md`. Approved 28 Nov.
 - **Units:** `mockups/2026-11-28-units-screen/` `units-list`, `units-list-menu`, `units-edit`,
