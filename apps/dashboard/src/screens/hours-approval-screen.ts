@@ -510,7 +510,7 @@ export class HoursApprovalScreen extends LitElement {
           ? "approvals.hours_approved"
           : "approvals.hours_declined",
       this.#dayWords(item.personId, workerDate(item)),
-    );
+    ).replace(/\.\.$/, ".");
     await this.#commands.send(settleCommand(view, current, action));
   }
   async #refresh(): Promise<void> {
