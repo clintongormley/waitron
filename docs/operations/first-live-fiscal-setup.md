@@ -27,7 +27,8 @@ Choose **Start a new restaurant** in the local setup wizard and enter the admini
 If you start empty for a Spanish venue that files with AEAT, choose the certificate before you
 enter the venue details. Check the tax ID and legal name the certificate supplies, and correct
 the legal name if needed. If you imported a prepared configuration, review whether it belongs
-to this same taxpayer before continuing. If it came from another venue, change the letters.
+to this same taxpayer before continuing. If it came from another venue with this tax ID, make sure
+**Another venue uses this same tax ID** is on and enter different letters.
 
 Leave the mail server blank or enter your settings and send a test message.
 On **Review and provision**, check the business details, what your invoice numbers start with

@@ -1,12 +1,12 @@
 # Tria un certificat que pugues fer servir durant la configuració
 
-Per a un local d’Espanya en mode real, tria el fitxer del certificat `.pfx` o `.p12` i escriu la
+En **Inicia un restaurant nou**, per a un local d’Espanya, tria el fitxer del certificat `.pfx` o `.p12` i escriu la
 contrasenya que vas fer servir en exportar-lo. La configuració no te’l demana ni a Demostració
 ni a Preparació.
 
 ## Revisa les dades del local {#venue-details}
 
-Si comences de zero en mode real a Espanya, tria el certificat abans d’introduir les dades del
+Si en **Inicia un restaurant nou** tries **Comença de zero** per a un local d’Espanya, tria el certificat abans d’introduir les dades del
 local. Revisa el nom legal perquè ix als tiquets. Completa les dades que falten.
 
 Amb un certificat personal, revisa el nom i el NIF suggerits. Si són els del teu assessor,
