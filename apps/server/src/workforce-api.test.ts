@@ -6,6 +6,7 @@ import {
 import { sessionHolding } from "./testing/session-holding.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import * as workforce from "@waitron/workforce";
 import { WorkforceBackend } from "@waitron/workforce";
 import { AppError, jobOrigin } from "@waitron/shared";
 import { seedNode } from "@waitron/db/testing/seed.js";
@@ -616,8 +617,12 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
       }
     });
     for (let i = 0; i < 6; i++) await seedRequestedAbsence();
+    const app = mountApp(true, true);
     const read = (cookie: string, enabled = true) =>
-      send(mountApp(true, enabled), "GET", "/management-api/approvals/count", { cookie });
+      send(enabled ? app : mountApp(true, false), "GET", "/management-api/approvals/count", {
+        cookie,
+      });
+    using scans = vi.spyOn(workforce, "readAttendanceManagerQueue");
     const write = vi.spyOn(suite.db, "withWriteLock");
     const combined = await read(both.cookie);
     const writes = write.mock.calls.length;
@@ -630,6 +635,21 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
     expect(await (await read(other.cookie)).json()).toEqual({ count: 5 });
     expect(await (await read(hours.cookie)).json()).toEqual({ count: 0 });
     expect((await read(hours.cookie, false)).status).toBe(403);
+    expect(scans).toHaveBeenCalledTimes(1);
+
+    const shift = {
+      nodeId,
+      personId: hours.personId,
+      origin: jobOrigin("dashboard"),
+      offsetMinutes: 0,
+    };
+    await withTransaction(suite.db, async (tx) => {
+      await backend.clockIn(tx, { ...shift, at: "2026-01-06T08:00:00Z" });
+      await backend.clockOut(tx, { ...shift, at: "2026-01-06T16:00:00Z" });
+    });
+    scans.mockRejectedValueOnce(new Error("hours unavailable"));
+    expect((await read(other.cookie)).status).toBe(500);
+    expect(await (await read(other.cookie)).json()).toEqual({ count: 6 });
   });
 
   it("names both swap partners and a suspended absence requester with schedule.manage alone", async () => {
@@ -658,7 +678,7 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
   });
 
   it("counts my accepted swap and absence but skips a paused swap and drops a shift when it starts", async () => {
-    const app = mountApp();
+    const app = mountApp(true, true);
     const url = "/management-api/approvals/count";
     const count = async (cookie = managerCookie) => {
       const result = await send(app, "GET", url, { cookie });
@@ -679,10 +699,13 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       vi.setSystemTime(new Date("2056-03-06T08:59:00Z"));
-      const { cookie } = await sessionHolding(suite.db, ["schedule.manage"]);
+      registerModulePermissions(ALL_MODULES.flatMap((m) => m.permissions ?? []));
+      const { cookie } = await sessionHolding(suite.db, ["schedule.manage", "workforce.correct"]);
+      using scans = vi.spyOn(workforce, "readAttendanceManagerQueue");
       const waiting = await count(cookie);
       vi.setSystemTime(new Date("2056-03-06T09:00:00Z"));
       expect(await count(cookie)).toBe(waiting - 1);
+      expect(scans).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }

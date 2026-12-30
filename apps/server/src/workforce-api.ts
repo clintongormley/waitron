@@ -4,7 +4,7 @@ import type { ModuleTimeRecordExport } from "@waitron/module";
 import "./errors.js";
 import type { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { AppError } from "@waitron/shared";
 import { withTransaction, type Database, type Transaction } from "@waitron/db";
 import {
@@ -319,6 +319,23 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
     }),
   );
 
+  // Compare versions only on the same snapshot reader. A clock-out closes a day,
+  // so only commits change this list. Swap expiry still depends on the clock.
+  let waiting:
+    | {
+        reader: Transaction;
+        version: number;
+        queue: Awaited<ReturnType<typeof readAttendanceManagerQueue>>;
+      }
+    | undefined;
+  async function waitingHours(reader: Transaction) {
+    const version = reader.all<{ data_version: number }>(sql`pragma data_version`)[0]!.data_version;
+    if (waiting?.reader === reader && waiting.version === version) return waiting.queue;
+    const queue = await readAttendanceManagerQueue(reader);
+    waiting = { reader, version, queue };
+    return queue;
+  }
+
   app.get("/management-api/approvals/count", (c) =>
     run(c, log, async () => {
       const token = requireManagementSession(c);
@@ -335,7 +352,7 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
         }
         if (hours) {
           const viewer = { personId, canSelfApprove: await maySelfApproveAttendance(tx, personId) };
-          const queue = await readAttendanceManagerQueue(tx);
+          const queue = await waitingHours(tx);
           total += approvalCount(personId, { viewer }, queue);
         }
         return total;
