@@ -271,7 +271,7 @@ function screenPatch(v: Record<string, unknown>): UpdateBookingPatch {
     patch.contactPhone = requireNullableString(v.contactPhone, "contactPhone");
   }
   if (v.notes !== undefined) patch.notes = requireNullableString(v.notes, "notes");
-  if (v.tableId != null && v.departmentId !== undefined)
+  if (v.departmentId !== undefined)
     patch.departmentId = requireBodyUuid(v.departmentId, "departmentId").toLowerCase();
   if (v.tableId !== undefined) patch.tableId = requireNullableBodyUuid(v.tableId, "tableId");
   if (Object.keys(patch).length === 0) {

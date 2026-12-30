@@ -41,7 +41,7 @@ describe("the full manifest carries the bookings module's table and every FK", (
     expect(rows.rows.map((r) => r.name)).toEqual(["bookings"]);
   });
 
-  it("installs all three FKs — one per parent, each from one column at its parent's primary key", async () => {
+  it("installs all four FKs — one per parent, each from one column at its parent's primary key", async () => {
     const rows = await suite.db.execute<ForeignKeyRow>(sql`pragma foreign_key_list('bookings')`);
     expect(
       rows.rows
@@ -49,6 +49,7 @@ describe("the full manifest carries the bookings module's table and every FK", (
         .sort((a, b) => (a.from < b.from ? -1 : 1)),
     ).toEqual([
       { from: "created_by", table: "persons", to: "id", onDelete: "RESTRICT" },
+      { from: "department_id", table: "departments", to: "id", onDelete: "NO ACTION" },
       { from: "tab_id", table: "working_orders", to: "id", onDelete: "NO ACTION" },
       { from: "table_id", table: "dining_tables", to: "id", onDelete: "NO ACTION" },
     ]);

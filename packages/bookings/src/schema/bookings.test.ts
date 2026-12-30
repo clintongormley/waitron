@@ -24,12 +24,13 @@ import { BOOKINGS_TEST_MIGRATIONS } from "../testing/migrations.js";
 import { bookings } from "./bookings.js";
 
 describe("the bookings Drizzle table config", () => {
-  it("declares all three FKs, two indexes, no unique key and both checks", () => {
+  it("declares all four FKs, two indexes, no unique key and both checks", () => {
     const config = getTableConfig(bookings);
     expect(config.columns.map((c) => c.name)).not.toContain("tenant_id");
     // The only place the keys' names are pinned: drizzle emits the keys unnamed and
     // `pragma foreign_key_list` reports no name, so `../migrations.test.ts` checks shapes only.
     expect(config.foreignKeys.map((fk) => fk.getName())).toEqual([
+      "bookings_department_fk",
       "bookings_created_by_fk",
       "bookings_table_fk",
       "bookings_tab_fk",

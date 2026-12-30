@@ -189,6 +189,8 @@ it("changes only the fields given, asking whether the table is out on that day",
     partySize: 6,
     tableId: table!.id,
     bookingTime: "20:30:00",
+    arrivesAt: "2026-12-14T20:30:00.000Z",
+    untilAt: "2026-12-14T22:30:00.000Z",
   });
 });
 

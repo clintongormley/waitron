@@ -1489,5 +1489,13 @@ it("requires a department for an unassigned booking when two have tables", async
       error: { code: "booking.department_required", params: {} },
     });
   }
-  await createBooking(app, managerCookie, { tableId: null, departmentId: roof!.id });
+  const id = await createBooking(app, managerCookie, { tableId: null, departmentId: roof!.id });
+  const dining = (await suite.db.select().from(departments)).find((d) => d.isDefault)!;
+  const edit = await send(app, "PATCH", `/management-api/bookings/${id}`, managerCookie, {
+    departmentId: dining.id,
+  });
+  expect(edit.status).toBe(204);
+  expect(await listOn(app, managerCookie, "2026-08-20")).toMatchObject([
+    { id, departmentId: dining.id, tableId: null },
+  ]);
 });
