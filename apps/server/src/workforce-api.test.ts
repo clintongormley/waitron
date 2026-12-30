@@ -606,15 +606,13 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
     const app = mountApp();
     const swaps = await send(app, "GET", "/management-api/swaps", { cookie });
     const absencesList = await send(app, "GET", "/management-api/absences", { cookie });
-    expect
-      .soft(await swaps.json())
-      .toContainEqual(
-        expect.objectContaining({
-          id: swap,
-          requester: "The Manager",
-          offeredTo: "The Cover Manager",
-        }),
-      );
+    expect.soft(await swaps.json()).toContainEqual(
+      expect.objectContaining({
+        id: swap,
+        requester: "The Manager",
+        offeredTo: "The Cover Manager",
+      }),
+    );
     expect(await absencesList.json()).toContainEqual(
       expect.objectContaining({ id: absence, displayName: "Former Cook" }),
     );
