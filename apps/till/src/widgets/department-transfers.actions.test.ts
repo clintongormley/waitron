@@ -668,7 +668,7 @@ it("acceptance sends a selected table in its chosen zone", async () => {
   await vi.waitFor(() =>
     expect(changed).toHaveBeenCalledWith(
       expect.objectContaining({
-        detail: expect.objectContaining({ acceptedAt: "No.\u00a012 · Lunch is at Table 1" }),
+        detail: expect.objectContaining({ confirmation: "No.\u00a012 · Lunch is at Table 1" }),
       }),
     ),
   );
@@ -1638,10 +1638,20 @@ it.each(["placed", "settled"] as const)(
   },
 );
 
-it.each(["accept", "decline"])(
-  "rereads after server.internal on %s and keeps the choice",
-  async (action) => {
-    const { el } = await mount("server.internal", [], {});
+it.each([
+  ["accept", "accepted", undefined, "No.\u00a012 · Lunch was already accepted."],
+  ["accept", "accepted", "Table 4", "No.\u00a012 · Lunch was already accepted: Table 4."],
+  ["decline", "declined", undefined, "No.\u00a012 · Lunch was already declined."],
+] as const)(
+  "rereads after server.internal on %s, keeps the choice and confirms %s (%s) on retry",
+  async (action, outcome, tableLabel, message) => {
+    const { el } = await mount("department_transfer.not_pending", [], {
+      requestId: request.id,
+      outcome,
+      tableLabel,
+    });
+    const method = action === "accept" ? "acceptDepartmentTransfer" : "declineDepartmentTransfer";
+    vi.spyOn(el.api, method).mockRejectedValueOnce({ code: "server.internal" });
     const refresh = vi.fn();
     el.addEventListener("refresh-transfers", refresh);
     const field = action === "accept" ? "destination" : "reason";
@@ -1659,5 +1669,43 @@ it.each(["accept", "decline"])(
     expect(
       el.shadowRoot!.querySelector<HTMLElement & { value: string }>(`[name=${field}]`)?.value,
     ).toBe(value);
+
+    const closed = vi.fn();
+    const changed = vi.fn();
+    el.addEventListener("close-transfers", closed);
+    el.addEventListener("transfer-changed", changed);
+    click(el, "[data-save-transfer]");
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
+    expect(changed).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ detail: expect.objectContaining({ confirmation: message }) }),
+    );
   },
 );
+
+it("confirms the chosen table once when the allergy retry finds the acceptance", async () => {
+  const { el, question } = await acceptAtTable("Table 1");
+  const changed = vi.fn();
+  el.addEventListener("transfer-changed", changed);
+  vi.spyOn(el.api, "acceptDepartmentTransfer")
+    .mockRejectedValueOnce({ code: "server.internal" })
+    .mockRejectedValueOnce({
+      code: "department_transfer.not_pending",
+      requestId: request.id,
+      outcome: "accepted",
+      tableLabel: "Table 1",
+    });
+  await change(el, "destination", "table-one");
+  click(el, "[data-save-transfer]");
+  const dialog = await question();
+  const confirm = () =>
+    userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
+  await confirm();
+  await vi.waitFor(() => expect(dialog.retryOnly).toBe(true));
+  await confirm();
+  await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+  expect(changed).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      detail: expect.objectContaining({ confirmation: "No.\u00a012 · Lunch is at Table 1" }),
+    }),
+  );
+});

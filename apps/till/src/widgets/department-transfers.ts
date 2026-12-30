@@ -40,6 +40,8 @@ import { limited, TABLE_REQUEST_LIMIT_MS, asRefusal } from "../state/draft-sync.
 import { writeWithClosedZone, type LateSendPrompt } from "./late-send-prompts.js";
 import {
   acceptanceMessage,
+  retryConfirmation,
+  transferOutcome,
   transferDestinations,
   transferDishes,
   transferSubtitle,
@@ -150,7 +152,10 @@ export class TillDepartmentTransfers extends LitElement {
     answer: (patch: AllergyPatch | null) => void;
   };
 
+  #unanswered?: "accept" | "decline";
+
   #resetAction(): void {
+    this.#unanswered = undefined;
     this.allergy?.answer(null);
     this.allergy = undefined;
     this.#tableRead?.abort();
@@ -331,7 +336,7 @@ export class TillDepartmentTransfers extends LitElement {
     try {
       let requestId: string;
       let sentTo: string | undefined;
-      let acceptedAt: string | undefined;
+      let confirmation: string | undefined;
       if (this.action === "request") {
         sentTo = this.#chosenDepartment()!.name;
         const request = await bounded((signal) =>
@@ -350,7 +355,7 @@ export class TillDepartmentTransfers extends LitElement {
             tableId: table?.id ?? null,
           };
           const zone = this.#zones().find((row) => row.id === choice.zoneId)!;
-          acceptedAt = acceptanceMessage(detail.tab, zone, table);
+          confirmation = acceptanceMessage(detail.tab, zone, table);
           const current = () => this.#write === identity && this.open && this.api === api;
           const preview = (table: string) =>
             bounded((signal) => api.previewTransferAllergy(requestId, table, { signal }));
@@ -358,7 +363,7 @@ export class TillDepartmentTransfers extends LitElement {
           let key = crypto.randomUUID();
           let failure: AllergyFailure | undefined;
           const prompt = this.showLateSendPrompt;
-          const confirmation = {};
+          const zoneConfirmation = {};
           while (current()) {
             let move = {};
             if (view) {
@@ -382,12 +387,14 @@ export class TillDepartmentTransfers extends LitElement {
             };
             try {
               const result = prompt
-                ? await writeWithClosedZone(write, prompt, current, confirmation)
+                ? await writeWithClosedZone(write, prompt, current, zoneConfirmation)
                 : await write();
               if (result === undefined) return;
               break;
             } catch (error) {
-              if (!current() || !this.allergy || !choice.tableId) throw error;
+              if (!current()) return;
+              if (!definitelyRefused(error)) this.#unanswered = "accept";
+              if (!this.allergy || !choice.tableId) throw error;
               const code = asRefusal(error)?.refused;
               if (!definitelyRefused(error))
                 failure = { refusal: this.#writeMessage(error), retryOnly: true };
@@ -414,24 +421,17 @@ export class TillDepartmentTransfers extends LitElement {
           );
       }
       if (this.#write !== identity) return;
-      this.#scope?.commit(this.#draft());
-      this.#clearDetail();
-      this.#emit("transfer-changed", {
-        requestId,
-        sentTo,
-        acceptedAt,
-        result: sentTo === undefined ? undefined : this.requested,
-      });
-      if (
-        sentTo === undefined &&
-        (this.entry?.requestId === requestId ||
-          !this.snapshot.incoming.some((row) => row.id !== requestId))
-      )
-        this.#emit("close-transfers");
+      this.#complete(requestId, confirmation, sentTo);
     } catch (error) {
       if (this.#write !== identity) return;
       const response = asRefusal(error);
       const code = response?.refused;
+      if (this.action === "decline" && !definitelyRefused(error)) this.#unanswered = "decline";
+      if (this.#unanswered === this.action) {
+        const table = this.tables.find((row) => row.id === this.destination);
+        const message = retryConfirmation(detail, error, this.action, table);
+        if (message) return this.#complete(detail.request.id, message);
+      }
       if (this.action === "accept" && code === "working_order.out_of_date") {
         this.actionError = t("department_transfer.not_accepted_changed");
         this.attempted = false;
@@ -476,6 +476,23 @@ export class TillDepartmentTransfers extends LitElement {
         this.#saving = false;
       }
     }
+  }
+
+  #complete(requestId: string, confirmation?: string, sentTo?: string) {
+    this.#scope?.commit(this.#draft());
+    this.#clearDetail();
+    this.#emit("transfer-changed", {
+      requestId,
+      sentTo,
+      confirmation,
+      result: sentTo === undefined ? undefined : this.requested,
+    });
+    if (
+      sentTo === undefined &&
+      (this.entry?.requestId === requestId ||
+        !this.snapshot.incoming.some((row) => row.id !== requestId))
+    )
+      this.#emit("close-transfers");
   }
 
   #switchStep(action: "accept" | "decline") {
@@ -611,7 +628,7 @@ export class TillDepartmentTransfers extends LitElement {
     detail?: {
       requestId: string;
       sentTo?: string;
-      acceptedAt?: string;
+      confirmation?: string;
       result?: DepartmentTransfer;
     },
   ): void {
@@ -701,12 +718,7 @@ export class TillDepartmentTransfers extends LitElement {
       const result = await bounded((signal) =>
         this.api.withdrawDepartmentTransfer(row.id, { signal }),
       ).catch((error: unknown) => {
-        const answer = error as { requestId?: unknown; outcome?: unknown };
-        if (
-          asRefusal(error)?.refused === "department_transfer.not_pending" &&
-          answer.requestId === row.id &&
-          answer.outcome === "withdrawn"
-        )
+        if (transferOutcome(error, row.id)?.outcome === "withdrawn")
           return { ...row, status: "withdrawn" as const };
         throw error;
       });

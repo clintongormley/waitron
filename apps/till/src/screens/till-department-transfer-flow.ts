@@ -266,12 +266,12 @@ export class TillDepartmentTransferFlow {
               event: CustomEvent<{
                 result?: DepartmentTransfer;
                 sentTo?: string;
-                acceptedAt?: string;
+                confirmation?: string;
               }>,
             ) => {
-              const { sentTo, result, acceptedAt } = event.detail;
-              if (acceptedAt) {
-                this.#confirmation = acceptedAt;
+              const { sentTo, result, confirmation } = event.detail;
+              if (confirmation) {
+                this.#confirmation = confirmation;
                 this.#options.host.requestUpdate();
               }
               if (sentTo !== undefined && order) {

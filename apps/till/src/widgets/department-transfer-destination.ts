@@ -29,6 +29,32 @@ export function acceptanceMessage(
   });
 }
 
+export function transferOutcome(error: unknown, id: string) {
+  const answer = error as Record<string, unknown> | null;
+  if (answer?.code === "department_transfer.not_pending" && answer.requestId === id) return answer;
+}
+
+export function retryConfirmation(
+  detail: DepartmentTransferDetail,
+  error: unknown,
+  action: string,
+  table?: TableState,
+) {
+  const answer = transferOutcome(error, detail.request.id);
+  if (!answer) return;
+  const { outcome, tableLabel } = answer;
+  const { orderNumber, label: tabLabel } = detail.tab;
+  const order = transferOrderName({ orderNumber, tabLabel })!;
+  if (action === "decline" && outcome === "declined")
+    return fill(t("department_transfer.over_declined"), { order });
+  if (action !== "accept" || outcome !== "accepted") return;
+  if (typeof tableLabel !== "string")
+    return fill(t("department_transfer.over_accepted"), { order });
+  return table && shownName(table) === tableLabel
+    ? fill(t("department_transfer.now_at"), { order, place: tableLabel })
+    : fill(t("department_transfer.over_accepted_table"), { order, table: tableLabel });
+}
+
 export function transferDestinations(
   zones: readonly ServiceZoneSummary[],
   floor: readonly Pick<FloorZone, "id" | "closed">[],
