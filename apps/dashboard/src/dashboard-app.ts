@@ -1,3 +1,4 @@
+import * as safeMode from "./dashboard-app-safe-mode.js";
 import {
   CORE_SCREENS,
   REPORT_SCREENS,
@@ -1291,13 +1292,7 @@ export class DashboardApp extends LitElement {
         return;
       const code = codeOf(error);
       const ended = code === "management_session.expired" || code === "person.suspended";
-      if (
-        purpose === "parts" &&
-        !this.#roleCut &&
-        !ended &&
-        code !== "management_session.required" &&
-        code !== "node.reset"
-      )
+      if (purpose === "parts" && safeMode.partsUnavailable(code, this.#roleCut, ended))
         return codeMessage("connection.failed");
       if (!this.#roleCut && this.safeEnd === "done" && this.#safeRestart.away(error)) {
         this.#afterSafeRestart();
@@ -2395,15 +2390,7 @@ export class DashboardApp extends LitElement {
   private safeError = "";
 
   async #askEndSafeMode(): Promise<void> {
-    if (
-      !this.#sessionPermissions.includes("node.manage") &&
-      (await signInInPlace(
-        this.#permissionContinuation,
-        "node.manage",
-        "permission_sign_in.end_safe_mode",
-      )) !== "signed-in"
-    )
-      return;
+    if (!(await safeMode.allowed(this.#sessionPermissions, this.#permissionContinuation))) return;
     const error = await this.#probeSession(undefined, "parts");
     if (error === undefined) return;
     if (!this.offParts.length || !this.#sessionPermissions.includes("node.manage")) return;
@@ -2421,16 +2408,15 @@ export class DashboardApp extends LitElement {
 
   #endSafeMode = async (): Promise<void> => {
     this.safeEnd = "busy";
-    try {
-      await this.api.endSafeMode(this.turnOn);
-      this.#safeRestart = new restart.RestartWait();
-      this.safeEnd = "done";
-      this.#afterSafeRestart();
-    } catch (error) {
-      const code = codeOf(error);
-      this.safeError = code === "node.read_only" ? t("mode.safe.read_only") : codeMessage(code);
+    const result = await safeMode.turnOn(this.api, this.turnOn);
+    if (typeof result === "string") {
+      this.safeError = result;
       this.safeEnd = "confirm";
+      return;
     }
+    this.#safeRestart = result;
+    this.safeEnd = "done";
+    this.#afterSafeRestart();
   };
 
   #notices(slot?: string): TemplateResult {
