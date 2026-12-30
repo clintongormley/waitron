@@ -7,7 +7,7 @@
 - Staff can refund from the receipt. Reuse its balance and history (`till-booking-api.test.ts:598–668`), refund recording and delivery (`invoice-corrections.ts:736–748`) and Dashboard recovery (`invoice-correction-alerts.ts:186–189`).
 - Staff cannot cancel on the till with an unused advance (`customer-bookings.ts:50–58`) or refund to card from Dashboard Cancel, No-show or Refund… (`booking-payment-actions.ts:364–419`). Dashboard charging stays in PR 3. No new fiscal mechanism, table or stored closing choice.
 
-**Order** · Finish 1b first. Send L the corrected plan’s commit. After C’s A2617 PR 1 lands, build 2a on the A2633 commit E announces from `fix/e-a2633-booking-refund`, then 2b on 2a. Reuse C’s provider check and E’s fix for Give back and Keep, including E’s amount check and tests (watcher 02:36).
+**Order** · Start from 1b at `9351445cd6`. Build 2a after A2617 PR 1 lands or on its branch (watcher 02:05). J now owns [A2633](2026-12-30-a2633-booking-refund.md) as the first product commit of 2a (watcher 02:53). Build 2b on 2a.
 
 ## Current design
 
@@ -27,8 +27,8 @@ For both PRs, make each named test fail first, then pass.
 
 - [ ] **Till** · `found-booking-dialog.test.ts` “Cancel asks about €60 left”. Open `booking-cancel.ts` from `found-booking-dialog.ts`. Stack Keep and Refund… above Back. Back changes nothing. Reuse `supervisor-override-dialog.ts` and `find-bill-api.ts`. With several cards offer only Cash or Outside Waitron in Cancel. No separate till No-show or Refund action. Reuse `give-back-result.ts` for **Refunded**, **Booking cancelled** under the amount and **Bills** as the only button, or **Refund waiting** with **Booking cancelled**, **Check again** and **Bills**.
 - [ ] **Box** · `till-booking-api.test.ts` “Paid Cancel checks rights and zone”. Share `bookings.ts` checks through `customer-bookings.ts` and `routes.ts`. Check Manage bookings and, for refunds, corrective document and method rights when listing and accepting approvers. Keep profile, drawer and clock checks. Pass the real origin, requester and PIN approver through `booking-seats.ts` and `creditBookingAdvances`. Assert all three for Keep, Cash and Outside.
-- [ ] **Already returned** · Card, Cash and Outside Waitron use C’s shared “ask first” step. Cash still goes if SumUp gives no answer. In `booking-advance-give-back.test.ts` prove “Cash after provider return pays nothing” before and after `storeFoundRefunds`. For `returnedElsewhere` alone, let C store the completed refund first. Use E’s fix to file against that refund immediately. For €40 of €40, send nothing, file once and close. For €10 back, file −€10 and leave only €30 to refund or keep. Test the till’s remaining amount against E’s settlement, including combined totals. Reuse E’s checks for Keep and existing bill checks. Keep the zero-send check (`tender-refunds.test.ts:969`). Discovery on pressing Refund (`look-before-refund.test.ts`) waits for A2396 1b.
-- [ ] **Card** · Share the receipt’s `giveBackOnReader` (`give-back-reader.ts:91–257`) reservation, send, filing and replay with both clients. Replay before checking status. In the reservation transaction check booking, payments, document, balance and charge. Reject omitted, stale, unrelated or combined card requests. In `booking-advance-give-back.test.ts` cover “€4 returned leaves €6”, “lost reply after close” and “Seat and take-off refused during refund”. Refuse Seat only during the live call (`tenderRefundIsLive`). Check the open correction even on plain take-off. Block take-off, Keep and further payouts on that payment until answered. Restart between payout and close, then replay to finish closing without a second send.
+- [ ] **Already returned** · Card, Cash and Outside Waitron use C’s shared “ask first” step. Cash still goes if SumUp gives no answer. In `booking-advance-give-back.test.ts` prove “Cash after provider return pays nothing” before and after `storeFoundRefunds`. For `returnedElsewhere` alone, let C store the completed refund first. Use A2633 to file against that refund immediately. For €40 of €40, send nothing, file once and close. For €10 back, file −€10 and leave only €30 to refund or keep. Test the till’s remaining amount against the stored returns, including combined totals. Reuse the A2633 checks for Keep and existing bill checks. Keep the zero-send check (`tender-refunds.test.ts:969`). Discovery on pressing Refund (`look-before-refund.test.ts`) waits for A2396 1b.
+- [ ] **Card** · Share the receipt’s `giveBackOnReader` (`give-back-reader.ts:91–257`) reservation, send, filing and replay with both clients. Replay before checking status. In the reservation transaction check booking, payments, document, balance and charge. Reject omitted, stale, unrelated or combined card requests. In `booking-advance-give-back.test.ts` cover “€4 returned leaves €6”, “lost reply after close” and “Seat refused during refund”. Refuse Seat only during the live call (`tenderRefundIsLive`). Check against #7871, which removes Take off. Block Keep and further payouts on that payment until answered. Restart between payout and close, then replay to finish closing without a second send.
 - [ ] **Filing** · Reuse `checkCorrectionOpenable` and `insertCorrection`. The advance’s invoice number is only a note (`booking-advance-outcome.ts:116`). Share one submission ID per action between correction and refund only for bookings, from either client. Keep the receipt’s two IDs. For Cash and card assert one −€40 correction naming the advance (receipt R5 by differences, full invoice R1), one €40 “given back” entry and nothing waiting (L, 02:33, R1–R4 on `d7888bd720`, test reader).
 - [ ] **Close** · In `till-booking-api.test.ts` and the screen tests, an unanswered charge blocks closing. Immediate refund refusal leaves booking and window open. Success records the refund and queues delivery once before closing. When every waiting payment has a refund under way, Cancel on either screen and No-show on Dashboard free the table immediately without another payout. Test both a new and an existing pending refund. Let success arrive after Cancel and assert one correction against that payment’s receipt.
 - [ ] **Recovery** · **Check again** uses `resumeTenderRefund` without resending. In `tender-refund-recovery.test.ts` cover “Two checks, one payout”, filing retry under the original origin and filing hold (`order-money-api.ts:163–173`), and late refusal. Discard only this request’s empty correction (`tender-refund-sends.ts:342–354`). Restore Keep and Refund… without reopening the booking. Alert managers after an hour without an answer and **at once when a refund is refused later**.
@@ -37,9 +37,19 @@ For both PRs, make each named test fail first, then pass.
 
 ```
 Land-check:
-product: 340-500
-tests: 260-390
+product: 430-680
+tests: 380-650
 files:
+- apps/server/src/testing/booking-payment-credit.ts
+- apps/server/src/testing/booked-party.ts
+- apps/server/src/testing/customer-copy.ts
+- apps/server/src/booking-payment-delivery.test.ts
+- apps/server/src/customer-find-api.test.ts
+- apps/server/src/finish-party-advances.test.ts
+- apps/server/src/orders-sale-without-order.test.ts
+- apps/server/scripts/a1308/time-today-wake.ts
+- packages/bookings/src/dashboard/booking-payment-actions*.test.ts
+- docs/superpowers/plans/2026-12-30-a2633-booking-refund.md
 - apps/server/src/boot.ts
 - apps/server/src/till-booking-api*.ts
 - apps/server/src/booking-advance*.ts
@@ -98,4 +108,4 @@ files:
 
 </details>
 
-**Review and landing** · Watcher clearance at 02:05, L’s filing review at 02:33 and watcher’s split at 02:36 (J’s `questions.md`). Limit each PR to 500 product lines including screen translations. Update all guide languages. Ask P to update the Cancel and card rules in `DESIGN.md` via the PR. Send L 2a’s code for fiscal review before push. P reviews phone and wide screens in both themes including Galician before each push. Present 1a, 1b, 2a and 2b to the owner together for landing. Flag 1a’s venue reset.
+**Review and landing** · Watcher clearance at 02:05, L’s filing review at 02:33 and watcher’s transfer at 02:53 (J’s `questions.md`). Limit each PR to 500 product lines including screen translations, plus up to 180 product and 260 test lines for A2633 in 2a. Update all guide languages. Ask P to update the Cancel and card rules in `DESIGN.md` via the PR. Send L 2a’s code for fiscal review before push. P reviews phone and wide screens in both themes including Galician before each push. Present 1a, 1b, 2a and 2b to the owner together for landing. Flag 1a’s venue reset.

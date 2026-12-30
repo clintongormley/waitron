@@ -12,9 +12,16 @@ Stack on J’s A2178 1b (`d7888bd720`), which must land first. I repeated L’s 
 2. Confirm the remaining €30 and document before writing. Reject stale details. Keep till Cancel’s refusal until filing. Test Dashboard Cancel and No-show with no payment left, including refusal without correction rights. Keep economic, clock and permission checks before filing, even at zero. Exclude advances on bills and check for open corrections on both advance and target.
 3. Before any early return, pass the stored amount as gross and its cents last to unchanged `checkCorrectionOpenable`. Use `insertCorrection`, `linkRefundToCorrection` and `fileCorrectionIn` with Dashboard authority. Pass the database through the service callers below. Send nothing. Reread in the same transaction. Use `creditToZero` and the existing choice for €30 or do nothing at zero. Test an already credited invoice stays at zero. Never invent or split a refund to fit. A mark alone awaits C’s A2617.
 
-**Current design and pieces used** · Keep Dashboard’s booking confirmation and shared payment line. **Watcher decision before build** — at zero, hiding Refund leaves completed bookings without an action. J displays a card return but stores only one outcome in the view. Agree how to file at zero and show €10 back plus €30 kept or refunded before changing controls or words.
+## Decisions for A2178 2a
 
-Run unchanged golden and inmutabilidad checks. L reads before push. Give J the commit for 2a. Owner lands through the watcher.
+The watcher transferred this work to J on 30 December at 02:53 (J’s questions.md). Use 1b at `9351445cd6`. The first product commit of 2a covers stored returns. Keep `advancesLeftWaiting` unchanged. Check against #7871, which handles Take off.
+
+- When €40 of €40 has gone back, Dashboard Cancel and No-show file the correction and close the booking. Till Cancel refuses until filing without saying there is money left to return.
+- On a completed booking show **Refunded €40.00** without a new button. Confirm with L that A2396 part 2 covers the booking’s own receipt. Leave any return that exceeds the invoice balance to the existing alert.
+- **Current design** · Use the booking drawings and approval dates in the A2178 refund plan. P checks the mixed result before push.
+- **Pieces used** · Keep Dashboard’s booking confirmation and `booking-payment-line.ts`. Check that €10 returned and €30 kept or refunded appear on separate lines using the existing words.
+
+Run unchanged golden and inmutabilidad checks. L reads the money before push. The owner sees all four PRs together. The A2178 2a estimates include the additions below.
 
 ```
 Land-check:
