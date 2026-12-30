@@ -1259,6 +1259,23 @@ it.each([
   expect(spoken).toBe(label + ": Ana Worker, Wed 14 Oct");
 });
 
+it("ends the confirmation with one stop when the month already has one", async () => {
+  setLocale("gl-ES");
+  const dispute: CorrectionItem = {
+    ...item,
+    direction: "manager_proposal",
+    status: "disputed",
+    requestedByPersonId: "manager",
+    comparison,
+  };
+  const m = await mount({ items: [dispute] });
+  m.data.day = { ...m.data.day, items: [dispute] };
+  await userEvent.click(m.view.querySelector<HTMLElement>("[data-disputed] .actions wt-button")!);
+  await expect
+    .poll(() => m.root.querySelector("wt-toast")?.message)
+    .toMatch(/Ana Worker, .+[^.]\.$/);
+});
+
 it("Take the worker's time sends nothing when the worker's time changed since the card was drawn", async () => {
   const m = await mount({ live: true });
   const dispute: CorrectionItem = {
@@ -1527,6 +1544,9 @@ it("Propose opens a disagreement with the department from the new day read", asy
     tipShifts: [],
     items: [{ ...dispute, proposedTips: [[{ at: 0, departments: ["bar"] }]] }],
   };
+  expect(button(m.view, "Propose other hours to Ana…")?.getAttribute("aria-label")).toBe(
+    "Propose other hours to Ana: Ana Worker, Wed 14 Oct",
+  );
   const editor = await openEditor(m, "Propose other hours to Ana…");
   expect(editor.shadowRoot!.querySelector("wt-combobox")?.values).toEqual(["bar"]);
 });

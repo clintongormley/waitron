@@ -643,7 +643,7 @@ name and date and an `.actions` row for the decision buttons. Give each button a
 name that includes its action, the person and the date.
 
 Set `busy` across the page while saving. Pass `decision` with the card’s `data-approval` id and
-action (`approve`, `decline` or `all`) for the spinner. Mark the name with `data-approval-name`
+action (`approve`, `keep`, `decline` or `all`) for the spinner. Mark the name with `data-approval-name`
 and `tabindex="-1"` so it can take focus when the previous card leaves.
 
 Set `dashboardEmpty` to an empty string while a schedule list is loading, has requests or has

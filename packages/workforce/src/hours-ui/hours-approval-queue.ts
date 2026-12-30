@@ -645,7 +645,7 @@ export class HoursApprovalQueue extends LitElement {
             ? html`<wt-button
                 variant="secondary"
                 .disabled=${blocked}
-                aria-label=${buttonName(edit)}
+                aria-label=${buttonName(edit.replace(/…$/, ""))}
                 .href=${editHref}
                 ?data-own-click=${!!editHref}
                 @click=${(event: MouseEvent) => {
