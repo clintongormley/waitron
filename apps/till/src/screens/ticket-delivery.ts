@@ -30,9 +30,11 @@ export const originalMayHaveArrived = (
   status: InvoiceDeliveryStatus | null | undefined,
   full = false,
 ): boolean =>
-  !(full && originalEmailEnded(status)) &&
   status?.history.some(
-    ({ designation, status: ended }) => designation === "original" && ended !== "failed",
+    ({ designation, medium, status: ended }) =>
+      designation === "original" &&
+      ended !== "failed" &&
+      !(full && medium === "email" && ended === "unknown"),
   ) === true;
 
 /** How a correction not yet sent stands: `status` can be the earlier receipt's, so only whether the

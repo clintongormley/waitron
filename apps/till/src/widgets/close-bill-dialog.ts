@@ -88,9 +88,12 @@ export class TillCloseBillDialog extends LitElement {
     return this.step.busy;
   }
 
-  /** Hands focus to the first of the customer's choices, or to Close where there is none. */
+  /** Hands focus to the first of the customer's choices, or to Close where there is none, unless
+   * staff have moved it to another control. */
   async focusInvoice(): Promise<void> {
     await this.updateComplete;
+    const at = this.shadowRoot!.activeElement;
+    if (at && !at.matches("wt-dialog, till-pay-invoice-line")) return;
     const target =
       this.shadowRoot!.querySelector("till-pay-invoice-line") ??
       this.shadowRoot!.querySelector<WtButton>("[data-close-bill]");
@@ -202,7 +205,7 @@ export class TillCloseBillDialog extends LitElement {
             .loading=${this.busy}
             .disabled=${off || this.#delivery.blocked}
             @click=${() => this.#close()}
-            ${ignoreEarlyPress()}
+            ${ignoreEarlyPress(line === nothing)}
             >${t("bill_pay.close")}</wt-button
           >
         </wt-foot-button-bar>`,

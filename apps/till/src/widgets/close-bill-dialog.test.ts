@@ -139,6 +139,33 @@ describe("the page Close opens on a reopened bill", () => {
     expect(lineRoot(el)!.querySelector("wt-button")).toBeNull();
   });
 
+  it("ignores a second press meant for Receipt instead that lands on Close, then takes the next", async () => {
+    const offer = offerOf({ mayPrint: false, emailAvailable: false });
+    const { el, step } = await open({ offer, invoice: acme(true), invoiceOffered: false });
+    root(el).querySelector("till-pay-invoice-line")!.focus();
+    holdPressClock();
+    el.step = { ...step, invoice: null };
+    await expect.poll(() => root(el).activeElement === close(el)).toBe(true);
+    const press = () => {
+      close(el).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+      close(el).click();
+    };
+    press();
+    expect(step.send).not.toHaveBeenCalled();
+    pastEarlyPress();
+    press();
+    expect(vi.mocked(step.send).mock.calls).toEqual([[""]]);
+  });
+
+  it("leaves the focus where staff moved it while the customer was taken back", async () => {
+    const { el } = await open({ invoice: acme(true) });
+    const bar = root(el).querySelector("wt-top-bar")!;
+    bar.shadowRoot!.querySelector<HTMLElement>("button, wt-button")!.focus();
+    expect(root(el).activeElement).toBe(bar);
+    await el.focusInvoice();
+    expect(root(el).activeElement).toBe(bar);
+  });
+
   it("asks nothing where the till prints and cannot email", async () => {
     const { el, step } = await open({ offer: offerOf({ emailAvailable: false }) });
     expect([ways(el), root(el).querySelector(".receipt-unavailable")]).toEqual([null, null]);
