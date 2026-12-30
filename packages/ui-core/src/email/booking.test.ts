@@ -269,14 +269,42 @@ it.each([
   );
 });
 
-it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+it("keeps the other six subjects on the booking day", () => {
+  vi.setSystemTime(new Date("2027-01-12T12:00:00Z"));
+  for (const kind of kinds) {
+    if (kind === "booking_reminder") continue;
+    expect(bookingEmail(WAITRON_DEFAULTS, { ...venue, class: kind, facts }).subject).toBe(
+      subjects[kind],
+    );
+  }
+});
+
+it("uses different same-day wording in all five languages, including Valencian", () => {
+  const headings = Object.values(bookingWords).map((words) => words.reminderToday);
+  expect(new Set(headings).size).toBe(headings.length);
+});
+
+it.each([
+  ["en", "America/New_York", "2027-01-12T05:00:00Z"],
+  ["es", "Europe/Madrid", "2027-01-11T23:00:00Z"],
+  ["ca-ES", "Europe/Madrid", "2027-01-11T23:00:00Z"],
+  ["ca-ES-valencia", "Europe/Madrid", "2027-01-11T23:00:00Z"],
+  ["gl-ES", "Europe/Madrid", "2027-01-11T23:00:00Z"],
+] as const)(
   "changes the %s reminder at midnight in the venue's time zone",
-  (locale) => {
+  (locale, timeZone, midnight) => {
+    vi.setSystemTime(Date.parse(midnight) - 1000);
     const reminder = () =>
-      bookingEmail(WAITRON_DEFAULTS, { ...venue, locale, class: "booking_reminder", facts });
+      bookingEmail(WAITRON_DEFAULTS, {
+        ...venue,
+        timeZone,
+        locale,
+        class: "booking_reminder",
+        facts,
+      });
     const tomorrow = bookingWords[locale].booking_reminder;
     expect(reminder().subject).toBe(tomorrow);
-    vi.setSystemTime(new Date("2027-01-11T23:00:00Z"));
+    vi.setSystemTime(new Date(midnight));
     const mail = reminder();
     const today = bookingWords[locale].reminderToday;
     expect(today).toBeTruthy();
