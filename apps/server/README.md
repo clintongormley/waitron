@@ -523,8 +523,11 @@ the installed certificate, when there is one. The write asks again whether that 
 remembered one and under 15 minutes old, and whether the certificate's dates hold. Otherwise nothing
 is saved and the answer is `fiscal.certificate_not_validated` (409). A certificate that changed since the page was read is
 refused with `fiscal.certificate_changed` (409), and another name or tax ID with
-`venue.detail_changed` (409). A new tax ID opens a new installation, and is refused where
-`venue-details/tax-id` refuses it, with `sif.identity_change_waiting`. A successful save of a
+`venue.detail_changed` (409). A new tax ID opens a new installation, and both this
+address and `venue-details/tax-id` can refuse it with `sif.identity_change_waiting`.
+`venue-details/tax-id` never looks at the remembered answer: in Preparation, while a certificate is
+installed, its `GET` answers `available: false` and its `PUT` refuses an otherwise valid change with
+`fiscal.certificate_not_validated` (409). A successful save of a
 certificate or a new tax ID forgets the answer it used, never a newer one; a refused one keeps it.
 
 `waitron-credentials set --purpose fiscal.aeat` still writes the certificate, but it stores the
