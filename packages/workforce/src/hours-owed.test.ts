@@ -1,0 +1,622 @@
+import { describe, expect, it } from "vitest";
+import { hoursOwed } from "./hours-owed.js";
+import type { HoursOwedInput, MonthPart, OwedMonth, OwedRules } from "./hours-owed.js";
+
+/** "3:30", "-1:24" or "12" as minutes. */
+function mins(time: string): number {
+  const [hours, minutes = "0"] = time.replace(/^[+-]/, "").split(":");
+  return (time.startsWith("-") ? -1 : 1) * (Number(hours) * 60 + Number(minutes));
+}
+/** Minutes as "3:30". */
+function hm(minutes: number): string {
+  const size = Math.abs(minutes);
+  const sign = minutes < 0 ? "-" : "";
+  return `${sign}${Math.floor(size / 60)}:${String(size % 60).padStart(2, "0")}`;
+}
+
+function rules(
+  kind: OwedRules["extraHours"]["kind"],
+  backMinutesPerHour = 60,
+  makeUpMonths: number | null = 12,
+): OwedRules {
+  return {
+    extraHours: { kind, backMinutesPerHour, months: 4 },
+    makeUpMonths,
+    yearToleranceBasisPoints: 1000,
+    holidayDays: 30,
+    publicHolidaysUseLeave: false,
+  };
+}
+const TIME_OFF = rules("time_off");
+const EITHER = rules("either");
+const PAID = rules("paid");
+
+/** A part that is `difference` over or under a contract of 100 hours. */
+function part(difference: string, partRules = TIME_OFF, more: Partial<MonthPart> = {}): MonthPart {
+  return {
+    from: "2026-01-01",
+    before: "2028-01-01",
+    fullTime: true,
+    minutesPerWeek: mins("40"),
+    rules: partRules,
+    workedMinutes: mins("100") + mins(difference),
+    rotaMinutes: 0,
+    contractMinutes: mins("100"),
+    ...more,
+  };
+}
+const hours = (workedMinutes: string, contractMinutes: string, rotaMinutes = "0") => ({
+  workedMinutes: mins(workedMinutes),
+  contractMinutes: mins(contractMinutes),
+  rotaMinutes: mins(rotaMinutes),
+});
+/** Closed at 9:00 on the 4th of the month after. */
+function closed(month: string, ...parts: MonthPart[]): OwedMonth {
+  const next = new Date(`${month}-01T00:00:00Z`);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  return { month, closedAt: `${next.toISOString().slice(0, 7)}-04T09:00:00.000Z`, parts };
+}
+const open = (month: string, ...parts: MonthPart[]): OwedMonth => ({
+  month,
+  closedAt: null,
+  parts,
+});
+
+const at = (day: string) => `${day}T12:00:00.000Z`;
+type Payroll = HoursOwedInput["payroll"][number];
+type Correction = HoursOwedInput["corrections"][number];
+const toPayroll = (day: string, worked: string, more: Partial<Payroll> = {}): Payroll => ({
+  id: "pay",
+  at: at(day),
+  month: "2026-12",
+  workedMinutes: mins(worked),
+  answersQuestion: false,
+  makeUpMonths: 12,
+  ...more,
+});
+const correct = (
+  day: string,
+  side: Correction["side"],
+  change: string,
+  by: string | null = null,
+): Correction => ({
+  id: "fix",
+  at: at(day),
+  side,
+  changeMinutes: mins(change),
+  by,
+  month: day.slice(0, 7),
+  backMinutesPerHour: 60,
+  fullTime: true,
+  makeUpMonths: 12,
+});
+
+/** Runs the sum, checks what is true of every answer, and writes the answer as text. */
+function owed(input: Partial<HoursOwedInput>) {
+  const result = hoursOwed({
+    today: "2026-12-28",
+    ending: null,
+    rotaUntil: "2026-12-31",
+    before: null,
+    months: [],
+    payroll: [],
+    kept: [],
+    corrections: [],
+    ...input,
+  });
+  const { totalMinutes, question, monthEnd, forPayroll } = result;
+  const sum = (entries: readonly { minutes: number }[]) =>
+    entries.reduce((total, entry) => total + entry.minutes, 0);
+  expect(sum(result.lines)).toBe(totalMinutes);
+  expect(sum(result.owed) - sum(result.makeUp)).toBe(totalMinutes);
+  expect(Math.min(result.owed.length, result.makeUp.length)).toBe(0);
+  expect(question?.minutes ?? 0).toBeLessThanOrEqual(forPayroll.startMinutes);
+  expect(forPayroll.startMinutes).toBeLessThanOrEqual(forPayroll.mostMinutes);
+  return {
+    total: hm(totalMinutes),
+    owed: result.owed.map((entry) => `${hm(entry.minutes)} by ${entry.by}`),
+    makeUp: result.makeUp.map((e) => `${hm(e.minutes)} from ${e.month} by ${e.by}`),
+    lines: result.lines.map((line) => {
+      const { minutes, kind, ...rest } = line;
+      return [kind, ...Object.values(rest), hm(minutes)].join(" ");
+    }),
+    monthEnd:
+      monthEnd &&
+      `${monthEnd.month} ${hm(monthEnd.differenceMinutes)} leaves ${hm(monthEnd.totalMinutes)}`,
+    question: question && `${hm(question.minutes)} from ${question.months.join(", ")}`,
+    start: hm(forPayroll.startMinutes),
+    most: hm(forPayroll.mostMinutes),
+    paid: [...result.extraByMonth].map(
+      ([month, p]) => `${month} part ${hm(p.partTimeMinutes)} full ${hm(p.fullTimeMinutes)}`,
+    ),
+  };
+}
+
+describe("Ana, 30 hours, time off", () => {
+  const july = closed("2026-07", part("0", TIME_OFF, hours("144:51", "132:51")));
+  it("is owed July's 12 hours by 30 November", () => {
+    expect(
+      owed({ today: "2026-08-10", rotaUntil: null, months: [july, open("2026-08", part("-60"))] }),
+    ).toMatchObject({ total: "12:00", owed: ["12:00 by 2026-11-30"], question: null });
+  });
+  it("has 4 of them left after a September 8 hours short", () => {
+    const september = closed("2026-09", part("0", TIME_OFF, hours("120:34", "128:34")));
+    expect(
+      owed({ today: "2026-10-10", months: [july, closed("2026-08", part("0")), september] }),
+    ).toMatchObject({
+      total: "4:00",
+      owed: ["4:00 by 2026-11-30"],
+      lines: ["month 2026-07 12:00", "month 2026-09 -8:00"],
+    });
+  });
+});
+
+describe("Javier, Either", () => {
+  const before = [
+    closed("2026-09", part("+2", EITHER)),
+    closed("2026-10", part("-2", EITHER)),
+    closed("2026-11", part("+3:30", EITHER)),
+  ];
+  const december = part("0", EITHER, hours("155:45", "157:09"));
+  it("is asked only about what December will not use up", () => {
+    const rota = open("2026-12", part("0", EITHER, hours("139:45", "157:09", "16")));
+    expect(owed({ months: [...before, rota] })).toMatchObject({
+      owed: ["3:30 by 2027-03-31"],
+      monthEnd: "2026-12 -1:24 leaves 2:06",
+      question: "2:06 from 2026-11",
+      start: "2:06",
+      most: "3:30",
+      paid: [],
+    });
+  });
+  it("sees no month end while the rota is not published to the end of the month", () => {
+    const rota = open("2026-12", part("0", EITHER, hours("32", "157:09", "48")));
+    const figures = { monthEnd: null, question: "3:30 from 2026-11", start: "3:30", most: "3:30" };
+    const input = { today: "2026-12-05", months: [...before, rota] };
+    expect(owed({ ...input, rotaUntil: "2026-12-13" })).toMatchObject(figures);
+    expect(owed({ ...input, rotaUntil: "2026-12-30" })).toMatchObject(figures);
+    expect(owed({ ...input, rotaUntil: null })).toMatchObject(figures);
+  });
+  it("has nothing left at month end with 2 h 6 min added on 4 January", () => {
+    const january = open("2027-01", part("-90", EITHER));
+    const payroll = [toPayroll("2027-01-04", "2:06")];
+    expect(
+      owed({
+        today: "2027-01-04",
+        rotaUntil: null,
+        payroll,
+        months: [...before, open("2026-12", december), january],
+      }),
+    ).toMatchObject({
+      owed: ["1:24 by 2027-03-31"],
+      question: null,
+      monthEnd: "2026-12 -1:24 leaves 0:00",
+      start: "0:00",
+      most: "1:24",
+    });
+    // December closed on 8 January, after the hours were added.
+    const late = { ...open("2026-12", december), closedAt: at("2027-01-08") };
+    expect(
+      owed({ today: "2027-01-08", rotaUntil: null, payroll, months: [...before, late, january] }),
+    ).toMatchObject({
+      total: "0:00",
+      monthEnd: null,
+      paid: ["2026-12 part 0:00 full 2:06"],
+      lines: [
+        "month 2026-09 2:00",
+        "month 2026-10 -2:00",
+        "month 2026-11 3:30",
+        "payroll pay 2026-12 -2:06",
+        "month 2026-12 -1:24",
+      ],
+    });
+  });
+  it("is not asked again after an answer for only 1 hour", () => {
+    const payroll = [toPayroll("2026-12-20", "1", { answersQuestion: true })];
+    expect(
+      owed({ payroll, months: [...before, open("2026-12", part("0", EITHER))] }),
+    ).toMatchObject({ total: "2:30", question: null, start: "2:30" });
+  });
+  it("is asked about November alone when December heads for more", () => {
+    expect(owed({ months: [before[2]!, open("2026-12", part("+5", EITHER))] })).toMatchObject({
+      question: "3:30 from 2026-11",
+      start: "3:30",
+      most: "3:30",
+      monthEnd: null,
+    });
+  });
+  it("would have hours to make up after a December shorter than what is owed", () => {
+    expect(owed({ months: [before[2]!, open("2026-12", part("-5", EITHER))] })).toMatchObject({
+      monthEnd: "2026-12 -5:00 leaves -1:30",
+      question: null,
+      start: "0:00",
+      most: "3:30",
+    });
+  });
+});
+
+describe("the question of Either", () => {
+  const months = [
+    closed("2026-10", part("+3", EITHER)),
+    closed("2026-11", part("+2", EITHER)),
+    open("2026-12", part("0", EITHER)),
+  ];
+  const before = { minutes: 120, by: "2027-06-30", backMinutesPerHour: 60, fullTime: true };
+  it("covers every month that waits, and Keep as time off ends it for one", () => {
+    expect(owed({ months })).toMatchObject({ question: "5:00 from 2026-10, 2026-11" });
+    expect(owed({ months, kept: [{ at: at("2026-12-10"), month: "2026-10" }] })).toMatchObject({
+      total: "5:00",
+      question: "2:00 from 2026-11",
+      start: "5:00",
+    });
+  });
+  it("puts the month first when it is kept at the instant it closes", () => {
+    const kept = [{ at: "2026-12-04T09:00:00.000Z", month: "2026-11" }];
+    expect(owed({ months, kept })).toMatchObject({ question: "3:00 from 2026-10" });
+  });
+  it("ends for every month with one answer, which takes the waiting hours first", () => {
+    const payroll = [toPayroll("2026-12-10", "4", { answersQuestion: true })];
+    expect(owed({ months, before, payroll })).toMatchObject({
+      owed: ["1:00 by 2027-03-31", "2:00 by 2027-06-30"],
+      question: null,
+      lines: [
+        "before 2:00",
+        "month 2026-10 3:00",
+        "month 2026-11 2:00",
+        "payroll pay 2026-12 -4:00",
+      ],
+    });
+    const less = [toPayroll("2026-12-10", "1", { answersQuestion: true })];
+    expect(owed({ months, payroll: less })).toMatchObject({ total: "4:00", question: null });
+  });
+  it("goes on for hours that another addition left alone", () => {
+    expect(owed({ months, before, payroll: [toPayroll("2026-12-10", "3")] })).toMatchObject({
+      owed: ["2:00 by 2027-02-28", "2:00 by 2027-03-31"],
+      question: "2:00 from 2026-11",
+    });
+  });
+});
+
+describe("an hour that gives 1½ hours back", () => {
+  it("owes 9 hours for 6, and 4 on payroll take 6 of them", () => {
+    const months = [closed("2026-11", part("+6", rules("time_off", 90)))];
+    expect(owed({ months })).toMatchObject({ total: "9:00", start: "6:00", most: "6:00" });
+    expect(owed({ months, payroll: [toPayroll("2026-12-10", "4")] })).toMatchObject({
+      total: "3:00",
+      most: "2:00",
+      paid: ["2026-12 part 0:00 full 4:00"],
+    });
+  });
+  it("asks in hours worked", () => {
+    const either = rules("either", 90);
+    expect(
+      owed({
+        months: [closed("2026-11", part("+6", either)), open("2026-12", part("-1", either))],
+      }),
+    ).toMatchObject({
+      question: "5:20 from 2026-11",
+      start: "5:20",
+      most: "6:00",
+      monthEnd: "2026-12 -1:00 leaves 8:00",
+    });
+  });
+});
+
+describe("hours to make up", () => {
+  const november = closed("2026-11", part("-6"));
+  it("fill from what Marta works over in December", () => {
+    const thirty = part("0", TIME_OFF, { fullTime: false, ...hours("108:20", "117:51", "10") });
+    expect(owed({ months: [november, open("2026-12", thirty)] })).toMatchObject({
+      total: "-6:00",
+      makeUp: ["6:00 from 2026-11 by 2027-11-30"],
+      monthEnd: "2026-12 0:29 leaves -5:31",
+      question: null,
+      start: "0:00",
+      most: "0:00",
+    });
+  });
+  it("fill from the oldest", () => {
+    const months = [
+      closed("2026-09", part("-2")),
+      closed("2026-10", part("-3")),
+      closed("2026-11", part("+3:20")),
+    ];
+    expect(owed({ months })).toMatchObject({ makeUp: ["1:40 from 2026-10 by 2027-10-31"] });
+  });
+  it("fill before extra hours are paid", () => {
+    expect(owed({ months: [november, closed("2026-12", part("+8", PAID))] })).toMatchObject({
+      total: "0:00",
+      owed: [],
+      paid: ["2026-12 part 0:00 full 2:00"],
+      lines: ["month 2026-11 -6:00", "month 2026-12 6:00"],
+    });
+  });
+  it("lapse after their date, but the month of that date can still fill them", () => {
+    const until = (today: string, last: OwedMonth) =>
+      owed({ today, rotaUntil: null, months: [november, last] });
+    const running = open("2027-11", part("+8"));
+    expect(until("2027-11-30", running)).toMatchObject({ total: "-6:00" });
+    expect(until("2027-12-01", running)).toMatchObject({
+      total: "0:00",
+      makeUp: [],
+      lines: ["month 2026-11 -6:00", "lapsed 2027-11-30 6:00"],
+      monthEnd: null,
+      start: "0:00",
+    });
+    expect(until("2027-12-04", closed("2027-11", part("+8")))).toMatchObject({
+      owed: ["2:00 by 2028-03-31"],
+      lines: ["month 2026-11 -6:00", "month 2027-11 8:00"],
+    });
+    expect(until("2027-12-04", closed("2027-11", part("+1")))).toMatchObject({
+      lines: ["month 2026-11 -6:00", "month 2027-11 1:00", "lapsed 2027-11-30 5:00"],
+    });
+  });
+  it("are not filled by the month after their date", () => {
+    const months = [november, closed("2027-11", part("+1")), closed("2027-12", part("+4"))];
+    expect(owed({ today: "2028-01-10", months })).toMatchObject({
+      owed: ["4:00 by 2028-04-30"],
+      lines: [
+        "month 2026-11 -6:00",
+        "month 2027-11 1:00",
+        "lapsed 2027-11-30 5:00",
+        "month 2027-12 4:00",
+      ],
+    });
+  });
+  it("count what lapses with the month in the month end", () => {
+    expect(
+      owed({
+        today: "2027-11-20",
+        rotaUntil: "2027-11-30",
+        months: [november, open("2027-11", part("+1"))],
+      }),
+    ).toMatchObject({ total: "-6:00", monthEnd: "2027-11 1:00 leaves 0:00" });
+  });
+  it("have no date and never lapse with the rule off", () => {
+    const off = rules("time_off", 60, null);
+    const months = [closed("2026-11", part("-6", off)), closed("2029-11", part("0", off))];
+    expect(owed({ today: "2030-01-01", months })).toMatchObject({
+      makeUp: ["6:00 from 2026-11 by null"],
+    });
+  });
+  it("lapse together, on one line, when the contract ends", () => {
+    const off = rules("time_off", 60, null);
+    const months = [closed("2026-10", part("-1", off)), november, open("2026-12", part("0"))];
+    const input = { ending: "2026-12-20", months };
+    expect(owed({ ...input, today: "2026-12-20" })).toMatchObject({ total: "-7:00" });
+    expect(owed({ ...input, today: "2026-12-21" })).toMatchObject({
+      total: "0:00",
+      makeUp: [],
+      lines: ["month 2026-10 -1:00", "month 2026-11 -6:00", "lapsed 2026-12-20 7:00"],
+    });
+    expect(
+      owed({
+        today: "2027-01-05",
+        ending: "2026-12-20",
+        months: [november, closed("2026-12", part("+2"))],
+      }),
+    ).toMatchObject({
+      total: "0:00",
+      lines: ["month 2026-11 -6:00", "month 2026-12 2:00", "lapsed 2026-12-20 4:00"],
+    });
+  });
+});
+
+describe("a month in two parts", () => {
+  const january = (first: OwedRules) => ({
+    today: "2026-02-10",
+    months: [
+      closed(
+        "2026-01",
+        part("+5", first, { before: "2026-01-16", fullTime: false }),
+        part("-1:54", first, { from: "2026-01-16" }),
+      ),
+    ],
+  });
+  it("takes the later part's short hours from the earlier part's time off", () => {
+    expect(owed(january(TIME_OFF))).toMatchObject({
+      total: "3:06",
+      owed: ["3:06 by 2026-05-31"],
+      lines: ["month 2026-01 3:06"],
+    });
+  });
+  it("pays the earlier part and leaves the later one to make up", () => {
+    expect(owed(january(PAID))).toMatchObject({
+      makeUp: ["1:54 from 2026-01 by 2027-01-31"],
+      paid: ["2026-01 part 5:00 full 0:00"],
+    });
+  });
+  it("owes nothing for a part with 0 hours a week", () => {
+    const months = [closed("2026-11", part("+9", TIME_OFF, { minutesPerWeek: 0 }))];
+    expect(owed({ months })).toMatchObject({ total: "0:00", lines: [] });
+  });
+});
+
+describe("a contract that has ended", () => {
+  const hugo = (december: string) =>
+    owed({
+      today: "2026-12-22",
+      ending: "2026-12-20",
+      rotaUntil: null,
+      months: [closed("2026-11", part("+2:30", EITHER)), open("2026-12", part(december, EITHER))],
+    });
+  it("owes Hugo's hours at once, with no question", () => {
+    expect(hugo("0")).toMatchObject({
+      owed: ["2:30 by null"],
+      question: null,
+      start: "2:30",
+      most: "2:30",
+      monthEnd: null,
+    });
+    expect(hugo("-1")).toMatchObject({
+      question: null,
+      start: "1:30",
+      most: "2:30",
+      monthEnd: "2026-12 -1:00 leaves 1:30",
+    });
+  });
+  it("needs the rota only up to its last day", () => {
+    expect(
+      owed({
+        today: "2026-12-14",
+        ending: "2026-12-20",
+        rotaUntil: "2026-12-20",
+        months: [closed("2026-11", part("+2:30", EITHER)), open("2026-12", part("-1", EITHER))],
+      }),
+    ).toMatchObject({ owed: ["2:30 by 2027-03-31"], question: "1:30 from 2026-11" });
+  });
+  it("owes its last month's extra hours when that month closes", () => {
+    const input = { today: "2027-01-05", ending: "2026-12-20" };
+    expect(owed({ ...input, months: [open("2026-12", part("+2"))] })).toMatchObject({
+      total: "0:00",
+    });
+    expect(owed({ ...input, months: [closed("2026-12", part("+2"))] })).toMatchObject({
+      owed: ["2:00 by null"],
+    });
+  });
+  it("shares nothing with a contract after a gap", () => {
+    const today = "2027-01-05";
+    const first = [closed("2026-11", part("+5")), closed("2026-12", part("0"))];
+    expect(owed({ today, ending: "2026-12-10", months: first })).toMatchObject({
+      owed: ["5:00 by null"],
+    });
+    const second = [closed("2026-12", part("-3", TIME_OFF, { from: "2026-12-20" }))];
+    expect(owed({ today, months: second })).toMatchObject({
+      makeUp: ["3:00 from 2026-12 by 2027-12-31"],
+    });
+  });
+});
+
+describe("hours added to payroll", () => {
+  it("leaves Diego 8 hours after 4 on payroll and a correction", () => {
+    const months = [
+      closed("2026-08", part("+8")),
+      closed("2026-09", part("+6")),
+      closed("2026-10", part("-10")),
+      closed("2026-11", part("+5")),
+      open("2026-12", part("+12:20")),
+    ];
+    expect(owed({ months })).toMatchObject({
+      total: "9:00",
+      owed: ["4:00 by 2027-01-31", "5:00 by 2027-03-31"],
+      monthEnd: null,
+      start: "9:00",
+      most: "9:00",
+    });
+    expect(
+      owed({
+        months,
+        payroll: [toPayroll("2026-12-10", "4")],
+        corrections: [correct("2026-12-11", "time_off", "+3", "2027-04-30")],
+      }),
+    ).toMatchObject({
+      total: "8:00",
+      owed: ["5:00 by 2027-03-31", "3:00 by 2027-04-30"],
+      lines: [
+        "month 2026-08 8:00",
+        "month 2026-09 6:00",
+        "month 2026-10 -10:00",
+        "month 2026-11 5:00",
+        "payroll pay 2026-12 -4:00",
+        "correction fix 3:00",
+      ],
+    });
+  });
+  it("become hours to make up when the month is corrected down afterwards", () => {
+    const months = [
+      closed("2026-11", part("+1", TIME_OFF, { before: "2026-12-01", fullTime: false })),
+      open("2026-12", part("0", TIME_OFF, { from: "2026-12-01" })),
+    ];
+    expect(owed({ months, payroll: [toPayroll("2026-12-10", "4")] })).toMatchObject({
+      total: "-3:00",
+      makeUp: ["3:00 from 2026-12 by 2027-12-31"],
+      paid: ["2026-12 part 1:00 full 3:00"],
+    });
+  });
+  it("count as part time on a day no contract hours cover", () => {
+    expect(owed({ payroll: [toPayroll("2026-12-10", "1")] })).toMatchObject({
+      paid: ["2026-12 part 1:00 full 0:00"],
+    });
+  });
+  it("leave 0 when they are all that was owed, as a correction of the same does", () => {
+    const months = [closed("2026-11", part("+12:20"))];
+    expect(owed({ months, payroll: [toPayroll("2026-12-10", "12:20")] })).toMatchObject({
+      total: "0:00",
+      owed: [],
+      makeUp: [],
+    });
+    const corrections = [correct("2026-12-10", "time_off", "-12:20")];
+    expect(owed({ months, corrections })).toMatchObject({ total: "0:00", owed: [], paid: [] });
+  });
+  it("take first the hours to be taken soonest, and those without a date last", () => {
+    const undated = correct("2026-12-01", "time_off", "+1");
+    const dated = correct("2026-12-10", "time_off", "+3", "2027-02-28");
+    const input = { months: [closed("2026-11", part("+5"))], corrections: [undated, dated] };
+    expect(owed({ ...input, payroll: [toPayroll("2026-12-11", "3")] })).toMatchObject({
+      owed: ["5:00 by 2027-03-31", "1:00 by null"],
+    });
+  });
+});
+
+describe("Correct…", () => {
+  const short = [closed("2026-11", part("-6"))];
+  it("changes Marta's hours to make up to 4, and to 0", () => {
+    const to = (change: string) =>
+      owed({ months: short, corrections: [correct("2026-12-10", "make_up", change)] });
+    expect(to("-2")).toMatchObject({ makeUp: ["4:00 from 2026-11 by 2027-11-30"] });
+    expect(to("-6")).toMatchObject({ total: "0:00", makeUp: [] });
+    expect(to("-7")).toMatchObject({ total: "0:00", owed: [] });
+  });
+  it("takes time off away down to 0 and no further", () => {
+    expect(
+      owed({
+        months: [closed("2026-11", part("+1"))],
+        corrections: [correct("2026-12-10", "time_off", "-3")],
+      }),
+    ).toMatchObject({ total: "0:00", lines: ["month 2026-11 1:00", "correction fix -1:00"] });
+  });
+  it("fills the other side first", () => {
+    const corrections = [correct("2026-12-10", "time_off", "+3", "2027-02-28")];
+    expect(owed({ months: [closed("2026-11", part("-4"))], corrections })).toMatchObject({
+      makeUp: ["1:00 from 2026-11 by 2027-11-30"],
+      owed: [],
+      most: "0:00",
+      paid: [],
+    });
+    expect(
+      owed({
+        months: [closed("2026-11", part("+1"))],
+        corrections: [correct("2026-12-10", "make_up", "+3")],
+      }),
+    ).toMatchObject({ owed: [], makeUp: ["2:00 from 2026-12 by 2027-12-31"] });
+  });
+  it("is not swallowed by hours that lapsed when the contract ended", () => {
+    const corrections = [correct("2026-12-22", "time_off", "+3")];
+    const input = { ending: "2026-12-20", corrections };
+    const lines = ["month 2026-11 -6:00", "lapsed 2026-12-20 6:00", "correction fix 3:00"];
+    expect(
+      owed({ ...input, today: "2026-12-22", months: [...short, open("2026-12", part("0"))] }),
+    ).toMatchObject({ owed: ["3:00 by null"], lines });
+    expect(
+      owed({ ...input, today: "2027-01-05", months: [...short, closed("2026-12", part("0"))] }),
+    ).toMatchObject({ owed: ["3:00 by null"], lines });
+  });
+  it("is not swallowed by hours past their date", () => {
+    const on = (day: string, last: OwedMonth) =>
+      owed({
+        today: "2027-12-05",
+        months: [...short, last],
+        corrections: [correct(day, "time_off", "+3", "2028-04-30")],
+      });
+    const lapsed = {
+      owed: ["3:00 by 2028-04-30"],
+      lines: ["month 2026-11 -6:00", "lapsed 2027-11-30 6:00", "correction fix 3:00"],
+    };
+    expect(on("2027-12-02", open("2027-11", part("0")))).toMatchObject(lapsed);
+    expect(on("2027-12-02", closed("2027-11", part("0")))).toMatchObject(lapsed);
+    expect(on("2027-11-30", open("2027-11", part("0")))).toMatchObject({
+      owed: [],
+      lines: ["month 2026-11 -6:00", "correction fix 3:00", "lapsed 2027-11-30 3:00"],
+    });
+  });
+});

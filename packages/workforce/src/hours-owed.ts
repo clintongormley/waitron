@@ -1,0 +1,333 @@
+import type { CountryWorkRules } from "@waitron/country";
+import { addDay } from "@waitron/shared";
+
+export type OwedRules = CountryWorkRules["noProfile"];
+
+/** One part of a contract's hours, cut at the day counting starts. Minutes are whole everywhere. */
+export interface MonthPart {
+  from: string;
+  before: string;
+  fullTime: boolean;
+  minutesPerWeek: number;
+  rules: OwedRules;
+  workedMinutes: number;
+  /** 0 once the month is closed. */
+  rotaMinutes: number;
+  contractMinutes: number;
+}
+export interface OwedMonth {
+  /** "2026-12" */
+  month: string;
+  closedAt: string | null;
+  /** Earlier part first. */
+  parts: readonly MonthPart[];
+}
+/**
+ * One unbroken run of contracts: after a gap, the next contract has a sum of its own. Every `at` and
+ * `closedAt` is written in one format, because they are put in order as text, and the first ten
+ * characters of an `at` are read as its day.
+ */
+export interface HoursOwedInput {
+  /** The business day. */
+  today: string;
+  /** The run's last day, when no contract follows the next day. */
+  ending: string | null;
+  /** The last day up to which every day from today has a published rota. */
+  rotaUntil: string | null;
+  /** What was owed before Waitron. */
+  before: { minutes: number; by: string; backMinutesPerHour: number; fullTime: boolean } | null;
+  /** From the month counting starts to the month under way, in order. */
+  months: readonly OwedMonth[];
+  payroll: readonly {
+    id: string;
+    at: string;
+    month: string;
+    workedMinutes: number;
+    answersQuestion: boolean;
+    makeUpMonths: number | null;
+  }[];
+  /** Keep as time off. */
+  kept: readonly { at: string; month: string }[];
+  corrections: readonly {
+    id: string;
+    at: string;
+    side: "time_off" | "make_up";
+    changeMinutes: number;
+    by: string | null;
+    month: string;
+    backMinutesPerHour: number;
+    fullTime: boolean;
+    makeUpMonths: number | null;
+  }[];
+}
+export interface PayrollHours {
+  partTimeMinutes: number;
+  fullTimeMinutes: number;
+}
+type LineSource =
+  | { kind: "before" }
+  | { kind: "month"; month: string }
+  | { kind: "payroll"; id: string; month: string }
+  | { kind: "correction"; id: string }
+  | { kind: "lapsed"; on: string };
+/** `minutes` is signed: what the line did to the total. */
+export type OwedLine = { minutes: number } & LineSource;
+export interface HoursOwed {
+  /** Over 0 is owed, under 0 is to be made up. */
+  totalMinutes: number;
+  /** `by` is null once the contract has ended: due at once. */
+  owed: readonly { minutes: number; by: string | null }[];
+  makeUp: readonly { minutes: number; month: string; by: string | null }[];
+  /** Add up to `totalMinutes`. */
+  lines: readonly OwedLine[];
+  monthEnd: { month: string; differenceMinutes: number; totalMinutes: number } | null;
+  /** In hours worked, not time off. */
+  question: { minutes: number; months: readonly string[] } | null;
+  /** In hours worked, not time off. */
+  forPayroll: { startMinutes: number; mostMinutes: number };
+  /** Paid extra hours and additions, by the month whose payroll has them. */
+  extraByMonth: ReadonlyMap<string, PayrollHours>;
+}
+
+interface OwedEntry {
+  minutes: number;
+  by: string | null;
+  /** Empty for what was owed before Waitron. */
+  month: string;
+  backMinutesPerHour: number;
+  fullTime: boolean;
+  waiting: boolean;
+}
+interface MakeUpEntry {
+  minutes: number;
+  by: string | null;
+  month: string;
+}
+/** Both lists are kept oldest first, and never both have entries. */
+interface Books {
+  owed: OwedEntry[];
+  makeUp: MakeUpEntry[];
+  lines: OwedLine[];
+  extraByMonth: Map<string, PayrollHours>;
+}
+
+const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const sum = <T>(items: readonly T[], minutes: (item: T) => number) =>
+  items.reduce((total, item) => total + minutes(item), 0);
+const total = (books: Books) =>
+  sum(books.owed, (entry) => entry.minutes) - sum(books.makeUp, (entry) => entry.minutes);
+const worked = (entry: OwedEntry) => Math.round((entry.minutes * 60) / entry.backMinutesPerHour);
+const difference = (part: MonthPart) =>
+  part.minutesPerWeek === 0 ? 0 : part.workedMinutes + part.rotaMinutes - part.contractMinutes;
+
+function lastDay(month: string, monthsLater = 0): string {
+  const [year, number] = month.split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(year, number + monthsLater, 0)).toISOString().slice(0, 10);
+}
+const makeUpBy = (month: string, months: number | null) =>
+  months === null ? null : lastDay(month, months);
+
+function add<T extends { minutes: number; by: string | null }>(entries: T[], entry: T): void {
+  if (entry.minutes === 0) return;
+  entries.push(entry);
+  entries.sort((a, b) => compareText(a.by ?? "9999", b.by ?? "9999"));
+}
+function dropUsedUp(entries: { minutes: number }[]): void {
+  entries.splice(0, entries.length, ...entries.filter((entry) => entry.minutes > 0));
+}
+/** Takes minutes off, oldest first, and returns those that found nothing to come off. */
+function take(entries: { minutes: number }[], minutes: number): number {
+  let left = minutes;
+  for (const entry of entries) {
+    const used = Math.min(entry.minutes, left);
+    entry.minutes -= used;
+    left -= used;
+  }
+  dropUsedUp(entries);
+  return left;
+}
+
+function pay(books: Books, month: string, fullTime: boolean, minutes: number): void {
+  if (minutes === 0) return;
+  const hours = books.extraByMonth.get(month) ?? { partTimeMinutes: 0, fullTimeMinutes: 0 };
+  hours[fullTime ? "fullTimeMinutes" : "partTimeMinutes"] += minutes;
+  books.extraByMonth.set(month, hours);
+}
+
+function record(books: Books, source: LineSource, act: () => void): void {
+  const before = total(books);
+  act();
+  const minutes = total(books) - before;
+  if (minutes !== 0) books.lines.push({ minutes, ...source });
+}
+
+/** Hours to make up lapse once `day` is over: those due by then, or all if the contract has ended. */
+function lapse(books: Books, day: string, ending: string | null): void {
+  const end = ending !== null && ending <= day ? ending : null;
+  const lapsed = new Map<string, number>();
+  for (const entry of books.makeUp) {
+    const on = entry.by !== null && entry.by <= (end ?? day) ? entry.by : end;
+    if (on === null) continue;
+    lapsed.set(on, (lapsed.get(on) ?? 0) + entry.minutes);
+    entry.minutes = 0;
+  }
+  dropUsedUp(books.makeUp);
+  for (const [on, minutes] of lapsed) books.lines.push({ minutes, kind: "lapsed", on });
+}
+
+function settleMonth(books: Books, { month, parts }: OwedMonth, ending: string | null): void {
+  record(books, { kind: "month", month }, () => {
+    for (const part of parts) {
+      const { extraHours, makeUpMonths } = part.rules;
+      const minutes = difference(part);
+      if (minutes < 0) {
+        const left = take(books.owed, -minutes);
+        add(books.makeUp, { minutes: left, month, by: makeUpBy(month, makeUpMonths) });
+        continue;
+      }
+      const left = take(books.makeUp, minutes);
+      if (extraHours.kind === "paid") {
+        pay(books, month, part.fullTime, left);
+        continue;
+      }
+      add(books.owed, {
+        minutes: Math.round((left * extraHours.backMinutesPerHour) / 60),
+        by: lastDay(month, extraHours.months),
+        month,
+        backMinutesPerHour: extraHours.backMinutesPerHour,
+        fullTime: part.fullTime,
+        waiting: extraHours.kind === "either",
+      });
+    }
+  });
+  lapse(books, lastDay(month), ending);
+}
+
+function addToPayroll(
+  books: Books,
+  row: HoursOwedInput["payroll"][number],
+  months: readonly OwedMonth[],
+): void {
+  record(books, { kind: "payroll", id: row.id, month: row.month }, () => {
+    let left = row.workedMinutes;
+    const isFirst = (entry: OwedEntry) => entry.waiting === row.answersQuestion;
+    const order = [...books.owed.filter(isFirst), ...books.owed.filter((entry) => !isFirst(entry))];
+    for (const entry of order) {
+      const worth = worked(entry);
+      const used = Math.min(worth, left);
+      // Whole when covered: turning worked minutes back into time off can leave a stray minute.
+      entry.minutes =
+        used === worth ? 0 : entry.minutes - Math.round((used * entry.backMinutesPerHour) / 60);
+      if (used > 0) entry.waiting = false;
+      left -= used;
+      pay(books, row.month, entry.fullTime, used);
+    }
+    dropUsedUp(books.owed);
+    if (row.answersQuestion) for (const entry of books.owed) entry.waiting = false;
+
+    const parts = months.flatMap((month) => month.parts);
+    const inForce = parts.filter((part) => part.from <= row.at.slice(0, 10)).at(-1);
+    pay(books, row.month, inForce?.fullTime ?? false, left);
+    const by = makeUpBy(row.month, row.makeUpMonths);
+    add(books.makeUp, { minutes: left, month: row.month, by });
+  });
+}
+
+function correctBalance(
+  books: Books,
+  row: HoursOwedInput["corrections"][number],
+  ending: string | null,
+): void {
+  // Otherwise the correction would disappear into hours nobody saw on that day.
+  lapse(books, addDay(row.at.slice(0, 10), -1), ending);
+  record(books, { kind: "correction", id: row.id }, () => {
+    const isTimeOff = row.side === "time_off";
+    if (row.changeMinutes < 0) {
+      take(isTimeOff ? books.owed : books.makeUp, -row.changeMinutes);
+      return;
+    }
+    const minutes = take(isTimeOff ? books.makeUp : books.owed, row.changeMinutes);
+    const { month, backMinutesPerHour, fullTime, makeUpMonths } = row;
+    if (isTimeOff) {
+      const { by } = row;
+      add(books.owed, { minutes, by, month, backMinutesPerHour, fullTime, waiting: false });
+    } else {
+      add(books.makeUp, { minutes, month, by: makeUpBy(month, makeUpMonths) });
+    }
+  });
+}
+
+/** Closed months and people's choices, in the order they happened. */
+function settledBooks({ before, months, payroll, kept, corrections, ending }: HoursOwedInput) {
+  const books: Books = { owed: [], makeUp: [], lines: [], extraByMonth: new Map() };
+  if (before !== null) {
+    record(books, { kind: "before" }, () =>
+      add(books.owed, { ...before, month: "", waiting: false }),
+    );
+  }
+  const events: { at: string; act: () => void }[] = [];
+  // Months come first: the sort keeps this order at the same instant.
+  for (const month of months) {
+    if (month.closedAt === null) continue;
+    events.push({ at: month.closedAt, act: () => settleMonth(books, month, ending) });
+  }
+  for (const row of payroll) {
+    events.push({ at: row.at, act: () => addToPayroll(books, row, months) });
+  }
+  for (const { at, month } of kept) {
+    const act = () => {
+      for (const entry of books.owed) if (entry.month === month) entry.waiting = false;
+    };
+    events.push({ at, act });
+  }
+  for (const row of corrections) {
+    events.push({ at: row.at, act: () => correctBalance(books, row, ending) });
+  }
+  for (const { act } of events.sort((a, b) => compareText(a.at, b.at))) act();
+  return books;
+}
+
+/** The oldest open month, when no more hours can be planned in it. */
+function knownOpenMonth({ months, today, ending, rotaUntil }: HoursOwedInput): OwedMonth | null {
+  const open = months.find((month) => month.closedAt === null);
+  if (open === undefined) return null;
+  const monthEnds = lastDay(open.month);
+  const end = ending !== null && ending < monthEnds ? ending : monthEnds;
+  return end < today || (rotaUntil !== null && rotaUntil >= end) ? open : null;
+}
+
+export function hoursOwed(input: HoursOwedInput): HoursOwed {
+  const { today, ending } = input;
+  const books = settledBooks(input);
+  const open = knownOpenMonth(input);
+  // Copied before today's lapses: a month still open can fill hours that are past their date.
+  const next = structuredClone(books);
+  if (open !== null) settleMonth(next, open, ending);
+  lapse(books, addDay(today, -1), ending);
+
+  const ended = ending !== null && ending < today;
+  const totalMinutes = total(books);
+  const differenceMinutes = open === null ? 0 : sum(open.parts, difference);
+  const waiting = next.owed.filter((entry) => entry.waiting && entry.month !== open?.month);
+  const questionMinutes = ended ? 0 : sum(waiting, worked);
+  const mostMinutes = sum(books.owed, worked);
+  return {
+    totalMinutes,
+    owed: books.owed.map(({ minutes, by }) => ({ minutes, by: ended ? null : by })),
+    makeUp: books.makeUp.map(({ minutes, month, by }) => ({ minutes, month, by })),
+    lines: books.lines,
+    monthEnd:
+      open !== null && differenceMinutes * totalMinutes < 0
+        ? { month: open.month, differenceMinutes, totalMinutes: total(next) }
+        : null,
+    question:
+      questionMinutes === 0
+        ? null
+        : {
+            minutes: questionMinutes,
+            months: [...new Set(waiting.map((entry) => entry.month))].sort(),
+          },
+    forPayroll: { startMinutes: Math.min(mostMinutes, sum(next.owed, worked)), mostMinutes },
+    extraByMonth: books.extraByMonth,
+  };
+}
