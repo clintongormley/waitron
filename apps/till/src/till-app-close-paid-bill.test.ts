@@ -740,6 +740,34 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
     expect(closeReopenedBill).toHaveBeenCalledOnce();
   });
 
+  it("goes from the screen once the bill is closed at another till", async () => {
+    const stream = liveReadFixture();
+    const { el, box, closeReopenedBill } = await openOwing({
+      api: { readLiveEvents: stream.read },
+    });
+    await openStep(el);
+    stream.event("ready");
+    Object.assign(box, closedRow);
+    stream.event("change", '[{"type":"working_orders"}]');
+    await expect.poll(() => step(el)).toBeNull();
+    expect(closeReopenedBill).not.toHaveBeenCalled();
+  });
+
+  it("offers to print a full invoice the office printer takes on a till that may not print receipts", async () => {
+    const office = { id: "pp-office", name: "Office", kind: "a4" };
+    const options = { emailAvailable: true, correctionDue: { fullInvoice: true } };
+    const { el, closeReopenedBill } = await openOwing({
+      prints: false,
+      bill: { invoiceType: "F1", recipient: ACME_SL },
+      api: corrects({ ...options, printers: [office] }),
+    });
+    await openStep(el);
+    expect(onStep(el, "wt-segmented-control")).not.toBeNull();
+    stepButton(el).click();
+    await expect.poll(() => step(el)).toBeNull();
+    expect(closeReopenedBill.mock.calls).toEqual([printed()]);
+  });
+
   it("refuses, sending nothing, while a dish is not yet saved", async () => {
     const { el, closeReopenedBill } = await openOwing();
     await openStep(el);
@@ -1048,6 +1076,30 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
         await expect
           .poll(() => closeReopenedBill.mock.calls)
           .toEqual([["wo-5", { how: "unchanged", expectedRevision: 7 }, signal]]);
+    });
+
+    it("waits for the bill just shown to be read before it closes", async () => {
+      const other = { ...billOf({ ...owes, workingOrderId: "wo-5", billNumber: 2 }) };
+      const read = deferred<void>();
+      const getInvoiceDeliveryOptions = vi.fn(async (billId: string) => {
+        if (billId === "wo-5") await read.promise;
+        return same().getInvoiceDeliveryOptions();
+      });
+      const { el, closeReopenedBill } = await openOwing({
+        others: [other],
+        api: { finishTable: finishTable(), getInvoiceDeliveryOptions },
+      });
+      await finish(el);
+      await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
+      await expect
+        .poll(() => getInvoiceDeliveryOptions.mock.calls.some(([billId]) => billId === "wo-5"))
+        .toBe(true);
+      await flush(el, 6);
+      expect(closeReopenedBill).not.toHaveBeenCalled();
+      read.resolve();
+      await expect
+        .poll(() => closeReopenedBill.mock.calls)
+        .toEqual([["wo-5", { how: "unchanged", expectedRevision: 7 }, signal]]);
     });
   });
 
