@@ -19,7 +19,7 @@ import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { addDish } from "./testing/added-dish.js";
 import { madeFullInvoiceOf } from "./testing/full-invoice-give-back.js";
 import { createTable } from "./testing/live-table.js";
-import { returningOver } from "./testing/returning-box.js";
+import { ONE_RECORD_A_BATCH, returningOver } from "./testing/returning-box.js";
 import { printBill, serve, split } from "./testing/split-after-print-fixture.js";
 import { answerNotPaid, provisionOldBox, takeOverOnCopy } from "./testing/taken-over-box.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -32,7 +32,9 @@ const ring = loadKeyRing({
   WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 10).toString("base64"),
   WAITRON_CREDENTIALS_KEY_VERSION: "1",
 });
-const returning = returningOver(() => ({ old: first.node, spare: second.node, ring }));
+const nodes = () => ({ old: first.node, spare: second.node, ring });
+const returning = returningOver(nodes);
+const returningOneByOne = returningOver(nodes, ONE_RECORD_A_BATCH);
 
 const DAY = 86_400_000;
 const on = (box: AdvanceVenue) => dayCloseReopenedSteps(() => box);
@@ -300,21 +302,25 @@ it.each(OUTCOMES)(
   },
 );
 
+async function cardEnds(box: AdvanceVenue, card: string, end: string) {
+  const { db, cfg, backend, clock } = box.venue;
+  const deps = { admission: testTradingAdmission(), db, backend, clock };
+  const ends = end === "is refused" ? failBillPayment : completeBillPayment;
+  await inTx<unknown>(box.venue, (tx) => ends(tx, deps, cfg, card, new Date()));
+  papersOut(box);
+}
+
 it.each([
   ["goes through", "10.00"],
   ["is refused", "15.00"],
 ])("corrects the receipt only once a waiting 5.00 card %s", async (end, due) => {
   const { old, box, billId, advanceSaleId } = await booked();
   await receiptHere(box, billId, "printed");
-  const { db, cfg, backend, clock } = box.venue;
   const card = await strandedPending(box.venue, billId, 500);
   await credited({ old, billId, advanceSaleId }, "given_back");
   await news(old, box);
   expect(documents(box)).toEqual([1000, 500, -1000]);
-  const deps = { admission: testTradingAdmission(), db, backend, clock };
-  const ends = end === "is refused" ? failBillPayment : completeBillPayment;
-  await inTx<unknown>(box.venue, (tx) => ends(tx, deps, cfg, card, new Date()));
-  papersOut(box);
+  await cardEnds(box, card, end);
   expect(await money(box, billId)).toBe(`placed 15.00, ${due} owed, 0.00 over`);
   expect(documents(box)).toEqual([1000, 500, -1000, 1000]);
   await paidAndFiled(box, billId, due);
@@ -379,3 +385,80 @@ it.each(["kept", "tip"] as const)(
     expect(byRate(box)).toEqual({ "10.00": 500 });
   },
 );
+
+/** The old box took the 10.00 off its 5.00 receipt, gave it back, corrected the receipt to 15.00 and
+ * was paid. Its records stop coming once the give-back is here; answers a pass that sends them all. */
+async function givenBackHalfHeard(here?: (box: AdvanceVenue, billId: string) => Promise<void>) {
+  const old = await oldBox();
+  const dishes = Array<string>(3).fill("Small plate");
+  const party = { dishes, amount: "10.00", invoice: "ticket" } as const;
+  const { billId, advanceSaleId } = await bookedParty(old, "Set dinner", party);
+  await takePayment(old, billId, advanceSaleId);
+  await receiptHere(old, billId, "printed");
+  const box = await takeOverOnCopy(old);
+  await answerNotPaid(box, billId);
+  await here?.(box, billId);
+  await on(old).reopen(billId);
+  await giveBack(old, billId, 3, "10.00");
+  for (const dish of dishes)
+    await addDish(
+      old.venue,
+      { ...partyOf(old, billId), tabId: billId },
+      old.offerFor(dish),
+      "fire",
+    );
+  on(old).ok(await on(old).onAdvance.close(billId));
+  papersOut(old);
+  await cash(old, billId, "15.00");
+  expect(documents(old)).toEqual([1000, 500, -1000, 1000]);
+  const half = async () => {
+    if (documents(box).includes(-1000)) throw new Error("the line went down");
+  };
+  const pass = await returningOneByOne(old.venue, box.venue, undefined, undefined, half);
+  expect(await pass()).not.toBe("confirmed");
+  papersOut(box);
+  const rest = async () => {
+    const again = await returningOneByOne(old.venue, box.venue);
+    // The 15.00 paid is refused while the 5.00 receipt's correction is not here yet.
+    await again();
+    const answer = await again();
+    papersOut(box);
+    return answer;
+  };
+  return { box, billId, rest };
+}
+
+it("files 15.00 once when the give-back and the corrected receipt come in two batches", async () => {
+  const { box, billId, rest } = await givenBackHalfHeard();
+  expect(documents(box)).toEqual([1000, 500, -1000]);
+  expect(await rest()).toBe("confirmed");
+  expect(on(box).billOf(billId).status).toBe("abandoned");
+  expect(documents(box)).toEqual([1000, 500, -1000, 1000]);
+  expect(byRate(box)).toEqual({ "10.00": 1500 });
+});
+
+it("corrects the receipt at the day close when the rest never comes", async () => {
+  const { box, billId } = await givenBackHalfHeard();
+  await nights(box);
+  papersOut(box);
+  expect(await money(box, billId)).toBe("placed 15.00, 15.00 owed, 0.00 over");
+  expect(documents(box)).toEqual([1000, 500, -1000, 1000]);
+  await paidAndFiled(box, billId, "15.00");
+});
+
+it.each([
+  ["goes through", "clash", "settled", ["handover.payment_difference"]],
+  ["is refused", "confirmed", "abandoned", []],
+])("files 15.00 once when a 5.00 card %s between the two batches", async (end, answer, ...sees) => {
+  let card!: string;
+  const { box, billId, rest } = await givenBackHalfHeard(async ({ venue }, id) => {
+    card = await strandedPending(venue, id, 500);
+  });
+  await cardEnds(box, card, end);
+  expect(documents(box)).toEqual([1000, 500, -1000]);
+  expect(await rest()).toBe(answer);
+  const alerts = box.venue.db.all<{ code: string }>(sql`select code from incidents`);
+  expect([on(box).billOf(billId).status, alerts.map(({ code }) => code)]).toEqual(sees);
+  expect(documents(box)).toEqual([1000, 500, -1000, 1000]);
+  expect(byRate(box)).toEqual({ "10.00": 1500 });
+});

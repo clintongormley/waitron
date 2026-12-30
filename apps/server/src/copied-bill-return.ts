@@ -5,6 +5,7 @@ import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import {
   billPayments,
   correctivesOf,
+  returnWholeSql,
   standingDeduction,
   withRecoverableWrite,
   workingOrders,
@@ -164,8 +165,13 @@ async function heldHere(
 }
 
 /** The printed, unpaid bills, or only `billId`, whose receipt takes more off for an advance than is
- * left of it since another box's correction of it came back. */
-export function billsTakingOffTooMuch(db: Database | Transaction, billId?: string): string[] {
+ * left of it since another box's correction of it came back. `whole` leaves out one while only part
+ * of that box's records is known to be here: its own correction of the receipt can still come. */
+export function billsTakingOffTooMuch(
+  db: Database | Transaction,
+  billId?: string,
+  whole = false,
+): string[] {
   const correction = correctivesOf(sql`c`, sql`advance.id`);
   const rows = db.all<{ id: string }>(sql`select distinct w.id from working_orders w
     cross join sales own on own.working_order_id = w.id
@@ -174,7 +180,8 @@ export function billsTakingOffTooMuch(db: Database | Transaction, billId?: strin
     cross join sales advance on advance.id = a.advance_sale_id
     where w.status = 'placed'
       ${billId === undefined ? sql`` : sql`and w.id = ${billId}`}
-      and exists (select 1 from sales c join returned_rows b on b.row_id = c.id where ${correction})
+      and exists (select 1 from sales c join returned_rows b on b.row_id = c.id where ${correction}
+        ${whole ? sql`and ${returnWholeSql(sql`c.node_id`)}` : sql``})
       and advance.total + (select coalesce(sum(c.total), 0) from sales c where ${correction})
         + ${standingDeduction(sql`own.id`, sql`advance.id`)} < 0`);
   return rows.map(({ id }) => id);
@@ -188,9 +195,10 @@ export async function correctReceiptsTakingOffTooMuch(
   deps: TillSaleDeps,
   cfg: TradingContext,
   billId?: string,
+  whole?: boolean,
 ): Promise<void> {
   const origin = jobOrigin(BY_DAY_CLOSE.source);
-  for (const id of billsTakingOffTooMuch(tx, billId))
+  for (const id of billsTakingOffTooMuch(tx, billId, whole))
     await withRecoverableWrite(
       tx,
       async () => {
@@ -323,7 +331,7 @@ export async function reconcileOldReceipt(
   const { log } = deps;
   const id = payment.workingOrderId;
   // Refused while this payment was under way.
-  await correctReceiptsTakingOffTooMuch(tx, deps, cfg, id);
+  await correctReceiptsTakingOffTooMuch(tx, deps, cfg, id, true);
   const advance = await linkReturnedAdvance(tx, payment);
   const filed = oldPayments(tx, id);
   if (!advance && payment.state !== "failed" && !filed.some((p) => p.id === payment.id))

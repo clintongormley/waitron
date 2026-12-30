@@ -3,7 +3,11 @@ import { ALL_MODULES } from "@waitron/composition";
 import { nodeSigningPublicKey, type KeyRing } from "@waitron/credentials";
 import { writeNodeMembership, type Database, type NodeDatabase } from "@waitron/db";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
-import { endorseKey, signDocumentBody } from "@waitron/membership";
+import {
+  makeReturnedBatches,
+  type ReturnedOriginals,
+} from "@waitron/fiscal-verifactu/src/handover-return.js";
+import { endorseKey, signDocumentBody, type CanonicalValue } from "@waitron/membership";
 import { establishNodeIdentity, readNodeIdentityKey } from "../node-identity.js";
 import { mountReturnRecordsApi } from "../return-records-api.js";
 import { runReturnRecordsPass } from "../return-records.js";
@@ -17,6 +21,7 @@ import { testTradingAdmission } from "./trading-admission.js";
  * the old box has its node identity already. */
 export function returningOver(
   nodes: () => { old: NodeDatabase; spare: NodeDatabase; ring: KeyRing },
+  modules: typeof ALL_MODULES = ALL_MODULES,
 ) {
   return async (
     old: BillVenue,
@@ -48,7 +53,7 @@ export function returningOver(
     await writeNodeMembership(spare.db, chart);
     await writeNodeMembership(old.db, chart);
     const app = new Hono();
-    const shared = { ring, modules: ALL_MODULES };
+    const shared = { ring, modules };
     const receiving = { ...shared, db: spare.db, node: node.spare, nodeId: receiver };
     const tradingContext = { nodeId: receiver, locale: "es", simplifiedInvoiceLimit: null };
     const idle = { requireWritable: () => {}, wake: () => {}, now };
@@ -71,6 +76,20 @@ export function returningOver(
       });
   };
 }
+
+/** Every module, the invoice records sent back one to a batch. */
+export const ONE_RECORD_A_BATCH: typeof ALL_MODULES = ALL_MODULES.map((module) => {
+  const seat = module.handover?.returnRecords;
+  if (!module.fiscal || !seat) return module;
+  const read: typeof seat.read = async (tx, source) =>
+    (await seat.read(tx, source)).flatMap((payload) => {
+      const batch = payload as unknown as ReturnedOriginals;
+      return batch.records.flatMap((record) =>
+        makeReturnedBatches({ ...batch, records: [record] }),
+      ) as unknown as CanonicalValue[];
+    });
+  return { ...module, handover: { ...module.handover, returnRecords: { ...seat, read } } };
+});
 
 /** What the receiving route files with, for a suite that has it file nothing. */
 export function returnTrading(db: Database) {

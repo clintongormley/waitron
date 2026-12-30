@@ -42,6 +42,7 @@ export {
   linkFromReceipt,
   movedOn,
   ownCorrectivesOf,
+  returnWholeSql,
 } from "./correctives-of.js";
 export { newestVersionFirst, standingDocumentId } from "./standing-document.js";
 export { removedLine } from "./removed-line.js";
