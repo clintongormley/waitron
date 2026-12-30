@@ -400,6 +400,23 @@ it.each(sources)("restores all from the %s download", async (from) => {
             done.indexOf("The restaurant&#39;s data is still on this box."),
           );
         }
+        if (from === "after retry") {
+          const link = (page: string, label: string) => {
+            const href = page.match(new RegExp('href="/(\\?[^"]+)">' + label + "</a>"))![1]!;
+            return href.replaceAll("&amp;", "&") as `?${string}`;
+          };
+          const again = await backupRequest(app, link(done, "Save it again"), { cookie });
+          const keyPage = await again.text();
+          expect(keyPage).toContain('id="backup-password"');
+          const back = link(keyPage, "Cancel");
+          const returned = await (await backupRequest(app, back, { cookie })).text();
+          const details = done.match(/<span class="file">[^<]+<\/span>[^<]+/)![0];
+          expect(returned).toContain(details);
+          expect(returned).toContain("Save it again");
+          const first = await (await backupRequest(app, back)).text();
+          expect(first).not.toContain(name);
+          expect(first).not.toContain('id="backup-password"');
+        }
         const other = await backupRequest(app, "?preparing");
         expect(await other.text()).not.toContain("Save it again");
         expect((await backupRequest(app, "file", { cookie, outgoing })).status).toBe(409);
