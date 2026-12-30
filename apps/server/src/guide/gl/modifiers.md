@@ -16,10 +16,9 @@ Para indicar á cociña como preparar o prato, abre **Opcións** e escolle **Eng
 
 Usa **Extras** para o que a persoa que pide queira engadirlle ao prato. Con **Engade un produto**
 podes escoller un produto que xa teñas ou seleccionar **Novo produto…** para crealo sen saír da lista.
+Escribe Queixo na caixa de busca e escolle **Novo produto «Queixo»** para que o nome xa apareza cuberto.
 Garda o produto para engadilo ao borrador e despois garda a lista. Ao principio, o produto non figura
 en ningunha carta. Se ten variantes activas, escolle a que queiras engadir, por exemplo **Viño (Copa)**.
-
-Escribe primeiro o nome para que o campo xa apareza cuberto. Por exemplo, busca Queixo e escolle **Novo produto «Queixo»**.
 
 Cada extra toma do produto os nomes, o tratamento fiscal, os alérxenos, as etiquetas alimentarias
 e a imaxe. Na lista decides en que condicións o ofreces. **Cantidade máxima** indica cantas veces

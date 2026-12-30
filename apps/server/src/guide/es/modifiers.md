@@ -15,11 +15,11 @@ separado. Abre **Opciones** y pulsa **Añadir lista de opciones** para las elecc
 necesita ver.
 
 Usa **Extras** para lo que un comensal añade a un plato. En **Añadir un producto**, elige uno que ya
-exista o selecciona **Nuevo producto…** para crearlo mientras editas la lista. Guarda el producto
+exista o selecciona **Nuevo producto…** para crearlo mientras editas la lista.
+Escribe Queso en el cuadro de búsqueda y elige **Nuevo producto «Queso»** para que el nombre ya aparezca rellenado.
+Guarda el producto
 para añadirlo al borrador y luego guarda la lista. El producto empieza fuera de todas las cartas.
 Si tiene variantes activas, elige la que quieres añadir, por ejemplo **Vino (Copa)**.
-
-Escribe primero el nombre para que aparezca ya rellenado. Por ejemplo, busca Queso y elige **Nuevo producto «Queso»**.
 
 Cada elemento toma del producto sus nombres, su IVA, sus alérgenos, sus etiquetas dietéticas y su
 foto. En el elemento fijas las

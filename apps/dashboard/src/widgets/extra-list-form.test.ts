@@ -1348,7 +1348,7 @@ it("focuses the kitchen field when a refusal naming it arrives, leaving the name
   expect(kitchen.shadowRoot!.activeElement).toBe(kitchen.shadowRoot!.querySelector("input"));
 });
 
-it("draws a thin divider between the product choices and New product", async () => {
+it("shows New product first with a plus icon and no divider", async () => {
   const { el } = await mount({ canCreateProduct: true });
   await openPicker(el);
   const product = page.getByRole("option", { name: "Fried egg" });
@@ -1358,8 +1358,8 @@ it("draws a thin divider between the product choices and New product", async () 
   expect(create.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
     product.element().getBoundingClientRect().top,
   );
-  expect(getComputedStyle(create.element()).borderBlockEndWidth).toBe("1px");
-  expect(getComputedStyle(create.element()).borderBlockEndStyle).toBe("solid");
+  expect(getComputedStyle(create.element()).borderBlockEndWidth).toBe("0px");
+  expect(create.element().querySelector('wt-icon[name="plus"]')).not.toBeNull();
   await userEvent.type(
     el
       .shadowRoot!.querySelector('[name="add-product"]')!
@@ -2302,6 +2302,13 @@ it("reads a product with no unit as sold by the each, as the product editor does
   expect(unit("item-1-price")).toBe("");
   // A product this form was given no row for has no known unit, so it claims none.
   expect(unit("item-2-price")).toBe("");
+  const suffix = field(el, "item-0-price").shadowRoot!.querySelector('[part="unit"]')!;
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(1100, 844);
+  expect(getComputedStyle(suffix).display).not.toBe("none");
+  await page.viewport(390, 844);
+  expect(getComputedStyle(suffix).display).toBe("none");
 });
 
 it("marks Maximum quantity as optional when an item can have no limit", async () => {

@@ -2141,6 +2141,7 @@ describe("menu-screen", () => {
       ...products[0]!,
       id: "cheese",
       name: "Cheese",
+      unitPrice: "0.00",
       variants: [],
       unit: null,
       unitId: null,
@@ -2182,6 +2183,14 @@ describe("menu-screen", () => {
     expect(nested().shadowRoot!.querySelector('[data-test="save"]')!.hasAttribute("disabled")).toBe(
       false,
     );
+    emit(nested(), "wt-create-related", { kind: "unit" });
+    await form.updateComplete;
+    const unit = form.shadowRoot!.querySelector("dashboard-unit-form")!;
+    await vi.waitFor(() => expect(unit.open).toBe(true));
+    unit.shadowRoot!.querySelector<HTMLElement>('[slot="cancel"]')!.click();
+    await vi.waitFor(() => expect(unit.open).toBe(false));
+    expect(form.open).toBe(true);
+    expect(nested().currentValue.name).toBe("Cheese");
     save(nested());
     expect(api.createProductEditor).toHaveBeenCalledOnce();
     await vi.waitFor(() =>

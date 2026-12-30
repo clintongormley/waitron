@@ -15,10 +15,9 @@ A **Opcions**, tria **Afegeix una llista d’opcions** per a les eleccions que h
 
 Fes servir **Extres** per al que el client afegeix al plat. Amb **Afegeix un producte** pots
 triar un producte existent o crear-ne un amb **Producte nou…** sense sortir de la llista.
+Escriu Formatge al camp de cerca i tria **Producte nou «Formatge»** perquè el nom ja surti emplenat.
 Desa el producte per afegir-lo a l’esborrany i després desa la llista. D’entrada, el producte
 no figura a cap carta. Si té variants actives, tria la que vols afegir, com ara **Vi (Copa)**.
-
-Escriu primer el nom perquè el camp ja surti emplenat. Per exemple, cerca Formatge i tria **Producte nou «Formatge»**.
 
 Cada extra pren del producte els noms, el tractament fiscal, els al·lèrgens, les etiquetes
 alimentàries i la foto. Per a cada extra, configura les condicions de l’oferta.

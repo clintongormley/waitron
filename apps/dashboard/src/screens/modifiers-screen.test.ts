@@ -1706,6 +1706,7 @@ it.each([
   await vi.waitFor(() => expect(child.open).toBe(true));
   child.shadowRoot!.querySelector<HTMLElement>('[slot="cancel"]')!.click();
   await vi.waitFor(() => expect(child.open).toBe(false));
+  await afterDialogCloses(screen);
   expect(outer.open).toBe(true);
   expect(outer.shadowRoot!.querySelector('[name="name"]')).toMatchObject({ value: "Toppings" });
   expect(product.open).toBe(true);

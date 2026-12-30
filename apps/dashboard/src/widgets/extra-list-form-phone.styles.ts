@@ -142,6 +142,9 @@ export const extraListFormPhoneStyles = css`
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    wt-price-input[data-no-unit]::part(unit) {
+      display: none;
+    }
     /* The narrow Portion column gives its room to four digits and the unit. */
     wt-price-input[name$="-portion"]::part(amount) {
       width: auto;

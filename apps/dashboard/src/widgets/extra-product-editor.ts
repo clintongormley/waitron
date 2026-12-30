@@ -52,6 +52,7 @@ export class ExtraProductEditor {
         text
           ? t("extras.new_product_named").replace("{name}", () => text)
           : t("extras.new_product"),
+      icon: "plus",
       action: true,
       primary: true,
       disabled: this.form.creatingProduct,

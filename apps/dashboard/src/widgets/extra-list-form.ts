@@ -136,9 +136,6 @@ export class ExtraListForm extends LitElement {
         grid-template-columns: minmax(0, 1fr);
         gap: var(--wt-space-3);
       }
-      .picker::part(action-option) {
-        border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
-      }
       table {
         --remove-button-width: max(
           var(--wt-tap-min),
@@ -959,6 +956,7 @@ export class ExtraListForm extends LitElement {
       <td role="cell">
         <span class="card-label" aria-hidden="true">${t("extras.price")}</span>
         <wt-price-input
+          ?data-no-unit=${!this.#productById.get(item.productId)?.unit}
           ?overriding=${item.price.trim() !== ""}
           name=${`item-${index}-price`}
           label=${t("extras.price")}
