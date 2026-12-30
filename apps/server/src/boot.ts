@@ -1587,6 +1587,7 @@ async function bootServer(
     clockUnconfirmed: startClockHolds,
   };
   const membershipDeps = {
+    ring,
     db,
     node: store.node,
     nodeId: tradingContext.nodeId,

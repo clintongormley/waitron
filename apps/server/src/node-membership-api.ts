@@ -1,4 +1,4 @@
-import { readResetOrderFor } from "./reset-order.js";
+import { mintNextMembershipDocument, type MintDeps } from "./membership-mint.js";
 import { and, eq, inArray } from "drizzle-orm";
 import { ACTIVATED_OR_LATER } from "@waitron/handover";
 import { peerBodyLimit } from "./peer-route-limits.js";
@@ -7,6 +7,7 @@ import { EMERGENCY_CHART_MAX_BYTES } from "@waitron/contract";
 import {
   persistNodeMembershipIfNewerTx,
   readMembershipTrustSetTx,
+  readMembershipTrustSet,
   readNodeMembership,
   withTransaction,
   type Database,
@@ -46,24 +47,57 @@ export async function readActivatedFrom(
   return new Set(rows.map((r) => r.sourceNodeId));
 }
 
-// Saving the old main box's list would stop sales here while our takeover stops sales there.
-export async function undoesTakeover(
-  node: NodeDatabase,
-  nodeId: string,
+// Only the takeover list calls the other box sell-only. The old main box must
+// accept that list, never answer it with another increase.
+export async function renewTakeover(
+  deps: NodeMembershipApiDeps,
   doc: SignedMembershipDocument,
   sources?: ReadonlySet<string>,
 ) {
-  return (
-    standingOf(doc, nodeId) === "serving-secondary" &&
-    (sources ?? (await readActivatedFrom(node, nodeId))).has(doc.signerNodeId) &&
-    (await readResetOrderFor(node, nodeId, doc.signerNodeId))?.acceptLoss !== true
+  const { db, node, nodeId, ring } = deps;
+  if (
+    standingOf(doc, nodeId) !== "serving-secondary" ||
+    !(sources ?? (await readActivatedFrom(node, nodeId))).has(doc.signerNodeId)
+  )
+    return false;
+  const held = await readNodeMembership(db);
+  if (
+    !held ||
+    servingPrimaryNodeId(held) !== nodeId ||
+    standingOf(held, doc.signerNodeId) !== "sell-only"
+  )
+    return false;
+  if (
+    !ring ||
+    !acceptMembershipDocument(doc, held.body.term, await readMembershipTrustSet(db), held).accepted
+  )
+    return true;
+
+  const renewed = await mintNextMembershipDocument(
+    { db, node, ring },
+    {
+      heldDocument: held,
+      nodes: held.body.nodes,
+      signerNodeId: nodeId,
+      minTerm: doc.body.term + 1,
+      verifyHeld: "stored-keys",
+    },
   );
+  await withTransaction(db, async (tx) => {
+    const current = await readNodeMembership(tx);
+    if (!matchesHeld(held, current)) return;
+    const trust = await readMembershipTrustSetTx(tx);
+    if (acceptMembershipDocument(doc, held.body.term, trust, held).accepted)
+      await persistNodeMembershipIfNewerTx(tx, renewed);
+  });
+  return true;
 }
 
 export interface NodeMembershipApiDeps {
   db: Database;
   node: NodeDatabase;
   nodeId: string;
+  ring?: MintDeps["ring"];
   /** The full start's stepdown; a start without one only holds the chart. */
   stepDown?: (request: StepDownRequest) => Promise<StepDownResult>;
   /** Whether this box is selling now: not a mirror, and not fenced when it started. */
@@ -188,10 +222,7 @@ export function mountNodeMembershipApi(app: Hono, deps: NodeMembershipApiDeps, l
         (await readHandoverRestriction(deps.node, deps.nodeId)) === null
       )
         return c.json({ accepted: false }, 200);
-      if (
-        isMembershipDocument(incoming) &&
-        (await undoesTakeover(deps.node, deps.nodeId, incoming))
-      )
+      if (isMembershipDocument(incoming) && (await renewTakeover(deps, incoming)))
         return c.json({ accepted: false }, 200);
       const { verdict, held: now } = await saveVerifiedMembership(deps.db, incoming);
       if (!verdict.accepted && verdict.reason !== "not_newer")

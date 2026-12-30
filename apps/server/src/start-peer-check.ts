@@ -43,11 +43,7 @@ import { CheckedAddresses, type BoxLookup } from "./mirror-bundle-fetch.js";
 import { postMembershipChart } from "./membership-post.js";
 import { firstStartPending } from "./restore-flow.js";
 import { trimTrailingSlashes } from "./trim-trailing-slashes.js";
-import {
-  readActivatedFrom,
-  saveVerifiedMembership,
-  undoesTakeover,
-} from "./node-membership-api.js";
+import { readActivatedFrom, saveVerifiedMembership, renewTakeover } from "./node-membership-api.js";
 import "./errors.js";
 
 const START_CHECK_TIMEOUT_MS = 5000;
@@ -329,7 +325,7 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
       persist: async (doc) => {
         if (
           standingOf(doc, nodeId) !== "evicted" &&
-          !(await undoesTakeover(node, nodeId, doc, activatedFrom))
+          !(await renewTakeover(deps, doc, activatedFrom))
         )
           await saveVerifiedMembership(db, doc);
       },

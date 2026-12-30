@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hono } from "hono";
 import { mountNodeMembershipApi } from "./node-membership-api.js";
+import { checkPeersAtStart } from "./boot-peer-check.js";
 import { orderReset } from "./reset-order.js";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -599,12 +600,12 @@ describe("the real start check's inputs", () => {
     },
   );
 
-  async function promotedBox() {
+  async function promotedBox(state: HandoverState = "return_pending") {
     const b = await box(suite, { peerStanding: "sell-only" });
     await insertOperation(suite, b.nodeId, {
       role: "destination",
       scenario: "emergency",
-      state: "return_pending",
+      state,
     });
     const body = b.chart(3, [
       [b.nodeId, "serving-secondary", OWN_URL],
@@ -616,26 +617,60 @@ describe("the real start check's inputs", () => {
       signature: signDocumentBody(body, PEER.privateKey),
       endorsements: [],
     };
-    const deps = { db: suite.db, node: suite.node, nodeId: b.nodeId };
-    return { b, document, deps };
+    const deps = { ring: RING, db: suite.db, node: suite.node, nodeId: b.nodeId };
+    const renewed = b.chart(4, [
+      [b.nodeId, "serving-primary", OWN_URL],
+      [PEER.nodeId, "sell-only", PEER_URL],
+    ]);
+    return { b, document, deps, renewed };
   }
 
-  it("keeps its takeover when the old main box calls it a spare in a newer list", async () => {
-    const { b, document } = await promotedBox();
-    expect(
-      (
-        await check(
-          suite,
-          b,
-          peerFetch(() => ({ heldMembership: document })),
-        )
-      ).result,
-    ).toBe("proceed");
-    expect(await readNodeMembership(suite.db)).toEqual(b.held);
-  });
+  it.each(["return_pending", "return_abandoned"] as const)(
+    "answers the old main box's newer list once after Take over (%s)",
+    async (state) => {
+      const { b, document, renewed } = await promotedBox(state);
+      expect(
+        (
+          await check(
+            suite,
+            b,
+            peerFetch(() => ({ heldMembership: document })),
+          )
+        ).result,
+      ).toBe("proceed");
+      const heldMembership = await readNodeMembership(suite.db);
+      const trust = await readMembershipTrustSet(suite.db);
+      const oldMain = await checkPeersAtStart({
+        held: document,
+        nodeId: PEER.nodeId,
+        ownOrigin: PEER_URL,
+        joined: async () => true,
+        activatedFrom: new Set([b.nodeId]),
+        openOperation: false,
+        watching: true,
+        ask: async () => ({
+          nonce: "reply",
+          heldMembership,
+          restriction: null,
+          openOperation: null,
+          requestedOperation: null,
+        }),
+        accept: async (incoming) =>
+          acceptMembershipDocument(incoming, document.body.term, trust, document),
+      });
+      expect(oldMain).toBe("superseded");
+      expect(heldMembership).toEqual(renewed);
+      await check(
+        suite,
+        b,
+        peerFetch(() => ({ heldMembership: document })),
+      );
+      expect(await readNodeMembership(suite.db)).toEqual(renewed);
+    },
+  );
 
   it("refuses the old main box's newer list through a till too", async () => {
-    const { b, document, deps } = await promotedBox();
+    const { document, deps, renewed } = await promotedBox();
     const app = new Hono();
     mountNodeMembershipApi(app, { ...deps, selling: () => true }, () => {});
     const response = await app.request("/api/node/membership", {
@@ -643,11 +678,11 @@ describe("the real start check's inputs", () => {
       body: JSON.stringify({ document }),
     });
     expect(await response.json()).toEqual({ accepted: false });
-    expect(await readNodeMembership(suite.db)).toEqual(b.held);
+    expect(await readNodeMembership(suite.db)).toEqual(renewed);
   });
 
-  it("allows the newer list after a wipe order accepting loss", async () => {
-    const { b, document, deps } = await promotedBox();
+  it("keeps the takeover after a wipe order accepting loss", async () => {
+    const { b, document, deps, renewed } = await promotedBox();
     const personId = await seedPerson(suite.db, { id: "operator", displayName: "Operator" });
     await orderReset(deps, { targetNodeId: PEER.nodeId, personId, acceptLoss: true });
     await check(
@@ -655,7 +690,7 @@ describe("the real start check's inputs", () => {
       b,
       peerFetch(() => ({ heldMembership: document })),
     );
-    expect(await readNodeMembership(suite.db)).toEqual(document);
+    expect(await readNodeMembership(suite.db)).toEqual(renewed);
   });
 
   it("offers manual takeover after a counted spare that removed this box falls silent", async () => {

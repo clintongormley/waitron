@@ -117,7 +117,7 @@ export function openStartupWait(deps: WaitingDeps, wait: Wait) {
       (app, hooks) =>
         mountNodeMembershipApi(
           app,
-          { db, node, nodeId, stepDown: hooks.stepDown, selling: () => !fenced },
+          { db, node, ring, nodeId, stepDown: hooks.stepDown, selling: () => !fenced },
           log,
         ),
     ],
