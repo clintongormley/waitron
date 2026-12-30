@@ -128,7 +128,7 @@ export const galicianUsersAndAccessRoles = {
   "staff.invitation_unconfigured":
     "Non se enviou a invitación porque o correo non está configurado.",
   "staff.invitation_reset_throttled":
-    "Restableceuse o acceso. Waitron non puido enviar outra invitación porque se solicitou unha no último minuto.",
+    "Restableceuse o acceso e as invitacións anteriores xa non funcionan. Waitron non puido enviar outra invitación porque se solicitou unha no último minuto.",
   "staff.invitation_throttled":
     "Waitron non puido enviar outra invitación porque se solicitou unha no último minuto.",
   "staff.address_unavailable": "Esta persoa xa non está dispoñible.",

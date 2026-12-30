@@ -138,7 +138,7 @@ export const basqueUsersAndAccessRoles = {
   "staff.invitation_unconfigured":
     "Ez da gonbidapenik bidali, posta elektronikoa konfiguratu gabe dagoelako.",
   "staff.invitation_reset_throttled":
-    "Sarbidea berrezarri da. Waitronek ezin izan du beste gonbidapenik bidali, azken minutuan bat eskatu delako.",
+    "Sarbidea berrezarri da. Aurretik jasotako gonbidapenek ez dute balio jada. Waitronek ezin izan du beste gonbidapenik bidali, azken minutuan bat eskatu delako.",
   "staff.invitation_throttled":
     "Waitronek ezin izan du beste gonbidapenik bidali, azken minutuan bat eskatu delako.",
   "staff.address_unavailable": "Pertsona hori ez dago erabilgarri jada.",

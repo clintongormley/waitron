@@ -2129,7 +2129,7 @@ export const en = {
   "staff.invitation_captured": "The invitation is on its way to the box’s inbox.",
   "staff.invitation_unconfigured": "No invitation was sent because email is not set up.",
   "staff.invitation_reset_throttled":
-    "The login was reset. Waitron could not send another invitation because one was requested in the last minute.",
+    "The login was reset and earlier invitations no longer work. Waitron could not send another invitation because one was requested in the last minute.",
   "staff.invitation_throttled":
     "Waitron could not send another invitation because one was requested in the last minute.",
   "profile.email_sent":
@@ -7811,7 +7811,7 @@ export const es: Record<StringKey, string> = {
   "staff.invitation_unconfigured":
     "No se ha enviado la invitación porque el correo no está configurado.",
   "staff.invitation_reset_throttled":
-    "Se ha restablecido el acceso. No se ha enviado otra invitación porque ya se solicitó una en el último minuto.",
+    "Se ha restablecido el acceso y las invitaciones anteriores ya no funcionan. No se ha enviado otra invitación porque ya se solicitó una en el último minuto.",
   "staff.invitation_throttled":
     "No se ha enviado otra invitación porque ya se solicitó una en el último minuto.",
   "profile.email_sent":

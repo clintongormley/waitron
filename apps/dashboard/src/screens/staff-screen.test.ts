@@ -2340,7 +2340,7 @@ describe("account email outcome messages", () => {
       expect(
         el.shadowRoot!.querySelector("[data-test=invitation-status]")?.textContent?.trim(),
       ).toBe(
-        "The login was reset. Waitron could not send another invitation because one was requested in the last minute.",
+        "The login was reset and earlier invitations no longer work. Waitron could not send another invitation because one was requested in the last minute.",
       ),
     );
     expect(el.shadowRoot!.querySelector("wt-banner")!.actionLabel).toBe("");

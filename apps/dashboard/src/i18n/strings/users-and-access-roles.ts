@@ -149,7 +149,7 @@ export const catalanUsersAndAccessRoles = {
   "staff.invitation_unconfigured":
     "No s’ha enviat cap invitació perquè el correu no està configurat.",
   "staff.invitation_reset_throttled":
-    "S’ha restablert l’accés. No s’ha enviat una altra invitació perquè ja se n’ha demanat una en l’últim minut.",
+    "S’ha restablert l’accés i les invitacions anteriors ja no funcionen. No s’ha enviat una altra invitació perquè ja se n’ha demanat una en l’últim minut.",
   "staff.invitation_throttled":
     "No s’ha enviat una altra invitació perquè ja se n’ha demanat una en l’últim minut.",
   "staff.data_copy_busy": "S’està preparant una còpia de les dades de {name}…",
@@ -290,7 +290,7 @@ export const valencianUsersAndAccessRoles = {
   "staff.invitation_unconfigured":
     "No s’ha enviat cap invitació perquè el correu no està configurat.",
   "staff.invitation_reset_throttled":
-    "S’ha restablit l’accés. No s’ha enviat una altra invitació perquè ja se n’ha demanat una en l’últim minut.",
+    "S’ha restablit l’accés i les invitacions anteriors ja no funcionen. No s’ha enviat una altra invitació perquè ja se n’ha demanat una en l’últim minut.",
   "staff.data_copy_not_permitted":
     "Este compte ja no té permís d’administrador per a descarregar les dades de {name}. En iniciar la sessió com a administrador, primer es tancarà la sessió actual.",
   "staff.data_copy_not_found":
