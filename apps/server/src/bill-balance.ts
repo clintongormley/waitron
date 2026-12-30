@@ -1,4 +1,5 @@
 import { isUnansweredCopy } from "./copied-bill-mark.js";
+import { arrivedLate } from "./counted-refunds.js";
 import {
   receivedBeforeTip,
   type Transaction,
@@ -78,6 +79,7 @@ import {
 
 /** Money given back from one bill payment, before its bill settled or through the tender it became. */
 export interface BillRefundView {
+  superseded?: true;
   dashboard?: true;
   by?: string;
   keptTipAmount?: Decimal;
@@ -527,6 +529,7 @@ function toView(
       : {}),
     refunds: own.map((refund) => ({
       ...toRefundView(refund, payment.method),
+      ...(refund.state === "failed" && arrivedLate(own, refund) && { superseded: true as const }),
       ...failedRefundReturned(choices.tx, refund),
       ...(refund.source === "dashboard" && { dashboard: true as const }),
       ...(refund.requestedBy !== null && { by: choices.names.get(refund.requestedBy)! }),

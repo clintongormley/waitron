@@ -946,17 +946,10 @@ async function lateAdvance(kind: "single" | "split" | "whole" | "empty" | "six" 
   const whole = kind === "whole";
   const empty = kind === "empty" || kind === "six";
   const amount = kind === "six" ? "6.00" : whole || empty ? "10.00" : "5.00";
-  const id = await on.advances.seated(
-    "Small plate",
-    "Small plate",
-    "Small plate",
-    ...(whole ? ["Small plate"] : []),
-  );
+  const id = await on.advances.seated(...Array<string>(whole ? 4 : 3).fill("Small plate"));
   const sale = await on.advances.cardDeposit(id, kind === "split" ? "5.00" : "10.00", "reader");
   if (whole || kind === "split") await on.advances.advance(id, "5.00");
-  await on.onAdvance.cancel(id, "Small plate");
-  await on.onAdvance.cancel(id, "Small plate");
-  if (whole || empty) await on.onAdvance.cancel(id, "Small plate");
+  for (let n = whole || empty ? 3 : 2; n > 0; n--) await on.onAdvance.cancel(id, "Small plate");
   const s = provider();
   await on.onAdvance.refundAdvance(id, sale, amount);
   const first = await s.count();
@@ -1001,16 +994,14 @@ it("does not give cash on a second press after the first finds the card refund o
     params: { provider: "fake", money: "5.00" },
   });
   expect(s.totals()).toEqual([1000, -500]);
+  const rows = (await s.balance()).payments[0]!.refunds;
+  const stored = () => at.venue.db.select().from(refunds).all();
+  expect(rows).toMatchObject(stored().map(({ id, submissionId }) => ({ id, submissionId })));
+  expect(rows[0]).toMatchObject({ superseded: true });
   expect((await s.cash()).status).toBe(409);
   await s.recover();
   expect((await s.balance()).overpaid).toBe("0.00");
-  expect(
-    at.venue.db
-      .select()
-      .from(refunds)
-      .all()
-      .map((r) => [r.method, r.state]),
-  ).toEqual([
+  expect(stored().map((r) => [r.method, r.state])).toEqual([
     ["card", "failed"],
     ["card", "completed"],
   ]);
@@ -1042,6 +1033,8 @@ it.each([true, false])(
     await s.recover();
     expect(s.totals()).toEqual(printed ? [1000, -500, 0] : [1000, -500, -500]);
     expect((await s.balance()).outstanding).toBe("5.00");
+    if (!printed)
+      expect((await s.balance()).payments[0]!.refunds[0]).toMatchObject({ superseded: true });
     expect(alerts()).toEqual(["bill.refund_found"]);
     await takeContribution(at.venue, s.id, "5.00");
     expect((await s.balance()).outstanding).toBe("0.00");
