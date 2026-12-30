@@ -11,6 +11,7 @@ import { inTx, send } from "./testing/bill-venue.js";
 import { bookedParty, issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { chooseFullInvoice, madeFullInvoiceOf } from "./testing/full-invoice-give-back.js";
 import {
   answerNotPaid,
@@ -57,7 +58,11 @@ async function twoTables({ plates = 3, paid = ["10.00"], invoice }: Setup = {}) 
   return { old, billId, other: await on(old).advances.seated(...dishes), payments };
 }
 
-/** Takes each of `payments` off the bill, then pays the rest. */
+/** Staff press the button that closes the bill. */
+const close = async (box: AdvanceVenue, billId: string) =>
+  on(box).ok(await pressClose(box.venue, box.venue.cookie, billId));
+
+/** Takes each of `payments` off the bill, then pays the rest, or closes it where they pay it all. */
 async function paidWith(
   box: AdvanceVenue,
   billId: string,
@@ -72,6 +77,7 @@ async function paidWith(
     on(box).ok(await send(venue.app, venue.cookie, "POST", path, body));
   }
   if (rest !== "0.00") await pay(box, billId, rest, how);
+  else if ((await shown(box, billId)).outstanding === "0.00") await close(box, billId);
 }
 async function pay(box: AdvanceVenue, billId: string, amount: string, how: "cash" | "card") {
   if (how === "cash") return void (await on(box).settled.pay(billId, "cash", amount));
@@ -453,6 +459,7 @@ describe("giving money back from the bill that stopped using the booking payment
     expect(cash.map(({ applied }) => applied)).toEqual(["5.00", "10.00"]);
     for (const { id, applied } of cash)
       on(now).ok(await on(now).settled.refund(billId, id, applied, { overpaid: true }));
+    await close(now, billId);
     expect(isOpen(now, billId)).toBe(false);
     expect(await agencyHolds(now)).toBe("15.00");
   });
@@ -465,6 +472,7 @@ describe("giving money back from the bill that stopped using the booking payment
     await refusesMias(now, billId, mia);
     const [five] = await cashOf(now, billId);
     on(now).ok(await on(now).settled.refund(billId, five!.id, "5.00", { overpaid: true }));
+    await close(now, billId);
     expect(await agencyHolds(now)).toBe("15.00");
   });
 
@@ -474,6 +482,7 @@ describe("giving money back from the bill that stopped using the booking payment
     await on(now).onAdvance.cancel(billId, "Small plate");
     const ten = (await cashOf(now, billId)).at(-1)!;
     on(now).ok(await on(now).settled.refund(billId, ten.id, "5.00", { overpaid: true }));
+    await close(now, billId);
     expect(await agencyHolds(now)).toBe("25.00");
   });
 });
