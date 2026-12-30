@@ -256,6 +256,7 @@ export async function guestBillBalance(
       (await canPayPrintedBill(tx, billId)) && { payPrinted: true as const }),
     history,
     paid: received,
+    ...(payments.some((p) => p.method === "booking_advance") && { overpaid: balance.overpaid }),
     waiting: reserved,
     ...(payments.some((p) => p.state === "pending" && p.entry !== "online") && {
       readerPending: true,

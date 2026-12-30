@@ -135,7 +135,7 @@ mateixa, no la de l’original, mostra els diners que et quedes, sense el seu IV
 indemnització (EUR)**, este IVA a **IVA que el client podria reclamar (EUR)**, o els diners que has
 retornat a **Retornat al client (EUR)**.
 
-En tancar el compte, es completa la reserva. Per retornar el pagament, obri el compte al terminal.
+Una vegada assegut el grup, retorna el pagament des del compte al terminal. En tancar el compte, es completa la reserva.
 
 ## Activa o desactiva Pagaments o les normes laborals espanyoles {#module-state}
 

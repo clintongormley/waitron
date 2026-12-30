@@ -1741,6 +1741,41 @@ it("drops a read of the table sent before the box answered with the split", asyn
   expect(presses).toEqual(["Bearer split"]);
 });
 
+it("shows the booking payment without promising a refund before the first dish", async () => {
+  const at = new Date().toISOString();
+  const { open } = sharedBill(
+    () => Response.json({ pass: "shared", table: { bill: { billId: "second" } } }),
+    {
+      paid: "10.00",
+      owed: "-10.00",
+      overpaid: "0.00",
+      history: {
+        timeZone: "Europe/Madrid",
+        tips: "0.00",
+        payments: [
+          {
+            state: "received",
+            method: "booking_advance",
+            applied: "10.00",
+            tip: "0.00",
+            createdAt: at,
+            receivedAt: at,
+            refunds: [],
+          },
+        ],
+      },
+    },
+  );
+  open();
+  const tab = page.getByRole("tab", { name: "Our order" });
+  await tab.click();
+  const root = page.getByText("Paid", { exact: true }).element().getRootNode() as ShadowRoot;
+  expect([...root.querySelectorAll(".balance dd")].map((d) => d.textContent)).toEqual([
+    "€0.00",
+    "€10.00",
+  ]);
+});
+
 it("shows a removed dish and the return still due on the selected bill", async () => {
   const at = new Date().toISOString();
   const { open } = sharedBill(

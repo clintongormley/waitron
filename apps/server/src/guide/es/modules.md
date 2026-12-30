@@ -130,7 +130,7 @@ no la del original, muestra el dinero que te quedas, sin su IVA, en **Retenido c
 (EUR)**, ese IVA en **IVA que el cliente podría reclamar (EUR)**, o el dinero que devolviste en
 **Devuelto al cliente (EUR)**.
 
-Al cerrar la cuenta, se completa la reserva. Para devolver el pago, abre la cuenta en el terminal.
+Una vez sentado el grupo, devuelve el pago desde la cuenta en el terminal. Al cerrar la cuenta, se completa la reserva.
 
 ## Activar o desactivar Pagos o Normativa laboral española {#module-state}
 
