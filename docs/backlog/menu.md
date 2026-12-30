@@ -196,9 +196,9 @@ retain the earlier scope and the six follow-ups.
   [A1515-6 decision](../superpowers/plans/2026-12-06-e-a1515-6-counter-set-menus.md).
 
 - **The total can still depend on which sent dish is cancelled first** when, between the two cancels,
-  a dish a set menu can hold is added or changed (its quantity, or a discount on it), a set menu is
-  given a discount, or the bill is paid and reopened; and when the bill holds a share of another
-  bill's discount (A2616, watcher, 2026-12-30).
+  a dish a set menu can hold is added, paid for or changed (its quantity, or a discount on it), a set
+  menu is given a discount, or the bill is printed or paid, and reopened; and when the bill holds a
+  share of another bill's discount (A2616, watcher, 2026-12-30).
   [Design, section 6.7](../superpowers/specs/2026-11-27-discounts-as-bill-lines-design.md).
 
 ### Filters keeps a fixed breakpoint

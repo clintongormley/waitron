@@ -1,12 +1,7 @@
 import { Hono } from "hono";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import {
-  adjustments,
-  deletePendingDiscounts,
-  readPendingDiscounts,
-  type NewPendingDiscount,
-} from "@waitron/adjustments";
+import { adjustments, readPendingDiscounts, type NewPendingDiscount } from "@waitron/adjustments";
 import { bookings } from "@waitron/bookings";
 import {
   billSetMenuCopies,
@@ -674,19 +669,7 @@ describe("what comes between two ×", () => {
           menuVersionId: earlierVersion,
         }),
     ],
-    [
-      "the bill, its discount taken off, is paid and reopened",
-      async (bill: Bill) => {
-        await inTx(spec.venue, async (tx) => {
-          const held = await readPendingDiscounts(tx, [bill.id]);
-          await deletePendingDiscounts(
-            tx,
-            held.map(({ id }) => id),
-          );
-        });
-        await payAndReopen(bill);
-      },
-    ],
+    ["the bill is paid and reopened", payAndReopen],
   ] as [string, (bill: Bill) => Promise<unknown>][])("starts afresh once %s", async (_, change) => {
     const bill = await sentBill("table", { daily: 0 });
     await cancel(bill, bill.tonic);
