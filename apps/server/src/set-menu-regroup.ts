@@ -158,6 +158,24 @@ async function discountedSetMenus(
   return new Set(rows.map(({ setMenuLineId }) => setMenuLineId!));
 }
 
+/** The lines a sort leaves as they are, `alone` and their set menus among them: neither grouped nor
+ * priced again, and still numbered. */
+async function linesLeftAlone(
+  tx: Transaction,
+  lines: readonly GroupingLine[],
+  alone: readonly string[] = [],
+): Promise<Set<string>> {
+  const ids = lines.map(({ id }) => id);
+  const sources = await readGivenDiscountDishIds(tx, ids);
+  const kept = await keptCancelledAmong(tx, ids);
+  // Payment consumes the discount that kept a free dish at zero during regrouping.
+  const free = await receiptDishesAmong(
+    tx,
+    lines.filter((line) => line.setMenuRole === null && isFree(line)).map(({ id }) => id),
+  );
+  return new Set([...frozenLinesOf(lines, new Set([...sources, ...alone])), ...kept, ...free]);
+}
+
 /** How {@link regroupBills} would group `lines` over `copies`. `discounted: false` leaves out which
  * saved rows hold a discount, which orders only groupings equal in price. */
 export async function planGrouping(
@@ -165,20 +183,11 @@ export async function planGrouping(
   lines: readonly GroupingLine[],
   copies: readonly GroupingCopy[],
   calculate?: Calculate,
-  { discounted = true }: { discounted?: boolean } = {},
+  { discounted = true, alone }: { discounted?: boolean; alone?: readonly string[] } = {},
 ): Promise<GroupingPlan> {
-  const ids = lines.map(({ id }) => id);
-  const sources = await readGivenDiscountDishIds(tx, ids);
-  // Left as they are: neither grouped nor priced again, and still numbered.
-  const kept = await keptCancelledAmong(tx, ids);
-  // Payment consumes the discount that kept a free dish at zero during regrouping.
-  const free = await receiptDishesAmong(
-    tx,
-    lines.filter((line) => line.setMenuRole === null && isFree(line)).map(({ id }) => id),
-  );
   return planBillGrouping(
     lines,
-    new Set([...frozenLinesOf(lines, sources), ...kept, ...free]),
+    await linesLeftAlone(tx, lines, alone),
     copies,
     newId,
     calculate,
