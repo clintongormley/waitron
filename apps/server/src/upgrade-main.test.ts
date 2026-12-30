@@ -78,6 +78,16 @@ it("names a version to the spare only when the installer says one, keeps it, and
   expect(await say("look\n")).toBe('{"main":true,"named":"1.2.3","ready":false}\n');
 });
 
+it("tells the installer what the spare says of itself, without naming a version to it", async () => {
+  await link("streams", "streaming");
+  const { turn, askSpare, say } = await listen(answered({ finished: false }));
+  const spare = { version: "1.2.3", finished: false, result: null };
+  expect(JSON.parse(await say("spare\n"))).toEqual({ main: true, spare });
+  expect(turn.current()).toBeNull();
+  askSpare.mockResolvedValue(null);
+  expect(await say("spare\n")).toBe('{"main":true,"spare":null}\n');
+});
+
 const wentBack = {
   attemptId: "a",
   finishedAt: "2026-12-30T02:00:00.000Z",
@@ -102,6 +112,7 @@ it("names nothing on a box that is not the main box of a finished pair", async (
   const { box, turn, askSpare, say } = await listen();
   const refused = async () => {
     expect(await say("name 1.2.3\n")).toBe('{"main":false}\n');
+    expect(await say("spare\n")).toBe('{"main":false}\n');
     expect(turn.current()).toBeNull();
     expect(askSpare).not.toHaveBeenCalled();
   };

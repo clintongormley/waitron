@@ -535,7 +535,7 @@ export async function recheckOfferedUpgrade(
   return budget;
 }
 
-export async function confirmUpgrade(reason, word = "upgrade", io = process) {
+export async function confirmUpgrade(reason, word = "upgrade", io = process, prompt) {
   const { stdin: input, stderr: output } = io;
   output.write(reason + "\n");
   if (!input.isTTY) {
@@ -548,9 +548,10 @@ export async function confirmUpgrade(reason, word = "upgrade", io = process) {
   const lines = createInterface({ input, terminal: false });
   try {
     output.write(
-      word === "keep"
-        ? 'waitron.sh: type "keep" within 60 seconds to keep it: '
-        : 'If this box fails, sales not yet backed up outside it could be lost.\nwaitron.sh: type "upgrade" within 60 seconds to upgrade without an up-to-date backup: ',
+      prompt ??
+        (word === "keep"
+          ? 'waitron.sh: type "keep" within 60 seconds to keep it: '
+          : 'If this box fails, sales not yet backed up outside it could be lost.\nwaitron.sh: type "upgrade" within 60 seconds to upgrade without an up-to-date backup: '),
     );
     const confirmed = await new Promise((resolve) => {
       const finish = (answer) => {
@@ -675,6 +676,8 @@ export async function runUpgradeCli(
           }
         : undefined,
       confirmBackupRisk: automatic ? undefined : confirm,
+      // `waitron.sh` gives no `--release` when the box already runs this version.
+      manualVersion: manual ?? /^v(.+)$/.exec(prepare[prepare.indexOf("__candidate") + 1])?.[1],
       spareInstalls: named,
       mainFollows: main ? target : undefined,
       beforeManualStop: manual

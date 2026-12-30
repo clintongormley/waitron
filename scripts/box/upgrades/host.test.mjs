@@ -2797,11 +2797,10 @@ describe("a chosen version that does not open", () => {
             run,
           },
         ),
-      applyByHand: (confirmBackupRisk) =>
-        runUpgradeCli(["apply", root, "--release", "1.2.3", "--from", "1.2.2", "prepare-fixture"], {
-          run,
-          confirmBackupRisk,
-        }),
+      applyByHand: (
+        confirmBackupRisk,
+        prepare = ["--release", "1.2.3", "--from", "1.2.2", "prepare-fixture"],
+      ) => runUpgradeCli(["apply", root, ...prepare], { run, confirmBackupRisk }),
       waiting: () => saved(`${root}.upgrade-waiting.json`),
       hours: () => runUpgradeCli(["check-upgrade-window", root], { run }),
       check: async (installed = "1.2.2", staged = offer(1, "1.2.3")) => {
@@ -3969,12 +3968,28 @@ describe("a chosen version that does not open", () => {
       await untouched(box);
     });
 
-    it("is refused by hand, and is not asked", async () => {
-      const box = await spareBox(names("1.2.3"));
-      await expect(box.applyByHand(() => true)).rejects.toThrow(paired);
-      expect(box.questions()).toBe(0);
-      await untouched(box);
-    });
+    it.each([
+      ["answers", '{"spare":true,"version":null}', []],
+      [
+        "is silent",
+        '{"spare":true,"version":null,"silent":true}',
+        ["The main box does not answer."],
+      ],
+    ])(
+      "installs by hand at any time without a backup while its main box %s",
+      async (_, answer, reasons) => {
+        const box = await spareBox(answer);
+        const confirm = vi.fn(() => false);
+        if (reasons.length) await expect(box.applyByHand(confirm)).rejects.toThrow(reasons[0]);
+        await untouched(box);
+        confirm.mockClear().mockReturnValue(true);
+        expect(await box.applyByHand(confirm)).toMatchObject({ target: "candidate", spare: true });
+        expect(confirm.mock.calls.map(([reason]) => reason)).toEqual(reasons);
+        expect(box.docker.app).toMatchObject(opensAgain);
+        const asked = box.calls.filter((args) => args[0] === "compose" && args.includes("exec"));
+        expect(asked.every(isQuestion)).toBe(true);
+      },
+    );
 
     it("installs by day without a backup, a quiet hour or a test sale", async () => {
       const box = await spareBox(names("1.2.3"));
@@ -4440,12 +4455,86 @@ describe("a chosen version that does not open", () => {
       await untouched(box);
     });
 
-    it("is refused by hand, and names nothing", async () => {
-      const box = await mainBox({ named: "1.2.3", ready: true });
-      await expect(box.applyByHand(() => true)).rejects.toThrow(paired);
-      expect(box.questions()).toEqual([]);
+    const byHand = (box, spare) => {
+      const state = { spare };
+      box.docker.main = (script) =>
+        script.includes('"spare\\n"') ? JSON.stringify({ main: true, spare: state.spare }) : "";
+      return state;
+    };
+    const runs = (version, finished = true) => ({ version, finished, result: null });
+    const older = "The spare box does not run this version yet.";
+    const silent =
+      "The spare box does not answer, so this box may wait for it before it sells again.";
+
+    it("installs by hand by day, as one box does, once its spare runs the version", async () => {
+      const box = await mainBox();
+      vi.setSystemTime(start + 8 * 3_600_000);
+      byHand(box, runs("1.2.3"));
+      box.docker.backup = () => "failed";
+      const confirm = vi.fn(() => true);
+      expect(await box.applyByHand(confirm)).toMatchObject({ target: "candidate", main: true });
+      expect(confirm.mock.calls).toEqual([[expect.stringContaining("up-to-date backup")]]);
+      expect(box.docker.app).toMatchObject(opensAgain);
       expect(box.calls.some(isTrialSale)).toBe(false);
+      expect(box.questions().some((args) => args.at(-1).includes("name "))).toBe(false);
+      // `waitron.sh` gives no `--release` for the version that the box already runs.
+      const again = ["prepare-fixture", "waitron.sh", "__candidate", "v1.2.3"];
+      expect(await box.applyByHand(confirm, again)).toMatchObject({ target: "candidate" });
+      const main = [...again.slice(0, -1), "main"];
+      await expect(box.applyByHand(confirm, main)).rejects.toThrow(older);
+    });
+
+    it.each([
+      ["runs an older version", runs("1.2.2")],
+      ["still installs", runs("1.2.3", false)],
+    ])("is refused by hand while its spare %s, before or after the download", async (_, spare) => {
+      const box = await mainBox();
+      const state = byHand(box, spare);
+      const confirm = vi.fn(() => true);
+      await expect(box.applyByHand(confirm)).rejects.toThrow(new Error(older));
+      expect(box.calls.some((args) => args.at(-1) === "trial")).toBe(false);
+      state.spare = runs("1.2.3");
+      box.docker.releaseCheck = () => (state.spare = spare);
+      await expect(box.applyByHand(confirm)).rejects.toThrow(new Error(older));
+      expect(confirm).not.toHaveBeenCalled();
       await untouched(box);
+    });
+
+    it("asks the person once about a silent spare, then stays on the new version and says that it waits", async () => {
+      const box = await mainBox();
+      byHand(box, null);
+      await expect(box.applyByHand(() => false)).rejects.toThrow(silent);
+      await untouched(box);
+      box.docker.node = () => (
+        box.elapse(100_000),
+        '{"acceptingSales":false,"waitingFor":"spare"}'
+      );
+      const confirm = vi.fn(() => true);
+      const result = await box.applyByHand(confirm);
+      expect(result).toMatchObject({ target: "candidate", waitsForSpare: true });
+      expect(result).not.toHaveProperty("notOpened");
+      expect(confirm.mock.calls.map(([reason]) => reason)).toEqual([silent]);
+      expect(confirm.mock.calls[0][3]).toContain('type "upgrade"');
+      expect(confirm.mock.calls[0][3]).not.toContain("backup");
+      expect(box.docker.app).toMatchObject(opensAgain);
+    });
+
+    it("is refused by hand as before while its spare has not finished joining", async () => {
+      const box = await mainBox();
+      box.docker.main = () => '{"main":false}';
+      await expect(box.applyByHand(() => true)).rejects.toThrow(paired);
+      await untouched(box);
+    });
+
+    it("asks nothing by hand on one box", async () => {
+      const box = await mainBox();
+      box.sql(`delete from nodes where id = 'two'; update node_membership set document =
+        '{"body":{"nodes":[{"nodeId":"one","standing":"serving-primary"}]}}'`);
+      byHand(box, runs("1.2.2"));
+      const result = await box.applyByHand(() => false);
+      expect(result).toMatchObject({ target: "candidate" });
+      expect(result.main).toBeUndefined();
+      expect(box.questions()).toEqual([]);
     });
 
     const again = { status: "deferred", reason: "version-returned" };

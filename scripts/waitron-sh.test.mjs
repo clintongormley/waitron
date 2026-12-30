@@ -1184,6 +1184,26 @@ describe("waitron.sh recovery owner", () => {
     expect(result.stdout).not.toContain("Waitron is ready");
   });
 
+  it.each([
+    [{}, 0, "The new version is installed. This box waits for the spare box before it sells."],
+    [
+      { notOpened: "sales", failedParts: ["print-agent"] },
+      1,
+      "The print agent failed the health check. This box waits for the spare box before it sells.",
+    ],
+  ])("says that a manual install waits for the spare box %j", (more, status, sentence) => {
+    const sb = sandbox({ systemd: true });
+    installedBox(sb);
+    const result = run(sb, ["install", "my-branch"], {
+      WAITRON_SH_REFRESHED: "1",
+      WT_OUTCOME: JSON.stringify({ target: "candidate", waitsForSpare: true, ...more }),
+    });
+    expect(result.status, result.stderr).toBe(status);
+    expect(result.stdout + result.stderr).toContain(sentence);
+    expect(result.stdout).not.toContain("Waitron is ready");
+    expect(result.stdout.includes("/setup/trust")).toBe(status === 0);
+  });
+
   it.each(["empty", "candidate", "committed"])("recovers after interruption in %s", (phase) => {
     const sb = sandbox({ systemd: true });
     installedBox(sb);

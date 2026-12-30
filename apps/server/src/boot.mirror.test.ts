@@ -1083,6 +1083,7 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
     const roles = vi.spyOn(deployment, "createDeploymentHolders");
     const gates = vi.spyOn(handover, "createHandoverGate");
     onTestFinished(() => [roles, gates].forEach((spy) => spy.mockRestore()));
+    const { main, seam } = scriptedMainBox();
     const start = async (venue: VenueName) =>
       startServer(
         {
@@ -1092,7 +1093,7 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
           WAITRON_MIGRATIONS_DIR: migrationsRoot,
         },
         {},
-        { upgradeSpareSocket, upgradeMainSocket },
+        { upgradeSpareSocket, upgradeMainSocket, ...seam },
       );
     const ask = async (path = upgradeSpareSocket, line = "") => {
       const client = connectTcp(path);
@@ -1102,6 +1103,7 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
       return answer;
     };
     try {
+      const removeChart = await holdMainBoxChart("mirror");
       const spare = await start("mirror");
       // Linked only once it runs, so the start needs no store.
       const removePair = await servePair("mirror");
@@ -1110,9 +1112,12 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
         joinWiring.hearTurn!({ kind: "waitron", version: "1.2.3" });
         expect(await ask()).toBe('{"spare":true,"version":"1.2.3"}\n');
         await expect(ask(upgradeMainSocket, "look\n")).rejects.toThrow();
+        main.result = "unreachable";
+        await vi.waitFor(async () => expect(JSON.parse(await ask()).silent).toBe(true));
       } finally {
         await removePair();
         await spare.close();
+        await removeChart();
       }
       await expect(ask()).rejects.toThrow();
       const evicted = {

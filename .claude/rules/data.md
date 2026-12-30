@@ -413,9 +413,9 @@ are relative to this file.
   `apps/server/src/peer-status-upgrade.test.ts`, weaker than the rule.
   [Limits](../../docs/developers/conventions-data.md#a-new-fact-between-two-boxes-travels-in-the-answer).
 - **A new release's installer asks the older, running server for the spare's version: keep
-  `/tmp/waitron-upgrade-spare.sock` and its answer's `spare` and `version` as they are, and on a main
-  box `/tmp/waitron-upgrade-main.sock`, its questions `look` and `name <version>` and its answer's
-  `main`, `named` and `ready`.** Guard: the "on the spare of a pair" and "on the main box of a pair"
+  `/tmp/waitron-upgrade-spare.sock` and its answer's `spare`, `version` and `silent` as they are, and on a
+  main box `/tmp/waitron-upgrade-main.sock`, its questions `look`, `name <version>` and `spare` and its
+  answer's `main`, `named`, `ready` and `spare`.** Guard: the "on the spare of a pair" and "on the main box of a pair"
   cases in `scripts/box/upgrades/host.test.mjs`, weaker than the rule.
   [Limits](../../docs/developers/conventions-data.md#the-installer-asks-a-running-spare-which-version-to-install).
   **It also asks a main box, new and old, `GET /api/node`: `waitingFor` is `"spare"` exactly while the

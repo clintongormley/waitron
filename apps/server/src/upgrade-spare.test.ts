@@ -37,12 +37,13 @@ async function listen() {
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, "s");
   const turn = createTurnMemory(10_000);
-  const box = { mirror: true };
+  const box = { mirror: true, silent: false };
   const close = await listenForSpareUpgrade(path, {
     node: suite.node,
     nodeId,
     isMirror: () => box.mirror,
     turn: turn.current,
+    mainSilent: () => box.silent,
   });
   onTestFinished(close);
   const ask = async () => {
@@ -64,6 +65,8 @@ it("tells the installer that this box is no spare, has nothing to install, or ma
   expect(await ask()).toBe('{"spare":true,"version":"1.2.3"}\n');
   turn.set(null);
   expect(await ask()).toBe('{"spare":true,"version":null}\n');
+  box.silent = true;
+  expect(await ask()).toBe('{"spare":true,"version":null,"silent":true}\n');
   turn.set({ kind: "waitron", version: "1.2.3" });
   box.mirror = false;
   expect(await ask()).toBe('{"spare":false}\n');

@@ -323,6 +323,9 @@ export async function spareVersion(boxDirectory, run = command) {
 
 export const spareNotReady = "spare-not-ready";
 
+const anywayPrompt =
+  'waitron.sh: type "upgrade" within 60 seconds to upgrade this box without its answer: ';
+
 /**
  * The version a started main box last named to its spare, and whether the spare, asked just now, is
  * ready for it. With `name`, it first names that version. `undefined` for any other answer or none:
@@ -339,6 +342,34 @@ async function assertSpareReady(boxDirectory, run, version, name) {
   const turn = await mainBoxTurn(boxDirectory, run, name);
   if (turn?.ready !== true || turn.named !== version)
     throw new OfferedUpgradeDeferred(spareNotReady);
+}
+
+/**
+ * Whether this box is the "spare" or the "main" box of a pair whose running Waitron lets a person
+ * upgrade it to `version` now. `undefined` for one box, which is asked nothing, and for a box that
+ * shows neither, which `assertSingleBox` refuses.
+ */
+async function pairByHand(boxDirectory, state, run, version, confirmSilence) {
+  const holds = (check) => check.then(() => true).catch(() => false);
+  if (await holds(assertSingleBox(state))) return undefined;
+  if (await holds(assertStillSpare(state))) {
+    const socket = "/tmp/waitron-upgrade-spare.sock";
+    const { spare, silent } = await askInstallerLine(boxDirectory, run, socket);
+    if (spare !== true) return undefined;
+    if (silent === true) await confirmSilence("The main box does not answer.");
+    return "spare";
+  }
+  if (!(await holds(assertStillMain(state)))) return undefined;
+  const socket = "/tmp/waitron-upgrade-main.sock";
+  const { main, spare } = await askInstallerLine(boxDirectory, run, socket, "spare\n");
+  if (main !== true) return undefined;
+  if (!spare)
+    await confirmSilence(
+      "The spare box does not answer, so this box may wait for it before it sells again.",
+    );
+  else if (spare.finished !== true || spare.version !== version)
+    throw new Error("The spare box does not run this version yet.");
+  return "main";
 }
 
 const changeDuringBackup =
@@ -507,12 +538,10 @@ export async function createUpgradeHost({
   confirmBackupRisk,
   spareInstalls,
   mainFollows,
+  manualVersion,
   run = command,
 }) {
   const compose = composeFor(boxDirectory);
-  const spare = spareInstalls !== undefined;
-  const main = mainFollows !== undefined;
-  const paired = spare || main;
   const config = await composeConfig(boxDirectory, run);
   let rawCandidate = typeof candidate === "string" ? candidate : JSON.stringify(candidate);
   const volumePaths = new Map();
@@ -530,6 +559,16 @@ export async function createUpgradeHost({
     volumePaths.set(key, await volumeMountpoint(name, run));
   }
   const paths = [...volumePaths.values()];
+  let silenceAccepted = false;
+  const askByHand = () =>
+    pairByHand(boxDirectory, paths[0], run, manualVersion, async (reason) => {
+      silenceAccepted ||= await confirmBackupRisk(reason, undefined, undefined, anywayPrompt);
+      if (!silenceAccepted) throw new Error(reason);
+    });
+  const byHand = confirmBackupRisk && (await askByHand());
+  const spare = spareInstalls !== undefined || byHand === "spare";
+  const main = mainFollows !== undefined || byHand === "main";
+  const paired = spare || main;
   const tunnelSockets = ["staff.sock", "customer-menu.sock"].map((name) =>
     join(volumePaths.get("tunnel_control"), name),
   );
@@ -645,10 +684,11 @@ export async function createUpgradeHost({
               image: next.app,
               environment: candidateConfig.services.app.environment,
               identityNote,
-              sale: main,
+              sale: mainFollows !== undefined,
               run,
             });
-            if (main) await assertSpareReady(boxDirectory, run, mainFollows, mainFollows);
+            if (mainFollows !== undefined)
+              await assertSpareReady(boxDirectory, run, mainFollows, mainFollows);
           } else process.stderr.write("App already stopped; using final stopped checks\n");
           const ids = (
             await run("docker", [...compose, "--profile", "staff-tunnel", "ps", "-a", "-q"])
@@ -720,15 +760,15 @@ export async function createUpgradeHost({
         }
       },
       async checkBackupPermission() {
-        if (spare && (await spareVersion(boxDirectory, run)) !== spareInstalls)
+        if (byHand && (await askByHand()) !== byHand)
+          throw new Error("paired upgrades are not available");
+        if (spareInstalls && (await spareVersion(boxDirectory, run)) !== spareInstalls)
           throw new OfferedUpgradeDeferred("offer-changed");
         if (spare) await assertStillSpare(paths[0]);
         if (bypass && (await backupPermission()) !== bypass)
           throw new OfferedUpgradeDeferred("backup");
-        if (main) {
-          await assertSpareReady(boxDirectory, run, mainFollows);
-          await assertStillMain(paths[0]); // A handover may have begun while the spare was asked.
-        }
+        if (mainFollows !== undefined) await assertSpareReady(boxDirectory, run, mainFollows);
+        if (main) await assertStillMain(paths[0]); // A handover may have begun while it asked.
       },
       async stop() {
         await writeFileDurable(join(directory, "candidate-compose.json"), {
@@ -1015,7 +1055,7 @@ async function assertStillMain(stateDirectory) {
 
 /**
  * `paired` is for a box of a pair that its running Waitron let go on, before it closed: a spare
- * whose main box named the version, or a main box at night. By hand it is never given.
+ * whose main box named the version, a main box at night, or either by hand (`pairByHand`).
  */
 async function assertSingleBox(stateDirectory, paired = false) {
   const nodeId = await readBoxId(stateDirectory);

@@ -319,7 +319,7 @@ Cloud and use the Remote access switch under **System → Cloud services** to co
 
 ## Checked manual upgrades
 
-Use the current `waitron.sh` on a Linux host running systemd. For an existing single-box
+Use the current `waitron.sh` on a Linux host running systemd. For an existing
 venue, `sudo bash waitron.sh install <ref>` pins the old images and tries the candidate’s
 database changes on a fresh copy while the current version keeps selling. A failed online
 trial ends the attempt before selling stops and names the failed check.
@@ -338,6 +338,14 @@ running server reports that you have no backup outside the box.
 If Waitron is already stopped, the installer cannot confirm your backup settings. It asks
 you to type `upgrade` without waiting for a backup. Without a terminal, the upgrade stops.
 The copy on the box cannot protect you if its disk fails.
+
+With a spare box, install the version on the spare first. You can do that at any time, and the spare asks for no
+backup, because its data is a copy of the main box's. The main box installs a version by hand only once
+its spare runs that version; before that it stops with `The spare box does not run this version yet.`
+It compares numbered releases only. If the other box does not answer, type `upgrade` to go on without
+it. The main box may then wait for its spare before it sells. The installer looks for up to about four minutes, does not
+put the old version back for this, and says `This box waits for the spare box before it sells.` A
+spare that never finished joining still stops the upgrade.
 
 Once the upgrade goes ahead, the command stops the writers and keeps
 a copy of their data and configuration. It checks a disposable copy, including a real primary
@@ -703,7 +711,7 @@ this box.
 
 #### The overnight timer
 
-Within the saved hours, a quiet box without a spare, on a numbered release, installs the version it
+Within the saved hours, a quiet box on a numbered release installs the version it
 is offered. The USB recipe switches the timer on. On a box set up with `waitron.sh`, the first
 [checked upgrade](#checked-manual-upgrades) switches it on; the first install does not. Read its
 results in the system log.
@@ -717,8 +725,9 @@ runs [`install-offered-upgrade`](#rehearsing-an-offered-install), which may take
 
 When its main box names a version, a spare box installs that one at any hour, even with its own
 automatic installation turned off. It skips the backup, the ten quiet minutes and the test sale. Just
-before it closes Waitron, it checks that the main box still names that version. No main box names
-one yet.
+before it closes Waitron, it checks that the main box still names that version. A main box with a spare
+names a version once it has tried it on a copy, and installs it on the same or a later night, once the
+spare runs it.
 
 A deferred attempt exits with status 75, which the service does not count as a failure. The timer
 tries again in half an hour unless it deferred for a failed backup. In that case it waits until the next night, unless the
@@ -810,8 +819,7 @@ other part failed that was healthy before the upgrade, `/opt/waitron.upgrade-res
 `reason`: `spare` if the old version, asked for as long, says even once that it waits for the spare,
 otherwise `version`. After `spare` the same
 version is tried again on another night, at most once a night. The main box
-of a pair installs a version only at night, and only after its spare runs it. It names the version to its
-spare for three hours; after that, its next look in the same or a later night tries the version on a copy
+of a pair names a version to its spare for three hours; after that, its next look in the same or a later night tries the version on a copy
 and names it again.
 
 The JSON result says `none`, `deferred`, `deferred-at-stop`, `rolled-back`, `not-opened` or `upgraded`.

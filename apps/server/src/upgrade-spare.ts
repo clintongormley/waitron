@@ -5,7 +5,8 @@ import { listenForInstaller } from "./upgrade-backup.js";
 
 /**
  * Tells the installer, in one line of JSON, whether this box is the spare of a pair and the version
- * its main box names for it. A `version` of `null` also means that the main box is silent.
+ * its main box names for it. A `version` of `null` also means that the main box is silent; `silent`
+ * is there only once this box counts it as such.
  */
 export function listenForSpareUpgrade(
   path: string,
@@ -14,13 +15,18 @@ export function listenForSpareUpgrade(
     nodeId: string;
     isMirror: () => boolean;
     turn: () => PairTurn | null;
+    mainSilent: () => boolean;
   },
 ) {
   return listenForInstaller(path, async () => {
     const link = await readPairLink(box.node, box.nodeId);
     const answer =
       box.isMirror() && link?.role === "serves"
-        ? { spare: true, version: box.turn()?.version ?? null }
+        ? {
+            spare: true,
+            version: box.turn()?.version ?? null,
+            silent: box.mainSilent() || undefined,
+          }
         : { spare: false };
     return JSON.stringify(answer) + "\n";
   });

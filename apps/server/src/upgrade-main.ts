@@ -8,7 +8,8 @@ import { listenForInstaller } from "./upgrade-backup.js";
 /**
  * The installer of a main box says `look`, or `name <version>` once its own trial of that version
  * has passed. `ready` means that the spare, asked just now, has ended its own upgrade on the version
- * named and follows this box's sales; every doubt is `false`.
+ * named and follows this box's sales; every doubt is `false`. For a person at this box it says `spare`
+ * and gets what the spare, asked just now, says of its upgrade, or `null` for none.
  */
 export function listenForMainUpgrade(
   path: string,
@@ -22,7 +23,7 @@ export function listenForMainUpgrade(
 ) {
   return listenForInstaller(path, async (signal, client) => {
     const [line] = await once(client, "data", { signal });
-    const version = /^(?:look|name (\S+))\n$/.exec(String(line));
+    const version = /^(?:look|spare|name (\S+))\n$/.exec(String(line));
     const turn = readableTurn({ kind: "waitron", version: version?.[1] });
     if (version === null || (version[1] !== undefined && turn === null))
       throw new Error("unreadable question");
@@ -32,6 +33,8 @@ export function listenForMainUpgrade(
     if (turn !== null) box.turn.set(turn);
     const named = box.turn.current()?.version ?? null;
     const spare = await box.askSpare();
+    if (version[0] === "spare\n")
+      return JSON.stringify({ main: true, spare: spare?.upgrade ?? null }) + "\n";
     const ready =
       named !== null &&
       spare?.upgrade?.finished === true &&

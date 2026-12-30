@@ -3405,6 +3405,7 @@ async function bootServer(
       nodeId: node.nodeId,
       isMirror: () => holders.mode.current === "mirror",
       turn: mainTurn.current,
+      mainSilent: () => mainSilence?.state().silent === true,
     }).catch((error: unknown) => {
       log("warn", "upgrade.spare_listener_failed", { errorCode: codeOf(error) });
       return undefined;

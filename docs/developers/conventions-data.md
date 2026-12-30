@@ -8395,6 +8395,16 @@ that version and follows this box's sales. The installer asks last just before i
 reads the box's own role, chart and open handovers from its files. Without a matching `ready` answer the
 box stays open. Guard: the "on the main box of a pair" cases there, with the same limit.
 
+For `waitron.sh install` typed by a person, `pairByHand` in the same `host.mjs` asks these two lines,
+once before the download and once as the last act before Waitron closes (2026-12-30, A950). It asks only a
+box whose own files show it as one of a pair; one box is asked nothing. A spare then adds `"silent":true`
+to its answer once it counts its main box as silent. A main box is asked `spare` and answers
+`{"main":true,"spare":{"version":"1.2.3","finished":true,"result":null}}`, or `"spare":null` for no
+answer from the spare. It names nothing to the spare. The person types `upgrade` to go on beside a silent
+box, and a main box is refused while its spare has not ended its own upgrade on the version to install.
+A build without a release version, such as `main`, can never match, so a main box installs one only
+while its spare is silent. Guard: the "by hand" cases there, with the same limit.
+
 ## A main box that waits for its spare says so
 
 A main box whose start waits for a box it counts still answers `/health` with 200, so an upgrade would
@@ -8409,7 +8419,8 @@ was written; then it stays, and the upgrade result gets `notOpened`. A healthy s
 counts, and if it never answered it counts as opened. If no other part failed that was healthy before the
 upgrade, it then asks the old version for as long and saves `reason` in the upgrade result: `"spare"` as soon as that one says once that it waits too, otherwise `"version"`. After `"spare"` the version is tried again on
 another night. An old version from before this word reads as `"version"`. The installer
-writes `main: true` only for an upgrade at night that `mainBoxTurn` let begin.
+writes `main: true` for an upgrade that `mainBoxTurn` let begin at night or `pairByHand` by hand. By hand
+the spare's silence puts nothing back: the result says `waitsForSpare`, and `deploy/waitron.sh` says it.
 
 Guards: "goes back when the new version waits" in `scripts/box/upgrades/host.test.mjs`, "says it waits for its
 spare" in `apps/server/src/boot.start-check.test.ts` and, for a replaced box, "a returning box waits only while

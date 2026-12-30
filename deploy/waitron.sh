@@ -725,11 +725,11 @@ box_own_ipv4() {
 
 # The whole console instruction after a box comes up: where to go, plus the QR of the setup URL.
 print_links() {
-  local own addr
+  local own addr headline="${1:-Waitron is ready.}"
   own="$(box_own_ipv4)" || own=""
   cat <<EOF
 
-  Waitron is ready.
+  $headline
 
   Start here:    http://waitron.local/setup/trust
 EOF
@@ -820,8 +820,8 @@ cmd_status() {
 # Guarded on writability so a box with no tty1 (a container, a serial console) stays silent there.
 announce_ready() {
   print_image_versions
-  print_links
-  if [ -w /dev/tty1 ]; then print_links >/dev/tty1 2>/dev/null || true; fi
+  print_links "$@"
+  if [ -w /dev/tty1 ]; then print_links "$@" >/dev/tty1 2>/dev/null || true; fi
 }
 
 # Reads the deployment stamp out of the venue database. It runs inside the app image, which carries
@@ -1373,6 +1373,10 @@ cmd_checked_install() (
     if [[ "$result" == *'"restored":true'* ]]; then die "The old version was put back."; fi
     die "Waitron was not upgraded. The old version is running."
   fi
+  local waiting=""
+  if [[ "$result" == *'"waitsForSpare":true'* ]]; then
+    waiting="This box waits for the spare box before it sells."
+  fi
   if [[ "$result" == *'"notOpened":'* ]]; then
     local part="Waitron"
     case "$result" in
@@ -1380,9 +1384,9 @@ cmd_checked_install() (
       *'"failedParts":["app","print-agent"]'*) part="The server and print agent" ;;
       *'"failedParts":["app"]'*|*'"failedParts":["stopped"]'*) part="The server" ;;
     esac
-    die "The new version stayed installed. $part failed the health check."
+    die "The new version stayed installed. $part failed the health check.${waiting:+ $waiting}"
   fi
-  announce_ready
+  announce_ready ${waiting:+"The new version is installed. $waiting"}
 )
 
 immutable_main_image() {
