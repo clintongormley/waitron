@@ -23,7 +23,7 @@ Both screens preselect an eligible original card between Cash and Outside Waitro
 
 ## PR 2a split cleared by the watcher on 30 December at 04:15
 
-The watcher raised the 2a-1 product allowance to 850 lines at 04:31 on 30 December to keep the shared drawer and refund choices. The test allowance stays at 850.
+The watcher cleared up to 1,000 product lines and 950 test lines for 2a-1 at 05:01 on 30 December. After P’s fixes I expect about 970 product and 920 test lines, reusing the Dashboard’s words, the till’s RefundDrawer and its refund result. When the whole payment already went back, Cancel files the stored return and closes the booking in one press. A filing refusal leaves it open.
 
 The completed booking’s **Issue corrected receipt…** or **Issue corrected invoice…** uses Manage bookings (`booking.manage`) and `sale.rectify`. The return is already stored. No money moves, so this action needs no `sale.refund`. Use P’s 03:21 wording.
 
@@ -47,8 +47,8 @@ For both PRs, make each named test fail first, then pass.
 
 ```
 Land-check:
-product: 430-850
-tests: 380-850
+product: 430-1000
+tests: 380-950
 files:
 - apps/server/src/testing/booking-payment-credit.ts
 - apps/server/src/testing/booked-party.ts
