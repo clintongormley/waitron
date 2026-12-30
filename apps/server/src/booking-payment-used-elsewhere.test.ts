@@ -276,7 +276,9 @@ it("charges and files the meal when each box refunded half the booking payment",
   expect(batches).toContain(true);
   expect(batches).not.toContain(false);
   const { onAdvance, billOf, advances } = on(now);
-  expect((await onAdvance.balance(billId)).outstanding).toBe("5.00");
+  const balance = await onAdvance.balance(billId);
+  expect(balance.outstanding).toBe("5.00");
+  expect(balance.payments).toMatchObject([{ left: "0.00", givenBack: "0.00" }]);
   await cash(now, billId, "5.00");
   expect(billOf(billId).status).toBe("settled");
   expect((await advances.filedAs(await advances.restId(billId))).total).toBe("5.00");
