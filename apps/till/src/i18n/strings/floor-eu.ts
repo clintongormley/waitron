@@ -38,6 +38,7 @@ export const basqueFloor = {
   "action.pay": "Kobratu",
   "counter.floor_ready": "Emateko prest",
   "department_transfer.move_request": "Eskualdaketa-eskaera · Jatorria: {department}",
+  "department_transfer.sent_ago": "{order} · bidalita {ago}",
   "department_transfer.unanswered": "{department}: erantzunik ez",
   "department_transfer.incoming": "Jasotzeko dauden eskualdaketak",
   "department_transfer.incoming_notice": "Jasotzeko kontu-eskualdaketa",

@@ -5,7 +5,11 @@ import { asPage } from "../test/page-layout.js";
 import { TableDraftSend } from "./screens/table-draft-send.js";
 import { TillCounterPlacement } from "./screens/till-counter-placement.js";
 import { decimal, setMenuCopyOf } from "@waitron/shared";
-import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
+import {
+  holdPressClock,
+  pastEarlyPress,
+  usePressClock,
+} from "./widgets/early-press.test-helpers.js";
 import { allZones, chooseRoom, navigate } from "../test/floor-navigation.js";
 import { appRefusal, appRefusals } from "../test/order-refusal.js";
 import { actionSheetPart, slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
@@ -6824,7 +6828,11 @@ describe("a handheld's zones", () => {
   const acceptZones = (el: TillApp) =>
     el.shadowRoot!.querySelector("till-department-transfers")!.serviceZones.map((zone) => zone.id);
 
-  it("counts a sent request after three minutes without another read and removes it on withdrawal", async () => {
+  it.each(["here", "elsewhere"])(
+    "counts a sent request after three minutes without another read and removes it on withdrawal %s",
+    checkWithdrawal,
+  );
+  async function checkWithdrawal(where: string) {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     try {
       const stream = liveReadFixture();
@@ -6839,6 +6847,7 @@ describe("a handheld's zones", () => {
           destinationDepartmentName: "Restaurant",
         },
       };
+      const withdraw = vi.fn(async () => ({ ...request, status: "withdrawn" }));
       const sent = vi.fn(async () => ({ requests: [request] }));
       const { el } = await mountHandheld(
         selection(["garden"], "garden"),
@@ -6851,6 +6860,7 @@ describe("a handheld's zones", () => {
             requests: [pendingTransfer],
           })),
           listDepartmentSentTransfers: sent,
+          withdrawDepartmentTransfer: withdraw,
           readLiveEvents: stream.read,
         },
         ["payment.take"],
@@ -6866,14 +6876,35 @@ describe("a handheld's zones", () => {
       expect(shell(el).transferCount).toBe(2);
       expect(reminder()?.textContent).toContain("Restaurant has not answered");
       expect(reminder()?.textContent).toContain("Marta");
+      holdPressClock();
+      reminder()!.querySelector("button")!.click();
+      const panel = el.shadowRoot!.querySelector("till-department-transfers")!;
+      await vi.waitFor(() => expect(panel.open).toBe(true));
+      await panel.updateComplete;
+      const sheet = panel.shadowRoot!.querySelector("wt-step-sheet");
+      expect(sheet?.querySelector("h2")?.textContent).toBe("Restaurant has not answered");
+      expect(sheet?.querySelector("small")?.textContent?.replaceAll("\u00a0", " ")).toBe(
+        "No. 11 · Marta · sent 3 min ago",
+      );
+      const action = sheet!.querySelector("wt-menu-row")!.shadowRoot!.querySelector("button")!;
+      pastEarlyPress(399);
+      action.click();
+      expect(withdraw).not.toHaveBeenCalled();
+      if (where === "here") {
+        pastEarlyPress(1);
+        action.click();
+        expect(withdraw).toHaveBeenCalledExactlyOnceWith("sent-1");
+        await vi.waitFor(() => expect(panel.open).toBe(false));
+      }
       sent.mockResolvedValue({ requests: [{ ...request, status: "withdrawn" }] });
       stream.event("change", JSON.stringify([{ type: "department_transfer_requests" }]));
       await vi.waitFor(() => expect(shell(el).transferCount).toBe(1));
+      await vi.waitFor(() => expect(panel.open).toBe(false));
       expect(reminder()).toBeNull();
     } finally {
       vi.useRealTimers();
     }
-  });
+  }
 
   const transferStates = [
     "empty",

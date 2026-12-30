@@ -1,3 +1,5 @@
+import { orderLabelFor } from "../state/counter-paid-settlement.js";
+import { orderLabel } from "../widgets/order-label.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { fill, t } from "../i18n/t.js";
 import { billActionRow } from "./order-bill-sheet.js";
@@ -40,5 +42,17 @@ export function transferMenuLabel(
         : "department_transfer.waiting_for",
     ),
     { department: waiting.summary.destinationDepartmentName },
+  );
+}
+
+export function transferOrderName(summary: DepartmentTransfer["summary"]) {
+  return (
+    summary &&
+    [
+      orderLabelFor(summary.orderNumber).replaceAll(" ", "\u00a0"),
+      orderLabel({ label: summary.tabLabel, tableLabel: summary.tableLabel }),
+    ]
+      .filter(Boolean)
+      .join(" · ")
   );
 }

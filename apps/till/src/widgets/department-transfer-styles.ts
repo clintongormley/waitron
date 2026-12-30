@@ -1,6 +1,23 @@
+import { tablePartyActionStyles } from "./table-party-actions.js";
 import { css } from "lit";
 
 export const departmentTransferStyles = css`
+  ${tablePartyActionStyles}
+  .bill-menu {
+    --wt-menu-row-padding-start: 0px;
+  }
+  [slot="heading"] {
+    align-self: center;
+    overflow-wrap: anywhere;
+  }
+  h2 {
+    margin: 0;
+    font-size: var(--wt-font-size-lg);
+  }
+  small {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
   :host {
     display: block;
   }

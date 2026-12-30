@@ -1,9 +1,22 @@
+import { trackDialog } from "./track-dialog.js";
+import { ref } from "lit/directives/ref.js";
+import { formMessage } from "@waitron/ui";
+import { FOOT_PRESS_GUARD_MS, holdPressesWhileBusy } from "@waitron/ui/src/busy-press.js";
+import "@waitron/ui/src/components/wt-step-sheet.js";
+import { transferOrderName } from "../screens/counter-transfer-menu.js";
+import { orderAge } from "./fired-ago.js";
+import { fill, t } from "../i18n/t.js";
 import { html, nothing, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { TransferSnapshot } from "../state/department-transfer-monitor.js";
-import { t } from "../i18n/t.js";
+
+export interface TransferEntry {
+  requestId: string;
+  reminder?: boolean;
+  zoneId?: string;
+}
 
 export function departmentTransferList(
   snapshot: TransferSnapshot,
@@ -59,4 +72,54 @@ export function departmentTransferList(
           </wt-disclosure>`
     }
   `;
+}
+
+function guardPress(element?: Element) {
+  if (!(element instanceof HTMLElement)) return;
+  const until = performance.now() + FOOT_PRESS_GUARD_MS;
+  holdPressesWhileBusy(element, () => performance.now() < until);
+}
+
+export function withdrawalSheet(
+  row: DepartmentTransfer | undefined,
+  busy: boolean,
+  error: string,
+  withdraw: (row: DepartmentTransfer) => void,
+  close: () => void,
+) {
+  if (!row) return nothing;
+  const department = row.summary?.destinationDepartmentName;
+  const title = department
+    ? fill(t("department_transfer.unanswered"), { department })
+    : t("department_transfer.title");
+  const order = transferOrderName(row.summary);
+  return html`<wt-step-sheet
+    ${trackDialog()}
+    class="bill-menu"
+    open
+    modal
+    form-layout
+    focus-sheet
+    .ariaLabel=${title}
+    close-label=${t("department_transfer.close")}
+    ?busy=${busy}
+    @wt-step-sheet-dismiss=${close}
+  >
+    <div slot="heading">
+      <h2>${title}</h2>
+      ${order ? html`<small>${fill(t("department_transfer.sent_ago"), { order, ago: orderAge(row.createdAt, Date.now()) })}</small>` : nothing}
+    </div>
+    <wt-menu-row
+      ${ref(guardPress)}
+      action
+      data-withdraw-transfer
+      .label=${t("department_transfer.withdraw")}
+      ?disabled=${busy}
+      ?busy=${busy}
+      @click=${() => withdraw(row)}
+    >
+      <wt-icon slot="leading" name="menu-undo" aria-hidden="true"></wt-icon>
+    </wt-menu-row>
+    ${formMessage(error)}
+  </wt-step-sheet>`;
 }

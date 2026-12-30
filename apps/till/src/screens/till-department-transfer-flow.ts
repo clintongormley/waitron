@@ -13,7 +13,8 @@ import {
   DepartmentTransferMonitor,
   type TransferSnapshot,
 } from "../state/department-transfer-monitor.js";
-import { transferLocalCopy, type TransferEntry } from "../widgets/department-transfers.js";
+import type { TransferEntry } from "../widgets/department-transfer-list.js";
+import { transferLocalCopy } from "../widgets/department-transfers.js";
 
 // Only basket recovery needs answers from before this business day.
 function sourceRequests(snapshot?: TransferSnapshot) {
@@ -88,6 +89,14 @@ export class TillDepartmentTransferFlow {
         this.snapshot = next;
         this.#updateJobs();
         if (!this.#signedIn || !monitor.running) return;
+        const entry = this.#queue;
+        if (
+          typeof entry === "object" &&
+          "requestId" in entry &&
+          entry.reminder &&
+          !next.sent.some((row) => row.id === entry.requestId && row.status === "pending")
+        )
+          this.#queue = false;
         const prior = sourceRequests(previous);
         const accepted = [...sourceRequests(next).values()].filter(
           (row) =>

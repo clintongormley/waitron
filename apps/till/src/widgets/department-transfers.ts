@@ -1,4 +1,8 @@
-import { departmentTransferList } from "./department-transfer-list.js";
+import {
+  departmentTransferList,
+  withdrawalSheet,
+  type TransferEntry,
+} from "./department-transfer-list.js";
 import { departmentTransferStyles } from "./department-transfer-styles.js";
 import { transferChoices } from "./transfer-choices.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
@@ -56,11 +60,6 @@ const statusKeys = {
   declined: "department_transfer.declined",
   withdrawn: "department_transfer.withdrawn",
 } as const;
-
-export interface TransferEntry {
-  requestId: string;
-  zoneId?: string;
-}
 
 export function transferLocalCopy(
   copy: { label: string; lines: OrderLine[] },
@@ -654,7 +653,10 @@ export class TillDepartmentTransfers extends LitElement {
     try {
       const result = await this.api.withdrawDepartmentTransfer(row.id);
       if (this.#write === identity && this.requested?.id === row.id) this.requested = result;
-      if (this.#write === identity) this.#emit("transfer-changed", { requestId: row.id });
+      if (this.#write === identity) {
+        this.#emit("transfer-changed", { requestId: row.id });
+        if (this.entry?.reminder) this.#emit("close-transfers");
+      }
     } catch (error) {
       if (this.#write === identity) this.actionError = this.#message(error);
     } finally {
@@ -874,6 +876,14 @@ export class TillDepartmentTransfers extends LitElement {
   override render() {
     const snapshot = this.snapshot;
     if (snapshot === undefined) return nothing;
+    if (this.open && this.entry?.reminder)
+      return withdrawalSheet(
+        snapshot.sent.find((row) => row.id === this.entry?.requestId && row.status === "pending"),
+        this.busy,
+        this.actionError,
+        (row) => void this.#withdraw(row),
+        () => this.#emit("close-transfers"),
+      );
     const dialog = this.allergy;
     const fromJob = this.entry !== undefined && this.entry.requestId === this.selected;
     return html`

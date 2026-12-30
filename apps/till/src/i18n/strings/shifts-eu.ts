@@ -53,7 +53,7 @@ export const basqueShifts = {
     "Kontua eskualdatu da. Gorde gabeko aldaketak ez dira bidali. Tokiko kopia hau kontsultatzeko soilik da. Berrikusi baztertu aurretik.",
   "department_transfer.dismiss_local_copy": "Baztertu tokiko kopia",
   "department_transfer.request": "Eskatu eskualdaketa",
-  "department_transfer.withdraw": "Erretiratu eskaera",
+  "department_transfer.withdraw": "Erretiratu eskualdaketa-eskaera",
   "department_transfer.destinations_read_failed": "Ezin izan dira helmugako sailak kargatu.",
   "department_transfer.tab_read_failed": "Ezin izan da kontu hau kargatu.",
   "department_transfer.save": "Gorde",

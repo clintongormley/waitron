@@ -1,3 +1,4 @@
+import { transferOrderName } from "./counter-transfer-menu.js";
 import { formatDayLength } from "@waitron/shared";
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
@@ -30,8 +31,6 @@ import {
 } from "../state/table-signals.js";
 import { LANDSCAPE_PHONE, POS_WIDE } from "../widgets/chooser-styles.js";
 import { dishQuantityText } from "../widgets/dish-format.js";
-import { orderLabelFor } from "../state/counter-paid-settlement.js";
-import { orderLabel } from "../widgets/order-label.js";
 import type { FloorBookingMove } from "../widgets/floor-move-booking.js";
 import {
   answeringWarning,
@@ -432,14 +431,7 @@ export function transferJobs(
       ({ id }) => id,
       ({ id, summary, createdAt, reminder }) => {
         const since = Date.parse(createdAt);
-        const name =
-          summary &&
-          [
-            orderLabelFor(summary.orderNumber).replaceAll(" ", "\u00a0"),
-            orderLabel({ label: summary.tabLabel, tableLabel: summary.tableLabel }),
-          ]
-            .filter(Boolean)
-            .join(" · ");
+        const name = transferOrderName(summary);
         const words = !summary
           ? t(reminder ? "department_transfer.title" : "department_transfer.incoming_notice")
           : reminder
@@ -458,7 +450,7 @@ export function transferJobs(
               if (offline) return;
               event.currentTarget!.dispatchEvent(
                 new CustomEvent("open-transfers", {
-                  detail: { requestId: id, zoneId },
+                  detail: reminder ? { requestId: id, reminder: true } : { requestId: id, zoneId },
                   bubbles: true,
                   composed: true,
                 }),
