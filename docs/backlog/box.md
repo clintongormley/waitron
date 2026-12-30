@@ -99,6 +99,8 @@ installation to keep up with security updates."
   1. **Install a new Waitron version on two boxes** (A950, step 6). The upgrade tool refuses a venue
      with a spare today (`assertSingleBox`, `scripts/box/upgrades/host.mjs`), and the day a box's
      system updates to comes inside a Waitron version.
+     [Plan](../superpowers/plans/2026-12-30-a-a950-two-boxes.md), in six parts; the first, a newer
+     spare taking over from an older main box, is built.
   2. **Update a spare box's system too.** Only the main box offers an update.
 - **Do that by itself at night**, the spare box first, in the hours and with the switch that automatic
   upgrades already have.
