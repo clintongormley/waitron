@@ -2733,9 +2733,17 @@ it.each(["Bills", "Seat"])("refreshes changed booking payments from %s", async (
   expect(page.getByText(/€40.00/).elements()).toHaveLength(0);
 });
 
-async function chooseBookingBill(source: string, changed: boolean) {
+it.each(["Bills", "Seat"])(
+  "asks which bill to use for a grouped search result from %s",
+  async (source) => {
+    const el = await chooseBookingBill(source, false, true);
+    await expect.poll(() => tableOrder(el)?.orderId, { timeout: 2000 }).toBe("wo-check");
+  },
+);
+
+async function chooseBookingBill(source: string, changed: boolean, search = false) {
   let used = false;
-  const { foundBooking, waitingDeposit, billOptions, listPage, resolvedDates } =
+  const { foundBooking, waitingDeposit, billOptions, listPage, resolvedDates, openPage, billRow } =
     await import("../test/find-bill-fixtures.js");
   const booking = foundBooking({ payments: [waitingDeposit()] });
   const { el } = await mountApp({
@@ -2743,7 +2751,7 @@ async function chooseBookingBill(source: string, changed: boolean) {
     findBillOptions: async () => billOptions,
     listInvoiceCorrections: async () => ({ corrections: [], waitingRefunds: [] }),
     listTransactions: async () => ({
-      ...listPage([], 0),
+      ...(search ? openPage([billRow({ partyId: "v1", label: "Group lunch" })]) : listPage([], 0)),
       dates: resolvedDates,
       upcoming: [booking],
     }),
@@ -2782,8 +2790,17 @@ async function chooseBookingBill(source: string, changed: boolean) {
     await page.getByRole("button", { name: /Marta Ruiz/ }).click({ timeout: 2000 });
   }
   await page.getByRole("button", { name: "Put €40.00 on a bill" }).click({ timeout: 2000 });
-  await page.getByRole("button", { name: "A table" }).click({ timeout: 2000 });
-  await page.getByRole("button", { name: "4 Seated", exact: true }).click({ timeout: 2000 });
+  if (search) {
+    await page.getByRole("button", { name: "Find a bill", exact: true }).click({ timeout: 2000 });
+    await expect.element(page.getByText("€40.00 · Marta Ruiz"), { timeout: 2000 }).toBeVisible();
+    await page
+      .getByRole("button", { name: /Group lunch/ })
+      .last()
+      .click({ timeout: 2000 });
+  } else {
+    await page.getByRole("button", { name: "A table" }).click({ timeout: 2000 });
+    await page.getByRole("button", { name: "4 Seated", exact: true }).click({ timeout: 2000 });
+  }
   await page.getByText("Bill 2").click({ timeout: 2000 });
   return el;
 }

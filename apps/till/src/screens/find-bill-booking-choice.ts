@@ -1,3 +1,5 @@
+import { html } from "lit";
+import { t } from "../i18n/t.js";
 import type { BillRow, FoundRow, TransactionRow } from "../api/find-bill-types.js";
 import type { BillSnapshot } from "./find-bill-open.js";
 import { openRow } from "./find-bill-open-row.js";
@@ -42,4 +44,15 @@ export function resultRow(
       emit("find-transaction-open", { row, found: foundLine(row, timeZone) });
     },
   });
+}
+
+export function billHeading(choosing: boolean, busy: boolean, subtitle: string) {
+  return choosing
+    ? html`<wt-top-bar
+        back-label=${t("action.back")}
+        .backDisabled=${busy}
+        .heading=${t("found_booking.which_bill")}
+        .subtitle=${subtitle}
+      ></wt-top-bar>`
+    : html`<wt-top-bar .heading=${t("floor.bills")}></wt-top-bar>`;
 }

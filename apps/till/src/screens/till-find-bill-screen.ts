@@ -35,7 +35,7 @@ import { stillUnanswered } from "./refund-outcome.js";
 import { billMoneyNoticeStyles } from "./bill-money-notice.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { TillApi } from "../api/client.js";
-import { resultRow } from "./find-bill-booking-choice.js";
+import { billHeading, resultRow } from "./find-bill-booking-choice.js";
 import type {
   BillRow,
   FoundRow,
@@ -116,11 +116,11 @@ export class TillFindBillScreen extends LitElement {
         min-width: 0;
         color: var(--wt-color-text);
       }
-      wt-top-bar::part(bar) {
+      wt-top-bar:not([back-label])::part(bar) {
         ${floorTitleStyles}
         gap: 0;
       }
-      wt-top-bar::part(heading) {
+      wt-top-bar:not([back-label])::part(heading) {
         text-align: start;
         min-inline-size: 0;
       }
@@ -210,6 +210,7 @@ export class TillFindBillScreen extends LitElement {
   ];
   @property({ attribute: false }) capabilities: string[] = [];
   @property({ attribute: false }) equipment: DeviceEquipment | null = null;
+  @property() bookingSubtitle = "";
   @property({ attribute: false }) chooseBookingBill?: (bill: BillRow) => void;
   @property({ attribute: false }) snapshot?: BillSnapshot;
   readonly #clock = new TickingClock(this, 5000, undefined, {
@@ -835,7 +836,7 @@ export class TillFindBillScreen extends LitElement {
   }
   #header() {
     return html`<div slot="header">
-      <wt-top-bar .heading=${t("floor.bills")}></wt-top-bar>
+      ${billHeading(!!this.chooseBookingBill, this.busy, this.bookingSubtitle)}
       <div class="band">
         <wt-input
           class="search"

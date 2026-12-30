@@ -373,6 +373,16 @@ it("completes each paying booking when its bill closes, even without its own tab
       { bookingId, tableId: terrace, day: venueToday() },
       { invoice: "ticket", amount: "1.00" },
     );
+    const page = await send(venue.app, venue.cookie, "GET", "/api/transactions?type=open");
+    expect(page.json.rows).toContainEqual(
+      expect.objectContaining({
+        bill: expect.objectContaining({
+          workingOrderId: billId,
+          revision: await billRevisionOf(venue, billId),
+          ...target,
+        }),
+      }),
+    );
     const body = {
       submissionId: randomUUID(),
       workingOrderId: billId,

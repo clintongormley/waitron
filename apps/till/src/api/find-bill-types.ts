@@ -65,6 +65,8 @@ export type FindBillOptions = {
 };
 
 export interface BillRow {
+  revision?: number;
+  expectedPartyRevision?: number;
   copiedCollection?: {
     name: string;
     wantedAt: string;
@@ -186,7 +188,8 @@ export type FoundBookingPayment = BookingPaymentFacts & {
 };
 type BookingParty = { partyId: string; expectedPartyRevision: number };
 type BookingBill = { workingOrderId: string; revision: number };
-export type BookingDestination = BookingParty | (BookingParty & BookingBill);
+export type BookingDestination =
+  BookingParty | (BookingParty & BookingBill) | (BookingBill & { partyId?: never });
 export interface FoundBooking extends UpcomingBooking {
   paymentDay: boolean;
   contactPhone: string | null;

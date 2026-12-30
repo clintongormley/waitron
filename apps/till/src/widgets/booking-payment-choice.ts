@@ -16,7 +16,7 @@ import { partyActionRow, tableActionIcon } from "./table-party-actions.js";
 import { trackDialog } from "./track-dialog.js";
 
 import { isNetworkFailure, type TillApi } from "../api/client.js";
-import type { FoundBooking } from "../api/find-bill-types.js";
+import type { BillRow, FoundBooking } from "../api/find-bill-types.js";
 import { asRefusal } from "../state/draft-sync.js";
 import { codeMessage } from "../i18n/codes.js";
 
@@ -69,6 +69,8 @@ export class BookingPaymentChoice extends LitElement {
   ];
   @property({ attribute: false }) floor?: PaymentFloor;
   @state() private query?: string;
+  @state() private finding = false;
+  @property() guest = "";
   @property() bookingId = "";
   @property() amount = "";
   @property({ type: Boolean }) disabled = false;
@@ -86,29 +88,40 @@ export class BookingPaymentChoice extends LitElement {
   };
 
   #unanswered?: {
-    tableId: string;
+    tableId: string | undefined;
     selectedId?: string;
     request: Parameters<PaymentApi["assignBookingPayments"]>;
   };
 
   async #send(
     api: PaymentApi,
-    tableId: string,
+    target: TableState | BillRow,
     selectedId: string | undefined,
     request: Parameters<PaymentApi["assignBookingPayments"]>,
   ) {
     try {
       const { workingOrderId } = await api.assignBookingPayments(...request);
       this.#unanswered = undefined;
+      this.open = this.finding = false;
+      this.choices = undefined;
       this.dispatchEvent(
-        new CustomEvent("open-table", {
-          detail: { tableId, seated: true, billId: workingOrderId },
+        new CustomEvent("id" in target ? "open-table" : "open-parked", {
+          detail:
+            "id" in target
+              ? { tableId: target.id, seated: true, billId: workingOrderId }
+              : {
+                  id: workingOrderId,
+                  zoneId: target.zoneId,
+                  placed: target.orderStatus === "placed",
+                },
           composed: true,
           bubbles: true,
         }),
       );
     } catch (error) {
-      this.#unanswered = isNetworkFailure(error) ? { tableId, selectedId, request } : undefined;
+      this.#unanswered = isNetworkFailure(error)
+        ? { tableId: "id" in target ? target.id : undefined, selectedId, request }
+        : undefined;
       throw error;
     }
   }
@@ -133,49 +146,74 @@ export class BookingPaymentChoice extends LitElement {
 
   #paymentsChanged() {
     this.open = false;
+    this.finding = false;
     this.choices = undefined;
     this.query = undefined;
     this.dispatchEvent(new Event("booking-payments-changed", { bubbles: true, composed: true }));
   }
 
-  async #table(table: TableState, selected?: PartyBill) {
+  async #assign(target: TableState | BillRow, selected?: PartyBill) {
     const { api, bookingId } = this;
-    const party = table.party;
-    if (!api || !party || this.busy) return;
+    if (!api || this.busy) return;
+    const table =
+      "id" in target ? target : this.floor?.tables.find((row) => row.party?.id === target.partyId);
+    const selectedId =
+      "workingOrderId" in target ? target.workingOrderId : selected?.workingOrderId;
     this.busy = true;
     this.refusal = "";
     try {
       const retry = this.#unanswered;
       if (
         retry &&
-        retry.tableId === table.id &&
-        retry.selectedId === selected?.workingOrderId &&
+        retry.tableId === table?.id &&
+        retry.selectedId === selectedId &&
         retry.request[0].id === bookingId &&
-        retry.request[1].partyId === party.id
+        retry.request[1].partyId === table?.party?.id
       ) {
-        await this.#send(api, table.id, retry.selectedId, retry.request);
+        await this.#send(api, table ?? target, retry.selectedId, retry.request);
         return;
       }
-      const bills = selected
-        ? [selected]
-        : (await api.getPartyBills(party.id)).filter((b) => b.status !== "abandoned");
       const booking =
         this.choices?.booking ?? this.booking ?? (await api.getBooking(bookingId)).booking;
       if (!this.isConnected || api !== this.api || bookingId !== this.bookingId) return;
-      if (!this.floor?.tables.some((row) => row.id === table.id && row.party?.id === party.id))
-        return void (this.refusal = t("party.changed_gone"));
       if (waitingAmount(booking) !== this.amount) return this.#paymentsChanged();
-      const open = bills.filter(owing);
-      if (bills.length && !open.length) {
-        this.refusal = fill(t("found_booking.table_closed"), { table: shownName(table) });
+      if ("workingOrderId" in target) {
+        const { workingOrderId, revision, partyId, expectedPartyRevision } = target;
+        if (revision === undefined) return void (this.refusal = t("held.stale"));
+        const bill = { workingOrderId, revision };
+        if (partyId === null) {
+          if (!target.zoneId) return void (this.refusal = t("held.stale"));
+          await this.#send(api, target, workingOrderId, [booking, bill, crypto.randomUUID()]);
+        } else {
+          if (!table || expectedPartyRevision === undefined)
+            return void (this.refusal = t("party.changed_gone"));
+          await this.#send(api, table, workingOrderId, [
+            booking,
+            { ...bill, partyId, expectedPartyRevision },
+            crypto.randomUUID(),
+          ]);
+        }
         return;
       }
-      if (bills.length > 1) {
-        await this.#showBills(api, table, booking, open);
+      const party = target.party;
+      if (!party) return;
+      const bills = selected
+        ? [selected]
+        : (await api.getPartyBills(party.id)).filter((b) => b.status !== "abandoned");
+      if (!this.isConnected || api !== this.api || bookingId !== this.bookingId) return;
+      if (!this.floor?.tables.some((row) => row.id === target.id && row.party?.id === party.id))
+        return void (this.refusal = t("party.changed_gone"));
+      const open = bills.filter(owing);
+      if ((bills.length || this.finding) && !open.length) {
+        this.refusal = fill(t("found_booking.table_closed"), { table: shownName(target) });
+        return;
+      }
+      if (bills.length > 1 || (this.finding && !selected)) {
+        await this.#showBills(api, target, booking, open);
         return;
       }
       const bill = open[0];
-      await this.#send(api, table.id, selected?.workingOrderId, [
+      await this.#send(api, target, selectedId, [
         booking,
         {
           partyId: party.id,
@@ -188,7 +226,8 @@ export class BookingPaymentChoice extends LitElement {
       if (isNetworkFailure(error)) return void (this.refusal = t("deferred_close.unanswered"));
       const code = asRefusal(error)?.refused ?? "server.internal";
       if (code === "booking.payments_changed") return this.#paymentsChanged();
-      if (code === "working_order.out_of_date" && this.choices) {
+      if (code === "working_order.out_of_date" && this.choices && table?.party) {
+        const { party } = table;
         const { booking } = this.choices;
         this.choices = undefined;
         try {
@@ -215,11 +254,23 @@ export class BookingPaymentChoice extends LitElement {
     }
   }
 
+  #found = (bill: BillRow) => {
+    if (bill.revision !== undefined || bill.partyId === null) {
+      if (bill.orderStatus !== "open")
+        return void (this.refusal = codeMessage("working_order.not_open"));
+      return void this.#assign(bill);
+    }
+    const table = this.floor?.tables.find((row) => row.party?.id === bill.partyId);
+    if (table) void this.#assign(table);
+    else this.refusal = t("party.changed_gone");
+  };
+
   override render() {
     const label = fill(t("found_booking.put"), { amount: this.amount });
     const back = () => {
       this.refusal = "";
       if (this.choices) this.choices = undefined;
+      else if (this.finding) this.finding = false;
       else if (this.query !== undefined) this.query = undefined;
       else this.open = false;
     };
@@ -241,7 +292,35 @@ export class BookingPaymentChoice extends LitElement {
         >
       </button>
       ${
-        this.open
+        this.finding && !choices
+          ? html`<wt-dialog
+              ${trackDialog()}
+              open
+              full-screen
+              .dismissible=${!this.busy}
+              aria-label=${t("found_booking.which_bill")}
+              @wt-back=${(event: Event) => {
+                event.stopPropagation();
+                back();
+              }}
+              @wt-close=${(event: Event) => {
+                event.stopPropagation();
+                back();
+              }}
+            >
+              <till-find-bill-screen
+                .api=${this.api}
+                .active=${true}
+                .busy=${this.busy}
+                .bookingSubtitle=${this.amount + " · " + (this.booking?.contactName ?? this.guest)}
+                .chooseBookingBill=${this.#found}
+              ></till-find-bill-screen>
+              ${this.refusal ? html`<div slot="footer">${formMessage(this.refusal)}</div>` : nothing}
+            </wt-dialog>`
+          : nothing
+      }
+      ${
+        this.open && (!this.finding || choices)
           ? html`<wt-step-sheet
               ${trackDialog()}
               open
@@ -255,6 +334,7 @@ export class BookingPaymentChoice extends LitElement {
                 this.refusal = "";
                 this.choices = undefined;
                 this.query = undefined;
+                this.finding = false;
                 this.open = false;
               }}
               @wt-step-sheet-back=${back}
@@ -267,7 +347,7 @@ export class BookingPaymentChoice extends LitElement {
                           .label=${billLabel(bill)}
                           .description=${dishes}
                           .amount=${formatMoney(bill.total, currentLocale())}
-                          @click=${() => void this.#table(choices.table, bill)}
+                          @click=${() => void this.#assign(choices.table, bill)}
                         ></wt-answer-row>`,
                     )
                   : this.query !== undefined
@@ -282,10 +362,11 @@ export class BookingPaymentChoice extends LitElement {
                           .value=${this.query}
                           @wt-change=${(event: CustomEvent<{ value: string }>) => (this.query = event.detail.value)}
                         ></wt-input>
-                        ${tablePicker(searchBy(this.query, seated, shownName), (table) => void this.#table(table), { zones, empty: t(seated.length ? "find_page.none" : "found_booking.no_seated") })}
+                        ${tablePicker(searchBy(this.query, seated, shownName), (table) => void this.#assign(table), { zones, empty: t(seated.length ? "find_page.none" : "found_booking.no_seated") })}
                       </div>`
                     : html`<div data-menu-options>
                         ${partyActionRow("table", "floor.destination_table", null, () => (this.query = ""))}
+                        ${partyActionRow("bill", "floor.destination_bill_search", null, () => (this.finding = true))}
                       </div>`
               }
               ${formMessage(this.refusal)}
