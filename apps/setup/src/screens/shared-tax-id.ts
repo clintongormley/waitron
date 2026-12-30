@@ -30,14 +30,13 @@ export function sharedTaxIdFrom(held: HeldCodes): SharedTaxId {
 
 /** Off, codes without a prefix stay as they came, such as an import's own. */
 export function seriesCodesToSend(held: HeldCodes, { on, letters }: SharedTaxId): SeriesCodes {
-  if (on) return seriesCodesFor(tidyLetters(letters));
-  return heldLetters(held) === "" ? allCodes(held) : seriesCodesFor("");
+  if (on) return seriesCodesFor(letters);
+  return heldLetters(held) === "" ? allCodes(held) : DEFAULT_SERIES_CODES;
 }
 
 /** Leaves out letters such as "ß", whose capital is made of others. */
 export const tidyLetters = (letters: string): string =>
   letters
-    .normalize("NFC")
     .replace(/\s+/g, "")
     .replace(/[a-z\u00e0-\u00f6\u00f8-\u00ff]/g, (letter) => letter.toUpperCase());
 
@@ -45,7 +44,7 @@ export const tidyLetters = (letters: string): string =>
 export function lettersError(typed: string): string {
   const letters = tidyLetters(typed);
   if (letters === "") return EMPTY_REQUIRED;
-  const character = [...letters].find((each) => !/^[A-Z0-9]$/.test(each));
+  const character = /[A-Z0-9]\p{M}+|[^A-Z0-9]\p{M}*/u.exec(letters)?.[0];
   if (character !== undefined) return format("venue.error.invoice_prefix_character", { character });
   return letters.length > 6 ? t("venue.error.invoice_prefix_long") : "";
 }

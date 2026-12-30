@@ -161,7 +161,6 @@ interface VenueForm {
 /** Demo fills these itself, so its form does not show them. */
 const DEMO_HIDDEN: ReadonlySet<FieldKey> = new Set<FieldKey>([
   "taxId",
-  "invoiceNumberPrefix",
   "legalName",
   "taxpayerDomicile",
   ...REGISTERED_FIELDS,

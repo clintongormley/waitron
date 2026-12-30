@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { seriesCodesFor as codes } from "@waitron/shared";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import type { WtInput } from "@waitron/ui/src/components/wt-input.js";
 import type { WtSwitch } from "@waitron/ui/src/components/wt-switch.js";
@@ -8,47 +9,27 @@ import type { SetupReviewScreen } from "./screens/review-screen.js";
 import type { SetupVenueScreen } from "./screens/venue-screen.js";
 import type { DeepPartial, Screen, SetupApp } from "./setup-app.js";
 import "./setup-app.js";
-import { setLocale } from "./i18n/t.js";
-import { saveSetupCloudReturn } from "./setup-cloud-return.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./widgets/test-helpers.js";
 
 const details = {
-  country: "ES",
   taxId: "B12345674",
   legalName: "Deli del Sol SL",
-  taxpayerDomicile: "Calle Mayor 1, 28013 Madrid",
   name: "Calle Mayor",
-  fiscalTerritory: "ES-common",
-  invoiceLocales: ["es-ES"],
   addressLine1: "Calle Mayor 1",
-  addressLine2: null,
   postalCode: "28013",
   city: "Madrid",
   province: "Madrid",
-  timeZone: "Europe/Madrid",
-  dayCutover: "06:00",
 };
-const codes = (before: string) => ({
-  seriesCode: `${before}S`,
-  fullSeriesCode: `${before}F`,
-  correctiveSeriesCode: `${before}SR`,
-  fullCorrectiveSeriesCode: `${before}FR`,
-});
 const REASON = "Each venue's invoices must start differently. Cannot be changed once live.";
 
 type Inside = { screen: Screen; draft: DeepPartial<ProvisionBody> };
 let app: SetupApp & HTMLElement;
 let inside: Inside;
 const provision = vi.fn().mockResolvedValue({ provisioned: true, restarting: true });
-const stageConfiguration = vi.fn();
-const status = { environment: "preproduction", needs: ["venue"], cloudSignInAvailable: true };
 
 afterEach(() => {
   cleanupWidgets();
-  setLocale("en-GB");
   provision.mockClear();
-  for (const key of ["tab", "return", "result", "signed-in"])
-    sessionStorage.removeItem(`waitron-setup-cloud-${key}`);
 });
 
 const page = () => app.shadowRoot!.querySelector<SetupVenueScreen>("setup-venue-screen")!;
@@ -59,20 +40,20 @@ const nextButton = () => at<{ disabled: boolean }>("[data-test=next]");
 const tell = (from: HTMLElement, name: string, detail: object) =>
   from.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
 
-async function start(first: Screen, theme?: "light" | "dark") {
+async function mount(held: object = {}, mode: ProvisionBody["mode"] = "prepare", theme?: "dark") {
   const api = {
     firstSetupStatus: async () => ({ claimed: false }),
     firstSetupOfferings: async () => ({ modules: [] }),
     getDiscovery: async () => ({ caDownloadAvailable: false }),
-    getStatus: async () => status,
-    cloudAccount: async () => ({}),
+    getStatus: async () => ({ environment: "preproduction", needs: ["venue"] }),
     provision,
-    stageConfiguration,
   } as unknown as SetupApi;
   const { el, host } = await mountWidget<SetupApp>("setup-app", { api }, theme);
   app = el;
   inside = el as unknown as Inside;
-  await vi.waitFor(() => expect(inside.screen).toBe(first));
+  await vi.waitFor(() => expect(inside.screen).toBe("mode"));
+  inside.draft = { mode, venue: { ...details, ...held } };
+  await open("venue");
   return host;
 }
 
@@ -82,13 +63,6 @@ async function open(screen: Screen) {
   const shown = app.shadowRoot!.querySelector<SetupReviewScreen>(`[data-test=screen-${screen}]`)!;
   await shown.updateComplete;
   return shown;
-}
-
-async function mount(held: object = {}, mode: ProvisionBody["mode"] = "prepare", theme?: "dark") {
-  const host = await start("mode", theme);
-  inside.draft = { mode, venue: { ...details, ...held } };
-  await open("venue");
-  return host;
 }
 
 async function toggle() {
@@ -153,7 +127,7 @@ it.each([
   await type(typed);
   await userEvent.tab();
   await vi.waitFor(() => expect(letters().value).toBe(tidied));
-  expect(await sent()).toEqual(codes(`${tidied}-`));
+  expect(await sent()).toEqual(codes(tidied));
 });
 
 it("on and empty does not continue", async () => {
@@ -172,6 +146,9 @@ it.each([
   ["bar-2", "BAR-2", "“-” is not a letter from A to Z or a digit."],
   ["pe\u00f1abar", "PE\u00d1ABAR", "“\u00d1” is not a letter from A to Z or a digit."],
   ["straße", "STRAßE", "“ß” is not a letter from A to Z or a digit."],
+  ["\u212a2", "\u212a2", "“\u212a” is not a letter from A to Z or a digit."],
+  ["pen\u0303a", "PEN\u0303A", "“N\u0303” is not a letter from A to Z or a digit."],
+  ["b\u0301ar", "B\u0301AR", "“B\u0301” is not a letter from A to Z or a digit."],
   ["barcentro", "BARCENTRO", "This is longer than 6 characters."],
 ])("refuses %s on Next, and then as the person types", async (typed, shown, words) => {
   await mount();
@@ -199,19 +176,11 @@ it("asks before Back drops typed letters, and Discard puts the switch back", asy
 });
 
 it.each([
-  ["an import with bar-S and the switch off sends bar-S unchanged", "bar-", "", "bar-"],
-  ["an import with bar-S and the letters C3 typed sends the C3 codes", "bar-", "", "C3-"],
-  ["an import with B2 opens with the switch on", "B2-", "B2", ""],
+  ["an import with bar-S and the switch off sends bar-S unchanged", "bar", "", "bar"],
+  ["an import with bar-S and the letters C3 typed sends the C3 codes", "bar", "", "C3"],
+  ["an import with B2 opens with the switch on", "B2", "B2", ""],
 ])("%s", async (_name, before, filledIn, after) => {
-  const venue = { ...details, ...codes(before) };
-  const preview = { venue, modules: [], stationsWithoutOutput: [], reconnectModules: [] };
-  stageConfiguration.mockResolvedValue(preview);
-  await mount();
-  tell(app.shadowRoot!.querySelector("main")!, "configuration-requested", {
-    request: { artifact: new File(["x"], "old.waitron-config"), passphrase: "passphrase" },
-  });
-  await vi.waitFor(() => expect(inside.screen).toBe("configuration-preview"));
-  await open("venue");
+  await mount(codes(before));
   expect(shared().checked).toBe(filledIn !== "");
   if (filledIn === "") await toggle();
   expect(letters().value).toBe(filledIn);
@@ -219,27 +188,17 @@ it.each([
   await toggle();
   await toggle();
   expect(letters().value).toBe("C3");
-  if (after !== "C3-") await toggle();
+  if (after !== "C3") await toggle();
   expect(await sent()).toEqual(codes(after));
 });
 
-it("comes back switched on, with its letters, from Cloud sign-in", async () => {
-  const admin = { firstNames: "A", lastNames: "B", displayName: "A", email: "a@bar.example" };
-  const venue = { ...details, ...codes("B2-"), admin };
-  saveSetupCloudReturn(sessionStorage, { mode: "prepare", venue }, undefined);
-  sessionStorage.setItem("waitron-setup-cloud-tab", "tab");
-  sessionStorage.setItem("waitron-setup-cloud-result", "signed-in");
-  await start("venue");
-  await vi.waitFor(() => expect(letters().value).toBe("B2"));
-});
-
 it("Review shows the row only with a prefix", async () => {
-  await mount(codes("B2-"));
+  await mount(codes("B2"));
   const review = await open("review");
   const row = () => review.shadowRoot!.querySelector("[data-test=summary-invoiceNumberPrefix]");
   expect(row()!.textContent).toBe("B2");
   expect(row()!.previousElementSibling!.textContent).toBe("Invoice numbers start with");
-  review.draft = { mode: "prepare", venue: { ...details, ...codes("bar-") } };
+  review.draft = { mode: "prepare", venue: { ...details, ...codes("bar") } };
   await review.updateComplete;
   expect(row()).toBeNull();
 });
