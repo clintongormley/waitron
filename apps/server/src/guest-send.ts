@@ -6,6 +6,7 @@ import { ensureToday } from "./floor-today-store.js";
 import {
   prepaidRound,
   firstRoundSeat,
+  bookingPaid,
   abandonUnusedSeat,
   awaitingReview,
 } from "./guest-reservations.js";
@@ -13,7 +14,7 @@ import { approvalTables, closeEndedOrders, recentTableOrders } from "./guest-app
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import { seatGuests } from "./guest-seat.js";
 import { totalBeforeEdit, refuseOrderOverSimplifiedLimit } from "./stored-order-lines.js";
-import { inArray, and, eq, isNull, or } from "drizzle-orm";
+import { desc, inArray, and, eq, isNull, or } from "drizzle-orm";
 import { refreshSharedWarnings } from "./kitchen-allergy.js";
 import { listCourses } from "./kitchen.js";
 import { readCurrentOrders, readGroups } from "./order-group-reads.js";
@@ -779,6 +780,7 @@ export async function reserveApprovedOrder(
     .select({ id: workingOrders.id })
     .from(workingOrders)
     .where(firstRoundSeat(tx, partyId, row.pending))
+    .orderBy(desc(bookingPaid(tx)), workingOrders.billNumber)
     .get();
   const billId =
     seat?.id ??

@@ -1,3 +1,5 @@
+import { deleteDishes } from "./working-order-removal.js";
+import { regroupBills } from "./set-menu-regroup.js";
 import { readBillBalance } from "./bill-balance.js";
 import { decimal, decimalToCents } from "@waitron/shared";
 import { bodyId, object } from "./menu-request-fields.js";
@@ -10,7 +12,19 @@ import {
   guestTableOrders,
   type Transaction,
 } from "@waitron/db";
-import { ne, isNull, notExists, sql, inArray, and, eq, or, isNotNull } from "drizzle-orm";
+import {
+  exists,
+  not,
+  ne,
+  isNull,
+  notExists,
+  sql,
+  inArray,
+  and,
+  eq,
+  or,
+  isNotNull,
+} from "drizzle-orm";
 
 // Staff keep the order link for the phone’s payment result, without holding the bill for checkout.
 export const guestControlsPayment = sql`${guestTableOrders.reason} is not 'staff'`;
@@ -18,6 +32,21 @@ export const guestControlsPayment = sql`${guestTableOrders.reason} is not 'staff
 export function awaitingReview() {
   const { pending } = guestTableOrders;
   return and(isNotNull(pending), sql`${pending} ->> '$.approved' is null`);
+}
+
+export function bookingPaid(tx: Transaction) {
+  return exists(
+    tx
+      .select({ id: billPayments.id })
+      .from(billPayments)
+      .where(
+        and(
+          eq(billPayments.workingOrderId, workingOrders.id),
+          eq(billPayments.method, "booking_advance"),
+          eq(billPayments.state, "received"),
+        ),
+      ),
+  );
 }
 
 export async function releaseGuestReservations(
@@ -43,6 +72,36 @@ export async function releaseGuestReservations(
     if (staff && (typeof cause === "string" || !(await cause.staffBillEmpty()))) continue;
     if (row.acceptedBillId) {
       const bill = workingOrders;
+      if (cancelledBill && !staff) {
+        const seat = await tx
+          .select({ partyId: bill.partyId })
+          .from(bill)
+          .where(
+            and(
+              eq(bill.id, cancelledBill),
+              eq(bill.status, "open"),
+              eq(bill.beforeRestore, false),
+              bookingPaid(tx),
+            ),
+          )
+          .get();
+        if (seat) {
+          const { portions } = row.pending as typeof row.pending & { portions: string[][] };
+          await deleteDishes(
+            tx,
+            cancelledBill,
+            portions.flat().map((id) => ({ id, started: false })),
+            undefined,
+          );
+          await regroupBills(tx, [cancelledBill]);
+          if (seat.partyId) await bumpPartyRevision(tx, seat.partyId);
+          await tx
+            .update(guestTableOrders)
+            .set({ acceptedBillId: null })
+            .where(eq(guestTableOrders.submissionId, row.submissionId));
+          continue;
+        }
+      }
       const ended = await tx
         .update(bill)
         .set({ status: "abandoned" })
@@ -135,7 +194,7 @@ export function firstRoundSeat(
   const bill = workingOrders;
   return and(
     eq(bill.partyId, partyId),
-    joinedBill ? eq(bill.id, joinedBill) : eq(bill.billNumber, 1),
+    joinedBill ? eq(bill.id, joinedBill) : or(eq(bill.billNumber, 1), bookingPaid(tx)),
     isNull(bill.billName),
     notExists(
       tx
@@ -166,6 +225,11 @@ export function firstRoundSeat(
           and(
             eq(billPayments.workingOrderId, bill.id),
             or(ne(billPayments.method, "booking_advance"), ne(billPayments.state, "received")),
+            or(
+              isNull(billPayments.phoneId),
+              ne(billPayments.state, "failed"),
+              not(bookingPaid(tx)),
+            ),
           ),
         ),
     ),
@@ -182,8 +246,8 @@ export async function prepaidRound(
   const seat = await tx
     .select({ id: workingOrders.id })
     .from(workingOrders)
-    .innerJoin(billPayments, eq(billPayments.workingOrderId, workingOrders.id))
-    .where(firstRoundSeat(tx, partyId, pending))
+    .where(and(firstRoundSeat(tx, partyId, pending), bookingPaid(tx)))
+    .orderBy(workingOrders.billNumber)
     .get();
   if (!seat) return;
   const { outstanding, received } = await readBillBalance(tx, seat.id, {

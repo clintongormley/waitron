@@ -2805,6 +2805,57 @@ async function prepaidCheckout() {
   return { ...checkout, partyId, billId, payment };
 }
 
+it("keeps the booking payment for a changed order after the card page is cancelled", async () => {
+  const { visit, pay, paymentDeps, provider, deps, id, basket, billId, partyId } =
+    await prepaidCheckout();
+  await pay(visit.pass, "0.00", "20.00");
+  const { paymentRef } = (await db.select().from(payments).get())!;
+  expect(await refreshOnlinePayment(paymentDeps, undefined, billId, paymentRef, "back")).toBe(
+    "waiting",
+  );
+  expect(
+    await settlePendingBillPayments({
+      ...paymentDeps,
+      clock: clockAt(at.getTime() + 1000),
+      onlineProvider: async () => provider,
+    }),
+  ).toMatchObject({ failed: 1, errors: [] });
+  expect(await withdrawTableOrder(deps, visit.pass, id, true)).toMatchObject({
+    state: "withdrawn",
+  });
+  expect(await inTx((tx) => readBillBalance(tx, billId, { now: at }))).toMatchObject({
+    status: "open",
+    total: "0.00",
+    received: "10.00",
+  });
+  const changed = {
+    ...basket,
+    submissionId: randomUUID(),
+    table: { bill: { billId }, party: null },
+    dishes: basket.dishes.slice(1),
+    expectedTotal: "8.00",
+  };
+  expect(
+    await placeTableOrder({ ...deps, serving: () => true }, visit.pass, changed),
+  ).toMatchObject({
+    table: { bill: { billId } },
+  });
+  expect(await firedTicketLineIds(partyId)).toHaveLength(1);
+});
+
+it("quotes and reserves the prepaid bill after a join renumbers it", async () => {
+  const { visit, deps, id, basket, billId, partyId, v, table } = await prepaidCheckout();
+  await withdrawTableOrder(deps, visit.pass, id, true);
+  await joinSeat(v, table, partyId);
+  const { pass } = await scan(table.id);
+  const order = { ...basket, submissionId: randomUUID(), table: { bill: { billId }, party: null } };
+  expect(await checkTableOrder(deps, pass, order)).toMatchObject({ paid: "10.00", owed: "20.00" });
+  expect(await placeTableOrder({ ...deps, serving: () => true }, pass, order)).toMatchObject({
+    state: "pay",
+  });
+  expect(await inTx((tx) => reserveApprovedOrder(tx, deps, pass, order.submissionId))).toBe(billId);
+});
+
 it.each([false, true])(
   "sends a covered first round once and leaves the bill open (approval: %s)",
   async (approval) => {
