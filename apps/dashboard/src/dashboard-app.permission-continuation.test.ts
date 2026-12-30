@@ -208,6 +208,7 @@ it.each([
   ["node.manage", "cloud", "an administrator to change Waitron Cloud"],
   ["menu.manage", "cloud", "a manager to change Waitron Cloud"],
   ["system.manage", "certificate", "a manager to validate this certificate"],
+  ["booking.manage", "keep", "a manager to keep this payment"],
 ] as const)("names the default role for %s", async (permission, action, expected) => {
   const h = await mount();
   const controller = new AbortController();
