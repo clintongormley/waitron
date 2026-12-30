@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { moduleCoreServices } from "./parties.js";
-import { personHolding, sessionHolding } from "./testing/session-holding.js";
+import { confineTo, personHolding, sessionHolding } from "./testing/session-holding.js";
 import { storeFoundRefunds } from "./found-refunds.js";
 import { readBillEditState } from "./bill-editing.js";
 import { openStuckBills } from "./overpaid-bills.js";
@@ -376,6 +376,47 @@ it("lists paid Cancel approvers with booking, correction and payout rights toget
   });
   for (const personId of missing)
     expect(result.json).not.toContainEqual(expect.objectContaining({ personId }));
+});
+
+it("paid Cancel checks rights and zone before refunding outside Waitron", async () => {
+  const id = await book();
+  const saleId = await deposit(id);
+  const { shownFor } = bookingPaymentCredit(
+    () => venue,
+    () => venue.adminDashboard.split("=")[1]!,
+  );
+  const body = {
+    payments: await shownFor([saleId]),
+    deposit: "give_back",
+    place: "outside_waitron",
+    ...approve(),
+  };
+  const rights = ["booking.manage", "sale.rectify", "sale.refund"];
+  for (const permission of rights) {
+    await confineTo(
+      venue.db,
+      venue.adminId,
+      rights.filter((right) => right !== permission),
+    );
+    expect(await cancel(id, body)).toEqual(
+      refused(403, "authorization.not_permitted", { permission }),
+    );
+  }
+  await confineTo(venue.db, venue.operatorId, ["booking.manage"]);
+  expect(await cancel(id, { ...body, ...approve("9999") })).toMatchObject(
+    refused(401, "pin.invalid"),
+  );
+  await confineTo(venue.db, venue.adminId, rights);
+  expect(
+    await cancel(id, { ...body, payments: [{ ...body.payments[0], amount: "30.00" }] }),
+  ).toEqual(refused(409, "booking.payments_changed"));
+  await onlyCounter(venue);
+  expect(await cancel(id, body)).toEqual(
+    refused(403, "service_zone.not_allowed", { zoneId: venue.zoneId }),
+  );
+  expect((await stored(id)).status).toBe("booked");
+  expect(await suite.db.select().from(refunds)).toEqual([]);
+  expect(await suite.db.select().from(advanceOutcomes)).toEqual([]);
 });
 
 it("refuses to cancel while a payment waits, also one paid since the read, and credits nothing", async () => {
