@@ -173,7 +173,7 @@ export function keptCentsSql(sale: SQL, bill: SQL, advancesOf = bill, counted = 
           join refunds prior on prior.id = af.tender_refund_id
           where ac.original_sale_id = ${sale} and ac.state = 'filed'
             and +prior.state = 'completed' and prior.rowid < ar.rowid))
-        and (al.id is null or ad.state='discarded' or ar.late_refund_of is not null))
+        and (al.id is null or ad.state='discarded' or (ar.late_refund_of is not null and ad.state<>'open')))
     + (select coalesce(sum(kp.applied - coalesce((
       select sum(kb.applied_amount) from refunds kb
       where kb.bill_payment_id = kp.id and +kb.state = 'completed'), 0)), 0)

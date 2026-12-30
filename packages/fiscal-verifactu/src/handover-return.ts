@@ -110,10 +110,18 @@ export async function readReturnedOriginals(
     union select s.repeats_sale_id from sales s join parents p on p.id = s.id
       where s.repeats_sale_id is not null
   ) select id from parents)`;
-  const refunds = tx.all<ReturnRow>(sql`select * from refunds
+  // The box that takes over files a late refund this one had not filed.
+  const refunds = tx
+    .all<ReturnRow>(
+      sql`select *, case when late_refund_of is not null and not exists
+      (select 1 from invoice_correction_refunds l join invoice_corrections c
+        on c.id = l.invoice_correction_id where l.tender_refund_id = refunds.id and c.state = 'filed')
+      then 1 end as unfiled from refunds
     where sale_id in ${saleIds} and (state <> 'failed' or exists
       (select 1 from refunds late where late.late_refund_of=refunds.id))
-    order by late_refund_of is not null, id`);
+    order by late_refund_of is not null, id`,
+    )
+    .map(({ unfiled, ...row }) => (unfiled ? { ...row, unfiled } : row));
   const captures = tx.all<ReturnRow>(sql`select p.* from payments p where exists (
     select 1 from refunds r where r.sale_id in ${saleIds}
       and r.state = 'pending' and r.provider = p.provider and r.provider_payment_ref = p.payment_ref
@@ -360,7 +368,7 @@ async function storeBatch(
   if (!returnBatchFits(returned))
     throw new AppError("fiscal.return_invalid", { reason: "batch exceeds bounds" });
   returned = unpackPayments(returned);
-  const { counted, refunds } = found.splitRefunds(returned.refunds);
+  const { counted, refunds, unfiled } = found.splitRefunds(returned.refunds);
   returned = { ...returned, refunds };
   if (
     returned.refunds.some((row) => row.state !== "completed" && row.state !== "pending") ||
@@ -499,6 +507,11 @@ async function storeBatch(
     const applyRefunds = async (paymentTx: Transaction, rows: ReturnRow[]) => {
       for (const refund of rows) {
         const existing = held(paymentTx, "refunds", refund.id);
+        const first = counted.find((r) => r.id === refund.late_refund_of);
+        if (!existing && found.lateHere(paymentTx, refund, first)) {
+          resolvedRefunds.add(refund);
+          continue;
+        }
         const conflict =
           existing ??
           comparison?.own.refunds.find((row) => row.submission_id === refund.submission_id);
@@ -519,7 +532,6 @@ async function storeBatch(
           for (const id of refundStaffIds(refund))
             await restoreStaff(paymentTx, returned.staff, id, now.toISOString());
           if (refund.late_refund_of) {
-            const first = counted.find((r) => r.id === refund.late_refund_of);
             if (!held(paymentTx, "refunds", refund.late_refund_of)) {
               if (first) {
                 for (const id of refundStaffIds(first))
@@ -534,7 +546,8 @@ async function storeBatch(
                 where id=${first.id} and state='failed' and provider_refund_ref is null and attested_by is not null`);
           }
           // A refund still under way counts when this box hears its answer.
-          if (refund.state === "completed") await insertReturned(paymentTx, now, "refunds", refund);
+          if (refund.state === "completed" && !unfiled.has(refund.id))
+            await insertReturned(paymentTx, now, "refunds", refund);
           else await insertRow(paymentTx, "refunds", refund);
         }
       }
@@ -875,7 +888,12 @@ function normalized(table: string, row: ReturnRow, pendingRefund = false): Retur
     return Object.fromEntries(Object.entries(row).filter(([key]) => !progress.includes(key)));
   }
   if (table === "refunds" && row.state === "completed")
-    return { ...row, completed_at: null, last_lookup_at: null };
+    return {
+      ...row,
+      completed_at: null,
+      last_lookup_at: null,
+      ...(row.late_refund_of ? { created_at: null, provider_refund_ref: null } : {}),
+    };
   if (table === "sales") return { ...row, working_order_id: null, paper: null, lines: null };
   if (table === "tenders") return { ...row, bill_payment_id: null };
   if (table === "payments")

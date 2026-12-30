@@ -1,6 +1,6 @@
 import { savePaymentDifference } from "./return-payment-differences.js";
 import { addDish } from "./testing/added-dish.js";
-import { takeOverOnCopy, comesBack } from "./testing/taken-over-box.js";
+import { answerNotPaid, takeOverOnCopy, comesBack } from "./testing/taken-over-box.js";
 import { stampDeployment } from "@waitron/db";
 import * as returns from "@waitron/fiscal-verifactu/src/handover-return.js";
 import { readPaymentsSince } from "./old-box-data-since.js";
@@ -958,6 +958,7 @@ it.each(["bill", "give back", "receipt"])(
 async function lateAdvance(
   kind: "single" | "split" | "whole" | "empty" | "six" = "single",
   beforeSend?: () => Promise<void>,
+  beforeCount?: () => Promise<void>,
 ) {
   const on = dayCloseReopenedSteps(() => at);
   const whole = kind === "whole";
@@ -970,6 +971,7 @@ async function lateAdvance(
   await beforeSend?.();
   const s = provider();
   await on.onAdvance.refundAdvance(id, sale, amount);
+  await beforeCount?.();
   const first = await s.count();
   const show = () =>
     s.events.push({
@@ -1420,5 +1422,130 @@ it.each(["before", "counted", "unnumbered", "missing"])(
         { refundReference: "late" },
       ]);
     }
+  },
+);
+
+it.each([1, 2])(
+  "deducts a late deposit refund once on a reopened bill with %i plates removed",
+  async (off) => {
+    const { advances, onAdvance } = dayCloseReopenedSteps(() => at);
+    const id = await advances.seated("Small plate", "Small plate", "Small plate");
+    const sale = await advances.cardDeposit(id, "10.00", "reader");
+    await takeContribution(at.venue, id, "5.00");
+    await onAdvance.reopen(id);
+    for (let i = 0; i < off; i++) await onAdvance.cancel(id, "Small plate");
+    const s = provider();
+    await onAdvance.refundAdvance(id, sale, "5.00");
+    const first = await s.count();
+    s.events.push({
+      id: "late",
+      amount: decimal("5.00"),
+      status: "REFUNDED",
+      timestamp: first.sentAt!,
+    });
+    await s.recover();
+    expect(await onAdvance.balance(id)).toMatchObject({
+      outstanding: off === 1 ? "0.00" : "-5.00",
+      overpaid: off === 1 ? "0.00" : "5.00",
+    });
+  },
+);
+
+it("alerts after a failed correction link and still checks the next bill", async () => {
+  const s = await lateAdvance();
+  s.show();
+  const { db } = at.venue;
+  db.run(sql`create trigger block_link before insert on invoice_correction_refunds
+    when new.tender_refund_id in (select id from refunds where late_refund_of is not null)
+    begin select raise(abort, 'link failed'); end`);
+  try {
+    await s.recover();
+    expect.soft(alerts()).toContain("bill.refund_found");
+    const { advances, onAdvance } = dayCloseReopenedSteps(() => at);
+    const id = await advances.seated("Small plate", "Small plate", "Small plate");
+    const sale = await advances.cardDeposit(id, "12.00", "reader");
+    await onAdvance.cancel(id, "Small plate");
+    s.events.length = 0;
+    await onAdvance.refundAdvance(id, sale, "2.00");
+    const other = db.select().from(refunds).all().at(-1)!;
+    s.events.push({
+      id: "other",
+      amount: decimal("2.00"),
+      status: "REFUNDED",
+      timestamp: other.sentAt!,
+    });
+    await expect.soft(s.recover(600000)).rejects.toBeInstanceOf(AggregateError);
+    expect(db.select().from(refunds).where(eq(refunds.id, other.id)).get()?.state).toBe(
+      "completed",
+    );
+  } finally {
+    db.run(sql`drop trigger block_link`);
+  }
+});
+
+it.each(["before", "counted"])(
+  "files a late refund left unfiled on the old box, copy taken %s",
+  async (when) => {
+    await stampDeployment(at.venue.db, "preproduction");
+    let copy: AdvanceVenue | undefined;
+    const s = await lateAdvance("single", async () => {
+      if (when === "before") copy = await takeOverOnCopy(at);
+    });
+    const spare = copy ?? (await takeOverOnCopy(at));
+    s.show();
+    const check = vi.spyOn(at.venue.backend, "checkIntegrity").mockResolvedValue({
+      ok: false,
+      checked: 1,
+      issues: [{ code: "predecessor-hash-mismatch", params: {} }],
+    } as Awaited<ReturnType<typeof at.venue.backend.checkIntegrity>>);
+    try {
+      await s.recover();
+    } finally {
+      check.mockRestore();
+    }
+    expect(s.totals()).toEqual([1000]);
+    await comesBack(at, spare, new Date(at.venue.clock.now().instant.getTime() + 900000));
+    at = spare;
+    await provider().recover(700000);
+    expect(s.totals()).toEqual([1000, -500]);
+    expect(await s.balance()).toMatchObject({ outstanding: "0.00", overpaid: "0.00" });
+  },
+);
+
+it.each(["waiting", "second waiting", "counted", "print"])(
+  "returns a late refund once when the spare sees it differently: %s",
+  async (when) => {
+    await stampDeployment(at.venue.db, "preproduction");
+    let copy: AdvanceVenue | undefined;
+    const s = await lateAdvance("single", undefined, async () => {
+      if (when === "waiting") copy = await takeOverOnCopy(at);
+    });
+    if (when === "second waiting") {
+      await dayCloseReopenedSteps(() => at).onAdvance.refundAdvance(s.id, s.sale, "5.00");
+      copy = await takeOverOnCopy(at);
+      await s.count();
+    }
+    const old = at;
+    const spare = copy ?? (await takeOverOnCopy(old));
+    s.show();
+    if (when === "second waiting" || when === "counted") {
+      s.events[0]!.status = "PENDING";
+      await s.recover();
+      s.events[0]!.status = "REFUNDED";
+    }
+    await s.recover(400000);
+    at = spare;
+    if (when === "print") await answerNotPaid(spare, s.id);
+    const next = provider();
+    if (when !== "print") {
+      next.events.push(...s.events);
+      await next.recover(400000);
+      expect(s.totals()).toEqual([1000, -500]);
+    }
+    const now = new Date(at.venue.clock.now().instant.getTime() + 900000);
+    await comesBack(old, spare, now);
+    await comesBack(old, spare, now);
+    if (when === "print") await s.print();
+    expect(await s.balance()).toMatchObject({ outstanding: "0.00", overpaid: "0.00" });
   },
 );

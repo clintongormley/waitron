@@ -66,8 +66,9 @@ export async function recoverTenderRefunds(
       .where(pendingConnected);
     return { pending: summary!.pending, nextDueAt: new Date(now.getTime() + RECHECK_MS) };
   }
+  const errors: unknown[] = [];
   for (const row of await deps.db.select().from(refunds).where(waitingLate))
-    await fileLate(deps, row);
+    await fileLate(deps, row).catch((error: unknown) => void errors.push(error));
   const batch = await deps.db
     .select({ id: refunds.id })
     .from(refunds)
@@ -138,7 +139,6 @@ export async function recoverTenderRefunds(
       return failures;
     }),
   );
-  const errors: unknown[] = [];
   for (const [index, result] of results.entries()) {
     if (result.status === "rejected") {
       errors.push(result.reason as unknown);

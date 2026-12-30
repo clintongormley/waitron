@@ -85,6 +85,20 @@ export const waitingLate = sql`${refunds.lateRefundOf} is not null
   (select 1 from invoice_correction_refunds l where l.tender_refund_id=${refunds.id})`;
 
 export async function fileLate(deps: TenderRefundDeps, row: typeof refunds.$inferSelect) {
+  try {
+    await fileCorrection(deps, row);
+  } catch (error) {
+    // Record the alert outside the failed correction transaction so it survives rollback.
+    await withTransaction(deps.db, async (tx) => {
+      await requireEconomicWrite(tx, deps.cfg, deps.admission);
+      const bill = await billOfAdvance(tx, row.saleId!);
+      if (bill) await raiseRefundFound(tx, row, bill.workingOrderId, deps.clock.now().instant);
+    });
+    throw error;
+  }
+}
+
+async function fileCorrection(deps: TenderRefundDeps, row: typeof refunds.$inferSelect) {
   const cfg = storedActingConfig(deps.cfg, row);
   const id = await withTransaction(deps.db, async (tx) => {
     await requireEconomicWrite(tx, deps.cfg, deps.admission);

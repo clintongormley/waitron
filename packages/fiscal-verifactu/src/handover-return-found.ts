@@ -48,6 +48,15 @@ export async function matchedHere(tx: Transaction, row: ReturnRow): Promise<bool
   return found !== undefined;
 }
 
+/** Whether this box already counts the late refund's money, on the request itself or under its number. */
+export const lateHere = (tx: Transaction, row: ReturnRow, first?: ReturnRow) =>
+  Boolean(row.late_refund_of) &&
+  tx.all(sql`select 1 from refunds f where (f.id = ${row.late_refund_of} and f.state = 'completed')
+    or (f.id not in (${row.id}, ${row.late_refund_of}) and f.provider = ${row.provider}
+      and f.provider_payment_ref = ${row.provider_payment_ref}
+      and f.provider_refund_ref = ${row.provider_refund_ref ?? first?.provider_refund_ref ?? null})`)
+    .length > 0;
+
 // Only the confirmed refund moves money. Its failed request can hold the SumUp number.
 export function splitRefunds(rows: ReturnRow[]) {
   const counted = rows.filter((r) => {
@@ -55,8 +64,12 @@ export function splitRefunds(rows: ReturnRow[]) {
     const late = rows.find((l) => l.late_refund_of === r.id && l.state === "completed");
     return late && late.sale_id === r.sale_id && late.tender_id === r.tender_id;
   });
+  const unfiled = new Set<ReturnRow["id"]>();
   const refunds = rows
     .filter((r) => !counted.includes(r))
-    .map((r) => (r.late_refund_of ? { ...r } : r));
-  return { counted, refunds };
+    .map(({ unfiled: pending, ...row }) => {
+      if (pending) unfiled.add(row.id);
+      return row;
+    });
+  return { counted, refunds, unfiled };
 }
