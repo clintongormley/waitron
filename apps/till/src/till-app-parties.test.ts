@@ -1256,6 +1256,7 @@ describe("till-app: the party's bills and Finish table", () => {
 
     expect(api.reprint).not.toHaveBeenCalled();
     const dialog = el.shadowRoot!.querySelector("till-reprint-language-dialog")!;
+    expect(dialog.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Print the receipt");
     const radio = (language: string) =>
       dialog.shadowRoot!.querySelector<HTMLInputElement>(`input[value="${language}"]`)!;
     expect(radio("ca-ES").checked).toBe(true);
@@ -1341,7 +1342,7 @@ describe("till-app: the party's bills and Finish table", () => {
     emit(order, "reprint-bill", { workingOrderId: "wo-old" });
     await flush(el);
 
-    expect(banner(el)!.textContent).toContain(t("reprint.error"));
+    expect(banner(el)!.textContent).toContain(t("receipt.error"));
   });
 });
 

@@ -898,13 +898,14 @@ it("says a printer was deleted, or no longer exists, in both languages", () => {
   expect(codeMessage("printer.not_found", "es")).toBe("Esa impresora ya no existe.");
 });
 
-it("says a receipt copy has no printer on this device in both languages", () => {
+it("says a receipt has no printer on this device in the sentence the till uses elsewhere", () => {
   expect(codeMessage("receipt.no_printer", "en")).toBe(
-    "This device has no receipt printer assigned and switched on to print a copy.",
+    "No receipt printer is assigned and switched on for this device.",
   );
-  expect(codeMessage("receipt.no_printer", "es")).toBe(
-    "Este dispositivo no tiene ninguna impresora de tickets asignada y activada para imprimir la copia.",
-  );
+  for (const locale of ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])
+    expect(codeMessage("receipt.no_printer", locale), locale).toBe(
+      t("document.no_receipt_printer", locale),
+    );
   expect(codeMessage("receipt.printer_unavailable", "en")).toBe(
     "That receipt printer is unavailable.",
   );

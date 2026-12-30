@@ -2391,7 +2391,6 @@ export const en = {
   "bill_pay.charged_clock_unusable":
     "Card charged, but the payment is not recorded until the box's clock is fixed.",
   "take_payment.not_permitted": "You don't have permission to take payments",
-  "reprint.error": "Could not reprint the receipt.",
   "reprint_language.title": "Reprint receipt",
   "reprint_language.legend": "Receipt language",
   "receipt_language.title": "Receipt language",
@@ -5570,7 +5569,6 @@ export const es: Record<StringKey, string> = {
   "bill_pay.charged_clock_unusable":
     "Cobrado con tarjeta, pero el pago no se registra hasta que se arregle la hora del servidor.",
   "take_payment.not_permitted": "No tienes permiso para cobrar",
-  "reprint.error": "No se pudo reimprimir el ticket.",
   "reprint_language.title": "Reimprimir ticket",
   "reprint_language.legend": "Idioma del ticket",
   "receipt_language.title": "Idioma del ticket",

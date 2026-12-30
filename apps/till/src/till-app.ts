@@ -6474,6 +6474,7 @@ export class TillApp extends TillStartup {
             : html`<till-reprint-language-dialog
                 .languages=${this.#documentDelivery.copyLanguages(delivery.reprintAsking.filedLanguage)}
                 .defaultLanguage=${delivery.reprintAsking.filedLanguage ?? this.invoiceLocale}
+                .purpose=${delivery.reprintAsking.refundId === undefined ? "print" : "reprint"}
                 @reprint-language-confirm=${(event: CustomEvent<ReprintLanguageDetail>) =>
                   void this.#documentDelivery.onReprintLanguage(event)}
                 @reprint-language-cancel=${() => this.#documentDelivery.cancelReprint()}

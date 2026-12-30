@@ -22,7 +22,6 @@ export interface EndLineResend {
 export function resendRefusal(error: unknown, printing: boolean): string {
   const code = (error as { code?: unknown } | null | undefined)?.code;
   if (typeof code !== "string") return codeMessage("server.internal");
-  // The code's own text speaks of a copy; Print prints the original, as Find a bill words it.
   return codeMessage(
     printing && code === "receipt.no_printer" ? "invoice_delivery.receipt_unavailable" : code,
   );

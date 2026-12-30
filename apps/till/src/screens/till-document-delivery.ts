@@ -495,7 +495,7 @@ export class TillDocumentDelivery {
       if (current()) {
         const refusal = reprintErrorKey(error);
         this.callbacks.reportError(
-          refusal === "reprint.error" ? "refund_ack.print_failed" : refusal,
+          refusal === "receipt.error" ? "refund_ack.print_failed" : refusal,
         );
       }
       return;
@@ -920,7 +920,6 @@ export class TillDocumentDelivery {
         target,
         () => this.callbacks.api().reprintTransaction(target.id),
         {
-          // The code's own text speaks of a copy; this press prints the original.
           refused: (refusal) =>
             this.#refusedInSection(
               refusal.code === "receipt.no_printer"
@@ -965,7 +964,6 @@ export class TillDocumentDelivery {
     } catch (error) {
       if (this.#ticketIsCurrent(target, session, visit)) {
         const code = (error as { code?: string } | undefined)?.code;
-        // The code's own text speaks of a copy; this is the original.
         refused(
           code === "storage.disk_full"
             ? { code }

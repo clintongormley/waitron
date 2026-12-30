@@ -232,7 +232,7 @@ describe("till-app", () => {
       await flush(el);
 
       expect(currentApi.reprint).toHaveBeenCalledOnce();
-      expect(alertShown(el)!.textContent).toContain(t("reprint.error"));
+      expect(alertShown(el)!.textContent).toContain(t("receipt.error"));
     });
 
     it("closes the language question when the till locks, reprinting nothing", async () => {
@@ -2769,7 +2769,7 @@ describe("till-app", () => {
     }
   });
 
-  it("reprint: a rejection surfaces the reprint.error banner, never an unhandled rejection", async () => {
+  it("reprint: a rejection surfaces the receipt.error banner, never an unhandled rejection", async () => {
     const { el } = await mountApp({
       reprint: vi.fn().mockRejectedValue({ code: "server.internal" }),
     });
@@ -2783,11 +2783,11 @@ describe("till-app", () => {
     await flush(el);
     const banner = alertShown(el);
     expect(banner).not.toBeNull();
-    expect(banner!.textContent).toContain(t("reprint.error"));
+    expect(banner!.textContent).toContain(t("receipt.error"));
     expect(ticket(el)).not.toBeNull();
   });
 
-  it("reprint: a device with no receipt printer says so instead of the generic reprint error", async () => {
+  it("reprint: a device with no receipt printer says so instead of the generic print error", async () => {
     const { el } = await mountApp({
       reprint: vi.fn().mockRejectedValue({ code: "receipt.no_printer", status: 409 }),
     });
@@ -2801,10 +2801,10 @@ describe("till-app", () => {
     await flush(el);
     const banner = alertShown(el);
     expect(banner!.textContent).toContain(codeMessage("receipt.no_printer"));
-    expect(banner!.textContent).not.toContain(t("reprint.error"));
+    expect(banner!.textContent).not.toContain(t("receipt.error"));
   });
 
-  it("print receipt: a device with no receipt printer says so, without the copy's wording", async () => {
+  it("print receipt: a device with no receipt printer says so", async () => {
     const printReceipt = vi.fn().mockRejectedValue({ code: "receipt.no_printer", status: 409 });
     const { el } = await mountApp({ printReceipt });
     const c = await toCounter(el);
@@ -2819,7 +2819,6 @@ describe("till-app", () => {
     const banner = alertShown(el);
     expect(banner!.textContent).toContain(t("document.no_receipt_printer"));
     expect(banner!.textContent).not.toContain(t("receipt.error"));
-    expect(banner!.textContent).not.toContain(codeMessage("receipt.no_printer"));
   });
 
   it("print receipt: a full invoice's original with no receipt printer uses the invoice wording", async () => {

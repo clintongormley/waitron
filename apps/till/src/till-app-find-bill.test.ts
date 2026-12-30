@@ -1819,7 +1819,7 @@ describe("A737 Find a bill page", () => {
     emit(refundView(el)!, "reprint");
     await flush(el);
     const chooser = el.shadowRoot!.querySelector("till-reprint-language-dialog")!;
-    expect(chooser).not.toBeNull();
+    expect(chooser.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Reimprimir ticket");
     emit(chooser, "reprint-language-confirm", { language: "ca-ES" });
     await vi.waitFor(() =>
       expect(reprintTenderRefund).toHaveBeenCalledExactlyOnceWith("refund-1", "ca-ES"),
