@@ -12,7 +12,6 @@ import {
 } from "@waitron/db";
 import {
   desc,
-  gt,
   exists,
   not,
   ne,
@@ -237,11 +236,7 @@ function roundSeatCriteria(
                   and(
                     eq(billPayments.state, "received"),
                     or(
-                      and(
-                        isNotNull(billPayments.phoneId),
-                        gt(billPayments.applied, 0),
-                        eq(billPayments.held, 0),
-                      ),
+                      isNotNull(billPayments.phoneId),
                       and(isNull(billPayments.phoneId), fullyReturned),
                     ),
                   ),

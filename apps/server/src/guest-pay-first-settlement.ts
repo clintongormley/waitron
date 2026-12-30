@@ -228,7 +228,7 @@ export async function holdGuestCharge(
       value: {
         kept: change.kept,
         unavailable: change.unavailable,
-        held: centsToDecimal(held!.held),
+        held: centsToDecimal(payment.applied - used),
       } satisfies Changes,
     },
   });

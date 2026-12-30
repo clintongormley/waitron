@@ -800,6 +800,7 @@ export async function readBillBalance(
         centsToDecimal(heldInAdvances(advancesForTip(excesses, advances.payments))),
       ),
     }),
+    ...(waitingForFood > 0 && liveExcess > 0 && { keepAsTip: ZERO }),
     tips: money(sumDecimals(tipsHeld(current))),
     ...(dashboard && { billNumber: order.billNumber, billName: order.billName }),
     ...(showTimeZone && clock && { timeZone: clock.timeZone }),
