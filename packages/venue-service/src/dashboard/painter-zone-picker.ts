@@ -181,6 +181,7 @@ export function painterZonePicker(options: {
   zoneId: string | undefined;
   disabled: boolean;
   readOnly: boolean;
+  hideHint?: boolean;
   pick: (value: string) => void;
   zoneDays: (zoneId: string) => readonly ZoneDay[] | undefined;
 }) {
@@ -244,7 +245,7 @@ export function painterZonePicker(options: {
                 })}
               </div>
             </div>
-            ${readOnly ? nothing : html`<p class="zone-hint">${before}<strong>${t("hours.closed")}</strong>${after}</p>`}`
+            ${readOnly || options.hideHint ? nothing : html`<p class="zone-hint">${before}<strong>${t("hours.closed")}</strong>${after}</p>`}`
         : nothing
     }
   </div>`;

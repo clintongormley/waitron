@@ -1,4 +1,4 @@
-import { css, html, nothing } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import { formatTimeRange } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-combobox.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
@@ -26,6 +26,19 @@ export const phoneStyles = css`
   }
   .phone-week {
     overflow-y: auto;
+    margin-inline: calc(var(--wt-help-badge-target) / -2);
+    padding-inline: calc(var(--wt-help-badge-target) / 2);
+  }
+  .day-choices > [slot="picker"] {
+    justify-self: start;
+    max-width: 100%;
+  }
+  .day-choices .chip {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .day-help {
+    position: relative;
   }
   .day-heading {
     display: flex;
@@ -40,6 +53,7 @@ export const phoneStyles = css`
   @media (orientation: landscape) and (width >= 640px) {
     .phone-week {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin-block-end: calc(-1 * var(--wt-space-3));
     }
   }
 `;
@@ -114,6 +128,8 @@ function phoneDay(
 }
 
 export function phoneWeek(options: {
+  controls: TemplateResult;
+  help: TemplateResult | typeof nothing;
   departments: readonly Department[];
   department: Department;
   zoneId: string | undefined;
@@ -134,6 +150,7 @@ export function phoneWeek(options: {
       ...d.zones.map((zone) => ({
         value: `zone:${zone.id}`,
         label: zone.name,
+        depth: 1,
         description: zoneCaption(days(d, zone.id), d.name).text,
       })),
     ]);
@@ -155,10 +172,12 @@ export function phoneWeek(options: {
   const day = week.find((d) => d.key === selected)!;
   return html`<div class="phone-week">
     <div class="day-choices">
+      ${options.controls}
       <wt-combobox
         name="department"
         hide-label
         search="never"
+        preserve-order
         label=${t("painter.department")}
         .options=${areas}
         .value=${zoneId ? `zone:${zoneId}` : department.id}
@@ -167,11 +186,14 @@ export function phoneWeek(options: {
           options.pick(event.detail.value);
         }}
       ></wt-combobox>
-      <painter-day-strip
-        .days=${week}
-        .selected=${selected}
-        @day-pick=${(event: CustomEvent<string>) => options.select(event.detail)}
-      ></painter-day-strip>
+      <div class="day-help">
+        ${options.help}
+        <painter-day-strip
+          .days=${week}
+          .selected=${selected}
+          @day-pick=${(event: CustomEvent<string>) => options.select(event.detail)}
+        ></painter-day-strip>
+      </div>
     </div>
     <div>
       <div class="day-heading">

@@ -34,12 +34,11 @@ import { t } from "./strings.js";
 import { clockChangeConflictText } from "./clock-change-conflict.js";
 import { refusalOf } from "./refusal.js";
 import { periodColourStyles } from "./period-colour-styles.js";
-import { paintKeyboardHint, paintRow, paintRowStyles } from "./paint-row.js";
+import { paintRow, paintRowStyles } from "./paint-row.js";
 import {
   painterZonePicker,
   painterZonePickerStyles,
   watchPainterZoneStrips,
-  zoneBrushHint,
 } from "./painter-zone-picker.js";
 import {
   seasonStepper,
@@ -164,11 +163,6 @@ export class SeasonPainter extends LitElement {
     css`
       :host {
         display: contents;
-      }
-      @media (width < 720px) {
-        painter-frame:has([slot="hint"]) {
-          --painter-frame-gap: var(--wt-space-1);
-        }
       }
       .period-saved {
         margin: 0;
@@ -738,6 +732,7 @@ export class SeasonPainter extends LitElement {
       disabled: this.saving,
       readOnly: this.readOnly,
       pick: (value) => this.pick(value),
+      hideHint: true,
       zoneDays: (id) => this.weekDays(department, id),
     });
   }
@@ -763,6 +758,22 @@ export class SeasonPainter extends LitElement {
       };
     return this.behind.map;
   }
+  private hoursHelp(zone: boolean) {
+    const key = zone
+      ? "painter.zone_explain"
+      : this.phone.matches
+        ? "painter.phone_explain"
+        : matchMedia("(pointer: coarse)").matches
+          ? "painter.touch_explain"
+          : "painter.explain";
+    return html`<wt-help-tooltip
+      mode="help-mode"
+      aria-label=${t("painter.help")}
+      guide-href=${guideHref("seasons")}
+      guide-label=${t("painter.guide")}
+      >${t(key)}</wt-help-tooltip
+    >`;
+  }
   private paintRow(
     department: Department,
     chosen: string | null,
@@ -770,20 +781,13 @@ export class SeasonPainter extends LitElement {
   ) {
     return paintRow({
       slot: "row",
-      help: html`<wt-help-tooltip
-        mode="help-mode"
-        aria-label=${t("painter.help")}
-        guide-href=${guideHref("opening-hours")}
-        guide-label=${t("painter.guide")}
-        >${t(zone ? "painter.zone_explain" : "painter.explain")}</wt-help-tooltip
-      >`,
+      help: this.hoursHelp(!!zone),
       pots: [...(zone ? [] : this.periods.pots(department)), { id: null, name: t("hours.closed") }],
       chosen,
       choose: (id) => {
         this.chosen = id;
       },
       newPeriod: zone ? undefined : () => this.periods.open(department),
-      after: zone ? zoneBrushHint(department.name, zone.name) : undefined,
     });
   }
   /** Kept per locale, so the grid sees the same columns from one render to the next. */
@@ -828,6 +832,17 @@ export class SeasonPainter extends LitElement {
       to: formatMonthDay(seasonLastDay(this.model.seasons, season.startsOn)),
     };
     const phoneList = this.phone.matches;
+    const controls = html`
+      ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
+      ${this.seasonChip()}
+      ${
+        !this.readOnly && saved
+          ? html`<p slot="row" class="period-saved" data-test="period-saved">
+              ${format("period.saved_in_week", { name: saved.name })}
+            </p>`
+          : nothing
+      }
+    `;
     return html`<painter-frame
         .open=${this.open}
         phoneFooter
@@ -849,16 +864,7 @@ export class SeasonPainter extends LitElement {
           this.forget();
         }}
       >
-        ${this.readOnly || phoneList ? nothing : paintKeyboardHint()}
-        ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
-        ${this.seasonChip()}
-        ${
-          !this.readOnly && saved
-            ? html`<p slot="row" class="period-saved" data-test="period-saved">
-                ${format("period.saved_in_week", { name: saved.name })}
-              </p>`
-            : nothing
-        }
+        ${phoneList ? nothing : controls}
         ${phoneList ? nothing : html`<p slot="summary" data-test="week-summary">${format("painter.week_shows", range)}</p>`}
         ${
           this.readOnly || phoneList
@@ -873,6 +879,8 @@ export class SeasonPainter extends LitElement {
         ${
           phoneList
             ? phoneWeek({
+                controls,
+                help: this.readOnly ? nothing : this.hoursHelp(!!zone),
                 departments: this.model.departments,
                 department,
                 zoneId: zone?.id,

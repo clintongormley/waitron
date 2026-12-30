@@ -42,6 +42,7 @@ describe.each(["light", "dark"] as const)("season painter (%s)", (theme) => {
     painter.model = painterModel();
     painter.seasonId = "winter";
     painter.departmentId = "d1";
+    if (phone || sideways) painter.otherView = { label: "Staffing", open: () => {} };
     painter.open = true;
     painter.readOnly = state.startsWith("read-only");
     if (phone || sideways) {
@@ -51,6 +52,25 @@ describe.each(["light", "dark"] as const)("season painter (%s)", (theme) => {
       expect(list.shadowRoot!.textContent).toContain("Lunch");
       const strip = painter.shadowRoot!.querySelector("painter-day-strip")!;
       const box = list.getBoundingClientRect();
+      const bounds = (selector: string) =>
+        painter.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+      const view = bounds('[name="calendarView"]');
+      const season = bounds(".season");
+      const area = bounds("wt-combobox");
+      expect(season.top).toBeGreaterThanOrEqual(view.bottom);
+      expect(area.top - season.bottom).toBeLessThanOrEqual(8);
+      if (sideways) {
+        expect(season.right).toBeLessThanOrEqual(box.left);
+        expect(strip.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+          bounds(".phone-week").bottom,
+        );
+        expect(
+          painter
+            .shadowRoot!.querySelector("painter-frame")!
+            .shadowRoot!.querySelector(".bar")!
+            .getBoundingClientRect().top,
+        ).toBeLessThan(30);
+      }
       expect(
         sideways
           ? box.left >= strip.getBoundingClientRect().right

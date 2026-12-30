@@ -50,6 +50,20 @@ export class PainterFrame extends LitElement {
       :host {
         display: contents;
       }
+      wt-modal[data-list] {
+        --wt-modal-inline-margin: var(--wt-space-1);
+        --wt-modal-inline-padding: var(--wt-space-3);
+        --painter-frame-gap: var(--wt-space-2);
+      }
+      [data-list] .row {
+        display: contents;
+      }
+      [data-list] .footer [data-test="cancel"] {
+        margin-inline-end: auto;
+      }
+      [data-list] .footer wt-button::part(button) {
+        padding-inline: var(--wt-space-2);
+      }
       .frame {
         display: flex;
         flex-direction: column;
@@ -290,6 +304,7 @@ export class PainterFrame extends LitElement {
     const coverage = html`<slot class="coverage" name="coverage"></slot>`;
     return html`<wt-modal
       size="full"
+      ?data-list=${this.phoneList}
       .open=${this.open}
       .dismissible=${!this.busy}
       .beforeClose=${this.beforeClose}

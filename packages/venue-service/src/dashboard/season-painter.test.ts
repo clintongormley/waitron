@@ -64,28 +64,27 @@ const picker = (el: SeasonPainter) =>
 const chip = (el: SeasonPainter, test: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(`[data-test="${test}"]`);
 
-it("shows keyboard instructions and keeps the longer painting explanation in help mode", async () => {
+it("keeps painting and keyboard instructions inside linked Help", async () => {
   const { painter } = await mount();
   const help = painter.shadowRoot!.querySelector("wt-help-tooltip");
   expect(help).not.toBeNull();
   await help!.updateComplete;
   expect(help!.mode).toBe("help-mode");
   expect(help!.checkVisibility()).toBe(false);
-  expect(chip(painter, "hint")?.checkVisibility()).toBe(true);
-  expect(chip(painter, "hint")?.textContent?.trim()).toMatch(
-    /^Drag over a block to replace it\. Keyboard:/,
-  );
+  expect(chip(painter, "hint")).toBeNull();
+  expect(help!.textContent).toContain("Click a block");
+  expect(help!.textContent).toContain("Enter adds hours");
   expect(chip(painter, "periods-link")).toBeNull();
   setHelpMode(true);
   await help!.updateComplete;
   expect(help!.checkVisibility()).toBe(true);
-  expect(help!.guideHref).toBe("/help/en/opening-hours#select-days");
+  expect(help!.guideHref).toBe("/help/en/opening-hours#seasons");
   setLocale("es");
   painter.requestUpdate();
   await painter.updateComplete;
   await help!.updateComplete;
-  expect(help!.guideHref).toBe("/help/es/opening-hours#select-days");
-  expect(chip(painter, "hint")?.textContent).toContain("Teclado:");
+  expect(help!.guideHref).toBe("/help/es/opening-hours#seasons");
+  expect(help!.textContent).toContain("teclado");
 });
 it("reveals a late-arriving brush on a narrow grid and clears its saved notice on the first paint", async () => {
   const previous = [window.innerWidth, window.innerHeight] as const;
@@ -297,6 +296,8 @@ it("a department paints its periods with Closed erasing; a zone paints Closed ov
   );
   await pick(painter, "zone:z2");
   expect(navigations).toEqual([{ seasonId: "winter", departmentId: "d1", zoneId: "z2" }]);
+  expect(painter.shadowRoot!.querySelector(".zone-hint")).toBeNull();
+  expect(painter.shadowRoot!.querySelector("wt-help-tooltip")?.textContent).toContain("Add Closed");
   expect(grid(painter).closedErases).toBe(false);
   expect(grid(painter).chosen).toBeNull();
   expect(grid(painter).paintable).toEqual([null]);
@@ -1034,6 +1035,9 @@ describe.each(["en", "es"] as const)("the bar (%s)", (locale) => {
       const body = bar.querySelector("wt-modal")!.shadowRoot!.querySelector(".body")!;
       expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth);
       const save = bar.querySelector("[data-test=save]")!.getBoundingClientRect();
+      expect(bar.querySelector("[data-test=cancel]")!.getBoundingClientRect().left).toBeLessThan(
+        30,
+      );
       expect(save.top).toBeGreaterThanOrEqual(
         root.querySelector("painter-day-list")!.getBoundingClientRect().bottom,
       );
@@ -1478,6 +1482,18 @@ it("reads one day at a time on a phone, including gaps and zone closures, withou
     await painter.updateComplete;
     const area = root.querySelector("wt-combobox")!;
     expect(area.options.map(({ value }) => value)).toEqual(["d1", "zone:z1", "zone:z2"]);
+    await userEvent.click(area.shadowRoot!.querySelector("button")!);
+    expect(
+      [...area.shadowRoot!.querySelectorAll('[role="option"]')].map((row) =>
+        row.textContent?.trim(),
+      ),
+    ).toEqual([
+      "Restaurant",
+      expect.stringContaining("Dining room"),
+      expect.stringContaining("Terrace"),
+    ]);
+    await userEvent.keyboard("{Escape}");
+    expect(area.options.map(({ depth }) => depth ?? 0)).toEqual([0, 1, 1]);
     area.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "zone:z2" } }));
     await painter.updateComplete;
     expect(list().rows.map(({ name, times }) => [name, times])).toEqual([
@@ -1575,6 +1591,13 @@ it("fills a phone gap with the selected period and keeps edits local until Save"
     const rows = () =>
       root.querySelector("painter-day-list")?.shadowRoot?.querySelectorAll("button");
     await expect.poll(() => rows()?.length).toBe(3);
+    const help = root.querySelector("wt-help-tooltip");
+    setHelpMode(true);
+    await help!.updateComplete;
+    const week = root.querySelector(".phone-week")!;
+    expect(week.scrollWidth).toBe(week.clientWidth);
+    expect(help?.textContent).toContain("Press a time");
+    expect(help?.guideHref).toBe("/help/en/opening-hours#seasons");
     expect(chip(painter, "period-saved")?.textContent).toContain("Dinner is saved.");
     rows()![1]!.click();
     await painter.updateComplete;

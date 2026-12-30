@@ -294,9 +294,12 @@ const en = {
   "painter.help": "Help: Painting hours",
   "painter.guide": "Opening hours guide",
   "painter.explain":
-    "Choose a period, then drag down a day to paint its hours. Drag over a block to replace it. Paint Closed to remove hours.",
+    "Click a block to change its times. Drag down a day to paint the chosen period. With the keyboard: Enter adds hours, Shift + ↑ ↓ moves a block's end, Delete removes it.",
+  "painter.phone_explain": "Press a time to change it. ⋮ copies the day to other days.",
+  "painter.touch_explain":
+    "Press a block to change its times. Press and hold, then drag, to paint.",
   "painter.zone_explain":
-    "The department's hours are shown faded. Drag down a day with Closed to close part of them.",
+    "A zone opens with its department. Add Closed for the times it shuts early or opens late.",
   "painter.add_and_paint": "Add and paint with it",
   "painter.removed_one": "{names} was removed; its changes were dropped.",
   "painter.removed_many": "{names} were removed; their changes were dropped.",
@@ -1378,9 +1381,12 @@ const es: Record<keyof typeof en, string> = {
   "painter.help": "Ayuda: Pintar horarios",
   "painter.guide": "Guía de horarios",
   "painter.explain":
-    "Elige un periodo y arrastra por un día para pintar su horario. Arrastra sobre un bloque para sustituirlo. Pinta Cerrado para quitar horas.",
+    "Haz clic en un bloque para cambiar su horario. Arrastra hacia abajo en un día para pintar el periodo elegido. Con el teclado: Intro añade horas, Mayús + ↑ ↓ mueve el final del bloque y Supr lo elimina.",
+  "painter.phone_explain": "Pulsa una hora para cambiarla. ⋮ copia el día a otros días.",
+  "painter.touch_explain":
+    "Pulsa un bloque para cambiar su horario. Para pintar, mantén pulsado y arrastra.",
   "painter.zone_explain":
-    "El horario del departamento aparece en tenue. Arrastra por un día con Cerrado para cerrar parte de él.",
+    "La zona abre con su departamento. Añade Cerrado cuando cierre antes o abra más tarde.",
   "painter.add_and_paint": "Añadir y pintar con él",
   "painter.removed_one": "{names} se eliminó; sus cambios se descartaron.",
   "painter.removed_many": "{names} se eliminaron; sus cambios se descartaron.",
@@ -2713,9 +2719,12 @@ const ca = {
   "painter.help": "Ajuda per pintar horaris",
   "painter.guide": "Guia dels horaris d’obertura",
   "painter.explain":
-    "Tria un període i arrossega el cursor cap avall en un dia per pintar-ne l’horari. Arrossega sobre un bloc per substituir-lo. Pinta amb Tancat per treure hores.",
+    "Fes clic en un bloc per canviar-ne l’horari. Arrossega cap avall en un dia per pintar el període triat. Amb el teclat: Retorn afegeix hores, Maj + ↑ ↓ mou el final del bloc i Supr l’elimina.",
+  "painter.phone_explain": "Prem una hora per canviar-la. ⋮ copia el dia a altres dies.",
+  "painter.touch_explain":
+    "Prem un bloc per canviar-ne l’horari. Per pintar, mantén premut i arrossega.",
   "painter.zone_explain":
-    "De fons es veuen els horaris del departament. Arrossega cap avall en un dia amb Tancat per tancar una part de l’horari.",
+    "La zona obre amb el departament. Afegeix Tancat quan tanqui abans o obri més tard.",
   "painter.add_and_paint": "Afegeix i pinta amb aquest període",
   "painter.removed_one": "S’ha eliminat {names} i se n’han descartat els canvis.",
   "painter.removed_many": "S’han eliminat {names} i se n’han descartat els canvis.",
@@ -3485,7 +3494,12 @@ const valencian = {
     "Una zona obri amb el departament. Pinta amb {closed} les franges en què la zona tanca abans o obri més tard.",
   "painter.new_period": "Afig un període",
   "painter.explain":
-    "Tria un període i arrossega el cursor cap avall en un dia per pintar-ne l’horari. Arrossega sobre un bloc per substituir-lo. Pinta amb Tancat per traure hores.",
+    "Fes clic en un bloc per a canviar-ne l’horari. Arrossega cap avall en un dia per a pintar el període triat. Amb el teclat: Retorn afig hores, Maj + ↑ ↓ mou el final del bloc i Supr l’elimina.",
+  "painter.phone_explain": "Prem una hora per a canviar-la. ⋮ copia el dia a altres dies.",
+  "painter.touch_explain":
+    "Prem un bloc per a canviar-ne l’horari. Per a pintar, mantín premut i arrossega.",
+  "painter.zone_explain":
+    "La zona obri amb el departament. Afig Tancat quan tanque abans o òbriga més tard.",
   "painter.add_and_paint": "Afig i pinta amb este període",
   "holidays.not_found": "Este festiu local ja no existix.",
   "holidays.geography_not_found": "Estos festius locals ja s’han eliminat.",
@@ -3724,9 +3738,12 @@ const gl = {
   "painter.help": "Axuda para pintar horarios",
   "painter.guide": "Guía do horario de apertura",
   "painter.explain":
-    "Escolle un período e arrastra cara abaixo nun día para pintar o horario. Arrastra sobre un bloque para substituílo. Pinta con «Pechado» para quitar horas.",
+    "Fai clic nun bloque para cambiar o horario. Arrastra cara abaixo nun día para pintar o período elixido. Co teclado: Intro engade horas, Maiús + ↑ ↓ move o final do bloque e Supr elimínao.",
+  "painter.phone_explain": "Preme unha hora para cambiala. ⋮ copia o día a outros días.",
+  "painter.touch_explain":
+    "Preme un bloque para cambiar o horario. Para pintar, mantén premido e arrastra.",
   "painter.zone_explain":
-    "O horario do departamento aparece atenuado. Arrastra cara abaixo nun día con «Pechado» para pechar parte dese tempo.",
+    "A zona abre co seu departamento. Engade Pechado cando peche antes ou abra máis tarde.",
   "painter.add_and_paint": "Engade e pinta con el",
   "painter.removed_one": "Eliminouse {names} e descartáronse os seus cambios.",
   "painter.removed_many": "Elimináronse {names} e descartáronse os seus cambios.",
@@ -5478,9 +5495,13 @@ const eu = {
   "painter.help": "Laguntza: ordutegia margotzea",
   "painter.guide": "Ordutegien gida",
   "painter.explain":
-    "Aukeratu zerbitzu-tartea eta arrastatu beherantz egunaren gainean ordutegia margotzeko. Arrastatu bloke baten gainean hura ordezteko. Margotu «Itxita» orduak kentzeko.",
+    "Egin klik bloke batean ordutegia aldatzeko. Arrastatu beherantz egun batean hautatutako zerbitzu-tartea margotzeko. Teklatuarekin: Sartu teklak orduak gehitzen ditu, Maius + ↑ ↓ teklek blokearen amaiera mugitzen dute eta Ezabatu teklak blokea kentzen du.",
+  "painter.phone_explain":
+    "Sakatu ordu bat aldatzeko. ⋮ botoiak eguna beste egun batzuetara kopiatzen du.",
+  "painter.touch_explain":
+    "Sakatu bloke bat ordutegia aldatzeko. Margotzeko, luze sakatu eta arrastatu.",
   "painter.zone_explain":
-    "Sailaren ordutegia lausotuta ageri da. Hautatu «Itxita» eta arrastatu beherantz egunaren zati bat ixteko.",
+    "Eremua sailarekin batera irekitzen da. Gehitu Itxita lehenago ixten edo geroago irekitzen den orduetan.",
   "painter.add_and_paint": "Gehitu eta margotu horrekin",
   "painter.removed_one": "«{names}» kendu da eta haren aldaketak baztertu dira.",
   "painter.removed_many": "Hauek kendu dira eta haien aldaketak baztertu dira: {names}.",

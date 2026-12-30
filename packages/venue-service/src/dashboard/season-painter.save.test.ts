@@ -82,11 +82,9 @@ async function paintRestaurantAndTerrace(el: SeasonPainter) {
   await drag(el, "4", 0, 3 * 60);
 }
 
-it("shows the keyboard hint and saves hours added on an empty weekday", async () => {
+it("saves hours added on an empty weekday", async () => {
   const { painter, writes } = await mount();
-  const hint = painter.shadowRoot!.querySelector<HTMLElement>('[slot="hint"] kbd')!;
-  expect(hint?.checkVisibility()).toBe(true);
-  expect(hint.textContent).toBe("Tab");
+  expect(painter.shadowRoot!.querySelector('[slot="hint"]')).toBeNull();
   button(painter, "paint-p2").click();
   await settle(painter);
   const root = grid(painter).shadowRoot!;

@@ -38,6 +38,8 @@ If an all-day closure blocks a change to the venue’s business-day start, untic
 
 ## Paint a zone closure {#zone-closures}
 
+On a phone, choose the zone under its department in the standard week. Pick a day and choose **Add closed hours**.
+
 In the standard week or a special day, choose a **Department** and then a **Zone**. The caption under each zone tells you whether it follows the department’s hours. Paint the zone’s whole **Closed** stretch, even past its department’s current closing time.
 
 Choose the department again to paint its periods.
@@ -85,6 +87,10 @@ Review public holidays after changing the venue’s city. Choosing another holid
 
 In **Calendar**, choose a season and select **Set hours** to edit its standard week. Select **Edit name, colour and dates** to change when it starts. Check the preview to see which days will follow different hours before you save.
 
+On a phone, choose a department and a day. Tap a time to change it or choose **Add hours**. Use **⋮** to copy the day to other days. Choose **Save** in the week to keep your changes.
+
+On a wide screen, click a block to change its times or an empty space to add hours. To paint the selected period, drag down a day. On a touch screen, press and hold before dragging.
+
 To leave Calendar as it is in this tab, open **Set hours** or **Edit name, colour and dates** in a new tab. If you can only view the schedule, open the season name in a new tab.
 
 Use **Add period** above the grid if you need a new period. Check the weeks and departments or zones listed above **Save**.
@@ -117,7 +123,7 @@ In the Periods list, press **Try again** once to reload periods, seasons and spe
 
 The **Delete** confirmation shows the seasons and special days that use the period. To keep those hours, choose another period. Its menus and last orders take over. To close those hours, choose the option that names your department, such as **Close Restaurant at those times**. This also closes the hours on special days. If the confirmation says deleting it closes the department every day of the year, add another period first to keep it open.
 
-When you save a new period, Calendar opens the current season’s week with that period selected. Drag across the week to give it hours, then choose **Save**. If you leave the week before setting its hours, use **Set hours** on the period’s row to return.
+When you save a new period, Calendar opens the current season’s week with that period selected. Choose a day and **Add hours**, then save the week with **Save**. If you leave the week before setting its hours, use **Set hours** on the period’s row to return.
 
 Expand **Last orders** when editing a period. Set a cutoff in each row, one for each prep station the period's menus send dishes to. For example, set Kitchen to **15 minutes before the end** and Bar to **1 hour after the end**. Follow **Prep stations** to change where dishes go.
 

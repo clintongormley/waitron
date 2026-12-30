@@ -38,6 +38,8 @@ Si un cierre de día completo impide cambiar la hora de inicio del día del esta
 
 ## Pintar el cierre de una zona {#zone-closures}
 
+En el móvil, en la semana estándar, elige la zona debajo de su departamento. Elige un día y pulsa **Añadir horas de cierre**.
+
 En la semana estándar o en un día especial, elige un **Departamento** y luego una **Zona**. El texto debajo de cada zona indica si su horario es distinto. Pinta todo el tramo de **Cerrado** de la zona, aunque termine después del cierre actual de su departamento.
 
 Vuelve a elegir el departamento para pintar sus periodos.
@@ -85,6 +87,10 @@ Revisa los festivos después de cambiar la ciudad del local. Si eliges otra zona
 
 En **Calendario**, pulsa una temporada y elige **Poner horario** para editar su semana estándar. Elige **Editar nombre, color y fechas** para cambiar cuándo empieza. Antes de guardar, comprueba en la vista previa qué días seguirán otro horario.
 
+En el móvil, elige un departamento y un día. Pulsa una hora para cambiarla o elige **Añadir horas**. Usa **⋮** para copiar el día a otros días. Pulsa **Guardar** en la semana para conservar los cambios.
+
+En una pantalla grande, haz clic en un bloque para cambiar su horario o en un hueco para añadir horas. Para pintar el periodo elegido, arrastra hacia abajo en un día. En una pantalla táctil, mantén pulsado antes de arrastrar.
+
 Para dejar el Calendario como está en esta pestaña, abre **Poner horario** o **Editar nombre, color y fechas** en otra pestaña. Si solo puedes consultar el horario, abre el nombre de la temporada en otra pestaña.
 
 Usa **Añadir periodo** encima de la cuadrícula si necesitas un periodo nuevo. Revisa las semanas y los departamentos o zonas que aparecen encima de **Guardar**.
@@ -117,7 +123,7 @@ En la lista de periodos, pulsa **Reintentar** una vez para volver a cargar los p
 
 La confirmación de **Eliminar** muestra las temporadas y los días especiales que usan el periodo. Para mantener ese horario, elige otro periodo. Se aplicarán sus cartas y sus últimos pedidos. Para cerrar en ese horario, elige la opción que nombra tu departamento, como **Cerrar Restaurante en ese horario**. El cierre también se aplica a los días especiales. Si la confirmación indica que el departamento cerrará todos los días del año al eliminar ese periodo, añade otro periodo antes para mantenerlo abierto.
 
-Al guardar un periodo nuevo, el Calendario abre la semana de la temporada actual con ese periodo seleccionado. Arrastra por la semana para marcar su horario y pulsa **Guardar**. Si sales de la semana sin fijar el horario, elige **Poner horario** en la fila del periodo para volver.
+Al guardar un periodo nuevo, el Calendario abre la semana de la temporada actual con ese periodo seleccionado. Elige un día, pulsa **Añadir horas** y confirma la semana con **Guardar**. Si sales de la semana sin fijar el horario, elige **Poner horario** en la fila del periodo para volver.
 
 Despliega **Últimos pedidos** al editar un periodo. Fija la hora límite en cada fila, una por cada estación a la que las cartas del periodo envían platos. Por ejemplo, selecciona **15 minutos antes del final** para Cocina y **1 hora después del final** para Barra. Abre **Estaciones de preparación** para cambiar adónde van los platos.
 
