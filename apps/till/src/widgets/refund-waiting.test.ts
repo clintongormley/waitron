@@ -31,6 +31,28 @@ async function show(change: Partial<TillRefundWaiting["refund"]> = {}) {
   return { el, count, check, button };
 }
 
+it.each(["en", "es"])("fills the phone notice with the refund choices in %s", async (locale) => {
+  try {
+    setLocale(locale);
+    const { el } = await show();
+    el.style.width = "350px";
+    await document.fonts.ready;
+    const [check, count] = [...el.shadowRoot!.querySelectorAll("wt-button")].map((button) =>
+      button.getBoundingClientRect(),
+    );
+    const row = el.shadowRoot!.querySelector(".ask-actions")!.getBoundingClientRect();
+    expect(check!.left).toBe(row.left);
+    expect(count!.right).toBe(row.right);
+    if (locale === "es") {
+      expect(count!.top).toBeGreaterThan(check!.bottom);
+      expect(count!.left).toBe(row.left);
+      expect(check!.right).toBe(row.right);
+    } else expect(count!.top).toBe(check!.top);
+  } finally {
+    setLocale("en");
+  }
+});
+
 it("warns about the full amount twice before recording the named refund, and Cancel leaves it alone", async () => {
   const { el, count, button } = await show();
   expect(el.shadowRoot?.textContent ?? "").toContain("SumUp does not show the refund yet.");

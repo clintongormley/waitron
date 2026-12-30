@@ -35,6 +35,9 @@ export class TillRefundWaiting extends LitElement {
       :host {
         display: block;
       }
+      .ask-actions > wt-button {
+        flex-grow: 1;
+      }
       p {
         margin: 0;
       }
