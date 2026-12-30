@@ -71,6 +71,7 @@ export interface WaitingStartDeps {
    */
   carryOn?: {
     successorUrl?: string;
+    emergency?: import("@waitron/node-db").HandoverRestriction;
     db: Database;
     credentialKeyRing: KeyRing;
     /** What this box's data download asks for its invoice records. */

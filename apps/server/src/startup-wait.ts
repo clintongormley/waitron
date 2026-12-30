@@ -1,3 +1,6 @@
+import { codeOf } from "@waitron/server-kit";
+import type { StartedServer } from "./boot.js";
+import type { HandoverRestriction } from "@waitron/node-db";
 import type { KeyRing } from "@waitron/credentials";
 import { readNodeMembership, type Database, type NodeDatabase } from "@waitron/db";
 import type { WaitronModule } from "@waitron/module";
@@ -56,6 +59,7 @@ type Wait =
   | { kind: "shutdown"; clear: () => Promise<void> }
   | {
       kind: "peer";
+      emergency?: HandoverRestriction;
       waitingOn: readonly string[];
       reply?: StartPeerCheckOutcome["reply"];
       pauseSales?: true;
@@ -72,9 +76,10 @@ export function openStartupWait(deps: WaitingDeps, wait: Wait) {
   const { db, node, nodeId, ring, config, log } = deps;
   const held = wait.kind === "peer" ? wait.held : null;
   const fenced = isFenced(held, nodeId);
-  const successor = held?.body.nodes.find(
-    (row) => row.standing === "serving-primary" && row.nodeId !== nodeId,
-  );
+  const emergency = wait.kind === "peer" ? wait.emergency : undefined;
+  const successor = emergency
+    ? undefined
+    : held?.body.nodes.find((row) => row.standing === "serving-primary" && row.nodeId !== nodeId);
   return startWaiting({
     health: deps.health,
     now: deps.now,
@@ -95,6 +100,7 @@ export function openStartupWait(deps: WaitingDeps, wait: Wait) {
       ? { bucketDeadline: wait.deadline }
       : {
           carryOn: {
+            emergency,
             successorUrl: successor?.contactUrl,
             db,
             ...(wait.kind === "shutdown" ? { shutdown: wait.clear } : {}),
@@ -178,4 +184,49 @@ export async function waitForStartupBucket(
   const end = await waiting.ended;
   if (end.kind === "stopped") return { stopped: waiting.server };
   return { answer: replacement ?? (end.kind === "timed-out" ? "silent" : "clear") } as const;
+}
+
+export function silentPeer(answer: StartPeerCheckOutcome) {
+  return answer.result === "wait" && !answer.peerAnswered;
+}
+
+export function watchSilentPeer(
+  server: StartedServer,
+  checkAtStart: () => Promise<StartPeerCheckOutcome>,
+  eligible: () => Promise<boolean>,
+  restart: () => void,
+  log: Logger,
+  intervalMs?: number,
+): StartedServer {
+  let misses = 0;
+  let closed = false;
+  let pending: Promise<void> | undefined;
+  const schedule = () =>
+    setTimeout(() => {
+      pending = poll();
+    }, intervalMs ?? WAIT_RECHECK_MS);
+  const poll = async () => {
+    try {
+      const answer = await checkAtStart();
+      misses = silentPeer(answer) ? misses + 1 : 0;
+      if (misses >= 2 && (await eligible())) {
+        if (!closed) restart();
+        return;
+      }
+    } catch (error) {
+      misses = 0;
+      log("warn", "waiting_start.recheck_failed", { errorCode: codeOf(error) });
+    }
+    if (!closed) timer = schedule();
+  };
+  let timer = schedule();
+  return {
+    ...server,
+    close: async () => {
+      closed = true;
+      clearTimeout(timer);
+      await pending;
+      await server.close();
+    },
+  };
 }

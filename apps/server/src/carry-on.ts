@@ -10,6 +10,8 @@ import {
 } from "@waitron/shared";
 import {
   readSettings,
+  readNodeMembership,
+  persistNodeMembershipIfNewer,
   BUSINESS_DAY_SETTINGS,
   withNodeTransaction,
   withTransaction,
@@ -24,7 +26,14 @@ import {
   loginManager,
   withInspectorAdmitted,
 } from "@waitron/identity";
-import { appendHandoverEventTx } from "@waitron/node-db";
+import { eq } from "drizzle-orm";
+import { mintNextMembershipDocument } from "./membership-mint.js";
+import {
+  appendHandoverEventTx,
+  nodeHandoverRestriction,
+  readHandoverRestriction,
+  type HandoverRestriction,
+} from "@waitron/node-db";
 import {
   SHUTDOWN_WAIT_WORDS,
   WAITING_PAGE_WORDS,
@@ -42,7 +51,11 @@ import { isSecure } from "./encrypted-connection.js";
 import { escapeHtml } from "./html-page.js";
 import { formLine, pageLanguage, renderLogoBoxPage } from "./guide-pages.js";
 import { readSuccessor, successorText, type OldBoxDownloadState } from "./restricted-page.js";
-import { knownHandoverSuccessor, type StartPeerCheckOutcome } from "./start-peer-check.js";
+import {
+  emergencyStop,
+  knownHandoverSuccessor,
+  type StartPeerCheckOutcome,
+} from "./start-peer-check.js";
 import {
   failureFields,
   otherBoxPhrase,
@@ -90,6 +103,7 @@ export interface CarryOnDeps {
   nodeId: string;
   /** Unlocks a stored authenticator secret, so a person who has one can sign in. */
   credentialKeyRing: KeyRing;
+  emergency?: HandoverRestriction;
   /** Whether a request reached the box over HTTPS from this page; tests replace it. */
   secure?: (c: Context) => boolean;
   livePage: (
@@ -371,7 +385,7 @@ export function mountCarryOn(
 
     let knownBefore: string | null;
     try {
-      knownBefore = await knownHandoverSuccessor(deps.node, deps.nodeId);
+      knownBefore = deps.emergency ? null : await knownHandoverSuccessor(deps.node, deps.nodeId);
     } catch (error) {
       return failed(error);
     }
@@ -485,7 +499,51 @@ export function mountCarryOn(
           true,
         );
       }
+      const stop = deps.emergency;
+      if (stop) {
+        const held = await readNodeMembership(deps.db);
+        if (!held || !emergencyStop(stop, held))
+          throw new AppError("handover.known_handover", { successorNodeId: stop.successorNodeId });
+        if (held.signerNodeId !== deps.nodeId) {
+          const next = await mintNextMembershipDocument(
+            { db: deps.db, node: deps.node, ring: deps.credentialKeyRing },
+            {
+              heldDocument: held,
+              signerNodeId: deps.nodeId,
+              verifyHeld: "stored-keys",
+              nodes: held.body.nodes.map((row) =>
+                row.nodeId === deps.nodeId
+                  ? { ...row, standing: "serving-primary" as const }
+                  : row.nodeId === stop.successorNodeId
+                    ? { ...row, standing: "serving-secondary" as const }
+                    : row,
+              ),
+            },
+          );
+          if (!(await persistNodeMembershipIfNewer(deps.db, next)))
+            throw new AppError("handover.known_handover", {
+              successorNodeId: stop.successorNodeId,
+            });
+        }
+      }
       await withNodeTransaction(deps.node, async (tx) => {
+        if (stop) {
+          const current = await readHandoverRestriction(tx, deps.nodeId);
+          const saved = await readNodeMembership(deps.db);
+          if (
+            !current ||
+            current.recordedAt.getTime() !== stop.recordedAt.getTime() ||
+            current.successorNodeId !== stop.successorNodeId ||
+            saved?.signerNodeId !== deps.nodeId ||
+            !emergencyStop(current, saved)
+          )
+            throw new AppError("handover.known_handover", {
+              successorNodeId: stop.successorNodeId,
+            });
+          await tx
+            .delete(nodeHandoverRestriction)
+            .where(eq(nodeHandoverRestriction.nodeId, deps.nodeId));
+        }
         // A stepdown may have recorded a handover since the check above; it wins.
         const since = await knownHandoverSuccessor(tx, deps.nodeId);
         if (since !== null)
@@ -527,7 +585,7 @@ export function mountCarryOn(
   return async (c, other, locale, destination, download) => {
     const words = WAITING_PAGE_WORDS[locale].carryOn;
     const shutdown = deps.shutdown === undefined ? undefined : SHUTDOWN_WAIT_WORDS[locale];
-    const successor = await knownHandoverSuccessor(deps.node, deps.nodeId);
+    const successor = deps.emergency ? null : await knownHandoverSuccessor(deps.node, deps.nodeId);
     if (successor !== null)
       return {
         page: flowPage(

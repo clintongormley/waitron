@@ -21,6 +21,7 @@ import {
   readPairLink,
   recordHandoverRestrictionTx,
   type HandoverOperation,
+  type HandoverRestriction,
 } from "@waitron/node-db";
 import { codeOf } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
@@ -411,4 +412,31 @@ export async function recordSupersededAtStart(
       membershipTerm,
     });
   });
+}
+
+// A backup stop names a term ahead of the held list. A planned switch has an operation id.
+// A crash after signing can leave our own next list alongside the emergency stop.
+export function emergencyStop(
+  stop: HandoverRestriction | null,
+  held: SignedMembershipDocument | null,
+) {
+  if (
+    !stop ||
+    stop.kind !== "superseded" ||
+    stop.operationId !== null ||
+    !held ||
+    held.body.term < stop.membershipTerm ||
+    held.body.revoked?.includes(stop.nodeId)
+  )
+    return false;
+  const main = servingPrimaryNodeId(held);
+  return (
+    (main === stop.successorNodeId &&
+      held.signerNodeId === main &&
+      standingOf(held, stop.nodeId) === "sell-only") ||
+    (main === stop.nodeId &&
+      held.signerNodeId === main &&
+      held.body.term > stop.membershipTerm &&
+      standingOf(held, stop.successorNodeId) === "serving-secondary")
+  );
 }
