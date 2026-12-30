@@ -1,4 +1,4 @@
-import { afterEach, expect, it, onTestFinished } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget, expectNoA11yViolations } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -172,6 +172,7 @@ for (const locale of ["en", "es"] as const)
             configured: true,
             isPrimary: true,
             code: "",
+            remoteAccessEnabled: code === "cloud.tunnel_plan_required",
             legalBusinessName: "Test venue",
             installation: { state: "active", revision: 1, services: [] },
           });
@@ -185,6 +186,7 @@ for (const locale of ["en", "es"] as const)
         await expect
           .poll(() => el.shadowRoot!.querySelector("[data-test=cloud-error]")?.textContent?.trim())
           .toBe(message);
+        expect(el.shadowRoot!.querySelector("[data-test=remote-access-status]")).toBeNull();
         expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
         el.shadowRoot!.querySelector<HTMLElement>("#stop-access")!
           .shadowRoot!.querySelector("button")!
@@ -219,6 +221,7 @@ it("shows the free-trial reason on opening Cloud services and clears it after re
   const remote = () => root.querySelector<HTMLElementTagNameMap["wt-switch"]>("#remote-access");
   await expect.poll(() => remote()?.checked).toBe(true);
   expect(reason()?.textContent?.trim()).toBe(codeMessage("cloud.tunnel_plan_required"));
+  expect(remote()?.description).toBe("");
   expect(reason()?.querySelector("a")?.href).toBe(status.accountUrl);
   const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
   expect(reason()!.getBoundingClientRect().left).toBeCloseTo(
@@ -229,6 +232,7 @@ it("shows the free-trial reason on opening Cloud services and clears it after re
   await expectNoA11yViolations(host);
   root.querySelector<HTMLElement>("#refresh")!.click();
   await expect.poll(reason).toBeNull();
+  expect(remote()?.description).toBe(t("cloud.health_failed"));
   expect(remote()?.checked).toBe(true);
 });
 
@@ -270,17 +274,67 @@ for (const enabled of [false, true])
     expect(el.shadowRoot!.querySelector("#remote-access")?.hasAttribute("checked")).toBe(enabled);
   });
 
+it("gives a newly enabled service a minute to report before showing trouble", async () => {
+  const now = Date.now();
+  vi.setSystemTime(now);
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const api = new DashboardApi("", async (url) =>
+    Response.json({
+      state: "complete",
+      configured: true,
+      isPrimary: true,
+      remoteAccessEnabled: String(url).endsWith("/remote-access"),
+      installation: {
+        state: "active",
+        revision: 1,
+        services: [
+          {
+            service: "remote_access",
+            state: "unconfigured",
+            health: "unknown",
+            observedAt: new Date(now - 1000).toISOString(),
+          },
+        ],
+      },
+    }),
+  );
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  const control = () =>
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>("#remote-access");
+  await expect.poll(control).not.toBeNull();
+  control()!.shadowRoot!.querySelector("input")!.click();
+  await expect.poll(() => control()!.checked && !control()!.disabled).toBe(true);
+  expect(control()!.description).toBe("");
+  vi.setSystemTime(now + 60000);
+  await expect.poll(() => control()!.description, { timeout: 2500 }).toBe(t("cloud.health_failed"));
+});
+
 it.each([
   ["active", false, "ready", "healthy", undefined],
   ["active", false, "failed", "failed", undefined],
-  ["unavailable", true, "ready", "failed", undefined],
+  ["pending", true, "unconfigured", "unknown", undefined],
+  ["unavailable", true, "ready", "failed", "Not working"],
   ["active", true, "ready", "healthy", undefined],
+  ["active", true, "unconfigured", "unknown", "Not working"],
+  ["active", true, "ready", "unknown", "Not working"],
   ["active", true, "ready", "failed", "Not working"],
   ["active", true, "failed", "failed", "Setup failed"],
   ["active", true, "provisioning", "unknown", "Setting up"],
+  ["active", true, "provisioning", "unknown", "Setting up", null],
+  ["active", true, "failed", "unknown", "Setup failed", null],
+  ["unavailable", true, "ready", "healthy", undefined],
 ] as const)(
   "shows %s remote access enabled=%s with %s and %s",
-  async (state, remoteAccessEnabled, setup, health, expected) => {
+  async (
+    state,
+    remoteAccessEnabled,
+    setup,
+    health,
+    expected,
+    observedAt: string | null = new Date().toISOString(),
+  ) => {
     setLocale("en");
     const api = new DashboardApi("", async () =>
       Response.json({
@@ -298,7 +352,7 @@ it.each([
               state: setup,
               health,
               failure: null,
-              observedAt: new Date().toISOString(),
+              observedAt,
             },
           ],
         },
@@ -342,6 +396,7 @@ for (const [isPrimary, state] of [
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>("#remote-access");
     if (state === "revoked") expect(remote).toBeNull();
     else expect(remote?.disabled).toBe(true);
+    expect(el.shadowRoot!.querySelector("[data-test=remote-access-status]")).toBeNull();
     expect(el.shadowRoot!.textContent!.includes(t("cloud.ended"))).toBe(state === "revoked");
   });
 

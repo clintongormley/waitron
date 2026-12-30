@@ -193,29 +193,42 @@ export function detailRow(
 }
 
 export function serviceRows(
-  { installation, remoteAccessEnabled }: CloudConnectionStatus,
+  { installation, remoteAccessEnabled, isPrimary }: CloudConnectionStatus,
   details: unknown[],
+  remoteOnAt: number,
+  planRefused: boolean,
 ) {
-  const cutoff = Date.now() - 300_000;
+  const now = Date.now();
+  const cutoff = now - 300_000;
+  const remote =
+    installation?.state === "pending"
+      ? undefined
+      : installation?.services.find(({ service }) => service === "remote_access");
+  const observed = remote?.observedAt ? Date.parse(remote.observedAt) : 0;
+  const waiting = now - remoteOnAt < 60_000 && observed <= remoteOnAt;
+  const health = remote?.state === "ready" && observed > cutoff ? remote.health : "unknown";
+  const trouble =
+    remote?.state === "failed" || remote?.state === "provisioning"
+      ? t(`cloud.state_${remote.state}`)
+      : waiting || health === "healthy"
+        ? ""
+        : health === "degraded"
+          ? t("cloud.health_degraded")
+          : isPrimary && !planRefused
+            ? t("cloud.health_failed")
+            : "";
   const recent =
     installation?.state === "active"
       ? installation.services.filter(
           ({ observedAt }) => observedAt && Date.parse(observedAt) > cutoff,
         )
       : [];
-  const remote = recent.find(({ service }) => service === "remote_access");
-  const trouble =
-    remote?.state === "failed" || remote?.state === "provisioning"
-      ? t(`cloud.state_${remote.state}`)
-      : remote?.health === "failed" || remote?.health === "degraded"
-        ? t(`cloud.health_${remote.health}`)
-        : "";
   const translationFailed = recent.some(
     ({ service, health }) => service === "content_translation" && health === "failed",
   );
   const backup = html`<wt-menu-row href="/backup" label=${t("nav.backup")} chevron></wt-menu-row>`;
   return {
-    remoteStatus: remoteAccessEnabled ? trouble : "",
+    remoteStatus: remoteAccessEnabled && installation?.state !== "pending" ? trouble : "",
     links:
       !translationFailed && !details.length
         ? html`<div class="card lone">${backup}</div>`
