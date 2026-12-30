@@ -624,12 +624,23 @@ it("refreshes on Cancel and checks the held card after reopening, even if anothe
   el.api.checkBillReaderPayment = vi.fn().mockResolvedValue({
     payment: { ...held, state: "received" },
     outcome: "received",
-    balance: { ...balance, status: "settled", outstanding: "0.00", received: "80.52" },
+    balance: {
+      ...balance,
+      status: "settled",
+      outstanding: "0.00",
+      received: "80.52",
+      payments: [...balance.payments, { ...held, state: "received" }],
+    },
   });
   button("[data-check-pending]")!.click();
   await flush(el);
   expect(el.api.checkBillReaderPayment).toHaveBeenCalledExactlyOnceWith(id, charges[0]);
   expect(tender.directBalance?.status).toBe("settled");
+  const paid = el
+    .shadowRoot!.querySelector("till-settlement-document-dialog")!
+    .shadowRoot!.querySelector("till-paid-screen")!;
+  expect(paid.sentence).toBe("€80.52");
+  expect(paid.querySelectorAll("[data-history]")).toHaveLength(2);
   expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")?.result).toMatchObject(
     invoiceOf("80.52"),
   );

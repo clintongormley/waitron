@@ -21,7 +21,7 @@ import { paymentSlipAnswer, paymentSlipStyles, type PaymentSlipAction } from "./
 
 /** While it sends, `loading` ignores presses yet keeps the link focusable, where native disabled
  * would drop focus to the page. */
-function slipLink(action: PaymentSlipAction | null) {
+function slipLink(action: PaymentSlipAction | null, amount?: string) {
   if (action === null) return nothing;
   if (action.state === "queued" || action.state === "reader")
     return paymentSlipAnswer(action.state);
@@ -31,7 +31,7 @@ function slipLink(action: PaymentSlipAction | null) {
       variant="link"
       .loading=${action.state === "sending"}
       @click=${action.print}
-      >${t("payment_slip.request")}</wt-button
+      >${t("payment_slip.request")}${amount ? ` · ${amount}` : nothing}</wt-button
     >
   </div>`;
 }
@@ -278,6 +278,7 @@ export class TillPaidScreen extends LitElement {
   @property({ attribute: false }) payRest: string | null = null;
   /** Null where the next step already leaves for the table. */
   @property({ attribute: false }) backToTable: string | null = null;
+  @property({ attribute: false }) slipAmount?: string;
   @property({ attribute: false }) slip: PaymentSlipAction | null = null;
   @property({ attribute: false }) refusal: string | TemplateResult | typeof nothing = nothing;
   @state() private resultGiven = false;
@@ -348,7 +349,7 @@ export class TillPaidScreen extends LitElement {
             </wt-amount-block>
           </div>
           <slot name="receipt"></slot>
-          ${slipLink(this.slip)}
+          ${slipLink(this.slip, this.slipAmount)}
         </div>
         <slot></slot>
       </div>

@@ -2326,9 +2326,10 @@ choose **Another amount** to take another part payment. To leave Pay with the bi
 button named for the place you came from, such as **Back to 4**. At the Counter, after an equal
 share, check **Still to pay**. On a phone, press **Take the next** to continue. If your group
 changes, change how many people are still to pay.
-If the guests split the bill, check the total paid and each payment on **Paid**.
 After the final payment, choose the
-[document to give the guest](table-service.md#settlement-document). Finishing a table is a
+[document to give the guest](table-service.md#settlement-document).
+If the guests paid this bill in parts, **Paid** also shows the total and each payment.
+Finishing a table is a
 separate action after payment.
 
 **The reader hasn't answered.** On a wide till, **Pay** shows how much the card holds and

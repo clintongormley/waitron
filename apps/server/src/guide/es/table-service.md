@@ -2442,8 +2442,9 @@ pago parcial, elige **Otra cantidad**. Para salir de Cobrar y dejar la cuenta ab
 botón con el nombre del lugar del que venías, por ejemplo **Volver a 4**. En Mostrador, tras cobrar
 una parte igual, comprueba **Queda por pagar**. En un teléfono, pulsa **Cobrar al siguiente** para
 continuar. Si cambia el grupo, cambia cuántas personas quedan por pagar.
-Si los comensales se reparten la cuenta, comprueba el total pagado y cada pago en **Pagado**.
-Tras el último pago, elige el [documento para el cliente](table-service.md#settlement-document). Cerrar la mesa es una acción
+Tras el último pago, elige el [documento para el cliente](table-service.md#settlement-document).
+Si han pagado esta cuenta por partes, **Pagado** también muestra el total y cada pago.
+Cerrar la mesa es una acción
 aparte, después del cobro.
 
 **El lector no ha respondido.** En una pantalla ancha, **Cobrar** muestra cuánto se reserva

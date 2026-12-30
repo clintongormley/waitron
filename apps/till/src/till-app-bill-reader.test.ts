@@ -906,6 +906,10 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(receipt.paid?.reader).toBe("Terrace");
     const paid = receipt.shadowRoot!.querySelector("till-paid-screen")!;
     expect(paid.shadowRoot!.textContent).toContain(money("120.00"));
+    expect(paid.textContent).not.toContain("Terrace");
+    expect(paid.shadowRoot!.querySelector("[data-print-payment-slip]")?.textContent).toContain(
+      money("40.00"),
+    );
     expect([...paid.querySelectorAll("[data-history]")]).toMatchObject([
       { label: "Cash", value: money("80.00") },
       { label: "Card", value: money("40.00") },

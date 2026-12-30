@@ -20,3 +20,12 @@ export function paidMethod(payment: PaidPayment) {
     }
   `;
 }
+
+export function paidChange(payment: PaidPayment) {
+  return payment.change === null || payment.change === "0.00"
+    ? nothing
+    : html`<div data-settlement-change>
+        <dt>${t("label.change")}</dt>
+        <dd>${formatMoney(payment.change, currentLocale())}</dd>
+      </div>`;
+}
