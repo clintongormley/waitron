@@ -155,13 +155,31 @@ CREATE TABLE `employment_terms` (
 	`full_time` integer NOT NULL,
 	`minutes_per_week` integer NOT NULL,
 	`profile_id` text,
+	`pay_unit` text,
+	`pay_amount` integer,
+	`payments_per_year` integer,
+	`extra_hour_pay` integer,
+	`social_security_rate` integer,
+	`pay_to_check` integer DEFAULT false NOT NULL,
 	`differences` text DEFAULT '{}' NOT NULL,
 	`created_by_person_id` text,
 	`created_at` text NOT NULL,
 	FOREIGN KEY (`employment_id`) REFERENCES `employments`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`profile_id`) REFERENCES `rule_profiles`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`created_by_person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
-	CONSTRAINT "employment_terms_minutes_ck" CHECK(typeof("employment_terms"."minutes_per_week") = 'integer' and "employment_terms"."minutes_per_week" between 0 and 10080)
+	CONSTRAINT "employment_terms_minutes_ck" CHECK(typeof("employment_terms"."minutes_per_week") = 'integer' and "employment_terms"."minutes_per_week" between 0 and 10080),
+	CONSTRAINT "employment_terms_unit_ck" CHECK("employment_terms"."pay_unit" in ('hour', 'month', 'year')),
+	CONSTRAINT "employment_terms_pay_ck" CHECK(("employment_terms"."pay_unit" is null and "employment_terms"."pay_amount" is null) or
+      ("employment_terms"."pay_unit" is not null and typeof("employment_terms"."pay_amount") = 'integer' and "employment_terms"."pay_amount" > 0)),
+	CONSTRAINT "employment_terms_payments_ck" CHECK(case when "employment_terms"."pay_unit" = 'month'
+      then typeof("employment_terms"."payments_per_year") = 'integer' and "employment_terms"."payments_per_year" between 12 and 16
+      else "employment_terms"."payments_per_year" is null end),
+	CONSTRAINT "employment_terms_extras_ck" CHECK("employment_terms"."pay_amount" is not null or
+      ("employment_terms"."extra_hour_pay" is null and "employment_terms"."social_security_rate" is null)),
+	CONSTRAINT "employment_terms_rate_ck" CHECK("employment_terms"."social_security_rate" is null or
+      (typeof("employment_terms"."social_security_rate") = 'integer' and "employment_terms"."social_security_rate" between 0 and 10000)),
+	CONSTRAINT "employment_terms_extra_hour_ck" CHECK("employment_terms"."extra_hour_pay" is null or
+      (typeof("employment_terms"."extra_hour_pay") = 'integer' and "employment_terms"."extra_hour_pay" >= 0))
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `employment_terms_day_uq` ON `employment_terms` (`employment_id`,`starts_on`);--> statement-breakpoint
