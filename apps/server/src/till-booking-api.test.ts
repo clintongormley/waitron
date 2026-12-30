@@ -1084,3 +1084,84 @@ it.each(moveCases)(
     expect((await stored(id)).status).toBe("completed");
   },
 );
+
+it("replaces and clears a table booking with its money, keeping the party name", async () => {
+  const { partyId, tableId, tabId: workingOrderId } = await seatedWith(venue, TORTE);
+  const first = await book({ bookingDate: venueToday() });
+  const second = await book({ bookingDate: venueToday(), contactName: "Jo" });
+  await deposit(first);
+  const saleId = await deposit(second);
+  const choose = async (id: string, previousBookingId: string | null, paid: string | null) => {
+    const body = {
+      submissionId: randomUUID(),
+      partyId,
+      workingOrderId,
+      previousBookingId,
+      paid,
+      clear: id === previousBookingId,
+      fromTableId: id === previousBookingId ? tableId : terrace,
+      expectedPartyRevision: await partyRevisionOf(venue, workingOrderId),
+      revision: await billRevisionOf(venue, workingOrderId),
+    };
+    const submit = () => send(venue.app, venue.cookie, "POST", `/api/bookings/${id}/assign`, body);
+    const answer = await submit();
+    if (answer.status === 200) expect(await submit()).toEqual(answer);
+    return answer;
+  };
+  const ok = { status: 200, json: { workingOrderId } };
+  const released = { status: "booked", tableId: null, tabId: null };
+  const linked = { status: "seated", tableId, tabId: workingOrderId };
+  const rows = () =>
+    suite.db.select().from(billPayments).where(eq(billPayments.workingOrderId, workingOrderId));
+  expect(await choose(first, null, "40.00")).toEqual(ok);
+  const original = await rows();
+  expect(original).toHaveLength(1);
+  expect(await choose(second, first, "35.00")).toEqual(refused(409, "booking.payments_changed"));
+  expect(await stored(first)).toMatchObject(linked);
+  expect(await rows()).toEqual(original);
+  expect(await choose(second, first, "40.00")).toEqual(ok);
+  expect(await stored(first)).toMatchObject(released);
+  expect(await stored(second)).toMatchObject(linked);
+  expect(await rows()).toMatchObject([{ fingerprint: `booking_advance:${saleId}:take` }]);
+  expect(await choose(second, second, null)).toEqual(ok);
+  expect(await stored(second)).toMatchObject(released);
+  expect(await rows()).toEqual([]);
+  expect(await suite.db.select().from(parties).where(eq(parties.id, partyId)).get()).toMatchObject({
+    name: "Marta Ruiz",
+  });
+});
+
+it.each([false, true])(
+  "clears an unpaid booking but protects a payment alongside cash (paid %s)",
+  async (paid) => {
+    const { partyId, tableId, tabId: workingOrderId } = await seatedWith(venue, TORTE);
+    const id = await book({ bookingDate: venueToday() });
+    if (paid) {
+      await deposit(id);
+      await takeCashContribution(venue, workingOrderId, "1.00");
+    }
+    const choose = async (clear: boolean) =>
+      send(venue.app, venue.cookie, "POST", `/api/bookings/${id}/assign`, {
+        submissionId: randomUUID(),
+        partyId,
+        workingOrderId,
+        clear,
+        previousBookingId: clear ? id : null,
+        fromTableId: clear ? tableId : terrace,
+        paid: paid && !clear ? "40.00" : null,
+        expectedPartyRevision: await partyRevisionOf(venue, workingOrderId),
+        revision: await billRevisionOf(venue, workingOrderId),
+      });
+    const ok = { status: 200, json: { workingOrderId } };
+    expect(await choose(false)).toEqual(ok);
+    expect(await stored(id)).toMatchObject({ status: "seated", tableId });
+    expect(await choose(true)).toEqual(paid ? refused(409, "booking.payments_changed") : ok);
+    expect((await stored(id)).status).toBe(paid ? "seated" : "booked");
+    expect(
+      await suite.db
+        .select()
+        .from(billPayments)
+        .where(eq(billPayments.workingOrderId, workingOrderId)),
+    ).toHaveLength(paid ? 2 : 0);
+  },
+);

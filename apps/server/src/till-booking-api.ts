@@ -177,7 +177,7 @@ export function mountTillBookingApi(
             seat,
             booking,
             body,
-            async () => (await seat.withPayments(tx, [booking], core))[0]!.payments,
+            async (row) => (await seat.withPayments(tx, [row], core))[0]!.payments,
           );
         }),
       );
