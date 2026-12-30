@@ -20,6 +20,7 @@ export type Pending = {
       description: string;
     }[];
     total: string;
+    paid?: string;
     owed?: string;
     needsWaiter?: boolean;
     draftKey: string;
@@ -219,6 +220,7 @@ export async function tableDecision(action?: "withdraw", approved = false) {
   }
   const decision = (await reply.json()) as {
     owed?: string;
+    paid?: string;
     revision?: { total: string; lines: { key: string; price: string }[] };
     changes?: CheckoutChanges;
     submissionId: string;
@@ -266,7 +268,12 @@ export async function tableDecision(action?: "withdraw", approved = false) {
         needsWaiter: true,
       };
     }
-    if (current.summary && payable && current.summary.owed !== decision.owed) {
+    if (
+      current.summary &&
+      payable &&
+      (current.summary.owed !== decision.owed || current.summary.paid !== decision.paid)
+    ) {
+      current.summary.paid = decision.paid;
       current.summary.owed = decision.owed;
       revised = true;
     }

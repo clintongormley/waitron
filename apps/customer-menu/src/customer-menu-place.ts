@@ -1,6 +1,13 @@
 import { orderChanges, waitingMessage } from "./guest-table-send.js";
 import { countedName } from "./customer-menu-dish.js";
-import { visibleTable, tableClosed, heading, tableTabs, billRows } from "./guest-table.js";
+import {
+  visibleTable,
+  tableClosed,
+  heading,
+  tableTabs,
+  orderPayments,
+  billRows,
+} from "./guest-table.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { registerIcons } from "@waitron/ui/src/components/wt-icon.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -9,6 +16,8 @@ import "@waitron/ui/src/components/wt-step-sheet.js";
 import { html, nothing, type TemplateResult } from "lit";
 import {
   calendarDateKey,
+  decimal,
+  subtractDecimal,
   formatDayAndMonth,
   formatClockTime,
   guestMenuWords,
@@ -180,7 +189,9 @@ export function statusPage(page: CustomerMenuPage) {
                 <div>${order.table.area}</div>
               </div>
             </div>
-            <section class="guest-order">${orderRows(order, text, page.menu!.language)}</section>
+            <section class="guest-order">
+              ${orderRows(order, text, page.menu!.language, page.awaitingPayment)}
+            </section>
           </section>`
         : html`<header class="title-row status-title">
             <h1 class="menu-title">${page.collectionVenue ?? page.menu!.name}</h1>
@@ -195,7 +206,12 @@ function orderRows(
   order: NonNullable<CustomerMenuPage["waitingOrder"]>,
   text: ReturnType<typeof guestMenuWords>["text"],
   language: string,
+  accepted: boolean,
 ) {
+  const owed =
+    order.paid && order.originalTotal !== undefined && !accepted
+      ? subtractDecimal(decimal(order.total), decimal(order.paid))
+      : order.owed;
   return html`
     ${order.rows.map(
       (row) =>
@@ -205,10 +221,14 @@ function orderRows(
           ><span>${formatMoney(row.price, language)}</span>
         </div>`,
     )}
-    <strong class="order-summary"
-      ><span>${text.waitingOrderTotal}</span
-      ><span>${formatMoney(order.total, language)}</span></strong
-    >
+    ${
+      order.paid
+        ? orderPayments({ ...order, owed }, language, text.toReturn!)
+        : html`<strong class="order-summary"
+            ><span>${text.waitingOrderTotal}</span
+            ><span>${formatMoney(order.total, language)}</span></strong
+          >`
+    }
   `;
 }
 
@@ -224,13 +244,13 @@ export function tableOrders(
     ? words.text.orderAcceptedPay
     : words.text[waitingMessage(waiting)];
   const { heading: unavailable, names, price } = orderChanges(waiting, words.text, words.language);
-  const bill = (waiting ? visibleTable(page.table) : page.table)?.bill;
+  const bill = (waiting ? visibleTable(page.table, !!waiting.paid) : page.table)?.bill;
   const contents = html`${
     waiting
       ? html`<div class="order-waiting" aria-live="polite" lang=${words.language}>${message}</div>
           ${unavailable ? html`<div class="paid-list"><strong lang=${words.language}>${unavailable}</strong><span>${names}</span></div>` : nothing}
           ${price ? html`<strong lang=${words.language}>${price}</strong>` : nothing}
-          ${orderRows(waiting, words.text, page.menu!.language)}
+          ${orderRows(waiting, words.text, page.menu!.language, page.awaitingPayment)}
           ${bill ? html`<h2 class="subheading order-summary" lang=${words.language}>${bill.name ?? words.text.billNumber!.replace("{n}", String(bill.number))}</h2>` : nothing}`
       : nothing
   }${bill ? billRows(bill, words, money, change) : nothing}`;

@@ -498,18 +498,18 @@ export function tableTabs(
   </wt-tabs>`;
 }
 
-function emptyBill(bill: NonNullable<GuestTable["bill"]>) {
+function emptyBill(bill: NonNullable<GuestTable["bill"]>, paidInOrder = false) {
   return (
     !bill.cancelledDishes?.length &&
-    !bill.history?.payments.length &&
+    (paidInOrder || !bill.history?.payments.length) &&
     !bill.setMenus.length &&
     !bill.courses.some((course) => course.dishes.length)
   );
 }
 
-export function visibleTable(table?: GuestTable) {
+export function visibleTable(table?: GuestTable, paidInOrder = false) {
   const bill = table?.bill;
-  if (!table?.payFirst || !bill || !emptyBill(bill)) return table;
+  if (!table?.payFirst || !bill || !emptyBill(bill, paidInOrder)) return table;
   return {
     ...table,
     bill: undefined,

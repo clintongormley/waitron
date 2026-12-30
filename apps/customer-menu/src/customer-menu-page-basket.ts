@@ -74,7 +74,7 @@ export function focusAbove(field: HTMLElement, foot?: Element | null) {
 
 export function tablePayment(payFirst?: boolean, quote?: BasketCheck) {
   if (!payFirst || quote?.owed === "0.00") return {};
-  return { owed: quote?.owed, needsWaiter: quote?.needsWaiter !== false };
+  return { paid: quote?.paid, owed: quote?.owed, needsWaiter: quote?.needsWaiter !== false };
 }
 
 export type Quote = {
