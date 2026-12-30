@@ -7,6 +7,10 @@ os datos da dieta nin as opcións.
 Podes engadir produtos antes de crear unha carta. Abre **Produtos** no panel de xestión e escolle
 **Engade un produto** na parte superior da páxina. Ponlle nome e indica o prezo.
 
+Cando gardas un cambio de prezo, a caixa mantén o prezo publicado ata que publiques a carta.
+Se **Produtos** mostra unha soa carta con cambios, escolle **Revisa e publica** para velos.
+Se hai varias, abre **Cartas** e revisa cada unha.
+
 Para comparar dous produtos sen perder o sitio, mantén premida a tecla Ctrl (Comando nun Mac)
 e preme na fila dun produto ou dunha variante ou en **Edita** no menú da fila. O editor ábrese
 noutra lapela. Se o abres na mesma, usa **Atrás** no navegador para volver á lista. Se fixeches

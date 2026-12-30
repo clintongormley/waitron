@@ -1,5 +1,9 @@
 import { ItemAddress } from "@waitron/ui/src/item-address.js";
-import type { MenuSettingsAnswer } from "../api/menu-api.js";
+import { conjunctionList } from "../i18n/list.js";
+import { goToLabel } from "../widgets/alert-format.js";
+import { menuReviewPath } from "./configuration-export.js";
+import "@waitron/ui/src/components/wt-banner.js";
+import type { MenuSettingsAnswer, MenuSummary } from "../api/menu-api.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
@@ -10,6 +14,7 @@ import {
   baseStyles,
   navigationGuardFor,
   pageTitleStyles,
+  pressLinkOnSpace,
   setContentLanguages,
   UrlStateController,
 } from "@waitron/ui";
@@ -69,6 +74,14 @@ export class ProductsScreen extends LitElement {
     titleRowStyles,
     productsAddActionStyles,
     css`
+      .unpublished-menus {
+        margin-bottom: var(--wt-space-4);
+        border-radius: var(--wt-radius-md);
+        overflow-wrap: anywhere;
+      }
+      .unpublished-menus [slot="message"] {
+        font-weight: var(--wt-font-weight-normal);
+      }
       :host {
         display: block;
       }
@@ -78,6 +91,13 @@ export class ProductsScreen extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   /** Whether the person holds `report.export`. */
   @property({ attribute: false }) canExport = false;
+  @state() private menus: MenuSummary[] = [];
+  @state() private statuses: Awaited<ReturnType<DashboardApi["getMenuStatuses"]>> = {};
+  readonly #menuQueries = new DashboardQueries(
+    this,
+    () => this.api,
+    () => this.requestUpdate(),
+  );
   @state() private menuSettings: MenuSettingsAnswer | null = null;
   @state() private contentLanguages: ContentLanguages | null = null;
   @state() private categories: CategorySummary[] = [];
@@ -293,6 +313,48 @@ export class ProductsScreen extends LitElement {
     super.connectedCallback();
     this.#showError(null);
     void this.#load();
+    void Promise.allSettled([
+      this.#menuQueries.watch(
+        "listMenus",
+        [],
+        (value) => {
+          this.menus = value;
+        },
+        { passive: true },
+      ),
+      this.#menuQueries.watch(
+        "getMenuStatuses",
+        [],
+        (value) => {
+          this.statuses = value;
+        },
+        { passive: true },
+      ),
+    ]);
+  }
+
+  #unpublishedMenus() {
+    if (this.#menuQueries.anyFailure) return nothing;
+    const changed = this.menus.filter(
+      (menu) =>
+        menu.active && menu.kind !== "set_menu" && this.statuses[menu.id]?.state === "changed",
+    );
+    const [first, second] = changed;
+    if (!first) return nothing;
+    const message = !second
+      ? fill("products.changed_menu", { name: first.name })
+      : changed.length === 2
+        ? fill("products.changed_pair", { names: conjunctionList([first.name, second.name]) })
+        : fill("products.changed_many", { count: String(changed.length) });
+    return html`<wt-banner
+      class="unpublished-menus"
+      tone="warning"
+      action-variant="secondary"
+      .actionLabel=${second ? goToLabel("menus") : t("menus.review_publish")}
+      .actionHref=${second ? "/menus" : menuReviewPath(first.id)}
+      @keydown=${pressLinkOnSpace}
+      ><span slot="message">${message}</span></wt-banner
+    >`;
   }
 
   async #load(): Promise<void> {
@@ -714,6 +776,7 @@ export class ProductsScreen extends LitElement {
             )
           : nothing
       }
+      ${tableHidden ? nothing : this.#unpublishedMenus()}
       <dashboard-product-browser
         .tableHidden=${tableHidden}
         .tableLoading=${tableHidden && readError === null}

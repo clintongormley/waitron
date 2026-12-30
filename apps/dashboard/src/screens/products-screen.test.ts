@@ -250,6 +250,7 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
     }),
     getContentLanguages: vi.fn().mockResolvedValue({ defaultLanguage: "es", languages: ["es"] }),
     listMenus: vi.fn().mockResolvedValue(menus),
+    getMenuStatuses: vi.fn().mockResolvedValue({}),
     listCategories: vi.fn().mockResolvedValue(categories),
     listUnits: vi.fn().mockResolvedValue(units),
     listExtraLists: vi.fn().mockResolvedValue(extraLists),
@@ -366,6 +367,104 @@ it.each([
   expect(el.shadowRoot!.querySelector("h1")?.textContent).toBe(title);
   expect(el.shadowRoot!.querySelector('[data-test="add-product"]')?.textContent?.trim()).toBe(
     addProduct,
+  );
+});
+
+describe("unpublished menu changes", () => {
+  const changed = { state: "changed" };
+  const carta = { ...menus[0]!, id: "carta", name: "Carta" };
+
+  it.each(["list", "tree"])(
+    "links to Preview after a product change until publication in %s",
+    async (view) => {
+      localStorage.setItem("waitron.products.view", view);
+      const getMenuStatuses = vi.fn().mockResolvedValue({
+        carta: { state: "current" },
+        draft: { state: "unpublished" },
+        old: changed,
+        set: changed,
+      });
+      const api = Object.assign(
+        stubApi({
+          listMenus: vi
+            .fn()
+            .mockResolvedValue([
+              carta,
+              { ...carta, id: "draft" },
+              { ...carta, id: "old", active: false },
+              { ...carta, id: "set", kind: "set_menu" },
+            ]),
+          getMenuStatuses,
+        }),
+        { liveData: new LiveData() },
+      );
+      const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+      await flush(el);
+      const strip = () => el.shadowRoot!.querySelector("wt-banner");
+      expect(strip()).toBeNull();
+      getMenuStatuses.mockResolvedValueOnce({ carta: changed });
+      api.liveData.invalidate([{ type: "products" }]);
+      await vi.waitFor(() =>
+        expect(strip()?.textContent?.trim()).toBe(
+          "Carta has changes that have not yet been published.",
+        ),
+      );
+      expect(el.shadowRoot!.querySelectorAll("wt-banner")).toHaveLength(1);
+      expect(strip()).toMatchObject({
+        tone: "warning",
+        actionVariant: "secondary",
+        actionLabel: "Review and publish",
+        actionHref: "/menus/menu/carta/view/preview",
+      });
+      api.liveData.invalidate([{ type: "menu_releases" }]);
+      await vi.waitFor(() => expect(strip()).toBeNull());
+    },
+  );
+
+  it.each([
+    [2, "Carta and Dishes have changes that have not yet been published."],
+    [3, "3 menus have changes that have not yet been published."],
+  ] as const)("links to Menus for %i changed menus", async (count, message) => {
+    const api = stubApi({
+      listMenus: vi.fn().mockResolvedValue([carta, ...menus].slice(0, count)),
+      getMenuStatuses: vi
+        .fn()
+        .mockResolvedValue({ carta: changed, "cat-a": changed, "cat-b": changed }),
+    });
+    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+    await flush(el);
+    const strip = el.shadowRoot!.querySelector("wt-banner");
+    expect(strip?.textContent?.trim()).toBe(message);
+    expect(strip).toMatchObject({ actionLabel: "Go to Menus", actionHref: "/menus" });
+  });
+
+  it.each(["listMenus", "getMenuStatuses"] as const)(
+    "keeps Products usable while %s waits or fails",
+    async (read) => {
+      const pending = deferred<void>();
+      const statuses = { "cat-a": changed };
+      const answer = read === "listMenus" ? menus : statuses;
+      const slowRead = vi.fn().mockReturnValueOnce(pending.promise.then(() => answer));
+      const api = Object.assign(
+        stubApi({ getMenuStatuses: vi.fn().mockResolvedValue(statuses), [read]: slowRead }),
+        { liveData: new LiveData() },
+      );
+      const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+      await flush(el);
+      const strip = () => el.shadowRoot!.querySelector("wt-banner");
+      expect(strip()).toBeNull();
+      expect(el.shadowRoot!.querySelector('[data-test="add-product"]')).toMatchObject({
+        disabled: false,
+      });
+      pending.resolve();
+      await vi.waitFor(() => expect(strip()).toBeTruthy());
+      slowRead.mockRejectedValueOnce(new Error("offline"));
+      api.liveData.invalidate([{ type: "menus" }]);
+      await vi.waitFor(() => expect(strip()).toBeNull());
+      expect(el.shadowRoot!.querySelector('[data-test="add-product"]')).toMatchObject({
+        disabled: false,
+      });
+    },
   );
 });
 

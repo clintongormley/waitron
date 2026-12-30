@@ -15,8 +15,8 @@ In `products-screen.ts`, use `DashboardQueries` as [Menus](../../../apps/dashboa
 Keep the [Products List, Tree and phone rows](../../../DESIGN.md#current-drawings)
 (`products-mock-b2-list.png`, `products-mock-b2-tree.png` and the right half of
 `products-today-vs-rows.png`). The owner approved [List and Tree](../specs/2026-11-24-products-list-redesign-design.md#2-the-row-the-same-in-both-views) on 24 Nov and the phone rows on 7 Dec 2026.
-The watcher cleared the strip alone on 30 Dec at 00:33. **Lane P’s drawing awaits the owner’s
-approval before the build.** See `design.md` and `builder-notes.md` in `~/waitron-campaign-p/designs/a2624/`.
+The watcher cleared the strip alone on 30 Dec at 00:33. The watcher relayed the owner’s wording on 30 Dec at 10:32
+in Lane D’s questions.md. See `design.md` and `builder-notes.md` in `~/waitron-campaign-p/designs/a2624/`.
 
 ## Pieces used
 
@@ -24,11 +24,11 @@ Put one amber [`wt-banner`](../../../DESIGN.md#page-banner-and-notices) (`tone="
 Use `action-label`, `action-href` and `action-variant="secondary"` for an outlined button.
 Only **Add product** stays filled. Translate all three sentences into the five staff languages and Basque.
 
-- **One** — “Carta has unpublished changes that are not on the till yet.” **Review and publish**
+- **One** — “Carta has changes that have not yet been published.” **Review and publish**
   (`menus.review_publish`) opens Carta’s Preview via [menuReviewPath(menu.id)](../../../apps/dashboard/src/screens/configuration-export.ts).
-- **Two** — “Carta and Lunch have unpublished changes that are not on the till yet.”
+- **Two** — “Carta and Lunch have changes that have not yet been published.”
   Join the names with `conjunctionList(names)` from `i18n/list.ts`.
-- **Three or more** — “3 menus have unpublished changes that are not on the till yet.”
+- **Three or more** — “3 menus have changes that have not yet been published.”
   Give the count without names.
 
 For two or more, **Go to Menus** (`goToLabel("menus")`) opens `/menus`.
@@ -57,5 +57,6 @@ files:
 - apps/dashboard/src/screens/products-screen.test.ts
 - apps/dashboard/src/i18n/strings.ts
 - apps/dashboard/src/i18n/strings/products*.ts
+- apps/server/src/guide/*/products.md
 - docs/superpowers/plans/2026-12-29-a2624-product-price.md
 ```
