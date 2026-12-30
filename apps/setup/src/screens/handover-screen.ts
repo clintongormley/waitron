@@ -80,7 +80,7 @@ const FOLLOWED_REFUSALS: Partial<Record<string, StringKey>> = {
   "handover.chain_broken": "handover.emergency.followed_failed",
   "handover.copy_damaged": "handover.emergency.followed_failed",
   "handover.copy_check_failed": "handover.emergency.followed_failed",
-  "storage.disk_full": "shell.configuration.disk_full",
+  "storage.disk_full": "handover.emergency.disk_full",
 };
 const HELD_OFFER_AFTER_MS = 60_000;
 /** A switch challenge lives two minutes, so a passkey picked from the field leaves at least one. */
@@ -1044,7 +1044,7 @@ export class SetupHandoverScreen extends LitElement {
     if (code === "authorization.not_permitted") return "handover.emergency.permission";
     if (code === "handover.source_still_answering") return "handover.emergency.source_answered";
     if (code === "handover.controlled_unresolved") return "handover.emergency.controlled";
-    if (code === "storage.disk_full") return "shell.configuration.disk_full";
+    if (code === "storage.disk_full") return "handover.emergency.disk_full";
     if (code === "handover.copy_predates_destination") return "handover.emergency.backup_too_old";
     if (code === "restore.archive_resource_limit") return "shell.restore.archive_resource_limit";
     if (code === "restore.connection_interrupted") return "shell.restore.connection_interrupted";

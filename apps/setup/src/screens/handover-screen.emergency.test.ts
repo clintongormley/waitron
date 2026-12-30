@@ -1798,7 +1798,7 @@ it.each([
   ["handover.source_no_longer_main", "handover.emergency.changed", null, ["preview"]],
   ["handover.source_not_established", "handover.emergency.trust", null, ["preview"]],
   ["handover.peer_unknown", "handover.emergency.trust", null, ["preview"]],
-  ["storage.disk_full", "shell.configuration.disk_full", null, ["preview"]],
+  ["storage.disk_full", "handover.emergency.disk_full", null, ["preview"]],
 ] as const)("offers the next step for %s", async (refusal, key, link, requests) => {
   const { el, posts } = await mount({ refusal, takes: [refusal] });
   await passwordSignIn(el, signIn.email, signIn.password);
@@ -2178,7 +2178,7 @@ it.each([
   ],
   ["handover.copy_damaged", "The main box's latest copy failed its checks on this spare."],
   ["handover.copy_check_failed", "The main box's latest copy failed its checks on this spare."],
-  ["storage.disk_full", "The box's disk is full."],
+  ["storage.disk_full", "This box's disk is full."],
 ] as const)(
   "a refused take (%s) names its cause and, once the box answers again, offers the copy this spare holds",
   async (code, words) => {

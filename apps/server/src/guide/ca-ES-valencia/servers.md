@@ -191,8 +191,8 @@ recuperació corresponent i torna a prémer **Fes servir esta còpia**, o tria
 **Còpia de seguretat seleccionada** i l’última venda o comanda abans de triar **Avança**. La còpia
 ha de ser posterior a la incorporació del servidor de reserva al principal actual.
 
-Si no es pot copiar o obrir el fitxer pels límits de mida i espai lliure, allibera espai
-al servidor de reserva abans de tornar-lo a triar.
+Si la pàgina indica «El disc d’este servidor és ple», o si no es pot copiar o obrir el fitxer pels
+límits de mida i espai lliure, allibera espai al servidor de reserva abans de tornar-lo a triar.
 
 A **Preparat per al canvi**, marca les tres declaracions i escriu el motiu. Tria
 **Passa a este servidor**. A **S’està passant a este servidor**, el servidor comprova l’hora
