@@ -415,13 +415,18 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
 - **A box that is not a mirror, whose held chart lists another box that finished joining, asks it
   by signed query, trusting only the venue's authority (`tls/ca.crt`), before selling or filing,
   and waits while every box it counts is silent (a box it took over from, or demoted by its own
-  promotion, it asks but never waits for; one whose signed answer says it is still joining it sets
+  promotion, it asks but ignores silence from; one whose signed answer says it is still joining it sets
   aside, [3b plan](docs/superpowers/plans/2026-11-04-a947-3b-spare-hosts-store.md) D19, which the
   owner landed with #2942, 2026-11-13), until one answers or an administrator carries on over
   HTTPS for that start only. Carrying on is refused once this box's `node.db` records that it
   handed over. Before asking, a box whose `node.db` holds neither a role nor a signing key for it
   refuses to start (`node.state_missing`) if it has its own local mark for giving up filing,
   or if its held chart lists it and does not name it the serving primary.**
+  **The replaced box stops by itself when the two see each other, and Carry on is refused while the other box answers.**
+  (Owner, 2026-12-30, A2644. The page calls this **Take over as the main box**.)
+  A selling box repeats the check. An unresolved `handover.peer_unknown` or a list that only
+  removes this box pauses sales and filing without recording a permanent handover.
+  [Limits](docs/backlog/replication-cloud.md#setup-replay-incomplete-adoption-and-membership-trust).
   **After a refusal, a box may read the chart from the same peer's till route within the same
   startup deadline. A verified chart can stop the box under the usual term and standing rules.
   Only a signed status tied to the question can supply agreement. A non-mirror box that reaches the

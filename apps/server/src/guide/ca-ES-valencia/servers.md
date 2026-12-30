@@ -445,10 +445,9 @@ sumar-hi els imports de la llista.
 
 ## Quan un servidor n’espera un altre {#waiting}
 
-Si en arrencar un servidor no pot contactar amb l’altre servidor del local, espera perquè
-l’altre podria haver pres el relleu. El títol de la pàgina indica quin servidor espera i en
-mostra l’adreça. Mentrestant no accepta vendes ni envia registres a Hisenda. Ho torna a intentar
-cada 15 segons. Quan l’altre respon, arrenca normalment o t’avisa que l’altre ha pres el relleu.
+Si en arrancar el servidor principal no pot contactar amb el servidor de reserva, espera perquè l’altre podria haver pres el relleu. Mentre espera, no accepta vendes ni envia registres a Hisenda.
+
+Si veus **Un altre servidor principal continua actiu**, compara l’hora de l’última venda amb les vendes dels terminals. Si vols fer servir este servidor, apaga l’altre o desconnecta’l de la xarxa. Quan aparega el formulari, podràs prendre el relleu.
 
 ## Comprovació del servidor principal {#waiting-for-bucket}
 
@@ -458,9 +457,10 @@ Després d’un tall de llum o una fallada, el servidor principal pot mostrar **
 
 Si saps que l’altre servidor està apagat, pots continuar sense ell. Obri l’adreça `https://`
 d’este servidor. A **Pren el relleu com a servidor principal**, inicia sessió com a administrador
-i marca les dos declaracions. El servidor gestionarà el local fins al pròxim reinici, quan
-tornarà a consultar l’altre. Si l’altre és una reserva que ja no et cal, quan el principal
+i marca les dos declaracions. El servidor continua consultant l’altre. Si comprova que l’altre ha pres el relleu, deixa de vendre. Si l’altre és una reserva que ja no et cal, quan el principal
 estiga en marxa [retira-la](servers.md#remove-a-spare) perquè no l’esperi cada vegada.
+
+Abans d’esborrar el servidor que no faràs servir, descarrega’n les dades per conservar les vendes. Mantén-lo apagat fins que l’esborres.
 
 Si l’altre respon abans, preval la resposta. Si este servidor ja ha traspassat el local,
 no pot continuar. La pàgina t’ho indica en lloc de mostrar el formulari.

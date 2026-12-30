@@ -201,7 +201,9 @@ O aviso dos informes tamén indica se hai facturas devoltas rexistradas, indepen
 
 ## Cando un servidor agarda por outro {#waiting}
 
-Se un servidor arranca e non pode contactar co outro servidor do local, agarda sen vender, porque o outro pode terse feito cargo do local. O título da páxina indica **Este servidor está a agardar por**, seguido do enderezo do outro servidor. Mentres agarda, non fai vendas nin envía nada á Axencia Tributaria. Volve preguntar cada 15 segundos. Cando o outro responde, este arranca con normalidade ou indica que o outro se fixo cargo do local.
+Se ao arrancar o servidor principal non pode conectar co servidor de reserva, agarda porque o outro pode ter tomado o relevo. Mentres agarda, non acepta vendas nin envía rexistros á Axencia Tributaria.
+
+Se ves **Outro servidor principal segue activo**, compara a hora da última venda deste servidor coas vendas das túas caixas. Para usar este servidor, apaga o outro ou desconéctao da rede. Cando deixe de responder, aparecerá o formulario para tomar o relevo.
 
 ## Comprobando o servidor principal {#waiting-for-bucket}
 
@@ -209,7 +211,9 @@ Tras un corte de luz ou un fallo, o servidor principal pode mostrar **Comproband
 
 ## Toma o relevo como servidor principal {#carry-on}
 
-Se sabes que o outro servidor está apagado, podes deixar que este continúe sen agardar por el. Abre o servidor no seu enderezo `https://`, inicia sesión cunha conta de Administrador en **Toma o relevo como servidor principal** e marca as dúas afirmacións. Este servidor leva o local ata o seguinte reinicio, cando volve consultar o outro servidor. Se o outro é unha reserva que xa non precisas, [retíraa](servers.md#remove-a-spare) cando este servidor xa estea en marcha para que non volva agardar por ela en cada arranque.
+Se sabes que o outro servidor está apagado, podes deixar que este continúe sen agardar por el. Abre o servidor no seu enderezo `https://`, inicia sesión cunha conta de Administrador en **Toma o relevo como servidor principal** e marca as dúas afirmacións. Este servidor segue consultando o outro. Se comproba que o outro tomou o relevo, deixa de aceptar vendas. Se o outro é unha reserva que xa non precisas, [retíraa](servers.md#remove-a-spare) cando este servidor xa estea en marcha para que non volva agardar por ela en cada arranque.
+
+Antes de borrar o servidor que non vaias usar, descarga os seus datos para conservar unha copia das vendas. Déixao apagado ata que o borres.
 
 Se o outro servidor responde antes, prevalece a súa resposta. Un servidor que xa traspasou o local non pode continuar. A páxina indícao no sitio do formulario.
 

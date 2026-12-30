@@ -453,11 +453,9 @@ totales del informe.
 
 ## Cuando un servidor espera a otro servidor {#waiting}
 
-Cuando un servidor se inicia y no consigue contactar con el otro servidor del local, espera en lugar de
-vender, porque el otro quizá ha pasado a llevar el local. Su página, titulada **Este servidor está
-esperando a** y la dirección del otro servidor, lo indica. Mientras espera no hace ventas ni envía nada
-a Hacienda. Vuelve a preguntar cada 15 segundos; cuando el otro servidor responde, este se inicia con
-normalidad o, si el otro ha pasado a llevar el local, lo indica.
+Si al arrancar el servidor principal no puede conectar con el servidor de reserva, espera porque el otro podría haber tomado el relevo. Mientras espera, no acepta ventas ni envía registros a Hacienda.
+
+Si ves **Otro servidor principal sigue activo**, compara la hora de la última venta de este servidor con las ventas de tus cajas. Para usar este servidor, apaga el otro o desconéctalo de la red. Cuando deje de responder, aparecerá el formulario para tomar el relevo.
 
 ## Comprobando el servidor principal {#waiting-for-bucket}
 
@@ -467,10 +465,11 @@ Tras un corte de luz o un fallo, el servidor principal puede mostrar **Comproban
 
 Si sabes que el otro servidor está apagado, puedes dejar que este servidor siga sin él. Abre el servidor
 en su dirección `https://`, inicia sesión como administrador en **Tomar el relevo como servidor principal** y
-marca las dos casillas. Este servidor lleva entonces el local hasta que se reinicie, y entonces vuelve
-a preguntar al otro servidor. Si el otro es un servidor de reserva que ya no necesitas,
+marca las dos casillas. Este servidor sigue consultando al otro. Si comprueba que el otro ha tomado el relevo, deja de aceptar ventas. Si el otro es un servidor de reserva que ya no necesitas,
 [retíralo](servers.md#remove-a-spare) cuando este servidor esté funcionando, para que deje de
 esperarlo en cada inicio.
+
+Antes de borrar el servidor que no vayas a usar, descarga sus datos para conservar una copia de las ventas. Déjalo apagado hasta que lo borres.
 
 Si el otro servidor responde antes, manda su respuesta. Un servidor que ya ha pasado el local no puede
 seguir; su página lo indica en lugar de mostrar el formulario.

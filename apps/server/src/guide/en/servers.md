@@ -411,11 +411,9 @@ do not add the list’s amounts to report totals.
 
 ## When a box is waiting for another box {#waiting}
 
-When a box starts and cannot reach the other box the venue runs on, it waits instead of selling,
-because the other box may have taken over. Its page, titled **This box is waiting for** and the
-other box's address, says so. While it waits it takes no sales and sends nothing to the tax agency.
-It asks again every 15 seconds; once the other box answers, this box starts normally or, if the
-other box has taken over, says so.
+If the main box cannot reach the spare box at startup, it waits because the spare may have taken over. While it waits, it takes no sales and sends nothing to the tax agency.
+
+If you see **Another main box is still live**, compare the time of the last sale on this box with the sales on your tills. To use this box, switch the other one off or unplug it from the network. The form to take over appears once the other box stops answering.
 
 ## Checking the main box {#waiting-for-bucket}
 
@@ -425,9 +423,10 @@ After a power cut or crash, the main box can show **Checking the main box** for 
 
 If you know the other box is switched off, you can let this box carry on without it. Open the box
 at its `https://` address, sign in as an administrator under **Take over as the main box**, and
-tick both statements. This box then runs the venue until it next restarts, when it asks the other
-box again. If the other box is a spare you no longer need, [remove it](servers.md#remove-a-spare)
+tick both statements. This box keeps checking the other box. If it learns that the other box has taken over, it stops taking sales. If the other box is a spare you no longer need, [remove it](servers.md#remove-a-spare)
 once this box is running, so it stops waiting for that spare at each start.
+
+Before you wipe the box you won’t use, download its data to keep a copy of its sales. Leave it switched off until you wipe it.
 
 If the other box answers first, its answer wins. A box that has already handed over cannot carry
 on; its page says so instead of showing the form.

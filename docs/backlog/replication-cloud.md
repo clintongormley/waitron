@@ -183,11 +183,12 @@ controls remain open; no provider work is authorised.
 
 **Still open after A63 (#712):**
 
-- **(i) and (v) A former spare can't always learn it was removed.** Decide what a returning box
-  should do when an optional peer refuses its question and supplies no verified proof of removal.
-  That includes a bare refusal, a peer that is stopped or waiting and does not serve the till
-  route, and a peer that drops out before the second request completes. Also qualify trust when
-  the receiver's own chart is stale. Left open by A1729.
+- **(i) and (v) A former spare can't always learn it was removed.** Check trust when the
+  receiver's list is stale and the other box gives no usable answer. A2644 pauses sales on an
+  unresolved `handover.peer_unknown` even from a box whose silence would allow sales
+  (`apps/server/src/boot.reconcile.test.ts`). Two limits remain (watcher, 30 December 2026).
+  If each box removed the other, both may sell. After restoring an old backup, the wrong box
+  can keep selling while the right one waits until someone switches the wrong one off.
 
 ## Fiscal-certificate distribution
 
@@ -701,7 +702,7 @@ Slice 3.
   The spare’s original copy can still accept a suspended administrator. Startup clears the
   newer copy in scratch storage before the spare checks for removal.
 - **Setup replay, incomplete adoption and membership trust.** Check which replies a box can
-  trust when its list is out of date. If an optional peer refuses the request without proof of removal, the returning box can log the refusal and continue without showing a waiting page.
+  trust when its list is out of date, especially after a restore or when each box removed the other.
   [Detail](replication-cloud.md#setup-replay-incomplete-adoption-and-membership-trust)
 - **Replication, membership & failover residuals.** Check simultaneous setup and joining,
   retirement and rejoining, address changes, certificates and payments.
