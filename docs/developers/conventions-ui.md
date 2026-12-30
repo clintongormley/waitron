@@ -2749,7 +2749,7 @@ same through `reprintsAsOriginal`, but not for a full invoice, nor for an unpaid
 gave up and no staff recorded it as left unpaid. When an email of the original ended unknown, it
 prints a marked copy instead, except for a full invoice, and so does the till's own first print.
 When an emergency switch brings back a replacement receipt with its original paper marked
-`sent`, transaction Reprint marks the next print as a copy. A failed or uncertain print alone
+`sent`, **Print again** marks the next print as a copy. A failed or uncertain print alone
 leaves the original due (`return-both-corrected.test.ts`, “a receipt replacement printed on the old box”).
 If the new box already held the replacement when staff printed it on the old box, the return
 skips its delivery history and staff can get a second original (`handover-return.ts`, `held`).
