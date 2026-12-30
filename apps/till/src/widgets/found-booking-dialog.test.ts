@@ -45,6 +45,10 @@ async function opened(
   };
   const fetcher = vi.fn<typeof fetch>(async (url, init) => {
     const path = new URL(String(url), location.origin).pathname;
+    if (path.startsWith("/api/sales/") && path.endsWith("/receipt"))
+      return json({ status: "done", printerName: "Bar" });
+    if (path.startsWith("/api/sales/") && path.endsWith("/deliveries"))
+      return json({ current: { medium: "email", status: "sent", designation: "original" } });
     if (path === "/api/address-lookup") return json({ available: false });
     if (path === "/api/tables/state" && !box.down) {
       await box.tables;
@@ -66,7 +70,7 @@ async function opened(
     if (init?.method === "GET") {
       box.reads++;
       if (box.down) return refuse("server.internal", 500);
-      return json({ booking: box.booking, authorizers });
+      return json({ booking: box.booking, authorizers, emailAvailable: true });
     }
     box.writes.push({
       method: init!.method!,
@@ -540,6 +544,7 @@ it("reviews a booking advance without a meal total and keeps the amount on Back"
   el.devices = { ...el.devices, capabilities: ["integrated-card-payment", "print-receipt"] };
   await el.updateComplete;
   expect(take()?.label).toBe("Take card payment");
+  expect(take()?.chevron).toBe(true);
   take()!.shadowRoot!.querySelector("button")!.click();
   await el.updateComplete;
   const pay = () =>
@@ -689,7 +694,10 @@ it("shows the card amount actually taken and its receipt before returning to the
   const { el, box } = await reviewCard(() => json({ outcome: "received", payment, invoice }));
   await page.getByRole("button", { name: "Charge €10.00" }).click();
   const paid = el.shadowRoot!.querySelector("till-paid-screen");
-  expect(paid?.receiptLine).toBe("Receipt S/57");
+  expect(paid?.extraLine).toBe("Receipt S/57");
+  expect(paid?.label).toBe("Advance payment");
+  expect(paid?.next).toBe("Back to the booking");
+  await vi.waitFor(() => expect(paid?.receiptLine).toBe("Receipt printed on Bar"));
   expect(words(paid!.shadowRoot!.querySelector("wt-full-screen-panel"))).toContain("€11.00");
   expect(words(paid!.shadowRoot!.querySelector("wt-full-screen-panel"))).toContain("Lector 2");
   send(paid!, "paid-next");
@@ -701,7 +709,11 @@ it("reports a reader lost during review without charging", async () => {
   const { el, box } = await reviewCard();
   el.devices = { ...el.devices!, equipment: twoReaderEquipment(null) };
   await el.updateComplete;
-  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  const charge =
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-quiet-pay-card]")!;
+  expect(charge.unavailable).toBe(true);
+  charge.shadowRoot!.querySelector("button")!.click();
+  await el.updateComplete;
   expect(refusal(el)).toBe(t("bill_pay.reader_not_shown"));
   expect(box.writes).toEqual([]);
 });
@@ -726,7 +738,12 @@ it("requires a receipt address before charging without printing", async () => {
 
 it("keeps the full invoice and email on retry after a decline", async () => {
   const decline = () => json({ outcome: "declined" });
-  const { el, box } = await reviewCard(decline, decline);
+  const { el, box } = await reviewCard(
+    decline,
+    () => json({ outcome: "timeout" }),
+    () => json({ billId: "bill" }),
+    decline,
+  );
   el.devices = { ...el.devices!, fullInvoices: true };
   await el.updateComplete;
   const root = el.shadowRoot!;
@@ -756,12 +773,121 @@ it("keeps the full invoice and email on retry after a decline", async () => {
   send(field(el, "wt-input", "email"), "wt-change", { value: "guest@example.test" });
   await page.getByRole("button", { name: "Charge €10.00" }).click();
   await vi.waitFor(() => expect(refusal(el)).toBe(t("bill_pay.card_declined")));
+  box.booking = foundBooking({
+    pendingReaderPayment: {
+      billId: "bill",
+      submissionId: "attempt",
+      amount: "10.00",
+      createdAt: "2026-12-26T23:10:00Z",
+    },
+  });
   pastEarlyPress();
   await page.getByRole("button", { name: t("bill_pay.retry") }).click();
-  expect(box.writes).toHaveLength(2);
-  for (const { body } of box.writes)
+  await vi.waitFor(() => expect(root.querySelector("wt-menu-row")?.label).toBe("Check again"));
+  box.booking = foundBooking();
+  await page.getByRole("button", { name: "Check again" }).click();
+  await page.getByRole("button", { name: "Take card payment" }).click();
+  send(root.querySelector("till-numeric-pad")!, "wt-change", { value: "10" });
+  await page.getByRole("button", { name: "Pay €10.00" }).click();
+  pastEarlyPress();
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  const charges = box.writes.filter((w) => w.path.endsWith("/payments"));
+  expect(charges).toHaveLength(3);
+  for (const { body } of charges)
     expect(body).toMatchObject({
       invoice: { kind: "full", recipient },
       delivery: { medium: "email", recipient: "guest@example.test" },
     });
+});
+
+it("keeps the payment entry with unselected readers and uses the demo without hardware", async () => {
+  const { el, box } = await opened({}, [() => json({ outcome: "declined" })]);
+  el.devices = {
+    ...devicesWith(twoReaderEquipment(null)),
+    capabilities: ["integrated-card-payment", "print-receipt"],
+    active: vi.fn(),
+  };
+  await el.updateComplete;
+  const row = () => el.shadowRoot!.querySelector("wt-menu-row");
+  expect(row()?.label).toBe("Take card payment");
+  el.devices = {
+    ...el.devices,
+    fixedReader: { name: "Demo" },
+    equipment: { roles: el.devices.equipment!.roles.filter((r) => r.role !== "card_terminal") },
+  };
+  await el.updateComplete;
+  await page.getByRole("button", { name: "Take card payment" }).click();
+  send(el.shadowRoot!.querySelector("till-numeric-pad")!, "wt-change", { value: "10" });
+  await page.getByRole("button", { name: "Pay €10.00" }).click();
+  pastEarlyPress();
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  expect(box.writes).toEqual([]);
+  el.shadowRoot!.querySelector<HTMLElement>("[data-demo-reader-declined]")!.click();
+  await vi.waitFor(() => expect(box.writes[0]?.body.simulationOutcome).toBe("declined"));
+  expect(box.writes[0]?.body).not.toHaveProperty("readerId");
+});
+
+it("labels the advance and prints a receipt without asking for a delivery method", async () => {
+  const { el } = await reviewCard();
+  expect.soft(words(el.shadowRoot!.querySelector('[slot="label"]'))).toBe("Advance payment");
+  expect(el.shadowRoot!.querySelector("wt-segmented-control")).toBeNull();
+});
+
+it("asks before contacting the reader and keeps the manager after a wrong PIN", async () => {
+  const { el, box } = await reviewCard(
+    () => refuse("pin.invalid", 401),
+    () => json({ outcome: "declined", failureReason: "insufficient_funds" }),
+  );
+  el.devices = { ...el.devices!, canManage: false };
+  await el.updateComplete;
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  expect(box.writes).toEqual([]);
+  send(pinWindow(el)!, "override-confirm", { personId: "m1", pin: "0000" });
+  await vi.waitFor(() =>
+    expect(pinWindow(el)?.error).toEqual({ code: "pin.invalid", personId: "m1" }),
+  );
+  expect(pinWindow(el)!.shadowRoot!.querySelector("wt-combobox")?.value).toBe("m1");
+  send(pinWindow(el)!, "override-confirm", { personId: "m1", pin: "1234" });
+  await vi.waitFor(() => expect(refusal(el)).toBe("Card declined: not enough funds"));
+  expect(box.writes[1]?.body.submissionId).toBe(box.writes[0]?.body.submissionId);
+});
+
+it("reports an accepted cancellation without blaming the card", async () => {
+  const reply = deferred<Response>();
+  const { el, box } = await reviewCard(
+    () => reply.promise,
+    () => json({ outcome: "requested" }),
+  );
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  await page.getByRole("button", { name: "Cancel payment" }).click();
+  expect(box.writes).toHaveLength(2);
+  reply.resolve(json({ outcome: "declined" }));
+  await vi.waitFor(() => expect(refusal(el)).toBe("No payment was taken."));
+});
+
+it("shows the emailed receipt and slip and refreshes the booking on Escape", async () => {
+  const { el, box } = await reviewCard(() =>
+    json({
+      outcome: "received",
+      payment: {
+        id: "p",
+        state: "received",
+        method: "card",
+        entry: "reader",
+        applied: "10.00",
+        tip: "0.00",
+      },
+      invoice: { invoiceNumber: "S/58", invoiceType: "F2" },
+    }),
+  );
+  const slip = vi.fn(() => ({ print: vi.fn() }));
+  el.devices = { ...el.devices!, capabilities: ["integrated-card-payment"], paymentSlip: slip };
+  await el.updateComplete;
+  send(field(el, "wt-input", "email"), "wt-change", { value: "guest@example.test" });
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  const paid = el.shadowRoot!.querySelector("till-paid-screen")!;
+  await vi.waitFor(() => expect(paid.receiptLine).toBe(t("paid.receipt_emailed")));
+  expect(slip).toHaveBeenCalledWith(box.writes[0]?.body.submissionId, "p");
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(box.reads).toBe(2));
 });

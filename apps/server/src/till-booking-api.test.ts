@@ -1,7 +1,7 @@
 import { readBillEditState } from "./bill-editing.js";
 import { openStuckBills } from "./overpaid-bills.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
-import { clockAt, deferredCloseKit } from "./testing/deferred-close-fixture.js";
+import { clockAt, deferredCloseKit, RECIPIENT } from "./testing/deferred-close-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { joinTables } from "./testing/table-action-fixture.js";
 import { moveBill } from "./testing/move-bill-fixture.js";
@@ -10,7 +10,7 @@ import { partyRevisionOfOrder } from "./parties.js";
 import { splitPartyBill, serveSent } from "./testing/serve-line.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { advanceBills } from "./testing/advance-bills.js";
-import { insertAttempting, payments } from "@waitron/payments";
+import { SimulatorPaymentProvider, insertAttempting, payments } from "@waitron/payments";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
@@ -26,6 +26,7 @@ import {
   readVenueClock,
   sales,
   tenders,
+  taxpayer,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
@@ -172,6 +173,7 @@ it("everybody reads name, phone and note, the payments, and who may approve a ch
         }),
       ],
     },
+    emailAvailable: false,
     authorizers: expect.arrayContaining([expect.objectContaining({ personId: venue.adminId })]),
   });
   expect(json).not.toHaveProperty("booking.payments.0.purpose");
@@ -1063,3 +1065,26 @@ it.each(["single", "split", "merged", "counter", "merged then joined", "split th
     ]);
   },
 );
+
+it("keeps a simulated booking answer off a venue reader and honours it in practice", async () => {
+  const { take } = await readerBooking();
+  const body = { ...approve(), simulationOutcome: "declined" };
+  expect((await take(body)).json.params).toMatchObject({ field: "simulationOutcome" });
+  venue.app = venue.appWith({ cardProvider: new SimulatorPaymentProvider(suite.db) });
+  expect((await take(body)).json.outcome).toBe("declined");
+  expect(
+    (await take({ ...body, submissionId: randomUUID(), simulationOutcome: "captured" })).json
+      .outcome,
+  ).toBe("received");
+  expect(venue.card.collectCalls).toEqual([]);
+});
+
+it("refuses a full invoice without the venue address before charging the booking", async () => {
+  const { take } = await readerBooking();
+  await suite.db.update(taxpayer).set({ taxpayerDomicile: null });
+
+  expect(
+    await take({ ...approve(), invoice: { kind: "full", recipient: RECIPIENT } }),
+  ).toMatchObject({ status: 409, json: { code: "fiscal.taxpayer_domicile_missing" } });
+  expect(venue.card.collectCalls).toEqual([]);
+});

@@ -132,6 +132,7 @@ export interface BillVenue {
     /** In place of the venue's own seat, as a wrapped seat is handed to the routes. */
     backend?: FiscalBackend;
     clockUnconfirmed?: () => boolean;
+    cardProvider?: import("../till-api-deps.js").TillApiDeps["cardProvider"];
     practiceMode?: boolean;
     /** Whether invoice email can be sent now; absent, it cannot. */
     invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>;
@@ -344,6 +345,7 @@ export async function provisionBillVenue(
     workforceEnabled,
     backend: seat = backend,
     clockUnconfirmed,
+    cardProvider,
     practiceMode,
     invoiceEmailAvailable,
     pinThrottle,
@@ -371,6 +373,7 @@ export async function provisionBillVenue(
         secureCookies: false,
         venueLocale: LOCALE,
         pool,
+        ...(cardProvider && { cardProvider }),
         bookingPayments: enabledBookingPayments(ALL_MODULES),
         customerBookings: enabledCustomerBookings(ALL_MODULES),
         tableRemovals: enabledTableRemovals(ALL_MODULES),
