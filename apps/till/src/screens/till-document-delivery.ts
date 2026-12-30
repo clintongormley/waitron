@@ -667,14 +667,17 @@ export class TillDocumentDelivery {
       });
       if (!this.#view.invoicePrinterBlocked) {
         this.#update({ invoicePrinterValue: undefined });
+        const offered = this.#view.invoiceDeliveries?.actions.print?.printers[0]?.id;
         if (
-          role === "invoice" &&
+          (role === "invoice" ||
+            (offered !== undefined && this.callbacks.historicalReceipt() !== null)) &&
           deliversAsFullInvoice(this.callbacks.result()) &&
-          this.#view.invoiceEquipment?.resolved?.id !==
-            this.#view.invoiceDeliveries?.actions.print?.printers[0]?.id
+          this.#view.invoiceEquipment?.resolved?.id !== offered
         ) {
-          this.#invoicePrinterSaved = true;
-          this.#update({ invoicePrinterBlocked: true });
+          if (role === "invoice") {
+            this.#invoicePrinterSaved = true;
+            this.#update({ invoicePrinterBlocked: true });
+          }
           await this.#readInvoiceDeliveries(target, session, visit);
         }
       }
