@@ -18,7 +18,8 @@ attendance/commands/:commandId attendance/day attendance/export attendance/hours
 attendance/lookups attendance/month-close attendance/queue bookings bookings/:id bookings/:id/payment-delivery categories
 categories/:id cloud/billing cloud/customer-menu cloud/emergency cloud/emergency/people
 cloud/outside-dashboard/mail cloud/status content-language-rules content-languages content-suggestions content-translation-gaps
-content-translations content-translations/cells courses courses/:id/delete-impact
+content-translations content-translations/cells contracts contracts/:personId
+courses courses/:id/delete-impact
 demo-printer/jobs device-profile-kitchen-screens device-profiles device-profiles/:id devices
 devices/:id/delete-impact diagnostics/recent diagnostics/verbosity disk-stop email email/failures
 email/message/:id email/settings email/settings/daily-report email/settings/guest events
@@ -137,7 +138,8 @@ allow(
   "PUT",
   `
 access-roles/:id/name access-roles/:id/permissions adjustments/reason-order
-adjustments/reasons/:reasonId adjustments/settings content-translations courses/:id/position
+adjustments/reasons/:reasonId adjustments/settings content-translations contracts/:personId
+courses/:id/position
 device-profiles/:id email/settings email/settings/daily-report email/settings/guest
 floor-plan-sets/:setId/zones/:zoneId/floor-plan menu-settings/default-color
 menus/:id/customer-settings menus/:id/customer-style menus/:id/home
