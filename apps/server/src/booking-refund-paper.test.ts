@@ -9,6 +9,7 @@ import { saleId as brandSaleId } from "@waitron/shared";
 import { provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, statusOf, takeContribution } from "./testing/bill-venue.js";
 import { ACME, bookedParty } from "./testing/booked-party.js";
+import { correctCustomer } from "./testing/customer-fix.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { chooseFullInvoice, setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { LIGHTHOUSE } from "./testing/moved-deferred-invoice.js";
@@ -19,6 +20,7 @@ import {
 } from "./testing/receipt-printing-till.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { billRevisionOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { readBillEditState } from "./bill-editing.js";
 import { readClosingCorrection } from "./refund-receipt-way.js";
 import { storeWaitingCustomer } from "./waiting-customer.js";
 import "./errors.js";
@@ -473,4 +475,108 @@ describe("with another payer, each booking's paper keeps its own way", () => {
     expect(correctionOf(advanceSaleId).total).toBe(-300);
     expect(answer.saleId).not.toBe(correctionOf(advanceSaleId).id);
   });
+});
+
+describe("the paper a reopened bill's own screen opens", () => {
+  const reopening = async (billId: string) => {
+    const { app, cookie } = venue();
+    const read = await send(app, cookie, "GET", `/api/working-orders/${billId}/reopening`);
+    expect(read.status, JSON.stringify(read.json)).toBe(200);
+    return read.json;
+  };
+  const opens = async (billId: string) => (await reopening(billId)).receipt;
+  const correction = (saleId: string) => ({ saleId, workingOrderId: null });
+
+  it("is the booking's for what went back, also once the bill is reopened and closed unchanged", async () => {
+    const { billId, advanceSaleId } = await booked(TEN);
+    await cut(billId, "4.00", [[await apply(billId, advanceSaleId), "4.00"]]);
+    expect(await opens(billId)).toEqual({ saleId: ownSale(billId), workingOrderId: billId });
+    await close(billId, PRINT);
+
+    const given = correctionOf(advanceSaleId);
+    expect([given.total, correctionOf(ownSale(billId)).total]).toEqual([-400, 0]);
+    expect(await reopening(billId)).toMatchObject({
+      receipt: correction(given.id),
+      correction: { saleId: given.id, way: "printed" },
+    });
+    const { app, cookie } = venue();
+    const receipt = await send(app, cookie, "GET", `/api/transactions/${given.id}/receipt`);
+    expect(receipt.json).toMatchObject({ billId });
+
+    expect((await reopenInPlace(venue(), billId)).status).toBe(200);
+    expect(await opens(billId)).toEqual(correction(given.id));
+    expect((await pressClose(venue(), cookie, billId)).status).toBe(200);
+    expect(await opens(billId)).toEqual(correction(given.id));
+  });
+
+  it("is the bill's own when cash went back beside the booking's money", async () => {
+    const { billId, advanceSaleId } = await booked(FIFTEEN);
+    const cash = await steps.pay(billId, "cash", "5.00");
+    const booking = await apply(billId, advanceSaleId);
+    await cut(billId, "8.00", [
+      [cash, "5.00"],
+      [booking, "3.00"],
+    ]);
+    await close(billId, PRINT);
+    expect(correctionOf(ownSale(billId)).total).toBe(-500);
+    expect(await opens(billId)).toEqual(correction(correctionOf(ownSale(billId)).id));
+  });
+
+  it("is the bill's own newer correction, not the booking's from an earlier close", async () => {
+    const { billId, advanceSaleId } = await booked(TEN);
+    await cut(billId, "4.00", [[await apply(billId, advanceSaleId), "4.00"]]);
+    await close(billId, PRINT);
+    const given = correctionOf(advanceSaleId);
+    const first = correctionOf(ownSale(billId)).id;
+    expect((await reopenInPlace(venue(), billId)).status).toBe(200);
+    const [discount] = (await reopening(billId)).removable as string[];
+    const removed = await send(
+      venue().app,
+      venue().cookie,
+      "DELETE",
+      `/api/working-orders/${billId}/discounts/${discount!}`,
+      {
+        submissionId: randomUUID(),
+        expectedRevision: await billRevisionOf(venue(), billId),
+        expectedEdit: await inTx(venue(), (tx) => readBillEditState(tx, billId)),
+      },
+    );
+    expect(removed.status, JSON.stringify(removed.json)).toBe(200);
+    await steps.pay(billId, "cash", "4.00");
+    expect(await statusOf(venue(), billId)).toBe("settled");
+    const newer = venue().db.get<{ id: string; total: number }>(
+      sql`select id, total from sales where corrects_sale_id = ${ownSale(billId)} and id <> ${first}`,
+    )!;
+    expect(newer.total).toBe(400);
+    expect(newer.id).not.toBe(given.id);
+    expect(await opens(billId)).toEqual(correction(newer.id));
+  });
+
+  it("is an ordinary bill's newest paper when its customer was corrected after the close", async () => {
+    const { billId } = await booked(TEN);
+    await chooseFullInvoice(venue(), billId);
+    const cash = await steps.pay(billId, "cash", "10.00");
+    await cut(billId, "4.00", [[cash, "4.00"]]);
+    await close(billId, PRINT);
+    const { address, ...counterparty } = HARBOUR;
+    const fixed = await correctCustomer(venue(), ownSale(billId), counterparty, address);
+    expect(await opens(billId)).toEqual(correction(fixed));
+  });
+
+  it.each([
+    ["part", "4.00", -400],
+    ["all", "10.00", -1000],
+  ])(
+    "is an ordinary bill's own correction with %s of its cash given back",
+    async (_, off, total) => {
+      const { billId } = await booked(TEN);
+      const cash = await steps.pay(billId, "cash", "10.00");
+      expect(await opens(billId)).toEqual({ saleId: ownSale(billId), workingOrderId: billId });
+      await cut(billId, off, [[cash, off]]);
+      await close(billId, PRINT);
+      const own = correctionOf(ownSale(billId));
+      expect(own.total).toBe(total);
+      expect(await opens(billId)).toEqual(correction(own.id));
+    },
+  );
 });

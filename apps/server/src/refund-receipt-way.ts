@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { correctionTargetNamesACustomer, namesWaitingCustomer } from "@waitron/core";
 import {
   billAdvances,
@@ -95,10 +95,38 @@ export async function readClosingCorrection(
   billId: string,
 ): Promise<ClosingCorrection | undefined> {
   const reopening = await latestReopening(tx, billId);
-  if (!reopening) return undefined;
+  return reopening && closingCorrectionOf(tx, reopening);
+}
+
+/** The document a screen opens for `billId`, whose own newest one is `newest`: what
+ * {@link readClosingCorrection} named for the last close that filed something, unless the bill's own
+ * was corrected since. */
+export async function documentToOpen(
+  tx: Transaction,
+  billId: string,
+  newest: string,
+): Promise<string> {
+  const closed = await tx
+    .select()
+    .from(billReopenings)
+    .where(and(eq(billReopenings.workingOrderId, billId), isNotNull(billReopenings.closedAt)))
+    .orderBy(desc(sql`${billReopenings}.rowid`));
+  for (const reopening of closed) {
+    const own = await closingDocument(tx, reopening);
+    if (own !== undefined && own !== newest) return newest;
+    const named = await closingCorrectionOf(tx, reopening);
+    if (named) return named.saleId;
+  }
+  return newest;
+}
+
+async function closingCorrectionOf(
+  tx: Transaction,
+  reopening: typeof billReopenings.$inferSelect,
+): Promise<ClosingCorrection | undefined> {
   const saleId = await closingDocument(tx, reopening);
   if (!saleId) return (await paymentCorrectionAtClose(tx, reopening))?.paper;
-  const { id } = (await readOrderInvoice(tx, billId))!;
+  const { id } = (await readOrderInvoice(tx, reopening.workingOrderId))!;
   const waited = await namesWaitingCustomer(tx, reopening.reopenedVersionId, saleId);
   const emailed = reopening.closedHow === "emailed";
   const [filed] = await tx

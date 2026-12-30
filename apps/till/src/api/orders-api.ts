@@ -306,7 +306,7 @@ export interface ReopenAnswer {
   invoice?: TillSaleResult;
 }
 
-/** The newest document of a bill; `workingOrderId` is null for a correction. */
+/** The document to open for a bill; `workingOrderId` is null for a correction. */
 export type NewestReceipt = { saleId: string; workingOrderId: string | null };
 
 export type BillReopening =
