@@ -281,6 +281,7 @@ export function mountBackupRecoveryPackMakeApi(
   const typedKeyAdmission = createLiveOperationRateLimit();
   const receiptAdmission = createLiveOperationRateLimit();
   const holder = deps.waitingMasterKey;
+  let removalDue = false;
 
   // Setup can be signed out by the time the person uses the pack.
   app.post("/api/backup/recovery-pack/used", (c) => {
@@ -325,7 +326,7 @@ export function mountBackupRecoveryPackMakeApi(
           }),
         ),
       );
-      // Not awaited: the disk can be slow, and the mark has already gone.
+      // Not awaited: the disk can be slow.
       void retireOldDiskSlots(typed, markEnded).catch((error: unknown) => {
         log("warn", "backup.disk_slot_retire_failed", { errorCode: failure(error) });
       });
@@ -557,7 +558,7 @@ export function mountBackupRecoveryPackMakeApi(
 
   /** Takes the waiting key as the venue's master key, and its pack as the venue's latest, once the
    * browser sends back the key its pack showed, and answers whether backups now take its backup
-   * key. The older disk slots stay until the new pack is used: no page has shown the key yet. */
+   * key. It does not ask the disk to remove the older slots: no page has shown the key yet. */
   async function confirmNewMasterKey(
     token: string,
     number: number,
@@ -610,7 +611,7 @@ export function mountBackupRecoveryPackMakeApi(
       // The backup turns serialize key changes. Disk work must leave the venue write lock free.
       await authorizeWaiting(deps.db, false);
       const current = await readCurrentMasterKey(deps.db);
-      // A start looks for these files, not for slots: a slot with no file would never be removed.
+      // A start looks for these files, not for slots, so it would never remove a slot with no file.
       await saveDiskRoot(deps.stateDir, bytes);
       await deps.writeDiskMasterKey(
         nodeId,
@@ -644,11 +645,12 @@ export function mountBackupRecoveryPackMakeApi(
   }
 
   /** Leaves the disk only the slot and key file of the typed key, if that is still the current one
-   * and its pack is saved. A use that did not end the mark asks the disk only while another key's
-   * file is left. */
+   * and its pack is saved. A use that did not end the mark asks the disk only while a removal is
+   * still due or another key's file is left. */
   async function retireOldDiskSlots(typed: string, markEnded: boolean): Promise<void> {
     const write = deps.writeDiskMasterKey;
     if (write === undefined) return;
+    if (markEnded) removalDue = true;
     await deps.turns(async () => {
       const bytes = decodeMasterKeyCode(typed);
       try {
@@ -656,9 +658,10 @@ export function mountBackupRecoveryPackMakeApi(
         const current = await readCurrentMasterKey(deps.db);
         if (doc.pending || !current || !masterKeyMatches(bytes, current.checkValue)) return;
         const keyId = masterKeyId(current.publicKey).toString("hex");
-        if (!markEnded && (await oldDiskRoots(deps.stateDir, keyId)).length === 0) return;
+        if (!removalDue && (await oldDiskRoots(deps.stateDir, keyId)).length === 0) return;
         await write(nodeId, bytes, true);
         await pruneDiskRoots(deps.stateDir, keyId);
+        removalDue = false;
       } finally {
         bytes.fill(0);
       }

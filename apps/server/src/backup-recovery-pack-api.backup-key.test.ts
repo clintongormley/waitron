@@ -274,6 +274,26 @@ describe("the old master key's disk entry goes only once the new key's pack is u
     expect(await box.files()).toEqual([id]);
   });
 
+  it("with no old key file, the next use repeats a removal the disk refused, and none follows it", async () => {
+    let refuse = true;
+    const box = await encryptedBox(async () => {
+      if (refuse) throw new AppError("box_host.busy", {});
+    });
+    const { code, id } = await box.newKey();
+    await rm(join(box.roots, idOf(OLD_MASTER)));
+    const refused = [`add ${id}`, `keep only ${id}`];
+    expect((await box.used(code)).status).toBe(204);
+    await box.settled();
+    expect(await packPending()).toBe(false);
+    expect(box.asked).toEqual(refused);
+    refuse = false;
+    for (let use = 0; use < 2; use += 1) {
+      expect((await box.used(code)).status).toBe(204);
+      await box.settled();
+      expect(box.asked).toEqual([...refused, `keep only ${id}`]);
+    }
+  });
+
   it("the use of the key brought from practice removes nothing while the mark stands", async () => {
     const box = await encryptedBox();
     const other = makeMasterKey();
