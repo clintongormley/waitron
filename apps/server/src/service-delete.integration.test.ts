@@ -18,6 +18,7 @@ import {
   floorPlanPlacements,
   floorPlanSets,
   floorPlanTables,
+  tableTypes,
   floorResetTables,
   tableInService,
   floorPlans,
@@ -159,6 +160,26 @@ describe("real module floor deletion", () => {
         await run((tx) => tx.select().from(departments).where(eq(departments.id, f.departmentId)))
       )[0]?.active,
     ).toBe(true);
+  });
+
+  it("removes a deleted department's types and keeps its neighbour's", async () => {
+    const gone = await target();
+    const kept = await target();
+    const types = (id: string) =>
+      run((tx) => tx.select().from(tableTypes).where(eq(tableTypes.departmentId, id)));
+    const originals = await types(gone.departmentId);
+    expect(originals).toHaveLength(3);
+    await run((tx) =>
+      tx.insert(floorPlanTables).values({
+        zoneId: gone.zoneId,
+        label: "Bench",
+        typeId: originals[0]!.id,
+        seats: originals[0]!.seats,
+      }),
+    );
+    await run((tx) => deleteDepartment(tx, core().floorDeletion, gone.departmentId, NOW));
+    expect(await types(gone.departmentId)).toEqual([]);
+    expect(await types(kept.departmentId)).toHaveLength(3);
   });
 
   it("deleting a department removes its sets", async () => {

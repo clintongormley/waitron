@@ -163,6 +163,7 @@ export const CORE_OWN_CLASSIFICATION: readonly ClassifiedTable[] = [
   classify("dining_tables", "state", STATE),
   classify("floor_plan_sets", "state", STATE),
   classify("floor_plans", "state", STATE),
+  classify("table_types", "state", STATE),
   classify("floor_plan_tables", "state", STATE),
   classify("floor_plan_placements", "state", STATE),
   classify("floor_reset_tables", "state", STATE),

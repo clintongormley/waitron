@@ -1244,6 +1244,10 @@ declare module "@waitron/shared" {
     "floor_plan.out_of_date": { zoneId: string; revision: number };
     /** A layout save's entry is out of range; `field` is its path, such as `tables.0.seats`. */
     "floor_plan.invalid": { field: string };
+    "table_type.invalid": { field: string };
+    "table_type.name_taken": { name: string };
+    "table_type.not_found": { typeId: string };
+    "table_type.in_use": { name: string; tables: number };
     /** No floor plan set with this id among the venue's active departments' sets. */
     "floor_plan_set.not_found": { setId: string };
     /** A floor plan set request names something the set cannot take; `field` names it. */

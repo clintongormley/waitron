@@ -134,6 +134,7 @@ export {
 export { readSeasons } from "./seasons.js";
 export {
   STARTER_COURSE_NAMES,
+  STARTER_TABLE_NAMES,
   STARTER_PERIOD_NAMES,
   STARTER_SEASON_NAMES,
   STARTER_ZONE_NAMES,
@@ -167,3 +168,4 @@ export { readCollectionTimes } from "./collection-times.js";
 
 export { COLLECTION_SETTINGS, COLLECTION_PAUSE, collectionPause } from "./collection-settings.js";
 export { VENUE_SERVICE_HANDOVER } from "./collection-return.js";
+export { seedTableTypes } from "./provisioning-table-types.js";

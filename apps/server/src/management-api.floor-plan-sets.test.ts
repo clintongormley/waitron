@@ -1,3 +1,4 @@
+import { outsideManagement } from "./cloud-remote-management.js";
 import { setPhonePaymentForTest } from "./testing/payment-settings.js";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -63,6 +64,7 @@ async function provisionVenue(): Promise<TradingContext> {
     for (const [displayName, email, role] of [
       ["The Manager", MANAGER_EMAIL, "manager"],
       ["The Clerk", STAFF_EMAIL, "staff"],
+      ["The Supervisor", "supervisor@x.com", "supervisor"],
     ] as const) {
       await seedPersons(tx, {
         displayName,
@@ -646,4 +648,252 @@ describe("/management-api/table-codes, on receipt printers", () => {
     expect((await print(body, staffCookie))[0]).toBe(403);
     expect(await jobs()).toEqual([]);
   });
+});
+
+describe("table types", () => {
+  const figures = { name: "Window", seats: 5, lostPerSide: 2 };
+  function request(url: string, method: string, body?: unknown, cookie = managerCookie) {
+    return app.request("/management-api/" + url, {
+      method,
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify(body),
+    });
+  }
+  async function department() {
+    const { id } = await withTransaction(suite.db, (tx) =>
+      createDepartment(tx, { name: randomUUID() }),
+    );
+    return "departments/" + id + "/table-types";
+  }
+
+  it("lists types by seats then name, keeps names local and deletes unused types", async () => {
+    const url = await department();
+    const other = await department();
+    const created = await request(url, "POST", figures);
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+    expect((await request(other, "POST", figures)).status).toBe(201);
+    expect((await request(url, "POST", { ...figures, name: "  Alcove " })).status).toBe(201);
+    const list = async () => await (await request(url, "GET")).json();
+    expect(await list()).toMatchObject([
+      { seats: 2, lostPerSide: 0, tables: 0 },
+      { seats: 4, lostPerSide: 1, tables: 0 },
+      { ...figures, name: "Alcove", tables: 0 },
+      { ...figures, id, tables: 0 },
+      { seats: 6, lostPerSide: 1, tables: 0 },
+    ]);
+    const item = "table-types/" + id;
+    const duplicate = await request(item, "PATCH", { ...figures, name: "Alcove" });
+    expect(duplicate.status).toBe(409);
+    expect(await duplicate.json()).toMatchObject({ error: { code: "table_type.name_taken" } });
+    expect(
+      (await request(item, "PATCH", { name: "Corner", seats: 999, lostPerSide: 99 })).status,
+    ).toBe(204);
+    expect(await list()).toContainEqual({
+      id,
+      name: "Corner",
+      seats: 999,
+      lostPerSide: 99,
+      tables: 0,
+    });
+    expect((await request(item, "DELETE")).status).toBe(204);
+    expect(await list()).toHaveLength(4);
+    for (const method of ["DELETE", "PATCH"]) {
+      const missing = await request(item, method, method === "PATCH" ? figures : undefined);
+      expect(missing.status).toBe(404);
+      expect(await missing.json()).toMatchObject({ error: { code: "table_type.not_found" } });
+    }
+  });
+
+  it("lets a supervisor read types and reserves changes for venue.configure", async () => {
+    const supervisor = await login("supervisor@x.com");
+    const url = await department();
+    const response = await request(url, "GET", undefined, supervisor);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject([{ seats: 2 }, { seats: 4 }, { seats: 6 }]);
+    expect((await request(url, "POST", figures, supervisor)).status).toBe(403);
+  });
+
+  it("refuses staff without floor plan access on every route", async () => {
+    const url = await department();
+    const item = "table-types/" + randomUUID();
+    for (const [method, target] of [
+      ["GET", url],
+      ["POST", url],
+      ["PATCH", item],
+      ["DELETE", item],
+    ] as const) {
+      const response = await request(
+        target,
+        method,
+        method === "PATCH" || method === "POST" ? figures : undefined,
+        staffCookie,
+      );
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({
+        error: {
+          code: "authorization.not_permitted",
+          params: { permission: method === "GET" ? "venue.view" : "venue.configure" },
+        },
+      });
+    }
+  });
+
+  it("refuses a blank name and figures outside the whole-number ranges", async () => {
+    const url = await department();
+    for (const [field, value] of [
+      ["name", " "],
+      ["name", 1],
+      ["seats", 0],
+      ["seats", 1000],
+      ["seats", 2.5],
+      ["lostPerSide", -1],
+      ["lostPerSide", 100],
+      ["lostPerSide", "1"],
+    ] as const) {
+      const refused = await request(url, "POST", { ...figures, [field]: value });
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toEqual({
+        error: { code: "table_type.invalid", params: { field } },
+      });
+    }
+  });
+
+  it("keeps a type on a label edit, and revises other plans for a same-size type change", async () => {
+    const { standard, dinner, zoneId, departmentId } = await setsDepartment(
+      { db: suite.db },
+      new Date(),
+    );
+    const url = "departments/" + departmentId + "/table-types";
+    const create = async (name: string) => {
+      const response = await request(url, "POST", { ...figures, name });
+      expect(response.status).toBe(201);
+      return ((await response.json()) as { id: string }).id;
+    };
+    const first = await create("First");
+    const second = await create("Second");
+    const save = async (revision: number, table: Partial<ZonePlanSave["tables"][number]>) => {
+      const body = {
+        revision,
+        tables: [
+          {
+            key: "t",
+            label: "Bench",
+            seats: 5,
+            fixed: false,
+            placement: PLACE,
+            partKeys: [],
+            ...table,
+          },
+        ],
+      };
+      const response = await layout(
+        { setId: standard, zoneId },
+        { method: "PUT", body: JSON.stringify(body) },
+        managerCookie,
+      );
+      expect(response.status).toBe(200);
+      return ((await response.json()) as SavedLayout).ids.t!;
+    };
+    const other = async () =>
+      await (await layout({ setId: dinner, zoneId }, { method: "GET" }, managerCookie)).json();
+    const id = await save(0, { typeId: first });
+    await save(1, { id, label: "Bench A" });
+    expect(await other()).toMatchObject({
+      revision: 2,
+      tables: [{ typeId: first, label: "Bench A" }],
+    });
+    await save(2, { id, label: "Bench A", typeId: second });
+    expect(await other()).toMatchObject({ revision: 3, tables: [{ typeId: second, seats: 5 }] });
+    expect((await request("table-types/" + second, "PATCH", figures)).status).toBe(204);
+    expect(await other()).toMatchObject({ revision: 3 });
+  });
+
+  it("counts ten tables once across plans, updates both revisions and keeps the booking through reset", async () => {
+    const now = new Date("2026-08-21T11:00:00Z");
+    vi.setSystemTime(now);
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const cookie = await login(MANAGER_EMAIL);
+    const { standard, dinner, zoneId, departmentId } = await setsDepartment({ db: suite.db }, now);
+    const url = "departments/" + departmentId + "/table-types";
+    const list = async () => {
+      const response = await request(url, "GET", undefined, cookie);
+      expect(response.status).toBe(200);
+      return (await response.json()) as { id: string; name: string; tables: number }[];
+    };
+    const { id: typeId, name } = (await list())[1]!;
+    const tables = Array.from({ length: 10 }, (_, i) => ({
+      key: String(i),
+      label: "Window " + i,
+      typeId,
+      seats: 8,
+      fixed: false,
+      placement: { ...PLACE, x: i * 10 },
+      partKeys: [],
+    }));
+    const saved = await layout(
+      { setId: standard, zoneId },
+      { method: "PUT", body: JSON.stringify({ revision: 0, tables }) },
+      cookie,
+    );
+    expect(saved.status).toBe(200);
+    const read = async (setId: string) =>
+      (await (
+        await layout({ setId, zoneId }, { method: "GET" }, cookie)
+      ).json()) as import("./floor-plan.js").ZonePlan;
+    const first = await read(standard);
+    expect(first.tables[0]).toMatchObject({ typeId, seats: 4 });
+    const tableId = first.tables[0]!.liveTableId!;
+    const [booking] = await withTransaction(suite.db, async (tx) =>
+      tx
+        .insert(bookings)
+        .values({
+          tableId,
+          bookingDate: "2026-08-22",
+          bookingTime: "13:00:00",
+          partySize: 4,
+          contactName: "Lee",
+          status: "booked",
+          createdBy: await seedPerson(tx, { displayName: "Window clerk" }),
+        })
+        .returning(),
+    );
+    expect((await list())[1]!.tables).toBe(10);
+    const item = "table-types/" + typeId;
+    const refused = await request(item, "DELETE", undefined, cookie);
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({
+      error: { code: "table_type.in_use", params: { name, tables: 10 } },
+    });
+    expect((await request(item, "PATCH", { name, seats: 1, lostPerSide: 0 }, cookie)).status).toBe(
+      204,
+    );
+    for (const setId of [standard, dinner]) {
+      const plan = await read(setId);
+      expect(plan.revision).toBe(2);
+      expect(plan.tables.map((t) => t.seats)).toEqual(Array(10).fill(1));
+    }
+    const live = async () =>
+      (await suite.db.select().from(diningTables).where(eq(diningTables.id, tableId)))[0]!
+        .todaySeats;
+    expect(await live()).toBe(4);
+    await withTransaction(suite.db, (tx) => resetZone(tx, [], zoneId, now, "due"));
+    expect(await live()).toBe(1);
+    expect(await suite.db.select().from(bookings).where(eq(bookings.id, booking!.id))).toEqual([
+      booking,
+    ]);
+  });
+});
+
+it("allows outside access only for the four table type operations", () => {
+  const list = "/management-api/departments/" + randomUUID() + "/table-types";
+  const item = "/management-api/table-types/" + randomUUID();
+  expect(outsideManagement("GET", list)).toBe(true);
+  expect(outsideManagement("POST", list)).toBe(true);
+  expect(outsideManagement("PATCH", item)).toBe(true);
+  expect(outsideManagement("DELETE", item)).toBe(true);
+  expect(outsideManagement("DELETE", list)).toBe(false);
+  expect(outsideManagement("GET", item)).toBe(false);
 });

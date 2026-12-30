@@ -11,6 +11,7 @@ function allow(method: string, paths: string) {
 allow(
   "GET",
   `
+departments/:id/table-types
 absences access-roles adjustments/reasons adjustments/reasons/:reasonId/delete-impact
 adjustments/report adjustments/report/entries adjustments/settings alerts alerts/handled
 attendance/commands/:commandId attendance/day attendance/export attendance/hours
@@ -76,6 +77,7 @@ venue-service/stations/service-times venue-service/table-ordering zones zones/:i
 allow(
   "POST",
   `
+departments/:id/table-types
 absences/:absenceId/decide access-roles account-actions/complete address-lookup
 adjustments/reasons alerts/incidents/:id/handled attendance/approve-days attendance/commands
 attendance/month-close bookings bookings/:id/cancel bookings/:id/complete bookings/:id/no-show
@@ -163,6 +165,7 @@ venue-service/zones/:zoneId/service-settings venue-service/zones/:zoneId/setting
 allow(
   "PATCH",
   `
+table-types/:id
 bookings/:id categories/:id courses/:id devices/:id images/:id menus/:id menus/:id/customer-style
 menus/:id/items/:itemId menus/:id/publications/:versionId modifiers/extras/:id
 modifiers/options/:id page-printers/:id payments/readers/:id print-agents/:id printers/:id
@@ -176,6 +179,7 @@ venue-service/menu-periods/:periodId venue-service/zones/:zoneId/sale-policy/:fi
 allow(
   "DELETE",
   `
+table-types/:id
 access-roles/:id adjustments/reasons/:reasonId content-suggestions/:id courses/:id
 device-profiles/:id devices/:id email/settings images/:id modifiers/extras/:id
 modifiers/options/:id page-printers/:id payments/readers/:id printers/:id

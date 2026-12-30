@@ -104,6 +104,7 @@ import {
   devices,
   diningTables,
   floorPlanTables,
+  tableTypes,
   floorZones,
   routingCells,
   routingCellPeriods,
@@ -483,7 +484,7 @@ function venue(taxId: string): VenueRequest {
 }
 
 const bundle: ConfigurationBundle = {
-  version: 75,
+  version: 76,
   contentLanguages: null,
   holidayArea: null,
   bankAccount: null,
@@ -4587,6 +4588,16 @@ async function shortNamedBundle(taxId: string) {
       orderStart: "table",
       departmentId: department.id,
     });
+    const types = await tx
+      .select()
+      .from(tableTypes)
+      .where(eq(tableTypes.departmentId, department.id))
+      .orderBy(tableTypes.seats);
+    expect(types.map(({ seats, lostPerSide }) => [seats, lostPerSide])).toEqual([
+      [2, 0],
+      [4, 1],
+      [6, 1],
+    ]);
     await createTable(tx, { label: "Rt table 1", zoneId: zone.id, shortName: "Rt1" });
     await saveLayout(
       tx,
@@ -4597,10 +4608,11 @@ async function shortNamedBundle(taxId: string) {
         tables: [
           {
             key: "rt1",
+            typeId: types[0]!.id,
             label: "Rt table 1",
             shortName: "Rt1",
             fixed: false,
-            seats: 2,
+            seats: 9,
             placement: { x: 0, y: 0, width: 8, height: 8, rotation: 0, shape: "rect" },
             partKeys: [],
           },
@@ -4629,6 +4641,11 @@ async function importedShortNames() {
 
 it("carries each table's short name, and the import sets the live table's key from it", async () => {
   const { transferred, versions } = await shortNamedBundle("B16180339");
+  const saved = transferred.tables.floor_plan_tables!.find((row) => row.label === "Rt table 1")!;
+  const typeId = saved.type_id;
+  expect(typeId).toEqual(expect.any(String));
+  expect(saved.seats).toBe(2);
+  expect(transferred.tables.table_types).toHaveLength(6);
   const live = transferred.tables.dining_tables!.filter((row) => row.label === "Rt table 1");
   expect(live.map((row) => row.short_name)).toEqual(["Rt1"]);
   for (const row of transferred.tables.dining_tables!)
@@ -4650,6 +4667,12 @@ it("carries each table's short name, and the import sets the live table's key fr
     .from(floorPlanTables)
     .where(eq(floorPlanTables.label, "Rt table 1"));
   expect(plan).toEqual([{ shortName: "Rt1" }]);
+  const typed = await targetSuite.db
+    .select({ id: tableTypes.id, seats: tableTypes.seats, lost: tableTypes.lostPerSide })
+    .from(floorPlanTables)
+    .innerJoin(tableTypes, eq(tableTypes.id, floorPlanTables.typeId))
+    .where(eq(floorPlanTables.label, "Rt table 1"));
+  expect(typed).toEqual([{ id: typeId, seats: 2, lost: 0 }]);
 
   await expect(
     withTransaction(targetSuite.db, (tx) =>
@@ -6592,7 +6615,7 @@ it("A725 transfers station and department choices", async () => {
     new Date("2026-10-06T10:00:00Z"),
     versions,
   );
-  expect(exported.version).toBe(75);
+  expect(exported.version).toBe(76);
   for (const row of [...exported.tables.departments!, ...exported.tables.floor_zones!])
     expect(row).not.toHaveProperty("order_device_ids");
   expect(exported.tables).not.toHaveProperty("table_service_statuses");
@@ -9481,3 +9504,96 @@ it.each([false, true])(
     }
   },
 );
+
+it("moves a typed zone, reuses matching types and keeps its tables through export and import", async () => {
+  const source = await applyVenue(planVenue(venue("B16180339"), ALL_MODULES), {
+    db: suite.db,
+    modules: ALL_MODULES,
+  });
+  const now = new Date("2026-10-11T12:00:00Z");
+  const destination = await withTransaction(suite.db, async (tx) => {
+    const from = await createDepartment(tx, { name: "From" });
+    const to = await createDepartment(tx, { name: "To" });
+    const { id: zoneId } = await createServiceZone(tx, {
+      name: "Window",
+      orderStart: "table",
+      departmentId: from.id,
+    });
+    const types = async (departmentId: string) =>
+      tx
+        .select()
+        .from(tableTypes)
+        .where(eq(tableTypes.departmentId, departmentId))
+        .orderBy(tableTypes.seats);
+    const [pair, four] = await types(from.id);
+    const [match, clash] = await types(to.id);
+    await tx.update(tableTypes).set({ lostPerSide: 0 }).where(eq(tableTypes.id, clash!.id));
+    const [added] = await tx
+      .insert(tableTypes)
+      .values({ departmentId: from.id, name: "Bench", seats: 8, lostPerSide: 2 })
+      .returning();
+    const tables = [pair!, four!, added!, added!].map((t, i) => ({
+      key: String(i),
+      label: "Seat " + i,
+      typeId: t.id,
+      seats: t.seats,
+      fixed: false,
+      placement: { x: i * 15, y: 0, width: 8, height: 8, shape: "rect" as const, rotation: 0 },
+      partKeys: [],
+    }));
+    const { ids } = await saveLayout(
+      tx,
+      [],
+      await defaultLayout(tx, zoneId),
+      { revision: 0, tables },
+      now,
+    );
+    await configureZone(tx, { zoneId, departmentId: to.id });
+    const moved = await types(to.id);
+    expect(moved).toHaveLength(5);
+    expect(moved).toContainEqual({ ...clash, lostPerSide: 0 });
+    const copy = moved.find((t) => t.name === four!.name + " (2)")!;
+    expect(copy).toMatchObject({ seats: 4, lostPerSide: 1 });
+    const bench = moved.find((t) => t.name === "Bench")!;
+    expect(bench).toMatchObject({ seats: 8, lostPerSide: 2 });
+    const saved = await tx
+      .select()
+      .from(floorPlanTables)
+      .where(eq(floorPlanTables.zoneId, zoneId))
+      .orderBy(floorPlanTables.label);
+    expect(saved.map((t) => t.typeId)).toEqual([match!.id, copy.id, bench.id, bench.id]);
+    await saveLayout(
+      tx,
+      [],
+      await defaultLayout(tx, zoneId),
+      {
+        revision: 0,
+        tables: tables.map(({ key, label, seats, fixed, placement, partKeys }) => ({
+          key,
+          label,
+          seats,
+          fixed,
+          placement,
+          partKeys,
+          id: ids[key]!,
+        })),
+      },
+      now,
+    );
+    return to.id;
+  });
+  const versions = await schemaVersionsByModule({ venue: suite.db, node: suite.node }, ALL_MODULES);
+  const transferred = await buildConfigurationBundle(suite.db, source, ALL_MODULES, now, versions);
+  await applyVenue(planVenue(venue("B14142135"), ALL_MODULES), {
+    db: targetSuite.db,
+    modules: ALL_MODULES,
+    beforeCommit: (tx) => importConfigurationTables(tx, transferred, ALL_MODULES, versions),
+  });
+  const seats = await targetSuite.db
+    .select({ seats: tableTypes.seats })
+    .from(floorPlanTables)
+    .innerJoin(tableTypes, eq(tableTypes.id, floorPlanTables.typeId))
+    .where(eq(tableTypes.departmentId, destination))
+    .orderBy(floorPlanTables.label);
+  expect(seats.map((row) => row.seats)).toEqual([2, 4, 8, 8]);
+});

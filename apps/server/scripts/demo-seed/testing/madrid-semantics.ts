@@ -299,6 +299,7 @@ export async function canonicalMadridSemantics(
       case "menu_versions":
         key = parts("menu_id", "number");
         break;
+      case "table_types":
       case "menu_periods":
         key = parts("department_id", "name");
         break;
