@@ -26,6 +26,7 @@ import {
   WorkforceBackend,
   absences,
   employments,
+  employmentTerms,
   shifts,
   shiftSwaps,
   listShiftsForPerson,
@@ -72,12 +73,21 @@ async function venue() {
   const staffRoleId = await tx(async (t) => {
     const [r] = await t.insert(staffRoles).values({ name: "Waiter" }).returning();
     await t.insert(personStaffRoles).values({ personId: v.ana, staffRoleId: r!.id });
-    await t.insert(employments).values({
-      personId: v.ana,
-      contractedMinutesPerWeek: 2400,
-      contractType: "permanent",
-      startDate: "2026-01-01",
-      payRate: 0,
+    const [contract] = await t
+      .insert(employments)
+      .values({
+        personId: v.ana,
+        contractedMinutesPerWeek: 2400,
+        contractType: "permanent",
+        startDate: "2026-01-01",
+        payRate: 0,
+      })
+      .returning();
+    await t.insert(employmentTerms).values({
+      employmentId: contract!.id,
+      startsOn: contract!.startDate,
+      fullTime: true,
+      minutesPerWeek: 2400,
     });
     await saveSeasonStaffing(t, v.seasonId, [
       {
@@ -632,19 +642,86 @@ describe("reviewed Rota boundaries", () => {
     await tx((t) => api.removeRotaShift(t, id));
     expect((await read()).shifts).toEqual([]);
   });
+  it("shares the week across contracts but counts a first contract in full", async () => {
+    const v = await venue();
+    await tx(async (t) => {
+      await t
+        .update(employments)
+        .set({ endDate: "2026-12-02" })
+        .where(eq(employments.personId, v.ana));
+      for (const personId of [v.ana, v.marc]) {
+        const [contract] = await t
+          .insert(employments)
+          .values({
+            personId,
+            startDate: "2026-12-03",
+            contractedMinutesPerWeek: 1200,
+            contractType: "temporary",
+            payRate: 0,
+          })
+          .returning();
+        await t.insert(employmentTerms).values([
+          {
+            employmentId: contract!.id,
+            startsOn: contract!.startDate,
+            fullTime: false,
+            minutesPerWeek: 1200,
+          },
+          {
+            employmentId: contract!.id,
+            startsOn: "2026-12-07",
+            fullTime: false,
+            minutesPerWeek: 1800,
+          },
+        ]);
+      }
+    });
+    const minutes = async (week: string) =>
+      (await read(week)).people
+        .filter((p) => p.personId === v.ana || p.personId === v.marc)
+        .map((p) => p.contractedMinutes);
+    expect(await minutes("2026-11-30")).toEqual([1714, 1200]);
+    expect(await minutes("2026-12-07")).toEqual([1800, 1800]);
+    await tx(async (t) => {
+      const [contract] = await t.select().from(employments).where(eq(employments.personId, v.marc));
+      await t.insert(employmentTerms).values({
+        employmentId: contract!.id,
+        startsOn: "2026-12-05",
+        fullTime: false,
+        minutesPerWeek: 1800,
+      });
+    });
+    expect(await minutes("2026-11-30")).toEqual([1714, 1500]);
+    await tx((t) =>
+      t
+        .update(employments)
+        .set({ endDate: "2026-12-01" })
+        .where(eq(employments.endDate, "2026-12-02")),
+    );
+    expect(await minutes("2026-11-30")).toEqual([1600, 1500]);
+  });
   it("marks a person outside the staff role, distinguishes a first draft and omits an ended contract", async () => {
     const v = await venue();
     const id = await add(v, { personId: v.marc });
-    await tx((t) =>
-      t.insert(employments).values({
-        personId: v.marc,
-        contractedMinutesPerWeek: 1200,
-        contractType: "temporary",
-        startDate: "2026-01-01",
-        endDate: "2026-11-29",
-        payRate: 0,
-      }),
-    );
+    await tx(async (t) => {
+      const [ended] = await t
+        .insert(employments)
+        .values({
+          personId: v.marc,
+          contractedMinutesPerWeek: 1200,
+          contractType: "temporary",
+          startDate: "2026-01-01",
+          endDate: "2026-11-29",
+          payRate: 0,
+        })
+        .returning();
+      await t.insert(employmentTerms).values({
+        employmentId: ended!.id,
+        startsOn: ended!.startDate,
+        fullTime: false,
+        minutesPerWeek: 1200,
+      });
+    });
     const r = await read();
     expect(r.days[6]!.areas[0]!.match.slots[0]!.status).toEqual({
       kind: "filled",

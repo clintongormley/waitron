@@ -2,6 +2,18 @@ import { describe, expect, it } from "vitest";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 
 describe("QUERY_DEPENDENCIES", () => {
+  it("refreshes the rota when contract terms or their profile change", () => {
+    expect(QUERY_DEPENDENCIES.rota).toEqual(
+      expect.arrayContaining([
+        "employments",
+        "employment_terms",
+        "rule_profiles",
+        "rule_profile_versions",
+        "taxpayer",
+        "settings.workforce",
+      ]),
+    );
+  });
   it("reads the staff roles again when a role, a holder, a person or a place changes", () => {
     expect(QUERY_DEPENDENCIES["staff-roles"]).toEqual([
       "staff_roles",

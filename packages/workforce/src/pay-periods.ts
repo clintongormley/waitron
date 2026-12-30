@@ -167,9 +167,13 @@ async function updateWorkforceSettings(
 export async function readBreakRule(tx: Transaction): Promise<BreakRule> {
   const { doc } = await readSettings(tx, WORKFORCE_SETTINGS);
   if (doc.break !== null) return doc.break;
+  return (await readCountryWork(tx)).breakRule;
+}
+
+export async function readCountryWork(tx: Database | Transaction): Promise<CountryWorkRules> {
   const taxpayer = await readTaxpayer(tx);
   const pack = taxpayer && getCountryPack(taxpayer.country);
-  return (pack?.work ?? NEUTRAL_WORK_RULES).breakRule;
+  return pack?.work ?? NEUTRAL_WORK_RULES;
 }
 
 export async function readPaidBreakPolicy(tx: Transaction): Promise<PaidBreakPolicy | null> {
