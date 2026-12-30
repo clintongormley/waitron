@@ -6389,8 +6389,22 @@ describe("the wizard's language", () => {
     },
   );
 
+  it("leaves direct Live setup to the browser when no language was chosen", async () => {
+    const provision = vi.fn().mockResolvedValue({ provisioned: true, restarting: true });
+    const el = await mountWithBrowserLanguages(["fr-FR"], stubApi({ provision }));
+    patch(el, { mode: "live" });
+    await flush(el);
+    provisionRequest(el);
+    await flush(el);
+    expect(provision).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ mode: "live" }),
+      undefined,
+      "en-GB",
+    );
+  });
+
   it.each(["demo", "prepare"] as const)(
-    "sends the visible Valencian language for the completion pack in %s mode",
+    "sends the visible Valencian language for the administrator and completion pack in %s mode",
     async (mode) => {
       const provision = vi.fn().mockResolvedValue({ provisioned: true, restarting: true });
       const el = await mountWithBrowserLanguages(["en-GB"], stubApi({ provision }));

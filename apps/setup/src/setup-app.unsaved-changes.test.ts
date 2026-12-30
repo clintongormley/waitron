@@ -711,7 +711,7 @@ describe("setup root draft unsaved changes", () => {
         mode: "prepare",
         venue: { admin: { ...initialAdmin, email: "submitted@example.com" } },
       },
-      undefined,
+      "en-GB",
       "en-GB",
     );
     accept();
@@ -1418,7 +1418,7 @@ it("the actual Done links leave a successfully provisioned root without another 
       mode: "prepare",
       venue: { admin: { ...initialAdmin, email: "submitted@example.com" } },
     },
-    undefined,
+    "en-GB",
     "en-GB",
   );
 });

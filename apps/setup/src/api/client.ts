@@ -740,6 +740,7 @@ export class SetupApi {
     return this.#request<unknown>("/recovery-api/status", "GET", undefined, {}, signal);
   }
 
+  // The server uses Accept-Language for the administrator, independently of the recovery pack.
   provision(
     body: ProvisionBody,
     locale?: string,
