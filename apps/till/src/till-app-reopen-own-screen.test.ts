@@ -1,3 +1,4 @@
+import { CARD, VIEW, fakeGiveBackApi } from "./widgets/give-back-dialog.test-helpers.js";
 import { page } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
@@ -1035,4 +1036,54 @@ describe("the line above the receipt after this till closed the bill", () => {
     await flush(el);
     expect(line(el)).toBeNull();
   });
+});
+
+it("refunds only a card tip beside Reopen bill without opening the bill", async () => {
+  const tender = { ...cashPaid, method: "card", tipRemaining: "3.00" };
+  const refund = fakeGiveBackApi({
+    ...VIEW,
+    extraPaid: "8.00",
+    refundDestinations: {
+      dishes: [],
+      goodwill: [],
+      extra: [{ way: CARD.way, maximum: "8.00", tipLeft: "3.00", available: true, reason: null }],
+    },
+    ways: [{ ...CARD, extraLeft: "8.00", tipLeft: "3.00" }],
+  });
+  const { el, api } = await openReceipt({
+    ...refund,
+    getTill: vi.fn().mockResolvedValue({
+      ...till,
+      capabilities: ["print-receipt", "take-cash", "integrated-card-payment"],
+    }),
+    getRefundableTenders: vi
+      .fn()
+      .mockResolvedValueOnce([tender])
+      .mockResolvedValue([
+        { ...tender, tipRemaining: "0.00" },
+        { ...cashPaid, tipRemaining: "1.00" },
+      ]),
+  });
+  const action = () =>
+    receipt(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+      "[data-give-back]",
+    );
+  expect(reopenRow(el)).not.toBeNull();
+  expect(action()?.hint).toBe("Tip");
+  action()!.click();
+  await flush(el, 6);
+  const dialog = el.shadowRoot!.querySelector("till-give-back-dialog")!;
+  const choices = [...dialog.shadowRoot!.querySelectorAll<HTMLElement>("[data-choice]")];
+  expect(choices.map((row) => row.dataset.choice)).toEqual(["extra"]);
+  choices[0]!.click();
+  await flush(el, 4);
+  expect(refund.previewGiveBack.mock.calls[0]?.[1]).toMatchObject({
+    purpose: "extra",
+    amount: "3.00",
+    way: CARD.way,
+  });
+  expect(api.reopenBill!).not.toHaveBeenCalled();
+  emit(dialog, "give-back-close");
+  await expect.poll(action).toBeNull();
+  expect(reopenRow(el)).not.toBeNull();
 });

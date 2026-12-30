@@ -110,6 +110,7 @@ export function refundChoices(
   view: GiveBackView,
   bill: GiveBackView["billExtra"],
   options: {
+    tipOnly: boolean;
     choose: (purpose: GiveBackPurpose) => void;
     refundBill: (id: string, excess: string) => void;
     waitText: (reason: GiveBackWaitReason) => string;
@@ -123,7 +124,11 @@ export function refundChoices(
 ): { body: TemplateResult; footer?: RefundFoot } {
   const { billStatus, sending } = options;
   const extra = bill || positive(view.extraPaid);
-  const shown = PURPOSES.filter((purpose) => purpose !== "extra" || extra);
+  const shown = PURPOSES.filter((purpose) => (purpose === "extra" ? extra : !options.tipOnly));
+  if (!shown.length)
+    return {
+      body: html`<wt-form-actions .error=${codeMessage("give_back.changed")}></wt-form-actions>`,
+    };
   const reasons = shown.map((purpose) => view.choices[purpose].reason);
   const tip = tippedExtra(view);
   const rows = shown.map((purpose) => {

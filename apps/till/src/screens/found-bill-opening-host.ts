@@ -28,6 +28,7 @@ import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { TenderRefundSession } from "../state/tender-refund.js";
 
 export type GivingBack = {
+  tipOnly?: boolean;
   cancelCollectionId?: string;
   saleId: string;
   session: GiveBackSession;

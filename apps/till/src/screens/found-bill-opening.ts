@@ -342,7 +342,7 @@ export class FoundBillOpening {
     }
   }
 
-  openGiveBack(underWay = false, cancelCollectionId?: string): void {
+  openGiveBack(underWay = false, cancelCollectionId?: string, tipOnly = false): void {
     const receipt = this.host.historicalReceipt;
     const scope = this.#tenderRefundScope;
     const refunds = this.#tenderRefundSession;
@@ -359,6 +359,7 @@ export class FoundBillOpening {
     )
       return;
     this.host.givingBack = {
+      tipOnly,
       cancelCollectionId,
       saleId: receipt.saleId,
       session,
@@ -377,6 +378,7 @@ export class FoundBillOpening {
       .billStatus=${note}
       .api=${this.host.api()}
       .saleId=${open.saleId}
+      .tipOnly=${open.tipOnly}
       .cancelCollectionId=${open.cancelCollectionId}
       .invoiceNumber=${this.host.result()?.invoiceNumber ?? ""}
       .orderLabel=${this.host.result()?.orderLabel ?? ""}
@@ -876,7 +878,7 @@ export class FoundBillOpening {
       .refundable=${h.giveBackOffered()}
       .refundableTenders=${h.refundableTenders()}
       .found=${h.historicalReceipt?.kind === "invoice" ? h.historicalReceipt.found : ""}
-      @give-back-open=${() => this.openGiveBack()}
+      @give-back-open=${() => this.openGiveBack(false, undefined, !!this.reopen.row())}
       .fullInvoiceApi=${h.capabilities().includes("take-orders") ? h.api() : undefined}
       .customerChangeApi=${h.capabilities().includes("take-orders") ? h.api() : undefined}
       @customer-change-open=${(event: CustomEvent<CustomerChangeOpen>) => h.customerChange().start(event.detail)}
