@@ -422,6 +422,26 @@ describe("approvals-screen", () => {
     );
   });
 
+  it("keeps focus off Approve when a live update removes the open swap", async () => {
+    const liveData = new LiveData();
+    const api = stubApi({
+      liveData,
+      decideSwap: vi.fn().mockRejectedValue({
+        code: "swap.not_decidable",
+        params: { displayName: "Jo Lee", decision: "rejected" },
+      }),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    await userEvent.click(find(el, "[data-test=reject-swap-sw1]")!);
+    vi.mocked(api.listPendingSwaps).mockResolvedValue([]);
+    liveData.refresh();
+    await expect.poll(() => find(el, "#swaps-h")).toBeNull();
+    await userEvent.click(find(el, "[data-confirm-decline]")!);
+    await flush(el);
+    expect(el.shadowRoot!.activeElement).toBe(find(el, "[data-test=absence-ab1] h3"));
+  });
+
   it("names the first manager on matching approval and moves to the next name", async () => {
     const api = stubApi({
       decideSwap: vi.fn().mockRejectedValue({
@@ -640,14 +660,9 @@ describe("approvals-screen — remaining decisions", () => {
         "No cover",
       );
       await userEvent.click(find(el, "[data-confirm-decline]")!);
-      await expect
-        .poll(
-          () =>
-            el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
-              "wt-modal[open] wt-form-actions",
-            )?.error,
-        )
-        .toBe(codeMessage("connection.failed"));
+      const actions = () =>
+        el.shadowRoot!.querySelector("wt-modal[open]")?.querySelector("wt-form-actions");
+      await expect.poll(() => actions()?.error).toBe(codeMessage("connection.failed"));
       expect(el.shadowRoot!.querySelector("wt-textarea")?.value).toBe("No cover");
       await userEvent.click(find(el, "[data-confirm-decline]")!);
       await expect.poll(() => find(el, "wt-modal")).toBeNull();

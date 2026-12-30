@@ -113,7 +113,7 @@ it("Escape asks before losing a decline reason and Keep retains it", async () =>
   const decline = new ApprovalDecline(screen);
   const host = document.createElement("div");
   screen.shadowRoot!.append(host);
-  decline.ask("Decline?", "Monday", "Reason", () => {});
+  decline.ask("hours-1", "Decline?", "Monday", "Reason", () => {});
   render(decline.render(), host);
   const field = host.querySelector("wt-textarea")!;
   await field.updateComplete;

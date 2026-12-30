@@ -474,7 +474,7 @@ export class ApprovalsScreen extends LitElement {
         .loading=${this.deciding?.id === id && this.deciding.decision === "rejected"}
         @click=${() => {
           if (!this.busy)
-            this.#decline.ask(heading, description, reasonLabel, (reason) =>
+            this.#decline.ask(id, heading, description, reasonLabel, (reason) =>
               decide("rejected", reason),
             );
         }}

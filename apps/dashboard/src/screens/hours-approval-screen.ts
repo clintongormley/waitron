@@ -54,6 +54,7 @@ import {
   currentItem,
   finishedDayCurrent,
   firstName,
+  hoursText,
   onApprovalEvents,
   personName,
   settleCommand,
@@ -83,6 +84,7 @@ export class HoursApprovalScreen extends LitElement {
         if (action !== "decline") return void send();
         const name = personName(item.personId, this.lookups.people);
         this.#decline.ask(
+          "hours-" + item.id,
           fill("approvals.decline_request", { name }),
           declineTime(formatBusinessDate(workerDate(item), currentLocale()), requestedTimes(item)),
           fill("approvals.reason", { name: firstName(name) }),
@@ -171,13 +173,16 @@ export class HoursApprovalScreen extends LitElement {
   @state() private hoursWarning = "";
   @state() private addressRefusal = "";
   readonly #listRefusals = new ListRefusalActions(this, "workforce-hours-approval-queue", () => {
-    if (this.#schedule?.pageWarning) return this.#schedule.dismissWarning();
+    this.#schedule?.dismissWarning();
     this.hoursWarning = "";
     this.addressRefusal = "";
     this.#finishedRefusal = false;
     this.failedEdit = undefined;
     this.#commands.actionError = "";
   });
+  readonly #scheduleWarnings = new ListRefusalActions(this, "workforce-hours-approval-queue", () =>
+    this.#schedule?.dismissWarning(),
+  );
   #api?: AttendanceApi;
   #generation = 0;
   #opening = 0;
@@ -525,7 +530,17 @@ export class HoursApprovalScreen extends LitElement {
     const submit = async (retry = false): Promise<void> => {
       const refusal = await this.#commands.send(command, retry);
       if (generation !== this.#generation) return;
-      this.#retrySettlement = this.#commands.pending ? () => submit(true) : undefined;
+      this.#retrySettlement = this.#commands.pending
+        ? async () => {
+            if (!this.#commands.retry || this.#commands.busy) return;
+            this.deciding = { id: "hours-" + item.id, action };
+            try {
+              await submit(true);
+            } finally {
+              this.deciding = undefined;
+            }
+          }
+        : undefined;
       if (!refusal) return;
       if (refusal !== "attendance.state_changed" && refusal !== "correction.not_pending") {
         if (this.#decline.refuse(codeMessage(refusal))) this.#commands.actionError = "";
@@ -557,7 +572,10 @@ export class HoursApprovalScreen extends LitElement {
       view?.personId === item.personId && view.date === workerDate(item)
         ? view.items.find((row) => row.id === item.id && row.personId === item.personId)
         : undefined;
-    if (!result?.decidedBy || !["approved", "declined", "settled"].includes(result.status)) {
+    if (
+      !result?.decidedBy ||
+      !["approved", "declined", "settled", "kept"].includes(result.status)
+    ) {
       this.#commands.actionError = view
         ? fill("approvals.hours_changed", this.#dayWords(item.personId, workerDate(item)))
         : codeMessage(refusal);
@@ -565,27 +583,39 @@ export class HoursApprovalScreen extends LitElement {
       return;
     }
     const approved = result.status !== "declined";
-    const message = fill(
-      approved ? "approvals.hours_already_approved" : "approvals.hours_already_declined",
-      {
-        manager: result.decidedBy,
-        ...this.#dayWords(item.personId, workerDate(item)),
-      },
-    );
-    const wanted = (action === "keep" ? item.comparison?.clocked : item.comparison?.worker)?.times;
+    const words = this.#dayWords(item.personId, workerDate(item));
+    const manager = result.decidedBy;
+    const message =
+      result.status === "kept"
+        ? words.name +
+          ", " +
+          words.day +
+          " · " +
+          hoursText(
+            currentLocale(),
+            result.noHours ? "attendance.counted_none" : "attendance.kept_by",
+            { manager },
+          )
+        : fill(approved ? "approvals.hours_already_approved" : "approvals.hours_already_declined", {
+            manager,
+            ...words,
+          });
+    const wanted = item.comparison?.worker?.times;
     const actual = result.decidedTimes;
     const same =
-      result.status === "settled"
-        ? wanted &&
-          actual &&
-          wanted.length === actual.length &&
-          wanted.every(
-            ({ kind, at, offsetMinutes }, i) =>
-              kind === actual[i]!.kind &&
-              at === actual[i]!.at &&
-              offsetMinutes === actual[i]!.offsetMinutes,
-          )
-        : approved === (action === "approve");
+      result.status === "kept" || action === "keep"
+        ? result.status === "kept" && action === "keep"
+        : result.status === "settled"
+          ? wanted &&
+            actual &&
+            wanted.length === actual.length &&
+            wanted.every(
+              ({ kind, at, offsetMinutes }, i) =>
+                kind === actual[i]!.kind &&
+                at === actual[i]!.at &&
+                offsetMinutes === actual[i]!.offsetMinutes,
+            )
+          : approved === (action === "approve");
     this.#commands.actionError = "";
     if (this.queue)
       this.queue = { ...this.queue, items: this.queue.items.filter((row) => row.id !== item.id) };
@@ -695,7 +725,7 @@ export class HoursApprovalScreen extends LitElement {
           @schedule-read=${() => this.requestUpdate()}
           @slotchange=${() => this.requestUpdate()}
         ></slot>
-        ${this.#listRefusals.render(pageWarning || this.hoursWarning || this.addressRefusal || commands.actionError, t("action.close"), "row-refusal", true, this.hoursWarning || pageWarning ? "warning" : "error")}
+        ${(pageWarning ? this.#scheduleWarnings : this.#listRefusals).render(pageWarning || this.hoursWarning || this.addressRefusal || commands.actionError, t("action.close"), "row-refusal", true, this.hoursWarning || pageWarning ? "warning" : "error")}
       </workforce-hours-approval-queue>
       <div class="chooser">
         ${editor.picker({

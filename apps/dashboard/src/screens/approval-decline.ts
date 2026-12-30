@@ -23,6 +23,7 @@ export class ApprovalDecline {
     change: (text: string) => void;
     scope: DraftScope<string>;
     beforeClose: (reason: LeaveReason) => Promise<boolean>;
+    id: string;
     heading: string;
     description: string;
     label: string;
@@ -39,6 +40,7 @@ export class ApprovalDecline {
   }
 
   ask(
+    id: string,
     heading: string,
     description: string,
     label: string,
@@ -60,6 +62,7 @@ export class ApprovalDecline {
       (await coordinator.request({ scopes: [scope.id], reason, proceed() {} })) === "proceeded";
     this.#request = {
       error: "",
+      id,
       heading,
       description,
       label,
@@ -93,6 +96,7 @@ export class ApprovalDecline {
       this.host.requestUpdate();
     };
     return html`<wt-modal
+      data-decline-for=${request.id}
       size="compact"
       open
       heading=${request.heading}

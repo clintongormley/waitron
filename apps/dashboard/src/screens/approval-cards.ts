@@ -27,8 +27,15 @@ export class ApprovalCards {
         () => hours?.querySelector<HTMLElement>("li[data-approval]")?.dataset.approval,
         () => this.#deciding !== undefined,
       );
-    const previous = this.#deciding;
+    const modal = (schedule?.querySelector("wt-modal[data-decline-for]") ??
+      root.querySelector("wt-modal[data-decline-for]")) as HTMLElementTagNameMap["wt-modal"] | null;
+    const previous = modal?.dataset.declineFor ?? this.#deciding;
     if (previous && this.#ids.includes(previous) && !ids.includes(previous)) {
+      const next = this.#ids.slice(this.#ids.indexOf(previous) + 1).find((id) => ids.includes(id));
+      const card = cards[ids.indexOf(next ?? ids[0]!)];
+      const target =
+        card?.querySelector<HTMLElement>("[data-approval-name]") ?? root.querySelector("h1");
+      if (modal) modal.opener = target;
       const focused =
         schedule?.activeElement ??
         hours?.activeElement ??
@@ -39,13 +46,7 @@ export class ApprovalCards {
         focused === document.body ||
         focused.closest("[data-approval]")?.getAttribute("data-approval") === previous
       ) {
-        const next = this.#ids
-          .slice(this.#ids.indexOf(previous) + 1)
-          .find((id) => ids.includes(id));
-        const card = cards[ids.indexOf(next ?? ids[0]!)];
-        (
-          card?.querySelector<HTMLElement>("[data-approval-name]") ?? root.querySelector("h1")
-        )?.focus({ preventScroll: true });
+        target?.focus({ preventScroll: true });
       }
     }
     this.#ids = ids;

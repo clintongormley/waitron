@@ -992,12 +992,7 @@ it("keeps the hours decline reason beside a refusal until the retry succeeds", a
   m.failDay(false);
   await press(m.root, "Decline request");
   await expect
-    .poll(
-      () =>
-        m.root.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
-          "wt-modal[open] wt-form-actions",
-        )?.error,
-    )
+    .poll(() => m.root.querySelector("wt-modal[open]")?.querySelector("wt-form-actions")?.error)
     .toBe("You cannot authorise this change.");
   expect(m.root.querySelector("wt-textarea")?.value).toBe("No cover");
   m.refuse(null);
@@ -1083,7 +1078,7 @@ it("names the first manager when a decline retry finds an approval", async () =>
 });
 
 it("a known absent receipt offers an explicit retry of only the original command", async () => {
-  const m = await mount();
+  const m = await mount({ items: [item, { ...item, id: "second" }] });
   m.refuse("lost");
   m.receipt(null);
   await press(m.view, "Approve");
@@ -1103,6 +1098,8 @@ it("a known absent receipt offers an explicit retry of only the original command
   await expect.poll(() => m.commands.length).toBe(2);
   expect(m.commands[1]).toEqual(original);
   await expect.poll(() => button(m.view, "Retry response")).toBeUndefined();
+  await expect.poll(() => m.view.querySelectorAll("article").length).toBe(1);
+  expect(m.view.activeElement).toBe(m.view.querySelector("article h3"));
 });
 
 it("a receipt naming another command remains uncertain and never unlocks another write", async () => {
@@ -1651,26 +1648,26 @@ it("shows who declined during the write and focuses the remaining Hours heading"
   expect(m.view.querySelectorAll("article")).toHaveLength(1);
 });
 
-it("compares Keep as clocked with the clocked times, not the worker proposal", async () => {
-  const dispute = {
-    ...item,
-    status: "disputed" as const,
-    comparison,
-    workerVersion: { changes: item.changes },
-  };
-  const m = await mount({ items: [dispute] });
-  m.data.items = [
-    {
-      ...dispute,
-      status: "settled",
-      decidedBy: "Marta Ruiz",
-      decidedTimes: comparison.clocked.times,
-    },
-  ];
-  m.data.day.items = m.data.items;
-  await press(m.view, "Keep as clocked, 10:00–18:00");
-  await expect.poll(() => m.root.querySelector("wt-toast")?.message).toContain("Marta Ruiz");
-});
+const dispute: CorrectionItem = {
+  ...item,
+  direction: "manager_proposal",
+  status: "disputed",
+  requestedByPersonId: "manager",
+  comparison,
+  workerVersion: { changes: item.changes },
+};
+it.each(["Keep as clocked, 10:00–18:00", "Take Ana’s hours, 10:00–18:30"])(
+  "reports an earlier Keep as clocked after %s",
+  async (label) => {
+    const m = await mount({ items: [dispute] });
+    m.data.items = [{ ...dispute, status: "kept", decidedBy: "Marta Ruiz" }];
+    m.data.day.items = m.data.items;
+    await press(m.view, label);
+    const text = () =>
+      label.startsWith("Keep") ? m.root.querySelector("wt-toast")?.message : rowMessage(m);
+    await expect.poll(text).toContain("Hours kept as clocked by Marta Ruiz.");
+  },
+);
 
 it.each([true, false])("compares the disputed times including breaks (match %s)", async (match) => {
   const times = [
@@ -1680,18 +1677,11 @@ it.each([true, false])("compares the disputed times including breaks (match %s)"
     { kind: "out", at: "2026-10-14T16:30:00Z", offsetMinutes: 120, automatic: false },
   ] satisfies NonNullable<CorrectionItem["decidedTimes"]>;
   const hours = { times, minutes: [480] };
-  const dispute: CorrectionItem = {
-    ...item,
-    direction: "manager_proposal",
-    status: "disputed",
-    requestedByPersonId: "manager",
-    workerVersion: { changes: item.changes },
-    comparison: { ...comparison, worker: hours },
-  };
-  const m = await mount({ items: [dispute] });
+  const withBreak = { ...dispute, comparison: { ...comparison, worker: hours } };
+  const m = await mount({ items: [withBreak] });
   m.data.items = [
     {
-      ...dispute,
+      ...withBreak,
       status: "settled",
       decidedBy: "Marta Ruiz",
       decidedTimes: match
