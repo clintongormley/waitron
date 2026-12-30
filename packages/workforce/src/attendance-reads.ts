@@ -1,8 +1,9 @@
 import { comparisonsForPerson, requestDay } from "./attendance-comparison.js";
 import { dayApprovalsForPerson } from "./day-approvals.js";
 import type { PaidBreakPolicy } from "./ruleset.js";
-import { and, eq, getTableColumns, isNull, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, isNull, sql } from "drizzle-orm";
 import { readVenue, type Transaction } from "@waitron/db";
+import { persons } from "@waitron/identity";
 import { AppError } from "@waitron/shared";
 import type {
   AttendanceDayView,
@@ -212,6 +213,17 @@ export async function readAttendanceDay(
     // shift's after-midnight times touches nothing shown here.
     (item) => item.date === scope.date || item.history.some((e) => shown.has(e.entryId)),
   );
+  const managers = items.flatMap((item) => item.keptByPersonId ?? []);
+  if (managers.length) {
+    const names = await tx
+      .select({ id: persons.id, name: persons.displayName })
+      .from(persons)
+      .where(inArray(persons.id, managers));
+    for (const item of items) {
+      const manager = names.find(({ id }) => id === item.keptByPersonId);
+      if (manager) item.keptByName = manager.name;
+    }
+  }
   const rotaShifts = (
     await listShiftsForPerson(tx, { personId: scope.personId, from: scope.date, to: end })
   ).map(({ startsAt, startsOffsetMinutes, endsAt, endsOffsetMinutes }) => ({

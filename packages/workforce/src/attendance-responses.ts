@@ -1,3 +1,4 @@
+import { requestDay } from "./attendance-comparison.js";
 import type {
   AttendanceCommandPayload,
   AttendanceResponseReceipt,
@@ -116,12 +117,13 @@ export function projectCorrectionItems(
   }
   const replacements = new Set<string>();
   const declines = new Map<string, string>();
-  const approvals = new Set<string>();
+  const approvals = new Map<string, AttendanceResponseReceipt>();
   const receipts = new Map(commands.map((command) => [command.id, command.input]));
-  for (const { input } of commands) {
+  for (const command of commands) {
+    const { input } = command;
     if (input.action === "propose" && input.replaces) replacements.add(input.replaces);
     if (input.action === "decline" && input.reason) declines.set(input.itemId, input.reason);
-    if (input.action === "approve") approvals.add(input.itemId);
+    if (input.action === "approve") approvals.set(input.itemId, command);
   }
   const assigned = new Set<string>();
   const groups: { id: string; requests: TimeEntryRecord[]; fullDay?: boolean }[] = [];
@@ -154,14 +156,17 @@ export function projectCorrectionItems(
       (r) => r.correctsEntryId && !effective.has(r.correctsEntryId),
     );
     const replaced = replacements.has(group.id);
-    const settled = lastAnswer?.correctionStatus === "disputed" && approvals.has(group.id);
+    const settled = lastAnswer?.correctionStatus === "disputed" && approvals.get(group.id);
+    const kept = settled && settled.input.action === "approve" && settled.input.keepAsClocked;
     const status: CorrectionItem["status"] =
       lastAnswer?.correctionStatus === "approved"
         ? "approved"
         : lastAnswer?.correctionStatus === "declined"
           ? "declined"
           : settled
-            ? "settled"
+            ? kept
+              ? "kept"
+              : "settled"
             : replaced
               ? "overtaken"
               : lastAnswer?.correctionStatus === "disputed"
@@ -198,6 +203,11 @@ export function projectCorrectionItems(
         !overtaken &&
         !replaced &&
         correctionGroupCanApply(entries, group.requests, group.fullDay),
+      ...(kept && {
+        keptByPersonId: settled.authorizedByPersonId,
+        workerAgreed: settled.input.workerAgreed,
+        noHours: settled.input.noHours,
+      }),
       responseEntryIds: answers.map((e) => e.entryId),
       changes: group.requests.map((r) => ({
         target: r.correctsEntryId
@@ -218,6 +228,27 @@ export function projectCorrectionItems(
         .sort(compareRecording),
     };
   });
+  const decision = (item: CorrectionItem) => {
+    const answer = byId.get(item.responseEntryIds.at(-1)!)!;
+    return { at: approvals.get(item.id)?.createdAt ?? answer.recordedAt, answer };
+  };
+  const decisions = items.filter(
+    (item) =>
+      item.status === "kept" ||
+      item.status === "settled" ||
+      (item.status === "approved" && !item.selfApproved),
+  );
+  decisions.sort((a, b) => {
+    const left = decision(a);
+    const right = decision(b);
+    return right.at.localeCompare(left.at) || compareRecording(right.answer, left.answer);
+  });
+  const agreed = new Set<string>();
+  for (const item of decisions) {
+    const day = `${item.personId}/${requestDay(item)}`;
+    if (item.status !== "kept") agreed.add(day);
+    else if (agreed.has(day)) item.status = "overtaken";
+  }
   const byItemId = new Map(items.map((item) => [item.id, item]));
   const wholeDayItems = new Set(groups.filter((group) => group.fullDay).map((group) => group.id));
   for (const item of items) {

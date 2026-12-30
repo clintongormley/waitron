@@ -1,10 +1,11 @@
+import { matchesClocked, canKeepHours } from "./attendance-contract.js";
 import type {
   AttendanceLookups,
   AttendanceManagerQueue,
   CorrectionItem,
 } from "./attendance-contract.js";
 
-export type ApprovalDecision = "approve" | "decline";
+export type ApprovalDecision = "approve" | "decline" | "keep";
 
 export function canApproveDay(
   viewerId: string,
@@ -20,8 +21,25 @@ export function canSettle(
   item: CorrectionItem,
   action: ApprovalDecision,
 ): boolean {
-  if (item.status === "disputed")
-    return action === "approve" && item.personId !== viewerId && item.workerVersion !== undefined;
+  if (action === "keep")
+    return (
+      item.status === "disputed" &&
+      item.personId !== viewerId &&
+      !!item.comparison &&
+      canKeepHours(item.comparison.clocked)
+    );
+  if (item.status === "disputed") {
+    const facts = item.comparison;
+    return (
+      action === "approve" &&
+      item.personId !== viewerId &&
+      !!item.workerVersion &&
+      (!facts ||
+        (!!facts.worker?.times.length &&
+          canKeepHours(facts.worker) &&
+          !matchesClocked(facts.clocked, facts.worker)))
+    );
+  }
   if (item.status !== "waiting-manager") return false;
   return action === "approve"
     ? canApproveDay(viewerId, lookups, item.personId) && item.readyToApply

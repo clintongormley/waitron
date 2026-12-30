@@ -103,6 +103,8 @@ export const catalanHours = {
   "approvals.decline_swap": "Vols rebutjar aquest canvi de torn?",
   "approvals.confirm_decline": "Rebutja la sol·licitud",
   "approvals.hours_approved": "Hores aprovades: {name}, {day}.",
+  "approvals.hours_kept": "S’han mantingut les hores fitxades: {name}, {day}.",
+  "approvals.hours_none": "No s’ha comptat cap hora: {name}, {day}.",
   "approvals.hours_declined": "Hores rebutjades: {name}, {day}.",
   "approvals.swap_approved": "Canvi de torn aprovat: {swap}.",
   "approvals.swap_declined": "Canvi de torn rebutjat: {swap}.",

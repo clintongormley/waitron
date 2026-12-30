@@ -235,8 +235,9 @@ it("counts actionable days and approves only the displayed eligible day", async 
 it.each([
   { item: requested, label: "Approve", action: "approve" },
   { item: requested, label: "Decline", action: "decline" },
-  { item: disputed, label: "Take Javier’s time", action: "approve" },
-])("uses the work date and latest revision for $label", async ({ item, label, action }) => {
+  { item: disputed, label: "Keep as clocked, 10:00–17:00", action: "approve", keep: true },
+  { item: disputed, label: "Take Javier’s hours, 10:00–01:15 (+1)", action: "approve" },
+])("uses the work date and latest revision for $label", async ({ item, label, action, keep }) => {
   const f = await manager({ items: [item], finishedDays: [] });
   await open(f.el, 1);
   const root = screen(f.el)!.shadowRoot!;
@@ -248,6 +249,7 @@ it.each([
     expect(f.sendAttendanceManagerCommand).toHaveBeenCalledWith(
       {
         action,
+        ...(keep && { keepAsClocked: true }),
         itemId: item.id,
         expectedRevision: "day-revision",
         commandId: expect.any(String),
@@ -272,7 +274,15 @@ it.each([
     finishedDays: item ? [] : [{ ...other, times: [...times], workedMinutes: 420 }],
   });
   await open(f.el);
-  const edit = page.getByRole("button", { name: item ? "Edit" : /Edit.*Javier/, exact: !!item });
+  const edit = page.getByRole("button", {
+    name:
+      item?.status === "disputed"
+        ? "Propose other hours to Javier…"
+        : item
+          ? "Edit"
+          : /Edit.*Javier/,
+    exact: !!item,
+  });
   await expect.element(edit).toBeVisible();
   await edit.click();
   await expect.element(page.getByRole("heading", { name: /Javier/ })).toBeVisible();
@@ -849,7 +859,9 @@ it("counts a dispute the manager can edit even without a worker time to take", a
   await open(f.el);
   const root = screen(f.el)!.shadowRoot!;
   expect(root.textContent).toContain("I closed the bar.");
-  await expect.element(page.getByRole("button", { name: "Edit", exact: true })).toBeEnabled();
+  await expect
+    .element(page.getByRole("button", { name: "Propose other hours to Javier…", exact: true }))
+    .toBeEnabled();
   expect(root.querySelector("[data-approve-request]")).toBeNull();
   const back = root.querySelector("wt-top-bar")!;
   await userEvent.click(back.shadowRoot!.querySelector("wt-button")!);
@@ -1081,7 +1093,7 @@ it("sends nothing and re-reads the queue when the worker's time changed since th
     items: [{ ...disputed, workerVersion: { changes: [moved] } }],
   });
   f.getAttendanceManagerQueue.mockClear();
-  await userEvent.click(buttonLabelled(f.el, "Take Javier’s time"));
+  await userEvent.click(buttonLabelled(f.el, "Take Javier’s hours, 10:00–01:15 (+1)"));
   await vi.waitFor(() => expect(alertText(f.el)).toBe("These hours changed."));
   await vi.waitFor(() => expect(f.getAttendanceManagerQueue).toHaveBeenCalledTimes(1));
   expect(f.sendAttendanceManagerCommand).not.toHaveBeenCalled();

@@ -1202,28 +1202,78 @@ it("a failed lookup can be retried from the queue's Try again", async () => {
   expect(m.queue.readError).toBe("");
 });
 
-it("a disputed request's Take the worker's time sends approve on the current revision", async () => {
+const start = {
+  kind: "in",
+  at: "2026-10-14T08:00:00.000Z",
+  offsetMinutes: 120,
+  automatic: false,
+} as const;
+const end = { ...start, kind: "out", at: "2026-10-14T16:00:00.000Z" } as const;
+const comparison = {
+  clocked: { times: [start, end], minutes: [480] },
+  requested: { times: [start, { ...end, at: "2026-10-14T16:15:00.000Z" }], minutes: [495] },
+  worker: { times: [start, { ...end, at: item.changes[0]!.at }], minutes: [510] },
+  rota: [],
+};
+
+it.each([
+  { label: "Take Ana’s hours, 10:00–18:30", extra: {}, message: "Hours approved" },
+  {
+    label: "Keep as clocked, 10:00–18:00",
+    extra: { keepAsClocked: true },
+    message: "Hours kept as clocked",
+  },
+  { label: "Count no hours", extra: { keepAsClocked: true }, message: "No hours counted" },
+])("$label sends approve on the current revision", async ({ label, extra, message }) => {
   const m = await mount({ live: true });
   const dispute: CorrectionItem = {
     ...item,
     direction: "manager_proposal",
     status: "disputed",
     requestedByPersonId: "manager",
+    comparison:
+      label === "Count no hours"
+        ? { ...comparison, clocked: { times: [], minutes: [] } }
+        : comparison,
     workerVersion: { changes: item.changes },
   };
   m.data.items = [dispute];
   m.data.day = { ...m.data.day, revision: "worker-response", items: [dispute] };
   m.liveData!.invalidate([{ type: "time_entries" }]);
-  await expect.poll(() => button(m.view, "Take Ana’s time")).toBeTruthy();
-  await press(m.view, "Take Ana’s time");
+  await expect.poll(() => button(m.view, label)).toBeTruthy();
+  const spoken = button(m.view, label)!.getAttribute("aria-label");
+  await press(m.view, label);
+  expect(m.root.querySelector("wt-modal[open]")).toBeNull();
   await expect
     .poll(() => m.commands[0])
     .toEqual({
       action: "approve",
       itemId: item.id,
+      ...extra,
       expectedRevision: "worker-response",
       commandId: expect.any(String),
     });
+  await expect
+    .poll(() => m.root.querySelector("wt-toast")?.message)
+    .toBe(message + ": Ana Worker, Wed 14 Oct.");
+  expect(spoken).toBe(label + ": Ana Worker, Wed 14 Oct");
+});
+
+it("ends the confirmation with one stop when the month already has one", async () => {
+  setLocale("gl-ES");
+  const dispute: CorrectionItem = {
+    ...item,
+    direction: "manager_proposal",
+    status: "disputed",
+    requestedByPersonId: "manager",
+    comparison,
+  };
+  const m = await mount({ items: [dispute] });
+  m.data.day = { ...m.data.day, items: [dispute] };
+  await userEvent.click(m.view.querySelector<HTMLElement>("[data-disputed] .actions wt-button")!);
+  await expect
+    .poll(() => m.root.querySelector("wt-toast")?.message)
+    .toMatch(/Ana Worker, .+[^.]\.$/);
 });
 
 it("Take the worker's time sends nothing when the worker's time changed since the card was drawn", async () => {
@@ -1233,12 +1283,13 @@ it("Take the worker's time sends nothing when the worker's time changed since th
     direction: "manager_proposal",
     status: "disputed",
     requestedByPersonId: "manager",
+    comparison,
     workerVersion: { changes: item.changes },
   };
   m.data.items = [dispute];
   m.data.day = { ...m.data.day, revision: "worker-response", items: [dispute] };
   m.liveData!.invalidate([{ type: "time_entries" }]);
-  await expect.poll(() => button(m.view, "Take Ana’s time")).toBeTruthy();
+  await expect.poll(() => button(m.view, "Take Ana’s hours, 10:00–18:30")).toBeTruthy();
   expect(m.view.textContent).toContain("18:30");
   const moved = { ...item.changes[0]!, at: "2026-10-14T15:00:00.000Z" };
   m.data.day = {
@@ -1248,7 +1299,7 @@ it("Take the worker's time sends nothing when the worker's time changed since th
   };
   const queueReads = () => m.reads.filter((read) => read.path.endsWith("/queue")).length;
   const before = queueReads();
-  await press(m.view, "Take Ana’s time");
+  await press(m.view, "Take Ana’s hours, 10:00–18:30");
   await expect.poll(() => rowMessage(m)).toContain("The attendance record changed.");
   await expect.poll(queueReads).toBeGreaterThan(before);
   expect(m.commands).toEqual([]);
@@ -1469,7 +1520,7 @@ it("shows why approving finished days was refused, and marks a clock-out after m
   ]);
 });
 
-it("Edit opens a disagreement with the department from the new day read", async () => {
+it("Propose opens a disagreement with the department from the new day read", async () => {
   const changes: CorrectionItem["changes"] = [
     { target: { missingKind: "in" }, at: "2026-10-14T08:00:00.000Z", offsetMinutes: 120 },
     { target: { missingKind: "out" }, at: "2026-10-14T16:00:00.000Z", offsetMinutes: 120 },
@@ -1493,6 +1544,9 @@ it("Edit opens a disagreement with the department from the new day read", async 
     tipShifts: [],
     items: [{ ...dispute, proposedTips: [[{ at: 0, departments: ["bar"] }]] }],
   };
-  const editor = await openEditor(m);
+  expect(button(m.view, "Propose other hours to Ana…")?.getAttribute("aria-label")).toBe(
+    "Propose other hours to Ana: Ana Worker, Wed 14 Oct",
+  );
+  const editor = await openEditor(m, "Propose other hours to Ana…");
   expect(editor.shadowRoot!.querySelector("wt-combobox")?.values).toEqual(["bar"]);
 });

@@ -1,4 +1,5 @@
-import { insertDraftShift, seedAttendanceDay } from "../test/fixtures.js";
+import { recheckAttendanceDay } from "./end-of-day.js";
+import { insertDraftShift, seedAttendanceDay, seedRosterWeek } from "../test/fixtures.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { attendanceMailRows, setAttendanceMail } from "../test/fixtures.js";
@@ -1979,3 +1980,327 @@ it("the clock-out alone answers a rota question whose clock-in request already w
   const entries = await suite.db.select().from(timeEntries);
   expect(entries.map(({ missingEntryKind }) => missingEntryKind).sort()).toEqual(["in", "out"]);
 });
+
+it("keeps the clocked finish instead of either proposal and exports the disagreement", async () => {
+  const { questionId, automaticEntryId } = await automaticQuestion();
+  const request = await send(
+    await command({
+      action: "request",
+      questionId,
+      reason: "I left at six",
+      changes: [retime(automaticEntryId, "2026-01-05T18:00:00Z")],
+    }),
+  );
+  const edit = await dayEdit(
+    [retime(automaticEntryId, "2026-01-05T19:00:00Z")],
+    "Till closed at seven",
+    {
+      replaces: request.entryIds[0]!,
+    },
+  );
+  await send(edit, manager);
+  const itemId = edit.commandId;
+  const refusal = await send(
+    await command({ action: "disagree", itemId, reason: "Six was right" }),
+  );
+  const keep = await command({ action: "approve", itemId, keepAsClocked: true });
+  const result = await send(keep, manager);
+  const day = await workDay();
+  expect(day.record.sessions.map((session) => session.endedAt)).toEqual([
+    "2026-01-05T17:00:00.000Z",
+  ]);
+  expect(day.approval?.status).toBe("approved");
+  expect(day.items.find((item) => item.id === itemId)).toMatchObject({
+    status: "kept",
+    keptByPersonId: manager,
+    keptByName: "Manager",
+  });
+  expect(result.entryIds).toEqual(refusal.entryIds);
+  expect(await send(keep, manager)).toEqual({ ...result, replayed: true });
+  expect(await run((tx) => api.readAttendanceManagerQueue(tx))).toEqual({
+    items: [],
+    finishedDays: [],
+  });
+  const period = { start: "2026-01-05", end: "2026-01-06" };
+  const record = await run((tx) =>
+    api.readTimeRecordWithDayStatuses(tx, { personId, period }, null),
+  );
+  expect(record.dayStatuses).toEqual([{ personId, date: period.start, status: "disputed" }]);
+  await intact();
+});
+
+it("keeps a worker's own clocked hours without exporting a disagreement", async () => {
+  await clock("2026-01-05T09:00:00Z");
+  await clockEnd("2026-01-05T17:00:00Z");
+  const out = (await readRecordedEntries(suite.db, { personId })).find(
+    (entry) => entry.entryKind === "out",
+  )!;
+  const edit = await dayEdit([retime(out.entryId, "2026-01-05T18:00:00Z")], "Stayed later");
+  await send(edit, manager);
+  const itemId = edit.commandId;
+  const keep = () => command({ action: "approve", itemId, keepAsClocked: true });
+  await refused(async () => send(await keep(), manager), "correction.not_pending");
+  await send(await command({ action: "disagree", itemId, reason: "I left at five" }));
+  await refused(async () => send(await keep(), personId, manager), "correction.not_permitted");
+  await send(await keep(), manager);
+  const period = { start: "2026-01-05", end: "2026-01-06" };
+  const record = await run((tx) =>
+    api.readTimeRecordWithDayStatuses(tx, { personId, period }, null),
+  );
+  expect(record.dayStatuses).toEqual([{ personId, date: period.start, status: "approved" }]);
+});
+
+it("refuses to keep an unfinished shift even when the proposal supplies a finish", async () => {
+  await clock("2026-01-05T09:00:00Z");
+  const edit = await dayEdit(
+    [{ target: { missingKind: "out" }, at: "2026-01-05T18:00:00Z", offsetMinutes: 0 }],
+    "Closed at six",
+  );
+  await send(edit, manager);
+  const itemId = edit.commandId;
+  await send(await command({ action: "disagree", itemId, reason: "Still working" }));
+  const keep = await command({ action: "approve", itemId, keepAsClocked: true });
+  await refused(() => send(keep, manager), "correction.not_pending");
+});
+
+it("keeping an automatic finish closes only the question about that finish", async () => {
+  const { questionId, automaticEntryId } = await automaticQuestion();
+  const unrelated = await question();
+  const edit = await dayEdit([retime(automaticEntryId, "2026-01-05T18:00:00Z")], "Stayed later");
+  await send(edit, manager);
+  const itemId = edit.commandId;
+  await send(await command({ action: "disagree", itemId, reason: "I left earlier" }));
+  await send(await command({ action: "approve", itemId, keepAsClocked: true }), manager);
+  const questions = await suite.db.select().from(attendanceQuestions);
+  expect(questions.find((row) => row.id === questionId)).toMatchObject({
+    active: false,
+    inactiveReason: "manager_decided",
+  });
+  expect(questions.find((row) => row.id === unrelated)?.active).toBe(true);
+  const mail = await attendanceMailRows(suite.db);
+  expect(mail.find((row) => row.questionId === questionId)).toBeUndefined();
+  expect(mail.find((row) => row.questionId === unrelated)?.status).toBe("pending");
+  const inbox = await run((tx) => api.readAttendanceInbox(tx, personId));
+  expect(inbox.prompts.map((prompt) => prompt.questionId)).toEqual([unrelated]);
+});
+
+it.each([
+  ["the only shift", false, "09", 0, false],
+  ["only the second shift overlaps", true, "17", 1, false],
+  ["only the second shift overlaps a proposal with a break", true, "17", 1, true],
+  ["both shifts overlap", true, "10", -1, false],
+] as const)(
+  "Count no hours closes only an identifiable question: %s",
+  async (_, split, start, closed, withBreak) => {
+    const ask = async (from: string, to: string) => {
+      const shift = await insertDraftShift(suite.db, {
+        personId,
+        startsAt: `2026-01-05T${from}:00:00Z`,
+        endsAt: `2026-01-05T${to}:00:00Z`,
+        startsOffsetMinutes: 0,
+        endsOffsetMinutes: 0,
+      });
+      return question(personId, `rota:${shift}`);
+    };
+    const ids = [await ask("09", "13")];
+    if (split) ids.push(await ask("16", "22"));
+    const versionId = await seedRosterWeek(suite.db, "2026-01-05");
+    await run((tx) => backend.publishRoster(tx, { versionId }));
+    const edit = await dayEdit(
+      [
+        { target: { missingKind: "in" }, at: `2026-01-05T${start}:00:00Z`, offsetMinutes: 0 },
+        ...(withBreak
+          ? [
+              {
+                target: { missingKind: "break_start" as const },
+                at: "2026-01-05T18:00:00Z",
+                offsetMinutes: 0,
+              },
+              {
+                target: { missingKind: "break_end" as const },
+                at: "2026-01-05T18:30:00Z",
+                offsetMinutes: 0,
+              },
+            ]
+          : []),
+        { target: { missingKind: "out" }, at: "2026-01-05T20:00:00Z", offsetMinutes: 0 },
+      ],
+      "Covered the shift",
+    );
+    await send(edit, manager);
+    const itemId = edit.commandId;
+    await send(await command({ action: "disagree", itemId, reason: "I was off" }));
+    await send(await command({ action: "approve", itemId, keepAsClocked: true }), manager);
+    const mail = await attendanceMailRows(suite.db);
+    const prompts = async () =>
+      (await run((tx) => api.readAttendanceInbox(tx, personId))).prompts.map((p) => p.questionId);
+    const open = ids.filter((_, index) => index !== closed);
+    expect((await prompts()).sort()).toEqual(open.sort());
+    for (const [index, id] of ids.entries())
+      expect(mail.find((row) => row.questionId === id)?.status).toBe(
+        index === closed ? "cancelled" : "pending",
+      );
+    for (const questionId of open) await send(await command({ action: "not-working", questionId }));
+    expect(await prompts()).toEqual([]);
+    await run(async (tx) => {
+      const copy = await backend.copyPublishedToDraft(tx, { versionId });
+      await backend.publishRoster(tx, { versionId: copy.versionId });
+      await recheckAttendanceDay(tx, { nodeId, personId, attendanceDayId, now });
+    });
+    expect((await attendanceMailRows(suite.db)).filter((row) => row.status === "pending")).toEqual(
+      [],
+    );
+    expect(await prompts()).toEqual([]);
+  },
+);
+
+function eveningProposal() {
+  return dayEdit(
+    [
+      { target: { missingKind: "in" }, at: "2026-01-05T16:00:00Z", offsetMinutes: 0 },
+      { target: { missingKind: "out" }, at: "2026-01-05T20:00:00Z", offsetMinutes: 0 },
+    ],
+    "Evening shift",
+  );
+}
+
+async function keepMissingShift() {
+  const proposal = await eveningProposal();
+  await send(proposal, manager);
+  const itemId = proposal.commandId;
+  await send(await command({ action: "disagree", itemId, reason: "I was off" }));
+  await send(await command({ action: "approve", itemId, keepAsClocked: true }), manager);
+  return itemId;
+}
+
+it.each(["request", "proposal"])(
+  "only a later agreed %s clears a kept disagreement",
+  async (route) => {
+    const kept = await keepMissingShift();
+    const period = { start: "2026-01-05", end: "2026-01-06" };
+    const statuses = async () =>
+      (
+        await run((tx) => api.readTimeRecordWithDayStatuses(tx, { personId, period }, null))
+      ).dayStatuses.map((row) => row.status);
+    const declined = await command(pair());
+    await send(declined);
+    await send(await command({ action: "decline", itemId: declined.commandId }), manager);
+    expect(await statuses()).toEqual(["disputed"]);
+    const request = pair();
+    if (request.action !== "request") throw new Error("expected request");
+    const change =
+      route === "request"
+        ? await command(request)
+        : await dayEdit(request.changes, "Worked earlier");
+    await send(change, route === "request" ? personId : manager);
+    expect(await statuses()).toEqual(["disputed"]);
+    if (route === "request")
+      await send(await command({ action: "approve", itemId: change.commandId }), manager);
+    else await send(await command({ action: "accept", itemId: change.commandId }));
+    expect(await statuses()).toEqual(["approved"]);
+    const day = await workDay();
+    expect(day.items.find((item) => item.id === kept)).toMatchObject({
+      status: "overtaken",
+      keptByName: "Manager",
+    });
+    const out = day.record.entries.find(
+      (e) => e.effective && e.entry.extension?.missingEntryKind === "out",
+    )!;
+    const next = await dayEdit([retime(out.entry.entryId, "2026-01-05T18:00:00Z")], "Stayed later");
+    await send(next, manager);
+    await send(await command({ action: "disagree", itemId: next.commandId, reason: "No" }));
+    expect(await statuses()).toEqual(["disputed"]);
+  },
+);
+
+it.each([false, true])(
+  "keeps a missing evening decided through day end (morning clocked: %s)",
+  async (morning) => {
+    if (morning) {
+      await clock("2026-01-05T09:00:00Z");
+      await clockEnd("2026-01-05T13:00:00Z");
+      await insertDraftShift(suite.db, {
+        personId,
+        startsAt: "2026-01-05T16:00:00Z",
+        endsAt: "2026-01-05T20:00:00Z",
+        startsOffsetMinutes: 0,
+        endsOffsetMinutes: 0,
+      });
+      const versionId = await seedRosterWeek(suite.db, "2026-01-05");
+      await run((tx) => backend.publishRoster(tx, { versionId }));
+    }
+    await run((tx) => api.recordStaffActivity(tx, personId, new Date(tillUseAt)));
+    const recheck = () =>
+      run((tx) => recheckAttendanceDay(tx, { nodeId, personId, attendanceDayId, now }));
+    await recheck();
+    const open = () => run((tx) => listPendingAttendanceQuestions(tx, personId));
+    expect(await open()).toHaveLength(1);
+    await keepMissingShift();
+    expect(await open()).toEqual([]);
+    await recheck();
+    expect(await open()).toEqual([]);
+    expect((await attendanceMailRows(suite.db)).filter((row) => row.status === "pending")).toEqual(
+      [],
+    );
+  },
+);
+
+it.each([true, false])(
+  "uses decision order when two requests cross (keep last: %s)",
+  async (keepLast) => {
+    const morning = () =>
+      command({
+        action: "request",
+        questionId: null,
+        reason: "Morning",
+        changes: [
+          { target: { missingKind: "in" }, at: "2026-01-05T09:00:00Z", offsetMinutes: 0 },
+          { target: { missingKind: "out" }, at: "2026-01-05T12:00:00Z", offsetMinutes: 0 },
+        ],
+      });
+    const first = await (keepLast ? eveningProposal() : morning());
+    await send(first, keepLast ? manager : personId);
+    const second = await (keepLast ? morning() : eveningProposal());
+    await send(second, keepLast ? personId : manager);
+    const [request, proposal] = keepLast ? [second, first] : [first, second];
+    const agree = async () =>
+      send(await command({ action: "approve", itemId: request!.commandId }), manager);
+    if (keepLast) await agree();
+    const itemId = proposal!.commandId;
+    await send(await command({ action: "disagree", itemId, reason: "I was off" }));
+    await send(await command({ action: "approve", itemId, keepAsClocked: true }), manager);
+    if (!keepLast) await agree();
+    expect((await workDay()).items.find((i) => i.id === itemId)?.status).toBe(
+      keepLast ? "kept" : "overtaken",
+    );
+  },
+);
+
+it.each([true, false])(
+  "leaves an unrelated morning open when keeping the evening (till use: %s)",
+  async (till) => {
+    if (!till) {
+      await clock("2026-01-05T12:00:00Z");
+      await clockEnd("2026-01-05T14:00:00Z");
+    }
+    const shift = await insertDraftShift(suite.db, {
+      personId,
+      startsAt: "2026-01-05T08:00:00Z",
+      endsAt: "2026-01-05T11:00:00Z",
+      startsOffsetMinutes: 0,
+      endsOffsetMinutes: 0,
+    });
+    const id = await question(personId, `rota:${shift}`);
+    const versionId = await seedRosterWeek(suite.db, "2026-01-05");
+    await run((tx) => backend.publishRoster(tx, { versionId }));
+    if (till) {
+      await run((tx) => api.recordStaffActivity(tx, personId, new Date(tillUseAt)));
+      await run((tx) => recheckAttendanceDay(tx, { nodeId, personId, attendanceDayId, now }));
+    }
+    const prompts = async () =>
+      (await run((tx) => listPendingAttendanceQuestions(tx, personId))).map((q) => q.id);
+    expect(await prompts()).toHaveLength(till ? 2 : 1);
+    await keepMissingShift();
+    expect(await prompts()).toEqual([id]);
+  },
+);

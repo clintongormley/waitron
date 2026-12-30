@@ -5,6 +5,7 @@ import type {
   AttendanceInbox,
   CorrectionItem,
 } from "@waitron/dashboard-modules";
+import { hoursText } from "@waitron/dashboard-modules/hours-ui";
 import { currentLocale, t } from "../i18n/t.js";
 import { hoursTime } from "../hours-format.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -41,10 +42,27 @@ export function attendanceStatus(status: CorrectionItem["status"]): string {
     approved: "attendance.approved",
     declined: "attendance.declined",
     disputed: "attendance.disputed",
+    kept: "attendance.approved",
     settled: "attendance.settled",
     overtaken: "attendance.overtaken",
   };
   return t(keys[status]);
+}
+
+function managerDecision(item: CorrectionItem): string {
+  const label = attendanceStatus(item.status);
+  if ((item.status === "overtaken" || item.status === "kept") && item.keptByName) {
+    const kept = hoursText(
+      currentLocale(),
+      item.noHours ? "attendance.counted_none" : "attendance.kept_by",
+      { manager: item.keptByName },
+    );
+    if (item.status === "overtaken") return `${kept} ${label}`;
+    return item.workerAgreed ? kept : `${hoursText(currentLocale(), "hours.disputed")} · ${kept}`;
+  }
+  return item.status === "kept" && !item.workerAgreed
+    ? `${label} · ${hoursText(currentLocale(), "hours.disputed")}`
+    : label;
 }
 
 export function managerAttendanceHistory(
@@ -123,7 +141,7 @@ export function managerDayHistory(
     ${view.items.map(
       (item) =>
         html`<li>
-          ${attendanceStatus(item.status)}${item.declineReason ? ` · ${item.declineReason}` : nothing}
+          ${managerDecision(item)}${item.declineReason ? ` · ${item.declineReason}` : nothing}
           ${
             byId.get(item.requestEntryIds[0]!)?.correctionReason === item.reason
               ? nothing

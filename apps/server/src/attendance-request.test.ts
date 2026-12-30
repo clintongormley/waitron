@@ -482,3 +482,12 @@ it("keeps a forgotten shift's single department or explicit all", () => {
   for (const tipDepartment of ["", ["bar"], 1]) invalid({ ...body, tipDepartment });
   invalid({ ...workerRequest, changes: [change], tipDepartment: "bar" });
 });
+
+it("accepts Keep as clocked only as an explicit manager approval", () => {
+  const keep = { ...base, action: "approve", itemId, keepAsClocked: true };
+  expect(parse(keep, "manager")).toEqual(keep);
+  invalid(keep);
+  invalid({ ...keep, action: "decline" }, "manager");
+  invalid({ ...keep, keepAsClocked: "true" }, "manager");
+  invalid({ ...keep, keepAsClocked: false }, "manager");
+});

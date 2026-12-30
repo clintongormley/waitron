@@ -1,7 +1,12 @@
 import { html } from "lit";
-import { formatBusinessDate, formatTimeRange } from "@waitron/shared";
+import { formatBusinessDate, formatDayLength, formatTimeRange } from "@waitron/shared";
 import { localTimeOccurrences, offsetMinutes } from "@waitron/venue-service/hours-occurrences";
-import type { AttendanceChange, AttendancePrompt, RotaShift } from "../attendance-contract.js";
+import type {
+  ApprovalHours,
+  AttendanceChange,
+  AttendancePrompt,
+  RotaShift,
+} from "../attendance-contract.js";
 import type { PersonSwapRow } from "../schedule-reads.js";
 import type { ShiftTiming } from "../shift-swaps.js";
 
@@ -28,6 +33,26 @@ export function attendanceDaySuffix(date: string, workDate: string): string {
 
 export function shortAttendanceLabel(stored: string, workDate: string): string {
   return `${stored.slice(11, 16)}${attendanceDaySuffix(stored.slice(0, 10), workDate)}`;
+}
+
+export function approvalChoiceHours(hours: ApprovalHours, date: string, other?: ApprovalHours) {
+  const range = ({ times }: ApprovalHours) => {
+    const label = (time: ApprovalHours["times"][number]) =>
+      shortAttendanceLabel(storedAttendanceTime(time.at, time.offsetMinutes), date);
+    return formatTimeRange(label(times[0]!), label(times.at(-1)!));
+  };
+  if (
+    hours.minutes.length > 1 ||
+    (other?.minutes.length ?? 0) > 1 ||
+    (other?.minutes.length === 1 && range(other) === range(hours))
+  )
+    return formatDayLength(hours.minutes.reduce((sum, minutes) => sum + minutes, 0));
+  return range(hours);
+}
+
+export function approvalChoiceLabel(template: string, hours: string) {
+  const [before, after] = template.split("{hours}");
+  return html`<span>${before}<bdi class="hours-value">${hours}</bdi>${after}</span>`;
 }
 
 /** "17:00–01:30 (+1)": each end at its own saved offset, marked when it falls after `day`. */

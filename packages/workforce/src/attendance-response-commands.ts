@@ -1,3 +1,4 @@
+import { matchesClocked, canKeepHours } from "./attendance-contract.js";
 import { and, eq } from "drizzle-orm";
 import { type Transaction } from "@waitron/db";
 import { persons, holds, readPersonAuthority } from "@waitron/identity";
@@ -24,6 +25,7 @@ import {
   readAttendanceRevision,
   commandDate,
 } from "./attendance-responses.js";
+import { comparisonsForPerson } from "./attendance-comparison.js";
 import { readRecordedEntries } from "./record-reads.js";
 import { approvalsForPerson, writeAttendanceDayApproval } from "./day-approvals.js";
 import { isRecordDate, nextDate } from "./record-dates.js";
@@ -160,6 +162,8 @@ async function normalize(
     if (!reason || reason.length > 500) invalid("reason");
     return { action: "disagree", itemId: command.itemId, reason };
   }
+  if (command.action === "approve" && command.keepAsClocked)
+    return { action: "approve", itemId: command.itemId, keepAsClocked: true };
   return { action: command.action, itemId: command.itemId };
 }
 async function findItem(
@@ -245,7 +249,11 @@ export async function executeAttendanceCommand(
     .from(attendanceAnswers)
     .where(eq(attendanceAnswers.id, command.commandId));
   const savedPayload = saved && { ...saved.input };
-  if (savedPayload) delete savedPayload.reviewedEntries;
+  if (savedPayload) {
+    delete savedPayload.reviewedEntries;
+    delete savedPayload.workerAgreed;
+    delete savedPayload.noHours;
+  }
   if (
     saved &&
     (saved.requestedByPersonId !== requester ||
@@ -275,6 +283,7 @@ export async function executeAttendanceCommand(
     throw new AppError("attendance.not_pending", { entryId: question.id });
   if (payload.action === "not-working" && !(await mayAnswerNotWorking(tx, question!)))
     invalid("not_till_use_or_rota");
+  let decision: { noHours: boolean; workerAgreed: boolean } | undefined;
   const proposal = item?.direction === "manager_proposal" ? found!.command : undefined;
   const date = commandDate(payload) ?? (found?.command && commandDate(found.command.input));
   const card = question && notWorkingTarget(question);
@@ -559,7 +568,11 @@ export async function executeAttendanceCommand(
       }
     }
   } else {
-    const takingWorkerTime = payload.action === "approve" && item!.direction === "manager_proposal";
+    const keep = payload.action === "approve" && payload.keepAsClocked === true;
+    if (keep && item!.status !== "disputed")
+      throw new AppError("correction.not_pending", { correctionId: item!.id });
+    const takingWorkerTime =
+      !keep && payload.action === "approve" && item!.direction === "manager_proposal";
     const workerVersion = takingWorkerTime ? item!.workerVersion : undefined;
     if (takingWorkerTime && (item!.status !== "disputed" || !workerVersion))
       throw new AppError("correction.not_pending", { correctionId: item!.id });
@@ -567,7 +580,7 @@ export async function executeAttendanceCommand(
       ? await findItem(tx, workerVersion.itemId, false)
       : undefined;
     const previous = previousFound?.item;
-    const keepRecorded = workerVersion && !previous;
+    const keepRecorded = keep || (workerVersion && !previous);
     const actor = { nodeId: input.nodeId, actorPersonId: authorizer, origin: input.origin };
     if (keepRecorded) entryIds = item!.responseEntryIds;
     else
@@ -601,17 +614,29 @@ export async function executeAttendanceCommand(
       reviewedEntries &&
       JSON.stringify(reviewedEntries) === JSON.stringify(proposal.input.reviewedEntries);
     if (payload.action === "approve" || reviewedProposal) {
-      const days = approvalsForPerson(await readRecordedEntries(tx, { personId }));
+      const entries = await readRecordedEntries(tx, { personId });
+      const days = approvalsForPerson(entries);
+      if (keep) {
+        const { clocked, worker } = comparisonsForPerson(entries, null)(item!, []);
+        if (!canKeepHours(clocked))
+          throw new AppError("correction.not_pending", { correctionId: item!.id });
+        decision = {
+          noHours: !clocked.times.length,
+          workerAgreed: matchesClocked(clocked, worker),
+        };
+      }
       const firstChange = item!.changes[0]!;
       const reviewedDate =
         date ??
         item!.date ??
         entryDate({ eventAt: firstChange.at, offsetMinutes: firstChange.offsetMinutes });
-      const timeIds = keepRecorded
-        ? workerVersion.changes.flatMap(({ target }) =>
-            "entryId" in target ? [target.entryId] : [],
-          )
-        : entryIds;
+      const timeIds = keep
+        ? []
+        : keepRecorded && workerVersion
+          ? workerVersion.changes.flatMap(({ target }) =>
+              "entryId" in target ? [target.entryId] : [],
+            )
+          : entryIds;
       const day = [...days].find(
         ([dayDate, { times }]) =>
           reviewedDate === dayDate &&
@@ -636,11 +661,17 @@ export async function executeAttendanceCommand(
     questionId,
     action: payload.action,
     input:
-      payload.action === "propose" && reviewedEntries ? { ...payload, reviewedEntries } : payload,
+      payload.action === "propose" && reviewedEntries
+        ? { ...payload, reviewedEntries }
+        : { ...payload, ...decision },
     entryIds,
     createdAt: input.now.toISOString(),
   });
-  await reconcileAttendanceResponses(tx, personId);
+  await reconcileAttendanceResponses(
+    tx,
+    personId,
+    decision ? { item: item!, noHours: decision.noHours } : undefined,
+  );
   if (
     payload.action === "not-working" ||
     (payload.action === "request" &&

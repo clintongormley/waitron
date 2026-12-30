@@ -199,7 +199,13 @@ export async function readNotWorkingAnswers(
   const answeredByRequest = await readWholeDayRequestAnswers(tx, rows);
   const closed = rows.filter((row) => {
     const root = rootIn(byId, row);
-    return closedNotWorking(root) || answeredByRequest(root);
+    return (
+      closedNotWorking(root) ||
+      (!root.active &&
+        root.inactiveReason === "manager_decided" &&
+        root.kind === "missing-times") ||
+      answeredByRequest(root)
+    );
   });
   const rotaShifts = await readRotaSubjects(tx, closed);
   const people = new Map<
@@ -231,6 +237,10 @@ export async function readNotWorkingAnswers(
     own.closedKeys.add(row.shiftKey);
     const shift = rotaShifts.get(rotaShiftIdOf(row.shiftKey) ?? "");
     if (shift) own.shifts.add(shiftTimes(shift));
+    if (rootIn(byId, row).inactiveReason === "manager_decided") {
+      for (const key of row.evidenceKeys) own.requestedUses.add(tillUseOf(key));
+      continue;
+    }
     const named = isTillUseQuestionKey(row.shiftKey) ? namedTillUse(row.evidenceKeys) : undefined;
     if (named && closedNotWorking(row)) own.notWorkingUses.add(tillUseOf(named.key));
     else if (named && answeredByRequest(row)) own.requestedUses.add(tillUseOf(named.key));

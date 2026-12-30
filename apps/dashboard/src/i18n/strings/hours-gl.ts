@@ -111,6 +111,8 @@ export const galicianHours = {
   "approvals.decline_swap": "Rexeitar este cambio de quenda?",
   "approvals.confirm_decline": "Rexeita a solicitude",
   "approvals.hours_approved": "Horas aprobadas: {name}, {day}.",
+  "approvals.hours_kept": "Mantivéronse as horas fichadas: {name}, {day}.",
+  "approvals.hours_none": "Non se contou ningunha hora: {name}, {day}.",
   "approvals.hours_declined": "Horas rexeitadas: {name}, {day}.",
   "approvals.swap_approved": "Cambio de quenda aprobado: {swap}.",
   "approvals.swap_declined": "Cambio de quenda rexeitado: {swap}.",

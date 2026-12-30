@@ -482,8 +482,9 @@ business day starts opens on its local calendar date. Pass `rotaShift` and `miss
 
 The till’s **To approve** and the dashboard’s **Approvals** share
 [`workforce-hours-approval-queue`](../../packages/workforce/src/hours-ui/hours-approval-queue.ts):
-the **Asked to change** and **Disputed** cards with their **Approve**, **Decline**, **Edit** and
-take-the-worker's-time buttons, and **Finished days** with each day's worked total and
+**Approve**, **Decline** and **Edit** for requests. For disputes, keep the clocked hours,
+count no hours if nothing was clocked, take the worker’s different completed hours or propose
+other hours. An unfinished shift has no **Keep as clocked**. **Finished days** shows each day's worked total and
 **Approve all**. Use the same cards to compare each shift and its breaks with the request and
 the published rota. On disputes, the clocked hours come first, followed by the manager’s
 proposal, the worker’s reply and the rota. It reads nothing and sends events. Pass `readError` and set `readUnreachable` for a

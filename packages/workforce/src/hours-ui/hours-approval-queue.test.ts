@@ -479,12 +479,16 @@ it.each<{ label: string; item: CorrectionItem; canSelfApprove?: boolean; buttons
   {
     label: "a dispute with the worker's time",
     item: disputed,
-    buttons: ["Take Javier’s time", "Edit"],
+    buttons: [
+      "Keep as clocked, 10:00–17:00",
+      "Take Javier’s hours, 10:00–01:15 (+1)",
+      "Propose other hours to Javier…",
+    ],
   },
   {
     label: "a dispute without the worker's time",
     item: { ...disputed, workerVersion: undefined },
-    buttons: ["Edit"],
+    buttons: ["Keep as clocked, 10:00–17:00", "Propose other hours to Javier…"],
   },
   {
     label: "the manager's own request",
@@ -506,7 +510,7 @@ it.each<{ label: string; item: CorrectionItem; canSelfApprove?: boolean; buttons
   const { root } = await mount({ items: [item], finishedDays: [] }, {}, canSelfApprove);
   expect(labels(root)).toEqual(buttons);
   expect(root.querySelector("[data-approve-request]") !== null).toBe(
-    buttons.includes("Approve") || buttons.includes("Take Javier’s time"),
+    buttons.includes("Approve") || buttons.includes("Take Javier’s hours, 10:00–01:15 (+1)"),
   );
 });
 
@@ -538,6 +542,109 @@ it("does not show or count a correction that waits for the worker", async () => 
   ).toBe(2);
 });
 
+it("offers only distinct finished choices and can count an empty day as zero", async () => {
+  const empty = { times: [], minutes: [] };
+  const open = { times: [times[0]], minutes: [] };
+  const propose = "Propose other hours to Javier…";
+  const take = "Take Javier’s hours, 10:00–01:15 (+1)";
+  const { root } = await mount({
+    items: [
+      { ...disputed, comparison: { ...comparison, clocked: empty } },
+      {
+        ...disputed,
+        id: "none",
+        workerVersion: undefined,
+        comparison: { ...comparison, clocked: empty, worker: undefined },
+      },
+      { ...disputed, id: "open", comparison: { ...comparison, clocked: open } },
+      { ...disputed, id: "both-open", comparison: { ...comparison, clocked: open, worker: open } },
+      { ...disputed, id: "same", comparison: { ...comparison, worker: comparison.clocked } },
+    ],
+    finishedDays: [],
+  });
+  expect(labels(root)).toEqual([
+    "Count no hours",
+    take,
+    propose,
+    "Count no hours",
+    propose,
+    take,
+    propose,
+    propose,
+    "Keep as clocked, 10:00–17:00",
+    propose,
+  ]);
+});
+
+it.each(["en-GB", "es-ES"])(
+  "fills the phone card and keeps an overnight choice on one line in %s",
+  async (locale) => {
+    const size = { width: innerWidth, height: innerHeight };
+    await page.viewport(390, 844);
+    try {
+      const { root } = await mount({ items: [disputed], finishedDays: [] }, { locale });
+      const take = root.querySelector("[data-approve-request]")!;
+      expect(take.getBoundingClientRect().width).toBe(
+        root.querySelector("article dl")!.getBoundingClientRect().width,
+      );
+      const range = document.createRange();
+      const text = document.createTreeWalker(take, NodeFilter.SHOW_TEXT);
+      while (text.nextNode()) {
+        const start = text.currentNode.textContent!.indexOf("10:00");
+        if (start < 0) continue;
+        range.setStart(text.currentNode, start);
+        range.setEnd(text.currentNode, text.currentNode.textContent!.length);
+        break;
+      }
+      expect(new Set([...range.getClientRects()].map((rect) => rect.top)).size).toBe(1);
+    } finally {
+      await page.viewport(size.width, size.height);
+    }
+  },
+);
+
+it("uses totals on both buttons when one day contains two shifts", async () => {
+  const split = {
+    times: [
+      times[0],
+      { ...times[1], at: "2026-10-13T10:00:00Z" },
+      { ...times[0], at: "2026-10-13T11:00:00Z" },
+      times[1],
+    ],
+    minutes: [120, 240],
+  };
+  const { root } = await mount({
+    items: [{ ...disputed, comparison: { ...comparison, clocked: split } }],
+    finishedDays: [],
+  });
+  expect(labels(root)).toEqual([
+    "Keep as clocked, 6 h",
+    "Take Javier’s hours, 15 h 15 min",
+    "Propose other hours to Javier…",
+  ]);
+});
+
+it("shows totals when only a break differs", async () => {
+  const worker = {
+    times: [
+      times[0],
+      { ...times[0], kind: "break_start" as const, at: "2026-10-13T10:00:00Z" },
+      { ...times[0], kind: "break_end" as const, at: "2026-10-13T10:15:00Z" },
+      times[1],
+    ],
+    minutes: [405],
+  };
+  const { root } = await mount({
+    items: [{ ...disputed, comparison: { ...comparison, worker } }],
+    finishedDays: [],
+  });
+  expect(labels(root)).toEqual([
+    "Keep as clocked, 7 h",
+    "Take Javier’s hours, 6 h 45 min",
+    "Propose other hours to Javier…",
+  ]);
+});
+
 it("sends each decision and edit as an event naming the item", async () => {
   const { el, root } = await mount({ items: [requested, disputed], finishedDays: [] });
   const settle = vi.fn();
@@ -550,12 +657,14 @@ it("sends each decision and edit as an event naming the item", async () => {
     )[index]!;
   await userEvent.click(button("Approve"));
   await userEvent.click(button("Decline"));
-  await userEvent.click(button("Take Javier’s time"));
-  await userEvent.click(button("Edit", 1));
+  await userEvent.click(button("Take Javier’s hours, 10:00–01:15 (+1)"));
+  await userEvent.click(button("Keep as clocked, 10:00–17:00"));
+  await userEvent.click(button("Propose other hours to Javier…"));
   expect(settle.mock.calls.map(([event]) => (event as CustomEvent).detail)).toEqual([
     { item: requested, action: "approve" },
     { item: requested, action: "decline" },
     { item: disputed, action: "approve" },
+    { item: disputed, action: "keep" },
   ]);
   expect((edit.mock.calls[0]![0] as CustomEvent).detail).toEqual({
     personId: other.personId,
@@ -663,7 +772,7 @@ it("speaks Spanish when the app's locale is Spanish", async () => {
       es("hours.approve"),
       es("hours.decline"),
       es("hours.edit"),
-      es("hours.take_worker_time", { name: "Javier" }),
+      es("hours.take_worker_time", { name: "Javier", hours: "10:00–01:15 (+1)" }),
     ]),
   );
   expect(root.querySelector("[data-approve-all]")?.textContent?.trim()).toBe(
@@ -856,6 +965,13 @@ it("says a request is current only while a fresh read shows what its card showed
   expect(currentItem(view([fresh], { personId: "colleague" }), disputed)).toBeUndefined();
   expect(currentItem(view([]), disputed)).toBeUndefined();
 
+  expect(settleCommand(view([]), disputed, "keep")).toEqual({
+    action: "approve",
+    keepAsClocked: true,
+    itemId: disputed.id,
+    expectedRevision: "fresh",
+    commandId: expect.any(String),
+  });
   expect(settleCommand(view([]), requested, "decline")).toEqual({
     action: "decline",
     itemId: requested.id,

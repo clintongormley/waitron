@@ -35,8 +35,9 @@ export type AttendanceCommandPayload =
       tipEdits?: TipEdit<string | number>[];
       replaces?: string;
     }
-  | { action: "approve" | "accept"; itemId: string }
+  | { action: "accept"; itemId: string }
   | { action: "decline"; itemId: string; reason?: string }
+  | { action: "approve"; itemId: string; keepAsClocked?: true }
   | { action: "disagree"; itemId: string; reason: string };
 export type AttendanceCommand = AttendanceCommandPayload & {
   commandId: string;
@@ -54,7 +55,11 @@ export interface AttendanceResponseReceipt {
   personId: string;
   questionId: string | null;
   action: AttendanceCommandPayload["action"];
-  input: AttendanceCommandPayload & { reviewedEntries?: string[] };
+  input: AttendanceCommandPayload & {
+    reviewedEntries?: string[];
+    workerAgreed?: boolean;
+    noHours?: boolean;
+  };
   entryIds: string[];
   createdAt: string;
 }
@@ -62,6 +67,20 @@ export interface ApprovalHours {
   times: FinishedAttendanceDay["times"];
   minutes: number[];
 }
+export function matchesClocked(clocked: ApprovalHours, worker?: ApprovalHours): boolean {
+  return (
+    worker?.times.length === clocked.times.length &&
+    worker.times.every(
+      ({ kind, at }, index) =>
+        kind === clocked.times[index]!.kind && at === clocked.times[index]!.at,
+    )
+  );
+}
+
+export function canKeepHours({ times }: ApprovalHours): boolean {
+  return !times.length || times.at(-1)?.kind === "out";
+}
+
 export interface CorrectionItem {
   comparison?: {
     clocked: ApprovalHours;
@@ -82,8 +101,13 @@ export interface CorrectionItem {
     | "approved"
     | "declined"
     | "disputed"
+    | "kept"
     | "settled"
     | "overtaken";
+  keptByPersonId?: string;
+  keptByName?: string;
+  workerAgreed?: boolean;
+  noHours?: boolean;
   readyToApply: boolean;
   responseEntryIds: string[];
   changes: AttendanceChange[];

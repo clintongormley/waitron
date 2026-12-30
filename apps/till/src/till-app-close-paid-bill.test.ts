@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page as browserPage, userEvent } from "vitest/browser";
+import { pageEntry } from "../test/window-back.js";
 import type { TillApi } from "./api/client.js";
 import type { InvoiceDeliveryStatus } from "./api/invoice-delivery-api.js";
 import type { PartyBill } from "./api/floor-api.js";
@@ -675,6 +676,7 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
   it("goes back to the order, closing nothing", async () => {
     const { el, closeReopenedBill } = await openOwing();
     await openStep(el);
+    await pageEntry(/\/bill\/wo-4\/window\/1$/);
     history.back();
     await expect.poll(() => step(el)).toBeNull();
     await flush(el, 6);
