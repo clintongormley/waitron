@@ -17,7 +17,7 @@
 
 ## Watcher clearance on 22 December at 10:48
 
-**30 December 2026.** A2668 changes item 2 below: after an emergency switch, a refund the old box had sent before it no longer blocks once the card company has declined it, and any refund of the old box, sent or not, no longer blocks once a manager has recorded that it was not made. Either can already be in the copy. Neither covers a cancelled collection order. Limits: [backlog](../../backlog/replication-cloud.md).
+**30 December 2026.** A2668 changes item 2 below: after an emergency switch, a refund the old box had sent before it no longer blocks once the card company has declined it, and any refund of the old box, sent or not, no longer blocks once a manager has recorded that it was not made. Either can already be in the copy. Neither covers a cancelled collection order. A2683 adds a third: a refund that failed with no send recorded, under the same limit. A declined refund also no longer has to have been sent before the switch. Limits: [backlog](../../backlog/replication-cloud.md).
 
 1. Store each refund once, even above the original payment. Remove the split calculation and limit reporting. When both boxes have a pending refund for the same charge, leave the unique constraint error for the normal retry after settlement.
 2. After replay, refuse another refund on a tender if any refund on it, even a failed one, comes from the source of an emergency switch. A controlled switch alone leaves payments available. Show zero on the bill and receipt, retaining pending tenders for customer change. Keep other payments usable. Translate “This payment was partly refunded on another box and cannot be refunded here.” in all five languages.

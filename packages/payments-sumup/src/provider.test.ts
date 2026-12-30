@@ -884,6 +884,14 @@ describe("SumUpCloudProvider.sendRefund and lookupRefund", () => {
     });
   });
 
+  it("still matches the refund it can read in a list with an entry it cannot", async () => {
+    const { fake, provider, transactionId } = await refundable();
+    REFUNDED_AT(fake, transactionId)("2026-09-27T10:00:03.000Z", "501");
+    const t = await fake.findTransaction({ id: transactionId });
+    vi.spyOn(fake, "findTransaction").mockResolvedValueOnce({ ...t!, refundEvidenceInvalid: true });
+    expect(await provider.lookupRefund(query(transactionId))).toMatchObject({ kind: "match" });
+  });
+
   it("matches an event stamped up to the clock allowance before the send that the reading before the send did not hold, of the same amount and not already recorded", async () => {
     const { fake, provider, transactionId } = await refundable();
     const at = REFUNDED_AT(fake, transactionId);
@@ -1061,11 +1069,15 @@ describe("SumUpCloudProvider.sendRefund and lookupRefund", () => {
     const unlisted = provider.existingRefundRefs(transactionId);
     await expect(unlisted).rejects.toThrow();
     await expect(provider.existingRefundRefs("no-such-transaction")).rejects.toThrow();
+    const unreachable = { kind: "unreachable" };
+    expect(await provider.lookupRefund(query(transactionId))).toEqual(unreachable);
+    expect(await provider.lookupRefund(query("no-such-transaction"))).toEqual(unreachable);
     const found = (await fake.findTransaction({ id: transactionId }))!;
     for (const patch of [{ refundEvidenceInvalid: true }, { status: "REFUNDED" }] as const) {
       const answer = { ...found, refundEvents: [], ...patch };
-      vi.spyOn(fake, "findTransaction").mockResolvedValueOnce(answer);
+      vi.spyOn(fake, "findTransaction").mockResolvedValueOnce(answer).mockResolvedValueOnce(answer);
       await expect(provider.existingRefundRefs(transactionId)).rejects.toThrow();
+      expect(await provider.lookupRefund(query(transactionId))).toEqual(unreachable);
     }
     fake.throwOnFindNext();
     await expect(provider.existingRefundRefs(transactionId)).rejects.toThrow("sumup unreachable");
@@ -1073,6 +1085,8 @@ describe("SumUpCloudProvider.sendRefund and lookupRefund", () => {
 
   it("answers two candidate events as ambiguous, none as none, and SumUp unreachable as unreachable", async () => {
     const { fake, provider, transactionId } = await refundable();
+    const listed = { ...(await fake.findTransaction({ id: transactionId }))!, refundEvents: [] };
+    vi.spyOn(fake, "findTransaction").mockResolvedValueOnce(listed);
     const none = await provider.lookupRefund(query(transactionId));
     for (const id of ["a", "b"]) {
       fake.addRefundEvent(transactionId, {

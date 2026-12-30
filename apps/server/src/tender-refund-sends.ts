@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, ne } from "drizzle-orm";
+import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
 import { IssuanceRefusedError, type TrustedReading } from "@waitron/fiscal";
 import { clockUnusableAt } from "./clock-unusable.js";
@@ -443,6 +443,19 @@ async function settleAfterTenderRefund(tx: Transaction, deps: TenderRefundDeps, 
   );
 }
 
+/** Whether the refund is another box's, replaced by an emergency switch: that box may have sent a
+ * refund the last copy shows unsent, so only the provider or a manager can say. */
+function boxReplaced(
+  tx: Database | Transaction,
+  { cfg }: TenderRefundDeps,
+  refund: RefundRow,
+): boolean {
+  if (refund.nodeId === cfg.nodeId) return false;
+  const switches = tx.all(sql`select 1 from handover_activations
+    where scenario = 'emergency' and source_node_id = ${refund.nodeId}`);
+  return switches.length > 0;
+}
+
 function canResolve(db: Database, refund: RefundRow): boolean {
   return (
     refund.state === "pending" &&
@@ -470,7 +483,7 @@ async function attestRefundIn(
   outcome: "completed" | "failed",
   attestation: Attestation,
 ) {
-  if (outcome === "completed" && refund.sentAt === null) {
+  if (outcome === "completed" && refund.sentAt === null && !boxReplaced(tx, deps, refund)) {
     if (refund.billPaymentId !== null)
       throw new AppError("bill.attestation_contradicted", {
         id: refund.id,
@@ -568,7 +581,7 @@ async function lookup(
         processorRef: payment.externalRef ?? payment.paymentRef,
         refundId: refund.id,
         amount: amount(refund),
-        sentAt: new Date(refund.sentAt!),
+        sentAt: new Date(refund.sentAt ?? refund.createdAt),
         excludeRefs,
         ...(refund.refsBeforeSend === null ? {} : { refsBeforeSend: refund.refsBeforeSend }),
       }),
@@ -718,7 +731,8 @@ async function resolve(
   const { expired, signal } = resolution;
   signal.throwIfAborted();
   await withTransaction(deps.db, (tx) => requireEconomicWrite(tx, deps.cfg, deps.admission));
-  if (refund.sentAt === null && resolver !== "retry")
+  const replaced = boxReplaced(deps.db, deps, refund);
+  if (refund.sentAt === null && resolver !== "retry" && !replaced)
     return recordOutcome(deps, refund.id, { kind: "never_sent" }, resolution);
   const provider = await providerResult(signal, async () => {
     try {
@@ -729,15 +743,22 @@ async function resolve(
     }
   });
   if (provider === undefined || provider.provider !== refund.provider) {
-    if (refund.sentAt !== null) resolution.lookup = { kind: "unreachable" };
+    if (refund.sentAt !== null || replaced) resolution.lookup = { kind: "unreachable" };
     return refund;
   }
-  if (refund.sentAt === null)
+  if (refund.sentAt === null && !replaced)
     return provider.sendRefund === undefined || expired()
       ? refund
       : send(deps, provider, refund, resolution);
   const found = await lookup(deps, provider, refund, signal);
   resolution.lookup = found;
+  if (refund.sentAt === null)
+    return recordOutcome(
+      deps,
+      refund.id,
+      found.kind === "none" ? { kind: "never_sent" } : { kind: "lookup", lookup: found },
+      resolution,
+    );
   const window = provider.refundResendWindowMs ?? null;
   const age = deps.clock.now().instant.getTime() - Date.parse(refund.sentAt);
   if (

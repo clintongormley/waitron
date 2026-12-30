@@ -790,6 +790,8 @@ it.each([
     await prior(target, {
       nodeId: local ? cfg.nodeId : sourceNodeId,
       state: "failed",
+      sentAt: AT,
+      sendCount: 1,
       failedAt: AT,
       completedAt: null,
     });
@@ -839,6 +841,8 @@ describe("a refund the old box recorded before an emergency switch", () => {
     attestationNote: "By phone",
   } as const;
 
+  const NEVER_SENT = { sentAt: null, sendCount: 0, providerStatus: null } as const;
+
   const switchFrom = (source: string, at: string) =>
     returnedCollection(store.db, source, cfg.nodeId, ACTOR.authorizedBy, at);
 
@@ -847,18 +851,34 @@ describe("a refund the old box recorded before an emergency switch", () => {
     { cashInstead: true },
     { outside: true },
   ];
-  it.each([LATER, IN_COPY].flatMap((failedAt) => ways.map((way) => ({ failedAt, ...way }))))(
+  // The last pair is an old box whose clock ran ahead, or one still sending after the switch.
+  const times = [
+    { failedAt: LATER, sentAt: SENT },
+    { failedAt: IN_COPY, sentAt: SENT },
+    { failedAt: LATER, sentAt: LATER },
+  ];
+  it.each(times.flatMap((time) => ways.map((way) => ({ ...time, ...way }))))(
     "is no obstacle once the card company declines it: %j",
-    async ({ failedAt, ...way }) => {
+    async ({ failedAt, sentAt, ...way }) => {
       const target = await paid("card");
       const source = await seedNode(store.db);
       await switchFrom(source, SWITCHED);
-      await prior(target, { nodeId: source, ...DECLINED, failedAt });
+      await prior(target, { nodeId: source, ...DECLINED, failedAt, sentAt });
       await expect(reserve(target.saleId, request(target.tenderId, way))).resolves.toMatchObject({
         refund: { state: "pending", appliedAmount: 200 },
       });
     },
   );
+
+  it.each(ways)("is no obstacle when it failed without being sent: %j", async (way) => {
+    const target = await paid("card");
+    const source = await seedNode(store.db);
+    await switchFrom(source, SWITCHED);
+    await prior(target, { nodeId: source, ...DECLINED, ...NEVER_SENT });
+    await expect(reserve(target.saleId, request(target.tenderId, way))).resolves.toMatchObject({
+      refund: { state: "pending", appliedAmount: 200 },
+    });
+  });
 
   it.each([
     ["no answer came", {}],
@@ -880,8 +900,7 @@ describe("a refund the old box recorded before an emergency switch", () => {
     ["still waits", { state: "pending", failedAt: null, providerStatus: null }],
     ["was completed", MADE],
     ["ended with no answer", { providerStatus: null }],
-    ["was unsent in the copy", { sentAt: LATER }],
-    ["was never sent", { sentAt: null, sendCount: 0, providerStatus: null }],
+    ["was never sent, yet is listed as returned", { ...NEVER_SENT, providerStatus: "completed" }],
     ["is listed as returned", { providerStatus: "completed" }],
     ["was made, a manager says", { ...DENIED, ...MADE }],
     ["is listed as returned, whatever a manager says", { ...DENIED, providerStatus: "completed" }],
@@ -928,6 +947,7 @@ describe("a refund the old box recorded before an emergency switch", () => {
   it.each([
     ["the card company declined", {}],
     ["a manager says was not made", DENIED],
+    ["was never sent", NEVER_SENT],
   ])("leaves a cancelled collection order's refund %s to its own rule", async (_by, patch) => {
     const target = await paid("card", {
       collection: true,

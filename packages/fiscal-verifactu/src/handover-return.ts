@@ -852,11 +852,22 @@ function normalized(table: string, row: ReturnRow, pendingRefund = false): Retur
       "provider_status",
       "attested_by",
       "attestation_note",
+      "sent_at",
+      "send_count",
+      "refs_before_send",
     ];
     return Object.fromEntries(Object.entries(row).filter(([key]) => !progress.includes(key)));
   }
+  // The sending box may have sent a refund after the copy that shows it unsent.
   if (table === "refunds" && row.state === "completed")
-    return { ...row, completed_at: null, last_lookup_at: null };
+    return {
+      ...row,
+      completed_at: null,
+      last_lookup_at: null,
+      sent_at: null,
+      send_count: null,
+      refs_before_send: null,
+    };
   if (table === "sales") return { ...row, working_order_id: null, paper: null, lines: null };
   if (table === "tenders") return { ...row, bill_payment_id: null };
   if (table === "payments")

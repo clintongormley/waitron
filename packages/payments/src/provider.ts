@@ -201,7 +201,8 @@ export interface RefundLookupQuery {
   /** The `RefundSend.refundId` the refund was asked for with. */
   refundId: string;
   amount: Decimal;
-  /** When the caller first sent the request, by its own clock. */
+  /** When the request was first sent, or when the refund was recorded if no send is known, by the
+   * clock of the box that did it. */
   sentAt: Date;
   /** Processor refund ids the caller has already recorded against other refunds of this payment. */
   excludeRefs: readonly string[];
@@ -210,7 +211,7 @@ export interface RefundLookupQuery {
 }
 
 /** `ambiguous`: more than one processor refund could be this one, or one could be this one or a
- * refund made before it. `unreachable`: the processor could not be asked. */
+ * refund made before it. `unreachable`: the processor could not be asked, or did not say clearly. */
 export type RefundLookup =
   | { kind: "match"; providerRefundRef: string; outcome: RefundOutcome; providerStatus: string }
   | { kind: "none" }
