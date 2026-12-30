@@ -37,13 +37,13 @@ usage() {
 waitron.sh: usage:
   waitron.sh install [ref]     install or upgrade the box (ref defaults to main)
   waitron.sh update [ref]      same as install
-  waitron.sh status            show any upgrade that waits or did not open, then each running
+  waitron.sh status            show any unfinished upgrade, then each running
                                Waitron image and its build time
   waitron.sh check-upgrade-offer  check which signed release is offered to this box
   waitron.sh install-offered-upgrade  apply the signed offer during the quiet window
   waitron.sh restore           restore the intact copy from a held manual upgrade
-  waitron.sh keep              start the candidate despite its failed checks (not for an upgrade
-                               that changes the software producer)
+  waitron.sh keep              keep a failed version during setup or with an unusable copy
+                               (never when the software producer changes)
   waitron.sh reset [--all]     wipe the box to a clean state (keeps the certificate unless the box
                                joined another, the start-again records and the files a Move set
                                aside; --all drops them too)
@@ -798,7 +798,7 @@ cmd_status() {
     local held
     if held="$(upgrade_cli status)"; then
       if [ "$held" = null ]; then echo "upgrade: none waiting"; else printf '%s\n' "$held"; fi
-      say_not_opened || true
+      say_opening_unfinished || true
     else
       echo "waitron.sh: retain ${WAITRON_DIR}.upgrades for inspection" >&2
       result=1
@@ -1044,25 +1044,23 @@ upgrade_pending() {
   [[ "$attempts" == *$'\n'* || ! -d "$attempts" || -L "$attempts" ]]
 }
 
-# An upgrade by hand deletes its copies once its version has opened. While another process holds the
-# upgrade lock, the version may still be opening.
-say_not_opened() (
+say_opening_unfinished() (
   grep -qs '"mode":"manual"' "${WAITRON_DIR}.upgrades"/*/copies/../attempt.json || return 1
   { flock -n 9 || { exec 9>"${WAITRON_DIR}.upgrade.lock" && flock -n 9; }; } 2>/dev/null || return 1
   local attempt
   attempt="$(cat "${WAITRON_DIR}.upgrades"/*/copies/../attempt.json 2>/dev/null)" || return 1
   [[ "$attempt" == *'"mode":"manual"'* && "$attempt" == *'"phase":"committed"'* \
     && "$attempt" == *'"target":"candidate"'* ]] || return 1
-  echo "The new version is installed but did not open. The old version cannot be put back."
+  echo "The manual upgrade has not finished opening Waitron."
 )
 
 system_trial_open() { grep -qs '"state":"trial"' "${WAITRON_DIR}.system-update.json"; }
 
 refuse_pending_upgrade() {
   if system_trial_open; then die "this box is checking a system update; nothing was refreshed or reset"; fi
-  if say_not_opened >&2; then die "nothing was refreshed or reset"; fi
+  if say_opening_unfinished >&2; then die "nothing was refreshed or reset"; fi
   if upgrade_pending; then
-    die "upgrade pending — run 'waitron.sh status', then choose restore or keep (only restore if the producer changes); nothing was refreshed or reset"
+    die "upgrade pending — nothing was refreshed or reset"
   fi
 }
 
@@ -1135,6 +1133,7 @@ cmd_upgrade_choice() (
   flock -n 9 || die "another host operation is running"
   local result
   result="$(upgrade_cli "$1")"
+  if [ "$1" = keep ] && [ "$result" != null ]; then echo "Health was not checked." >&2; fi
   printf '%s\n' "$result"
   if [ "$result" != null ] && ! upgrade_pending && [ -f "$BOX_UNIT_DIR/waitron-app.service" ]; then
     flock -u 9
@@ -1343,13 +1342,23 @@ cmd_checked_install() (
   if [ "$mode" = automatic ]; then
     apply=(apply-offered-upgrade "${current#v}" "${ref#v}" "$RELEASE_TRUST" "--elapsed=$SECONDS")
   fi
+  if [ "$mode" = manual ]; then
+    if [ -n "$target" ] && is_release_tag "$current"; then apply+=(--from "${current#v}"); fi
+    trap 'exit 1' HUP INT TERM
+    trap 'if compgen -G "${WAITRON_DIR}.upgrades/*" >/dev/null; then flock -u 9; exec 9>&-; as_root systemctl --no-block restart waitron-app.service; fi; rm -rf -- "$stage"' EXIT
+  fi
   result="$(upgrade_cli "${apply[@]}" bash "$WAITRON_HOST_DIR/waitron.sh" __candidate "$ref" "$metadata" "$WAITRON_DIR" "$@")" || status=$?
   if [ "$mode" != manual ] || [[ "$result" != *'"target":"old"'* ]]; then
     [ -z "$result" ] || printf '%s\n' "$result"
   fi
-  [ "$status" -eq 0 ] || { say_not_opened >&2 || true; exit "$status"; }
+  if [ "$mode" = manual ] && grep -qs '"phase":"awaiting-choice"' "${WAITRON_DIR}.upgrades"/*/attempt.json; then
+    echo "waitron.sh restore" >&2
+    grep -qs '"copied":true' "${WAITRON_DIR}.upgrades"/*/attempt.json && echo "waitron.sh keep (only during setup or with an unusable copy, without a producer change)" >&2
+  fi
+  [ "$status" -eq 0 ] || { say_opening_unfinished >&2 || true; exit "$status"; }
+  trap 'rm -rf -- "$stage"' EXIT
   if upgrade_pending; then
-    die "upgrade held — run 'waitron.sh status', then choose restore or keep (only restore if the producer changes)"
+    die "upgrade pending"
   fi
   [ "$mode" = manual ] || exit 0
   flock -u 9
@@ -1357,7 +1366,18 @@ cmd_checked_install() (
   as_root systemctl --no-block restart waitron-app.service
   if [[ "$result" == *'"target":"old"'* ]]; then
     "$HOST_NODE" -e 'console.error(JSON.parse(process.argv[1]).failure)' "$result"
+    if [[ "$result" == *'"copied":false'* && "$result" == *'"restored":true'* ]]; then die "Waitron was not upgraded."; fi
+    if [[ "$result" == *'"restored":true'* ]]; then die "The old version was put back."; fi
     die "Waitron was not upgraded. The old version is running."
+  fi
+  if [[ "$result" == *'"notOpened":'* ]]; then
+    local part="Waitron"
+    case "$result" in
+      *'"failedParts":["print-agent"]'*) part="The print agent" ;;
+      *'"failedParts":["app","print-agent"]'*) part="The server and print agent" ;;
+      *'"failedParts":["app"]'*|*'"failedParts":["stopped"]'*) part="The server" ;;
+    esac
+    die "The new version stayed installed. $part failed the health check."
   fi
   announce_ready
 )

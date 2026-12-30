@@ -466,7 +466,7 @@ are relative to this file.
 - **`applyMigrations` refuses to report success on a short set**, throwing `migrations.incomplete`
   rather than serving a half-migrated schema.
 - **Of the paths that migrate, only boot, bucket rebuild, the contained upgrade data checker, a restore's preview (`readRecoveryCopyPreview`) and a restore about to place its copy (`writeValidated`) call `assertNotAhead` (a handover's compare refuses such a copy itself); a checked manual `waitron.sh install <ref>`
-  holds a failed check for Restore or Keep (Restore only when it changes the producer).** `assertNotAhead` throws `provisioning.database_ahead`; other migrating paths
+  restores a failed final check automatically on a configured box. Keep requires unfinished setup or an unusable copy and refuses a producer change.** `assertNotAhead` throws `provisioning.database_ahead`; other migrating paths
   do not carry that check. Their list: [conventions-data.md](../../docs/developers/conventions-data.md).
 
 ## From §4: Testing

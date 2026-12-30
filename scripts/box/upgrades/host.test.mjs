@@ -819,6 +819,8 @@ async function imageFixture({
                       : "agent-id\n"
                     : "",
       };
+    if (args[0] === "inspect" && args[1] === "app-id" && args.length === 2)
+      return { stdout: '[{"State":{"Running":true,"Health":{"Status":"healthy"}}}]' };
     if (args[0] === "inspect")
       return {
         stdout:
@@ -2451,8 +2453,7 @@ describe("the note of a change of producer", () => {
       before("remove"),
       before("remove"),
       { step: "write", held: HELD },
-      { step: "open", held: [false, false], note: true },
-      { step: "open", held: [false, false], note: true },
+      ...Array(6).fill({ step: "open", held: [false, false], note: true }),
     ]);
     expect(await readIdentityChangeNote(t.state)).toMatchObject({ release: "1.4.0" });
     expect(await readdir(`${t.root}.upgrades`)).toEqual([]);
@@ -2737,6 +2738,7 @@ describe("a chosen version that does not open", () => {
         await up(args);
         return { stdout: "" };
       }
+      if (args.at(-1) === "sale" && docker.refuseSale) throw new Error("sale refused");
       for (const check of ["readiness", "sale"])
         if (args.at(-1) === check) return { stdout: JSON.stringify([{ name: check, ok: true }]) };
       if (file === "du" && calls.filter((call) => call[0] === "-sk").length === 2) {
@@ -2774,7 +2776,7 @@ describe("a chosen version that does not open", () => {
           },
         ),
       applyByHand: (confirmBackupRisk) =>
-        runUpgradeCli(["apply", root, "--release", "1.2.3", "prepare-fixture"], {
+        runUpgradeCli(["apply", root, "--release", "1.2.3", "--from", "1.2.2", "prepare-fixture"], {
           run,
           confirmBackupRisk,
         }),
@@ -2841,6 +2843,7 @@ describe("a chosen version that does not open", () => {
       const box = await allowedUpgrade();
       if (route === "manual") {
         expect(await box.applyByHand(() => true)).toMatchObject({ target: "candidate" });
+        await expect(box.result()).rejects.toMatchObject({ code: "ENOENT" });
       } else {
         box.docker.opening = () => (box.docker.down = () => true);
         await expect(box.apply()).rejects.toThrow("Cannot connect to the Docker daemon");
@@ -3122,6 +3125,15 @@ describe("a chosen version that does not open", () => {
     expect(box.count("sales")).toBe(2);
   });
 
+  it("restores a configured box after a failed manual test sale", async () => {
+    const box = await night();
+    box.docker.refuseSale = true;
+    const result = await box.applyByHand();
+    expect(result).toMatchObject({ target: "old", restored: true, failure: "sale refused" });
+    expect(box.docker.app).toMatchObject(oldAgain);
+    expect(await box.attempts()).toEqual([]);
+  });
+
   it("uses the installed server socket and tells the operator about the wait", async () => {
     const box = await night();
     const messages = vi.spyOn(process.stderr, "write");
@@ -3147,6 +3159,56 @@ describe("a chosen version that does not open", () => {
     box.docker.stopping = () => box.sql(SALE);
     expect(await box.applyByHand(() => true)).toMatchObject({ target: "candidate" });
     expect(box.docker.app).toMatchObject(opensAgain);
+  });
+
+  it.each([crashes, hangs])("rolls back and skips the release overnight (%s)", async (opening) => {
+    const box = await night();
+    if (opening === crashes) box.docker.app.health = "unhealthy";
+    box.docker.opening = opening;
+    expect(await box.applyByHand()).toMatchObject({ target: "old", restored: true });
+    expect(box.docker.app).toMatchObject(oldAgain);
+    expect(await box.attempts()).toEqual([]);
+    expect(box.count("sales")).toBe(1);
+    expect(await box.check()).toEqual({ status: "deferred", reason: "version-returned" });
+  });
+
+  it.each(["already stopped", "late sale", "unknown data"])(
+    "closes a manual attempt without replacing data (%s)",
+    async (why) => {
+      const box = await night();
+      if (why === "already stopped") box.docker.app.running = false;
+      box.docker.opening = (container) => {
+        if (container.starts > 1) return;
+        if (why === "already stopped") return crashes(container);
+        hangs(container);
+        if (why === "late sale") box.docker.stopping = () => box.sql(SALE);
+        else rmSync(join(box.root, "state/venue/node.db"));
+      };
+      expect(await box.applyByHand(() => true)).toMatchObject({
+        target: "candidate",
+        notOpened: expect.any(String),
+        failedParts: [why === "already stopped" ? "stopped" : "app"],
+      });
+      expect(box.docker.app).toMatchObject(opensAgain);
+      expect(await box.attempts()).toEqual([]);
+      if (why === "late sale") {
+        expect(box.count("sales")).toBe(2);
+        box.docker.stopping = box.docker.opening = () => {};
+        expect(await box.applyByHand()).toMatchObject({ target: "candidate" });
+      }
+    },
+  );
+
+  it("requires a terminal to keep a failed manual upgrade after losing the copy", async () => {
+    const box = await cutWhileOpening();
+    const directory = await box.attempt();
+    const saved = { ...(await box.marker()), phase: "awaiting-choice", mode: "manual" };
+    await writeFile(join(directory, "attempt.json"), JSON.stringify(saved));
+    rmSync(join(directory, "copies"), { recursive: true });
+    const tty = process.stdin.isTTY;
+    onTestFinished(() => (process.stdin.isTTY = tty));
+    process.stdin.isTTY = false;
+    await expect(box.recover("keep")).rejects.toThrow("Keep was not confirmed.");
   });
 
   /** The box as it is after a power cut while the new version was opening. */
@@ -3294,13 +3356,16 @@ describe("a chosen version that does not open", () => {
     expect(await box.attempts()).toEqual([]);
   });
 
-  it("puts nothing back while a part still runs after the stop", async () => {
-    const box = await night();
-    Object.assign(box.docker, { opening: hangs, stuck: "print-agent" });
-    await expect(box.apply()).rejects.toThrow("still running");
-    expect(await box.marker()).toMatchObject({ phase: "committed", target: "candidate" });
-    expect(box.docker.app.image).toBe("sha256:app:new");
-  });
+  it.each(["apply", "applyByHand"])(
+    "%s puts nothing back while a part still runs after the stop",
+    async (apply) => {
+      const box = await night();
+      Object.assign(box.docker, { opening: hangs, stuck: "print-agent" });
+      await expect(box[apply]()).rejects.toThrow("still running");
+      expect(await box.marker()).toMatchObject({ phase: "committed", target: "candidate" });
+      expect(box.docker.app.image).toBe("sha256:app:new");
+    },
+  );
 
   it.each([
     ["app", "hangs", hangs, "not-opened", "not healthy before the upgrade: app"],
@@ -3815,8 +3880,16 @@ describe("a chosen version that does not open", () => {
       expect(await box.attempts()).toEqual([]);
       box.docker.app.image = "sha256:app:old";
       box.docker.opening = hangs;
-      await expect(box.applyByHand(confirm)).rejects.toThrow("not healthy");
-      await expect(box.applyByHand(confirm)).rejects.toThrow("resolve the upgrade attempt");
+      expect(await box.applyByHand(confirm)).toMatchObject({
+        target: "old",
+        failure: "the new version did not open (app)",
+      });
+      expect(box.docker.app).toMatchObject(oldAgain);
+      expect(await box.attempts()).toEqual([]);
+      expect(await box.result()).toBe("rolled-back");
+      box.docker.opening = () => {};
+      expect(await box.applyByHand(confirm)).toMatchObject({ target: "candidate" });
+      await expect(box.result()).rejects.toMatchObject({ code: "ENOENT" });
     });
   });
 });

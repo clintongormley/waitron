@@ -508,11 +508,13 @@ case "$2" in
   apply-offered-upgrade)
     printf '{"status":"upgraded"}\n'; exit 0 ;;
   apply)
+    if [ -n "\${WT_OUTCOME:-}" ]; then echo "$WT_OUTCOME"; exit 0; fi
     if [ "\${WT_CANCELLED:-0}" = 1 ]; then
       echo '{"phase":"committed","target":"old","failure":"A receipt, invoice or tax agency record was made or cancelled during the upgrade, so the backup outside this box may not include that change."}'
       exit 0
     fi
     if [ -n "\${WT_LEAVES:-}" ]; then
+      if [ "$WT_LEAVES" = empty ]; then mkdir -p "\${WAITRON_DIR}.upgrades/attempt"; kill -HUP $$; fi
       mkdir -p "\${WAITRON_DIR}.upgrades/attempt/copies"
       printf '%s\n' "$WT_LEAVES" > "\${WAITRON_DIR}.upgrades/attempt/attempt.json"
       exit 1
@@ -520,15 +522,16 @@ case "$2" in
     if [ "\${WT_RUN_CANDIDATE:-0}" = 1 ]; then
       shift 3
       if [ "$1" = --release ]; then shift 2; fi
+      if [ "$1" = --from ]; then shift 2; fi
       "$@" > "\${WT_LOG}.candidate" || exit $?
     fi ;;
   restore|keep)
     if [ ! -d "\${WAITRON_DIR}.upgrades" ]; then printf 'null\\n'; exit 0; fi
     rm -rf "\${WAITRON_DIR}.upgrades" ;;
 esac
-if [ "\${WT_UPGRADE_HELD:-0}" = 1 ]; then
+if [ "\${WT_UPGRADE_HELD:-0}" != 0 ]; then
   mkdir -p "\${WAITRON_DIR}.upgrades/attempt"
-  printf '{"phase":"awaiting-choice"}\\n' | tee "\${WAITRON_DIR}.upgrades/attempt/attempt.json"
+  printf '{"phase":"awaiting-choice","copied":%s}\\n' "$WT_UPGRADE_HELD" | tee "\${WAITRON_DIR}.upgrades/attempt/attempt.json"
 else
   printf '{"phase":"committed"}\\n'
 fi
@@ -810,7 +813,7 @@ describe("waitron.sh pending manual upgrade", () => {
       writeFileSync(`${sb.boxDir}.upgrades/interrupted/partial`, "intact evidence");
       const result = run(sb, args);
       expect(result.status).toBe(1);
-      expect(result.stderr).toContain("restore or keep");
+      expect(result.stderr).toContain("upgrade pending");
       expect(readFileSync(sb.log, "utf8")).toBe("");
       expect(readFileSync(`${sb.boxDir}.upgrades/interrupted/partial`, "utf8")).toBe(
         "intact evidence",
@@ -844,7 +847,7 @@ describe("waitron.sh pending manual upgrade", () => {
     for (const file of files) writeFileSync(`${sb.boxDir}.upgrades/${attempts[0]}/${file}`, "");
     const result = run(sb, ["install", "my-branch"], { WAITRON_SH_REFRESHED: "1" });
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("restore or keep");
+    expect(result.stderr).toContain("upgrade pending");
   });
 
   it
@@ -868,7 +871,7 @@ describe("waitron.sh pending manual upgrade", () => {
       chmodSync(attempt, 0o700);
     }
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("restore or keep");
+    expect(result.stderr).toContain("upgrade pending");
     expect(composeCalls(sb).some((line) => line.startsWith("down"))).toBe(false);
   });
 
@@ -1161,9 +1164,37 @@ describe("waitron.sh recovery owner", () => {
     expect(result.stderr).toContain("unreadable attempt");
   });
 
-  it("says when an upgrade by hand did not open, and offers no way back", () => {
-    const sentence =
-      "The new version is installed but did not open. The old version cannot be put back.";
+  it.each([
+    [{ target: "old", restored: true, failure: "checks failed" }, "The old version was put back."],
+    [{ target: "old", restored: true, copied: false }, "Waitron was not upgraded."],
+    [{ target: "candidate", notOpened: "sales", failedParts: ["print-agent"] }, "print agent"],
+    [{ target: "candidate", notOpened: "sales", failedParts: ["app"] }, "server"],
+    [{ target: "candidate", notOpened: "sales" }, "The new version stayed installed"],
+  ])("reports a failed manual install %j", (outcome, sentence) => {
+    const sb = sandbox({ systemd: true });
+    installedBox(sb);
+    const result = run(sb, ["install", "my-branch"], {
+      WAITRON_SH_REFRESHED: "1",
+      WT_OUTCOME: JSON.stringify(outcome),
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(sentence);
+    expect(result.stdout).not.toContain("Waitron is ready");
+  });
+
+  it.each(["empty", "candidate", "committed"])("recovers after interruption in %s", (phase) => {
+    const sb = sandbox({ systemd: true });
+    installedBox(sb);
+    const result = run(sb, ["install", "my-branch"], {
+      WAITRON_SH_REFRESHED: "1",
+      WT_LEAVES: phase === "empty" ? phase : JSON.stringify({ mode: "manual", phase }),
+    });
+    expect(result.status).toBe(phase === "empty" ? 129 : 1);
+    expect(loggedCalls(sb)).toContain("systemctl --no-block restart waitron-app.service");
+  });
+
+  it("says when a manual opening is unfinished", () => {
+    const sentence = "The manual upgrade has not finished opening Waitron.";
     const saved = { mode: "manual", phase: "committed", copied: true, target: "candidate" };
     const sb = sandbox({ systemd: true });
     installedBox(sb);
@@ -1198,6 +1229,7 @@ describe("waitron.sh recovery owner", () => {
     writeFileSync(join(sb.root, "etc/systemd/system/waitron-app.service"), "installed owner");
     const result = run(sb, [verb]);
     expect(result.status).toBe(0);
+    expect(result.stderr.includes("Health was not checked")).toBe(verb === "keep");
     expect(loggedCalls(sb)).toContain("systemctl --no-block restart waitron-app.service");
   });
 });
@@ -1215,13 +1247,13 @@ describe("waitron.sh manual upgrade invocation", () => {
     );
   });
 
-  it.each([false, true])(
+  it.each(["", "false", "true"])(
     "uses the checked host transaction for an installed box (held %s)",
     (held) => {
       const sb = sandbox({ systemd: true });
       installedBox(sb);
       const result = run(sb, ["install", "my-branch"], {
-        WT_UPGRADE_HELD: held ? "1" : "0",
+        WT_UPGRADE_HELD: held || "0",
         WAITRON_SH_REFRESHED: "1",
       });
       expect(result.status).toBe(held ? 1 : 0);
@@ -1232,7 +1264,10 @@ describe("waitron.sh manual upgrade invocation", () => {
       expect(calls.indexOf("bootstrap ")).toBeLessThan(calls.indexOf("flock -n 9"));
       expect(composeCalls(sb).some((call) => /^up\b/.test(call))).toBe(false);
       if (held) {
-        expect(result.stderr).toContain("restore or keep");
+        expect(result.stderr).toContain("upgrade pending");
+        expect(result.stderr).toContain("waitron.sh restore");
+        expect(result.stderr.includes("waitron.sh keep")).toBe(held === "true");
+        expect(calls).not.toContain("restart waitron-app.service");
         expect(result.stdout).not.toContain("Waitron is ready");
       }
     },
@@ -1898,7 +1933,9 @@ describe("waitron.sh install of a release", () => {
       ).toBe(mode !== "repair");
       if (mode === "repair" || mode === "clear") {
         expect(result.status, result.stderr).toBe(0);
-        expect(calls.some((line) => line.includes(" --release 1.2.3 "))).toBe(mode === "clear");
+        expect(calls.some((line) => line.includes(" --release 1.2.3 --from 1.2.2 "))).toBe(
+          mode === "clear",
+        );
       } else {
         expect(result.status).not.toBe(0);
         expect(mode === "automatic" ? result.stdout : result.stderr).toContain(
@@ -2052,11 +2089,11 @@ describe("waitron.sh install of a release", () => {
       const installed = run(sb, ["install", "v1.2.3"], {
         ...release,
         WT_INSTALLED_RELEASE_REF: "v1.2.2",
-        WT_UPGRADE_HELD: outcome === "restored" ? "1" : "0",
+        WT_UPGRADE_HELD: outcome === "restored" ? "true" : "0",
       });
       if (outcome === "restored") {
         expect(installed.status, installed.stderr).toBe(1);
-        expect(installed.stderr).toContain("upgrade held");
+        expect(installed.stderr).toContain("upgrade pending");
         const restored = run(sb, ["restore"]);
         expect(restored.status, restored.stderr).toBe(0);
       } else {

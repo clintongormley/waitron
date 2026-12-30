@@ -113,7 +113,6 @@ Se non usas impresoras ou lectores de tarxetas, escolle **Marca como non necesar
 
 En **Versión de Waitron** ves cando rematou o intento e se o servidor instalou a versión
 ofrecida ou volveu á anterior.
-Antes da primeira actualización automática, esta fila só aparece mentres hai un aviso sobre unha ou o permiso segue vixente.
 Se recibes un correo sobre unha actualización que se desfixo,
 abre **Sistema → Estado do servidor → Actualizacións** e consulta esta fila.
 
@@ -153,7 +152,7 @@ arranca e o servidor amosa a páxina de recuperación, segue agardando a ese hor
 pero normalmente non agarda a que se pechen as contas nin a que haxa unha copia de seguridade actualizada. Un servidor
 que ten outro de reserva aínda non instala versións novas por si só.
 
-A campá avisa os responsables e administradores cando unha actualización automática non se completou
+A campá avisa os responsables e administradores cando unha actualización non se completou
 e o servidor volveu á versión anterior, cando unha actualización automática instalou unha versión
 nova que ao principio non arrancou ben, cando non se instalou unha versión nova porque non se puido
 confirmar que haxa unha copia de seguridade actualizada fóra do servidor, ou cando unha versión nova leva máis de 14 días en espera.

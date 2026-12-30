@@ -50,26 +50,26 @@ it("rejects changed rows after reboot without replacing the original comparison 
   }
 });
 
-it.each(["restore", "keep"])(
-  "joins the queued boot gate after %s before another host operation",
+it.each(["held", "restored"])(
+  "joins the boot gate on %s recovery before another host operation",
   (choice) => {
     const root = mkdtempSync(join(tmpdir(), "upgrade-gate-"));
     try {
       const bin = join(root, "bin"),
-        script = join(root, "waitron.sh"),
         held = join(root, "held");
       mkdirSync(bin);
-      writeFileSync(script, '#!/bin/sh\ntouch "$GATE_HOLD"\n');
+      writeFileSync(held, "pending");
       writeFileSync(
         join(bin, "systemctl"),
         '#!/bin/sh\n[ "$*" = "start waitron-app.service" ] || exit 2\nrm "$GATE_HOLD"\n',
         { mode: 0o700 },
       );
       writeFileSync(join(bin, "flock"), '#!/bin/sh\n[ ! -e "$GATE_HOLD" ]\n', { mode: 0o700 });
-      const payload = upgradePayload("manual"),
-        start = payload.indexOf(`bash /opt/waitron-host/waitron.sh ${choice}\n`);
-      const end = payload.indexOf("/opt/waitron-host/node/bin/node --input-type=module", start);
-      const commands = payload.slice(start, end).replaceAll("/opt/waitron-host/waitron.sh", script);
+      const payload = upgradePayload(choice);
+      const start = payload.indexOf("systemctl start waitron-app.service");
+      const end = payload.indexOf("/usr/local/sbin/waitron-dev-start", start);
+      expect(start).toBeGreaterThan(0);
+      const commands = payload.slice(start, end);
       const result = spawnSync("bash", ["-ec", `${commands}\nflock -n host-operation true`], {
         env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GATE_HOLD: held },
         encoding: "utf8",

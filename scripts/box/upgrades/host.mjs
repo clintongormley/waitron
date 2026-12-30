@@ -578,8 +578,9 @@ export async function createUpgradeHost({
             if (page) backedUpCount = recordCount(paths[0]);
             else assertUpgradeQuiet(paths[0], quietAt);
           }
+          let hasVenue;
           if (confirmBackupRisk || beforeAutomaticStop) {
-            const { hasVenue } = await assertSingleBox(paths[0]);
+            ({ hasVenue } = await assertSingleBox(paths[0]));
             if (hasVenue && !page) {
               const allowed = await backupPermission?.();
               const copy = await upgradeBackup(
@@ -613,11 +614,11 @@ export async function createUpgradeHost({
               throw new OfferedUpgradeDeferred(busyVenue);
             assertUpgradeQuiet(paths[0], quietAt, page);
           }
-          const unhealthyBefore = beforeAutomaticStop && (await notHealthy(compose, run));
+          const unhealthyBefore = await notHealthy(compose, run);
           if (bypass && unhealthyBefore.includes("stopped"))
             throw new OfferedUpgradeDeferred("backup");
           if (ids.length > 0) await run("docker", ["update", "--restart=no", ...ids]);
-          return { old, candidate: next, unhealthyBefore };
+          return { old, candidate: next, unhealthyBefore, hasVenue };
         } catch (error) {
           await Promise.allSettled(tags.splice(0).map((tag) => removeImageTag(tag, run)));
           throw error;
@@ -689,6 +690,7 @@ export async function recoverInstalledUpgrade({
   offline = false,
   run = command,
   choice,
+  confirmKeep,
 }) {
   const directory = await attemptDirectory(boxDirectory);
   if (directory === null) return null;
@@ -729,6 +731,7 @@ export async function recoverInstalledUpgrade({
       directory,
       resultPath: upgradeResultPath(boxDirectory),
       choice,
+      confirmKeep,
       host: {
         async stop() {
           if (!offline)
