@@ -381,7 +381,7 @@ export class HoursDayDialog extends LitElement {
       ),
     );
     for (const item of this.inboxItems) {
-      if (item.declineReason && item.responseEntryIds.some((id) => shownAnswers.has(id)))
+      if (item.status === "declined" && item.responseEntryIds.some((id) => shownAnswers.has(id)))
         asked.add(item.id);
     }
     const outcomes = view.items.filter((item) => !waiting.includes(item) && !asked.has(item.id));
@@ -491,13 +491,12 @@ export class HoursDayDialog extends LitElement {
   }
 
   #outcome(item: CorrectionItem) {
-    if (item.declineReason) {
+    if (item.status === "declined") {
+      const quote = (reason: string) =>
+        html`<span class="reason">${this.#t("hours.quoted_reason", { reason })}</span>`;
       return html`<small data-item=${item.id}>
-        ${item.reason ? html`<span class="reason">${this.#t("hours.quoted_reason", { reason: item.reason })}</span><br />` : nothing}
-        ${this.#t(attendanceStatusKey(item.status))} ·
-        <span class="reason"
-          >${this.#t("hours.quoted_reason", { reason: item.declineReason })}</span
-        >
+        ${item.reason ? html`${quote(item.reason)}<br />` : nothing}
+        ${this.#t("attendance.declined")}${item.declineReason ? html` · ${quote(item.declineReason)}` : nothing}
       </small>`;
     }
     return html`<small data-item=${item.id}

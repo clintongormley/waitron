@@ -830,3 +830,11 @@ it("with an address Fix my hours is a link that opens once by click, Enter or Sp
   await vi.waitFor(() => expect(fix.shadowRoot!.querySelector("button")).not.toBeNull());
   expect(link()).toBeNull();
 });
+
+it("keeps the employee's note above Declined when the manager says nothing", async () => {
+  const view = hoursDay();
+  view.items = [dayRequest({ status: "declined", reason: "Worked later" })];
+  const { el } = await mount({ view });
+  const note = el.shadowRoot!.querySelector<HTMLElement>("[data-item]")!;
+  expect(note.innerText.trim()).toBe("“Worked later”\nDeclined");
+});
