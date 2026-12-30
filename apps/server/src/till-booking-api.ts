@@ -12,6 +12,7 @@ import { AppError, MAX_GUEST_COUNT } from "@waitron/shared";
 import type { Context, Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
+import { assignBookingPayments } from "./booking-choice.js";
 import { bookingTableOffLayout } from "./booking-floor-layout.js";
 import { bookingsForDay } from "./floor-booking-warnings.js";
 import { bookingTime } from "./floor-booking-move-api.js";
@@ -156,6 +157,27 @@ export function mountTillBookingApi(
       return c.json(answer);
     });
   });
+  app.post("/api/bookings/:id/assign", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders" });
+      const id = bookingId(c);
+      const body = await readJsonBody<Body>(c);
+      return c.json(
+        await withTransaction(deps.db, async (tx) => {
+          const current = await recheckFireSession(tx, session);
+          const { seat, booking } = await found(tx, current, id);
+          return assignBookingPayments(
+            tx,
+            deps,
+            current,
+            id,
+            body,
+            async () => (await seat.withPayments(tx, [booking], core))[0]!.payments,
+          );
+        }),
+      );
+    }),
+  );
   app.patch("/api/bookings/:id", (c) =>
     runBodyIds("table.not_found")(c, log, () =>
       manage(c, parseChange, (tx, seat, id, change) =>
