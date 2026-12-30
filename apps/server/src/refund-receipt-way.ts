@@ -1,6 +1,15 @@
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { correctionTargetNamesACustomer, namesWaitingCustomer } from "@waitron/core";
-import { billReopenings, invoiceDeliveries, printJobs, sales, type Transaction } from "@waitron/db";
+import {
+  billAdvances,
+  billPayments,
+  billReopenings,
+  invoiceCorrections,
+  invoiceDeliveries,
+  printJobs,
+  sales,
+  type Transaction,
+} from "@waitron/db";
 import { isValidEmail } from "@waitron/shared";
 import type { BillPaymentMethod } from "./bill-payment-method.js";
 import { correctionOfLeg } from "./tender-refund-reservation.js";
@@ -68,9 +77,9 @@ export async function readRefundReceipt(
   return first && firstDeliveryOf(tx, first.id, `issuance:${first.id}`);
 }
 
-/** The document a reopened bill closed with ({@link closingDocument}), whether the bill's invoice is
- * now a full one, and how it went out, as {@link firstDeliveryOf} reads it: no `way` when no
- * delivery of it is found. */
+/** The document a reopened bill closed with ({@link closingDocument}, or
+ * {@link paymentCorrectionAtClose}), whether the invoice it corrects is a full one, and how it went
+ * out, as {@link firstDeliveryOf} reads it: no `way` when no delivery of it is found. */
 export interface ClosingCorrection {
   saleId: string;
   fullInvoice: boolean;
@@ -86,21 +95,69 @@ export async function readClosingCorrection(
   billId: string,
 ): Promise<ClosingCorrection | undefined> {
   const reopening = await latestReopening(tx, billId);
-  const saleId = reopening && (await closingDocument(tx, reopening));
-  if (!saleId) return undefined;
+  if (!reopening) return undefined;
+  const saleId = await closingDocument(tx, reopening);
+  if (!saleId) return paymentCorrectionAtClose(tx, reopening);
   const { id } = (await readOrderInvoice(tx, billId))!;
   const waited = await namesWaitingCustomer(tx, reopening.reopenedVersionId, saleId);
   const emailed = reopening.closedHow === "emailed";
   const [filed] = await tx
-    .select({ corrects: sql`coalesce(${sales.correctsSaleId}, ${sales.creditsSaleId})` })
+    .select({
+      corrects: sql`coalesce(${sales.correctsSaleId}, ${sales.creditsSaleId})`,
+      standsAt: sql<number>`coalesce(${sales.restatedTotal}, ${sales.total})`,
+    })
     .from(sales)
     .where(eq(sales.id, saleId));
+  const sent = await firstDeliveryOf(tx, saleId, reopening.id, waited, emailed);
+  if (filed!.standsAt === 0) {
+    const payment = await paymentCorrectionAtClose(tx, reopening);
+    // The bill's own document went the way staff pressed, or the way the box could send it instead.
+    if (payment && wentAlike(payment, sent)) return payment;
+  }
   return {
-    ...(await firstDeliveryOf(tx, saleId, reopening.id, waited, emailed)),
+    ...sent,
     fullInvoice: await correctionTargetNamesACustomer(tx, id),
     ...(filed!.corrects === null && { files: "new" as const }),
     saleId,
   };
+}
+
+/** Whether two documents went the same way, to the same address when emailed. */
+const wentAlike = (a: Pick<ClosingCorrection, "way" | "recipient">, b: RefundReceipt | undefined) =>
+  a.way === b?.way &&
+  (b?.way !== "emailed" || a.recipient!.toLowerCase() === b.recipient.toLowerCase());
+
+/** The largest correction of a payment's own receipt that closing `reopening` filed. */
+async function paymentCorrectionAtClose(
+  tx: Transaction,
+  { workingOrderId, reopenedAt, closedAt }: typeof billReopenings.$inferSelect,
+): Promise<ClosingCorrection | undefined> {
+  if (closedAt === null) return undefined;
+  const [filed] = await tx
+    .select({ id: invoiceCorrections.id, saleId: sales.id, taxId: sales.counterpartyTaxId })
+    .from(billPayments)
+    .innerJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
+    .innerJoin(
+      invoiceCorrections,
+      eq(invoiceCorrections.originalSaleId, billAdvances.advanceSaleId),
+    )
+    .innerJoin(sales, eq(sales.id, invoiceCorrections.correctiveSaleId))
+    .where(
+      and(
+        eq(billPayments.workingOrderId, workingOrderId),
+        gte(invoiceCorrections.endedAt, reopenedAt),
+        lte(invoiceCorrections.endedAt, closedAt),
+      ),
+    )
+    .orderBy(sales.total)
+    .limit(1);
+  return (
+    filed && {
+      ...(await firstDeliveryOf(tx, filed.saleId, correctiveRequestKey(filed.id))),
+      fullInvoice: filed.taxId !== null,
+      saleId: filed.saleId,
+    }
+  );
 }
 
 async function latestReopening(tx: Transaction, billId: string) {

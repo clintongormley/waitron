@@ -16,6 +16,7 @@ import {
   withRecoverableWrite,
   workingOrderLines,
   workingOrders,
+  type InvoiceCorrectionDelivery,
   type Transaction,
 } from "@waitron/db";
 import { payments } from "@waitron/payments";
@@ -67,6 +68,7 @@ import { correctiveReceiptPrints, deliverPartialCorrective } from "./partial-cor
 import { bumpPartyRevision } from "./parties.js";
 import { refuseOtherEditor } from "./bill-editing.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
+import { chosenDelivery } from "./reopened-advance-correction.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { readCloseDelivery } from "./party-bill-reopen.js";
 import { enqueueReceiptReprint } from "./receipt-again.js";
@@ -147,6 +149,8 @@ export async function closeReopenedBill(
     closingAbove,
   );
   const waiting = await waitingAdvanceCorrections(tx, billId);
+  const pressed =
+    waiting.length === 1 ? await pressedForOnlyPayer(tx, deps, cfg, billId) : undefined;
   for (const { source, deviceId, ...approval } of waiting)
     await fileCorrectionIn(
       tx,
@@ -156,6 +160,8 @@ export async function closeReopenedBill(
       approval,
       operator.personId,
       isDeviceConfig(cfg) ? cfg.origin : null,
+      undefined,
+      pressed,
     );
   // Pricing a bill with no dish for issue is refused (`sale.empty_basket`).
   const change = (await holdsADish(tx, billId))
@@ -432,6 +438,37 @@ async function readEmailTo(
   const address = chosen === undefined ? emailedTo : chosen.email;
   if (address === null) return null;
   return (await readEmailNow(tx, deps, newest)).emailAvailable ? address : null;
+}
+
+/** The way staff pressed, for the correction of a payment's own receipt: only on a bill with that one
+ * payment and no customer waiting, since an address typed may otherwise be somebody else's, and an
+ * email only when this box can email it now. */
+async function pressedForOnlyPayer(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: SaleOriginConfig,
+  billId: string,
+): Promise<InvoiceCorrectionDelivery | undefined> {
+  const choice = cfg.receiptWay;
+  if (choice?.billId !== billId) return undefined;
+  const received = await tx
+    .select({ id: billPayments.id })
+    .from(billPayments)
+    .where(and(eq(billPayments.workingOrderId, billId), eq(billPayments.state, "received")));
+  if (received.length !== 1 || (await readWaitingCustomers(tx, [billId])).has(billId))
+    return undefined;
+  if (choice.email !== null) {
+    const readable = await withRecoverableWrite(
+      tx,
+      () => readEmailTo(tx, deps, billId, choice),
+      () => {
+        warnOfClose(deps, "bill.reopened_close_email_unread", { billId });
+        return null;
+      },
+    );
+    if (readable === null) return undefined;
+  }
+  return chosenDelivery(tx, cfg, choice);
 }
 
 /** The correction closing a reopened bill now would file, whether or not it was paid before. */

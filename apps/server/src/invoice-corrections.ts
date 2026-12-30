@@ -23,6 +23,7 @@ import {
   sales,
   saleSettlements,
   type InvoiceCorrectionAllocation,
+  type InvoiceCorrectionDelivery,
   type Transaction,
 } from "@waitron/db";
 import type { CorrectionAdmission, FiscalBackend, TrustedReading } from "@waitron/fiscal";
@@ -694,8 +695,11 @@ export async function fileCorrectionIn(
    * background pass. */
   askedAt: DeviceOrigin | null,
   expectedSplit?: readonly SplitLine[],
+  /** In place of the way the correction holds, which cannot be changed. */
+  delivery?: InvoiceCorrectionDelivery,
 ): Promise<SaleId> {
-  const correction = await openCorrection(tx, correctionId);
+  const opened = await openCorrection(tx, correctionId);
+  const correction = delivery ? { ...opened, delivery } : opened;
   if (!("advanceCorrectionId" in authz)) {
     const advance = await billOfAdvance(tx, correction.originalSaleId);
     if (advance) await refuseReopenedBills(tx, [advance.workingOrderId]);

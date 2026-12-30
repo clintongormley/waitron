@@ -1,4 +1,4 @@
-import type { Transaction } from "@waitron/db";
+import type { InvoiceCorrectionDelivery, Transaction } from "@waitron/db";
 import type { Authorization } from "@waitron/identity";
 import { AppError, decimalToCents, type Decimal, type SaleId } from "@waitron/shared";
 import type { ActingConfig } from "./acting-person.js";
@@ -18,7 +18,21 @@ import {
   type InvoiceCorrectionDeps,
 } from "./invoice-corrections.js";
 import { fingerprint } from "./parties.js";
+import type { SaleOriginConfig } from "./trading-context.js";
 import "./errors.js";
+
+/** The way staff chose, as a correction keeps it; none with no choice or no printer for it. */
+export async function chosenDelivery(
+  tx: Transaction,
+  { origin }: Pick<SaleOriginConfig, "origin">,
+  choice: ActingConfig["receiptWay"] | null,
+): Promise<InvoiceCorrectionDelivery | undefined> {
+  if (choice?.email) return { medium: "email", recipient: choice.email };
+  if (choice?.email !== null || origin.deviceId === null) return undefined;
+  if (!(await deviceMayPrintReceipts(tx, origin.deviceId))) return undefined;
+  const printer = await resolveReceiptPrinter(tx, origin);
+  return printer && { medium: "print", printerId: printer.id };
+}
 
 /**
  * The open correction that a refund of `ask.gross` on the advance `saleId` of a reopened or closed
@@ -61,18 +75,9 @@ export async function openReopenedAdvanceCorrection(
     receipt === null && !preview.fullInvoice
       ? await correctiveReceiptEmail(tx, deps, saleId, saleId)
       : null;
-  const email = previous?.emailAvailable ? previous.recipient : receipt?.email;
-  const printer =
-    receipt?.email === null &&
-    cfg.origin.deviceId !== null &&
-    (await deviceMayPrintReceipts(tx, cfg.origin.deviceId))
-      ? await resolveReceiptPrinter(tx, cfg.origin)
-      : undefined;
-  const delivery = email
-    ? { medium: "email" as const, recipient: email }
-    : printer
-      ? { medium: "print" as const, printerId: printer.id }
-      : undefined;
+  const delivery = previous?.emailAvailable
+    ? { medium: "email" as const, recipient: previous.recipient }
+    : await chosenDelivery(tx, cfg, receipt);
   const correction =
     open ??
     (await insertCorrection(

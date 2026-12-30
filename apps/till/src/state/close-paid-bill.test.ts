@@ -938,6 +938,22 @@ describe("a reopened bill", () => {
     },
   );
 
+  it.each([true, false])(
+    "says nothing when the paper the box names went to the address (full invoice: %s)",
+    async (fullInvoice) => {
+      const went = { way: "emailed", recipient: ANA };
+      const till = setUp({
+        reopened: 1,
+        options: due,
+        api: filed(corrected({ ...went, fullInvoice })),
+      });
+      await email(till);
+      expect(undelivered(till)).toBeUndefined();
+      expect(till.till.say.mock.calls).toEqual([[undefined]]);
+      sentNothing(till);
+    },
+  );
+
   it("a lost answer files once, and says what became of the correction", async () => {
     const till = setUp({
       reopened: 1,
