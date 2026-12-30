@@ -195,7 +195,7 @@ export async function cancelItems(
       const reopening =
         ask.outcome === "remove_charge" && checked[0]!.expectedContext.billStatus === "settled";
       // Once reopened, an ordinary adjustment can remove a served portion. Keep the paid selection.
-      const dishes: CancelDish[] = reopening
+      let dishes: CancelDish[] = reopening
         ? checked.flatMap((dish) => {
             if (!dish.lineIds) return [dish];
             const remaining = dish.lineIds.filter(
@@ -241,6 +241,14 @@ export async function cancelItems(
           selected,
         );
         revision = await partyRevision(tx, partyId);
+        // The receipt's discounts, held again, can break up a row before its first cancel.
+        const apart: CancelDish[] = [];
+        for (const dish of dishes) {
+          const { lineId, lineIds, expectedContext } = dish;
+          if (!lineIds || (await readRow(tx, partyId, lineId, lineIds))) apart.push(dish);
+          else apart.push(...lineIds.map((id) => ({ lineId: id, expectedContext })));
+        }
+        dishes = apart;
       }
       const shares =
         ask.outcome === "remove_charge"

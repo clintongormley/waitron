@@ -1011,6 +1011,22 @@ it("takes only their own price off a reopened bill for two drinks cancelled one 
   expect((await recorded(bill.id)).slice(-2)).toEqual([200, 200]);
 });
 
+it("records each drink's own price when the discounts of a paid bill break up their row", async () => {
+  const bill = await sentBill("table");
+  const drinks = [bill.tonic, await orderDrink(bill)];
+  for (const lineId of drinks) await give(bill.id, { workingOrderId: null, lineId });
+  const { venue } = spec;
+  const paid = await cashPayment({ ...venue, app }, cookie, bill.id, await total(bill.id));
+  expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+  const { path, body } = await cancelItemsRequest(venue.db, bill.id, [bill.dailySoup, drinks], {
+    preparationStarted: true,
+    reasonId,
+  });
+  await press("POST", path, body);
+  expect((await recorded(bill.id)).slice(-2)).toEqual([200, 200]);
+  expect(await cancel(bill, bill.sirloin)).toBe("5.00");
+});
+
 /** Numbers from 0 up to, not including, `below`: the same ones for the same seed. */
 function randomFrom(seed: number) {
   let state = Math.imul(seed + 1, 0x9e3779b1) >>> 0;
