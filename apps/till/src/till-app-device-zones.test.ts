@@ -6851,7 +6851,7 @@ describe("a handheld's zones", () => {
     }
   });
 
-  it.each(["here", "elsewhere"])(
+  it.each(["here", "elsewhere", "after retry"])(
     "counts a sent request after three minutes without another read and removes it on withdrawal %s",
     checkWithdrawal,
   );
@@ -6919,11 +6919,30 @@ describe("a handheld's zones", () => {
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
           "wt-toast[data-transfer-confirmation]",
         );
+      if (where === "after retry") {
+        withdraw.mockRejectedValueOnce(new TypeError("offline")).mockRejectedValueOnce({
+          code: "department_transfer.not_pending",
+          requestId: request.id,
+          outcome: "withdrawn",
+        });
+        pastEarlyPress(1);
+        action.click();
+        await vi.waitFor(() => expect(sheet?.textContent).toContain("The box did not answer."));
+        expect(sent.mock.calls.length).toBeGreaterThan(reads);
+        sent.mockRejectedValueOnce(new TypeError("offline"));
+        action.click();
+        await vi.waitFor(() => expect(withdraw).toHaveBeenCalledTimes(2));
+        await vi.waitFor(() => expect(panel.open).toBe(false));
+        expect(confirmation()?.open).toBe(true);
+        expect(reminder()).toBeNull();
+      }
       if (where === "here") {
         sent.mockRejectedValueOnce(new TypeError("offline"));
         pastEarlyPress(1);
         action.click();
-        expect(withdraw).toHaveBeenCalledExactlyOnceWith("sent-1");
+        expect(withdraw).toHaveBeenCalledExactlyOnceWith("sent-1", {
+          signal: expect.any(AbortSignal),
+        });
         await vi.waitFor(() => expect(panel.open).toBe(false));
         expect(confirmation()?.open).toBe(true);
         expect(reminder()).toBeNull();

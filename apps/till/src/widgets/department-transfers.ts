@@ -700,7 +700,16 @@ export class TillDepartmentTransfers extends LitElement {
     try {
       const result = await bounded((signal) =>
         this.api.withdrawDepartmentTransfer(row.id, { signal }),
-      );
+      ).catch((error: unknown) => {
+        const answer = error as { requestId?: unknown; outcome?: unknown };
+        if (
+          asRefusal(error)?.refused === "department_transfer.not_pending" &&
+          answer.requestId === row.id &&
+          answer.outcome === "withdrawn"
+        )
+          return { ...row, status: "withdrawn" as const };
+        throw error;
+      });
       if (this.#write === identity) {
         if (this.requested?.id === row.id) this.requested = result;
         this.#emit("transfer-changed", { requestId: row.id, result });
