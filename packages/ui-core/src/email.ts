@@ -1,9 +1,18 @@
+import { guestMenuWords } from "@waitron/shared/src/i18n/guest-menu.js";
+import { fillTemplate } from "./email/fill-template.js";
 import { DOCUMENT_LABELS } from "@waitron/shared/src/i18n/document-labels.js";
-import { cancellationOpening, invoiceOrderLabel } from "./email/i18n/guest-email.js";
-import { formatAbsoluteDate } from "@waitron/shared/src/date-time.js";
+import { bookingWords, cancellationOpening, invoiceOrderLabel } from "./email/i18n/guest-email.js";
+import {
+  calendarDateKey,
+  formatBusinessDate,
+  formatWeekday,
+  formatWeekdayDate,
+  formatClockTime,
+  formatAbsoluteDate,
+} from "@waitron/shared/src/date-time.js";
 import { conjunctionList } from "@waitron/shared/src/list.js";
 import { formatMoney } from "@waitron/shared/src/money-format.js";
-import { moneySpacing } from "@waitron/shared/src/number-format.js";
+import { numberFormat, moneySpacing } from "@waitron/shared/src/number-format.js";
 import { oldBoxSentence, REPORT_MAIL_WORDS } from "./email/i18n/daily-report.js";
 import { shownRoleName as sharedRoleName } from "@waitron/shared/src/i18n/person-list-labels.js";
 import { ACCOUNT_EMAIL_WORDS } from "./email/i18n/account-email.js";
@@ -410,4 +419,98 @@ export function invoiceEmail(
       ...facts.notice,
     }),
   };
+}
+
+export interface BookingEmail {
+  class: Extract<keyof typeof bookingWords.en, `booking_${string}`>;
+  displayName: string;
+  locale: string;
+  timeZone: string;
+  logo?: { width: number; height: number };
+  facts: {
+    businessDay: string;
+    arrival: string;
+    until: string;
+    party: number;
+    holdMinutes: number;
+    guestName: string;
+    area?: string;
+    venueAddress: string;
+    venuePhone: string;
+    changeUntil?: string;
+    bookingUrl?: string;
+    bookAgainUrl?: string;
+    message?: string;
+  };
+}
+
+export function bookingEmail(defaults: WaitronDefaults, input: BookingEmail) {
+  const { class: kind, displayName, locale, timeZone, facts, logo } = input;
+  const tags: Record<string, string> = {
+    en: "en-GB",
+    es: "es-ES",
+    ca: "ca-ES",
+    "ca-valencia": "ca-ES-valencia",
+    gl: "gl-ES",
+  };
+  const language = tags[locale] ?? locale;
+  const words = mailWords(bookingWords, mailLanguage(language));
+  const subject = words[kind];
+  const day = (instant: string) => calendarDateKey(instant, timeZone);
+  const time = (instant: string) => formatClockTime(instant, timeZone, language);
+  const count = numberFormat(language, {});
+  const arrivalDay = day(facts.arrival);
+  const when =
+    arrivalDay === facts.businessDay
+      ? formatWeekdayDate(arrivalDay, language) +
+        " " +
+        time(facts.arrival) +
+        "–" +
+        time(facts.until)
+      : fillTemplate(words.night, {
+          day: formatWeekday(facts.businessDay, language, "long"),
+          time: time(facts.arrival),
+          date: formatBusinessDate(arrivalDay, language),
+        });
+  const refused = kind === "booking_declined" || kind === "booking_missed";
+  const request = kind === "booking_requested";
+  const rows: [string, string][] = [
+    [refused ? words.asked : words.when, when],
+    [guestMenuWords(language, "es").text.partyGuests!, count.format(facts.party)],
+  ];
+  if (!refused && !request && facts.area) rows.push([words.area, facts.area]);
+  if (!refused) rows.push([words.name, facts.guestName]);
+  if (!refused && !request) rows.push([words.address, facts.venueAddress]);
+  rows.push([words.phone, facts.venuePhone]);
+
+  let body;
+  if (kind === "booking_confirmed" || kind === "booking_changed") {
+    const { changeUntil, holdMinutes } = facts;
+    const sentences = [];
+    if (changeUntil)
+      sentences.push(
+        fillTemplate(words.deadline, {
+          time: time(changeUntil),
+          date: formatBusinessDate(day(changeUntil), language),
+        }),
+      );
+    if (holdMinutes)
+      sentences.push(
+        holdMinutes === 1
+          ? words.one
+          : fillTemplate(words.hold, { minutes: count.format(holdMinutes) }),
+      );
+    body = sentences.join(" ");
+  } else if (request) body = words.pending;
+  else if (kind === "booking_declined") body = facts.message;
+  else if (kind === "booking_reminder") body = words.reminder;
+
+  const again = kind === "booking_cancelled" || kind === "booking_declined";
+  const url = again ? facts.bookAgainUrl : facts.bookingUrl;
+  const label = again ? words.again : request ? words.request : words.view;
+  const mail: Email = { sender: displayName, title: subject, language, rows };
+  if (logo) mail.logo = logo;
+  if (body) mail.body = body;
+  if (url && kind !== "booking_missed") mail.action = { label, url };
+  return { subject, ...renderEmail(defaults, mail) };
 }
