@@ -213,7 +213,10 @@ impresora de tickets, usa **Pedidos**.
 
 Puedes elegir un rollo más estrecho para los justificantes de pago y de devolución, los
 informes de ventas por categoría, las comandas y los avisos de cocina y los tickets de recogida.
-La cola conserva los datos originales y ajusta la impresión al nuevo ancho. Para los trabajos
+La cola conserva los datos originales y ajusta la impresión al nuevo ancho.
+Si la cola indica que se imprimió una comanda,
+la copia lleva la marca de reimpresión y la hora a la que la reimprimiste.
+Para los trabajos
 antiguos puede haber menos impresoras disponibles. Las demás impresiones solo se reimprimen
 en su impresora original.
 

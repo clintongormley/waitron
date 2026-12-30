@@ -31,6 +31,7 @@ import {
 import { expireInvoiceDeliveryClaims, reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { readA4QueueInvoice } from "./print-job-a4.js";
 import { deliversAsFullInvoiceSql } from "./invoice-selection.js";
+import { printedOrResent } from "./print-job-trouble.js";
 import { renderSavedPrintJobDocument } from "./print-job-document.js";
 import { enqueueInvoiceReceipt, type LayOutSaleReceipt } from "./receipt-print.js";
 
@@ -132,10 +133,26 @@ export async function reprintJobOn(
   assertPrintPayload(job);
   const completedOriginal = isCompletedReceiptOriginal(job);
   const targetId = printerId ?? job.printerId;
+  const document = job.reprintDocument;
+  let copyTime: Date | undefined;
+  if (
+    job.saleId === null &&
+    typeof document === "object" &&
+    document !== null &&
+    "builder" in document &&
+    document.builder === "kitchen_ticket"
+  ) {
+    // A failed original may already have reached the kitchen through a successful resend.
+    const [printed] = await tx
+      .select({ id: printJobs.id })
+      .from(printJobs)
+      .where(and(eq(printJobs.id, job.resendOf ?? job.id), printedOrResent(printJobs)));
+    if (printed) copyTime = now;
+  }
   if (!completedOriginal && targetId === job.printerId) {
     const payload =
       job.saleId === null
-        ? renderSavedPrintJobDocument(job.reprintDocument, found.printer)
+        ? renderSavedPrintJobDocument(document, found.printer, copyTime)
         : undefined;
     return resendInvoicePrintJob(
       tx,
@@ -170,7 +187,7 @@ export async function reprintJobOn(
     );
   const payload =
     job.saleId === null
-      ? (renderSavedPrintJobDocument(job.reprintDocument, target) ??
+      ? (renderSavedPrintJobDocument(document, target, copyTime) ??
         (await centreStoredPrintout(tx, job, target)))
       : withCollectionNumber(
           job.reprintDocument,
