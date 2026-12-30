@@ -34,6 +34,10 @@ export function blockFields(
   const selected = eligible.find((r) => r.id === draft.staffRoleId);
   const disabled = Boolean(mode === "unchanged" || startError || endError || !selected);
   const label = t("staffing.painter.new_staff_role") + "…";
+  const changeTime = (edge: "startsAt" | "endsAt", value: string) => {
+    draft[edge] = value;
+    update();
+  };
   return html`
     <div class="block-fields">
       ${areaPicker(choices, draft.area, false, (value) => {
@@ -70,16 +74,7 @@ export function blockFields(
         },
       })}
     </div>
-    ${hoursFields(
-      draft,
-      cutover,
-      endError,
-      (edge, value) => {
-        draft[edge] = value;
-        update();
-      },
-      { quartersOnly: true, startError },
-    )}
+    ${hoursFields(draft, cutover, endError, changeTime, { quartersOnly: true, startError })}
     ${hoursActions(adding, disabled, (remove) => {
       if (remove || !disabled) submit(remove);
     })}

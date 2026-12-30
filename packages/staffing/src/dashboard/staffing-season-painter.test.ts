@@ -164,6 +164,17 @@ it("marks crossing blocks before saving and clears the mark when corrected", asy
   read.weekdayCutovers[4] = [];
   await paint(painter, "4", [{ ...headChef, startsAt: "03:00", endsAt: "05:00" }]);
   expect(grid(painter).columnErrors.get("4")).toContain("04:00");
+  await page.viewport(390, 844);
+  try {
+    await expect.poll(() => root(painter).querySelector("painter-day-strip")).toBeTruthy();
+    const strip = root(painter).querySelector("painter-day-strip")!;
+    expect(strip.days.find((d) => d.key === "4")?.invalid).toBe(true);
+    strip.shadowRoot!.querySelectorAll("wt-choice-tile")[3]!.click();
+    await settle(painter);
+    expect(root(painter).querySelector("painter-day-list")!.rows[0]!.invalid).toBe(true);
+  } finally {
+    await page.viewport(1280, 900);
+  }
 });
 
 it.each([false, true])(
@@ -945,6 +956,10 @@ it("says the venue has no departments or prep stations, and draws no grid to pai
   expect(picker(painter)).toBeNull();
   expect(byTest(painter, "paint-row")).toBeNull();
   expect(byTest(painter, "season")).not.toBeNull();
+  await page.viewport(390, 844);
+  await expect.poll(() => frame(painter).phoneList).toBe(true);
+  expect(byTest(painter, "season")).not.toBeNull();
+  await page.viewport(1280, 900);
 });
 
 it("puts How many back to the number it paints when it is given one it cannot use, a blank once it is left", async () => {
@@ -1457,4 +1472,33 @@ it("opens the refused day and focuses the named block in time order on a phone",
   expect(rows[0]!.hasAttribute("aria-invalid")).toBe(false);
   expect(rows[1]!.getAttribute("aria-invalid")).toBe("true");
   expect(list.activeElement).toBe(rows[1]);
+  await page.viewport(1280, 900);
+});
+
+it("closes an edit when a refresh reorders the saved blocks or editing ends", async () => {
+  let refresh!: (read: SeasonStaffing) => void;
+  const pending = new Promise<SeasonStaffing>((resolve) => (refresh = resolve));
+  const { painter } = await mount({
+    read: vi.fn().mockResolvedValueOnce(seasonStaffing()).mockReturnValue(pending),
+  });
+  const early = { ...sous, startsAt: "07:00", endsAt: "08:00" };
+  await paint(painter, "2", [headChef, early]);
+  saveButton(painter).click();
+  await settle(painter);
+  const edit = async () => {
+    grid(painter).shadowRoot!.querySelector<HTMLElement>("button.block")!.click();
+    await settle(painter);
+    expect(byTest(painter, "delete-hours")).toBeTruthy();
+  };
+  await edit();
+  const fresh = seasonStaffing();
+  fresh.areas[0]!.weekdays[2] = [early, headChef];
+  refresh(fresh);
+  await settle(painter);
+  expect(grid(painter).days.get("2")).toEqual([early, headChef]);
+  expect(byTest(painter, "delete-hours")).toBeNull();
+  await edit();
+  painter.readOnly = true;
+  await settle(painter);
+  expect(byTest(painter, "delete-hours")).toBeNull();
 });

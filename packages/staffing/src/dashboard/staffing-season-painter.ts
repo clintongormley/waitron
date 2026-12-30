@@ -15,7 +15,7 @@ import {
 } from "@waitron/venue-service/painter";
 import { seasonStepper, seasonStepperStyles } from "@waitron/venue-service/dashboard/painter-parts";
 import { copyBlocks, sameBlocks } from "../block-model.js";
-import { areaKey, blockSpan, type StaffingBlock } from "../slots.js";
+import { areaKey, blockFitsDay, type StaffingBlock } from "../slots.js";
 import type { SeasonStaffing, SeasonStaffingEdit } from "../staffing-types.js";
 import { StaffingPainterBase } from "./staffing-painter-base.js";
 import { weekdayDate } from "./format.js";
@@ -240,10 +240,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
     for (const [weekday, blocks] of this.draft.get(area) ?? []) {
       const starts = read.weekdayCutovers[Number(weekday)];
       const crossing = (starts?.length ? starts : [read.cutover]).find((start) =>
-        blocks.some((block) => {
-          const span = blockSpan(block, start);
-          return span.end <= span.start;
-        }),
+        blocks.some((block) => !blockFitsDay(block, start)),
       );
       if (crossing) errors.set(weekday, tf("staffing.painter.crosses_start", { time: crossing }));
     }
@@ -281,6 +278,11 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
         (column) => formatWeekday(weekdayDate(Number(column.key)), currentLocale(), "narrow"),
         this.seasonChip(read),
         this.startChanges(read),
+        (key, block) => {
+          const starts = read.weekdayCutovers[Number(key)];
+          if (!invalid.has(key)) return false;
+          return (starts?.length ? starts : [read.cutover]).some((s) => !blockFitsDay(block, s));
+        },
       );
     return html`<staffing-grid
       .target=${`${this.seasonId}/${shown}`}
@@ -348,7 +350,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
             { replace: true },
           ),
         )}
-        ${read && !phone ? this.seasonChip(read) : nothing}
+        ${read && (!phone || !read.areas.length) ? this.seasonChip(read) : nothing}
         ${!phone && read?.areas.length ? areaPicker(read.areas, shown, this.saving, (value) => this.pick(value)) : nothing}
         ${shownArea ? this.staffingHelp(shownArea.area) : nothing} ${this.failurePanel()}
         ${

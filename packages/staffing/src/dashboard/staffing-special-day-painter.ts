@@ -266,7 +266,7 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
         .phoneList=${phone}
         .open=${true}
         .band=${"special"}
-        .heading=${phone ? format("special.edit") : read ? this.heading(read) : t("staffing.painter.day_heading")}
+        .heading=${phone && paintable ? format("special.edit") : read ? this.heading(read) : t("staffing.painter.day_heading")}
         .scope=${this.scope}
         .coordinator=${this.coordinator}
         .dirty=${this.scope?.isDirty() ?? false}

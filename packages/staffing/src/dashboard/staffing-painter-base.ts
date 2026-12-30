@@ -193,6 +193,16 @@ export abstract class StaffingPainterBase<
     if (!this.phone.matches || this.readOnly || this.saving || this.identity !== this.readFor)
       this.actions.chooser.close(false);
     if (this.identity && this.identity !== this.readFor) void this.load();
+    if (this.block) {
+      const { original, draft, column, index } = this.block;
+      if (
+        this.readOnly ||
+        !this.draft.get(original.area)?.has(column.key) ||
+        !this.draft.get(draft.area)?.has(column.key) ||
+        (index !== undefined && !sameBlock(this.blocks(original.area, column)[index], original))
+      )
+        this.closeBlock();
+    }
     if (this.api && !this.watchingRoles) {
       this.watchingRoles = true;
       void this.#loadRoles();
@@ -433,6 +443,7 @@ export abstract class StaffingPainterBase<
     label: (column: StaffingColumn, index: number) => string,
     heading: ReturnType<typeof html>,
     startChanges?: ReturnType<typeof html> | typeof nothing,
+    invalid?: (key: string, block: StaffingBlock) => boolean,
   ) {
     const editable = !this.readOnly && !this.saving;
     const days = columns.map((column, i) => {
@@ -452,6 +463,9 @@ export abstract class StaffingPainterBase<
         }
         for (const row of day.rows) row.inherited = true;
       }
+      day.indices.forEach((index, row) => {
+        if (invalid?.(column.key, blocks[index]!)) day.invalid = day.rows[row]!.invalid = true;
+      });
       if (this.refused?.area === shown && this.refused.column === column.key) {
         day.invalid = true;
         const row = day.rows[day.indices.indexOf(this.refused.index ?? -1)];

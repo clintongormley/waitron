@@ -1145,6 +1145,10 @@ it("with no areas the heading names the dates; with no dates it is '<name>: spec
     })
   ).painter;
   expect(frame(noDates).heading).toBe("Christmas: special day");
+  await page.viewport(390, 844);
+  await expect.poll(() => frame(noDates).phoneList).toBe(true);
+  expect(frame(noDates).heading).toContain("Christmas");
+  await page.viewport(1280, 900);
   noDates.remove();
   setLocale("es");
   const spanish = (
