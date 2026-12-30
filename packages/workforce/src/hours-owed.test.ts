@@ -573,13 +573,76 @@ describe("a contract that has ended", () => {
       });
     });
   });
-  it("still counts what a row of its last day gave above what there was", () => {
+  it("lowers a row of its last day to what there was", () => {
     const input = { ending: "2026-12-20", payroll: [toPayroll("2026-12-20", "4")] };
     const months = [closed("2026-11", part("+1")), open("2026-12", part("0"))];
     expect(owed({ ...input, today: "2026-12-22", months })).toMatchObject({
       total: "0:00",
-      paid: ["2026-12 part 0:00 full 4:00"],
-      lines: ["month 2026-11 1:00", "payroll pay 2026-12 -4:00", "lapsed 2026-12-20 3:00"],
+      owed: [],
+      makeUp: [],
+      paid: ["2026-12 part 0:00 full 1:00"],
+      lines: ["month 2026-11 1:00", "payroll pay 2026-12 -1:00"],
+    });
+  });
+  describe("with 4 h put on payroll and November then corrected to 3 h over", () => {
+    const seen = (today: string, day: string, december = open("2026-12", part("0"))) =>
+      owed({
+        today,
+        ending: "2026-12-20",
+        months: [closed("2026-11", part("+3")), december],
+        payroll: [toPayroll(day, "4")],
+      });
+    it.each(["2026-12-19", "2026-12-20", "2026-12-21"])("pays 3 h for a row of %s", (day) => {
+      const lowered = {
+        total: "0:00",
+        owed: [],
+        makeUp: [],
+        paid: ["2026-12 part 0:00 full 3:00"],
+        lines: ["month 2026-11 3:00", "payroll pay 2026-12 -3:00"],
+      };
+      expect(seen("2026-12-28", day)).toMatchObject(lowered);
+      expect(seen("2027-01-05", day, closed("2026-12", part("0")))).toMatchObject(lowered);
+    });
+    it.each(["2026-12-19", "2026-12-20"])(
+      "leaves 1 h to make up on the last day itself for a row of %s",
+      (day) => {
+        expect(seen("2026-12-20", day)).toMatchObject({
+          total: "-1:00",
+          makeUp: ["1:00 from 2026-12 by 2027-12-31"],
+          paid: ["2026-12 part 0:00 full 4:00"],
+          lines: ["month 2026-11 3:00", "payroll pay 2026-12 -4:00"],
+        });
+      },
+    );
+    it("still forgives the hours its last month is short", () => {
+      expect(seen("2026-12-28", "2026-12-19", open("2026-12", part("-2")))).toMatchObject({
+        total: "0:00",
+        owed: [],
+        makeUp: [],
+        paid: ["2026-12 part 0:00 full 3:00"],
+        lines: [
+          "month 2026-11 3:00",
+          "payroll pay 2026-12 -3:00",
+          "month 2026-12 -2:00",
+          "lapsed 2026-12-20 2:00",
+        ],
+      });
+    });
+  });
+  it("lowers the newest of several rows first", () => {
+    expect(
+      owed({
+        ending: "2026-12-20",
+        months: [closed("2026-10", part("+3")), open("2026-12", part("0"))],
+        payroll: [
+          toPayroll("2026-12-19", "2", { id: "newer" }),
+          toPayroll("2026-11-19", "2", { id: "older", month: "2026-11" }),
+        ],
+      }),
+    ).toMatchObject({
+      total: "0:00",
+      paid: ["2026-11 part 0:00 full 2:00", "2026-12 part 0:00 full 1:00"],
+      lines: ["month 2026-10 3:00", "payroll older 2026-11 -2:00", "payroll newer 2026-12 -1:00"],
     });
   });
   it("shares nothing with a contract after a gap", () => {

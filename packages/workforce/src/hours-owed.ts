@@ -205,7 +205,7 @@ function settleMonth(books: Books, { month, parts }: OwedMonth, ending: string |
 function addToPayroll(
   books: Books,
   row: HoursOwedInput["payroll"][number],
-  { months, ending }: HoursOwedInput,
+  input: HoursOwedInput,
 ): void {
   record(books, { kind: "payroll", id: row.id, month: row.month }, () => {
     let left = row.workedMinutes;
@@ -224,10 +224,10 @@ function addToPayroll(
     dropUsedUp(books.owed);
     if (row.answersQuestion) for (const entry of books.owed) entry.waiting = false;
 
-    const day = row.at.slice(0, 10);
     // Nobody who has left can make hours up: the row gives payroll that much less.
-    if (ending !== null && day > ending) return;
-    const parts = months.flatMap((month) => month.parts);
+    if (hasEnded(input)) return;
+    const day = row.at.slice(0, 10);
+    const parts = input.months.flatMap((month) => month.parts);
     const inForce = parts.filter((part) => part.from <= day).at(-1);
     pay(books, row.month, inForce?.fullTime ?? false, left);
     const by = makeUpBy(row.month, row.makeUpMonths);
