@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
 import {
   resumeTenderRefund,
@@ -111,8 +112,7 @@ const book = (values: Partial<typeof bookings.$inferInsert> = {}) =>
     const [booking] = await tx
       .insert(bookings)
       .values({
-        bookingDate: day,
-        bookingTime: "21:00:00",
+        ...(await bookingSlot(tx, values.bookingDate ?? day, values.bookingTime ?? "21:00:00")),
         partySize: 4,
         contactName: "Marta Ruiz",
         contactPhone: "612 345 678",

@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { unusedBookingAdvances } from "@waitron/module/src/testing/booking-advances.js";
 import { ensureOperator } from "./testing/cancel-line.js";
 import { seedDeviceProfiles, seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
@@ -136,8 +137,7 @@ describe("real module floor deletion", () => {
           await tx
             .insert(bookings)
             .values({
-              bookingDate: "2026-10-12",
-              bookingTime: "20:00:00",
+              ...(await bookingSlot(tx, "2026-10-12", "20:00:00")),
               partySize: 2,
               contactName: "Guest",
               tableId: f.tableId,
@@ -259,8 +259,7 @@ describe("real module floor deletion", () => {
       const [row] = await tx
         .insert(bookings)
         .values({
-          bookingDate: "2026-10-12",
-          bookingTime: "20:00:00",
+          ...(await bookingSlot(tx, "2026-10-12", "20:00:00")),
           partySize: 2,
           contactName: "Queued guest",
           tableId: f.tableId,

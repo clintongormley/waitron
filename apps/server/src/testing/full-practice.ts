@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { bookings } from "@waitron/bookings";
@@ -134,7 +135,8 @@ export async function fullPractice(source: ReturnType<typeof useVenueDb>) {
       ...{ source: "device", deviceId: TILLS.bar, amount: 1000, state: "captured" },
     });
     await tx.insert(bookings).values({
-      ...{ bookingDate: "2026-12-31", bookingTime: "20:00:00", contactName: "Guest" },
+      ...(await bookingSlot(tx, "2026-12-31", "20:00:00")),
+      contactName: "Guest",
       ...{ partySize: 2, createdBy: PEOPLE.lewis },
     });
     const printerId = PRINTERS.polling;

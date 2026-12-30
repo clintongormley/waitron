@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { readTillPartyBills } from "./till-party-bills.js";
 import { readBillBalance } from "./bill-balance.js";
 import { issueBookingPayment } from "./testing/booked-party.js";
@@ -1260,8 +1261,7 @@ it("checks a booking on a hand-joined table again before quoting and sending", a
   expect(await order.tableOrder!(pass, start)).toMatchObject({ total: "22.00" });
   await db.insert(bookings).values({
     tableId: other.id,
-    bookingDate: "2026-12-23",
-    bookingTime: "13:25",
+    ...(await bookingSlot(db, "2026-12-23", "13:25")),
     partySize: 2,
     contactName: "Pat",
     createdBy: ALEX,
@@ -2781,8 +2781,7 @@ async function addBookingCredit(
     .insert(bookings)
     .values({
       tableId,
-      bookingDate: day,
-      bookingTime: "13:00",
+      ...(await bookingSlot(db, day, "13:00")),
       partySize: 2,
       contactName,
       createdBy: ALEX,

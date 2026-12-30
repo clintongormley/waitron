@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
@@ -96,8 +97,7 @@ for (const enabled of [true, false]) {
           await withTransaction(suite.db, async (tx) =>
             tx.insert(bookings).values({
               tableId: table!.id,
-              bookingDate: "2026-10-11",
-              bookingTime: "20:00",
+              ...(await bookingSlot(tx, "2026-10-11", "20:00")),
               partySize: 2,
               contactName: "Ann",
               createdBy: await seedPerson(tx, { displayName: randomUUID() }),
@@ -146,8 +146,7 @@ for (const enabled of [true, false]) {
             .insert(bookings)
             .values({
               tableId: table!.id,
-              bookingDate: "2026-01-01",
-              bookingTime: "20:00:00",
+              ...(await bookingSlot(suite.db, "2026-01-01", "20:00:00")),
               partySize: 2,
               contactName: "Ann",
               createdBy: await seedPerson(suite.db, { displayName: randomUUID() }),

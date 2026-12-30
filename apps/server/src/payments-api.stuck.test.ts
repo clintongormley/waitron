@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { ALL_ALERT_CLAIMS } from "./modules.js";
 import { jobAndBillAlertSources } from "./boot-alerts.js";
@@ -707,8 +708,7 @@ async function advanceOrder(v: Venue, trustedOpenedAt?: string) {
   const [booking] = await suite.db
     .insert(bookings)
     .values({
-      bookingDate: "2026-09-28",
-      bookingTime: "21:00",
+      ...(await bookingSlot(suite.db, "2026-09-28", "21:00")),
       partySize: 2,
       contactName: "Guest",
       createdBy: v.managerId,

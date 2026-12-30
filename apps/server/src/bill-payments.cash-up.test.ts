@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { readBillEditState } from "./bill-editing.js";
 import { bookingAdvances, bookings } from "@waitron/bookings";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
@@ -150,8 +151,7 @@ describe("the cash-up counts money on the day it is reported and the device it m
     const [guest] = await venue.db
       .insert(bookings)
       .values({
-        bookingDate: "2027-01-02",
-        bookingTime: "21:00",
+        ...(await bookingSlot(venue.db, "2027-01-02", "21:00")),
         partySize: 2,
         contactName: "Guest",
         createdBy: venue.adminId,

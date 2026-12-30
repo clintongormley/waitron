@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -65,8 +66,11 @@ const book = (values: Partial<typeof bookings.$inferInsert> = {}) =>
     const [booking] = await tx
       .insert(bookings)
       .values({
-        bookingDate: venueToday(),
-        bookingTime: "21:00:00",
+        ...(await bookingSlot(
+          tx,
+          values.bookingDate ?? venueToday(),
+          values.bookingTime ?? "21:00:00",
+        )),
         partySize: 4,
         contactName: MARCY.name,
         contactPhone: MARCY.phone,

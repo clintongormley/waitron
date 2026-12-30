@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { writeMerge } from "./floor-today-merges.js";
 import { seedZone } from "@waitron/db/testing/seed.js";
@@ -510,8 +511,7 @@ describe("what a removed table's delete waits on", () => {
           .insert(bookings)
           .values({
             tableId: t1!,
-            bookingDate,
-            bookingTime: "20:00",
+            ...(await bookingSlot(tx, bookingDate, "20:00")),
             partySize: 2,
             contactName: "Ann",
             createdBy: await seedPerson(tx, {
@@ -645,8 +645,7 @@ describe("a catch-up that changes nothing", () => {
     await inTx(v, async (tx) =>
       tx.insert(bookings).values({
         tableId: booked!,
-        bookingDate: "2026-10-10",
-        bookingTime: "20:00",
+        ...(await bookingSlot(tx, "2026-10-10", "20:00")),
         partySize: 2,
         contactName: "Ann",
         createdBy: await seedPerson(tx, {

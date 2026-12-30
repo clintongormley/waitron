@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import * as verificationRuntime from "./backup-verification-target.js";
 import { backupVerificationTargetDigests } from "./backup-verification-protocol.js";
@@ -2622,8 +2623,7 @@ describe("startServer, against a migrated venue directory", () => {
           .insert(bookings)
           .values({
             tableId: liveTableId,
-            bookingDate: "2099-01-01",
-            bookingTime: "20:00",
+            ...(await bookingSlot(db, "2099-01-01", "20:00")),
             partySize: 2,
             contactName: "Ana",
             createdBy: person!.id,

@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { readBillEditState } from "./bill-editing.js";
@@ -930,12 +931,11 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
           hour: "2-digit",
           minute: "2-digit",
         }).format(new Date());
-        const [booking] = await inTx(venue, (tx) =>
+        const [booking] = await inTx(venue, async (tx) =>
           tx
             .insert(bookings)
             .values({
-              bookingDate: day,
-              bookingTime,
+              ...(await bookingSlot(tx, day, bookingTime)),
               partySize: 2,
               contactName: "Green",
               tableId,

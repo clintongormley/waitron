@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { createZone } from "./testing/service-zone.js";
 import { randomUUID } from "node:crypto";
@@ -54,8 +55,7 @@ async function insertBooking(tableId: string, time: string): Promise<void> {
   await asApp(async (tx) =>
     tx.insert(bookings).values({
       tableId,
-      bookingDate: "2026-09-15",
-      bookingTime: time,
+      ...(await bookingSlot(tx, "2026-09-15", time)),
       partySize: 2,
       contactName: "Ann",
       createdBy: await seedPerson(tx, { displayName: randomUUID() }),

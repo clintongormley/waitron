@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -587,8 +588,11 @@ describe("bookings", () => {
       const [booking] = await tx
         .insert(bookings)
         .values({
-          bookingDate: venueToday(),
-          bookingTime: "21:00",
+          ...(await bookingSlot(
+            tx,
+            values.bookingDate ?? venueToday(),
+            values.bookingTime ?? "21:00",
+          )),
           partySize: 4,
           contactName: "Marta Ruiz",
           contactPhone: "+34 612 345 678",

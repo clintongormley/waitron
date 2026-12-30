@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { eq } from "drizzle-orm";
 import { bookingAdvances, bookings } from "@waitron/bookings";
 import {
@@ -49,8 +50,7 @@ it("recovers a captured booking charge once across two full starts", async () =>
   const [booking] = await db
     .insert(bookings)
     .values({
-      bookingDate: venueToday(),
-      bookingTime: "21:00",
+      ...(await bookingSlot(db, venueToday(), "21:00")),
       partySize: 2,
       contactName: "Guest",
       createdBy: venue.adminId,

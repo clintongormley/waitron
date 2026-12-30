@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { issueBookingPayment } from "./testing/booked-party.js";
 import { AppError, isUuid } from "@waitron/shared";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
@@ -527,7 +528,7 @@ describe("seating from the dashboard", () => {
 });
 
 async function book(tableId: string, name = "Garcia", time = "13:45"): Promise<string> {
-  const [row] = await inTx(v, (tx) =>
+  const [row] = await inTx(v, async (tx) =>
     tx
       .insert(bookings)
       .values({
@@ -536,8 +537,7 @@ async function book(tableId: string, name = "Garcia", time = "13:45"): Promise<s
         partySize: 4,
         notes: "Birthday cake",
         contactPhone: "000000000",
-        bookingDate: "2026-10-10",
-        bookingTime: time,
+        ...(await bookingSlot(tx, "2026-10-10", time)),
         createdBy: OPERATOR,
       })
       .returning({ id: bookings.id }),

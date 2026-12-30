@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -205,8 +206,7 @@ async function seatedPrepaid(grossPrice: number) {
     .insert(bookings)
     .values({
       tableId,
-      bookingDate: day,
-      bookingTime: "14:00",
+      ...(await bookingSlot(db, day, "14:00")),
       partySize: 2,
       contactName: "Mia",
       createdBy: venue.adminId,
