@@ -295,14 +295,15 @@ export class AccessRolesScreen extends LitElement {
     }
     if (id === null || !this.#addressPending || !this.loaded || this.loadError) return;
     this.#addressPending = false;
-    const role = this.roles.find((item) => item.id === id);
+    const role = id === "new" ? "new" : this.roles.find((item) => item.id === id);
     if (!role) {
       this.#unavailable(id);
       return;
     }
     this.#open(role);
     void this.updateComplete.then(() => {
-      if (this.address.id === id && this.isConnected) this.shadowRoot!.querySelector("h1")?.focus();
+      if (this.address.id === id && this.isConnected)
+        this.shadowRoot!.querySelector<HTMLElement>(id === "new" ? "wt-input" : "h1")?.focus();
     });
   }
 
@@ -312,14 +313,14 @@ export class AccessRolesScreen extends LitElement {
     void Promise.resolve(this.address.clear(id)).then(() => this.#restoreAddress());
   }
 
-  async #openLinked(role: AccessRole, fromMenu = false): Promise<void> {
+  async #openLinked(role: AccessRole | "new", fromMenu = false): Promise<void> {
     if (this.busy) return;
     if (!this.address.onList) {
       this.#open(role);
       return;
     }
     this.#returnToMenu = fromMenu;
-    await this.address.open(role.id);
+    await this.address.open(role === "new" ? role : role.id);
     this.#restoreAddress();
   }
 
@@ -366,7 +367,7 @@ export class AccessRolesScreen extends LitElement {
   }
 
   #finishEditor(): void {
-    const id = this.#role()?.id;
+    const id = this.editing === "new" ? "new" : this.editing?.id;
     this.#clearEditor();
     if (id !== undefined && !navigationGuardFor(window)?.hasPendingNavigation)
       void Promise.resolve(this.address.close(id)).then(() => this.#restoreAddress());
@@ -811,7 +812,7 @@ export class AccessRolesScreen extends LitElement {
                   data-test="create"
                   variant="primary"
                   ?disabled=${!this.loaded}
-                  @click=${() => this.#open("new")}
+                  @click=${() => void this.#openLinked("new")}
                   >${t("access_roles.add")}</wt-button
                 >
               </div>

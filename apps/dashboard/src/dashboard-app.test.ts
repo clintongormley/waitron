@@ -14456,6 +14456,22 @@ describe("Access roles item addresses", () => {
     return { el, root, control, deleteDialog, deleteConfirm, editor, row, open, changeName, getMe };
   }
 
+  it("opens Add at its own address with Name focused and returns to the list on Back", async () => {
+    const { control, root, editor } = await mountRoles();
+    await userEvent.click(control("create")!);
+    await expect.poll(editor).toBeTruthy();
+    expect(location.pathname).toBe("/access-roles/role/new");
+    const focused = () => root.querySelector("wt-input")?.shadowRoot?.activeElement?.localName;
+    await expect.poll(focused).toBe("input");
+    history.back();
+    await expect.poll(() => location.pathname).toBe(listPath);
+    await expect.poll(editor).toBeNull();
+    history.forward();
+    await expect.poll(focused).toBe("input");
+    await userEvent.click(control("back")!);
+    await expect.poll(() => location.pathname).toBe(listPath);
+  });
+
   it("keeps Access roles Back and Forward after rechecking the session", async () => {
     const { el, root, editor, row, open, getMe } = await mountRoles();
     await open();
