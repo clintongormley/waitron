@@ -3871,6 +3871,13 @@ Handle Enter in `confirm` and check the count there. The caller supplies the act
 For each booking warning, pass the guest name, table label and time to `bookingWarning`
 from the same file and use the table warning styles above.
 
+### Booking payments on the till
+
+Pass the live floor, API, booking ID and formatted waiting amount to
+`till-booking-payment-choice` in `apps/till/src/widgets/booking-payment-choice.ts`.
+Bills also passes the booking. Seat lets the picker read it when you choose the table.
+Listen for `open-table` to open the returned bill by its `billId`.
+
 ### The table picker (till)
 
 `tablePicker(tables, pick, { empty, zones?, ownPartyId?, counter?, newOrder? })`
