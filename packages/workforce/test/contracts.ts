@@ -7,7 +7,7 @@ import type { ModuleRouteContext } from "@waitron/module";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { WORKFORCE_ROUTES } from "../src/contracts-routes.js";
 
-export async function routed(db: Database, role: "manager" | "staff") {
+export async function routed(db: Database, role: "manager" | "staff" | "supervisor") {
   await seedFixtureVenue(db);
   const app = new Hono();
   WORKFORCE_ROUTES.mount(app, { db, cfg: {}, core: {} as ModuleRouteContext["core"] }, () => {});

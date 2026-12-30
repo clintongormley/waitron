@@ -92,8 +92,8 @@ async function manager(rest: number | null = null) {
     create,
     profile,
     remove: () => request("DELETE", url),
-    save: (versions: unknown[], name = "Kitchen") =>
-      request("PUT", url, { revision: profile.revision, name, versions }),
+    save: (versions: unknown[], name = "Kitchen", revision = profile.revision) =>
+      request("PUT", url, { revision, name, versions }),
   };
 }
 
@@ -197,6 +197,12 @@ it.each([null, "2026-02-01"])(
       error: { code: "rule_profile.in_use", params: { people: 1 } },
     });
     expect((await read()).profiles[0]!.uses).toEqual([{ personId, from: "2026-01-01", before }]);
+    await suite.db.run(sql`insert into employment_terms
+      (id, employment_id, starts_on, full_time, minutes_per_week, profile_id, created_at)
+      values (${newId()}, ${employment}, '2026-01-15', 1, 1800, null, '2026-01-15T10:00:00.000Z')`);
+    expect((await read()).profiles[0]!.uses).toEqual([
+      { personId, from: "2026-01-01", before: "2026-01-15" },
+    ]);
   },
 );
 
@@ -240,7 +246,42 @@ it("keeps the original rest before a change backdated past creation", async () =
       ),
     ).toEqual([720, 600, 600]);
     expect(versions[0]!.id).toBe(profile.versions[0]!.id);
+    expect((await save([versions[0]], "Kitchen", 2)).status).toBe(400);
+    expect((await read()).profiles[0]!.versions).toEqual(versions);
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("replaces a removed future change on the same day and can remove it entirely", async () => {
+  const { profile, save, read } = await manager();
+  const planned = { id: null, startsOn: "2099-01-01", figures };
+  expect((await save([...profile.versions, planned], profile.name)).status).toBe(200);
+  const replacement = { ...planned, figures: { ...figures, maxDayMinutes: 350 } };
+  expect((await save([...profile.versions, replacement], profile.name, 2)).status).toBe(200);
+  expect((await read()).profiles[0]!.versions).toMatchObject([
+    profile.versions[0],
+    { figures: replacement.figures },
+  ]);
+  expect((await save(profile.versions, profile.name, 3)).status).toBe(200);
+  expect((await read()).profiles[0]!.versions).toEqual(profile.versions);
+});
+
+it("refuses a version from another profile, a moved date and unordered dates", async () => {
+  const { profile, save, read, create } = await manager();
+  expect((await create("Bar")).ok).toBe(true);
+  const { profiles } = await read();
+  const other = profiles.find((row) => row.id !== profile.id)!.versions[0]!;
+  const first = profile.versions[0]!;
+  const future = { id: null, startsOn: "2099-01-01", figures };
+  for (const changes of [
+    [first, { ...future, id: other.id }],
+    [{ ...first, startsOn: future.startsOn }],
+    [future, first],
+  ]) {
+    const refusal = await save(changes);
+    expect(refusal.status).toBe(400);
+    expect(await refusal.json()).toMatchObject({ error: { code: "work_rules.invalid" } });
+  }
+  expect((await read()).profiles).toEqual(profiles);
 });

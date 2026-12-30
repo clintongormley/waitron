@@ -125,10 +125,17 @@ export async function saveRuleProfile(
   const changes = body.versions;
   if (!Array.isArray(changes) || !changes.length) invalid("versions");
   const currentDay = await today(tx);
-  const kept = new Set<string>();
+  const drafts = changes as { id: unknown; startsOn: unknown; figures: unknown }[];
+  const kept = new Set(drafts.map((change) => change?.id));
+  // A replacement may need the same unique date as the planned change it removes.
+  for (const row of saved) {
+    if (kept.has(row.id)) continue;
+    if (row === saved[0] || row.startsOn <= currentDay) invalid("versions");
+    await tx.delete(versions).where(eq(versions.id, row.id));
+  }
   let previous = "";
   let firstChange = "";
-  for (const change of changes as { id: unknown; startsOn: unknown; figures: unknown }[]) {
+  for (const change of drafts) {
     if (!isRecordDate(change?.startsOn) || change.startsOn <= previous) invalid("startsOn");
     const { startsOn } = change;
     firstChange ||= startsOn;
@@ -136,7 +143,6 @@ export async function saveRuleProfile(
     const existing = saved.find((row) => row.id === change.id);
     if (existing) {
       if (existing.startsOn !== startsOn) invalid("startsOn");
-      kept.add(existing.id);
       const figures = profileFigures(existing.figures, change.figures);
       // The first row supplies every earlier day. Its creation date must not undo a backdated change.
       const from =
@@ -146,7 +152,8 @@ export async function saveRuleProfile(
         .set({ figures, startsOn: from })
         .where(eq(versions.id, existing.id));
     } else {
-      if (change.id !== null || saved.some((row) => row.startsOn === startsOn)) invalid("versions");
+      if (change.id !== null || saved.some((row) => kept.has(row.id) && row.startsOn === startsOn))
+        invalid("versions");
       const source = inForce(saved, startsOn) ?? saved[0];
       if (!source) invalid("versions");
       const figures = profileFigures(source.figures, change.figures);
@@ -154,11 +161,6 @@ export async function saveRuleProfile(
         .insert(versions)
         .values({ profileId: id, startsOn, figures, createdByPersonId: personId });
     }
-  }
-  for (const row of saved) {
-    if (kept.has(row.id)) continue;
-    if (row === saved[0] || row.startsOn <= currentDay) invalid("versions");
-    await tx.delete(versions).where(eq(versions.id, row.id));
   }
   const revision = profile.revision + 1;
   await tx

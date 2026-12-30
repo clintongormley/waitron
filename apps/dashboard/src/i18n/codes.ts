@@ -320,12 +320,12 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": galicianSignInAndShell["zone_repair.not_needed"],
   },
   "rule_profile.changed": {
-    en: "The rules have changed.",
-    es: "Las reglas han cambiado.",
-    "ca-ES": "Les regles han canviat.",
-    "ca-ES-valencia": "Les regles han canviat.",
-    "gl-ES": "As regras cambiaron.",
-    "eu-ES": "Arauak aldatu dira.",
+    en: "The settings have changed.",
+    es: "La configuración ha cambiado.",
+    "ca-ES": "La configuració ha canviat.",
+    "ca-ES-valencia": "La configuració ha canviat.",
+    "gl-ES": "A configuración cambiou.",
+    "eu-ES": "Ezarpenak aldatu dira.",
   },
   "rule_profile.in_use": {
     en: "This rule profile is in use.",
