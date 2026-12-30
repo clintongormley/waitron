@@ -9,7 +9,12 @@ import { join } from "node:path";
 import { TLSSocket } from "node:tls";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
-import { loadKeyRing, putCredential, tryGetCredential } from "@waitron/credentials";
+import {
+  deleteCredential,
+  loadKeyRing,
+  putCredential,
+  tryGetCredential,
+} from "@waitron/credentials";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import {
   dashboardSessions,
@@ -28,7 +33,7 @@ import { resolveManagementSession, startManagementSession } from "@waitron/ident
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { makeAuthority } from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
 import { payments } from "@waitron/payments";
-import { readGoLiveSwap } from "@waitron/provisioning";
+import { readGoLiveSwap, setPreparationTaxId } from "@waitron/provisioning";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { AppError, PERSON_HEADER, VENUE_MODE_HEADER } from "@waitron/shared";
@@ -63,7 +68,8 @@ vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
  * about the time service with. `looks` counts the reads of practice's details, and `asks` names each
  * outside service asked and each folder moved to try the disk. `survey` holds the count of what can
  * be freed, and `unreadable` makes each read of the certificate fail. `cloud` stands in for the
- * box's own connection. */
+ * box's own connection. `venue` is the running server's own database handle, so a
+ * test's write through it queues with the server's. */
 const held = vi.hoisted(() => ({
   wait: undefined as ((ms: number) => Promise<void>) | undefined,
   timeAsked: undefined as (() => Promise<void>) | undefined,
@@ -81,6 +87,7 @@ const held = vi.hoisted(() => ({
   survey: undefined as Promise<void> | undefined,
   unreadable: false,
   cloud: undefined as GoLiveDeps["cloud"] | undefined,
+  venue: undefined as Database | undefined,
 }));
 vi.mock("node:net", async (original) => {
   const net = await original<typeof import("node:net")>();
@@ -148,6 +155,7 @@ vi.mock("./go-live-boot.js", async (original) => {
   const createServerGoLive: typeof real = (deps) =>
     real({
       ...deps,
+      practice: ((held.venue = deps.practice.venue), deps.practice),
       readBoot: () => ({ id: held.bootId, ms: clock.monotonic() - held.step }),
       timeServiceSynchronised: async () => (
         held.asks.push("time"),
@@ -754,9 +762,6 @@ it(
     );
     await practice.close();
     Object.assign(agency, { accepts: false, code: "4112" });
-    const wall = Date.now;
-    let ahead = 0;
-    const later = vi.spyOn(Date, "now").mockImplementation(() => wall() + ahead);
     try {
       const written = await served(async () => {
         const { certificate } = (await page(owner)).body as { certificate: { revision: string } };
@@ -764,8 +769,8 @@ it(
         const card = () =>
           box.read("/management-api/fiscal-certificate", { headers: { cookie: owner } });
         expect(await card()).not.toHaveProperty("goLiveRefusal");
-        const held = pressed(owner, { shown: SHOWN, email: EMAIL });
-        expect((await box.answer(PATH, held)).status).toBe(202);
+        const first = pressed(owner, { shown: SHOWN, email: EMAIL });
+        expect((await box.answer(PATH, first)).status).toBe(202);
         await ended("failed");
         const { taxId } = SHOWN;
         expect(await card()).toMatchObject({
@@ -782,16 +787,11 @@ it(
         expect(await press("failed")).toEqual(failure);
         expect(await card()).toMatchObject({ goLiveRefusal: { taxId, rejectionCodes: ["4104"] } });
         const headers = { cookie: owner, ...JSON_TYPE };
-        // A new tax ID takes a new installation name, which a minute gives once.
-        ahead = 60_000;
-        for (const [path, change] of [
-          ["legal-name", { legalName: "Roble SL", expected: SHOWN.legalName }],
-          ["tax-id", { taxId: "11111111H", expected: SHOWN.taxId }],
-        ] as const) {
-          const put = { method: "PUT", headers, body: JSON.stringify(change) };
-          const changed = await box.answer(`/management-api/venue-details/${path}`, put);
-          expect(changed).toMatchObject({ status: 200 });
-        }
+        const change = { legalName: "Roble SL", expected: SHOWN.legalName };
+        const put = { method: "PUT", headers, body: JSON.stringify(change) };
+        const changed = await box.answer("/management-api/venue-details/legal-name", put);
+        expect(changed).toMatchObject({ status: 200 });
+        await withTransaction(held.venue!, (tx) => setPreparationTaxId(tx, "11111111H", personId));
         expect((await page(owner)).body).toMatchObject({
           ...{ legalName: "Roble SL", taxId: "11111111H" },
           certificate: { installed: { taxIdMatches: false } },
@@ -803,7 +803,6 @@ it(
       for (const kept of [SHOWN.legalName, SHOWN.taxId, "evision"])
         expect(line).not.toContain(kept);
     } finally {
-      later.mockRestore();
       Object.assign(agency, { accepts: true, code: null });
     }
   },
@@ -1117,7 +1116,7 @@ it("sells nothing on live for what a till still holds from practice", LONG, asyn
   });
 });
 
-it("shows the retained certificate mismatch after a Preparation tax ID change", LONG, async () => {
+it("shows the mismatch of a certificate installed after a tax ID change", LONG, async () => {
   const { pfx, passphrase } = makeAuthority().issue({
     organizationIdentifier: "VATES-" + venue.taxId,
   });
@@ -1130,18 +1129,15 @@ it("shows the retained certificate mismatch after a Preparation tax ID change", 
     expect(filedInvoiceOf(practice.venue, String(before[0]!.sale_id)).issuerTaxId).toBe(
       venue.taxId,
     );
-    await sealAeatSecret(
-      { db: practice.venue, ring: loadKeyRing(await box.boxEnv()), nodeId: box.nodeId },
-      { pfxBase64: pfx.toString("base64"), passphrase, certKind: "sello" },
+    await withTransaction(practice.venue, (tx) =>
+      deleteCredential(tx, { purpose: "fiscal.aeat", personId: null }),
     );
   } finally {
     await practice.close();
   }
+  const headers = { cookie: owner, ...JSON_TYPE };
+  const url = "/management-api/venue-details/tax-id";
   await served(async () => {
-    const headers = { cookie: owner, ...JSON_TYPE };
-    const card = () => box.read("/management-api/fiscal-certificate", { headers });
-    expect(await card()).toMatchObject({ installed: { taxId: venue.taxId, taxIdMatches: true } });
-    const url = "/management-api/venue-details/tax-id";
     expect(await box.read(url, { headers })).toEqual({ available: true });
     const body = JSON.stringify({ expected: venue.taxId, taxId: "11111111H" });
     const wall = Date.now;
@@ -1154,7 +1150,24 @@ it("shows the retained certificate mismatch after a Preparation tax ID change", 
     } finally {
       later.mockRestore();
     }
+  });
+  const stopped = await box.openBox();
+  try {
+    await sealAeatSecret(
+      { db: stopped.venue, ring: loadKeyRing(await box.boxEnv()), nodeId: box.nodeId },
+      { pfxBase64: pfx.toString("base64"), passphrase, certKind: "sello" },
+    );
+  } finally {
+    await stopped.close();
+  }
+  await served(async () => {
+    const card = () => box.read("/management-api/fiscal-certificate", { headers });
     expect(await card()).toMatchObject({ installed: { taxId: venue.taxId, taxIdMatches: false } });
+    const body = JSON.stringify({ expected: "11111111H", taxId: venue.taxId });
+    expect(await box.answer(url, { method: "PUT", headers, body })).toMatchObject({
+      status: 409,
+      body: { error: { code: "fiscal.certificate_not_validated" } },
+    });
   });
   const changed = await box.openBox();
   try {
