@@ -1173,7 +1173,7 @@ uncertain send is still the original". So a guest can hold two originals, one of
   correction again after such a print. Lane L reproduced it with a full invoice on 28 December 2026;
 - when the old box printed the original after the last copy before an emergency switch: **Reprint**, **Print again**,
   **Orders**, **Retry original** and `close-reopened` on the new box can print a second one. Lane L ran it on 28 and 29
-  December 2026, the second time by deleting the print's record, not with a real switch.
+  December 2026, the second time by deleting the print's record, not with a real switch. The new box can also print it by itself.
 
 The outbox's job count does not say how many papers came out.
 
@@ -1188,7 +1188,8 @@ Limits of which paper is the original (A2011):
   **Orders** give a DUPLICADO, and its original can still print by itself.
 - For an unpaid bill, **Reprint** and **Orders** print the original only once a print of it gave up, and
   all three buttons give a DUPLICADO once staff recorded it as left without paying and its print gave up. Once the guest
-  pays, they give the original.
+  pays, they give the original. **Reprint** and **Orders** also give a DUPLICADO on a paid bill that is reopened and
+  still open, when its receipt is listed as not delivered and was never printed.
 - Once a DUPLICADO has printed, or while one waits at a printer that is switched on, all three buttons give a DUPLICADO, even if the original's own print then gives up;
   **Retry original** still prints the original. While that print still waits and is stuck, **Print again** moves it to
   another printer as the original, though a DUPLICADO has printed.
