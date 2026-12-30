@@ -280,6 +280,9 @@ describe("approvals-screen", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=approve-swap-sw1]")!.click();
     await flush(el);
     expect(api.decideSwap).toHaveBeenCalledWith("sw1", "approved");
+    expect(el.shadowRoot!.querySelector("wt-toast")?.message).toContain(
+      "Cambio de turno aprobado: Ben Carter",
+    );
     expect(api.listPendingSwaps).toHaveBeenCalledTimes(2); // both queues reloaded via #loadQueues
     expect(api.listPendingAbsences).toHaveBeenCalledTimes(2);
     expect(api.listStaff).not.toHaveBeenCalled();
@@ -291,7 +294,14 @@ describe("approvals-screen", () => {
     await flush(el);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=reject-absence-ab1]")!.click();
     await flush(el);
+    expect(api.decideAbsence).not.toHaveBeenCalled();
+    expect(find(el, "wt-modal")?.getAttribute("heading")).toContain("Ana Ruiz");
+    find(el, "[data-confirm-decline]")!.click();
+    await flush(el);
     expect(api.decideAbsence).toHaveBeenCalledWith("ab1", "rejected");
+    expect(el.shadowRoot!.querySelector("wt-toast")?.message).toContain(
+      "Ausencia rechazada: Ana Ruiz",
+    );
   });
 
   it("files at most one decide when a button is double-clicked (single-flight)", async () => {
@@ -393,6 +403,10 @@ describe("approvals-screen", () => {
     // away — proven both by decideAbsence being called and by the banner switching to its code.
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=reject-absence-ab1]")!.click();
     await flush(el);
+    expect(api.decideAbsence).not.toHaveBeenCalled();
+    expect(find(el, "wt-modal")?.getAttribute("heading")).toContain("Ana Ruiz");
+    find(el, "[data-confirm-decline]")!.click();
+    await flush(el);
     expect(api.decideAbsence).toHaveBeenCalledWith("ab1", "rejected");
     expect((el as unknown as { errorKey: string | null }).errorKey).toBe("absence.not_found");
   });
@@ -420,6 +434,16 @@ describe("approvals-screen — remaining decisions", () => {
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
     await flush(el);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=reject-swap-sw1]")!.click();
+    await flush(el);
+    expect(api.decideSwap).not.toHaveBeenCalled();
+    expect(find(el, "wt-modal")?.getAttribute("description")).toContain("Ben Carter");
+    find(el, "[data-cancel-decline]")!.click();
+    await flush(el);
+    expect(find(el, "wt-modal")).toBeNull();
+    expect(api.decideSwap).not.toHaveBeenCalled();
+    find(el, "[data-test=reject-swap-sw1]")!.click();
+    await flush(el);
+    find(el, "[data-confirm-decline]")!.click();
     await flush(el);
     expect(api.decideSwap).toHaveBeenCalledExactlyOnceWith("sw1", "rejected");
     expect(api.listPendingSwaps).toHaveBeenCalledTimes(2);

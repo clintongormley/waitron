@@ -65,8 +65,14 @@ export const approvalStyles = css`
   }
   .actions > * {
     flex: 1;
+    min-inline-size: 0;
   }
-
+  @container approvals (min-width: 500px) {
+    .actions > * {
+      flex: 0 0 auto;
+      min-inline-size: 8rem;
+    }
+  }
   h2.approval-heading {
     display: flex;
     align-items: center;
@@ -330,6 +336,7 @@ export class HoursApprovalQueue extends LitElement {
         padding: var(--wt-space-3);
       }
       :host([dashboard]) .list {
+        container-name: approval-queue approvals;
         max-inline-size: none;
         padding: 0;
       }
@@ -681,7 +688,7 @@ export class HoursApprovalQueue extends LitElement {
               >`
             : nothing
         }
-        ${settle("decline") ? html`<wt-button .loading=${this.decision?.action === "decline" && this.decision.id === "hours-" + item.id} variant="secondary" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "decline" })}>${this.#t("hours.decline")}</wt-button>` : nothing}
+        ${settle("decline") ? html`<wt-button .loading=${this.decision?.action === "decline" && this.decision.id === "hours-" + item.id} variant="secondary" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "decline" })}>${this.#t("hours.decline")}${this.dashboard ? "…" : ""}</wt-button>` : nothing}
       </div>
     </article>`;
   }

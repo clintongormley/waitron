@@ -701,7 +701,7 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 
 **Team section (critique of 30 December)**
 
-- **A2676.** Combine Approvals and To approve, with a count for each kind of request.
+- **A2676.** Show the pending count in the Team menu, add reasons for declining and finish the hours and disputed day cards. See the [Approvals plan](superpowers/plans/2026-12-30-a2676-approvals.md).
 - **A2677.** Show planned and worked hours together, with Everyone and a day view. Retire Planned vs actual once Hours covers it.
 - **A2678.** Warn about rota clashes and leave, show gaps and keep Add shift in reach.
 - **A2680.** Address the Staff roles and Access roles findings from the Team review.

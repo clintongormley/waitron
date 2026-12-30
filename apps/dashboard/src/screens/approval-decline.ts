@@ -1,0 +1,54 @@
+import { html, nothing, type ReactiveControllerHost } from "lit";
+import "@waitron/ui/src/components/wt-modal.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
+import { t } from "../i18n/t.js";
+
+export class ApprovalDecline {
+  #request?: { heading: string; description: string; send: () => void };
+
+  constructor(private readonly host: ReactiveControllerHost) {
+    host.addController(this);
+  }
+
+  hostDisconnected() {
+    this.#request = undefined;
+  }
+
+  ask(heading: string, description: string, send: () => void) {
+    this.#request = { heading, description, send };
+    this.host.requestUpdate();
+  }
+
+  render() {
+    const request = this.#request;
+    if (!request) return nothing;
+    const close = () => {
+      this.#request = undefined;
+      this.host.requestUpdate();
+    };
+    return html`<wt-modal
+      size="compact"
+      open
+      heading=${request.heading}
+      description=${request.description}
+      description-subtitle
+      @wt-close=${close}
+    >
+      <wt-form-actions slot="footer">
+        <wt-button slot="cancel" data-cancel-decline variant="secondary" @click=${close}
+          >${t("action.cancel")}</wt-button
+        >
+        <wt-button
+          data-confirm-decline
+          variant="danger"
+          @click=${() => {
+            if (this.#request !== request) return;
+            close();
+            request.send();
+          }}
+          >${t("approvals.confirm_decline")}</wt-button
+        >
+      </wt-form-actions>
+    </wt-modal>`;
+  }
+}

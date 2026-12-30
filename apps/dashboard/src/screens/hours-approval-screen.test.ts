@@ -248,7 +248,14 @@ it.each(["approve", "decline"] as const)(
   "%s sends the exact command with the day's current revision and refreshes without a feed",
   async (action) => {
     const m = await mount();
-    await press(m.view, action === "approve" ? "Approve" : "Decline");
+    await press(m.view, action === "approve" ? "Approve" : "Decline…");
+    if (action === "decline") {
+      expect(m.root.querySelector("wt-modal[open]")?.getAttribute("heading")).toContain(
+        "Ana Worker",
+      );
+      expect(m.commands).toHaveLength(0);
+      await press(m.root, "Decline request");
+    }
     await expect.poll(() => m.commands.length).toBe(1);
     expect(m.commands[0]).toEqual({
       action,
@@ -260,6 +267,12 @@ it.each(["approve", "decline"] as const)(
       true,
     );
     await expect.poll(() => m.view.textContent).not.toContain("Closed the shop late");
+    const toast = m.root.querySelector("wt-toast");
+    expect(toast?.open).toBe(true);
+    expect(toast?.duration).toBe(8000);
+    expect(toast?.message).toContain(
+      action === "approve" ? "Hours approved: Ana Worker" : "Hours declined: Ana Worker",
+    );
     expect(m.reads.filter((read) => read.path.endsWith("/queue")).length).toBeGreaterThan(1);
   },
 );
@@ -268,11 +281,11 @@ it("an admin can self-approve, a non-admin cannot, and nobody can self-decline o
   const m = await mount({ own: true });
   expect(m.view.textContent).toContain("Closed the shop late");
   expect(button(m.view, "Approve")).toBeUndefined();
-  expect(button(m.view, "Decline")).toBeUndefined();
+  expect(button(m.view, "Decline…")).toBeUndefined();
   expect(button(m.view, "Edit")).toBeUndefined();
   m.host.remove();
   const admin = await mount({ own: true, admin: true });
-  expect(button(admin.view, "Decline")).toBeUndefined();
+  expect(button(admin.view, "Decline…")).toBeUndefined();
   expect(button(admin.view, "Edit")).toBeUndefined();
   await press(admin.view, "Approve");
   await expect.poll(() => admin.commands.length).toBe(1);
@@ -463,6 +476,16 @@ it.each([
       const sameLine =
         Math.max(...parts.map((part) => part.top)) < Math.min(...parts.map((part) => part.bottom));
       expect(sameLine).toBe(oneLine);
+      const approve = button(m.view, "Approve")!.getBoundingClientRect();
+      if (oneLine)
+        expect(approve.width).toBe(
+          8 * parseFloat(getComputedStyle(document.documentElement).fontSize),
+        );
+      else
+        expect(approve.width).toBeCloseTo(
+          button(m.view, "Decline…")!.getBoundingClientRect().width,
+          0,
+        );
       if (!oneLine) expect(parts[1]!.top).toBeGreaterThanOrEqual(parts[0]!.bottom);
     } finally {
       await page.viewport(size.width, size.height);
@@ -668,6 +691,9 @@ it("Edit on a request answers it from the day's current times and names Approval
     reason: "Confirmed with the shift lead",
     changes: [{ target: { entryId: "out-1" }, at: "2026-10-14T17:00:00.000Z", offsetMinutes: 120 }],
   });
+  await expect
+    .poll(() => m.root.querySelector("wt-toast")?.message)
+    .toContain("Change sent to Ana Worker");
 });
 
 it("a finished day that gained a request since the list was read is refused and opens no editor", async () => {
@@ -854,7 +880,7 @@ it("a lost POST checks its command receipt before any retry and never sends auto
   await press(m.view, "Approve");
   await expect.poll(() => m.view.querySelector("[data-retry-read]")).not.toBeNull();
   expect(m.commands).toHaveLength(1);
-  expect(button(m.view, "Decline")!.disabled).toBe(true);
+  expect(button(m.view, "Decline…")!.disabled).toBe(true);
   m.receipt({ commandId: m.commands[0]!.commandId, entryIds: ["approval"], replayed: true });
   await userEvent.click(m.view.querySelector<HTMLElement>("[data-retry-read]")!);
   await expect.poll(() => m.view.querySelector("[data-retry-read]")).toBeNull();
@@ -909,7 +935,7 @@ it("a known absent receipt offers an explicit retry of only the original command
   expect(m.commands).toHaveLength(1);
   expect(m.view.textContent).toContain("No response was recorded.");
   const original = structuredClone(m.commands[0]);
-  expect(button(m.view, "Decline")!.disabled).toBe(true);
+  expect(button(m.view, "Decline…")!.disabled).toBe(true);
   expect(
     (m.root.querySelector("[name=attendancePerson]") as HTMLElement & { disabled: boolean })
       .disabled,
@@ -928,7 +954,7 @@ it("a receipt naming another command remains uncertain and never unlocks another
   await press(m.view, "Approve");
   await expect.poll(() => m.view.querySelector("[data-retry-read]")).not.toBeNull();
   expect(button(m.view, "Retry response")).toBeUndefined();
-  button(m.view, "Decline")!.click();
+  button(m.view, "Decline…")!.click();
   expect(m.commands).toHaveLength(1);
 });
 
@@ -988,7 +1014,7 @@ it("starts one stream despite failed lookups, hiding self-actions and the choose
     m.liveData!.invalidate([{ type: "persons" }]);
     await expect.poll(() => m.view.textContent).toContain("Closed the shop late");
     expect(button(m.view, "Approve")).toBeUndefined();
-    expect(button(m.view, "Decline")).toBeUndefined();
+    expect(button(m.view, "Decline…")).toBeUndefined();
     expect(m.reads.every((read) => read.passive === "1")).toBe(true);
     expect(streams).toHaveLength(1);
     expect(streams[0]!.close).not.toHaveBeenCalled();
@@ -1201,6 +1227,7 @@ it("with live data, approved days hold Approve all until the queue read again ar
   await settled();
   expect(approveAll(m).hasAttribute("loading")).toBe(true);
   expect(approveAll(m).disabled).toBe(true);
+  expect(m.root.querySelector("wt-toast")?.message).toContain("Day approved: Ana Worker");
   queueRead.resolve({ finishedDays: [], items: [] });
   await expect.poll(() => m.view.querySelector("[data-approve-all]")).toBeNull();
 });

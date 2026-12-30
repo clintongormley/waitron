@@ -387,6 +387,7 @@ it("locks all decisions while approving leave and protects the finished day that
   expect(queue.querySelector("wt-button")!.disabled).toBe(true);
   pending.resolve();
   await expect.poll(approve).toBeNull();
+  expect(approvalScreen(el).querySelector("wt-toast")?.message).toContain("Absence approved: Ana");
   expect(queue.activeElement).toBe(queue.querySelector(".day-facts strong"));
   const edit = vi.fn();
   queue.host.addEventListener("hours-approval-edit", edit, { capture: true });

@@ -411,10 +411,12 @@ Puedes consultar los mismos horarios antes de aceptar un cambio en **Mi horario*
 en el panel. Mientras se edita cualquiera de las dos semanas, en **Mi horario** verás **El
 cuadrante de este turno se está modificando.** debajo de la fecha y el horario publicados.
 **Aceptar** en **Mi horario** y **Aprobar** y
-**Rechazar** en **Aprobaciones** vuelven cuando se publiquen los dos turnos sin cambios. Si
+**Rechazar…** en **Aprobaciones** vuelven cuando se publiquen los dos turnos sin cambios. Si
 gestionas el cuadrante y guardas un cambio de persona u horario en cualquiera de los turnos, o
 eliminas uno, la solicitud desaparece del horario de ambas personas. Esto también retira las
 solicitudes pendientes de aprobación.
+
+Para rechazar una solicitud, pulsa **Rechazar…**, comprueba los datos y pulsa **Rechazar solicitud**.
 
 En **Aprobaciones**, comprueba qué turnos tendrás que cubrir antes de aprobar una ausencia. Al aprobarla, se quitan los turnos futuros del borrador y del cuadrante publicado. Los que ya han empezado se mantienen. No puedes aprobar un cambio que asigne a alguien un turno que empiece en un día de ausencia aprobado.
 
@@ -502,7 +504,7 @@ los departamentos se actualizan al momento y la persona recibe las horas propues
 Vuelve a descargar el archivo para la asesoría si la corrección afecta a un mes que ya enviaste.
 
 En el panel, abre **Equipo** y elige **Aprobaciones**. Si también gestionas el cuadrante, verás los cambios de turno y las ausencias. Pulsa
-**Aprobar** o **Rechazar** en una solicitud de **Horas**. Si aparece la marca **En desacuerdo**, compara
+**Aprobar** o **Rechazar…** en una solicitud de **Horas**. Si aparece la marca **En desacuerdo**, compara
 las horas propuestas con la respuesta de la persona y pulsa **Aceptar la hora de** la persona si está
 disponible. Para cambiar las horas, pulsa **Editar** en una solicitud o un desacuerdo, o abre una
 fila en **Días terminados**. Se abre toda la jornada: cambia las horas, indica el motivo, comprueba
