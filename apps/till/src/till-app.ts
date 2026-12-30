@@ -1801,13 +1801,18 @@ export class TillApp extends TillStartup {
     this.#refusals.closed = undefined;
   }
   #errorKey?: CounterError;
-  readonly #refusals = new RefusalBox(this, () => {
-    const closedTag = this.nfcNotice?.scanUnavailable === true && this.#paySheetKey() === undefined;
-    const remembered = this.errorKey !== undefined;
-    if (closedTag) this.nfcNotice = null;
-    if (closedTag && !remembered) return false;
-    this.errorKey = undefined;
-  });
+  readonly #refusals = new RefusalBox(
+    this,
+    () => {
+      const closedTag =
+        this.nfcNotice?.scanUnavailable === true && this.#paySheetKey() === undefined;
+      const remembered = this.errorKey !== undefined;
+      if (closedTag) this.nfcNotice = null;
+      if (closedTag && !remembered) return false;
+      this.errorKey = undefined;
+    },
+    () => this.#transfers.noticePlaced(),
+  );
   @state() private servedCommand: ServedCommand | null = null;
   @state() private deviceEquipment: DeviceEquipment | null = null;
   @state() private staffNotices: readonly StaffNotice[] = [];

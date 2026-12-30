@@ -6985,6 +6985,17 @@ describe("a handheld's zones", () => {
         await panel.updateComplete;
         expect(panel.open).toBe(false);
         pastEarlyPress(1);
+        const before = more!.getBoundingClientRect().top;
+        await pageAt(390, 720);
+        await new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done())),
+        );
+        expect(more!.getBoundingClientRect().top).toBeLessThan(before);
+        pastEarlyPress(399);
+        more!.click();
+        await el.updateComplete;
+        expect(panel.open).toBe(false);
+        pastEarlyPress(1);
         more!.click();
         await vi.waitFor(() => expect(panel.open).toBe(true));
         expect(panel.shadowRoot!.querySelectorAll("[data-sent]")).toHaveLength(2);

@@ -187,7 +187,11 @@ export class RefusalBox implements ReactiveController {
   readonly #clear: () => void | false;
 
   /** A transient refusal clears without replacing the last closed app error. */
-  constructor(host: ReactiveElement, clear: () => void | false) {
+  constructor(
+    host: ReactiveElement,
+    clear: () => void | false,
+    readonly afterPlacement?: () => void,
+  ) {
     this.#host = host;
     this.#clear = clear;
     host.addController(this);
@@ -267,6 +271,7 @@ export class RefusalBox implements ReactiveController {
       style.setProperty("--till-foot-left", `${left}px`);
       style.setProperty("--till-foot-width", `${foot.clientWidth}px`);
     }
+    this.afterPlacement?.();
     if (stack === null) {
       this.#revealed = "";
       return;

@@ -140,8 +140,11 @@ function answer(row: DepartmentTransfer) {
 
 export function guardPress(element?: Element) {
   if (!(element instanceof HTMLElement)) return;
-  const until = performance.now() + FOOT_PRESS_GUARD_MS;
+  let until = performance.now() + FOOT_PRESS_GUARD_MS;
   holdPressesWhileBusy(element, () => performance.now() < until);
+  return () => {
+    until = performance.now() + FOOT_PRESS_GUARD_MS;
+  };
 }
 
 export function askSheet(

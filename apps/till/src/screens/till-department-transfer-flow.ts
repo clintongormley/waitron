@@ -238,6 +238,28 @@ export class TillDepartmentTransferFlow {
         })
       : nothing;
   }
+  #notice?: HTMLElementTagNameMap["wt-toast"];
+  #bounds?: DOMRect;
+  #restartGuard?: () => void;
+  readonly #watchNotice = (element?: Element) => {
+    this.#notice = element as HTMLElementTagNameMap["wt-toast"] | undefined;
+    this.#bounds = undefined;
+    this.#restartGuard = guardPress(element);
+  };
+  noticePlaced() {
+    if (!this.#notice?.open) return;
+    const rect = this.#notice.getBoundingClientRect();
+    const previous = this.#bounds;
+    if (
+      previous &&
+      (previous.bottom !== rect.bottom ||
+        previous.left !== rect.left ||
+        previous.width !== rect.width)
+    )
+      this.#restartGuard?.();
+    this.#bounds = rect;
+  }
+
   #renderNotice(snapshot: TransferSnapshot) {
     const withdrawals = this.#confirmation
       ? []
@@ -256,7 +278,7 @@ export class TillDepartmentTransferFlow {
     return keyed(
       withdrawal ? withdrawal.id + ":" + remaining : message,
       html`<wt-toast
-        ${ref(guardPress)}
+        ${ref(this.#watchNotice)}
         data-transfer-confirmation
         tone="info"
         .message=${message}
