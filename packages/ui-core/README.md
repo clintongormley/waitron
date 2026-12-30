@@ -8,6 +8,9 @@ placeholder and selection bar.
 You can also use its theme tokens, tick box drawing, field and danger panel styles and keyboard helpers.
 Keep authentication and validation in your application.
 
+For a short list of facts, import `detailRow` and `detailListStyles` from `@waitron/ui-core/detail-list`.
+Add the styles to your component and render each `detailRow(label, value)` inside `<dl class="details">`.
+
 Use `wt-delete-dialog` to ask before something is deleted. Set `copy` for every word it shows and
 `impact` for what the deletion does (`DeleteImpact` is exported here), then set `open`. Listen for
 `wt-delete-confirm` and `wt-close`.

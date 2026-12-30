@@ -3567,6 +3567,7 @@ than `TOUCH_DRAG_MS` and moved less than 2 × `SLOP_PX`.
 
 ### Facts beside their labels
 
+Import `detailRow` and `detailListStyles` from `@waitron/ui-core/detail-list` or `@waitron/ui`.
 Include `detailListStyles` with your screen styles and draw each fact with
 `detailRow(label, value)` inside `<dl class="details">`. The label column takes its widest label
 and is muted (`--wt-color-text-muted`); the value takes the rest and wraps anywhere, so a long

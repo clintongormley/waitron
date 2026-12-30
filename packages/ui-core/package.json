@@ -76,6 +76,7 @@
     "./scroll-tab-stop": "./src/scroll-tab-stop.ts",
     "./tabbable": "./src/tabbable.ts",
     "./components/dialog-heading-back": "./src/components/dialog-heading-back.ts",
+    "./detail-list": "./src/detail-list.ts",
     "./tick-box": "./src/tick-box.ts",
     "./action-choice-styles": "./src/action-choice-styles.ts",
     "./components/wt-selecting-header": "./src/components/wt-selecting-header.ts"
@@ -272,6 +273,10 @@
       "./components/dialog-heading-back": {
         "types": "./dist/types/components/dialog-heading-back.d.ts",
         "import": "./dist/components/dialog-heading-back.js"
+      },
+      "./detail-list": {
+        "types": "./dist/types/detail-list.d.ts",
+        "import": "./dist/detail-list.js"
       },
       "./tick-box": {
         "types": "./dist/types/tick-box.d.ts",
