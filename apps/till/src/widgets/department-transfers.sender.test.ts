@@ -293,12 +293,15 @@ it("a destination read can be cancelled and a late reply cannot repopulate a reo
 });
 it("a refused withdrawal keeps the pending request actionable and displays its refusal", async () => {
   const { el, calls } = await mount([sent], true);
+  const refresh = vi.fn();
+  el.addEventListener("refresh-transfers", refresh);
   await openWithdrawal(el);
   click(el, "[data-withdraw-transfer]");
   await vi.waitFor(() => expect(calls).toHaveLength(1));
   await expect
     .poll(() => el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim())
     .toBe("This transfer request is no longer pending.");
+  expect(refresh).toHaveBeenCalledOnce();
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-withdraw-transfer]")!
       .disabled,
@@ -505,13 +508,19 @@ it.each(["restaurant", "bar"])(
     await begin(el);
     const changed = vi.fn();
     el.addEventListener("transfer-changed", changed);
-    vi.spyOn(el.api, "requestDepartmentTransfer").mockRejectedValue(new TypeError("offline"));
+    const refresh = vi.fn();
+    el.addEventListener("refresh-transfers", refresh);
+    vi.spyOn(el.api, "requestDepartmentTransfer")
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockRejectedValueOnce({ code: "department_transfer.pending", tabId: sent.tabId });
     click(el, ask);
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
         "The box did not answer.",
       ),
     );
+    click(el, ask);
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
     el.snapshot = { ...el.snapshot, sent: [{ ...sent, tabId: "other" }] };
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector(ask)).not.toBeNull();

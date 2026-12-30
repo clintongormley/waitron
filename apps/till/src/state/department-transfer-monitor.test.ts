@@ -803,13 +803,13 @@ it("keeps waiting and visible answers through sign-out, without replaying histor
       ? json({ requests: sent })
       : json({ receiving: false, count: 0, requests: [] }),
   );
-  async function signIn(nif = venue) {
+  async function signIn(nif = venue, sending = false) {
     const monitor = new DepartmentTransferMonitor({ api, issuerNif: () => nif, changed() {} });
     monitors.push(monitor);
     monitor.watchDepartment();
     monitor.start();
-    await settle();
-    expect(monitor.snapshot.sent).toEqual(sent);
+    if (sending) monitor.refresh({ ...pending, id: "just-sent", tabId: "another" });
+    await expect.poll(() => monitor.snapshot.sent).toEqual(sent);
     return monitor;
   }
   const first = await signIn();
@@ -819,7 +819,7 @@ it("keeps waiting and visible answers through sign-out, without replaying histor
   const other = await signIn(crypto.randomUUID());
   expect(other.snapshot.notifications).toEqual([]);
   other.stop();
-  const second = await signIn();
+  const second = await signIn(venue, true);
   expect(second.snapshot.notifications).toEqual([answer]);
   second.stop();
   const reloaded = await signIn();

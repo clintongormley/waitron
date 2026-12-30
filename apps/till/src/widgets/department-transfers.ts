@@ -148,9 +148,11 @@ export class TillDepartmentTransfers extends LitElement {
     answer: (patch: AllergyPatch | null) => void;
   };
 
+  #unansweredAsk = "";
   #unanswered?: "accept" | "decline";
 
   #resetAction(): void {
+    this.#unansweredAsk = "";
     this.#unanswered = undefined;
     this.allergy?.answer(null);
     this.allergy = undefined;
@@ -287,7 +289,13 @@ export class TillDepartmentTransfers extends LitElement {
   }
 
   #writeMessage(error: unknown) {
-    if (!definitelyRefused(error)) this.#emit("refresh-transfers");
+    const code = asRefusal(error)?.refused;
+    if (
+      !definitelyRefused(error) ||
+      code === "department_transfer.pending" ||
+      code === "department_transfer.not_pending"
+    )
+      this.#emit("refresh-transfers");
     return isNetworkFailure(error)
       ? t("deferred_close.unanswered")
       : transferMessage(error, this.destinations);
@@ -424,7 +432,14 @@ export class TillDepartmentTransfers extends LitElement {
         void this.#readDetail(detail.request.id);
         return;
       }
-      if (this.action === "request" && definitelyRefused(error)) this.destinationDepartmentId = "";
+      if (this.action === "request") {
+        if (!definitelyRefused(error)) this.#unansweredAsk = this.destinationDepartmentId;
+        else if (
+          code !== "department_transfer.pending" ||
+          this.#unansweredAsk !== this.destinationDepartmentId
+        )
+          this.destinationDepartmentId = "";
+      }
       const message = this.#writeMessage(error);
       let field = response?.field;
       if (this.action === "accept") {

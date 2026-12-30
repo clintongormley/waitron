@@ -212,7 +212,13 @@ export class DepartmentTransferMonitor {
               (row.status === "pending" || !this.#dismissed.has(notificationKey(row))),
           )
           .map((row) => row.id);
-        writeSetting(this.#answerKey(department), ids.join("\n"));
+        const key = this.#answerKey(department);
+        // Until the first department read, local sends tell us nothing about older answers.
+        if (this.#firstRead) {
+          const saved = readSetting(key);
+          if (saved) ids.push(...saved.split("\n"));
+        }
+        writeSetting(key, [...new Set(ids)].join("\n"));
       }
     }
     this.#snapshot = next;
