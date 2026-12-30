@@ -1,0 +1,176 @@
+import { expect, it } from "vitest";
+import { NEUTRAL_WORK_RULES, type RuleFigures } from "@waitron/country";
+import { persons, withFoldedPersonKeys } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { validateConfigurationBundle, type ConfigurationBundle } from "@waitron/provisioning";
+import {
+  contractRevisions,
+  employmentTerms,
+  employments,
+  ruleProfiles,
+  ruleProfileVersions,
+} from "@waitron/workforce";
+import { ALL_MODULES } from "./modules.js";
+import { practiceVenue, setUpImporting } from "./testing/practice-export.js";
+import { useTestProducer } from "./testing/test-producer.js";
+
+useTestProducer();
+const source = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+const target = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+
+const figures: RuleFigures = {
+  ...NEUTRAL_WORK_RULES.profileStart,
+  maxExtraWeekMinutes: 0,
+  maxDaysInRow: null,
+};
+const differences = { noticeDays: 0, makeUpMonths: null };
+
+/** A practice venue with one profile of two versions, and a contract of two terms for Ana and one
+ * for the administrator, who is the person exporting. */
+async function venueWithContracts() {
+  const practice = await practiceVenue(source);
+  const by = practice.administrator;
+  const [ana] = await source.db
+    .insert(persons)
+    .values(withFoldedPersonKeys({ displayName: "Ana" }))
+    .returning();
+  const [profile] = await source.db
+    .insert(ruleProfiles)
+    .values({ name: "Épica", nameFolded: "épica", revision: 4 })
+    .returning();
+  const versions = await source.db
+    .insert(ruleProfileVersions)
+    .values([
+      { profileId: profile!.id, startsOn: "2026-01-01", figures, createdByPersonId: by },
+      {
+        profileId: profile!.id,
+        startsOn: "2026-06-01",
+        figures: { ...figures, maxExtraWeekMinutes: null, maxDaysInRow: 0 },
+        createdByPersonId: by,
+      },
+    ])
+    .returning();
+  const [hers, admins] = await source.db
+    .insert(employments)
+    .values(
+      [ana!.id, by].map((personId) => ({
+        personId,
+        contractedMinutesPerWeek: 2400,
+        contractType: "full_time",
+        startDate: "2026-01-01",
+        payRate: 1500,
+      })),
+    )
+    .returning();
+  const term = (employmentId: string, startsOn: string) => ({
+    employmentId,
+    startsOn,
+    fullTime: true,
+    minutesPerWeek: 2400,
+    profileId: profile!.id,
+    differences,
+    createdByPersonId: by,
+  });
+  const terms = await source.db
+    .insert(employmentTerms)
+    .values([
+      term(hers!.id, "2026-01-01"),
+      {
+        ...term(hers!.id, "2026-07-01"),
+        fullTime: false,
+        minutesPerWeek: 0,
+        profileId: null,
+        differences: {},
+      },
+      term(admins!.id, "2026-01-01"),
+    ])
+    .returning();
+  await source.db.insert(contractRevisions).values({ personId: ana!.id, revision: 3 });
+  const bundle = await practice.exported();
+  return { ...practice, profile: profile!, versions, contract: hers!, terms, bundle };
+}
+
+const byDay = (a: { startsOn: string }, b: { startsOn: string }) =>
+  a.startsOn.localeCompare(b.startsOn);
+
+it("brings profiles, their versions, contracts and their terms, and not who typed them", async () => {
+  const from = await venueWithContracts();
+  await setUpImporting(target, from.importInto(from.bundle));
+
+  const unnamed = <T extends { startsOn: string }>(rows: readonly T[]) =>
+    rows.map((row) => ({ ...row, createdByPersonId: null })).sort(byDay);
+  expect(await target.db.select().from(ruleProfiles)).toEqual([from.profile]);
+  const versions = (await target.db.select().from(ruleProfileVersions)).sort(byDay);
+  expect(versions).toEqual(unnamed(from.versions));
+  expect(
+    versions.map(({ figures: { maxExtraWeekMinutes, maxDaysInRow } }) => [
+      maxExtraWeekMinutes,
+      maxDaysInRow,
+    ]),
+  ).toEqual([
+    [0, null],
+    [null, 0],
+  ]);
+  // The exporting person's own contract stays behind, and its terms with it.
+  expect(await target.db.select().from(employments)).toEqual([from.contract]);
+  const terms = (await target.db.select().from(employmentTerms)).sort(byDay);
+  expect(terms).toEqual(unnamed(from.terms.slice(0, 2)));
+  expect(terms[0]!.differences).toEqual({ noticeDays: 0, makeUpMonths: null });
+  expect(await target.db.select().from(contractRevisions)).toEqual([]);
+});
+
+it("refuses a file whose profiles or terms the box could not have written, naming the field", async () => {
+  const { bundle } = await venueWithContracts();
+  const check = (tables: ConfigurationBundle["tables"]) =>
+    validateConfigurationBundle(
+      { ...bundle, tables: { ...bundle.tables, ...tables } },
+      ALL_MODULES,
+      bundle.modules,
+    );
+  expect(() => check({})).not.toThrow();
+
+  /** The file with its table's first row changed; `again` adds a changed copy under another id. */
+  const edit = (table: string, change: Record<string, unknown>, again = false) => {
+    const [first, ...rest] = bundle.tables[table]!;
+    return {
+      [table]: again
+        ? [first!, { ...first, id: crypto.randomUUID(), ...change }, ...rest]
+        : [{ ...first, ...change }, ...rest],
+    };
+  };
+  const cases: [ConfigurationBundle["tables"], string][] = [
+    [
+      edit("rule_profile_versions", { figures: JSON.stringify({ ...figures, siesta: 1 }) }),
+      "rule_profile_versions.siesta",
+    ],
+    [
+      edit("rule_profile_versions", {
+        figures: JSON.stringify({ ...figures, holidayDays: undefined }),
+      }),
+      "rule_profile_versions.holidayDays",
+    ],
+    [edit("rule_profile_versions", { figures }), "rule_profile_versions.figures"],
+    [edit("rule_profile_versions", { figures: "{" }), "rule_profile_versions.figures"],
+    [edit("employment_terms", { differences: '{"siesta":1}' }), "employment_terms.siesta"],
+    [
+      edit("employment_terms", { differences: '{"split":{"allowed":1}}' }),
+      "employment_terms.split.allowed",
+    ],
+    [edit("rule_profile_versions", {}, true), "rule_profile_versions.starts_on"],
+    [edit("employment_terms", {}, true), "employment_terms.starts_on"],
+    [
+      edit("employment_terms", { employment_id: crypto.randomUUID() }),
+      "employment_terms.employment_id",
+    ],
+    [edit("rule_profiles", { name_folded: "other" }), "rule_profiles.name_folded"],
+    [
+      edit("rule_profiles", { name: "ÉPICA", name_folded: "épica" }, true),
+      "rule_profiles.name_folded",
+    ],
+  ];
+  for (const [tables, field] of cases)
+    expect(() => check(tables), field).toThrow(
+      expect.objectContaining({ code: "setup.request_invalid", params: { field } }),
+    );
+});

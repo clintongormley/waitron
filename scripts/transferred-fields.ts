@@ -40,6 +40,10 @@ export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   employments: columns(`
     id person_id contracted_minutes_per_week contract_type start_date end_date pay_rate
     created_at`),
+  rule_profiles: columns(`id name name_folded revision created_at`),
+  rule_profile_versions: columns(`id profile_id starts_on figures created_at`),
+  employment_terms: columns(`
+    id employment_id starts_on full_time minutes_per_week profile_id differences created_at`),
   extra_list_items: columns(`id list_id product_id sort max_quantity preselected price portion`),
   extra_lists: columns(`id name customer_name kitchen_name min_picks max_picks sort active`),
   floor_plan_placements: columns(`id plan_id plan_table_id x y width height shape rotation`),
@@ -137,6 +141,7 @@ export const TABLES_THAT_STAY: Readonly<Record<string, readonly string[]>> = {
   "working time, leave and rotas": columns(`
     absences attendance_days attendance_questions roster_versions shift_swaps shifts
     staff_activity tip_assignments tip_openings`),
+  "a count of saves, so that two people's saves clash": columns(`contract_revisions`),
   "a device, card reader or print agent, connected again to the new box": columns(`
     card_readers device_approved_profiles devices print_agents till_sessions`),
   "a sign-in, or what proves one": columns(`
