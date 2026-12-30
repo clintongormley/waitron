@@ -411,7 +411,9 @@ them before paying would. If that would leave money owing, some of them stay cha
   _30 December 2026 (A2616): an × on a sent dish now leaves alone a discounted set menu that lost no
   dish, and an × that follows an × starts from the set menus as they stood before the first, unless
   something in between changed them (`standing` and `openCancelRun` in
-  `apps/server/src/set-menu-cancel-run.ts`)._
+  `apps/server/src/set-menu-cancel-run.ts`). Until a dish a set menu can hold changes, or the last
+  discount on a set menu goes, nothing else sorts the bill again: not a note, a drink, a payment, or
+  taking off one of several set-menu discounts._
 - A whole-bill discount is shared at the invoice over what each line is charged, so a dish charged
   0.00 inside its set menu takes none of it and the set-menu row takes the set menu's part. This is
   the owner's point of 27 November ~10:50: "the discount can be applied to the set menu, not to the

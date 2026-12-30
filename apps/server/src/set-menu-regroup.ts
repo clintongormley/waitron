@@ -416,8 +416,8 @@ async function menusOf(
   return { lines, copies, held: await linesLeftAlone(tx, lines) };
 }
 
-/** Whether no dish a set menu can hold has changed since the bill's last cancel: its set menus then
- * stay as that left them, for the next to carry on from. `lines` stand in for the bill's saved ones. */
+/** Whether the bill's set menus stay as its last cancel left them, for the next to carry on from
+ * ({@link readKeptRun}). `lines` stand in for the bill's saved ones. */
 export async function keepsCancelledMenus(
   tx: Transaction,
   billId: string,
@@ -439,7 +439,7 @@ export async function runOfCancel(tx: Transaction, billId: string): Promise<Canc
 
 /**
  * Sorts the bill's set menus from where `run` found them, all its cancelled dishes gone at once,
- * or, told to `keep` them, leaves that to a later cancel. Answers what the cancel's event keeps.
+ * or, told to `keep` them, leaves them as they are. Answers what the cancel's event keeps.
  */
 export async function regroupRun(tx: Transaction, billId: string, run: CancelRun, keep = false) {
   const { setMenusExact, copies } = (await readOpenBill(tx, billId))!;
@@ -516,8 +516,8 @@ export interface BillRowRemoval {
 }
 
 /**
- * By how much, in cents, {@link regroupBills} would lower the bill's total once `removal`'s writes
- * were made, writing nothing (D24). `run` is what {@link runOfCancel} answers for the bill.
+ * By how much, in cents, sorting the set menus as a cancel does would lower the bill's total once
+ * `removal`'s writes were made, leaving the bill as it was (D24). `run` is what {@link runOfCancel} answers for the bill.
  */
 export async function regroupDropAfter(
   tx: Transaction,

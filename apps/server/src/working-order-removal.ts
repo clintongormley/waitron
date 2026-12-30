@@ -694,7 +694,7 @@ async function resizedDish(tx: Transaction, row: Parameters<typeof dishLeft>[0],
 }
 /**
  * What {@link removeFromLine} would answer for `removed` of one target, or {@link removePortions}
- * for whole targets (`removed` null), writing nothing: by how much, in cents, working the bill's set menus out again would lower its total beyond the removed part's own charge.
+ * for whole targets (`removed` null), leaving the bill as it was: by how much, in cents, working the bill's set menus out again would lower its total beyond the removed part's own charge.
  */
 export async function regroupDropOfRemoval(
   tx: Transaction,

@@ -159,7 +159,8 @@ async function arrangementOf(tx: Transaction, eventId: string): Promise<Arrangem
   return (first!.detail.run as CancelRun).before;
 }
 
-/** The run a cancel on the bill now belongs to: its last one, or one starting here. */
+/** The run a cancel on the bill now belongs to: its last one, or one starting here; null when no
+ * discount is on a set menu, or the bill holds a share of another bill's. */
 export async function openCancelRun(
   tx: Transaction,
   billId: string,

@@ -142,8 +142,8 @@ export const workingOrders = table(
     serviceMode: label("service_mode").$type<"table_tab" | "prepay" | "ticket_then_pay">(),
     // On a bill made by Pay for items: the bill its items came from.
     itemsPaidFrom: id("items_paid_from"),
-    // Whether the bill's saved set menus were proven the cheapest; false when the calculation
-    // stopped at its search limit.
+    // False when the calculation stopped at its search limit. Set menus it was told to leave alone
+    // are not judged.
     setMenusExact: flag("set_menus_exact").notNull().default(true),
     // On the bill Reopen bill opened: the printed bill it reopened. An update sets it once
     // (core.sql's working_orders_reopened_from_* triggers); a received payment may move only along it.
