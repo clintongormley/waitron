@@ -261,7 +261,7 @@ describe("a stored special day", () => {
         const remove = part<HTMLElement & { variant: string }>(painter, "delete")!;
         expect(remove.variant).toBe("danger");
         if (width === 360) {
-          expect(remove.textContent!.trim()).toBe("Eliminar día especial");
+          expect(remove.textContent!.trim()).toBe(VENUE_SERVICE_STRINGS.es["special.delete_day"]);
           for (const action of [
             frameButton(painter, "cancel"),
             remove,
@@ -1082,7 +1082,9 @@ describe("Delete", () => {
   it("in Spanish the bar's button, the heading and the confirm button share one verb", async () => {
     setLocale("es");
     const { painter } = await mount();
-    expect(part(painter, "delete")!.textContent!.trim()).toBe("Eliminar día especial");
+    expect(part(painter, "delete")!.textContent!.trim()).toBe(
+      VENUE_SERVICE_STRINGS.es["special.delete_day"],
+    );
     part(painter, "delete")!.click();
     await settle(painter);
     await dialog(painter)!.updateComplete;
