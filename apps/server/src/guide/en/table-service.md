@@ -418,6 +418,10 @@ booking** to cancel it at once. If you don't have **Manage bookings**, the till 
 someone who has it.
 Before you save, check the other bookings listed under the table for that day.
 
+To take an advance on the card reader, open the booking and choose **Take card payment**.
+Enter the amount. Before you charge the card, choose how to send the receipt or full invoice.
+If the till has no printer, enter the guest’s email address.
+
 If a card payment shows **No answer yet**, press **Check again** before you cancel the booking.
 This checks the original payment without charging the card again.
 
