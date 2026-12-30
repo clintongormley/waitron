@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { bookings } from "@waitron/bookings";
-import { sales, workingOrders, type Transaction } from "@waitron/db";
+import { billPayments, sales, workingOrders, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   createPinThrottle,
@@ -365,4 +365,67 @@ it("completes each paying booking when its bill closes, even without its own tab
   await settle(party.tabId);
   expect((await stored(guest)).status).toBe("completed");
   expect(await stored(host)).toMatchObject({ status: "seated", tabId: party.tabId });
+});
+
+it("puts all waiting payments on a saved Counter bill once, only as seen", async () => {
+  const workingOrderId = await parked(venue, TORTE);
+  const [bill] = await suite.db
+    .select()
+    .from(workingOrders)
+    .where(eq(workingOrders.id, workingOrderId));
+  const id = await book({ bookingDate: venueToday() });
+  const first = await deposit(id);
+  const second = await deposit(id);
+  const body = {
+    submissionId: randomUUID(),
+    workingOrderId,
+    revision: bill!.revision,
+    payments: [second, first].map((saleId) => ({ saleId, left: "40.00" })),
+  };
+  const put = (changes: object = {}) =>
+    send(venue.app, venue.cookie, "POST", `/api/bookings/${id}/assign`, { ...body, ...changes });
+  expect(await put({ payments: body.payments.slice(1) })).toEqual(
+    refused(409, "booking.payments_changed"),
+  );
+  expect(await put({ payments: [{ saleId: second, left: "39.00" }, body.payments[1]] })).toEqual(
+    refused(409, "booking.payments_changed"),
+  );
+  expect(await put({ revision: bill!.revision + 1 })).toEqual(
+    refused(409, "working_order.out_of_date", { workingOrderId, revision: bill!.revision }),
+  );
+  const result = await put();
+  expect(result).toEqual({ status: 200, json: { workingOrderId } });
+  expect(await put()).toEqual(result);
+  expect(await put({ submissionId: randomUUID() })).toEqual(
+    refused(409, "booking.payments_changed"),
+  );
+  expect(
+    await suite.db
+      .select({ applied: billPayments.applied, person: billPayments.requestedBy })
+      .from(billPayments)
+      .where(eq(billPayments.workingOrderId, workingOrderId)),
+  ).toEqual([
+    { applied: 4000, person: venue.operatorId },
+    { applied: 4000, person: venue.operatorId },
+  ]);
+  expect((await stored(id)).status).toBe("booked");
+});
+
+it("checks both the booking and destination zones before assignment", async () => {
+  const far = await book({ bookingDate: venueToday() });
+  const near = await book({ bookingDate: venueToday(), tableId: null });
+  const counter = await parked(venue, TORTE);
+  const party = await seatedWith(venue, TORTE);
+  const assign = (id: string, workingOrderId: string, saleId: string) =>
+    send(venue.app, venue.cookie, "POST", `/api/bookings/${id}/assign`, {
+      submissionId: randomUUID(),
+      workingOrderId,
+      revision: 0,
+      payments: [{ saleId, left: "40.00" }],
+    });
+  const a = await deposit(far);
+  const b = await deposit(near);
+  await onlyCounter(venue);
+  expect((await assign(far, counter, a)).status).toBe(403);
+  expect((await assign(near, party.tabId, b)).status).toBe(403);
 });
