@@ -151,6 +151,7 @@ export class AccessRolesScreen extends LitElement {
   @state() private name = "";
   @state() private permissions: string[] = [];
   @state() private busy = false;
+  @state() private stale = false;
   readonly #feedback = new FormFeedback(this);
   @state() private nameRefusal = "";
   @state() private error = "";
@@ -345,6 +346,7 @@ export class AccessRolesScreen extends LitElement {
     this.name = role === "new" ? "" : (role.name ?? "");
     this.permissions = role === "new" ? [] : [...role.permissions];
     this.error = this.nameRefusal = "";
+    this.stale = false;
     this.#feedback.reset();
     this.#scope?.dispose();
     const draft = draftScopeFor<Draft>(this, {
@@ -461,6 +463,9 @@ export class AccessRolesScreen extends LitElement {
         );
       return true;
     } catch (error) {
+      this.stale ||= ["role.changed", "role.not_found"].includes(
+        (error as { code?: string })?.code ?? "",
+      );
       if (this.#isNameFailure(error)) this.nameRefusal = this.#failure(error);
       else this.error = this.#failure(error);
       return false;
@@ -546,7 +551,6 @@ export class AccessRolesScreen extends LitElement {
           const { name, qualifier } = accessRoleNameParts(role, this.roles);
           return listNameWithBadge(html`<span part="name">${name}</span>`, roleBadge(qualifier));
         },
-        searchValue: (role) => accessRoleName(role, this.roles),
         sortValue: (role) => accessRoleName(role, this.roles),
       },
       {
@@ -610,10 +614,25 @@ export class AccessRolesScreen extends LitElement {
     const save = saveActionState(this.#scope);
     const nameError =
       this.nameRefusal || (this.#feedback.attempted && !this.name.trim() ? EMPTY_REQUIRED : "");
-    const permissions = this.roles.find((r) => r.builtInKey === "admin")!.permissions;
+    const permissions = [...this.roles.find((r) => r.builtInKey === "admin")!.permissions];
+    const view = permissions.indexOf("report.view");
+    const exportAt = permissions.indexOf("report.export");
+    if (exportAt >= 0 && view > exportAt) {
+      permissions[exportAt] = "report.view";
+      permissions[view] = "report.export";
+    }
     const holders = this.roles.find((item) => item.id === role?.id);
+    const clash =
+      role &&
+      (this.stale ||
+        !holders ||
+        holders.name !== role.name ||
+        holders.permissions.length !== role.permissions.length ||
+        role.permissions.some((p) => !holders.permissions.includes(p)));
     const canChange = !role || this.#canChange(role);
     return html`<div class="editor" data-test="editor">
+      <h1 tabindex="-1">${role ? accessRoleName(role, this.roles) : t("access_roles.add")}</h1>
+      ${this.loadError ? html`<div class="load-error" data-test="editor-load-error">${dashboardReadNotice(this.readError, () => this.#retry(), t("access_roles.load_error"))}</div>` : nothing}
       <div class="toolbar">
         <wt-button
           variant="secondary"
@@ -622,7 +641,7 @@ export class AccessRolesScreen extends LitElement {
           @click=${() => void this.#close()}
           >${t("action.back")}</wt-button
         >
-        ${role ? html`<wt-button data-test="reload" variant="secondary" ?disabled=${this.busy} @click=${() => void this.#reloadEditor()}>${t("access_roles.reload")}</wt-button>` : nothing}
+        ${clash ? html`<wt-button data-test="reload" variant="secondary" ?disabled=${this.busy} @click=${() => void this.#reloadEditor()}>${t("access_roles.reload")}</wt-button>` : nothing}
         ${
           role
             ? html`<wt-button
@@ -636,8 +655,6 @@ export class AccessRolesScreen extends LitElement {
             : nothing
         }
       </div>
-      <h1 tabindex="-1">${role ? accessRoleName(role, this.roles) : t("access_roles.add")}</h1>
-      ${this.loadError ? html`<div class="load-error" data-test="editor-load-error">${dashboardReadNotice(this.readError, () => this.#retry(), t("access_roles.load_error"))}</div>` : nothing}
       ${holders ? html`<p class="note">${phoneRowLabelled(t("access_roles.people"), holders.holderNames ? holderNames(holders.holderNames, holders.holderCount) : String(holders.holderCount))}</p>` : nothing}
       <form
         @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector("[data-test=save]"))}
@@ -805,9 +822,6 @@ export class AccessRolesScreen extends LitElement {
         : html` <div class="heading">
               <h1 tabindex="-1">${t("access_roles.title")}</h1>
               <div class="actions">
-                <wt-button variant="secondary" @click=${() => void this.#load()}
-                  >${t("access_roles.refresh")}</wt-button
-                >
                 <wt-button
                   data-test="create"
                   variant="primary"
@@ -820,8 +834,6 @@ export class AccessRolesScreen extends LitElement {
             ${this.viewerPermissions.some((p) => p === "venue.view" || p === "schedule.manage") ? html`<p class="staff-roles"><a href="/staff-roles">${t("access_roles.job_roles")}</a></p>` : nothing}
             <wt-data-table
               noMatchesMessage=${tableNoMatches()}
-              searchable
-              searchLabel=${t("access_roles.search")}
               viewKey="waitron.access-roles.table"
               customiseColumnsLabel=${t("table.customise_columns")}
               customiseLabel=${t("table.customise")}

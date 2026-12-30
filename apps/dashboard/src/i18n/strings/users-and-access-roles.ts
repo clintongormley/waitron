@@ -6,9 +6,7 @@ export const catalanUsersAndAccessRoles = {
     "Els rols de personal assignen les persones als torns i als dispositius, però no els donen cap permís.",
   "access_roles.reload": "Torna a carregar",
   "access_roles.delete_message_one": "1 persona té el rol {role}. Si l’elimines, el perdrà.",
-  "access_roles.refresh": "Actualitza",
   "access_roles.title": "Rols d’accés",
-  "access_roles.search": "Cerca rols d’accés",
   "access_roles.add": "Afegeix un rol d’accés",
   "access_roles.name": "Nom",
   "access_roles.people": "Persones",
@@ -221,7 +219,6 @@ export const valencianUsersAndAccessRoles = {
   "permission.personal_data.export.help":
     "Descarrega una còpia de les dades d’una altra persona del personal des d’Usuaris, o les dades d’un client des de Busca un client.",
   "staff.address_unavailable": "Esta persona ja no està disponible.",
-  "access_roles.search": "Busca rols d’accés",
   "access_roles.add": "Afig un rol d’accés",
   "access_roles.limited":
     "Només pots canviar o copiar un rol si tens tots els permisos que concedix.",

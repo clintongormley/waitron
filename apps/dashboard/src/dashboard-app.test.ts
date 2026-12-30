@@ -14550,7 +14550,7 @@ describe("Access roles item addresses", () => {
     }
   });
 
-  it("keeps a copied Access role address during a failed list read and opens it after Refresh", async () => {
+  it("keeps a copied Access role address during a failed list read and opens it after Try again", async () => {
     const listAccessRoles = vi
       .fn()
       .mockRejectedValueOnce({ code: "management.failed" })
@@ -14566,7 +14566,7 @@ describe("Access roles item addresses", () => {
         'wt-banner[variant="floating-dismissible"]',
       ),
     ).toBeNull();
-    await userEvent.click(root.querySelector<HTMLElement>(".actions wt-button")!);
+    await userEvent.click(tablePanel()!.querySelector<HTMLElement>("[data-first-read-retry]")!);
     await expect.poll(() => editor()?.querySelector("h1")?.textContent).toBe("Accountant");
     expect(tablePanel()).toBeNull();
     const opened = navigationGuardFor(window)!.position.index;
@@ -14891,10 +14891,14 @@ describe("Access roles item addresses", () => {
       .fn()
       .mockResolvedValueOnce(roles)
       .mockImplementation(() => response.promise);
-    const { control, editor, open } = await mountRoles({ listAccessRoles });
+    const liveData = new LiveData();
+    listAccessRoles.mockResolvedValueOnce(accessRoleChoices);
+    const { control, editor, open } = await mountRoles({ listAccessRoles, liveData });
     await open();
+    liveData.invalidate([{ type: "roles" }]);
+    await expect.poll(() => control("reload")).toBeTruthy();
     await userEvent.click(control("reload")!);
-    await expect.poll(() => listAccessRoles.mock.calls.length).toBe(2);
+    await expect.poll(() => listAccessRoles.mock.calls.length).toBe(3);
     history.back();
     await expect.poll(() => location.pathname).toBe(listPath);
     await expect.poll(editor).toBeNull();

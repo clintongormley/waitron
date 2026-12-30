@@ -72,9 +72,7 @@ export const galicianUsersAndAccessRoles = {
   "access_roles.delete_message_one":
     "Unha persoa ten o rol {role}. Se o eliminas, deixará de telo.",
   "permission.payments.providers.manage": "Xestiona provedores de pagamento",
-  "access_roles.refresh": "Actualiza",
   "access_roles.title": galicianSignInAndShell["nav.access_roles"],
-  "access_roles.search": "Busca roles de acceso",
   "access_roles.add": "Engade un rol de acceso",
   "access_roles.name": "Nome",
   "access_roles.people": "Persoas",

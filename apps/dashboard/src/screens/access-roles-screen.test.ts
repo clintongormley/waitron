@@ -1,5 +1,4 @@
 import { LiveData } from "@waitron/dashboard-kit";
-import { tableSearchInput } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { EMPTY_REQUIRED, registerIcons, setHelpMode } from "@waitron/ui";
@@ -15,7 +14,6 @@ import {
   valencianUsersAndAccessRoles,
 } from "../i18n/strings/users-and-access-roles.js";
 import { PERMISSION_TEXT } from "../i18n/permissions.js";
-import { accessRoleName } from "../i18n/domain.js";
 import { customPersonalRole } from "../testing/access-role-fixture.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { AccessRolesScreen } from "./access-roles-screen.js";
@@ -159,10 +157,7 @@ it.each([390, 1440])("heads the list with the shared title spacing at %i px", as
   expect(heading.top).toBe(top);
   expect(Math.min(box(".heading > h1").top, q(el, "create").getBoundingClientRect().top)).toBe(top);
   expect(heading.bottom).toBe(q(el, "create").getBoundingClientRect().bottom);
-  const [refresh, add] = [...el.shadowRoot!.querySelectorAll(".actions > wt-button")].map(
-    (button) => button.getBoundingClientRect(),
-  );
-  expect(add!.left - refresh!.right).toBe(12);
+  expect([...el.shadowRoot!.querySelectorAll(".actions > wt-button")]).toEqual([q(el, "create")]);
   expect(box('p:has(> a[href="/staff-roles"])').top - heading.bottom).toBe(16);
   expect(box("wt-data-table").top - box('p:has(> a[href="/staff-roles"])').bottom).toBe(16);
 });
@@ -171,8 +166,9 @@ it("keeps the role editor's buttons and title spaced apart", async () => {
   await edit(el, "accounts");
   const toolbar = el.shadowRoot!.querySelector(".toolbar")!;
   const title = el.shadowRoot!.querySelector("h1")!;
+  expect(q(el, "reload")).toBeNull();
   expect(getComputedStyle(toolbar).marginBlockStart).toBe("16px");
-  expect(title.getBoundingClientRect().top - toolbar.getBoundingClientRect().bottom).toBe(16);
+  expect(toolbar.getBoundingClientRect().top - title.getBoundingClientRect().bottom).toBe(16);
   expect(getComputedStyle(title).marginBlockEnd).toBe("16px");
 });
 it("does not offer Staff roles when the viewer cannot open it", async () => {
@@ -323,6 +319,22 @@ it("creates a role with the selected permissions, then closes before a failed re
   await expect
     .poll(() => tablePanel(el)?.querySelector("[role=alert]")?.textContent?.trim())
     .toBe(t("access_roles.load_error"));
+});
+it("lists View reports before Export reports even when the box sends Export first", async () => {
+  const { el } = await mount({
+    listAccessRoles: vi
+      .fn()
+      .mockResolvedValue([
+        roles[0],
+        { ...roles[1], permissions: ["report.export", "report.view"] },
+        roles[2],
+      ]),
+  });
+  q(el, "create").click();
+  await el.updateComplete;
+  expect(
+    [...el.shadowRoot!.querySelectorAll("wt-switch")].map((sw) => sw.getAttribute("label")),
+  ).toEqual(["View reports", "Export reports"]);
 });
 it("shows labelled areas, disables unheld permissions and falls back to the module ID", async () => {
   const { el } = await mount({}, ["payment.take", "person.admin"]);
@@ -943,36 +955,18 @@ it("uses the singular delete wording for one holder", async () => {
   await askToDelete(el);
   expect(deleteSummary(el)).toBe("1 person holds Accountant. Deleting it takes it away from them.");
 });
-it.each(["en-GB", "es-ES"])(
-  "narrows the roles to those whose shown name matches the search (%s)",
-  async (locale) => {
-    const { el } = await mount({}, grants, locale);
-    const table = el.shadowRoot!.querySelector("wt-data-table")!;
-    const rowKeys = () =>
-      [...table.shadowRoot!.querySelectorAll("tr[data-row-key]")].map((row) =>
-        row.getAttribute("data-row-key"),
-      );
-    const search = async (value: string) => {
-      const box = tableSearchInput(table.shadowRoot!);
-      box.value = value;
-      box.dispatchEvent(new Event("input"));
-      await table.updateComplete;
-    };
-    expect(tableSearchInput(table.shadowRoot!).getAttribute("aria-label")).toBe(
-      t("access_roles.search"),
-    );
-    await search("accountant");
-    expect(rowKeys()).toEqual(["accounts"]);
-    expect(
-      table.shadowRoot!.querySelector('th[part="column-people"][data-numeric]'),
-    ).not.toBeNull();
-    expect(table.shadowRoot!.querySelector("tbody td[data-numeric]")?.textContent?.trim()).toBe(
-      "2",
-    );
-    await search(accessRoleName(roles[1]!, roles));
-    expect(rowKeys()).toEqual(["admin"]);
-  },
-);
+it.each(["en-GB", "es-ES"])("shows all roles without a search box (%s)", async (locale) => {
+  const { el } = await mount({}, grants, locale);
+  const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  expect(table.searchable).toBe(false);
+  expect(table.shadowRoot!.querySelectorAll("tr[data-row-key]")).toHaveLength(3);
+  expect(table.shadowRoot!.querySelector('th[part="column-people"][data-numeric]')).not.toBeNull();
+  expect(
+    table
+      .shadowRoot!.querySelector('tr[data-row-key="accounts"] td[data-numeric]')
+      ?.textContent?.trim(),
+  ).toBe("2");
+});
 const tablePanel = (el: AccessRolesScreen) =>
   el
     .shadowRoot!.querySelector("wt-data-table")
@@ -1004,8 +998,15 @@ it("shows the failed-load panel in the table below the heading, and Try again lo
 });
 it("shows the failed-load panel under the editor's heading when its reload fails", async () => {
   const list = vi.fn().mockResolvedValueOnce(roles).mockRejectedValue({ code: "server.internal" });
-  const { el } = await mount({ listAccessRoles: list });
+  const { el } = await mount({
+    listAccessRoles: list,
+    renameAccessRole: vi.fn().mockRejectedValue({ code: "role.changed" }),
+  });
   await edit(el, "accounts");
+  change(el, "role-name", "Accounts");
+  await el.updateComplete;
+  q(el, "save").click();
+  await expect.poll(() => q(el, "reload")).toBeTruthy();
   q(el, "reload").click();
   await expect.poll(() => q(el, "editor-load-error")).toBeTruthy();
   expect(q(el, "editor-load-error").querySelector("[role=alert]")?.textContent?.trim()).toBe(
@@ -1030,11 +1031,13 @@ it("leaves focus the person moved when the retried list loads", async () => {
   retry()!.focus();
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => list).toHaveBeenCalledTimes(2);
-  const refresh = root.querySelector<HTMLElement>(".heading .actions wt-button")!;
-  refresh.focus();
+  const elsewhere = document.createElement("button");
+  document.body.append(elsewhere);
+  onTestFinished(() => elsewhere.remove());
+  elsewhere.focus();
   answer(roles);
   await expect.poll(() => root.querySelector("wt-data-table")!.rows.length).toBe(3);
-  expect(root.activeElement).toBe(refresh);
+  expect(document.activeElement).toBe(elsewhere);
 });
 
 it("lists the first five holders and shows everyone on the role page", async () => {

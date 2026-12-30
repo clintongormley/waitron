@@ -18,9 +18,7 @@ export const basqueUsersAndAccessRoles = {
   "access_roles.job_roles":
     "Lan-rolek langileak txanden egutegian eta gailuetan esleitzeko balio dute. Ez dute baimenik ematen.",
   "access_roles.reload": "Kargatu berriro",
-  "access_roles.refresh": "Freskatu",
   "access_roles.title": accessRoles,
-  "access_roles.search": "Bilatu sarbide-rolak",
   "access_roles.add": "Gehitu sarbide-rola",
   "access_roles.name": "Izena",
   "access_roles.people": "Pertsonak",
