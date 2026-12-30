@@ -1708,7 +1708,8 @@ describe("A737 Find a bill page", () => {
       async (...sent) => {
         const [, bill, current, others, own, retry] = sent;
         const gone = current === waitingPrint ? { ...current, status: "failed" } : current;
-        const opened = await openUndelivered(bill, gone, gaveUp, false, false, [...others], own);
+        const listed = current === wentNoWay;
+        const opened = await openUndelivered(bill, gone, gaveUp, false, listed, [...others], own);
         const root = opened.root;
         await flush(opened.el);
         expect(root.querySelector("[data-test=retry-receipt]") !== null).toBe(retry);

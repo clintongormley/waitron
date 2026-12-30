@@ -721,7 +721,7 @@ export class TillTicketView extends LitElement {
   }
 
   protected renderReceiptRetry(
-    failedButSuperseded: boolean,
+    noRetry: boolean,
     variant: "secondary" | "primary" = "secondary",
     size: "md" | "lg" = "lg",
   ) {
@@ -731,7 +731,7 @@ export class TillTicketView extends LitElement {
       this.originalReceiptPrint?.status === "failed" &&
       this.originalReceiptPrint.canRetry &&
       !this.originalReceiptPrint.printerWithdrawn &&
-      !failedButSuperseded
+      !noRetry
       ? html`<wt-button
           variant=${variant}
           data-test="retry-receipt"

@@ -1200,7 +1200,8 @@ Limits of which paper is the original (A2011):
   another printer as the original, though a DUPLICADO has printed.
 - An email that may have arrived makes a receipt's next paper a DUPLICADO; a full invoice still prints its original.
 - The receipt routes behind **Print again**, **Reprint** and **Orders** refuse a full invoice whose print gave up.
-  **Print again** prints its original on the device's invoice printer; **Retry original**, where it is still shown,
+  **Print again** prints its original on the device's invoice printer or, on a device with none, for a full invoice made
+  by **Make a full invoice** or **Change customer**, on its receipt printer. **Retry original**, where it is still shown,
   **Invoice printer** and **Print queue** print it too.
 - After an emergency switch, for a receipt the old box made after the new box's last copy: **Print again** prints it, and
   so does **Orders** from the receipt's own row; **Reprint** on the copied bill prints nothing, and **Orders** refuses that

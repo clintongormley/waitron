@@ -470,8 +470,7 @@ can also go by email from there: choose **Send by email**, or **Send the email
 again** after a failed one, unless the mail server refused the address. If one of these has not
 reached its customer, it can also go to the receipt printer. While it is still queued for the office
 printer or email, press **Print on {printer} instead**, which names the receipt printer. If printing
-fails, choose **Print again** or, if it lists no receipt printer, **Retry original**, which names its
-printer.
+fails, choose **Print again** or, if it lists no receipt printer, **Retry original**.
 
 If email is set up, you can also email a receipt or full invoice that did not reach its customer, a
 guest's own included, from **Bills**, if sending by email is offered there. That covers one still waiting for
