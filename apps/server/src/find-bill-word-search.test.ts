@@ -1389,6 +1389,40 @@ describe("the bookings still to come", () => {
     expect(upcoming(await search("nobody"))).toEqual([]);
   });
 
+  it("finds recent prepaid bookings after seating or completion, including yesterday alone", async () => {
+    const yesterday = addDay(today, -1);
+    const tableId = await table("Terrace 3", venue.zoneId);
+    const paid = async (
+      bookingDate: string,
+      status: "booked" | "seated" | "completed" | "cancelled",
+    ) => {
+      const bookingId = await coming({ bookingDate, status, tableId });
+      await issueBookingPayment(
+        { venue },
+        { bookingId, tableId, day: today },
+        { invoice: "ticket", amount: "5.00" },
+      );
+      return bookingId;
+    };
+    const late = await paid(yesterday, "booked");
+    const seated = await paid(today, "seated");
+    const completed = await paid(yesterday, "completed");
+    const future = await coming();
+    await coming({ bookingDate: yesterday });
+    await coming({ bookingDate: today, status: "completed" });
+    await paid(yesterday, "cancelled");
+    await paid(addDay(today, -2), "booked");
+    const { search } = await tillWithList();
+    const previous = [late, completed].sort();
+    expect.soft(upcoming(await search("marta", { preset: "yesterday" }))).toEqual(previous);
+    expect.soft(upcoming(await search("marta", { preset: "today" }))).toEqual([seated, future]);
+    expect(upcoming(await search("marta", { preset: "any" }))).toEqual([
+      ...previous,
+      seated,
+      future,
+    ]);
+  });
+
   it("are found by the number of a payment's receipt", async () => {
     const id = await coming();
     const at = { bookingId: id, tableId: await table("T 1", venue.zoneId), day: today };
