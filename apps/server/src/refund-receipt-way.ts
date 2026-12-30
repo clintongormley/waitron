@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { correctionTargetNamesACustomer, namesWaitingCustomer } from "@waitron/core";
 import {
   billAdvances,
@@ -78,7 +78,7 @@ export async function readRefundReceipt(
 }
 
 /** The document a reopened bill closed with ({@link closingDocument}, or
- * {@link paymentCorrectionAtClose}), whether the invoice it corrects is a full one, and how it went
+ * {@link paymentCorrectionAtClose}), whether it is a full invoice or corrects one, and how it went
  * out, as {@link firstDeliveryOf} reads it: no `way` when no delivery of it is found. */
 export interface ClosingCorrection {
   saleId: string;
@@ -97,7 +97,7 @@ export async function readClosingCorrection(
   const reopening = await latestReopening(tx, billId);
   if (!reopening) return undefined;
   const saleId = await closingDocument(tx, reopening);
-  if (!saleId) return paymentCorrectionAtClose(tx, reopening);
+  if (!saleId) return (await paymentCorrectionAtClose(tx, reopening))?.paper;
   const { id } = (await readOrderInvoice(tx, billId))!;
   const waited = await namesWaitingCustomer(tx, reopening.reopenedVersionId, saleId);
   const emailed = reopening.closedHow === "emailed";
@@ -112,7 +112,8 @@ export async function readClosingCorrection(
   if (filed!.standsAt === 0) {
     const payment = await paymentCorrectionAtClose(tx, reopening);
     // The bill's own document went the way staff pressed, or the way the box could send it instead.
-    if (payment && wentAlike(payment, sent)) return payment;
+    if (payment && (wentAlike(payment.paper, sent) || (await failedBeside(tx, payment, sent))))
+      return payment.paper;
   }
   return {
     ...sent,
@@ -127,11 +128,34 @@ const wentAlike = (a: Pick<ClosingCorrection, "way" | "recipient">, b: RefundRec
   a.way === b?.way &&
   (b?.way !== "emailed" || a.recipient!.toLowerCase() === b.recipient.toLowerCase());
 
-/** The largest correction of a payment's own receipt that closing `reopening` filed. */
+/** Whether `paper`'s own delivery failed, whatever became of it since, while the bill's own document,
+ * sent as `other`, went: to the same address for a failed email, printed for any other. */
+async function failedBeside(
+  tx: Transaction,
+  { paper, ownKey }: { paper: ClosingCorrection; ownKey: string },
+  other: RefundReceipt | undefined,
+): Promise<boolean> {
+  const [own] = await tx
+    .select({ medium: invoiceDeliveries.medium, recipient: invoiceDeliveries.recipient })
+    .from(invoiceDeliveries)
+    .where(
+      and(
+        eq(invoiceDeliveries.saleId, paper.saleId),
+        inArray(invoiceDeliveries.requestKey, [ownKey, `${UNDELIVERED_KEY}${paper.saleId}`]),
+        eq(invoiceDeliveries.status, "failed"),
+      ),
+    );
+  if (!own) return false;
+  if (own.medium !== "email") return other?.way === "printed";
+  return other?.way === "emailed" && own.recipient!.toLowerCase() === other.recipient.toLowerCase();
+}
+
+/** The largest correction of a payment's own receipt that closing `reopening` filed, and the key of
+ * its own delivery. */
 async function paymentCorrectionAtClose(
   tx: Transaction,
-  { workingOrderId, reopenedAt, closedAt }: typeof billReopenings.$inferSelect,
-): Promise<ClosingCorrection | undefined> {
+  { workingOrderId, closedAt }: typeof billReopenings.$inferSelect,
+): Promise<{ paper: ClosingCorrection; ownKey: string } | undefined> {
   if (closedAt === null) return undefined;
   const [filed] = await tx
     .select({ id: invoiceCorrections.id, saleId: sales.id, taxId: sales.counterpartyTaxId })
@@ -145,19 +169,19 @@ async function paymentCorrectionAtClose(
     .where(
       and(
         eq(billPayments.workingOrderId, workingOrderId),
-        gte(invoiceCorrections.endedAt, reopenedAt),
-        lte(invoiceCorrections.endedAt, closedAt),
+        eq(invoiceCorrections.endedAt, closedAt),
       ),
     )
-    .orderBy(sales.total)
+    .orderBy(sales.total, sales.issuedAt, sales.invoiceNumber)
     .limit(1);
-  return (
-    filed && {
-      ...(await firstDeliveryOf(tx, filed.saleId, correctiveRequestKey(filed.id))),
-      fullInvoice: filed.taxId !== null,
-      saleId: filed.saleId,
-    }
-  );
+  if (!filed) return undefined;
+  const ownKey = correctiveRequestKey(filed.id);
+  const paper = {
+    ...(await firstDeliveryOf(tx, filed.saleId, ownKey, true)),
+    fullInvoice: filed.taxId !== null,
+    saleId: filed.saleId,
+  };
+  return { paper, ownKey };
 }
 
 async function latestReopening(tx: Transaction, billId: string) {
@@ -183,10 +207,10 @@ async function closingDocument(
 }
 
 /** How `saleId` first went out, its own delivery being the one under `ownKey`: a later copy to another
- * address is not read. `waited`, for a waiting customer's document, and `emailed`, for a close by
- * Email, read in place of a failed one the original that was sent, else the newest, and answer it as
- * listed when that failed too. `emailed`, whose delivery may be under the till's own key, takes the
- * first original when none is under `ownKey`. */
+ * address is not read. `waited`, for a waiting customer's document or a payment's corrected receipt,
+ * and `emailed`, for a close by Email, read in place of a failed one the original that was sent, else
+ * the newest, and answer it as listed when that failed too. `emailed`, whose delivery may be under
+ * the till's own key, takes the first original when none is under `ownKey`. */
 async function firstDeliveryOf(
   tx: Transaction,
   saleId: string,

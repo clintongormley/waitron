@@ -1146,8 +1146,6 @@ describe("what closing a reopened bill may file that no other correction may (A1
           /** Which advance: the one cut to nothing, unless this says otherwise. */
           of?: "the other bill's" | "one it still takes off";
           givenBack?: Part;
-          /** What the payment put on the bill, in cents, when a booking's. */
-          booked?: number;
           person?: true;
           otherReopened?: true;
         }
@@ -1160,8 +1158,7 @@ describe("what closing a reopened bill may file that no other correction may (A1
           await paidOn(other.billId, theirs);
           if (by.otherReopened) await reopen(other.billId, other.saleId);
           await paidOn(bill.billId, kept);
-          if (by.booked === undefined) await paidOn(bill.billId, cut);
-          else await payment(bill.billId, cut, by.booked, "booking_advance");
+          await paidOn(bill.billId, cut);
           if (by.givenBack) {
             const [base, gross] = by.givenBack;
             const tax = addDecimal(decimal(base), negateDecimal(decimal(gross)));
@@ -1195,8 +1192,6 @@ describe("what closing a reopened bill may file that no other correction may (A1
           ["6.00 of 10.00", {}],
           ["9.99 of 10.00", { takes: [["9.08", "9.99"]] }],
           ["5.00 of the 6.00 left", { givenBack: ["3.64", "4.00"], takes: [["4.55", "5.00"]] }],
-          ["2.00 of a booking's 3.00", { booked: 300, takes: [["1.82", "2.00"]] }],
-          ["all of a booking's 3.00", { booked: 300, takes: [["2.73", "3.00"]] }],
         ])("is accepted: %s", async (_name, by) => {
           const { bill, change } = await asked(by);
           expect(await filedAsReopening(bill, change)).toMatchObject({ total: 0 });
@@ -1236,9 +1231,9 @@ describe("what closing a reopened bill may file that no other correction may (A1
 
       describe("the 10.00 a booking paid, of which the bill took 3.00", () => {
         /** The salad raised by what is taken off again, and a further 2.00. */
-        async function takingOff(base: string, gross: string, method: "booking_advance" | "cash") {
+        async function takingOff(base: string, gross: string) {
           const { bill, cut, raised } = await cutToNothing();
-          await payment(bill.billId, cut, 300, method);
+          await payment(bill.billId, cut, 300, "booking_advance");
           const change = raised(cut.saleId);
           const taken = { unitPrice: `-${base}`, lineTotal: `-${base}`, lineGross: `-${gross}` };
           const salad = [decimal(base), decimal(gross)].map((value, at) =>
@@ -1252,7 +1247,7 @@ describe("what closing a reopened bill may file that no other correction may (A1
         }
 
         it("is taken off again at the 10.00 its receipt stands at", async () => {
-          const { bill, altered } = await takingOff("9.09", "10.00", "booking_advance");
+          const { bill, altered } = await takingOff("9.09", "10.00");
           expect(await filedAsReopening(bill, altered)).toMatchObject({ total: 200 });
         });
 
@@ -1264,12 +1259,7 @@ describe("what closing a reopened bill may file that no other correction may (A1
           ["3.00", "2.72"],
           ["3.00", "2.74"],
         ])("is refused at %s, its base %s", async (gross, base) => {
-          const { bill, altered } = await takingOff(base, gross, "booking_advance");
-          expect(await refusedAsReopening(bill, altered)).toMatchObject(INVALID);
-        });
-
-        it("is no measure for another kind of payment, which counts whole", async () => {
-          const { bill, altered } = await takingOff("2.73", "3.00", "cash");
+          const { bill, altered } = await takingOff(base, gross);
           expect(await refusedAsReopening(bill, altered)).toMatchObject(INVALID);
         });
 

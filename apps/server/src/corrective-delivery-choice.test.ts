@@ -1,3 +1,4 @@
+// Must load first: otherwise some of the modules this file replaces with vi.mock are not replaced.
 import "./bill-balance.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";

@@ -257,6 +257,9 @@ to issue the €0.00 receipt.
 Adding the payment is final. You can refund it in cash or outside Waitron while the bill
 is open or reopened. On a closed bill you can return the excess
 ([A2395 plan](../superpowers/plans/2026-12-25-c-a2395-booking-refund.md)).
+When a booking alone paid a bill that is reopened, cut and refunded, the close sends the booking's
+corrected receipt and the bill's €0.00 one the way staff press, unless another customer waits or the
+two documents name different customers. With any other payer, the booking's keeps its own way.
 
 No-show and Cancel on a
 booking whose payment is still waiting, and Refund… on that payment, file the corrective that takes it to zero, recorded in

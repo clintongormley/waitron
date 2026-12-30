@@ -449,7 +449,6 @@ export async function refuseBelowAdvances(
   const advances = await readBillAdvances(tx, [billId]);
   const credits = advances.credits.get(billId);
   if (credits === undefined) return;
-  const remaining = await left();
   let waiting = sumDecimals(
     [...advances.payments.values()].map((payment) => payment.waitingTip ?? ZERO),
   );
@@ -469,7 +468,7 @@ export async function refuseBelowAdvances(
     sumDecimals(protectedCredits.map((credit) => credit.gross)),
     waiting,
   );
-  const excess = subtractDecimal(credited, remaining);
+  const excess = subtractDecimal(credited, await left());
   if (compareDecimal(excess, ZERO) <= 0) return;
   throw new AppError("bill.below_advances", {
     workingOrderId: billId,

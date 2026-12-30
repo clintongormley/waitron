@@ -605,6 +605,23 @@ describe("till-app: Print the bill", () => {
     },
   );
 
+  it("names both amounts when the payments with their own receipt are more than the bill", async () => {
+    const { el } = await openBill({
+      endMeal: vi.fn().mockRejectedValue({
+        code: "advance.exceeds_bill",
+        status: 409,
+        advances: "10.00",
+        mealTotal: "6.00",
+      }),
+    });
+
+    await printBill(el);
+
+    expect(banner(el)!.textContent).toContain(
+      "The payment (€10.00) is more than this bill (€6.00).",
+    );
+  });
+
   it.each([
     "node.read_only",
     "server.waiting_for_clock",

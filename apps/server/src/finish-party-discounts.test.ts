@@ -682,7 +682,7 @@ async function checkFinish(
 ) {
   const { tabId, quote } = order;
   const refusal =
-    reason === "bill.dish_holds_goodwill" || reason === "advance.exceeds_bill"
+    reason === "bill.dish_holds_goodwill"
       ? { code: reason }
       : { code: "tab.free_item_with_dish", params: { reason } };
   if (reason) expect.soft(await quote(...selected)).toMatchObject(refusal);

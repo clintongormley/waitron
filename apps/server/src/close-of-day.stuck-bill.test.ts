@@ -1,3 +1,4 @@
+// Must load first: otherwise some of the modules this file replaces with vi.mock are not replaced.
 import "./bill-balance.js";
 import { answerNotPaid } from "./testing/taken-over-box.js";
 import { randomUUID } from "node:crypto";

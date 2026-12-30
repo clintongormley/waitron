@@ -1,10 +1,15 @@
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import {
+  correctionTargetFor,
   correctionTargetNamesACustomer,
+  customerOfVersion,
+  latestVersionOf,
   namesWaitingCustomer,
   readWaitingCustomers,
+  storedCounterparty,
   type WaitingCustomer,
 } from "@waitron/core";
+import { sameCustomer } from "@waitron/country-packs";
 import {
   billAdvances,
   billPayments,
@@ -61,6 +66,7 @@ import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { readInvoiceDeliveryState } from "./invoice-delivery-status.js";
 import { printsAsFullInvoice } from "./invoice-typing.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
+import { pinnedAt } from "./issue-moment.js";
 import { optionalDocument } from "./optional-document.js";
 import { deliverOwedEarlier } from "./owed-earlier-documents.js";
 import { billLinesToKeep, type KeptBillLines } from "./kept-bill-lines.js";
@@ -126,7 +132,7 @@ export interface SourceClosing {
  */
 export async function closeReopenedBill(
   tx: Transaction,
-  deps: TillSaleDeps,
+  live: TillSaleDeps,
   cfg: SaleOriginConfig,
   billId: string,
   closing:
@@ -136,8 +142,11 @@ export async function closeReopenedBill(
   closingAbove: ReadonlySet<string> = new Set(),
   sources: SourceClosing = {},
 ): Promise<{ reopeningId: string; reopenedBy: string | null; correctiveSaleId: SaleId | null }> {
+  // One reading for the whole close: `paymentCorrectionAtClose` finds what it filed by its `closedAt`.
+  const reading = live.clock.now();
+  const deps = { ...live, clock: pinnedAt(live.clock, reading) };
   await requireEconomicWrite(tx, cfg, deps.admission);
-  await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
+  await deps.backend.refuseUntilRecordable(tx, reading);
   const reopening = await openReopeningOf(tx, billId);
   await refuseUnansweredCopiedBill(tx, [billId]);
   await closeReopenedSourcesFirst(
@@ -150,14 +159,16 @@ export async function closeReopenedBill(
   );
   const waiting = await waitingAdvanceCorrections(tx, billId);
   const pressed =
-    waiting.length === 1 ? await pressedForOnlyPayer(tx, deps, cfg, billId) : undefined;
-  for (const { source, deviceId, ...approval } of waiting)
+    waiting.length === 1
+      ? await pressedForOnlyPayer(tx, deps, cfg, billId, waiting[0]!)
+      : undefined;
+  for (const { source, deviceId, advanceCorrectionId, billPaymentId } of waiting)
     await fileCorrectionIn(
       tx,
       deps,
       isDeviceConfig(cfg) ? cfg : storedActingConfig(cfg, { source, deviceId }),
-      approval.advanceCorrectionId,
-      approval,
+      advanceCorrectionId,
+      { advanceCorrectionId, billPaymentId },
       operator.personId,
       isDeviceConfig(cfg) ? cfg.origin : null,
       undefined,
@@ -292,14 +303,7 @@ export async function closeAndDeliverReopenedBill(
       const theirs =
         chosen?.email != null && waiting !== undefined && (await waitsForAnother(tx, waiting));
       if (changed && (personId !== null || !isDeviceConfig(cfg)))
-        emailTo = await withRecoverableWrite(
-          tx,
-          () => readEmailTo(tx, deps, billId, theirs ? undefined : chosen),
-          () => {
-            warnOfClose(deps, "bill.reopened_close_email_unread", { billId });
-            return null;
-          },
-        );
+        emailTo = await readEmailToOrWarn(tx, deps, billId, theirs ? undefined : chosen);
       return (how = howFor(changed, theirs || emailTo !== null));
     },
     { personId },
@@ -440,14 +444,33 @@ async function readEmailTo(
   return (await readEmailNow(tx, deps, newest)).emailAvailable ? address : null;
 }
 
+/** {@link readEmailTo}, or none, logged, when it cannot be read. */
+async function readEmailToOrWarn(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  billId: string,
+  chosen?: { email: string | null },
+): Promise<string | null> {
+  return withRecoverableWrite(
+    tx,
+    () => readEmailTo(tx, deps, billId, chosen),
+    () => {
+      warnOfClose(deps, "bill.reopened_close_email_unread", { billId });
+      return null;
+    },
+  );
+}
+
 /** The way staff pressed, for the correction of a payment's own receipt: only on a bill with that one
- * payment and no customer waiting, since an address typed may otherwise be somebody else's, and an
- * email only when this box can email it now. */
+ * payment and no other customer waiting, whose own invoice names no other customer than the receipt,
+ * since an address typed may otherwise be somebody else's, and an email only when this box can email
+ * it now. */
 async function pressedForOnlyPayer(
   tx: Transaction,
   deps: TillSaleDeps,
   cfg: SaleOriginConfig,
   billId: string,
+  correcting: { billPaymentId: string; receiptId: string },
 ): Promise<InvoiceCorrectionDelivery | undefined> {
   const choice = cfg.receiptWay;
   if (choice?.billId !== billId) return undefined;
@@ -455,20 +478,21 @@ async function pressedForOnlyPayer(
     .select({ id: billPayments.id })
     .from(billPayments)
     .where(and(eq(billPayments.workingOrderId, billId), eq(billPayments.state, "received")));
-  if (received.length !== 1 || (await readWaitingCustomers(tx, [billId])).has(billId))
+  if (received.length !== 1 || received[0]!.id !== correcting.billPaymentId) return undefined;
+  const waiting = (await readWaitingCustomers(tx, [billId])).get(billId);
+  if (waiting !== undefined && (await waitsForAnother(tx, waiting))) return undefined;
+  const own = await customerNamedOn(tx, (await readOrderInvoice(tx, billId))!.id);
+  const payer = await customerNamedOn(tx, brandSaleId(correcting.receiptId));
+  if (own !== null && payer !== null && !sameCustomer(own, payer)) return undefined;
+  if (choice.email !== null && (await readEmailToOrWarn(tx, deps, billId, choice)) === null)
     return undefined;
-  if (choice.email !== null) {
-    const readable = await withRecoverableWrite(
-      tx,
-      () => readEmailTo(tx, deps, billId, choice),
-      () => {
-        warnOfClose(deps, "bill.reopened_close_email_unread", { billId });
-        return null;
-      },
-    );
-    if (readable === null) return undefined;
-  }
   return chosenDelivery(tx, cfg, choice);
+}
+
+/** The customer the latest version of `saleId`, or of the full invoice made from it, names. */
+async function customerNamedOn(tx: Transaction, saleId: SaleId) {
+  const latest = await latestVersionOf(tx, await correctionTargetFor(tx, saleId));
+  return storedCounterparty(await customerOfVersion(tx, latest));
 }
 
 /** The correction closing a reopened bill now would file, whether or not it was paid before. */
@@ -980,6 +1004,7 @@ export function waitingAdvanceCorrections(tx: Transaction, billId: string) {
     .select({
       advanceCorrectionId: invoiceCorrections.id,
       billPaymentId: billPayments.id,
+      receiptId: billAdvances.advanceSaleId,
       source: invoiceCorrections.source,
       deviceId: invoiceCorrections.deviceId,
     })

@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import type { WaitingCustomer } from "@waitron/core";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import type { TrustedClock } from "@waitron/fiscal";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
@@ -11,9 +12,14 @@ import { ACME, bookedParty } from "./testing/booked-party.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { chooseFullInvoice, setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { LIGHTHOUSE } from "./testing/moved-deferred-invoice.js";
-import { letTheTillPrintReceipts, sentHow } from "./testing/receipt-printing-till.js";
+import {
+  letTheTillPrintReceipts,
+  refuseSalePrints,
+  sentHow,
+} from "./testing/receipt-printing-till.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
-import { reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { billRevisionOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { readClosingCorrection } from "./refund-receipt-way.js";
 import { storeWaitingCustomer } from "./waiting-customer.js";
 import "./errors.js";
 
@@ -51,8 +57,8 @@ const TEN = ["Side", "Snack"];
 const FIFTEEN = ["Salad", "Snack"];
 
 /** An open bill of `dishes`, for a booking that paid €10.00. */
-const booked = (dishes: string[], invoice: "full" | "ticket" = "full") =>
-  bookedParty(at, "Set dinner", { dishes, amount: "10.00", invoice });
+const booked = (dishes: string[], invoice: "full" | "ticket" = "full", company = ACME) =>
+  bookedParty(at, "Set dinner", { dishes, amount: "10.00", invoice, company });
 
 /** Puts a booking's payment on the bill; the payment's id. */
 async function apply(billId: string, advanceSaleId: string): Promise<string> {
@@ -87,9 +93,21 @@ async function cut(billId: string, off: string, refunds: [paymentId: string, amo
 const lastSale = () =>
   venue().db.get<{ id: string }>(sql`select id from sales order by rowid desc limit 1`)!.id;
 
+/** The box's clock set `minutes` away from the real time, a second later at every look. */
+function clockSetBy(minutes: number): TrustedClock {
+  const { clock } = venue();
+  let looks = 0;
+  const now = () => {
+    const reading = clock.now();
+    const moved = minutes * 60_000 + 1000 * looks++;
+    return { ...reading, instant: new Date(reading.instant.getTime() + moved) };
+  };
+  return { ...clock, now };
+}
+
 /** Presses the button that closes the bill; the document the box's answer names. */
-async function close(billId: string, receipt?: object, emails = true) {
-  const app = venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(emails) });
+async function close(billId: string, receipt?: object, emails = true, clock?: TrustedClock) {
+  const app = venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(emails), clock });
   const closed = await pressClose({ db: venue().db, app }, venue().cookie, billId, { receipt });
   expect(closed.status, JSON.stringify(closed.json)).toBe(200);
   expect(await statusOf(venue(), billId)).toBe("settled");
@@ -135,6 +153,30 @@ const wait = (billId: string, customer: WaitingCustomer["customer"], files: "new
     }),
   );
 
+/** Makes the box refuse to queue the email of a booking's correction, and of no other, until the
+ * case ends. */
+function refuseBookingCorrectionEmails() {
+  venue().db.run(sql`create trigger refuse_booking_email before insert on outgoing_mail
+    when exists (select 1 from invoice_deliveries d join sales s on s.id = d.sale_id
+      join bill_advances a on a.advance_sale_id = s.corrects_sale_id where d.id = new.subject_id)
+    begin select raise(abort, 'refused'); end`);
+  onTestFinished(() => {
+    venue().db.run(sql`drop trigger refuse_booking_email`);
+  });
+}
+
+/** Makes the box refuse to write the print of a booking's correction, and of no other sale, until the
+ * case ends. */
+function refuseBookingCorrectionPrints() {
+  venue().db.run(sql`create trigger refuse_booking_print before insert on print_jobs
+    when exists (select 1 from sales s join bill_advances a on a.advance_sale_id = s.corrects_sale_id
+      where s.id = new.sale_id)
+    begin select raise(abort, 'refused'); end`);
+  onTestFinished(() => {
+    venue().db.run(sql`drop trigger refuse_booking_print`);
+  });
+}
+
 describe("a booking's payment that alone paid the bill", () => {
   it.each([
     ["full", EMAIL, EVA],
@@ -172,7 +214,127 @@ describe("a booking's payment that alone paid the bill", () => {
     expect(answer).toMatchObject({ way: "printed" });
   });
 
-  it("keeps its own way while a customer waits for the bill", async () => {
+  it.each([
+    ["another company: its paper keeps its own way", LIGHTHOUSE, "printed"],
+    ["the same company: both papers go to the address", ACME, EVA],
+  ])("the bill's own invoice names %s", async (_, company, way) => {
+    const { billId, advanceSaleId } = await booked(TEN, "full", company);
+    await chooseFullInvoice(venue(), billId);
+    await cut(billId, "4.00", [[await apply(billId, advanceSaleId), "4.00"]]);
+    const answer = await close(billId, EMAIL);
+    const given = correctionOf(advanceSaleId);
+    const own = correctionOf(ownSale(billId));
+    expect([given.total, own.total]).toEqual([-400, 0]);
+    expect({ given: went(given.id), own: went(own.id) }).toEqual({ given: [way], own: [EVA] });
+    expect(answer).toEqual({
+      saleId: way === EVA ? given.id : own.id,
+      fullInvoice: true,
+      way: "emailed",
+      recipient: EVA,
+    });
+  });
+
+  it("goes to the address while the same customer waits under a corrected name", async () => {
+    const { billId, advanceSaleId } = await booked(TEN);
+    await chooseFullInvoice(venue(), billId);
+    await cut(billId, "4.00", [[await apply(billId, advanceSaleId), "4.00"]]);
+    await wait(billId, HARBOUR, "corrected");
+    const answer = await close(billId, EMAIL);
+    const given = correctionOf(advanceSaleId);
+    const own = correctionOf(ownSale(billId));
+    expect({ given: went(given.id), own: went(own.id) }).toEqual({ given: [EVA], own: [EVA] });
+    expect(answer).toMatchObject({ saleId: given.id, way: "emailed", recipient: EVA });
+  });
+
+  it.each(["full", "ticket"] as const)(
+    "%s: names its paper as listed when only that email failed",
+    async (invoice) => {
+      const { billId, advanceSaleId } = await booked(TEN, invoice);
+      await cut(billId, "4.00", [[await apply(billId, advanceSaleId), "4.00"]]);
+      refuseBookingCorrectionEmails();
+      const answer = await close(billId, EMAIL);
+      const given = correctionOf(advanceSaleId);
+      expect(sentHow(venue(), given.id)).toMatchObject({
+        deliveries: [{ medium: "email", recipient: EVA, status: "failed" }],
+        prints: [],
+      });
+      expect(went(correctionOf(ownSale(billId)).id)).toEqual([EVA]);
+      expect(answer).toEqual({
+        saleId: given.id,
+        fullInvoice: invoice === "full",
+        way: "listed",
+      });
+    },
+  );
+
+  it("names the same paper when asked again after its failed email was printed", async () => {
+    const { billId, advanceSaleId } = await booked(TEN);
+    await cut(billId, "4.00", [[await apply(billId, advanceSaleId), "4.00"]]);
+    refuseBookingCorrectionEmails();
+    const first = await close(billId, EMAIL);
+    const given = correctionOf(advanceSaleId);
+    expect(first).toMatchObject({ saleId: given.id, way: "listed" });
+    const { app, cookie } = venue();
+    const reprint = await send(app, cookie, "POST", `/api/transactions/${given.id}/reprint`, {});
+    expect(reprint.status, JSON.stringify(reprint.json)).toBeLessThan(300);
+    expect(sentHow(venue(), given.id).prints).toEqual([printerId]);
+    expect(await close(billId, EMAIL)).toMatchObject({ saleId: given.id, way: "printed" });
+  });
+
+  it.each(["full", "ticket"] as const)(
+    "%s: names its paper as listed when only that print failed",
+    async (invoice) => {
+      const { billId, advanceSaleId } = await booked(TEN, invoice);
+      await cut(billId, "4.00", [[await apply(billId, advanceSaleId), "4.00"]]);
+      refuseBookingCorrectionPrints();
+      const answer = await close(billId, PRINT);
+      const given = correctionOf(advanceSaleId);
+      expect(sentHow(venue(), given.id)).toMatchObject({
+        deliveries: [{ medium: "receipt", status: "failed" }],
+        prints: [],
+      });
+      expect(went(correctionOf(ownSale(billId)).id)).toEqual(["printed"]);
+      expect(answer).toEqual({ saleId: given.id, fullInvoice: invoice === "full", way: "listed" });
+    },
+  );
+
+  it("names its paper when the clock was set back between the refund and the close", async () => {
+    const { billId, advanceSaleId } = await booked(TEN);
+    await cut(billId, "4.00", [[await apply(billId, advanceSaleId), "4.00"]]);
+    const answer = await close(billId, PRINT, true, clockSetBy(-3));
+    expect(answer).toMatchObject({ saleId: correctionOf(advanceSaleId).id, way: "printed" });
+  });
+
+  it("names its paper after a close with no payment, though the clock moves on during it", async () => {
+    const { billId, advanceSaleId } = await booked(TEN);
+    await cut(billId, "4.00", [[await apply(billId, advanceSaleId), "4.00"]]);
+    const closed = await send(
+      venue().appWith({ clock: clockSetBy(0) }),
+      venue().cookie,
+      "POST",
+      `/api/working-orders/${billId}/close-reopened`,
+      { how: "print", expectedRevision: await billRevisionOf(venue(), billId) },
+    );
+    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    expect(await inTx(venue(), (tx) => readClosingCorrection(tx, billId))).toMatchObject({
+      saleId: correctionOf(advanceSaleId).id,
+      way: "printed",
+    });
+  });
+
+  it("names no paper for a later close that filed nothing, reopened with the clock set back", async () => {
+    const { billId, advanceSaleId } = await booked(TEN);
+    await cut(billId, "4.00", [[await apply(billId, advanceSaleId), "4.00"]]);
+    const first = await close(billId, PRINT);
+    expect(first.saleId).toBe(correctionOf(advanceSaleId).id);
+    const before = lastSale();
+    const app = venue().appWith({ clock: clockSetBy(-5) });
+    expect((await reopenInPlace(venue(), billId, { app })).status).toBe(200);
+    expect(await close(billId, PRINT, true, clockSetBy(1))).toBeUndefined();
+    expect(lastSale()).toBe(before);
+  });
+
+  it("keeps its own way while another customer waits for the bill", async () => {
     const { billId, advanceSaleId } = await booked(TEN);
     await cut(billId, "4.00", [[await apply(billId, advanceSaleId), "4.00"]]);
     await wait(billId, LIGHTHOUSE, "new");
@@ -240,6 +402,25 @@ describe("with another payer, each booking's paper keeps its own way", () => {
     const own = correctionOf(ownSale(billId));
     expect(own.total).toBe(-500);
     expect(answer).toMatchObject({ saleId: own.id, ...way });
+  });
+
+  it("two bookings, the one's paper refused by the printer: names the bill's own", async () => {
+    const { billId, advanceSaleId } = await booked(FIFTEEN);
+    const other = await bookedParty(at, "Set dinner", { dishes: ["Side"], amount: "5.00" });
+    const booking = await apply(billId, advanceSaleId);
+    await apply(billId, other.advanceSaleId);
+    await cut(billId, "4.00", [[booking, "4.00"]]);
+    refuseSalePrints(venue());
+    const answer = await close(billId, EMAIL);
+    expect(sentHow(venue(), correctionOf(advanceSaleId).id)).toMatchObject({
+      deliveries: [{ medium: "receipt", status: "failed" }],
+      prints: [],
+    });
+    expect(answer).toMatchObject({
+      saleId: correctionOf(ownSale(billId)).id,
+      way: "emailed",
+      recipient: EVA,
+    });
   });
 
   it.each(["booking", "guest"])(
