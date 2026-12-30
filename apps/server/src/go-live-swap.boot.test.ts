@@ -200,6 +200,7 @@ it(
     const practice = await connection();
     const { live } = await box.goLive([box.slot], undefined, undefined, {
       status: cloud.client.status,
+      sameTaxId: async () => undefined,
       startGoLive: async (...args) => ({
         ...(await cloud.client.startGoLive(...args)),
         origin: "https://cloud.example.test",

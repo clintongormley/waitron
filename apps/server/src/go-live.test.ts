@@ -194,7 +194,7 @@ async function connectedBox() {
     const result = await cloud.client.startGoLive(...args);
     return { ...result, origin: "https://cloud.example.test" };
   });
-  box.deps.cloud = { status: cloud.client.status, startGoLive };
+  box.deps.cloud = { ...NO_CLOUD, status: cloud.client.status, startGoLive };
   return { box, cloud, startGoLive };
 }
 

@@ -172,6 +172,7 @@ vi.mock("./go-live-boot.js", async (original) => {
         },
       },
       cloud: {
+        sameTaxId: (...asked) => (held.cloud ?? deps.cloud ?? NO_CLOUD).sameTaxId(...asked),
         startGoLive: (...asked) => (held.cloud ?? deps.cloud ?? NO_CLOUD).startGoLive(...asked),
         async status(purpose, signal) {
           held.asks.push(signal ? `${purpose} with signal` : (purpose ?? "cloud"));
@@ -396,6 +397,52 @@ it("makes the live restaurant after one press, and answers the press first", LON
   expect((await started("venue")).lines).toEqual([]);
 });
 
+it("only a box manager can ask for venues sharing the saved tax ID", LONG, async () => {
+  const matches = [{ name: "Bar A", letters: "B2" }];
+  const sameTaxId = vi.fn(async () => matches);
+  held.cloud = { ...NO_CLOUD, sameTaxId };
+  await served(async () => {
+    const ask = (cookie: string) =>
+      box.answer(`${PATH}/same-tax-id?taxId=other`, { headers: { cookie } });
+    expect(await ask(waiter)).toEqual(
+      refused(403, "authorization.not_permitted", { permission: "node.manage" }),
+    );
+    expect(sameTaxId).not.toHaveBeenCalled();
+    expect(await ask(owner)).toEqual(pageSays(matches));
+    expect(sameTaxId).toHaveBeenCalledExactlyOnceWith(venue.taxId);
+  });
+});
+
+it(
+  "refuses a duplicate prefix or a second venue without one while practice still sells",
+  LONG,
+  async () => {
+    const cloud = await connectedStart();
+    cloud.restoreFetch();
+    const sameTaxId = vi.fn(async () => [
+      { name: "Bar A", letters: "B2" },
+      { name: null, letters: "" },
+    ]);
+    held.cloud = { ...NO_CLOUD, status: cloud.client.status, sameTaxId };
+    await served(async () => {
+      for (const [letters, name] of [
+        ["B2", "Bar A"],
+        ["", null],
+      ] as const) {
+        expect((await box.answer(PATH, pressed(owner, { ...DETAILS, letters }))).status).toBe(202);
+        expect(await ended("failed")).toEqual(
+          failed(
+            { phase: "idle" },
+            refusal("go_live.refused", { reason: "letters_taken", name, letters }),
+          ),
+        );
+        expect(sameTaxId).toHaveBeenLastCalledWith(venue.taxId, letters);
+        expect(await taken()).toBe(404);
+      }
+    });
+  },
+);
+
 it(
   "a connected box goes live once Cloud agrees, and Preparation sells on while Cloud does not answer",
   LONG,
@@ -417,6 +464,7 @@ it(
       JSON.parse(await readFile(join(box.stateDir, folder, "cloud/connection.json"), "utf8"));
     held.cloud = {
       status: cloud.client.status,
+      sameTaxId: async () => (answering ? [{ name: "Bar A", letters: "A1" }] : undefined),
       // The stand-in for Cloud has no HTTPS address, which live's settings require.
       startGoLive: async (...sent) => ({
         ...(await cloud.client.startGoLive(...sent)),

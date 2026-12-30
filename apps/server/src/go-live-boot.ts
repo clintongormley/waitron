@@ -281,6 +281,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
       await requireStep();
       return readDetails(deps);
     },
+    sameTaxId: cloud.sameTaxId,
     start(request: GoLiveRun): void {
       // Two presses at once can both have looked.
       refuseWhileRunning();

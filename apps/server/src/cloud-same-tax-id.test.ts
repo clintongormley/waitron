@@ -56,15 +56,18 @@ it("sends nothing before pairing", async () => {
 
 it("stops waiting for a silent Cloud after three seconds", async () => {
   const f = await connected();
-  const hold = Promise.withResolvers<void>();
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   try {
     await f.client.refresh();
-    f.delay(() => hold.promise);
+    f.delay(() => hold);
     const start = Date.now();
     expect(await f.client.sameTaxId(taxId)).toBeUndefined();
     expect(Date.now() - start).toBeGreaterThanOrEqual(2900);
   } finally {
-    hold.resolve();
+    release();
     await f.close();
   }
 }, 5000);

@@ -109,6 +109,14 @@ export function mountGoLiveApi(
     }),
   );
 
+  app.get(`${GO_LIVE_PATH}/same-tax-id`, (c) =>
+    run(c, log, async () => {
+      await authorize(c);
+      const { venue } = await goLive.look();
+      return c.json((await goLive.sameTaxId(venue.taxId)) ?? []);
+    }),
+  );
+
   const proven = async (c: Context) =>
     requireFreshManagementSignIn(db, await authorize(c), {
       allowRecoveryCode: false,
