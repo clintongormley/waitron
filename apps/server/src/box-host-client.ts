@@ -221,6 +221,31 @@ const isMs = (value: unknown): value is number =>
   Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= MAX_DATE_MS;
 const SERVICES: ReadonlySet<unknown> = new Set(["on", "off", "stopped"]);
 
+/** A finished upgrade as a host or another box reports it, or `null` for one that is malformed. */
+export function lastOfferedUpgrade(value: unknown): LastOfferedUpgrade | null {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const { attemptId, finishedAt, fromVersion, toVersion, status, notOpened } = value as Record<
+    string,
+    unknown
+  >;
+  if (
+    typeof attemptId !== "string" ||
+    !/^[a-zA-Z0-9-]{1,64}$/.test(attemptId) ||
+    typeof finishedAt !== "string" ||
+    !Number.isFinite(Date.parse(finishedAt)) ||
+    new Date(finishedAt).toISOString() !== finishedAt ||
+    typeof fromVersion !== "string" ||
+    !isReleaseVersion(fromVersion) ||
+    typeof toVersion !== "string" ||
+    !isReleaseVersion(toVersion) ||
+    toVersion.includes("-") ||
+    (status !== "upgraded" && status !== "rolled-back")
+  )
+    return null;
+  const offered: LastOfferedUpgrade = { attemptId, finishedAt, fromVersion, toVersion, status };
+  return notOpened === true ? { ...offered, notOpened } : offered;
+}
+
 function waitingUpgrade(value: unknown, decision: unknown): WaitingUpgrade | null {
   const { version, since, reason, failedAt } = (value ?? {}) as Record<string, unknown>;
   if (
@@ -360,34 +385,10 @@ export function boxHostClient(
         deps.statusMs ?? DEFAULT_STATUS_MS,
       );
       if (!response.ok) return { result: null, waiting: null, unread: true };
-      const waiting = waitingUpgrade(response.reply.waiting, response.reply.permission);
-      const progress = response.reply.installing === true ? { installing: true } : {};
-      const value = response.reply.result;
-      if (value === null || typeof value !== "object" || Array.isArray(value))
-        return { result: null, waiting, ...progress };
-      const { attemptId, finishedAt, fromVersion, toVersion, status, notOpened } = value as Record<
-        string,
-        unknown
-      >;
-      if (
-        typeof attemptId !== "string" ||
-        !/^[a-zA-Z0-9-]{1,64}$/.test(attemptId) ||
-        typeof finishedAt !== "string" ||
-        !Number.isFinite(Date.parse(finishedAt)) ||
-        new Date(finishedAt).toISOString() !== finishedAt ||
-        typeof fromVersion !== "string" ||
-        !isReleaseVersion(fromVersion) ||
-        typeof toVersion !== "string" ||
-        !isReleaseVersion(toVersion) ||
-        toVersion.includes("-") ||
-        (status !== "upgraded" && status !== "rolled-back")
-      )
-        return { result: null, waiting, ...progress };
-      const offered: LastOfferedUpgrade = { attemptId, finishedAt, fromVersion, toVersion, status };
       return {
-        result: notOpened === true ? { ...offered, notOpened } : offered,
-        waiting,
-        ...progress,
+        result: lastOfferedUpgrade(response.reply.result),
+        waiting: waitingUpgrade(response.reply.waiting, response.reply.permission),
+        ...(response.reply.installing === true ? { installing: true } : {}),
       };
     },
     async setClock({ targetMs, requester }) {

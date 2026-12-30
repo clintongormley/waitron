@@ -12,7 +12,7 @@ import {
   writeNodeMembership,
 } from "@waitron/db";
 import { useVenueDb, type VenueDb } from "@waitron/db/testing/venue-db.js";
-import { loadKeyRing, writePairLinkTx } from "@waitron/credentials";
+import { deletePairLinkTx, loadKeyRing, writePairLinkTx } from "@waitron/credentials";
 import { insertHandoverActivationTx, signEnvelope, type HandoverState } from "@waitron/handover";
 import {
   acceptMembershipDocument,
@@ -33,9 +33,11 @@ import {
   writeMirrorLink,
 } from "@waitron/node-db";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
+import type { PairTurn } from "./pair-turn.js";
 import type { PeerOperationStatus, PeerStatusBody } from "./peer-status-api.js";
 import {
   closeSupersededOperation,
+  createMainBoxAsk,
   readActivatedFrom,
   recordSupersededAtStart,
   repairAtStart,
@@ -845,6 +847,7 @@ describe("the real start check's transport", () => {
   async function httpsPeer(
     held: () => SignedMembershipDocument,
     receive?: (document: SignedMembershipDocument) => BoxAnswer,
+    turn?: () => unknown,
   ): Promise<string> {
     const server = await startBoxServer(x, (req) => {
       if (req.path === "/api/node/membership" && receive !== undefined) {
@@ -857,6 +860,7 @@ describe("the real start check's transport", () => {
         restriction: null,
         openOperation: null,
         requestedOperation: null,
+        ...(turn === undefined ? {} : { turn: turn() as PairTurn }),
       };
       return { status: 200, body: JSON.stringify(signEnvelope("status", body as never, PEER)) };
     });
@@ -885,6 +889,51 @@ describe("the real start check's transport", () => {
       peers: [{ nodeId: PEER.nodeId, answer: "=", counted: true }],
     });
     expect(servers[0]!.requests).toHaveLength(1);
+  });
+
+  it("a spare hears the turn only from the box it follows, and none once that box is silent", async () => {
+    const turn = { kind: "waitron", version: "1.2.3" };
+    let sent: unknown = turn;
+    const held: { chart?: SignedMembershipDocument } = {};
+    const url = await httpsPeer(
+      () => held.chart!,
+      undefined,
+      () => sent,
+    );
+    const b = await box(suite, { peerUrl: url });
+    held.chart = b.held;
+    const heard: unknown[] = [];
+    const ask = createMainBoxAsk(
+      { db: suite.db, node: suite.node, ring: RING, nodeId: b.nodeId },
+      { stateDir: await holding(x), managementOrigin: OWN_URL },
+      undefined,
+      (said) => heard.push(said),
+    );
+    const link = (role: "serves" | "streams", peerNodeId: string) =>
+      withNodeTransaction(suite.node, async (tx) => {
+        await deletePairLinkTx(tx, b.nodeId);
+        await writePairLinkTx(tx, RING, b.nodeId, {
+          role,
+          state: role === "serves" ? "copied" : "streaming",
+          peerNodeId,
+          peerPublicKey: PEER.publicKey,
+          storeUrl: url,
+          venueId: "venue-1",
+          accessKeyId: "access",
+          secretAccessKey: "secret",
+        });
+      });
+    await link("serves", "00000000-0000-4000-8000-0000000000dd");
+    expect(await ask(PEER.nodeId)).toBe("answered");
+    await link("streams", PEER.nodeId);
+    expect(await ask(PEER.nodeId)).toBe("answered");
+    await link("serves", PEER.nodeId);
+    expect(await ask(PEER.nodeId)).toBe("answered");
+    sent = { ...turn, kind: "system" };
+    expect(await ask(PEER.nodeId)).toBe("answered");
+    await servers.pop()!.close();
+    expect(await ask(PEER.nodeId)).not.toBe("answered");
+    expect(heard).toEqual([null, null, turn, null, null]);
   });
 
   it.each([

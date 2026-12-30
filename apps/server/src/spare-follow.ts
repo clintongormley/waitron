@@ -27,6 +27,7 @@ import {
 import { askPeerStatus, readVenueAuthority, type AskPeerStatusDeps } from "./boot-peer-check.js";
 import type { CloudConnection } from "./cloud-client.js";
 import { emergencySpareFromReply, type EmergencySpareBinding } from "./cloud-emergency-spare.js";
+import { readablePeerUpgrade, type PeerUpgrade } from "./peer-status-upgrade.js";
 import type { PeerStatusBody } from "./peer-status-api.js";
 import { createTurns } from "./backup-turns.js";
 import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
@@ -98,7 +99,11 @@ interface SpareFollowDeps {
       standing: import("@waitron/membership").NodeStanding;
     },
     binding?: EmergencySpareBinding,
-  ) => Promise<{ follow?: unknown; emergencySpare?: PeerStatusBody["emergencySpare"] } | null>;
+  ) => Promise<{
+    follow?: unknown;
+    upgrade?: unknown;
+    emergencySpare?: PeerStatusBody["emergencySpare"];
+  } | null>;
 }
 
 async function cloudVenueIdInCopy(path: string): Promise<string | null> {
@@ -140,6 +145,7 @@ export function startSpareFollow(deps: SpareFollowDeps) {
         observedAt: string;
       }
     | undefined;
+  let remoteUpgrade: { binding: string; at: number; upgrade: PeerUpgrade } | undefined;
   const folder = join(deps.stateDir, SPARE_FOLLOW_DIR),
     outPath = join(folder, VENUE_FILE);
   // A switch's stop takes a turn between passes, so no pass replaces the output it reads.
@@ -263,6 +269,8 @@ export function startSpareFollow(deps: SpareFollowDeps) {
         if (spare || answer.emergencySpare === null)
           await cloud.rememberEmergencySpare(nomination, spare).catch(logNominationError);
       }
+      const upgrade = readablePeerUpgrade(answer?.upgrade);
+      remoteUpgrade = upgrade ? { binding: key, at: performance.now(), upgrade } : undefined;
       const follow = answer?.follow;
       if (
         !readableFollow(follow) ||
@@ -289,6 +297,7 @@ export function startSpareFollow(deps: SpareFollowDeps) {
         await turns(pass);
       } catch (error) {
         remote = undefined;
+        remoteUpgrade = undefined;
         await clear();
         if (!stopped) deps.log("info", "spare.follow_waiting", { errorCode: codeOf(error) });
       }
@@ -297,11 +306,11 @@ export function startSpareFollow(deps: SpareFollowDeps) {
   })();
   async function reading() {
     const contextNow = await context();
-    const cached =
-      remote?.binding === contextNow.key && performance.now() - remote.at <= 2 * interval
-        ? remote
+    const fresh = <T extends { binding: string; at: number }>(kept: T | undefined) =>
+      kept?.binding === contextNow.key && performance.now() - kept.at <= 2 * interval
+        ? kept
         : undefined;
-    return { ...contextNow, cached };
+    return { ...contextNow, cached: fresh(remote), upgrade: fresh(remoteUpgrade)?.upgrade };
   }
   function readFollowed<T>(read: (path: string) => Promise<T>): Promise<T | undefined> {
     return turns(async () => {
@@ -316,6 +325,8 @@ export function startSpareFollow(deps: SpareFollowDeps) {
     });
   }
   return {
+    /** What the spare last said of its own upgrade; `null` when that is not known. */
+    upgrade: async (): Promise<PeerUpgrade | null> => (await reading()).upgrade ?? null,
     readDiskKeyId: () => readFollowed(diskKeyIdInCopy),
     readCloudVenueId: () => readFollowed(cloudVenueIdInCopy),
     async facts(): Promise<SpareFollowFacts | null> {
@@ -402,6 +413,7 @@ export function startSpareFollow(deps: SpareFollowDeps) {
       await running;
       await clear();
       remote = undefined;
+      remoteUpgrade = undefined;
     },
   };
 }

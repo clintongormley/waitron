@@ -23,6 +23,7 @@ import {
 } from "@waitron/db";
 import { MDNS_TTL_SECONDS, type MdnsQuerySocket } from "./box-lookup.js";
 import type { MainAskResult } from "./main-silence-watch.js";
+import type { PeerStatusApiDeps } from "./peer-status-api.js";
 import { readNodeMode, setNodeMode, writeMirrorLink } from "@waitron/node-db";
 import { deletePairLinkTx, loadKeyRing, writePairLinkTx } from "@waitron/credentials";
 import {
@@ -47,6 +48,7 @@ import { MIRROR_VIEWER_PERSON_ID, MIRROR_VIEWER_SESSION_ID } from "./mirror-sess
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { mintSelfSignedServerCert } from "./self-signed-cert.js";
 import { ensureBoxSecrets } from "./box-secrets.js";
+import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { freePort, freePorts } from "./testing/free-ports.js";
 import { retainHttpListener } from "./testing/retained-http-listener.js";
 import { adoptRetainedListeners } from "./testing/retained-http-adoption.mjs";
@@ -64,13 +66,25 @@ const { beforeServerStarts, startServer, startConfiguredServer, httpPort } =
   ephemeralServerFixture();
 
 // Pass-through wrappers that record the box-join person routes' wake, the spare join's wakes, and
-// the backup queue the spare join and the copy settings routes were given.
+// the backup queue the spare join and the copy settings routes were given, and what the peer status
+// route reads of an upgrade.
 const joinWiring = vi.hoisted(() => ({
   wakes: 0,
   wakeSpareJoin: undefined as (() => void) | undefined,
   turns: undefined as unknown,
   streamApiTurns: undefined as unknown,
+  readUpgrade: undefined as PeerStatusApiDeps["readUpgrade"],
 }));
+vi.mock("./peer-status-api.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./peer-status-api.js")>();
+  return {
+    ...actual,
+    mountPeerStatusApi: (...args: Parameters<typeof actual.mountPeerStatusApi>) => {
+      joinWiring.readUpgrade = args[1].readUpgrade;
+      return actual.mountPeerStatusApi(...args);
+    },
+  };
+});
 vi.mock("./spare-join.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./spare-join.js")>();
   return {
@@ -1013,6 +1027,33 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
       }
     } finally {
       await removeChart();
+    }
+  }, 60_000);
+
+  it("a spare's answers carry its version and whether its own upgrade has ended", async () => {
+    const env = {
+      ...KEY_ENV,
+      WAITRON_VENUE_DIR: venueDir.mirror,
+      WAITRON_HTTP_PORT: String(await freePort()),
+      WAITRON_MIGRATIONS_DIR: migrationsRoot,
+    };
+    const upgradeStatus = async () => ({ result: null, waiting: null });
+    const server = await startServer(
+      env,
+      {},
+      {
+        boxHost: { ...synchronisedBoxHost(), upgradeStatus },
+        builtRelease: { bundled: true, version: "1.2.3" },
+      },
+    );
+    try {
+      const read = joinWiring.readUpgrade!;
+      expect(read()).toEqual({ version: "1.2.3", finished: false, result: null });
+      await vi.waitFor(() =>
+        expect(read()).toEqual({ version: "1.2.3", finished: true, result: null }),
+      );
+    } finally {
+      await server.close();
     }
   }, 60_000);
 

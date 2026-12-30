@@ -14,6 +14,7 @@ import {
   readHandoverOperation,
   readHandoverRestriction,
   readOpenHandoverOperation,
+  readPairLink,
   type HandoverOperation,
 } from "@waitron/node-db";
 import { codeOf, createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
@@ -27,6 +28,8 @@ import {
 import { confirmCloudHandover } from "./cloud-handover-confirmation.js";
 import { readCloudHandoverKeys, type CloudHandoverKeys } from "./cloud-handover-keys.js";
 import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
+import type { PairTurn } from "./pair-turn.js";
+import type { PeerUpgrade } from "./peer-status-upgrade.js";
 import type { FollowProgress } from "@waitron/stream";
 import type { Logger } from "./logger.js";
 import "./errors.js";
@@ -40,6 +43,9 @@ export interface PeerStatusApiDeps {
   joining?: boolean;
   readFollow?: () => FollowProgress | null;
   followNow?: () => Date;
+  readUpgrade?: () => PeerUpgrade;
+  /** Told only to the spare this box is sending its copy to. */
+  readTurn?: () => PairTurn | null;
   readEmergencySpare?: (
     binding: EmergencySpareBinding,
     signerNodeId: string,
@@ -98,6 +104,8 @@ export interface PeerStatusBody {
   /** A spare still in its latch start: it cannot sell or file, so a start check sets it aside. */
   joining?: true;
   follow?: FollowProgress & { clockAt: string };
+  upgrade?: PeerUpgrade;
+  turn?: PairTurn;
 }
 
 const STATUS = {
@@ -196,9 +204,9 @@ function operationStatus(row: HandoverOperation | null): PeerOperationStatus | n
 }
 
 /**
- * `POST /api/node/peer-status` — another box asks for this box's chart, restriction and handover
- * operation with a query signed by its own node key. The chart is answered only to a signer this
- * box's stored keys and held chart vouch for, never to an unsigned caller.
+ * `POST /api/node/peer-status` — another box asks for this box's signed status (`PeerStatusBody`)
+ * with a query signed by its own node key. The chart is answered only to a signer this box's stored
+ * keys and held chart vouch for, never to an unsigned caller.
  */
 export function mountPeerStatusApi(
   app: Hono,
@@ -251,6 +259,10 @@ export function mountPeerStatusApi(
           ? (await readCloudSource?.().catch(() => undefined))?.sourceInstallationId
           : undefined;
       const follow = deps.readFollow?.();
+      const upgrade = deps.readUpgrade?.();
+      const turn = deps.readTurn?.() ?? null;
+      const link = turn === null ? null : await readPairLink(deps.node, deps.nodeId);
+      const isOwnSpare = link?.state === "streaming" && link.peerNodeId === signerNodeId;
       const emergencySpare =
         query.purpose === "cloud-emergency-spare" &&
         !deps.joining &&
@@ -282,6 +294,8 @@ export function mountPeerStatusApi(
         ...(follow == null
           ? {}
           : { follow: { ...follow, clockAt: (deps.followNow?.() ?? new Date()).toISOString() } }),
+        ...(upgrade === undefined ? {} : { upgrade }),
+        ...(turn !== null && isOwnSpare ? { turn } : {}),
         ...(deps.joining === true ? { joining: true as const } : {}),
       };
       return c.json(await signAsThisBox(deps, "status", body as unknown as CanonicalValue), 200);

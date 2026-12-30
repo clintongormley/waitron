@@ -828,6 +828,52 @@ describe("spare following", () => {
     await withNodeTransaction(suite.node, (tx) => deletePairLinkTx(tx, main.nodeId));
     expect(await running.status()).toBeNull();
   });
+  it("keeps the spare's last word on its upgrade, whatever its copy is doing", async () => {
+    const deps = await setup("streams");
+    let now = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    onTestFinished(() => clock.mockRestore());
+    const upgrade = { version: "1.2.3", finished: true, result: null };
+    let answer: { upgrade?: unknown; follow?: unknown } | null = { upgrade };
+    const ask = vi.fn(async () => answer);
+    const next = async () => {
+      const calls = ask.mock.calls.length;
+      await vi.waitFor(() => expect(ask.mock.calls.length).toBeGreaterThan(calls + 1));
+    };
+    let stream = { state: "streaming" as const, generation };
+    running = startSpareFollow({ ...deps, mirror: false, readStream: () => stream, ask });
+    await next();
+    expect(await running.upgrade()).toEqual(upgrade);
+    expect(await running.status()).toMatchObject({ state: "unknown" });
+
+    answer = { upgrade: { ...upgrade, finished: "yes" }, follow: progress };
+    await next();
+    expect(await running.upgrade()).toBeNull();
+    expect(await running.status()).toMatchObject({ state: "following" });
+
+    answer = { upgrade };
+    await next();
+    ask.mockRejectedValue(new Error("no answer"));
+    await next();
+    expect(await running.upgrade()).toBeNull();
+    ask.mockImplementation(async () => answer);
+    await next();
+    const calls = ask.mock.calls.length;
+    let release!: (value: null) => void;
+    ask.mockReturnValue(new Promise<null>((resolve) => (release = resolve)));
+    await vi.waitFor(() => expect(ask.mock.calls.length).toBeGreaterThan(calls));
+    try {
+      now = 10;
+      expect(await running.upgrade()).toEqual(upgrade);
+      stream = { ...stream, generation: generation.replace("120000Z", "120001Z") };
+      expect(await running.upgrade()).toBeNull();
+      stream = { ...stream, generation };
+      now = 11;
+      expect(await running.upgrade()).toBeNull();
+    } finally {
+      release(null);
+    }
+  });
   it("expires cached freshness while one signed ask remains pending", async () => {
     const deps = await setup("streams");
     let wall = new Date("2026-11-14T12:02:00.000Z");

@@ -16,7 +16,13 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
-import { loadKeyRing, nodeSigningPublicKey, type KeyRing } from "@waitron/credentials";
+import {
+  loadKeyRing,
+  nodeSigningPublicKey,
+  setPairLinkStateTx,
+  writePairLinkTx,
+  type KeyRing,
+} from "@waitron/credentials";
 import { signEnvelope, verifyEnvelope, type SignedHandoverEnvelope } from "@waitron/handover";
 import {
   endorseKey,
@@ -32,7 +38,12 @@ import { askPeerStatus } from "./boot-peer-check.js";
 import { bootReader } from "./boot-reader.js";
 import { advanceHandover, beginHandover } from "./handover-store.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
-import { mountPeerStatusApi, type PeerStatusBody } from "./peer-status-api.js";
+import type { PairTurn } from "./pair-turn.js";
+import {
+  mountPeerStatusApi,
+  type PeerStatusApiDeps,
+  type PeerStatusBody,
+} from "./peer-status-api.js";
 
 const RING: KeyRing = loadKeyRing({
   WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 0xd).toString("base64"),
@@ -80,6 +91,7 @@ describe("POST /api/node/peer-status", () => {
     joining?: boolean,
     follow?: import("@waitron/stream").FollowProgress,
     cloud?: Parameters<typeof mountPeerStatusApi>[3],
+    facts?: Pick<PeerStatusApiDeps, "readUpgrade" | "readTurn">,
   ): Promise<Boxes> {
     const db = suite.db;
     await seedVenue(db, {
@@ -112,6 +124,7 @@ describe("POST /api/node/peer-status", () => {
         nodeId: self,
         ...(joining === undefined ? {} : { joining }),
         ...(follow === undefined ? {} : { readFollow: () => follow }),
+        ...facts,
       },
       () => {},
       cloud,
@@ -237,6 +250,53 @@ describe("POST /api/node/peer-status", () => {
         (id) => (id === self ? nodeSigningPublicKey(selfKey) : undefined),
       ),
     ).toMatchObject({ valid: false });
+  });
+
+  it("carries its upgrade as read, and a set turn only to the spare it streams to", async () => {
+    const upgrade = { version: "1.2.3", finished: true, result: null };
+    let turn: PairTurn | null = null;
+    const facts = { readUpgrade: () => upgrade, readTurn: () => turn };
+    const { app, db, self, peer, selfKey, peerKey, held } = await boxes(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      facts,
+    );
+    const spare = { nodeId: peer, privateKey: peerKey };
+    const other = { nodeId: OP, ...generateNodeKeyPair() };
+    const listed: [string, NodeStanding][] = [
+      [self, "serving-primary"],
+      [peer, "serving-secondary"],
+      [OP, "serving-secondary"],
+    ];
+    const endorsed = endorseKey(OP, other.publicKey, self, selfKey);
+    await writeNodeMembership(db, chart(self, selfKey, listed, [...held.endorsements, endorsed]));
+    await withNodeTransaction(suite.node, (tx) =>
+      writePairLinkTx(tx, RING, self, {
+        role: "streams",
+        state: "streaming",
+        peerNodeId: peer,
+        peerPublicKey: nodeSigningPublicKey(peerKey),
+        storeUrl: "https://spare:7443",
+        venueId: "venue-1",
+        accessKeyId: "access",
+        secretAccessKey: "secret",
+      }),
+    );
+    const told = async (signer: typeof spare) => {
+      const response = await ask(app, query(signer));
+      expect(response.status).toBe(200);
+      return ((await response.json()) as SignedHandoverEnvelope<PeerStatusBody>).body;
+    };
+    const unset = await told(spare);
+    expect(unset.upgrade).toEqual(upgrade);
+    expect(unset).not.toHaveProperty("turn");
+    turn = { kind: "waitron", version: "1.2.3" };
+    expect((await told(spare)).turn).toEqual(turn);
+    expect(await told(other)).not.toHaveProperty("turn");
+    await withNodeTransaction(suite.node, (tx) => setPairLinkStateTx(tx, self, "pending"));
+    expect(await told(spare)).not.toHaveProperty("turn");
   });
 
   it("the latch start's answer says it is joining, inside the signature", async () => {
