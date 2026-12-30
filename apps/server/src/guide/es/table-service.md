@@ -1734,8 +1734,7 @@ has enviado y recibido. Despliega **Anteriores** para ver las que se han respond
 o retirado en la jornada actual.
 
 También puedes traspasar un pedido de Mostrador ya pagado si has enviado todos los platos
-y aún quedan platos de cocina por servir. La cuenta sigue pagada. Si dejas la mesa en blanco,
-el pedido pasa al Mostrador del departamento de destino. Si no tiene mostrador, elige una mesa.
+y aún quedan platos de cocina por servir. La cuenta sigue pagada.
 
 Para revisar una solicitud de Bar, toca **Solicitud de traspaso de Bar** en **Mesas** o en la cola de
 **Mostrador**. También puedes abrir **Traspasos entre departamentos** y tocar la solicitud en **Por responder**.

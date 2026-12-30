@@ -449,7 +449,9 @@ export class TillDepartmentTransfers extends LitElement {
         this.#emit("close-transfers");
     } catch (error) {
       if (this.#write !== identity) return;
-      if (this.action === "accept" && asRefusal(error)?.refused === "working_order.out_of_date") {
+      const response = asRefusal(error);
+      const code = response?.refused;
+      if (this.action === "accept" && code === "working_order.out_of_date") {
         this.actionError = t("department_transfer.not_accepted_changed");
         this.attempted = false;
         this.detail = undefined;
@@ -457,18 +459,16 @@ export class TillDepartmentTransfers extends LitElement {
         return;
       }
       const message = transferMessage(error, this.destinations);
-      const field =
-        error !== null && typeof error === "object" && "field" in error ? error.field : undefined;
+      let field = response?.field;
+      if (this.action === "accept") {
+        if (code?.startsWith("table.") || code?.startsWith("party.")) field = "tableId";
+        if (code?.startsWith("service_zone.")) field = "zoneId";
+      }
       if (
-        typeof field === "string" &&
-        (this.action === "accept"
-          ? ["zoneId", "tableId"].includes(field)
-          : this.action === "decline" && field === "reason")
+        (this.action === "accept" && (field === "zoneId" || field === "tableId")) ||
+        (this.action === "decline" && field === "reason")
       ) {
-        if (
-          field === "tableId" &&
-          asRefusal(error)?.refused === "department_transfer.table_required"
-        ) {
+        if (field === "tableId" && code === "department_transfer.table_required") {
           this.#pickupRefused = true;
           this.destination = "";
         }

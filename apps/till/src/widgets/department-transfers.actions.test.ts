@@ -565,6 +565,19 @@ async function acceptAtTable(label = "1") {
   return { el, writes, question };
 }
 
+it.each(["table.needs_moving", "table.inactive", "party.out_of_date", "service_zone.closed"])(
+  "shows %s under Destination when the box names no field",
+  async (code) => {
+    const { el } = await acceptAtTable();
+    await change(el, "destination", "table-one");
+    vi.spyOn(el.api, "previewTransferAllergy").mockRejectedValueOnce({ code });
+    click(el, "[data-save-transfer]");
+    const root = el.shadowRoot!;
+    await expect.poll(() => root.querySelector("wt-combobox")!.error).toBe(codeMessage(code));
+    expect(root.querySelector("wt-form-actions")!.error).toBe("");
+  },
+);
+
 it("acceptance sends a selected table in its chosen zone", async () => {
   const { el, writes, question } = await acceptAtTable("Table 1");
   const changed = vi.fn();

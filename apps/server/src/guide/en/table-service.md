@@ -1664,8 +1664,7 @@ Open **More → Department transfers** to see pending requests in both direction
 Expand **Earlier** to see requests answered or withdrawn this business day.
 
 You can also transfer a paid Counter order once you’ve sent all the dishes and the kitchen
-still has food for you to serve. The bill stays paid. If you leave the table blank, the order
-goes to the receiving department’s Counter. If it has no counter, choose a table.
+still has food for you to serve. The bill stays paid.
 
 To review a request from Bar, tap **Move request from Bar** on **Tables** or in the **Counter** queue. You can
 also open **Department transfers** and tap the request under **To answer**.

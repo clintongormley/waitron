@@ -1780,8 +1780,7 @@ enviaches e recibiches. Desprega **Anteriores** para ver as que se responderon o
 retiraron na xornada actual.
 
 Tamén podes traspasar un pedido de Mostrador xa pagado se enviaches todos os pratos
-e aínda quedan pratos de cociña por servir. A conta segue pagada. Se deixas a mesa en branco,
-o pedido pasa ao Mostrador do departamento de destino. Se non ten mostrador, escolle unha mesa.
+e aínda quedan pratos de cociña por servir. A conta segue pagada.
 
 Para revisar unha solicitude de Bar, toca **Solicitude de traspaso de Bar** en **Mesas** ou na cola do
 **Mostrador**. Tamén podes abrir **Traspasos entre departamentos** e tocar a solicitude en **Por responder**.

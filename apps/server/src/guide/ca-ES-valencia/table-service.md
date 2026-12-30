@@ -1743,8 +1743,7 @@ has enviat i rebut. Desplega **Anteriors** per a vore les que s’han respost o 
 durant la jornada actual.
 
 També pots traspassar una comanda del Taulell ja pagada si has enviat tots els plats
-i encara queden plats de cuina per servir. El compte continua pagat. Si deixes la taula en blanc,
-la comanda passa al Taulell del departament de destinació. Si no té taulell, tria una taula.
+i encara queden plats de cuina per servir. El compte continua pagat.
 
 Per a revisar una sol·licitud de Bar, toca **Sol·licitud de traspàs de Bar** en **Taules** o en la cua del
 **Taulell**. També pots obrir **Traspassos entre departaments** i tocar la sol·licitud en **Per respondre**.
