@@ -399,6 +399,25 @@ it.each([true, false])(
   },
 );
 
+it("names the bill's invoice customer when the booking payment belongs to someone else", async () => {
+  const { api, dining, opened } = await paymentTable();
+  api.assignBookingPayments.mockRejectedValueOnce({
+    code: "advance.customer_different",
+    legalName: "A & B Ltd",
+  });
+  await dining.click();
+  const alert = page.getByRole("alert");
+  await expect
+    .element(alert, { timeout: 1500 })
+    .toHaveTextContent(
+      "This bill's invoice is in the name of A & B Ltd, but the booking's payment is not.",
+    );
+  expect(alert.element().matches(".form-message")).toBe(true);
+  const warning = alert.element().getBoundingClientRect();
+  expect(warning.right).toBeLessThanOrEqual(dining.element().getBoundingClientRect().right + 1);
+  expect(opened).toEqual([]);
+});
+
 it("keeps Back and the tables after a closed bill and replaces the refusal when the party goes", async () => {
   const { api, el, dining } = await paymentTable();
   api.getPartyBills.mockResolvedValueOnce([partyBillOf("v1", "wo-4", 1, { status: "settled" })]);

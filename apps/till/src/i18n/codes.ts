@@ -524,6 +524,16 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia": "No s’ha trobat esta reserva.",
     "gl-ES": "Non se atopou esa reserva.",
   },
+  "advance.customer_different": {
+    en: "This bill's invoice is in the name of {name}, but the booking's payment is not.",
+    es: "La factura de esta cuenta está a nombre de {name}, pero el pago de la reserva no.",
+    "ca-ES": "La factura d’aquest compte està a nom de {name}, però el pagament de la reserva no.",
+    "ca-ES-valencia":
+      "La factura d’este compte està a nom de {name}, però el pagament de la reserva no.",
+    "gl-ES": "A factura desta conta está a nome de {name}, pero o pagamento da reserva non.",
+    "eu-ES":
+      "Kontu honen faktura {name} bezeroaren izenean dago, baina erreserbaren ordainketa ez.",
+  },
   "booking.payments_changed": {
     "eu-ES":
       "Erreserba honen ordainketak aldatu egin dira erakutsi ondoren. Ezin izan da aldaketa egin.",
@@ -3023,6 +3033,7 @@ export function codeMessage(
     reason?: unknown;
     field?: unknown;
     dining?: unknown;
+    legalName?: unknown;
     stationName?: unknown;
     dishName?: unknown;
     invoiceNumber?: unknown;
@@ -3112,6 +3123,12 @@ export function codeMessage(
     code === "advance.exceeds_bill" && params?.reason === "finish" ? FINISH_BOOKING_ADVANCE : entry,
     locale,
   );
+  if (code === "advance.customer_different")
+    return named(
+      typeof params?.legalName === "string" ? params.legalName : "",
+      message,
+      pickLocale(GENERIC, locale),
+    );
   if (code === "waiter_float.settle_at_original_drawer")
     return message.replace("{printer}", () =>
       typeof params?.printer === "string" ? ` (${params.printer})` : "",
