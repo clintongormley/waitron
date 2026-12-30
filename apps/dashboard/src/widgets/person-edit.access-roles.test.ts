@@ -81,13 +81,13 @@ it("saves the picked access roles with the membership baseline independently of 
   await el.updateComplete;
   expect(field().values).toEqual(["manager", "waiter"]);
   expect(el.shadowRoot!.querySelectorAll("[data-access-role]")).toHaveLength(0);
-  const status = el.shadowRoot!.querySelector<HTMLElement>('wt-combobox[name="status"]')!;
+  const language = el.shadowRoot!.querySelector<HTMLElement>('wt-combobox[name="locale"]')!;
   const firstNameGap =
     el
       .shadowRoot!.querySelector<HTMLElement>("[data-test=edit-last-names]")!
       .getBoundingClientRect().top - firstNames.getBoundingClientRect().bottom;
   expect(firstNameGap).toBeGreaterThan(0);
-  expect(field().getBoundingClientRect().top - status.getBoundingClientRect().bottom).toBeCloseTo(
+  expect(field().getBoundingClientRect().top - language.getBoundingClientRect().bottom).toBeCloseTo(
     firstNameGap,
   );
   const details = vi.fn();

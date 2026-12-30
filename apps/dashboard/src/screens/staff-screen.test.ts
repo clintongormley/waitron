@@ -1158,7 +1158,7 @@ describe("staff-screen — row edit", () => {
       lastNames: "King",
       telephone: "+44 21 7946 0000",
       email: "ada@example.com",
-      status: "suspended" as const,
+      status: "active" as const,
       locale: "es-ES",
     };
     const locale = editForm(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
@@ -1166,13 +1166,6 @@ describe("staff-screen — row edit", () => {
     )!;
     await vi.waitFor(() => expect(locale.disabled).toBe(false));
     await chooseOption(locale, "es-ES");
-    const status =
-      editForm(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-        "[data-test=edit-status]",
-      )!;
-    expect(status.disabled).toBe(false);
-    expect(status.options.map((o) => o.value)).toContain(details.status);
-    await chooseOption(status, details.status);
     typeInto(editForm(el), "edit-first-names", details.firstNames);
     typeInto(editForm(el), "edit-last-names", details.lastNames);
     typeInto(editForm(el), "edit-display-name", details.displayName);

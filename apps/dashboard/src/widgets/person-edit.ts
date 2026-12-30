@@ -23,7 +23,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import type { DashboardApi } from "../api/client.js";
 import type { JobRole, PersonEditDetails, AccessRole, PersonSummary } from "../api/staff-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { accessRoleName, statusName } from "../i18n/domain.js";
+import { accessRoleName } from "../i18n/domain.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { FirstListRead } from "./first-list-read.js";
@@ -687,10 +687,6 @@ export class PersonEdit extends LitElement {
     </section>`;
   }
 
-  #statusOptions(person: PersonSummary): PersonSummary["status"][] {
-    return person.status === "suspended" ? ["suspended"] : [person.status, "suspended"];
-  }
-
   #input(
     testId: string,
     name: string,
@@ -780,31 +776,6 @@ export class PersonEdit extends LitElement {
                     ${this.#languages.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
                   </div>
                   ${this.localesReady ? nothing : this.#readNotice(this.#languages, this.localeLoadError, () => this.#loadLocales(), t("content_languages.load_error"))}
-
-                  <wt-combobox
-                    ?preserve-order=${true /* Preserve account lifecycle. */}
-                    data-test="edit-status"
-                    name="status"
-                    label=${t("person.status_label")}
-                    required
-                    search="auto"
-                    searchPlaceholder=${t("categories.combobox_search")}
-                    noResultsLabel=${t("categories.combobox_no_results")}
-                    ?disabled=${this.busy || !this.canAdminister || person.personId === this.currentPersonId}
-                    .options=${this.#statusOptions(person).map((status) => ({
-                      value: status,
-                      label: statusName(status),
-                    }))}
-                    .value=${this.details.status}
-                    @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                      event.stopPropagation();
-                      this.details = {
-                        ...this.details,
-                        status: event.detail.value as PersonEditDetails["status"],
-                      };
-                      this.#scope?.changed();
-                    }}
-                  ></wt-combobox>
                 </div>
                 ${this.#accessRolesEditor()} ${this.#jobRolesEditor()}
                 ${

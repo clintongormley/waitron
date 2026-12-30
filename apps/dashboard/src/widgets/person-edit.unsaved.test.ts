@@ -102,9 +102,11 @@ class PersonEditApp extends LitElement {
   }
 }
 customElements.define("person-edit-leave-test-app", PersonEditApp);
-async function mount() {
+async function mount(initial = person) {
   setLocale("en-GB");
-  const { el: app } = await mountWidget<PersonEditApp>("person-edit-leave-test-app", {});
+  const { el: app } = await mountWidget<PersonEditApp>("person-edit-leave-test-app", {
+    person: initial,
+  });
   const form = app.shadowRoot!.querySelector("dashboard-person-edit")!;
   await form.updateComplete;
   await form.shadowRoot!.querySelector("wt-modal")!.updateComplete;
@@ -211,18 +213,24 @@ it("Edit staff normalizes reverted values and leaves clean forms without a quest
   await expect.poll(() => app.closes).toBe(1);
   expect((await question(app)).open).toBe(false);
 });
-for (const [name, changed, original] of [["status", "suspended", "active"]] as const) {
-  it(`Edit staff protects the ${name} selection and its revert`, async () => {
-    const { app, form } = await mount();
-    const box = form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-      `[data-test=edit-${name}]`,
-    )!;
-    await chooseOption(box, changed);
-    expect(app.leave.coordinator.isDirty()).toBe(true);
-    await chooseOption(box, original);
-    expect(app.leave.coordinator.isDirty()).toBe(false);
-  });
-}
+it("protects a language edit and quiets Save when it is reverted", async () => {
+  const { app, form } = await mount({ ...person, locale: "en-GB" });
+  const language = form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+    'wt-combobox[name="locale"]',
+  )!;
+  await expect.poll(() => language.disabled).toBe(false);
+  const save =
+    form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=save]")!;
+  await chooseOption(language, "es-ES");
+  await form.updateComplete;
+  expect(app.leave.coordinator.isDirty()).toBe(true);
+  expect(save.disabled).toBe(false);
+  await chooseOption(language, "en-GB");
+  await form.updateComplete;
+  expect(app.leave.coordinator.isDirty()).toBe(false);
+  expect(save.disabled).toBe(true);
+});
+
 it("a refreshed staff summary preserves the draft, and a different identity cancels its pending question", async () => {
   const { app, form } = await mount();
   await edit(form, "email", "new@example.com");
