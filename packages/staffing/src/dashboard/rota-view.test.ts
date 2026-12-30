@@ -1861,6 +1861,21 @@ describe("the Rota on a phone", () => {
       await userEvent.click(strip(el)[n]!);
       await el.updateComplete;
     }
+    it("swiping to the same person's next shift clears the card outline", async () => {
+      const client = rotaApi(async (week) => {
+        const read = rotaWeek(week);
+        read.shifts.find((s) => s.shiftId === "outside")!.personId = "joan";
+        return read;
+      });
+      const el = await phone(client.api, { area: "everyone" });
+      const card = (id: string) =>
+        day(el).shadowRoot!.querySelector(`[data-person=joan] [data-shift=${id}]`)!;
+      await userEvent.click(countButton(el, "partly"));
+      expect(getComputedStyle(card("part")).outlineStyle).toBe("solid");
+      await commands.touchGesture({ at, moveBy: { x: -150, y: 0 } });
+      await vi.waitFor(() => expect(shown(el)).toBe("2026-12-02"));
+      expect(getComputedStyle(card("outside")).outlineStyle).toBe("none");
+    });
     it("swiping away clears the previous day's count outline", async () => {
       const el = await phone(undefined, { area: "everyone" });
       await userEvent.click(countButton(el, "unfilled"));
