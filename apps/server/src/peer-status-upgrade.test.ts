@@ -98,7 +98,7 @@ it.each([
 });
 
 it.each(["main", "spare"] as const)(
-  "asks the previous version's %s box what it asked, and reads its answer with the new facts unknown",
+  "asks an older %s box only what its older partner asked it, and reads its answer with the new facts unknown",
   async (other) => {
     const own = { nodeId: "own", ...generateNodeKeyPair() };
     let asked = "";

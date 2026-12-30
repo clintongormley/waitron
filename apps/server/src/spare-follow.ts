@@ -413,6 +413,7 @@ export function startSpareFollow(deps: SpareFollowDeps) {
       await running;
       await clear();
       remote = undefined;
+      remoteUpgrade = undefined;
     },
   };
 }
