@@ -1,6 +1,6 @@
 # A2588 · Refund the full price after Reopen bill
 
-**Blocked. Build last**, after #7700, A2458 PRs 2 and 3, A2421 PR 2, A2546, A2576 and A2395 land. Restart from main then. Run lane L’s prototype cases first (`~/waitron-campaign-l/receipts/reads/a2588-runs/`). Confirm A2421 removed `adjustment_refunds` and its trigger. The watcher cleared this plan with lane L’s six changes on 29 Dec. Lane L reviews the change. The owner lands it.
+The watcher cleared the build on 30 December at 10:04 after #7871, following lane L’s six changes to the plan. At 12:27 the watcher allowed up to 520 added test lines, with replacement and changed-customer variants only as rows of one test. A2652 covers the emergency switch. Lane L reviews the change. The owner lands it.
 
 Lane L returned all €38.50 on `8fdaeb9824` through Reopen bill by removing the three dishes and refunding each payment. The goal is to do this directly in Refund.
 
@@ -47,17 +47,15 @@ END
 - [ ] **Deposit.** In `completedRefundSales` and `checkLegFileable` count the later refund against the bill’s own sale. Test €36 deposit with its own receipt, €2.50 balance, then €20 Paella added and paid after reopening. Refund €20 by cash and by card → one −€20 R5, nothing owed, €2.50 kept apart from the deposit.
 - [ ] **Lemonade alone €3.50 and added dessert alone.** Group `readCorrectableLines` increases in the window via `familyOf`/`namedFor` and `allocatePicked`. Match source dish (`dishLinesOfRows`), product and VAT. Show €20, €15 and €3.50 once each and unmatched additions separately. Map allocated rows to selected dishes on replay too. Taking off Lemonade leaves €35 kept and refundable after one −€3.50 R5.
 - [ ] **Retry pays once.** Resolve bill payment ID within receipt for permission, reservation, status and retry. Replay by payment and submission. Keep links without tenders in `readCorrectionLegsOf` and `refundIdsOn`. Match capture by provider and reference. Check `paymentReturned` before cash substitution. Test pending, decline, duplicate submission and split resume. While the correction is open, block direct bill refunds and a second €3.85 by either route.
-- [ ] **Emergency switch.** Return the later €3.85 refund with its correction even without a receipt link. Test across two boxes that both arrive and the new box neither offers nor pays €3.85 again. Block emergency returns by payment ID.
 - [ ] **Reprint and reports.** Exclude correction refunds from direct deductions in `readReceivedPayments` and `keptCentsSql`. After €3.85 goodwill from either payment, Reopen bill, close and Print → no further filing, €34.65 kept and printed total, both €34.65 and €3.85 listed as payments. Include the later refund on a full invoice made from the receipt and in the accountant’s list if filing failed.
 - [ ] **One correction per refund, even when split.** Keep core allocation, VAT limits and original plus prior corrections check (`record-correction.ts:370–382`). Reject €38.51. Return €38.50 → −€38.50, zero kept and owed. Check R5 for receipts (whole by differences, part by substitution). Refunding a full invoice in full gives one R1 by differences, against the R4 replacement if issued after refusal. After a customer change only the new customer gets the R1. Sum original, reopening and refund with `filedInvoiceOf` for zero base and tax per rate (€35 at 10%, €3.50 at 21%). Run schema guards and unchanged fiscal write-path and immutability tests. Leave fiscal writer, chain, `verifactu_records` and append-only triggers untouched.
 
 Land-check:
 product: 280-490
-tests: 140-240
+tests: 210-520
 files:
 - docs/superpowers/plans/2026-12-28-a2588-reopened-refund.md
 - apps/server/src/reopened-discount-item-card.test.ts
-- apps/server/src/handover-two-boxes.test.ts
 - apps/server/src/accountant-export.ts
 - apps/server/src/bill-refunds.ts
 - apps/server/src/receipt-payments.ts
@@ -75,9 +73,9 @@ files:
 - apps/server/src/tender-refund-authorization.ts
 - apps/server/src/tender-refund-reservation.ts
 - apps/server/src/tender-refund-sends.ts
+- apps/server/src/tender-refund-types.ts
 - apps/server/src/tender-refunds.ts
 - apps/server/src/trading-day.ts
-- packages/fiscal-verifactu/src/handover-return.ts
 - packages/db/src/schema/invoice-corrections.test.ts
 - packages/db/triggers/core.sql
 - packages/db/drizzle/0000_baseline.sql
