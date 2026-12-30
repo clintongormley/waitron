@@ -33,6 +33,7 @@ import {
   parties,
   devices,
   diningTables,
+  tableMerges,
   floorResetTables,
   workingOrders,
   workingOrderLines,
@@ -527,6 +528,57 @@ describe("department transfer till writes", () => {
       vi.useRealTimers();
     }
   });
+
+  it.each(["empty", "occupied", "joined", "held neighbour"])(
+    "keeps the clearing mark through a transfer to a table (%s)",
+    async (kind) => {
+      const f = await ready();
+      const tableId = await v.table(randomUUID(), f.bz);
+      const joined = kind === "joined" || kind === "held neighbour";
+      const marked = joined ? await v.table(randomUUID(), f.bz) : tableId;
+      const seated =
+        kind === "occupied" || kind === "held neighbour" ? await seat(v, marked) : null;
+      const since = new Date().toISOString();
+      await inTx(v, async (tx) => {
+        if (joined) {
+          const [group] = await tx
+            .insert(tableMerges)
+            .values({ zoneId: f.bz, seats: 8 })
+            .returning();
+          for (const id of [tableId, marked])
+            await tx
+              .update(diningTables)
+              .set({ mergeId: group!.id, mergeBeforeX: 0, mergeBeforeY: 0, mergeBeforeRotation: 0 })
+              .where(eq(diningTables.id, id));
+        }
+        await tx
+          .update(diningTables)
+          .set({ needsClearingSince: since })
+          .where(eq(diningTables.id, marked));
+      });
+      const id = await pending(f);
+      const preview = await post(f.desk.cookie, resolutionPath(id, "allergy-preview"), { tableId });
+      expect(preview.body).toMatchObject({ billId: f.tab, tableId });
+      const result = await post(f.desk.cookie, resolutionPath(id, "accept"), {
+        revision: 0,
+        zoneId: f.bz,
+        tableId,
+      });
+      if (kind === "held neighbour") {
+        expect(result.body).toMatchObject({ error: { code: "tab.already_open" } });
+        expect((await state(f.tab)).requests).toMatchObject([{ id, status: "pending" }]);
+      } else {
+        expect(result.body).toMatchObject({ status: "accepted" });
+        const party = (await state(f.tab)).tab!.partyId;
+        expect(party).not.toBeNull();
+        expect(await inTx(v, (tx) => holderOf(tx, tableId))).toBe(party);
+        expect(await inTx(v, (tx) => holderOf(tx, marked))).toBe(party);
+      }
+      if (seated) expect(await inTx(v, (tx) => holderOf(tx, marked))).toBe(seated.partyId);
+      const [row] = await suite.db.select().from(diningTables).where(eq(diningTables.id, marked));
+      expect(row!.needsClearingSince).toBe(since);
+    },
+  );
 
   it("refuses seating before Mark moved and names the member with an outstanding delivery", async () => {
     const now = new Date("2026-10-10T12:00:00Z");

@@ -322,7 +322,13 @@ export function mountDepartmentTransferApi(
           await checkZones(tx, receiver, [{ tableId }]);
           await refuseReopened(tx, tabId);
           const command = await tableMove(tx, tabId, tableId, receiver.personId);
-          const view = await previewBillMoveAllergy(tx, tabId, tableId, command, checkPaidCounter);
+          const view = await previewBillMoveAllergy(
+            tx,
+            tabId,
+            tableId,
+            { ...command, departmentTransfer: true },
+            checkPaidCounter,
+          );
           return { ...view, expectedOtherPartyRevision: command.expectedOtherPartyRevision };
         }),
       );
@@ -369,7 +375,7 @@ export function mountDepartmentTransferApi(
           sendingCfg(requestCfg(deps.cfg, session), c, session.device),
           tabId,
           { tableId },
-          { ...move, zoneConfirmation, paidTransfer: true },
+          { ...move, zoneConfirmation, departmentTransfer: true },
           deps.attendance === undefined
             ? undefined
             : { recorder: deps.attendance, clock: deps.clock },
