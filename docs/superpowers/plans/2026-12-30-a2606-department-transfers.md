@@ -1,0 +1,109 @@
+# A2606 · Move an order to another department
+
+## Reuse search
+
+- `rg -il 'department[ _-]?transfer' apps packages docs/developers DESIGN.md -g '!*.json' -g '!*.sql'` — extend `department-transfer-api.ts`, venue-service’s `department-transfers.ts`, `department-transfer-monitor.ts` and `till-department-transfer-flow.ts`. Keep permissions, one pending request per order, automatic withdrawals and live refresh.
+- `rg -l 'inspectTargetTable|beforeCurrentBusinessDay|tableTarget\(|elapsedMinutes\(' apps packages -g '*.ts'` — reuse `move-bill.ts`, `readVenueClock`, `business-day-clock.ts` and table labels. Skip `order-destination.ts` because tapping there acts immediately. Here staff confirm with Accept.
+
+## Current design
+
+- Owner, 30 Dec 2026, 00:14, “Yes, with those changes (Recommended)” (`desk/done/20261229-2322-d-a2606-department-transfers-2.md`). Use `~/waitron-campaign-p/designs/a2606-2/design.md` sheets 1–4 (send 01–13, receive 20–32, More 40–45, failures 50–55) and `builder-notes.md` rules 1–23. Its opening corrections supersede the pictures and older transfer wording.
+- Keep DESIGN.md’s Counter c1–c6 (9 Dec), floor a1–a7 (9–12 Dec), More h4/h4b/h4d (11 Dec) and allergy a1–a5 (14 Dec). A2626 separately hides Cancel order after any dish is sent.
+
+## Pieces used
+
+- Order menu and placement use `order-bill-sheet.ts`, `table-party-actions.ts` and `table-action-panel-placement.ts`. Jobs and counts use `floor-job-list.ts`, `floor-bar.ts` and `order-counts.ts`. Names and ages use `counter-paid-settlement.ts`, `table-targets.ts`, `table-signals.ts`, `duration-format.ts` and `i18n/t.ts`.
+- Use `packages/ui/src/components/wt-*.ts` for step-sheet (in the order from ⋮, modal elsewhere), menu-row, spinner, answer-row, disclosure, combobox, textarea, form-actions, button and toast. Keep `dialog-heading-back.ts`, `first-list-read.ts`, `first-read-notice.ts`, `empty-read-message.ts`, `form-feedback.ts` and `refusal-box.ts`.
+
+After Claude’s read and watcher clearance, watch each test fail as expected before implementing. Update six till languages and five `table-service.md` guides. Check 390/1280 px headlessly, both themes, English/Spanish/Galician. Each PR records `Design rule change:` for P. P reviews before push. **The owner sees the built screens before the watcher lands them.**
+
+## PR 1 · Ask, withdraw and follow requests (3 hours)
+
+- [ ] `department-transfers.sender.test.ts` — paid and unpaid ⋮ target one order. Put “Move to another department” with icon below Move to a table. Ask closes and confirms once even if live refresh arrives first. Waiting opens Withdraw even after service. Guard taps for 400 ms (`busy-press.ts`).
+- [ ] `till-floor-screen.job-list.test.ts` — amber “Move request from Bar” first on Tables and Counter. At three minutes from `createdAt`, without another event, add the sender’s reminder, change ⋮ and count both kinds in More. Either side can still act.
+- [ ] Service `department-transfers.test.ts` — replace the 100 limit in `listDepartmentSentTransfers` with the venue’s current business day by `resolvedAt`. Prove 101 answers survive, yesterday’s drop out and overnight pending requests stay. `department-transfers.summaries.test.ts` — More always opens both queues. Earlier starts folded, newest resolution first, even with an order’s older history open.
+
+<details><summary>PR 1 · 500–800 product lines, 300–550 test lines</summary>
+
+```
+Land-check:
+product: 500-800
+tests: 300-550
+files:
+- docs/superpowers/plans/2026-12-30-a2606-department-transfers.md
+- packages/venue-service/src/department-transfers*.ts
+- apps/server/src/department-transfer-api.test.ts
+- apps/till/src/*transfer*.ts
+- apps/till/test/department-transfer.ts
+- apps/till/src/screens/*counter*.ts
+- apps/till/src/screens/order-bill-sheet.ts
+- apps/till/src/*floor*.ts
+- apps/till/src/widgets/table-party-actions.ts
+- apps/till/src/widgets/basket.ts
+- apps/till/src/widgets/till-shell*.ts
+- apps/till/src/till-*.ts
+- apps/till/src/i18n/*.ts
+- apps/server/src/guide/*/table-service.md
+```
+
+</details>
+
+## PR 2 · Accept or decline (3 hours)
+
+- [ ] Schema and service `department-transfers.test.ts` — store missing or blank reasons as NULL, trim text. Retire `reason_required` throughout. Run `pnpm --filter @waitron/server migration-baseline rebuild --set core` and the five schema checks in `.claude/rules/data.md`. Lead the PR with the venue reset and loss of older backup compatibility.
+- [ ] `department-transfer-api.test.ts` — only transfer allergy preview and acceptance allow empty or occupied tables awaiting clearing. Preserve closed-area confirmation and refuse tables needing moving. `floor-jobs.test.ts` and `floor-today.test.ts` — use the clearing signal for map, details and disabled ordinary choices. Keep Cleared available under other jobs until pressed. Tapping opens occupied orders, including joined tables. Long press keeps Open primary.
+- [ ] `department-transfers.actions.test.ts` — replace `transfer-choices.ts` with “Move request from Bar”, folded dishes, required “Destination” and side-by-side Decline/Accept. Named counters first, tables by area, “no table” last for unpaid only. Only a counter’s list preselects it. Test failed reads, table required, changed orders, optional reason, Back preserving choice and return to remaining requests.
+
+<details><summary>PR 2 · 500–850 product lines including generated files, 350–600 test lines</summary>
+
+```
+Land-check:
+product: 500-850
+tests: 350-600
+files:
+- packages/db/src/schema/venue-service/department-transfers*.ts
+- packages/db/drizzle/*
+- scripts/migration-baseline-epoch.json
+- packages/venue-service/src/department-transfers*.ts
+- packages/venue-service/src/errors.ts
+- packages/module/src/module.ts
+- apps/server/src/department-transfer-api*.ts
+- apps/server/src/till-api-errors.ts
+- apps/server/src/move-bill.ts
+- apps/till/src/*transfer*.ts
+- apps/till/src/*table*.ts
+- apps/till/src/*floor*.ts
+- apps/till/src/widgets/order-counts.ts
+- apps/till/src/till-app-device-zones.test.ts
+- apps/till/src/i18n/*.ts
+- apps/server/src/guide/*/table-service.md
+```
+
+</details>
+
+## PR 3 · See answers on any page (2½ hours)
+
+- [ ] `department-transfer-monitor.test.ts` and `till-app-boot-and-counter.test.ts` — one white notice, newest first. Show incoming with Open only off the lists. Dismiss one or open the rest in More. Sent, withdrawn and destination confirmations fade after eight seconds. Keep answers until dismissal or business-day change. Remember waiting and displayed IDs through sign-out and reload. Name both order and department on unsent edits. Check rule 7 spacing above refusals and Undo, last-card access and 400 ms tap protection.
+- [ ] `department-transfer-api.test.ts` — verify the caller before revealing `not_pending` details (`outcome`, accepted `tableLabel`). Sender and actions tests distinguish refused presses (red) from automatic closure (white). For all four actions reuse `write-answer.ts`. After silence or `server.internal`, keep choices and reread immediately. A retry of a completed action shows its result once.
+
+<details><summary>PR 3 · 320–550 product lines, 250–480 test lines</summary>
+
+```
+Land-check:
+product: 320-550
+tests: 250-480
+files:
+- packages/venue-service/src/department-transfers*.ts
+- packages/venue-service/src/errors.ts
+- apps/server/src/department-transfer-api*.ts
+- apps/till/src/*transfer*.ts
+- apps/till/src/till-*.ts
+- apps/till/src/screens/kitchen-undo.ts
+- apps/till/src/widgets/page-toasts.ts
+- apps/till/src/widgets/refusal-box.ts
+- apps/till/src/widgets/unsent-extras.test.ts
+- apps/till/src/i18n/*.ts
+- apps/server/src/guide/*/table-service.md
+```
+
+</details>
