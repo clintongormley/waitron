@@ -20,13 +20,23 @@ import type { TradingContext } from "./trading-context.js";
  * settled bill still owes or was paid over. */
 export async function readTillPartyBills(
   tx: Transaction,
-  deps: Pick<TillApiDeps, "bookingPayments" | "clock">,
+  deps: Pick<TillApiDeps, "customerBookings" | "bookingPayments" | "clock">,
   cfg: TradingContext,
   log: Logger,
   partyId: string,
-): Promise<(PartyBill & PartyBillReopen & { wholeOverpaid?: string })[]> {
+): Promise<(PartyBill & PartyBillReopen & { wholeOverpaid?: string; seatedBookingId?: string })[]> {
   const read = await readPartyBills(tx, partyId, log);
   const offered = (bill: { status: string }) => bill.status === "open" || bill.status === "placed";
+  const seated = new Map(
+    (
+      await deps.customerBookings?.read(
+        tx,
+        read.map((b) => b.workingOrderId),
+      )
+    )
+      ?.filter((b) => b.status === "seated")
+      .map((b) => [b.tabId, b.id]),
+  );
   const waits =
     read.some(offered) &&
     (await bookingPaymentWaitsAtParty(
@@ -59,6 +69,7 @@ export async function readTillPartyBills(
   return priced.map((bill) => ({
     ...(kept.has(bill.workingOrderId) ? { keptTip: kept.get(bill.workingOrderId)! } : {}),
     ...(waits && offered(bill) ? { ...bill, bookingPaymentWaiting: true as const } : bill),
+    ...(seated.has(bill.workingOrderId) && { seatedBookingId: seated.get(bill.workingOrderId)! }),
     ...reopen.get(bill.workingOrderId)!,
   }));
 }

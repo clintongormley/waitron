@@ -154,6 +154,7 @@ export interface PartyBill {
   reserved?: string;
   /** A payment is pending or received on the bill, which the single payment refuses. */
   hasPayments: boolean;
+  seatedBookingId?: string;
   /** A booking's payment waits at one of the party's tables. */
   bookingPaymentWaiting?: true;
   /** The bill holds money: a pending payment, or received money not all given back. */

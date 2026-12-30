@@ -1,3 +1,4 @@
+import { createPartyBill } from "./parties.js";
 import { clockAt, deferredCloseKit } from "./testing/deferred-close-fixture.js";
 import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
 import { guestBillBalance } from "./guest-table.js";
@@ -1165,3 +1166,54 @@ it.each([false, true])(
     ).toHaveLength(paid ? 2 : 0);
   },
 );
+
+it("moves the same booking to the displayed bill and replaces it from the first bill", async () => {
+  const { partyId, tableId, tabId } = await seatedWith(venue, TORTE);
+  const expectedPartyRevision = await partyRevisionOf(venue, tabId);
+  const { billId } = await inTx(venue, (tx) =>
+    createPartyBill(tx, venue.cfg, partyId, { expectedPartyRevision }),
+  );
+  const first = await book({ bookingDate: venueToday() });
+  const second = await book({ bookingDate: venueToday() });
+  const sale = await deposit(first);
+  const choose = async (id: string, workingOrderId: string, fromOrderId?: string) =>
+    send(venue.app, venue.cookie, "POST", `/api/bookings/${id}/assign`, {
+      submissionId: randomUUID(),
+      partyId,
+      workingOrderId,
+      fromOrderId,
+      fromRevision: fromOrderId && (await billRevisionOf(venue, fromOrderId)),
+      previousBookingId: fromOrderId ? first : null,
+      fromTableId: fromOrderId && id === first ? tableId : terrace,
+      paid: id === first ? "40.00" : null,
+      revision: await billRevisionOf(venue, workingOrderId),
+      expectedPartyRevision: await partyRevisionOf(venue, tabId),
+    });
+  expect((await choose(first, tabId)).status).toBe(200);
+  expect(await choose(first, billId, tabId)).toEqual({
+    status: 200,
+    json: { workingOrderId: billId },
+  });
+  expect(await stored(first)).toMatchObject({ tabId: billId, status: "seated" });
+  const rows = () =>
+    suite.db
+      .select()
+      .from(billPayments)
+      .where(eq(billPayments.fingerprint, `booking_advance:${sale}:take`));
+  expect(await rows()).toMatchObject([{ workingOrderId: billId }]);
+  const bills = async () =>
+    (await send(venue.app, venue.cookie, "GET", `/api/parties/${partyId}/bills`)).json;
+  const linkedBills = async () =>
+    ((await bills()) as unknown as { workingOrderId: string; seatedBookingId?: string }[]).filter(
+      (b) => b.seatedBookingId,
+    );
+  expect(await linkedBills()).toMatchObject([{ workingOrderId: billId, seatedBookingId: first }]);
+  expect(await choose(second, tabId, billId)).toEqual({
+    status: 200,
+    json: { workingOrderId: tabId },
+  });
+  expect(await linkedBills()).toMatchObject([{ workingOrderId: tabId, seatedBookingId: second }]);
+  expect(await rows()).toEqual([]);
+  expect(await stored(first)).toMatchObject({ tabId: null, status: "booked" });
+  expect(await stored(second)).toMatchObject({ tabId, status: "seated" });
+});
