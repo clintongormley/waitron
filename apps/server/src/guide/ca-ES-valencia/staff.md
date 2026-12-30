@@ -459,8 +459,6 @@ Explica el motiu i després tria **Envia per a aprovació**. Obri el mateix dia 
 indica que les teues hores han canviat, tanca l’editor i torna a triar **Corregix les meues hores** abans d’enviar. Si un responsable t’envia un canvi, respon-lo a **Comprova les teues
 hores** o a **Les meues hores** a la caixa, o a **Les meues hores** del tauler.
 
-Per a comparar un torn amb el quadrant, obri **Hores** i tria la persona i el dia.
-
 ## Aprova les jornades acabades {#approve-hours}
 
 A la caixa, obri **Més** i tria **Hores per aprovar** o **Per aprovar**. El número indica quantes sol·licituds, desacords
@@ -518,7 +516,7 @@ que acaba l’endemà, mira el mes en què va començar.
 
 **Tot el personal** s’obre amb **Només diferències** activat. Desactiva’l per a vore també els torns que coincideixen amb el quadrant.
 Tria una persona per a comparar les hores treballades amb les previstes i vore cada dia fins hui, fins i tot els dies sense torn.
-Revisa cada torn per separat. Hores assenyala les entrades amb almenys 10 minuts de retard i les eixides amb almenys 10 minuts d’antelació. Les pauses no compten com a diferències.
+**Hores** compara cada torn amb el quadrant. Assenyala les absències i els torns fora del quadrant. També assenyala les entrades amb almenys 10 minuts de retard, les eixides amb almenys 10 minuts d’antelació i els torns que duren almenys 10 minuts més del previst. Les pauses no compten com a diferències.
 
 A **Hores**, obri una jornada per a revisar els fitxatges.
 Si la jornada ha acabat i els fitxatges són correctes, tria **Aprova**. Tria **Edita** per a proposar un canvi. Fes Ctrl-clic (Cmd-clic en un Mac) a la jornada o a **Edita** per a obrir-ho en una altra pestanya.

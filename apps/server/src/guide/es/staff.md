@@ -476,8 +476,6 @@ aprobar**. Abre el mismo día para ver la solicitud. Si el panel indica que tus 
 cierra el editor y vuelve a pulsar **Corregir mis horas** antes de enviarla. Si un responsable te
 envía un cambio, responde en **Comprueba tus horas** o **Mis horas** en el TPV, o en **Mis horas** en el panel.
 
-Para comparar un turno con el cuadrante, abre **Horas** y elige la persona y el día.
-
 ## Aprobar los días terminados {#approve-hours}
 
 En tu caja, abre **Más** y elige **Horas por aprobar** o **Por aprobar**. El número indica las solicitudes, los
@@ -537,7 +535,7 @@ termina al día siguiente, búscalo en el mes en que empezó.
 
 **Todo el personal** se abre con **Solo diferencias** activado. Desactívalo para ver también los turnos que coinciden con el cuadrante.
 Elige a una persona para comparar las horas trabajadas con las previstas y ver cada día hasta hoy, incluso los días sin turno.
-Revisa cada turno por separado. Horas señala las entradas con al menos 10 minutos de retraso y las salidas con al menos 10 minutos de antelación. Los descansos no cuentan como diferencias.
+**Horas** compara cada turno con el cuadrante. Señala las ausencias y los turnos fuera del cuadrante. También señala las entradas con al menos 10 minutos de retraso, las salidas con al menos 10 minutos de antelación y los turnos que duran al menos 10 minutos más de lo previsto. Los descansos no cuentan como diferencias.
 
 En **Horas**, abre una jornada para revisar los fichajes.
 Si la jornada ha terminado y los fichajes son correctos, pulsa **Aprobar**. Pulsa **Editar** para proponer un cambio. Para abrir la jornada o **Editar** en otra pestaña, haz clic con Ctrl (Cmd en Mac).

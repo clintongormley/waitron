@@ -451,8 +451,6 @@ Say why, then choose **Send for approval**. Open the same day to see the request
 says your hours changed, close the editor and choose **Fix my hours** again before sending. If a manager sends you a change, answer it in **Check your
 times** or **My hours** on the till, or in the dashboard’s **My hours**.
 
-To compare a shift with the rota, open **Hours** and choose the person and day.
-
 ## Approve finished days {#approve-hours}
 
 On your till, open **More** and choose **Hours to approve** or **To approve**. The number shows how many requests, disputes
@@ -510,7 +508,7 @@ shift, look in the month when the shift started.
 
 **Everyone** opens with **Only differences** on. Turn it off to see shifts that match the rota too.
 Choose a person to compare worked and planned hours and see every day through today, even days without a shift.
-Check each shift separately. Hours flags arrivals at least 10 minutes late and departures at least 10 minutes early. Breaks don’t count as differences.
+**Hours** compares each shift with the rota. It marks no-shows and shifts outside the rota. It also marks arrivals at least 10 minutes late, departures at least 10 minutes early and shifts at least 10 minutes longer than planned. Breaks don’t count as differences.
 
 Open a day in **Hours** to check the times.
 If the day has finished and the times are right, choose **Approve**. Choose **Edit** to propose a change. Ctrl-click the day or **Edit**
