@@ -1,42 +1,37 @@
-import { Hono } from "hono";
 import { expect, it } from "vitest";
-import { CORE_MIGRATIONS, readSettings, withTransaction } from "@waitron/db";
+import { CORE_MIGRATIONS, readSettings } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { hashPin, startManagementSession } from "@waitron/identity";
-import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import type { ModuleRouteContext } from "@waitron/module";
-import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { routed } from "../test/contracts.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import { WORKFORCE_SETTINGS } from "./pay-periods.js";
-import * as workforce from "./index.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS] });
 const base = "/management-api/rule-profiles";
 
-async function routed(role: "manager" | "staff") {
-  const app = new Hono();
-  workforce.WORKFORCE_ROUTES.mount(
-    app,
-    { db: suite.db, cfg: {}, core: {} as ModuleRouteContext["core"] },
-    () => {},
-  );
-  const cookie = await withTransaction(suite.db, async (tx) => {
-    const [person] = await seedPersons(tx, { displayName: role, pinHash: hashPin("1234"), role });
-    const session = await startManagementSession(tx, { method: "password", personId: person!.id });
-    return MANAGEMENT_COOKIE + "=" + session.token;
-  });
-  return { app, cookie };
-}
-
-it("requires a management session and schedule management to change the venue break", async () => {
-  const { app, cookie } = await routed("staff");
-  const url = base + "/venue-rules";
-  expect((await app.request(url, { method: "PUT" })).status).toBe(401);
-  expect((await app.request(url, { method: "PUT", headers: { cookie } })).status).toBe(403);
-});
+it.each([
+  ["GET", ""],
+  ["POST", ""],
+  ["PUT", "/venue-rules"],
+  ["PUT", "/floor"],
+  ["DELETE", "/floor"],
+])(
+  "requires a management session and schedule management for %s /rule-profiles%s",
+  async (method, suffix) => {
+    const { app, cookie } = await routed(suite.db, "staff");
+    const url = base + suffix;
+    const body = method === "PUT" || method === "POST" ? "{}" : undefined;
+    const anonymous = await app.request(url, { method, body });
+    const staff = await app.request(url, {
+      method,
+      body,
+      headers: { cookie, "content-type": "application/json" },
+    });
+    expect([anonymous.status, staff.status]).toEqual([401, 403]);
+  },
+);
 
 it("saves the break once and refuses an older edit without overwriting it", async () => {
-  const { app, cookie } = await routed("manager");
+  const { app, cookie } = await routed(suite.db, "manager");
   const rule = { minutes: 25, overMinutes: 330, counts: true };
   const save = (revision: number, minutes: number) =>
     app.request(base + "/venue-rules", {

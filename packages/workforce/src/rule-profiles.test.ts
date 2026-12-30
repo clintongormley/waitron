@@ -1,6 +1,14 @@
-import { expect, it } from "vitest";
-import { NEUTRAL_WORK_RULES } from "@waitron/country";
+import { expect, it, vi } from "vitest";
+import { NEUTRAL_WORK_RULES, type RuleFigures } from "@waitron/country";
+import { sql } from "drizzle-orm";
+import * as packs from "@waitron/country-packs";
+import { CORE_MIGRATIONS, newId } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { routed } from "../test/contracts.js";
+import { seedEmployment } from "../test/fixtures.js";
 import { profileFigures } from "./rule-profiles.js";
+import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 
 it("takes the displayed rules and keeps the other figures by value", () => {
   const stored = structuredClone(NEUTRAL_WORK_RULES.profileStart);
@@ -37,4 +45,164 @@ it("refuses a missing figure instead of silently turning off a check", () => {
   expect(() => profileFigures(NEUTRAL_WORK_RULES.profileStart, rest)).toThrow(
     expect.objectContaining({ code: "work_rules.invalid", params: { field: "maxDayMinutes" } }),
   );
+});
+
+const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS] });
+const figures = {
+  maxDayMinutes: 440,
+  maxWeekMinutes: 1800,
+  maxExtraWeekMinutes: 0,
+  minRestMinutes: null,
+  split: NEUTRAL_WORK_RULES.profileStart.split,
+};
+
+interface Profile {
+  id: string;
+  revision: number;
+  name: string;
+  versions: { id: string; startsOn: string; figures: RuleFigures }[];
+  uses: { personId: string; from: string; before: string | null }[];
+}
+
+async function manager() {
+  const { app, cookie } = await routed(suite.db, "manager");
+  const request = (method: string, suffix = "", body?: unknown) =>
+    app.request("/management-api/rule-profiles" + suffix, {
+      method,
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const read = async () => {
+    const response = await request("GET");
+    expect(response.status).toBe(200);
+    return (await response.json()) as { today: string; start: RuleFigures; profiles: Profile[] };
+  };
+  const create = (name: string) => request("POST", "", { name, figures });
+  const created = await create("Floor");
+  expect(created.status).toBeGreaterThanOrEqual(200);
+  expect(created.status).toBeLessThan(300);
+  const { profiles } = await read();
+  expect(profiles).toHaveLength(1);
+  const profile = profiles[0]!;
+  const url = "/" + profile.id;
+  return {
+    read,
+    create,
+    profile,
+    remove: () => request("DELETE", url),
+    save: (versions: unknown[], name = "Kitchen") =>
+      request("PUT", url, { revision: profile.revision, name, versions }),
+  };
+}
+
+it("starts from the venue pack and saves the manager's displayed figures", async () => {
+  const { profile, read } = await manager();
+  const start = packs.getCountryPack("ES")!.work!.profileStart;
+  const list = await read();
+  expect(list.start).toEqual(start);
+  expect(profile).toMatchObject({
+    name: "Floor",
+    revision: 1,
+    uses: [],
+    versions: [{ startsOn: list.today, figures: { ...start, ...figures } }],
+  });
+});
+
+it("keeps the original hidden figures when the pack changes before an edit", async () => {
+  const pack = packs.getCountryPack("ES")!;
+  const start = { ...pack.work!.profileStart, holidayDays: 47 };
+  const lookup = vi.spyOn(packs, "getCountryPack").mockReturnValue({
+    ...pack,
+    work: { ...pack.work!, profileStart: start },
+  });
+  const { profile, read, save } = await manager().finally(() => lookup.mockRestore());
+  expect(profile.versions[0]!.figures.holidayDays).toBe(47);
+  const edited = { ...figures, maxDayMinutes: 410, holidayDays: 99 };
+  expect((await save([{ ...profile.versions[0], figures: edited }])).ok).toBe(true);
+  expect((await read()).profiles[0]!.versions[0]!.figures).toEqual({
+    ...start,
+    ...figures,
+    maxDayMinutes: 410,
+  });
+});
+
+it("refuses a second spelling in capitals", async () => {
+  const { create, read } = await manager();
+  const duplicate = await create("FLOOR");
+  expect(duplicate.status).toBe(409);
+  expect(await duplicate.json()).toMatchObject({ error: { code: "rule_profile.name_taken" } });
+  expect((await read()).profiles).toHaveLength(1);
+});
+
+it("leaves the name, revision and first figures intact if the second version fails", async () => {
+  const { profile, read, save } = await manager();
+  const refused = await save([
+    { ...profile.versions[0], figures: { ...figures, maxDayMinutes: 400 } },
+    { id: null, startsOn: "2099-01-01", figures: { ...figures, maxDayMinutes: -1 } },
+  ]);
+  expect(refused.status).toBe(400);
+  expect(await refused.json()).toMatchObject({
+    error: { code: "work_rules.invalid", params: { field: "maxDayMinutes" } },
+  });
+  expect((await read()).profiles).toEqual([profile]);
+});
+
+it("keeps the earlier rules and refuses a stale save after scheduling a change", async () => {
+  const { profile, read, save } = await manager();
+  const later = { id: null, startsOn: "2099-01-01", figures: { ...figures, maxDayMinutes: 390 } };
+  expect((await save([...profile.versions, later])).ok).toBe(true);
+  const stale = await save(profile.versions, "Bar");
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toMatchObject({ error: { code: "rule_profile.changed" } });
+  expect((await read()).profiles).toMatchObject([
+    {
+      revision: 2,
+      name: "Kitchen",
+      versions: [profile.versions[0], { startsOn: later.startsOn, figures: later.figures }],
+    },
+  ]);
+});
+
+it("cannot replace the first version with only a future one", async () => {
+  const { profile, save, read } = await manager();
+  const refused = await save([{ id: null, startsOn: "2099-01-01", figures }]);
+  expect(refused.status).toBe(400);
+  expect(await refused.json()).toMatchObject({ error: { code: "work_rules.invalid" } });
+  expect((await read()).profiles).toEqual([profile]);
+});
+
+it.each([null, "2026-02-01"])(
+  "keeps a profile used by a contract with exclusive end %s",
+  async (before) => {
+    const { profile, remove, read } = await manager();
+    const [worker] = await seedPersons(suite.db, {
+      displayName: "Sam",
+      role: "staff",
+      pinHash: "scrypt$00$00",
+    });
+    const personId = worker!.id;
+    const employment = await seedEmployment(suite.db, { personId });
+    if (before)
+      await suite.db.run(
+        sql`update employments set end_date = '2026-01-31' where id = ${employment}`,
+      );
+    await suite.db.run(sql`insert into employment_terms
+    (id, employment_id, starts_on, full_time, minutes_per_week, profile_id, created_at)
+    values (${newId()}, ${employment}, '2026-01-01', 1, 1800, ${profile.id}, '2026-01-01T10:00:00.000Z')`);
+    const refused = await remove();
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({
+      error: { code: "rule_profile.in_use", params: { people: 1 } },
+    });
+    expect((await read()).profiles[0]!.uses).toEqual([{ personId, from: "2026-01-01", before }]);
+  },
+);
+
+it("deletes an unused profile and reports its absence on a second delete", async () => {
+  const { remove, read } = await manager();
+  expect((await remove()).ok).toBe(true);
+  expect((await read()).profiles).toEqual([]);
+  const gone = await remove();
+  expect(gone.status).toBe(404);
+  expect(await gone.json()).toMatchObject({ error: { code: "rule_profile.not_found" } });
 });
