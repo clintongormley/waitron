@@ -9,6 +9,7 @@ import type { SeasonStaffing, SeasonStaffingEdit } from "../staffing-types.js";
 import type { StaffingGrid } from "./staffing-grid.js";
 import type { StaffingSeasonPainter } from "./staffing-season-painter.js";
 import "./staffing-season-painter.js";
+import { useStaffingGrid } from "../testing/season-staffing-fixture.js";
 import { STAFFING_STRINGS } from "./strings.js";
 import {
   STAFF_ROLES,
@@ -21,6 +22,7 @@ import {
 
 import { LUNCH_GUIDE, BAR_GUIDE } from "../testing/season-staffing-fixture.js";
 
+useStaffingGrid();
 registerIcons({
   ...DROPDOWN_ICONS,
   close:
@@ -1103,7 +1105,7 @@ it.each([
   },
 );
 
-const a724LookCases = ([390, 1280] as const).flatMap((width) =>
+const a724LookCases = ([720, 1280] as const).flatMap((width) =>
   (["light", "dark"] as const).flatMap((theme) =>
     (["en", "es"] as const).flatMap((locale) =>
       (["department", "station"] as const).map((kind) => ({ width, theme, locale, kind })),
@@ -1181,7 +1183,7 @@ it.each(a724LookCases)(
       await page.screenshot({
         path: `__screenshots__/look/a724-season-${kind}-${locale}-${theme}-${width}.png`,
       });
-      if (width === 390) {
+      if (width === 720) {
         const scroll = gridEl.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
         const ruler = gridEl.shadowRoot!.querySelector<HTMLElement>(".times")!;
         const left = ruler.getBoundingClientRect().left;
@@ -1377,3 +1379,78 @@ for (const how of ["Enter", "click"] as const)
       },
     ]);
   });
+
+it("shows only the chosen day's staffing on a phone and shares the strip between overlapping roles", async () => {
+  const size = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(360, 800);
+    const read = seasonStaffing();
+    read.areas[0]!.weekdays[2]!.push({ ...sous, startsAt: "12:00", endsAt: "15:00" }, sous);
+    const { painter } = await mount({ read: async () => read, readOnly: true });
+    const strip = root(painter).querySelector("painter-day-strip")!;
+    expect(strip?.days.map((day) => day.label).join("")).toBe("MTWTFSS");
+    expect(picker(painter).getBoundingClientRect().width).toBeCloseTo(
+      strip.getBoundingClientRect().width,
+      0,
+    );
+    expect(strip.days[1]!.blocks).toEqual([
+      { start: 180, end: 630, colour: "purple", lane: 0, lanes: 2 },
+      { start: 360, end: 540, colour: "green", lane: 1, lanes: 2 },
+      { start: 720, end: 1080, colour: "green", lane: 0, lanes: 1 },
+    ]);
+    strip.shadowRoot!.querySelectorAll("wt-choice-tile")[1]!.click();
+    await settle(painter);
+    expect(root(painter).querySelector("h3")!.textContent).toBe("Tuesday");
+    expect(root(painter).textContent).toContain("Open 12:00–16:00");
+    const list = root(painter).querySelector("painter-day-list")!;
+    expect(list.rows.map((row) => row.name)).toEqual([
+      "Head chef ×1",
+      "Sous chef ×2",
+      "Sous chef ×2",
+    ]);
+    expect(list.shadowRoot!.querySelector("button")).toBeNull();
+    expect(grid(painter)).toBeNull();
+  } finally {
+    await page.viewport(...size);
+  }
+});
+
+it("opens the selected day's staffing block on a sideways phone", async () => {
+  const size = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(844, 390);
+    const { painter } = await mount();
+    const strip = root(painter).querySelector("painter-day-strip");
+    expect(strip).toBeTruthy();
+    strip!.shadowRoot!.querySelectorAll("wt-choice-tile")[1]!.click();
+    await settle(painter);
+    root(painter).querySelector("painter-day-list")!.shadowRoot!.querySelector("button")!.click();
+    await settle(painter);
+    expect(root(painter).querySelector("wt-modal")?.heading).toBe("Change staffing on Tuesday");
+  } finally {
+    await page.viewport(...size);
+  }
+});
+
+it("joins overlapping orders but starts Add on the first period", async () => {
+  const size = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(390, 844);
+    const { painter } = await mount({ area: "station:st-kitchen" });
+    root(painter)
+      .querySelector("painter-day-strip")!
+      .shadowRoot!.querySelectorAll("wt-choice-tile")[1]!
+      .click();
+    await settle(painter);
+    expect(root(painter).textContent).toContain("Orders 12:00–17:30");
+    const list = root(painter).querySelector("painter-day-list")!;
+    expect(list.rows[0]?.name).toBe("No staffing");
+    byTest(painter, "add-staffing")!.click();
+    await settle(painter);
+    byTest(painter, "apply-hours")!.click();
+    await settle(painter);
+    expect(list.rows[0]?.times).toBe("12:00–15:30");
+  } finally {
+    await page.viewport(...size);
+  }
+});

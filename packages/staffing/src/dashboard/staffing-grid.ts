@@ -32,19 +32,14 @@ import {
   copyBlocks,
   copyDay,
   deleteBlock,
+  drawnSpan,
   laneLayout,
   resizeBlock,
   resizeSpan,
   sameBlock,
   sameBlocks,
 } from "../block-model.js";
-import {
-  blockFitsDay,
-  blockSpan,
-  roleWorksIn,
-  type AreaRef,
-  type StaffingBlock,
-} from "../slots.js";
+import { blockFitsDay, roleWorksIn, type AreaRef, type StaffingBlock } from "../slots.js";
 import type { StaffRole, StaffingGuideRange } from "../staffing-types.js";
 import { showHeadcount } from "./headcount-control.js";
 import { roleInitials } from "./role-initials.js";
@@ -64,16 +59,6 @@ export interface StaffingChange {
 }
 
 const DAY = 1440;
-
-/** Not `resizeSpan`: a range crossing the changeover is drawn to it, as `slotsForDay` counts it, so a
- *  block kept on the day's last quarter hour still shows. */
-function drawnSpan(
-  range: Pick<StaffingBlock, "startsAt" | "endsAt">,
-  cutover: string,
-): { start: number; end: number } {
-  const { start, end } = blockSpan(range, cutover);
-  return end > start ? { start, end } : { start, end: DAY };
-}
 
 /** One area's staffing over several days: a drag down a column, even over a block, adds a block of
  *  the chosen staff role; a click picks a block and opens its menu, and only a picked block's top

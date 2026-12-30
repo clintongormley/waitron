@@ -1,4 +1,5 @@
-import { vi } from "vitest";
+import { page } from "vitest/browser";
+import { beforeAll, afterAll, vi } from "vitest";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import type { StaffingBlock } from "../slots.js";
 import type {
@@ -105,4 +106,10 @@ export function seasonApi(options: SeasonApiOptions = {}) {
     return save(seasonId, (body as { edits: SeasonStaffingEdit[] }).edits);
   });
   return { api: new StaffingApi(request as unknown as DashboardRequest), request };
+}
+
+export function useStaffingGrid() {
+  const size = [innerWidth, innerHeight] as const;
+  beforeAll(() => page.viewport(1280, 900));
+  afterAll(() => page.viewport(...size));
 }

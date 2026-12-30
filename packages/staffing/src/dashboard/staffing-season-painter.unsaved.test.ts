@@ -8,7 +8,9 @@ import type { StaffingGrid } from "./staffing-grid.js";
 import type { StaffingSeasonPainter } from "./staffing-season-painter.js";
 import { headChef, seasonApi } from "../testing/season-staffing-fixture.js";
 import "./staffing-season-painter.js";
+import { useStaffingGrid } from "../testing/season-staffing-fixture.js";
 
+useStaffingGrid();
 registerIcons({ close: "M3 3l10 10M13 3L3 13" });
 
 class PainterApp extends LitElement {

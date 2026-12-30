@@ -2982,6 +2982,13 @@ follows it too (A762 plan, Decision 10). Nothing guards it across screens. A sec
 directly before that line, or let the row take the full width while it has a message. The sign-in screens put their own way in outside `wt-form-actions`; see
 "Dashboard authentication".
 
+Import `watchPainterPhone` and `phoneStyles` from `@waitron/venue-service/painter`.
+Use `watchPainterPhone(this, true).matches` to choose the day list below 720 px wide or 480 px high.
+Create the watcher once per editor. Put `.day-choices` and the selected day's list inside
+`.phone-week` for two columns in landscape from 640 px wide.
+Use `joinPlacedRanges` from the same package entry to show touching or overlapping service times
+as one interval. Pass clock times and their minute offsets from the start of the business day.
+
 For a row of day buttons, import `PainterDayStrip` from `@waitron/venue-service/painter`.
 Pass `days` with a key, a short label, a spoken name including the hours and a list of coloured
 blocks. Count each block’s start and end in minutes from the business day’s start.

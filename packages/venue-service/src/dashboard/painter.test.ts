@@ -30,6 +30,9 @@ describe("@waitron/venue-service/painter", () => {
     expect({ ...painter }).toEqual({
       PainterFrame,
       PainterDayStrip,
+      watchPainterPhone: expect.any(Function),
+      joinPlacedRanges: expect.any(Function),
+      phoneStyles: expect.anything(),
       PainterDayList: expect.any(Function),
       hoursFields,
       addHoursStyles,

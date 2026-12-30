@@ -1,15 +1,21 @@
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { formatMonthDay } from "@waitron/venue-service/dashboard/hours-view";
 import { css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { conjunctionList, formatAbsoluteDate, formatWeekday } from "@waitron/shared";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import { seasonTints, seasonTintStyles } from "@waitron/venue-service/dashboard/season-tint";
-import { paintRowStyles, periodColourStyles, seasonLastDay } from "@waitron/venue-service/painter";
+import {
+  phoneStyles,
+  watchPainterPhone,
+  paintRowStyles,
+  periodColourStyles,
+  seasonLastDay,
+} from "@waitron/venue-service/painter";
 import { seasonStepper, seasonStepperStyles } from "@waitron/venue-service/dashboard/painter-parts";
-import { copyBlocks, sameBlocks } from "../block-model.js";
+import { initialHours, copyBlocks, sameBlocks } from "../block-model.js";
 import { areaKey, blockSpan, type StaffingBlock } from "../slots.js";
 import type { SeasonStaffing, SeasonStaffingEdit } from "../staffing-types.js";
 import { StaffingPainterBase } from "./staffing-painter-base.js";
@@ -26,6 +32,7 @@ import {
 import type { StaffingChange, StaffingColumn } from "./staffing-grid.js";
 import { t, tf } from "./strings.js";
 import "./staffing-grid.js";
+import { serviceTimes, staffingDay } from "./staffing-day.js";
 
 /** Blocks per weekday key ("1" Monday … "0" Sunday). */
 type Week = Map<string, StaffingBlock[]>;
@@ -72,6 +79,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
     paintRowStyles,
     seasonStepperStyles,
     painterStyles,
+    phoneStyles,
     css`
       staffing-grid::part(column-error) {
         contain: inline-size;
@@ -244,6 +252,9 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
     return errors;
   }
 
+  private readonly phone = watchPainterPhone(this, true);
+  @state() private selectedDay = "1";
+
   private content(read: SeasonStaffing | undefined, shown: string, chosen: string | undefined) {
     if (!read) return this.loadingFeedback();
     if (!read.areas.length)
@@ -253,6 +264,53 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
     const columns = this.columns();
     const area = read.areas.find(({ area }) => areaKey(area) === shown)!.area;
     const invalid = this.invalidColumns(read, shown);
+    if (this.phone.matches) {
+      const editable = !this.readOnly && !this.saving;
+      const week = columns.map((column) =>
+        staffingDay(
+          column,
+          formatWeekday(weekdayDate(Number(column.key)), currentLocale(), "narrow"),
+          this.draft.get(shown)!.get(column.key)!,
+          read.cutover,
+          this.staffRoles,
+          editable ? (index) => this.editBlock(column, index) : undefined,
+        ),
+      );
+      const day = week.find((d) => d.key === this.selectedDay)!;
+      const guides = this.guides(read.guides[shown], columns).get(day.key)!;
+      const add = () =>
+        this.editBlock(
+          columns.find((c) => c.key === day.key)!,
+          {
+            staffRoleId: chosen ?? "",
+            headcount: this.headcount,
+            ...initialHours(read.cutover, guides),
+          },
+        );
+      return html`<div class="phone-week">
+        <div class="day-choices">
+          ${this.seasonChip(read)}
+          ${areaPicker(read.areas, shown, this.saving, (value) => this.pick(value))}
+          <painter-day-strip
+            .days=${week}
+            .selected=${day.key}
+            @day-pick=${(event: CustomEvent<string>) => {
+              this.selectedDay = event.detail;
+            }}
+          ></painter-day-strip>
+        </div>
+        <div>
+          <div class="day-heading">
+            <div class="staffing-hours">
+              <h3>${day.title}</h3>
+              ${serviceTimes(guides, read.cutover, area.kind === "station")}
+            </div>
+            ${editable ? html`<wt-button variant="secondary" data-test="add-staffing" @click=${add}>${t("staffing.grid.add")}</wt-button>` : nothing}
+          </div>
+          <painter-day-list .rows=${day.rows}></painter-day-list>
+        </div>
+      </div>`;
+    }
     return html`<staffing-grid
       .target=${`${this.seasonId}/${shown}`}
       .editBlock=${this.editBlock}
@@ -287,7 +345,9 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
     const roles = this.rolesIn(shownArea?.area);
     const chosen = this.chosenRole(roles);
     const season = read?.seasons.find(({ id }) => id === this.seasonId);
+    const phone = this.phone.matches;
     return html`<painter-frame
+        .phoneList=${phone}
         .open=${true}
         .band=${read ? (seasonTints(read.seasons).get(this.seasonId) ?? "grey") : ""}
         .heading=${
@@ -318,9 +378,9 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
             { replace: true },
           ),
         )}
-        ${read ? this.seasonChip(read) : nothing}
+        ${read && !phone ? this.seasonChip(read) : nothing}
         ${
-          read
+          read && !phone
             ? html`<p slot="row" class="covers" data-test="covers">
                 ${tf("staffing.painter.week_covers", {
                   from: formatMonthDay(season!.startsOn),
@@ -329,10 +389,10 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
               </p>`
             : nothing
         }
-        ${read?.areas.length ? areaPicker(read.areas, shown, this.saving, (value) => this.pick(value)) : nothing}
+        ${!phone && read?.areas.length ? areaPicker(read.areas, shown, this.saving, (value) => this.pick(value)) : nothing}
         ${this.failurePanel()}
         ${
-          read?.areas.length && !this.readOnly
+          !phone && read?.areas.length && !this.readOnly
             ? paintRow({
                 guideText: guideText(shownArea!),
                 staffRoles: roles,
@@ -351,7 +411,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
               })
             : nothing
         }
-        ${this.readOnly && shownArea ? html`<div slot="row" class="guide-read-only" data-test="guide-hint">${guideText(shownArea)}</div>` : nothing}
+        ${!phone && this.readOnly && shownArea ? html`<div slot="row" class="guide-read-only" data-test="guide-hint">${guideText(shownArea)}</div>` : nothing}
         ${read?.cutoverChanges.length ? html`<p slot="row" class="covers" data-test="cutover-changes">${read.cutoverChanges.map((change) => tf("staffing.painter.start_changes", { date: formatAbsoluteDate(change.effectiveBusinessDay, currentLocale()), time: change.dayCutover })).join(" ")}</p>` : nothing}
         ${this.content(read, shown, chosen)}
       </painter-frame>

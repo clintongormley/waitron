@@ -92,6 +92,18 @@ export const painterStyles = css`
   .read-error {
     margin-bottom: var(--wt-space-3);
   }
+  .day-choices wt-combobox[name="area"] {
+    inline-size: 100%;
+  }
+  .staffing-hours {
+    margin-inline-end: auto;
+    font-size: var(--wt-font-size-sm);
+    color: var(--wt-color-text-muted);
+  }
+  .staffing-hours h3 {
+    color: var(--wt-color-text);
+    font-size: var(--wt-font-size-lg);
+  }
   staffing-grid {
     container-type: size;
     --paint-grid-fill: ${paintGridFill(1)};

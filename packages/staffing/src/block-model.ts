@@ -165,7 +165,7 @@ export function copyDay<K>(
 
 /** Side-by-side layout: each block's lane and the lane count of its overlap group. Lanes fill by
  *  start, the longer of two that start together first; blocks that only touch do not overlap. */
-function lanesWithinRole(
+export function lanesWithinRole(
   day: readonly StaffingBlock[],
   cutover: string,
 ): { lane: number; lanes: number }[] {
@@ -223,4 +223,14 @@ export function laneLayout(
     lanes += width;
   }
   return positions.map((lane) => ({ lane, lanes }));
+}
+
+/** Not `resizeSpan`: a range crossing the changeover is drawn to it, as `slotsForDay` counts it, so a
+ *  block kept on the day's last quarter hour still shows. */
+export function drawnSpan(
+  range: Pick<StaffingBlock, "startsAt" | "endsAt">,
+  cutover: string,
+): { start: number; end: number } {
+  const { start, end } = blockSpan(range, cutover);
+  return end > start ? { start, end } : { start, end: DAY_MINUTES };
 }
