@@ -258,6 +258,28 @@ describe("the money on a reopened bill", () => {
       outstanding: "0.00",
       overpaid: "0.00",
     });
+    ok(
+      await send(
+        venue().app,
+        venue().cookie,
+        "POST",
+        `/api/working-orders/${billId}/close-reopened`,
+        { how: "unchanged", expectedRevision: await billRevisionOf(venue(), billId) },
+      ),
+    );
+    const paid = await send(
+      venue().app,
+      venue().cookie,
+      "GET",
+      "/api/transactions?type=paid&preset=any",
+    );
+    expect(paid.json.rows).toContainEqual(
+      expect.objectContaining({
+        saleId: await restId(billId),
+        amount: "52.00",
+        methods: [{ method: "card", last4: null }],
+      }),
+    );
   });
 
   it.each(["10.00", "60.00"])(
