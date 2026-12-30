@@ -200,6 +200,41 @@ function rich(): PayPeriodClosure {
     },
   });
 }
+it("still verifies the January closing with a daily summary", () => {
+  const row = rich();
+  row.closureHash = "A32CBC1CAE3B69F9BFF3653A600538AF9D8688F47B9A05127B7654CE527EAEF5";
+  expect(api.verifyPayPeriodClosures([row])).toEqual({ ok: true });
+});
+
+it("verifies the contract part even when the month totals stay the same", () => {
+  const row = rich();
+  const part = {
+    from: "2026-01-05",
+    before: "2026-01-12",
+    minutesPerWeek: 420,
+    workedMinutes: 480,
+    contractedMinutes: 420,
+    extraMinutes: 60,
+    publicHolidayDays: 0,
+    leaveDays: 0,
+  };
+  row.snapshot.summaries = [
+    {
+      personId: "p",
+      summary: null,
+      net: { workedMinutes: 480, contractedMinutes: 420, extraMinutes: 60, parts: [part] },
+    },
+  ];
+  row.closureHash = computeClosureHash(row);
+  expect(api.verifyPayPeriodClosures([row])).toEqual({ ok: true });
+  part.extraMinutes = 0;
+  expect(api.verifyPayPeriodClosures([row])).toEqual({
+    ok: false,
+    reason: "hash_mismatch",
+    sequenceNo: 1,
+  });
+});
+
 it("canonicalizes object and collection order without omitting optional entry fields", () => {
   const row = rich();
   const first = computeClosureHash(row);
