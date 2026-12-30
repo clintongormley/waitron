@@ -3925,6 +3925,7 @@ export class TillApp extends TillStartup {
   });
 
   readonly #transfers = new TillDepartmentTransferFlow({
+    refused: (text) => (this.errorKey = { code: "department_transfer.not_pending", text }),
     issuerNif: () => this.issuer?.nif,
     orderInsets: () =>
       this.renderRoot.querySelector("till-counter-screen")?.orderSheetInsets ?? {

@@ -25,6 +25,15 @@ function sourceRequests(snapshot?: TransferSnapshot) {
   );
 }
 
+export interface TransferEventDetail {
+  requestId: string;
+  sentTo?: string;
+  message?: string;
+  refused?: boolean;
+  confirmation?: string;
+  result?: DepartmentTransfer;
+}
+
 interface Options {
   host: { api: TillApi; isConnected: boolean; requestUpdate(): void };
   store: WorkingOrderStore;
@@ -33,6 +42,7 @@ interface Options {
   presentLateSend(prompt: LateSendPrompt): void;
   live(): TillLiveConnection | undefined;
   issuerNif(): string | undefined;
+  refused(message: string): void;
   operatorName(): string;
   mayWatch(): boolean;
   operatorSession(): number;
@@ -262,13 +272,7 @@ export class TillDepartmentTransferFlow {
             .currentTabLabel=${order?.label ?? ""}
             .floorZones=${this.#options.floorZones()}
             .serviceZones=${this.#options.serviceZones()}
-            @transfer-changed=${(
-              event: CustomEvent<{
-                result?: DepartmentTransfer;
-                sentTo?: string;
-                confirmation?: string;
-              }>,
-            ) => {
+            @transfer-changed=${(event: CustomEvent<TransferEventDetail>) => {
               const { sentTo, result, confirmation } = event.detail;
               if (confirmation) {
                 this.#confirmation = confirmation;
@@ -295,7 +299,9 @@ export class TillDepartmentTransferFlow {
             .showLateSendPrompt=${this.#options.presentLateSend}
             .open=${this.#queue !== false}
             .entry=${entry?.orderInsets ? { ...entry, overdue: this.jobs?.some((job) => job.id === entry.requestId) } : entry}
-            @close-transfers=${() => {
+            @close-transfers=${({ detail }: CustomEvent<TransferEventDetail | null>) => {
+              if (detail?.refused && detail.message) this.#options.refused(detail.message);
+              else if (detail?.message) this.#confirmation = detail.message;
               this.#queue = false;
               this.#options.host.requestUpdate();
             }}

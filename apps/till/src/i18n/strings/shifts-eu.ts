@@ -62,6 +62,8 @@ export const basqueShifts = {
   "department_transfer.over_accepted_table":
     "Eskualdaketa-eskaera jada onartuta: {order}. {table}.",
   "department_transfer.over_accepted": "Eskualdaketa-eskaera jada onartuta: {order}.",
+  "department_transfer.over_withdrawn":
+    "Eskualdaketa-eskaera erretiratuta · {department}: {order}.",
   "department_transfer.over_declined": "Eskualdaketa-eskaera jada baztertuta: {order}.",
   "department_transfer.now_at": "{order} hemen dago: {place}",
   "department_transfer.now_in": "{order} hemen dago: {place}",

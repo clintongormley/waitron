@@ -1709,3 +1709,58 @@ it("confirms the chosen table once when the allergy retry finds the acceptance",
     }),
   );
 });
+
+it.each([false, true])("explains an ended request under More (pressed: %s)", async (pressed) => {
+  const answer = { requestId: request.id, outcome: "withdrawn" };
+  const { el } = await mount("department_transfer.not_pending", [], answer);
+  if (pressed) {
+    click(el, "[data-decline]");
+    await el.updateComplete;
+    click(el, "[data-save-transfer]");
+  } else {
+    vi.spyOn(el.api, "getDepartmentTransfer").mockRejectedValueOnce({
+      code: "department_transfer.not_pending",
+      ...answer,
+    });
+    el.snapshot = { ...el.snapshot, incoming: [] };
+  }
+  const root = el.shadowRoot!;
+  await expect
+    .poll(() =>
+      root
+        .querySelector("wt-step-sheet > [role=alert], wt-step-sheet > p[role=status]:last-child")
+        ?.textContent?.trim(),
+    )
+    .toBe("Deli withdrew its request for No.\u00a012 · Lunch.");
+  expect(root.querySelector("wt-step-sheet > [role=alert]") !== null).toBe(pressed);
+  expect(root.querySelector("[data-current-tab]")).toBeNull();
+});
+
+it.each([false, true])(
+  "closes a targeted request with the actual table (pressed: %s)",
+  async (pressed) => {
+    const answer = { requestId: request.id, outcome: "accepted", tableLabel: "Window" };
+    const { el } = await mount("department_transfer.not_pending", [], answer, [], false, false);
+    el.entry = { requestId: request.id };
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull(),
+    );
+    const close = vi.fn();
+    el.addEventListener("close-transfers", close);
+    if (pressed) {
+      await change(el, "destination", "zone:terrace");
+      click(el, "[data-save-transfer]");
+    } else {
+      vi.spyOn(el.api, "getDepartmentTransfer").mockRejectedValueOnce({
+        code: "department_transfer.not_pending",
+        ...answer,
+      });
+      el.snapshot = { ...el.snapshot, incoming: [] };
+    }
+    await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+    expect(close.mock.calls[0]![0].detail).toMatchObject({
+      message: "No.\u00a012 · Lunch was already accepted: Window.",
+      refused: pressed,
+    });
+  },
+);

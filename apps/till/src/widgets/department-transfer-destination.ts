@@ -1,3 +1,7 @@
+import { READ_LIMIT_MS } from "../api/till-request.js";
+import type { TillApi } from "../api/client.js";
+import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
+import { withinLimit } from "../state/write-answer.js";
 import { html, nothing } from "lit";
 import { staffPresentationName } from "@waitron/shared";
 import { awaitingClearing } from "../state/table-precedence.js";
@@ -12,6 +16,22 @@ import type { ServiceZoneSummary } from "../api/menu-api.js";
 import { countText, fill, t } from "../i18n/t.js";
 import { needsMovingToday, shownName } from "../state/floor-today.js";
 import { tableTargetHint } from "./table-targets.js";
+
+export async function bounded<T>(send: (signal: AbortSignal) => Promise<T>, stop?: AbortSignal) {
+  const result = await withinLimit(send, stop ? READ_LIMIT_MS : TABLE_REQUEST_LIMIT_MS, stop);
+  if (result === undefined) throw new DOMException("Transfer timed out", "AbortError");
+  return result;
+}
+
+export function transferChoices(api: TillApi, sending: boolean, stop: AbortSignal) {
+  return sending
+    ? bounded((signal) => api.listDepartmentTransferDestinations({ signal }), stop)
+    : bounded((signal) => api.getTablesState({ signal }), stop);
+}
+
+export function readTransfer(api: TillApi, id: string, stop: AbortSignal) {
+  return bounded((signal) => api.getDepartmentTransfer(id, { signal }), stop);
+}
 
 function withoutTable(zone: ServiceZoneSummary) {
   return fill(t("department_transfer.zone_no_table"), { zone: zone.name });
@@ -34,10 +54,10 @@ export function transferOutcome(error: unknown, id: string) {
   if (answer?.code === "department_transfer.not_pending" && answer.requestId === id) return answer;
 }
 
-export function retryConfirmation(
+export function endedMessage(
   detail: DepartmentTransferDetail,
   error: unknown,
-  action: string,
+  department?: string,
   table?: TableState,
 ) {
   const answer = transferOutcome(error, detail.request.id);
@@ -45,9 +65,10 @@ export function retryConfirmation(
   const { outcome, tableLabel } = answer;
   const { orderNumber, label: tabLabel } = detail.tab;
   const order = transferOrderName({ orderNumber, tabLabel })!;
-  if (action === "decline" && outcome === "declined")
-    return fill(t("department_transfer.over_declined"), { order });
-  if (action !== "accept" || outcome !== "accepted") return;
+  if (outcome === "withdrawn" && department)
+    return fill(t("department_transfer.over_withdrawn"), { order, department });
+  if (outcome === "declined") return fill(t("department_transfer.over_declined"), { order });
+  if (outcome !== "accepted") return;
   if (typeof tableLabel !== "string")
     return fill(t("department_transfer.over_accepted"), { order });
   return table && shownName(table) === tableLabel

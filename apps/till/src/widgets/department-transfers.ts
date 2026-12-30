@@ -1,3 +1,4 @@
+import type { TransferEventDetail } from "../screens/till-department-transfer-flow.js";
 import { transferOrderName } from "../screens/counter-transfer-menu.js";
 import {
   askSheet,
@@ -11,7 +12,6 @@ import {
 import { departmentTransferStyles } from "./department-transfer-styles.js";
 import { headingBack } from "@waitron/ui/src/components/dialog-heading-back.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
-import { READ_LIMIT_MS } from "../api/till-request.js";
 import type { AllergyPatch } from "@waitron/module";
 import { type AllergyConfirmDetail } from "./party-allergy-dialog.js";
 import "./party-allergy-dialog.js";
@@ -35,12 +35,15 @@ import type {
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { ServiceZoneSummary } from "../api/menu-api.js";
 import { canRequestTransfer, type TransferSnapshot } from "../state/department-transfer-monitor.js";
-import { definitelyRefused, withinLimit } from "../state/write-answer.js";
-import { limited, TABLE_REQUEST_LIMIT_MS, asRefusal } from "../state/draft-sync.js";
+import { definitelyRefused } from "../state/write-answer.js";
+import { asRefusal } from "../state/draft-sync.js";
 import { writeWithClosedZone, type LateSendPrompt } from "./late-send-prompts.js";
 import {
   acceptanceMessage,
-  retryConfirmation,
+  bounded,
+  transferChoices,
+  readTransfer,
+  endedMessage,
   transferOutcome,
   transferDestinations,
   transferDishes,
@@ -64,12 +67,6 @@ export { transferLocalCopy } from "./department-transfer-notice.js";
 interface AllergyFailure {
   refusal: string;
   retryOnly?: boolean;
-}
-
-async function bounded<T>(send: (signal: AbortSignal) => Promise<T>) {
-  const result = await withinLimit(send, TABLE_REQUEST_LIMIT_MS);
-  if (result === undefined) throw new DOMException("Transfer timed out", "AbortError");
-  return result;
 }
 
 @customElement("till-department-transfers")
@@ -234,19 +231,8 @@ export class TillDepartmentTransfers extends LitElement {
     this.busy = true;
     const read = new AbortController();
     this.#tableRead = read;
-    const limit = limited(READ_LIMIT_MS, read.signal);
-    let cancel = (): void => {};
-    const cancelled = new Promise<never>((_, reject) => {
-      cancel = () => reject(new DOMException("Transfer choices cancelled", "AbortError"));
-      limit.signal.addEventListener("abort", cancel, { once: true });
-    });
     try {
-      const choices = await Promise.race([
-        this.action === "request"
-          ? this.api.listDepartmentTransferDestinations({ signal: limit.signal })
-          : this.api.getTablesState({ signal: limit.signal }),
-        cancelled,
-      ]);
+      const choices = await transferChoices(this.api, this.action === "request", read.signal);
       if (this.#write === identity) {
         if (Array.isArray(choices)) this.tables = choices;
         else this.destinations = choices.destinations;
@@ -261,8 +247,6 @@ export class TillDepartmentTransfers extends LitElement {
             : "floor.read_failed",
         );
     } finally {
-      limit.signal.removeEventListener("abort", cancel);
-      limit.done();
       if (this.#write === identity) this.busy = false;
     }
   }
@@ -348,7 +332,7 @@ export class TillDepartmentTransfers extends LitElement {
         requestId = detail.request.id;
         if (this.action === "accept") {
           const api = this.api;
-          const table = this.tables.find((row) => row.id === this.destination);
+          const table = this.#chosenTable();
           const choice = {
             revision: detail.tab.revision,
             zoneId: table?.zoneId ?? this.destination.slice("zone:".length),
@@ -427,10 +411,12 @@ export class TillDepartmentTransfers extends LitElement {
       const response = asRefusal(error);
       const code = response?.refused;
       if (this.action === "decline" && !definitelyRefused(error)) this.#unanswered = "decline";
-      if (this.#unanswered === this.action) {
-        const table = this.tables.find((row) => row.id === this.destination);
-        const message = retryConfirmation(detail, error, this.action, table);
-        if (message) return this.#complete(detail.request.id, message);
+      if (detail && transferOutcome(error, detail.request.id)) {
+        const retry = this.#unanswered === this.action;
+        const table = retry && this.action === "accept" ? this.#chosenTable() : undefined;
+        const message = endedMessage(detail, error, this.#source(), table);
+        if (message && retry) return this.#complete(detail.request.id, message);
+        return this.#ended(detail.request.id, message, true);
       }
       if (this.action === "accept" && code === "working_order.out_of_date") {
         this.actionError = t("department_transfer.not_accepted_changed");
@@ -476,6 +462,22 @@ export class TillDepartmentTransfers extends LitElement {
         this.#saving = false;
       }
     }
+  }
+
+  #chosenTable() {
+    return this.tables.find((row) => row.id === this.destination);
+  }
+
+  @state() private updateMessage = "";
+
+  #ended(requestId: string, message: string | undefined, refused: boolean) {
+    this.#clearDetail();
+    const text = message ?? codeMessage("department_transfer.not_pending");
+    if (this.entry?.requestId === requestId)
+      this.#emit("close-transfers", { requestId, message: text, refused });
+    else if (refused || !message) this.actionError = text;
+    else this.updateMessage = text;
+    if (refused) this.#emit("refresh-transfers");
   }
 
   #complete(requestId: string, confirmation?: string, sentTo?: string) {
@@ -561,8 +563,20 @@ export class TillDepartmentTransfers extends LitElement {
       (!this.#saving || this.allergy?.busy === false) &&
       !this.snapshot.incoming.some((row) => row.id === this.selected)
     ) {
+      const id = this.selected;
+      const detail = this.detail;
+      const source = this.#source();
+      const table = this.#unanswered === "accept" ? this.#chosenTable() : undefined;
       this.#clearDetail();
-      this.actionError = codeMessage("department_transfer.not_pending");
+      const read = (this.#read = new AbortController());
+      void readTransfer(this.api, id, read.signal)
+        .then(
+          () => undefined,
+          (error) => detail && endedMessage(detail, error, source, table),
+        )
+        .then((message) => {
+          if (this.#read === read && this.isConnected) this.#ended(id, message, false);
+        });
     }
     if (
       this.reviewing &&
@@ -623,19 +637,12 @@ export class TillDepartmentTransfers extends LitElement {
     return reads.length === 0 ? undefined : Promise.all(reads);
   }
 
-  #emit(
-    type: string,
-    detail?: {
-      requestId: string;
-      sentTo?: string;
-      confirmation?: string;
-      result?: DepartmentTransfer;
-    },
-  ): void {
+  #emit(type: string, detail?: TransferEventDetail): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
   #clearDetail(): void {
+    this.updateMessage = "";
     this.#resetAction();
     this.#read?.abort();
     this.#read = undefined;
@@ -672,18 +679,9 @@ export class TillDepartmentTransfers extends LitElement {
     this.loading = true;
     const read = new AbortController();
     this.#read = read;
-    const limit = limited(READ_LIMIT_MS, read.signal);
-    let cancel = (): void => {};
-    const cancelled = new Promise<never>((_, reject) => {
-      cancel = () => reject(new DOMException("Transfer read cancelled", "AbortError"));
-      limit.signal.addEventListener("abort", cancel, { once: true });
-    });
     try {
       const tables = this.action ? undefined : this.#loadChoices();
-      const detail = await Promise.race([
-        this.api.getDepartmentTransfer(requestId, { signal: limit.signal }),
-        cancelled,
-      ]);
+      const detail = await readTransfer(this.api, requestId, read.signal);
       await tables;
       if (this.#read === read) {
         this.detail = detail;
@@ -695,8 +693,6 @@ export class TillDepartmentTransfers extends LitElement {
       if (this.#read === read)
         this.failure = failedTillRead(error, "department_transfer.tab_read_failed");
     } finally {
-      limit.signal.removeEventListener("abort", cancel);
-      limit.done();
       if (this.#read === read) this.loading = false;
     }
   }
@@ -965,7 +961,8 @@ export class TillDepartmentTransfers extends LitElement {
                 @wt-step-sheet-dismiss=${() => this.#emit("close-transfers")}
               >
                 <h2 slot="heading">${t("department_transfer.title")}</h2>
-                ${list} ${formMessage(this.actionError)}
+                ${list}
+                ${this.updateMessage ? html`<p role="status">${this.updateMessage}</p>` : formMessage(this.actionError)}
               </wt-step-sheet>`
             : html`<wt-step-sheet
                 ${trackDialog()}
