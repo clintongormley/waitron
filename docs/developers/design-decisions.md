@@ -290,10 +290,13 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 - Prep stations and Routes: Approved 29 Nov (desk `approvals/a1668-prep-stations-owner-words.md`).
 - Prep stations and Routes: §1 answer 12, "Remove it (Recommended)")
 - Calendar: Approved 29 Nov (desk `approvals/a1625-calendar-owner-words.md`).
+- Copy previous week (A2681, #7967): owner, 30 Dec 2026 17:55, "Yes, all seven (Recommended)". The hours line, "No shifts copied" and the silence about closed areas: the watcher, 30 Dec 2026 19:01; not owner decisions.
+- Approvals, the facts on the hours cards (A2676 part 4a, #7965): owner, 30 Dec 2026 17:31, "Yes, as drawn (Recommended)".
 
 ## Guest, box and form pages
 
 - Form fields: Approved 29 Nov (desk `approvals/a1675-field-look-owner-words.md`).
+- A box that does not know whether it is still the main box (A2644, #7946): that taking over is refused, and that a replaced box stops: owner, 30 Dec 2026, "Yes, both rules (Recommended)". The title and sentence of the live page, and "take over": owner, 30 Dec 2026 13:17. The page with no answer from the spare: owner, 30 Dec 2026 13:47, "Yes, "the spare box", and build it (Recommended)". The last sale, the fold and the single sentence about the unused box: the watcher, 30 Dec 2026 11:57. "The other box answered": the watcher, 30 Dec 2026 15:25, 15:32 and 16:03; drawn after the owner's yes. The other words and the page: lane P's drawing (`~/waitron-campaign-p/designs/a2644/`).
 
 ## Screens with no approved drawing
 
