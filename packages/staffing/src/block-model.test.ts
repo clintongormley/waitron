@@ -6,6 +6,7 @@ import {
   copyDay,
   deleteBlock,
   laneLayout,
+  initialHours,
   MAX_BLOCK_MINUTES,
   moveBlock,
   resizeBlock,
@@ -359,4 +360,11 @@ describe("sameBlocks and copyBlocks", () => {
     expect(day[0]!.headcount).toBe(1);
     expect(copyBlocks(null)).toBeNull();
   });
+});
+
+it("starts Add on whole quarters inside the business day and first usable opening", () => {
+  const opening = [block("a", "18:00", "23:00"), block("a", "12:04", "15:50")];
+  expect(initialHours("06:10", opening)).toEqual({ startsAt: "12:15", endsAt: "15:45" });
+  expect(initialHours("06:10", [])).toEqual({ startsAt: "06:15", endsAt: "06:30" });
+  expect(initialHours("06:10", opening, 1439)).toEqual({ startsAt: "05:45", endsAt: "06:00" });
 });

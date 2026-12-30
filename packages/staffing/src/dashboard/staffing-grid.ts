@@ -26,6 +26,7 @@ import {
   MAX_BLOCK_MINUTES,
   MAX_HEADCOUNT,
   addBlock,
+  initialHours,
   changeBlock,
   clockAt,
   copyBlocks,
@@ -81,7 +82,10 @@ function drawnSpan(
 export class StaffingGrid extends LitElement {
   static override styles = [periodColourStyles, paintGridStyles, staffingGridStyles];
 
-  @property({ attribute: false }) editBlock?: (column: StaffingColumn, index: number) => void;
+  @property({ attribute: false }) editBlock?: (
+    column: StaffingColumn,
+    block: number | StaffingBlock,
+  ) => void;
   /** Kept stable between renders: the copy chooser reads them while it is open. */
   @property({ attribute: false }) columns: readonly StaffingColumn[] = [];
   /** A null day follows the season. */
@@ -348,6 +352,15 @@ export class StaffingGrid extends LitElement {
       this.picked = { ...picked, block: blocks[picked.index]! };
     if (blocks !== null && !sameBlocks(blocks, this.#day(stretch.key)))
       this.#emit(stretch.key, blocks);
+  }
+
+  #add(column: StaffingColumn, minute?: number) {
+    if (this.readOnly) return;
+    this.editBlock?.(column, {
+      staffRoleId: this.chosen ?? "",
+      headcount: this.headcount,
+      ...initialHours(this.#cutover(column.key), this.guides.get(column.key) ?? [], minute),
+    });
   }
 
   #stopWatchingMenu?: () => void;
@@ -829,10 +842,36 @@ export class StaffingGrid extends LitElement {
                 .filter(Boolean)
                 .join(" ")}
               data-column=${column.key}
-              tabindex="-1"
+              tabindex=${this.readOnly || !this.editBlock ? "-1" : "0"}
               @lostpointercapture=${this.#stroke.abort}
               @pointerdown=${(event: PointerEvent) => this.#onPointerdown(event, column.key)}
-              @keydown=${() => this.#stroke.forgetDrag()}
+              @keydown=${(event: KeyboardEvent) => {
+                this.#stroke.forgetDrag();
+                if (
+                  event.key !== "Enter" ||
+                  event.target !== event.currentTarget ||
+                  event.defaultPrevented ||
+                  event.altKey ||
+                  event.ctrlKey ||
+                  event.metaKey ||
+                  event.isComposing ||
+                  this.readOnly ||
+                  !this.editBlock
+                )
+                  return;
+                event.preventDefault();
+                this.#add(column);
+              }}
+              @click=${(event: MouseEvent) => {
+                if (
+                  (event.target as Element).closest("button") ||
+                  this.#stroke.takeDraggedClick() ||
+                  this.#takeDroppedClick()
+                )
+                  return;
+                const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+                this.#add(column, ((event.clientY - box.top) / box.height) * DAY);
+              }}
             >
               ${hourLines(cutover)}
               <span hidden id=${`guide-description-${column.key}`}

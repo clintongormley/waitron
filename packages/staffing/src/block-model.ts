@@ -67,6 +67,32 @@ export function resizeSpan(block: StaffingBlock, cutover: string): { start: numb
   return s.end > s.start ? s : { start: s.start, end: lastStep(cutover) };
 }
 
+export function initialHours(
+  cutover: string,
+  guides: readonly Pick<StaffingBlock, "startsAt" | "endsAt">[],
+  minute?: number,
+) {
+  const last = lastStep(cutover);
+  const first = last % STEP_MINUTES;
+  const floor = (value: number) =>
+    first + Math.floor((value - first) / STEP_MINUTES) * STEP_MINUTES;
+  const hours = (start: number, end: number) => ({
+    startsAt: clockAt(start, cutover),
+    endsAt: clockAt(end, cutover),
+  });
+  if (minute !== undefined) {
+    const start = Math.max(first, Math.min(floor(minute), last - STEP_MINUTES));
+    return hours(start, start + STEP_MINUTES);
+  }
+  const spans = guides.map((guide) => blockSpan(guide, cutover)).sort((a, b) => a.start - b.start);
+  for (const { start, end } of spans) {
+    const from = first + Math.ceil((start - first) / STEP_MINUTES) * STEP_MINUTES;
+    const to = floor(end);
+    if (from < to) return hours(from, Math.min(to, from + MAX_BLOCK_MINUTES));
+  }
+  return hours(first, first + STEP_MINUTES);
+}
+
 export function addBlock(day: readonly StaffingBlock[], block: StaffingBlock): StaffingBlock[] {
   return [...copyBlocks(day), { ...block }];
 }

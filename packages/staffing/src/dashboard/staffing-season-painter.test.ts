@@ -1,6 +1,6 @@
 // The season editor loads, edits and saves staffing for a standard week.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { applyTokens, registerIcons, DROPDOWN_ICONS } from "@waitron/ui";
 import { LiveData, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { StaffingApi } from "./client.js";
@@ -1350,3 +1350,30 @@ it("the block window stages a move and saves both areas together", async () => {
     { area: { kind: "station", id: "st-kitchen" }, weekday: 2, blocks: [headChef] },
   ]);
 });
+
+for (const how of ["Enter", "click"] as const)
+  it(how + " opens Add staffing and keeps Tuesday's existing block", async () => {
+    const { painter } = await mount();
+    const day = grid(painter).shadowRoot!.querySelector<HTMLElement>('.day[data-column="2"]')!;
+    if (how === "Enter") {
+      expect(day.tabIndex).toBe(0);
+      day.focus();
+      await userEvent.keyboard("{Enter}");
+    } else {
+      const box = day.getBoundingClientRect();
+      await userEvent.click(day, { position: { x: 8, y: Math.round(box.height * 0.505) } });
+    }
+    await settle(painter);
+    expect(root(painter).querySelector("wt-modal")?.heading).toBe("Add staffing on Tuesday");
+    byTest(painter, "apply-hours")!.click();
+    await settle(painter);
+    expect(grid(painter).days.get("2")).toEqual([
+      headChef,
+      {
+        staffRoleId: "hc",
+        headcount: 1,
+        startsAt: how === "Enter" ? "12:00" : "18:00",
+        endsAt: how === "Enter" ? "16:00" : "18:15",
+      },
+    ]);
+  });

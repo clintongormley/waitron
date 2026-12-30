@@ -9,10 +9,10 @@ import { blockFields } from "./staffing-block-dialog.js";
 const host = document.createElement("div");
 afterEach(() => host.remove());
 
-function open(adding: boolean) {
+function open(adding: boolean, staffRoleId = headChef.staffRoleId) {
   setLocale("en");
   document.body.append(host);
-  const draft = { area: "department:dep-restaurant", ...headChef };
+  const draft = { area: "department:dep-restaurant", ...headChef, staffRoleId };
   const roles = [{ ...STAFF_ROLES[0]!, worksIn: [restaurant, kitchen] }];
   const addRole = vi.fn();
   const submit = vi.fn();
@@ -140,4 +140,14 @@ it("returns from Save with the new role selected only when it works in the chose
   expect(draft.staffRoleId).toBe("");
   saved([bar]);
   expect(draft).toEqual({ ...headChef, area: "department:dep-bar", staffRoleId: "sc" });
+});
+
+it("keeps a missing role blank and refuses to save changed times until a role is chosen", () => {
+  const { field } = open(false, "gone");
+  const save = host.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=apply-hours]")!;
+  expect(field("staff-role").value).toBe("");
+  field("to").dispatchEvent(new CustomEvent("wt-change", { detail: { value: "16:00" } }));
+  expect(save.disabled).toBe(true);
+  field("staff-role").dispatchEvent(new CustomEvent("wt-change", { detail: { value: "hc" } }));
+  expect(save.disabled).toBe(false);
 });

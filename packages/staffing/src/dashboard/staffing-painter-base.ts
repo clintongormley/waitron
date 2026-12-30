@@ -33,7 +33,14 @@ import { columnErrorsKeeper, guidesKeeper, staffRoleDialog } from "./painter-par
 import { t, tf } from "./strings.js";
 import { blockFields } from "./staffing-block-dialog.js";
 import type { StaffingColumn } from "./staffing-grid.js";
-import { copyBlocks, sameBlock, moveBlock, deleteBlock, changeBlock } from "../block-model.js";
+import {
+  addBlock,
+  copyBlocks,
+  sameBlock,
+  moveBlock,
+  deleteBlock,
+  changeBlock,
+} from "../block-model.js";
 import type { LeaveReason } from "@waitron/ui";
 type BlockDraft = StaffingBlock & { area: string };
 
@@ -328,7 +335,7 @@ export abstract class StaffingPainterBase<
 
   @state() private block?: {
     column: StaffingColumn;
-    index: number;
+    index: number | undefined;
     original: BlockDraft;
     draft: BlockDraft;
     leave: ReturnType<typeof draftScopeFor<BlockDraft>>;
@@ -343,10 +350,14 @@ export abstract class StaffingPainterBase<
       : (day ?? []);
   }
 
-  protected readonly editBlock = (column: StaffingColumn, index: number) => {
+  protected readonly editBlock = (column: StaffingColumn, block: number | StaffingBlock) => {
     if (this.readOnly || this.saving) return;
     const area = this.areaShown(this.read!);
-    const original = { ...this.blocks(area, column)[index]!, area };
+    const index = typeof block === "number" ? block : undefined;
+    const original = {
+      ...(typeof block === "number" ? this.blocks(area, column)[block]! : block),
+      area,
+    };
     const draft = { ...original };
     const leave = draftScopeFor(this, {
       id: {},
@@ -375,7 +386,11 @@ export abstract class StaffingPainterBase<
     const target = remove ? original.area : area;
     const next = this.copyDraft(this.draft);
     let at: number;
-    if (target !== original.area) {
+    if (index === undefined) {
+      const day = addBlock(this.blocks(target, column), value);
+      next.get(target)!.set(column.key, day);
+      at = day.length - 1;
+    } else if (target !== original.area) {
       const moved = moveBlock(source, index, this.blocks(target, column), value);
       next.get(original.area)!.set(column.key, moved.source);
       next.get(target)!.set(column.key, moved.destination);
@@ -418,7 +433,7 @@ export abstract class StaffingPainterBase<
         ? html`<wt-modal
             open
             size="compact"
-            heading=${tf("staffing.grid.change_day", { day: edit.column.label })}
+            heading=${tf(edit.index === undefined ? "staffing.grid.add_day" : "staffing.grid.change_day", { day: edit.column.label })}
             .beforeClose=${this.beforeBlockClose}
             @wt-close=${(e: Event) => {
               e.stopPropagation();
@@ -427,7 +442,7 @@ export abstract class StaffingPainterBase<
           >
             ${blockFields(
               edit.draft,
-              edit.original,
+              edit.index === undefined ? undefined : edit.original,
               this.read!.areas,
               this.staffRoles,
               () => {

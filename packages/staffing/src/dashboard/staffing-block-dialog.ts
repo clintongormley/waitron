@@ -27,9 +27,12 @@ export function blockFields(
       : "";
   const role = roles.find((r) => r.id === draft.staffRoleId);
   const accepts = (area: AreaRef) => !role || roleWorksIn(role.worksIn, area);
-  const choices = adding ? areas : areas.filter(({ area }) => accepts(area));
+  const choices = adding
+    ? areas
+    : areas.filter(({ area }) => areaKey(area) === draft.area || accepts(area));
   const current = areas.find(({ area }) => areaKey(area) === draft.area)!;
   const eligible = roles.filter((r) => roleWorksIn(r.worksIn, current.area));
+  const selected = eligible.find((r) => r.id === draft.staffRoleId);
   const label = t("staffing.painter.new_staff_role") + "…";
   return html`
     ${areaPicker(choices, draft.area, false, (value) => {
@@ -43,7 +46,7 @@ export function blockFields(
             name="staff-role"
             label=${t("staffing.grid.staff_role")}
             .options=${[...eligible.map((r) => ({ value: r.id, label: r.name })), { value: "add", label, action: true }]}
-            .value=${draft.staffRoleId}
+            .value=${selected?.id ?? ""}
             required
             preserve-order
             @wt-combobox-action=${() => addRole()}
@@ -72,6 +75,6 @@ export function blockFields(
       },
       { quartersOnly: true, startError },
     )}
-    ${hoursActions(adding, Boolean(unchanged || startError || endError || !draft.staffRoleId), submit)}
+    ${hoursActions(adding, Boolean(unchanged || startError || endError || !selected), submit)}
   `;
 }
