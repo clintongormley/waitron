@@ -81,16 +81,19 @@ type RawBill = {
 const reopenedSql = (bill: SQL) =>
   sql`exists(select 1 from bill_reopenings r where r.working_order_id = ${bill} and r.closed_at is null)`;
 
-// A payment that paid an advance holds what is left of the advance, as the Pay window counts it
-// (readBillAdvances): a give-back is a corrective of the advance, not a refund of the payment. Once
-// the advance stands at zero it holds what its payment took less what was given back, but nothing on
-// a reopened bill, nor once its bill gave it up to another.
+// A payment that paid an advance holds what is left of the advance, up to what a booking's payment
+// took and its bill kept as a tip, as the Pay window counts it (readBillAdvances): a give-back is a
+// corrective of the advance, not a refund of the payment. Once the advance stands at zero it holds
+// what its payment took less what was given back, but nothing on a reopened bill, nor once its bill
+// gave it up to another.
 const paymentHolds = sql`case when a.id is null
           then bp.applied - coalesce((select sum(br.applied_amount) from refunds br
             where br.bill_payment_id = bp.id and br.state = 'completed'),0)
           when ${givenUpAdvanceSql(sql`a.id`, sql`bp.working_order_id`)} then 0
-          else coalesce(nullif(a.total + coalesce((select sum(ac.total) from sales ac
-              where ${correctivesOf(sql`ac`, sql`a.id`)}),0), 0),
+          else coalesce(nullif(min(a.total + coalesce((select sum(ac.total) from sales ac
+              where ${correctivesOf(sql`ac`, sql`a.id`)}),0), iif(bp.method = 'booking_advance',
+              bp.applied + coalesce((select sum(k.amount) from bill_kept_tips k
+                where k.bill_payment_id = bp.id),0), a.total)), 0),
             iif(${reopenedSql(sql`bp.working_order_id`)}, 0,
               max(0, bp.applied - ${refundedByReplacedBoxSql(sql`a.id`, refundCameBackAt)}
               - coalesce((select sum(rf.applied_amount) from refunds rf
