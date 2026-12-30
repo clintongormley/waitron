@@ -1,3 +1,4 @@
+import * as filing from "./invoice-correction-alerts.js";
 import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
 import {
   resumeTenderRefund,
@@ -1150,6 +1151,100 @@ async function cardCancellation() {
   };
   return { id, body, take };
 }
+
+it.each([false, true])(
+  "Cancel files the stored ten before sending thirty, declined %s",
+  async (declined) => {
+    const { id, body } = await cardCancellation();
+    const [paid] = await suite.db.select().from(payments);
+    const now = new Date();
+    await inTx(venue, (tx) =>
+      storeFoundRefunds(tx, { nodeId: venue.cfg.nodeId, now }, paid!.id, [
+        { providerRefundRef: "app", amount: centsToDecimal(1000), at: now },
+      ]),
+    );
+    if (declined) venue.card.scriptNextRefund({ made: "failed", answer: "made" });
+    const payment = body.payments[0]!;
+    const result = await cancel(id, { ...body, payments: [{ ...payment, amount: "30.00" }] });
+    expect(result.json).toMatchObject({
+      refusal: declined ? { code: "give_back.refund_failed" } : null,
+    });
+    expect(venue.card.refundCalls).toMatchObject([{ amount: "30.00" }]);
+    expect((await stored(id)).status).toBe(declined ? "booked" : "cancelled");
+    const docs = await suite.db
+      .select()
+      .from(sales)
+      .where(eq(sales.correctsSaleId, payment.saleId));
+    expect(docs.map((d) => d.total).sort()).toEqual(declined ? [-1000] : [-1000, -3000]);
+    if (declined)
+      expect((await read(id)).json.booking).toMatchObject({
+        payments: [{ left: "30.00", waiting: true }],
+      });
+  },
+);
+
+it("requires both a card device and refund rights before sending", async () => {
+  const { id, body } = await cardCancellation();
+  expect(await cancel(id, body, venue.cookieNoCard)).toEqual(
+    refused(403, "device.forbidden_action", { action: "pay" }),
+  );
+  await confineTo(venue.db, venue.adminId, ["booking.manage", "sale.rectify"]);
+  expect(await cancel(id, body)).toEqual(
+    refused(403, "authorization.not_permitted", { permission: "sale.refund" }),
+  );
+  expect(venue.card.refundCalls).toEqual([]);
+});
+
+it("checks a silent receipt refund before retrying it on the card", async () => {
+  const { id, saleId, tenderId } = await countedBookingRefund();
+  const { shownFor } = bookingPaymentCredit(
+    () => venue,
+    () => venue.adminDashboard.split("=")[1]!,
+  );
+  const body = {
+    ...approve(),
+    deposit: "give_back",
+    place: "card",
+    submissionId: randomUUID(),
+    tenderId,
+    payments: await shownFor([saleId]),
+  };
+  const lookup = vi.spyOn(venue.card, "lookupRefund").mockResolvedValue({ kind: "unreachable" });
+  expect(await cancel(id, body)).toEqual(
+    refused(409, "bill.refund_not_sent", { provider: "fake" }),
+  );
+  expect(venue.card.refundCalls).toHaveLength(1);
+  lookup.mockResolvedValue({ kind: "none" });
+  expect((await cancel(id, body)).json).toMatchObject({ refusal: null });
+  expect((await stored(id)).status).toBe("cancelled");
+  expect(venue.card.refundCalls).toHaveLength(2);
+});
+
+it("closes after the card is refunded even when filing must wait", async () => {
+  const { id, body } = await cardCancellation();
+  const file = vi
+    .spyOn(filing, "fileCorrectionAutomatically")
+    .mockRejectedValueOnce(new Error("offline"));
+  try {
+    expect((await cancel(id, body)).json).toMatchObject({
+      refusal: null,
+      parts: [{ state: "pending" }],
+      underWay: { legs: [{ state: "completed" }] },
+    });
+  } finally {
+    file.mockRestore();
+  }
+  expect((await stored(id)).status).toBe("cancelled");
+  expect(await suite.db.select().from(advanceOutcomes)).toEqual([]);
+  const deps = {
+    ...venue,
+    admission: testTradingAdmission(),
+    refundProviderFor: async () => venue.card,
+  };
+  await sweepInvoiceCorrections(deps, venue.clock.now().instant);
+  expect(await suite.db.select().from(advanceOutcomes)).toMatchObject([{ amount: 4000 }]);
+  expect(venue.card.refundCalls).toHaveLength(1);
+});
 
 it("Cancel refunds the only waiting card and corrects the advance already returned", async () => {
   const { id, body, take } = await cardCancellation();

@@ -9,7 +9,7 @@ import {
 import { requireTaxpayerDomicile } from "@waitron/core";
 import { checkBeforeRefund } from "./counted-refunds.js";
 import { refundProvidersOf } from "./bill-refunds.js";
-import { creditBookingAdvances } from "./booking-advance-outcome.js";
+import { checkedAdvance, creditBookingAdvances } from "./booking-advance-outcome.js";
 import { readBookingSettlement, readReaderRequest, bookingAdvances } from "@waitron/bookings";
 import { findPaymentByBillPayment } from "@waitron/payments";
 import { eq } from "drizzle-orm";
@@ -148,7 +148,17 @@ export function mountTillBookingApi(
           assertTakesTender(current.device, "reader-card");
           const stored = await readStoredGiveBack(tx, saleId, ask.ids);
           if (stored) checkResend(stored);
-          else await check(tx, seat, booking, core);
+          else {
+            await check(tx, seat, booking, core);
+            await creditBookingAdvances(tx, refundDeps, cfg, {
+              saleIds: [saleId],
+              payments: [payment],
+              outcome: "prepare_card",
+              personId: current.personId,
+              authorizedBy,
+              authz: { sessionId: current.sessionId, override },
+            });
+          }
           return { replay: !!stored, authorizedBy, viaOverride: !!override };
         },
         "give_back",
@@ -174,6 +184,7 @@ export function mountTillBookingApi(
           return { rectify: { ...rectify, viaOverride } };
         },
         open: async (tx, reading, _part, authorization) => {
+          await checkedAdvance(tx, refundDeps, cfg, saleId, personId);
           const preview = await checkCorrectionOpenable(
             tx,
             deps.backend,
