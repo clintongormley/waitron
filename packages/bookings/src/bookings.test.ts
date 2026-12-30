@@ -1,3 +1,4 @@
+import { bookingSlot } from "./testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { decimal } from "@waitron/shared";
 import { randomUUID } from "node:crypto";
@@ -26,12 +27,15 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { bookings } from "./schema/bookings.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
-import { fakeCore, UNPAID_CLOSER } from "./testing/fake-core.js";
+import {
+  fakeCore,
+  createTestBooking as createBooking,
+  UNPAID_CLOSER,
+} from "./testing/fake-core.js";
 import { BOOKINGS_TABLE_REMOVAL } from "./table-removal.js";
 import {
   cancelBooking,
   completeBooking,
-  createBooking,
   bookingsOnDay,
   getBooking,
   listBookings,
@@ -106,8 +110,7 @@ async function seedBooking(
     const [row] = await tx
       .insert(bookings)
       .values({
-        bookingDate: "2026-08-20",
-        bookingTime: "20:00",
+        ...(await bookingSlot(tx, "2026-08-20", "20:00")),
         partySize: 2,
         contactName: "Fixture",
         createdBy,

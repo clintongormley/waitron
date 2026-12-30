@@ -1,3 +1,4 @@
+import { bookingSlot } from "./testing/booking-slot.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
@@ -32,8 +33,11 @@ async function book(values: Partial<typeof bookings.$inferInsert> = {}): Promise
   const [booking] = await suite.db
     .insert(bookings)
     .values({
-      bookingDate: "2026-12-14",
-      bookingTime: "21:00:00",
+      ...(await bookingSlot(
+        suite.db,
+        values.bookingDate ?? "2026-12-14",
+        values.bookingTime ?? "21:00:00",
+      )),
       partySize: 4,
       contactName: "Marta Ruiz",
       contactPhone: "612 345 678",

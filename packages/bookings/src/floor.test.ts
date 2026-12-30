@@ -1,3 +1,4 @@
+import { bookingSlot } from "./testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { sql, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -46,11 +47,12 @@ async function insertBooking(fields: {
   const id = newId();
   await withTransaction(db, async (tx) => {
     const personId = await seedPerson(tx, { id: "booking-reader" });
+    const slot = await bookingSlot(tx, fields.date, fields.time);
     await tx.execute(sql`
       insert into bookings
-        (id, created_at, table_id, booking_date, booking_time, party_size, contact_name, created_by, status)
+        (department_id, business_day, arrives_at, until_at, id, created_at, table_id, booking_date, booking_time, party_size, contact_name, created_by, status)
       values
-        (${id}, ${nowIso()}, ${fields.tableId}, ${fields.date}, ${fields.time}, 2, 'Ana', ${personId}, ${fields.status ?? "booked"})`);
+        (${slot.departmentId}, ${slot.businessDay}, ${slot.arrivesAt}, ${slot.untilAt}, ${id}, ${nowIso()}, ${fields.tableId}, ${fields.date}, ${fields.time}, 2, 'Ana', ${personId}, ${fields.status ?? "booked"})`);
   });
   return id;
 }
