@@ -10,7 +10,7 @@ import { TLSSocket } from "node:tls";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { loadKeyRing, putCredential, tryGetCredential } from "@waitron/credentials";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import {
   dashboardSessions,
   dayCutoverChanges,
@@ -856,10 +856,10 @@ const liveAlerts = async () => {
   return (got as { alerts: { code: string }[] }).alerts.map(({ code }) => code);
 };
 
-it.each<["asks again" | "is closed" | "is not open", string]>([
+it.each<["asks again" | "is closed" | "is long closed", string]>([
   ["asks again", "until it has been told"],
   ["is closed", "for a few seconds"],
-  ["is not open", "for nothing"],
+  ["is long closed", "for nothing"],
 ])("live is saved while its page %s: the restart waits %s", LONG, async (page) => {
   let [release, reached] = [() => {}, () => {}];
   const released = new Promise<void>((done) => (release = done));
@@ -875,16 +875,22 @@ it.each<["asks again" | "is closed" | "is not open", string]>([
       }
     };
     // The page's last question comes while the save is held, so no answer says "saved" yet.
-    const open = page === "is not open" ? undefined : asks();
+    const open = page === "is long closed" ? undefined : asks();
     await saving;
     running = false;
     await open;
+    const now = performance.now.bind(performance);
+    // The press counts as a question too.
+    if (page === "is long closed") {
+      const steady = vi.spyOn(performance, "now").mockImplementation(() => now() + 6_000);
+      onTestFinished(() => steady.mockRestore());
+    }
     release();
     await vi.waitFor(async () =>
       expect(await readGoLiveSwap(box.stateDir)).toMatchObject({ to: "live" }),
     );
     const waited = (ms: number) => vi.waitFor(() => expect(restart).toHaveBeenCalledOnce(), ms);
-    if (page === "is not open") return waited(1_000);
+    if (page === "is long closed") return waited(1_000);
     await new Promise((done) => setTimeout(done, 2_000)); // As long as the page waits between questions.
     expect(restart).not.toHaveBeenCalled();
     if (page === "is closed") return waited(5_000);
