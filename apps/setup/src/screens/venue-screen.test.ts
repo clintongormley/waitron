@@ -1552,9 +1552,9 @@ describe("the registered business address in parts", () => {
     expect(valueOf(el, "registeredLine2")).toBe("Ground floor");
   });
 
-  it("shows neither the switch nor the parts in Demo, and sends no registered address", async () => {
+  it("Demo sends the venue address without showing registered address fields", async () => {
     const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
-      draft: { mode: "demo" },
+      draft: { mode: "demo", venue: { taxpayerDomicile: "Tax Road 8, 28013 Madrid" } },
     });
     const events = collect(host);
     expect(sameSwitch(el)).toBeNull();
@@ -1567,7 +1567,7 @@ describe("the registered business address in parts", () => {
       await type(el, key, value);
     q(el, "[data-test=next]")!.click();
     const patch = (events[0]!.detail as { patch: ProvisionBody }).patch;
-    expect(patch.venue.taxpayerDomicile).toBeNull();
+    expect(patch.venue.taxpayerDomicile).toBe("Main Street 1, 28013 Madrid");
     expect(patch).not.toHaveProperty("registeredAddress");
   });
 });

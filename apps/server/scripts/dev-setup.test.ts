@@ -877,6 +877,7 @@ describe("developer demo regions", () => {
               ? {
                   name: "Can Delgado",
                   postal_code: "08001",
+                  domicile: "1 Main Street, 08001 Barcelona",
                   province: "Barcelona",
                   receipt: "ca-ES",
                 }
@@ -884,12 +885,14 @@ describe("developer demo regions", () => {
                 ? {
                     name: "Can Delgado",
                     postal_code: "07001",
+                    domicile: "1 Main Street, 07001 Palma, Balears, Illes",
                     province: "Balears, Illes",
                     receipt: "es-ES",
                   }
                 : {
                     name: "Casa Delgado",
                     postal_code: "28013",
+                    domicile: "1 Main Street, 28013 Madrid",
                     province: "Madrid",
                     receipt: "es-ES",
                   };
@@ -915,7 +918,9 @@ describe("developer demo regions", () => {
                 (p) => p.name === (staff === "en" ? "Catalan sausage" : "Butifarra con judías"),
               ),
             ).toBe(region !== "madrid");
-            expect(store.venue.all(sql`select country from taxpayer`)).toEqual([{ country: "ES" }]);
+            expect(store.venue.all(sql`select country, taxpayer_domicile from taxpayer`)).toEqual([
+              { country: "ES", taxpayer_domicile: expected.domicile },
+            ]);
           } finally {
             await store.close();
           }
