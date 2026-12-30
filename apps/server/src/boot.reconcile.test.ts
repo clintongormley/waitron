@@ -296,7 +296,20 @@ it.each(["removed", "removed-without-successor", "removed-at-held-term"] as cons
       expect(response.status).toBe(200);
       expect(await response.json()).toMatchObject({ acceptingSales: false });
     };
-    await withReturningBox(stateDir, refusesSales);
+    await withReturningBox(stateDir, async () => {
+      await refusesSales();
+      const page = await fetch(`http://127.0.0.1:${httpPort()}/`, {
+        headers: { accept: "text/html", "accept-language": "en-GB" },
+      });
+      const html = await page.text();
+      if (peerState === "removed-without-successor") {
+        expect(html).toContain("<h1>The other box answered</h1>");
+        expect(html).not.toContain("Use this box instead");
+      } else {
+        expect(html).toContain("<h1>Another main box is still live</h1>");
+        expect(html).toContain("this box will start taking sales.");
+      }
+    });
     const chart = await readNodeMembership(original.db);
     expect(requests).toEqual([
       { method: "POST", path: SIGNED_REQUEST.path, status: 401 },

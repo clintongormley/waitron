@@ -61,7 +61,7 @@ export interface WaitingStartDeps {
   /** The boxes this one waits for, as the check that began the wait named them. */
   waitingOn: readonly string[];
   spareIds?: readonly string[];
-  refusingUrls?: readonly string[];
+  reply?: StartPeerCheckOutcome["reply"];
   /** The page's name for each box (`readBoxAddresses`: its address, never its venue name). */
   addressesOf: (ids: readonly string[]) => Promise<readonly (string | null)[]>;
   /**
@@ -148,7 +148,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
     log,
   );
   let waitingOn = deps.waitingOn;
-  let refusingUrls = deps.refusingUrls;
+  let reply = deps.reply;
   let section: WaitingPageSection | undefined;
   if (deps.carryOn !== undefined) {
     const { carryOn } = deps;
@@ -161,9 +161,9 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
       download?: OldBoxDownloadState,
       refused = false,
     ) => {
-      if (!refusingUrls?.length) return undefined;
+      if (!reply) return undefined;
       const secure = (carryOn.secure ?? isSecure)(c);
-      c.header(WAITING_HEADER, "live");
+      c.header(WAITING_HEADER, reply.main ?? "answered");
       const form = downloadForm(
         RESTRICTED_DOWNLOAD_WORDS[locale].waiting,
         locale,
@@ -174,7 +174,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
         "secondary",
       );
       return renderWaitingPage("", locale, form, destination, {
-        urls: refusingUrls,
+        ...reply,
         lastSale,
         secure,
         refused,
@@ -415,7 +415,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
       void leave({ kind: "checked", outcome });
       return;
     }
-    if (outcome) refusingUrls = outcome.refusingUrls;
+    if (outcome) reply = outcome.reply;
     if (outcome?.waitingOn !== undefined) waitingOn = outcome.waitingOn;
     if (!carrying) schedule();
   };

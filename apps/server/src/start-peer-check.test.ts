@@ -587,9 +587,9 @@ describe("the real start check's inputs", () => {
       if (result === "wait") {
         expect(outcome.waitingOn).toEqual([PEER.nodeId]);
         expect(outcome.peerAnswered).toBe(true);
-        expect(outcome.refusingUrls).toEqual([PEER_URL]);
+        expect(outcome.reply).toEqual({ urls: [PEER_URL] });
       } else {
-        expect(outcome.refusingUrls).toBeUndefined();
+        expect(outcome.reply).toBeUndefined();
       }
     },
   );
@@ -605,6 +605,7 @@ describe("the real start check's inputs", () => {
     ).toMatchObject({
       result: "wait",
       peerAnswered: true,
+      reply: { urls: [PEER_URL] },
     });
     expect((await check(suite, b, peerFetch("silent"))).peerAnswered).toBeUndefined();
   });

@@ -437,6 +437,8 @@ export const LIVE_BOX_WORDS = {
       "This box cannot become the main box while another main box on the network ({a}) is still live. Keep the box you do not use switched off until it is [wiped].",
     there: "Use the other box",
     here: "Use this box instead",
+    automatic:
+      "Switch the other box off or unplug its network cable, and this box will start taking sales.",
     how: "Switch the other box off or unplug its network cable, and this page will offer “Take over as the main box”.",
     refused: "This box did not take over, because the other box is still live.",
   },
@@ -446,6 +448,8 @@ export const LIVE_BOX_WORDS = {
       "Este servidor no puede pasar a ser el principal mientras otro servidor principal de la red ({a}) siga activo. Deja apagado el servidor que no uses hasta [borrarlo].",
     there: "Usar el otro servidor",
     here: "Usar este servidor en su lugar",
+    automatic:
+      "Apaga el otro servidor o desconecta su cable de red, y este servidor empezará a aceptar ventas.",
     how: "Apaga el otro servidor o desconecta su cable de red, y esta página ofrecerá «Tomar el relevo como servidor principal».",
     refused: "Este servidor no ha tomado el relevo porque el otro sigue activo.",
   },
@@ -455,6 +459,8 @@ export const LIVE_BOX_WORDS = {
       "Aquest servidor no pot passar a ser el principal mentre un altre servidor principal de la xarxa ({a}) continuï actiu. Deixa apagat el servidor que no facis servir fins que [s’esborri].",
     there: "Fes servir l’altre servidor",
     here: "Fes servir aquest servidor",
+    automatic:
+      "Apaga l’altre servidor o desconnecta’n el cable de xarxa, i aquest servidor començarà a acceptar vendes.",
     how: "Apaga l’altre servidor o desconnecta’n el cable de xarxa, i aquesta pàgina oferirà «Pren el relleu com a servidor principal».",
     refused: "Aquest servidor no ha pres el relleu perquè l’altre continua actiu.",
   },
@@ -464,6 +470,8 @@ export const LIVE_BOX_WORDS = {
       "Este servidor no pot passar a ser el principal mentre un altre servidor principal de la xarxa ({a}) continue actiu. Deixa apagat el servidor que no uses fins que [s’esborre].",
     there: "Usa l’altre servidor",
     here: "Usa este servidor",
+    automatic:
+      "Apaga l’altre servidor o desconnecta’n el cable de xarxa, i este servidor començarà a acceptar vendes.",
     how: "Apaga l’altre servidor o desconnecta’n el cable de xarxa, i esta pàgina oferirà «Pren el relleu com a servidor principal».",
     refused: "Este servidor no ha pres el relleu perquè l’altre continua actiu.",
   },
@@ -473,6 +481,8 @@ export const LIVE_BOX_WORDS = {
       "Este servidor non pode pasar a ser o principal mentres outro servidor principal da rede ({a}) siga activo. Deixa apagado o servidor que non uses ata que [se borre].",
     there: "Usa o outro servidor",
     here: "Usa este servidor no seu lugar",
+    automatic:
+      "Apaga o outro servidor ou desconecta o seu cable de rede, e este servidor comezará a aceptar vendas.",
     how: "Apaga o outro servidor ou desconecta o seu cable de rede, e esta páxina ofrecerá «Toma o relevo como servidor principal».",
     refused: "Este servidor non tomou o relevo porque o outro segue activo.",
   },
@@ -482,6 +492,8 @@ export const LIVE_BOX_WORDS = {
       "Waitron zerbitzari hau ezin da nagusi bihurtu sareko beste zerbitzari nagusi bat ({a}) aktibo dagoen bitartean. Utzi itzalita erabiltzen ez duzun zerbitzaria, [ezabatu] arte.",
     there: "Erabili beste zerbitzaria",
     here: "Erabili zerbitzari hau",
+    automatic:
+      "Itzali beste zerbitzaria edo deskonektatu haren sareko kablea, eta Waitron zerbitzari hau salmentak onartzen hasiko da.",
     how: "Itzali beste zerbitzaria edo deskonektatu haren sareko kablea, eta orri honek «Hartu lekukoa Waitron zerbitzari nagusi gisa» eskainiko du.",
     refused: "Waitron zerbitzari honek ez du lekukoa hartu, bestea aktibo dagoelako oraindik.",
   },

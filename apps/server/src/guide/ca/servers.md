@@ -443,11 +443,11 @@ de les dates triades. Segueix **Comprova els intervals del traspàs** i, a sota,
 d’emissió originals a **Factures retornades**. Fes servir les xifres de cada informe sense
 sumar-hi els imports de la llista.
 
-## Quan un servidor n’espera un altre {#waiting}
+## Aquest servidor no pot connectar amb el servidor de reserva {#waiting}
 
 Si en arrencar el servidor principal no pot contactar amb el servidor de reserva, espera perquè l’altre podria haver pres el relleu. Mentre espera, no accepta vendes ni envia registres a Hisenda.
 
-Si veus **Un altre servidor principal continua actiu**, compara l’hora de l’última venda amb les vendes dels terminals. Si vols fer servir aquest servidor, apaga l’altre o desconnecta’l de la xarxa. Quan aparegui el formulari, podràs prendre el relleu.
+Si veus **Un altre servidor principal continua actiu**, compara l’hora de l’última venda amb les vendes dels terminals. Si vols fer servir aquest servidor, apaga l’altre o desconnecta’l de la xarxa. Quan l’altre deixi de respondre, si aquest servidor ja l’havia substituït, començarà a acceptar vendes automàticament. Si no, apareixerà el formulari per prendre el relleu.
 
 ## Comprovació del servidor principal {#waiting-for-bucket}
 

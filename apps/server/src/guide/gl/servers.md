@@ -199,11 +199,11 @@ Responde polos [pedidos en liña para recoller](table-service.md#copied-collecti
 
 O aviso dos informes tamén indica se hai facturas devoltas rexistradas, independentemente das datas que selecciones. Segue o enlace **Comproba os intervalos do traspaso** do aviso. **Facturas devoltas** está debaixo dos intervalos. Comproba as datas de emisión orixinais das facturas. Usa as cifras que amosa cada informe sen engadir os importes da lista aos totais.
 
-## Cando un servidor agarda por outro {#waiting}
+## Este servidor non pode conectar co servidor de reserva {#waiting}
 
 Se ao arrancar o servidor principal non pode conectar co servidor de reserva, agarda porque o outro pode ter tomado o relevo. Mentres agarda, non acepta vendas nin envía rexistros á Axencia Tributaria.
 
-Se ves **Outro servidor principal segue activo**, compara a hora da última venda deste servidor coas vendas das túas caixas. Para usar este servidor, apaga o outro ou desconéctao da rede. Cando deixe de responder, aparecerá o formulario para tomar o relevo.
+Se ves **Outro servidor principal segue activo**, compara a hora da última venda deste servidor coas vendas das túas caixas. Para usar este servidor, apaga o outro ou desconéctao da rede. Cando o outro deixe de responder, se este servidor xa o substituíra, comezará a aceptar vendas automaticamente. En caso contrario, aparecerá o formulario para tomar o relevo.
 
 ## Comprobando o servidor principal {#waiting-for-bucket}
 

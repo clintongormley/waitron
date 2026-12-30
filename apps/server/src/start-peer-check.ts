@@ -206,7 +206,7 @@ export function createMainBoxAsk(
 export interface StartPeerCheckOutcome {
   result: StartCheckResult;
   pauseSales?: true;
-  refusingUrls?: readonly string[];
+  reply?: { urls: readonly string[]; main?: "manual" | "automatic" };
   peerAnswered?: true;
   hasCountedPeer?: true;
   /** For `superseded`, the box the restriction names, or `null` (see `successorAfterCheck`). */
@@ -232,6 +232,7 @@ export async function runStartPeerCheck(deps: StartPeerCheckDeps): Promise<Start
     hasCountedPeer: true,
     peerAnswered: true,
     waitingOn: [peer.nodeId],
+    reply: { urls: [peer.contactUrl] },
     successorNodeId: null,
   };
   const ca = await first.authority;
@@ -284,7 +285,7 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
   const askWhy = new Map<string, SilentReason>();
   const charts = new Map<string, SignedMembershipDocument>();
   const unknownTo = new Set<string>();
-  let signedReply = false;
+  const signedReplies = new Set<string>();
   const result = await checkPeersAtStart({
     unknownTo,
     held,
@@ -307,7 +308,7 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
         lookup: deps.lookup,
         timeoutMs,
       })(peer);
-      if (status !== null) signedReply = true;
+      if (status !== null) signedReplies.add(peer.nodeId);
       if (status?.heldMembership != null) charts.set(peer.nodeId, status.heldMembership);
       return status;
     },
@@ -355,14 +356,18 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
       ...(why === undefined ? {} : { why: why === "no_answer" ? (askWhy.get(id) ?? why) : why }),
     })),
   });
-  const refusingUrls =
-    held?.body.nodes.filter((n) => unknownTo.has(n.nodeId)).map((n) => n.contactUrl) ?? [];
+  const replying = answers.filter((a) => a.answer === "pause" || signedReplies.has(a.nodeId));
+  const urls =
+    held?.body.nodes
+      .filter((n) => replying.some((a) => a.nodeId === n.nodeId))
+      .map((n) => n.contactUrl) ?? [];
+  const automatic = !isOpenSourceOperation(open) && !answers.some((a) => a.counted);
+  const reply: StartPeerCheckOutcome["reply"] = { urls };
+  if (replying.length === 1 && replying[0]?.verifiedMain)
+    reply.main = automatic ? "automatic" : "manual";
   const outcome: StartPeerCheckOutcome = {
-    ...(result === "wait" && refusingUrls.length ? { refusingUrls } : {}),
     result,
-    ...(result === "wait" && (signedReply || answers.some((a) => a.answer === "pause"))
-      ? { peerAnswered: true as const }
-      : {}),
+    ...(result === "wait" && replying.length ? { peerAnswered: true as const, reply } : {}),
     ...(result === "wait" && answers.some((a) => a.answer === "pause")
       ? { pauseSales: true as const }
       : {}),

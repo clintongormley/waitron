@@ -908,8 +908,8 @@ describe("the waiting start", () => {
     it("checks again after sign-in and permits takeover only once the other box falls silent", async () => {
       await h.waiting.server.close();
       let live = true;
-      const refusingUrls = ["https://spare.example:9443"];
-      h = harness(async () => (live ? { ...WAIT, peerAnswered: true, refusingUrls } : WAIT), {
+      const reply = { urls: ["https://spare.example:9443"], main: "manual" as const };
+      h = harness(async () => (live ? { ...WAIT, peerAnswered: true, reply } : WAIT), {
         node: suite.node,
         intervalMs: 60_000,
         carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
@@ -934,6 +934,25 @@ describe("the waiting start", () => {
       live = false;
       expect((await post({ ...ADMIN, ...BOTH })).status).toBe(200);
       expect(await events()).toHaveLength(1);
+    });
+
+    it("offers only Download when the answer does not establish a main box", async () => {
+      await h.waiting.server.close();
+      const reply = { urls: ["https://spare.example:9443"] };
+      h = harness(async () => ({ ...WAIT, peerAnswered: true, reply }), {
+        node: suite.node,
+        intervalMs: 60_000,
+        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
+      });
+      const refused = await post({ ...ADMIN, ...BOTH });
+      expect(refused.status).toBe(409);
+      for (const html of [await refused.text(), await page()]) {
+        expect(html).toContain("<h1>The other box answered</h1>");
+        expect(html).toContain("spare.example:9443");
+        expect(html).toContain('action="/old-box-data"');
+        expect(html).not.toContain('action="/carry-on"');
+        expect(html).not.toContain("Use this box instead");
+      }
     });
 
     it("keeps the sign-in form available if the final check fails", async () => {

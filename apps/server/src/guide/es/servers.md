@@ -451,11 +451,11 @@ de las fechas que selecciones. Sigue el enlace **Comprobar los intervalos del tr
 de las facturas. Usa las cifras que muestra cada informe; no añadas los importes de la lista a los
 totales del informe.
 
-## Cuando un servidor espera a otro servidor {#waiting}
+## Este servidor no puede conectar con el servidor de reserva {#waiting}
 
 Si al arrancar el servidor principal no puede conectar con el servidor de reserva, espera porque el otro podría haber tomado el relevo. Mientras espera, no acepta ventas ni envía registros a Hacienda.
 
-Si ves **Otro servidor principal sigue activo**, compara la hora de la última venta de este servidor con las ventas de tus cajas. Para usar este servidor, apaga el otro o desconéctalo de la red. Cuando deje de responder, aparecerá el formulario para tomar el relevo.
+Si ves **Otro servidor principal sigue activo**, compara la hora de la última venta de este servidor con las ventas de tus cajas. Para usar este servidor, apaga el otro o desconéctalo de la red. Cuando el otro deje de responder, si este servidor ya lo había sustituido, empezará a aceptar ventas automáticamente. En caso contrario, aparecerá el formulario para tomar el relevo.
 
 ## Comprobando el servidor principal {#waiting-for-bucket}
 

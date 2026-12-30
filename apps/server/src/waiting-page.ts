@@ -51,7 +51,7 @@ export function pageReturnPath(value: unknown): string {
   return url.pathname + url.search;
 }
 
-export function leaveWhenDone(destination: string, live = false): string {
+export function leaveWhenDone(destination: string, state = "1"): string {
   return `<script>
 (() => {
   const destination = ${JSON.stringify(destination).replaceAll("<", "\\u003c")};
@@ -65,7 +65,7 @@ export function leaveWhenDone(destination: string, live = false): string {
     try {
       const response = await fetch(destination, { cache: "no-store", headers: { accept: "text/html" }, signal: AbortSignal.timeout(5000) });
       const waiting = response.headers.get("${WAITING_HEADER.toLowerCase()}");
-      const changed = waiting && (waiting === "live") !== ${live};
+      const changed = waiting && waiting !== ${JSON.stringify(state)};
       const editing = changed && [...document.querySelectorAll('form input:not([type="hidden"], details:not([open]) *)')].some(input =>
         input.type === "checkbox" ? input.checked : input.value !== "");
       if (response.ok && (!waiting || (changed && !editing))) {
@@ -133,7 +133,15 @@ export function renderWaitingPage(
   locale: WaitingUiLocale,
   section = "",
   destination = "/",
-  peer?: "spare" | { urls: readonly string[]; lastSale: string; refused: boolean; secure: boolean },
+  peer?:
+    | "spare"
+    | {
+        urls: readonly string[];
+        main?: "automatic" | "manual";
+        lastSale: string;
+        refused: boolean;
+        secure: boolean;
+      },
 ): string {
   const text = WAITING_PAGE_WORDS[locale];
   const words = LIVE_BOX_WORDS[locale];
@@ -142,35 +150,41 @@ export function renderWaitingPage(
     peer === "spare"
       ? text.carryOn.spareTitle
       : live
-        ? words.onTitle
+        ? live.main
+          ? words.onTitle
+          : text.carryOn.peerAnsweredTitle
         : `${text.title[0]}${other}${text.title[1]}`;
   let body = `<p>${escapeHtml(text.body[0])}<strong>${escapeHtml(other)}</strong>${escapeHtml(text.body[1])}</p>`;
   if (peer === "spare") body = `<p>${withBoxAddress(text.carryOn.spareBody, other)}</p>`;
   if (live) {
     const names = new Intl.ListFormat(locale).format(live.urls.map((url) => new URL(url).host));
-    const message = escapeHtml(words.onBody)
-      .replace(
-        /\[(.*?)\]/,
-        `<a href="/help/${guideLanguage(locale)}/servers#remove-a-spare">$1</a>`,
-      )
-      .replace(
-        "({a})",
-        () => `<span class="box-name">(<strong>${escapeHtml(names)}</strong>)</span>`,
-      );
-    body = `<p>${message}</p>
+    if (!live.main) {
+      body = `<p><strong>${escapeHtml(names)}</strong></p>`;
+    } else {
+      const message = escapeHtml(words.onBody)
+        .replace(
+          /\[(.*?)\]/,
+          `<a href="/help/${guideLanguage(locale)}/servers#remove-a-spare">$1</a>`,
+        )
+        .replace(
+          "({a})",
+          () => `<span class="box-name">(<strong>${escapeHtml(names)}</strong>)</span>`,
+        );
+      body = `<p>${message}</p>
 ${live.lastSale}${live.refused ? formLine(words.refused) : ""}`;
-    section = `<h2>${escapeHtml(words.there)}</h2>
+      section = `<h2>${escapeHtml(words.there)}</h2>
 ${live.urls.map((url) => openBoxButton(url, text.carryOn.openMain)).join("\n")}
 <h2>${escapeHtml(words.here)}</h2>
-<p>${escapeHtml(live.secure ? words.how : text.carryOn.insecure)}</p>
+<p>${escapeHtml(live.main === "automatic" ? words.automatic : live.secure ? words.how : text.carryOn.insecure)}</p>
 ${section}`;
+    }
   }
   return renderLogoBoxPage(
     locale,
     title,
     `<h1>${escapeHtml(title)}</h1>
 ${body}
-${section === "" ? "" : `<section>\n${section}</section>\n`}${leaveWhenDone(pageReturnPath(destination), !!live)}`,
+${section === "" ? "" : `<section>\n${section}</section>\n`}${leaveWhenDone(pageReturnPath(destination), live ? (live.main ?? "answered") : "1")}`,
     `${WAITING_FORM_STYLE}
 ${BOX_PAGE_DISCLOSURE_STYLE}
 .box-name { display: inline-block; max-width: 100%; }

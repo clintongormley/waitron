@@ -82,6 +82,7 @@ export interface PeerAnswer {
   counted: boolean;
   /** An F read from the peer's operation naming this box as its source, not from a chart. */
   byOperation: boolean;
+  verifiedMain?: true;
   /** For an S only: why the answer counts as silent. */
   why?: SilentWhy;
 }
@@ -236,8 +237,13 @@ export async function checkPeersAtStart(deps: CheckPeersDeps): Promise<StartChec
     if (status !== null && operationFences(status.openOperation, nodeId)) return of("F", true);
     const verdict = verdicts.get(index);
     const chart = status?.heldMembership ?? reply?.refusalChart;
-    if (verdict !== undefined && chart != null && decides(verdict, chart) && fences(chart))
-      return of(standingOf(chart, nodeId) === "evicted" ? "pause" : "F");
+    if (verdict !== undefined && chart != null && decides(verdict, chart) && fences(chart)) {
+      if (standingOf(chart, nodeId) !== "evicted") return of("F");
+      return {
+        ...of("pause"),
+        ...(servingPrimaryNodeId(chart) === server.nodeId ? { verifiedMain: true as const } : {}),
+      };
+    }
     if (deps.unknownTo?.has(server.nodeId)) return of("pause");
     // Only a status tied to this check can vouch that the venue still agrees.
     if (status === null) return silent(why.get(index) ?? "no_answer");

@@ -234,6 +234,7 @@ describe("the waiting page", () => {
       const form = downloadForm("", "en-GB", true, undefined, "/", true, "secondary");
       const html = renderWaitingPage("Spare", "en-GB", form, "/", {
         urls: ["https://main.example/"],
+        main: "manual",
         lastSale: "",
         refused: false,
         secure: true,
@@ -277,7 +278,7 @@ describe("the waiting page", () => {
   it("opens the live box page once the form is empty, without posting it", async () => {
     let typing = true;
     const page = openPage(
-      async () => new Response(null, { headers: { "X-Waitron-Waiting": "live" } }),
+      async () => new Response(null, { headers: { "X-Waitron-Waiting": "manual" } }),
       "/app/",
       () => typing,
     );
