@@ -107,6 +107,15 @@ export function deleteBlock(day: readonly StaffingBlock[], index: number): Staff
   return copyBlocks(day.filter((_, at) => at !== index));
 }
 
+export function moveBlock(
+  source: readonly StaffingBlock[],
+  index: number,
+  destination: readonly StaffingBlock[],
+  block: StaffingBlock,
+) {
+  return { source: deleteBlock(source, index), destination: addBlock(destination, block) };
+}
+
 /** A null day follows the season, and is copied as null; a day `days` lacks is copied as []. */
 export function copyDay<K>(
   days: ReadonlyMap<K, readonly StaffingBlock[] | null>,

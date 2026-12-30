@@ -7,6 +7,7 @@ import {
   deleteBlock,
   laneLayout,
   MAX_BLOCK_MINUTES,
+  moveBlock,
   resizeBlock,
   sameBlock,
   sameBlocks,
@@ -258,6 +259,18 @@ describe("addBlock, changeBlock and deleteBlock", () => {
     expect(deleteBlock(day, 7)).toEqual(day);
     expect(day).toHaveLength(2);
   });
+});
+
+it("moves just the chosen block to another area with both new times together", () => {
+  const source = [block("cook", "09:00", "15:00"), block("cook", "09:00", "12:00", 2)];
+  const destination = [block("cook", "14:00", "16:00")];
+  const changed = { ...source[1]!, startsAt: "14:00", endsAt: "17:00" };
+  expect(moveBlock(source, 1, destination, changed)).toEqual({
+    source: [block("cook", "09:00", "15:00")],
+    destination: [block("cook", "14:00", "16:00"), block("cook", "14:00", "17:00", 2)],
+  });
+  expect(source[1]).toEqual(block("cook", "09:00", "12:00", 2));
+  expect(destination).toHaveLength(1);
 });
 
 describe("copyDay", () => {
