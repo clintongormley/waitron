@@ -24,6 +24,11 @@ import { requireEditableOrder, refusePendingPartPayment } from "./working-order-
 import { checkZones } from "./zone-access.js";
 import type { requireSession } from "./till-session.js";
 
+export async function isBookingPaymentDay(tx: Transaction, now: Date, date: string) {
+  const today = businessDayAt(await readVenueClock(tx), now);
+  return date === today || date === addDay(today, -1);
+}
+
 export async function assignBookingPayments(
   tx: Transaction,
   deps: TillApiDeps,
@@ -70,8 +75,7 @@ export async function assignBookingPayments(
     "booking.assign",
     { bookingId, partyId, revision, expectedPartyRevision, payments },
     async () => {
-      const today = businessDayAt(await readVenueClock(tx), deps.clock.now().instant);
-      if (booking.bookingDate !== today && booking.bookingDate !== addDay(today, -1))
+      if (!(await isBookingPaymentDay(tx, deps.clock.now().instant, booking.bookingDate)))
         throw new AppError("booking.invalid_transition", { bookingId });
       const cfg = requestCfg(deps.cfg, session);
       const family = await tx

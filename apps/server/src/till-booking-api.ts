@@ -12,7 +12,7 @@ import { AppError, MAX_GUEST_COUNT } from "@waitron/shared";
 import type { Context, Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
-import { assignBookingPayments } from "./booking-choice.js";
+import { assignBookingPayments, isBookingPaymentDay } from "./booking-choice.js";
 import { bookingTableOffLayout } from "./booking-floor-layout.js";
 import { bookingsForDay } from "./floor-booking-warnings.js";
 import { bookingTime } from "./floor-booking-move-api.js";
@@ -149,6 +149,7 @@ export function mountTillBookingApi(
             tableId,
             tableName,
             status,
+            paymentDay: await isBookingPaymentDay(tx, deps.clock.now().instant, bookingDate),
             payments: paid!.payments,
           },
           authorizers: await listActivePersonsWithPermission(tx, "booking.manage"),

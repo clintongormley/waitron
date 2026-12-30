@@ -499,3 +499,9 @@ it.each(["cancelled", "no_show"])("keeps the payment off the menu when %s", asyn
   await opened({ status, payments: [waitingDeposit()] });
   expect(page.getByRole("button", { name: /Put .* on a bill/ }).elements()).toHaveLength(0);
 });
+
+it("keeps a future booking visible without offering its waiting payment", async () => {
+  const { el } = await opened({ paymentDay: false, payments: [waitingDeposit()] });
+  expect(button(el, "change")).toBeTruthy();
+  expect(page.getByRole("button", { name: /Put .* on a bill/ }).elements()).toHaveLength(0);
+});

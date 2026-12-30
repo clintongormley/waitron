@@ -280,7 +280,11 @@ export class TillFoundBookingDialog extends LitElement {
   }
 
   #canAssign(booking: FoundBooking, amount: string) {
-    return amount !== "" && ["booked", "seated", "completed"].includes(booking.status);
+    return (
+      booking.paymentDay &&
+      amount !== "" &&
+      ["booked", "seated", "completed"].includes(booking.status)
+    );
   }
 
   #facts(booking: FoundBooking) {

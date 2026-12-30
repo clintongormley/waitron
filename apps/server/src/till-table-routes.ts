@@ -105,6 +105,7 @@ import { checkQuietTable, snoozeTableWarning } from "./table-warnings.js";
 import { listTablesWithState } from "./working-order-table-state.js";
 import { profileAllows } from "@waitron/layouts";
 import { readZoneScope, inScope, checkZones } from "./zone-access.js";
+import { isBookingPaymentDay } from "./booking-choice.js";
 import { advancesLeftWaiting } from "./booking-advance-left.js";
 import { applySeatedAdvances } from "./booking-advance-take-off.js";
 import { saleDepsOf } from "./working-order-context.js";
@@ -323,7 +324,9 @@ export function mountTillTableRoutes(
         const card =
           warningsOnly || others.length
             ? null
-            : await bookingSeating.read(tx, now, id, async (saleIds) => {
+            : await bookingSeating.read(tx, now, id, async (saleIds, date) => {
+                if (!saleIds.length || !(await isBookingPaymentDay(tx, now, date)))
+                  return undefined;
                 const left = await advancesLeftWaiting(tx, saleIds);
                 return left.size ? sumDecimals([...left.values()]) : undefined;
               });
