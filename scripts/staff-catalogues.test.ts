@@ -4302,7 +4302,7 @@ it.each([
   (locale, dashboard) => {
     const text = startupText(locale);
     const action = text["peer.carryOn.action"];
-    expect(action).toBe("Continua com a servidor principal");
+    expect(action).toBe("Pren el relleu com a servidor principal");
     expect(text["peer.carryOn.heading"]).toBe(action);
     expect(dashboard["servers.reset_warning"]).toContain(`«${action}»`);
   },

@@ -288,7 +288,7 @@ Si no has demanat l’esborrament, pots retirar l’antic sense esborrar-lo. Tri
 
 Tant si has demanat l’esborrament com si no, si el servidor antic encara no ha retornat els registres i les hores, marca que ja l’has esborrat o que no
 el tornaràs a encendre. Si torna, esborra’l des d’un terminal. No hi triïs mai
-**Continua com a servidor principal**.
+**Pren el relleu com a servidor principal**.
 
 ## Traspassa el local a un servidor de reserva {#hand-over}
 
@@ -454,10 +454,10 @@ cada 15 segons. Quan l’altre respon, arrenca normalment o t’avisa que l’al
 
 Després d’un tall de llum o una fallada, el servidor principal pot mostrar **Comprovació del servidor principal** durant un minut com a màxim. Consulta la ubicació de la còpia de seguretat i, si és un restaurant real connectat, també Waitron Cloud per saber si un altre servidor l’ha substituït. Si alguna resposta ho confirma, el servidor es manté aturat i ho indica. Si falta alguna resposta vàlida, s’engega passat el minut i avisa els responsables per correu. Si ja has traslladat el servei, fes servir el servidor nou i deixa apagat l’anterior.
 
-## Continua com a servidor principal {#carry-on}
+## Pren el relleu com a servidor principal {#carry-on}
 
 Si saps que l’altre servidor està apagat, pots continuar sense ell. Obre l’adreça `https://`
-d’aquest servidor. A **Continua com a servidor principal**, inicia sessió com a administrador
+d’aquest servidor. A **Pren el relleu com a servidor principal**, inicia sessió com a administrador
 i marca les dues declaracions. El servidor gestionarà el local fins al pròxim reinici, quan
 tornarà a consultar l’altre. Si l’altre és una reserva que ja no et cal, quan el principal
 estigui en marxa [retira-la](servers.md#remove-a-spare) perquè no l’esperi cada vegada.

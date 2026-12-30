@@ -131,7 +131,7 @@ Cando os rexistros de facturación e as horas traballadas xa volveron, **Borra e
 
 Se non solicitaches o borrado, podes retirar o servidor principal anterior sen borrar os datos. Escolle **Retira do local** no menú da súa fila.
 
-Solicitases ou non o borrado, se o servidor anterior aínda non devolveu os rexistros de facturación e as horas traballadas, marca que xa o borraches ou que non volverás acendelo. Se chega a volver, bórralle os datos desde un terminal e nunca escollas **Continúa como servidor principal** nel.
+Solicitases ou non o borrado, se o servidor anterior aínda non devolveu os rexistros de facturación e as horas traballadas, marca que xa o borraches ou que non volverás acendelo. Se chega a volver, bórralle os datos desde un terminal e nunca escollas **Toma o relevo como servidor principal** nel.
 
 ## Traspasa o local a un servidor de reserva {#hand-over}
 
@@ -207,9 +207,9 @@ Se un servidor arranca e non pode contactar co outro servidor do local, agarda s
 
 Tras un corte de luz ou un fallo, o servidor principal pode mostrar **Comprobando o servidor principal** ata un minuto. Consulta a localización das copias de seguridade e, se é un restaurante real conectado, tamén Waitron Cloud para saber se outro servidor o substituíu. Se algunha resposta o confirma, o servidor segue parado e indícao. Se falta algunha resposta válida, arranca pasado o minuto e avisa os responsables por correo. Se xa trasladaches o servizo, usa o servidor novo e deixa apagado o anterior.
 
-## Continúa como servidor principal {#carry-on}
+## Toma o relevo como servidor principal {#carry-on}
 
-Se sabes que o outro servidor está apagado, podes deixar que este continúe sen agardar por el. Abre o servidor no seu enderezo `https://`, inicia sesión cunha conta de Administrador en **Continúa como servidor principal** e marca as dúas afirmacións. Este servidor leva o local ata o seguinte reinicio, cando volve consultar o outro servidor. Se o outro é unha reserva que xa non precisas, [retíraa](servers.md#remove-a-spare) cando este servidor xa estea en marcha para que non volva agardar por ela en cada arranque.
+Se sabes que o outro servidor está apagado, podes deixar que este continúe sen agardar por el. Abre o servidor no seu enderezo `https://`, inicia sesión cunha conta de Administrador en **Toma o relevo como servidor principal** e marca as dúas afirmacións. Este servidor leva o local ata o seguinte reinicio, cando volve consultar o outro servidor. Se o outro é unha reserva que xa non precisas, [retíraa](servers.md#remove-a-spare) cando este servidor xa estea en marcha para que non volva agardar por ela en cada arranque.
 
 Se o outro servidor responde antes, prevalece a súa resposta. Un servidor que xa traspasou o local non pode continuar. A páxina indícao no sitio do formulario.
 

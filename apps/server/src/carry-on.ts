@@ -235,11 +235,6 @@ const refresh = (destination: string) =>
 const flowPage = (locale: WaitingUiLocale, title: string, body: string, head = "") =>
   renderLogoBoxPage(locale, title, `<h1>${escapeHtml(title)}</h1>\n${body}`, "", head);
 
-/**
- * The waiting page's "Carry on as the main box": a person with `node.manage` who states that the
- * other box is switched off and that no other recovery is in progress ends the wait, for this start
- * only. Mounts its POST route and returns what the page draws below its body.
- */
 export function mountCarryOn(app: Hono, deps: CarryOnDeps): WaitingPageSection {
   const passwordThrottle = deps.throttle ?? createPasswordThrottle();
   const renderPage = (

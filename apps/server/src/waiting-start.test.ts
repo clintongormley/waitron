@@ -1018,7 +1018,7 @@ describe("the waiting start", () => {
       const answer = await post({ ...ADMIN, ...BOTH });
       expect(answer.status).toBe(200);
       expect(answer.headers.get("connection")).toBe("close");
-      expectLogoPage(await answer.text(), "This box is carrying on as the main box", "/");
+      expectLogoPage(await answer.text(), "This box is taking over as the main box", "/");
       expect(await h.waiting.ended).toEqual({ kind: "carried-on" });
       expect(h.closeListeners).toHaveBeenCalledTimes(1);
       expect(h.closeStore).not.toHaveBeenCalled();
@@ -1051,7 +1051,7 @@ describe("the waiting start", () => {
       expect(answer.status).toBe(200);
       expectLogoPage(
         await answer.text(),
-        "This box is carrying on as the main box",
+        "This box is taking over as the main box",
         "/app/tabs/counter?view=all",
       );
       expect(await h.waiting.ended).toEqual({ kind: "carried-on" });
@@ -1182,14 +1182,16 @@ describe("the waiting start", () => {
       expect(await page()).not.toContain(statement);
     });
 
-    it("names its Spanish heading and action «Seguir como servidor principal»", async () => {
+    it("names its Spanish heading and action «Tomar el relevo como servidor principal»", async () => {
       const spanish = await (
         await h
           .app()
           .request("https://box.test/", { headers: { "accept-language": "es-ES" } }, tls())
       ).text();
-      expect(spanish).toContain("<h2>Seguir como servidor principal</h2>");
-      expect(spanish).toContain('<button type="submit">Seguir como servidor principal</button>');
+      expect(spanish).toContain("<h2>Tomar el relevo como servidor principal</h2>");
+      expect(spanish).toContain(
+        '<button type="submit">Tomar el relevo como servidor principal</button>',
+      );
     });
 
     it("draws its administrator form with the box pages' form style", async () => {
@@ -1274,7 +1276,7 @@ describe("the waiting start", () => {
       const browser = await chromium.launch({ headless: true });
       try {
         const tab = await browser.newPage({ javaScriptEnabled });
-        const action = tab.getByRole("button", { name: "Carry on as the main box" });
+        const action = tab.getByRole("button", { name: "Take over as the main box" });
         await tab.route("https://box.test/", async (route) =>
           route.fulfill({ contentType: "text/html", body: await page() }),
         );
@@ -1557,7 +1559,7 @@ describe("the waiting start", () => {
       expect(answered.status).toBe(200);
       const html = await answered.text();
       expectLogoPage(html, "The other box answered", "/");
-      expect(html).not.toContain("This box is carrying on as the main box");
+      expect(html).not.toContain("This box is taking over as the main box");
       expect(await h.waiting.ended).toEqual({ kind: "checked", outcome: PROCEED });
       expect(await events()).toEqual([]);
     });
@@ -1567,7 +1569,7 @@ describe("the waiting start", () => {
       const second = await post({ ...ADMIN, ...BOTH });
       expect([first.status, second.status]).toEqual([200, 200]);
       for (const answered of [first, second])
-        expect(await answered.text()).toContain("<h1>This box is carrying on as the main box</h1>");
+        expect(await answered.text()).toContain("<h1>This box is taking over as the main box</h1>");
       expect(await h.waiting.ended).toEqual({ kind: "carried-on" });
       expect(await events()).toHaveLength(1);
     });
@@ -1602,7 +1604,7 @@ describe("the waiting start", () => {
       expect(stepped.status).toBe(200);
       expect(carried.status).toBe(409);
       const restarting = await carried.text();
-      expect(restarting).not.toContain("This box is carrying on as the main box");
+      expect(restarting).not.toContain("This box is taking over as the main box");
       expectLogoPage(restarting, "This box is restarting");
       expect(await h.waiting.ended).toEqual({ kind: "stopped" });
       expect(await events()).toEqual([]);

@@ -65,7 +65,7 @@ export const galicianServers = {
     "Agora mesmo ninguén está a restaurar o local desde unha copia de seguridade nin a cambialo a outro servidor",
   "servers.remove_former_title": "Queres retirar este servidor do local?",
   "servers.reset_warning":
-    "O servidor principal anterior aínda non devolveu os rexistros de facturación nin as horas traballadas. Se o acendes de novo cos seus datos, podería vender ao mesmo tempo ca este. Se volve funcionar, borra os seus datos e nunca escollas «Continúa como servidor principal» nel.",
+    "O servidor principal anterior aínda non devolveu os rexistros de facturación nin as horas traballadas. Se o acendes de novo cos seus datos, podería vender ao mesmo tempo ca este. Se volve funcionar, borra os seus datos e nunca escollas «Toma o relevo como servidor principal» nel.",
   "servers.reset_statement":
     "Borrouse o servidor principal anterior ou non se volverá acender nunca",
   "servers.return_waiting":

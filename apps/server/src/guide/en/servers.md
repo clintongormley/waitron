@@ -260,7 +260,7 @@ itself replaced before the old one has wiped itself, the old one never receives 
 If you have not requested a wipe, you can remove the old main box without wiping it. Choose **Remove from venue** in its row menu.
 
 Whether or not you requested a wipe, if the old box has not returned its invoice records and working hours, tick that it has been wiped or will never be switched on again. If
-it does come back, wipe it from a terminal, and never choose **Carry on as the main box** on it.
+it does come back, wipe it from a terminal, and never choose **Take over as the main box** on it.
 
 ## Hand over to a spare box {#hand-over}
 
@@ -421,10 +421,10 @@ other box has taken over, says so.
 
 After a power cut or crash, the main box can show **Checking the main box** for up to a minute. It asks your backup location whether another box has replaced it. In a real restaurant, the box also asks Waitron Cloud if it is connected. If either shows that it has been replaced, the box stays stopped and says so. If one of them gives no usable answer, the box starts after that minute and emails managers. If you have moved service, use the new box and leave the old one switched off.
 
-## Carry on as the main box {#carry-on}
+## Take over as the main box {#carry-on}
 
 If you know the other box is switched off, you can let this box carry on without it. Open the box
-at its `https://` address, sign in as an administrator under **Carry on as the main box**, and
+at its `https://` address, sign in as an administrator under **Take over as the main box**, and
 tick both statements. This box then runs the venue until it next restarts, when it asks the other
 box again. If the other box is a spare you no longer need, [remove it](servers.md#remove-a-spare)
 once this box is running, so it stops waiting for that spare at each start.

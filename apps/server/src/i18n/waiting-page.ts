@@ -80,7 +80,7 @@ export const SHUTDOWN_WAIT_WORDS = {
   { title: string; body: string; carry: string; keep: string; kept: string }
 >;
 
-/** The words of the page's "Carry on as the main box" form and its answers. */
+/** The words of the page's "Take over as the main box" form and its answers. */
 export interface CarryOnWords {
   heading: string;
   bucketMain: string;
@@ -121,7 +121,7 @@ interface WaitingPageWords {
 }
 
 const catalanCarryOn: CarryOnWords = {
-  heading: "Continua com a servidor principal",
+  heading: "Pren el relleu com a servidor principal",
   bucketMain:
     "Un altre servidor ha publicat una còpia de seguretat signada més recent d’aquest local. Aquest servidor no pot continuar com a servidor principal.",
   openMain: "Obre l’altre servidor",
@@ -136,7 +136,7 @@ const catalanCarryOn: CarryOnWords = {
   switchedOff: ["", " està apagat"],
   noOtherRecovery:
     "Ara mateix ningú no està restaurant el local des d’una còpia de seguretat ni passant-lo a un altre servidor",
-  action: "Continua com a servidor principal",
+  action: "Pren el relleu com a servidor principal",
   signInRefused:
     "El correu electrònic i la contrasenya no coincideixen amb cap compte d’aquest servidor. No s’ha canviat res.",
   notPermitted: "El teu rol no permet triar quin servidor porta el local. No s’ha canviat res.",
@@ -159,7 +159,7 @@ const catalanCarryOn: CarryOnWords = {
   peerAnsweredTitle: "L’altre servidor ha respost",
   peerAnswered:
     "Ha respost abans que continuessis. Aquest servidor s’inicia amb normalitat i no s’ha registrat res. La pàgina es torna a carregar d’aquí a uns segons.",
-  carriedOnTitle: "Aquest servidor continua com a servidor principal",
+  carriedOnTitle: "Aquest servidor està prenent el relleu com a servidor principal",
   carriedOnBody: "Torna a fer vendes. La pàgina es torna a carregar d’aquí a uns segons.",
 };
 
@@ -183,7 +183,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
     ],
     otherBox: "the other box",
     carryOn: {
-      heading: "Carry on as the main box",
+      heading: "Take over as the main box",
       bucketMain:
         "Another box has published a newer signed backup for this venue. This box cannot carry on as the main box.",
       openMain: "Open the other box",
@@ -198,7 +198,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       switchedOff: ["", " is switched off"],
       noOtherRecovery:
         "Nobody is restoring this venue from a backup or switching it to another box right now",
-      action: "Carry on as the main box",
+      action: "Take over as the main box",
       signInRefused:
         "That email and password do not match an account on this box. Nothing was changed.",
       notPermitted:
@@ -222,7 +222,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       peerAnsweredTitle: "The other box answered",
       peerAnswered:
         "It answered before you carried on, so this box is starting normally. Nothing was recorded. This page reloads in a few seconds.",
-      carriedOnTitle: "This box is carrying on as the main box",
+      carriedOnTitle: "This box is taking over as the main box",
       carriedOnBody: "It is starting to take sales again. This page reloads in a few seconds.",
     },
   },
@@ -234,7 +234,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
     ],
     otherBox: "beste Waitron zerbitzaria",
     carryOn: {
-      heading: "Jarraitu Waitron zerbitzari nagusi gisa",
+      heading: "Hartu lekukoa Waitron zerbitzari nagusi gisa",
       bucketMain:
         "Beste Waitron zerbitzari batek lokal honen segurtasun-kopia sinatu berriago bat argitaratu du. Zerbitzari honek ezin du zerbitzari nagusi gisa jarraitu.",
       openMain: "Ireki beste Waitron zerbitzaria",
@@ -249,7 +249,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       switchedOff: ["", " itzalita dago"],
       noOtherRecovery:
         "Une honetan inor ez da lokal hau segurtasun-kopia batetik leheneratzen edo beste Waitron zerbitzari batera aldatzen ari",
-      action: "Jarraitu Waitron zerbitzari nagusi gisa",
+      action: "Hartu lekukoa Waitron zerbitzari nagusi gisa",
       signInRefused:
         "Helbide elektroniko eta pasahitz horiek ez datoz bat Waitron zerbitzari honetako ezein konturekin. Ez da ezer aldatu.",
       notPermitted:
@@ -273,7 +273,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       peerAnsweredTitle: "Beste Waitron zerbitzariak erantzun du",
       peerAnswered:
         "Jarraitu aurretik erantzun du. Beraz, Waitron zerbitzari hau normaltasunez abiarazten ari da. Ez da ezer erregistratu. Orria segundo gutxi barru kargatuko da berriro.",
-      carriedOnTitle: "Waitron zerbitzari honek zerbitzari nagusi gisa jarraituko du",
+      carriedOnTitle: "Waitron zerbitzari hau lekukoa hartzen ari da zerbitzari nagusi gisa",
       carriedOnBody:
         "Salmentak berriro erregistratzen hasi da. Orria segundo gutxi barru kargatuko da berriro.",
     },
@@ -286,7 +286,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
     ],
     otherBox: "o outro servidor",
     carryOn: {
-      heading: "Continúa como servidor principal",
+      heading: "Toma o relevo como servidor principal",
       bucketMain:
         "Outro servidor publicou unha copia de seguridade asinada máis recente para este local. Este servidor non pode continuar como servidor principal.",
       openMain: "Abre o outro servidor",
@@ -301,7 +301,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       switchedOff: ["", " está apagado"],
       noOtherRecovery:
         "Neste momento ninguén está a restaurar este local desde unha copia de seguridade nin a trasladalo a outro servidor",
-      action: "Continúa como servidor principal",
+      action: "Toma o relevo como servidor principal",
       signInRefused:
         "O correo electrónico e o contrasinal non coinciden con ningunha conta deste servidor. Non se cambiou nada.",
       notPermitted:
@@ -327,7 +327,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       peerAnsweredTitle: "O outro servidor respondeu",
       peerAnswered:
         "Respondeu antes de que continuases, polo que este servidor se está a iniciar con normalidade. Non se rexistrou nada. A páxina volverá cargarse nuns segundos.",
-      carriedOnTitle: "Este servidor continúa como servidor principal",
+      carriedOnTitle: "Este servidor está a tomar o relevo como servidor principal",
       carriedOnBody: "Está a aceptar vendas de novo. A páxina volverá cargarse nuns segundos.",
     },
   },
@@ -339,7 +339,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
     ],
     otherBox: "otro servidor",
     carryOn: {
-      heading: "Seguir como servidor principal",
+      heading: "Tomar el relevo como servidor principal",
       bucketMain:
         "Otro servidor ha publicado una copia de seguridad firmada más reciente para este local. Este servidor no puede seguir como principal.",
       openMain: "Abrir el otro servidor",
@@ -354,7 +354,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       switchedOff: ["", " está apagado"],
       noOtherRecovery:
         "Nadie está restaurando este local desde una copia de seguridad ni pasándolo a otro servidor en este momento",
-      action: "Seguir como servidor principal",
+      action: "Tomar el relevo como servidor principal",
       signInRefused:
         "Ese correo electrónico y esa contraseña no coinciden con ninguna cuenta de este servidor. No se ha cambiado nada.",
       notPermitted:
@@ -378,7 +378,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       peerAnsweredTitle: "El otro servidor ha respondido",
       peerAnswered:
         "Respondió antes de que siguieras, así que este servidor se inicia con normalidad. No se ha registrado nada. Esta página se vuelve a cargar en unos segundos.",
-      carriedOnTitle: "Este servidor sigue como servidor principal",
+      carriedOnTitle: "Este servidor está tomando el relevo como servidor principal",
       carriedOnBody:
         "Está empezando a hacer ventas de nuevo. Esta página se vuelve a cargar en unos segundos.",
     },
@@ -414,7 +414,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
         "S’ha registrat la teua decisió, però este servidor no ha continuat perquè un altre servidor ha pres el relleu o perquè s’està apagant.",
       peerAnswered:
         "Ha respost abans que continuares. Este servidor s’inicia amb normalitat i no s’ha registrat res. La pàgina es torna a carregar d’ací a uns segons.",
-      carriedOnTitle: "Este servidor continua com a servidor principal",
+      carriedOnTitle: "Este servidor està prenent el relleu com a servidor principal",
       carriedOnBody: "Torna a fer vendes. La pàgina es torna a carregar d’ací a uns segons.",
     },
   },

@@ -66,7 +66,7 @@ export const catalanServers = {
     "Ara mateix ningú no està restaurant el local des d’una còpia de seguretat ni passant-lo a un altre servidor",
   "servers.remove_former_title": "Vols treure aquest servidor del local?",
   "servers.reset_warning":
-    "El servidor principal anterior no ha retornat els seus registres de facturació ni les hores treballades. Si es torna a encendre amb les seves dades, podria fer vendes alhora que aquest servidor principal. Si torna, esborra’l i no hi triïs mai «Continua com a servidor principal».",
+    "El servidor principal anterior no ha retornat els seus registres de facturació ni les hores treballades. Si es torna a encendre amb les seves dades, podria fer vendes alhora que aquest servidor principal. Si torna, esborra’l i no hi triïs mai «Pren el relleu com a servidor principal».",
   "servers.reset_statement":
     "S’ha esborrat el servidor principal anterior o no es tornarà a encendre mai",
   "servers.return_waiting":
@@ -155,7 +155,7 @@ export const valencianServers = {
   "servers.declare_switched_off": "Este servidor de reserva està apagat",
   "servers.remove_former_title": "Vols traure este servidor del local?",
   "servers.reset_warning":
-    "El servidor principal anterior no ha retornat els seus registres de facturació ni les hores treballades. Si es torna a encendre amb les seues dades, podria fer vendes alhora que este servidor principal. Si torna, esborra’l i no tries mai «Continua com a servidor principal».",
+    "El servidor principal anterior no ha retornat els seus registres de facturació ni les hores treballades. Si es torna a encendre amb les seues dades, podria fer vendes alhora que este servidor principal. Si torna, esborra’l i no tries mai «Pren el relleu com a servidor principal».",
   "servers.return_waiting":
     "S’està esperant que el servidor principal anterior retorne els seus registres de facturació i les hores treballades",
   "servers.abandon_explanation":

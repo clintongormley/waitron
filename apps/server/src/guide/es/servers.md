@@ -285,8 +285,7 @@ Si no has solicitado el borrado, puedes retirar el servidor principal anterior s
 su fila.
 
 Hayas solicitado el borrado o no, si el servidor anterior no ha devuelto sus registros de facturación y horas trabajadas, marca que se ha borrado o que no se volverá
-a encender nunca. Si vuelve, bórralo desde un terminal y no elijas nunca **Seguir como servidor
-principal** en él.
+a encender nunca. Si vuelve, bórralo desde un terminal y no elijas nunca **Tomar el relevo como servidor principal** en él.
 
 ## Traspasar el local a un servidor de reserva {#hand-over}
 
@@ -464,10 +463,10 @@ normalidad o, si el otro ha pasado a llevar el local, lo indica.
 
 Tras un corte de luz o un fallo, el servidor principal puede mostrar **Comprobando el servidor principal** hasta un minuto. Consulta la ubicación de la copia de seguridad y, si es un restaurante real conectado, también Waitron Cloud, para saber si otro servidor lo ha sustituido. Si alguno de los dos lo demuestra, el servidor sigue detenido y lo indica. Si alguno no da una respuesta válida, el servidor arranca pasado ese minuto y avisa por correo a los responsables. Si ya has trasladado el servicio, usa el servidor nuevo y deja apagado el anterior.
 
-## Seguir como servidor principal {#carry-on}
+## Tomar el relevo como servidor principal {#carry-on}
 
 Si sabes que el otro servidor está apagado, puedes dejar que este servidor siga sin él. Abre el servidor
-en su dirección `https://`, inicia sesión como administrador en **Seguir como servidor principal** y
+en su dirección `https://`, inicia sesión como administrador en **Tomar el relevo como servidor principal** y
 marca las dos casillas. Este servidor lleva entonces el local hasta que se reinicie, y entonces vuelve
 a preguntar al otro servidor. Si el otro es un servidor de reserva que ya no necesitas,
 [retíralo](servers.md#remove-a-spare) cuando este servidor esté funcionando, para que deje de
