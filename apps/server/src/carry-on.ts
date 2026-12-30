@@ -1,8 +1,16 @@
 import type { KeyRing } from "@waitron/credentials";
 import "./errors.js";
 import type { Context, Hono } from "hono";
-import { AppError, FALLBACK_LOCALE, hasCode, isAppError } from "@waitron/shared";
 import {
+  AppError,
+  FALLBACK_LOCALE,
+  formatRecentMinute,
+  hasCode,
+  isAppError,
+} from "@waitron/shared";
+import {
+  readSettings,
+  BUSINESS_DAY_SETTINGS,
   withNodeTransaction,
   withTransaction,
   type Database,
@@ -23,6 +31,8 @@ import {
   type CarryOnWords,
   type WaitingUiLocale,
 } from "./i18n/waiting-page.js";
+import { lastSaleAt } from "./box-health.js";
+import { knownZone } from "./venue-time-zone.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import type { NewerBucketMain } from "./stream-host.js";
 import type { Logger } from "./logger.js";
@@ -237,6 +247,19 @@ const flowPage = (locale: WaitingUiLocale, title: string, body: string, head = "
 
 export function mountCarryOn(app: Hono, deps: CarryOnDeps): WaitingPageSection {
   const passwordThrottle = deps.throttle ?? createPasswordThrottle();
+  const lastSale = async (locale: WaitingUiLocale) => {
+    if (deps.shutdown) return "";
+    try {
+      const at = await lastSaleAt(deps.db, false, deps.nodeId);
+      if (at === null) return "";
+      const timeZone = knownZone((await readSettings(deps.db, BUSINESS_DAY_SETTINGS)).doc.timeZone);
+      const when = formatRecentMinute(at, locale, { timeZone });
+      return `<p>${escapeHtml(WAITING_PAGE_WORDS[locale].lastSale)} <strong>${escapeHtml(when)}</strong></p>\n`;
+    } catch (error) {
+      deps.log("warn", "waiting_page.last_sale_failed", failureFields(error));
+      return "";
+    }
+  };
   const renderPage = (
     other: string,
     locale: WaitingUiLocale,
@@ -269,8 +292,8 @@ export function mountCarryOn(app: Hono, deps: CarryOnDeps): WaitingPageSection {
       locale,
     );
     let destination = "/";
-    const page = (section: string, status: 200 | 400 | 401 | 403 | 409 | 429 | 500) =>
-      c.html(renderPage(other, locale, section, destination), status);
+    const page = async (section: string, status: 200 | 400 | 401 | 403 | 409 | 429 | 500) =>
+      c.html(renderPage(other, locale, (await lastSale(locale)) + section, destination), status);
     const known = async (successor: string | null) =>
       c.html(
         flowPage(
@@ -488,6 +511,8 @@ export function mountCarryOn(app: Hono, deps: CarryOnDeps): WaitingPageSection {
     const section = (deps.secure ?? isSecure)(c)
       ? formSection(BLANK, other, words, destination, shutdown)
       : `<p>${escapeHtml(words.insecure)}</p>\n`;
-    return shutdown ? { page: renderPage(other, locale, section, destination) } : section;
+    return shutdown
+      ? { page: renderPage(other, locale, section, destination) }
+      : (await lastSale(locale)) + section;
   };
 }

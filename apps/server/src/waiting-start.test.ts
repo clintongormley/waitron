@@ -1,6 +1,10 @@
 import { chromium } from "playwright";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { seedSale, seedVenueWithSeries } from "@waitron/reporting/test/fixtures.js";
+import {
+  seedNodeAndSeries,
+  seedSale,
+  seedVenueWithSeries,
+} from "@waitron/reporting/test/fixtures.js";
 import { VERIFACTU_HANDOVER } from "@waitron/fiscal-verifactu";
 import type { WaitronModule } from "@waitron/module";
 import { strFromU8, unzipSync } from "fflate";
@@ -13,6 +17,9 @@ import type { Hono } from "hono";
 import { generateSync } from "otplib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  BUSINESS_DAY_SETTINGS,
+  readSettings,
+  saveSettings,
   nodes,
   withNodeTransaction,
   withTransaction,
@@ -829,6 +836,36 @@ describe("the waiting start", () => {
         secure ? tls() : {},
       );
     const BOTH = { switchedOff: "yes", noOtherRecovery: "yes" };
+    it("shows only this box’s last sale in venue time, even with a newer copied sale", async () => {
+      const local = await seedVenueWithSeries(suite.db);
+      const remote = { ...local, ...(await seedNodeAndSeries(suite.db)) };
+      await h.waiting.server.close();
+      h = harness(() => Promise.resolve(WAIT), {
+        node: suite.node,
+        nodeId: local.nodeId,
+        intervalMs: 60_000,
+        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
+      });
+      const bill = {
+        invoiceNumber: 1,
+        total: "12.10",
+        lines: [{ vatRate: "21.00", lineTotal: "10.00" }],
+      };
+      await seedSale(suite.db, remote, { ...bill, issuedAt: "2026-07-14T12:00:00.000Z" });
+      expect(await page()).not.toContain("Last sale on this box");
+      await seedSale(suite.db, local, { ...bill, issuedAt: "2026-07-14T11:42:00.000Z" });
+      expect(await page()).toMatch(/Last sale on this box: <strong>[^<]*13:42<[/]strong>/);
+      await withTransaction(suite.db, async (tx) => {
+        const { revision } = await readSettings(tx, BUSINESS_DAY_SETTINGS);
+        await saveSettings(tx, BUSINESS_DAY_SETTINGS, {
+          doc: { timeZone: "Atlantic/Canary" },
+          expectedRevision: revision,
+          personId: adminId,
+        });
+      });
+      expect(await page()).toMatch(/Last sale on this box: <strong>[^<]*12:42<[/]strong>/);
+    });
+
     /** A carry-on answer drawn as the waiting page is: the logo over `title`, any reload in the head. */
     const expectLogoPage = (html: string, title: string, reloadTo?: string) => {
       const [head = "", body = ""] = html.split("</head>");

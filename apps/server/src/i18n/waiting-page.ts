@@ -116,6 +116,7 @@ export interface CarryOnWords {
 interface WaitingPageWords {
   title: readonly [string, string];
   body: readonly [string, string];
+  lastSale: string;
   otherBox: string;
   carryOn: CarryOnWords;
 }
@@ -169,6 +170,7 @@ const catalanWaiting: WaitingPageWords = {
     "No farà vendes ni enviarà registres a Hisenda fins que sàpiga si ",
     " ha pres el relleu. Ho torna a comprovar cada 15 segons.",
   ],
+  lastSale: "Última venda en aquest servidor:",
   otherBox: "l’altre servidor",
   carryOn: catalanCarryOn,
 };
@@ -181,6 +183,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       "It will not take sales or send anything to the tax agency until it knows whether ",
       " has taken over. It checks again every 15 seconds.",
     ],
+    lastSale: "Last sale on this box:",
     otherBox: "the other box",
     carryOn: {
       heading: "Take over as the main box",
@@ -232,6 +235,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       "Ez du salmentarik erregistratuko eta ez dio ezer bidaliko Zerga Agentziari, honako honek lekukoa hartu duen jakin arte: ",
       ". 15 segundoan behin egiaztatzen du.",
     ],
+    lastSale: "Zerbitzari honetako azken salmenta:",
     otherBox: "beste Waitron zerbitzaria",
     carryOn: {
       heading: "Hartu lekukoa Waitron zerbitzari nagusi gisa",
@@ -284,6 +288,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       "Non aceptará vendas nin enviará nada á Axencia Tributaria ata saber se ",
       " tomou o relevo. Vólveo comprobar cada 15 segundos.",
     ],
+    lastSale: "Última venda neste servidor:",
     otherBox: "o outro servidor",
     carryOn: {
       heading: "Toma o relevo como servidor principal",
@@ -337,6 +342,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       "No hará ventas ni enviará nada a Hacienda hasta saber si ",
       " ha pasado a llevar el local. Vuelve a comprobarlo cada 15 segundos.",
     ],
+    lastSale: "Última venta en este servidor:",
     otherBox: "otro servidor",
     carryOn: {
       heading: "Tomar el relevo como servidor principal",
@@ -386,6 +392,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
   "ca-ES": catalanWaiting,
   "ca-ES-valencia": {
     ...catalanWaiting,
+    lastSale: "Última venda en este servidor:",
     title: ["Este servidor està esperant ", ""],
     carryOn: {
       ...catalanCarryOn,
