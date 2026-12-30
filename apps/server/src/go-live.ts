@@ -25,12 +25,13 @@ import { refuseGoLive } from "./go-live-refused.js";
 
 export type GoLiveDeps = LiveBuildDeps &
   GoLiveRefusalDeps & {
-    cloud: Pick<CloudConnection, "startGoLive">;
+    cloud: Pick<CloudConnection, "startGoLive" | "sameTaxId">;
     shutdown: Pick<AdminShutdown, "status" | "stopFor">;
   };
 
 export const NO_CLOUD: GoLiveDeps["cloud"] = {
   status: async () => ({ state: "not_connected", code: "" }),
+  sameTaxId: async () => undefined,
   startGoLive: async () => {
     throw new AppError("cloud.not_configured", {});
   },
@@ -73,6 +74,17 @@ export function createGoLive(deps: GoLiveDeps) {
     const runDeps = { ...deps, confirmedTime };
     if (shutdown.status().phase !== "idle") throw new AppError("box.shutdown_in_progress", {});
     const registration = await assertMayGoLive(runDeps, request.personId, closing.signal);
+    if (registration) {
+      const { letters } = request;
+      const others = await deps.cloud.sameTaxId(
+        request.before.venue.taxId,
+        letters,
+        closing.signal,
+      );
+      closing.signal.throwIfAborted();
+      const taken = others?.find((other) => other.letters === letters);
+      if (taken) refuseGoLive({ reason: "letters_taken", displayName: taken.name, letters });
+    }
     let prepared: PreparedLive | undefined;
     let stop: GoLiveStop | undefined;
     try {

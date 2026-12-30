@@ -116,12 +116,14 @@ async function emailExchange(
   );
   return { response, value };
 }
-async function fetchEmailConfiguration(
+async function fetchConfiguration(
   state: CloudInstallationCredentials,
   signal?: AbortSignal,
-  managementOrigin?: string,
+  extra?:
+    | { managementOrigin: string }
+    | { paidMailFailures: true }
+    | { sameTaxId: { taxId: string; letters: string | undefined } },
   onRefusal?: OnRefusal,
-  paidMailFailures?: true,
 ) {
   const { response, value } = await emailExchange(
     state,
@@ -129,12 +131,33 @@ async function fetchEmailConfiguration(
     randomUUID(),
     JSON.stringify({
       servicesVersion: 2,
-      ...(managementOrigin ? { managementOrigin } : {}),
-      paidMailFailures,
+      ...extra,
     }),
     signal,
   );
   return readEmailConfiguration(state, response, value, onRefusal);
+}
+
+export async function fetchSameTaxId(
+  state: CloudInstallationCredentials,
+  taxId: string,
+  letters: string | undefined,
+  signal: AbortSignal,
+) {
+  const { sameTaxId } = await fetchConfiguration(state, signal, { sameTaxId: { taxId, letters } });
+  if (!Array.isArray(sameTaxId)) return;
+  const venues = [];
+  for (const venue of sameTaxId) {
+    if (!record(venue)) return;
+    const { name, letters } = venue;
+    if (
+      (name !== null && typeof name !== "string") ||
+      (letters !== null && typeof letters !== "string")
+    )
+      return;
+    venues.push({ name, letters });
+  }
+  return venues;
 }
 
 async function readEmailConfiguration(
@@ -192,7 +215,12 @@ export async function fetchCloudEmailGrant(
   managementOrigin?: string,
   onRefusal?: OnRefusal,
 ) {
-  const reply = await fetchEmailConfiguration(state, signal, managementOrigin, onRefusal);
+  const reply = await fetchConfiguration(
+    state,
+    signal,
+    managementOrigin ? { managementOrigin } : undefined,
+    onRefusal,
+  );
   return readCloudEmailGrant(reply.emailRelay);
 }
 
@@ -222,7 +250,7 @@ export async function fetchPaidMailFailures(
   state: CloudInstallationCredentials,
   onRefusal: OnRefusal,
 ): Promise<{ feed: PaidMailFailures; grant: CloudEmailGrant | null } | null> {
-  const reply = await fetchEmailConfiguration(state, undefined, undefined, onRefusal, true);
+  const reply = await fetchConfiguration(state, undefined, { paidMailFailures: true }, onRefusal);
   const relay = record(reply.emailRelay) ? reply.emailRelay : undefined;
   const feed = relay?.paidFailures;
   if (feed === undefined) return null;

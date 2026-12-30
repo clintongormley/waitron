@@ -5,12 +5,15 @@ import type { JobDefinition } from "./job-runner.js";
 export function cloudConnectionJob(options: {
   connection: CloudConnection;
   isPrimary: () => boolean;
+  live?: boolean;
+  liveVenue?: () => Promise<{ taxId: string; letters: string }>;
   plannedHandover?: ((signal: AbortSignal) => Promise<void>) | undefined;
   onError?: (error: unknown) => void;
   onEmergencyError?: (error: unknown, level: "info" | "warn") => void;
   managementOrigin?: string;
   onStaffCertificate?: (signal: AbortSignal) => unknown;
 }): JobDefinition {
+  let reported: string | undefined;
   return {
     name: "cloud.connection",
     applies: () => true,
@@ -49,6 +52,30 @@ export function cloudConnectionJob(options: {
                   codeOf(error) === "cloud.unavailable" ? "info" : "warn",
                 );
             }
+          }
+          const id = status.registration?.installationId;
+          if (!id) reported = undefined;
+          if (
+            options.live &&
+            options.liveVenue &&
+            id &&
+            reported !== id &&
+            status.installation?.state === "active" &&
+            !signal.aborted &&
+            options.isPrimary()
+          ) {
+            // The venue read can refuse while a new start of the business day is pending.
+            const venue = await options.liveVenue().catch((error: unknown) => {
+              if (!signal.aborted && codeOf(error) !== "go_live.refused") options.onError?.(error);
+              return undefined;
+            });
+            if (
+              venue &&
+              !signal.aborted &&
+              options.isPrimary() &&
+              (await options.connection.sameTaxId(venue.taxId, venue.letters, signal))
+            )
+              reported = id;
           }
           if (
             options.onStaffCertificate &&

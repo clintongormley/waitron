@@ -7,6 +7,11 @@ export const galicianGoLive = {
     "O servidor non puido comprobar a hora por internet. Se as dúas horas son correctas, confírmaas para continuar.",
   "go_live.box_time": "Hora do servidor",
   "go_live.device_time": "Hora deste dispositivo",
+  "go_live.prefix_taken": "{venue} xa usa {letters}.",
+  "go_live.prefix_taken_unnamed": "Outro local xa usa {letters}.",
+  "go_live.shared_off_refused": "{venue} usa este mesmo NIF.",
+  "go_live.shared_off_refused_unnamed":
+    "Outro local da túa conta de Waitron Cloud usa este mesmo NIF.",
   "go_live.clock_busy": "O servidor está ocupado.",
   "go_live.time_needed": "Non se pode pasar a En servizo ata que se confirme a hora.",
   "go_live.confirm_time": "Confirma a hora",

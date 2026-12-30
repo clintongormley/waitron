@@ -132,7 +132,8 @@ import {
 } from "@waitron/module";
 import type { AlertSource, ModuleRouteContext } from "@waitron/module";
 import { DEFAULT_MAX_UPLOAD_BYTES } from "@waitron/media";
-import { AppError, builtRelease, readVariable } from "@waitron/shared";
+import { readDetails } from "./go-live-refusals.js";
+import { AppError, builtRelease, prefixOf, readVariable } from "@waitron/shared";
 import {
   ALL_MODULES,
   ALL_MODULE_PERMISSIONS,
@@ -4294,6 +4295,15 @@ async function bootServer(
     jobRunner.add(
       cloudConnectionJob({
         connection: cloudConnection,
+        live: config.onboardingIntent === "live",
+        liveVenue: async () => {
+          const { venue } = await readDetails({
+            practice: store,
+            practiceNodeId: node.nodeId,
+            now,
+          });
+          return { taxId: venue.taxId, letters: prefixOf(venue) };
+        },
         plannedHandover: menuAlert.lookingFirst(move),
         managementOrigin: config.managementOrigin,
         onEmergencyError: (error, level) =>

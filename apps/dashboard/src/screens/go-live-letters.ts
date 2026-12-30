@@ -5,8 +5,12 @@ import {
   sharedTaxIdFields,
   type SharedTaxId,
 } from "@waitron/ui/src/shared-tax-id-fields.js";
-import { currentLocale } from "../i18n/t.js";
 import { switchHintStyles, switchWithHint } from "../widgets/switch-hint.js";
+import { fieldFeedbackStyles } from "@waitron/ui";
+import type { DashboardApi } from "../api/client.js";
+import { paramsOf } from "../i18n/codes.js";
+import { GoLiveMatches, type TaxIdMatch } from "./go-live-matches.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 
 /** Whether another venue shares the tax ID, and what this one's invoice numbers start with, on the
  * Go live page. What is typed is kept while the switch is off. */
@@ -19,7 +23,11 @@ export class GoLiveLetters {
     .switch-with-hint:has(.switch-hint) {
       margin-block-end: var(--wt-space-3);
     }
-    wt-input.field {
+    ${fieldFeedbackStyles}
+    .switch-with-hint:has(wt-switch[invalid]) {
+      margin-block-end: 0;
+    }
+    .switch-with-hint + .field {
       margin-block-end: var(--wt-space-4);
     }
   `;
@@ -28,6 +36,9 @@ export class GoLiveLetters {
   readonly #host: ReactiveControllerHost;
   readonly #changed: () => void;
   #given = "";
+  #initialOn = false;
+  #matches = new GoLiveMatches();
+  clash?: TaxIdMatch;
   #held?: SharedTaxId;
 
   constructor(host: ReactiveControllerHost, changed: () => void) {
@@ -37,21 +48,39 @@ export class GoLiveLetters {
 
   /** `given` is the box's. What the page shows stays, whatever a later reading gives, except after a
    * failure that the box still knows of. */
-  open(given: string, boxKnowsFailure = false): void {
+  open(
+    { letters: given, taxId }: { letters: string; taxId: string },
+    api: DashboardApi,
+    boxKnowsFailure = false,
+  ): void {
+    this.clash = undefined;
+    const matches = this.#matches;
+    void matches
+      .read(taxId, async () => api.getGoLiveMatches())
+      .then(() => {
+        if (matches === this.#matches && this.#held && !matches.touched) {
+          this.#initialOn = this.#given !== "" || matches.suggested;
+          this.#held = { ...this.#held, on: this.#initialOn };
+          this.#host.requestUpdate();
+        }
+      });
     if (this.failed && boxKnowsFailure) this.#held = undefined;
     this.failed = false;
     this.#given = given;
-    this.#held ??= { on: given !== "", letters: given };
+    if (!this.#held) this.#initialOn = given !== "";
+    this.#held ??= { on: this.#initialOn, letters: given };
   }
 
   /** Back to the box's. */
   restore(): void {
-    this.#held = undefined;
-    this.open(this.#given);
+    this.clash = undefined;
+    this.#held = { on: this.#initialOn, letters: this.#given };
     this.#host.requestUpdate();
   }
 
   forget(): void {
+    this.#matches = new GoLiveMatches();
+    this.clash = undefined;
     this.#held = undefined;
   }
 
@@ -63,8 +92,7 @@ export class GoLiveLetters {
   /** Whether the page shows other than the box gave. */
   get edited(): boolean {
     return (
-      this.#held !== undefined &&
-      (this.#held.on !== (this.#given !== "") || this.sent !== this.#given)
+      this.#held !== undefined && (this.#held.on !== this.#initialOn || this.sent !== this.#given)
     );
   }
 
@@ -80,13 +108,60 @@ export class GoLiveLetters {
     this.#host.requestUpdate();
   }
 
+  // A second press goes to the box because the other venue may have changed.
+  blocked(): boolean {
+    this.#matches.touched = true;
+    if (this.error) return true;
+    this.clash = this.clash ? undefined : this.#matches.taken(this.sent);
+    return !!this.clash;
+  }
+
+  remember(error: unknown): TaxIdMatch {
+    const params = paramsOf(error);
+    const venue = {
+      name:
+        params && "displayName" in params && typeof params.displayName === "string"
+          ? params.displayName
+          : null,
+      letters:
+        params && "letters" in params && typeof params.letters === "string"
+          ? params.letters
+          : this.sent,
+    };
+    this.#matches.refused(venue);
+    return venue;
+  }
+
+  refused(error: unknown, page: { letters: string; taxId: string }, api: DashboardApi): void {
+    this.failed = true;
+    this.#matches.touched = true;
+    this.open(page, api, true);
+    this.clash = this.remember(error);
+    this.#host.requestUpdate();
+  }
+
+  #message(): string {
+    if (!this.clash) return "";
+    const { name: venue, letters } = this.clash;
+    if (letters)
+      return venue
+        ? fill("go_live.prefix_taken", { venue, letters })
+        : fill("go_live.prefix_taken_unnamed", { letters });
+    return venue
+      ? fill("go_live.shared_off_refused", { venue })
+      : t("go_live.shared_off_refused_unnamed");
+  }
+
   render(attempted: boolean, disabled: boolean) {
     return sharedTaxIdFields({
       value: this.#held ?? { on: false, letters: "" },
-      error: attempted ? this.error : "",
+      error: attempted && this.#held?.on ? this.error || this.#message() : "",
+      switchError: attempted && !this.#held?.on ? this.#message() : "",
       locale: currentLocale(),
       disabled,
       change: (next) => {
+        this.#matches.touched = true;
+        this.clash = undefined;
         this.#held = next;
         this.#host.requestUpdate();
         this.#changed();

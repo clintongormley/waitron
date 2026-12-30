@@ -15,6 +15,7 @@ export async function installationFixture(
     emailConfiguration?: true;
     startupRenewal?: true;
     paidMailFailures?: true;
+    sameTaxIdBodies?: string[];
     resumePaidMail?: string;
     managementOrigin?: string;
     environment?: "test" | "production";
@@ -53,6 +54,7 @@ export async function installationFixture(
     : [
         "{}",
         '{"servicesVersion":2}',
+        ...(options.sameTaxIdBodies ?? []),
         ...(options.paidMailFailures ? ['{"servicesVersion":2,"paidMailFailures":true}'] : []),
         ...(options.resumePaidMail
           ? [JSON.stringify({ servicesVersion: 2, resumePaidMail: options.resumePaidMail })]

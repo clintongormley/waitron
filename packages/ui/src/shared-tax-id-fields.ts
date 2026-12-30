@@ -25,6 +25,7 @@ export function lettersError(typed: string, locale: string): string {
 export function sharedTaxIdFields({
   value,
   error,
+  switchError = "",
   locale,
   disabled = false,
   change,
@@ -35,6 +36,7 @@ export function sharedTaxIdFields({
 }: {
   value: SharedTaxId;
   error: string;
+  switchError?: string;
   locale: string;
   disabled?: boolean;
   change: (next: SharedTaxId) => void;
@@ -48,7 +50,8 @@ export function sharedTaxIdFields({
     data-test="sharedTaxId"
     name="sharedTaxId"
     label=${sharedTaxIdWord(locale, "shared")}
-    description=${why ?? ""}
+    description=${why ?? switchError}
+    ?invalid=${!!switchError}
     .checked=${value.on}
     ?disabled=${disabled}
     @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
@@ -81,6 +84,8 @@ export function sharedTaxIdFields({
           }}
           @focusout=${onLeave}
         ></wt-input>`
-      : nothing
+      : switchError
+        ? html`<p class="field error" aria-hidden="true">${switchError}</p>`
+        : nothing
   }`;
 }

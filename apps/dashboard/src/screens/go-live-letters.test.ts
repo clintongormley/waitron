@@ -6,6 +6,7 @@ import type { GoLivePage, GoLiveView } from "../api/servers-api.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, expectHintUnderLabel, mountWidget } from "../widgets/test-helpers.js";
 import type { GoLiveScreen } from "./go-live-screen.js";
+import { deferred } from "../testing/backup-settings-evidence-fixture.js";
 import * as support from "./go-live-screen.test-support.js";
 import "./go-live-screen.js";
 
@@ -22,13 +23,18 @@ beforeEach(() => setLocale("en-GB"));
 afterEach(cleanupWidgets);
 
 /** What the box answers from now on: the page, a press, and where the run is. */
-async function open(page: GoLivePage = goLivePage) {
+async function open(
+  page: GoLivePage = goLivePage,
+  matches:
+    { name: string | null; letters: string }[] | Promise<{ name: string; letters: string }[]> = [],
+) {
   const box = {
     page,
     press: vi.fn<(body: object) => Promise<GoLiveView>>(async () => goLiveChecking),
     run: goLiveIdle,
   };
   const api = goLiveApi({
+    getGoLiveMatches: async () => [...(await matches)],
     getGoLivePage: async () => box.page,
     goLive: (body: object) => box.press(body),
     getGoLive: async () => box.run,
@@ -186,4 +192,131 @@ it.each<[string, GoLivePage, GoLiveView, unknown[]]>([
     await m.row().view.readAgain(false);
     expect(m.held()).toEqual([true, "E5"]);
   }
+});
+
+it("suggests the switch and checks taken letters locally once, then lets the box check again", async () => {
+  const m = await open(goLivePage, [{ name: "Bar A", letters: "B2" }]);
+  await vi.waitFor(() => expect(m.shared().checked).toBe(true));
+  await m.type("b2");
+  expect(m.letters().error).toBe("");
+  await m.send();
+  await vi.waitFor(() => expect(m.letters().error).toBe("Bar A already uses B2."));
+  expect(m.root.activeElement).toBe(m.letters());
+  expect(m.box.press).not.toHaveBeenCalled();
+  expect(m.button().disabled).toBe(false);
+  await m.send();
+  await vi.waitFor(() => expect(m.box.press).toHaveBeenCalledWith({ shown, letters: "B2" }));
+});
+
+it("puts a new refusal from the box under the switch and clears it on editing", async () => {
+  const m = await open();
+  await m.send();
+  await vi.waitFor(() => expect(m.find("dashboard-go-live-progress")).not.toBeNull());
+  m.box.run = {
+    ...failed,
+    error: {
+      code: "go_live.refused",
+      params: { reason: "letters_taken", displayName: null, letters: "" },
+    },
+  };
+  await vi.waitFor(() => expect(m.shared()?.invalid).toBe(true), { timeout: 4000 });
+  const line = "Another venue in your Waitron Cloud account uses this same tax ID.";
+  expect(m.shared().description).toBe(line);
+  const paragraph = m.find(".error");
+  expect(paragraph.textContent).toBe(line);
+  const style = getComputedStyle(paragraph);
+  expect([style.marginBlockStart, style.marginBlockEnd]).toEqual(["4px", "16px"]);
+  expect(m.root.activeElement).toBe(m.shared());
+  expect([m.tick().checked, m.foot(), m.button().disabled]).toEqual([
+    true,
+    "1 field is not valid.",
+    false,
+  ]);
+  await m.toggle();
+  await m.toggle();
+  expect([m.shared().invalid, m.shared().description, m.foot()]).toEqual([false, "", ""]);
+  await m.send();
+  expect(m.box.press).toHaveBeenCalledOnce();
+  expect(m.shared().description).toBe(line);
+});
+
+const duplicate: GoLiveView = {
+  ...failed,
+  error: {
+    code: "go_live.refused",
+    params: { reason: "letters_taken", displayName: "Bar A", letters: "B2" },
+  },
+};
+
+it.each([
+  ["B2", true],
+  ["B2", false],
+  ["C3", false],
+] as const)(
+  "keeps the tick only for the same refused letters (sent %s, lost answer: %s)",
+  async (sent, lost) => {
+    const m = await open(B2);
+    if (sent !== "B2") await m.type(sent);
+    m.box.run = duplicate;
+    if (lost) m.box.press.mockRejectedValueOnce(new TypeError("offline"));
+    await m.send();
+    await vi.waitFor(() => expect(m.letters()?.error).toBe("Bar A already uses B2."), {
+      timeout: 4000,
+    });
+    const same = sent === "B2";
+    expect(m.foot()).toBe(same ? "1 field is not valid." : "2 fields are not valid.");
+    expect(m.root.activeElement).toBe(m.letters());
+    expect([m.tick().checked, m.button().disabled]).toEqual([same, !same]);
+  },
+);
+
+it("remembers a duplicate through a fresh time confirmation", async () => {
+  const m = await open(B2);
+  m.box.run = duplicate;
+  m.box.page = {
+    refusal: { code: "go_live.refused", params: { reason: "time_not_synchronised" } },
+  };
+  Object.assign(m.el.api, {
+    goLiveClockChallenge: async () => ({ boxAt: Date.now(), challengeId: "fresh" }),
+    confirmGoLiveClock: async () => ({ result: "confirmed" }),
+  });
+  await m.send();
+  const confirm = () => m.find<WtButton>("wt-form-actions > [variant=primary]");
+  await vi.waitFor(() => expect(confirm()?.textContent?.trim()).toBe("Check the time"), {
+    timeout: 4000,
+  });
+  await userEvent.click(confirm());
+  await vi.waitFor(() => expect(confirm()?.textContent?.trim()).toBe("Confirm the time"));
+  m.box.page = B2;
+  await userEvent.click(confirm());
+  await vi.waitFor(() => expect(m.letters()?.value).toBe("B2"));
+  await m.send();
+  expect(m.box.press).toHaveBeenCalledOnce();
+  expect(m.letters().error).toBe("Bar A already uses B2.");
+});
+
+it("keeps the submitted switch when the lookup answers during sign-in", async () => {
+  const lookup = deferred<{ name: string; letters: string }[]>();
+  const press = deferred<GoLiveView>();
+  const m = await open(goLivePage, lookup.promise);
+  m.box.press.mockReturnValueOnce(press.promise);
+  await m.send();
+  await vi.waitFor(() => expect(m.box.press).toHaveBeenCalledWith({ shown, letters: "" }));
+  lookup.resolve([{ name: "Bar A", letters: "B2" }]);
+  await userEvent.tab();
+  expect(m.held()).toEqual([false, undefined]);
+  press.resolve(goLiveChecking);
+});
+
+it("a changed tax ID drops the refusal and checks the new account matches", async () => {
+  const matches = [{ name: "Bar A", letters: "B2" }];
+  const m = await open(B2, matches);
+  await m.send();
+  await vi.waitFor(() => expect(m.letters().error).toBe("Bar A already uses B2."));
+  matches.splice(0, 1, { name: "Bar B", letters: "B2" });
+  m.box.page = { ...B2, taxId: "89890001K" };
+  await m.row().view.readAgain(false);
+  expect(m.letters().error).toBe("");
+  await m.send();
+  await vi.waitFor(() => expect(m.letters().error).toBe("Bar B already uses B2."));
 });

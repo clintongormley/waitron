@@ -194,7 +194,7 @@ async function connectedBox() {
     const result = await cloud.client.startGoLive(...args);
     return { ...result, origin: "https://cloud.example.test" };
   });
-  box.deps.cloud = { status: cloud.client.status, startGoLive };
+  box.deps.cloud = { ...NO_CLOUD, status: cloud.client.status, startGoLive };
   return { box, cloud, startGoLive };
 }
 
@@ -552,4 +552,15 @@ it.each<[string, string | undefined, string, string | undefined]>([
   const wanted = gets === undefined ? OWN : Object.values(seriesCodesFor(gets));
   expect(codes.sort()).toEqual(wanted.map((code) => `${code}-${minute}`).sort());
   expect(codesIn(source.db)).toEqual(before);
+});
+
+it("a stop during the letters check does not prepare a live slot", async () => {
+  const { box } = await connectedBox();
+  const slot = vi.spyOn(box.deps, "writeDiskMasterSlot");
+  box.deps.cloud.sameTaxId = async () => {
+    void box.goLive.close();
+    return undefined;
+  };
+  await expect(box.run()).rejects.toMatchObject({ name: "AbortError" });
+  expect(slot).not.toHaveBeenCalled();
 });

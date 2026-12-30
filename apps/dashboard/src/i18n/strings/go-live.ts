@@ -12,6 +12,11 @@ export const englishGoLive = {
     "The box could not check its time over the internet. If both times are right, confirm them to carry on.",
   "go_live.box_time": "Time on the box",
   "go_live.device_time": "Time on this device",
+  "go_live.prefix_taken": "{venue} already uses {letters}.",
+  "go_live.prefix_taken_unnamed": "Another venue already uses {letters}.",
+  "go_live.shared_off_refused": "{venue} uses this same tax ID.",
+  "go_live.shared_off_refused_unnamed":
+    "Another venue in your Waitron Cloud account uses this same tax ID.",
   "go_live.clock_busy": "The box is busy.",
   "go_live.time_needed": "Going live cannot start until the time is confirmed.",
   "go_live.confirm_time": "Confirm the time",
@@ -91,6 +96,11 @@ export const spanishGoLive = {
     "El servidor no ha podido comprobar su hora por internet. Si las dos horas son correctas, confírmalas para continuar.",
   "go_live.box_time": "Hora del servidor",
   "go_live.device_time": "Hora de este dispositivo",
+  "go_live.prefix_taken": "{venue} ya usa {letters}.",
+  "go_live.prefix_taken_unnamed": "Otro local ya usa {letters}.",
+  "go_live.shared_off_refused": "{venue} usa este mismo NIF.",
+  "go_live.shared_off_refused_unnamed":
+    "Otro local de tu cuenta de Waitron Cloud usa este mismo NIF.",
   "go_live.clock_busy": "El servidor está ocupado.",
   "go_live.time_needed": "No se puede pasar a En vivo hasta que se confirme la hora.",
   "go_live.confirm_time": "Confirmar la hora",
@@ -171,6 +181,11 @@ export const catalanGoLive = {
     "El servidor no ha pogut comprovar l’hora per internet. Si totes dues hores són correctes, confirma-les per continuar.",
   "go_live.box_time": "Hora del servidor",
   "go_live.device_time": "Hora d’aquest dispositiu",
+  "go_live.prefix_taken": "{venue} ja fa servir {letters}.",
+  "go_live.prefix_taken_unnamed": "Un altre local ja fa servir {letters}.",
+  "go_live.shared_off_refused": "{venue} fa servir aquest mateix NIF.",
+  "go_live.shared_off_refused_unnamed":
+    "Un altre local del teu compte de Waitron Cloud fa servir aquest mateix NIF.",
   "go_live.clock_busy": "El servidor està ocupat.",
   "go_live.time_needed": "No es pot passar a En servei fins que es confirmi l’hora.",
   "go_live.confirm_time": "Confirma l’hora",
@@ -251,6 +266,11 @@ export const valencianGoLive = {
   "go_live.time_intro":
     "El servidor no ha pogut comprovar l’hora per internet. Si les dos hores són correctes, confirma-les per a continuar.",
   "go_live.device_time": "Hora d’este dispositiu",
+  "go_live.prefix_taken": "{venue} ja fa servir {letters}.",
+  "go_live.prefix_taken_unnamed": "Un altre local ja fa servir {letters}.",
+  "go_live.shared_off_refused": "{venue} fa servir este mateix NIF.",
+  "go_live.shared_off_refused_unnamed":
+    "Un altre local del teu compte de Waitron Cloud fa servir este mateix NIF.",
   "go_live.clock_busy": "El servidor està ocupat.",
   "go_live.time_needed": "No es pot passar a En servei fins que es confirme l’hora.",
   "go_live.stripe":

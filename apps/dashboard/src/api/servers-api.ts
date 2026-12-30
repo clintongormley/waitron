@@ -515,6 +515,9 @@ export class ServersApi extends PrintingApi {
     const path = `/api/box/go-live/page${reread ? "?reread=1" : ""}`;
     return this.#request(path, "GET", undefined, followed);
   }
+  getGoLiveMatches(): Promise<{ name: string | null; letters: string | null }[]> {
+    return this.#request("/api/box/go-live/same-tax-id", "GET", undefined, FOLLOWED);
+  }
   goLiveClockChallenge(): Promise<{ challengeId: string; boxAt: number }> {
     return this.#request("/api/box/go-live/clock/challenge", "POST", {});
   }

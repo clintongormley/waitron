@@ -469,6 +469,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
       }).catch(() => undefined);
     },
     setupSignInAvailable: signIn.setupSignInAvailable,
+    sameTaxId: services.sameTaxId,
     addressLookup: services.addressLookup,
     setupAddressLookup: signIn.setupAddressLookup,
     setupStaffEmailStatus: signIn.setupStaffEmailStatus,
