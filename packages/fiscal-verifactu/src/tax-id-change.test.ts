@@ -138,3 +138,62 @@ it("refuses a clock step inside the write", async () => {
     params: { reason: "clock_corrected" },
   });
 });
+
+const stored = async () => ({
+  taxpayers: await suite.db.select().from(taxpayer),
+  installations: await suite.db.select().from(verifactuIdentities),
+  series: await suite.db.select().from(invoiceSeries),
+});
+async function refusesUnchanged(change: ReturnType<typeof input>, reason: string) {
+  const before = await stored();
+  await expect(changes.changePreparationTaxId(suite.db, change)).rejects.toMatchObject({
+    code: "sif.identity_change_waiting",
+    params: { reason },
+  });
+  expect(await stored()).toEqual(before);
+}
+const installation = (nif: string, numeroInstalacion: string, revocadoEn: Date | null = null) => ({
+  nodeId,
+  nif,
+  idSistemaInformatico: "W1",
+  numeroInstalacion,
+  revocadoEn,
+});
+
+it("refuses before asking the clock when the open installation is for another tax ID", async () => {
+  const change = { ...(await preparation()), expected: "22222222J" };
+  await suite.db.update(taxpayer).set({ taxId: change.expected });
+  await refusesUnchanged(change, "head_moved");
+  expect(change.readClock).not.toHaveBeenCalled();
+});
+
+it("refuses when another installation was opened while awaiting the clock", async () => {
+  const change = await preparation();
+  let opened: Awaited<ReturnType<typeof stored>> | undefined;
+  change.readClock.mockImplementation(async () => {
+    await suite.db.update(verifactuIdentities).set({ revocadoEn: new Date() });
+    await suite.db.insert(verifactuIdentities).values(installation(change.expected, "00011"));
+    opened = await stored();
+    return true;
+  });
+  await expect(changes.changePreparationTaxId(suite.db, change)).rejects.toMatchObject({
+    code: "sif.identity_change_waiting",
+    params: { reason: "head_moved" },
+  });
+  expect(opened!.installations).toHaveLength(2);
+  expect(await stored()).toEqual(opened);
+});
+
+it("refuses when a stored series belongs to no installation the box knows", async () => {
+  const change = await preparation();
+  await suite.db.insert(invoiceSeries).values({ nodeId, code: "F-00099", purpose: "standard" });
+  await refusesUnchanged(change, "history_invalid");
+});
+
+it("refuses the minute an earlier installation of the new tax ID already used", async () => {
+  const change = await preparation();
+  await suite.db
+    .insert(verifactuIdentities)
+    .values(installation(change.taxId, "001D0", new Date("2026-01-02T00:00:10Z")));
+  await refusesUnchanged(change, "minute_in_use");
+});

@@ -184,6 +184,14 @@ describe("openCertificateFile", () => {
   });
 });
 
+it("suggests the person a personal certificate names", () => {
+  const file = authority.issue(personalSubject);
+  expect(openCertificateFile(file.pfx, file.passphrase)).toMatchObject({
+    ok: true,
+    details: { person: { legalName: "TEST SAMPLE FIXTURE", taxId: "00000000T" } },
+  });
+});
+
 it.each([
   { organisation: "ENTITY" },
   { organizationIdentifier: "VATES-Q0000000J" },

@@ -4871,11 +4871,13 @@ itself notes it with `noteSessionPerson(token, personId)`, as the allergy suites
 session alone sends the noted person, so it reaches the refusal only by setting the header itself or
 by calling `leaveSessionAlone`.
 
-## Till tests start each test without a page sign-in note
+## Till tests start each test without a page sign-in note or a remembered person
 
 `apps/till/vitest.config.ts` loads `apps/till/test/fresh-tab-setup.ts` before every test file, and
 it removes the page's sign-in note (`waitron.pageSignIn` in `sessionStorage`) before each test, so
-no test inherits a sign-in an earlier test's page noted. The till fixture's `stubApi` refuses the
+no test inherits a sign-in an earlier test's page noted. It also removes the person each device's
+lock screen remembers (`waitron.lastOperator.<device id>` in `localStorage`), so a test that wants
+one sets the key inside the test or in its own `beforeEach`. The till fixture's `stubApi` refuses the
 reload's sign-in check (`resume`) by default (`apps/till/test/till-app-fixture.ts`), so a remounted
 app shows the lock screen. A test that wants a restore saves a note, overrides `resume`, and makes
 the page report a reload with `loadedAs("reload")` from `apps/till/test/page-load.ts`: the till

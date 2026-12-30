@@ -242,8 +242,9 @@ What still needs a person:
   Stryker run over `packages/shared` gave the same 990 mutants with the same results on the old and
   new lockfile.
 
-  `archiver-utils>glob` (PR #2348) and `minimatch@>=7 <11.0.8` (PR #2659), both raised by A1777:
-  what was run for each is in those PRs' descriptions and in A1777's commit message.
+  `archiver-utils>glob` (PR #2348) and `minimatch@>=7` (PR #2659), both raised by A1777: what was
+  run for each is in those PRs' descriptions and in A1777's commit message. A2634 raised the second
+  again: what was run is in its commit message.
 
 **A campaign lane never merges its own PR: it files a landing request, and the watcher's landing
 gate lands it or brings it to the owner** (owner, 2026-12-20: "i like having you as the first line

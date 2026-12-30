@@ -49,7 +49,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanupWidgets();
-  localStorage.removeItem("waitron.lastOperator.till-dev");
   setLocale(originalLocale);
 });
 
@@ -912,8 +911,6 @@ it("keeps an office invoice hold visible on the PIN screen after the document wi
 });
 
 function samSigningInApi(overrides: Record<string, unknown>): TillApi {
-  // The screen remembers the last person to sign in, and would skip the roster.
-  localStorage.clear();
   return closingApi({
     listStaff: vi.fn().mockResolvedValue([
       { personId: "p1", displayName: "Ana" },
