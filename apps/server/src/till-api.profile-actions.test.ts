@@ -13,6 +13,7 @@ import {
   withTransaction,
   floorZones,
   personRoles,
+  printJobs,
   roles,
   sales,
   taxpayer,
@@ -52,6 +53,8 @@ import { printOrderForTest } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { serveLine } from "./testing/serve-line.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
+import { undeliveredSaleIds } from "./testing/undelivered-alerts.js";
+import { receiptPrinter } from "./testing/venue-printing.js";
 import {
   OPERATOR,
   departmentOf,
@@ -620,7 +623,7 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
       "print-receipt",
     ],
     basis:
-      'Take-orders or any payment action, as Reopen; print-receipt as well to print it. This file: "closes a reopened bill with no changes on a till with any one of these actions", "refuses closing a reopened bill on a till that neither takes orders nor takes payment, filing nothing", "refuses Print the bill on a reopened bill on a till without print-receipt, filing nothing" and "passes Email on a reopened bill, on a till without print-receipt but with %s, to the route\'s own checks"',
+      'Take-orders or any payment action, as Reopen. print-receipt never refuses: without it Print queues no job. This file: "closes a reopened bill with no changes on a till with any one of these actions", "refuses closing a reopened bill on a till that neither takes orders nor takes payment, filing nothing", "closes a changed bill with Print on a till without print-receipt, queueing no print job and listing the correction" and "passes Email on a reopened bill, on a till without print-receipt but with %s, to the route\'s own checks"',
     routes: ["POST /api/working-orders/:id/close-reopened"],
   },
   {
@@ -2013,16 +2016,23 @@ describe("the person's permission and the profile's action are both needed", () 
     expect(reopenWrites()).toEqual(before);
   });
 
-  it("refuses Print the bill on a reopened bill on a till without print-receipt, filing nothing", async () => {
-    const { cookie } = await signIn(["take-cash"]);
+  it("closes a changed bill with Print on a till without print-receipt, queueing no print job and listing the correction", async () => {
+    const { cookie, deviceId } = await signIn(["take-cash"]);
+    const { id: receiptPrinterId } = await receiptPrinter({ db: suite.db });
+    await suite.db.update(devices).set({ receiptPrinterId }).where(eq(devices.id, deviceId));
     const billId = await changedReopenedBill();
-    const before = reopenWrites();
+    const jobs = () => suite.db.select().from(printJobs);
+    const before = { jobs: await jobs(), sales: (await suite.db.select().from(sales)).length };
 
-    const refused = await closeReopened(cookie, billId, "print");
+    const closed = await closeReopened(cookie, billId, "print");
 
-    expect({ status: refused.status, error: refused.body.error }).toEqual(forbidden("receipt"));
-    expect(await statusOfBill(billId)).toBe("open");
-    expect(reopenWrites()).toEqual(before);
+    expect(closed.status, JSON.stringify(closed.body)).toBe(200);
+    expect(await statusOfBill(billId)).toBe("placed");
+    expect(await jobs()).toEqual(before.jobs);
+    expect((await suite.db.select().from(sales)).length).toBe(before.sales + 1);
+    const { correction } = closed.body as { correction?: { saleId: string; way: string } };
+    expect(correction).toMatchObject({ way: "listed" });
+    expect(await undeliveredSaleIds({ db: suite.db })).toContain(correction!.saleId);
   });
 
   it.each([

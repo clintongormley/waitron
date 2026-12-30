@@ -2,7 +2,7 @@ import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   invoiceDeliveries,
   printers,
@@ -250,6 +250,23 @@ describe("each way of sending the bill again also sends its earlier receipt stil
       ok(await reopenInPlace(venue, billId));
       return closeReopened(billId, "print");
     }));
+
+  it("lists it instead when Print closes an unchanged bill on a till with no printer", async () => {
+    const { party, receipt } = await restatedBill();
+    await forgetDelivery(receipt);
+    expect(await listed()).toEqual([]);
+    ok(await reopenInPlace(venue, party.tabId));
+    const before = await jobCount();
+    const receiptsOn = (id: string | null) =>
+      venue.db.run(sql`update devices set receipt_printer_id = ${id} where id = ${venue.deviceId}`);
+    receiptsOn(null);
+    onTestFinished(() => void receiptsOn(venue.printerId));
+
+    ok(await closeReopened(party.tabId, "print"));
+
+    expect(await jobsSince(before)).toEqual([]);
+    expect(await listed()).toEqual([receipt]);
+  });
 
   it("Email when a reopened bill is closed with no changes", () =>
     emailedAgain(async (billId) => {

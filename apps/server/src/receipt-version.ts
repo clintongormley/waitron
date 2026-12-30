@@ -259,23 +259,3 @@ async function copiesOf(
   const { documents, owedEarlier } = await reopenedDocumentsOf(tx, ownSaleId, requestKey, readOwed);
   return { documents: documents.map(filed), owedEarlier: owedEarlier.map(filed) };
 }
-
-/** Each copy {@link receiptCopiesOf} names, with its ticket. */
-export async function readReceiptCopies(
-  backend: FiscalBackend,
-  tx: Transaction,
-  cfg: TradingContext,
-  workingOrderId: string,
-  ownSaleId: string,
-): Promise<{ saleId: SaleId; ticket: TillSaleResult }[]> {
-  const copies = [];
-  for (const { saleId, readTicket } of await receiptCopiesOf(
-    backend,
-    tx,
-    cfg,
-    workingOrderId,
-    ownSaleId,
-  ))
-    copies.push({ saleId, ticket: await readTicket() });
-  return copies;
-}

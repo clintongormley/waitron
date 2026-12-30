@@ -631,7 +631,7 @@ export async function sendFiledInvoice(
       ? { medium: "email", recipient: chosen.recipient }
       : { medium: "receipt" };
   const outcome = await optionalDocument(tx, operation, saleId, async () => {
-    if (chosen === undefined) return null;
+    if (chosen === undefined || (cfg.printsNothing && chosen.medium === "print")) return null;
     if (chosen.medium === "email") {
       if (!(await readEmailNow(tx, deps, saleId)).emailAvailable)
         return "invoice_delivery.email_unavailable" as const;

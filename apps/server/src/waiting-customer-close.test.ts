@@ -621,6 +621,44 @@ describe("where a reopened bill's documents go when it closes with a customer wa
     });
   };
 
+  function mayNotPrint() {
+    const { db, deviceId } = venue();
+    const { id, capabilities } = db.get<{ id: string; capabilities: string }>(
+      sql`select p.id, p.capabilities from devices d
+        join device_profiles p on p.id = d.device_profile_id where d.id = ${deviceId}`,
+    )!;
+    const set = (value: string) =>
+      void db.run(sql`update device_profiles set capabilities = ${value} where id = ${id}`);
+    const allowed = JSON.parse(capabilities) as string[];
+    expect(allowed).toContain("print-receipt");
+    set(JSON.stringify(allowed.filter((action) => action !== "print-receipt")));
+    onTestFinished(() => set(capabilities));
+  }
+
+  /** Closes the bill with Print, filing `went.length` documents: where each went, those that went
+   * nowhere listed under Alerts, and what the till is told of the last one. */
+  async function printsTo(tabId: string, went: string[]) {
+    const before = lastSaleRowid(venue());
+    const answer = await closeBy(tabId, "print");
+    ok(answer);
+    expect(await wentSince(before)).toEqual(went);
+    const filed = venue().db.all<{ id: string }>(
+      sql`select id from sales where rowid > ${before} order by rowid`,
+    );
+    const alerted = await undeliveredSaleIds(venue());
+    expect(filed.map(({ id }) => alerted.includes(id))).toEqual(went.map((to) => to === "listed"));
+    expect(answer.json).toMatchObject({
+      invoice: { invoiceNumber: expect.any(String) },
+      correction: {
+        saleId: filed.at(-1)!.id,
+        fullInvoice: true,
+        way: went.at(-1) === "listed" ? "listed" : "printed",
+      },
+    });
+    expect(await waitingFor(tabId)).toBeNull();
+    expect(await statusOf(venue(), tabId)).not.toBe("open");
+  }
+
   /** Sends €9.50 back on a bill cut by it, or lets the day close; where its documents went. */
   async function closing(bill: Bill, close: Close, canEmail = true): Promise<string[]> {
     const app = venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(canEmail) });
@@ -684,17 +722,14 @@ describe("where a reopened bill's documents go when it closes with a customer wa
   );
 
   it.each(Object.keys(CHANGES) as Change[])(
-    "refuses Print the bill on a till with no printer, filing nothing: %s",
+    "closes with Print on a till with no printer, listing every document: %s",
     async (change) => {
       const { tabId } = await cut(change, false, null);
       noPrinter();
-      const before = lastSaleRowid(venue());
-      expect(await closeBy(tabId, "print")).toMatchObject({
-        status: 409,
-        json: { code: "receipt.no_printer" },
-      });
-      expect(await filedSince(before)).toEqual([]);
-      expect(await statusOf(venue(), tabId)).toBe("open");
+      await printsTo(
+        tabId,
+        change === "A's name fixed" ? ["listed", "listed"] : ["listed", "listed", "listed"],
+      );
     },
   );
 
@@ -757,48 +792,87 @@ describe("where a reopened bill's documents go when it closes with a customer wa
     },
   );
 
-  it.each<[Change, boolean]>([
-    ["receipt to full", false],
-    ["customer A to B", true],
-    ["A's name fixed", true],
+  it.each<[Change, boolean, string[]]>([
+    ["receipt to full", false, ["listed", "listed"]],
+    ["customer A to B", true, ["listed", "office", "office"]],
+    ["A's name fixed", true, ["listed", "office"]],
   ])(
-    "refuses Print where one paper needs the receipt printer the till lacks: %s (a dish cut: %s)",
-    async (change, dishCut) => {
-      const { tabId } = await onOfficeTill(change, dishCut);
-      const before = lastSaleRowid(venue());
-      expect(await closeBy(tabId, "print")).toMatchObject({
-        status: 409,
-        json: { code: "receipt.no_printer" },
-      });
-      expect(await filedSince(before)).toEqual([]);
-      expect(await statusOf(venue(), tabId)).toBe("open");
+    "lists only the papers that need the receipt printer the till lacks: %s (a dish cut: %s)",
+    async (change, dishCut, went) => {
+      await printsTo((await onOfficeTill(change, dishCut)).tabId, went);
     },
   );
 
-  it.each([
-    [
-      "Print once the office printer chosen is switched off and the till has none",
-      "print",
-      "invoice_delivery.printer_invalid",
-      false,
-    ],
-    [
-      "Print once the office printer chosen is switched off, though the till has a receipt printer",
-      "print",
-      "invoice_delivery.printer_invalid",
-      true,
-    ],
-    ["Email once this box cannot send email", "email", "invoice_delivery.email_unavailable", false],
-  ])("refuses %s, filing nothing", async (_, how, code, hasReceiptPrinter) => {
-    const way = { medium: "print", printerId: office } as const;
-    const { tabId } = await cut("customer A to B", false, { by: "customer_change", way });
-    if (!hasReceiptPrinter) noPrinter();
-    const { db, app } = venue();
+  function officeSwitchedOff() {
+    const { db } = venue();
     db.run(sql`update printers set active = 0 where id = ${office}`);
     onTestFinished(() => void db.run(sql`update printers set active = 1 where id = ${office}`));
+  }
+
+  it.each([
+    ["has none", false, ["listed", "listed", "listed"]],
+    ["has a receipt printer", true, ["till", "till", "listed"]],
+  ])(
+    "lists the invoice whose office printer is switched off, on a till that %s",
+    async (_, hasReceiptPrinter, went) => {
+      const way = { medium: "print", printerId: office } as const;
+      const { tabId } = await cut("customer A to B", false, { by: "customer_change", way });
+      if (!hasReceiptPrinter) noPrinter();
+      officeSwitchedOff();
+      await printsTo(tabId, went);
+    },
+  );
+
+  it.each<[Change, string]>([
+    ["receipt to full", "nothing"],
+    ["customer A to B", "nothing"],
+    ["A's name fixed", "nothing"],
+    ["customer A to B", "till"],
+    ["A's name fixed", "till"],
+    ["customer A to B", "office"],
+    ["receipt to full", "office"],
+  ])(
+    "queues no print job on a till that may not print, listing every document: %s, %s chosen",
+    async (change, chosen) => {
+      const personId = venue().operatorId;
+      const printerId = chosen === "till" ? printer(main) : office;
+      const { tabId } = await cut(
+        change,
+        false,
+        chosen === "nothing"
+          ? null
+          : change === "receipt to full"
+            ? { by: "full_invoice", way: { medium: "a4", pagePrinterId: office, personId } }
+            : { by: "customer_change", way: { medium: "print", printerId } },
+      );
+      mayNotPrint();
+      const jobs = () => venue().db.select().from(printJobs);
+      const before = (await jobs()).length;
+      await printsTo(
+        tabId,
+        change === "A's name fixed" ? ["listed", "listed"] : ["listed", "listed", "listed"],
+      );
+      expect(await jobs()).toHaveLength(before);
+    },
+  );
+
+  it("queues nothing on the till's own office printer when the till may not print", async () => {
+    const { tabId } = await onOfficeTill("customer A to B", false);
+    mayNotPrint();
+    await printsTo(tabId, ["listed", "listed"]);
+  });
+
+  it("refuses Email once this box cannot send email, filing nothing", async () => {
+    const way = { medium: "print", printerId: office } as const;
+    const { tabId } = await cut("customer A to B", false, { by: "customer_change", way });
+    noPrinter();
+    officeSwitchedOff();
     const before = lastSaleRowid(venue());
     const sent = { recipient: TYPED, requestKey: randomUUID() };
-    expect(await closeBy(tabId, how, sent, app)).toMatchObject({ status: 409, json: { code } });
+    expect(await closeBy(tabId, "email", sent)).toMatchObject({
+      status: 409,
+      json: { code: "invoice_delivery.email_unavailable" },
+    });
     expect(await filedSince(before)).toEqual([]);
     expect(await statusOf(venue(), tabId)).toBe("open");
   });
