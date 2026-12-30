@@ -195,7 +195,6 @@ export class RotaScreen extends LitElement {
   ) => {
     const current = new URL(navigationGuardFor(window)?.href ?? location.href);
     const replace = options?.replace ?? false;
-    if (!replace) this.keepWeekForBack();
     const painterOpen = this.url.read("painter") !== null;
     const by = this.url.read("by");
     const origin =
@@ -203,6 +202,7 @@ export class RotaScreen extends LitElement {
         ? new URL(rotaPath("month", { month: this.shownMonth, ...this.linkParams }), current)
         : current;
     if (view === "rota" && this.canWeek) {
+      if (!replace) this.keepWeekForBack();
       if (params.area && (params.by === "person" || params.by === "role")) {
         rememberChoice({ area: params.area, by: params.by });
       }
