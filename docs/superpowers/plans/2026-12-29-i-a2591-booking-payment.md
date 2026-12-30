@@ -12,7 +12,7 @@
 | I2b · From the table | Choose, replace or clear the booking. Retire the separate list in Pay. | 300–410 | 360–530 |
 | I2c · Closed bills | Reopen and apply together, then refund or keep the excess. | 290–420 | 410–580 |
 
-**Proposed after A2395 and I1** (watcher 14:24, booking first). Pair I2a with I3 for immediate undo (09:47), then I2b and I2c. Allow three hours each. Estimates include generated changes. See `questions.md` at 14:16, 14:24 and 30 Dec 00:33 for later I1 decisions.
+**Proposed after #7776, lane F’s open-bill refund (3b), A2395 and I1** (watcher 14:24, booking first). Pair I2a with I3 for immediate undo (09:47), then I2b and I2c. Allow three hours each. Estimates include generated changes. See `questions.md` at 14:16, 14:24 and 30 Dec 00:33 for later I1 decisions.
 
 <details><summary>Current design, evidence, dependencies and shared checks</summary>
 
@@ -29,7 +29,7 @@
 - Extend `widgets/{seat-dialog,table-party-actions}.ts`. Follow `open-bill-picker.ts` with `packages/ui/src/components/wt-{menu-row,dialog,full-screen-panel,top-bar,input,answer-row}.ts`, `packages/shared/src/{text-search,money-format}.ts`, `packages/ui/src/empty-read-message.ts`, `widgets/first-read-notice.ts` and `packages/ui-core/src/components/wt-form-actions.ts`.
 - Reuse `partyActionRow`, `widgets/{table-picker,found-booking-dialog,approval-step,cancel-credit-dialog,bill-refund-dialog,bill-refund-ways}.ts`, `screens/{order-destination,till-find-bill-screen}.ts`, UI’s `wt-step-sheet.ts`, `booking-payment-line.ts` and shared `date-time.ts`. Update both shared-piece guides with changed inputs.
 
-I2 and I3 test names omit `.test.ts`. For each case, watch the assertion fail first, then make the smallest change and run the whole named test file. Check English, Spanish and Galician in both themes at 390 and 1280 px. Update all languages and guides with each screen. Each PR carries `Design rule change:`. Get P’s picture read and L’s money read before pushing, then send each landing request through the watcher to the owner.
+I2 and I3 test names omit `.test.ts`. For each case, watch the assertion fail first, then make the smallest change and run the whole named test file. Check English, Spanish and Galician in both themes at 390 and 1280 px. Update all languages and guides with each screen. Only lane P edits DESIGN.md. Each PR carries `Design rule change:`. Get P’s picture read and L’s money read before pushing, then send each landing request through the watcher to the owner.
 
 **I3 only.** Disclose the venue reset on the PR’s first line. Run `pnpm --filter @waitron/server migration-baseline rebuild --set core`, then `scripts/{schema-constraints,append-only-triggers,append-only-migration-sets,behavioural-triggers,floor-kitchen-triggers,starting-migrations}.test.ts`, `packages/composition/src/composition.test.ts` and `packages/fiscal-verifactu/src/{write-path.e2e,inmutabilidad}.test.ts`.
 
@@ -110,11 +110,13 @@ files:
 
 ## I2a · From the booking (01, 30–38b)
 
+**Before I2a.** Settle with the watcher and L whether an unnamed receipt may go on a named invoice, and when a booking completes on a money-only transfer (including Counter). Use P’s five-language refusals in `receipts/a2591/lane-p-i2-words.md`.
+
 - [ ] `find-bill-api`. Extend `find-bill-upcoming.ts` and `customer-bookings.ts`. Keep future bookings. Find today’s and yesterday’s booked, seated or completed bookings with waiting or used payments, including yesterday’s date filter.
-- [ ] `found-booking-dialog`, `seat-dialog`. **Put {amount} on a bill** takes all waiting payments together from Bills or the original Seat card only. Back restores both choices.
+- [ ] `found-booking-dialog`, `seat-dialog`. **Put {amount} on a bill** takes all waiting payments together from Bills or the original Seat card only. Test each status with details locked independently of payment actions. Back restores both choices.
 - [ ] `till-app-booking-payments`. **A table** filters live `party !== null` before `pickableTables` and `searchBy` on `shownName`. Keep search. “There are no seated tables.” overrides “No results”. Party gone → inline `party.changed_gone`, nothing saved.
 - [ ] `till-find-bill-screen`. **Find a bill** starts on Bills, Open, Any date. Select bills only, including saved Counter and departed parties. Exclude bookings, payments and advance receipts.
-- [ ] `till-booking-api`. Create a missing bill and apply together (`createPartyBill`). Open a sole bill or ask which (dishes, total, paid time). Link the party unless it already has another booking. Then apply only the money. Test prior cash and completion at close.
+- [ ] `till-booking-api`. Create a bill only for a party with no bills and apply together (`createPartyBill`). Until I2c list only open bills (dishes and total). Test closed-only parties and filters cannot bypass this, refuse printed bills inline. In I2c include paid times. Link the party unless it already has another booking. Then apply only the money. Test prior cash and completion at close.
 
 **All routes.** In `booking-choice.ts`, recheck session, party, revisions and amounts inside `runServiceCommand`. Test retries and both zones on reads and writes. Assignment and undo need seating rights (`take-orders`) without PIN, even across tables. Ordinary moves keep their permissions. Refuse mismatched full-invoice customers (watcher 12:11). Test `sameIdentity` in `reopened-choices.ts` against each current document after reissue, including matches.
 
@@ -125,6 +127,8 @@ Land-check:
 product: 440-580
 tests: 470-650
 files:
+- docs/developers/shared-pieces.md
+- docs/developers/design-system.md
 - packages/module/src/booking-seats.ts
 - apps/server/src/till-booking-api*.ts
 - apps/server/src/booking-choice*.ts
@@ -175,10 +179,12 @@ files:
 
 ## I3 · Move unused payments (41–41b)
 
+The watcher chose “the ordinary payment at the choice, released by the database while unused” (29 Dec 09:26, Lane I questions). Moving a row alone leaves No booking without a destination. Marking it declined leaves the unique link in place. Keep the choice history because release removes the payment and its link. L’s fourth condition (09:17) requires release on the spare, “Otherwise €30.00 of meals is filed as €20.00.” Apply the 09:43 exception below.
+
 - [ ] `booking-payment-line`, `found-booking-dialog`. Show place and paid time from the box. Offer **Move** through I2a only while unused, otherwise show `found_booking.closed`.
 - [ ] `till-booking-api`, `guest-table-bill`. In `booking-release.ts`, have Bookings verify the whole group belongs to one booking inside the transfer transaction. Test second-payment rollback, replay after undo and €17.50 restored without filing, numbering or printing.
 - [ ] DB `order-events`, `bill-advances`, `bill-payments`, `migrate`. Record permanent `booking.chosen` and `booking.released` events including I1 (actor, time, booking, bill, payment IDs, amounts). Exclude from `everOrdered`. Only the release trigger deletes links then payments. Retain uniqueness, references and move guards. Test direct deletes, link updates and missing/altered triggers.
-- [ ] Core triggers enforce L’s checks on open bills. Block staff release after issue, printing to pay, reopening, other pending/received money, deduction, refund or tip, during refunds/corrections and before answering the switch question. Allow €6 corrected before choice, reject later changes. Scope `receivedAfterRow` by bill.
+- [ ] Core triggers enforce L’s checks on open bills. Block staff release after issue, printing to pay, reopening, other pending/received money, deduction, refund or tip, during refunds/corrections and before answering the switch question. Allow a €10 invoice corrected to €6 before choosing the €6, reject later changes. Scope `receivedAfterRow` by bill.
 - [ ] `return-records.real`. Only a returned receipt using that advance elsewhere overrides cash/card and switch-answer checks on the spare. Preserve even pending cards. Record system and receipt. Exclude `advancesTakenOff` from waiting. With €2 cash, €3 due becomes €13 and two €15 meals file €30.
 
 <details><summary>Files and estimates</summary>
@@ -267,6 +273,8 @@ Land-check:
 product: 300-410
 tests: 360-530
 files:
+- docs/developers/shared-pieces.md
+- docs/developers/design-system.md
 - packages/module/src/booking-seats.ts
 - packages/module/src/floor-annotations.ts
 - packages/bookings/src/floor*.ts
@@ -355,7 +363,7 @@ files:
 - [ ] In one request and transaction, reopen if needed (`reopenBill`), restore discounts, release any source payment and apply the group. Test rollback, already reopened bills and no subsequent move. Open the seated order or A2531-2’s bill screen.
 - [ ] `advance-extra-closed-bill`, `bill-refund-dialog`. €24 paid plus €10 leaves €10 overpaid. Show `whoseMoney`. Refunding guests or keeping the tip leaves a −€10 correction for Print or Email at Close. Refunding Mia delivers her correction to zero immediately, leaving €24 and **Close, no changes**. Both stay open until Close. Check today’s drawer for earlier bills, day close at €14 with €10 extra and €10 on €5 allowing Refund only.
 
-**Unresolved.** Watcher and L to settle unnamed receipts against named invoices pending accountant advice, and booking status on money-only moves including Counter. Ask P for mismatch and old-box-paid words (§§27–28). Check A2531-2 availability before I2c.
+Check A2531-2 availability before I2c.
 
 <details><summary>Files and estimates</summary>
 
@@ -364,6 +372,8 @@ Land-check:
 product: 290-420
 tests: 410-580
 files:
+- docs/developers/shared-pieces.md
+- docs/developers/design-system.md
 - packages/module/src/booking-seats.ts
 - apps/server/src/till-booking-api*.ts
 - apps/server/src/booking-choice*.ts
