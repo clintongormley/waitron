@@ -1,3 +1,4 @@
+import * as checks from "./counted-refunds.js";
 import { checkBeforeRefund } from "./counted-refunds.js";
 import { Hono } from "hono";
 import { startManagementSession } from "@waitron/identity";
@@ -11,7 +12,7 @@ import { eq, sql } from "drizzle-orm";
 import { payments } from "@waitron/payments";
 import { storeFoundRefunds } from "./found-refunds.js";
 import { send } from "./testing/bill-venue.js";
-import { expect, it, beforeEach } from "vitest";
+import { expect, it, beforeEach, vi } from "vitest";
 import { refunds } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -105,6 +106,52 @@ function provider() {
   }
   return { reads, events, down, missing, posts, count, recover };
 }
+
+async function partialRefund() {
+  const v = at.venue;
+  const { tabId } = await seatedWith(v, "Octopus", "Croquettes");
+  const payment = await takeContribution(v, tabId, "20.00", { method: "card" });
+  const s = provider();
+  const part = () => refundAsManager(v, tabId, payment, "5.00");
+  expect((await part()).status).toBe(200);
+  const show = () =>
+    s.events.push({
+      id: "first",
+      status: "REFUNDED",
+      amount: decimal("5.00"),
+      timestamp: v.clock.now().instant.toISOString(),
+    });
+  return { ...s, part, show, tabId };
+}
+
+it("stops a second card send if a manager counts the first after the check", async () => {
+  const s = await partialRefund();
+  const check = checks.checkBeforeRefund;
+  const pause = vi.spyOn(checks, "checkBeforeRefund").mockImplementationOnce(async (...args) => {
+    const result = await check(...args);
+    await s.count();
+    s.show();
+    return result;
+  });
+  try {
+    const again = await s.part();
+    expect(s.posts).toHaveLength(1);
+    expect(again.status).toBe(409);
+    expect(again.json).toEqual({ code: "bill.changed", params: { workingOrderId: s.tabId } });
+    expect(at.venue.db.select().from(refunds).all()).toHaveLength(1);
+  } finally {
+    pause.mockRestore();
+  }
+});
+
+it("allows another part refund after the first settled", async () => {
+  const s = await partialRefund();
+  s.show();
+  await s.recover();
+  expect(at.venue.db.select().from(refunds).get()?.state).toBe("completed");
+  expect((await s.part()).status).toBe(200);
+  expect(s.posts).toHaveLength(2);
+});
 
 it.each(["down", "missing"] as const)(
   "does not send to the second card when the first card cannot be checked (%s)",

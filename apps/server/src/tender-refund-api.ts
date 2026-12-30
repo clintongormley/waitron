@@ -175,13 +175,15 @@ export function mountTenderRefundApi(
           .get();
         return { id: sale, stored };
       });
+      let recheckCard;
       if (!stored) {
         const tender = await tenderToRefund(deps.db, id, req.tenderId);
+        const card = tender?.kind === "reader-card";
         if (tender?.kind !== "hand-keyed-card" || !req.manualConfirmed)
-          await checkBeforeRefund(commandDeps, { saleId: id }, tender?.kind === "reader-card");
+          recheckCard = await checkBeforeRefund(commandDeps, { saleId: id }, card);
       }
       return c.json(
-        await refundSettledTender(commandDeps, cfg, id, req, {
+        await refundSettledTender({ ...commandDeps, recheckCard }, cfg, id, req, {
           personId: session.personId,
           sessionId: session.sessionId,
           attempts: overridePinAttempts(pinThrottle, session.deviceId),

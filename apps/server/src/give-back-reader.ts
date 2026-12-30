@@ -209,6 +209,7 @@ async function readerPart(
         return "repeated";
       }
       await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
+      deps.recheckCard?.(tx);
       const fresh = await sequence.authorize(tx, step.part, reading);
       const orderId = ask.request.cancelCollectionId;
       if (orderId !== undefined)
