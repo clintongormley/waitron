@@ -26,7 +26,7 @@ export interface HourCost {
 
 /** Half up. The first rounding undoes binary error: 1.005 × 100 is 100.49999999999999. */
 export function roundCents(value: number): number {
-  return Math.round(Number(value.toFixed(6)));
+  return Math.round(Number(value.toPrecision(14)));
 }
 
 /** In minutes, unrounded; null when there are no hours to divide a year's pay by. */
@@ -120,11 +120,9 @@ export function hourCost(
     { kind: "holidays", cents: hour - wage },
     { kind: "social_security", basisPoints, cents: social },
   ];
-  const lines = parts
-    .map((line) => ({ ...line, cents: roundCents(line.cents) }))
-    .filter((line) => line.cents !== 0);
+  const lines = parts.map((line) => ({ ...line, cents: roundCents(line.cents) }));
   const totalCents = roundCents(hour + social);
-  const last = lines.at(-1);
-  if (last) last.cents += totalCents - lines.reduce((sum, line) => sum + line.cents, 0);
-  return { totalCents, lines };
+  const last = lines.reduce((found, line) => (line.cents === 0 ? found : line));
+  last.cents += totalCents - lines.reduce((sum, line) => sum + line.cents, 0);
+  return { totalCents, lines: lines.filter((line) => line.cents !== 0) };
 }

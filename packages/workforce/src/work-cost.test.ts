@@ -62,7 +62,12 @@ describe("roundCents", () => {
     [100.5, 101],
     [100.49, 100],
     [100.4999, 100],
+    [1879.4999996705, 1879],
+    [6355713792.5, 6355713793],
     [0, 0],
+    [-100.5, -100],
+    [-1.005 * 100, -100],
+    [-100.51, -101],
   ])("rounds %d to %d", (value, cents) => {
     expect(roundCents(value)).toBe(cents);
   });
@@ -147,6 +152,11 @@ describe("the year's pay, the wage, an extra hour and a holiday day", () => {
   });
 });
 
+it("keeps the half cent of a large year's pay", () => {
+  const given = { ...rules(50), minutesPerWeek: 3010 };
+  expect(rounded(yearPay(hourly(2_429_709), given, spain))).toBe(6_355_713_793);
+});
+
 it("takes every number from a made-up country", () => {
   const given = rules(30);
   expect(hoursInYear(given, madeUp)).toBeCloseTo(83_520, 6);
@@ -200,6 +210,37 @@ describe("hourCost", () => {
       ["normal", 1107],
       ["holidays", 160],
     ]);
+  });
+
+  it.each<[string, PayTerms, PayRules, unknown[]]>([
+    [
+      "a total just under half a cent",
+      yearly(2_588_278),
+      rules(40),
+      [1879, ["normal", 1241], ["holidays", 180], ["social_security", 458]],
+    ],
+    [
+      "social security just under half a cent",
+      yearly(2_291_491),
+      rules(40, { fullTimeYearMinutes: 106_974 }),
+      [1699, ["normal", 1099], ["holidays", 187], ["social_security", 413]],
+    ],
+    ["a cent that no line reaches by itself", yearly(900), rules(40), [1, ["normal", 1]]],
+    [
+      "a last line that the cent takes to 0, at 0.05%",
+      hourly(900, { socialSecurityBasisPoints: 5 }),
+      rules(30),
+      [1031, ["normal", 900], ["holidays", 131]],
+    ],
+    [
+      "a last line that the cent takes to 0, at 0.04%",
+      hourly(1201, { socialSecurityBasisPoints: 4 }),
+      rules(30, { holidayDays: 30 }),
+      [1376, ["normal", 1201], ["holidays", 175]],
+    ],
+    ["a total of 0", yearly(300), rules(40), [0]],
+  ])("adds up, with no line of 0: %s", (_name, terms, given, expected) => {
+    expect(kindsAndCents(hourCost(terms, given, spain, VENUE))).toEqual(expected);
   });
 
   it("leaves out paid holidays where the country has none", () => {
