@@ -335,7 +335,7 @@ export const galicianPay = {
   "payment.receipt_no_way": "O tícket non se pode imprimir nin enviar por correo.",
   "payment.invoice_no_way": "A factura non se pode imprimir nin enviar por correo.",
   "close_paid.closed": "Conta pechada.",
-  "close_paid.closed_at": "Pechada ás {time}",
+  "close_paid.closed_at": "Pechada ás {time}.",
   "close_paid.print_corrected_receipt": "Imprime o tícket corrixido",
   "close_paid.email_corrected_receipt": "Envía o tícket corrixido",
   "close_paid.print_corrected_invoice": "Imprime a factura corrixida",

@@ -1022,7 +1022,7 @@ describe("the line above the receipt after this till closed the bill", () => {
     stream.event("change", '[{"type":"working_orders"}]');
     await expect.poll(() => receipt(el)).not.toBeNull();
     await flush(el);
-    expect(said(el)).toBe("Closed at 19:34");
+    expect(said(el)).toBe("Closed at 19:34.");
   });
 
   it("is not there when the box reports no staff close time", async () => {

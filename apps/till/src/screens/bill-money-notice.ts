@@ -75,6 +75,7 @@ interface BillOrderTotals {
   onGiveBack: (excess: string | null) => void;
   onKeepAsTip: (excess: string) => void;
   refundInFoot?: boolean;
+  keeping?: boolean;
 }
 
 function outstandingAt(balance: BillBalance, total: string): Decimal {
@@ -178,6 +179,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
               : overpaidActions(keep ?? back!, {
                   displayAmount: full ?? back,
                   busy: notice.busy || refundPending,
+                  keeping: notice.keeping === true,
                   onGiveBack: first && back ? () => notice.onGiveBack(back) : undefined,
                   onKeepAsTip: keep ? notice.onKeepAsTip : undefined,
                 })

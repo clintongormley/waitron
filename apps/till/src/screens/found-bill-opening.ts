@@ -1,3 +1,4 @@
+import { failedTillRead } from "../state/first-read.js";
 import type { ReopenedBillSession } from "../state/reopened-bill-session.js";
 import * as bills from "./find-bill-open.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
@@ -688,13 +689,16 @@ export class FoundBillOpening {
     return async () => {
       const session = h.operatorSession();
       const stop = this.startRead().signal;
+      h.setErrorKey(undefined);
       const row = await withinLimit(
         (signal) => collection.readFoundBill(h, billId, signal),
         TABLE_REQUEST_LIMIT_MS,
         stop,
-      ).catch(() => undefined);
+      ).catch((error: unknown) => failedTillRead(error, "first_read.failed"));
       if (stop.aborted || reopened.ended || session !== h.operatorSession()) return;
-      if (!row || row.workingOrderId !== billId) return h.setErrorKey("held.open_failed");
+      if (!row || row === "box-unreachable") return h.setErrorKey("deferred_close.unanswered");
+      if ("failed" in row) return h.setErrorKey(row.failed);
+      if (row.workingOrderId !== billId) return reopened.read();
       if (!row.offTable || Number(row.stillOwed) <= 0) return reopened.read();
       await collection.openBillPay(h, row, session, true, undefined, name);
     };

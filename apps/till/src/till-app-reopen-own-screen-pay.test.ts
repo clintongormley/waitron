@@ -10,6 +10,7 @@ import {
   confirmButton,
   fill,
 } from "../test/customer-change-screen.js";
+import { banner } from "../test/party-app-fixture.js";
 import type { TillApp } from "./till-app.js";
 import { usePressClock } from "./widgets/early-press.test-helpers.js";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -69,15 +70,40 @@ const cashTill = () => ({
     .mockResolvedValue({ ...till, capabilities: ["print-receipt", "take-cash", "take-orders"] }),
 });
 
+it("distinguishes a failed Pay read from a box that did not answer", async () => {
+  const { el, api } = await openFromBills(cashTill());
+  api.getFindBill!.mockRejectedValueOnce({ code: "server.internal", status: 500 });
+  press(el, '[data-foot="pay"]');
+  await expect.poll(() => banner(el)?.textContent).toBe("Request unsuccessful, please try again.");
+});
+
+it("shows Pay loading until the box fails to answer and leaves Pay available", async () => {
+  const { el, api } = await openFromBills(cashTill());
+  const read = deferred<never>();
+  api.getFindBill!.mockImplementationOnce(() => read.promise);
+  press(el, '[data-foot="pay"]');
+  await flush(el);
+  const pay = () => own(el)!.shadowRoot!.querySelector('wt-button[data-foot="pay"]');
+  expect.soft(pay()?.hasAttribute("loading")).toBe(true);
+  read.reject(new TypeError("Failed to fetch"));
+  await expect.poll(() => banner(el)?.textContent).toBe("The box did not answer.");
+  expect(pay()?.hasAttribute("loading")).toBe(false);
+  expect(foot(el)).toEqual([["Pay €9.00", "primary"]]);
+});
+
 it.each(["v1", null])(
   "opens Pay on the reopened bill with Items unavailable (party %s)",
   async (partyId) => {
     box.listed = { ...box.listed, partyId };
     const { el, api } = await openFromBills(cashTill());
     expect(foot(el)).toEqual([["Pay €9.00", "primary"]]);
+    const pay = inOwn(el, '[data-foot="pay"]')!;
+    expect(pay.offsetWidth).toBeGreaterThan(pay.parentElement!.clientWidth * 0.8);
+    const title = inOwn(el, "[data-title-name]")!.textContent;
     api.getFindBill!.mockClear();
     press(el, '[data-foot="pay"]');
     await expect.poll(() => inDialog(el, '[data-quiet-pay-way="items"]')?.disabled).toBe(true);
+    expect(dialog(el)?.billName).toBe(title);
     expect(api.getFindBill!.mock.calls[0]![0]).toBe(ID);
   },
 );
@@ -295,6 +321,9 @@ it("changes the reopened Counter invoice's customer and closes with the saved ta
   const button = line()?.shadowRoot!.querySelector<HTMLElement>("[data-change-invoice]");
   expect(button).toBeTruthy();
   button!.click();
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("till-customer-change-screen")?.backLabel)
+    .toBe("Order 41");
   await changeToBeta(el);
   await expect.poll(() => line()?.invoice?.name).toBe("Beta SL");
   expect(api.changeCustomer).toHaveBeenCalledWith(
@@ -358,6 +387,7 @@ it("changes the customer inside Pay and sends that customer's tax number with th
     ),
     previewBillPayment: vi.fn().mockResolvedValue(cash("9.00", "0.00")),
   });
+  expect(inOwn(el, "till-pay-invoice-line")).toBeNull();
   press(el, '[data-foot="pay"]');
   await expect.poll(() => dialog(el)?.busy).toBe(false);
   const line = () => dialog(el)?.shadowRoot!.querySelector("till-pay-invoice-line");

@@ -10,6 +10,7 @@ import { PaidBillClose, type CloseWay, type PaidBillCloseTill } from "../state/c
 import { heldInvoiceOf, shownInvoiceOf } from "../state/held-invoice.js";
 import { ReopenedBillSession, type OwnScreenBill } from "../state/reopened-bill-session.js";
 import { counterZeroTender, type PayingOrder } from "../state/table-pay-quote.js";
+import { tipOnAdvance } from "../state/refusal-errors.js";
 import { SIGN_IN_ENDED } from "../state/tender-refund.js";
 import { keepBillTip } from "./find-tip-sheet.js";
 import { receiptSubtitle } from "./find-bill-row.js";
@@ -183,13 +184,16 @@ export class ReopenedBillNavigation {
     )
       return;
     this.#keeping = session;
+    app.bill.errorKey = undefined;
     app.app.requestUpdate();
     try {
       const result = await keepBillTip(app.app, session.api, session.billId, amount);
       if ("message" in result) {
         if (session.ended) return;
         if (SIGN_IN_ENDED.has(result.code)) return void app.onLogout();
-        app.refunds().app.say(result.message);
+        if (tipOnAdvance(result.error)) app.bill.errorKey = "bill_refund.tip_on_advance";
+        else if (!app.bill.copiedBills.refused(result.error, session.billId))
+          app.bill.errorKey = { code: result.code, text: result.message };
       } else if (result.status === "settled") {
         void app.documentDelivery().printOwedReceipt(session.billId);
       }
@@ -340,7 +344,7 @@ export class ReopenedBillNavigation {
                   () => this.session === session,
                   () => session.read(),
                   {
-                    backLabel: t("floor.bills"),
+                    backLabel: reopenedBillPlace(session.bill!),
                     billName: reopenedBillName(session.bill!, session.timeZone),
                     panel: () => ({ panelInset: 0, overPay: false }),
                   },
@@ -349,7 +353,8 @@ export class ReopenedBillNavigation {
             : undefined
         }
         .pay=${session.bill && app.opening().payReopened(session, reopenedBillName(session.bill, session.timeZone))}
-        .moneyMoves=${this.#keeping === session || (session.bill !== undefined && moneyMoves(session.bill.balance))}
+        .keeping=${this.#keeping === session}
+        .moneyMoves=${session.bill !== undefined && moneyMoves(session.bill.balance)}
         .keep=${app.bill.permissions.includes("payment.take") ? (amount: string) => void this.#keep(session, amount) : undefined}
         .retry=${() => session.read()}
         .discount=${(detail: AdjustDetail) => void app.tillAdjustments().onAdjust(new CustomEvent("adjust", { detail }))}

@@ -144,7 +144,7 @@ export async function keepBillTip(host: HTMLElement, api: TillApi, bill: string,
       : code === "working_order.not_open"
         ? codeMessage("bill.overpaid_changed")
         : refusalWords(refusal, false, null);
-    return { code, unanswered, message };
+    return { code, unanswered, message, error };
   } finally {
     limit.done();
   }

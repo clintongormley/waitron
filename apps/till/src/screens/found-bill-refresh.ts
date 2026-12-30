@@ -155,7 +155,7 @@ export function openBillPay(
       ...(reopenedName !== undefined && { reopenedName }),
       counter: row.partyId === null,
       expectedEdit: foundBillEdit(row),
-      label: row.label ?? String(row.invoiceNumber ?? row.orderNumber),
+      label: reopenedName ?? row.label ?? String(row.invoiceNumber ?? row.orderNumber),
       invoice: row,
       ...(payInvoice && { payInvoice }),
     },

@@ -265,6 +265,43 @@ describe("Refund on a finished table's reopened bill", () => {
     await expect.poll(() => said(el)).toBe("Bill closed. The corrected receipt is printing.");
   });
 
+  it("keeps actions visible but disabled while saving a tip and explains a refused advance", async () => {
+    overpaidWithBooking();
+    box.balance.keepAsTip = "20.00";
+    const sent = deferred<never>();
+    const { el, api } = await openFromBills({ keepOverpaidAsTip: vi.fn(() => sent.promise) });
+    pastEarlyPress();
+    press(el, "[data-keep-as-tip]");
+    await expect.poll(() => api.keepOverpaidAsTip!).toHaveBeenCalledOnce();
+    await flush(el);
+    expect.soft(inOwn(el, "[data-keep-as-tip]")?.hasAttribute("disabled")).toBe(true);
+    expect.soft(inOwn(el, '[data-foot="refund"]')?.hasAttribute("disabled")).toBe(true);
+    expect.soft(inOwn(el, "[data-table-menu]")).toBeTruthy();
+    sent.reject({ code: "bill.below_advances", status: 409 });
+    await expect
+      .poll(() => inOwn(el, "[data-order-foot-bar] > .form-message")?.textContent)
+      .toBe("Part of the overpayment has its own receipt and cannot be kept as a tip.");
+    expect(inOwn(el, "[data-keep-as-tip]")?.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("asks about the copied bill when Keep needs an answer", async () => {
+    overpaid();
+    const { el } = await openFromBills({
+      keepOverpaidAsTip: vi.fn().mockRejectedValue({ code: "copied_bill.unanswered", status: 409 }),
+      retrieveWorkingOrder: vi.fn().mockResolvedValue({
+        fromCopy: true,
+        revision: 6,
+        expectedEdit: null,
+        orderNumber: 42,
+        total: "40.00",
+      }),
+    });
+    pastEarlyPress();
+    press(el, "[data-keep-as-tip]");
+    await expect.poll(() => el.shadowRoot!.querySelector("till-copied-bill-dialog")).not.toBeNull();
+    expect(banner(el)).toBeNull();
+  });
+
   it("prints what is owed when Keep closes a bill with a booking payment", async () => {
     overpaidWithBooking();
     box.balance.keepAsTip = "20.00";
@@ -1011,19 +1048,22 @@ describe("the customer of a finished table's reopened bill", () => {
     );
   });
 
-  it("stays after a discount, above Refund, and after another till changes the bill", async () => {
+  it("hides the customer above Refund and shows the same customer again at close", async () => {
     named("Acme SL");
     const stream = liveReadFixture();
     const { el } = await openFromBills({ ...discounts(), readLiveEvents: stream.read });
     expect(shown(el)).toEqual(ACME);
     await giveFree(el, "Red wine");
     await expect.poll(() => foot(el)).toEqual([["Refund €20.00", "primary"]]);
-    expect(shown(el)).toEqual(ACME);
+    expect(customer(el)).toBeNull();
 
     overpaid("16.00");
     news(stream);
     await expect.poll(() => foot(el)).toEqual([["Refund €16.00", "primary"]]);
-    expect(shown(el)).toEqual(ACME);
+    expect(customer(el)).toBeNull();
+    paidExactly();
+    news(stream);
+    await expect.poll(() => shown(el)).toEqual(ACME);
   });
 
   it("is not named on a receipt", async () => {

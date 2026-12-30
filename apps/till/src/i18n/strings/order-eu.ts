@@ -4,7 +4,7 @@ import type { StringKey } from "../strings.js";
 export const basqueOrderEntry = {
   "bill_pay.quiet_amount": "Ordaintzeko",
   "close_paid.closed": "Kontua itxita.",
-  "close_paid.closed_at": "{time}(e)tan itxita",
+  "close_paid.closed_at": "{time} orduan itxita.",
   "close_paid.print_corrected_receipt": "Inprimatu tiket zuzendua",
   "close_paid.email_corrected_receipt": "Bidali tiket zuzendua",
   "close_paid.print_corrected_invoice": "Inprimatu faktura zuzendua",
