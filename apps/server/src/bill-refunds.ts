@@ -272,7 +272,6 @@ export function refundTender({ found, provided }: RefundPayment): TenderKind | u
   return provided?.provider === MANUAL_PROVIDER ? "hand-keyed-card" : "reader-card";
 }
 
-/** The reason a refund is stored with: the request's, or the fixed one for an overpaid refund. */
 function tenderRefundReason(req: BillRefundRequest, locale: string): string {
   return req.overpaid ? overpaidRefundReason(locale) : req.reason;
 }
