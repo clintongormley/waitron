@@ -74,18 +74,23 @@ export function hoursDifferences(input: ComparisonInput): Record<string, HoursCo
     })),
     ...open.map((e) => ({ date: entryDate(e), start: Date.parse(e.eventAt), end: null })),
   ].sort((a, b) => a.start - b.start);
+  function oneClockingAcross(previous: RotaShift, shift: RotaShift) {
+    const join = Date.parse(shift.startsAt);
+    if (Date.parse(previous.endsAt) !== join) return false;
+    const start = Date.parse(previous.startsAt);
+    const end = Date.parse(shift.endsAt);
+    const overlapping = spans.filter((s) => s.start < end && (s.end ?? now) > start);
+    const [only] = overlapping;
+    return overlapping.length === 1 && only && only.start < join && (only.end ?? now) > join;
+  }
+
   const rota: RotaShift[] = [];
   const parts = new Map<RotaShift, RotaShift[]>();
   for (const shift of [...published].sort(
     (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt),
   )) {
     const previous = rota.at(-1);
-    const join = Date.parse(shift.startsAt);
-    if (
-      previous &&
-      Date.parse(previous.endsAt) === join &&
-      spans.some((s) => s.start < join && (s.end ?? now) > join)
-    ) {
+    if (previous && oneClockingAcross(previous, shift)) {
       parts.get(previous)!.push(shift);
       previous.endsAt = shift.endsAt;
       previous.endsOffsetMinutes = shift.endsOffsetMinutes;

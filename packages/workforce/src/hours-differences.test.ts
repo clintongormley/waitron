@@ -221,3 +221,27 @@ it("keeps separate clockings at the exact join separate", () => {
     { rota: evening, differences: [{ kind: "early", minutes: 180 }] },
   ]);
 });
+
+it("keeps a late return visible after the first clocking runs over", () => {
+  const day = hoursDifferences({
+    rota: [afternoon, evening],
+    sessions: [session("12:00", "16:05"), session("17:30", "20:00")],
+    now,
+  })[date];
+  expect(day).toMatchObject({
+    clockedMinutes: 395,
+    shifts: [{ differences: [] }, { differences: [{ kind: "late", minutes: 90 }] }],
+  });
+});
+
+it("keeps an early departure visible when the next clocking starts early", () => {
+  const day = hoursDifferences({
+    rota: [afternoon, evening],
+    sessions: [session("12:00", "14:00"), session("15:55", "20:00")],
+    now,
+  })[date];
+  expect(day).toMatchObject({
+    clockedMinutes: 365,
+    shifts: [{ differences: [{ kind: "early", minutes: 120 }] }, { differences: [] }],
+  });
+});
