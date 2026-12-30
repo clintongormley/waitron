@@ -554,7 +554,7 @@ export async function checkBillPayable(
  * description, or for a reopened one {@link refusePayingUnclosable}, even for a part of it. */
 export async function checkIssuable(
   tx: Transaction,
-  deps: Pick<BillPaymentDeps, "backend" | "clock">,
+  deps: BillPaymentDeps,
   cfg: TradingContext,
   workingOrderId: string,
   bill: { payable: Partial<PayableBill>; total: Decimal; reading: TrustedReading },

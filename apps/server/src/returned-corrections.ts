@@ -14,11 +14,13 @@ export const UNCHANGED = { lines: [], split: [], identities: [], changed: false 
  * held for a copy of the reopened `billId`, so, as a close refuses a bill still waiting for one, no
  * emergency switch or restore left it open for staff (a planned handover asks nothing); and since
  * it was reopened nobody added, took off or moved a dish, even back to the same total, and it holds
- * no discount given here. A receipt's own discount, or one replacing it, names its record, and a
- * change to what it takes off shows in the price. A dish no receipt row links counts as added unless
- * it was sent, and last moved, before the switch: one its set menu covers changes no price, so the
- * old box filed nothing for it. What is done here is timed by this box's own clock, so this is
- * weaker if that is set back; a dish sent on the old box carries that box's time.
+ * no discount given here. A dish added since (its id sorts after the reopening's) and taken off
+ * again was on no receipt, so it does not count; one a receipt row links does, whatever this clock
+ * said. A receipt's own discount, or one replacing it, names its record, and a change to what it
+ * takes off shows in the price. A dish no receipt row links counts as added unless it was sent,
+ * and last moved, before the switch: one its set menu covers changes no price, so the old box
+ * filed nothing for it. What is done here is timed by this box's own clock, so this is weaker if
+ * that is set back; a dish sent on the old box carries that box's time.
  * `closedThere`: the box taken over last closed it after the last copy, and nobody has changed it
  * or its advances since, so what that box filed stands. A bill an emergency switch found open never
  * goes by `untouched`: matching its first receipt again does not undo what that box filed. No
@@ -73,7 +75,8 @@ export async function readReturnedCorrections(
           or exists (select 1 from bill_reopenings r join order_events e
               on e.from_order_id = r.working_order_id and e.at >= r.reopened_at
             where r.working_order_id = ${billId} and r.closed_at is null
-              and e.kind in ('dish.cancelled', 'dish.moved'))
+              and (e.kind = 'dish.moved' or (e.kind = 'dish.cancelled' and (e.line_id < r.id
+                or exists (select 1 from sale_line_dishes s where s.dish_line_id = e.line_id)))))
           or exists (select 1 from bill_discounts d where d.reapplies_adjustment_id is null
             and (d.working_order_id = ${billId} or d.line_id in (
               select id from working_order_lines where working_order_id = ${billId}))) as changed

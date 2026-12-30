@@ -1272,14 +1272,16 @@ beer a set menu covers, counts as added when it was sent or moved since the swit
 stays open:
 
 - Changed here, by a beer sold for example, it stays refused: the 3.00 is taken, no receipt comes, the table
-  stays taken and the till does not say why.
-- A dish change that was then undone, such as a beer ordered by mistake and taken off again, leaves it refused
-  too, as does a receipt's discount taken off and given again. A new discount given and removed does not: the
-  bill is as it was. On a bill closed at the switch, nor does a receipt's discount replaced and then set back.
+  stays taken and the till does not say why. Where the old box's correction is of an earlier receipt or of a payment
+  on account, nothing is taken (A2635 and A2638, below).
+- A dish of the receipt taken off and ordered again leaves it refused too, as does a receipt's discount taken off
+  and given again. A beer ordered by mistake since the reopening and taken off again does not, unless the bill was
+  open at an emergency switch, nor does a new discount given and removed: the bill is as it was.
+  On a bill closed at the switch, nor does a receipt's discount replaced and then set back.
 - Dishes sent, cancelled and moved are told by this box's clock. If it is set back past the switch while the bill
   is reopened, a 14.00 set menu taken off and ordered again closes a 24.00 bill with the agency at 10.00 and no
   alert about the bill (run; the alerts were not). Set back only past the reopening, a dish moved to another
-  bill and back, or ordered and taken off again, is missed too (not run). If the old box's clock ran ahead, a beer the set menu covers, sent there before its last copy, can
+  bill and back is missed too (not run). If the old box's clock ran ahead, a beer the set menu covers, sent there before its last copy, can
   leave an unchanged bill refused, as can a grouped Counter order from before receipts named their dishes.
 - A set menu taken off and ordered again here before the old box's records are back closes the bill with
   nothing filed. If the old box had taken that menu off, for 14.00, the agency then holds 14.00 too little with
@@ -1293,21 +1295,31 @@ stays open:
 - Its paper lists the first receipt's dishes above the corrected total. A2443 leaves corrections out.
 - Still refused, with nothing filed: every dish moved to another bill before the switch; a dish taken off
   before a restore or a planned handover; only a customer change came back; a bill holding a discount at the
-  last copy, closed once and reopened unchanged; a deposit's refund both boxes finished; a bill already
-  reopened at the switch, which the old box closed and then made a full invoice.
+  last copy, closed once and reopened unchanged; a bill already reopened at the switch, which the old box
+  closed and then made a full invoice.
 - A bill closed at the switch, which the old box corrected and then made a full invoice or moved to another
   customer, closes with nothing filed while nobody has changed it here since reopening it (A2635). Paid 30.00,
   with a 6.00 side sold there: Pay asks 6.00 and the agency keeps 36.00. If this box had sold a 4.00 snack before
   that invoice came back, 34.00 stays 34.00. The same holds, with a full invoice or without, when the old box
   took a 10.00 wine off and gave back a 10.00 payment on account: Pay asks nothing and 20.00 stays 20.00 (A2638).
+  If this box had swapped a 10.00 wine at 21% for 10.00 of food at 10% before that invoice came back, the swap is
+  not filed again.
 - Changed here after that, such a bill refuses to close and files nothing (`sale.correction_unsupported`): a
-  dish sold, cancelled or moved, even if undone, or a receipt's discount changed. A 4.00 snack leaves 36.00 filed
-  where 40.00 is right. Ringing up again a side the old box had sold is refused too. It still closes when the
-  same dish the old box took off is taken off here.
-- Once changed here, such a bill can be neither paid on the till nor closed until the one rule for these bills
+  dish sold, a dish of the receipt cancelled or moved, even if it is ordered again, or a receipt's discount changed.
+  A snack rung up since the reopening and taken off again does not count. A 4.00 snack leaves 36.00 filed
+  where 40.00 is right. Ringing up again a side the old box had sold is refused too, as is a dish ordered
+  on another bill before the reopening, moved here and taken off. With a full invoice, it still closes when the same
+  dish the old box took off is taken off here. Without one, after a payment on account was given back, that is
+  refused too, and 20.00 stays filed, which is right.
+- A bill refused this way can be neither paid on the till nor closed until the one rule for these bills
   (A2629) comes: cash, a typed-in card and the card reader are refused before any money moves
   (`sale.correction_history_unusable`), also for a part. After the 10.00 payment on account was given back, a 4.00
   snack sold here makes Pay ask 14.00, which counts the 10.00 again; nothing is taken and 20.00 stays filed.
+- A printed, unpaid 30.00 bill the old box made a full invoice, with a 4.00 snack filed here before that came back:
+  when every dish is then moved to another bill, it closes and the agency keeps 4.00 for it where nothing is right,
+  with no alert (run, on `main` too).
+- When both boxes took the 10.00 wine off and gave the same 10.00 deposit or payment on account back, the bill
+  closes with nothing more filed, and the agency keeps 10.00 where 20.00 is right. Alerts says so.
 - When both boxes took the same 12.00 salad off a 37.00 bill, 12.00 is filed twice (A2469). The bill then
   closes at 13.00 with 25.00 of food on it. Alerts says more than one box corrected the sale on the receipt.
 - Money given back on such a bill is counted once only when both boxes took the same line off whole, or when the
@@ -1472,7 +1484,7 @@ correction, and the same check catches the others. Such a bill does not hold bac
 payment under way. It has no alert, unless it now owes nothing and staff changed it here without sending the corrected
 receipt: Alerts then names it from an hour after the day ends, and the day close still files nothing (A2369). The other ways to close it, such as a payment,
 a refund, a full invoice, a change of customer, **Close without paying** or the server's close route, have no such check: before the old box's records are back they can file the correction a second time, and after they are back most bills nobody here changed close and file nothing, but one changed here, or listed under A2463 above, can be
-refused (`sale.correction_breakdown_invalid`)._
+refused (`sale.correction_breakdown_invalid`, or for the bills of A2635 and A2638 `sale.correction_unsupported`)._
 
 - _**A ticket from the old box counts even after a full invoice from this one.** A reopened bill whose ticket the
   old box issued stays open although this box has since made it a full invoice: the check reads the ticket._

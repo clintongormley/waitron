@@ -9,9 +9,14 @@ import {
   sales,
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
-import { AppError, saleId as brandSaleId } from "@waitron/shared";
+import { AppError, decimalToCents, saleId as brandSaleId } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
-import { versionFigureColumns } from "./restatement-figures.js";
+import {
+  restate,
+  storedFigures,
+  versionFigureColumns,
+  type Figures,
+} from "./restatement-figures.js";
 
 export { newestVersionFirst };
 
@@ -133,11 +138,20 @@ export async function standsAtCents(
   targetId: SaleId,
   upTo?: SaleId,
 ): Promise<number> {
-  const [own] = await tx.select({ total: sales.total }).from(sales).where(eq(sales.id, targetId));
-  return (await earlierCorrectionTotalsOf(tx, targetId, upTo)).reduce(
-    (sum, row) => sum + row.total,
-    own!.total,
-  );
+  return decimalToCents((await standingFigures(tx, targetId, upTo)).total);
+}
+
+/** What {@link standsAtCents} counts, with its VAT split. */
+export async function standingFigures(
+  tx: Transaction,
+  targetId: SaleId,
+  upTo?: SaleId,
+): Promise<Figures> {
+  const { ofTarget } = await correctionsSelection(tx, targetId, upTo);
+  const read = (which: SQL | undefined) =>
+    tx.select({ total: sales.total, vatBreakdown: sales.vatBreakdown }).from(sales).where(which);
+  const [own] = await read(eq(sales.id, targetId));
+  return (await read(ofTarget)).map(storedFigures).reduce(restate, storedFigures(own!));
 }
 
 /** Leaves out the lines of another box's correction that came back, so the corrections filed after it

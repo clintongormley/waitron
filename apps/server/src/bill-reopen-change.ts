@@ -3,7 +3,8 @@ import {
   correctionTargetFor,
   receiptGrosses,
   restate,
-  standsAtCents,
+  reversed,
+  standingFigures,
   storedFigures,
   storedLineFacts,
   type RecordSaleLine,
@@ -26,7 +27,6 @@ import {
   decimalToBasisPoints,
   decimalToCents,
   decimalToThousandths,
-  negateDecimal,
   saleId as brandSaleId,
   shareByWeight,
   AppError,
@@ -194,14 +194,7 @@ export async function changeSinceLastClose(
     invoice,
     advances.credits.get(billId) ?? [],
   );
-  const { total, vatBreakdown } = restate(priced, {
-    total: negateDecimal(figures.total),
-    vatBreakdown: figures.vatBreakdown.map(({ rate, base, tax }) => ({
-      rate,
-      base: negateDecimal(base),
-      tax: negateDecimal(tax),
-    })),
-  });
+  const { total, vatBreakdown } = restate(priced, reversed(figures));
   const rates = new Set(vatBreakdown.map((group) => decimalToBasisPoints(group.rate)));
   let drafts = draftsOf(slots, new Set(), billId, onBill);
   // VAT included: correcting an advance can move a cent between base and VAT at a rate, left unfiled.
@@ -216,12 +209,13 @@ export async function changeSinceLastClose(
   if (returned.closedThere || onlyAdvances || (returned.any && returned.untouched && sameRows))
     return nothing;
   // What was corrected on an earlier document and is missing from an invoice another box made.
-  const leftOut =
-    ownId === correctsSaleId
-      ? 0
-      : (await standsAtCents(tx, ownId)) - (await standsAtCents(tx, correctsSaleId));
-  if (leftOut !== 0 || (returned.elsewhere && !sameRows)) {
-    if (returned.untouched && decimalToCents(total) - leftOut === -returned.deltaCents)
+  const leftOut = restate(
+    await standingFigures(tx, ownId),
+    reversed(await standingFigures(tx, correctsSaleId)),
+  );
+  if (leftOut.vatBreakdown.length > 0 || (returned.elsewhere && !sameRows)) {
+    const leftOutCents = decimalToCents(leftOut.total);
+    if (returned.untouched && decimalToCents(total) - leftOutCents === -returned.deltaCents)
       return nothing;
     const reason = "changed_after_return";
     throw new AppError("sale.correction_unsupported", { saleId: correctsSaleId }, { reason });
