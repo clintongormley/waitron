@@ -19,6 +19,7 @@ export const verifactuIdentities = table(
       .references(() => nodes.id),
     nif: label("nif").notNull(),
     idSistemaInformatico: label("id_sistema_informatico").notNull(),
+    // Filed behind the venue's prefix, if any: `filedInstallation`.
     numeroInstalacion: label("numero_instalacion").notNull(),
     registradoEn: ts("registrado_en").notNull().$defaultFn(now),
     revocadoEn: ts("revocado_en"),

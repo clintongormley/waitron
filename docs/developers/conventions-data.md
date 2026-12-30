@@ -7050,7 +7050,11 @@ A setup, restore or promotion names
 its installation from the box's clock — five symbols for the UTC minute — only after the box's
 internet time service says it is synchronised, or a clock on another machine agrees within 30
 seconds and the person on that page confirms both times or sets the box's clock from that machine;
-AEAT's time is not read for it. The minute is not taken
+AEAT's time is not read for it. The stored name is the minute alone (`0FY3V`). Records file it, and
+Fiscal filing, the conflict page, returned invoices and the old box's data show it, behind the
+venue's prefix when all four codes kept with that installation carry one (`B2-0FY3V`):
+`filedInstallation`, `packages/fiscal-verifactu/src/filed-installation.ts`. The handover summary keeps
+the stored name. The minute is not taken
 when a name in the history the box reads already holds it: the module's own record of the names it
 has chosen, earlier abandoned attempts of the same setup, a restored or surviving database and a
 backup's record of names. A later name or a later record is never a reason to refuse or to pick a
