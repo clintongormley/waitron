@@ -460,11 +460,13 @@ export class OpeningHoursMonthView extends LitElement {
   protected override updated(): void {
     const date = this.#scrollDate;
     if (!date) return;
-    if (!this.readFailed && date.slice(0, 7) === this.month) {
-      if (this.model?.month !== this.month) return;
-      const row = this.renderRoot.querySelector(`td[data-date="${date}"]`);
-      if (!row) return;
-      row.scrollIntoView({ block: "nearest" });
+    if (date.slice(0, 7) === this.month) {
+      if (this.station?.state === "loading" && !this.readFailed) return;
+      const row =
+        this.model?.month === this.month &&
+        this.renderRoot.querySelector(`td[data-date="${date}"]`);
+      if (row) row.scrollIntoView({ block: "nearest" });
+      else if (!this.readFailed) return;
     }
     this.#scrollDate = undefined;
   }

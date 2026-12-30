@@ -1555,8 +1555,16 @@ describe("Year view", () => {
     expect(view()!.model).toBeUndefined();
     expect(view()!.shadowRoot!.querySelector("table")).toBeNull();
     expect(view()!.shadowRoot!.querySelector("[data-test=year]")?.textContent?.trim()).toBe("2026");
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+    onTestFinished(() => scroll.mockRestore());
+    view()!.shadowRoot!.querySelector<HTMLElement>("[data-step=today]")!.click();
+    const october = view()!.shadowRoot!.querySelector('[data-month="2026-10"]');
+    await expect.poll(() => scroll.mock.contexts.at(-1)).toBe(october);
+    scroll.mockClear();
     el.api.rereadWithSpecialDays();
     await expect.poll(() => view()?.model?.year).toBe(2026);
+    await view()!.updateComplete;
+    expect(scroll).not.toHaveBeenCalled();
     expect(alert()).toBeUndefined();
   });
 
@@ -1821,6 +1829,13 @@ describe("Month view", () => {
       view()!.getBoundingClientRect().top,
     );
     expect(view()!.model?.month).toBe("2026-12");
+    vi.setSystemTime(new Date("2026-12-29T12:00:00Z"));
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+    onTestFinished(() => scroll.mockRestore());
+    view()!.shadowRoot!.querySelector<HTMLElement>("[data-step=today]")!.click();
+    await expect
+      .poll(() => (scroll.mock.contexts.at(-1) as HTMLElement)?.dataset.date)
+      .toBe("2026-12-29");
   });
 
   it("an open Month box keeps its hours and leaves the failed reread to the screen's one alert, until a reread succeeds", async () => {

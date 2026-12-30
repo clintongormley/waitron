@@ -366,25 +366,26 @@ describe("A725 Calendar station month, migrated from Times", () => {
     expect(label).not.toContain("Bar");
   });
 
-  it("scrolls to Today once the station has drawn its rows", async () => {
-    const { el, hold } = await mount();
-    await drawn(el, "2026-12-10", "grill").not.toBeNull();
-    monthRoot(el)!.querySelector<HTMLElement>("[data-step=next]")!.click();
-    await drawn(el, "2027-01-04", "grill").not.toBeNull();
-    const release = hold("times");
-    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
-    try {
+  it.each([{ stationId: "grill" }, { show: "all" }])(
+    "keeps Today in view after station hours arrive for %o",
+    async (choice) => {
+      await page.viewport(390, 600);
+      vi.setSystemTime(new Date("2026-12-29T12:00:00Z"));
+      const { el, hold } = await mount(choice);
+      await drawn(el, "2026-12-10", "grill").not.toBeNull();
+      monthRoot(el)!.querySelector<HTMLElement>("[data-step=next]")!.click();
+      await drawn(el, "2027-01-04", "grill").not.toBeNull();
+      const release = hold("times");
       monthRoot(el)!.querySelector<HTMLElement>("[data-step=today]")!.click();
       await expect.poll(() => month(el)?.model?.month).toBe("2026-12");
       await month(el)!.updateComplete;
-      expect(cell(el, "2026-12-10")).toBeNull();
       release();
-      await drawn(el, "2026-12-10", "grill").not.toBeNull();
-      expect(scroll.mock.contexts.at(-1)).toBe(cell(el, "2026-12-10"));
-    } finally {
-      scroll.mockRestore();
-    }
-  });
+      await drawn(el, "2026-12-29", "grill").not.toBeNull();
+      const row = cell(el, "2026-12-29")!.getBoundingClientRect();
+      expect(row.top).toBeLessThan(innerHeight);
+      expect(row.bottom).toBeGreaterThan(0);
+    },
+  );
 
   it("steps to the next month and reads that month's whole weeks for the station", async () => {
     await page.viewport(1280, 800);

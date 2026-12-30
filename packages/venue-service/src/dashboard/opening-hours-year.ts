@@ -327,8 +327,8 @@ export class OpeningHoursYearView extends LitElement {
   protected override updated(): void {
     const key = this.#scrollMonth;
     if (!key) return;
-    if (!this.readFailed && key.startsWith(`${yearKey(this.year)}-`)) {
-      if (this.model?.year !== this.year) return;
+    if (key.startsWith(`${yearKey(this.year)}-`)) {
+      if (!this.readFailed && this.model?.year !== this.year) return;
       this.renderRoot.querySelector(`[data-month="${key}"]`)?.scrollIntoView({ block: "nearest" });
     }
     this.#scrollMonth = "";
