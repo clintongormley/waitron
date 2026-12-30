@@ -921,6 +921,23 @@ describe.each(["receipt", "invoice"] as const)("what the old box did with a %s's
     expect(await listed(box)).toEqual([]);
   });
 
+  it("comes back with the time of the latest failed try", async () => {
+    const { venue, spare, id } = await filed("correction");
+    for (const table of ["invoice_deliveries", "print_jobs"])
+      venue.db.run(sql`delete from ${sql.identifier(table)} where sale_id = ${id}`);
+    const at = "2026-01-01T12:30:00.000Z";
+    deliver(venue, id, "email", "failed");
+    venue.db.run(sql`update invoice_deliveries set created_at = '2026-01-01T12:15:00.000Z'`);
+    venue.db
+      .run(sql`insert into print_jobs (id, printer_id, payload, receipt_copy, sale_id, status, created_at)
+      select ${randomUUID()}, id, x'00', 0, ${id}, 'printing', ${at} from printers limit 1`);
+    await comesBack(venue, spare);
+    expect(
+      spare.db.all(sql`select status, created_at as createdAt, reported_at as reportedAt
+        from invoice_deliveries where sale_id = ${id}`),
+    ).toEqual([{ status: "failed", createdAt: at, reportedAt: at }]);
+  });
+
   it("comes back from an older box that does not say", async () => {
     const box = await filed("correction");
     expect(await after(box, true)).toEqual([kind === "receipt" ? "copy" : "original"]);

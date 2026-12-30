@@ -4,11 +4,13 @@ import type { ReturnRow } from "./handover-return.js";
 
 /** Adds how each sale's paper or email went. `failed` includes a job still waiting, a receipt's still
  * printing and, whatever its age, a sale nobody tried to send that a device made for a bill or an
- * advance (as `missedReceipts` in apps/server). `max(went)` makes SQLite take the other columns from
- * the row that went furthest. */
+ * advance (as `missedReceipts` in apps/server). The `max` makes SQLite take the other columns
+ * from the row that went furthest, or the latest `failed` one. Ties further on are not ranked by time:
+ * `enqueueOriginalReceipt` in apps/server reads the medium to choose original or duplicate. */
 export function withPapers(tx: Transaction, sales: ReturnRow[]): ReturnRow[] {
   const ids = sql`(select value from json_each(${JSON.stringify(sales.map((sale) => sale.id))}))`;
-  const rows = tx.all<ReturnRow>(sql`select id, max(went), json_object('medium', medium,
+  const rows =
+    tx.all<ReturnRow>(sql`select id, max(went || iif(went, '', at)), json_object('medium', medium,
       'createdAt', at, 'recipient', recipient, 'personId', iif(went, person_id, null),
       'status', iif(went = 2, 'sent', iif(went, 'unknown', 'failed'))) as paper
     from (select sale_id as id, medium, recipient, person_id, coalesce(completed_at, expired_at,
