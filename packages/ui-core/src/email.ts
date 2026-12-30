@@ -428,12 +428,13 @@ export interface BookingEmail {
   class: Extract<keyof typeof bookingWords.en, `booking_${string}`>;
   displayName: string;
   locale: string;
+  fallback?: string;
   timeZone: string;
   logo?: { width: number; height: number };
   facts: {
     businessDay: string;
     arrival: string;
-    until: string;
+    until?: string;
     party: number;
     holdMinutes: number;
     guestName: string;
@@ -450,7 +451,11 @@ export interface BookingEmail {
 export function bookingEmail(defaults: WaitronDefaults, input: BookingEmail) {
   const { class: kind, displayName, locale, timeZone, facts, logo } = input;
   const language = matchLocale(
-    [{ range: locale, weight: 1, index: 0 }],
+    [locale, input.fallback ?? FALLBACK_LOCALE].map((range, index) => ({
+      range,
+      weight: 1,
+      index,
+    })),
     SUPPORTED_LOCALE_CODES,
     FALLBACK_LOCALE,
   );
@@ -460,15 +465,18 @@ export function bookingEmail(defaults: WaitronDefaults, input: BookingEmail) {
   const time = (instant: string) => formatClockTime(instant, timeZone, language);
   const count = numberFormat(language, {});
   const arrivalDay = day(facts.arrival);
+  const arrival = time(facts.arrival);
+  // Keep the clocks together when a narrow email wraps at the dash.
+  const hours = facts.until
+    ? formatTimeRange(arrival + "\u2060", "\u2060" + time(facts.until))
+    : arrival;
   const when =
     arrivalDay === facts.businessDay
-      ? formatWeekdayDate(arrivalDay, language) +
-        " " +
-        formatTimeRange(time(facts.arrival), time(facts.until))
+      ? formatWeekdayDate(arrivalDay, language) + " " + hours
       : fillTemplate(words.night, {
           day: formatWeekday(facts.businessDay, language, "long"),
-          time: time(facts.arrival),
-          date: formatBusinessDate(arrivalDay, language),
+          time: hours,
+          date: formatBusinessDate(arrivalDay, language).replaceAll(" ", "\u00a0"),
         });
   const refused = kind === "booking_declined" || kind === "booking_missed";
   const request = kind === "booking_requested";

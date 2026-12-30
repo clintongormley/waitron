@@ -40,9 +40,9 @@ it.each(kinds)("renders %s with only the intended guest details and link", (kind
     for (const value of [
       mail.subject,
       venue.displayName,
-      "Tue 12 Jan 2027 21:00–23:00",
+      "Tue 12 Jan 2027 21:00\u2060–\u206023:00",
       facts.venuePhone,
-      refused ? "You asked for" : "When",
+      refused ? "You\u00a0asked\u00a0for" : "When",
       "Guests",
     ])
       expect(part).toContain(value);
@@ -83,7 +83,7 @@ it("shows both dates for a table after midnight in the venue", () => {
     },
   });
   for (const part of [mail.html, mail.text])
-    expect(part).toContain("Saturday night, 00:15 (Sun 10 Jan)");
+    expect(part).toContain("Saturday night, 00:15\u2060–\u206002:15 (Sun\u00a010\u00a0Jan)");
 });
 it("omits missing facts and uses the singular for one minute", () => {
   const minimal: BookingEmail["facts"] = { ...facts };
@@ -153,7 +153,7 @@ it.each([
     for (const part of [mail.text, mail.html]) {
       expect(part).toContain(mail.subject);
       expect(part).toContain(venue.displayName);
-      expect(part).toContain("21:00–23:00");
+      expect(part).toContain("21:00\u2060–\u206023:00");
       expect(part).not.toContain("..");
       expect(part).toContain(guestMenuWords(locale, "en").text.partyGuests!);
       if (kind === "booking_requested") expect(part).toContain(words.pending);
@@ -185,7 +185,7 @@ it.each([
     },
   });
   expect(late.text).toContain(words.one);
-  expect(late.text).toMatch(/00:15 .*10/);
+  expect(late.text).toMatch(/00:15\u2060–\u206002:15 .*10/);
   expect(late.text).toMatch(/22:15 .*9 /);
   expect(late.text).not.toMatch(/[{}]/);
 });
@@ -238,3 +238,26 @@ it.each(["", "  "])(
     expect(mail.html).not.toMatch(/>(?:Address|Phone)<\/th>/);
   },
 );
+
+it("shows only arrival for the last sitting", () => {
+  const sitting: BookingEmail["facts"] = { ...facts };
+  delete sitting.until;
+  const mail = bookingEmail(WAITRON_DEFAULTS, {
+    ...venue,
+    class: "booking_confirmed",
+    facts: sitting,
+  });
+  expect(mail.text.split("\n")).toContain("When  Tue 12 Jan 2027 21:00");
+  expect(mail.html).toContain("Tue 12 Jan 2027 21:00</td>");
+});
+
+it.each([
+  ["eu-ES", "es"],
+  ["fr", "es"],
+  ["ca", "ca"],
+])("prefers %s when supported, then the venue language", (locale, expected) => {
+  const input = { ...venue, class: "booking_confirmed", facts } as const;
+  expect(bookingEmail(WAITRON_DEFAULTS, { ...input, locale, fallback: "es-ES" })).toEqual(
+    bookingEmail(WAITRON_DEFAULTS, { ...input, locale: expected }),
+  );
+});
