@@ -111,6 +111,9 @@ export async function shareEqual(
   const free = matches.filter(
     (m) => !rows.some((r) => r.providerRefundRef === m.providerRefundRef),
   );
+  // A failed attempt must not hide money already returned or still on its way.
+  const priority = { completed: 0, pending: 1, failed: 2 };
+  free.sort((a, b) => priority[a.outcome] - priority[b.outcome]);
   for (const r of equal) {
     const i = free.findIndex((m) => !r.refsBeforeSend?.includes(m.providerRefundRef));
     const selected = i < 0 ? undefined : free.splice(i, 1)[0];

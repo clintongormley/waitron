@@ -182,6 +182,7 @@ const ACTIONABLE_REFUSALS = new Set([
   "bill.not_overpaid",
   "bill.overpaid_changed",
   "bill.refund_confirmed",
+  "bill.refund_in_progress",
 ]);
 
 /** A refusal for passing the simplified-invoice limit that names the limit, as the server sends it. */

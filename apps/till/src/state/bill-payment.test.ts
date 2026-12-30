@@ -1214,6 +1214,10 @@ it("names the confirmed refund at the table, counter and in Refund", () => {
   const refusal = refusalOf(error);
   expect(codeMessage(refusal.code, "en", refusal)).toBe(expected);
 });
+it("names a pending card refund at the counter", () => {
+  const refusal = counterError({ code: "bill.refund_in_progress" }, "sale.error");
+  expect(errorText(refusal, [], [])).toBe(codeMessage("bill.refund_in_progress", "en"));
+});
 it("distinguishes no answer from a pending refund", () => {
   const refusal = refusalOf({ code: "bill.refund_not_sent", provider: "sumup" });
   expect(codeMessage(refusal.code, "en", refusal)).toBe(
