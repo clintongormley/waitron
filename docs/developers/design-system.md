@@ -856,7 +856,7 @@ notice about a reader taking less than requested is centred above the amount que
 the **Pay** review and Back actions in the caller. Use `partPaidScreen()` for the **Paid** screen
 that follows a part payment. It gives the Back label room to fit, with wrapping on narrow panels.
 For a booking advance, pass `booking: true` with the booking summary as `billName`. Pay asks only
-for the amount and Back returns to the booking. A missing bill balance alone keeps Pay disabled.
+for the amount and Back returns to the booking. On an ordinary bill, a missing balance keeps Pay disabled.
 
 Pass `history: { payments, timeZone }` to [`refundChoices`](../../packages/ui/src/bill-money/way-lines.ts) to show each completed refund once under its choice. Include payments with nothing left to refund. Use `refundWayStyles` for the detail lines. When staff choose the payment separately, use `refundLines` under that payment instead.
 
