@@ -247,6 +247,20 @@ export function paymentRow(
   );
 }
 
+function rowIcon(iconName: string | null) {
+  return iconName
+    ? html`<wt-icon name=${iconName} size="lg" aria-hidden="true"></wt-icon>`
+    : nothing;
+}
+
+export function kindBadge(type: string, iconName: string | null, amount?: string) {
+  return html`<span class="kind" data-kind
+    >${rowIcon(iconName)}<wt-lozenge data-tag wrap tone=${type === "refund" ? "danger" : "neutral"}
+      >${label(type)}</wt-lozenge
+    >${amount ? html`<span class="whole">${amount}</span>` : nothing}</span
+  >`;
+}
+
 export function documentRow(
   row: Pick<TransactionRow, "transactionId" | "issuedAt" | "invoiceNumber"> & {
     type: TransactionRow["type"] | "payment";
@@ -264,9 +278,6 @@ export function documentRow(
   description: string | TemplateResult[],
   iconName: string | null,
 ) {
-  const icon = iconName
-    ? html`<wt-icon name=${iconName} size="lg" aria-hidden="true"></wt-icon>`
-    : nothing;
   return html`<button
     type="button"
     class="sale"
@@ -279,17 +290,9 @@ export function documentRow(
     <span class="time" data-time>${rowTime(row.issuedAt, options.timeZone)}</span>
     <span class="place" data-place>${where}</span>
     <span class="amount" data-amount>${shown}</span>
-    ${
-      row.type === "sale"
-        ? nothing
-        : html`<span class="kind" data-kind
-            >${icon}<wt-lozenge data-tag wrap tone=${row.type === "refund" ? "danger" : "neutral"}
-              >${label(row.type)}</wt-lozenge
-            ></span
-          >`
-    }
+    ${row.type === "sale" ? nothing : kindBadge(row.type, iconName)}
     <span class="way" data-way>
-      ${row.type === "sale" ? icon : nothing}
+      ${row.type === "sale" ? rowIcon(iconName) : nothing}
       <span class="detail">${description}</span>
     </span>
     <span class="number" data-number

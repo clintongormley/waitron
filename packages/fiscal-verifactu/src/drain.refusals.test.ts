@@ -1,5 +1,8 @@
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
+import { listOpenIncidents } from "@waitron/core";
+import { withTransaction } from "@waitron/db";
+import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createFakeAeat } from "@waitron/verifactu/testing";
 import {
@@ -11,6 +14,8 @@ import {
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { staticResolver } from "../test/write-path-fixtures.js";
 import { drain } from "./drain.js";
+import { recordCaseEvent } from "./filing-cases.js";
+import { fiscalSubmissionSource } from "./submission-alerts.js";
 
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 const NOW = Date.parse("2026-07-21T00:01:00Z");
@@ -86,4 +91,32 @@ it("200 refused invoices sent again in one go are all sent at the first pass, wi
   expect(await pass(agency(), MINUTE)).toMatchObject({ batchesSent: 1, recordsSubmitted: 200 });
 
   expect(await estados(200)).toEqual(Array(200).fill("aceptado"));
+});
+
+it("three refused receipts show as one alert with their number, gone once the last case is closed", async () => {
+  const { seeded } = await refused(3);
+  const at = new Date(NOW).toISOString();
+  const { rows } = await suite.db.execute(sql`
+    select code, source, severity, params ->> '$.codigo' as codigo, detected_at as at,
+      acknowledged_at as handled, acknowledged_by as by from incidents
+  `);
+  const code = "fiscal.registro_rechazado";
+  const stored = { code, source: "fiscal_filing", severity: "error", codigo: 1239, at };
+  expect(rows).toEqual(Array(3).fill({ ...stored, handled: at, by: null }));
+
+  const personId = await withTransaction(suite.db, (tx) => seedPerson(tx));
+  const now = new Date(NOW + MINUTE);
+  const shown = () =>
+    withTransaction(suite.db, async (tx) => [
+      ...(await listOpenIncidents(tx)).map((incident) => incident.code),
+      ...(await fiscalSubmissionSource.read({ tx, now })).map((a) => [a.code, a.params.count]),
+    ]);
+  for (const [index, id] of seeded.registroIds.entries()) {
+    expect(await shown()).toEqual([["fiscal.filing_cases_open", 3 - index]]);
+    const event = { caseRegistroId: id, actionKey: `resolve-${index}`, personId, now };
+    await withTransaction(suite.db, (tx) =>
+      recordCaseEvent(tx, { ...event, kind: "resolved", action: "Corrected with a new record" }),
+    );
+  }
+  expect(await shown()).toEqual([]);
 });

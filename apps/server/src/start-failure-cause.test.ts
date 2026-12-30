@@ -1,13 +1,13 @@
 import { mkdtempDisposable } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import "./errors.js";
 import { FRESH, type RecoveryState } from "./recovery-state.js";
 import { OPERATOR_WORDS, RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
 import { recoveryApp, type RecoveryDeps } from "./recovery-surface.js";
-import { START_FAILURE_CAUSES } from "./start-failure-cause.js";
+import { START_FAILURE_CAUSES, waitsForAnotherVersion } from "./start-failure-cause.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
 import { reportAndPage, waitingRecovery } from "./testing/start-failure-report.js";
 
@@ -195,4 +195,17 @@ it.each([
 ])("puts the report's line where %s has it", async (lastErrorCode, text) => {
   const reports = { acceptedFor: async () => true };
   expect((await shown({ lastErrorCode }, { reports })).en.text).toEqual(text);
+});
+
+it("waits for another version only for a cause that a start of the running one cannot cure", () => {
+  vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version: "1.2.2" });
+  onTestFinished(() => void vi.unstubAllGlobals());
+  const waiting = (version?: string) =>
+    Object.keys(START_FAILURE_CAUSES).filter((lastErrorCode) =>
+      waitsForAnotherVersion({ ...FRESH, lastErrorCode, ...(version && { version }) }),
+    );
+  const versionPage = Object.keys(EXPECTED).filter((code) => EXPECTED[code] === VERSION);
+  expect(versionPage).toHaveLength(8);
+  expect(waiting("1.2.2").sort()).toEqual([...versionPage, "migrations.incomplete"].sort());
+  expect([waiting("1.2.1"), waiting()]).toEqual([[], []]);
 });

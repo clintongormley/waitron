@@ -11,6 +11,7 @@ import type {
   HostAnswer,
   PersonActor,
   ProtocolRefusal,
+  SystemRestartRefusal,
   StartScreen,
   WifiJoin,
 } from "./box-host-client.js";
@@ -26,7 +27,7 @@ export interface BoxHostApiDeps {
   places: HostPlaces;
 }
 
-const STATUS: Record<string, ContentfulStatusCode> = {
+export const BOX_HOST_STATUS: Record<string, ContentfulStatusCode> = {
   "management_session.required": 401,
   "management_session.expired": 401,
   "person.suspended": 403,
@@ -39,6 +40,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "box_network.no_wifi": 409,
   "box_network.not_saved": 409,
   "box_network.password_invalid": 400,
+  "box_system.upgrade_pending": 409,
 };
 
 const BODY_MAX_BYTES = 4096;
@@ -57,9 +59,16 @@ export function createHostPlaces(): HostPlaces {
 }
 
 type OwnRefusalCode =
-  "box_host.busy" | "box_network.busy" | "box_network.no_wifi" | "box_network.not_saved";
+  | "box_host.busy"
+  | "box_network.busy"
+  | "box_network.no_wifi"
+  | "box_network.not_saved"
+  | "box_system.upgrade_pending";
 
-function personActor(authorizedBy: string): PersonActor {
+/** Refusals answered as `box_host.failed`, with the refusal as its reason. */
+type GeneralRefusal = ProtocolRefusal | Extract<SystemRestartRefusal, "not_running" | "not_ready">;
+
+export function personActor(authorizedBy: string): PersonActor {
   if (!isUuid(authorizedBy)) throw new Error("a person id the host protocol would refuse");
   return { source: "person", person: authorizedBy };
 }
@@ -71,7 +80,7 @@ type OwnRefusals<Own extends string> = [Own] extends [never]
 export async function askHost<Value extends object, Own extends string = never>(
   places: HostPlaces,
   call: () => Promise<HostAnswer<Value, Own | ProtocolRefusal>>,
-  own: NoInfer<OwnRefusals<Exclude<Own, ProtocolRefusal>>>,
+  own: NoInfer<OwnRefusals<Exclude<Own, GeneralRefusal>>>,
   onInvalid: () => Error = () =>
     new Error("the host protocol refused a request the route had checked"),
 ): Promise<Value> {
@@ -173,7 +182,7 @@ function isJson(c: Context): boolean {
  * `POST /api/box/network/forget`, `GET /api/box/screen` and `POST /api/box/screen`, all
  * `system.manage`. */
 export function mountBoxHostApi(app: Hono, deps: BoxHostApiDeps, log: Logger): void {
-  const run = createErrorBoundary(STATUS, "box-host-route.failed");
+  const run = createErrorBoundary(BOX_HOST_STATUS, "box-host-route.failed");
   const { places } = deps;
   const limit = bodyLimit({
     maxSize: BODY_MAX_BYTES,

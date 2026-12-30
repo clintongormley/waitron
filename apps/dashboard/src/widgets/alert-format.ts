@@ -158,15 +158,17 @@ export type AlertDestination = {
 
 export function alertDestination(alert: AlertView, screen: string): AlertDestination {
   if (screen === "box-status") {
-    const row = alert.code.startsWith("upgrade.")
-      ? "upgrade"
-      : alert.code.startsWith("storage.")
-        ? "disk"
-        : alert.code.startsWith("clock.") || alert.code === "sif.identity_change_blocked"
-          ? "clock"
-          : alert.code === "fiscal.submission_delayed"
-            ? "tax"
-            : undefined;
+    const row = alert.code.startsWith("upgrade.system_")
+      ? "system"
+      : alert.code.startsWith("upgrade.")
+        ? "upgrade"
+        : alert.code.startsWith("storage.")
+          ? "disk"
+          : alert.code.startsWith("clock.") || alert.code === "sif.identity_change_blocked"
+            ? "clock"
+            : alert.code === "fiscal.submission_delayed"
+              ? "tax"
+              : undefined;
     return { screen, path: boxStatusAddress(row) };
   }
   const { orderId, businessDay: day } = alert.params;

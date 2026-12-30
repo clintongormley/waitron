@@ -188,6 +188,7 @@ export async function readHandledAlerts(
   const since = new Date(deps.now.getTime() - HANDLED_WINDOW_MS);
   const visible = (await listHandledIncidents(tx, since)).flatMap((incident) => {
     const claim = claimFor(deps.registry, incident.code);
+    if (claim.unlistedWhenHandledByBox && incident.acknowledgedBy === null) return [];
     return held.has(claim.permission) ? [{ incident, claim }] : [];
   });
   const ids = [...new Set(visible.flatMap(({ incident }) => incident.acknowledgedBy ?? []))];

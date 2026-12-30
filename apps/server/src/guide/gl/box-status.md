@@ -5,7 +5,7 @@ as copias de seguridade, as impresoras, os lectores de tarxetas e o reloxo, e ca
 Aquí podes liberar espazo cando se enche o disco. Se un aviso pide reiniciar Waitron no servidor,
 un responsable ou un administrador pode facelo aquí. Para ler o rexistro de actividade, abre **Diagnóstico**.
 
-Abre **Vender** para comprobar as vendas, os envíos á Axencia Tributaria, as impresoras e os lectores de tarxetas. En **Servidor** tes as copias, o reloxo, o disco, a rede e os botóns para reiniciar e apagar. En **Actualizacións** podes consultar a **Versión de Waitron** e configurar as actualizacións automáticas. O punto de cada lapela indica o problema máis urxente.
+Abre **Vender** para comprobar as vendas, os envíos á Axencia Tributaria, as impresoras e os lectores de tarxetas. En **Servidor** tes as copias, o reloxo, o disco, a rede e os botóns para reiniciar e apagar. En **Actualizacións** podes consultar a **Versión de Waitron**, configurar as actualizacións automáticas e, mentres hai unha actualización, ver **Sistema do servidor**. O punto de cada lapela indica o problema máis urxente.
 
 ## Abre a páxina {#open}
 
@@ -55,7 +55,7 @@ para eliminala do servidor. Con **Actualiza as descricións** podes ver se chego
 
 ## Interpreta as filas {#rows}
 
-As filas sen punto son informativas.
+As filas sen punto non indican ningún problema.
 
 - **Verde** indica que todo vai ben.
 - **Ámbar** indica que algo precisa atención ou está sen configurar.
@@ -148,7 +148,9 @@ e a de remate na hora do local, cun mínimo de 60 minutos entre elas. Podes rema
 instala as versións novas por si só durante ese horario, pero só se ninguén vendeu nin pagou nos
 últimos dez minutos e non hai ningunha conta aberta. Se hai copias de seguridade configuradas
 fóra do servidor, primeiro comproba que haxa unha actualizada. Se non o pode confirmar, normalmente mantén a
-súa versión e volve tentalo a noite seguinte. Un servidor
+súa versión e volve tentalo a noite seguinte. Se Waitron non
+arranca e o servidor amosa a páxina de recuperación, segue agardando a ese horario,
+pero normalmente non agarda a que se pechen as contas nin a que haxa unha copia de seguridade actualizada. Un servidor
 que ten outro de reserva aínda non instala versións novas por si só.
 
 A campá avisa os responsables e administradores cando unha actualización automática non se completou
@@ -159,6 +161,18 @@ confirmar que haxa unha copia de seguridade actualizada fóra do servidor, ou ca
 Para manter o horario e poñer en pausa a instalación, desactiva **Permite a instalación automática**
 e escolle **Garda**. Para omitir a instalación das actualizacións ofrecidas, borra as dúas horas e garda.
 Escolle **Cancela** para deixar os axustes como estaban.
+
+## Actualiza o sistema do servidor {#box-system}
+
+O sistema no que funciona Waitron necesita correccións de seguridade de cando en vez. Abre **Sistema → Estado do servidor → Actualizacións**. A fila **Sistema do servidor** só aparece mentres hai unha actualización, ou o resultado dunha, que amosar.
+
+Escolle **Prepara a actualización**. O servidor descarga as correccións e instálaas nunha segunda copia do seu sistema, mentres os puntos de venda seguen vendendo. Cando a fila indique **A actualización está lista**, escolle **Actualiza e reinicia**. A páxina pide confirmación: escolle **Actualiza e reinicia** para continuar ou **Detén** para deixalo como está.
+
+Ningún punto de venda pode vender ata que o servidor volva arrancar. Despois, o servidor comproba a actualización, durante dez minutos como máximo. Mentres tanto, os puntos de venda poden vender, e **Reinicia o servidor** e **Apaga este servidor** aparecen en gris ata que remata. Se a actualización non funciona, o servidor volve ao sistema que tiña antes, así que pode reiniciarse dúas veces. Se o servidor se bloquea, apágao e volve acendelo: arrancará co sistema que tiña antes. A fila indica se a actualización funcionou.
+
+Se a fila indica que o disco se abriu coa chave mestra, apaga o servidor e volve acendelo. Cando arranque sen pedir a chave mestra, escolle outra vez **Prepara a actualización**.
+
+Os responsables e os administradores poden preparar e instalar a actualización, e a campá avísaos cando hai unha.
 
 ## Comproba a rede {#network}
 

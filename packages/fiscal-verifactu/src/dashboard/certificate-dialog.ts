@@ -249,12 +249,9 @@ export class AeatCertificateDialog extends LitElement {
 
   protected override updated(changes: Map<PropertyKey, unknown>) {
     if (changes.get("step") === undefined && changes.get("help") === undefined) return;
-    const rejected = this.#answer?.reason === "tax_id_unknown" ? "taxId" : this.#detailError?.field;
-    const target =
-      (rejected && this.shadowRoot!.querySelector<HTMLElement>(`wt-input[name=${rejected}]`)) ||
-      this.shadowRoot!.querySelector<HTMLElement>(
-        "wt-input[name=legalName], wt-file-input, [slot=cancel]",
-      );
+    const target = this.shadowRoot!.querySelector<HTMLElement>(
+      "wt-input[name=legalName], wt-file-input, [slot=cancel]",
+    );
     void this.updateComplete.then(() => target?.focus());
   }
 
@@ -330,14 +327,18 @@ export class AeatCertificateDialog extends LitElement {
         return;
       }
     }
-    if (details && !details.legalName) {
-      this.#detailError = { field: "legalName", message: EMPTY_REQUIRED };
+    if (details && (!details.legalName || !details.taxId.trim())) {
+      this.#detailError = {
+        field: details.legalName ? "taxId" : "legalName",
+        message: EMPTY_REQUIRED,
+      };
       this.requestUpdate();
       void this.feedback.focus(this.shadowRoot!);
       return;
     }
     let saving = details && this.#fields.canSave(details, window.saved, this.revision);
     const auth = this.permissionContinuation;
+    const edits = this.#opened ? (this.#beforeAdoption ?? this.#edits) : this.#edits;
     const ask = (permission: string) =>
       signInInPlace(
         auth!,
@@ -349,8 +350,8 @@ export class AeatCertificateDialog extends LitElement {
             : "permission_sign_in.read_certificate",
         {
           key: TAX_WINDOW,
-          value: Object.keys(this.#edits).length
-            ? { step: details && !this.#opened ? "details" : "file", edits: { ...this.#edits } }
+          value: Object.keys(edits).length
+            ? { step: details && !this.#opened ? "details" : "file", edits: { ...edits } }
             : "file",
           draft: this.#scope?.id,
         },
@@ -543,10 +544,10 @@ export class AeatCertificateDialog extends LitElement {
                 change: (edit) => {
                   if (this.#detailError && this.#detailError.field in edit)
                     this.#detailError = undefined;
-                  if (edit.taxId !== undefined) this.#answer = undefined;
-                  if (edit.taxId !== undefined && edit.legalName !== undefined)
-                    this.#beforeAdoption ??= { ...this.#edits };
-                  else if (this.#beforeAdoption) Object.assign(this.#beforeAdoption, edit);
+                  if (edit.taxId !== undefined) {
+                    this.#answer = undefined;
+                    if (edit.legalName !== undefined) this.#beforeAdoption ??= { ...this.#edits };
+                  } else if (this.#beforeAdoption) Object.assign(this.#beforeAdoption, edit);
                   Object.assign(this.#edits, edit);
                   this.#scope?.changed();
                   this.requestUpdate();

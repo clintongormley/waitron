@@ -40,6 +40,7 @@ const state = afterFailure(
 describe("recovery page idle retry", () => {
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   function listening(overrides: Partial<RecoveryDeps> = {}) {
@@ -119,6 +120,25 @@ describe("recovery page idle retry", () => {
     const { onRetry } = listening(options);
     vi.advanceTimersByTime(600_000);
     expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [0, "1.2.2", "provisioning.database_ahead"],
+    [0, "1.2.2", "migrations.incomplete"],
+    [1, "1.2.2", "migrations.apply_failed"],
+    [1, "1.2.2", "module.config_invalid"],
+    [1, "1.2.2", "storage.disk_full"],
+    [1, undefined, "provisioning.database_ahead"],
+    [1, "1.2.1", "provisioning.database_ahead"],
+  ])("tries again %i times on 1.2.2 after a failure of %s: %s", (times, version, lastErrorCode) => {
+    vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version: "1.2.2" });
+    const { onRetry } = listening({
+      state: { ...state, ...(version && { version }), lastErrorCode },
+    });
+    for (const wait of [300_000, 3_300_000]) {
+      vi.advanceTimersByTime(wait);
+      expect(onRetry).toHaveBeenCalledTimes(times);
+    }
   });
 });
 

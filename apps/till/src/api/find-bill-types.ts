@@ -194,8 +194,15 @@ export interface BookingChange {
   partySize?: number;
   tableId?: string | null;
 }
+interface OpenBill extends BillRow {
+  unsent?: boolean;
+  unpriced?: boolean;
+  deferred?: boolean;
+  priceAfterRefunds?: string;
+  refunded?: string;
+}
 export type OpenRow = { transactionId: string; issuedAt: string } & (
-  | { bill: BillRow & { unsent?: boolean; unpriced?: boolean; deferred?: boolean } }
+  | { bill: OpenBill }
   | { correction: import("./invoice-correction-types.js").OpenInvoiceCorrection }
   | { refund: import("./invoice-correction-types.js").WaitingCardRefund }
   | { refundBillId: string; tables: string[]; amount: string; orderNumber: number }

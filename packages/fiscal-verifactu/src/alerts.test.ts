@@ -12,6 +12,7 @@ it("claims fiscal. incidents for the fiscal area under fiscal.view, links the re
         area: "fiscal",
         permission: "fiscal.view",
         screen: "fiscal-filing",
+        unlistedWhenHandledByBox: true,
       },
       {
         prefix: "fiscal.huella_divergente",

@@ -1070,6 +1070,50 @@ registerHooks({
   });
 });
 
+describe("waitron-box.sh system requests", () => {
+  const PERSON = '"actor":{"source":"person","person":"owner"}';
+  const READ = `system.read {${PERSON}}`;
+  const PREPARE = `system.prepare {"date":"2026-12-25",${PERSON}}`;
+  const RESTART = `system.restart {"date":"2026-12-25",${PERSON}}`;
+  const FILES = ["etc/waitron-system", "opt/waitron-host/box/system-update/system/system-host.mjs"];
+  const withFiles = (sb, files = FILES) => {
+    for (const file of files) {
+      mkdirSync(dirname(join(sb.dir, file)), { recursive: true });
+      writeFileSync(
+        join(sb.dir, file),
+        "import fs from 'node:fs'; console.log(JSON.stringify({ ok: true, got: fs.readFileSync(0, 'utf8') }));",
+      );
+    }
+    return sb;
+  };
+
+  it("hands each request to its module, and takes a lock only to begin a step", () => {
+    const sb = withFiles(sandbox({ WB_FLOCK_RC: "1" }));
+    expect(answer(sb, READ)).toEqual({ ok: true, got: READ });
+    for (const line of [PREPARE, RESTART])
+      expect(answer(sb, line)).toEqual({ ok: false, reason: "busy" });
+    sb.env.WB_FLOCK_RC = "0";
+    for (const line of [PREPARE, RESTART])
+      expect(answer(sb, line)).toEqual({ ok: true, got: line });
+    expect(existsSync(join(sb.paths.state, "system.lock"))).toBe(true);
+  });
+
+  it.each(FILES)("does not know the requests on a box without %s", (missing) => {
+    const sb = withFiles(
+      sandbox(),
+      FILES.filter((file) => file !== missing),
+    );
+    for (const line of [READ, PREPARE, RESTART])
+      expect(answer(sb, line)).toEqual({ ok: false, reason: "unknown_request" });
+  });
+
+  it("answers host_failed when the module crashes", () => {
+    const sb = withFiles(sandbox());
+    writeFileSync(join(sb.dir, FILES[1]), "process.exit(3);");
+    expect(answer(sb, READ)).toEqual({ ok: false, reason: "host_failed" });
+  });
+});
+
 async function observing(sb, { manualClock = false, trace = false } = {}) {
   const dir = join(sb.dir, "observer");
   mkdirSync(dir);

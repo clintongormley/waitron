@@ -322,11 +322,14 @@ by A504.
 
 ## A1013. Online booking for customers (owner, 2026-10-22).
 
-A customer books a table from the
-venue's public page. The bookings module serves staff today (A429); this adds the public side:
-the times the venue can take, the customer's booking form, confirmation and reminders. Needs
-remote access (A951). While the box cannot be reached no booking is taken: Waitron Cloud's D88
-proposal keeps no booking queue of its own. Backlog only, not queued to a lane.
+A guest books, changes and cancels a table from a phone, and staff see online and phone bookings in
+one diary. [Design](../superpowers/specs/2026-12-29-online-booking-design.md) approved 2026-12-30.
+Build [the diary](../superpowers/plans/2026-12-30-a1013-1-diary-that-counts.md) first, then
+[the guest's page](../superpowers/plans/2026-12-30-a1013-2-guest-page.md). Guests see it only once
+an ordinary box can be reached through Cloud, Cloud passes on the booking addresses and sends the
+booking emails, and the basic service includes it (owner, 2026-12-29). While the box cannot be
+reached no booking is taken (Cloud's D88). Waiting list, advance payments online, saved cards and
+booking inside Google (A1514) are outlined there and need designs of their own. Nothing is built.
 
 A booking larger than any one table joins several small tables (owner, 2026-11-11: "when we do
 bookings, if somebody wants to book a table of 10 people then we need to join several small tables
@@ -376,6 +379,7 @@ by the design, decided, wording fixed in the build, or out of scope) is in
 are built with TILL-REDESIGN-1 and deleted as each lands. They were separate entries, many of them questions, until
 2026-11-24.
 
+- **Show how to place spare tables (A2618, 29 Dec 2026).** Saving two new tables left both off the plan and the till showed an empty Terrace. Clicking the unlabelled square beside each name placed it. After Save and Update layout, both tables were available.
 - **A Quantity box in the Change dish window (a started dish's ⋮ → Change… → The kitchen can change it)** (seen on phone screens, 2026-11-25).
 - **A893. Review every table state and its look (owner, 2026-10-18)**, including the new job wording.
   [Detail](till.md#a893-owner-review-of-every-table-state-and-its-look)

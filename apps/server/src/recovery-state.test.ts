@@ -1,7 +1,8 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { bootReader } from "./boot-reader.js";
 import {
   FRESH,
   afterFailure,
@@ -17,6 +18,8 @@ import {
   writeRecoveryState,
   type RecoveryState,
 } from "./recovery-state.js";
+
+vi.mock("./boot-reader.js", { spy: true });
 
 const { flushEvents } = vi.hoisted(() => ({ flushEvents: [] as string[] }));
 vi.mock("node:fs/promises", async (importOriginal) => {
@@ -482,5 +485,36 @@ describe("refusedAtStart", () => {
     const before = await readFile(join(stateDir, "recovery.json"), "utf8");
     refusedAtStart(await readRecoveryState(stateDir), "setup.start_again_incomplete", at);
     expect(await readFile(join(stateDir, "recovery.json"), "utf8")).toBe(before);
+  });
+});
+
+describe("the version that failed", () => {
+  it("saves the version and the machine start with a failure, and neither for a build without a number", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "wt-rec-version-"));
+    onTestFinished(async () => {
+      vi.unstubAllGlobals();
+      vi.mocked(bootReader).mockReset();
+      await rm(dir, { recursive: true, force: true });
+    });
+    for (const [stamp, id, saved] of [
+      [undefined, "a", {}],
+      [{ version: null }, "a", {}],
+      [{ version: "1.2.2" }, "a", { version: "1.2.2", bootId: "a" }],
+      [{ version: "1.2.2" }, null, { version: "1.2.2" }],
+    ] as const) {
+      if (stamp) vi.stubGlobal("__WAITRON_RELEASE_VERSION__", stamp);
+      vi.mocked(bootReader).mockReturnValue({ readBoot: () => ({ ms: 0, id }), elapsed: () => 0 });
+      await writeRecoveryState(dir, afterFailure(FRESH, "boom", new Date()));
+      const { version, bootId } = await readRecoveryState(dir);
+      expect({ version, bootId }).toEqual(saved);
+    }
+    await writeFile(join(dir, "recovery.json"), JSON.stringify({ version: 122, bootId: {} }));
+    expect(await readRecoveryState(dir)).toEqual(FRESH);
+  });
+
+  it("keeps another version's failure when an attempt is taken back", () => {
+    const wrote: RecoveryState = { ...FRESH, failures: 2, version: "1.2.2" };
+    const other: RecoveryState = { ...wrote, version: "1.2.3" };
+    expect(withoutAttempt(other, FRESH, wrote)).toEqual({ ...other, failures: 1 });
   });
 });

@@ -337,8 +337,12 @@ texto que busca y la sugerencia que elijas, si eliges alguna.
 Abre **Ajustes del local → Negocio**. Para actualizar la razón social, elige **Cambiar** junto a
 **Razón social y NIF** después de inscribir la nueva razón social en la Agencia Tributaria.
 
-Si has hecho las pruebas con un NIF incorrecto, elige **Cambiar** junto a **Razón social y NIF** mientras sigas
-en Preparación.
+En Preparación, comprueba tu NIF antes de instalar el certificado de tu asesor. Si no tienes
+un certificado instalado, elige **Cambiar** y escribe el NIF correcto. Al instalar el certificado
+de tu asesor, conserva tu NIF y elige **Validar certificado**.
+Si ya tienes un certificado instalado y el NIF es incorrecto, elige **Sustituir certificado**
+y abre el certificado del NIF correcto.
+Elige **Usar este nombre y este NIF** solo si los datos son los de tu negocio.
 Las facturas anteriores conservan el NIF antiguo.
 
 Cada factura completa muestra el domicilio fiscal de tu negocio. Si es incorrecto o está
@@ -379,6 +383,9 @@ Si un pedido cancelado no tiene cuenta ni ticket, el pago sigue en la lista pero
 
 Por defecto, **Abiertas** muestra primero las cuentas más recientes, sin límite de fecha. Si eliges una fecha antes, **Abiertas** la mantiene. Toca una mesa,
 un pedido aparcado o pendiente de entrega, una cuenta sin pagar o una devolución en curso.
+
+Si devuelves todo o parte del importe de un pedido de mostrador ya cobrado antes de entregarlo y no queda nada por cobrar, **Abiertas** muestra el precio reducido. **Devolución** indica cuánto has devuelto, incluida la propina que hayas devuelto con el pedido.
+
 En el campo de búsqueda de arriba puedes escribir el nombre, el teléfono o el correo de
 un cliente, una mesa, un número de pedido, de ticket o de factura, las cuatro últimas cifras de una
 tarjeta o un importe, como 80,52. También sirven el nombre y el teléfono de una reserva.

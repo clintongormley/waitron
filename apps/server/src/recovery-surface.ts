@@ -44,7 +44,13 @@ import {
 import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
-import { REPORT_TO_COME, causeUnknown, isStuck, startFailureText } from "./start-failure-cause.js";
+import {
+  REPORT_TO_COME,
+  causeUnknown,
+  isStuck,
+  startFailureText,
+  waitsForAnotherVersion,
+} from "./start-failure-cause.js";
 import type { Logger } from "./logger.js";
 import { escapeHtml } from "./html-page.js";
 import { boxMessageLocale, formLine, type BoxMessage } from "./guide-pages.js";
@@ -262,7 +268,7 @@ export function recoveryApp(given: RecoveryDeps) {
       );
   };
   const startRetry = () => {
-    enabled = !deps.refusedAtStart && !deps.state.refused;
+    enabled = !deps.refusedAtStart && !deps.state.refused && !waitsForAnotherVersion(deps.state);
     arm();
     return () => {
       enabled = false;

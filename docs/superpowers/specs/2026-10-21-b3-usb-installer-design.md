@@ -609,7 +609,7 @@ the disk unlocked for good. Only Box status then says that the disk is not locke
 > key before the restart, so it uses no temporary seal. Built so far: the disk check accepts one chip
 > key for each of two systems, the start menu can start the other system once, and the code that
 > replaces the other system's key is written. **2026-12-29:** the update that makes the copy
-> and calls that code is built; the button that starts it is not. [Plan](../plans/2026-12-26-a-a2412-one-command-update.md).
+> and calls that code is built, and so is the button on Box status that starts it. [Plan](../plans/2026-12-26-a-a2412-one-command-update.md).
 
 A new kernel, startup image or boot loader changes registers 8 and 9 (P36), and a change to the
 firmware's certificate lists changes register 7 (P43) — including Microsoft's 2026 certificate
@@ -943,8 +943,8 @@ installer once with Secure Boot off and once with no virtual TPM, and expects bo
 
 ## 8. The box's operating system
 
-> **2026-12-29 (A2412):** the update of a second copy, called "planned, not built" below, is built;
-> the button that starts it is not. [Plan](../plans/2026-12-26-a-a2412-one-command-update.md).
+> **2026-12-29 (A2412):** the update of a second copy, called "planned, not built" below, is built,
+> and so is the button on Box status that starts it. [Plan](../plans/2026-12-26-a-a2412-one-command-update.md).
 
 > **2026-12-26 (A2412):** Debian's signed start files are copied into the image, not installed as
 > packages, so `apt` on a box does not replace them. The menu starts the kernel and startup image in

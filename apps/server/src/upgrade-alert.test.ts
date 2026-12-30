@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { BuiltRelease } from "@waitron/shared";
 import type { UpgradeStatus, WaitingUpgrade } from "./box-host-client.js";
-import { sharedUpgradeReading, upgradeAlertSource } from "./upgrade-alert.js";
+import {
+  sharedUpgradeReading,
+  systemUpdateAlertSource,
+  upgradeAlertSource,
+} from "./upgrade-alert.js";
 
 const NOW = new Date("2026-12-27T10:00:00.000Z");
 const DAY_MS = 86_400_000;
@@ -54,6 +58,34 @@ it("refreshes the shared reading immediately after a decision", async () => {
   waiting = null;
   reading.clear();
   expect((await reading.status()).waiting).toBeNull();
+});
+
+describe("systemUpdateAlertSource", () => {
+  const source = (waits = true) =>
+    systemUpdateAlertSource({ updateWaits: async () => waits, tested: "2026-12-10" });
+  const read = (at: string, waits?: boolean) =>
+    source(waits).read({ tx: {} as never, now: new Date(at) });
+
+  it.each([
+    ["available until fourteen days after", "2026-12-24T23:59:59.999Z", "upgrade.system_available"],
+    ["waiting from fourteen days after", "2026-12-25T00:00:00.000Z", "upgrade.system_waiting"],
+  ])("says an update is %s the end of the tested day", async (_when, at, code) => {
+    expect(await read(at)).toEqual([
+      { key: code, code, severity: "warning", since: null, screen: "box-status", params: {} },
+    ]);
+  });
+
+  it("says nothing once the system has the tested day", async () => {
+    expect(await read("2027-01-20T00:00:00.000Z", false)).toEqual([]);
+  });
+
+  it("is for whoever manages the system, about the box", () => {
+    expect(source()).toMatchObject({
+      area: "box",
+      permission: "system.manage",
+      readOutsideTransaction: true,
+    });
+  });
 });
 
 describe("upgradeAlertSource", () => {

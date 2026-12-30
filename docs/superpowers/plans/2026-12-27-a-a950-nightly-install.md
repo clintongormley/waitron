@@ -6,6 +6,8 @@
 
 **Later the same day:** piece 3 is in the [go-back plan](2026-12-27-a-a950-go-back.md). It replaces what this plan says about a version that passes its checks but does not open.
 
+**29 December 2026:** a box that shows its failure page no longer waits for open bills or a confirmed backup at night, and it opens the old version again without waiting for "healthy". The box's own copy is checked before the new version is installed. [How it works now](../../../deploy/README.md#rehearsing-an-offered-install).
+
 ## Reuse search
 
 `git grep` in the whole repository for `waitron-upgrade`, `install-offered-upgrade`, `upgrade-result`, `lastOfferedUpgrade`, `clock.sync_off`, `compareReleaseVersions` and `waitron-app.service`; then every `*-alert*.ts` in `apps/server/src`.
@@ -123,7 +125,7 @@ files:
 - No sentence says what to do next (lane rule 4).
 - **Languages:** six, as `alert-messages.ts` has: English, Spanish, Basque, Galician, Catalan, Valencian.
 - **Who:** `system.manage`, which managers hold and administrators too. The existing email stays as it is; no new one.
-- **How A2412's PR C uses it:** C adds `upgrade.system_available` and `upgrade.system_waiting` to this source, with its own dates and sentences. It shares the 14 days, the permission and the row, which takes every code starting with `upgrade.`. Nothing is built for C now.
+- **How A2412's PR C uses it:** C adds `upgrade.system_available` and `upgrade.system_waiting` to this source, with its own dates and sentences. It shares the 14 days, the permission and the row, which takes every code starting with `upgrade.`. Nothing is built for C now. **2026-12-29 (A2412):** built as a source of its own in the same file; its alerts open the **Box system** row.
 
 **Tasks**
 

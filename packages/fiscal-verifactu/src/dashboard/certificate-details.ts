@@ -61,10 +61,7 @@ export function detailFields({
   busy,
 }: DetailFields): TemplateResult {
   const other = read?.holder.taxId && read.holder.taxId !== details.taxId;
-  const locked =
-    !!unknownCard ||
-    mode !== "preparation" ||
-    (read?.holder.kind === "company" && !!read.holder.taxId && !other);
+  const locked = !!unknownCard || mode !== "preparation" || !!read;
   const renamed = saved.legalName !== details.legalName;
   const reason =
     mode === "live" ? labels.live : mode === "demo" ? t("aeat_certificate.dialog.demo") : "";

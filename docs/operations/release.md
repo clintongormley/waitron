@@ -130,6 +130,11 @@ cd ~/workspace/worktrees/waitron-release-0.1.0
   ([how to run it](../../bench/box-installer/README.md#check-a-manual-upgrade-and-interrupted-recovery)).
   First build the saved venue data for both runs by hand: the repository has no script for it. The
   rehearsal shows that a box goes back by itself when a new version does not open. If it fails, stop.
+- The day in [`tested-date.mjs`](../../scripts/box/system/tested-date.mjs) is one to which the
+  emulator has updated a box
+  ([how to run it](../../bench/box-installer/README.md#update-a-copy-of-the-system-and-try-it)).
+  Boxes with this release offer Debian's fixes up to that day. Move it on in a pull request of its
+  own, about once a month, to a day that is over.
 
 ### Keep the sources for a box release
 
@@ -205,9 +210,10 @@ It stops at the first thing that is wrong, and changes nothing until you sign. I
    uncommitted in files git tracks (untracked files are ignored), and that the branch is
    `origin/main`'s latest commit;
 2. refuses a version that is already released, or that is not above the highest released one;
-3. prints the whole declaration with your three settings filled in and today's date in Madrid;
-4. asks you to type `yes`. Typing it is the producer signing; anything else stops with nothing
-   written;
+3. prints the whole declaration with your three settings filled in and today's date in Madrid, then
+   the day of the box's system, such as `Box system: Debian fixes up to 25 December 2026`;
+4. asks you to type `yes`. Typing it is the producer signing, and approves that day for the boxes'
+   system updates; anything else stops with nothing written;
 5. writes `declarations/v0.1.0.md`, commits it as "Release 0.1.0", pushes the branch and opens the
    pull request.
 

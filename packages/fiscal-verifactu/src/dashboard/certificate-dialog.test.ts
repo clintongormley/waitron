@@ -1,4 +1,10 @@
-import { held, taxWindow, openedFile } from "../../test/certificate-window-fixtures.js";
+import {
+  held,
+  permission,
+  taxWindow,
+  openedFile,
+  savedCard,
+} from "../../test/certificate-window-fixtures.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "lit";
@@ -416,7 +422,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
     });
   });
 
-  it("an unknown tax ID returns to Details and marks just the submitted ID until corrected", async () => {
+  it("an unknown tax ID returns to Details and marks just the submitted ID after a name edit", async () => {
     const { dialog, request } = await open({});
     request
       .mockResolvedValueOnce({
@@ -428,22 +434,16 @@ describe("dashboard-aeat-certificate-dialog", () => {
     await press(dialog);
     const id = () => q<HTMLElementTagNameMap["wt-input"]>(dialog, "[name=taxId]");
     await vi.waitFor(() => expect(id()).not.toBeNull());
-    const edit = (value: string) =>
-      id().dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
-    edit("12345678Z");
-    await dialog.updateComplete;
+    expect(id().disabled).toBe(true);
     await press(dialog);
     await vi.waitFor(() =>
-      expect(id()?.error).toBe("AEAT does not recognise the tax ID 12345678Z."),
+      expect(id()?.error).toBe("AEAT does not recognise the tax ID B12345674."),
     );
-    expect(dialog.shadowRoot!.activeElement).toBe(id());
+    expect(dialog.shadowRoot!.activeElement).toBe(passField(dialog));
     expect(id().invalid).toBe(true);
     await type(dialog, "Bar Limited");
     expect(passField(dialog).invalid).toBe(false);
     expect(id().invalid).toBe(true);
-    edit("00000000T");
-    await dialog.updateComplete;
-    expect(id().invalid).toBe(false);
   });
 
   it("Back cancels a check and a late Valid cannot enable Save", async () => {
@@ -474,31 +474,35 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(text(q(dialog, "[role=status]"))).toContain("Could not be checked");
   });
 
-  it("drops the adopted company on file change and keeps a typed correction", async () => {
-    const { dialog, request } = await open({});
-    request
-      .mockResolvedValueOnce({
-        ...opened,
-        holder: { ...opened.holder, legalName: "Other", taxId: "B87654323" },
-      })
-      .mockResolvedValueOnce(opened);
-    await filled(dialog);
-    await press(dialog);
-    await vi.waitFor(() => expect(q(dialog, ".form > wt-button")).toBeTruthy());
-    expect(text(q(dialog, ".form"))).toContain("Other · B87654323");
-    expect(save(dialog)).toBeNull();
-    await userEvent.click(q(dialog, ".form > wt-button"));
-    expect(passField(dialog).value).toBe("Other");
-    expect(text(q(dialog, ".form"))).not.toContain("Other · B87654323");
-    await type(dialog, "My bar");
-    await userEvent.click(q(dialog, "[slot=cancel]"));
-    await filled(dialog);
-    await press(dialog);
-    await vi.waitFor(() => expect(fileField(dialog)).toBeNull());
-    expect(passField(dialog).value).toBe("My bar");
-    expect(q<HTMLElementTagNameMap["wt-input"]>(dialog, "[name=taxId]").value).toBe("B12345674");
-    expect(text(save(dialog))).toBe("Validate certificate");
-  });
+  it.each(["company", "person"] as const)(
+    "drops the adopted %s on file change and keeps a typed correction",
+    async (kind) => {
+      const { dialog, request } = await open({});
+      request
+        .mockResolvedValueOnce({
+          ...opened,
+          holder: { ...opened.holder, kind, legalName: "Other", taxId: "B87654323" },
+        })
+        .mockResolvedValueOnce(opened);
+      await filled(dialog);
+      await press(dialog);
+      await vi.waitFor(() => expect(q(dialog, ".form > wt-button")).toBeTruthy());
+      expect(text(q(dialog, ".form"))).toContain("Other · B87654323");
+      if (kind === "company") expect(save(dialog)).toBeNull();
+      else expect(text(save(dialog))).toBe("Validate certificate");
+      await userEvent.click(q(dialog, ".form > wt-button"));
+      expect(passField(dialog).value).toBe("Other");
+      expect(text(q(dialog, ".form"))).not.toContain("Other · B87654323");
+      await type(dialog, "My bar");
+      await userEvent.click(q(dialog, "[slot=cancel]"));
+      await filled(dialog);
+      await press(dialog);
+      await vi.waitFor(() => expect(fileField(dialog)).toBeNull());
+      expect(passField(dialog).value).toBe("My bar");
+      expect(q<HTMLElementTagNameMap["wt-input"]>(dialog, "[name=taxId]").value).toBe("B12345674");
+      expect(text(save(dialog))).toBe("Validate certificate");
+    },
+  );
 
   it("returns to the installed details from a read replacement and forgets the file", async () => {
     const { dialog, request } = await open({ details: true });
@@ -1428,11 +1432,8 @@ it("shows a personal holder on the card and keeps the saved name in Change", asy
     holder,
     nameDiffers: true,
   };
-  const { card, dialog } = await open({
-    details: true,
-    taxId: holder.taxId,
-    reads: [async () => view({ installed })],
-  });
+  const reads = [async () => view({ installed })];
+  const { card, dialog } = await open({ details: true, taxId: holder.taxId, reads });
   const row = (key: string) => text(card.shadowRoot!.querySelector(`dd[data-test=${key}]`));
   expect.soft(row("issued-to")).toBe(holder.legalName);
   expect.soft(row("tax-id")).toBe(holder.taxId);
@@ -1460,35 +1461,69 @@ it.each([null, "Example"])(
 );
 
 it.each(["company", "person"] as const)(
-  "Change shows the installed %s and checks a new ID with the installed file",
+  "Change shows the installed %s with a locked ID",
   async (kind) => {
     const installed = {
       ...view().installed!,
       holder: { ...openedFile.holder, kind },
       stage: "expired" as const,
     };
-    const { dialog, request, reads } = await open({
-      details: true,
-      reads: [async () => view({ installed })],
-    });
+    const { dialog } = await open({ details: true, reads: [async () => view({ installed })] });
     expect(q(dialog, "dl")).toBeNull();
     expect(expiry(dialog).error).toBe("Expired on 3 Oct 2027");
     expect(expiry(dialog).invalid).toBe(true);
     expect(passField(dialog).value).toBe("Bar");
     const id = q<HTMLElementTagNameMap["wt-input"]>(dialog, "[name=taxId]");
-    expect(id.disabled).toBe(kind === "company");
-    if (kind === "company") return;
-    await userEvent.fill(id.shadowRoot!.querySelector("input")!, "B98765432");
-    expect(text(save(dialog))).toBe("Validate certificate");
-    request.mockRejectedValueOnce({ code: "credentials.missing" });
-    await press(dialog);
-    expect(request.mock.calls.at(-1)?.slice(0, 3)).toEqual([
-      "/management-api/fiscal-certificate/check",
-      "POST",
-      { legalName: "Bar", taxId: "B98765432" },
-    ]);
-    await userEvent.click(q(dialog, "[slot=cancel]"));
-    await userEvent.click(q(dialog, "[slot=cancel]"));
-    await vi.waitFor(() => expect(reads()).toBe(2));
+    expect(id.disabled).toBe(true);
+    expect(id.value).toBe("B12345674");
   },
 );
+
+it.each([true, false])("sign-in keeps only installed IDs (%s)", async (installed) => {
+  const { dialog, request } = await open({ details: installed, taxId: "B87654323" });
+  dialog.permissionContinuation = permission().hook;
+  const signIn = vi.spyOn(dialog.permissionContinuation, "signIn");
+  if (!installed) request.mockResolvedValueOnce(openedFile);
+  request.mockResolvedValueOnce({ reason: "valid" });
+  if (!installed) {
+    await filled(dialog);
+    await press(dialog);
+    await vi.waitFor(() => expect(fileField(dialog)).toBeNull());
+  }
+  await userEvent.click(q(dialog, ".form > wt-button:not([data-test])"));
+  await press(dialog);
+  await vi.waitFor(() => expect(text(save(dialog))).toBe("Save"));
+  await press(dialog);
+  const handed = signIn.mock.calls[0]?.[0].handOver?.value;
+  if (installed) expect(handed).toMatchObject({ step: "details", edits: { taxId: "B12345678" } });
+  else expect(handed).toBe("file");
+});
+
+it("corrects the Preparation ID before there is a certificate", async () => {
+  const empty = async () => ({ ...savedCard, revision: null });
+  const { dialog, persist } = await open({ details: true, reads: [empty] });
+  const id = q<HTMLElementTagNameMap["wt-input"]>(dialog, "[name=taxId]");
+  expect(id.disabled).toBe(false);
+  await userEvent.fill(id.shadowRoot!.querySelector("input")!, "");
+  await press(dialog);
+  expect(persist).not.toHaveBeenCalled();
+  expect(id.error).toBe(EMPTY_REQUIRED);
+  await vi.waitFor(() => expect(dialog.shadowRoot!.activeElement).toBe(id));
+  await userEvent.fill(id.shadowRoot!.querySelector("input")!, "B98765432");
+  await press(dialog);
+  await vi.waitFor(() => expect(persist.mock.calls[0]?.[0].taxId).toBe("B98765432"));
+});
+
+it.each(["live", "preparation", "demo"] as const)("%s adviser check", async (mode) => {
+  const { dialog, request } = await open({});
+  dialog.taxWindow.mode = mode;
+  const holder = { kind: "person", legalName: "Alex", taxId: "12345678Z" };
+  request
+    .mockResolvedValueOnce({ ...openedFile, holder })
+    .mockResolvedValueOnce({ reason: "valid" });
+  await filled(dialog);
+  await validate(dialog);
+  await vi.waitFor(() => expect(text(q(dialog, "[role=status]"))).toContain("Valid"));
+  const check = request.mock.calls.find(([url]) => url.endsWith("/check"));
+  expect(check?.[2]).toMatchObject({ taxId: "B12345674" });
+});

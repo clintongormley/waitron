@@ -541,6 +541,22 @@ describe("on a full disk with a change waiting to be delivered", () => {
     expect(body).toMatchObject({ disk: { stoppedSince: "2026-10-22T08:00:00.000Z" } });
   });
 
+  it("shows the system update, and leaves it out when there is none or its read fails", async () => {
+    const row = { state: "preparing", date: "2026-12-25", step: 2 } as const;
+    const system = vi
+      .fn<NonNullable<BoxHealthReaders["system"]>>()
+      .mockResolvedValueOnce(row)
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("no clock"));
+    const { app } = mount(suite.db, () => collectBoxHealth(suite.db, { ...readers(), system }));
+    expect(await (await get(app, manager.cookie)).json()).toMatchObject({ system: row });
+    for (const read of ["none", "failed"]) {
+      const response = await get(app, manager.cookie);
+      expect(response.status, read).toBe(200);
+      expect(await response.json()).not.toHaveProperty("system");
+    }
+  });
+
   it("answers the box's real health read, passive or not, and leaves the change waiting", async () => {
     const db = writeRefusingDb(suite.db);
     const { app } = mount(db, () => collectBoxHealth(db, readers()));

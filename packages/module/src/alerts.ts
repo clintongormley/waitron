@@ -51,6 +51,9 @@ export interface AlertEventClaim {
   readonly permission: string;
   /** The screen where the incident is dealt with, offered beside Mark handled. */
   readonly screen?: string;
+  /** Leaves an incident the box itself marked handled out of the handled alerts, for one whose
+   * problem can still be open on `screen`. */
+  readonly unlistedWhenHandledByBox?: true;
 }
 
 export interface ModuleAlerts {

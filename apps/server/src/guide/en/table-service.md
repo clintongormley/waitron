@@ -323,8 +323,12 @@ in **Departments**, in the dashboard.
 Open **Venue settings → Business**. To update your legal name, choose **Change** next to **Legal name and tax ID**
 after registering the new name with the tax agency.
 
-If you practised with the wrong tax ID, choose **Change** next to **Legal name and tax ID** while you’re still
-in Preparation.
+In Preparation, check your tax ID before installing an adviser’s certificate. If you have no
+certificate installed, choose **Change** and type the correct tax ID. When you install your
+adviser’s certificate, keep your own tax ID and choose **Validate certificate**.
+If a certificate is already installed and the tax ID is wrong, choose **Replace certificate**
+and open the certificate for the correct tax ID.
+Choose **Use this name and tax ID** only if the details belong to your business.
 Earlier invoices keep the old tax ID.
 
 Every full invoice prints your business's registered address. If it is wrong or incomplete,
@@ -362,7 +366,11 @@ type 21:15 to see payments from 21:05 to 21:25. Tap a payment to open the bill o
 If a cancelled order has no bill or receipt, its payment stays on the list but won’t open.
 
 By default, **Open** shows bills from any day, newest first. If you choose a date first, **Open** keeps it. Tap a table, a parked order, a counter order
-waiting for handover, an unpaid bill or a refund in progress. To include finished sales, type
+waiting for handover, an unpaid bill or a refund in progress.
+
+If you refund all or part of a paid counter order before handover and nothing is owed, **Open** shows the reduced price. **Refund** shows how much you gave back, including any tip returned with it.
+
+To include finished sales, type
 in the search field at the top. You can look up a guest's name, phone or email, a table, an order, receipt or invoice number, the
 last four digits of a card or an amount, such as 80.52. The name and phone on a booking work too.
 

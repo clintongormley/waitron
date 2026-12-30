@@ -14,6 +14,7 @@ export const FISCAL_ALERTS: ModuleAlerts = {
       area: "fiscal",
       permission: "fiscal.view",
       screen: "fiscal-filing",
+      unlistedWhenHandledByBox: true,
     },
     {
       prefix: "fiscal.huella_divergente",

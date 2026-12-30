@@ -206,8 +206,9 @@ export function movedDashboardPage(screen: string | null) {
   }
 }
 
-export function boxStatusAddress(row?: "disk" | "clock" | "upgrade" | "tax"): string {
-  const view = row === "upgrade" ? "upgrades" : row === "tax" ? "selling" : "box";
+export function boxStatusAddress(row?: "disk" | "clock" | "upgrade" | "system" | "tax"): string {
+  const view =
+    row === "upgrade" || row === "system" ? "upgrades" : row === "tax" ? "selling" : "box";
   return `/box-status/view/${view}${row ? "/row/" + row : ""}`;
 }
 

@@ -361,8 +361,12 @@ na lapela **Tíckets** do departamento.
 Abre **Axustes do local → Negocio**. Para actualizar o nome ou razón social, rexistra primeiro
 o novo nome na Axencia Tributaria. Logo escolle **Cambia** xunto a **Nome ou razón social e NIF**.
 
-Se fixeches as probas cun NIF incorrecto, escolle **Cambia** xunto a **Nome ou razón social e NIF** mentres sigas en
-Preparación.
+En Preparación, comproba o NIF antes de instalar o certificado do teu asesor. Se non tes
+un certificado instalado, escolle **Cambia** e escribe o NIF correcto. Ao instalar o certificado
+do teu asesor, conserva o teu NIF e escolle **Valida o certificado**.
+Se xa tes un certificado instalado e o NIF é incorrecto, escolle **Substitúe o certificado**
+e abre o certificado do NIF correcto.
+Escolle **Usa este nome e este NIF** só se os datos son os do teu negocio.
 As facturas anteriores conservan o NIF antigo.
 
 Todas as facturas completas levan impreso o domicilio fiscal da empresa. Se é incorrecto ou está
@@ -404,6 +408,8 @@ Se un pedido cancelado non ten conta nin tícket, o pagamento segue na lista per
 
 Por defecto, **Abertas** amosa primeiro as contas máis recentes, sen límite de data. Se escolles antes unha data, **Abertas** mantena. Toca unha mesa,
 un pedido aparcado ou pendente de entrega, unha conta sen pagar ou unha devolución en curso.
+
+Se devolves todo ou parte do importe dun pedido de mostrador xa cobrado antes de entregalo e non queda nada por cobrar, **Abertas** mostra o prezo reducido. **Devolución** indica canto devolviches, incluída a propina que devolviches co pedido.
 
 No campo de busca da parte superior podes escribir o nome, o teléfono ou o
 correo dun cliente, unha mesa, un número de pedido, de tícket ou de factura, os catro últimos díxitos dunha

@@ -79,7 +79,16 @@ export function networkOutcome(network: Pick<BoxNetwork, "change" | "bootCopy">)
 }
 
 export type PartId =
-  "sales" | "tax" | "spare" | "bucket" | "printers" | "readers" | "clock" | "disk" | "upgrade";
+  | "sales"
+  | "tax"
+  | "spare"
+  | "bucket"
+  | "printers"
+  | "readers"
+  | "clock"
+  | "disk"
+  | "upgrade"
+  | "system";
 export type PartState = "ok" | "attention" | "stopped";
 export interface PartRow {
   id: PartId;
@@ -114,6 +123,7 @@ const PART_ORDER: readonly PartId[] = [
   "clock",
   "disk",
   "upgrade",
+  "system",
 ];
 
 const SCREENS: Readonly<Record<PartId, string | null>> = {
@@ -126,6 +136,7 @@ const SCREENS: Readonly<Record<PartId, string | null>> = {
   clock: null,
   disk: null,
   upgrade: null,
+  system: null,
 };
 
 const NOTICE_PARTS: Readonly<Record<string, readonly PartId[]>> = {
@@ -156,6 +167,7 @@ export function partOfAlert(alert: Pick<AlertView, "area" | "code">): PartId | n
   if (alert.area === "card_reader") return "readers";
   if (alert.area === "backup") return "bucket";
   if (alert.code === IDENTITY_CHANGE_BLOCKED || alert.code.startsWith("clock.")) return "clock";
+  if (alert.code.startsWith("upgrade.system_")) return "system";
   if (alert.code.startsWith("upgrade.")) return "upgrade";
   if (alert.area === "fiscal") return "tax";
   if (
@@ -175,7 +187,7 @@ export function partsOfNotice(code: string): readonly PartId[] {
 
 export function unmarkedRow(row: PartRow, health: BoxHealth, practice: boolean): boolean {
   if (row.state !== "ok") return false;
-  if (row.equipment || row.unread || row.id === "upgrade") return true;
+  if (row.equipment || row.unread || row.id === "upgrade" || row.id === "system") return true;
   if (row.id === "clock") return health.clock.sync.source === "unavailable";
   if (row.id === "sales") return health.sales.lastAt === null;
   if (row.id === "tax") return practice || !health.filing || health.sales.lastAt === null;
@@ -196,6 +208,7 @@ export function boxStatusRows(
         health.lastOfferedUpgrade !== undefined ||
         health.upgradeBackup?.permission !== undefined ||
         alerts.some((alert) => partOfAlert(alert) === "upgrade")) &&
+      (id !== "system" || health.system !== undefined) &&
       (id !== "spare" || health.spare != null),
   );
   const noticesOn = new Map<PartId, Notice[]>(parts.map((id) => [id, []]));
@@ -223,6 +236,16 @@ export function boxStatusRows(
   const stream = health.spare && health.stream.toSpare ? { state: "off" as const } : health.stream;
   const bucketFailure = streamFailureMessage(stream);
   const rows = parts.map((id): PartRow => {
+    // `BoxSystemUpdate` words this row, its alerts too.
+    if (id === "system")
+      return {
+        id,
+        state: health.system!.state === "failed" ? "attention" : "ok",
+        line: "",
+        details: [],
+        alerts: [],
+        screen: null,
+      };
     if ((intent === "demo" || intent === "prepare") && id === "tax") {
       other += alertsOn.get(id)!.length;
       return {

@@ -108,6 +108,7 @@ describe("the user guides", () => {
       "diagnostics",
       "rows",
       "automatic-upgrades",
+      "box-system",
       "network",
       "retry-now",
       "invoice-conflict",

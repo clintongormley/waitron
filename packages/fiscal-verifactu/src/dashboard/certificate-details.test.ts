@@ -51,7 +51,7 @@ it("Use this name and tax ID replaces even typed details, but absent facts never
   });
 });
 
-it("keeps typed details until the person chooses the other company, then locks its ID", async () => {
+it("keeps the ID locked before and after choosing the other company", async () => {
   const host = document.createElement("div");
   const locale = currentLocale();
   setLocale("en");
@@ -79,8 +79,8 @@ it("keeps typed details until the person chooses the other company, then locks i
     expect(name.helpText).toBe("");
     const id = host.querySelectorAll("wt-input")[1]!;
     expect(id.value).toBe(saved.taxId);
-    expect(id.disabled).toBe(false);
-    expect(id.required).toBe(true);
+    expect(id.disabled).toBe(true);
+    expect(id.required).toBe(false);
     expect(id.helpText).toBe("");
     expect(host.textContent).toContain("This certificate is for another tax ID.");
     await userEvent.click(host.querySelector("wt-button")!);
@@ -113,8 +113,8 @@ it.each(["live", "demo", "preparation"] as const)("limits the adviser's details 
     host,
   );
   const id = host.querySelectorAll("wt-input")[1]!;
-  expect(id.disabled).toBe(mode !== "preparation");
-  expect(id.required).toBe(mode === "preparation");
+  expect(id.disabled).toBe(true);
+  expect(id.required).toBe(false);
   expect(!!host.querySelector("wt-button")).toBe(mode === "preparation");
   expect(host.textContent!.includes("Old records")).toBe(mode === "live");
 });

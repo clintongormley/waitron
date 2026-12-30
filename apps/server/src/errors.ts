@@ -1963,6 +1963,9 @@ declare module "@waitron/shared" {
      * running but not synchronised (`unsynchronised`), or the box's clock service did not answer in
      * production (`unreachable`). Built as data by the clock-sync alert source, never thrown. */
     "clock.sync_off": { reason: "off" | "stopped" | "unsynchronised" | "unreachable" };
+    /** Built as data by the system update alert source, never thrown, like the next. */
+    "upgrade.system_available": Record<string, never>;
+    "upgrade.system_waiting": Record<string, never>;
     /** Built as data by the upgrade alert source, never thrown, like the next two. */
     "upgrade.failed": { toVersion: string; runningVersion: string };
     "upgrade.not_opened": { runningVersion: string };
@@ -2017,7 +2020,9 @@ declare module "@waitron/shared" {
       | { reason: "missing"; detail: string }
       | { reason: "unsupported"; detail: "unknown_request" | "request_invalid" };
     /** The box's host service failed a request: the connection was lost, timed out or answered
-     * something unreadable, or the host refused it with one of the protocol's own words. */
+     * something unreadable, or the host refused it with one of the protocol's own words, or refused to
+     * restart into an updated system because Waitron is not running (`not_running`) or no copy of
+     * that day is ready (`not_ready`). */
     "box_host.failed": {
       reason:
         | "lost"
@@ -2026,12 +2031,17 @@ declare module "@waitron/shared" {
         | "request_invalid"
         | "actor_invalid"
         | "fields_invalid"
-        | "host_failed";
+        | "host_failed"
+        | "not_running"
+        | "not_ready";
     };
-    /** The routes that ask the box's host service (network, screen, and the USB drive list and
-     * release) already have as many requests open as they allow, so this one was not sent; or the
-     * host answered `busy` to a storage list or release. */
+    /** The routes that ask the box's host service (network, screen, the system update, and the
+     * USB drive list and release) already have as many requests open as they allow, so this one was
+     * not sent; or the host answered `busy` to a storage list or release, or to a system update's step. */
     "box_host.busy": Record<string, never>;
+    /** The host refused to restart into an updated system: a Waitron upgrade has not
+     * finished. One that is running answers `box_host.busy`. */
+    "box_system.upgrade_pending": Record<string, never>;
     /** The box's host service answered `busy` to a scan, join or forget. */
     "box_network.busy": Record<string, never>;
     /** The box's host service answered `no_wifi` to a scan or join. */

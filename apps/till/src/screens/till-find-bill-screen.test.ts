@@ -419,6 +419,48 @@ it("labels single counter orders in Spanish", async () => {
   expect.soft(words(buttons[1])).toContain(t("find_page.ready") + " ·");
 });
 
+it("Open replaces Paid with the refund and still opens the order", async () => {
+  const paid = billRow({
+    orderStatus: "settled",
+    orderNumber: 420,
+    tables: [],
+    total: "2.50",
+    paid: "2.50",
+    stillOwed: "0.00",
+  });
+  const bills = [
+    { ...paid, priceAfterRefunds: "0.00", refunded: "-2.50" },
+    {
+      ...paid,
+      workingOrderId: "part",
+      orderNumber: 421,
+      priceAfterRefunds: "1.50",
+      refunded: "-1.00",
+    },
+    { ...paid, workingOrderId: "paid", orderNumber: 422 },
+    { ...paid, workingOrderId: "free", orderNumber: 423, total: "0.00", paid: "0.00" },
+  ];
+  const { el } = await mount(findBillApi(async () => json(openPage(bills))));
+  const buttons = await ready(el);
+  for (const [index, price, amount] of [
+    [0, "€0.00", "−\u2060€2.50"],
+    [1, "€1.50", "−\u2060€1.00"],
+  ] as const) {
+    const button = buttons[index]!;
+    expect(words(button.querySelector(".amount"))).toBe(price);
+    expect(words(button.querySelector(".kind"))).toContain(amount);
+    expect(words(button.querySelector('[data-tag][tone="danger"]'))).toBe("Refund");
+    expect(button.querySelector('wt-icon[name="undo"]')).not.toBeNull();
+    expect(words(button)).toContain(t("counter.floor_preparing"));
+    expect(words(button)).not.toContain("Paid");
+  }
+  for (const button of buttons.slice(2)) expect(words(button)).toContain("Paid");
+  const opened = vi.fn();
+  el.addEventListener("open-settled-counter", opened);
+  buttons[0]!.click();
+  expect(opened.mock.calls[0]?.[0].detail.id).toBe(paid.workingOrderId);
+});
+
 it("checks parked card payments before reopening and never calls deferred money paid", async () => {
   const parked = billRow({ workingOrderId: "wo-1", state: "held" });
   const deferredOrder = {

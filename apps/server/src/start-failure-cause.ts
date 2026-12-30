@@ -8,7 +8,7 @@ import {
   RECOVERY_PAGE_WORDS,
 } from "./i18n/recovery-page.js";
 import { START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
-import type { RecoveryState } from "./recovery-state.js";
+import { runningVersion, type RecoveryState } from "./recovery-state.js";
 import { sellsElsewhere, type StartFailureBox } from "./start-failure-box.js";
 
 const wordsIn = (locale: SupportedLocale) => {
@@ -119,6 +119,12 @@ function layoutOf(state: RecoveryState, box?: DeploymentEnvironment): Layout {
 
 /** Whether the page names no cause, so that a start without bookings may help. */
 export const causeUnknown = (state: RecoveryState) => layoutOf(state) === UNKNOWN;
+
+/** Whether the running version is the one that failed, and starting it again cannot cure that. */
+export const waitsForAnotherVersion = (state: RecoveryState) =>
+  state.version !== undefined &&
+  state.version === runningVersion() &&
+  (layoutOf(state) === VERSION || state.lastErrorCode === "migrations.incomplete");
 
 export function setupAfterFailure(state: RecoveryState): boolean {
   const cause = layoutOf(state);

@@ -323,8 +323,12 @@ a **Departaments**, al tauler.
 Obre **Ajustos del local → Negoci**. Per actualitzar el nom fiscal, tria **Canvia** al costat de **Nom o raó social i NIF**
 després de registrar el nom nou a Hisenda.
 
-Si has fet les proves amb un NIF incorrecte, tria **Canvia** al costat de **Nom o raó social i NIF** mentre encara
-siguis a Preparació.
+A Preparació, comprova el NIF abans d’instal·lar el certificat del teu assessor. Si no tens cap
+certificat instal·lat, tria **Canvia** i escriu el NIF correcte. Quan instal·lis el certificat
+del teu assessor, conserva el teu NIF i tria **Valida el certificat**.
+Si ja tens un certificat instal·lat i el NIF és incorrecte, tria **Substitueix el certificat**
+i obre el certificat del NIF correcte.
+Tria **Fes servir aquest nom i aquest NIF** només si les dades són les del teu negoci.
 Les factures anteriors conserven el NIF antic.
 
 Totes les factures completes porten l’adreça fiscal de l’empresa. Si és incorrecta o incompleta,
@@ -363,6 +367,9 @@ Si una comanda cancel·lada no té compte ni tiquet, el pagament continua a la l
 
 Per defecte, **Oberts** mostra primer els comptes més recents, sense límit de data. Si abans tries una data, **Oberts** la manté. Toca una taula,
 una comanda aparcada o pendent de lliurar, un compte sense pagar o una devolució en curs.
+
+Si tornes tot o part de l’import d’una comanda de taulell ja cobrada abans de lliurar-la i no queda res per cobrar, **Oberts** mostra el preu reduït. **Devolució** indica quant has tornat, inclosa la propina que hagis tornat amb la comanda.
+
 Al camp de cerca de dalt pots escriure el nom, el telèfon o el correu d’un client, una taula, un
 número de comanda, de tiquet o de factura, els quatre últims dígits d’una targeta o un import, com ara
 80,52. També serveixen el nom i el telèfon d’una reserva.

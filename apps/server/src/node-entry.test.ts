@@ -33,13 +33,15 @@ import { basename, dirname, isAbsolute, join } from "node:path";
 import { attachmentPath } from "./restore-flow.js";
 import { sql, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { AppError, decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
 import { authorityKey, makeMasterKey } from "@waitron/credentials";
 import { lockVenueDatabase, openVenueDatabase, type VenueHolder } from "@waitron/db";
 import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { bootReader } from "./boot-reader.js";
 import {
   FRESH,
+  afterFailure,
   levelFor,
   readRecoveryState,
   refusedWhileRunning,
@@ -71,6 +73,7 @@ import type { StagedRestoreDeps } from "./restore-request.js";
 import { checkCopyIntegrity } from "./handover-integrity.js";
 import * as cloudRecovery from "./cloud-recovery.js";
 
+vi.mock("./boot-reader.js", { spy: true });
 vi.mock("./handover-integrity.js", { spy: true });
 vi.mock("./cloud-recovery.js", { spy: true });
 
@@ -1792,6 +1795,111 @@ async function onVenue(venueDir: string, statement: SQL): Promise<void> {
     await store.close();
   }
 }
+
+describe("a start that finds a failure saved by an earlier one", () => {
+  type Build = [version: string | null, machineStart?: string];
+  const AHEAD = "provisioning.database_ahead";
+  const at = new Date("2026-12-29T10:00:00Z");
+  beforeEach(() => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.mocked(bootReader).mockReset();
+  });
+
+  function running([version, id]: Build) {
+    vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version });
+    vi.mocked(bootReader).mockReturnValue({
+      readBoot: () => ({ ms: 0, id: id ?? null }),
+      elapsed: () => 0,
+    });
+  }
+
+  /** What `failures` starts of `before` left behind, on a box now running `now`. */
+  function saved(before: Build, now: Build, code = AHEAD, failures = 3) {
+    running(before);
+    let state = FRESH;
+    for (let count = 0; count < failures; count += 1) state = afterFailure(state, code, at);
+    running(now);
+    return recoveryVolume(state);
+  }
+
+  /** One start; a page it serves runs its five-minute timer. */
+  async function start(over: Partial<EntryDeps>, shows: string) {
+    const serveRecovery = vi.fn(async (app: Hono) => {
+      (app as ReturnType<typeof recoveryApp>).startRetry();
+    });
+    const exit = vi.fn();
+    const started = deps({ serveRecovery, exit, ...over });
+    await runEntry(started);
+    expect(started.startServer).toHaveBeenCalledTimes(shows === "server" ? 1 : 0);
+    expect(serveRecovery).toHaveBeenCalledTimes(shows === "page" ? 1 : 0);
+    return exit;
+  }
+
+  // `then`: the server starts, or the page shows and restarts the box so often in five minutes.
+  it.each<[string, Build, Build, then: "server" | 0 | 1, code?: string, writable?: boolean]>([
+    ["a different version starts at once", ["1.2.2"], ["1.2.3"], "server"],
+    ["a version starts at once after a build without a number", [null], ["1.2.3"], "server"],
+    ["a build without a number starts at once after a version", ["1.2.2"], [null], "server"],
+    ["a different version", ["1.2.2"], ["1.2.3"], "server", "migrations.apply_failed"],
+    ["a different version", ["1.2.2"], ["1.2.3"], "server", "migrations.incomplete"],
+    ["the same version still shows it", ["1.2.2", "a"], ["1.2.2", "a"], 0],
+    ["another build without a number still shows it", [null, "a"], [null, "b"], 1],
+    ["an unknown machine start before tries nothing", ["1.2.2"], ["1.2.2", "b"], 0],
+    ["an unknown machine start now tries nothing", ["1.2.2", "a"], ["1.2.2"], 0],
+    ["an unwritten state keeps it, new version", ["1.2.2"], ["1.2.3"], 1, AHEAD, false],
+    ["an unwritten state keeps it, new start", ["1.2.2", "a"], ["1.2.2", "b"], 0, AHEAD, false],
+  ])("on a box that shows the page, %s (%j, %j, %s, %s)", async (...row) => {
+    const [, before, now, then, code, writable = true] = row;
+    const { deps: volume, current } = saved(before, now, code);
+    const readOnly = Object.assign(new Error("read-only"), { code: "EROFS" });
+    if (!writable) volume.writeRecoveryState.mockRejectedValue(readOnly);
+    const server = then === "server";
+    const exit = await start(volume, server ? "server" : "page");
+    expect(current()).toMatchObject(server ? { failures: 1, clears: 1 } : { failures: 3 });
+    expect(volume.writeRecoveryState).toHaveBeenCalledTimes(server ? 2 : writable ? 0 : 1);
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(exit).toHaveBeenCalledTimes(server ? 0 : then);
+  });
+
+  it.each<[string, number, Build, left: number, next: string]>([
+    ["a different version gets three tries of its own", 2, ["1.2.3", "a"], 1, "server"],
+    ["a machine restart below three adds no page", 1, ["1.2.2", "b"], 2, "server"],
+    ["a machine restart at the page gives one try", 3, ["1.2.2", "b"], 1, "page"],
+  ])("when the start fails again, %s", async (...row) => {
+    const [, failures, now, left, next] = row;
+    const volume = saved(["1.2.2", "a"], now, AHEAD, failures);
+    const error = new AppError("migrations.set_missing", { name: "x", folder: "y" });
+    const startServer = vi.fn(() => Promise.reject(error));
+    await expect(runEntry(deps({ ...volume.deps, startServer }))).rejects.toBe(error);
+    expect(startServer).toHaveBeenCalledOnce();
+    const level = next === "page" ? "recovery" : "normal";
+    expect(volume.current()).toMatchObject({ failures: left, level, version: now[0] });
+    await start(volume.deps, next);
+  });
+
+  it.each([0, 1])(
+    "a box that stopped itself over altered invoice protections shows the page on a new version and never starts by itself (%i failures)",
+    async (failures) => {
+      const stateDir = await mkdtemp(join(tmpdir(), "wt-entry-refused-"));
+      onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
+      const old: Build = ["1.2.2", "a"];
+      const counted = saved(old, old, "server.boot_incomplete", failures).current();
+      const triggers = { missing: [], altered: ["verifactu_records_no_update"] };
+      const refused = refusedWhileRunning(counted, "append_only.triggers_changed", at, triggers);
+      await writeRecoveryState(stateDir, refused);
+      const volume = recoveryVolume(await readRecoveryState(stateDir)).deps;
+      running(["1.2.3", "b"]);
+      const exit = await start(volume, "page");
+      for (const wait of [300_000, 18_000_000]) {
+        await vi.advanceTimersByTimeAsync(wait);
+        expect(exit).not.toHaveBeenCalled();
+        expect(volume.writeRecoveryState).not.toHaveBeenCalled();
+      }
+    },
+  );
+});
 
 describe("every change to recovery.json happens inside the recovery lock", () => {
   /** A volume whose read and write record whether the lock was held at the time. */

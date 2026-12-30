@@ -13,6 +13,8 @@ declare module "*/scripts/box/host-protocol.mjs" {
   export const STORAGE_FILE_SYSTEMS: readonly string[];
   export const STORAGE_DRIVES_ROOT: string;
   export const STORAGE_DRIVE_NAME: RegExp;
+  export const SYSTEM_STATES: readonly string[];
+  export const SYSTEM_STEPS: readonly string[];
   export function formatHostRequest(request: {
     verb: string;
     fields: Readonly<Record<string, unknown>>;
@@ -25,6 +27,10 @@ declare module "*/scripts/box/host-protocol.mjs" {
     | Readonly<{ kind: "ok"; value: Readonly<Record<string, unknown>> }>
     | Readonly<{ kind: "refused"; reason: string }>
     | Readonly<{ kind: "malformed" }>;
+}
+
+declare module "*/scripts/box/system/tested-date.mjs" {
+  export const TESTED_SYSTEM_DATE: string;
 }
 
 declare module "*/scripts/box/wifi-record.mjs" {

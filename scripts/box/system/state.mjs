@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { writeFileDurable } from "../upgrades/transaction.mjs";
 
+export { isDay } from "../host-protocol.mjs";
+
 export const SYSTEM_PATHS = {
   boot: "/boot",
   cmdline: "/proc/cmdline",
@@ -12,12 +14,6 @@ export const SYSTEM_PATHS = {
   /** The day to update to: whoever starts the service writes it first. */
   request: "/run/waitron-system-date",
 };
-
-/** Whether `value` is a real day, written YYYY-MM-DD. */
-export function isDay(value) {
-  const day = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(`${value}T`);
-}
 
 /** The recorded update, or null when none is recorded or the file is damaged. */
 export async function readState({ state }) {

@@ -643,21 +643,21 @@ it(
     const practice = await box.openBox();
     const { id: workingOrderId } = await seedWorkingOrder(practice.venue, { label: "Terrace 4" });
     await practice.venue.insert(payments).values({
-      ...{ workingOrderId, provider: "sumup", paymentRef: "1", amount: 1840 },
+      ...{ workingOrderId, provider: "sumup", paymentRef: "1", amount: 987654321 },
       ...{ source: "operator_script", state: "attempting" },
     });
     await practice.close();
+    // An amount no time or duration in the log can contain.
+    const amount = "9876543.21";
     const written = await served(async () => {
-      const open = { kind: "payment", count: 1, amount: "18.40", place: "Terrace 4" };
+      const open = { kind: "payment", count: 1, amount, place: "Terrace 4" };
       const reason = refusal("go_live.refused", { reason: "money_open", ...open });
       expect(await press("failed")).toEqual(failed({ phase: "idle" }, reason));
       expect(await page(owner)).toEqual(pageSays({ refusal: reason.error }));
       expect(await confirmTime(31_000, "set")).toEqual({ status: 409, body: reason });
     });
     expect(written).toMatch(/"reason":"money_open"/);
-    // A line's time can hold the amount's digits, as in 00:51:18.408Z.
-    const untimed = written.replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, "");
-    for (const secret of ["Terrace 4", "18.40"]) expect(untimed).not.toContain(secret);
+    for (const secret of ["Terrace 4", amount]) expect(written).not.toContain(secret);
   },
 );
 

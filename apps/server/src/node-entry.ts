@@ -48,6 +48,7 @@ import { createLogger } from "./logger.js";
 import { finishTlsInstall } from "./box-tls-install.js";
 import {
   afterFailure,
+  beforeStart,
   cleared,
   fullDiskAtStart,
   levelFor,
@@ -82,7 +83,7 @@ import { errnoOf } from "./errno.js";
 import { createStartReports, type StartReports } from "./start-reports.js";
 import { START_FREE_SPACE_FLOOR, freeSpaceAtStart, lowestFreeBytes } from "./start-space.js";
 import { mayOpenSetup } from "./start-failure-box.js";
-import { setupAfterFailure } from "./start-failure-cause.js";
+import { setupAfterFailure, waitsForAnotherVersion } from "./start-failure-cause.js";
 import { resolutionApp, resolveFirstSetupEntry } from "./first-setup-entry.js";
 import { deleteOldBackupsAtStart } from "./start-backup-room.js";
 import { finishReplacedReset, readReplacedResetMarker, ArchiveFailure } from "./replaced-reset.js";
@@ -561,7 +562,18 @@ async function runAdmittedEntry(
 ): Promise<void> {
   // Outside the recovery lock: it decides only whether this start boots or serves the page. Every change
   // below re-reads under the lock, so a write made since is kept rather than overwritten.
-  const state = await deps.readRecoveryState(deps.stateDir);
+  let state = await deps.readRecoveryState(deps.stateDir);
+  const admit = (saved: RecoveryState) => beforeStart(saved, waitsForAnotherVersion);
+  if (admit(state) !== state)
+    try {
+      state = (await changeState(deps, admit)).after;
+    } catch (error) {
+      // The saved state stands: past the page, this start's count could not be written either.
+      deps.log("warn", "recovery.state_write_failed", {
+        errorCode: codeOf(error),
+        errno: errnoOf(error) ?? null,
+      });
+    }
   const logDir = deps.logDir ?? join(deps.stateDir, LOGS_DIR);
   const exit = deps.exit ?? DEFAULT_EXIT;
   const now = deps.now ?? (() => new Date());

@@ -1,11 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
-import { recordCorrection } from "@waitron/core";
+import {
+  currentIncidentsOf,
+  markIncidentHandled,
+  recordCorrection,
+  recordIncident,
+} from "@waitron/core";
 import { incidents, readLiveSeriesIdTx, readVenueClock, sales, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { FISCAL_ALERTS } from "@waitron/fiscal-verifactu";
 import type { VerifactuBackend } from "@waitron/fiscal-verifactu/src/backend.js";
 import { DEFAULT_SKIP_RETRY_MS, drain } from "@waitron/fiscal-verifactu/src/drain.js";
 import { FISCAL_PERMISSIONS } from "@waitron/fiscal-verifactu/src/permissions.js";
@@ -19,9 +25,11 @@ import { remedyRequestBody } from "@waitron/fiscal-verifactu/test/remedy-request
 import { refusedCaseOf } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { registerModulePermissions } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { decimal, saleId as brandSaleId, seriesId } from "@waitron/shared";
+import { AppError, decimal, jobOrigin, saleId as brandSaleId, seriesId } from "@waitron/shared";
 import { createFakeAeat } from "@waitron/verifactu/testing";
+import { createAlertRegistry, readHandledAlerts, readOpenAlerts } from "./alerts.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
+import { readOpenEmailedIncidents } from "./box-alert-email.js";
 import { createJobRunner } from "./job-runner.js";
 import { outstandingBills } from "./overpaid-bills.js";
 import { refusedCorrectionJob } from "./refused-correction-job.js";
@@ -690,7 +698,6 @@ const written = () => ({
   printed: count(sql`print_jobs`),
   alerts: count(sql`incidents`),
   resolved: count(sql`verifactu_submissions where case_resolved_at is not null`),
-  handled: count(sql`incidents where acknowledged_at is not null`),
 });
 const oneMore = (before: ReturnType<typeof written>) =>
   Object.fromEntries(Object.entries(before).map(([name, n]) => [name, n + 1]));
@@ -721,26 +728,66 @@ it("issues a refused correction again, prints it and says so once in Alerts, wit
   expect(log).not.toHaveBeenCalled();
 });
 
-it("marks the alert about the refusal handled when it issues the correction again, and no other's", async () => {
+it("closes the case of the refused correction it issues again, and no other's", async () => {
   await issuing().pass();
   const [first, other] = [await refusedOne(), await refusedOne()];
-  const refusalOf = (saleId: string) =>
-    venue.db
-      .select({ at: incidents.acknowledgedAt, by: incidents.acknowledgedBy })
-      .from(incidents)
-      .where(and(eq(incidents.saleId, saleId), eq(incidents.severity, "error")));
-  const open = [{ at: null, by: null }];
-  expect([await refusalOf(first), await refusalOf(other)]).toEqual([open, open]);
+  const openCases = (id: string) => records.openRefusalsOf(venue.db, [{ id }])!.cases;
+  expect([openCases(first), openCases(other)]).toEqual([1, 1]);
 
   const { sequence } = records.chainPlaceOf(venue.db, first);
-  const instant = venue.clock.now().instant;
-  const clock = { ...venue.clock, now: () => ({ ...venue.clock.now(), instant }) };
-  await issuing({ clock, settled: () => sequence }).pass();
+  await issuing({ settled: () => sequence }).pass();
 
   expect([repeatOf(first), repeatOf(other)]).toEqual([expect.any(String), undefined]);
-  expect(await refusalOf(first)).toEqual([{ at: instant.toISOString(), by: null }]);
-  expect(await refusalOf(other)).toEqual(open);
+  expect([openCases(first), openCases(other)]).toEqual([0, 1]);
   await issuing().pass();
+});
+
+/** Fiscal alerts as the dashboard reads them now: the open ones, or the handled ones. */
+const fiscalAlerts = (read: typeof readOpenAlerts) => {
+  const { events: claims = [], sources = [] } = FISCAL_ALERTS;
+  const registry = createAlertRegistry({ claims, sources });
+  const deps = { registry, now: new Date(), log: vi.fn() };
+  return inTx(venue, (tx) => read(tx, deps, new Set(["fiscal.view"])));
+};
+
+it("shows two refusals as one alert that counts them, and emails neither", async () => {
+  await issuing().pass();
+  const refusals = async () =>
+    (await fiscalAlerts(readOpenAlerts))
+      .filter(({ screen, severity }) => screen === "fiscal-filing" && severity === "error")
+      .map(({ code, params }) => [code, params.count]);
+  const before = (await refusals())[0]?.[1] ?? 0;
+  await refusedOne();
+  await refusedOne();
+
+  expect(await refusals()).toEqual([["fiscal.filing_cases_open", Number(before) + 2]]);
+  expect(await readOpenEmailedIncidents(venue.db)).toEqual([]);
+  await issuing().pass();
+});
+
+it("leaves refusals out of the handled alerts, and keeps others the box or a person handled", async () => {
+  await issuing().pass();
+  for (const personId of [null, venue.adminId])
+    await inTx(venue, async (tx) => {
+      const error = new AppError("fiscal.aceptado_con_errores", {} as never);
+      const origin = jobOrigin("fiscal_filing");
+      await recordIncident(tx, { origin, error, severity: "warning", detectedAt: new Date() });
+      const { open } = await currentIncidentsOf(tx, { origin, code: error.code });
+      await markIncidentHandled(tx, { id: open!.id, personId, handledAt: new Date() });
+    });
+  const handled = async () =>
+    (await fiscalAlerts(readHandledAlerts)).map(({ code, handledBy }) => [code, handledBy]).sort();
+  const others = [
+    ["fiscal.aceptado_con_errores", null],
+    ["fiscal.aceptado_con_errores", "Administrator"],
+  ];
+  const refused = [await refusedOne(), await refusedOne()];
+  const documents = refused.map((id) => ({ id }));
+  const openCases = () => records.openRefusalsOf(venue.db, documents)!.cases;
+
+  expect([openCases(), await handled()]).toEqual([2, others]);
+  await issuing().pass();
+  expect([openCases(), await handled()]).toEqual([0, others]);
 });
 
 it("undoes the filing when sending throws, and the next pass files one and queues its print", async () => {
