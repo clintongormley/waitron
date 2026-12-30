@@ -1,4 +1,5 @@
 import { releaseWhenNothingOwed } from "./after-staff-change.js";
+import { checkBeforeRefund } from "./counted-refunds.js";
 import { checkGuestRefund } from "./guest-advance-refund.js";
 import { randomUUID } from "node:crypto";
 import { correctionPaymentSales } from "./correction-payments.js";
@@ -863,6 +864,8 @@ export async function refundPayment(
         throw invalid("split");
       });
     };
+    const card = !req.cashInstead && !req.outside && paymentId;
+    await checkBeforeRefund(deps, workingOrderId, card);
     const begun =
       operator.attempts === undefined
         ? await begin(undefined)
