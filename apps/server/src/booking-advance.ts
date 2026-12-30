@@ -328,7 +328,11 @@ export async function issueBookingAdvance(
 }
 
 // A refund after a bill took the payment off has no refundId here. It appears on the bill line.
-async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
+async function outcomesOf(
+  tx: Transaction,
+  saleIds: readonly string[],
+  uncorrected: ReadonlyMap<string, string>,
+) {
   const rows = await tx
     .select({
       saleId: advanceOutcomes.advanceSaleId,
@@ -350,18 +354,22 @@ async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
         inArray(advanceOutcomes.outcome, ["kept", "given_back"]),
       ),
     )
-    .orderBy(advanceOutcomes.id);
+    .orderBy(advanceOutcomes.createdAt, sales.invoiceNumber, advanceOutcomes.id);
   const drawers = await refundDrawers(
     tx,
     rows.flatMap((row) => (row.refundId ? [row.refundId] : [])),
     Date.now(),
   );
   const cardReturns = new Map<string, NonNullable<DescribedAdvance["cardReturns"]>>();
+  const last = new Map(rows.map((row) => [row.saleId, row]));
   const amounts = new Map<string, DescribedAdvance["outcomeAmount"]>();
   const outcomes = new Map<string, DescribedAdvance["outcome"]>();
   for (const row of rows) {
     const amount = centsToDecimal(row.amount);
-    if (row.source === "payment_check") {
+    if (
+      row.source === "payment_check" ||
+      (row.method === "card" && (uncorrected.has(row.saleId) || last.get(row.saleId) !== row))
+    ) {
       cardReturns.set(row.saleId, [...(cardReturns.get(row.saleId) ?? []), amount]);
       continue;
     }
@@ -476,7 +484,7 @@ export async function describeAdvances(
     }
   }
   const places = await advancePlacesOf(tx, saleIds, Date.now());
-  const { outcomes, cardReturns, amounts } = await outcomesOf(tx, saleIds);
+  const { outcomes, cardReturns, amounts } = await outcomesOf(tx, saleIds, uncorrected);
   for (const row of found) {
     const id = row.saleId!;
     cardReturns.set(id, [...(cardReturns.get(id) ?? []), centsToDecimal(row.amount)]);

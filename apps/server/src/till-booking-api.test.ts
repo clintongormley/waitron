@@ -881,6 +881,31 @@ it.each([
   },
 );
 
+it("shows the receipt refund separately when till Cancel keeps only the balance", async () => {
+  const { id, take } = await readerBooking();
+  expect((await take()).json.outcome).toBe("received");
+  const [sale] = await suite.db.select().from(sales);
+  const { pressBody, press, tenderOf } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+  const saleId = sale!.id;
+  const body = await pressBody(saleId, "10.00", await tenderOf(saleId));
+  expect((await press(saleId, body)).status).toBe(200);
+  const { shownFor } = bookingPaymentCredit(
+    () => venue,
+    () => venue.adminDashboard.split("=")[1]!,
+  );
+  const { invoiceNumber } = (await shownFor([saleId]))[0]!;
+  const keep = (amount: string) =>
+    cancel(id, { ...approve(), deposit: "keep", payments: [{ saleId, invoiceNumber, amount }] });
+  expect(await keep("40.00")).toEqual(refused(409, "booking.payments_changed"));
+  expect((await keep("30.00")).status).toBe(204);
+  expect((await read(id)).json.booking).toMatchObject({
+    payments: [
+      { cardReturns: ["10.00"], outcome: { kind: "kept" }, outcomeAmount: "30.00", waiting: false },
+    ],
+  });
+  expect(venue.card.refundCalls).toMatchObject([{ amount: "10.00" }]);
+});
+
 it("keeps the unrefunded part of an unused card advance available", async () => {
   const { id, take } = await readerBooking();
   expect((await take()).json.outcome).toBe("received");
@@ -891,7 +916,7 @@ it("keeps the unrefunded part of an unused card advance available", async () => 
   const body = await pressBody(sale!.id, "10.00", tenderId);
   expect((await press(sale!.id, body)).status).toBe(200);
   expect((await read(id)).json.booking).toMatchObject({
-    payments: [{ waiting: true, left: "30.00", outcome: null }],
+    payments: [{ waiting: true, left: "30.00", outcome: null, cardReturns: ["10.00"] }],
   });
   expect((await read(id)).json.booking).toMatchObject({
     payments: [{ originalCard: { tenderId, last4: "0042" } }],
@@ -901,6 +926,9 @@ it("keeps the unrefunded part of an unused card advance available", async () => 
   expect((await press(sale!.id, rest)).status).toBe(200);
   expect(venue.card.refundCalls).toMatchObject([{ amount: "10.00" }, { amount: "30.00" }]);
   expect((await read(id)).json.booking).not.toHaveProperty("payments.0.originalCard");
+  expect((await read(id)).json.booking).toMatchObject({
+    payments: [{ cardReturns: ["10.00"], outcomeAmount: "30.00", outcome: { place: "card" } }],
+  });
 });
 
 it.each(["before applying", "after applying", "after closing"])(
