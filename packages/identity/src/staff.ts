@@ -337,6 +337,7 @@ export async function updatePersonDetails(
     status?: "pending" | "active" | "suspended";
     locale?: string | null;
   },
+  saveRoles?: () => Promise<void>,
 ): Promise<void> {
   const { authorizedBy, authority } = await authorizeManager(tx, {
     managementSessionId: input.managementSessionId,
@@ -379,6 +380,8 @@ export async function updatePersonDetails(
     });
   await assertDisplayNameAvailable(tx, displayName, person.id);
   await assertEmailAvailable(tx, email, person.id);
+  // Check details under the original rights, then save roles before an email change ends the session.
+  await saveRoles?.();
   const becomesSuspended = status === "suspended" && person.status !== "suspended";
   try {
     await tx

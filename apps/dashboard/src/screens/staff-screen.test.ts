@@ -784,7 +784,18 @@ describe("staff-screen", () => {
     await flush(el);
     const retry = form(el).shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
     expect(retry?.parentElement?.textContent).toContain(t("device_profiles.roles_load_failed"));
+    expect(picker()?.hasAttribute("disabled")).toBe(true);
+    let resolve!: (roles: unknown[]) => void;
+    listJobRoles.mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
     retry!.click();
+    await flush(el);
+    await expect.poll(() => form(el).shadowRoot!.querySelector("wt-placeholder")).not.toBeNull();
+    resolve([{ id: "cook", name: "Cook", holderIds: [] }]);
     await flush(el);
     expect(picker()).not.toBeNull();
     picker()!.dispatchEvent(new CustomEvent("wt-change", { detail: { values: ["cook"] } }));

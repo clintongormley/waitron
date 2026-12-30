@@ -20,6 +20,9 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-input.js";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
+import { FirstListRead } from "./first-list-read.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { sameValue } from "./product-editor-model.js";
 import type { DashboardApi } from "../api/client.js";
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
@@ -100,7 +103,11 @@ export class PersonForm extends LitElement {
   @property({ attribute: false }) errorField: string | null = null;
 
   @property({ attribute: false }) scheduleApi?: Pick<DashboardApi, "listJobRoles">;
-  @state() private staffRoles: JobRole[] = [];
+  @state() private staffRoles?: JobRole[];
+  readonly #jobs = new FirstListRead(
+    this,
+    () => this.open && !!this.scheduleApi && !this.staffRoles && !this.staffFailure,
+  );
   @state() private staffRoleIds: string[] = [];
   @state() private staffFailure?: { error: unknown };
   #roleRead = 0;
@@ -152,7 +159,7 @@ export class PersonForm extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("open") || changed.has("scheduleApi")) {
-      this.staffRoles = [];
+      this.staffRoles = undefined;
       this.staffRoleIds = [];
       void this.#loadRoles();
     }
@@ -409,14 +416,25 @@ export class PersonForm extends LitElement {
             this.#scope?.changed();
           }}
         ></wt-combobox>
-        ${this.staffFailure ? dashboardReadNotice(this.staffFailure.error, () => this.#loadRoles(), t("device_profiles.roles_load_failed")) : nothing}
         ${
-          this.staffRoles.length
+          this.staffRoles?.length || this.staffFailure || this.#jobs.view !== "quiet"
             ? html`<div class="field">
-                ${staffRolePicker(this.staffRoles, this.staffRoleIds, this.busy, (ids) => {
-                  this.staffRoleIds = ids;
-                  this.#scope?.changed();
-                })}
+                ${
+                  this.staffRoles || this.staffFailure
+                    ? staffRolePicker(
+                        this.staffRoles ?? [],
+                        this.staffRoleIds,
+                        this.busy || !!this.staffFailure,
+                        (ids) => {
+                          this.staffRoleIds = ids;
+                          this.#feedback.dismiss("_form");
+                          this.#scope?.changed();
+                        },
+                      )
+                    : html`<wt-placeholder></wt-placeholder>`
+                }
+                ${this.staffFailure ? dashboardReadNotice(this.staffFailure.error, () => this.#loadRoles(), t("device_profiles.roles_load_failed")) : nothing}
+                ${this.#jobs.view === "waiting" ? firstReadNotice("waiting", readStateCopy(currentLocale()), undefined, true) : nothing}
               </div>`
             : nothing
         }

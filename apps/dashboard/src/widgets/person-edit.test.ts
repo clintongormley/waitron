@@ -845,11 +845,11 @@ describe("job roles on the person editor", () => {
     expect(detail).not.toHaveProperty("accessRoles");
     expect(field("locale").options).toEqual([]);
   });
-  it("saves job roles with the set it read, independently of the person's details", async () => {
+  it("saves only changed staff roles even when the stored email is missing", async () => {
     const api = new DashboardApi();
     vi.spyOn(api, "listJobRoles").mockResolvedValue(roles);
     const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
-      person,
+      person: { ...person, email: null },
       open: true,
       api,
       canManageSchedule: true,
@@ -872,6 +872,26 @@ describe("job roles on the person editor", () => {
     });
     expect(el.closeSaved(submitted)).toBe(true);
     expect(el.open).toBe(false);
+  });
+
+  it("puts Reload after Cancel for a deleted staff role and returns focus to the heading", async () => {
+    const api = new DashboardApi();
+    vi.spyOn(api, "listJobRoles").mockResolvedValue(roles);
+    const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
+      person,
+      open: true,
+      api,
+      canManageSchedule: true,
+    });
+    const root = el.shadowRoot!;
+    const heading = vi.spyOn(root.querySelector("wt-modal")!, "focusHeading");
+    el.error = "staff_role.not_found";
+    await el.updateComplete;
+    expect(
+      [...root.querySelectorAll("[slot=cancel]")].map((button) => button.getAttribute("data-test")),
+    ).toEqual(["cancel", "reload-job-roles"]);
+    await userEvent.click(page.elementLocator(root.querySelector("[data-test=reload-job-roles]")!));
+    await expect.poll(() => heading.mock.calls.length).toBe(1);
   });
 
   it("keeps the draft after a stale save until Reload is pressed", async () => {
@@ -932,6 +952,7 @@ describe("job roles on the person editor", () => {
       "[data-stage=unreachable] [data-first-read-retry]",
     )!;
     await expect.poll(() => offline.getBoundingClientRect().top).toBeGreaterThan(0);
+    expect(el.shadowRoot!.activeElement).toBe(offline);
     offline.click();
     const retry = () =>
       el.shadowRoot!.querySelector<HTMLElement>('[data-test="job-roles"] [data-first-read-retry]');

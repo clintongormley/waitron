@@ -1228,6 +1228,47 @@ describe("Management API staff + session routes", () => {
     await check("New clerk", builtIns.supervisor, [staffId]);
   });
 
+  it.each(["email", "roles", "both"])(
+    "checks my rights before my own changes take effect (%s)",
+    async (change) => {
+      const { managerId } = await setupVenue();
+      await setBuiltInRoleForTest(suite.db, managerId, "admin");
+      const role = await withTransaction(suite.db, (tx) => createStarterStaffRole(tx, "Host"));
+      const app = mountApp();
+      const cookie = await login(app, MANAGER_EMAIL);
+      await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, cookie));
+      const email = change === "roles" ? MANAGER_EMAIL : "my-new@example.test";
+      const result = await app.request(`/management-api/staff/${managerId}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({
+          ...invitationBody("Edited", email),
+          ...(change === "email"
+            ? {}
+            : { accessRoles: { roleIds: [builtIns.staff], expectedRoleIds: [builtIns.admin] } }),
+          staffRoles: {
+            staffRoleIds: [role],
+            expectedStaffRoleIds: [await ensureFixtureJobRole(suite.db)],
+          },
+        }),
+      });
+      expect(result.status, await result.text()).toBe(204);
+      expect(await builtInRoleForTest(suite.db, managerId)).toBe(
+        change === "email" ? "admin" : "staff",
+      );
+      expect(await withTransaction(suite.db, listStaffRoles)).toContainEqual(
+        expect.objectContaining({ id: role, holderIds: [managerId] }),
+      );
+      expect(await suite.db.select().from(persons).where(eq(persons.id, managerId))).toMatchObject([
+        { displayName: "Edited", email },
+      ]);
+      if (change !== "roles")
+        expect((await app.request("/management-api/staff", { headers: { cookie } })).status).toBe(
+          401,
+        );
+    },
+  );
+
   it("assigns staff roles on invitation and leaves no account for a missing role", async () => {
     await setupVenue();
     const role = await withTransaction(suite.db, (tx) => createStarterStaffRole(tx, "Host"));
@@ -1239,7 +1280,7 @@ describe("Management API staff + session routes", () => {
         headers: { "content-type": "application/json", cookie },
         body: JSON.stringify(invitationBody("Host", "host@example.test", { staffRoleIds: [id] })),
       });
-    expect((await invite(randomUUID())).status).toBe(404);
+    expect((await invite(randomUUID())).status).toBe(400);
     const created = await invite(role);
     expect(created.status).toBe(201);
     const { id } = (await created.json()) as { id: string };
@@ -1259,7 +1300,7 @@ describe("Management API staff + session routes", () => {
       session = cookie,
       staffRoles: unknown = { staffRoleIds: [role], expectedStaffRoleIds },
     ) =>
-      server.request(`/management-api/staff/${staffId}`, {
+      server.request(`/management-api/staff/${staffId.toUpperCase()}`, {
         method: "PUT",
         headers: { "content-type": "application/json", cookie: session },
         body: JSON.stringify({ staffRoles }),

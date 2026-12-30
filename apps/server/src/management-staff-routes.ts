@@ -257,7 +257,7 @@ export function mountManagementStaffRoutes(
   app.put("/management-api/staff/:id", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const personId = requirePersonId(c.req.param("id"));
+      const personId = requirePersonId(c.req.param("id")).toLowerCase();
       const body = await readJsonBody<{
         displayName?: unknown;
         firstNames?: unknown;
@@ -289,36 +289,44 @@ export function mountManagementStaffRoutes(
           ? undefined
           : requireEnum(body.status, "status", ["pending", "active", "suspended"]);
       await withTransaction(deps.db, async (tx) => {
+        const saveRoles = async () => {
+          // A person may give up schedule.manage in this same edit.
+          if (staffRoles !== undefined)
+            await saveStaffRoles(
+              tx,
+              deps,
+              sessionId,
+              personId,
+              roleIds(staffRoles?.staffRoleIds, "staffRoleIds"),
+              roleIds(staffRoles?.expectedStaffRoleIds, "expectedStaffRoleIds"),
+            );
+          if (accessRoles !== undefined) {
+            await setPersonAccessRoles(tx, {
+              managementSessionId: sessionId,
+              personId,
+              roleIds: roleIds(accessRoles?.roleIds, "roleIds"),
+              expectedRoleIds: roleIds(accessRoles?.expectedRoleIds, "expectedRoleIds"),
+            });
+          }
+        };
         if (editDetails)
-          await updatePersonDetails(tx, {
-            managementSessionId: sessionId,
-            personId,
-            displayName: body.displayName as string,
-            firstNames: body.firstNames as string,
-            lastNames: body.lastNames as string,
-            telephone: body.telephone as string | null,
-            email: body.email as string,
-            status,
-            locale: body.locale as string | null | undefined,
-          });
-        if (status === "suspended") await leaveTipLists(tx, personId);
-        if (accessRoles !== undefined) {
-          await setPersonAccessRoles(tx, {
-            managementSessionId: sessionId,
-            personId,
-            roleIds: roleIds(accessRoles?.roleIds, "roleIds"),
-            expectedRoleIds: roleIds(accessRoles?.expectedRoleIds, "expectedRoleIds"),
-          });
-        }
-        if (staffRoles !== undefined)
-          await saveStaffRoles(
+          await updatePersonDetails(
             tx,
-            deps,
-            sessionId,
-            personId,
-            roleIds(staffRoles?.staffRoleIds, "staffRoleIds"),
-            roleIds(staffRoles?.expectedStaffRoleIds, "expectedStaffRoleIds"),
+            {
+              managementSessionId: sessionId,
+              personId,
+              displayName: body.displayName as string,
+              firstNames: body.firstNames as string,
+              lastNames: body.lastNames as string,
+              telephone: body.telephone as string | null,
+              email: body.email as string,
+              status,
+              locale: body.locale as string | null | undefined,
+            },
+            saveRoles,
           );
+        else await saveRoles();
+        if (status === "suspended") await leaveTipLists(tx, personId);
       });
       return c.body(null, 204);
     }),

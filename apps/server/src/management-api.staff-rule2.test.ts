@@ -237,7 +237,7 @@ it("a Manager with person.admin can invite someone new without person.email", as
   expect(await suite.db.all(sql`select * from tip_members`)).toEqual([]);
 });
 
-it("the membership route cannot demote the last usable Admin", async () => {
+it("a person edit cannot demote the last usable Admin", async () => {
   const f = await fixture("email", "admin");
   await setBuiltInRoleForTest(suite.db, f.manager.id, "admin");
   await suite.db.update(persons).set(withFoldedPersonChanges({ passwordHash: null }));
@@ -325,7 +325,7 @@ it.each([
   ["role.not_found", 404],
   ["person.roles_changed", 409],
   ["role.not_permitted", 403],
-] as const)("membership routes map %s", async (code, status) => {
+] as const)("access role edits map %s", async (code, status) => {
   const f = await fixture("email", "waiter", false);
   const builtIns = await suite.db.select().from(roles);
   const staff = builtIns.find((r) => r.builtInKey === "staff")!.id;

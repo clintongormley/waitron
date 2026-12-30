@@ -180,6 +180,22 @@ it("aligns the access role field with its save button in a wide dialog", async (
     await page.viewport(...viewport);
   }
 });
+it("clears a corrected refusal but keeps Reload for a missing role", async () => {
+  const { el, field } = await mount();
+  const line = () => el.shadowRoot!.querySelector("wt-form-actions")!.error;
+  el.error = "person.last_admin";
+  await el.updateComplete;
+  expect(line()).toBeTruthy();
+  await chooseOptions(field(), ["waiter"]);
+  await el.updateComplete;
+  expect(line()).toBeFalsy();
+  el.error = "role.not_found";
+  await el.updateComplete;
+  await chooseOptions(field(), ["manager"]);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-test=reload-access-roles]")).not.toBeNull();
+});
+
 it("keeps a stale draft until explicit reload reads the new membership", async () => {
   const { el, field, calls } = await mount(["manager"], true, true);
   await chooseOptions(field(), ["manager", "waiter"]);

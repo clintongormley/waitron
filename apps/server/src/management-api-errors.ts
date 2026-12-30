@@ -41,7 +41,6 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "person.last_admin": 409,
   "person.roles_changed": 409,
   "person.job_roles_changed": 409,
-  "staff_role.not_found": 404,
   "role.not_permitted": 403,
   "role.not_found": 404,
   "person.transition_invalid": 409,

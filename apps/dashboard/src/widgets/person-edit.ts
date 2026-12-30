@@ -368,7 +368,37 @@ export class PersonEdit extends LitElement {
       field,
       ...(this.details.displayName !== prevDisplayName ? ["displayName"] : []),
     );
+    if (this.error === "person.last_admin" || this.error === "role.not_permitted")
+      this.#feedback.dismiss("_form");
     this.#scope?.changed();
+  }
+
+  #reloadList() {
+    if (this.error === "person.roles_changed" || this.error === "role.not_found") return "access";
+    if (this.error === "person.job_roles_changed" || this.error === "staff_role.not_found")
+      return "staff";
+    return undefined;
+  }
+
+  #changed() {
+    if (!this.#reloadList()) this.#feedback.dismiss("_form");
+    this.#scope?.changed();
+  }
+
+  async #reload(list: "access" | "staff") {
+    const person = this.person;
+    this.#feedback.dismiss("_form");
+    const read = list === "access" ? this.#loadAccessRoles(true) : this.#loadJobRoles();
+    this.#scope?.changed();
+    await read;
+    await this.updateComplete;
+    if (!this.open || this.person !== person || this.shadowRoot?.activeElement) return;
+    const section = list === "access" ? "access-roles" : "job-roles";
+    const retry = this.renderRoot.querySelector<HTMLElement>(
+      `[data-test=${section}] [data-first-read-retry]`,
+    );
+    if (retry) retry.focus();
+    else this.renderRoot.querySelector("wt-modal")?.focusHeading();
   }
 
   #validate(): Partial<Record<EditableField | "telephone", string>> {
@@ -501,7 +531,7 @@ export class PersonEdit extends LitElement {
           !this.jobRolesLoaded || this.busy,
           (values) => {
             this.jobRoleIds = values;
-            this.#scope?.changed();
+            this.#changed();
           },
         )}
         ${this.#jobs.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
@@ -577,7 +607,7 @@ export class PersonEdit extends LitElement {
           @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
             event.stopPropagation();
             this.accessRoleIds = [...new Set([...locked, ...event.detail.values])].sort();
-            this.#scope?.changed();
+            this.#changed();
           }}
         ></wt-combobox>
         ${this.#access.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
@@ -616,6 +646,7 @@ export class PersonEdit extends LitElement {
     const errors = this.#errors();
     const s = saveActionState(this.#scope);
     const fieldKeys = new Set(FIELDS.filter((key) => Boolean(errors[key])));
+    const reload = this.#reloadList();
     const bottom = this.#feedback.message(errors, fieldKeys, invalidFieldsMessage);
     return html`
       <wt-modal
@@ -695,24 +726,6 @@ export class PersonEdit extends LitElement {
             : nothing
         }
         <wt-form-actions slot="footer" .error=${person ? bottom : ""}>
-          ${
-            errors._form &&
-            (this.error === "person.roles_changed" || this.error === "person.job_roles_changed")
-              ? html`<wt-button
-                  slot="cancel"
-                  data-test=${this.error === "person.roles_changed" ? "reload-access-roles" : "reload-job-roles"}
-                  variant="secondary"
-                  ?disabled=${this.busy}
-                  @click=${() => {
-                    this.#feedback.dismiss("_form");
-                    if (this.error === "person.roles_changed") void this.#loadAccessRoles(true);
-                    else void this.#loadJobRoles();
-                    this.#scope?.changed();
-                  }}
-                  >${t("person.reload_job_roles")}</wt-button
-                >`
-              : nothing
-          }
           <wt-button
             slot="cancel"
             data-test="cancel"
@@ -721,6 +734,18 @@ export class PersonEdit extends LitElement {
             @click=${(event: Event) => this.#cancel(event)}
             >${t("action.cancel")}</wt-button
           >
+          ${
+            errors._form && reload
+              ? html`<wt-button
+                  slot="cancel"
+                  data-test=${reload === "access" ? "reload-access-roles" : "reload-job-roles"}
+                  variant="secondary"
+                  ?disabled=${this.busy}
+                  @click=${() => this.#reload(reload)}
+                  >${t("person.reload_job_roles")}</wt-button
+                >`
+              : nothing
+          }
           <wt-button
             data-test="save"
             variant=${s.variant}
