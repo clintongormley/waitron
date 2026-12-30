@@ -3,6 +3,7 @@ import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection
 import { liveGate } from "./live-gate.js";
 import type { TillApi } from "../api/client.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
+import { readSetting, writeSetting } from "./local-storage.js";
 import { limited } from "./draft-sync.js";
 
 export function canRequestTransfer(
@@ -29,6 +30,7 @@ interface Options {
   api: TillApi;
   live?: TillLiveConnection;
   changed(): void;
+  issuerNif?(): string | undefined;
   currentSource?(): string | undefined;
   onAccessLost?(code: string): void;
 }
@@ -79,6 +81,7 @@ export class DepartmentTransferMonitor {
   #sourceFlight?: object;
   #incomingDirty = false;
   #sourceDirty = false;
+  #firstRead = true;
   #dismissed = new Set<string>();
 
   constructor(private readonly options: Options) {}
@@ -112,6 +115,7 @@ export class DepartmentTransferMonitor {
     this.#sourceFlight = undefined;
     this.#incomingDirty = false;
     this.#sourceDirty = false;
+    this.#firstRead = true;
     this.#dismissed.clear();
     this.#sourceTabId = undefined;
     this.#wholeDepartment = false;
@@ -169,12 +173,48 @@ export class DepartmentTransferMonitor {
     this.#readSource();
   }
 
+  #answerKey(department: string): string | null {
+    const nif = this.options.issuerNif?.();
+    return nif ? `waitron.transferAnswers.${nif}.${department}` : null;
+  }
+
+  #restoreAnswers(sent: DepartmentTransfer[]): void {
+    const remembered = new Map<string, Set<string>>();
+    for (const row of sent) {
+      const department = row.sourceDepartmentId;
+      if (!remembered.has(department)) {
+        const saved = readSetting(this.#answerKey(department));
+        remembered.set(department, new Set(saved?.split("\n")));
+      }
+      if (row.status !== "pending" && !remembered.get(department)!.has(row.id))
+        this.#dismissed.add(notificationKey(row));
+    }
+  }
+
   #update(patch: Partial<TransferSnapshot>): void {
     const next = { ...this.#snapshot, ...patch, error: this.#incomingError ?? this.#sourceError };
     next.notifications = [
       ...next.incoming,
       ...next.sent.filter((row) => row.status !== "pending"),
     ].filter((row) => !this.#dismissed.has(notificationKey(row)));
+    if (
+      this.#wholeDepartment &&
+      (patch.sent || next.notifications.length < this.#snapshot.notifications.length)
+    ) {
+      const departments = new Set(
+        [...this.#snapshot.sent, ...next.sent].map((row) => row.sourceDepartmentId),
+      );
+      for (const department of departments) {
+        const ids = next.sent
+          .filter(
+            (row) =>
+              row.sourceDepartmentId === department &&
+              (row.status === "pending" || !this.#dismissed.has(notificationKey(row))),
+          )
+          .map((row) => row.id);
+        writeSetting(this.#answerKey(department), ids.join("\n"));
+      }
+    }
     this.#snapshot = next;
     this.options.changed();
   }
@@ -272,6 +312,10 @@ export class DepartmentTransferMonitor {
             return;
           }
           this.#sourceError = undefined;
+          if (wholeDepartment && this.#firstRead) {
+            this.#restoreAnswers(answer.sent);
+            this.#firstRead = false;
+          }
           this.#update(answer);
         }
       })

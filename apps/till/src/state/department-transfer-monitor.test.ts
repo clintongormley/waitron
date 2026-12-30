@@ -575,7 +575,7 @@ it("discovers all sent tabs across reconnect without watching a selected tab, re
     status: "accepted",
     revision: 1,
   };
-  let sent = [pending, resolved];
+  let sent = [pending];
   const streams: ReadableStreamDefaultController<Uint8Array>[] = [];
   const reads: string[] = [];
   const api = new client.TillApi("", async (input) => {
@@ -604,6 +604,9 @@ it("discovers all sent tabs across reconnect without watching a selected tab, re
   monitors.push(monitor);
   monitor.watchDepartment();
   monitor.start();
+  await expect.poll(() => monitor.snapshot.sent).toEqual([pending]);
+  sent = [pending, resolved];
+  monitor.refresh();
   await expect.poll(() => monitor.snapshot.sent).toEqual([pending, resolved]);
   expect(monitor.snapshot.notifications).toEqual([resolved]);
   monitor.dismiss(resolved.id);
@@ -788,4 +791,40 @@ it("ignores an older pending reply after withdrawal even if the new read fails",
   finish(json({ requests: [pending] }));
   await expect.poll(() => monitor.snapshot.error).toBeDefined();
   expect(monitor.snapshot.sent[0]?.status).toBe("withdrawn");
+});
+
+it("keeps waiting and visible answers through sign-out, without replaying history or dismissals", async () => {
+  const venue = crypto.randomUUID();
+  const old = { ...pending, id: "earlier", status: "accepted" as const, revision: 1 };
+  const answer = { ...pending, status: "declined" as const, revision: 1 };
+  let sent: DepartmentTransfer[] = [pending, old];
+  const api = new client.TillApi("", async (url) =>
+    String(url).endsWith("/sent")
+      ? json({ requests: sent })
+      : json({ receiving: false, count: 0, requests: [] }),
+  );
+  async function signIn(nif = venue) {
+    const monitor = new DepartmentTransferMonitor({ api, issuerNif: () => nif, changed() {} });
+    monitors.push(monitor);
+    monitor.watchDepartment();
+    monitor.start();
+    await settle();
+    expect(monitor.snapshot.sent).toEqual(sent);
+    return monitor;
+  }
+  const first = await signIn();
+  expect(first.snapshot.notifications).toEqual([]);
+  first.stop();
+  sent = [answer, old];
+  const other = await signIn(crypto.randomUUID());
+  expect(other.snapshot.notifications).toEqual([]);
+  other.stop();
+  const second = await signIn();
+  expect(second.snapshot.notifications).toEqual([answer]);
+  second.stop();
+  const reloaded = await signIn();
+  expect(reloaded.snapshot.notifications).toEqual([answer]);
+  reloaded.dismiss(answer.id);
+  reloaded.stop();
+  expect((await signIn()).snapshot.notifications).toEqual([]);
 });

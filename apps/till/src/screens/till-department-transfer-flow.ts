@@ -32,6 +32,7 @@ interface Options {
   counterListRefresh: CounterListRefresh;
   presentLateSend(prompt: LateSendPrompt): void;
   live(): TillLiveConnection | undefined;
+  issuerNif(): string | undefined;
   operatorName(): string;
   mayWatch(): boolean;
   operatorSession(): number;
@@ -85,6 +86,7 @@ export class TillDepartmentTransferFlow {
     const monitor = new DepartmentTransferMonitor({
       api: this.#options.host.api,
       live: this.#options.live(),
+      issuerNif: this.#options.issuerNif,
       currentSource: () => this.currentTabId,
       changed: () => {
         const previous = this.snapshot;

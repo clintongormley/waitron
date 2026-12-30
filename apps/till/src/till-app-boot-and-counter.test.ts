@@ -5790,7 +5790,10 @@ describe("department transfers across operator lifetimes", () => {
     const desk = transfers();
     const accept = vi.fn();
     const { el } = await mountApp({ ...desk.calls, acceptDepartmentTransfer: accept });
+    desk.calls.listDepartmentSentTransfers.mockResolvedValueOnce({ requests: [] });
     await signIn(el);
+    expect(transferRoot(el)?.querySelector("[data-notification=sent-1]")).toBeNull();
+    desk.refresh();
     counter(el)!.openBasket("basket");
     await vi.waitFor(() =>
       expect(transferRoot(el)?.querySelectorAll("[data-notification]").length).toBe(2),
@@ -5833,7 +5836,10 @@ describe("department transfers across operator lifetimes", () => {
   it("keeps declined sender status and reason in history after dismissing its notification", async () => {
     const desk = transfers();
     const { el } = await mountApp(desk.calls);
+    desk.calls.listDepartmentSentTransfers.mockResolvedValueOnce({ requests: [] });
     await signIn(el);
+    expect(transferRoot(el)?.querySelector("[data-notification=sent-1]")).toBeNull();
+    desk.refresh();
     await vi.waitFor(() =>
       expect(transferRoot(el)?.querySelector("[data-notification=sent-1]")?.textContent).toContain(
         "Closing",
