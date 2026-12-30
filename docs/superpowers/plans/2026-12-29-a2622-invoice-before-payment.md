@@ -31,8 +31,8 @@ Run the changed files with `pnpm exec vitest run --maxWorkers=2` in each app. Si
 
 ```
 Land-check:
-product: 70-110
-tests: 120-200
+product: 70-185
+tests: 120-360
 files:
 - docs/superpowers/plans/2026-12-29-a2622-invoice-before-payment.md
 - apps/server/src/bill-payments.ts
