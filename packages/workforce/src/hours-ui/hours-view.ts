@@ -254,6 +254,7 @@ export class HoursView extends LitElement {
       }
       .same > span:first-child {
         opacity: 0;
+        block-size: 0;
       }
       .row:focus-visible {
         outline: var(--wt-focus-ring);
@@ -375,6 +376,7 @@ export class HoursView extends LitElement {
     personId?: string;
     onlyDifferences?: boolean;
     monthly?: boolean;
+    pendingSickLeave?: string;
     absenceKindName: (kind: string) => string;
     time?: (view: PersonHours, at: string, offset: number, date: string) => string;
     href: (personId: string, date: string) => string;
@@ -628,7 +630,7 @@ export class HoursView extends LitElement {
       ${
         leave && requested
           ? html`<wt-lozenge tone="warning" wrap
-              >${this.#t(day.leave?.kind === "holiday" ? "hours.holiday_waiting" : "hours.leave_waiting", { kind: leave })}</wt-lozenge
+              >${day.leave?.kind === "sick_leave" && manager?.pendingSickLeave ? manager.pendingSickLeave : this.#t(day.leave?.kind === "holiday" ? "hours.holiday_waiting" : "hours.leave_waiting", { kind: leave })}</wt-lozenge
             >`
           : sessions.length || shifts.length || missed.length
             ? nothing

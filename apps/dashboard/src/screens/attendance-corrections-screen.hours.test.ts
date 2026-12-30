@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, streamsOver } from "../widgets/test-helpers.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { attendanceEntry } from "../../test/attendance-fixtures.js";
 import {
   change,
@@ -398,6 +398,14 @@ it("keeps the requested month visible and can return from a failed read", async 
   await click(m.root, '[data-step="previous"]');
   await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeNull();
   expect(m.root.querySelector("[data-hours-period]")?.textContent?.trim()).toBe("January 2026");
+});
+
+it("names pending sick leave as in the day window", async () => {
+  setLocale("ca-ES");
+  const hours = managerHours();
+  hours.people[0]!.hours.days[0]!.leave = { kind: "sick_leave", status: "requested" };
+  const m = await mountManagerHours({ held: Promise.resolve(hours) });
+  expect((await record(m.root)).shadowRoot!.textContent).toContain(t("hours.pending_sick_leave"));
 });
 
 it("keeps the pending decision in view over a long hours record", async () => {

@@ -460,6 +460,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
           monthly: wholeMonth(hours.period),
           onlyDifferences: this.#url.read("view") !== "all",
           absenceKindName,
+          pendingSickLeave: t("hours.pending_sick_leave"),
           time: (view: PersonHours, at: string, offset: number, date: string) =>
             hoursTime(at, offset, hoursZone(view, date), date),
           href: managerDayHref(this.#url),

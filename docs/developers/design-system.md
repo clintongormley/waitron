@@ -682,11 +682,10 @@ Pass a pending leave notice in `manager.pendingLeave` to show it alongside any t
 these while reading the day and omits **Fix my hours** in this mode.
 Pass the signed-in person’s id in `manager.viewerId` for “You proposed”. Set `manager.closed`
 for a closed month and pass the name of approved leave in `manager.leave`.
-Use `manager.refusal` above the buttons for a refused Edit link, an approval refusal or a
-request that cannot yet be applied.
+Use `manager.refusal` above the buttons for a refused Edit link or an approval refusal.
 
 For the manager’s list in `workforce-hours-view`, set `dashboard` and pass `manager` with
-`people` from the Hours read, `absenceKindName` and `href(personId, date)`. Each link emits
+`people` from the Hours read, `absenceKindName`, `pendingSickLeave` and `href(personId, date)`. Each link emits
 `hours-day` with `personId` and `date` on a plain click. At 500 px and up, Everyone has a separate name column.
 Omit `personId` for Everyone and set
 `onlyDifferences: false` to include ordinary shifts. Listen for `hours-filter` and pass its boolean

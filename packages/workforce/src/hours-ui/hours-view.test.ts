@@ -859,6 +859,7 @@ it("Everyone keeps approved differences, automatic outs and requests, but not pe
   );
   expect(rows()[2]!.textContent).toContain("Clocked out automatically");
   el.style.width = "1100px";
+  expect(rows()[2]!.firstElementChild!.getBoundingClientRect().height).toBe(0);
   const automatic = rows()[2]!.querySelector("wt-lozenge")!;
   const times = rows()[2]!.querySelector(".line")!.getBoundingClientRect();
   expect(automatic.getBoundingClientRect().left).toBeGreaterThan(times.right);
