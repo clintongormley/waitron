@@ -1489,7 +1489,7 @@ file alone is in `docs/superpowers/specs/`.
   when the periods' own read failed and there are no rows, at the top of a period's page while one is
   open, where it also speaks for that period's Last orders, and otherwise above the table's toolbar,
   also over the grey shapes and over the empty sentence. While the Delete window shows its own
-  failed load, the page's panel is not drawn. In a department, the page and its open tab never both show a panel for a failed read. While the page's panel is showing, the tab draws none, and the page's Try again also reads the tab's lists again. A tab whose list has not been read yet stays empty under that panel, without the list's frame or "No periods"; Add period is greyed until the periods have been read. A department with no periods whose refresh fails shows the one panel and no list, and Add period still works. For a person who may only look, the panel stands between the department's name and the tabs (lane P's reads 1 to 3, A2523; not an owner decision). In Delete [season], a failed read of the effects shows
+  failed load, the page's panel is not drawn. In a department, the page and its open tab never both show a panel for a failed read. While the page's panel is showing, the tab draws none, and the page's Try again also reads the tab's lists again. On Floor plans, the plans' panel also speaks for the table types, and its Try again reads both; when only the types fail, their own list shows the panel (as built, not an owner decision; A2630). A tab whose list has not been read yet stays empty under that panel, without the list's frame or "No periods"; Add period is greyed until the periods have been read. A department with no periods whose refresh fails shows the one panel and no list, and Add period still works. For a person who may only look, the panel stands between the department's name and the tabs (lane P's reads 1 to 3, A2523; not an owner decision). In Delete [season], a failed read of the effects shows
   the panel under the window's title, 12 px above the sentences, and Delete stays available. It says
   "Which departments lose hours could not be read."; in an outage that sentence stays below "Can't
   reach the box." Its Try again only reads and never deletes. Every delete window that keeps its
@@ -1739,6 +1739,14 @@ file alone is in `docs/superpowers/specs/`.
   decisions. A person who may only look has these two tabs alone, with no Add, no ⋮ and rows that do
   not open; each row of their Departments list ends with a › under a blank heading (lane P's
   drawing, not an owner decision) (A2523).
+  Under the plans, Table types is a second list with its own small heading: rows at a form's width
+  (36rem) at every screen size, each with the name, its seats under it, how many tables use it at
+  the end, and ⋮. Add table type stands under the list. Its window shows three joined tables with
+  their chairs, and how many guests two and three seat (owner, 30 Dec 2026; A2630, #7878). On a wide
+  screen Seats and Seats lost per joined side share a line, with Seats the narrower so that the
+  longer label fits in every language; on a phone they stack. While a number is wrong, the picture
+  is blank and keeps its space. (The narrower box and the blank picture are as built, not owner
+  decisions.)
 - **Setup notes on Departments, at every width:** a department's notes stand under its name in the
   list, a zone's under its row on the department's Details; an amber dot, then a sentence with a teal
   link to the fix. "Set up the tax-agency description" is the one note that is a link as a whole,
@@ -4887,12 +4895,13 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 - **Calendar:** `mockups/2026-11-29-calendar-colour/` `q1b`, `q2`, `q3`, `q4`, `q4b`, `s2`, `s3`,
   `s4`, `h1`, `d1`, `m1`. Spec: `2026-11-29-calendar-redesign-design.md` §3. Approved 29 Nov. Its Year/Month/Week switch and painter rows take
   one-of-each round 10.
-- **Table types (not built, A1013 stage 1):** `mockups/2026-12-29-online-booking/pictures/` `07-table-types-*`,
+- **Table types (choosing a type in the floor plan editor is not built, A1013 stage 1):** `mockups/2026-12-29-online-booking/pictures/` `07-table-types-*`,
   `08-table-type-*`, `09-floor-plan-*` and `09-add-tables-1280`, with `91-es-table-type-*` and
   `94-dark-table-type-*`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher"). Spec for this entry
-  and the next two: `2026-12-29-online-booking-design.md`. Once built, they replace Seats in the
-  pictures of "Floor plans" above, where Type stands instead, and add the types under the plans on the
-  department's tab. States with no picture, for all three entries: "States that are not drawn" in
+  and the next two: `2026-12-29-online-booking-design.md`. Once the editor's part is built,
+  Type stands in place of Seats in the pictures of "Floor plans" above. Deleting a type that tables use
+  says only "10 tables use 'Table for 4'.", with Close (the watcher, 30 Dec 2026 01:43; not an owner
+  decision). States with no picture, for all three entries: "States that are not drawn" in
   `design.md` beside the folder, except "Needs a type" and "Choose a department", which are not built,
   because no old data is converted (the spec's note, 30 Dec 2026).
 - **Bookings (not built, A1013):** `mockups/2026-12-29-online-booking/pictures/` `10-diary-*` (by sitting),
