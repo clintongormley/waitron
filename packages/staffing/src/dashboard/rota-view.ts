@@ -180,6 +180,7 @@ export class RotaView extends LitElement {
       .unpainted h3 {
         margin: 0 0 var(--wt-space-2);
       }
+      .unpainted h3:has(+ .actions),
       .unpainted p {
         margin: 0 0 var(--wt-space-3);
       }

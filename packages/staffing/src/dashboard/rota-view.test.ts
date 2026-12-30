@@ -1403,6 +1403,9 @@ describe("the Rota's empty weeks", () => {
       expect(text(el)).toContain("Sous chef");
       expect(text(el)).toContain("Festival");
       expect(area(el).shadowRoot!.querySelector(".add")).toBeTruthy();
+      area(el).shadowRoot!.querySelector<HTMLElement>(".add")!.click();
+      await el.updateComplete;
+      expect(q(el, "rota-shift-dialog")).toMatchObject({ area: "station:kitchen" });
       expect(normal(q(el, "[data-test=attention]")!.textContent!)).toBe("Nothing to fill");
     },
   );

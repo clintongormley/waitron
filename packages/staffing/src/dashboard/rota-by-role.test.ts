@@ -76,8 +76,10 @@ it.each([1280, 390])(
     expect(cards[0]!.textContent).toContain("Restaurant");
     expect(cards[1]!.textContent).toContain("Marta");
     expect(cards[1]!.textContent).toContain("Kitchen");
+    expect(cards[1]!.querySelector("small")!.textContent).toBe("Kitchen");
     expect(cards[2]!.textContent).toContain("Restaurant");
     if (width === 1280) {
+      expect(root.querySelector("[data-slot=part] small")!.textContent).toBe("Kitchen");
       expect(root.querySelector("[data-slot=filled]")!.textContent).not.toContain("Kitchen");
       expect(root.querySelector("tbody tr:last-child th")!.textContent).toContain("Not in a slot");
     }
@@ -111,7 +113,9 @@ it("offers painting when no area has needs and keeps existing shifts", async () 
   const week = twoAreas();
   for (const day of week.days) for (const a of day.areas) a.match.slots = [];
   const root = await mount(week);
-  expect(view.shadowRoot!.textContent).toContain("No area has staffing needs this week.");
+  expect(view.shadowRoot!.querySelector("[data-test=unpainted] h3")!.textContent?.trim()).toBe(
+    "No area has staffing needs this week",
+  );
   expect(view.shadowRoot!.querySelector("[data-test=paint]")).toBeTruthy();
   expect(root.textContent).toContain("Marta");
 });
@@ -201,9 +205,45 @@ it("puts names in order when both times match", async () => {
   const week = twoAreas();
   const shift = week.shifts.find((s) => s.shiftId === "over")!;
   week.shifts.push({ ...shift, shiftId: "second", personId: "joan" });
-  week.days[3]!.areas[1]!.match.over.push("second");
+  week.shifts.push({
+    ...shift,
+    shiftId: "shorter",
+    personId: "marc",
+    end: 540,
+    endsAt: shift.businessDay + "T14:00:00Z",
+  });
+  week.days[3]!.areas[1]!.match.over.push("second", "shorter");
   const root = await mount(week);
   expect(
     Array.from(root.querySelectorAll("[data-kind=over] strong"), (e) => e.textContent),
-  ).toEqual(["Joan", "Marta"]);
+  ).toEqual(["Marc", "Joan", "Marta"]);
+  for (const id of ["shorter", "second", "over"]) {
+    view.shadowRoot!.querySelector<HTMLElement>("[data-test=attention] [data-kind=over]")!.click();
+    await vi.waitFor(() => expect(root.activeElement?.getAttribute("data-shift")).toBe(id));
+  }
+});
+
+it("prefills the only area when the role has places only on a closed day", async () => {
+  const week = rotaWeek();
+  for (const day of week.days) day.areas[0]!.match = { slots: [], over: [] };
+  week.shifts = week.shifts.filter((s) => s.shiftId === "unlinked");
+  week.days[0]!.areas[0]!.match.closedRoleIds = ["head"];
+  const root = await mount(week);
+  root.querySelector<HTMLElement>("[data-test=cell-add]")!.click();
+  await view.updateComplete;
+  expect(view.shadowRoot!.querySelector("rota-shift-dialog")).toMatchObject({
+    area: "station:kitchen",
+  });
+});
+
+it("names the chosen area below the title when filling a place across areas", async () => {
+  const root = await mount();
+  root.querySelector<HTMLElement>("[data-slot=early]")!.click();
+  await vi.waitFor(() =>
+    expect(
+      view
+        .shadowRoot!.querySelector("slot-picker")
+        ?.shadowRoot?.querySelector("[data-test=picker-sub]")?.textContent,
+    ).toBe("Restaurant"),
+  );
 });

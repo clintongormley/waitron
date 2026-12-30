@@ -172,13 +172,14 @@ export function slotCard(
 ) {
   const assigned =
     status.kind === "unfilled"
-      ? nothing
-      : html` <strong>${personName(host.week, status.shiftId)}</strong>
+      ? html`·
+          <strong>${t(host.editable ? "staffing.rota.fill" : "staffing.rota.unfilled")}</strong
+          >${label}`
+      : html` <strong>${personName(host.week, status.shiftId)}</strong>${label}
           ${status.kind === "partly_uncovered" ? html`<small class="danger">${tf("staffing.rota.uncovered", { times: status.uncovered.map((u) => formatTimeRange(minuteTime(u.start, cutover), minuteTime(u.end, cutover))).join(", ") })}</small>` : nothing}
           ${status.outsideRole ? html`<small class="warning">${t("staffing.rota.outside_role")}</small>` : nothing}
           ${areaNotes(host, status.shiftId)}`;
-  const content = html`<span>${formatTimeRange(slot.startsAt, slot.endsAt)}</span>
-    ${status.kind === "unfilled" ? html`· <strong>${t(host.editable ? "staffing.rota.fill" : "staffing.rota.unfilled")}</strong>` : assigned}${label}`;
+  const content = html`<span>${formatTimeRange(slot.startsAt, slot.endsAt)}</span> ${assigned}`;
   if (!host.editable)
     return html`<div class="card" data-kind=${status.kind} data-slot=${slot.key}>${content}</div>`;
   if (status.kind !== "unfilled")
@@ -198,8 +199,9 @@ export function overCard(host: CardHost, s: Shift, label: TemplateResult | typeo
   return areaCard(
     host,
     s.shiftId,
-    html`${shiftTime(s)} <strong>${personName(host.week, s.shiftId)}</strong
-      ><small>${t("staffing.rota.over")}</small>${label}`,
+    html`${shiftTime(s)} <strong>${personName(host.week, s.shiftId)}</strong>${label}<small
+        >${t("staffing.rota.over")}</small
+      >`,
     "over",
   );
 }

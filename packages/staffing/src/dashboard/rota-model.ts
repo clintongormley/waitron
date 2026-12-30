@@ -31,15 +31,16 @@ export function matchesFor(read: RotaWeek, show: Show, businessDay?: string): Ar
 
 function roleAreas(read: RotaWeek, show: Show) {
   const areas = new Map<string, Map<string, AreaRef>>();
-  function add(id: string, area: AreaRef, closed = false) {
+  const closed = new Map<string, Map<string, AreaRef>>();
+  function add(id: string, area: AreaRef, target = areas) {
     if (show.kind === "area" && areaKey(area) !== show.key) return;
-    let used = areas.get(id);
-    if (!used) areas.set(id, (used = new Map()));
-    if (!closed) used.set(areaKey(area), area);
+    let used = target.get(id);
+    if (!used) target.set(id, (used = new Map()));
+    used.set(areaKey(area), area);
   }
   for (const day of read.days)
     for (const { area, match } of day.areas) {
-      for (const id of match.closedRoleIds ?? []) add(id, area, true);
+      for (const id of match.closedRoleIds ?? []) add(id, area, closed);
       for (const { slot } of match.slots) add(slot.staffRoleId, area);
     }
   const days = new Set(read.days.map((d) => d.businessDay));
@@ -52,6 +53,7 @@ function roleAreas(read: RotaWeek, show: Show) {
       active.has(areaKey(shift.area))
     )
       add(shift.staffRoleId, shift.area);
+  for (const [id, fallback] of closed) if (!areas.has(id)) areas.set(id, fallback);
   return areas;
 }
 
@@ -119,8 +121,6 @@ export type Target = {
   header?: true;
 };
 
-/** What a count button steps through, in reading order: by day, then the grid's row, then start
- *  time. In Person an unfilled slot has no card, so unfilled steps through day headers. */
 export function attentionTargets(
   read: RotaWeek,
   show: Show,

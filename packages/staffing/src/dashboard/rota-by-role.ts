@@ -226,12 +226,7 @@ export class RotaByRole extends LitElement {
       new CustomEvent("add-shift", {
         detail: {
           businessDay: day,
-          area:
-            this.show.kind === "area"
-              ? this.show.area
-              : areas.size === 1
-                ? areas.values().next().value
-                : undefined,
+          area: areas.size === 1 ? areas.values().next().value : undefined,
           staffRoleId: role.id,
         },
         bubbles: true,
