@@ -13,6 +13,7 @@ import {
   valencianUsersAndAccessRoles,
 } from "../i18n/strings/users-and-access-roles.js";
 import { PERMISSION_TEXT } from "../i18n/permissions.js";
+import { deferred } from "../testing/backup-settings-evidence-fixture.js";
 import { customPersonalRole } from "../testing/access-role-fixture.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { AccessRolesScreen } from "./access-roles-screen.js";
@@ -722,16 +723,18 @@ it("keeps a refused permission draft and the original expected snapshot", async 
 });
 it("retains a successful rename when the permission write is refused", async () => {
   const rename = vi.fn().mockResolvedValue(undefined);
-  const save = vi
-    .fn()
-    .mockRejectedValueOnce({ code: "management.failed" })
-    .mockResolvedValue(undefined);
+  const pending = deferred<void>();
+  const save = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue(undefined);
   const { el } = await mount({ renameAccessRole: rename, setAccessRolePermissions: save });
   await edit(el, "accounts");
   change(el, "role-name", "Books");
   change(el, "permission-payment.take", true);
   await el.updateComplete;
   q(el, "save").click();
+  await expect.poll(() => save.mock.calls.length).toBe(1);
+  await el.updateComplete;
+  expect.soft(q(el, "reload")).toBeNull();
+  pending.reject({ code: "management.failed" });
   await expect.poll(() => q(el, "form-actions")?.getAttribute("error")).toBeTruthy();
   expect(q(el, "reload")).toBeNull();
   q(el, "save").click();

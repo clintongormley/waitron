@@ -443,18 +443,26 @@ export class AccessRolesScreen extends LitElement {
       return false;
     }
     this.busy = true;
-    const changes: Partial<Draft> = {};
     try {
       if (!role) await this.api.createAccessRole(submitted);
       else {
         if (!role.builtInKey && submitted.name !== role.name) {
           await this.api.renameAccessRole(role.id, submitted.name, role.name!);
-          role.name = changes.name = submitted.name;
+          if (this.isConnected && this.#scope === scope)
+            this.roles = this.roles.map((item) =>
+              item.id === role.id && item.name === role.name
+                ? { ...item, name: submitted.name }
+                : item,
+            );
+          role.name = submitted.name;
           scope.commit({ name: submitted.name, permissions: [...role.permissions].sort() });
         }
         if (submitted.permissions.join("\n") !== [...role.permissions].sort().join("\n")) {
           await this.api.setAccessRolePermissions(role.id, submitted.permissions, role.permissions);
-          changes.permissions = submitted.permissions;
+          if (this.isConnected && this.#scope === scope)
+            this.roles = this.roles.map((item) =>
+              item.id === role.id ? { ...item, permissions: submitted.permissions } : item,
+            );
         }
       }
       scope.commit(submitted);
@@ -468,15 +476,6 @@ export class AccessRolesScreen extends LitElement {
       else this.error = this.#failure(error);
       return false;
     } finally {
-      if (
-        role &&
-        this.isConnected &&
-        this.#scope === scope &&
-        (changes.name || changes.permissions)
-      )
-        this.roles = this.roles.map((item) =>
-          item.id === role.id ? { ...item, ...changes } : item,
-        );
       this.busy = false;
     }
   }

@@ -198,6 +198,7 @@ it("keeps a draft when Reload is declined and reloads after explicit Discard", a
   screen.shadowRoot!.querySelector<HTMLElement>("[data-test=reload]")!.click();
   await choose(app, "discard");
   await expect.poll(() => screen.shadowRoot!.querySelector("wt-input")?.value).toBe("Ledger");
+  expect(screen.shadowRoot!.activeElement).toBe(screen.shadowRoot!.querySelector("h1"));
 });
 
 it("protects a copy name on Escape and clears that child draft on Cancel", async () => {
