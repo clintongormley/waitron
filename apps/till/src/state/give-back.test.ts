@@ -281,6 +281,32 @@ it.each([
   },
 );
 
+it("allows cash after the box refused to send the card refund", async () => {
+  const api = fakeApi();
+  const code = "bill.refund_in_progress";
+  api.giveBack.mockRejectedValueOnce({ code, status: 409 });
+  const session = new GiveBackSession(scope, api);
+  await expect(session.submit("sale-1", ask)).rejects.toMatchObject({ code });
+  const cash = {
+    ...ask,
+    request: { ...request, way: "cash", cashInstead: true as const },
+    expected: ask.expected.map((part) => ({ ...part, way: "cash" })),
+  };
+  expect(await session.submit("sale-1", cash)).toEqual(outcome());
+  expect(sent(api, 1).request.way).toBe("cash");
+  expect(sent(api, 1).submissionIds.refund).not.toBe(sent(api, 0).submissionIds.refund);
+});
+
+it("keeps the original ids when the card answer was lost before a refusal", async () => {
+  const api = fakeApi();
+  api.giveBack.mockRejectedValueOnce(new TypeError("lost answer"));
+  api.giveBack.mockRejectedValueOnce({ code: "bill.refund_in_progress", status: 409 });
+  const session = new GiveBackSession(scope, api);
+  await expect(session.submit("sale-1", ask)).rejects.toThrow("lost answer");
+  await expect(session.resend("sale-1")).rejects.toMatchObject({ code: "bill.refund_in_progress" });
+  expect(session.read("sale-1")?.sent?.submissionIds).toEqual(sent(api, 0).submissionIds);
+});
+
 it("sends the card under a new id after cash was refused because SumUp already refunded it", async () => {
   const api = fakeApi();
   const code = "tender.refunded_elsewhere";

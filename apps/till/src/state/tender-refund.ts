@@ -313,7 +313,12 @@ export class TenderRefundSession {
         this.attempts.refused(this.scope, sent);
       // A later refusal cannot establish what an earlier unknown call returned.
       else if (knownRefused) {
-        if (code === "tender.refund_exceeds_payment" || code === "tender.refund_in_progress")
+        if (
+          code === "tender.refund_exceeds_payment" ||
+          code === "tender.refund_in_progress" ||
+          code === "bill.refund_in_progress" ||
+          code === "give_back.changed"
+        )
           this.attempts.refused(this.scope, sent);
         else if (
           code === "authorization.not_permitted" ||
