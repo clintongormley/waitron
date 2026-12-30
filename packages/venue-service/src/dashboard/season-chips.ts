@@ -1,8 +1,9 @@
+import { watchPainterPhone } from "./painter-frame.js";
 import { LitElement, css, html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { customElement, property } from "lit/decorators.js";
 import { followDayLink } from "./opening-hours-day.js";
-import { baseStyles, itemEditLink } from "@waitron/ui";
+import { baseStyles, itemEditLink, visuallyHiddenStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { guideHref } from "./help-guide.js";
@@ -15,6 +16,8 @@ export type SeasonChip = Season & { lastDay: string };
 
 @customElement("season-chips")
 export class SeasonChips extends LitElement {
+  readonly #phoneHeader = watchPainterPhone(this);
+
   static override styles = [
     baseStyles,
     seasonTintStyles,
@@ -27,6 +30,25 @@ export class SeasonChips extends LitElement {
         flex-wrap: wrap;
         align-items: center;
         gap: var(--wt-space-2);
+      }
+      .phone {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding: var(--wt-space-1);
+        scrollbar-width: none;
+      }
+      .phone .chip,
+      .phone .add {
+        flex: none;
+      }
+      .phone .spoken {
+        ${visuallyHiddenStyles}
+      }
+      .phone .label {
+        position: absolute;
+      }
+      .phone .label:has(wt-help-tooltip[data-help-on]) {
+        position: relative;
       }
       .label {
         position: relative;
@@ -202,12 +224,16 @@ export class SeasonChips extends LitElement {
   override render() {
     const tints = seasonTints(this.seasons);
     const manages = !this.keyOnly && !this.readOnly;
-    return html`<div class="row">
+    const phone = this.#phoneHeader.matches && !this.keyOnly;
+    const seasons = byStart(this.seasons);
+    const first = phone ? seasons.findIndex((s) => s.id === this.currentSeason) : -1;
+    return html`<div class=${phone ? "row phone" : "row"}>
       <span class="label"
-        >${t("season.seasons")}${
+        ><span class="spoken">${t("season.seasons")}</span>${
           manages
             ? html`<wt-help-tooltip
                 mode="help-mode"
+                placement=${phone ? "inline" : nothing}
                 aria-label=${t("season.help_label")}
                 guide-href=${guideHref("seasons")}
                 guide-label=${t("season.guide")}
@@ -217,7 +243,7 @@ export class SeasonChips extends LitElement {
         }</span
       >
       ${repeat(
-        byStart(this.seasons),
+        first > 0 ? [...seasons.slice(first), ...seasons.slice(0, first)] : seasons,
         (season) => season.id,
         (season) => {
           const range = {

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { calendarRadios, spanOption } from "../testing/dashboard-choices.js";
 import { html } from "lit";
-import { userEvent } from "vitest/browser";
+import { commands, userEvent } from "vitest/browser";
 import {
   LiveData,
   registerCatalogue,
@@ -1616,4 +1616,17 @@ it.each([
   await expect.poll(() => monthView(el)?.model).toBeDefined();
   expect(monthView(el)!.station).toBeUndefined();
   expect(location.pathname).toBe("/opening-hours/view/month/month/2026-12");
+});
+
+it("swiping the seasons scrolls to Add without changing Week", async () => {
+  await toPhone();
+  const { el } = await mount("/opening-hours/view/week/week/2026-12-02");
+  const chips = el.shadowRoot!.querySelector("season-chips")!;
+  const row = chips.shadowRoot!.querySelector<HTMLElement>(".row")!;
+  await commands.touchGesture({
+    at: 'season-chips [data-season="winter"]',
+    moveBy: { x: -80, y: 0 },
+  });
+  await expect.poll(() => row.scrollLeft).toBeGreaterThan(0);
+  expect(week(el)!.date).toBe("2026-12-02");
 });

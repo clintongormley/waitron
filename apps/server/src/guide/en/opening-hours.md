@@ -85,6 +85,8 @@ Review public holidays after changing the venue’s city. Choosing another holid
 
 ## Edit seasons {#seasons}
 
+On a phone, swipe the season names sideways to find another season or **+ Add season**. Swiping this row keeps the same day open in Week.
+
 In **Calendar**, choose a season and select **Set hours** to edit its standard week. Select **Edit name, colour and dates** to change when it starts. Check the preview to see which days will follow different hours before you save.
 
 On a phone, choose a department and a day. Tap a time to change it or choose **Add hours**. Use **⋮** to copy the day to other days. Choose **Save** in the week to keep your changes.

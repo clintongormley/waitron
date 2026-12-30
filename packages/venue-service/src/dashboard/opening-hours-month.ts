@@ -1,3 +1,4 @@
+import { watchPainterPhone } from "./painter-frame.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 import {
   formatCalendarCellParts,
@@ -80,6 +81,8 @@ interface Row {
 
 @customElement("opening-hours-month")
 export class OpeningHoursMonthView extends LitElement {
+  readonly #phoneHeader = watchPainterPhone(this);
+
   static override styles = [
     calendarShowStyles,
     calendarKeyStyles,
@@ -681,7 +684,9 @@ export class OpeningHoursMonthView extends LitElement {
         <slot name="calendar-selection"></slot>
       </div>
       <slot name="calendar-header"></slot>
-      ${model ? html`${calendarKey("month")}${this.#body(model, chosen, names)}` : nothing}
+      ${model && !this.#phoneHeader.matches ? calendarKey("month") : nothing}
+      ${model ? this.#body(model, chosen, names) : nothing}
+      ${model && this.#phoneHeader.matches ? calendarKey("month") : nothing}
       ${
         model && !this.readOnly && !this.selection && !this.station
           ? calendarSelection({

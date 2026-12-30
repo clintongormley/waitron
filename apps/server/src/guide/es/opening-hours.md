@@ -85,6 +85,8 @@ Revisa los festivos después de cambiar la ciudad del local. Si eliges otra zona
 
 ## Edita las temporadas {#seasons}
 
+En el móvil, desliza la fila de temporadas hacia los lados para ver las demás temporadas o **+ Añadir temporada**. En Semana sigues viendo el mismo día.
+
 En **Calendario**, pulsa una temporada y elige **Poner horario** para editar su semana estándar. Elige **Editar nombre, color y fechas** para cambiar cuándo empieza. Antes de guardar, comprueba en la vista previa qué días seguirán otro horario.
 
 En el móvil, elige un departamento y un día. Pulsa una hora para cambiarla o elige **Añadir horas**. Usa **⋮** para copiar el día a otros días. Pulsa **Guardar** en la semana para conservar los cambios.
