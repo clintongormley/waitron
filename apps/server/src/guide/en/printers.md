@@ -198,7 +198,10 @@ use **Orders**.
 
 You can choose narrower paper for payment slips, refund receipts, category sales reports,
 kitchen tickets and notices, and collection tickets. Print queue keeps the original details
-and fits them to the new roll. Older jobs may offer fewer printers. Other printouts reprint
+and fits them to the new roll.
+If Print queue shows that a kitchen ticket printed, the copy is marked
+as a reprint and shows the time you reprinted it.
+Older jobs may offer fewer printers. Other printouts reprint
 only on their own printer.
 
 You can reprint a refund receipt for seven days.

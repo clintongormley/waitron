@@ -236,6 +236,8 @@ d’una factura enviada a una impressora de tiquets, ves a **Comandes**.
 Pots triar paper més estret per als comprovants de pagament, els tiquets de devolució,
 els informes de vendes per categoria, els tiquets i avisos de cuina i els tiquets
 d’arreplega. La cua conserva les dades originals i les adapta al nou rotllo.
+Si la cua indica que s’ha imprés un tiquet de cuina, la còpia porta la marca de reimpressió
+i l’hora en què l’has tornat a imprimir.
 Els treballs antics poden oferir menys impressores. La resta de documents només
 es poden tornar a imprimir a la impressora original.
 
