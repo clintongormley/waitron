@@ -1,3 +1,4 @@
+import { listTableTypes } from "./table-types.js";
 import { outsideManagement } from "./cloud-remote-management.js";
 import { setPhonePaymentForTest } from "./testing/payment-settings.js";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
@@ -85,7 +86,9 @@ async function provisionVenue(): Promise<TradingContext> {
 }
 
 /** A department with one zone and one set. */
-async function setAndZone(orderStart?: "counter"): Promise<{ setId: string; zoneId: string }> {
+async function setAndZone(
+  orderStart?: "counter",
+): Promise<{ setId: string; zoneId: string; typeId: string }> {
   return withTransaction(suite.db, async (tx) => {
     const dept = await createDepartment(tx, {
       name: `Dept-${randomUUID().slice(0, 6)}`,
@@ -97,7 +100,7 @@ async function setAndZone(orderStart?: "counter"): Promise<{ setId: string; zone
     });
 
     const set = { id: await addFloorPlanSet(tx, { departmentId: dept.id, name: "Dinner" }) };
-    return { setId: set!.id, zoneId: zone.id };
+    return { setId: set!.id, zoneId: zone.id, typeId: (await listTableTypes(tx, dept.id))[1]!.id };
   });
 }
 
@@ -152,7 +155,9 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
     const label = `T-${randomUUID().slice(0, 6)}`;
     const body = {
       revision: 0,
-      tables: [{ key: "a", label, seats: 4, fixed: false, placement: PLACE, partKeys: [] }],
+      tables: [
+        { key: "a", label, typeId: at.typeId, fixed: false, placement: PLACE, partKeys: [] },
+      ],
     };
 
     const put = await layout(at, { method: "PUT", body: JSON.stringify(body) }, managerCookie);
@@ -180,7 +185,7 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
       vi.useRealTimers();
     });
     const cookie = await login(MANAGER_EMAIL);
-    const { standard, dinner, zoneId } = await setsDepartment(
+    const { standard, dinner, zoneId, departmentId } = await setsDepartment(
       { db: suite.db },
       new Date("2026-08-20T10:00:00Z"),
     );
@@ -195,11 +200,13 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
       expect(response.status, JSON.stringify(result)).toBe(200);
       return result;
     };
+    const types = await withTransaction(suite.db, (tx) => listTableTypes(tx, departmentId));
     const tables = ["4", "6", "8", "Group"].map((key, index) => ({
       key,
       label: key,
       shortName: key,
-      seats: 4,
+      typeId: types[1]!.id,
+      seats: null,
       fixed: false,
       partKeys: [],
       placement: { ...PLACE, x: index * 12 },
@@ -254,7 +261,7 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
     const joined = saved.map((table) => ({
       ...table,
       ...(table.key === "Group"
-        ? { label: "4+6", seats: 8, placement: PLACE, partKeys: ["4", "6"] }
+        ? { typeId: undefined, label: "4+6", seats: 8, placement: PLACE, partKeys: ["4", "6"] }
         : { placement: table.key === "8" ? table.placement : null }),
     }));
     expect((await save(standard, joined)).bookingWarnings).toEqual([
@@ -316,6 +323,7 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
       tables: [
         {
           id: ghost,
+          typeId: at.typeId,
           key: "a",
           label: `T-${randomUUID().slice(0, 6)}`,
           seats: 4,
@@ -407,7 +415,7 @@ it("prints one area's table codes and replaces only the chosen tables' codes wit
       id: ids[label],
       label,
       shortName: label.slice(0, 2),
-      seats: 4,
+      typeId: at.typeId,
       fixed: false,
       partKeys: [],
       placement: { ...PLACE, x: x * 12 },
@@ -759,6 +767,32 @@ describe("table types", () => {
     }
   });
 
+  it("requires a type and refuses one deleted before the layout was saved", async () => {
+    const {
+      standard: setId,
+      zoneId,
+      departmentId,
+    } = await setsDepartment({ db: suite.db }, new Date());
+    const created = await request("departments/" + departmentId + "/table-types", "POST", figures);
+    const { id: typeId } = (await created.json()) as { id: string };
+    expect((await request("table-types/" + typeId, "DELETE")).status).toBe(204);
+    const save = async (typeId?: string) => {
+      const tables = [
+        { key: "t", label: "Window", typeId, fixed: false, placement: PLACE, partKeys: [] },
+      ];
+      const body = JSON.stringify({ revision: 0, tables });
+      const response = await layout({ setId, zoneId }, { method: "PUT", body }, managerCookie);
+      expect(response.status).toBe(400);
+      return response.json();
+    };
+    expect(await save()).toEqual({
+      error: { code: "floor_plan.table_type_required", params: { field: "tables.0.typeId" } },
+    });
+    expect(await save(typeId)).toEqual({
+      error: { code: "table_type.not_found", params: { typeId } },
+    });
+  });
+
   it("keeps a type on a label edit, and revises other plans for a same-size type change", async () => {
     const { standard, dinner, zoneId, departmentId } = await setsDepartment(
       { db: suite.db },
@@ -798,7 +832,7 @@ describe("table types", () => {
     const other = async () =>
       await (await layout({ setId: dinner, zoneId }, { method: "GET" }, managerCookie)).json();
     const id = await save(0, { typeId: first });
-    await save(1, { id, label: "Bench A" });
+    await save(1, { id, label: "Bench A", typeId: first });
     expect(await other()).toMatchObject({
       revision: 2,
       tables: [{ typeId: first, label: "Bench A" }],

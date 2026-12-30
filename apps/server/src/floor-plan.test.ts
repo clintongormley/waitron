@@ -1720,7 +1720,7 @@ it("refuses a type from another department even with the same seat count", async
         },
         NOW,
       ),
-    ).rejects.toMatchObject({ code: "floor_plan.invalid", params: { field: "tables.0.typeId" } });
+    ).rejects.toMatchObject({ code: "table_type.not_found", params: { typeId: type!.id } });
   });
 });
 

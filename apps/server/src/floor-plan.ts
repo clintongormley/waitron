@@ -387,10 +387,12 @@ async function checkSave(
   );
   const tables = input.tables.map((table, index) => {
     const typeId =
-      table.typeId ?? (table.id === undefined ? null : masterById.get(table.id)?.typeId);
+      table.typeId ??
+      (table.partKeys.length || table.id === undefined ? null : masterById.get(table.id)?.typeId);
     if (typeId === null || typeId === undefined) return table;
     const seats = types.get(typeId);
-    if (seats === undefined || table.partKeys.length > 0) throw invalid(`tables.${index}.typeId`);
+    if (seats === undefined) throw new AppError("table_type.not_found", { typeId });
+    if (table.partKeys.length > 0) throw invalid(`tables.${index}.typeId`);
     return { ...table, typeId, seats };
   });
   for (const table of tables) {

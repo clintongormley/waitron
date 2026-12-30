@@ -1242,6 +1242,7 @@ declare module "@waitron/shared" {
      * layout's current one; the caller reloads the layout and saves again.
      */
     "floor_plan.out_of_date": { zoneId: string; revision: number };
+    "floor_plan.table_type_required": { field: string };
     /** A layout save's entry is out of range; `field` is its path, such as `tables.0.seats`. */
     "floor_plan.invalid": { field: string };
     "table_type.invalid": { field: string };

@@ -95,14 +95,17 @@ function parseZonePlanSave(body: unknown): ZonePlanSave {
       const shortName = stringUnlessNullish(table.shortName, `${at}.shortName`);
       const partKeys = table.partKeys;
       if (!Array.isArray(partKeys) || !partKeys.every((key) => typeof key === "string")) {
-        refuse(`${at}.partKeys`);
+        return refuse(`${at}.partKeys`);
+      }
+      if (!partKeys.length && !typeId) {
+        throw new AppError("floor_plan.table_type_required", { field: `${at}.typeId` });
       }
       return {
         ...(id === undefined ? {} : { id }),
         ...(typeId === undefined ? {} : { typeId }),
         key: table.key as string,
         label: table.label as string,
-        seats: table.seats as number | null,
+        seats: partKeys.length ? (table.seats as number | null) : null,
         fixed: table.fixed as boolean,
         placement: table.placement as ZonePlanSave["tables"][number]["placement"],
         partKeys: partKeys as string[],

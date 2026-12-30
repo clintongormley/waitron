@@ -3292,11 +3292,17 @@ it("refuses a deleted zone rename and retains its original name", async () => {
 });
 
 describe("floor plans", () => {
+  let types: { id: string }[] = [];
+  beforeAll(async () => {
+    types = (await (
+      await req(`/departments/${testDepartmentId}/table-types`, { method: "GET" }, managerCookie)
+    ).json()) as { id: string }[];
+  });
   const PLACE = { x: 0, y: 0, width: 8, height: 8, shape: "rect", rotation: 0 };
   const entry = (key: string, label: string) => ({
     key,
     label,
-    seats: 4,
+    typeId: types[1]?.id,
     fixed: false,
     placement: PLACE,
     partKeys: [] as string[],
@@ -3518,7 +3524,7 @@ describe("floor plans", () => {
     const zoneId = await createZone(unique("PlanJoined"));
     const part = (key: string, label: string, seats: number) => ({
       ...entry(key, unique(label)),
-      seats,
+      typeId: types[seats / 2 - 1]!.id,
       placement: null,
       partKeys: [],
     });
@@ -3528,7 +3534,12 @@ describe("floor plans", () => {
         part("c3", "Counter 3", 2),
         part("c4", "Counter 4", 6),
         part("c5", "Counter 5", 4),
-        { ...entry("long", unique("Long table")), seats: 10, partKeys: ["c3", "c4", "c5"] },
+        {
+          ...entry("long", unique("Long table")),
+          typeId: undefined,
+          seats: 10,
+          partKeys: ["c3", "c4", "c5"],
+        },
       ],
     });
     expect(res.status).toBe(200);
