@@ -174,8 +174,6 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "review.cert_attached": "anexo",
   "review.cert_not_attached": "non anexo",
   "review.back": "Volve",
-  "review.aeat_id_format": "O formato do NIF {taxId} é incorrecto.",
-  "review.aeat_incorrect_id": "Segundo a AEAT, o NIF {taxId} é incorrecto.",
   "review.aeat_unreachable": "O servidor non puido conectar coa AEAT.",
   "review.aeat_unreadable": "Non se puido ler a resposta da AEAT.",
   "review.aeat_reply": "Resposta da AEAT",
@@ -216,7 +214,7 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "cert.back": "Volve",
   "cert.next": "Seguinte",
   "cert_help.aria_label": "Exporta o teu certificado de sinatura",
-  "cert_help.heading": "Obtén o ficheiro do teu certificado",
+  "cert_help.heading": "Onde atopar o teu certificado",
   "cert_help.intro": "Exporta o certificado de sinatura no ordenador onde está instalado.",
   "cert_help.choose": "Escolle abaixo as instrucións para ese ordenador ou navegador.",
   "cert_help.transfer":

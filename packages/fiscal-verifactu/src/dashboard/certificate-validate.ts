@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import {
   codeOf,
@@ -149,7 +149,10 @@ export class AeatCertificateValidate extends LitElement {
     const missing = t("aeat_certificate.not_recorded");
     const { reason, unrecorded } = this.answer ?? {};
     if (c === null || unrecorded) return [missing, missing];
-    const who = `${c.organisation ?? "—"} · ${c.taxId ?? t("aeat_certificate.no_tax_id")}`;
+    const who =
+      c.holder?.kind === "person"
+        ? [c.holder.legalName, c.holder.taxId].filter(Boolean).join(" · ") || missing
+        : `${c.organisation ?? "—"} · ${c.taxId ?? t("aeat_certificate.no_tax_id")}`;
     const until = day(c.validUntil, timeZone);
     if (c.stage === "expired" || reason === "expired")
       return [who, t("aeat_certificate.expired_on", { date: until }), "fault"];
@@ -177,9 +180,9 @@ export class AeatCertificateValidate extends LitElement {
     const retry = replace && /^(not_accepted|aeat_refused)$/.test(given!.reason);
     const [who, dates, fault] = this.#certificate();
     const label = this.#answered ? "again" : "run";
-    const close = () => this.shadowRoot!.querySelector("wt-dialog")!.requestClose("cancel");
+    const close = () => this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
     const title = t("aeat_certificate.validate.title");
-    return html`<wt-dialog open form-width heading=${title} .beforeClose=${this.#stop}>
+    return html`<wt-modal open size="compact" heading=${title} .beforeClose=${this.#stop}>
       <div>
         <dl>
           <dt>${t("aeat_certificate.validate.installed")}</dt>
@@ -204,7 +207,7 @@ export class AeatCertificateValidate extends LitElement {
           >${t(replace ? "aeat_certificate.replace" : `aeat_certificate.validate.${label}`)}</wt-button
         >
       </wt-form-actions>
-    </wt-dialog>`;
+    </wt-modal>`;
   }
 }
 

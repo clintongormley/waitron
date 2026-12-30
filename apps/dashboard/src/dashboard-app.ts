@@ -93,7 +93,9 @@ import "@waitron/ui/src/components/wt-powered-by.js";
 import "@waitron/ui/src/components/wt-venue-logo.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { currentLocale, pickLocale, setLocale, t, fill } from "./i18n/t.js";
-import { codeOf, codeMessage } from "./i18n/codes.js";
+import { taxRefusal } from "./screens/venue-tax-refusal.js";
+import { wasSignInCancelled } from "./api/fresh-sign-in.js";
+import { codeOf, codeMessage, paramsOf } from "./i18n/codes.js";
 import { applyVenueTheme, readVenueTheme, setContentLanguages } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-waitron-lockup.js";
 import { DashboardQueries } from "./api/query-controller.js";
@@ -117,6 +119,7 @@ import {
   type DashboardFurtherScreen,
   type DashboardRequest,
   type DashboardModuleContext,
+  type TaxWindow,
   type TableCodesProvider,
   type MenuPeriodUsageProvider,
   type DashboardSettingSearchDestination,
@@ -1839,6 +1842,48 @@ export class DashboardApp extends LitElement {
         renderPanel: this.#renderPanel,
         calendarViews,
         calendarPainter,
+        taxWindow: async (): Promise<TaxWindow> => {
+          const api = this.api;
+          const {
+            issuer: { legalName, taxId },
+          } = await this.api.getVenueDetails();
+          const window: TaxWindow = {
+            saved: { legalName, taxId },
+            mode:
+              this.onboardingIntent === "prepare"
+                ? "preparation"
+                : (this.onboardingIntent ?? "live"),
+            get labels() {
+              return {
+                name: t("venue_details.legal_name"),
+                live: t("venue_details.tax_id_live"),
+                note: t("venue_details.legal_name_note"),
+                continue: t("action.continue"),
+              };
+            },
+            taxRefusal,
+            wasSignInCancelled,
+            async save(body, signal, installed) {
+              try {
+                return await api.saveTaxDetails(body, signal, installed);
+              } catch (error) {
+                if (
+                  codeOf(error) === "venue.detail_changed" ||
+                  (codeOf(error) === "sif.identity_change_waiting" &&
+                    paramsOf(error)?.reason === "head_moved")
+                ) {
+                  const fresh = await api.getVenueDetails().catch(() => undefined);
+                  if (fresh)
+                    window.saved = { legalName: fresh.issuer.legalName, taxId: fresh.issuer.taxId };
+                }
+                throw error;
+              } finally {
+                api.liveData.invalidate([{ type: "taxpayer" }]);
+              }
+            },
+          };
+          return window;
+        },
         invoicePreviewHref: invoicePreviewHref(this.#canOpenScreen("invoices")),
       };
       this.#moduleContexts.set(c.module, ctx);
@@ -2801,6 +2846,9 @@ export class DashboardApp extends LitElement {
           this.#sessionPermissions.includes("menu.manage"),
           onConnectionFailure,
           this.#permissionContinuation,
+          this.#activePanels.find(
+            ({ panel, handle }) => this.#mayRead(panel) && handle.changeTaxDetails,
+          )?.handle.changeTaxDetails,
         ),
     }));
     const modules = this.#activePanels

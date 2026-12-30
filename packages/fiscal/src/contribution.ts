@@ -68,10 +68,12 @@ export interface FiscalCertificateReminder {
 
 export interface FiscalCertificateSeat {
   /** The card, as JSON the host passes on unread. One transaction; `authorize` runs first in it.
-   * When it is null, for a caller that has already let the person in, nothing is locked or written. */
+   * When it is null, for a caller that has already let the person in, nothing is locked or written.
+   * A stored file is opened only once the transaction has ended. */
   read(
     deps: {
       db: Database;
+      ring: KeyRing;
       nodeId: string;
       authorize: ((tx: Transaction) => Promise<void>) | null;
       nameOf(tx: Transaction, personId: string): Promise<string | null>;

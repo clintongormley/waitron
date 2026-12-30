@@ -36,3 +36,21 @@ export function permission(permissions = ["system.manage"]) {
     },
   };
 }
+
+export const openedFile = {
+  outcome: "read",
+  holder: { kind: "company", legalName: "Bar Ltd", taxId: "B12345674" },
+  validUntil: "2027-06-30T10:00:00Z",
+  fingerprint: "ab12",
+  installed: false,
+  nameDiffers: true,
+} as const;
+
+export async function taxWindow(): Promise<import("@waitron/dashboard-kit").TaxWindow> {
+  return {
+    saved: { legalName: "Bar", taxId: openedFile.holder.taxId },
+    mode: "preparation",
+    labels: { name: "Legal name", live: "Locked", note: "Register", continue: "Continue" },
+    save: async () => {},
+  };
+}
