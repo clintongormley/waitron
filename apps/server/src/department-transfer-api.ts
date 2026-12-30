@@ -152,17 +152,20 @@ export function mountDepartmentTransferApi(
   app.get("/api/department-transfers/incoming", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });
-      const requests = await withTransaction(deps.db, async (tx) => {
+      const inbox = await withTransaction(deps.db, async (tx) => {
         const receiver = await monitoringActor(tx, session);
         if (receiver === null) return null;
         const rows = await VENUE_SERVICE.listIncomingDepartmentTransfers(tx, receiver);
-        return rows === null ? null : withCounts(tx, rows, "receiver");
+        if (rows === null) return null;
+        const requests = await withCounts(tx, rows.requests, "receiver");
+        return {
+          receiving: true,
+          count: requests.length,
+          requests,
+          receivedHistory: rows.receivedHistory,
+        };
       });
-      return c.json(
-        requests === null
-          ? { receiving: false, count: 0, requests: [] }
-          : { receiving: true, count: requests.length, requests },
-      );
+      return c.json(inbox ?? { receiving: false, count: 0, requests: [] });
     }),
   );
   app.get("/api/working-orders/:id/department-transfers", (c) =>

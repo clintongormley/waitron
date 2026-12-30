@@ -102,7 +102,7 @@ describe("departmental tab transfers", () => {
         departmentId: v.a,
         personId: "sender",
       });
-      for (const row of [incoming![0], detail, sent[0], history[0]]) {
+      for (const row of [incoming!.requests[0], detail, sent[0], history[0]]) {
         expect(row?.summary?.tabLabel).toBe("Alex");
         expect(row?.summary?.counter).toBe(true);
         expect(row?.summary).not.toHaveProperty("tableLabel");
@@ -137,7 +137,7 @@ describe("departmental tab transfers", () => {
           departmentId: v.a,
           personId: "sender",
         });
-        for (const row of [incoming![0], detail, sent[0], history[0]])
+        for (const row of [incoming!.requests[0], detail, sent[0], history[0]])
           expect(row?.summary).toMatchObject({ tabLabel: "Alex", tableLabel: tableName });
       });
     },
@@ -249,7 +249,7 @@ describe("departmental tab transfers", () => {
     );
     await withTransaction(suite.db, async (tx) => {
       const desk = { departmentId: v.b, personId: "receiver", profileId: v.profile };
-      expect(await service.listIncomingDepartmentTransfers(tx, desk)).toMatchObject([
+      expect((await service.listIncomingDepartmentTransfers(tx, desk))?.requests).toMatchObject([
         { id: request.id, status: "pending" },
       ]);
       expect(
@@ -626,10 +626,12 @@ describe("departmental tab transfers", () => {
     ).toMatchObject({ status: "accepted", destinationZoneId: v.bz });
   });
 
-  it("keeps every pending request but bounds department-wide resolved history to the newest 100", async () => {
+  it("keeps overnight pending requests and all answers since the venue day began", async () => {
     const v = await pending();
-    const ids = Array.from({ length: 105 }, () => randomUUID());
+    vi.setSystemTime(new Date("2026-10-08T01:00:00Z"));
+    const ids = Array.from({ length: 102 }, () => randomUUID());
     await withTransaction(suite.db, async (tx) => {
+      await seedBusinessDay(tx, { timeZone: "Europe/Madrid", dayCutover: "06:00" });
       await tx
         .update(departmentTransferRequests)
         .set({ createdAt: "2020-01-01T00:00:00.000Z" })
@@ -642,8 +644,8 @@ describe("departmental tab transfers", () => {
           destinationDepartmentId: v.b,
           senderId: "sender",
           status: "withdrawn" as const,
-          createdAt: "2026-10-07T08:00:00.000Z",
-          resolvedAt: new Date(Date.UTC(2026, 9, 7, 8, 0, index)).toISOString(),
+          createdAt: "2026-10-07T03:00:00.000Z",
+          resolvedAt: new Date(Date.UTC(2026, 9, 7, 4, 0, index - 1)).toISOString(),
         })),
       );
     });
@@ -651,18 +653,23 @@ describe("departmental tab transfers", () => {
     const rows = await withTransaction(suite.db, (tx) =>
       service.listDepartmentSentTransfers(tx, sender),
     );
-    expect(rows).toHaveLength(101);
+    expect(rows).toHaveLength(102);
     expect(rows.find((row) => row.id === v.request.id)?.status).toBe("pending");
     expect(
       rows
         .filter((row) => row.status !== "pending")
         .map((row) => row.id)
         .sort(),
-    ).toEqual(ids.slice(5).sort());
+    ).toEqual(ids.slice(1).sort());
     const history = await withTransaction(suite.db, (tx) =>
       service.listSentDepartmentTransfers(tx, v.tab, sender),
     );
-    expect(history).toHaveLength(106);
+    expect(history).toHaveLength(103);
+    const desk = await withTransaction(suite.db, (tx) =>
+      service.listIncomingDepartmentTransfers(tx, receiver(v)),
+    );
+    expect(desk?.requests.map((row) => row.id)).toEqual([v.request.id]);
+    expect(desk?.receivedHistory.map((row) => row.id).sort()).toEqual(ids.slice(1).sort());
     expect(history.some((row) => row.id === ids[0])).toBe(true);
   });
 

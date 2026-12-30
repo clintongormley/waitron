@@ -290,6 +290,31 @@ describe("DepartmentTransferMonitor", () => {
     },
   );
 
+  it("keeps received history out of jobs and notices and clears it on losing desk access", async () => {
+    const withdrawn = { ...pending, status: "withdrawn", resolvedAt: "2026-10-07T09:05:00.000Z" };
+    let receiving = true;
+    const api = new client.TillApi("", async () =>
+      json({
+        receiving,
+        count: 0,
+        requests: [],
+        ...(receiving && { receivedHistory: [withdrawn] }),
+      }),
+    );
+    const monitor = new DepartmentTransferMonitor({ api, changed() {} });
+    monitors.push(monitor);
+    monitor.start();
+    await settle();
+    expect(monitor.snapshot.receivedHistory).toEqual([withdrawn]);
+    expect(monitor.snapshot.incoming).toEqual([]);
+    expect(monitor.snapshot.notifications).toEqual([]);
+    receiving = false;
+    monitor.refresh();
+    await settle();
+    expect(monitor.snapshot.receivingAllowed).toBe(false);
+    expect(monitor.snapshot.receivedHistory).toEqual([]);
+  });
+
   it("reads a profile that is not the receiving desk from the queue's answer and keeps watching", async () => {
     const api = new client.TillApi("", async (url) => {
       if (String(url).endsWith("/incoming"))

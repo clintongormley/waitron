@@ -596,7 +596,7 @@ export interface VenueServiceContribution {
   listIncomingDepartmentTransfers(
     tx: Transaction,
     receiver: DepartmentTransferReceiver,
-  ): Promise<DepartmentTransfer[] | null>;
+  ): Promise<{ requests: DepartmentTransfer[]; receivedHistory: DepartmentTransfer[] } | null>;
   readIncomingDepartmentTransfer(
     tx: Transaction,
     requestId: string,

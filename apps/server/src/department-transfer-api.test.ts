@@ -1786,10 +1786,19 @@ describe("department transfer durable reads", () => {
           ],
         },
       });
+      expect(await get(f.other.cookie, "/api/department-transfers/incoming")).toEqual({
+        status: 200,
+        body: { receiving: false, count: 0, requests: [] },
+      });
       for (const desk of [f.desk, second]) {
         expect(await get(desk.cookie, "/api/department-transfers/incoming")).toEqual({
           status: 200,
-          body: { receiving: true, count: 0, requests: [] },
+          body: {
+            receiving: true,
+            count: 0,
+            requests: [],
+            receivedHistory: [expect.objectContaining({ id, status })],
+          },
         });
         expect(await get(desk.cookie, `/api/department-transfers/${id}`)).toMatchObject({
           status: 409,

@@ -4,12 +4,13 @@ import type {
   DepartmentTransferActor,
   DepartmentTransferReceiver,
 } from "@waitron/module";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import {
   departments,
   departmentTransferDestinations,
   departmentTransferRequests,
   readOrderPlaces,
+  readVenueClock,
   tableInService,
   billPayments,
   refunds,
@@ -21,6 +22,7 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
+import { businessDayStart } from "@waitron/reporting";
 import { alias } from "drizzle-orm/sqlite-core";
 import { AppError, partyTablesName } from "@waitron/shared";
 import {
@@ -575,13 +577,40 @@ async function summarizeTransfers(tx: Transaction, rows: DepartmentTransfer[]) {
   return rows.map((row) => ({ ...row, ...byId.get(row.id)! }));
 }
 
+async function departmentRequests(
+  tx: Transaction,
+  departmentId: string,
+  side: "sourceDepartmentId" | "destinationDepartmentId",
+) {
+  const since = businessDayStart(new Date(), await readVenueClock(tx));
+  return tx
+    .select()
+    .from(departmentTransferRequests)
+    .where(
+      and(
+        eq(departmentTransferRequests[side], departmentId),
+        or(
+          eq(departmentTransferRequests.status, "pending"),
+          gte(departmentTransferRequests.resolvedAt, since),
+        ),
+      ),
+    )
+    .orderBy(asc(departmentTransferRequests.createdAt), asc(departmentTransferRequests.id));
+}
+
 /** Null, not a refusal, when `receives` is false: the till polls this list. */
 export async function listIncomingDepartmentTransfers(
   tx: Transaction,
   receiver: DepartmentTransferReceiver,
 ) {
   if (!(await receives(tx, receiver.departmentId, receiver))) return null;
-  return summarizeTransfers(tx, await listDepartmentTransfers(tx, receiver.departmentId));
+  await assertDepartment(tx, receiver.departmentId);
+  const rows = await departmentRequests(tx, receiver.departmentId, "destinationDepartmentId");
+  const summaries = await summarizeTransfers(tx, rows);
+  return {
+    requests: summaries.filter((row) => row.status === "pending"),
+    receivedHistory: summaries.filter((row) => row.status !== "pending"),
+  };
 }
 
 export async function readIncomingDepartmentTransfer(
@@ -624,30 +653,7 @@ export async function listDepartmentSentTransfers(
   sender: DepartmentTransferActor,
 ) {
   await recordedDepartment(tx, sender.departmentId);
-  const recent = tx
-    .select({ id: departmentTransferRequests.id })
-    .from(departmentTransferRequests)
-    .where(
-      and(
-        eq(departmentTransferRequests.sourceDepartmentId, sender.departmentId),
-        ne(departmentTransferRequests.status, "pending"),
-      ),
-    )
-    .orderBy(desc(departmentTransferRequests.resolvedAt), desc(departmentTransferRequests.id))
-    .limit(100);
-  const rows = await tx
-    .select()
-    .from(departmentTransferRequests)
-    .where(
-      and(
-        eq(departmentTransferRequests.sourceDepartmentId, sender.departmentId),
-        or(
-          eq(departmentTransferRequests.status, "pending"),
-          inArray(departmentTransferRequests.id, recent),
-        ),
-      ),
-    )
-    .orderBy(asc(departmentTransferRequests.createdAt), asc(departmentTransferRequests.id));
+  const rows = await departmentRequests(tx, sender.departmentId, "sourceDepartmentId");
   if (rows.some((row) => row.status === "pending")) await assertDepartment(tx, sender.departmentId);
   return summarizeTransfers(tx, rows);
 }

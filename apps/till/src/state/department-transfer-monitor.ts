@@ -18,6 +18,7 @@ export function canRequestTransfer(
 
 export interface TransferSnapshot {
   incoming: DepartmentTransfer[];
+  receivedHistory?: DepartmentTransfer[];
   receivingAllowed: boolean | undefined;
   sent: DepartmentTransfer[];
   notifications: DepartmentTransfer[];
@@ -201,13 +202,17 @@ export class DepartmentTransferMonitor {
       );
       if (this.#active !== active || this.#incomingFlight !== flight) return;
       this.#incomingError = undefined;
-      this.#update({ incoming: answer.requests, receivingAllowed: answer.receiving });
+      this.#update({
+        incoming: answer.requests,
+        receivedHistory: answer.receivedHistory ?? [],
+        receivingAllowed: answer.receiving,
+      });
     } catch (error) {
       if (this.#active !== active || this.#incomingFlight !== flight) return;
       if (sessionLost(error)) this.#loseAccess(codeOf(error)!);
       else if (codeOf(error) === "department_transfer.not_allowed") {
         this.#incomingError = undefined;
-        this.#update({ incoming: [], receivingAllowed: false });
+        this.#update({ incoming: [], receivedHistory: [], receivingAllowed: false });
       } else {
         this.#incomingError = error;
         this.#update({});

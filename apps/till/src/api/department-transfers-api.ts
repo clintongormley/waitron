@@ -83,6 +83,7 @@ export class DepartmentTransfersApi extends OrdersApi {
   listIncomingDepartmentTransfers(options: ReadOptions = {}): Promise<{
     receiving: boolean;
     count: number;
+    receivedHistory?: DepartmentTransfer[];
     requests: DepartmentTransfer[];
   }> {
     return this.#request("/api/department-transfers/incoming", "GET", undefined, options.signal);
