@@ -63,7 +63,7 @@ export class OrderReprintDialog extends LitElement {
   @state() private printerId = "";
   @state() private printing = false;
   #sending: { printer: string; copy: boolean } | null = null;
-  @state() private sentTo: string | null = null;
+  @state() private sentTo: { invoice: string; printer: string } | null = null;
   @state() private printerError: string | null = null;
   /** Counts openings, so a print sent from an earlier one never updates this one. */
   #opening = 0;
@@ -237,6 +237,7 @@ export class OrderReprintDialog extends LitElement {
     this.error = null;
     try {
       let invoiceNotice: string | null = null;
+      let printed = "";
       if (invoiceType === "F1") {
         const attempt = await this.api.requestOrderPrintDelivery(
           billId,
@@ -250,10 +251,10 @@ export class OrderReprintDialog extends LitElement {
             : "orders.print_invoice.copy_queued",
           { invoice: invoiceNumber ?? "", printer: printerName },
         );
-      } else await this.api.reprintOrder(billId, printerId);
+      } else printed = (await this.api.reprintOrder(billId, printerId)).invoiceNumber;
       rememberDocumentPrinter(document, printerId);
       if (opening !== this.#opening) return;
-      if (invoiceNotice === null) this.sentTo = printerName;
+      if (invoiceNotice === null) this.sentTo = { invoice: printed, printer: printerName };
       else this.dispatchEvent(new CustomEvent("order-print-queued", { detail: invoiceNotice }));
     } catch (error) {
       if (opening !== this.#opening) return;
@@ -358,7 +359,7 @@ export class OrderReprintDialog extends LitElement {
           : this.#renderPrinters()
       }
       ${this.unavailablePrinter ? html`<p role="status">${t("orders.print_document.unavailable")}</p>` : nothing}
-      ${this.sentTo === null ? nothing : html`<p role="status">${fill("orders.print_invoice.queued", { invoice: invoiceNumber, printer: this.sentTo })}</p>`}
+      ${this.sentTo === null ? nothing : html`<p role="status">${fill("orders.print_invoice.queued", this.sentTo)}</p>`}
       ${
         !this.readFailure &&
         this.mode !== "choose" &&

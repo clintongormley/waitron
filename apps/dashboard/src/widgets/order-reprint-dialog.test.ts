@@ -61,6 +61,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const QUEUED = { jobId: "job-1", invoiceNumber: "A/12" };
+
 it.each(["ca-ES", "ca-ES-valencia"])("shows the bill number mid-sentence in %s", async (locale) => {
   setLocale(locale);
   const api = {
@@ -98,7 +100,7 @@ it("prints a receipt on the selected printer and says where it went", async () =
       { id: "printer-1", name: "Bar printer" },
       { id: "printer-2", name: "Kitchen" },
     ]),
-    reprintOrder: vi.fn().mockResolvedValue({ jobId: "job-1" }),
+    reprintOrder: vi.fn().mockResolvedValue(QUEUED),
     liveData: new LiveData(),
   } as unknown as DashboardApi;
   const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
@@ -123,9 +125,9 @@ it("prints a receipt on the selected printer and says where it went", async () =
   );
 });
 
-it("says the printer the receipt was sent to, though another was chosen while the request was on its way", async () => {
+it("says the invoice the box printed and the printer it was sent to, though another was chosen while the request was on its way", async () => {
   setLocale("en-GB");
-  let finish!: (queued: { jobId: string }) => void;
+  let finish!: (queued: typeof QUEUED) => void;
   const api = {
     getOrderPrinters: vi.fn().mockResolvedValue([
       { id: "printer-1", name: "Bar printer" },
@@ -136,7 +138,7 @@ it("says the printer the receipt was sent to, though another was chosen while th
   } as unknown as DashboardApi;
   const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
     api,
-    row,
+    row: { ...row, invoiceNumber: "A/7" },
   });
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("wt-combobox")?.options).toHaveLength(2),
@@ -149,7 +151,7 @@ it("says the printer the receipt was sent to, though another was chosen while th
   el.shadowRoot!.querySelector("wt-combobox")!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "printer-2" }, bubbles: true, composed: true }),
   );
-  finish({ jobId: "job-1" });
+  finish(QUEUED);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.textContent).toContain("Invoice A/12 queued for Bar printer."),
   );
@@ -160,7 +162,7 @@ it("puts a bill label holding the invoice placeholder, and a printer name holdin
   setLocale("en-GB");
   const api = {
     getOrderPrinters: vi.fn().mockResolvedValue([{ id: "printer-1", name: "Bar printer $&" }]),
-    reprintOrder: vi.fn().mockResolvedValue({ jobId: "job-1" }),
+    reprintOrder: vi.fn().mockResolvedValue(QUEUED),
     liveData: new LiveData(),
   } as unknown as DashboardApi;
   const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
@@ -376,7 +378,7 @@ it("keeps Print blue while the copy it sent is in progress", async () => {
   let finish!: () => void;
   const api = {
     getOrderPrinters: vi.fn().mockResolvedValue([{ id: "printer-1", name: "Bar printer" }]),
-    reprintOrder: vi.fn().mockReturnValue(new Promise<void>((resolve) => (finish = resolve))),
+    reprintOrder: vi.fn().mockReturnValue(new Promise((send) => (finish = () => send(QUEUED)))),
     liveData: new LiveData(),
   } as unknown as DashboardApi;
   const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
@@ -399,7 +401,7 @@ it("keeps Print blue while its copy is being sent, even if the printers vanish m
   const getOrderPrinters = vi.fn().mockResolvedValue([{ id: "printer-1", name: "Bar printer" }]);
   const api = {
     getOrderPrinters,
-    reprintOrder: vi.fn().mockReturnValue(new Promise<void>((resolve) => (finish = resolve))),
+    reprintOrder: vi.fn().mockReturnValue(new Promise((send) => (finish = () => send(QUEUED)))),
     liveData,
   } as unknown as DashboardApi;
   const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {

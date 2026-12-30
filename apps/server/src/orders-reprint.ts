@@ -16,14 +16,15 @@ import { saleOfOrder } from "./orders-sale.js";
 import { billCopiesOf, type ReceiptCopy } from "./receipt-version.js";
 
 /** Prints again each document {@link billCopiesOf} names for the sale {@link saleOfOrder} finds, own
- * documents first; the first's job. It files nothing and uses document jobs, which cannot open the drawer. */
+ * documents first; the first's job and invoice number. It files nothing and uses document jobs,
+ * which cannot open the drawer. */
 export async function reprintOrderReceipt(
   tx: Transaction,
   deps: { backend: FiscalBackend; tradingContext: TradingContext },
   orderId: string,
   printerId: string,
   personId: string,
-): Promise<{ jobId: string }> {
+): Promise<{ jobId: string; invoiceNumber: string }> {
   const sale = await saleOfOrder(tx, orderId);
   const [printer] = await tx
     .select({ id: printers.id, ...receiptRollColumns })
@@ -38,10 +39,11 @@ export async function reprintOrderReceipt(
     sale.saleId,
   );
   const copy = async ({ saleId, readTicket }: ReceiptCopy) => {
+    const ticket = await readTicket();
     const made = await enqueueReceiptAgain(
       tx,
       deps.tradingContext,
-      await readTicket(),
+      ticket,
       saleId,
       printer,
       undefined,
@@ -49,10 +51,10 @@ export async function reprintOrderReceipt(
     );
     if (made === undefined) throw new Error("Cannot build a receipt without the taxpayer");
     await tx.insert(receiptReprints).values({ saleId, printJobId: made.jobId, personId });
-    return made.jobId;
+    return { jobId: made.jobId, invoiceNumber: ticket.invoiceNumber };
   };
-  const jobIds = [];
-  for (const document of documents) jobIds.push(await copy(document));
+  const copies = [];
+  for (const document of documents) copies.push(await copy(document));
   await deliverOwedEarlier(tx, owedEarlier, personId, copy);
-  return { jobId: jobIds[0]! };
+  return copies[0]!;
 }

@@ -33,7 +33,13 @@ import {
 import { AS_ADMITTED } from "./invoice-correction-legs.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { adminSessionOf } from "./testing/invoice-correction.js";
-import { closeReopening, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import {
+  closeReopening,
+  printed,
+  printReopened,
+  reopenInPlace,
+} from "./testing/split-after-print-fixture.js";
+import { addDish } from "./testing/added-dish.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 
 import { decodeTicket } from "./testing/decode-ticket.js";
@@ -615,4 +621,22 @@ describe("a dashboard receipt copy of a receipt corrected by differences", () =>
     expect(audits).toHaveLength(added.length);
     expect((await counts()).reprints).toBe(reprintsBefore + added.length);
   });
+});
+
+it("answers the invoice number on the paper of a reopened and corrected bill, not the first invoice's", async () => {
+  venue.db.run(sql`update device_profiles
+    set capabilities = json_insert(capabilities, '$[#]', 'print-receipt') where name = 'Counter till'`);
+  const party = await printed(venue, await seatedWith(venue, TORTE));
+  expect((await reopenInPlace(venue, party.tabId)).status).toBe(200);
+  await addDish(venue, party, venue.offerFor("Croquettes"), "fire");
+  expect((await printReopened(venue, party.tabId)).status).toBe(200);
+  const list = await send(venue.orders, venue.adminDashboard, "GET", "/management-api/orders");
+  const { rows } = list.json as { rows: { id: string; invoiceNumber: string }[] };
+
+  const answer = await post(venue.adminDashboard, party.tabId, venue.printerId);
+
+  const { jobId, invoiceNumber } = answer.json as { jobId: string; invoiceNumber: string };
+  const [job] = await venue.db.select().from(printJobs).where(eq(printJobs.id, jobId));
+  expect(invoiceNumber).not.toBe(rows.find(({ id }) => id === party.tabId)!.invoiceNumber);
+  expect(decodeTicket(job!.payload)).toContain(invoiceNumber);
 });

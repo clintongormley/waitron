@@ -70,7 +70,7 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
       reprints: [],
     }),
     getOrderPrinters: vi.fn().mockResolvedValue([{ id: "printer-1", name: "Bar printer" }]),
-    reprintOrder: vi.fn().mockResolvedValue({ jobId: "job-1" }),
+    reprintOrder: vi.fn().mockResolvedValue({ jobId: "job-1", invoiceNumber: ROW.invoiceNumber }),
     liveData: new LiveData(),
     ...overrides,
   };
