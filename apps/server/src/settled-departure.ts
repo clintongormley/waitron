@@ -2,8 +2,20 @@ import { eq } from "drizzle-orm";
 import { correctionTargetFor, latestVersionOf } from "@waitron/core";
 import { parties, sales, type Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
-import { AppError, centsToDecimal, decimalToCents, saleId as brandSaleId } from "@waitron/shared";
+import {
+  AppError,
+  addDecimal,
+  centsToDecimal,
+  decimalToCents,
+  saleId as brandSaleId,
+  subtractDecimal,
+  sumDecimals,
+  type Decimal,
+} from "@waitron/shared";
+import { readBillAdvances } from "./bill-advances.js";
+import { ZERO } from "./bill-allocation.js";
 import { readBillBalance } from "./bill-balance.js";
+import type { BillPaymentMethod } from "./bill-payment-method.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import type { ClosingBill } from "./close-without-paying-counter.js";
 import type { Logger } from "./logger.js";
@@ -96,17 +108,43 @@ export async function leaveSettledUnpaid(
   return { state: party!.state === "open" ? "open" : "closed", departures };
 }
 
-/** What a settled bill still owes and what Pay says it received, in cents. Undefined when it owes
- * nothing, was left unpaid, has a dish not served, or has none served: closing it would file. */
+/** What a settled bill still owes and what Pay says it received, in cents, and the payments that make
+ * that up. Undefined when it owes nothing, was left unpaid, or has no dish served or charged. Refuses
+ * `bill.unserved_dishes` when it owes and has a dish not served: taking it off would file. */
 export async function settledCloseMoney(
   tx: Transaction,
   { workingOrderId: billId, status, leftUnpaid }: ClosingBill,
-): Promise<{ settledOwed: number; paid: number } | undefined> {
+): Promise<
+  | { settledOwed: number; paid: number; kept: { method: BillPaymentMethod; amount: Decimal }[] }
+  | undefined
+> {
   if (status !== "settled" || leftUnpaid) return undefined;
   const settledOwed = await settledBillOwing(tx, billId);
-  const unserved = !(await handedOver(tx, billId)) && (await unservedDishes(tx, billId)).length > 0;
-  if (settledOwed === undefined || unserved || (await servedOrCharged(tx, billId)).length === 0)
-    return undefined;
-  const { received } = await readBillBalance(tx, billId, { now: null });
-  return { settledOwed, paid: decimalToCents(received) };
+  if (settledOwed === undefined) return undefined;
+  const dishes = (await handedOver(tx, billId)) ? [] : await unservedDishes(tx, billId);
+  if (dishes.length > 0)
+    throw new AppError("bill.unserved_dishes", { workingOrderId: billId, dishes, canStop: false });
+  if ((await servedOrCharged(tx, billId)).length === 0) return undefined;
+  const { received, payments } = await readBillBalance(tx, billId, { now: null });
+  const paid = decimalToCents(received);
+  const credits = (await readBillAdvances(tx, [billId])).credits.get(billId) ?? [];
+  // Advances last: each counts for what it still takes off, within what the others leave of `paid`.
+  let rest = paid;
+  const kept = payments
+    .filter(({ state }) => state === "received")
+    .sort((a, b) => Number(a.saleId !== undefined) - Number(b.saleId !== undefined))
+    .flatMap(({ method, saleId, applied, held, refunds }) => {
+      const back = refunds.filter(({ state }) => state === "completed");
+      const holds =
+        credits.find((credit) => credit.saleId === saleId)?.gross ??
+        subtractDecimal(
+          addDecimal(applied, held ?? ZERO),
+          sumDecimals(back.map((refund) => refund.appliedAmount)),
+        );
+      const cents = Math.min(rest, decimalToCents(holds));
+      if (cents <= 0) return [];
+      rest -= cents;
+      return [{ method, amount: centsToDecimal(cents) }];
+    });
+  return { settledOwed, paid, kept };
 }

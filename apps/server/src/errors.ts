@@ -1032,7 +1032,8 @@ declare module "@waitron/shared" {
      * Reopen bill found dishes neither served in full nor taken off service, printed with Print
      * anyway; Mark served on `released` ones lets it carry on. `canStop`: the asking device may stop
      * dishes (no device, or a profile with `take-orders`), something on the bill was served or its
-     * charge kept, and the bill was not handed over.
+     * charge kept, and the bill was not handed over. Close without paying refuses a table's closed
+     * bill that owes for the same dishes, `canStop` then always false.
      */
     "bill.unserved_dishes": {
       workingOrderId: string;
