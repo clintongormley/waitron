@@ -1372,3 +1372,48 @@ it("opens a requested shift with the worker's department on the earlier trading 
   expect(sent).toHaveLength(1);
   expect(sent[0]!.detail).not.toHaveProperty("tipEdits");
 });
+
+it.each(["waiting-worker", "disputed"] as const)(
+  "keeps a requested finish answered at the recorded time when revising a %s proposal",
+  async (state) => {
+    const finish = {
+      target: { entryId: "time-3" },
+      at: "2026-01-05T17:00:00.000Z",
+      offsetMinutes: 60,
+    };
+    const item = dayRequest({
+      direction: "manager_proposal",
+      status: state,
+      changes: [finish],
+      workerVersion:
+        state === "waiting-worker"
+          ? undefined
+          : { itemId: "request", changes: [{ ...finish, at: "2026-01-05T18:00:00.000Z" }] },
+    });
+    const { el } = await mount({ managerDay: { name: "Javier", view: dayWithShifts(), item } });
+    const sent = watch(el);
+    await fill(el, "attendanceTime2", "13:50");
+    if (state === "disputed") await fill(el, "attendanceTime3", "18:00");
+    await fill(el, "attendanceReason", "Earlier start");
+    await userEvent.click(save(el));
+    expect(sent[0]?.detail.changes).toEqual([
+      { target: { entryId: "time-2" }, at: "2026-01-05T12:50:00.000Z", offsetMinutes: 60 },
+      finish,
+    ]);
+  },
+);
+
+it("includes the pending extension when splitting departments in that extra time", async () => {
+  const { el, sent } = await departmentDialog(false, undefined, undefined, true);
+  await page.getByRole("button", { name: "Add a change of department" }).first().click();
+  await fill(el, "change-time-0-1", "12:15");
+  await userEvent.click(el.shadowRoot!.querySelectorAll("wt-combobox")[1]!);
+  await page.getByRole("option", { name: "Deli" }).click();
+  await userEvent.keyboard("{Escape}");
+  expect(save(el).textContent?.trim()).toBe("Save and send to Javier");
+  await fill(el, "attendanceReason", "Worked in both");
+  await userEvent.click(save(el));
+  expect(sent[0]?.detail.changes).toEqual([
+    { target: { entryId: "time-1" }, at: "2026-01-05T11:30:00.000Z", offsetMinutes: 60 },
+  ]);
+});

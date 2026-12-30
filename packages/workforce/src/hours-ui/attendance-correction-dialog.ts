@@ -409,7 +409,15 @@ export class AttendanceCorrectionDialog extends LitElement {
       changes &&
       (!managerDayEdits(this.managerDay, changes).length ||
         (this.managerDay.item?.status === "waiting-worker" &&
-          edits.every((edit) => typeof edit.entryId === "string") &&
+          edits.every(({ entryId, changes }) => {
+            const recorded = this.managerDay?.view.tipShifts?.find(
+              (shift) => shift.entryId === entryId,
+            );
+            return (
+              recorded &&
+              changes.slice(1).every(({ at }) => at > recorded.start && at < recorded.end)
+            );
+          }) &&
           this.#baseline &&
           equalDrafts(this.draft, { ...this.draft, rows: this.#baseline.rows })))
     );

@@ -154,7 +154,9 @@ export function managerDayEdits(day: ManagerDay, changes: AttendanceChange[]) {
     return (
       change.at !== previous?.eventAt ||
       change.offsetMinutes !== previous.offsetMinutes ||
-      (day.item?.direction === "worker_request" &&
+      ((day.item?.direction === "worker_request" ||
+        day.item?.status === "waiting-worker" ||
+        day.item?.workerVersion?.itemId) &&
         requested(day).some(({ target }) => key(target) === key(change.target)))
     );
   });
