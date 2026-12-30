@@ -46,6 +46,16 @@ export class FloorPlanTablesPanel extends LitElement {
       li:not(:lang(en)) {
         --toggle-width: max(var(--wt-tap-min), 4.5 * var(--wt-font-size-sm));
       }
+      @container (width >= 308px) {
+        .heads:lang(gl),
+        li:lang(gl) {
+          --column-gap: var(--wt-space-1);
+          --seat-width: calc(var(--wt-tap-min) + var(--wt-space-1));
+          --name-share: 1fr;
+          --parts-share: 1.7fr;
+          --toggle-width: max(var(--wt-tap-min), 3.75 * var(--wt-font-size-sm));
+        }
+      }
       .heads:lang(eu),
       li:lang(eu) {
         --toggle-width: max(var(--wt-tap-min), 3.75 * var(--wt-font-size-sm));
