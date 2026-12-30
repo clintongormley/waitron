@@ -363,7 +363,7 @@ Select an open slot to see who can fill it. To close the list, tap outside it or
 
 If you assign someone who’s on leave or already working at that time, Waitron asks you to confirm. You can save the shift. The warning stays on the shift card.
 
-When you publish, you can review any warnings and the counts of unfilled, partly uncovered and unneeded places. If there’s nothing to review, one press publishes the week.
+When you publish, you can review any warnings and each unfilled, partly uncovered or unneeded place. If there’s nothing to review, one press publishes the week.
 
 If you are setting up staffing, follow the steps in **Week**.
 

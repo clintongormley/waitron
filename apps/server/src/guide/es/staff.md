@@ -381,7 +381,7 @@ Pulsa un turno sin cubrir para ver quién puede cubrirlo. Para cerrar la lista, 
 
 Si asignas un turno a alguien que está de permiso o ya trabaja a esa hora, Waitron te pide confirmación. Puedes guardar el turno. El aviso queda en la tarjeta del turno.
 
-Al publicar, puedes revisar los avisos y cuántos puestos quedan sin cubrir, están cubiertos en parte o no son necesarios. Si no hay nada que revisar, la semana se publica con una pulsación.
+Al publicar, puedes revisar los avisos y qué puestos quedan sin cubrir, están cubiertos en parte o no son necesarios. Si no hay nada que revisar, la semana se publica con una pulsación.
 
 Si estás preparando los turnos por primera vez, sigue los pasos de **Semana**.
 

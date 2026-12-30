@@ -216,7 +216,7 @@ Selecciona un posto sen cubrir para ver quen pode ocupalo. Para pechar a lista, 
 
 Se asignas unha quenda a alguén que está de permiso ou xa traballa a esa hora, Waitron pídeche confirmación. Podes gardar a quenda. O aviso queda na tarxeta da quenda.
 
-Ao publicar, podes revisar os avisos e cantos postos quedan sen cubrir, están cubertos en parte ou non son necesarios. Se non hai nada que revisar, a semana publícase cunha pulsación.
+Ao publicar, podes revisar os avisos e que postos quedan sen cubrir, están cubertos en parte ou non son necesarios. Se non hai nada que revisar, a semana publícase cunha pulsación.
 
 Para configurar o plan de persoal, segue os pasos de **Semana**.
 

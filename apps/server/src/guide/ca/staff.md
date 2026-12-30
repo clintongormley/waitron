@@ -370,7 +370,7 @@ Selecciona un torn sense cobrir per veure qui el pot cobrir. Per tancar la llist
 
 Si assignes un torn a algú que està de permís o ja treballa a aquella hora, Waitron et demana confirmació. Pots desar el torn. L’avís queda a la targeta del torn.
 
-Quan publiques, pots revisar els avisos i quants llocs queden sense cobrir, estan coberts en part o no calen. Si no hi ha res a revisar, la setmana es publica amb un sol toc.
+Quan publiques, pots revisar els avisos i quins llocs queden sense cobrir, estan coberts en part o no calen. Si no hi ha res a revisar, la setmana es publica amb un sol toc.
 
 Si estàs configurant el personal, segueix els passos de **Setmana**.
 

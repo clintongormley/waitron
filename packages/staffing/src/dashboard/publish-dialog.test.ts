@@ -12,7 +12,7 @@ it("keeps the actual dialog open during publication and allows closing after the
   document.body.append(el);
   applyTokens(el);
   await el.updateComplete;
-  const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+  const dialog = el.shadowRoot!.querySelector("wt-modal")!;
   await dialog.updateComplete;
   expect(await dialog.requestClose("escape")).toBe(false);
   expect(dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true);

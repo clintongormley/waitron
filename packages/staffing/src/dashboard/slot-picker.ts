@@ -121,7 +121,7 @@ export class SlotPicker extends LitElement {
       </p>
       ${!holders.length ? emptyReadMessage(t("staffing.rota.no_holders")) : nothing}
       ${people.map((p) => {
-        const status = conflict(this.week, p.personId, this.pickedSlot);
+        const status = conflict(this.week, p.personId, this.pickedSlot, true);
         return html`<button
           data-person=${p.personId}
           ?data-busy=${!!status}

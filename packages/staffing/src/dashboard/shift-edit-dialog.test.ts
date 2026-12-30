@@ -456,7 +456,7 @@ it("warns once when an edit overlaps another shift, but allows touching times", 
   await el.updateComplete;
   expect(api.updateRotaShift).not.toHaveBeenCalled();
   expect(el.shadowRoot!.querySelector("wt-dialog")!.textContent).toContain(
-    "Joan · working 09:00–14:00",
+    "Joan · also working 09:00–14:00 · Kitchen",
   );
   button("keep").click();
   await change("startsAt", "14:00");

@@ -572,7 +572,7 @@ it("waits for confirmed warnings in Publish and retries only warnings inside the
     dialog.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=publish]")!;
   live.invalidate([{ type: "shifts" }]);
   await vi.waitFor(() => expect(warnings).toHaveBeenCalledTimes(2));
-  expect(dialog.textContent).not.toContain("No labour warnings.");
+  expect(dialog.querySelector(".empty-read-message")).toBeNull();
   expect(publish().disabled).toBe(true);
   pending.reject({ code: "server.internal" });
   await initial().catch(() => undefined);
@@ -583,12 +583,12 @@ it("waits for confirmed warnings in Publish and retries only warnings inside the
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => publish().disabled).toBe(false);
   expect(dialog.textContent).toContain("1 unfilled");
-  expect(dialog.textContent).not.toContain("No labour warnings.");
+  expect(dialog.querySelector(".empty-read-message")).toBeNull();
   expect(publish().disabled).toBe(false);
   expect(read).toHaveBeenCalledTimes(2);
   expect(warnings).toHaveBeenCalledTimes(3);
   await expect
-    .poll(() => dialog.querySelector("wt-dialog")!.shadowRoot!.activeElement?.localName)
+    .poll(() => dialog.querySelector("wt-modal")!.shadowRoot!.activeElement?.localName)
     .toBe("h2");
 });
 
@@ -624,7 +624,7 @@ it("does not offer to publish on stale checks after a failed refresh", async () 
   live.invalidate([{ type: "shifts" }]);
   const dialog = el.shadowRoot!.querySelector("rota-publish-dialog")!.shadowRoot!;
   await expect.poll(() => dialog.textContent).toContain("The rota could not be loaded.");
-  expect(dialog.textContent).not.toContain("No labour warnings.");
+  expect(dialog.querySelector(".empty-read-message")).toBeNull();
   expect(
     dialog.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=publish]")!.disabled,
   ).toBe(true);
@@ -655,7 +655,7 @@ it("marks both overlapping shifts and lists conflicts and staffing gaps even wit
   await ready(el);
   const grid = el.shadowRoot!.querySelector("rota-by-area")!.shadowRoot!;
   for (const id of ["filled", "part"])
-    expect(grid.querySelector('[data-slot="' + id + '"]')!.textContent).toContain("working ");
+    expect(grid.querySelector('[data-slot="' + id + '"]')!.textContent).toContain("also working ");
   expect(grid.querySelector("[data-slot=outside]")!.textContent).toContain("on leave");
   click(el, "[data-test=publish-week]");
   await el.updateComplete;
@@ -665,22 +665,29 @@ it("marks both overlapping shifts and lists conflicts and staffing gaps even wit
     "1 partly uncovered",
     "1 not needed",
     "Ana",
-    "working ",
+    "Kitchen · Sous chef · 09:00–17:00",
+    "Laia",
+    "09:00–17:00 · Kitchen",
+    "09:00–14:00 · Kitchen",
     "Marc",
     "on leave",
   ])
     expect(list).toContain(words);
-  expect(list).not.toContain("No labour warnings.");
+  expect(list.match(/Ana/g)).toHaveLength(2); // One uncovered place and one clash.
+  expect(
+    el.shadowRoot!.querySelector("rota-publish-dialog")!.shadowRoot!.querySelectorAll("li"),
+  ).toHaveLength(5);
 });
 
 it.each([false, true])(
-  "publishes a clear week in one press and shows a refusal on the page (closed special day with slots: %s)",
+  "publishes a clear week in one press and shows a refusal on the page (whole venue closed on Friday: %s)",
   async (closed) => {
     const week = rotaWeek(A);
     week.days.forEach((day) => {
       if (closed && day === week.days[4]) {
         day.specialDay = { id: "closed", name: "Holiday" };
         day.hasHours = false;
+        day.areas[0]!.match.slots = [];
         return;
       }
       day.notInSlot = [];
@@ -753,4 +760,18 @@ it("closes Publish without publishing when a refresh clears the last warning", a
   await ready(el);
   expect(dialog.open).toBe(false);
   expect(actions.published).toBeUndefined();
+});
+
+it("lists an open holiday's places even without department hours", async () => {
+  const week = rotaWeek(A);
+  const day = week.days[4]!;
+  day.hasHours = false;
+  day.specialDay = { id: "open", name: "Holiday" };
+  const { el } = await mount({ read: async () => week });
+  await ready(el);
+  click(el, "[data-test=publish-week]");
+  await el.updateComplete;
+  const list = el.shadowRoot!.querySelector("rota-publish-dialog")!.shadowRoot!;
+  expect(list.textContent).toContain("1 unfilled");
+  expect(list.querySelector("[data-test=publish]")!.getAttribute("variant")).toBe("primary");
 });
