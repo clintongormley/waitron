@@ -182,14 +182,21 @@ export function invoicePrintDestination(
   return chosenPrinterId === undefined || printer?.id === chosenPrinterId ? printer : undefined;
 }
 
+/** Whether any delivery is queued or being sent. A receipt listed as not delivered stays the current
+ * attempt while its print waits in the history. */
+export function deliveryUnderWay(delivery: InvoiceDeliveryStatus | null | undefined): boolean {
+  const attempts = [delivery?.current, ...(delivery?.history ?? [])];
+  return attempts.some((each) => each?.status === "queued" || each?.status === "sending");
+}
+
 export function shouldRereadDelivery(
   delivery: InvoiceDeliveryStatus | null | undefined,
   fullInvoice: boolean,
   live: boolean | undefined,
   stale: boolean,
 ): boolean {
+  if (deliveryUnderWay(delivery)) return true;
   const status = delivery?.current?.status;
-  if (status === "queued" || status === "sending") return true;
   return fullInvoice && (status === "unknown" || stale || (!live && !delivery?.originalCompleted));
 }
 
