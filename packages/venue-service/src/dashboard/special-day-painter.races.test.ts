@@ -449,7 +449,7 @@ it("an update during a refused save is merged before retry, keeping personal pai
   ]);
 });
 
-it("drops the selected date and its Copy window when another manager removes that date", async () => {
+it.each(["Copy", "Add"])("drops a removed date and its %s window", async (action) => {
   const { painter, server } = await racingPainter(true);
   const previous = [innerWidth, innerHeight] as const;
   try {
@@ -460,19 +460,22 @@ it("drops the selected date and its Copy window when another manager removes tha
     strip()!.shadowRoot!.querySelectorAll("wt-choice-tile")[1]!.click();
     await settle(painter);
     expect(strip()!.selected).toBe(DEC_15);
-    root.querySelector<HTMLElement>(".day-heading wt-button[icon=menu-copy]")!.click();
+    const copy = action === "Copy";
+    const trigger = copy ? "[icon=menu-copy]" : "[data-test=add-hours]";
+    const dialog = () => root.querySelector(copy ? ".copy-days" : "[data-test=apply-hours]");
+    root.querySelector<HTMLElement>(trigger)!.click();
     await settle(painter);
-    expect(root.querySelector(".copy-days")).toBeTruthy();
+    expect(dialog()).toBeTruthy();
     const original = server.day;
     server.day = { ...original, dates: original.dates.filter((d) => d.date !== DEC_15) };
     painter.api.rereadWatches();
     await expect.poll(() => strip()?.selected).toBe(DEC_14);
-    expect(root.querySelector(".copy-days")).toBeNull();
+    expect(dialog()).toBeNull();
     server.day = original;
     painter.api.rereadWatches();
     await expect.poll(() => strip()?.days.length).toBe(3);
     expect(strip()!.selected).toBe(DEC_14);
-    expect(root.querySelector(".copy-days")).toBeNull();
+    expect(dialog()).toBeNull();
   } finally {
     await page.viewport(...previous);
   }

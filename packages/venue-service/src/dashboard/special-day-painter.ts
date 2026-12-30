@@ -1730,6 +1730,7 @@ export class SpecialDayPainter extends LitElement {
       !!zone,
       () => this.periods.open(department),
       (next) => this.setHours(owner, edit.key, next),
+      this.underlay(department, zone?.id).get(edit.key),
     );
   }
 

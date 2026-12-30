@@ -229,6 +229,10 @@ describe("the season under the paint", () => {
     chip(painter, "paint-p2").click();
     await drag(painter, DEC_14, at("19:00"), at("22:00"));
     expect(grid(painter).days.get(DEC_14)).toEqual([dinner("19:00", "22:00")]);
+    onTestFinished(await widePainter());
+    await page.viewport(360, 740);
+    await expect.poll(() => painter.shadowRoot!.querySelector("paint-grid")).toBeNull();
+    expect(painter.shadowRoot!.querySelector("painter-day-list")).toBeNull();
   });
 
   it("removes the failed season read with the last date", async () => {
@@ -1896,4 +1900,44 @@ it("drags the start of inherited Dinner and shortens its end by keyboard", async
     dinner("21:00", "23:15"),
     closed("23:15", "23:30"),
   ]);
+});
+
+it("reopens the end of the Terrace closure shortened by window and keyboard", async () => {
+  const { painter } = await mount();
+  await pick(painter, "zone:z2");
+  const g = grid(painter);
+  const day = g.shadowRoot!.querySelector<HTMLElement>(`.day[data-column="${DEC_14}"]`)!;
+  const block = () => day.querySelector<HTMLButtonElement>('button[data-starts="21:00"]')!;
+  block().click();
+  await settle(painter);
+  painter
+    .shadowRoot!.querySelector("[name=to]")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "21:45" } }));
+  await settle(painter);
+  part(painter, "apply-hours")!.click();
+  await settle(painter);
+  const open = { periodId: "open", endsAt: "22:00" };
+  expect(g.days.get(DEC_14)).toEqual([closed("21:00", "21:45"), { ...open, startsAt: "21:45" }]);
+  block().focus();
+  await userEvent.keyboard("{Shift>}{ArrowUp}{/Shift}");
+  expect(g.days.get(DEC_14)).toEqual([closed("21:00", "21:30"), { ...open, startsAt: "21:30" }]);
+});
+
+it("warns before replacing inherited Dinner and drops the window when the season changes", async () => {
+  let ranges = [lunch("13:00", "16:00"), dinner("20:00", "23:00")];
+  const { painter } = await mount({ season: () => ({ ranges }) });
+  grid(painter)
+    .shadowRoot!.querySelector<HTMLButtonElement>('button[data-starts="13:00"]')!
+    .click();
+  await settle(painter);
+  const modal = painter.shadowRoot!.querySelector("wt-modal")!;
+  modal
+    .querySelector("[name=to]")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "21:00" } }));
+  await settle(painter);
+  expect.soft(modal.querySelector("strong")?.textContent).toContain("Replaces Dinner 20:00–21:00");
+  ranges = [lunch("12:00", "15:00")];
+  painter.model = { ...painterModel(), seasons: [] };
+  await expect.poll(() => grid(painter).underlay.get(DEC_14)).toEqual(ranges);
+  expect(part(painter, "delete-hours")).toBeNull();
 });

@@ -4534,7 +4534,7 @@ const gl = {
   "floor_plans.replace_invalid": "Este conxunto non se pode usar como substituto.",
   "floor_plans.is_default": "Non se pode eliminar o conxunto predeterminado.",
   "special.new": "Engade día especial",
-  "special.delete_day": "Eliminar día especial",
+  "special.delete_day": "Elimina o día especial",
   "special.add_name": "Engade un nome",
   "special.edit": "Edita día especial",
   "special.dates": "Datas",
@@ -4567,9 +4567,9 @@ const gl = {
   "special.zone_gone": "Esta zona xa non existe.",
   "special.season_error": "Non se puido cargar o horario da temporada.",
   "special.phone_explain":
-    "As horas marcadas con ↳ veñen da temporada. Se as cambias, só cambia esta data. Pechar todo o local pecha todos os departamentos.",
+    "As horas marcadas con ↳ veñen da temporada. Se as cambias, só cambia esta data. «Pecha todo o local» pecha todos os departamentos.",
   "special.explain":
-    "As horas atenuadas veñen da temporada. Pinta por riba para cambiar só esta data. Pechar todo o local pecha todos os departamentos.",
+    "As horas atenuadas veñen da temporada. Pinta por riba para cambiar só esta data. «Pecha todo o local» pecha todos os departamentos.",
   "special.zone_explain":
     "Esta zona segue o horario do seu departamento e os seus peches habituais. Engade Aberto ou Pechado para cambiar parte do día.",
   "season.seasons": "Temporadas",

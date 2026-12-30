@@ -126,6 +126,7 @@ export function paintRow(options: {
   newPeriod?: () => void;
   newLabel?: string;
   newTestId?: string;
+  after?: TemplateResult;
   /** Nothing can be painted yet: every button is disabled and the chips are drawn quiet. */
   disabled?: boolean;
   slot?: string;
@@ -176,7 +177,7 @@ export function paintRow(options: {
           : nothing
       }
     </div>
-    ${options.help ?? nothing}
+    ${options.help ?? nothing}${options.after ?? nothing}
   </div>`;
 }
 

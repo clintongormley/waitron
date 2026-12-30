@@ -6,7 +6,7 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { styleMap } from "lit/directives/style-map.js";
 import "@waitron/ui/src/components/wt-button.js";
-import { inheritedHours } from "./special-day-hours.js";
+import { inheritedHours, reopenClosure } from "./special-day-hours.js";
 import { t } from "./strings.js";
 import { AddHours, addHoursStyles, quarterSteps } from "./paint-grid-add-hours.js";
 import { closedHatch, periodColourStyles } from "./period-colour-styles.js";
@@ -479,9 +479,16 @@ export class PaintGrid extends LitElement {
     this.#closeMenu();
     this.#deleteAt(selected.key, index);
   }
-  #withoutBlock(key: string, index: number): Paint[] {
+  #withoutBlock(key: string, index: number, removing = false): Paint[] {
     const day = this.#day(key);
     const block = this.#editable(key)[index]!;
+    if (!removing && this.followSeason && this.paintable && block.periodId === null)
+      return reopenClosure(
+        deleteBlock(day, index),
+        block,
+        this.underlay.get(key) ?? [],
+        this.#cutover(key),
+      );
     // A special department period leaves Closed behind. Removing a zone override
     // or an explicit closure instead reveals the usual hours.
     return !this.closedErases && !this.paintable && block.periodId !== null
@@ -489,7 +496,7 @@ export class PaintGrid extends LitElement {
       : deleteBlock(day, index);
   }
   #deleteAt(key: string, index: number): void {
-    const day = this.#withoutBlock(key, index);
+    const day = this.#withoutBlock(key, index, true);
     const joined = this.#covering(key, this.#editable(key)[index]!.startsAt, day);
     this.#emit(key, day);
     void this.#focusAfter(key, (joined ?? day[index] ?? day[index - 1])?.startsAt);

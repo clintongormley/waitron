@@ -1,5 +1,5 @@
 import { formatTimeRange } from "@waitron/shared";
-import { stepSpan } from "../day-paint.js";
+import { clockAt, stepSpan } from "../day-paint.js";
 import { paintStretch, type Paint } from "../paint-model.js";
 import type { PaintPot } from "./paint-row.js";
 import { closedGap, type PainterDayRow } from "./painter-day-list.js";
@@ -18,6 +18,31 @@ export function inheritedHours(
     (remaining, change) => paintStretch(remaining, { ...change, periodId: null }, cutover, true),
     season,
   );
+}
+
+export function reopenClosure(
+  rest: Paint[],
+  original: Paint,
+  season: readonly Paint[],
+  cutover: string,
+) {
+  const [from, to] = stepSpan(original, cutover);
+  for (const block of season) {
+    if (block.periodId !== null) continue;
+    const [start, end] = stepSpan(block, cutover);
+    if (start >= to || end <= from) continue;
+    rest = paintStretch(
+      rest,
+      {
+        periodId: "open",
+        startsAt: clockAt(Math.max(from, start), cutover),
+        endsAt: clockAt(Math.min(to, end), cutover),
+      },
+      cutover,
+      false,
+    );
+  }
+  return rest;
 }
 
 export function specialRows(

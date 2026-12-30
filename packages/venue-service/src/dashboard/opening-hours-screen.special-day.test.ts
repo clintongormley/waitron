@@ -21,6 +21,7 @@ import {
   settle,
   storedDay,
   summaryOf,
+  widePainter,
 } from "../testing/special-day-painter-fixture.js";
 import "./opening-hours-screen.js";
 
@@ -1020,6 +1021,7 @@ describe("a run picked on the Month", () => {
 
 describe("after the painter writes", () => {
   it("a new day once saved, with a paint made while the save is in flight, takes its own address without a new history entry", async () => {
+    onTestFinished(await widePainter());
     const { el, writes } = await mount("/opening-hours/view/special-day/date/2026-12-10");
     const painter = await shownPainter(el);
     painter.shadowRoot!.querySelector("wt-input[name=name]")!.dispatchEvent(
@@ -1544,6 +1546,7 @@ describe("period updates while painting a special day", () => {
   });
 
   it("a newly stored period reaches the special-day painter, which keeps its unsaved day", async () => {
+    onTestFinished(await widePainter());
     history.replaceState(null, "", base);
     const app = document.createElement("special-day-adding-test-app") as AddingGuardedApp;
     applyTokens(app);

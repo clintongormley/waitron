@@ -9,6 +9,8 @@ import { format } from "./hours-view.js";
 import { t } from "./strings.js";
 import { periodPencil, type PaintPot } from "./paint-row.js";
 
+import { inheritedHours, reopenClosure } from "./special-day-hours.js";
+
 export class HoursEdit {
   private draft: Paint;
   private readonly leave;
@@ -111,6 +113,7 @@ export class HoursEdit {
     zone: boolean,
     addPeriod: () => void,
     apply: (next: Paint[]) => void,
+    season: readonly Paint[] = [],
   ) {
     const selected = periods.find((p) => p.id === this.draft.periodId);
     const index = day.findIndex((p) => samePaint([p], [this.original]));
@@ -123,7 +126,16 @@ export class HoursEdit {
       : this.special && !zone && this.original.periodId !== null
         ? paintStretch(day, { ...this.original, periodId: null }, this.cutover, false)
         : deleteBlock(day, index);
-    const changed = paintStretch(rest, this.draft, this.cutover, !zone && !this.special);
+    const visible = [...day, ...inheritedHours(season, day, this.cutover)];
+    if (this.special && !this.adding && !visible.some((p) => samePaint([p], [this.original]))) {
+      this.close();
+      return nothing;
+    }
+    const base =
+      this.special && zone && !this.adding && this.original.periodId === null
+        ? reopenClosure(rest, this.original, season, this.cutover)
+        : rest;
+    const changed = paintStretch(base, this.draft, this.cutover, !zone && !this.special);
     const disabled =
       !!error ||
       (this.adding ? samePaint(day, changed) : !scope.isDirty()) ||
@@ -173,7 +185,7 @@ export class HoursEdit {
             </div>`
       }
       ${hoursFields(this.draft, this.cutover, error, (edge, value) => this.change({ [edge]: value }))}
-      ${error ? nothing : html`<strong>${this.preview(day, periods)}</strong>`}
+      ${error ? nothing : html`<strong>${this.preview(visible, periods)}</strong>`}
       ${this.draftActions(disabled, submit, this.adding || (zone && index < 0))}
     </wt-modal>`;
   }
