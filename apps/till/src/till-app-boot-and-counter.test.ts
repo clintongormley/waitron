@@ -6019,6 +6019,15 @@ describe("department transfers across operator lifetimes", () => {
         await vi.waitFor(() =>
           expect(transferRoot(el)?.querySelector("[data-withdraw-transfer]")).toBeVisible(),
         );
+        pending = false;
+        desk.refresh();
+        await vi.waitFor(() => expect(transferPanel(el)).toHaveProperty("open", false));
+        pending = true;
+        desk.refresh();
+        await vi.waitFor(() =>
+          expect(transferAction(c)?.querySelector("wt-menu-row")?.label).toContain("Restaurant"),
+        );
+        await openBillTransfers(c);
         transferRoot(el)!.querySelector<HTMLElement>("wt-button.heading-back")!.click();
         await flush(el);
         const title = t("department_transfer.waiting_for").replace("{department}", "Restaurant");
@@ -6179,10 +6188,13 @@ describe("department transfers across operator lifetimes", () => {
       expect(toast.bottom).toBeLessThanOrEqual(dock.top - 9);
       expect(toast.left).toBeGreaterThan(dock.left);
     });
+    expect(transferAction(c)?.querySelector("wt-menu-row")?.label).toContain("Restaurant");
     await openBillTransfers(c);
     await vi.waitFor(() =>
       expect(transferRoot(el)?.querySelector("[data-withdraw-transfer]")).toBeVisible(),
     );
+    expect(transferRoot(el)?.querySelector("h2")?.textContent).toContain("Restaurant");
+    expect(transferRoot(el)?.querySelector("small")?.textContent).toContain(t("counter.floor_new"));
     transferRoot(el)!.querySelector<HTMLElement>("wt-button.heading-back")!.click();
     read.mockResolvedValue({ requests: [row] });
     desk.refresh();

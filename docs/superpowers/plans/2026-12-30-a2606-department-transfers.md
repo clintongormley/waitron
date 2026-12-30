@@ -26,12 +26,12 @@ After Claude’s read and watcher clearance, watch each test fail as expected be
 
 Keep the 1,000-line limit. Put the order label and waiting text for `till-counter-screen.ts` and `basket.ts` in a new `counter-transfer-menu.ts`. Move the queues and Earlier out of the till’s `department-transfers.ts` into a new `department-transfer-list.ts`.
 
-<details><summary>PR 1 · 1,061 product lines added, 478 removed · 877 test lines added, 490 removed</summary>
+<details><summary>PR 1 · 1,075 product lines added, 478 removed · 891 test lines added, 490 removed</summary>
 
 ```
 Land-check:
-product: 1061-1061
-tests: 877-877
+product: 1075-1075
+tests: 891-891
 files:
 - docs/superpowers/plans/2026-12-30-a2606-department-transfers.md
 - packages/venue-service/src/department-transfers*.ts

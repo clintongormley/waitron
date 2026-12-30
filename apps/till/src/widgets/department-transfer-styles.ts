@@ -88,8 +88,8 @@ export const departmentTransferStyles = css`
     font-size: var(--wt-font-size-sm);
     text-transform: uppercase;
   }
-  wt-step-sheet > h3:first-child {
-    margin-top: calc(-1 * var(--wt-space-2));
+  wt-step-sheet > h2 + h3 {
+    margin-top: var(--wt-space-1);
   }
   wt-step-sheet > wt-disclosure {
     margin: var(--wt-space-4) calc(-1 * var(--wt-space-4)) 0;

@@ -5,6 +5,9 @@ import { type OrderStateCounts, OrdersApi } from "./orders-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
 
 export interface DepartmentTransfer {
+  /** The sending till keeps these names until the list supplies its summary. */
+  localOrderLabel?: string;
+  localDestination?: string;
   currentDepartmentId?: string;
   /** Present only where the viewer may see the tab. */
   counts?: OrderStateCounts;

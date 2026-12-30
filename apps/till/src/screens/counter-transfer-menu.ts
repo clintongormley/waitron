@@ -34,14 +34,15 @@ export function transferMenuLabel(
   if (tabId === undefined || sent === undefined) return;
   const waiting = sent.find((row) => row.tabId === tabId && row.status === "pending");
   if (!waiting) return canSend ? t("department_transfer.move") : undefined;
-  if (!waiting.summary) return t("department_transfer.pending");
+  const department = waiting.summary?.destinationDepartmentName ?? waiting.localDestination;
+  if (!department) return t("department_transfer.pending");
   return fill(
     t(
       jobs.some((job) => job.id === waiting.id)
         ? "department_transfer.unanswered"
         : "department_transfer.waiting_for",
     ),
-    { department: waiting.summary.destinationDepartmentName },
+    { department },
   );
 }
 

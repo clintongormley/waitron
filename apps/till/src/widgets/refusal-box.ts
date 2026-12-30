@@ -258,8 +258,9 @@ export class RefusalBox implements ReactiveController {
       style.removeProperty("--till-foot-left");
       style.removeProperty("--till-foot-width");
     } else {
-      const { left: edge, top } = foot.getBoundingClientRect();
-      const left = edge + foot.clientLeft;
+      const bounds = foot.getBoundingClientRect();
+      const top = foot.matches(".loading-screen") ? bounds.bottom : bounds.top;
+      const left = bounds.left + foot.clientLeft;
       const gap = foot.matches(".order-dock") ? 10 : 8;
       const refusal = stack ? stack.offsetHeight + 8 : 0;
       style.setProperty("--till-foot-above", `${innerHeight - top + gap + refusal}px`);

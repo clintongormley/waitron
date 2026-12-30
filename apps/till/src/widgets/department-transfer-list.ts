@@ -42,7 +42,7 @@ function pendingRow(
     chevron
     ?data-view=${incoming}
     ?data-review=${!incoming}
-    .label=${transferOrderName(summary) ?? t(incoming ? "department_transfer.incoming_notice" : "department_transfer.pending")}
+    .label=${transferOrderName(summary) ?? row.localOrderLabel ?? t(incoming ? "department_transfer.incoming_notice" : "department_transfer.pending")}
     description=${[direction, items, orderAge(row.createdAt, Date.now())].filter(Boolean).join(" · ")}
     ?disabled=${disabled}
     @click=${open}
@@ -207,7 +207,7 @@ export function withdrawalSheet(
   close: () => void,
 ) {
   if (!row) return nothing;
-  const department = row.summary?.destinationDepartmentName;
+  const department = row.summary?.destinationDepartmentName ?? row.localDestination;
   const insets = entry.orderInsets?.();
   const title = department
     ? fill(
@@ -219,7 +219,7 @@ export function withdrawalSheet(
         { department },
       )
     : t("department_transfer.title");
-  const order = transferOrderName(row.summary);
+  const order = transferOrderName(row.summary) ?? row.localOrderLabel;
   return html`<wt-step-sheet
     ${trackDialog()}
     class="bill-menu"

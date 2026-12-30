@@ -92,13 +92,18 @@ export class TillDepartmentTransferFlow {
         this.#updateJobs();
         if (!this.#signedIn || !monitor.running) return;
         const entry = this.#queue;
-        if (
-          typeof entry === "object" &&
-          "requestId" in entry &&
-          entry.reminder &&
-          !next.sent.some((row) => row.id === entry.requestId && row.status === "pending")
-        )
-          this.#queue = false;
+        if (typeof entry === "object") {
+          const waitingId =
+            "tabId" in entry
+              ? previous?.sent.find((row) => row.tabId === entry.tabId && row.status === "pending")
+                  ?.id
+              : entry.reminder && entry.requestId;
+          if (
+            waitingId &&
+            !next.sent.some((row) => row.id === waitingId && row.status === "pending")
+          )
+            this.#queue = false;
+        }
         if (previous?.sent !== next.sent) {
           const waiting = new Set(
             previous?.sent.filter((row) => row.status === "pending").map((row) => row.id),
@@ -106,7 +111,7 @@ export class TillDepartmentTransferFlow {
           const withdrawn = next.sent.find(
             (row) => row.status === "withdrawn" && waiting.has(row.id),
           );
-          const order = transferOrderName(withdrawn?.summary);
+          const order = transferOrderName(withdrawn?.summary) ?? withdrawn?.localOrderLabel;
           if (order) this.#confirmation = fill(t("department_transfer.withdrawn_order"), { order });
         }
         const prior = sourceRequests(previous);
@@ -261,7 +266,11 @@ export class TillDepartmentTransferFlow {
                 this.#queue = false;
                 this.#options.host.requestUpdate();
               }
-              this.#monitor?.refresh(result);
+              this.#monitor?.refresh(
+                result && sentTo && order
+                  ? { ...result, localDestination: sentTo, localOrderLabel: order.label }
+                  : result,
+              );
             }}
             @refresh-transfers=${() => this.#monitor?.refresh()}
             .api=${this.#options.host.api}
