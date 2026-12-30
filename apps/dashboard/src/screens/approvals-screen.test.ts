@@ -402,6 +402,25 @@ describe("approvals-screen", () => {
     );
   });
 
+  it("removes a withdrawn swap and identifies it in the refusal", async () => {
+    const api = stubApi({
+      decideSwap: vi.fn().mockRejectedValue({ code: "swap.not_found" }),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    await userEvent.click(find(el, "[data-test=reject-swap-sw1]")!);
+    await userEvent.click(find(el, "[data-confirm-decline]")!);
+    await flush(el);
+    expect(find(el, "wt-modal")).toBeNull();
+    expect(find(el, "[data-test=swap-sw1]")).toBeNull();
+    expect(errorText(el)).toBe(
+      fill("approvals.swap_gone", {
+        swap: fill("approvals.instead", { a: "Ben Carter", b: "Ana Ruiz" }),
+        day: "lun 7 dic",
+      }),
+    );
+  });
+
   it("names the first manager on matching approval and moves to the next name", async () => {
     const api = stubApi({
       decideSwap: vi.fn().mockRejectedValue({

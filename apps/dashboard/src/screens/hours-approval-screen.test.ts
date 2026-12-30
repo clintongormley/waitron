@@ -359,7 +359,7 @@ it.each([
   const m = await mount();
   m.data.day = { ...m.data.day, revision: "changed", items: [{ ...item, ...patch }] };
   await press(m.view, "Approve");
-  await expect.poll(() => rowMessage(m)).toContain("The attendance record changed.");
+  await expect.poll(() => rowMessage(m)).toBe("This request has changed: Ana Worker, Wed 14 Oct.");
   expect(m.commands).toEqual([]);
 });
 
@@ -960,8 +960,8 @@ it("a refusal survives a later successful passive read", async () => {
 });
 
 it.each([
-  ["attendance.state_changed", "The attendance record changed."],
-  ["correction.not_pending", "This request has changed."],
+  ["attendance.state_changed", "This request has changed: Ana Worker, Wed 14 Oct."],
+  ["correction.not_pending", "This request has changed: Ana Worker, Wed 14 Oct."],
   ["correction.not_permitted", "You cannot authorise this change."],
   ["correction.invalid", "These times cannot be applied to the current attendance record."],
 ])("explains the refused %s action", async (code, message) => {
@@ -1330,11 +1330,24 @@ it("Take the worker's time sends nothing when the worker's time changed since th
     revision: "worker-moved",
     items: [{ ...dispute, workerVersion: { changes: [moved] } }],
   };
+  const empty = { times: [], minutes: [] };
+  const worker = {
+    times: [
+      { kind: "in", at: "2026-10-14T08:00:00Z", offsetMinutes: 120, automatic: false },
+      { kind: "out", at: moved.at, offsetMinutes: 120, automatic: false },
+    ] satisfies NonNullable<CorrectionItem["decidedTimes"]>,
+    minutes: [420],
+  };
+  m.data.items = [
+    { ...m.data.day.items[0]!, comparison: { clocked: empty, requested: empty, worker, rota: [] } },
+  ];
   const queueReads = () => m.reads.filter((read) => read.path.endsWith("/queue")).length;
   const before = queueReads();
   await press(m.view, "Take Ana’s hours, 10:00–18:30");
-  await expect.poll(() => rowMessage(m)).toContain("The attendance record changed.");
+  await expect.poll(() => rowMessage(m)).toBe("This request has changed: Ana Worker, Wed 14 Oct.");
   await expect.poll(queueReads).toBeGreaterThan(before);
+  await expect.poll(() => m.view.textContent).toContain("17:00");
+  expect(button(m.view, "Take Ana’s time")).toBeTruthy();
   expect(m.commands).toEqual([]);
 });
 

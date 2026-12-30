@@ -160,6 +160,7 @@ export class ApprovalsScreen extends LitElement {
   /** Why a decision was refused; a failed read is held by the queries. */
   @state() private errorKey: string | null = null;
   @state() private warning = "";
+  #goneSwap?: PendingSwap;
   #refusedQueue?: QueueRead;
   readonly #listRefusals = new ListRefusalActions(this, ".queues", () => {
     this.errorKey = null;
@@ -283,8 +284,15 @@ export class ApprovalsScreen extends LitElement {
 
   #queueMessage(queue: QueueRead) {
     if (this.#refusedQueue !== queue) return nothing;
+    const gone = this.errorKey === "swap.not_found" && this.#goneSwap;
+    const refusal = gone
+      ? fill("approvals.swap_gone", {
+          swap: fill("approvals.instead", { a: gone.offeredTo, b: gone.requester }),
+          day: formatScheduledShift(gone.fromShift, currentLocale()).date,
+        })
+      : this.errorKey && codeMessage(this.errorKey);
     return this.#listRefusals.render(
-      this.warning || (this.errorKey ? codeMessage(this.errorKey) : null),
+      this.warning || refusal,
       t("action.close"),
       undefined,
       true,
@@ -315,7 +323,10 @@ export class ApprovalsScreen extends LitElement {
       this.#refusedQueue = "listPendingSwaps";
       if (this.#firstDecision(error, s, decision)) return;
       const code = codeOf(error);
-      if (code !== "swap.not_found" && this.#decline.refuse(codeMessage(code))) return;
+      if (code === "swap.not_found") {
+        this.#goneSwap = s;
+        this.swaps = this.swaps!.filter((row) => row.id !== s.id);
+      } else if (this.#decline.refuse(codeMessage(code))) return;
       this.errorKey = code;
     } finally {
       this.deciding = undefined;

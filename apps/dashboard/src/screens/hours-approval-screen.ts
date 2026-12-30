@@ -546,7 +546,9 @@ export class HoursApprovalScreen extends LitElement {
         ? view.items.find((row) => row.id === item.id && row.personId === item.personId)
         : undefined;
     if (!result?.decidedBy || !["approved", "declined", "settled"].includes(result.status)) {
-      this.#commands.actionError = codeMessage(refusal);
+      this.#commands.actionError = view
+        ? fill("approvals.hours_changed", this.#dayWords(item.personId, workerDate(item)))
+        : codeMessage(refusal);
       await this.#refresh();
       return;
     }
