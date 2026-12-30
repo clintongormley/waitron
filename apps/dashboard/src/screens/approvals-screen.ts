@@ -10,6 +10,7 @@ import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { formatDateRange } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
+import "@waitron/ui/src/components/wt-count-badge.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -59,6 +60,9 @@ export class ApprovalsScreen extends LitElement {
         color: var(--wt-color-text);
       }
       h2 {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-2);
         font-size: var(--wt-font-size-md);
         color: var(--wt-color-text);
       }
@@ -67,11 +71,8 @@ export class ApprovalsScreen extends LitElement {
       }
       .queues {
         display: flex;
-        flex-wrap: wrap;
+        flex-direction: column;
         gap: var(--wt-space-5);
-      }
-      .queue {
-        flex: 1 1 var(--wt-approvals-queue-basis);
       }
       ul {
         list-style: none;
@@ -208,18 +209,40 @@ export class ApprovalsScreen extends LitElement {
     }
   }
 
-  #renderPagePanel(): TemplateResult | typeof nothing {
-    const failed = QUEUE_READS.flatMap((name) => {
+  override updated() {
+    if (this.embedded) this.dispatchEvent(new Event("schedule-read", { bubbles: true }));
+  }
+
+  get empty() {
+    return (
+      this.swaps?.length === 0 &&
+      this.absences?.length === 0 &&
+      !this.errorKey &&
+      !QUEUE_READS.some((name) => this.#queries.failing(name))
+    );
+  }
+
+  get unreachable() {
+    return QUEUE_READS.flatMap((name) => {
       const failure = this.#queries.failure(name);
       return failure && isUnreachableReadError(failure.error)
         ? [{ name, error: failure.error }]
         : [];
     });
+  }
+
+  retryUnreachable() {
+    return this.#read(this.unreachable.map(({ name }) => name));
+  }
+
+  #renderPagePanel(): TemplateResult | typeof nothing {
+    if (this.embedded) return nothing;
+    const failed = this.unreachable;
     if (failed.length === 0) return nothing;
     return html`<div class="load-error" data-test="read-error">
       ${dashboardReadNotice(
         failed[0]!.error,
-        () => this.#read(failed.map(({ name }) => name)),
+        () => this.retryUnreachable(),
         t("approvals.load_failed"),
       )}
     </div>`;
@@ -238,13 +261,10 @@ export class ApprovalsScreen extends LitElement {
     </div>`;
   }
 
-  #renderEmpty(
-    name: QueueRead,
-    message: StringKey,
-    testId: string,
-  ): TemplateResult | typeof nothing {
-    if (this.#queries.failing(name)) return nothing;
-    return html`<wt-card data-test=${testId}>${emptyReadMessage(t(message))}</wt-card>`;
+  #heading(id: string, title: string, count: number) {
+    return html`<h2 id=${id} aria-label=${count ? `${title}, ${count}` : title}>
+      ${title}${count ? html`<wt-count-badge .count=${count}></wt-count-badge>` : nothing}
+    </h2>`;
   }
 
   override render(): TemplateResult {
@@ -261,103 +281,128 @@ export class ApprovalsScreen extends LitElement {
   #renderQueues(): TemplateResult {
     const swaps = this.swaps ?? [];
     const absences = this.absences ?? [];
+    const swapsPanel = this.#renderQueuePanel(
+      "listPendingSwaps",
+      "approvals.swaps_failed",
+      "swaps-read-error",
+    );
+    const absencesPanel = this.#renderQueuePanel(
+      "listPendingAbsences",
+      "approvals.absences_failed",
+      "absences-read-error",
+    );
+    if (!this.embedded && this.empty) {
+      return html`<wt-card>${emptyReadMessage(t("approvals.empty"))}</wt-card>`;
+    }
     return html`
       <div class="queues">
-        <section class="queue" aria-labelledby="swaps-h">
-          <h2 id="swaps-h">${t("approvals.swaps_title")}</h2>
-          ${this.#renderQueuePanel("listPendingSwaps", "approvals.swaps_failed", "swaps-read-error")}
-          ${this.#listRefusals.render(this.#refusedQueue === "listPendingSwaps" && this.errorKey ? codeMessage(this.errorKey) : null, t("action.close"))}
-          ${
-            swaps.length === 0
-              ? this.#renderEmpty("listPendingSwaps", "approvals.none_swaps", "no-swaps")
-              : html`<ul>
-                  ${swaps.map(
-                    (s) =>
-                      html`<li class="swap" data-test=${`swap-${s.id}`}>
-                        <span>
-                          ${s.requester} → ${s.offeredTo}
-                          <br />
-                          <span class="muted">${shiftLabel(s.fromShift)}</span>
-                          ${
-                            s.toShift
-                              ? html`<br /><span class="muted">
-                                    ${t("approvals.return_shift")}: ${shiftLabel(s.toShift)}
-                                  </span>`
-                              : nothing
-                          }
-                        </span>
-                        ${
-                          s.paused
-                            ? html`<span class="muted swap-pause"
-                                >${codeMessage("swap.shift_unavailable")}</span
-                              >`
-                            : html`<span class="actions">
+        ${
+          swaps.length ||
+          swapsPanel !== nothing ||
+          (this.errorKey && this.#refusedQueue === "listPendingSwaps")
+            ? html`<section class="queue" aria-labelledby="swaps-h">
+                ${this.#heading("swaps-h", t("approvals.swaps_title"), swaps.filter((swap) => !swap.paused).length)}
+                ${swapsPanel}
+                ${this.#listRefusals.render(this.#refusedQueue === "listPendingSwaps" && this.errorKey ? codeMessage(this.errorKey) : null, t("action.close"))}
+                ${
+                  swaps.length === 0
+                    ? nothing
+                    : html`<ul>
+                        ${swaps.map(
+                          (s) =>
+                            html`<li class="swap" data-test=${`swap-${s.id}`}>
+                              <span>
+                                ${s.requester} → ${s.offeredTo}
+                                <br />
+                                <span class="muted">${shiftLabel(s.fromShift)}</span>
+                                ${
+                                  s.toShift
+                                    ? html`<br /><span class="muted">
+                                          ${t("approvals.return_shift")}: ${shiftLabel(s.toShift)}
+                                        </span>`
+                                    : nothing
+                                }
+                              </span>
+                              ${
+                                s.paused
+                                  ? html`<span class="muted swap-pause"
+                                      >${codeMessage("swap.shift_unavailable")}</span
+                                    >`
+                                  : html`<span class="actions">
+                                      <wt-button
+                                        variant="primary"
+                                        data-test=${`approve-swap-${s.id}`}
+                                        ?disabled=${this.busy}
+                                        @click=${() => void this.#decideSwap(s.id, "approved")}
+                                        >${t("approvals.approve")}</wt-button
+                                      >
+                                      <wt-button
+                                        variant="secondary"
+                                        data-test=${`reject-swap-${s.id}`}
+                                        ?disabled=${this.busy}
+                                        @click=${() => void this.#decideSwap(s.id, "rejected")}
+                                        >${t("approvals.reject")}</wt-button
+                                      >
+                                    </span>`
+                              }
+                            </li>`,
+                        )}
+                      </ul>`
+                }
+              </section>`
+            : nothing
+        }
+        ${
+          absences.length ||
+          absencesPanel !== nothing ||
+          (this.errorKey && this.#refusedQueue === "listPendingAbsences")
+            ? html`<section class="queue" aria-labelledby="absences-h">
+                ${this.#heading("absences-h", t("approvals.absences_title"), absences.length)}
+                ${absencesPanel}
+                ${this.#listRefusals.render(this.#refusedQueue === "listPendingAbsences" && this.errorKey ? codeMessage(this.errorKey) : null, t("action.close"))}
+                ${
+                  absences.length === 0
+                    ? nothing
+                    : html`<ul>
+                        ${absences.map(
+                          (a) =>
+                            html`<li class="swap" data-test=${`absence-${a.id}`}>
+                              <div>
+                                ${phoneRowJoined(
+                                  [
+                                    a.displayName,
+                                    absenceKindName(a.kind),
+                                    html`<span class="shift-part"
+                                      >${formatDateRange(a.startsOn, a.endsOn, currentLocale())}</span
+                                    >`,
+                                  ],
+                                  " · ",
+                                )}
+                                ${absenceShifts(a.preview, "remove")}${absenceShifts(a.preview, "keep")}
+                              </div>
+                              <span class="actions">
                                 <wt-button
                                   variant="primary"
-                                  data-test=${`approve-swap-${s.id}`}
+                                  data-test=${`approve-absence-${a.id}`}
                                   ?disabled=${this.busy}
-                                  @click=${() => void this.#decideSwap(s.id, "approved")}
+                                  @click=${() => void this.#decideAbsence(a, "approved")}
                                   >${t("approvals.approve")}</wt-button
                                 >
                                 <wt-button
                                   variant="secondary"
-                                  data-test=${`reject-swap-${s.id}`}
+                                  data-test=${`reject-absence-${a.id}`}
                                   ?disabled=${this.busy}
-                                  @click=${() => void this.#decideSwap(s.id, "rejected")}
+                                  @click=${() => void this.#decideAbsence(a, "rejected")}
                                   >${t("approvals.reject")}</wt-button
                                 >
-                              </span>`
-                        }
-                      </li>`,
-                  )}
-                </ul>`
-          }
-        </section>
-        <section class="queue" aria-labelledby="absences-h">
-          <h2 id="absences-h">${t("approvals.absences_title")}</h2>
-          ${this.#renderQueuePanel("listPendingAbsences", "approvals.absences_failed", "absences-read-error")}
-          ${this.#listRefusals.render(this.#refusedQueue === "listPendingAbsences" && this.errorKey ? codeMessage(this.errorKey) : null, t("action.close"))}
-          ${
-            absences.length === 0
-              ? this.#renderEmpty("listPendingAbsences", "approvals.none_absences", "no-absences")
-              : html`<ul>
-                  ${absences.map(
-                    (a) =>
-                      html`<li class="swap" data-test=${`absence-${a.id}`}>
-                        <div>
-                          ${phoneRowJoined(
-                            [
-                              a.displayName,
-                              absenceKindName(a.kind),
-                              html`<span class="shift-part"
-                                >${formatDateRange(a.startsOn, a.endsOn, currentLocale())}</span
-                              >`,
-                            ],
-                            " · ",
-                          )}
-                          ${absenceShifts(a.preview, "remove")}${absenceShifts(a.preview, "keep")}
-                        </div>
-                        <span class="actions">
-                          <wt-button
-                            variant="primary"
-                            data-test=${`approve-absence-${a.id}`}
-                            ?disabled=${this.busy}
-                            @click=${() => void this.#decideAbsence(a, "approved")}
-                            >${t("approvals.approve")}</wt-button
-                          >
-                          <wt-button
-                            variant="secondary"
-                            data-test=${`reject-absence-${a.id}`}
-                            ?disabled=${this.busy}
-                            @click=${() => void this.#decideAbsence(a, "rejected")}
-                            >${t("approvals.reject")}</wt-button
-                          >
-                        </span>
-                      </li>`,
-                  )}
-                </ul>`
-          }
-        </section>
+                              </span>
+                            </li>`,
+                        )}
+                      </ul>`
+                }
+              </section>`
+            : nothing
+        }
       </div>
     `;
   }

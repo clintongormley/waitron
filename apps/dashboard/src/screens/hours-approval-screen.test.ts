@@ -145,8 +145,7 @@ async function mount(
   const root = mounted.el.shadowRoot!;
   const queue = root.querySelector("workforce-hours-approval-queue")!;
   const view = queue.shadowRoot!;
-  if (!lookupFailure)
-    await expect.poll(() => view.querySelector("[data-finished-days]")).toBeTruthy();
+  if (!lookupFailure) await expect.poll(() => queue.queue).not.toBeNull();
   return {
     ...mounted,
     root,
@@ -232,7 +231,7 @@ it("shows the shared queue under Approvals, passively read as soon as lookups ar
   expect(m.root.querySelector("h1")!.textContent).toBe("Approvals");
   expect(m.queue.dashboard).toBe(true);
   expect(m.view.textContent).toContain("Asked to change");
-  expect(m.view.textContent).toContain("Finished days");
+  expect(m.view.textContent).not.toContain("Finished days");
   expect(m.view.textContent).toContain("Closed the shop late");
   expect(m.view.textContent).toContain("Ana Worker");
   expect(m.reads.some((read) => read.path.endsWith("/queue"))).toBe(true);

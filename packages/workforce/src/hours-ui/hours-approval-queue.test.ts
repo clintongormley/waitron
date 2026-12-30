@@ -507,15 +507,8 @@ it("does not show or count a correction that waits for the worker", async () => 
   const queue = { items: [waiting], finishedDays: [] };
   const { root } = await mount(queue, { dashboard: true });
   expect(root.querySelector("article")).toBeNull();
-  expect(root.querySelector(".list wt-card .empty-read-message")?.textContent).toBe(
-    "No hours are waiting for your approval.",
-  );
-  const header = root.querySelector("[data-finished-days] > header")!;
-  expect(getComputedStyle(header).marginBlockStart).toBe("0px");
-  expect(
-    root.querySelector("wt-card")!.getBoundingClientRect().top -
-      header.getBoundingClientRect().bottom,
-  ).toBe(16);
+  expect(root.querySelector("[data-finished-days]")).toBeNull();
+  expect(root.querySelector("h2")).toBeNull();
   expect(root.querySelector("ul.finished")).toBeNull();
   expect(approvalCount("p1", lookups(), queue)).toBe(0);
   expect(

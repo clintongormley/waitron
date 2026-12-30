@@ -71,7 +71,7 @@ const pagePanelText = (el: ApprovalsScreen) =>
     .trim();
 const cannotReach = () => readStateCopy("es-ES").unreachable;
 const queueHeadings = (el: ApprovalsScreen) =>
-  [...el.shadowRoot!.querySelectorAll("h2")].map((heading) => heading.textContent);
+  [...el.shadowRoot!.querySelectorAll("h2")].map((heading) => heading.textContent?.trim());
 const bothHeadings = () => [t("approvals.swaps_title"), t("approvals.absences_title")];
 async function pressTryAgain(el: ApprovalsScreen, panel: string): Promise<void> {
   find(el, `[data-test=${panel}] [data-first-read-retry]`)!.focus();
@@ -236,39 +236,56 @@ describe("approvals-screen", () => {
     expect(api.decideSwap).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the empty prompts when both queues are empty", async () => {
+  it("shows a single empty card when both queues are empty", async () => {
     const api = stubApi({
       listPendingSwaps: vi.fn().mockResolvedValue([]),
       listPendingAbsences: vi.fn().mockResolvedValue([]),
     });
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
     await flush(el);
-    expect(find(el, "[data-test=no-swaps] .empty-read-message")?.textContent).toBe(
-      t("approvals.none_swaps"),
+    expect(queueHeadings(el)).toEqual([]);
+    const messages = el.shadowRoot!.querySelectorAll("wt-card .empty-read-message");
+    expect(messages).toHaveLength(1);
+    expect(messages[0]!.textContent).toBe(t("approvals.empty"));
+    const frame = getComputedStyle(
+      messages[0]!.closest("wt-card")!.shadowRoot!.querySelector(".card")!,
     );
-    expect(find(el, "[data-test=no-absences] .empty-read-message")?.textContent).toBe(
-      t("approvals.none_absences"),
+    expect(frame.borderTopWidth).toBe("1px");
+    expect(frame.borderTopLeftRadius).toBe(
+      getComputedStyle(el).getPropertyValue("--wt-radius-lg").trim(),
     );
+    expect(frame.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
   });
 
-  it("frames each empty sentence and leaves a queue with rows unframed", async () => {
-    const queues = {
-      "no-swaps": "listPendingSwaps",
-      "no-absences": "listPendingAbsences",
-    } as const;
-    for (const [empty, read] of Object.entries(queues)) {
+  it("counts actionable requests and keeps paused swaps visible", async () => {
+    const api = stubApi({
+      listPendingSwaps: vi.fn().mockResolvedValue([swap, { ...swap, id: "paused", paused: true }]),
+      listPendingAbsences: vi.fn().mockResolvedValue([absence, { ...absence, id: "second" }]),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    expect(queueHeadings(el)).toEqual(bothHeadings());
+    expect(find(el, "[data-test=swap-paused]")).not.toBeNull();
+    expect(
+      [
+        ...el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-count-badge"]>(
+          "h2 wt-count-badge",
+        ),
+      ].map((badge) => badge.count),
+    ).toEqual([1, 2]);
+  });
+
+  it("omits an empty section when the other list has requests", async () => {
+    for (const [read, heading] of [
+      ["listPendingSwaps", "approvals.absences_title"],
+      ["listPendingAbsences", "approvals.swaps_title"],
+    ] as const) {
       const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", {
         api: stubApi({ [read]: vi.fn().mockResolvedValue([]) }),
       });
       await flush(el);
-      const card = find(el, `[data-test=${empty}]`)!;
-      expect(card.localName).toBe("wt-card");
-      expect(card.querySelector(".empty-read-message")).not.toBeNull();
-      const frame = getComputedStyle(card.shadowRoot!.querySelector(".card")!);
-      const tokens = getComputedStyle(el);
-      expect(frame.borderTopWidth).toBe("1px");
-      expect(frame.borderTopLeftRadius).toBe(tokens.getPropertyValue("--wt-radius-lg").trim());
-      expect(frame.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+      expect(queueHeadings(el)).toEqual([t(heading)]);
+      expect(find(el, ".empty-read-message")).toBeNull();
       const list = find(el, ".queue ul")!;
       expect(list.closest("wt-card")).toBeNull();
       const rows = getComputedStyle(list);
@@ -517,13 +534,11 @@ describe("approvals-screen — loading and failed loads", () => {
       expect(loading()).not.toBeNull();
       await expect.poll(() => loading()?.querySelectorAll("wt-placeholder").length).toBe(4);
       expect(queueHeadings(el)).toEqual([]);
-      expect(find(el, "[data-test=no-swaps]")).toBeNull();
-      expect(find(el, "[data-test=no-absences]")).toBeNull();
+      expect(find(el, ".empty-read-message")).toBeNull();
       waiting.resolve([]);
       await vi.waitFor(() => expect(loading()).toBeNull());
-      expect(queueHeadings(el)).toEqual(bothHeadings());
-      expect(find(el, "[data-test=no-swaps]")).not.toBeNull();
-      expect(find(el, "[data-test=no-absences]")).not.toBeNull();
+      expect(queueHeadings(el)).toEqual([]);
+      expect(find(el, ".empty-read-message")).not.toBeNull();
     },
   );
 
@@ -551,7 +566,7 @@ describe("approvals-screen — loading and failed loads", () => {
       heading: "swaps-h",
       subject: "approvals.swaps_failed",
       row: "swap-sw1",
-      empty: "no-swaps",
+
       otherRow: "absence-ab1",
     },
     {
@@ -561,12 +576,12 @@ describe("approvals-screen — loading and failed loads", () => {
       heading: "absences-h",
       subject: "approvals.absences_failed",
       row: "absence-ab1",
-      empty: "no-absences",
+
       otherRow: "swap-sw1",
     },
   ] as const)(
     "shows a panel in the queue when $read fails for its own reason, and Try again repeats only it",
-    async ({ read, other, panel, heading, subject, row, empty, otherRow }) => {
+    async ({ read, other, panel, heading, subject, row, otherRow }) => {
       const answer = read === "listPendingSwaps" ? [swap] : [absence];
       const api = stubApi({
         [read]: vi
@@ -581,7 +596,8 @@ describe("approvals-screen — loading and failed loads", () => {
       expect(shown.querySelector(".first-read-notice.inline")).not.toBeNull();
       expect(shown.previousElementSibling!.id).toBe(heading);
       expect(panelCount(el)).toBe(1);
-      expect(find(el, `[data-test=${empty}]`)).toBeNull();
+      expect(find(el, `#${heading} wt-count-badge`)).toBeNull();
+      expect(find(el, ".empty-read-message")).toBeNull();
       expect(find(el, `[data-test=${otherRow}]`)).not.toBeNull();
 
       await pressTryAgain(el, panel);
@@ -610,9 +626,8 @@ describe("approvals-screen — loading and failed loads", () => {
     expect(pagePanelText(el)).toBe(cannotReach());
     expect(panelCount(el)).toBe(1);
     expect(find(el, "[data-test=read-error] [data-stage=unreachable].inline")).not.toBeNull();
-    expect(queueHeadings(el)).toEqual(bothHeadings());
-    expect(find(el, "[data-test=no-swaps]")).toBeNull();
-    expect(find(el, "[data-test=no-absences]")).toBeNull();
+    expect(queueHeadings(el)).toEqual([]);
+    expect(find(el, ".empty-read-message")).toBeNull();
 
     await pressTryAgain(el, "read-error");
     await vi.waitFor(() => expect(find(el, "[data-test=swap-sw1]")).not.toBeNull());
@@ -669,11 +684,11 @@ describe("approvals-screen — loading and failed loads", () => {
       liveData,
     });
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
-    await vi.waitFor(() => expect(find(el, "[data-test=no-swaps]")).not.toBeNull());
+    await vi.waitFor(() => expect(find(el, "[data-test=absence-ab1]")).not.toBeNull());
     vi.mocked(api.listPendingSwaps).mockRejectedValue({ code: "connection.failed" });
     liveData.refresh();
     await vi.waitFor(() => expect(pagePanelText(el)).toBe(cannotReach()));
-    expect(find(el, "[data-test=no-swaps]")).toBeNull();
+    expect(find(el, ".empty-read-message")).toBeNull();
     expect(find(el, "[data-test=absence-ab1]")).not.toBeNull();
   });
 

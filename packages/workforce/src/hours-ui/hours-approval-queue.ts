@@ -359,9 +359,6 @@ export class HoursApprovalQueue extends LitElement {
         align-items: center;
         margin-block-start: calc(-1 * var(--wt-space-2));
       }
-      :host([dashboard]) [data-finished-days]:has(> wt-card) > header {
-        margin-block: 0 var(--wt-space-4);
-      }
       [data-approve-all] {
         --wt-action-text: var(--wt-color-primary-text);
         --wt-action-font-size: var(--wt-font-size-md);
@@ -482,6 +479,7 @@ export class HoursApprovalQueue extends LitElement {
     this.firstRead = "quiet";
   }
 
+  @property() dashboardEmpty = "";
   @property({ type: Boolean }) reading = false;
   @property({ type: Boolean }) busy = false;
   /**
@@ -760,7 +758,7 @@ export class HoursApprovalQueue extends LitElement {
     const empty = asked.length + disputed.length + finishedDays.length === 0;
     const rowRefusal = this.dashboard ? html`<slot name="row-refusal"></slot>` : nothing;
     return html`<div class="list" aria-busy=${this.reading}>
-      ${!this.queue ? rowRefusal : nothing}
+      ${!this.queue || (this.dashboard && empty) ? rowRefusal : nothing}
       ${
         this.firstRead === "quiet"
           ? nothing
@@ -808,27 +806,22 @@ export class HoursApprovalQueue extends LitElement {
       }
       ${this.dashboard ? html`<slot name="schedule"></slot>` : nothing}
       ${
-        this.queue
+        this.dashboard && this.queue && empty && this.dashboardEmpty
+          ? html`<wt-card>${emptyReadMessage(this.dashboardEmpty)}</wt-card>`
+          : nothing
+      }
+      ${
+        this.queue && (!this.dashboard || finishedDays.length)
           ? html`<section data-finished-days aria-labelledby="finished">
               <header>
                 <h2 id="finished">${this.#t("hours.finished")} · ${finishedDays.length}</h2>
                 ${!asked.length && !disputed.length ? rowRefusal : nothing}
                 ${eligible.length ? html`<wt-button data-approve-all variant="ghost" .disabled=${blocked || this.readError !== ""} @click=${(event: Event) => this.#emit(event, "hours-approval-approve-days", { days: eligible })}>${this.#t("hours.approve_all", { count: String(eligible.length) })}</wt-button>` : nothing}
               </header>
-              ${
-                !empty
-                  ? nothing
-                  : this.dashboard
-                    ? html`<wt-card>${emptyReadMessage(this.#t("hours.no_approvals"))}</wt-card>`
-                    : emptyReadMessage(this.#t("hours.no_approvals"))
-              }
-              ${
-                !this.dashboard || finishedDays.length > 0
-                  ? html`<ul class="finished" role="list">
-                      ${finishedDays.map((day) => this.#finishedDay(day, blocked))}
-                    </ul>`
-                  : nothing
-              }
+              ${empty ? emptyReadMessage(this.#t("hours.no_approvals")) : nothing}
+              <ul class="finished" role="list">
+                ${finishedDays.map((day) => this.#finishedDay(day, blocked))}
+              </ul>
             </section>`
           : nothing
       }

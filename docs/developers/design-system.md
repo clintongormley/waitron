@@ -633,6 +633,8 @@ an eligible request or dispute as a link. A plain click on either still emits `h
 that supplies the address opens the editor and handles its history. On the dashboard, give the
 queue’s `row-refusal` slot the result of `ListRefusalActions.render` to float a saved-link refusal
 above the first group’s rows. The dashboard queue’s `schedule` slot places shift swaps and absences between hour requests and finished days.
+Set `dashboardEmpty` to an empty string while a schedule list is loading, has requests or has
+failed. Otherwise pass the translated empty message. The till supplies its own message.
 
 Pass the hours approval queue each request’s `comparison` from the box. Its `minutes` values
 follow the completed shifts in time order and include the venue’s paid break allowance.

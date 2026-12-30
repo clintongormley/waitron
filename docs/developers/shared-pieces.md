@@ -472,7 +472,11 @@ proposal, the worker’s reply and the rota. It reads nothing and sends events. 
 connection failure. The dashboard supplies `finishedDayHref` so eligible Finished days rows
 open the worker’s day over **Approvals**, with the shared `rowLinkChevron`. The dashboard’s
 `row-refusal` slot floats a saved-link refusal below the first list heading. Close returns focus
-to **Approvals**. Use the dashboard’s `schedule` slot for shift swaps and absences before **Finished days**. Pass the queue a `retryRead` that returns the read, as both apps do; the Dashboard also passes one
+to **Approvals**. Use the dashboard’s `schedule` slot for shift swaps and absences before **Finished days**.
+Pass the translated **Nothing to approve.** in `dashboardEmpty` once the schedule lists have
+loaded with no requests, or when the viewer has no schedule permission. The queue checks the
+hours and finished days before it shows the card.
+Pass the queue a `retryRead` that returns the read, as both apps do; the Dashboard also passes one
 to its correction dialog, and the till's full-screen manager window draws no **Retry read**. With
 it, the panel and the components' own **Retry read** buttons restore focus after the read. Without
 it, both send `retry-attendance`.

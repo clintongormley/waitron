@@ -107,8 +107,7 @@ export const catalanHours = {
   "approvals.keep_many": "Ja començats, es mantenen:",
   "approvals.return_shift": "Torn a canvi",
   "approvals.absences_title": "Absències",
-  "approvals.none_swaps": "No hi ha canvis de torn pendents de decisió.",
-  "approvals.none_absences": "No hi ha absències pendents de decisió.",
+  "approvals.empty": "No hi ha res per aprovar.",
   "approvals.load_failed": "No s’han pogut carregar les sol·licituds pendents d’aprovació.",
   "approvals.swaps_failed": "No s’han pogut carregar els canvis de torn.",
   "approvals.absences_failed": "No s’han pogut carregar les absències.",
@@ -168,6 +167,7 @@ export const valencianHours = {
   "attendance_export.invalid_person": "La persona seleccionada no és d’este centre de treball.",
   "attendance_export.unavailable":
     "L’exportació del registre de jornada no està disponible en este local.",
+  "approvals.empty": "No hi ha res per a aprovar.",
   "hours.today": "Hui",
   "hours.awaiting_acknowledgement": "Pendent de la teua confirmació.",
   "attendance.own_hours_load_failed": "No s’han pogut carregar les teues hores.",

@@ -232,11 +232,16 @@ export class HoursApprovalScreen extends LitElement {
     this.#listRefusals.clear();
     return this.#editor.retryRead();
   }
+  get #schedule() {
+    return this.querySelector("dashboard-approvals-screen");
+  }
+
   async #retryFailed() {
     const edit = this.failedEdit;
     if (this.#commands.pending) return this.#retryEditor();
     await this.#commands.hold(async () => {
       await Promise.allSettled([
+        this.#schedule?.retryUnreachable(),
         this.#queries.failing("lookups") && this.#watchLookups(),
         this.#queries.failing("queue") && this.#watchQueue(),
       ]);
@@ -461,11 +466,17 @@ export class HoursApprovalScreen extends LitElement {
     const commands = this.#commands;
     const editor = this.#editor;
     const disabled = this.#blocked || editor.open || !this.lookups;
-    const failed = panelReadFailure(
+    const schedule = this.#schedule;
+    const outage = schedule?.unreachable[0];
+    const hoursFailure = panelReadFailure(
       ...["lookups", "queue"].map((slot) => {
         const failure = this.#queries.failure(slot);
         return failure && dashboardReadError(failure.error, t("attendance.approvals_load_failed"));
       }),
+    );
+    const failed = panelReadFailure(
+      outage && dashboardReadError(outage.error, t("approvals.load_failed")),
+      hoursFailure,
     );
     const screen = html`<div class="screen" ?hidden=${editor.open}>
       <h1>${t("nav.approvals")}</h1>
@@ -490,8 +501,9 @@ export class HoursApprovalScreen extends LitElement {
       </div>
       ${editor.staleNotice()}
       ${failed || !this.failedEdit ? nothing : dashboardReadNotice(this.failedEdit.error, this.failedEdit.retry, t("attendance.corrections_load_failed"), disabled)}
+      ${outage && !hoursFailure ? dashboardReadNotice(outage.error, () => this.#retryFailed(), t("approvals.load_failed"), commands.busy) : nothing}
       <workforce-hours-approval-queue
-        ?data-read-error=${!!failed}
+        ?data-read-error=${!!hoursFailure}
         dashboard
         .finishedDayHref=${({ personId, date }: FinishedAttendanceDay) => hoursDayAddress("approvals", personId, date)}
         .requestEditHref=${(item: CorrectionItem, date: string) => hoursDayAddress("approvals", item.personId, date, item.id)}
@@ -499,14 +511,19 @@ export class HoursApprovalScreen extends LitElement {
         .personId=${this.lookups?.viewer.personId ?? ""}
         .lookups=${this.lookups}
         .queue=${this.lookups ? this.queue : null}
-        .reading=${(!this.lookups || !this.queue) && !failed}
+        .dashboardEmpty=${!failed && !this.failedEdit && (!schedule || schedule.empty) ? t("approvals.empty") : ""}
+        .reading=${(!this.lookups || !this.queue) && !hoursFailure}
         .busy=${commands.busy || editor.open}
         .recovery=${commands.recovery}
         .retryRead=${() => this.#retryFailed()}
-        .readError=${failed?.message ?? ""}
-        .readUnreachable=${failed?.unreachable ?? false}
+        .readError=${hoursFailure ? failed!.message : ""}
+        .readUnreachable=${!!hoursFailure && failed!.unreachable}
       >
-        <slot slot="schedule"></slot>
+        <slot
+          slot="schedule"
+          @schedule-read=${() => this.requestUpdate()}
+          @slotchange=${() => this.requestUpdate()}
+        ></slot>
         ${this.#listRefusals.render(this.addressRefusal || commands.actionError, t("action.close"), "row-refusal")}
       </workforce-hours-approval-queue>
     </div>`;

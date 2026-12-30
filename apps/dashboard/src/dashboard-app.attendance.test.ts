@@ -106,10 +106,12 @@ async function mount(
   dayRead?: Promise<void> | (() => Response | undefined),
   queueItem?: CorrectionItem,
   {
+    listPendingAbsences = vi.fn().mockResolvedValue([]),
     viewerId = "boss",
     commandReply,
     own,
   }: {
+    listPendingAbsences?: DashboardApi["listPendingAbsences"];
     viewerId?: string;
     commandReply?: Promise<void>;
     own?: (path: string, method: string) => Promise<unknown> | undefined;
@@ -136,7 +138,7 @@ async function mount(
       .fn()
       .mockResolvedValue({ defaultLanguage: "es", languages: ["es", "en"] }),
     listPendingSwaps: vi.fn().mockResolvedValue([]),
-    listPendingAbsences: vi.fn().mockResolvedValue([]),
+    listPendingAbsences,
     getStaffRoster: vi.fn().mockResolvedValue([]),
     listMyShifts: vi.fn().mockResolvedValue([]),
     listMySwaps: vi.fn().mockResolvedValue([]),
@@ -268,6 +270,111 @@ it.each([
     }
   },
 );
+
+it("shows one outage across hours and absences and one empty card after both recover", async () => {
+  const listPendingAbsences = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "connection.failed" })
+    .mockResolvedValue([]);
+  let attempts = 0;
+  const { el, requests } = await mount(
+    ["workforce"],
+    ["schedule.manage", "workforce.correct"],
+    "staff",
+    "/approvals",
+    [],
+    undefined,
+    undefined,
+    {
+      listPendingAbsences,
+      own: (path) =>
+        path.endsWith("/queue") && ++attempts === 1
+          ? Promise.reject(new TypeError("Failed to fetch"))
+          : undefined,
+    },
+  );
+  const schedule = el.shadowRoot!.querySelector("dashboard-approvals-screen")!;
+  const queue = approvalScreen(el).querySelector("workforce-hours-approval-queue")!;
+  const sections = (selector: string) =>
+    [queue, schedule, el.shadowRoot!.querySelector("dashboard-hours-approval-screen")!].flatMap(
+      (part) => [...part.shadowRoot!.querySelectorAll<HTMLElement>(selector)],
+    );
+  await expect.poll(() => queue.readUnreachable).toBe(true);
+  await expect.poll(() => listPendingAbsences.mock.calls.length).toBe(1);
+  await schedule.updateComplete;
+  expect(sections("[data-first-read-retry]")).toHaveLength(1);
+  expect(sections("h2, .empty-read-message")).toHaveLength(0);
+  await userEvent.click(sections("[data-first-read-retry]")[0]!);
+  await expect
+    .poll(() => sections("wt-card .empty-read-message").map((node) => node.textContent))
+    .toEqual(["Nothing to approve."]);
+  expect(sections("h2, [data-first-read-retry]")).toHaveLength(0);
+  expect(listPendingAbsences).toHaveBeenCalledTimes(2);
+  expect(attempts).toBe(2);
+  expect(requests.filter((path) => path.endsWith("/lookups"))).toHaveLength(1);
+});
+
+it("keeps Approve all available when only absences cannot reach the box", async () => {
+  const { el, requests } = await mount(
+    ["workforce"],
+    ["schedule.manage", "workforce.correct"],
+    "staff",
+    "/approvals",
+    [finishedDay],
+    undefined,
+    undefined,
+    {
+      listPendingAbsences: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValue([]),
+    },
+  );
+  const root = approvalScreen(el);
+  const queue = root.querySelector("workforce-hours-approval-queue")!.shadowRoot!;
+  const retry = () =>
+    root.querySelector<HTMLElement>("[data-first-read-retry]") ??
+    queue.querySelector<HTMLElement>("[data-first-read-retry]");
+  await expect.poll(retry).not.toBeNull();
+  await expect.poll(() => queue.querySelector("wt-button[data-approve-all]")).not.toBeNull();
+  expect(
+    queue.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-approve-all]")!.disabled,
+  ).toBe(false);
+  await userEvent.click(retry()!);
+  await expect.poll(retry).toBeNull();
+  expect(requests.filter((path) => path.endsWith("/queue"))).toHaveLength(1);
+});
+
+it("keeps the hours empty message off the page when an absence is waiting", async () => {
+  const { el } = await mount(
+    ["workforce"],
+    ["schedule.manage", "workforce.correct"],
+    "staff",
+    "/approvals",
+    [],
+    undefined,
+    undefined,
+    {
+      listPendingAbsences: vi.fn().mockResolvedValue([
+        {
+          id: "ab1",
+          displayName: "Ana",
+          kind: "holiday",
+          startsOn: "2026-03-02",
+          endsOn: "2026-03-04",
+          preview: { remove: [], keep: [] },
+        },
+      ]),
+    },
+  );
+  const schedule = el.shadowRoot!.querySelector("dashboard-approvals-screen")!;
+  const queue = approvalScreen(el).querySelector("workforce-hours-approval-queue")!;
+  await expect
+    .poll(() => schedule.shadowRoot!.querySelector("[data-test=absence-ab1]"))
+    .not.toBeNull();
+  await expect.poll(() => queue.queue).not.toBeNull();
+  expect(queue.shadowRoot!.querySelector("h2, .empty-read-message")).toBeNull();
+});
 
 function approvalScreen(app: DashboardApp) {
   return app.shadowRoot!.querySelector("dashboard-hours-approval-screen")!.shadowRoot!;
