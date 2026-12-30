@@ -552,5 +552,6 @@ it("offers Add table type last and selects the type saved in the dialog", async 
   );
   await el.updateComplete;
   expect(field.value).toBe("oval");
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(field);
   expect(addDialog(el).querySelector("wt-table-type-dialog")).toBeNull();
 });
