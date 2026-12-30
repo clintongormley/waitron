@@ -1336,7 +1336,7 @@ forms before release.
   custodian printout. First setup shows none either (A2158). The letters a venue's own numbers
   start with are not a series: first setup, its Review and Go live show them as "Invoice numbers
   start with" («Tus facturas empiezan por»), only for a venue that shares its tax ID, and never with
-  an example of a whole number (A2627).
+  an example of a whole number.
 - **Owner decision:** no series on its own, 20 Dec 2026, "no invoice series anywhere. it isn't
   useful info" (A2179, #6649); purposes kept for the custodian, and what keeps the codes, the
   watcher, 20 Dec 2026 22:16, not an owner decision; the number's shape, none recorded: it is the
@@ -6424,16 +6424,18 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 - **Another venue with the same tax ID:** `~/waitron-campaign-p/designs/a2627/pictures/`, `01` to
   `07c`; their switch has older words, and those here hold. Directly under the tax ID, on Your venue
   in first setup (not Demo) and on Go live, a `wt-switch`: "Another venue uses this same tax ID"
-  («Otro local usa este mismo NIF»). It starts off, or on with the letters filled in when an
-  imported configuration has them. Off, nothing more shows. On, one muted line, "Each venue's
-  invoices must start differently. Cannot be changed once live." («Las facturas de cada local deben
-  empezar distinto. En vivo ya no se puede cambiar.»), and one required field, "Invoice numbers
-  start with", with "Up to 6 letters or digits, e.g. B2" inside it while empty. The line stays
-  because it tells people to choose different letters for each venue, and that they are fixed once
-  live. 1 to 6 letters A to Z or digits; small letters become capitals and spaces go.
-  The box suggests no letters: two venues can have the same name. Go live starts with what
-  Preparation holds and, after a failed run, with what was pressed; without a certificate that works
-  it shows neither switch nor field. Owner, 30 Dec 2026, 10:39 (rest as drawn, Review row included).
+  («Otro local usa este mismo NIF»). In first setup it starts off, or on with the letters filled in
+  when an imported configuration has them. Off, nothing more shows. On, one muted line, "Each
+  venue's invoices must start differently. Cannot be changed once live." («Las facturas de cada
+  local deben empezar distinto. En vivo ya no se puede cambiar.»), and one required field, "Invoice
+  numbers start with" («Tus facturas empiezan por»), with "Up to 6 letters or digits, e.g. B2"
+  inside it while empty. The line is small on both pages; on Go live `switchWithHint` draws it under
+  the switch's name, not at the card's edge as in the pictures. 1 to 6 letters A to Z or digits;
+  small letters become capitals and spaces go. The box suggests no letters. Go live starts with what
+  Preparation holds or, after a failed run, with what was pressed; once the box has restarted, a
+  newly opened page shows Preparation's again. Off at the press, the live venue has no such letters,
+  even if Preparation has. Without a certificate that works, Go live shows neither switch nor field.
+  Enter in the field does not press Go live.
 - **First setup's recovery pack (live box):** `5-done-pack-*` in the same folder. Approved 20 Dec
   2026; built in #6708. The pack's sentence, amber strip and label ("Master key · made on
   14 Dec 2026") are those of the Dashboard's window, without the sentence about an earlier pack. The

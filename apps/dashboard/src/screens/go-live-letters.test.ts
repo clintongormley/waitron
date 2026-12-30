@@ -108,16 +108,19 @@ it("without a usable certificate the switch is not shown", async () => {
   expect([m.shared(), m.letters(), m.button()]).toEqual([null, null, null]);
 });
 
-it("a wrong field does not go live", async () => {
+it.each([
+  ["", "", EMPTY_REQUIRED],
+  ["bar-2", "BAR-2", "“-” is not a letter from A to Z or a digit."],
+])("a wrong field does not go live: %j", async (typed, tidied, words) => {
   const m = await open();
   await m.toggle();
-  await m.type("bar-2");
+  await m.type(typed);
   await userEvent.click(m.tick());
   expect(m.letters().error).toBe("");
   await userEvent.click(m.button());
   await vi.waitFor(() => expect(m.root.activeElement).toBe(m.letters()));
-  expect([m.letters().value, m.foot()]).toEqual(["BAR-2", "1 field is not valid."]);
-  expect(m.letters().error).toBe("“-” is not a letter from A to Z or a digit.");
+  const { value, error } = m.letters();
+  expect([value, error, m.foot()]).toEqual([tidied, words, "1 field is not valid."]);
   expect([m.button().disabled, m.box.press.mock.calls]).toEqual([true, []]);
   await m.type("bar2");
   expect([m.letters().error, m.foot(), m.button().disabled]).toEqual(["", "", false]);
@@ -131,7 +134,6 @@ it("a wrong field and an empty tick say 2 fields are not valid", async () => {
   await m.toggle();
   await userEvent.click(m.button());
   await vi.waitFor(() => expect(m.foot()).toBe("2 fields are not valid."));
-  expect(m.letters().error).toBe(EMPTY_REQUIRED);
   await m.type("B2");
   expect([m.foot(), m.button().disabled]).toEqual(["", true]); // The tick alone has no line.
 });
