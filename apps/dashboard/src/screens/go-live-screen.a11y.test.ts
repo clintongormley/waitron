@@ -35,6 +35,7 @@ for (const theme of ["light", "dark"] as const) {
     ["with an expired one", holding({ stage: "expired" }), false],
     ["with none", noCertificate, false],
     ["pressed without the tick", goLivePage, true],
+    ["pressed with wrong letters", { ...goLivePage, letters: "BAR-2" }, true],
   ])(`has no accessibility violations %s, in ${theme}`, async (_state, page, press) => {
     const props = {
       api: goLiveApi({ getGoLivePage: async () => page }),

@@ -1,6 +1,12 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { EMPTY_REQUIRED } from "@waitron/ui";
-import { DEFAULT_SERIES_CODES, prefixOf, seriesCodesFor, type SeriesCodes } from "@waitron/shared";
+import {
+  lettersFault,
+  prefixOf,
+  seriesCodesWith,
+  tidyLetters,
+  type SeriesCodes,
+} from "@waitron/shared";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import { format, t } from "../i18n/t.js";
@@ -11,42 +17,26 @@ export interface SharedTaxId {
   readonly letters: string;
 }
 
-type HeldCodes = Partial<SeriesCodes> | undefined;
+export { tidyLetters };
 
-const allCodes = (held: HeldCodes): SeriesCodes => ({
-  seriesCode: held?.seriesCode ?? DEFAULT_SERIES_CODES.seriesCode,
-  fullSeriesCode: held?.fullSeriesCode ?? DEFAULT_SERIES_CODES.fullSeriesCode,
-  correctiveSeriesCode: held?.correctiveSeriesCode ?? DEFAULT_SERIES_CODES.correctiveSeriesCode,
-  fullCorrectiveSeriesCode:
-    held?.fullCorrectiveSeriesCode ?? DEFAULT_SERIES_CODES.fullCorrectiveSeriesCode,
-});
-
-export const heldLetters = (held: HeldCodes): string => prefixOf(allCodes(held));
+type HeldCodes = Parameters<typeof prefixOf>[0];
 
 export function sharedTaxIdFrom(held: HeldCodes): SharedTaxId {
-  const letters = heldLetters(held);
+  const letters = prefixOf(held);
   return { on: letters !== "", letters };
 }
 
 /** Off, codes without a prefix stay as they came, such as an import's own. */
-export function seriesCodesToSend(held: HeldCodes, { on, letters }: SharedTaxId): SeriesCodes {
-  if (on) return seriesCodesFor(letters);
-  return heldLetters(held) === "" ? allCodes(held) : DEFAULT_SERIES_CODES;
-}
-
-/** Leaves out letters such as "ß", whose capital is made of others. */
-export const tidyLetters = (letters: string): string =>
-  letters
-    .replace(/\s+/g, "")
-    .replace(/[a-z\u00e0-\u00f6\u00f8-\u00ff]/g, (letter) => letter.toUpperCase());
+export const seriesCodesToSend = (held: HeldCodes, { on, letters }: SharedTaxId): SeriesCodes =>
+  seriesCodesWith(held, on ? letters : "");
 
 /** `""` when the letters can be used. */
 export function lettersError(typed: string): string {
-  const letters = tidyLetters(typed);
-  if (letters === "") return EMPTY_REQUIRED;
-  const character = /[A-Z0-9]\p{M}+|[^A-Z0-9]\p{M}*/u.exec(letters)?.[0];
-  if (character !== undefined) return format("venue.error.invoice_prefix_character", { character });
-  return letters.length > 6 ? t("venue.error.invoice_prefix_long") : "";
+  const fault = lettersFault(tidyLetters(typed));
+  if (fault === undefined) return "";
+  if (fault === "empty") return EMPTY_REQUIRED;
+  if (fault === "long") return t("venue.error.invoice_prefix_long");
+  return format("venue.error.invoice_prefix_character", fault);
 }
 
 export function sharedTaxIdFields(

@@ -7,8 +7,11 @@ export { isDashboardAssetPath, isDashboardPath } from "./app-surfaces.js";
 export { AppError, hasCode, isAppError } from "./errors.js";
 export {
   DEFAULT_SERIES_CODES,
+  lettersFault,
   prefixOf,
   seriesCodesFor,
+  seriesCodesWith,
+  tidyLetters,
   type SeriesCodes,
 } from "./series-codes.js";
 export { shortNodeId } from "./short-node-id.js";

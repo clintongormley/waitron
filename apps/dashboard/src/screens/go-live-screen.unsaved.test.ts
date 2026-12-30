@@ -1,7 +1,7 @@
 import { LitElement, html } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { LeaveController } from "@waitron/ui";
+import { LeaveController, type WtSwitch } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { GoLivePack } from "./go-live-pack.js";
@@ -72,6 +72,23 @@ it("empties the form on Cancel without a question, and then says so", async () =
   expect(cancelled).toHaveBeenCalledTimes(1);
   expect(coordinator.isAsking()).toBe(false);
   await vi.waitFor(() => expect(tick.checked).toBe(false));
+});
+
+it("asks before letters are lost, and Discard and Cancel put the box's back", async () => {
+  const { app, coordinator, screen, root } = await open();
+  const shared = () => root.querySelector<WtSwitch>("[name=sharedTaxId]")!;
+  const turnOn = async () => {
+    await userEvent.click(shared().shadowRoot!.querySelector("input")!);
+    await screen.updateComplete;
+    expect([shared().checked, coordinator.isDirty()]).toEqual([true, true]);
+  };
+  await turnOn();
+  await discard(app);
+  await vi.waitFor(() => expect(shared().checked).toBe(false));
+  await turnOn();
+  await userEvent.click(root.querySelector("[slot=cancel]")!);
+  await vi.waitFor(() => expect(shared().checked).toBe(false));
+  expect([coordinator.isAsking(), coordinator.isDirty()]).toEqual([false, false]);
 });
 
 it("forgets the tick when Check the time replaces the form with a refusal", async () => {

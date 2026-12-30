@@ -21,6 +21,13 @@ export const englishGoLive = {
     "Once you go live, every sale is real and is sent to the tax agency under this name:",
   "go_live.lead_no_agency": "Once you go live, every sale is real, under this name:",
   "go_live.change": "Change in Venue settings",
+  "go_live.shared_tax_id": "Another venue uses this same tax ID",
+  "go_live.shared_tax_id_why":
+    "Each venue's invoices must start differently. Cannot be changed once live.",
+  "go_live.letters": "Invoice numbers start with",
+  "go_live.letters_example": "Up to 6 letters or digits, e.g. B2",
+  "go_live.letters_character": "“{character}” is not a letter from A to Z or a digit.",
+  "go_live.letters_long": "This is longer than 6 characters.",
   "go_live.deleted_title": "Deleted for good",
   "go_live.deleted":
     "All sales, bookings, hours worked and purchases from Preparation, including future bookings.",
@@ -99,6 +106,13 @@ export const spanishGoLive = {
   "go_live.lead": "En vivo, todas las ventas son reales y se envían a Hacienda a nombre de:",
   "go_live.lead_no_agency": "En vivo, todas las ventas son reales, a nombre de:",
   "go_live.change": "Cambiar en Ajustes del local",
+  "go_live.shared_tax_id": "Otro local usa este mismo NIF",
+  "go_live.shared_tax_id_why":
+    "Las facturas de cada local deben empezar distinto. En\u00a0vivo ya no se puede cambiar.",
+  "go_live.letters": "Tus facturas empiezan por",
+  "go_live.letters_example": "Hasta 6 letras o cifras, p. ej., B2",
+  "go_live.letters_character": "«{character}» no es una letra de la A a la Z ni una cifra.",
+  "go_live.letters_long": "Tiene más de 6 caracteres.",
   "go_live.deleted_title": "Se borra para siempre",
   "go_live.deleted":
     "Todas las ventas, reservas, horas trabajadas y compras de Preparación, incluidas las reservas futuras.",
@@ -180,6 +194,13 @@ export const catalanGoLive = {
     "En servei, totes les vendes són reals i s’envien a l’Agència Tributària a nom de:",
   "go_live.lead_no_agency": "En servei, totes les vendes són reals, a nom de:",
   "go_live.change": "Canvia-ho a Ajustos del local",
+  "go_live.shared_tax_id": "Un altre local fa servir aquest mateix NIF",
+  "go_live.shared_tax_id_why":
+    "Les factures de cada local han de començar diferent. En\u00a0servei ja no es pot canviar.",
+  "go_live.letters": "Les teves factures comencen per",
+  "go_live.letters_example": "Fins a 6 lletres o xifres, p. ex., B2",
+  "go_live.letters_character": "«{character}» no és una lletra de la A a la Z ni una xifra.",
+  "go_live.letters_long": "Té més de 6 caràcters.",
   "go_live.deleted_title": "S’esborra per sempre",
   "go_live.deleted":
     "Totes les vendes, reserves, hores treballades i compres de Preparació, incloses les reserves futures.",
@@ -245,6 +266,8 @@ export const catalanGoLive = {
 };
 
 export const valencianGoLive = {
+  "go_live.shared_tax_id": "Un altre local fa servir este mateix NIF",
+  "go_live.letters": "Les teues factures comencen per",
   "go_live.deleted_title": "S’esborra per a sempre",
   "go_live.set_time": "Usa l’hora d’este dispositiu",
   "go_live.time_wrong": "Les dos hores no coincideixen.",

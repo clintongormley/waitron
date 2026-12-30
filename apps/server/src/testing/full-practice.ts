@@ -12,7 +12,7 @@ import { hashDeviceToken, issueAccountAction, loginWithPin } from "@waitron/iden
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { CAPABILITY_FLAGS } from "@waitron/layouts";
 import { cardReaders, payments } from "@waitron/payments";
-import { nodeId as brandNodeId } from "@waitron/shared";
+import { nodeId as brandNodeId, type SeriesCodes } from "@waitron/shared";
 import { deleteDevice } from "../device-delete.js";
 import { tableCodes } from "../guest-visit.js";
 import { freshFiscalIds, insertFiscalRecord, insertFiscalSale } from "./fiscal-fixtures.js";
@@ -46,8 +46,11 @@ export const LOGINS = Object.entries(PURPOSES).map(([purpose, fields]) => ({
 
 /** A practice venue in use: people, tills, printers, readers and one of every secret, and beside
  * them a row of each kind that must not reach the live venue. */
-export async function fullPractice(source: ReturnType<typeof useVenueDb>) {
-  const { administrator } = await practiceVenue(source);
+export async function fullPractice(
+  source: ReturnType<typeof useVenueDb>,
+  codes?: Partial<SeriesCodes>,
+) {
+  const { administrator } = await practiceVenue(source, codes);
   const [node] = await source.db.select().from(db.nodes);
   const [zone] = await source.db.select().from(db.floorZones);
   const [series] = await source.db.select().from(db.invoiceSeries);

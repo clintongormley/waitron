@@ -154,8 +154,8 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   took** (fiscal, left open by A2371 and A2370), when both boxes' invoice numbers start the same way: in
   the minute after that box is set up, restored, promoted, switched, gone live or given a new producer's
   installation, over two with clocks wrong. The tax agency then refuses one restaurant's invoices. First
-  setup asks a venue that shares its tax ID for its own letters; Go live does not yet (A2627). Only the
-  guide warns two venues that leave them out or type the same ones.
+  setup and Go live ask a venue that shares its tax ID for its own letters (A2627). Only the guide warns
+  two venues that leave them out or type the same ones.
 - **A2369. A change by staff never closes a bill; a button does** (fiscal, the owner lands each). Left:
   the button and the customer box for a reopened Counter order, once a till can reopen one.
   At the Counter, an order list asked for before a save and arriving after it can briefly show the older amount
@@ -348,7 +348,7 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   [Detail](backlog/setup.md#a-running-business-changes-its-tax-id)
 - **A prefix per venue in invoice numbers (A2627, owner, 2026-12-30).** Records already file and show
   the box number with the prefix. Still open: Waitron Cloud's backup checker, which fails a prefixed
-  venue's copies until it is switched; and the question on Go live, with Cloud's check of the letters.
+  venue's copies until it is switched; and Cloud's check of the letters on Go live.
 - **Loose ends left by A496 (moving to a new tax ID).**
   [Detail](backlog/setup.md#loose-ends-left-by-a496-moving-to-a-new-tax-id)
 

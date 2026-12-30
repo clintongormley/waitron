@@ -1334,9 +1334,9 @@ forms before release.
   printouts show each reservation's name (`S000001`) and what it is for, without the series codes.
   Logs, signed data and raw evidence keep the codes, including the raw block at the end of a
   custodian printout. First setup shows none either (A2158). The letters a venue's own numbers
-  start with are not a series: first setup and its Review show them as "Invoice numbers start with"
-  («Tus facturas empiezan por»), only for a venue that shares its tax ID, and never with an example
-  of a whole number (A2627).
+  start with are not a series: first setup, its Review and Go live show them as "Invoice numbers
+  start with" («Tus facturas empiezan por»), only for a venue that shares its tax ID, and never with
+  an example of a whole number (A2627).
 - **Owner decision:** no series on its own, 20 Dec 2026, "no invoice series anywhere. it isn't
   useful info" (A2179, #6649); purposes kept for the custodian, and what keeps the codes, the
   watcher, 20 Dec 2026 22:16, not an owner decision; the number's shape, none recorded: it is the
@@ -2551,7 +2551,7 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
 ### Going live on the same box
 
 - **Way in:** in Preparation, **Go live** («Pasar a En vivo») is the first link in the bar on top of every Dashboard page, for people with the right. While it runs, the same place reads **Going live** for everybody signed in, as plain text for those without the right. The page has no menu. On the box's own screen it opens a code for a phone instead, under "Go live from your phone or computer" («Pasa a En vivo desde tu móvil u ordenador»).
-- **Before the press, two cards** of the Venue settings kind. The first is who it is for: the legal name, the tax ID and **Change**; then the AEAT certificate, its end date and **Replace certificate**. Both buttons open the certificate window. Two different names are never shown without a line. A company's certificate has the amber strip: "The certificate is in a different name, {holder}, but has the same tax ID. You can go live, and {name} will be the name on your invoices.", or "and shows no tax ID". A person's, their own or an adviser's, says "Issued to {holder}" under the date in ordinary ink, because such a certificate gives the surnames first. A certificate about to expire shows its date in red and, under it, that sales then continue but are not sent to the tax agency until a new one is installed. Where the tax agency takes no certificate there is no certificate part.
+- **Before the press, two cards** of the Venue settings kind. The first is who it is for: the legal name, the tax ID and **Change**; under them the switch for another venue with the same tax ID (see "Another venue with the same tax ID"); then the AEAT certificate, its end date and **Replace certificate**. Both buttons open the certificate window. Two different names are never shown without a line. A company's certificate has the amber strip: "The certificate is in a different name, {holder}, but has the same tax ID. You can go live, and {name} will be the name on your invoices.", or "and shows no tax ID". A person's, their own or an adviser's, says "Issued to {holder}" under the date in ordinary ink, because such a certificate gives the surnames first. A certificate about to expire shows its date in red and, under it, that sales then continue but are not sent to the tax agency until a new one is installed. Where the tax agency takes no certificate there is no certificate part.
 - **The second card, Deleted for good** («Se borra para siempre»): what goes, then "Not deleted" («No se borra»), and one required tick; with Stripe connected, the sentence that the card readers stop working stands apart, between hairlines. Then Cancel at the left and Go live, in teal, at the right. The buttons follow the cards and are not held at the foot of the screen.
 - **Without a certificate that works** (none, expired, refused) its line says which, in red unless there is none, and, after a refusal without a reason, that none was given. The second card, the tick and Go live are left out, and the main button is Install certificate or Replace certificate. When it was the tax agency that refused the certificate or its tax ID, the row also has an outlined **Validate certificate**. After Save in the window the tick is empty again, and a new certificate has the green strip "Installed. AEAT accepted this certificate."
 - **What stops it, found as the page opens:** the red line takes the form's place: "Going live cannot start." («No se puede pasar a En vivo.»), the cause, and "Nothing has changed." Beside Cancel, in teal, stands the button for that cause, or Try again. For a full box it is **Free up space** when Box status has something to delete and **See what takes up space** when it has not. In safe mode the amber strip with Choose what to turn on stands above, as on every Dashboard page, with Cancel alone; when safe mode ends, the empty form comes back.
@@ -6422,17 +6422,18 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   line and both buttons. A demo's Review has no tick, and its buttons stay held (the watcher, 27 Dec
   2026 00:23, on lane P's read; the refusal, lane P's read 2; not owner decisions; A2478, #7419).
 - **Another venue with the same tax ID:** `~/waitron-campaign-p/designs/a2627/pictures/`, `01` to
-  `04c`; their switch has older words, and those here hold. Directly under the tax ID, on Your venue
-  in first setup (not Demo), a `wt-switch`: "Another venue uses this same tax ID" («Otro local usa
-  este mismo NIF»). It starts off, or on with the letters filled in when an imported configuration
-  has them. Off, nothing more shows. On, one muted line, "Each venue's invoices must start
-  differently. Cannot be changed once live." («Las facturas de cada local deben empezar distinto. En
-  vivo ya no se puede cambiar.»), and one required field, "Invoice numbers start with", with "Up to
-  6 letters or digits, e.g. B2" inside it while empty. The line stays because it prevents two venues
-  from choosing the same letters, and letters chosen without knowing that they are fixed. 1 to 6
-  letters A to Z or digits; small letters become capitals and spaces go. The box suggests no
-  letters: two venues can have the same name. Owner, 30 Dec 2026, 10:39 (rest as drawn, Review row
-  included).
+  `07c`; their switch has older words, and those here hold. Directly under the tax ID, on Your venue
+  in first setup (not Demo) and on Go live, a `wt-switch`: "Another venue uses this same tax ID"
+  («Otro local usa este mismo NIF»). It starts off, or on with the letters filled in when an
+  imported configuration has them. Off, nothing more shows. On, one muted line, "Each venue's
+  invoices must start differently. Cannot be changed once live." («Las facturas de cada local deben
+  empezar distinto. En vivo ya no se puede cambiar.»), and one required field, "Invoice numbers
+  start with", with "Up to 6 letters or digits, e.g. B2" inside it while empty. The line stays
+  because it prevents two venues from choosing the same letters, and letters chosen without knowing
+  that they are fixed. 1 to 6 letters A to Z or digits; small letters become capitals and spaces go.
+  The box suggests no letters: two venues can have the same name. Go live starts with what
+  Preparation holds and, after a failed run, with what was pressed; without a certificate that works
+  it shows neither switch nor field. Owner, 30 Dec 2026, 10:39 (rest as drawn, Review row included).
 - **First setup's recovery pack (live box):** `5-done-pack-*` in the same folder. Approved 20 Dec
   2026; built in #6708. The pack's sentence, amber strip and label ("Master key · made on
   14 Dec 2026") are those of the Dashboard's window, without the sentence about an earlier pack. The

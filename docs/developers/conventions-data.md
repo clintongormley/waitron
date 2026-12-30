@@ -8130,6 +8130,12 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
   opened just after the first has its name; the names differ".
 - Each try's tax agency test files under a random series code, so tries within one minute do not
   repeat an invoice number. Test: "a failed run is tried again %s, under another test invoice number".
+- Live's invoice numbers start with the letters the page showed at the press, never with Preparation's
+  own where the two differ; a press that sends none makes a live restaurant without them. Codes of
+  another shape, such as an import's `bar-S`, stay while none are sent. After a failure the page starts
+  with the letters pressed, until the server restarts. Tests: "practice with B2, pressed with C3, makes
+  a live box with C3-S" and its neighbours in `go-live.test.ts`; "after a failed Go live the page gives
+  what was pressed" in `go-live-api.boot.test.ts`.
 - The mail login comes from practice unless typed. The certificate is always the one practice has
   saved, and only if country and tax ID match. Test: "a press that
   carries another certificate uses the one practice has saved" in `go-live-api.boot.test.ts`. A press always uses practice's country and tax ID; only a direct call to `prepareLive`

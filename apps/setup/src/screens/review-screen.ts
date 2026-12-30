@@ -19,8 +19,7 @@ import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { RECEIPT_LANGUAGES } from "../receipt-languages.js";
-import { heldLetters } from "./shared-tax-id.js";
-import { formatAbsoluteTime } from "@waitron/shared";
+import { formatAbsoluteTime, prefixOf } from "@waitron/shared";
 import type { FiscalReadinessResult, ProvisionBody } from "../api/client.js";
 
 /** Never renders a secret: no PIN, password, certificate passphrase or PFX bytes — the certificate
@@ -255,7 +254,7 @@ export class SetupReviewScreen extends LitElement {
     const displayName = venue?.admin?.displayName;
     const mode = this.draft.mode;
     const refusal = this.#refusal();
-    const letters = heldLetters(venue);
+    const letters = prefixOf(venue);
     return html`
       <h1>${t("review.heading")}</h1>
       <div class="mode">

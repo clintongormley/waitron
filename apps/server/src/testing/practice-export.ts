@@ -8,6 +8,7 @@ import {
   type VenueRequest,
 } from "@waitron/provisioning";
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
+import type { SeriesCodes } from "@waitron/shared";
 import { schemaVersionsByModule } from "../backup-manifest.js";
 import { buildConfigurationBundle } from "../configuration-transfer.js";
 import { ALL_MODULES } from "../modules.js";
@@ -42,8 +43,8 @@ export const practiceRequest = (): VenueRequest => ({
 });
 
 /** A practice venue set up in `source`: its administrator's id, and what exports it as it is now. */
-export async function practiceVenue(source: Suite) {
-  const venue = await applyVenue(planVenue(practiceRequest(), ALL_MODULES), {
+export async function practiceVenue(source: Suite, codes: Partial<SeriesCodes> = {}) {
+  const venue = await applyVenue(planVenue({ ...practiceRequest(), ...codes }, ALL_MODULES), {
     db: source.db,
     modules: ALL_MODULES,
   });

@@ -13,9 +13,10 @@ was already open by then, reload it and fill it in again, or wait three minutes 
 finishes before you choose **Provision this box**. Otherwise two boxes can choose the same names,
 even when both clocks are correct.
 
-The Dashboard's **Go live** page does not ask for letters. If another venue uses the same tax ID,
-open that page on a Preparation box only when no other box with this tax ID is doing any of those
-things. If the page was already open by then, reload it.
+The Dashboard's **Go live** page asks for the same letters, filled in if the Preparation box has them.
+It cannot check them against the other venues either. If the numbers of two boxes start the same way,
+open that page only when no other of those boxes is doing any of those things. If the page was
+already open by then, reload it.
 
 ## Review the business and clock
 
