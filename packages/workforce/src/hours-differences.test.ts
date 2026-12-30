@@ -162,3 +162,15 @@ it("matches an open shift ten minutes before midnight to the next date", () => {
   expect(days["2026-12-28"]?.shifts).toMatchObject([{ rota: night, differences: [] }]);
   expect(days[date]).toBeUndefined();
 });
+
+it("leaves an open clocking unmatched when the next shift is another day away", () => {
+  const future = { ...lunch, startsAt: "2026-12-30T12:00:00Z", endsAt: "2026-12-30T16:30:00Z" };
+  const days = hoursDifferences({
+    rota: [future, lunch],
+    sessions: [],
+    open: [{ eventAt: at("19:00"), offsetMinutes: 0 }],
+    now,
+  });
+  expect(days[date]?.shifts.at(-1)).toMatchObject({ plannedMinutes: 0, differences: [] });
+  expect(days["2026-12-30"]?.plannedMinutes).toBe(270);
+});

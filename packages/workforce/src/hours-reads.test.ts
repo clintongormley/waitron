@@ -1885,3 +1885,62 @@ it("keeps approved leave on its own dates and ignores rejected leave", async () 
       .map((d) => d.date),
   ).toEqual(["2026-01-05", "2026-01-06"]);
 });
+
+async function publishShift(startsAt: string, endsAt: string) {
+  return f.run(async (tx) => {
+    const id = await insertDraftShift(tx, { personId: f.personId, startsAt, endsAt });
+    await tx
+      .update(api.rosterVersions)
+      .set({ status: "published", publishedAt: "2026-01-01T10:00:00Z" });
+    return id;
+  });
+}
+
+it("holds back a no-show when the question belongs to last month's business day", async () => {
+  const id = await publishShift("2026-02-01T00:30:00Z", "2026-02-01T03:30:00Z");
+  const firstDay = async () =>
+    (await managerMonth("2026-02-01")).days[0]?.comparison?.shifts[0]?.differences;
+  expect(await firstDay()).toEqual([{ kind: "no-show" }]);
+  const day = {
+    businessDay: "2026-01-31",
+    startAt: "2026-01-31T04:00:00.000Z",
+    endAt: "2026-02-01T04:00:00.000Z",
+  };
+  await f.run(async (tx) =>
+    api.upsertAttendanceQuestion(
+      tx,
+      {
+        personId: f.personId,
+        day,
+        shiftKey: "rota:" + id,
+        kind: "missing-times",
+        missingKinds: ["in", "out"],
+        openEntryId: null,
+        automaticEntryId: null,
+        evidenceKeys: [],
+      },
+      now,
+      await seedAttendanceDay(tx, day),
+    ),
+  );
+  expect(await firstDay()).toEqual([]);
+});
+
+it("checks the rest of the month for a rota even with weekly pay", async () => {
+  await f.run((tx) => api.setPayPeriodSettings(tx, { frequency: "weekly", anchorDate: null }));
+  await publishShift("2026-01-06T09:00:00Z", "2026-01-06T17:00:00Z");
+  await shift("2026-01-21");
+  const week = await managerMonth("2026-01-21");
+  expect(
+    week.days.find((d) => d.date === "2026-01-21")?.comparison?.shifts[0]?.differences,
+  ).toEqual([{ kind: "unplanned" }]);
+});
+
+it("matches an open clock-in at month end to tomorrow's published shift", async () => {
+  await publishShift("2026-02-01T00:00:00Z", "2026-02-01T06:00:00Z");
+  await event("clockIn", "2026-01-31T23:50:00Z");
+  expect((await managerMonth("2026-01-31")).days.at(-1)?.comparison?.shifts).toMatchObject([
+    { plannedMinutes: 360, endedAt: null, differences: [] },
+  ]);
+  expect((await managerMonth("2026-02-01")).days[0]?.comparison).toBeUndefined();
+});
