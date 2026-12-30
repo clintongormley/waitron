@@ -72,6 +72,9 @@ export function billSnapshot(
     devices: {
       ...h.deviceSheet.devices(0),
       active: h.bookingPayActive,
+      equipmentBusy: h.equipmentBusy(),
+      withBookingReader: h.withBookingReader,
+      canTake: h.permissions().includes("payment.take"),
       canManage: h.permissions().includes("booking.manage"),
       paymentSlip: h.paymentSlip,
       fullInvoices: h.placement.fullInvoices(),

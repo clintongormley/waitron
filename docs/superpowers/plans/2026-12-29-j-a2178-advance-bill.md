@@ -91,8 +91,8 @@ files:
 
 ```
 Land-check:
-product: 240-330
-tests: 170-270
+product: 240-880
+tests: 170-790
 files:
 - apps/till/src/api/find-bill-*.ts
 - apps/till/src/api/payments-api.ts

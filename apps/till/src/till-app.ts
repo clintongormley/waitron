@@ -3174,6 +3174,8 @@ export class TillApp extends TillStartup {
       operatorSession: () => app.#operatorSession,
       deviceSheet: app.#deviceSheet,
       bookingPayActive: (id) => (app.bookingPayId = id),
+      withBookingReader: (run) => app.#withReaderPayment(true, run),
+      equipmentBusy: () => app.equipmentBusy,
       deferredClose: () => app.#deferredClose,
       documentDelivery: () => app.#documentDelivery,
       navigation: () => app.#navigation,
