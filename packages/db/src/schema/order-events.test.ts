@@ -32,6 +32,21 @@ describe("order events", () => {
     await db.insert(orderDrafts).values({ id: draftId, billId: bill.id, partyId, ownerId: ACTOR });
   });
 
+  it("requires the bill and the person releasing a booking payment", async () => {
+    for (const [bill, person] of [
+      [null, ACTOR],
+      [newId(), null],
+    ] as const) {
+      const error = await captureError(() =>
+        suite.db.run(sql`
+        insert into order_events (id, kind, at, from_order_id, actor_id)
+        values (${newId()}, 'booking.released', ${AT}, ${bill}, ${person})
+      `),
+      );
+      expect(checkFailed(error, "order_events_release_ck")).toBe(true);
+    }
+  });
+
   it("keeps a cancelled dish's identity and refuses a dish event without that identity or order", async () => {
     const insert = (lineId: string | null, orderId: string | null) =>
       suite.db.get<{ line_id: string; detail: string }>(sql`

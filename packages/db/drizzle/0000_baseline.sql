@@ -396,7 +396,7 @@ CREATE TABLE `order_events` (
 	FOREIGN KEY (`draft_id`) REFERENCES `order_drafts`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`from_person`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`to_person`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE no action,
-	CONSTRAINT "order_events_kind_ck" CHECK("order_events"."kind" in ('dish.moved', 'dish.cancelled', 'group.submitted', 'group.joined', 'group.fired', 'group.reordered', 'group.lines_moved', 'group.removed', 'draft.created', 'draft.taken_over', 'draft.submitted', 'draft.discarded', 'bill.closed')),
+	CONSTRAINT "order_events_kind_ck" CHECK("order_events"."kind" in ('dish.moved', 'dish.cancelled', 'group.submitted', 'group.joined', 'group.fired', 'group.reordered', 'group.lines_moved', 'group.removed', 'draft.created', 'draft.taken_over', 'draft.submitted', 'draft.discarded', 'bill.closed', 'booking.released')),
 	CONSTRAINT "order_events_dish_ck" CHECK("order_events"."kind" not like 'dish.%' or (
         "order_events"."line_id" is not null and "order_events"."from_order_id" is not null and (
           ("order_events"."kind" = 'dish.moved' and "order_events"."to_order_id" is not null and "order_events"."to_order_id" <> "order_events"."from_order_id") or
@@ -413,6 +413,8 @@ CREATE TABLE `order_events` (
             and "order_events"."actor_id" is null and "order_events"."actor_device_id" is null
           else ("order_events"."actor_id" is null) <> ("order_events"."actor_device_id" is null)
         end)),
+	CONSTRAINT "order_events_release_ck" CHECK("order_events"."kind" <> 'booking.released' or
+        ("order_events"."from_order_id" is not null and "order_events"."actor_id" is not null)),
 	CONSTRAINT "order_events_bill_ck" CHECK("order_events"."kind" not like 'bill.%' or
         ("order_events"."from_order_id" is not null and "order_events"."actor_id" is null and "order_events"."actor_device_id" is null
           and "order_events"."from_person" is null and "order_events"."to_person" is null

@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { listOpenIncidents, markIncidentHandled } from "@waitron/core";
-import { readVenueClock } from "@waitron/db";
+import { orderEvents, readVenueClock } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { addDay, businessDayAt, businessDayBounds } from "@waitron/shared";
@@ -262,6 +262,18 @@ describe("the bills the day close closed", () => {
 
   it.each<[string, () => Promise<string>]>([
     ["nobody ordered at", async () => (await seatedWith(venue())).tabId],
+    [
+      "where staff only released a booking payment",
+      async () => {
+        const { tabId } = await seatedWith(venue());
+        await venue().db.insert(orderEvents).values({
+          kind: "booking.released",
+          fromOrderId: tabId,
+          actorId: venue().operatorId,
+        });
+        return tabId;
+      },
+    ],
     ["whose bill staff closed", async () => (await settled.settledCardBill()).tabId],
   ])("leave out a table %s, which is only freed", async (_, setUp) => {
     const billId = await setUp();
