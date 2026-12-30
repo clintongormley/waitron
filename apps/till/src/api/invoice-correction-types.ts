@@ -31,6 +31,7 @@ export interface InvoiceCorrectionView {
   pending: string;
   left: string;
   returned?: string;
+  collectionCancelled?: true;
   reason: string;
   openedAt: string;
   correctiveSaleId: string | null;

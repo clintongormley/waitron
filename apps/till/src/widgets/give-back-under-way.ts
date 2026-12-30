@@ -903,18 +903,19 @@ export class TillGiveBackUnderWay extends LitElement {
     const told = !!said && [this.#foot().error].flat().includes(said);
     const none =
       !positive(correction.moneyBack) && !positive(pending) && !this.earlier?.given.length;
+    const hideProgress = said && none && (!payout.refund || this.earlier?.collectionCancelled);
     const outcomes = answers.filter(({ state }) => state !== "pending");
     const amounts = waitingAmounts(correction, this.earlier);
     return html`<div class="body-step">
       ${
         amounts.tipOnly
           ? nothing
-          : html`<p data-back role="status" ?hidden=${said && none && !payout.refund}>
+          : html`<p data-back role="status" ?hidden=${hideProgress}>
               ${fill(t("give_back.uw_back"), { back: withEarlier(correction.moneyBack, this.earlier), gross: withEarlier(amounts.refund, this.earlier) })}
             </p>`
       }
       ${positive(amounts.kept) ? html`<p role="status">${fill(t("table.kept_as_tip"), { amount: money(amounts.kept) })}</p>` : nothing}
-      ${this.earlier?.collectionCancelled ? cancellationLines(told ? "0.00" : left, told ? "" : correction.returned).map((line) => html`<p role="status">${line}</p>`) : nothing}
+      ${this.earlier?.collectionCancelled ? cancellationLines(left, correction.returned, told).map((line) => html`<p role="status">${line}</p>`) : nothing}
       ${amounts.tipOnly || this.earlier?.collectionCancelled || told || !(said || payout.showLeft) ? nothing : html`<p data-left>${said || t("give_back.uw_left").replace("{amount}", () => money(left))}</p>`}
       ${
         this.cashGiven === null
