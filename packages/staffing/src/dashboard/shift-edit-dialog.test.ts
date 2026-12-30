@@ -103,7 +103,9 @@ it("a new shift opened from a cell starts with its area and staff role", async (
   button("save").click();
   await el.updateComplete;
   expect(api.addRotaShift).not.toHaveBeenCalled();
-  expect(el.shadowRoot!.querySelector("wt-dialog")!.textContent).toContain("Laia · on leave");
+  const question = el.shadowRoot!.querySelectorAll("wt-modal")[1];
+  expect(question?.heading).toBe("Give Laia this shift?");
+  expect(question!.textContent).toContain("On leave that day.");
   button("confirm").click();
   await vi.waitFor(() => expect(el.open).toBe(false));
   expect(api.addRotaShift).toHaveBeenCalledWith({
@@ -226,7 +228,7 @@ it("asks before deletion and before changing an open swap's person or time", asy
   await el.updateComplete;
   await askDelete();
   expect(api.removeRotaShift).not.toHaveBeenCalled();
-  expect(el.shadowRoot!.querySelector("wt-dialog")!.open).toBe(false);
+  expect(el.shadowRoot!.querySelectorAll("wt-modal[open]")).toHaveLength(1);
   expect(deleteSummary()).toEqual(["Deleting this shift withdraws its open swaps."]);
   deletePart("delete-confirm").click();
   await vi.waitFor(() => expect(el.open).toBe(false));
@@ -455,8 +457,8 @@ it("warns once when an edit overlaps another shift, but allows touching times", 
   button("save").click();
   await el.updateComplete;
   expect(api.updateRotaShift).not.toHaveBeenCalled();
-  expect(el.shadowRoot!.querySelector("wt-dialog")!.textContent).toContain(
-    "Joan · also working 09:00–14:00 · Kitchen",
+  expect(el.shadowRoot!.querySelectorAll("wt-modal")[1]?.textContent).toContain(
+    "Already working 09:00–14:00 · Kitchen.",
   );
   button("keep").click();
   await change("startsAt", "14:00");

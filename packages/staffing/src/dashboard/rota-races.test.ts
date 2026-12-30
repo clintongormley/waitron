@@ -637,10 +637,24 @@ it("asks before filling a place during leave and lets the manager go ahead", asy
   await userEvent.click(picker.shadowRoot!.querySelector<HTMLElement>("[data-person=laia]")!);
   await el.updateComplete;
   expect(fill).not.toHaveBeenCalled();
-  expect(el.shadowRoot!.querySelector("rota-popup")!.textContent).toContain("Laia · on leave");
+  const question = el.shadowRoot!.querySelector("rota-popup")!.querySelector("wt-modal")!;
+  expect(question?.heading).toBe("Give Laia this shift?");
+  expect(question.textContent).toContain("Kitchen · Sous chef · 09:00–17:00");
+  expect(question.textContent).toContain("On leave that day.");
+  expect(question.querySelector("wt-button:not([slot])")?.getAttribute("variant")).toBe("primary");
   await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-fill]")!);
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("slot-picker")).toBeNull());
   expect(fill).toHaveBeenCalledTimes(1);
+});
+
+it("marks a phone day with a leave clash even when every place is filled", async () => {
+  const week = rotaWeek(A);
+  const day = week.days[2]!.businessDay;
+  week.absences.push({ personId: "marc", startsOn: day, endsOn: day });
+  const { el } = await mount({ read: async () => week });
+  el.parentElement!.style.width = "390px";
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-test=strip]")).toBeTruthy());
+  expect(el.shadowRoot!.querySelector('[data-day="' + day + '"] .dot')).toBeTruthy();
 });
 
 it("marks both overlapping shifts and lists conflicts and staffing gaps even without rules", async () => {
@@ -720,7 +734,7 @@ it("keeps the Fill question on refresh and returns Cancel to the chosen person",
   const person = picker.shadowRoot!.querySelector<HTMLElement>("[data-person=laia]")!;
   person.focus();
   await userEvent.keyboard("{Enter}");
-  const dialog = () => el.shadowRoot!.querySelector("rota-popup")!.querySelector("wt-dialog");
+  const dialog = () => el.shadowRoot!.querySelector("rota-popup")!.querySelector("wt-modal");
   await expect.poll(() => dialog()?.open).toBe(true);
   live.invalidate([{ type: "shifts" }]);
   await live.settled(["staffing:rota:" + A]);

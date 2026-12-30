@@ -1,4 +1,4 @@
-import { namedConflict } from "./rota-conflicts.js";
+import { assignmentQuestion, confirmAssignment } from "./rota-conflicts.js";
 import { compareNamedLabels } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -23,7 +23,6 @@ import type { StaffingApi } from "./client.js";
 import { wallTime } from "./rota-format.js";
 import { t } from "./strings.js";
 import "@waitron/ui/src/components/wt-modal.js";
-import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -121,6 +120,7 @@ export class ShiftEditDialog extends LitElement {
           };
       this.baseline = copy(this.draft);
     }
+    if (this.confirmation === "save" && !this.conflictWords()) this.confirmation = undefined;
     if (this.isConnected && !this.scope) {
       const { scope, coordinator } = draftScopeFor(this, {
         id: this.identity,
@@ -194,11 +194,18 @@ export class ShiftEditDialog extends LitElement {
     const cutover =
       this.week.days.find((d) => d.businessDay === businessDay)?.cutover ??
       this.week.days[0]!.cutover;
-    return namedConflict(this.week, this.draft.personId, {
-      businessDay,
-      shiftId: this.shiftId,
-      ...blockSpan(this.draft, cutover),
-    });
+    return assignmentQuestion(
+      this.week,
+      this.draft.personId,
+      {
+        ...this.draft,
+        area: this.week.areas.find((a) => areaKey(a.area) === this.draft.area)?.area ?? null,
+        businessDay,
+        shiftId: this.shiftId,
+        ...blockSpan(this.draft, cutover),
+      },
+      this.hasSwap(),
+    );
   }
   private hasSwap(): boolean {
     return this.week.openSwaps.some(
@@ -232,7 +239,7 @@ export class ShiftEditDialog extends LitElement {
       await this.#feedback.focus(this.shadowRoot!);
       return;
     }
-    if (!confirmed && this.changesAssignment() && (this.hasSwap() || this.conflictWords())) {
+    if (!confirmed && this.changesAssignment() && this.conflictWords()) {
       this.confirmation = "save";
       return;
     }
@@ -432,36 +439,21 @@ export class ShiftEditDialog extends LitElement {
             >
           </wt-form-actions>
         </wt-modal>
-        <wt-dialog
-          .open=${this.confirmation === "save"}
-          heading=${t(this.hasSwap() && this.changesAssignment() ? "staffing.shift.swap_heading" : this.shiftId ? "staffing.shift.edit" : "staffing.shift.add")}
-          .dismissible=${!this.busy}
-          @wt-close=${() => {
-            if (!this.busy) this.confirmation = undefined;
-          }}
-        >
-          ${this.hasSwap() && this.changesAssignment() ? html`<p>${t("staffing.shift.swap_changed")}</p>` : nothing}
-          ${this.confirmation === "save" ? this.conflictWords() : nothing}
-          <wt-form-actions slot="footer">
-            <wt-button
-              slot="cancel"
-              variant="secondary"
-              data-test="keep"
-              @click=${() => {
-                this.confirmation = undefined;
-              }}
-              >${t("staffing.role.cancel")}</wt-button
-            >
-            <wt-button
-              data-test="confirm"
-              @click=${() => {
-                this.confirmation = undefined;
-                void this.save(true);
-              }}
-              >${t("staffing.role.save")}</wt-button
-            >
-          </wt-form-actions>
-        </wt-dialog>
+        ${
+          this.confirmation === "save"
+            ? confirmAssignment(
+                this.conflictWords()!,
+                false,
+                () => {
+                  this.confirmation = undefined;
+                },
+                () => {
+                  this.confirmation = undefined;
+                  void this.save(true);
+                },
+              )
+            : nothing
+        }
         ${this.confirmation === "delete" ? this.renderDeleteConfirmation() : nothing}`,
     );
   }

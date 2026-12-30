@@ -4,7 +4,7 @@ import { PHONE_WIDTH } from "@waitron/venue-service/dashboard/painter-parts";
 import { mondayOf } from "@waitron/venue-service/dashboard/calendar-grid";
 import type { RosterBreach, WorkTimeRuleset } from "@waitron/workforce/roster-validation";
 import { publishIssues } from "./publish-dialog.js";
-import { namedConflict } from "./rota-conflicts.js";
+import { assignmentQuestion, confirmAssignment, conflict } from "./rota-conflicts.js";
 import "./shift-edit-dialog.js";
 import type { ShiftEditDialog } from "./shift-edit-dialog.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
@@ -547,7 +547,7 @@ export class RotaView extends LitElement {
         }
         const fill = this.pendingFill;
         if (fill) {
-          const words = namedConflict(read, fill.personId, fill.slot);
+          const words = assignmentQuestion(read, fill.personId, fill.slot);
           const { own, other } = openSlots(read, fill.personId, fill.slot.businessDay);
           this.pendingFill =
             this.#pick() &&
@@ -676,7 +676,11 @@ export class RotaView extends LitElement {
     }
   });
 
-  @state() private pendingFill?: { slot: Slot; personId: string; words: string };
+  @state() private pendingFill?: {
+    slot: Slot;
+    personId: string;
+    words: NonNullable<ReturnType<typeof assignmentQuestion>>;
+  };
   async #fill(slot: Slot, personId: string, confirmed = false) {
     const pick = this.#pick(),
       read = this.read,
@@ -690,7 +694,7 @@ export class RotaView extends LitElement {
       !this.canWrite
     )
       return;
-    const words = namedConflict(read, personId, slot);
+    const words = assignmentQuestion(read, personId, slot);
     if (!confirmed && words) {
       this.pendingFill = { slot, personId, words };
       return;
@@ -922,7 +926,14 @@ export class RotaView extends LitElement {
     >
       ${read.days.map(({ businessDay }) => {
         const { counts, closed } = rotaModel(read, show).days.get(businessDay)!;
-        const attention = counts.unfilled + counts.partly + counts.over > 0;
+        const attention =
+          counts.unfilled + counts.partly + counts.over > 0 ||
+          read.shifts.some(
+            (s) =>
+              s.businessDay === businessDay &&
+              (show.kind === "everyone" || (s.area && areaKey(s.area) === show.key)) &&
+              conflict(read, s.personId, s),
+          );
         return html`<button
           type="button"
           data-day=${businessDay}
@@ -1156,32 +1167,18 @@ export class RotaView extends LitElement {
                 }
                 ${
                   this.pendingFill && this.#pick()
-                    ? html`<wt-dialog
-                        open
-                        heading=${t("staffing.rota.fill")}
-                        @wt-close=${() => {
+                    ? confirmAssignment(
+                        this.pendingFill.words,
+                        true,
+                        () => {
                           this.pendingFill = undefined;
-                        }}
-                      >
-                        <p>${this.pendingFill.words}</p>
-                        <wt-form-actions slot="footer">
-                          <wt-button
-                            slot="cancel"
-                            variant="secondary"
-                            @click=${(event: Event) => void (event.currentTarget as HTMLElement).closest("wt-dialog")!.requestClose("cancel")}
-                            >${t("staffing.role.cancel")}</wt-button
-                          >
-                          <wt-button
-                            data-test="confirm-fill"
-                            @click=${() => {
-                              const fill = this.pendingFill!;
-                              this.pendingFill = undefined;
-                              void this.#fill(fill.slot, fill.personId, true);
-                            }}
-                            >${t("staffing.rota.fill")}</wt-button
-                          >
-                        </wt-form-actions>
-                      </wt-dialog>`
+                        },
+                        () => {
+                          const fill = this.pendingFill!;
+                          this.pendingFill = undefined;
+                          void this.#fill(fill.slot, fill.personId, true);
+                        },
+                      )
                     : nothing
                 }
               </rota-popup>`
