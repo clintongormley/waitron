@@ -260,6 +260,57 @@ describe("closing a booking that holds a waiting payment", () => {
 
   const BAR = { kind: "print", printer: "Bar receipts" } as const;
   const bar = { id: "bar", name: "Bar", opening: "done" as const };
+  const card = { ...S4, place: "card" as const, originalCard: { tenderId: "t4", last4: null } };
+  it.each([
+    ["no-show", "markNoShow", "No-show"],
+    ["cancel", "cancelBooking", "Cancel"],
+  ] as const)(
+    "%s offers the original card even without drawers or digits",
+    async (action, call, label) => {
+      const api = stubApi([{ ...ACME, payments: [card] }]);
+      const el = await mount(api);
+      await click(el, action + "-bk-acme");
+      await press(el, "Refund €40.00…");
+      expect(
+        openDialog(el)!.querySelector('wt-choice-tile[data-way="card"]')?.getAttribute("data-way"),
+      ).toBe("card");
+      await press(el, label + " and refund €40.00");
+      expect(api[call]).toHaveBeenCalledWith("bk-acme", {
+        payments: [S4_NAMED],
+        deposit: "give_back",
+        place: "card",
+        tenderId: "t4",
+        submissionId: expect.any(String),
+      });
+    },
+  );
+
+  it("never offers a single card for a combined refund", async () => {
+    const el = await mount(
+      stubApi([
+        {
+          ...ACME,
+          payments: [
+            card,
+            {
+              ...card,
+              saleId: "s5",
+              invoiceNumber: "S/5",
+              originalCard: { tenderId: "t5", last4: null },
+            },
+          ],
+        },
+      ]),
+    );
+    await click(el, "cancel-bk-acme");
+    await press(el, "Refund €80.00…");
+    expect(
+      [...openDialog(el)!.querySelectorAll("[data-way]")].map((row) =>
+        row.getAttribute("data-way"),
+      ),
+    ).toEqual(["outside_waitron"]);
+  });
+
   it("starts No-show on the drawer shared by the waiting payments only", async () => {
     const payments = [
       { ...S4, place: bar },

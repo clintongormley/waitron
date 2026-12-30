@@ -281,6 +281,62 @@ describe("a completed booking with a stored card return", () => {
 
 describe("the refund dialog", () => {
   const bar = { id: "bar", name: "Bar", opening: "done" as const };
+  it("Two cards ending 1234 each refund only the selected payment", async () => {
+    const payments = [S4, F3].map((p) => ({
+      ...p,
+      place: "card" as const,
+      originalCard: { tenderId: "t-" + p.saleId, last4: "1234" },
+    }));
+    const api = stubApi([{ ...ANA, payments }], {
+      readPaymentDelivery: async () => paymentWays({ drawers: [bar] }),
+    });
+    const el = await mount(api);
+    for (const [saleId, invoiceNumber, amount, label] of [
+      ["sale-f3", "F/3", "1000.00", "Refund €1,000.00"],
+      ["sale-s4", "S/4", "40.00", "Refund €40.00"],
+    ] as const) {
+      await openRefund(el, saleId);
+      const ways = [...openDialog(el)!.querySelectorAll("wt-choice-tile")];
+      expect(ways.map((way) => way.getAttribute("data-way"))).toEqual([
+        "cash",
+        "card",
+        "outside_waitron",
+      ]);
+      expect(ways[1]!.selected).toBe(true);
+      expect(ways[1]!.label).toBe("Card ending 1234");
+      await press(el, label);
+      expect(api.refundBookingPayment).toHaveBeenLastCalledWith("bk-ana", saleId, {
+        amount,
+        invoiceNumber,
+        place: "card",
+        tenderId: "t-" + saleId,
+        submissionId: expect.any(String),
+      });
+      await vi.waitFor(() => expect(openDialog(el)).toBeNull());
+    }
+    const calls = vi.mocked(api.refundBookingPayment).mock.calls;
+    expect(new Set(calls.map(([, , body]) => body.submissionId)).size).toBe(2);
+  });
+
+  it("after the card is no longer available, the only remaining method can be confirmed", async () => {
+    const payment = { ...S4, place: "card" as const };
+    const api = stubApi([{ ...ANA, payments: [payment] }]);
+    vi.mocked(api.listBookings).mockResolvedValueOnce([
+      { ...ANA, payments: [{ ...payment, originalCard: { tenderId: "t4", last4: null } }] },
+    ]);
+    vi.mocked(api.refundBookingPayment).mockRejectedValueOnce({ code: "booking.payments_changed" });
+    const el = await mount(api);
+    await openRefund(el);
+    await press(el, "Refund €40.00");
+    await vi.waitFor(() => expect(names(el)).toEqual(["Back", "Record €40.00 refunded"]));
+    await press(el, "Record €40.00 refunded");
+    expect(api.refundBookingPayment).toHaveBeenLastCalledWith("bk-ana", "sale-s4", {
+      amount: "40.00",
+      invoiceNumber: "S/4",
+      place: "outside_waitron",
+    });
+  });
+
   it("does not choose a cash or outside refund for a card payment", async () => {
     const el = await mount(
       stubApi([{ ...ANA, payments: [{ ...S4, place: "card" }] }], {

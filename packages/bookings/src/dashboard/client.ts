@@ -150,6 +150,8 @@ export class BookingApi {
       payments: ConfirmedPayment[];
       deposit?: "keep" | "give_back";
       place?: string;
+      tenderId?: string;
+      submissionId?: string;
       note?: string;
     },
   ): Promise<CloseAnswer> {
@@ -163,6 +165,8 @@ export class BookingApi {
       payments: ConfirmedPayment[];
       deposit?: "keep" | "give_back";
       place?: string;
+      tenderId?: string;
+      submissionId?: string;
       note?: string;
     },
   ): Promise<CloseAnswer> {
@@ -174,7 +178,14 @@ export class BookingApi {
   refundBookingPayment(
     id: string,
     saleId: string,
-    req: { amount: string; invoiceNumber: string; place: string; note?: string },
+    req: {
+      amount: string;
+      invoiceNumber: string;
+      place: string;
+      tenderId?: string;
+      submissionId?: string;
+      note?: string;
+    },
   ): Promise<CloseAnswer> {
     return this.#request<CloseAnswer>(
       `/management-api/bookings/${id}/payments/${saleId}/give-back`,
