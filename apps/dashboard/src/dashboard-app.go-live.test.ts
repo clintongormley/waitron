@@ -468,7 +468,7 @@ it("turns everything on from the strip, and then offers Go live", async () => {
   expect(refusal()).toBeFalsy();
 });
 
-it("offers Start again once safe mode has ended after a refused press", async () => {
+it("shows the plain form once safe mode has ended after a refused press", async () => {
   const refusedRun = { ...goLiveIdle, status: "failed", error: safeRefusal.refusal };
   let person: object = inSafeMode;
   const { find, goLive } = await mount("/go-live", inSafeMode, {
@@ -483,13 +483,14 @@ it("offers Start again once safe mode has ended after a refused press", async ()
       button.textContent!.trim(),
     );
   await vi.waitFor(() => expect(buttons()).toEqual(["Go back to Preparation"]));
-  await turnAllOn(find);
-  await vi.waitFor(() => expect(buttons()).toEqual(["Go back to Preparation", "Start again"]), {
-    timeout: 5000,
-  });
   expect(goLive()!.querySelector("wt-form-actions")!.error).toBe(
     "Going live failed because Waitron is in safe mode.",
   );
+  await turnAllOn(find);
+  await vi.waitFor(() => expect(buttons()).toEqual(["Cancel", "Go live"]), { timeout: 5000 });
+  expect(goLive()!.querySelector("wt-form-actions")!.error).toBeFalsy();
+  const tick = goLive()!.querySelector<HTMLInputElement>("input[name=understand]");
+  expect(tick!.checked).toBe(false);
 });
 
 it("asks somebody without the right for an administrator's sign-in from the strip", async () => {
