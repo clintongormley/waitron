@@ -18,6 +18,13 @@ export const countedOpen = (r: typeof refunds.$inferSelect) =>
 export const countedSql = sql`${refunds.state} = 'failed' and ${refunds.attestedBy} is not null
   and ${refunds.sentAt} is not null and coalesce(${refunds.providerStatus},'pending') = 'pending'`;
 
+export async function checkBookingRefunds(deps: TenderRefundDeps, saleIds: readonly string[]) {
+  const checks = await Promise.allSettled(
+    saleIds.map((saleId) => checkBeforeRefund(deps, { saleId })),
+  );
+  for (const check of checks) if (check.status === "rejected") throw check.reason;
+}
+
 export async function checkBeforeRefund(
   deps: TenderRefundDeps,
   target: string | { saleId: string },
@@ -41,9 +48,13 @@ export async function checkBeforeRefund(
             .from(billPayments)
             .where(and(eq(billPayments.id, toCard), eq(billPayments.workingOrderId, bill!)))
         )[0]?.method === "card";
-  for (const row of prior) {
-    if (!countedOpen(row)) continue;
-    const checked = await checkCountedRefund(deps, row.id);
+  const checks = await Promise.all(
+    prior.filter(countedOpen).map(async (row) => ({
+      row,
+      checked: await checkCountedRefund(deps, row.id),
+    })),
+  );
+  for (const { row, checked } of checks) {
     const found = checked?.lookup;
     if (checked?.refund.state === "completed")
       throw new AppError("bill.refund_confirmed", {

@@ -24,7 +24,7 @@ import {
   type SumUpTransaction,
 } from "@waitron/payments-sumup";
 import { decimal } from "@waitron/shared";
-import { type AdvanceVenue } from "./testing/advance-bills.js";
+import { type AdvanceVenue, trackRefundChecks } from "./testing/advance-bills.js";
 import {
   provisionDayCloseVenue,
   dayCloseReopenedSteps,
@@ -924,3 +924,12 @@ it.each(["bill", "give back", "receipt"])(
     expect(s.posts).toHaveLength(1);
   },
 );
+
+it("checks both earlier attempts together before paying cash", async () => {
+  const s = await counted();
+  await s.refund();
+  await s.count();
+  const peak = trackRefundChecks(at.venue.card);
+  expect((await s.refund(true)).status).toBe(200);
+  expect(peak()).toBe(2);
+});

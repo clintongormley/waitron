@@ -7,7 +7,7 @@ import {
   readInvoiceCorrection,
 } from "./invoice-corrections.js";
 import { requireTaxpayerDomicile } from "@waitron/core";
-import { checkBeforeRefund } from "./counted-refunds.js";
+import { checkBeforeRefund, checkBookingRefunds } from "./counted-refunds.js";
 import { refundProvidersOf } from "./bill-refunds.js";
 import { checkedAdvance, creditBookingAdvances } from "./booking-advance-outcome.js";
 import { readBookingSettlement, readReaderRequest, bookingAdvances } from "@waitron/bookings";
@@ -273,10 +273,12 @@ export function mountTillBookingApi(
         simulator: deps.refundSimulator ?? deps.cardProvider,
         pool: deps.pool,
       });
-      for (const receipt of receipts) {
-        if (settlement.payments.some((p) => p.saleId === receipt.saleId))
-          await checkBeforeRefund({ ...deps, log, refundProviderFor }, receipt);
-      }
+      await checkBookingRefunds(
+        { ...deps, log, refundProviderFor },
+        receipts
+          .map((r) => r.saleId)
+          .filter((id) => settlement.payments.some((p) => p.saleId === id)),
+      );
     }
     let receiptFailed = false;
     await authorized(

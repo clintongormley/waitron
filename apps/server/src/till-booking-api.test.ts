@@ -22,7 +22,7 @@ import { mergeBills } from "./testing/bill-action-fixture.js";
 import { partyRevisionOfOrder } from "./parties.js";
 import { splitPartyBill, serveSent } from "./testing/serve-line.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
-import { advanceBills } from "./testing/advance-bills.js";
+import { advanceBills, trackRefundChecks } from "./testing/advance-bills.js";
 import { SimulatorPaymentProvider, insertAttempting, payments } from "@waitron/payments";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
@@ -596,8 +596,8 @@ it("checks a pending booking charge twice through the bill and shows one advance
   expect(await suite.db.select().from(sales)).toHaveLength(1);
 });
 
-async function readerBooking() {
-  const id = await book();
+async function readerBooking(existing?: string) {
+  const id = existing ?? (await book());
   const submissionId = randomUUID();
   const take = (extra: object = approve(), cookie = venue.cookie) =>
     send(venue.app, cookie, "POST", `/api/bookings/${id}/payments`, {
@@ -1927,17 +1927,18 @@ it("sends no second refund for a booking already returned in full by the provide
 async function countedBookingRefund(
   amount = "40.00",
   beforeAnswer?: (id: string, saleId: string) => Promise<void>,
+  existing?: string,
 ) {
-  const { id, take } = await readerBooking();
+  const { id, take, submissionId } = await readerBooking(existing);
   expect((await take()).json.outcome).toBe("received");
-  const [sale] = await suite.db.select().from(sales);
+  const [sale] = await suite.db.select().from(sales).where(eq(sales.workingOrderId, submissionId));
   const saleId = sale!.id;
   const { pressBody, press, tenderOf } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
   const tenderId = await tenderOf(saleId);
   venue.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "network" } });
   expect((await press(saleId, await pressBody(saleId, amount, tenderId))).status).toBe(200);
   await beforeAnswer?.(id, saleId);
-  const [first] = await suite.db.select().from(refunds);
+  const [first] = await suite.db.select().from(refunds).where(eq(refunds.saleId, saleId));
   await attestTenderRefund(
     { ...venue, admission: testTradingAdmission(), refundProviderFor: async () => venue.card },
     first!.id,
@@ -2079,4 +2080,22 @@ it("allows cash after a booking card refund check times out", async () => {
     { state: "failed" },
     { state: "completed", method: "cash", appliedAmount: 4000 },
   ]);
+});
+
+it("checks both booking receipts together before paying outside", async () => {
+  const first = await countedBookingRefund();
+  const second = await countedBookingRefund("40.00", undefined, first.id);
+  const { shownFor } = bookingPaymentCredit(
+    () => venue,
+    () => venue.adminDashboard.split("=")[1]!,
+  );
+  const peak = trackRefundChecks(venue.card);
+  const result = await cancel(first.id, {
+    ...approve(),
+    deposit: "give_back",
+    place: "outside_waitron",
+    payments: await shownFor([first.saleId, second.saleId]),
+  });
+  expect(peak()).toBe(2);
+  expect(result.status, JSON.stringify(result.json)).toBe(204);
 });

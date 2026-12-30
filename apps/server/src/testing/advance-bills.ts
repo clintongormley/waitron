@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { asc, eq, sql } from "drizzle-orm";
 import { listAdjustmentReasons } from "@waitron/adjustments";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 import {
   billAdvances,
   invoiceCorrections,
@@ -554,4 +554,16 @@ export function printed(ticket: TillSaleResult, duplicate = false): string[] {
     printer: { paperWidth: "80mm", resolution: "180dpi" },
   });
   return entries(bytes);
+}
+
+export function trackRefundChecks(card: AdvanceVenue["venue"]["card"]) {
+  let active = 0;
+  let peak = 0;
+  vi.spyOn(card, "lookupRefund").mockImplementation(async () => {
+    peak = Math.max(peak, ++active);
+    await new Promise<void>((done) => setImmediate(done));
+    active--;
+    return { kind: "unreachable" as const };
+  });
+  return () => peak;
 }
