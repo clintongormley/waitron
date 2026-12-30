@@ -1,3 +1,4 @@
+import { alreadyBackCents } from "./closed-bill-money.js";
 import { profileAllows } from "@waitron/layouts";
 import {
   deductionLinesOf,
@@ -100,6 +101,7 @@ export interface GiveBackWay {
 }
 
 export interface GiveBackView {
+  returned?: string;
   lines: GiveBackLine[];
   ways: GiveBackWay[];
   /** Every way's `extraLeft` together, a closed bill's overpayment counted once though several
@@ -776,8 +778,10 @@ export async function readFacts(
       ];
     });
   }
+  const returned = alreadyBackCents(tx, saleId, Number.MAX_SAFE_INTEGER);
   return {
     view: {
+      ...(returned > 0 && { returned: centsToDecimal(returned) }),
       lines,
       ways,
       ...(billExtra && { billExtra }),

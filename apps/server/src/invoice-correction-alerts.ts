@@ -1,3 +1,4 @@
+import { alreadyBackSql } from "./closed-bill-money.js";
 import { isDeviceConfig } from "./trading-context.js";
 import { openAlert } from "./correction-incidents.js";
 import { and, eq, sql } from "drizzle-orm";
@@ -85,7 +86,9 @@ async function settledCorrections(db: Transaction): Promise<string[]> {
   const { rows } = await db.execute<{ id: string }>(sql`select c.id from ${invoiceCorrections} c
     where c.state = 'open'
       and not exists (select 1 ${legs("pending")})
-      and exists (select 1 ${legs("completed")})
+      and (exists (select 1 ${legs("completed")}) or
+        (c.source <> 'customer' and not exists (select 1 from invoice_correction_refunds l where l.invoice_correction_id = c.id)
+         and c.gross <= ${alreadyBackSql(sql`c.original_sale_id`)}))
     order by c.created_at, c.id`);
   return rows.map((row) => row.id);
 }

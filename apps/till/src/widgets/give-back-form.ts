@@ -11,7 +11,7 @@ import type {
   GiveBackWaitReason,
   GiveBackWay,
 } from "../api/give-back-types.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, elsewhereText, fill, t } from "../i18n/t.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { ReceiptRefundStatus } from "./payment-taken.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -348,13 +348,19 @@ export function refundMethodActions(
   disabled: boolean,
   submit: () => void,
   left: string | null,
-  { cancelling, way }: { cancelling: boolean; way: string },
+  {
+    cancelling,
+    way,
+    returned,
+    zero,
+  }: { cancelling: boolean; way: string; returned: string | undefined; zero: boolean },
 ) {
   return html`<wt-form-actions .error=${error}>
       ${
-        left
+        returned || left
           ? html`<p slot="above" data-left>
-              ${fill(t("give_back.uw_left"), { amount: formatMoney(left, currentLocale()) })}
+              ${returned ? elsewhereText(returned) : nothing}
+              ${left ? fill(t("give_back.uw_left"), { amount: formatMoney(left, currentLocale()) }) : nothing}
             </p>`
           : nothing
       }
@@ -367,7 +373,7 @@ export function refundMethodActions(
       .loading=${busy}
       .disabled=${busy || disabled}
       @click=${submit}
-      >${amount === null ? t("give_back.submit_any") : cancelling ? fill(t("cancel_item.refund"), { amount }) : refundText(amount, wayMethod(way))}</wt-button
+      >${returned && zero ? t("table.preview_confirm") : amount === null ? t("give_back.submit_any") : cancelling ? fill(t("cancel_item.refund"), { amount }) : refundText(amount, wayMethod(way))}</wt-button
     >`;
 }
 

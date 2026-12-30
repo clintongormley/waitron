@@ -49,6 +49,7 @@ export interface GiveBackWay {
 
 /** `GET /api/transactions/:saleId/give-back`. */
 export interface GiveBackView {
+  returned?: string;
   lines: GiveBackLine[];
   ways: GiveBackWay[];
   /** Every way's `extraLeft` together, a closed bill's overpayment counted once. */
@@ -132,6 +133,7 @@ export type GiveBackPart =
 
 /** `POST /api/transactions/:saleId/give-back/preview`. */
 export interface GiveBackPreview {
+  returned?: string;
   parts: GiveBackPart[];
   /** What the chosen way cannot hold, left under way for the other payments. */
   leftUnderWay: string;
@@ -212,6 +214,7 @@ export interface GiveBackOutcome {
     /** The entry's other refunds, when it stands for more than one. */
     moreRefundIds?: string[];
     correctionId?: string;
+    returned?: string;
     corrective?: SentCorrective;
     /** The corrective this correction filed took its receipt or invoice to zero: Find a bill lists
      * it as a cancellation receipt or invoice. */

@@ -129,7 +129,10 @@ export function refundLimit(
   }
   // Cash already counts the booking's money that Outside Waitron would give back.
   const ways = view.ways.filter(({ way }) => way !== OUTSIDE_WAITRON);
-  const left = sumDecimals(ways.map((way) => decimal(way.moneyLeft)));
+  const left = sumDecimals([
+    decimal(view.returned ?? "0.00"),
+    ...ways.map((way) => decimal(way.moneyLeft)),
+  ]);
   if (purpose === "dishes" && Object.keys(draft.portionCounts).length > 0) {
     const picked = pickedTotal(view.lines, draft);
     if (compareDecimal(decimal(picked), decimal(left)) < 0)

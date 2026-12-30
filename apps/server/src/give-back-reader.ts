@@ -221,7 +221,7 @@ async function readerPart(
       }
       const own = [...(stored?.refund ?? []), ...(stored?.extra ?? [])].map((row) => row.id);
       await refuseUnseenRefunds(tx, saleId, [...ask.refundsSeen, ...own]);
-      if (step.refund === null) return null;
+      if (step.refund === null) return { fileOnly: correctionId! };
       const { request, actor, saleId: paymentSaleId } = step.refund(correctionId ?? "", fresh);
       const begun = await reserveTenderRefund(
         tx,
@@ -243,7 +243,11 @@ async function readerPart(
       release = claimTenderRefund(deps.db, carried.id);
       return { id: carried.id, correctionId };
     });
-    if (reserved === null || reserved === "repeated") return reserved;
+    if (reserved === "repeated") return reserved;
+    if (reserved.fileOnly !== undefined) {
+      await fileCorrectionAutomatically(deps, reserved.fileOnly, cfg.origin);
+      return null;
+    }
     const held = release!;
     release = undefined;
     const settled = await resolveClaimedTenderRefund(deps, reserved.id, "retry", held);

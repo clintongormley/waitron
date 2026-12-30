@@ -11,7 +11,7 @@ import {
   mountWidget,
   tokenColour,
 } from "./test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { elsewhereText, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { en, es } from "../i18n/strings.js";
 import { guideHref } from "../help-guide.js";
@@ -2865,6 +2865,39 @@ describe("sending", () => {
       ...previewFor(request),
       ...over,
     }));
+
+  it("shows both the provider return and the balance on a split correction", async () => {
+    const returned = "5.00";
+    const api = withView({ returned, ways: [CASH, { ...CARD, moneyLeft: "12.00" }] });
+    answering(api, { returned, leftUnderWay: "3.00" });
+    const el = await ready(api, "card-1", "20");
+    expect(text(submit(el))).toBe("Refund €12.00");
+    expect(text(root(el))).toContain(elsewhereText(returned));
+    expect(text(root(el))).toContain("€3.00 left to refund.");
+  });
+
+  it.each([
+    ["20", "20.00", "5.00", "0.00", "Confirm"],
+    ["7", "5.00", "20.00", "2.00", "Refund €2.00"],
+  ])(
+    "counts a provider return when correcting %s",
+    async (amount, returned, moneyLeft, paid, label) => {
+      const api = withView({ returned, ways: [{ ...CARD, moneyLeft, extraLeft: "0.00" }] });
+      answering(api, { returned });
+      api.giveBack.mockImplementation(async (_, body) => ({
+        ...completedFor(body),
+        parts: [{ kind: "correction", amount: paid, state: "completed", returned }],
+      }));
+      const el = await ready(api, "card-1", amount);
+      expect(text(submit(el))).toBe(label);
+      expect(text(root(el).querySelector("[data-left]"))).toBe(elsewhereText(returned));
+      submit(el).click();
+      await vi.waitFor(() => expect(heading(el)).toBe(paid === "0.00" ? "Done" : "Refunded"));
+      expect(text(root(el).querySelector("[data-outcome]"))).toContain(
+        paid === "0.00" ? elsewhereText(returned) : "€2.00",
+      );
+    },
+  );
 
   it.each([
     ["completed", true, "Refunded"],

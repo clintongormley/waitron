@@ -189,6 +189,7 @@ it.each([
     const url = `/api/transactions/${saleId}/give-back`;
     const view = await send(v.app, cookie, "GET", url);
     expect(view.status).toBe(200);
+    expect(view.json.returned).toBe(returned);
     const lines = view.json.lines as { id: string; gross: string }[];
     const plate = lines.find((line) => line.gross === "5.00")!;
     const request = ask(purpose, amount, {
@@ -291,6 +292,22 @@ it.each(["cash", "difference", "declined", "plain"] as const)(
   },
 );
 
+it("returns the tip alone and still files the covered correction", async () => {
+  const v = venue();
+  const { cardId } = await tipped();
+  const { saleId, id: way } = await steps.tenderOf(cardId);
+  await learn(cardId, [listed("5.00")]);
+  const cookie = await inTx(v, (tx) => adminTillCookie(tx, v));
+  const reason = await inTx(v, async (tx) => (await listAdjustmentReasons(tx))[0]!.id);
+  const request = ask("goodwill", "5.00", { way, extra: "2.00" });
+  const body = await giveBackBody(v, cookie, saleId, request, reason);
+  const before = v.card.refundCalls.length;
+  const result = await send(v.app, cookie, "POST", `/api/transactions/${saleId}/give-back`, body);
+  expect(v.card.refundCalls.slice(before).map((c) => c.amount)).toEqual(["2.00"]);
+  expect(result.json.underWay).toBeNull();
+  expect(correctedTotals(saleId)).toEqual([{ total: -500 }]);
+});
+
 it("rejects goodwill above the final receipt in preview after a return on an advance", async () => {
   const v = venue();
   const bill = await seated("Wine box");
@@ -339,26 +356,32 @@ it("counts the deferred balance as paid when refunding a dish", async () => {
   ).toMatchObject({ status: 200, json: { leftUnderWay: "0.00" } });
 });
 
-it("recovers a correction after the card paid the difference and filing was interrupted", async () => {
-  const v = venue();
-  const bill = await seated("Wine box");
-  const paid = await card(bill, "25.00");
-  const { saleId, id: way } = await steps.tenderOf(paid);
-  await learn(paid, [listed("5.00")]);
-  const cookie = await inTx(v, (tx) => adminTillCookie(tx, v));
-  const reason = await inTx(v, async (tx) => (await listAdjustmentReasons(tx))[0]!.id);
-  const url = `/api/transactions/${saleId}/give-back`;
-  const body = await giveBackBody(v, cookie, saleId, ask("goodwill", "7.00", { way }), reason);
-  using interrupted = vi
-    .spyOn(filing, "fileCorrectionAutomatically")
-    .mockRejectedValueOnce(new Error("interrupted"));
-  const result = await send(v.app, cookie, "POST", url, body);
-  expect(result.json.underWay).toMatchObject({ moneyBack: "2.00", left: "0.00" });
-  interrupted.mockRestore();
-  const deps = { ...v, admission: testTradingAdmission() };
-  await filing.sweepInvoiceCorrections(deps, v.clock.now().instant);
-  expect(correctedTotals(saleId)).toEqual([{ total: -700 }]);
-});
+it.each([
+  ["7.00", "2.00", -700],
+  ["5.00", "0.00", -500],
+] as const)(
+  "recovers a %s correction after filing was interrupted",
+  async (amount, moneyBack, total) => {
+    const v = venue();
+    const bill = await seated("Wine box");
+    const paid = await card(bill, "25.00");
+    const { saleId, id: way } = await steps.tenderOf(paid);
+    await learn(paid, [listed("5.00")]);
+    const cookie = await inTx(v, (tx) => adminTillCookie(tx, v));
+    const reason = await inTx(v, async (tx) => (await listAdjustmentReasons(tx))[0]!.id);
+    const url = `/api/transactions/${saleId}/give-back`;
+    const body = await giveBackBody(v, cookie, saleId, ask("goodwill", amount, { way }), reason);
+    using interrupted = vi
+      .spyOn(filing, "fileCorrectionAutomatically")
+      .mockRejectedValueOnce(new Error("interrupted"));
+    const result = await send(v.app, cookie, "POST", url, body);
+    expect(result.json.underWay).toMatchObject({ moneyBack, left: "0.00" });
+    interrupted.mockRestore();
+    const deps = { ...v, admission: testTradingAdmission() };
+    await filing.sweepInvoiceCorrections(deps, v.clock.now().instant);
+    expect(correctedTotals(saleId)).toEqual([{ total }]);
+  },
+);
 
 it("counts a refund made at the provider, names nobody and raises its alert", async () => {
   const { billId, cardId } = await example();

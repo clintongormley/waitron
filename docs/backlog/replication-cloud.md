@@ -323,7 +323,9 @@ Before sending a card refund, the box checks SumUp. An uncertain payment status 
 card refund even when the list is empty. When the payment and captured amount
 match, a newly listed partial refund on a bill stops that send and raises a warning.
 On the first part of a paid receipt’s refund, the window reloads unless staff cancelled an
-order. Selecting the same dish again can still pay twice by card or in cash (A2406).
+order. When staff correct a dish or give a goodwill refund, the amount already
+returned by the provider counts towards the correction up to what the bill still
+owes. A refund staff recorded here does not reduce a later payout this way.
 The check reads only the selected card. Until the daily check finds a return on
 another card, staff can pay that amount again in cash or on the selected card.
 A return missing from SumUp’s answer can also go out twice.

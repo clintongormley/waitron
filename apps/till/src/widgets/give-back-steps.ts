@@ -488,6 +488,8 @@ export const receiptPrinterOf = (
 
 function pressTitle(step: Done) {
   const { outcome } = step;
+  if (outcome.parts.some((p) => p.returned) && !positive(givenSoFar(step)))
+    return { title: "give_back.done" as const, mark: true };
   return resultTitle({
     back: positive(givenSoFar(step)),
     waiting: waitsForCard(outcome) || positive(atCard(outcome)),
@@ -572,8 +574,10 @@ function correctionLines(step: Done, fullInvoice: boolean) {
   ];
 }
 
-const returnedOf = ({ refusal }: GiveBackOutcome) =>
-  refusal?.code === "tender.refunded_elsewhere" ? String(refusal.params.money) : undefined;
+const returnedOf = ({ refusal, parts }: GiveBackOutcome) =>
+  refusal?.code === "tender.refunded_elsewhere"
+    ? String(refusal.params.money)
+    : parts.find((p) => p.returned)?.returned;
 function pressEnding(step: Done, way: GiveBackWay | undefined, fullInvoice: boolean): RefundEnding {
   const { outcome } = step;
   const title = pressTitle(step);
