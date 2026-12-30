@@ -508,7 +508,7 @@ shift, look in the month when the shift started.
 
 **Everyone** opens with **Only differences** on. Turn it off to see shifts that match the rota too.
 Choose a person to compare worked and planned hours and see every day through today, even days without a shift.
-**Hours** compares each shift with the rota. It marks no-shows and shifts outside the rota. It also marks arrivals at least 10 minutes late, departures at least 10 minutes early and shifts at least 10 minutes longer than planned. Breaks don’t count as differences.
+**Hours** compares each shift with the rota. It marks no-shows and shifts that are not on the rota. A shift gets the **Not on the rota** mark only if that person has a published shift that month. It also marks arrivals at least 10 minutes late, departures at least 10 minutes early and shifts at least 10 minutes longer than planned. Breaks don’t count as differences.
 
 Open a day in **Hours** to check the times.
 If the day has finished and the times are right, choose **Approve**. Choose **Edit** to propose a change. Ctrl-click the day or **Edit**

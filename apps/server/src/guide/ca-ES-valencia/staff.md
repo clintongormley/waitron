@@ -516,7 +516,7 @@ que acaba l’endemà, mira el mes en què va començar.
 
 **Tot el personal** s’obre amb **Només diferències** activat. Desactiva’l per a vore també els torns que coincideixen amb el quadrant.
 Tria una persona per a comparar les hores treballades amb les previstes i vore cada dia fins hui, fins i tot els dies sense torn.
-**Hores** compara cada torn amb el quadrant. Assenyala les absències i els torns fora del quadrant. També assenyala les entrades amb almenys 10 minuts de retard, les eixides amb almenys 10 minuts d’antelació i els torns que duren almenys 10 minuts més del previst. Les pauses no compten com a diferències.
+**Hores** compara cada torn amb el quadrant. Assenyala qui no s’ha presentat i els torns fora del previst. Només marca un torn com a **Fora del previst** si esta persona té algun torn publicat aquell mes. També assenyala les entrades amb almenys 10 minuts de retard, les eixides amb almenys 10 minuts d’antelació i els torns que duren almenys 10 minuts més del previst. Les pauses no compten com a diferències.
 
 A **Hores**, obri una jornada per a revisar els fitxatges.
 Si la jornada ha acabat i els fitxatges són correctes, tria **Aprova**. Tria **Edita** per a proposar un canvi. Fes Ctrl-clic (Cmd-clic en un Mac) a la jornada o a **Edita** per a obrir-ho en una altra pestanya.

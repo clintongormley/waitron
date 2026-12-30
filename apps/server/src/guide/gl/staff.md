@@ -315,7 +315,7 @@ Abre **Horas** no panel. Usa as frechas a carón do mes para cambiar de mes e **
 
 **Todo o persoal** ábrese con **Só diferenzas** activado. Desactívao para ver tamén as quendas que coinciden co cadro de quendas.
 Escolle unha persoa para comparar as horas traballadas coas previstas e ver cada día ata hoxe, mesmo os días sen quenda.
-**Horas** compara cada quenda co cadro de quendas. Sinala as ausencias e as quendas fóra do cadro. Tamén sinala as entradas con polo menos 10 minutos de atraso, as saídas con polo menos 10 minutos de antelación e as quendas que duran polo menos 10 minutos máis do previsto. Os descansos non contan como diferenzas.
+**Horas** compara cada quenda co cadro de quendas. Sinala quen non se presentou e as quendas fóra do previsto. Só marca unha quenda como **Fóra do previsto** se esa persoa ten algunha quenda publicada ese mes. Tamén sinala as entradas con polo menos 10 minutos de atraso, as saídas con polo menos 10 minutos de antelación e as quendas que duran polo menos 10 minutos máis do previsto. Os descansos non contan como diferenzas.
 
 En **Horas**, abre unha xornada para revisar as fichaxes.
 Se a xornada rematou e as fichaxes son correctas, preme **Aproba**. Preme **Edita** para propoñer un cambio. Para abrir o día ou **Edita** noutra lapela, fai clic con Ctrl (Cmd nun Mac).
