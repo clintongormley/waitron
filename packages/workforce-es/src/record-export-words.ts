@@ -20,7 +20,7 @@ const english = {
   no: "No",
   notes: {
     paidBreaks: "Paid totals may include breaks; recorded pauses stay visible.",
-    period: "From is included; Before is excluded. Names are current display names.",
+    period: "From and To are included. Names are current display names.",
     automatic: "Automatic finishes count immediately. Worker acknowledgement is separate.",
     representatives:
       "This version omits free-form reasons and contact details. Names and record references remain.",
@@ -61,7 +61,7 @@ const english = {
   labels: {
     venueName: "Workplace",
     periodStart: "From",
-    periodEnd: "Before (excluded)",
+    periodEnd: "To",
     audience: "Version",
     retainUntil: "Keep until",
     accessHolder: "Access holder",
@@ -151,7 +151,7 @@ const spanish: RecordExportWords = {
   notes: {
     paidBreaks:
       "Los totales pagados pueden incluir descansos; las pausas registradas siguen visibles.",
-    period: "Desde está incluido; Antes de está excluido. Los nombres son los actuales.",
+    period: "Se incluyen ambas fechas. Los nombres son los actuales.",
     automatic:
       "Los fines automáticos cuentan de inmediato. La confirmación de la persona se muestra por separado.",
     representatives:
@@ -179,7 +179,7 @@ const spanish: RecordExportWords = {
   labels: {
     venueName: "Centro de trabajo",
     periodStart: "Desde",
-    periodEnd: "Antes de (excluido)",
+    periodEnd: "Hasta",
     audience: "Versión",
     retainUntil: "Conservar hasta",
     accessHolder: "Titular de acceso",
@@ -267,7 +267,7 @@ const galician: RecordExportWords = {
   notes: {
     paidBreaks:
       "Os totais remunerados poden incluír descansos. As pausas rexistradas seguen visibles.",
-    period: "Inclúese a data «Desde» e exclúese a data «Antes de». Os nomes son os actuais.",
+    period: "Inclúense as dúas datas. Os nomes son os actuais.",
     automatic:
       "As saídas automáticas contan de inmediato. A confirmación da persoa amósase por separado.",
     representatives:
@@ -295,7 +295,7 @@ const galician: RecordExportWords = {
   labels: {
     venueName: "Centro de traballo",
     periodStart: "Desde",
-    periodEnd: "Antes de (excluído)",
+    periodEnd: "Ata",
     audience: "Versión",
     retainUntil: "Conservar ata",
     accessHolder: "Titular do dereito de acceso",
@@ -383,7 +383,7 @@ const catalan: RecordExportWords = {
   notes: {
     paidBreaks:
       "Els totals pagats poden incloure descansos; les pauses registrades continuen visibles.",
-    period: "«Des de» està inclòs; «Abans de» està exclòs. Els noms són els actuals.",
+    period: "S’inclouen la data inicial i la final. Els noms són els actuals.",
     automatic:
       "Les sortides automàtiques compten immediatament. La confirmació de la persona es mostra per separat.",
     representatives:
@@ -414,7 +414,7 @@ const catalan: RecordExportWords = {
   labels: {
     venueName: "Centre de treball",
     periodStart: "Des de",
-    periodEnd: "Abans de (exclòs)",
+    periodEnd: "Fins a",
     audience: "Versió",
     retainUntil: "Conservar fins a",
     accessHolder: "Titular de l’accés",

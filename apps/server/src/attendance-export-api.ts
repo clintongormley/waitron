@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { withTransaction, type Database, type Transaction } from "@waitron/db";
 import { authorizeManager, persons, resolveManagementSession, holds } from "@waitron/identity";
 import type { ModuleTimeRecordExport } from "@waitron/module";
-import { AppError } from "@waitron/shared";
+import { addDay, AppError } from "@waitron/shared";
 import { createErrorBoundary, requireManagementSession } from "@waitron/server-kit";
 import {
   parseAttendanceExportOptions,
@@ -90,7 +90,7 @@ export function mountAttendanceExportApi(app: Hono, deps: ExportDeps, log: Logge
         // Formatting outlives the snapshot transaction; recheck authority before returning any bytes.
         const document = await captured.format();
         const { from, before, audience, format } = captured.selection;
-        const filename = `time-record-${from}-${before}-${audience}.${format}`;
+        const filename = `time-record-${from}-${addDay(before, -1)}-${audience}.${format}`;
         const bytes =
           format === "pdf"
             ? await renderAttendancePdf(document)

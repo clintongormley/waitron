@@ -434,7 +434,7 @@ Usa les fletxes al costat del període per a vore dates anteriors o posteriors, 
 setmana o a este mes.
 Selecciona un dia per a revisar-lo i després tria **Tanca** per a tornar al període.
 Fes Ctrl-clic en un dia o en **Corregix les meues hores** (Cmd-clic en un Mac) per a obrir-lo en una pestanya nova.
-Si **Exporta el registre de jornada** està disponible, pots començar una exportació amb el període que estàs mirant.
+Si **Exporta el registre de jornada** està disponible, pots començar una exportació amb el període que estàs mirant. Per a exportar un sol dia, tria la mateixa data a **Des de** i **Fins a**.
 Si les teues hores o preguntes no es carreguen, selecciona **Torna-ho a provar** a la finestra oberta o a la pàgina.
 
 A la caixa o al tauler, tria **Corregix les meues hores** al dia que té una hora incorrecta o que falta. La finestra

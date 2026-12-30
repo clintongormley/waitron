@@ -1,4 +1,9 @@
-import { decimal, type RecordExportDocument, type RecordExportValue } from "@waitron/shared";
+import {
+  addDay,
+  decimal,
+  type RecordExportDocument,
+  type RecordExportValue,
+} from "@waitron/shared";
 import { renderWorkbook, type Cell } from "./xlsx-workbook.js";
 
 function workbookCell(value: RecordExportValue | undefined): Cell {
@@ -26,7 +31,7 @@ export function renderAttendanceXlsx(
   };
   row("document", "title", { value: document.title });
   row("document", "from", { value: document.period.start });
-  row("document", "before", { value: document.period.end });
+  row("document", "to", { value: addDay(document.period.end, -1) });
   document.notes.forEach((note, i) => row("document", `note:${i}`, { value: note }));
   for (const section of document.sections)
     for (const item of section.rows) {

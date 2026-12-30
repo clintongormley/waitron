@@ -64,7 +64,7 @@ describe("working-time PDF", () => {
       "José",
       "niñez",
       "2020-01-01",
-      "2026-02-01",
+      "2026-01-31",
       "-60",
       "true",
       "null",
@@ -174,13 +174,13 @@ describe("working-time PDF", () => {
         expect(text).not.toContain(ATTENDANCE_PDF_WORDS.es.page(1, 1));
         expect(text).not.toContain(ATTENDANCE_PDF_WORDS.en.page(1, 1));
         expect(text).toContain(words.page(1, 1));
-        expect(text).toContain(words.period("2020-01-01", "2026-02-01").replace(/ +/gu, " "));
+        expect(text).toContain(words.period("2020-01-01", "2026-01-31").replace(/ +/gu, " "));
         expect(text).toContain(words.unavailableCharacters);
         expect(output.metadata.info).toMatchObject({ Title: words.title });
         return;
       }
       expect(text).toContain("Pàgina 1 / 1");
-      expect(text).toContain("Des de 2020-01-01 / Abans de (exclòs) 2026-02-01");
+      expect(text).toContain("Des de 2020-01-01 / Fins a 2026-01-31");
       expect(text).toContain(
         `Caràcters no disponibles ${locale === "ca-ES" ? "a" : "en"} la font: es mostren com a [U+XXXX].`,
       );

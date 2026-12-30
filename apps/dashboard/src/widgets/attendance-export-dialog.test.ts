@@ -86,7 +86,7 @@ async function send(el: AttendanceExportDialog) {
 it("uses a detached range and own PDF defaults, sends no roster and revokes the exact downloaded URL", async () => {
   const { el, request, clicked, revoked } = await fixture();
   expect(field(el, "exportFrom").value).toBe("2026-01-01");
-  expect(field(el, "exportBefore").value).toBe("2026-02-01");
+  expect(field(el, "exportTo").value).toBe("2026-01-31");
   expect(field(el, "exportFormat").value).toBe("pdf");
   expect(field(el, "exportAudience").value).toBe("standard");
   expect(field(el, "exportPerson")).toBeNull();
@@ -94,7 +94,7 @@ it("uses a detached range and own PDF defaults, sends no roster and revokes the 
   pressOnBox(el.shadowRoot!.querySelector<HTMLElement>("[data-test=export-download]")!);
   expect(request).toHaveBeenCalledTimes(1);
   await send(el);
-  await expect.poll(() => clicked).toEqual(["time-record-2020-01-01-2026-02-01-standard.pdf"]);
+  await expect.poll(() => clicked).toEqual(["time-record-2020-01-01-2026-01-31-standard.pdf"]);
   expect(request.mock.calls[0]![0]).toBe("/management-api/me/attendance/export-options");
   expect(request.mock.calls[1]).toEqual([
     "/management-api/me/attendance/export?from=2020-01-01&before=2026-02-01&format=pdf&audience=standard&locale=en",
@@ -122,18 +122,33 @@ it("offers manager Everyone or one person and representatives XLSX", async () =>
   expect(request.mock.calls[1]![0]).toBe(
     "/management-api/attendance/export?from=2026-01-01&before=2026-02-01&format=xlsx&audience=representatives&locale=en",
   );
-  expect(clicked).toEqual(["time-record-2026-01-01-2026-02-01-representatives.xlsx"]);
+  expect(clicked).toEqual(["time-record-2026-01-01-2026-01-31-representatives.xlsx"]);
+});
+it("rejects reversed dates and exports a single leap day with the next day excluded", async () => {
+  const { el, request, clicked } = await fixture();
+  await change(el, "exportFrom", "2024-02-29");
+  await change(el, "exportTo", "9999-12-31");
+  await send(el);
+  expect(field(el, "exportTo").error).toBe(t("attendance_export.invalid_date"));
+  await change(el, "exportTo", "2024-02-28");
+  await send(el);
+  expect(field(el, "exportTo").error).toBe(t("attendance_export.invalid_range"));
+  expect(request).toHaveBeenCalledTimes(1);
+  await change(el, "exportTo", "2024-02-29");
+  await send(el);
+  expect(request.mock.calls[1]?.[0]).toContain("from=2024-02-29&before=2024-03-01");
+  await expect.poll(() => clicked).toEqual(["time-record-2024-02-29-2024-02-29-standard.pdf"]);
 });
 it("marks every invalid field only after submission and focuses the first, then allows correction", async () => {
   const { el, clicked } = await fixture();
   await change(el, "exportFrom", "");
-  await change(el, "exportBefore", "2026-02-30");
+  await change(el, "exportTo", "2026-02-30");
   expect(field(el, "exportFrom").error).toBe("");
   await send(el);
   expect(field(el, "exportFrom").error).toBe(EMPTY_REQUIRED);
-  expect(field(el, "exportBefore").error).toBe(t("attendance_export.invalid_date"));
-  await change(el, "exportBefore", "");
-  expect(field(el, "exportBefore").error).toBe(EMPTY_REQUIRED);
+  expect(field(el, "exportTo").error).toBe(t("attendance_export.invalid_date"));
+  await change(el, "exportTo", "");
+  expect(field(el, "exportTo").error).toBe(EMPTY_REQUIRED);
   expect(el.shadowRoot!.querySelector<WtButton>("[data-test=export-download]")!.disabled).toBe(
     true,
   );
@@ -147,7 +162,7 @@ it("marks every invalid field only after submission and focuses the first, then 
     )
     .toBe("INPUT");
   await change(el, "exportFrom", "2026-01-01");
-  await change(el, "exportBefore", "2026-02-01");
+  await change(el, "exportTo", "2026-02-01");
   await send(el);
   await expect.poll(() => clicked).toHaveLength(1);
 });
@@ -194,7 +209,7 @@ it.each([
   "personId",
   "locale",
   "exportFrom",
-  "exportBefore",
+  "exportTo",
   "exportAudience",
   "exportFormat",
   "close",
@@ -222,7 +237,7 @@ it.each([
         detail: {
           value: kind.includes("From")
             ? "2020-01-01"
-            : kind.includes("Before")
+            : kind.includes("To")
               ? "2027-01-01"
               : kind.includes("Audience")
                 ? "representatives"

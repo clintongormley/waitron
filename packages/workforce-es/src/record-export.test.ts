@@ -289,7 +289,7 @@ it("preserves frozen 480, late current 540 and person isolation", async () => {
     closureId: before.closureId,
     closureHash: before.closureHash,
     periodStart: "2026-01-01",
-    periodEnd: "2026-02-01",
+    periodEnd: "2026-01-31",
   });
   expect(
     rows(own)
@@ -515,7 +515,7 @@ it("keeps the full frozen period and empty and populated summary values", async 
   const exported = await doc({ period: { start: "2026-01-05", end: "2026-01-06" } });
   expect(cells(exported, "closures")[0]).toMatchObject({
     periodStart: "2026-01-01",
-    periodEnd: "2026-02-01",
+    periodEnd: "2026-01-31",
   });
   expect(cells(exported, "frozen-summaries").find((r) => r.personId === worker)).toMatchObject({
     summaryAvailable: "Yes",
@@ -772,7 +772,7 @@ it.each([
   expect(exported.title).toBe("Registre de jornada");
   expect(exported.notes).toEqual([
     "Els totals pagats poden incloure descansos; les pauses registrades continuen visibles.",
-    "«Des de» està inclòs; «Abans de» està exclòs. Els noms són els actuals.",
+    "S’inclouen la data inicial i la final. Els noms són els actuals.",
     words.automatic,
     words.representatives,
   ]);
@@ -809,11 +809,7 @@ it("names the venue once and gives entries and closures no workplace column", as
     "retainUntil",
     "accessHolder",
   ]);
-  expect(metadata.columns.slice(0, 3).map((c) => c.label)).toEqual([
-    "Workplace",
-    "From",
-    "Before (excluded)",
-  ]);
+  expect(metadata.columns.slice(0, 3).map((c) => c.label)).toEqual(["Workplace", "From", "To"]);
   expect(cells(english, "metadata")[0]!.venueName).toBe("Deli");
   for (const key of ["history", "frozen-history", "closures"])
     expect(english.sections.find((s) => s.key === key)!.columns.map((c) => c.key)).not.toContain(

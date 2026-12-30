@@ -1,6 +1,6 @@
 import { once } from "node:events";
 import PDFDocument from "pdfkit";
-import type { RecordExportDocument } from "@waitron/shared";
+import { addDay, type RecordExportDocument } from "@waitron/shared";
 import { ATTENDANCE_PDF_WORDS } from "./i18n/attendance-export-pdf.js";
 import { invoiceFont, invoiceFontBytes } from "./invoice-font.js";
 
@@ -70,7 +70,7 @@ export async function renderAttendancePdf(document: RecordExportDocument): Promi
     pages.push([]);
     y = MARGIN;
     draw(words.title, MARGIN, 12);
-    draw(words.period(document.period.start, document.period.end), MARGIN, 9);
+    draw(words.period(document.period.start, addDay(document.period.end, -1)), MARGIN, 9);
     y += 10;
     if (heading)
       for (const line of wrap(words.continued(heading), WIDTH, 11)) draw(line, MARGIN, 11);

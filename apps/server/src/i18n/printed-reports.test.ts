@@ -5,7 +5,7 @@ describe("working-time PDF wording", () => {
     [
       "en",
       "Working-time record",
-      "From 2026-01-01  /  Before (excluded) 2026-02-01",
+      "From 2026-01-01  /  To 2026-02-01",
       "Shifts (continued)",
       "Page 2 / 3",
       "Characters unavailable in the font are shown as [U+XXXX].",
@@ -13,7 +13,7 @@ describe("working-time PDF wording", () => {
     [
       "es",
       "Registro de jornada",
-      "Desde 2026-01-01  /  Antes de (excluido) 2026-02-01",
+      "Desde 2026-01-01  /  Hasta 2026-02-01",
       "Shifts (continuación)",
       "Página 2 / 3",
       "Caracteres no disponibles en la fuente: se muestran como [U+XXXX].",
@@ -21,7 +21,7 @@ describe("working-time PDF wording", () => {
     [
       "ca-ES",
       "Registre de jornada",
-      "Des de 2026-01-01  /  Abans de (exclòs) 2026-02-01",
+      "Des de 2026-01-01  /  Fins a 2026-02-01",
       "Shifts (continuació)",
       "Pàgina 2 / 3",
       "Caràcters no disponibles a la font: es mostren com a [U+XXXX].",
@@ -29,7 +29,7 @@ describe("working-time PDF wording", () => {
     [
       "ca-ES-valencia",
       "Registre de jornada",
-      "Des de 2026-01-01  /  Abans de (exclòs) 2026-02-01",
+      "Des de 2026-01-01  /  Fins a 2026-02-01",
       "Shifts (continuació)",
       "Pàgina 2 / 3",
       "Caràcters no disponibles en la font: es mostren com a [U+XXXX].",

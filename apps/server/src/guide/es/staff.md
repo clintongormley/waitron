@@ -449,7 +449,7 @@ pendiente, **Mis horas** se abre en su día, donde puedes responderla.
 En el panel, abre **Mis horas** desde el menú de cuenta. Si tienes preguntas pendientes, pulsa **Comprueba tus horas** encima del período.
 Usa las flechas junto al período para ver fechas anteriores o
 posteriores, y **Hoy** para volver a la semana o al mes actual. Si aparece **Exportar el registro de jornada**, puedes iniciar una exportación con
-el período que estás viendo. Selecciona un día para revisarlo y pulsa **Cerrar** para volver al período.
+el período que estás viendo. Para exportar un solo día, elige la misma fecha en **Desde** y **Hasta**. Selecciona un día para revisarlo y pulsa **Cerrar** para volver al período.
 Para abrir un día o **Corregir mis horas** en otra pestaña, mantén pulsada la tecla Ctrl (Cmd en Mac) al hacer clic.
 Si no se cargan tus horas o preguntas, pulsa **Reintentar** en la ventana abierta o en la página.
 
