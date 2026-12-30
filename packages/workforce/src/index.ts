@@ -110,8 +110,10 @@ export type {
   WorkSummaryRuleset,
 } from "./clocking.js";
 export type { WorkTimeRuleset, PaidBreakPolicy } from "./ruleset.js";
-export { parseRuleDifferences, parseRuleFigures } from "./work-rules.js";
+export { parseRuleDifferences, parseRuleFigures, rulesOn } from "./work-rules.js";
 export type { RuleDifferences, RuleSource, RulesOn, WorkRulesData } from "./work-rules.js";
+export { contractHours, contractParts, plannedMinutes } from "./contract-hours.js";
+export type { ContractHours, ContractPart } from "./contract-hours.js";
 export { validateRoster } from "./roster-validation.js";
 export type {
   BreakOwedBreach,

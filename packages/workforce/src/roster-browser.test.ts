@@ -65,15 +65,31 @@ it.each<[string, string[]]>([
   expect(runtimeImports(source)).toEqual(expected);
 });
 
-it("keeps the validator and rules' runtime imports and re-exports inside the browser entry", () => {
-  const files = ["roster-validation.ts", "ruleset.ts"];
+const PACKAGES = ["@waitron/shared", "@waitron/country"];
+/** `errors.ts` holds only this package's error types, and its own import is the shared package. */
+const SIDE_EFFECT_IMPORTS: Record<string, string[]> = {
+  "work-rules.ts": ["./errors.js"],
+  "errors.ts": ["@waitron/shared"],
+};
+
+it("keeps the browser files' runtime imports and re-exports inside the browser entries", () => {
+  const files = [
+    "roster-validation.ts",
+    "ruleset.ts",
+    "work-rules.ts",
+    "contract-hours.ts",
+    "errors.ts",
+  ];
   for (const file of files) {
     const source = readFileSync(new URL(file, import.meta.url), "utf8");
     for (const specifier of runtimeImports(source))
-      expect(files, `${file}: ${specifier}`).toContain(
+      expect([...files, ...PACKAGES], `${file}: ${specifier}`).toContain(
         specifier!.replace("./", "").replace(/\.js$/, ".ts"),
       );
     expect(source).not.toMatch(/\b(?:require\s*\(|import\s*\()/);
-    expect(source).not.toMatch(/^import\s*["']/m);
+    const sideEffects = [...source.matchAll(/^import\s*["']([^"']+)["']/gm)].map(
+      ([, name]) => name,
+    );
+    expect(sideEffects, file).toEqual(SIDE_EFFECT_IMPORTS[file] ?? []);
   }
 });

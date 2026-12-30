@@ -40,6 +40,46 @@ export interface RulesOn {
   source(key: RuleKey): RuleSource;
 }
 
+const byStart = <T extends { startsOn: string }>(rows: readonly T[]) =>
+  [...rows].sort((a, b) => (a.startsOn < b.startsOn ? -1 : 1));
+
+/** `null` when the person has no contract that day. */
+export function rulesOn(
+  data: WorkRulesData,
+  personId: string,
+  businessDay: string,
+): RulesOn | null {
+  const startedBy = (row: { startsOn: string }) => row.startsOn <= businessDay;
+  const contract = data.contracts.find(
+    ({ personId: person, startDate, endDate }) =>
+      person === personId &&
+      startDate <= businessDay &&
+      (endDate === null || businessDay <= endDate),
+  );
+  const terms = contract && byStart(contract.terms).filter(startedBy).at(-1);
+  if (contract === undefined || terms === undefined) return null;
+
+  const { id, fullTime, minutesPerWeek, profileId, differences } = terms;
+  const profile = data.profiles.find((candidate) => candidate.id === profileId);
+  const versions = byStart(profile?.versions ?? []);
+  // A contract may be older than its profile.
+  const inherited = (versions.filter(startedBy).at(-1) ?? versions[0])?.figures ?? null;
+  return {
+    employmentId: contract.employmentId,
+    termsId: id,
+    fullTime,
+    minutesPerWeek,
+    figures: inherited && { ...inherited, ...differences },
+    source(key) {
+      const profileName = profile?.name ?? null;
+      if (Object.hasOwn(differences, key)) {
+        return { kind: "person", profileFigure: inherited?.[key] ?? null, profileName };
+      }
+      return profileName === null ? { kind: "contract" } : { kind: "profile", name: profileName };
+    },
+  };
+}
+
 type Parse<T> = (value: unknown, field: string) => T;
 type Fields<T> = { [K in keyof T]-?: Parse<T[K]> };
 

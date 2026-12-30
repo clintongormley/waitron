@@ -17,6 +17,7 @@
     "./hours-strings": "./src/hours-ui/strings.ts",
     "./attendance-contract": "./src/attendance-contract.ts",
     "./shift-for": "./src/shift-for.ts",
+    "./contract-hours": "./src/contract-hours.ts",
     "./work-rules": "./src/work-rules.ts",
     "./projection": "./src/projection.ts",
     "./test/fixtures.js": "./test/fixtures.ts",
