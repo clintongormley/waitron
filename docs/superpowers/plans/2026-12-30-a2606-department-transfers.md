@@ -21,7 +21,10 @@ After Claude’s read and watcher clearance, watch each test fail as expected be
 
 - [ ] `department-transfers.sender.test.ts` — paid and unpaid ⋮ target one order. Put “Move to another department” with icon below Move to a table. Ask closes and confirms once even if live refresh arrives first. Waiting opens Withdraw even after service. Use one fading page toast for send and withdrawal. Retire the Request block, #currentTab and custom row styles. Update pending in codes.ts and its test. Guard taps for 400 ms (`busy-press.ts`).
 - [ ] `till-floor-screen.job-list.test.ts` — amber “Move request from Bar” first on Tables and Counter. At three minutes from `createdAt`, without another event, add the sender’s reminder, change ⋮ and count both kinds in More. Either side can still act.
-- [ ] Service `department-transfers.test.ts` — replace the 100 limit in `listDepartmentSentTransfers` with the venue’s current business day by `resolvedAt`. Prove 101 answers survive, yesterday’s drop out and overnight pending requests stay. `department-transfers.summaries.test.ts` — More always opens both queues. Earlier starts folded, newest resolution first, today only. Use department results alone for history and reminders. Test overnight unsent edits before dropping the selected-order read, retaining it separately for recovery if needed. Confirm with the watcher whether Earlier includes resolved incoming requests as well as sent ones.
+- [ ] Service `department-transfers.test.ts` — replace the 100 limit in `listDepartmentSentTransfers` with the venue’s current business day by `resolvedAt`. Prove 101 answers survive, yesterday’s drop out and overnight pending requests stay. Return received requests answered or withdrawn this business day in a separate `receivedHistory` field for the receiving desk only. Test desk access in `department-transfer-api.test.ts`.
+- [ ] `department-transfers.summaries.test.ts` — More always opens both queues. Earlier starts folded and shows sent and received requests answered or withdrawn this business day, newest resolution first. Keep `receivedHistory` separate from `incoming` and `sent`. Test that it adds no job row or More count in `till-app-device-zones.test.ts` and no notice in `department-transfer-monitor.test.ts`. Use department results alone for history and reminders. Test overnight unsent edits before dropping the selected-order read, retaining it separately for recovery if needed.
+
+Keep the 1,000-line limit. Put the order label and waiting text for `till-counter-screen.ts` and `basket.ts` in a new `counter-transfer-menu.ts`. Move the queues and Earlier out of the till’s `department-transfers.ts` into a new `department-transfer-list.ts`.
 
 <details><summary>PR 1 · 500–800 product lines, 300–550 test lines</summary>
 
@@ -32,18 +35,47 @@ tests: 300-550
 files:
 - docs/superpowers/plans/2026-12-30-a2606-department-transfers.md
 - packages/venue-service/src/department-transfers*.ts
+- packages/module/src/module.ts
+- apps/server/src/department-transfer-api.ts
 - apps/server/src/department-transfer-api.test.ts
 - apps/till/src/widgets/page-toasts.ts
-- apps/till/src/*transfer*.ts
+- apps/till/src/api/department-transfers*.ts
+- apps/till/src/state/department-transfer-monitor*.ts
+- apps/till/src/screens/till-department-transfer-flow.ts
+- apps/till/src/widgets/department-transfers*.ts
+- apps/till/src/widgets/department-transfer-styles.ts
+- apps/till/src/widgets/department-transfer-list.ts
+- apps/till/src/widgets/order-table-names.test.ts
 - apps/till/test/department-transfer.ts
-- apps/till/src/screens/*counter*.ts
+- apps/till/src/screens/counter-transfer-menu.ts
+- apps/till/src/screens/counter-bill-actions.ts
+- apps/till/src/screens/counter-paid-order.ts
+- apps/till/src/screens/till-counter-screen.ts
+- apps/till/src/screens/till-counter-screen.test.ts
+- apps/till/src/screens/till-counter-floor*.ts
 - apps/till/src/screens/order-bill-sheet.ts
-- apps/till/src/*floor*.ts
+- apps/till/src/screens/floor-job-list.ts
+- apps/till/src/screens/till-floor-screen.ts
+- apps/till/src/screens/till-floor-screen.job-list.test.ts
+- apps/till/src/state/floor-jobs*.ts
+- apps/till/src/widgets/floor-bar*.ts
+- apps/till/src/widgets/floor-menu-layers.ts
 - apps/till/src/widgets/table-party-actions.ts
 - apps/till/src/widgets/basket.ts
-- apps/till/src/widgets/till-shell*.ts
-- apps/till/src/till-*.ts
-- apps/till/src/i18n/*.ts
+- apps/till/src/widgets/basket.test.ts
+- apps/till/src/widgets/till-shell-menus.ts
+- apps/till/src/widgets/till-shell.test.ts
+- apps/till/src/widgets/till-shell.device-zones.test.ts
+- apps/till/src/till-app.ts
+- apps/till/src/till-app-boot-and-counter.test.ts
+- apps/till/src/till-app-device-zones.test.ts
+- apps/till/src/till-app-floor-layout.test.ts
+- apps/till/src/till-screen-bodies.ts
+- apps/till/src/i18n/codes*.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/schedule-and-transfers.ts
+- apps/till/src/i18n/strings/shifts-eu.ts
+- apps/till/src/i18n/strings/floor*.ts
 - apps/server/src/guide/*/table-service.md
 ```
 
@@ -55,6 +87,8 @@ files:
 - [ ] `department-transfer-api.test.ts` — only transfer allergy preview and acceptance allow empty or occupied tables awaiting clearing. Allow clearing on joined members through seatMergeMembers too, preserving held and moving checks. Test ordinary moves still refuse. Preserve closed-area confirmation and refuse tables needing moving. `floor-jobs.test.ts` and `floor-today.test.ts` — use the clearing signal for map, details and disabled ordinary choices. Keep Cleared available under other jobs until pressed. Tapping opens occupied orders, including joined tables. Long press keeps Open primary.
 - [ ] `department-transfers.actions.test.ts` — replace `transfer-choices.ts` with “Move request from Bar”, folded dishes, required “Destination” and side-by-side Decline/Accept. Named counters first, tables by area, “no table” last for unpaid only. Only a counter’s list preselects it. Test fading destination confirmation, failed reads, revised table_required copy (codes.test.ts), changed orders, optional reason, Back preserving choice and return to remaining requests.
 
+Move `inspectTargetTable` from `move-bill.ts` into a new `move-bill-target.ts` for the clearing rule. Put Destination choices in a new `department-transfer-destination.ts` and pass closed areas from `till-app.ts` for the headings.
+
 <details><summary>PR 2 · 500–850 product lines including generated files, 350–600 test lines</summary>
 
 ```
@@ -63,7 +97,9 @@ product: 500-850
 tests: 350-600
 files:
 - packages/db/src/schema/venue-service/department-transfers*.ts
-- packages/db/drizzle/*
+- packages/db/drizzle/0000_baseline.sql
+- packages/db/drizzle/meta/0000_snapshot.json
+- packages/db/drizzle/meta/_journal.json
 - scripts/migration-baseline-epoch.json
 - packages/venue-service/src/department-transfers*.ts
 - packages/venue-service/src/errors.ts
@@ -71,21 +107,43 @@ files:
 - apps/server/src/department-transfer-api*.ts
 - apps/server/src/till-api-errors.ts
 - apps/server/src/move-bill.ts
+- apps/server/src/move-bill-target.ts
 - apps/server/src/floor-today-merges.ts
 - apps/server/src/floor-today-table.ts
 - apps/till/src/widgets/page-toasts.ts
-- apps/till/src/*transfer*.ts
-- apps/till/src/*table*.ts
-- apps/till/src/*floor*.ts
+- apps/till/src/api/department-transfers*.ts
+- apps/till/src/screens/till-department-transfer-flow.ts
+- apps/till/src/widgets/department-transfers*.ts
+- apps/till/src/widgets/department-transfer-styles.ts
+- apps/till/src/widgets/department-transfer-destination.ts
+- apps/till/src/widgets/transfer-choices.ts
+- apps/till/src/widgets/order-table-names.test.ts
+- apps/till/src/state/table-precedence*.ts
+- apps/till/src/state/floor-jobs*.ts
+- apps/till/src/state/floor-today*.ts
+- apps/till/src/widgets/table-targets*.ts
+- apps/till/src/widgets/floor-table-menu.ts
+- apps/till/src/screens/floor-job-list.ts
+- apps/till/src/screens/till-floor-table-dialogs.ts
+- apps/till/src/screens/till-floor-screen.details.test.ts
+- apps/till/src/screens/till-floor-screen.job-list.test.ts
+- apps/till/src/screens/till-floor-screen.today-joins.test.ts
 - apps/till/src/widgets/order-counts.ts
+- apps/till/src/till-app.ts
 - apps/till/src/till-app-device-zones.test.ts
-- apps/till/src/i18n/*.ts
+- apps/till/src/i18n/codes*.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/schedule-and-transfers.ts
+- apps/till/src/i18n/strings/shifts-eu.ts
+- apps/till/src/i18n/strings/floor*.ts
 - apps/server/src/guide/*/table-service.md
 ```
 
 </details>
 
 ## PR 3 · See answers on any page (2½ hours)
+
+Put the till’s notice in a new `department-transfer-notice.ts` to keep it out of `department-transfers.ts`.
 
 - [ ] `department-transfer-monitor.test.ts` and `till-app-boot-and-counter.test.ts` — one white notice, newest first. Show incoming with Open only off the lists. Dismiss one or open the rest in More. Sent, withdrawn and destination confirmations fade after eight seconds. Keep answers until dismissal or business-day change. Use state/local-storage.ts for waiting and displayed IDs per venue and department across sign-out and reload. Test that first read suppresses prior answers except those IDs. Remove the old notices section. Each PR drops unused strings per “What goes” after checking consumers. Name both order and department on unsent edits. Check rule 7 spacing above refusals and Undo, last-card access and 400 ms tap protection.
 - [ ] `department-transfer-api.test.ts` — verify the caller before revealing `not_pending` details (`outcome`, accepted `tableLabel`). Sender and actions tests distinguish refused presses (red) from automatic closure (white). For all four actions reuse `write-answer.ts`. After silence or `server.internal`, keep choices and reread immediately. A retry of a completed action shows its result once.
@@ -100,15 +158,28 @@ files:
 - packages/venue-service/src/department-transfers*.ts
 - packages/venue-service/src/errors.ts
 - apps/server/src/department-transfer-api*.ts
-- apps/till/src/*transfer*.ts
-- apps/till/src/till-*.ts
+- apps/till/src/state/department-transfer-monitor*.ts
+- apps/till/src/screens/till-department-transfer-flow.ts
+- apps/till/src/widgets/department-transfers*.ts
+- apps/till/src/widgets/department-transfer-styles.ts
+- apps/till/src/widgets/department-transfer-notice.ts
+- apps/till/src/widgets/order-table-names.test.ts
+- apps/till/src/till-app.ts
+- apps/till/src/till-app-styles.ts
+- apps/till/src/till-app-boot-and-counter.test.ts
+- apps/till/src/till-app-device-zones.test.ts
+- apps/till/src/till-app-close-without-paying.test.ts
+- apps/till/src/till-screen-bodies.ts
 - apps/till/src/screens/kitchen-undo.ts
 - apps/till/src/screens/floor-refusal-box.ts
 - apps/till/src/state/local-storage.ts
 - apps/till/src/widgets/page-toasts.ts
 - apps/till/src/widgets/refusal-box.ts
 - apps/till/src/widgets/unsent-extras.test.ts
-- apps/till/src/i18n/*.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/schedule-and-transfers.ts
+- apps/till/src/i18n/strings/shifts-eu.ts
+- apps/till/src/i18n/strings/floor*.ts
 - apps/server/src/guide/*/table-service.md
 ```
 
