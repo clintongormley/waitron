@@ -312,20 +312,36 @@ stream, which spare takes over, and how alerts and the update order (A950) work 
 When staff or a guest try a card refund and SumUp already shows the whole payment returned, before
 the refund is sent or after SumUp refuses it, Waitron refunds nothing more and from then on
 refuses cash for that payment; before that it still pays cash. Still open: who corrects the sale
-if the old box never returns (the owner's choice); a payment SumUp shows partly returned; a bill
+if the old box never returns (the owner's choice); a partial refund already recorded here; a bill
 paid over on several cards, where the amount left does not go down when SumUp returned one of
 them, so cash from another card can give back too much; a table left open when the payment on
 account that holds the money was the one returned; the Dashboard, which refuses that cash without
 saying why; and Bills, which still says the money is left to refund. Fix Bills before
 opening online ordering to restaurants (words in the
 [plan](../superpowers/plans/2026-12-25-a1342-refund-already-returned.md#what-stays-open)).
-The nightly payment check now stores a refund it finds in SumUp, whole or part, and raises an alert
-(A2396, first of three pull requests), so until that check the amounts above are still wrong. Nobody
-can correct the receipt from a found refund yet; that, and looking in SumUp before each refund, are
-the next two ([plan](../superpowers/plans/2026-12-26-a2396-found-refunds.md)). Refunds made in Stripe
-are not looked for.
+Before sending a card refund, the box checks SumUp. An uncertain payment status stops the
+card refund even when the list is empty. When the payment and captured amount
+match, a newly listed partial refund on a bill stops that send and raises a warning.
+On the first part of a paid receipt’s refund, the window reloads unless staff cancelled an
+order. When staff correct a dish or give a goodwill refund, the amount already
+returned by the provider counts towards the correction up to what the bill still
+owes. A refund staff recorded here does not reduce a later payout this way.
+The check reads only the selected card. Until the daily check finds a return on
+another card, staff can pay that amount again in cash or on the selected card.
+A return missing from SumUp’s answer can also go out twice.
+
+If both returns appear together and the box cannot tell them apart, the daily check waits.
+After more than an hour, a recovery pass warns staff with refund rights in **Check card payments**.
+Once the outcome is confirmed, the next payment check that runs can use the saved list and warn
+staff with report access about the outside refund. By default it reads periods starting less than
+31 days ago. If the answer ages out, that check needs fresh evidence. Correcting the receipt
+remains open ([A2396](../superpowers/plans/2026-12-26-a2396-found-refunds.md)).
+The check does not look for Stripe refunds.
 **Pay** on a finished bill's receipt in Bills takes such money again, but is not offered on the old box's
 bills after a switch, nor on a receipt corrected in part.
+A 5.00 refund made in SumUp's own app on a 10.00 card payment with its own receipt also stops **Print**
+while 5.00 of food is left (`advance.exceeds_bill`). Recording it as given back outside Waitron lets the
+bill print, but the closed bill then asks the guest for 5.00 they do not owe (run on `main`, 30 December 2026).
 A trial that counted the old box's refund on the new box (24 December 2026, not landed;
 `~/waitron-campaign-j/receipts/a1342-readback/report2`) made both boxes file a correction for the
 one refund, and the old box could then not return its records, because the database allows a SumUp

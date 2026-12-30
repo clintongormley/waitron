@@ -1,7 +1,10 @@
 import { grossOf } from "@waitron/shared";
 import type { TabLine } from "../api/kitchen-api.js";
 import { lineAdjustTarget, rowAdjustTarget } from "../state/adjust-target.js";
-import { dishGross, extraGross } from "../state/order-line.js";
+import { t } from "../i18n/t.js";
+import { dishGross, extraGross, lineGross } from "../state/order-line.js";
+import { cancelledFree, partlyActive } from "../state/sent-panel.js";
+import type { CoursePrice } from "../state/table-set-menu-bill.js";
 import type { OrderLine, SelectedExtra } from "../state/working-order.js";
 import type { AdjustTarget } from "../state/adjust-target.js";
 import type { StoredLines } from "./basket.js";
@@ -43,6 +46,22 @@ export function stationMove(line: OrderLine, listing: StoredLines | null, name: 
         counter: true as const,
       }
     : null;
+}
+
+/** What a dish, or a row of portions alike, wholly cancelled says: "Cancelled, charged" while it, an
+ * extra or its set menu is charged for, else "Cancelled". */
+export function cancelledWords(
+  line: OrderLine,
+  listed: TabLine | undefined,
+  coursePrice: CoursePrice | undefined,
+): string | undefined {
+  if (listed === undefined || partlyActive(listed)) return undefined;
+  const inSetMenu = { has: () => coursePrice?.covered === true };
+  return t(
+    cancelledFree(listed.id, lineGross(line), inSetMenu)
+      ? "station.notice.void"
+      : "table.cancelled_charged",
+  );
 }
 
 /** A row of several portions is cancelled as one target over all of them. */

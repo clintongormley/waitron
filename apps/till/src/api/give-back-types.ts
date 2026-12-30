@@ -49,6 +49,7 @@ export interface GiveBackWay {
 
 /** `GET /api/transactions/:saleId/give-back`. */
 export interface GiveBackView {
+  returned?: string;
   lines: GiveBackLine[];
   ways: GiveBackWay[];
   /** Every way's `extraLeft` together, a closed bill's overpayment counted once. */
@@ -63,8 +64,9 @@ export interface GiveBackView {
     destinations: import("./payments-api.js").RefundDestination[];
   };
   underWay: InvoiceCorrectionView | null;
-  /** The refunds this read counts; a press sends them back as `refundsSeen`. */
+  /** Refunds and filed corrections without a payout, sent back as `refundsSeen`. */
   refundIds: string[];
+  unpaidIds?: string[];
   choices: Record<GiveBackPurpose, GiveBackAvailability>;
   refundDestinations?: Record<
     GiveBackPurpose,
@@ -132,6 +134,7 @@ export type GiveBackPart =
 
 /** `POST /api/transactions/:saleId/give-back/preview`. */
 export interface GiveBackPreview {
+  returned?: string;
   parts: GiveBackPart[];
   /** What the chosen way cannot hold, left under way for the other payments. */
   leftUnderWay: string;
@@ -160,7 +163,8 @@ export interface GiveBackAsk {
   outsideNote?: string;
   /** The parts the preview answered; the write refuses `give_back.changed` when they differ. */
   expected: GiveBackPart[];
-  /** The refunds the window had read at the press or, for a rest, those its first press had seen and
+  returned?: string;
+  /** The ids the window had read at the press or, for a rest, those its first press had seen and
    * made, until a refusal has the receipt read again; the write refuses `give_back.changed` on
    * another, except when recording a hand-keyed card's refund. */
   refundsSeen: string[];
@@ -212,6 +216,7 @@ export interface GiveBackOutcome {
     /** The entry's other refunds, when it stands for more than one. */
     moreRefundIds?: string[];
     correctionId?: string;
+    returned?: string;
     corrective?: SentCorrective;
     /** The corrective this correction filed took its receipt or invoice to zero: Find a bill lists
      * it as a cancellation receipt or invoice. */

@@ -3326,6 +3326,31 @@ it.each<{
   ).toEqual([{ cancelled_at: null }]);
 });
 
+it("keeps a staff cancellation and reports the partial return again on replay", async () => {
+  const order = await refundableCollection();
+  Object.assign(order.sumup, {
+    existingRefundRefs: async () => ["outside"],
+    lookupCompletedRefunds: async (processorRef: string) => ({
+      kind: "known",
+      processorRef,
+      captured: decimal("25.00"),
+      refunds: [{ providerRefundRef: "outside", amount: decimal("5.00") }],
+    }),
+  });
+  const result = {
+    status: 200,
+    json: { refusal: { code: "tender.refunded_elsewhere", params: { money: "5.00" } } },
+  };
+  expect(await order.cancel("25.00")).toMatchObject(result);
+  expect(await order.pressAgain()).toMatchObject(result);
+  expect(order.sent()).toEqual([]);
+  expect(
+    await inTx(venue, (tx) =>
+      collectionOrderView(tx, order.id, { now: new Date(), payment: null, language: undefined }),
+    ),
+  ).toMatchObject({ state: "cancelled", refunded: "5.00" });
+});
+
 it("says the whole payment, tip included, is back when SumUp returned it before staff cancelled", async () => {
   await letTheTillPrintReceipts(venue);
   await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));

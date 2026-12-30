@@ -699,7 +699,8 @@ Toca la × junto a un plato enviado para abrir la hoja **Cancelar**.
 El título de la hoja indica qué vas a cancelar. Ofrece las mismas respuestas que en una
 mesa, descritas en [Cancelar un plato enviado en una mesa](table-service.md#cancel-sent-dish). Sus
 respuestas no tienen **Atrás**: Esc o un toque fuera de la hoja la cierra y deja el plato como estaba. Tras
-cancelar, la cesta se actualiza desde la cuenta guardada.
+cancelar, la cesta se actualiza desde la cuenta guardada. Si quitas de la cuenta el último
+plato y no se ha pagado nada, el pedido termina.
 Si conservas el cobro de un plato cancelado, cobra la cuenta.
 
 Si un extra tiene su propia ×, tócala para cancelar solo ese extra.
@@ -852,6 +853,8 @@ importe cuando la cuenta ya está pagada, usa **Devolución** en el ticket de la
 
 Elige un motivo en **Por qué**. Si eliges uno como **Otro motivo**, escribe también una nota. Pulsa
 **Siguiente**.
+
+Si SumUp indica que ya se han devuelto 5 € y descuentas 7 € del ticket, devuelves 2 €. Si descuentas 5 €, elige **Corregir ticket** o **Corregir factura**. No se devuelve más dinero.
 
 En **Cómo devolver**, elige una opción. Cada una muestra su importe máximo.
 Con **Platos** o **Un importe**, activa el interruptor para devolver también la propina, lo pagado de más o ambos, según lo que aparece al lado.

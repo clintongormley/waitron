@@ -312,6 +312,15 @@ export async function recordPortionEvents(
   lineIds: readonly string[],
   event: PortionEvent,
 ): Promise<void> {
+  await insertInChunks(tx, orderEvents, await portionEvents(tx, lineIds, event));
+}
+
+/** The rows {@link recordPortionEvents} writes, read while the dishes are still on the bill. */
+export async function portionEvents(
+  tx: Transaction,
+  lineIds: readonly string[],
+  event: PortionEvent,
+) {
   const bound = await readPortionBindings(tx, lineIds);
   const parts =
     event.kind === "dish.cancelled" && event.voidedQuantities
@@ -319,12 +328,12 @@ export async function recordPortionEvents(
       : [];
   const byId = new Map(parts.map((p) => [p.id, p]));
   const extras = groupBy(parts, (p) => p.parentLineId);
-  const rows = lineIds.flatMap((lineId) => {
+  return lineIds.flatMap((lineId) => {
     const binding = bound.get(lineId);
     const voided =
       event.kind === "dish.cancelled" ? event.voidedQuantities?.get(lineId) : undefined;
     const dish = voided && !voided.recalled && byId.get(lineId);
-    return !binding && !dish
+    return !binding && !voided
       ? []
       : [
           {
@@ -341,7 +350,6 @@ export async function recordPortionEvents(
           },
         ];
   });
-  await insertInChunks(tx, orderEvents, rows);
 }
 
 export async function cancelPortions(

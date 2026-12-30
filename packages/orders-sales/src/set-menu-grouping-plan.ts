@@ -85,7 +85,7 @@ export function frozenLinesOf(
   return frozen;
 }
 
-function isGroupingDish(line: GroupingLine, frozen: ReadonlySet<string>): boolean {
+export function isGroupingDish(line: GroupingLine, frozen: ReadonlySet<string>): boolean {
   return (
     !frozen.has(line.id) &&
     line.parentLineId === null &&

@@ -201,8 +201,9 @@ async function planRemoval(tx: Transaction, ask: RemoveAsk) {
   return { removed, gone, past, named };
 }
 
-/** Takes the discount off as {@link mountBillDiscountsApi} says, its checks made first, and works
- * the bill's set menus out again, so a dish whose own discount goes rejoins one. */
+/** Takes the discount off as {@link mountBillDiscountsApi} says, its checks made first, and has
+ * {@link regroupBills} work the bill's set menus out again, so a dish whose own discount goes
+ * rejoins one. */
 export async function removeHeldDiscount(
   tx: Transaction,
   deps: Pick<TillApiDeps, "attendance" | "clock">,

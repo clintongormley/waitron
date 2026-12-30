@@ -497,7 +497,7 @@ async function openSplitBill(
 /**
  * Copies every line of `fromBillId` onto `toBillId`, which holds none, at its list price, except a
  * line taken off the bill (`removedLineIds`), copied as it stands at no charge with no list price, with
- * whether its set menus were proven cheapest, holds the printed bill's comps and discounts on the
+ * whether the sort of its set menus finished, holds the printed bill's comps and discounts on the
  * copies again ({@link giveDiscountsAgain}), but not on a line taken off, and answers each line's copy
  * by the original's id.
  * Kitchen state, print links and sale links stay with the originals. The dishes

@@ -6,6 +6,7 @@ import { WtIconButton } from "@waitron/ui-core/components/wt-icon-button";
 import { trackIconTooltip } from "@waitron/ui-core/icon-button";
 import { dangerPanelStyles } from "@waitron/ui-core/danger-panel";
 import { tickBox } from "@waitron/ui-core/tick-box";
+import { detailRow, detailListStyles } from "@waitron/ui-core/detail-list";
 import { WtSelectingHeader } from "@waitron/ui-core/components/wt-selecting-header";
 import * as core from "@waitron/ui-core";
 import { WtInput } from "@waitron/ui-core/components/wt-input";
@@ -148,6 +149,8 @@ if (
   trackIconTooltip !== core.trackIconTooltip ||
   dangerPanelStyles !== core.dangerPanelStyles ||
   tickBox !== core.tickBox ||
+  detailRow !== core.detailRow ||
+  detailListStyles !== core.detailListStyles ||
   WtSelectingHeader !== core.WtSelectingHeader
 ) {
   throw new Error("Shared component entry points disagree");

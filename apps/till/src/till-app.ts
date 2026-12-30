@@ -5138,10 +5138,12 @@ export class TillApp extends TillStartup {
       notePartyRevision: (partyId, revision) =>
         app.#tableChecks.notePartyRevision(partyId, revision),
       showTicket: (billId, issued, settlement) => app.#showTicket(billId, issued, settlement),
-      reloadCounterOrder: (billId, session) => app.#loading.reloadCounterOrder(billId, session),
+      reloadCounterOrder: (billId, session, onGone) =>
+        app.#loading.reloadCounterOrder(billId, session, null, onGone),
       heldOrders: () => app.heldOrders,
       counterExpectedEdit: (billId) => app.#counterExpectedEdit(billId),
       counterListing: () => app.#counterListing(true),
+      counterSetMenus: () => app.#menuOffers.currentCounterSetMenuBill?.setMenus?.setMenus ?? [],
       returnCounterFocus: (open) => app.#returnCounterFocus(open),
       showChangedBill: (bill, id) => app.#finishTable.showChanged(bill, [id]),
       rereadAmounts: (billId, visit) => app.#tableReads.rereadAmounts(billId, visit),

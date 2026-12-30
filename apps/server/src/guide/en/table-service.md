@@ -668,7 +668,8 @@ Tap × beside a sent dish to open the **Cancel** sheet. The title names the dish
 It offers the same answers as at a table, described in
 [Cancel a sent dish at a table](table-service.md#cancel-sent-dish). Its answers have no **Back**:
 Escape or a tap outside the sheet closes it and leaves the dish as it is. After a cancel, the basket refreshes
-from the saved bill.
+from the saved bill. If you take the last dish off the bill and
+nothing has been paid, the order ends.
 If you keep a cancelled dish's charge, pay the bill.
 
 If an extra has its own ×, tap it to cancel just that extra.
@@ -821,6 +822,8 @@ Once the bill is fully paid, or closed with **Close without paying** or **Defer 
 paid, use **Refund** on the bill's own receipt.
 
 Choose a reason under **Why**. A reason such as **Other** also asks for a note. Choose **Next**.
+
+If SumUp shows €5 already refunded and you take €7 off the receipt, you refund €2. If you take €5 off, choose **Correct receipt** or **Correct this invoice**. No more money goes back.
 
 Under **Refund method**, choose one. Each shows how much you can refund that way.
 With **Dishes** or **An amount**, turn on the switch to refund the tip, the overpaid amount or both, as shown beside it.

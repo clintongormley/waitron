@@ -312,6 +312,9 @@ What triggers a rerun: a dish sent, cancelled or edited; dishes moved in or out;
 discount added or removed, on a dish or a set menu; a set menu newly linked. Nothing else changes
 the saved answer: not a republished menu, not a period ending.
 
+_30 December 2026 (A2616): after a cancel on a bill with a discount on a set menu, this no longer
+holds for every change ([discount design, section 6.7](2026-11-27-discounts-as-bill-lines-design.md))._
+
 The till reads the saved answer. The set-menu lines are written by the calculation alone and cannot
 be cancelled or edited by hand.
 

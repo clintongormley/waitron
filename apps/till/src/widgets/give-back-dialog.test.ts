@@ -11,7 +11,7 @@ import {
   mountWidget,
   tokenColour,
 } from "./test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { elsewhereText, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { en, es } from "../i18n/strings.js";
 import { guideHref } from "../help-guide.js";
@@ -204,6 +204,54 @@ it.each(["failed", "pending", "completed"] as const)(
     expect(result.includes("You still owe the guest €17.00.")).toBe(state === "failed");
   },
 );
+
+it("shows the balance when staff open a guest cancellation with a partial return", async () => {
+  const underWay: InvoiceCorrectionView = {
+    ...UNDER_WAY,
+    gross: "25.00",
+    moneyBack: "0.00",
+    left: "25.00",
+    fileNow: null,
+    returned: "5.00",
+    collectionCancelled: true,
+  };
+  const api = withView({ underWay });
+  api.getRefundableTenders.mockResolvedValue([
+    { ...WAITING_TENDER, pendingRefundId: null, appliedRemaining: "20.00" },
+  ]);
+  const { el } = await mount(api);
+  await vi.waitFor(() => expect(text(foot(el, "[data-choice=refund]"))).toContain("Refund €20.00"));
+  const body = text(root(el).querySelector("till-give-back-under-way")!.shadowRoot);
+  expect(body).toContain("SumUp shows €5.00 already refunded.");
+  expect(inUnderWay(el, "[data-back]")!.checkVisibility()).toBe(false);
+  expect(body).toContain("You still owe the guest €20.00.");
+});
+
+it("subtracts the partial SumUp refund from what the cancelled order still owes", async () => {
+  const api = withView({ ways: [{ ...CARD, moneyLeft: "25.00", extraLeft: "0.00" }] });
+  api.giveBack.mockResolvedValue({
+    parts: [
+      { kind: "correction", amount: "0.00", state: "failed", correctionId: "c-1", left: "25.00" },
+    ],
+    refusal: { code: "tender.refunded_elsewhere", params: { money: "5.00" } },
+    underWay: null,
+    rest: null,
+    replayed: false,
+  });
+  const { el } = await mount(api, undefined, "collection-7");
+  await reason(el, "complaint");
+  await openRefundMethod(el);
+  submit(el).click();
+  await vi.waitFor(() =>
+    expect(text(root(el).querySelector("[data-outcome]"))).toContain(
+      "SumUp shows €5.00 already refunded.",
+    ),
+  );
+  expect(Array.from(root(el).querySelectorAll("[data-outcome] p"), text)).toEqual([
+    "The order is cancelled.",
+    "You still owe the guest €20.00.",
+  ]);
+});
 
 it.each([
   ["en", "SumUp shows €17.00 already refunded.", "The order is cancelled."],
@@ -2818,6 +2866,75 @@ describe("sending", () => {
       ...over,
     }));
 
+  it("shows both the provider return and the balance on a split correction", async () => {
+    const returned = "5.00";
+    const api = withView({ returned, ways: [CASH, { ...CARD, moneyLeft: "12.00" }] });
+    answering(api, { returned, leftUnderWay: "3.00" });
+    const el = await ready(api, "card-1", "20");
+    expect(text(submit(el))).toBe("Refund €12.00");
+    expect(way(el, "cash")!.hint).toBe("up to €15.00");
+    expect(text(root(el))).toContain(elsewhereText(returned));
+    expect(text(root(el))).toContain("€3.00 left to refund.");
+  });
+
+  it("labels the correction limit without promising the provider return again", async () => {
+    const { el } = await mount(
+      withView({ returned: "5.00", ways: [{ ...CARD, moneyLeft: "20.00" }] }),
+    );
+    await choose(el, "goodwill");
+    expect(text(root(el).querySelector("[data-up-to]"))).toBe("up to €25.00");
+  });
+
+  it("corrects a full invoice without a payout or a drawer choice", async () => {
+    const returned = "5.00";
+    const api = withView({ returned, ways: [CASH, CARD] });
+    api.refundDrawers.mockResolvedValue([
+      { id: "bar", name: "Bar" },
+      { id: "side", name: "Side" },
+    ]);
+    answering(api, { returned });
+    api.giveBack.mockImplementation(async (_, body) => ({
+      ...completedFor(body),
+      parts: [{ kind: "correction", amount: "0.00", state: "completed", returned }],
+    }));
+    const el = await ready(api);
+    el.fullInvoice = true;
+    await el.updateComplete;
+    expect(heading(el)).toBe("Invoice correction");
+    expect(root(el).querySelector("[data-way], [name=drawer]")).toBeNull();
+    expect(text(submit(el))).toBe("Correct this invoice");
+    submit(el).click();
+    await vi.waitFor(() => expect(heading(el)).toBe("Invoice corrected"));
+    expect(sent(api).drawer).toBe("none");
+  });
+
+  it.each([
+    ["20", "20.00", "5.00", "0.00", "Correct receipt"],
+    ["7", "5.00", "20.00", "2.00", "Refund €2.00"],
+  ])(
+    "counts a provider return when correcting %s",
+    async (amount, returned, moneyLeft, paid, label) => {
+      const api = withView({ returned, ways: [{ ...CARD, moneyLeft, extraLeft: "0.00" }] });
+      answering(api, { returned });
+      api.giveBack.mockImplementation(async (_, body) => ({
+        ...completedFor(body),
+        parts: [{ kind: "correction", amount: paid, state: "completed", returned }],
+      }));
+      const el = await ready(api, paid === "0.00" ? "cash" : "card-1", amount);
+      expect(text(submit(el))).toBe(label);
+      expect(text(root(el).querySelector("[data-left]"))).toBe(elsewhereText(returned));
+      submit(el).click();
+      await vi.waitFor(() =>
+        expect(heading(el)).toBe(paid === "0.00" ? "Receipt corrected" : "Refunded"),
+      );
+      expect(api.giveBack.mock.calls[0]![1]).toMatchObject({ returned });
+      expect(outcomeText(el)).toContain(elsewhereText(returned));
+      expect(text(root(el).querySelector("[data-outcome]"))).toContain(
+        paid === "0.00" ? elsewhereText(returned) : "€2.00",
+      );
+    },
+  );
+
   it.each([
     ["completed", true, "Refunded"],
     ["pending", false, "Refund waiting"],
@@ -4666,6 +4783,14 @@ describe("sending", () => {
       read.resolve(LATER);
       await new Promise((resolve) => setTimeout(resolve));
       expect(api.previewGiveBack).toHaveBeenCalledTimes(previews);
+    });
+
+    it("reports a change for a correction without a payout", async () => {
+      const api = refusing();
+      const el = await ready(api);
+      api.readGiveBack.mockResolvedValue({ ...LATER, unpaidIds: ["other"] });
+      submit(el).click();
+      await vi.waitFor(() => expect(bottom(el)).toBe(CHANGED));
     });
 
     it("says only that it changed when the receipt read again lists no other refund", async () => {

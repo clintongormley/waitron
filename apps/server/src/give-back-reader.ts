@@ -110,6 +110,21 @@ export async function giveBackOnReader(
   }
 }
 
+async function fileAfterPayment(
+  deps: TenderRefundDeps,
+  cfg: DeviceRequestConfig,
+  correctionId: string,
+  refundId?: string,
+) {
+  await fileCorrectionAutomatically(deps, correctionId, cfg.origin).catch((error: unknown) => {
+    deps.log?.("error", "invoice_correction.automatic_filing_failed", {
+      correctionId,
+      ...(refundId === undefined ? undefined : { refundId }),
+      errorCode: codeOf(error),
+    });
+  });
+}
+
 async function runReaderParts(
   deps: TenderRefundDeps,
   cfg: DeviceRequestConfig,
@@ -137,15 +152,7 @@ async function runReaderParts(
     if (settled === null) break;
     refusalReason = settled.refusalReason;
     if (settled.correctionId !== undefined && settled.state === "completed")
-      await fileCorrectionAutomatically(deps, settled.correctionId, cfg.origin).catch(
-        (error: unknown) => {
-          deps.log?.("error", "invoice_correction.automatic_filing_failed", {
-            correctionId: settled.correctionId,
-            refundId: settled.id,
-            errorCode: codeOf(error),
-          });
-        },
-      );
+      await fileAfterPayment(deps, cfg, settled.correctionId, settled.id);
     if (settled.correctionId !== undefined && settled.state === "failed") {
       const correctionId = settled.correctionId;
       // Refused (a stepdown, say), the correction stays open and the answer shows it under way.
@@ -165,6 +172,10 @@ async function runReaderParts(
         });
       });
     }
+    if (index === 0 && settled.state === "failed" && ask.request.cancelCollectionId === undefined)
+      await withTransaction(deps.db, (tx) =>
+        refuseUnseenRefunds(tx, saleId, [...ask.refundsSeen, settled.id]),
+      );
     if (settled.state !== "completed") break;
   }
   const outcome = await withTransaction(deps.db, (tx) =>
@@ -192,8 +203,7 @@ async function readerPart(
       await requireEconomicWrite(tx, cfg, deps.admission);
       const reading = deps.clock.now();
       const stored = await readStoredGiveBack(tx, saleId, ask.ids);
-      // Rows before the first part are another send's of this press. Looked up before every refusal
-      // the till reads as proof that nothing is stored under these ids (`provesNothing`).
+      // A repeated press must see its stored outcome before any new refusal.
       if (stored !== undefined && step === sequence.parts[0]) {
         await sequence.checkResend(tx, reading, stored);
         return "repeated";
@@ -218,7 +228,7 @@ async function readerPart(
       }
       const own = [...(stored?.refund ?? []), ...(stored?.extra ?? [])].map((row) => row.id);
       await refuseUnseenRefunds(tx, saleId, [...ask.refundsSeen, ...own]);
-      if (step.refund === null) return null;
+      if (step.refund === null) return { fileOnly: correctionId! };
       const { request, actor, saleId: paymentSaleId } = step.refund(correctionId ?? "", fresh);
       const begun = await reserveTenderRefund(
         tx,
@@ -240,7 +250,11 @@ async function readerPart(
       release = claimTenderRefund(deps.db, carried.id);
       return { id: carried.id, correctionId };
     });
-    if (reserved === null || reserved === "repeated") return reserved;
+    if (reserved === "repeated") return reserved;
+    if (reserved.fileOnly !== undefined) {
+      await fileAfterPayment(deps, cfg, reserved.fileOnly);
+      return null;
+    }
     const held = release!;
     release = undefined;
     const settled = await resolveClaimedTenderRefund(deps, reserved.id, "retry", held);

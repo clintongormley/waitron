@@ -1,3 +1,4 @@
+import { alreadyBackSql, deductedBySql } from "./closed-bill-money.js";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import {
   invoiceCorrectionRefunds,
@@ -88,6 +89,7 @@ export async function readCorrectionRow(
 }
 
 export interface CorrectionMoney {
+  covered: number;
   completed: number;
   pending: number;
   pendingRefundId: string | null;
@@ -157,6 +159,23 @@ export async function readCorrectionLegsOf(
     money.kept = cents;
     money.completed += cents;
   }
+  for (const row of tx.all<{
+    id: string;
+    available: number;
+    gross: number;
+    filed: number | null;
+  }>(sql`
+    select c.id, c.gross, -s.total - ${deductedBySql(sql`s.id`)} as filed,
+      case when c.state = 'open' then ${alreadyBackSql(sql`c.original_sale_id`)} end as available
+    from invoice_corrections c left join sales s on s.id = c.corrective_sale_id
+    where c.id in (select value from json_each(${JSON.stringify(correctionIds)}))
+      and c.state in ('open', 'filed')`)) {
+    const { money } = answer.get(row.id)!;
+    money.covered =
+      row.filed === null
+        ? Math.min(row.available, correctionLeft(row, money))
+        : Math.max(0, row.filed - money.completed);
+  }
   return answer;
 }
 
@@ -166,6 +185,7 @@ function legsOf(
   const refunds = links.map(({ refund }) => refund);
   const money: CorrectionMoney = {
     completed: 0,
+    covered: 0,
     pending: 0,
     pendingRefundId: null,
     kept: 0,
@@ -332,7 +352,7 @@ export function correctionLeft(
   correction: Pick<InvoiceCorrectionRow, "gross">,
   money: CorrectionMoney,
 ): number {
-  return Math.max(0, correction.gross - money.completed - money.pending);
+  return Math.max(0, correction.gross - money.completed - money.covered - money.pending);
 }
 
 /** The id of the sale's open correction, if it has one. */

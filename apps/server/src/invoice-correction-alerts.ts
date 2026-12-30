@@ -1,3 +1,4 @@
+import { alreadyBackSql } from "./closed-bill-money.js";
 import { isDeviceConfig } from "./trading-context.js";
 import { openAlert } from "./correction-incidents.js";
 import { and, eq, sql } from "drizzle-orm";
@@ -77,7 +78,7 @@ async function unfinishedChanges(db: Transaction, cutoff: string) {
   return changes;
 }
 
-/** Open corrections whose completed refunds add up to at least their amount, none pending. */
+// Filing rechecks the bill balance because earlier refunds can cover the difference.
 async function settledCorrections(db: Transaction): Promise<string[]> {
   const legs = (state: "completed" | "pending") => sql`from ${invoiceCorrectionRefunds} l
     join ${refunds} r on r.id = l.tender_refund_id and r.state = ${state}
@@ -85,7 +86,9 @@ async function settledCorrections(db: Transaction): Promise<string[]> {
   const { rows } = await db.execute<{ id: string }>(sql`select c.id from ${invoiceCorrections} c
     where c.state = 'open'
       and not exists (select 1 ${legs("pending")})
-      and c.gross <= (select coalesce(sum(r.applied_amount), 0) ${legs("completed")})
+      and (exists (select 1 ${legs("completed")}) or
+        (c.source <> 'customer' and not exists (select 1 from invoice_correction_refunds l where l.invoice_correction_id = c.id)
+         and c.gross <= ${alreadyBackSql(sql`c.original_sale_id`)}))
     order by c.created_at, c.id`);
   return rows.map((row) => row.id);
 }
@@ -169,9 +172,10 @@ export async function fileCorrectionAutomatically(
 ): Promise<boolean> {
   const row = await readCorrectionRow(deps.db, correctionId);
   const {
-    money: { completed, kept, pendingRefundId },
+    money: { completed: paid, covered, kept, pendingRefundId },
     refunds: legs,
   } = await readCorrectionLegs(deps.db, correctionId);
+  const completed = paid + (row.source === "customer" ? 0 : covered);
   if (row.state !== "open" || pendingRefundId !== null || completed < row.gross) return false;
   // Only the reopened bill's close may file its advance and bill corrections together.
   const advance = await billOfAdvance(deps.db, row.originalSaleId);
@@ -234,7 +238,7 @@ export async function fileCorrectionAutomatically(
   const refused = refusal;
   await withTransaction(deps.db, async (tx) => {
     if ((await readCorrectionRow(tx, correctionId)).state === "open")
-      await recordFilingRefusal(tx, row, completed - kept, refused, deps.clock.now().instant);
+      await recordFilingRefusal(tx, row, paid - kept, refused, deps.clock.now().instant);
   });
   return false;
 }

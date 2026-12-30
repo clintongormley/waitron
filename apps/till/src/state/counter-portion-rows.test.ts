@@ -187,6 +187,103 @@ describe("A1208 counter rows: folding a retrieved order's portions", () => {
     expect(foldRetrievedPortions(lines, null, false, [])).toEqual(lines);
     expect(foldRetrievedPortions(lines, listed, true, [])).toEqual(lines);
   });
+
+  describe("dishes in the bill's set menus", () => {
+    const sentAt = "2026-12-30T12:00:00.000Z";
+    /** Each named dish in a set menu of its own, of the kind and at the supplement given. */
+    const placed = (dishes: Record<string, [kind: string, priceCents?: number]>) => ({
+      copies: ["daily", "special"].map((kind) => ({
+        id: `${kind}-copy`,
+        setMenuId: kind,
+        versionId: "v1",
+        name: kind,
+        priceCents: 1400,
+        lines: [],
+        dishes: [],
+      })),
+      recorded: {},
+      setMenus: Object.entries(dishes).map(([id, [kind]], index) => ({
+        lineId: `menu-${id}`,
+        copyId: `${kind}-copy`,
+        lineNo: 10 + index,
+      })),
+      dishes: Object.entries(dishes).map(([lineId, [, priceCents = 0]]) => ({
+        lineId,
+        setMenuLineId: `menu-${lineId}`,
+        place: 0,
+        productId: "cana",
+        variantId: null,
+        priceCents,
+        countsAsCourseId: "drink",
+        movable: true,
+      })),
+      exact: true,
+    });
+    const lines = ["c1", "c2", "c3", "c4"].map((id) => basketLine(id));
+    const listedAs = (over: Partial<TabLine>) =>
+      listing(lines.map((line, index) => stored(line.workingOrderLineId!, index + 1, over)));
+    const rows = (folded: readonly OrderLine[]) =>
+      folded.map((line) => [line.quantity, line.portionLineIds ?? [line.workingOrderLineId]]);
+
+    it.each<[string, Parameters<typeof placed>[0]]>([
+      ["loose ones", { c1: ["daily"], c3: ["daily"] }],
+      [
+        "ones in another kind of set menu",
+        { c1: ["daily"], c2: ["special"], c3: ["daily"], c4: ["special"] },
+      ],
+      [
+        "ones with a supplement",
+        { c1: ["daily"], c2: ["daily", 500], c3: ["daily"], c4: ["daily", 500] },
+      ],
+    ])("folds sent ones in set menus of one kind, apart from %s", (_name, menus) => {
+      const folded = foldRetrievedPortions(lines, listedAs({ sentAt }), false, [], placed(menus));
+      expect(rows(folded)).toEqual([
+        ["2", ["c1", "c3"]],
+        ["2", ["c2", "c4"]],
+      ]);
+    });
+
+    it("folds them while the order is not sent", () => {
+      const menus = placed({ c1: ["daily"], c3: ["special"] });
+      expect(rows(foldRetrievedPortions(lines, listedAs({}), false, [], menus))).toEqual([
+        ["4", ["c1", "c2", "c3", "c4"]],
+      ]);
+    });
+
+    it("folds dishes chosen from a set menu once sent, those ordered from one menu version together", () => {
+      const chosen = lines.map((line, index) => ({
+        ...line,
+        setMenuId: "daily",
+        product: { ...beer, menuVersionId: index === 3 ? "v2" : "v1" },
+      }));
+      const menus = placed({ c1: ["daily"], c2: ["daily"], c3: ["daily"], c4: ["daily"] });
+      const folded = (over: Partial<TabLine>) =>
+        rows(foldRetrievedPortions(chosen, listedAs(over), false, [], menus));
+      expect(folded({ sentAt })).toEqual([
+        ["3", ["c1", "c2", "c3"]],
+        ["1", ["c4"]],
+      ]);
+      expect(folded({})).toEqual(lines.map((line) => ["1", [line.workingOrderLineId]]));
+    });
+
+    it("counts them in their collection row, so the next row's dishes stay with it", () => {
+      const source = [
+        basketLine("c1"),
+        basketLine("c2", { quantity: "2", portionLineIds: ["c2", "c3"] }),
+        basketLine("c4"),
+      ];
+      const collected = (menus: ReturnType<typeof placed>) =>
+        rows(foldRetrievedPortions(lines, listedAs({ sentAt }), false, [], menus, source));
+      expect(collected(placed({ c1: ["daily"], c2: ["daily"], c3: ["daily"] }))).toEqual([
+        ["1", ["c1"]],
+        ["2", ["c2", "c3"]],
+        ["1", ["c4"]],
+      ]);
+      expect(collected(placed({ c2: ["daily"], c3: ["special"] }))).toEqual(
+        lines.map((line) => ["1", [line.workingOrderLineId]]),
+      );
+    });
+  });
 });
 
 describe("A1208 counter rows: the wire lines a row is saved as", () => {

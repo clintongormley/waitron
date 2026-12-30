@@ -509,7 +509,7 @@ export class TillCounterPlacement {
     );
     if (banner !== undefined) options.say(banner);
     options.store.adoptSaved(
-      foldRetrievedPortions(lines, listed, options.holdsMoney(id), order.discounts),
+      foldRetrievedPortions(lines, listed, options.holdsMoney(id), order.discounts, order.setMenus),
       order.revision,
     );
     options.store.holdBoxTotal(order.total);

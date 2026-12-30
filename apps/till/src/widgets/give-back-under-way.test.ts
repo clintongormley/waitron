@@ -4113,6 +4113,56 @@ describe("an open refund SumUp already made", () => {
     await vi.waitFor(() => expect(unread(el)).toBe(`${SAID} ${t("tender_refund.read_failed")}`));
   });
 
+  it("shows the outside part alongside the split still under way", async () => {
+    const open = { ...OPEN, gross: "20.00", left: "3.00", moneyBack: "12.00", covered: "5.00" };
+    const { el } = await mount(open, returnedApi(open, [CARD_ROW]));
+    expect(back(el)).toBe("€12.00 refunded so far, of €20.00.");
+    expect(refundLabel(el)).toBe("Refund €3.00");
+    expect(text(root(el))).toContain("SumUp shows €5.00 already refunded.");
+  });
+
+  it.each(["cash", "stop"] as const)("shows the outside part once after %s", async (action) => {
+    const open = { ...FILING, gross: "20.00", left: "3.00", moneyBack: "12.00", covered: "5.00" };
+    const api = returnedApi(open, TENDERS);
+    const moneyBack = action === "stop" ? "12.00" : "15.00";
+    const correction = { ...open, state: "filed" as const, moneyBack, left: "0.00" };
+    api.fileInvoiceCorrection.mockResolvedValue(correction);
+    api.giveInvoiceCorrectionCash.mockResolvedValue({ correction, refunds: [], replayed: false });
+    const { el } = await mount(open, api);
+    press(el, action);
+    await vi.waitFor(() => expect(outcome(el)).toContain(correction.moneyBack));
+    expect(outcome(el).split("SumUp shows €5.00 already refunded.")).toHaveLength(2);
+  });
+
+  it("counts the provider return once when staff cancelled the order", async () => {
+    const open = { ...OPEN, gross: "25.00", left: "20.00", covered: "5.00", returned: "5.00" };
+    const { el } = await mount(
+      open,
+      returnedApi(open, [{ ...CARD_ROW, appliedRemaining: "20.00" }]),
+    );
+    await cancelledOrder(el);
+    expect(refundLabel(el)).toBe("Refund €20.00");
+    expect(text(root(el))).toContain("You still owe the guest €20.00.");
+  });
+
+  it("keeps the balance when Check again finds a partial return on a cancelled order", async () => {
+    const open = { ...OPEN, gross: "25.00", left: "25.00", returned: "5.00" };
+    const api = returnedApi(open, [{ ...CARD_ROW, appliedRemaining: "20.00" }]);
+    const { el } = await mount({ ...OPEN, gross: "25.00", pending: "25.00", left: "0.00" }, api);
+    const said = "SumUp shows €5.00 already refunded.";
+    await cancelledOrder(el, { foot: { error: [said] } });
+    press(el, "check");
+    const owed = "You still owe the guest €20.00.";
+    await vi.waitFor(() => expect(text(root(el))).toContain(owed));
+    expect(bottom(el)).toEqual([said]);
+    expect(text(root(el))).not.toContain(said);
+    api.getInvoiceCorrection.mockResolvedValue({ ...open, left: "5.00", moneyBack: "20.00" });
+    api.getRefundableTenders.mockResolvedValue([]);
+    press(el, "check");
+    await vi.waitFor(() => expect(text(root(el))).not.toContain("You still owe"));
+    expect(text(root(el))).not.toContain("left to refund");
+  });
+
   it("does not repeat it under the red line of the press that left the refund open", async () => {
     const { el } = await mount(RETURNED, returnedApi());
     await cancelledOrder(el, { foot: { error: [SAID] } });

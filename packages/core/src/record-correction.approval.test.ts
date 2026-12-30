@@ -381,12 +381,13 @@ async function backOutOnOtherSale({
   return { correctionId, deductionLineId: line!.id };
 }
 /** {@link apply}, crediting the corrected sale's whole €65.00 at 21%. */
-function applyToZero(invoiceCorrectionId: string) {
+function applyToZero(invoiceCorrectionId: string, excess = false) {
+  const price = excess ? "53.73" : "53.72";
   return withTransaction(suite.db, (tx) =>
     recordCorrection(tx, backend, {
       ...input,
-      total: "-65.00",
-      lines: [{ ...input.lines[0]!, unitPrice: "53.72", lineTotal: "-53.72" }],
+      total: excess ? "-65.01" : "-65.00",
+      lines: [{ ...input.lines[0]!, unitPrice: price, lineTotal: `-${price}` }],
       authz: { invoiceCorrectionId },
     }),
   );
@@ -406,6 +407,19 @@ it("approves crediting to zero an advance the correction's invoice takes off and
   expect((await suite.db.select().from(sales).where(eq(sales.id, result.saleId)))[0]).toMatchObject(
     { authorizedBy: approverId, correctsSaleId: input.correctsSaleId, total: -6500 },
   );
+});
+it("accepts only the exact advance credit after a provider return", async () => {
+  const { correctionId } = await backOutOnOtherSale({ fromAdvance: false });
+  const saleId = input.correctsSaleId;
+  const [paid] = await suite.db
+    .insert(tenders)
+    .values({ saleId, method: "card", amount: 6500, settledAt: AT })
+    .returning();
+  await refundToward(null, { saleId, tenderId: paid!.id }, 500, "completed", null);
+  await expect(applyToZero(correctionId, true)).rejects.toMatchObject(
+    approvalInvalid(correctionId, "not_to_zero"),
+  );
+  await expect(applyToZero(correctionId)).resolves.toHaveProperty("saleId");
 });
 it("refuses crediting an advance when the correction gave no money back from the advance's payment", async () => {
   const { correctionId } = await backOutOnOtherSale({ fromAdvance: false });
@@ -569,7 +583,7 @@ async function payAdvance(saleId: SaleId, bill?: string, booking = false) {
 
 /** A refund of `appliedAmount` cents on `paid`'s payment toward the correction `correctionId`. */
 async function refundToward(
-  correctionId: string,
+  correctionId: string | null,
   paid: { saleId: SaleId; tenderId: string },
   appliedAmount: number,
   state: "completed" | "pending" | "failed" = "completed",
@@ -586,7 +600,9 @@ async function refundToward(
       reason: "Overpaid",
       authorizedBy,
       requestedBy: authorizedBy === null ? null : requesterId,
-      source: authorizedBy === null ? "customer" : "device",
+      source:
+        correctionId === null ? "payment_check" : authorizedBy === null ? "customer" : "device",
+      providerRefundRef: correctionId === null ? "found" : null,
       deviceId: authorizedBy === null ? null : deviceId,
       nodeId,
       method: authorizedBy === null ? "card" : "cash",
@@ -597,6 +613,7 @@ async function refundToward(
       failedAt: state === "failed" ? AT : null,
     })
     .returning();
+  if (correctionId === null) return;
   await suite.db.insert(invoiceCorrectionRefunds).values({
     invoiceCorrectionId: correctionId,
     tenderRefundId: refund!.id,

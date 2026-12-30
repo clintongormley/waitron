@@ -676,7 +676,8 @@ Toca la × al costat d’un plat enviat per a obrir el full **Cancel·la**.
 El títol del full indica què cancel·laràs. Oferix les mateixes respostes que en una taula,
 descrites en [Cancel·la un plat enviat en una taula](table-service.md#cancel-sent-dish). Les seues
 respostes no tenen **Arrere**: Esc o un toc fora del full el tanca i deixa el plat com estava.
-Després de cancel·lar, la cistella s’actualitza a partir del compte guardat.
+Després de cancel·lar, la cistella s’actualitza a partir del compte guardat. Si traus l’últim plat del
+compte i no s’ha pagat res, la comanda s’acaba.
 Si mantens el cobrament d’un plat cancel·lat, cobra el compte.
 
 Si un extra té una × pròpia, toca-la per a cancel·lar només eixe extra.
@@ -828,6 +829,8 @@ pagament**, **Devolució** en eixe document només retorna la propina del pagame
 plats o un import quan el compte ja està pagat, utilitza **Devolució** en el tiquet del compte.
 
 Tria un motiu en **Motiu**. Un motiu com **Altre motiu** també demana una nota. Tria **Següent**.
+
+Si SumUp indica que ja s’han retornat 5 € i descomptes 7 € del tiquet, retornes 2 €. Si descomptes 5 €, tria **Corregix el tiquet** o **Corregix la factura**. No es retornen més diners.
 
 En **Com retornar**, tria una opció. Cada una mostra quant pots retornar d’eixa manera.
 Amb **Plats** o **Un import**, activa l’interruptor per a retornar també la propina, l’import pagat de més o els dos, segons el que apareix al costat.

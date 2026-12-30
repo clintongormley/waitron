@@ -366,7 +366,8 @@ export async function giveCorrectionCash(
     refunds.push(toTenderRefundView(refund));
   }
 
-  if ((await readCorrectionMoney(tx, correctionId)).completed === correction.gross)
+  const money = await readCorrectionMoney(tx, correctionId);
+  if (money.completed + money.covered === correction.gross)
     await fileCorrectionIn(
       tx,
       deps,

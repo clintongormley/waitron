@@ -369,6 +369,31 @@ function owedCentsSql(sale: SQL, bill: SQL): SQL {
   return sql`(${beforeHeldSql(sale, bill)} - ${usedCentsSql(sale, bill)})`;
 }
 
+// A plain refund recorded here can also leave the bill owing. Only the provider's
+// returns count, less what earlier corrections already used without a new payout.
+export function alreadyBackSql(sale: SQL) {
+  return sql`coalesce((select max(0, min(${owedCentsSql(sql`orig.id`, sql`wo.id`)},
+    (select coalesce(sum(r.applied_amount), 0) from refunds r
+      where r.source = 'payment_check' and r.state = 'completed' and
+        (r.sale_id = orig.id or r.sale_id in (select a.advance_sale_id from bill_advances a
+          join bill_payments p on p.id = a.bill_payment_id where p.working_order_id = wo.id)))
+    - (select coalesce(sum(max(0, -s.total - ${deductedBySql(sql`s.id`)} - coalesce((select sum(r.applied_amount)
+        from invoice_correction_refunds l join refunds r on r.id = l.tender_refund_id
+        where l.invoice_correction_id = prior.id and r.state = 'completed'), 0)
+        - coalesce((select sum(k.amount) from bill_kept_tips k where k.invoice_correction_id = prior.id), 0))), 0)
+      from invoice_corrections prior join sales s on s.id = prior.corrective_sale_id
+      where prior.original_sale_id = orig.id and prior.state = 'filed')))
+    from sales orig join working_orders wo on wo.id = orig.working_order_id
+    where orig.id = ${sale} and wo.status = 'settled'), 0)`;
+}
+
+export function alreadyBackCents(tx: Transaction, saleId: string, correction: number) {
+  return Math.min(
+    correction,
+    tx.get<{ cents: number }>(sql`select ${alreadyBackSql(sql`${saleId}`)} as cents`)!.cents,
+  );
+}
+
 /** {@link ClosedBillMoney} of each of these bills that has issued a sale. */
 export async function closedBillMoney(
   tx: Transaction,
@@ -455,6 +480,17 @@ export const returnedElsewhere = (tx: Transaction, which: SQL) => returnedOf(tx,
 export const paymentReturned = (tx: Transaction, provider: string | null, ref: string | null) =>
   returnedOf(tx, sql`(seen.provider, seen.provider_payment_ref) = (${provider}, ${ref})`);
 export function failedRefundReturned(tx: Transaction, r: RefundRow) {
+  // An unsent attempt remembers only the new events that stopped it. A full-return mark
+  // would also block cash for the balance.
+  if (r.state === "failed" && r.sentAt === null && r.refsBeforeSend?.length) {
+    const found = tx.get<{
+      amount: number | null;
+    }>(sql`select sum(applied_amount + tip_amount) as amount from refunds
+      where provider = ${r.provider} and provider_payment_ref = ${r.providerPaymentRef}
+        and source = 'payment_check' and provider_refund_ref in
+        (select value from json_each(${JSON.stringify(r.refsBeforeSend)}))`);
+    if (found?.amount) return { returned: centsToDecimal(found.amount) };
+  }
   const returned = r.state === "failed" && paymentReturned(tx, r.provider, r.providerPaymentRef);
   return returned ? { returned } : {};
 }

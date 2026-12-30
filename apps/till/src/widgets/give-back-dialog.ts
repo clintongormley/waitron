@@ -2,7 +2,6 @@ import { focusPaymentError } from "./dish-pick-feedback.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
-import { decimal, subtractDecimal } from "@waitron/shared";
 import {
   baseStyles,
   draftScopeFor,
@@ -48,6 +47,7 @@ import {
   refundPanel,
   refundPanelHeadings,
   refundTip,
+  methodAmounts,
   refundWays,
 } from "./give-back-form.js";
 import {
@@ -420,7 +420,7 @@ export class TillGiveBackDialog extends LitElement {
       await this.#preview();
       this.confirming = false;
       if (!this.#asPressed(pressed)) return;
-      if (positive(this.#answer()?.leftUnderWay ?? "0.00")) return;
+      if (this.#answer()?.returned || positive(this.#answer()?.leftUnderWay ?? "0.00")) return;
     }
     const answer = this.#answer();
     if (answer === null) return;
@@ -430,8 +430,9 @@ export class TillGiveBackDialog extends LitElement {
       request: withCorrective(request, answer.corrective, this.draft.corrective),
       ...reasonAndNotes(this.reasons!, this.draft),
       expected: answer.parts,
+      ...(answer.returned && { returned: answer.returned }),
       refundsSeen,
-      leftUnderWay: answer.leftUnderWay,
+      leftUnderWay: moneyPlus(answer.leftUnderWay, answer.returned ?? "0.00"),
     };
     if (answer.manual) {
       // Asked before the money leaves on the separate terminal, where the box cannot stop it.
@@ -734,16 +735,12 @@ export class TillGiveBackDialog extends LitElement {
     const amount = typedMoney(this.draft.amount);
     const request = this.#request();
     const paid = purpose === "extra" ? request?.amount : request?.cashAmount;
-    const remainder =
-      paid && amount ? subtractDecimal(decimal(amount), decimal(paid)) : answer?.leftUnderWay;
-    const left = remainder && positive(remainder) ? remainder : null;
     const way = this.#way();
     const cash = this.draft.way === "cash";
     const split = purpose !== "extra" && exceedsOffer(amount, way);
     const waiting = split && !answer && !refusal;
-    let total =
-      amount === null || (split && !answer) ? null : moneyPlus(paid ?? amount, this.#extra());
-    if (left && answer && !paid) total = sentNow({ expected: answer.parts, leftUnderWay: left });
+    const { left, total, correct } = methodAmounts(answer, amount, paid, this.#extra(), split);
+    this.#drawer.uncounted = correct;
     const changed = sent?.code === "give_back.changed";
     const noDish = changed && purpose === "dishes" && this.draft.lineIds.length === 0;
     const ownAmountError = noDish ? undefined : this.#errors().get("amount");
@@ -758,9 +755,12 @@ export class TillGiveBackDialog extends LitElement {
             ? t("give_back.changed_while_checking")
             : "";
     return {
+      correct,
       body: html`${refundWays(this.#offered(purpose), {
         purpose,
         requested: amount,
+        returned: answer?.returned,
+        correct,
         includeExtra: positive(this.#extra()),
         drawer: this.#drawer.field(this.confirming || this.sending),
         busy: this.confirming || this.sending,
@@ -791,7 +791,13 @@ export class TillGiveBackDialog extends LitElement {
         (cash && this.#drawer.blocked()) || waiting || !this.#chosen() || invalidAmount,
         () => void this.#confirm(),
         left,
-        { cancelling: !!this.cancelCollectionId, way: this.draft.way },
+        {
+          cancelling: !!this.cancelCollectionId,
+          way: this.draft.way,
+          returned: answer?.returned,
+          correct,
+          fullInvoice: this.fullInvoice,
+        },
       ),
     };
   }
@@ -879,7 +885,12 @@ export class TillGiveBackDialog extends LitElement {
     const underWay = this.#underWayOf(null);
     if (underWay !== null) {
       const foot = this.sendRefusal && { error: this.#sendRefusalText(this.sendRefusal, true) };
-      return { body: this.#underWay(underWay, foot && { given: [], cash: "0.00", foot }) };
+      const collectionCancelled = !!underWay.collectionCancelled;
+      const earlier =
+        collectionCancelled || foot
+          ? { collectionCancelled, given: [], cash: "0.00", foot: foot ?? {} }
+          : null;
+      return { body: this.#underWay(underWay, earlier) };
     }
     if (this.view !== null) return this.#choices(this.view);
     return {
@@ -903,13 +914,19 @@ export class TillGiveBackDialog extends LitElement {
       underWay,
       {
         collection: this.cancelCollectionId ? this.collectionNumber : undefined,
+        correction:
+          "correct" in form && form.correct
+            ? this.fullInvoice
+              ? "invoice"
+              : "receipt"
+            : undefined,
         receipt: this.invoiceNumber,
         place: this.orderLabel,
         amount: this.draft.amount,
         view: this.view,
         extra: purpose ? this.#extra() : "0.00",
       },
-      panelResult(this.step, underWay, this.underWayNow.title),
+      panelResult(this.step, underWay, this.underWayNow.title, this.fullInvoice),
     );
     return html`<wt-dialog
         ${trackDialog()}

@@ -103,3 +103,27 @@ it.each([
     expect(fiscalRecordCount(now.venue)).toBe(records);
   },
 );
+
+it("closes the bill at 5.00 on a third box, where the first box's records come back", async () => {
+  const old = await provisionOldBox(main.db);
+  const { billId, advanceSaleId } = await bookedParty(old, "Set dinner", {
+    dishes: ["Small plate"],
+    amount: "10.00",
+    invoice: "ticket",
+  });
+  const maker = await takeOverOnCopy(old);
+  await answerNotPaid(maker, billId);
+  await post(maker, billId, "booking-payments", { advanceSaleId });
+  await THE_REST["kept as a tip"](maker, billId);
+  await close(maker, billId);
+  const now = await takeOverOnCopy(maker, "T");
+  await giveBackInBookings(old, advanceSaleId);
+  expect(await returnedTo(now, old)).not.toContain(false);
+
+  await on(now).reopen(billId);
+  await on(now).settled.pay(billId, "cash", "10.00");
+  expect(on(now).billOf(billId).status).toBe("settled");
+  const agency = standInAgency();
+  await agency.file(now);
+  expect(agency.holds(now)).toBe("5.00");
+});

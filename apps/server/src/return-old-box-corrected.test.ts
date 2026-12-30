@@ -960,6 +960,13 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       ok(await send(box.app, box.cookie, "DELETE", url, { ...body, approver: manager(box) }));
     }
     const GIVEN_AND_REMOVED = "takes 2.00 off a dish, then removes that discount";
+    const BEER_AND_BACK = "orders a beer, then takes it off, its other dishes in no set menu";
+    const COVERED_AND_BACK = "orders a beer its set menu covers, then takes it off";
+    const beerAndBack = async (box: BillVenue, billId: string) => {
+      await order(box, billId, "Small beer");
+      const beer = (await dishesOf(box, billId)).find(({ name }) => name === "Small beer")!;
+      await cancelLine(box, billId, beer.lineNo);
+    };
     const HERE: Record<string, (box: BillVenue, billId: string) => Promise<unknown>> = {
       "takes its set menu off and orders it again": async (box, billId) => {
         await cancelLine(box, billId, 1);
@@ -971,10 +978,8 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
         box.db.run(sql`update working_order_lines set sent_at = null
           where working_order_id = ${billId} and name = 'Small beer'`);
       },
-      "orders a beer, then takes it off, its other dishes in no set menu": async (box, billId) => {
-        await order(box, billId, "Small beer");
-        await cancelLine(box, billId, 3);
-      },
+      [BEER_AND_BACK]: beerAndBack,
+      [COVERED_AND_BACK]: beerAndBack,
       [GIVEN_AND_REMOVED]: async (box, billId) => {
         await giveDiscount(box, billId, "dish");
         await removeDiscount(box, billId);
@@ -1031,7 +1036,9 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
         if (what === COVERED) return closesFilingNothing(spare, bill, ["-11.00"], 13);
         if (what === "changes nothing") return closesFilingNothing(spare, bill, ["-14.00"], 10);
         await HERE[what]!(spare, bill.billId);
-        if (what === GIVEN_AND_REMOVED) return closesFilingNothing(spare, bill, ["-5.00"], 17);
+        if (what === GIVEN_AND_REMOVED || what === BEER_AND_BACK)
+          return closesFilingNothing(spare, bill, ["-5.00"], 17);
+        if (what === COVERED_AND_BACK) return closesFilingNothing(spare, bill, ["-14.00"], 10);
         expect(corrections(spare)).toEqual([menu ? "old -14.00" : "old -5.00"]);
         await refusedFilingNothing(spare, bill.billId);
       },

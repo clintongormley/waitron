@@ -1005,8 +1005,21 @@ describe("settled-tender connected refund orchestration", () => {
     },
   );
   it.each([
-    ["part of the payment returned", ["4.00"], 0, {}],
-    ["the payment returned without its tip", ["10.00"], 100, {}],
+    ["part of the payment returned", ["4.00"], 0],
+    ["the payment returned without its tip", ["10.00"], 100],
+  ] as const)("stops before sending with %s", async (_name, amounts, tip) => {
+    const { t, provider, reads } = await listed(amounts, tip);
+    const result = await refundSettledTender(deps, cfg, t.saleId, request(t), operator());
+    expect(reads).toHaveBeenCalledTimes(1);
+    expect(provider.refundCalls).toEqual([]);
+    expect(await row(result.id)).toMatchObject({
+      state: "failed",
+      providerStatus: null,
+      sentAt: null,
+      sendCount: 0,
+    });
+  });
+  it.each([
     ["another payment", ["10.00"], 0, { processorRef: "processor-2" }],
     ["another captured amount", ["12.00"], 0, { captured: decimal("12.00") }],
     ["our amount returned of a larger capture", ["10.00"], 0, { captured: decimal("12.00") }],
@@ -1039,6 +1052,20 @@ describe("settled-tender connected refund orchestration", () => {
       });
     },
   );
+  it("still sends another refund when the earlier one is ours", async () => {
+    const { t, provider, reads } = await listed([]);
+    const send = () => refundSettledTender(deps, cfg, t.saleId, request(t), operator());
+    const first = await row((await send()).id);
+    provider.existingRefundRefs = async () => [first.providerRefundRef!];
+    reads.mockResolvedValue({
+      kind: "known",
+      processorRef: "processor-1",
+      captured: decimal("10.00"),
+      refunds: [{ providerRefundRef: first.providerRefundRef!, amount: decimal("2.00") }],
+    });
+    expect(await send()).toMatchObject({ state: "completed" });
+    expect(provider.refundCalls).toHaveLength(2);
+  });
   it("makes no second read when the provider lists no earlier refund", async () => {
     const { t, provider, reads } = await listed([]);
     await refundSettledTender(deps, cfg, t.saleId, request(t), operator());
@@ -1108,7 +1135,7 @@ describe("settled-tender connected refund orchestration", () => {
   ] as const)(
     "keeps what the provider answered when a stop interrupts the read %s",
     async (_name, heldRead, saved) => {
-      const { t, provider, reads } = await listed(["4.00"]);
+      const { t, provider, reads } = await listed(["4.00"], 0, { processorRef: "other" });
       const answer = reads.getMockImplementation()!;
       reads.mockImplementation((ref) =>
         reads.mock.calls.length === heldRead ? new Promise(() => {}) : answer(ref),

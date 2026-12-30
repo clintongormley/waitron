@@ -12,6 +12,7 @@ import { page, userEvent } from "vitest/browser";
 import { tabbables } from "@waitron/ui/src/tabbable.js";
 import { endSlideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { offer as menuOffer, unit } from "../test/allergy-app-fixture.js";
+import { bill as setMenuBill } from "../test/set-menu-widgets.js";
 import { productUnit } from "./widgets/product-name.js";
 import {
   floorPartyBills,
@@ -5280,6 +5281,53 @@ describe("A1208 actions on a retrieved row of identical portions", () => {
     ]);
   });
 
+  /** Each beer named, in the set menu beside it. */
+  const inMenus = (menus: Record<string, string>) => ({
+    ...setMenuBill,
+    dishes: Object.entries(menus).map(([lineId, setMenuLineId]) => ({
+      ...setMenuBill.dishes[0]!,
+      lineId,
+      setMenuLineId,
+    })),
+  });
+
+  it("opens Cancel over both sent beers of one row in two set menus of one kind", async () => {
+    const el = await rowOfThree({
+      retrieveWorkingOrder: vi.fn().mockResolvedValue({
+        ...portionsHeld(),
+        setMenus: inMenus({ "b-1": "daily-1", "b-3": "daily-2" }),
+      }),
+      getCancellation: vi.fn().mockResolvedValue(counterCancellationRead()),
+    });
+    expect(counter(el).store.lines.map((line) => line.quantity)).toEqual(["2", "1"]);
+    await userEvent.click(page.elementLocator(inBasket(el, '[data-cancel-line="0"]')!));
+    await flush(el);
+    expect(api.getCancellation).toHaveBeenCalledWith(
+      expect.anything(),
+      "b-1",
+      expect.objectContaining({ lineIds: ["b-1", "b-3"] }),
+    );
+  });
+
+  it("keeps sent beers in two kinds of set menu, and a loose one, on their own rows, when the order is opened and once it is saved", async () => {
+    const setMenus = inMenus({ "b-1": "daily-1", "b-3": "special-1" });
+    const reads = {
+      retrieveWorkingOrder: vi.fn().mockResolvedValue({ ...portionsHeld(), setMenus }),
+      getTabLines: vi.fn().mockResolvedValue(portionsListed()),
+    };
+    const updateWorkingOrder = vi.fn().mockResolvedValue({ revision: 5 });
+    const placeOrder = vi.fn().mockRejectedValue({ code: "place.refused" });
+    const el = await placeCounter({ ...reads, updateWorkingOrder, placeOrder });
+    const ids = () => counter(el).store.lines.map((line) => line.workingOrderLineId);
+    expect(ids()).toEqual(["b-1", "b-2", "b-3"]);
+    counter(el).store.addProduct(product("cana", "Beer", "2.50"), "1");
+    emit(counter(el), "place-order", {});
+    await flush(el, 8);
+    expect(updateWorkingOrder).toHaveBeenCalledOnce();
+    expect(reads.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
+    expect(ids()).toEqual(["b-1", "b-2", "b-3"]);
+  });
+
   it.each([["data-comp-line", "Complaint", "comp"]] as const)(
     "asks about every beer in the row from %s",
     async (attribute, reason, action) => {
@@ -7242,5 +7290,264 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
     unlock();
     await flush(el);
     expect(banner(el)?.textContent).toContain(t("custom_item.order_sending"));
+  });
+});
+
+describe("cancelling the last dishes of a Counter order", () => {
+  const gone = { code: "working_order.not_found", status: 404 };
+  const beers = (ids: readonly string[]) => ({
+    lines: ids.map((id) => ({
+      workingOrderLineId: id,
+      productId: "cana",
+      quantity: "1.000",
+      product: product("cana", "Beer", "2.50"),
+    })),
+    listed: ids.map((id, index) =>
+      tabLine({
+        id,
+        lineNo: index + 1,
+        name: "Beer",
+        productId: "cana",
+        unitPriceGross: "2.50",
+        portion: true,
+        stationId: "bar",
+        sentAt: "2026-12-30T09:00:00.000Z",
+        firedAt: "2026-12-30T09:00:00.000Z",
+        state: "queued",
+      }),
+    ),
+  });
+  const water = {
+    line: {
+      workingOrderLineId: "w-1",
+      productId: "water",
+      quantity: "1.000",
+      product: product("water", "Water", "2.00"),
+    },
+    listed: tabLine({ id: "w-1", lineNo: 9, name: "Water", productId: "water" }),
+  };
+
+  /** Cancels `quantity` of the row of `ids` on order wo-9, which also holds a Water when `beside`.
+   * The box then answers a read of the order with `after`, or that it is gone. `leaving`: the
+   * person is on the Floor when the box answers, or, when `adding`, back with a Coffee added. */
+  async function cancelled({
+    ids = ["b-1"],
+    beside = false,
+    setMenus,
+    quantity = String(ids.length),
+    outcome = "remove_charge",
+    after,
+    leaving = false,
+    adding = false,
+    overrides = {},
+  }: {
+    ids?: string[];
+    beside?: boolean;
+    setMenus?: HeldOrder["setMenus"];
+    quantity?: string;
+    outcome?: "remove_charge" | "keep_charge";
+    after?: { held: HeldOrder; listed: TabLines };
+    leaving?: boolean;
+    adding?: boolean;
+    overrides?: Record<string, unknown>;
+  }): Promise<TillApp> {
+    const row = beers(ids);
+    const held = {
+      ...heldOrder(4),
+      ...(setMenus && { setMenus }),
+      lines: [...row.lines, ...(beside ? [water.line] : [])],
+    };
+    const listed = {
+      ...listing(4),
+      lines: [
+        ...row.listed,
+        ...(beside ? [water.listed] : []),
+        ...(setMenus?.setMenus ?? []).map(({ lineId }) =>
+          tabLine({ id: lineId, lineNo: 10, name: "Daily menu" }),
+        ),
+      ],
+    };
+    const component = counterCancellationRead().context.components[0]!;
+    const consent = {
+      ...counterCancellationRead(),
+      context: {
+        billStatus: "open",
+        stage: "not_started",
+        components: ids.map((id) => ({
+          ...component,
+          id: `ticket-${id}`,
+          lineId: id,
+          quantity: "1.000",
+          kitchenQuantity: "1.000",
+        })),
+      },
+    };
+    const answer = deferred<{ revision: number }>();
+    const cancelItem = vi.fn().mockReturnValue(answer.promise);
+    const reread = <T>(first: T, then: T | undefined) => {
+      const read = vi.fn().mockResolvedValueOnce(first);
+      return then === undefined ? read.mockRejectedValue(gone) : read.mockResolvedValue(then);
+    };
+    const el = await retrieved(
+      {
+        getCancellation: vi.fn().mockResolvedValue(consent),
+        cancelItem,
+        retrieveWorkingOrder: reread<HeldOrder>(held, after?.held),
+        getTabLines: reread<TabLines>(listed, after?.listed),
+        ...overrides,
+      },
+      { fromFloor: leaving },
+    );
+    expect(counter(el).store.lines.map((line) => line.quantity)).toEqual([
+      String(ids.length),
+      ...(beside ? ["1"] : []),
+    ]);
+    await userEvent.click(page.elementLocator(inBasket(el, '[data-cancel-line="0"]')!));
+    await flush(el);
+    const sheet = el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet")!;
+    emit(sheet, "cancel-item-choice", { lineId: ids[0], quantity, outcome, consent });
+    await expect.poll(() => cancelItem.mock.calls.length).toBe(1);
+    if (leaving) {
+      emit(shell(el), "screen-select", { screen: "floor" });
+      await expect.poll(() => el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
+    }
+    if (adding) {
+      emit(shell(el), "screen-select", { screen: "counter" });
+      await flush(el, 8);
+      counter(el).store.addProduct(product("coffee", "Coffee", "1.50"), "1");
+    }
+    answer.resolve({ revision: 5 });
+    await flush(el, 8);
+    return el;
+  }
+  const saysGone = (el: TillApp) => appText(el).includes(t("held.stale"));
+
+  it.each([
+    ["a single dish", ["b-1"]],
+    ["the last two portions of one row", ["b-1", "b-2"]],
+  ])("ends the order with no red line: %s", async (_name, ids) => {
+    const el = await cancelled({ ids });
+    expect(counter(el).store.lines).toHaveLength(0);
+    expect(counter(el).store.persisted).toBe(false);
+    expect(banner(el)).toBeNull();
+    expect(saysGone(el)).toBe(false);
+    expect(el.shadowRoot!.querySelector("till-cancel-sheet:not([inert])")).toBeNull();
+    const first = [...tabbables(el.shadowRoot!)][0]!;
+    await expect.poll(() => holds(first, focused())).toBe(true);
+  });
+
+  it.each([
+    ["dish was in a set menu", ["b-1"]],
+    ["row was two dishes in two set menus", ["b-1", "b-2"]],
+  ])("ends the order when its last %s, whose own rows the box lists too", async (_name, ids) => {
+    const setMenus = setMenuBill.setMenus.slice(0, ids.length);
+    const el = await cancelled({
+      ids,
+      setMenus: {
+        ...setMenuBill,
+        setMenus,
+        dishes: ids.map((lineId, index) => ({
+          ...setMenuBill.dishes[0]!,
+          lineId,
+          setMenuLineId: setMenus[index]!.lineId,
+        })),
+      },
+    });
+    expect(counter(el).store.lines).toHaveLength(0);
+    expect(saysGone(el)).toBe(false);
+  });
+
+  it("ends the order before the parked orders are read again, and keeps a dish added meanwhile", async () => {
+    const list = deferred<HeldOrderSummary[]>();
+    const listWorkingOrders = vi.fn(async (): Promise<HeldOrderSummary[]> =>
+      vi.mocked(api.cancelItem).mock.calls.length > 0 ? await list.promise : [],
+    );
+    const el = await cancelled({ overrides: { listWorkingOrders } });
+    expect(vi.mocked(api.retrieveWorkingOrder)).toHaveBeenCalledTimes(2);
+    expect(saysGone(el)).toBe(false);
+    counter(el).store.addProduct(product("coffee", "Coffee", "1.50"), "1");
+    list.resolve([]);
+    await flush(el, 8);
+    expect(counter(el).store.lines.map((line) => line.product.name)).toEqual(["Coffee"]);
+    expect(counter(el).store.id).not.toBe("wo-9");
+    expect(counter(el).store.persisted).toBe(false);
+    expect(saysGone(el)).toBe(false);
+  });
+
+  it("says the order is gone when a payment sent meanwhile keeps its dishes on screen", async () => {
+    const reread = deferred<HeldOrder>();
+    const order = { ...heldOrder(4), lines: beers(["b-1"]).lines };
+    const el = await cancelled({
+      overrides: {
+        retrieveWorkingOrder: vi.fn().mockResolvedValueOnce(order).mockReturnValue(reread.promise),
+        recordSale: vi.fn().mockReturnValue(deferred<never>().promise),
+      },
+    });
+    emit(counter(el), "confirm-payment", { method: "cash", amount: "10" });
+    await expect.poll(() => vi.mocked(api.recordSale).mock.calls.length).toBe(1);
+    reread.reject(gone);
+    await flush(el, 8);
+    expect(counter(el).store.lines).toHaveLength(1);
+    expect(saysGone(el)).toBe(true);
+  });
+
+  it("ends the order when the box answers after the person went to the Floor", async () => {
+    const el = await cancelled({ leaving: true });
+    expect(saysGone(el)).toBe(false);
+    emit(shell(el), "screen-select", { screen: "counter" });
+    await flush(el, 8);
+    expect(counter(el).store.lines).toHaveLength(0);
+    expect(banner(el)).toBeNull();
+    expect(saysGone(el)).toBe(false);
+  });
+
+  it("keeps a dish added before the box answers, with the red line", async () => {
+    const el = await cancelled({ leaving: true, adding: true });
+    expect(counter(el).store.lines.map((line) => line.product.name)).toEqual(["Beer", "Coffee"]);
+    expect(saysGone(el)).toBe(true);
+  });
+
+  it.each([
+    ["another dish was on it", { beside: true }],
+    ["another portion of the row was on it", { ids: ["b-1", "b-2"], quantity: "1" }],
+    ["the dish kept its charge", { outcome: "keep_charge" as const }],
+  ])("keeps the red line for an order gone though %s", async (_name, given) => {
+    const el = await cancelled(given);
+    expect(saysGone(el)).toBe(true);
+  });
+
+  it("keeps the dishes of an order gone from under the person on the Floor when another dish was on it", async () => {
+    const el = await cancelled({ beside: true, leaving: true });
+    emit(shell(el), "screen-select", { screen: "counter" });
+    await flush(el, 8);
+    expect(counter(el).store.lines).toHaveLength(2);
+  });
+
+  it("keeps an emptied order open while it holds a payment", async () => {
+    const el = await cancelled({
+      after: {
+        held: { ...heldOrder(5), total: "0.00", lines: [] },
+        listed: { ...listing(5), lines: [] },
+      },
+      overrides: {
+        listWorkingOrders: vi
+          .fn()
+          .mockResolvedValue([{ ...parkedCounterRow, outstanding: "0.00", hasPayments: true }]),
+        getBillBalance: vi.fn().mockResolvedValue({
+          workingOrderId: "wo-9",
+          status: "open",
+          total: "0.00",
+          received: "2.50",
+          reserved: "0.00",
+          outstanding: "0.00",
+          tips: "0.00",
+          payments: [],
+        }),
+      },
+    });
+    expect(counter(el).store.id).toBe("wo-9");
+    expect(counter(el).store.revision).toBe(5);
+    expect(counter(el).store.persisted).toBe(true);
+    expect(saysGone(el)).toBe(false);
   });
 });

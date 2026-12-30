@@ -1,3 +1,4 @@
+import { compareDecimal, decimal } from "@waitron/shared";
 import { finishRightLacking } from "./finish-right-lacking.js";
 import {
   cancelRefusal,
@@ -28,7 +29,7 @@ import type { Reread, SettlementDocument } from "../state/till-app-types.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
 import { REASON_REFUSALS } from "../till-app-helpers.js";
 import { refusalField } from "../state/adjustment-refusal-field.js";
-import { cancelLeft, type CancelItemChoice } from "../state/cancel-answers.js";
+import { cancelLeft, cancelRemaining, type CancelItemChoice } from "../state/cancel-answers.js";
 import { approverRefusal } from "../widgets/supervisor-override-dialog.js";
 
 export type CancelItemDetail = Pick<CancellingItem, "lineId" | "lineIds" | "preparationStarted"> & {
@@ -59,7 +60,7 @@ interface ItemCancellationHost {
   readonly operatorSession: number;
   readonly orderVisit: number;
   readonly counterShown: boolean;
-  readonly store: Pick<WorkingOrderStore, "id" | "loadGeneration" | "revision">;
+  readonly store: Pick<WorkingOrderStore, "dirty" | "id" | "loadGeneration" | "revision">;
   readonly orderParty: TableParty | null;
   readonly activeTabId: string | undefined;
   readonly tabLines: readonly TabLine[];
@@ -88,10 +89,12 @@ interface ItemCancellationHost {
   ): Promise<T>;
   notePartyRevision(partyId: string, revision: number): void;
   showTicket(billId: string, invoiceIssuedNow: boolean, settlement: SettlementDocument): void;
-  reloadCounterOrder(billId: string, session: number): Promise<Reread>;
+  reloadCounterOrder(billId: string, session: number, onGone?: () => void): Promise<Reread>;
   heldOrders(): readonly { id: string; partyId?: string | null }[];
   counterExpectedEdit(billId: string): BillEditExpected | null;
   counterListing(): StoredLines | null;
+  /** The Counter order's set menus, each a listed line of its own. */
+  counterSetMenus(): readonly { lineId: string }[];
   returnCounterFocus(open: CancellingItem): Promise<void>;
   rereadAmounts(billId: string, visit: number): Promise<void>;
   showChangedBill(bill: BillComposition, id: string): Promise<void>;
@@ -447,6 +450,7 @@ export class ItemCancellation {
     const approver = command.approver;
     this.host.cancellingItem = { ...open, busy: true, refusal: "", refusalField: null };
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    const lastDishes = open.counter !== undefined && this.#cancelsLastDishes(open, choice);
     try {
       if (open.counter !== undefined) this.#sentCounterCancel = open;
       const answer = await this.host.resend(
@@ -466,7 +470,7 @@ export class ItemCancellation {
         if (answer.invoice !== undefined && this.#sameSession(open))
           void this.host.printOwedReceipt(open.billId);
         if (this.#counterOrderHeld(open))
-          await this.#refreshCounterOrder(open.billId, open.session, answer.invoice !== undefined);
+          await this.#refreshCounterOrder(open, answer.invoice !== undefined, lastDishes);
         return;
       }
       if (open.partyId !== null) this.host.notePartyRevision(open.partyId, answer.revision);
@@ -480,7 +484,7 @@ export class ItemCancellation {
         });
       }
       if (open.counter === undefined) await this.host.rereadAmounts(open.billId, open.visit);
-      else await this.#refreshCounterOrder(open.billId, open.session, answer.invoice !== undefined);
+      else await this.#refreshCounterOrder(open, answer.invoice !== undefined, lastDishes);
       if (open.counter !== undefined) void this.host.returnCounterFocus(open);
       if (choice.outcome === "remove_charge" && open.bill && this.cancellationCurrent(open))
         await this.host.showChangedBill(open.bill, open.billId);
@@ -500,12 +504,40 @@ export class ItemCancellation {
     }
   }
 
-  async #refreshCounterOrder(billId: string, session: number, closed: boolean): Promise<void> {
+  /** Whether `choice` takes every dish the order lists off it, so the order may be gone when it
+   * is read again. */
+  #cancelsLastDishes(open: CancellingItem, choice: CancelItemChoice): boolean {
+    const accounted = [
+      ...(open.lineIds ?? [open.lineId]),
+      ...this.host.counterSetMenus().map(({ lineId }) => lineId),
+    ];
+    const listed = this.host.counterListing()?.lines.filter((line) => line.parentLineNo == null);
+    return (
+      choice.outcome === "remove_charge" &&
+      listed?.every((line) => accounted.includes(line.id)) === true &&
+      compareDecimal(
+        decimal(choice.quantity),
+        decimal(
+          cancelRemaining({ lineId: open.lineId, lineIds: open.lineIds, consent: choice.consent }),
+        ),
+      ) >= 0
+    );
+  }
+
+  async #refreshCounterOrder(
+    { billId, session }: CancellingItem,
+    closed: boolean,
+    lastDishes: boolean,
+  ): Promise<void> {
+    const release = () => this.host.releaseCounterOrder(billId);
     if (!closed) {
-      await this.host.reloadCounterOrder(billId, session);
+      const onGone = () => {
+        if (lastDishes && !this.host.store.dirty) release();
+      };
+      await this.host.reloadCounterOrder(billId, session, onGone);
       return;
     }
-    this.host.releaseCounterOrder(billId);
+    release();
     await this.host.refreshHeldAfterSale();
   }
 

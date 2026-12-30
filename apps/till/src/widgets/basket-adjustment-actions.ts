@@ -11,6 +11,7 @@ import type { AdjustDetail } from "../screens/till-table-order-screen.js";
 import { lineAdjustTarget } from "../state/adjust-target.js";
 import { discountTarget, heldLinesFree } from "../state/discounted-whole.js";
 import type { OrderLine, SelectedExtra } from "../state/working-order.js";
+import { partlyActive } from "../state/sent-panel.js";
 import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import { dishesTarget, lineIdsOf, listedDishes } from "./basket-listed-lines.js";
 import type { StoredLines, TillBasket } from "./basket.js";
@@ -25,7 +26,7 @@ export function dishCancellation(
   byId: ReadonlyMap<string, TabLine>,
 ) {
   const dishes = listedDishes(line, (id) => (id === undefined ? undefined : byId.get(id)));
-  if (!dishes) return undefined;
+  if (!dishes?.some(partlyActive)) return undefined;
   const name = lineProductName(line.product);
   return removeDish(
     name,
@@ -106,7 +107,7 @@ export function basketExtraActions(
   listing: StoredLines,
 ) {
   const dishes = listedDishes(line, byId);
-  if (dishes === null || !sent || dishes.length !== 1) return nothing;
+  if (dishes === null || !sent || dishes.length !== 1 || !partlyActive(dishes[0]!)) return nothing;
   const name = fill(t("table.extra_of"), { extra: extra.name, dish: dishName });
   return removeDish(
     name,
