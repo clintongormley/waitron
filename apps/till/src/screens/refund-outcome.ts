@@ -28,7 +28,7 @@ import {
 import { missingRefundRight } from "../widgets/refund-payout.js";
 import { payoutParts } from "@waitron/ui";
 import { receiptPrinterFault } from "./receipt-printer-note.js";
-import type { RefundActions, RefundHost } from "./till-bill-refund.js";
+import type { RefundActions, RefundHost } from "./bill-refund-host.js";
 
 export function billRefunding(
   id: number,

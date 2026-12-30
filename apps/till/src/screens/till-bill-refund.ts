@@ -2,19 +2,14 @@ import { payoutParts, rememberRefundDrawer } from "@waitron/ui";
 import { refundSubmissions } from "../widgets/refund-payout.js";
 import { refundedCard } from "../widgets/bill-refund-ways.js";
 import { refusalForDisplay } from "../i18n/codes.js";
-import type { CopiedBillQuestion } from "../state/copied-bill-question.js";
 import type { PrintBillHost } from "./print-bill.js";
 import { focusAfterRefundApproval, focusAfterRefundView } from "./bill-refund-focus.js";
-import type { TableBillConflictsHost } from "./table-bill-conflicts.js";
-import type { TillNavigation } from "../till-navigation.js";
-import type { TenderRefundAcknowledgment } from "../api/tender-refund-types.js";
-import type { TillDocumentDelivery } from "./till-document-delivery.js";
 import { errorText } from "../widgets/counter-error-message.js";
 import { leavingSheet } from "../widgets/leaving-sheet.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { unknownAfterRefusalBeforeRoute } from "../state/sale-refusals.js";
-import { html, nothing, type LitElement } from "lit";
+import { html, nothing } from "lit";
 import { compareDecimal, decimal, isZeroDecimal, subtractDecimal, toScale } from "@waitron/shared";
 import type { DeviceEquipment, StaffMember } from "../api/device-session-api.js";
 import type { TillApi } from "../api/client.js";
@@ -23,7 +18,6 @@ import type {
   BillBalance,
   BillPaymentView,
   BillRefundResult,
-  TillSaleResult,
 } from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
 import {
@@ -52,10 +46,11 @@ import { READ_LIMIT_MS } from "../api/till-request.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { otherBillRefused } from "../state/table-action-checks.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
-import type { BillRefunding, SettlementDocument } from "../state/till-app-types.js";
+import type { BillRefunding } from "../state/till-app-types.js";
 import { refundReceiptOffer } from "../widgets/bill-refund-delivery.js";
 import { readInvoiceDeliveryOptions } from "./invoice-details-view.js";
 import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
+import type { RefundActions, RefundHost } from "./bill-refund-host.js";
 import {
   billRefunding,
   deliverAfterRefund,
@@ -75,7 +70,6 @@ import {
   stillUnanswered,
   unansweredOf,
   undeliveredDocument,
-  type BillRefundOutcome,
 } from "./refund-outcome.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import type { DeviceSheetSource } from "../widgets/pay-device-sheet.js";
@@ -300,57 +294,6 @@ export function renderBillRefunding(view: RefundingView) {
             }}
           ></till-supervisor-override-dialog>`
     }`;
-}
-
-export type RefundActions = Pick<
-  PrintBillHost,
-  | "api"
-  | "operatorSession"
-  | "activeTabId"
-  | "orderVisit"
-  | "permissions"
-  | "mayPrintReceipt"
-  | "payInvoiceFacts"
-  | "partyBills"
-  | "resend"
-> & { readonly copiedBills: Pick<CopiedBillQuestion, "goOn"> } & Pick<
-    TableBillConflictsHost,
-    "tableMenus" | "tables"
-  > & { errorKey: CounterError | undefined };
-
-export interface RefundHost {
-  readonly element: LitElement;
-  readonly navigation: TillNavigation;
-  readonly documentDelivery: TillDocumentDelivery;
-  readonly loadGeneration: number;
-  billPaying: BillPaying | null;
-  billRefunding: BillRefunding | null;
-  billRefundAcknowledgment: TenderRefundAcknowledgment | null;
-  refundApprovers: StaffMember[] | undefined;
-  refundApproverError: ApproverRefusal | null;
-  set billBalance(value: BillBalance);
-  set refundedOn(value: BillRefundOutcome | undefined);
-  label(open: BillRefunding): string | undefined;
-  panelInset(open: BillRefunding): number;
-  takesCash(): boolean;
-  noDrawer(): boolean;
-  equipment(): DeviceEquipment | null;
-  readonly deviceSheet: DeviceSheetSource;
-  hasLeftCounterOrder(id: string, session: number): boolean;
-  openPay(order: PayingOrder | undefined, current: () => boolean): Promise<BillPaying | null>;
-  openReceipt(open: BillPaying, saleId: string): void;
-  billPayingNow(id: number): BillPaying | null;
-  closeBillPaying(): void;
-  holdingReload<T>(work: () => Promise<T>): Promise<T>;
-  refundClosed(id: string, payId: number | undefined, left: BillBalance | null): Promise<void>;
-  /** With `showDocument`, closing that document starts the sale. */
-  newSaleAfterSettled(showDocument?: () => void): Promise<void>;
-  showDocument(billId: string, ticket: TillSaleResult, document: SettlementDocument): void;
-  say(message: string): object;
-  unsay(said: object | undefined): void;
-  refreshCounter(): void;
-  rereadPayingOrder(open: PayingOrder, balance?: BillBalance): Promise<void>;
-  rereadBillPaying(id: number, billId: string): Promise<BillBalance | undefined>;
 }
 
 export class BillRefunds {

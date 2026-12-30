@@ -329,7 +329,8 @@ import { pausingNotice } from "./state/staff-notices.js";
 import "./widgets/box-time-dialog.js";
 import "./widgets/payments-paused-dialog.js";
 
-import { BillRefunds, type RefundActions } from "./screens/till-bill-refund.js";
+import type { RefundActions } from "./screens/bill-refund-host.js";
+import { BillRefunds } from "./screens/till-bill-refund.js";
 import { refundFromRefusal, type BillRefundRefusal } from "./screens/refund-from-refusal.js";
 import { withoutDrawer } from "./widgets/refund-payout.js";
 import type { ReceiptRefundStatus } from "./widgets/payment-taken.js";
