@@ -186,6 +186,24 @@ describe("a run that failed", () => {
     expect(m.buttons()).toEqual(["secondary Cancel", "primary Go live"]);
   });
 
+  const same = { ...goLivePage, legalName: "Casa Delgado" };
+  const CHANGE = "Change in Venue settings";
+  it.each([
+    ["ended", same, CHANGE],
+    ["opened again", same, CHANGE],
+    ["opened again", { ...same, legalName: "Casa Delgado S.L." }, AGAIN],
+    ["opened again", { ...same, taxId: "11111111H" }, AGAIN],
+  ])(
+    "leads to the details the tax agency does not know until they change: %s, %o",
+    async (how, page, way) => {
+      const m = await mount(how === "ended" ? goLiveChecking : failed(misspelt), {}, page);
+      if (how === "ended") await m.end({ failed: misspelt, stopped: false, pressed });
+      await vi.waitFor(() => expect(m.line()).toBe(NAME));
+      expect(m.buttons()).toEqual(["secondary Go back to Preparation", `primary ${way}`]);
+      if (way === CHANGE) expect(m.main().href).toBe("/venue-settings/view/business");
+    },
+  );
+
   const accepted = { ...pressed, certificateAccepted: true as const };
   const unanswered = refused("fiscal_test", { status: "uncertain", rejectionCodes: [] });
   it.each([
@@ -297,6 +315,12 @@ describe("a press whose answer is lost", () => {
   const cancelled = failed(refused("cancelled"));
   const another = failed(refused("another_box"));
   const other = "Going live failed because this restaurant has another box.";
+  const validSince = {
+    ...failed(agency),
+    pressed: { ...pressed, certificateAccepted: true as const },
+  };
+  const CERTIFICATE =
+    "Going live failed because this certificate cannot be used for tax ID B12345674.";
   async function lost(before: GoLiveView, after: Box["run"], page: object, press = dropped) {
     const m = await mount(before);
     if (before.status === "failed") await vi.waitFor(() => m.main().click());
@@ -321,6 +345,7 @@ describe("a press whose answer is lost", () => {
     ["somebody else had pressed", goLiveIdle, goLiveChecking, answered(running, 409), "steps"],
     ["the run has failed already", goLiveIdle, another, dropped, other],
     ["it has failed, as had an earlier one", cancelled, another, dropped, other],
+    ["it has failed, though a Valid came since", goLiveIdle, validSince, dropped, CERTIFICATE],
     ["the restaurant is live by then", goLiveIdle, goLiveIdle, dropped, "live"],
   ])("asks the box and says so when %s", async (_what, before, after, press, shown) => {
     const m = await lost(before, after, shown === "live" ? { live: true } : goLivePage, press);

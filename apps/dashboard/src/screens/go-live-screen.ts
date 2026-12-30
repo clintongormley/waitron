@@ -58,6 +58,7 @@ import {
   goLiveCause,
   lacksTheRight,
   lostTheRight,
+  sameDetails,
   type GoLiveAction,
   type GoLiveCause,
   type GoLiveError,
@@ -435,7 +436,9 @@ export class GoLiveScreen extends LitElement {
       // The same cause still, with what can be freed counted by now.
       if (now && failureKey(now) === failureKey(ended.failed)) ended = { ...ended, failed: now };
       const own = this.#cause(ended.failed, "failed").action;
-      this.mayStart = opened && !!page && (!now || this.#cause(now).action !== own);
+      // The box cannot tell that the tax agency would refuse the same details again.
+      const same = own === "change_details" && sameDetails(page, ended.pressed);
+      this.mayStart = opened && !!page && (now ? this.#cause(now).action !== own : !same);
     }
     this.#failure = { error: ended.failed, pressed: ended.pressed };
     this.ended = ended;

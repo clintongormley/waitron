@@ -44,6 +44,14 @@ export interface GoLiveError {
 export const failureKey = (error?: object) =>
   JSON.stringify(error, (key, value: unknown) => (key === "freeable" ? undefined : value));
 
+type Details = { legalName?: string; taxId?: string };
+export const sameDetails = (page: object | undefined, pressed: Details = {}) =>
+  !!page &&
+  "legalName" in page &&
+  page.legalName === pressed.legalName &&
+  "taxId" in page &&
+  page.taxId === pressed.taxId;
+
 export interface GoLiveContext {
   /** `failed` once the run has begun its work; `before` when nothing has changed. */
   when: "before" | "failed";
