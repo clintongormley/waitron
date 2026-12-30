@@ -13,7 +13,6 @@ import type { CopiedBillQuestion } from "../state/copied-bill-question.js";
 import type { CounterError } from "../state/counter-error.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { confirmsTicket, fallbackOf } from "../state/meal-end-refusals.js";
-import { refusalOf } from "../state/close-paid-bill.js";
 import * as payInvoice from "../state/pay-invoice-choice.js";
 import { isPartyOutOfDate, tableWriteError } from "../state/refusal-errors.js";
 import { mealEndError } from "../state/sale-refusals.js";
@@ -93,8 +92,7 @@ export class PrintBill {
   /**
    * Print the bill: issues the bill's receipt, so a press is sent only for a bill on this party that
    * still owes and has none, while the screen is as the press saw it. A press has a new submission
-   * id unless it repeats one left unanswered; see {@link UnansweredPrint}. A reopened bill has its
-   * receipt, and is sent by {@link #printReopened}.
+   * id unless it repeats one left unanswered; see {@link UnansweredPrint}.
    */
   async onEndMeal(event: Event): Promise<void> {
     const { workingOrderId, printAnyway, showFirst } = (
@@ -170,16 +168,13 @@ export class PrintBill {
       this.host.orderVisit !== composition.visit
     )
       return;
-    // Closing a reopened bill would strand a dish the box has not been told of.
-    const unsaved = bill.reopened && composition.sync?.ownEditWaiting;
-    if (unsaved || !composition.expectedEdits.every((edit) => this.host.billChoiceCurrent(edit))) {
+    if (!composition.expectedEdits.every((edit) => this.host.billChoiceCurrent(edit))) {
       this.host.errorKey = { code: "draft.out_of_date" };
       return;
     }
     const asked: PressedBill = { ...composition, number };
     this.#setMealEndAnswer(workingOrderId, undefined);
     this.#noteMealEndSent(asked);
-    if (bill.reopened) return this.#printReopened(asked, bill.revision);
     const personId = this.host.sessionPersonId;
     const earlier = this.#mealEndUnanswered
       .get(workingOrderId)
@@ -239,41 +234,6 @@ export class PrintBill {
     }
   }
 
-  /** Closes a reopened bill as it stands and prints it. Sent once: a second send would find the bill
-   * closed. Print is held until the bill is read again, so no press sends the revision just used. */
-  async #printReopened(asked: PressedBill, expectedRevision: number): Promise<void> {
-    const { api, billId, session } = asked;
-    const printing = { billId, session };
-    this.host.mealEndPrinting = printing;
-    const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
-    let refused: unknown;
-    try {
-      await api.closeReopenedBill(billId, { how: "print", expectedRevision }, { signal });
-    } catch (error) {
-      refused = error;
-    } finally {
-      done();
-    }
-    if (this.#mealEndPartyCurrent(asked)) {
-      if (refused === undefined) await this.#onMealEnded(asked, {});
-      else {
-        const lost = isNetworkFailure(refused);
-        const { code } = refused as { code?: string };
-        const error = lost
-          ? "meal_end.unconfirmed"
-          : code === "receipt.no_printer"
-            ? { code: "meal_end.no_printer" }
-            : code === "invoice_delivery.printer_invalid"
-              ? { code }
-              : refusalOf(refused);
-        if (!this.host.copiedBills.refused(refused, billId)) this.#sayMealEnd(asked, { error });
-        if (lost) await this.#rereadBillsAfterPrint();
-        else await this.host.rereadAmounts(billId, asked.visit);
-      }
-    }
-    if (this.host.mealEndPrinting === printing) this.host.mealEndPrinting = null;
-  }
-
   async #onMealEnded(asked: PressedBill, fell: ReturnType<typeof fallbackOf>): Promise<void> {
     if (this.host.hasLeftParty(asked.partyId, asked.sent)) return;
     if (this.#mealEndLive(asked) && this.host.activeTabId === asked.billId)
@@ -283,8 +243,8 @@ export class PrintBill {
     if (billId !== undefined) await this.host.rereadAmounts(billId, asked.visit);
   }
 
-  /** Says of the party's bill that Email issued it, or `lost`, as a press of Print is answered. */
-  sayEmailed(billId: string, lost?: CounterError): void {
+  /** Says of the party's bill that Close issued it, or `lost`, as a press of Print is answered. */
+  sayIssued(billId: string, lost?: CounterError): void {
     const partyId = this.host.orderParty?.id;
     if (partyId === undefined) return;
     const press = this.#mealEndPressOf(partyId, billId, ++this.#mealEndPresses);

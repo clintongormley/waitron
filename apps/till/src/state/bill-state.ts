@@ -119,8 +119,7 @@ function needsReceiptPaper(
  * what the bill needs, and with dishes on it; the server's other refusals are said when it is
  * pressed. `dishes` is the count of the bill's sent dishes when the till has read them; for a bill it
  * has not read, the bills read's total stands in, so an open bill off screen at 0.00 is not offered,
- * given away or empty. A {@link reopenedUnsettled} bill is offered it too, only where receipts may
- * print.
+ * given away or empty. A reopened bill has Close instead.
  */
 export function printBillOffered(
   bill: Pick<
@@ -132,9 +131,6 @@ export function printBillOffered(
     | "invoiceType"
     | "invoiceDelivery"
     | "reopened"
-    | "outstanding"
-    | "stillOwed"
-    | "overpaid"
   >,
   equipment: DeviceEquipment | null,
   seen: {
@@ -144,8 +140,7 @@ export function printBillOffered(
     takesPayment: boolean;
   },
 ): boolean {
-  if (!seen.takesPayment || seen.paymentUnanswered) return false;
-  if (bill.reopened) return seen.printsReceipts && reopenedUnsettled(bill);
+  if (!seen.takesPayment || seen.paymentUnanswered || bill.reopened) return false;
   if (!seen.printsReceipts && needsReceiptPaper(bill, equipment)) return false;
   if (bill.invoiceNumber !== undefined || bill.leftUnpaid === true || !owing(bill)) return false;
   return seen.dishes === undefined

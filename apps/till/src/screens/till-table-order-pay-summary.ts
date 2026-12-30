@@ -200,7 +200,7 @@ export class TableOrderPaySummary {
 
   /** What stands in Send's place on a reopened bill still to be settled; undefined leaves Send, which
    * goes first while a dish is unsent or its send is still being read back. */
-  reopenedFoot(draft: WorkingOrderStore | null): ReopenedFoot | null | undefined {
+  reopenedFoot(draft: WorkingOrderStore | null): ReopenedFoot | undefined {
     const { screen } = this;
     const bill = this.options.shownBill;
     return bill === undefined ||

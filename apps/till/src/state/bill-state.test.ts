@@ -274,29 +274,12 @@ describe("printBillOffered", () => {
   });
 
   const reopened = { reopened: true, invoiceNumber: "A/1", receiptAvailable: true };
-  const paidUp = { ...reopened, outstanding: "0.00", hasPayments: true };
-  it.each<[string, Partial<PartyBill>, object, boolean]>([
-    ["that owes", reopened, {}, true],
-    ["that is overpaid", { ...paidUp, outstanding: "-5.00", overpaid: "5.00" }, {}, true],
-    ["left with no dish and overpaid", { ...paidUp, overpaid: "5.00" }, { dishes: 0 }, true],
-    ["with nothing to pay or give back", paidUp, {}, false],
-    ["to someone without Take payments", reopened, { takesPayment: false }, false],
-    ["while a payment has no answer", reopened, { paymentUnanswered: true }, false],
-    ["where receipts may not print", reopened, { printsReceipts: false }, false],
-    [
-      "whose full invoice goes to A4, where receipts may not print",
-      { ...reopened, invoiceType: "F1", invoiceDelivery: toA4 },
-      { printsReceipts: false },
-      false,
-    ],
-    [
-      "whose full invoice goes by email, where receipts may not print",
-      { ...reopened, invoiceType: "F1", invoiceDelivery: byEmail },
-      { printsReceipts: false },
-      false,
-    ],
-  ])("on a reopened bill %s", (_, over, sight, expected) => {
-    expect(printBillOffered(bill(over), null, { ...seen, ...sight })).toBe(expected);
+  it.each<[string, Partial<PartyBill>]>([
+    ["that owes", {}],
+    ["that is overpaid", { outstanding: "-5.00", overpaid: "5.00", hasPayments: true }],
+    ["with nothing to pay or give back", { outstanding: "0.00", hasPayments: true }],
+  ])("is not offered on a reopened bill %s", (_, over) => {
+    expect(printBillOffered(bill({ ...reopened, ...over }), null, seen)).toBe(false);
   });
 });
 

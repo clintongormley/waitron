@@ -17,6 +17,8 @@ import { receiptPrinterFault } from "../screens/receipt-printer-note.js";
 import { deliversAsFullInvoice, invoiceDeliveryRefusalOf } from "../screens/ticket-delivery.js";
 import type { TillDocumentDelivery } from "../screens/till-document-delivery.js";
 import { errorText } from "../widgets/counter-error-message.js";
+import type { RefundReceiptOffer } from "../widgets/bill-refund-delivery.js";
+import type { CloseBillStep } from "../widgets/close-bill-dialog.js";
 import type { InvoiceEmailRefusal } from "../widgets/invoice-email-dialog.js";
 import { needsReceiptChoice } from "../widgets/pay-delivery.js";
 import type { CounterError } from "./counter-error.js";
@@ -53,8 +55,8 @@ export interface PaidBillCloseTill {
   /** For a bill reopened after its receipt or invoice, what differs after every change to it or its
    * money; undefined for any other. */
   reopened?(billId: string): string | undefined;
-  /** The revision of a reopened bill with money left to pay or give back, which Email and Close, no
-   * changes close as it stands; undefined for any other. */
+  /** The revision of a reopened bill with money left to pay or give back, which Close closes as it
+   * stands; undefined for any other. */
   unsettled?(billId: string): number | undefined;
   /** Whether the order on screen holds a change the box has not been told of. */
   unsaved?(): boolean;
@@ -62,9 +64,9 @@ export interface PaidBillCloseTill {
   shows(billId: string): boolean;
   /** Shows why the bill was refused, or that its document did not go; undefined clears it. */
   say(error: CounterError | undefined): void;
-  /** Says a reopened bill still to be settled was emailed, or with `lost` that the box did not answer
+  /** Says a reopened bill still to be settled was issued, or with `lost` that the box did not answer
    * and the bill reads closed. */
-  emailed?(billId: string, lost?: CounterError): void;
+  issued?(billId: string, lost?: CounterError): void;
   /** Refused, or not answered: the bill is read again, and the buttons wait for it. Resolves true
    * when that finds it closed. */
   refused(billId: string, cause: unknown): Promise<boolean>;
@@ -77,9 +79,9 @@ export interface PaidBillCloseTill {
   ): void | Promise<void>;
 }
 
-type Emailed = { lost?: CounterError };
+type Issued = { lost?: CounterError | undefined };
 type PaidBillClosing =
-  | { ticket: ZeroCloseResult | undefined; undelivered?: Undelivered; emailed?: Emailed }
+  | { ticket: ZeroCloseResult | undefined; undelivered?: Undelivered; issued?: Issued }
   /** `again` sends the same close again: on a bill it had closed, the box answers with what it
    * issued. */
   | { refusal: CounterError; cause: unknown; again?: () => Promise<PaidBillClosing | undefined> };
@@ -146,16 +148,14 @@ export function documentToPrinter(till: PaidBillCloseTill, billId: string): bool
 }
 
 /** What closes a reopened bill: a correction of its receipt or invoice, a new invoice for the
- * customer waiting, or, unchanged, nothing. Undefined for an unchanged bill still to be settled,
- * whose email is a copy of the receipt or invoice there is. */
+ * customer waiting, or, unchanged, nothing. */
 export function correctionOf(
   till: PaidBillCloseTill,
   billId: string,
   options: InvoiceDeliveryOptions | null | undefined,
 ): "receipt" | "invoice" | "new" | "unchanged" | undefined {
   if (till.reopened?.(billId) === undefined) return undefined;
-  if (options?.nothingToCorrect)
-    return till.unsettled?.(billId) === undefined ? "unchanged" : undefined;
+  if (options?.nothingToCorrect) return "unchanged";
   if (options?.correctionDue) return documentDue(options.correctionDue);
   return till.invoice(billId) !== null ? "invoice" : "receipt";
 }
@@ -205,24 +205,96 @@ const closesInvoice = (till: PaidBillCloseTill, { billId, options }: PaidBillVie
   (correctionOf(till, billId, options) ?? (till.invoice(billId) && "invoice") ?? "receipt") !==
   "receipt";
 
-/** Closes a reopened bill with money left to pay or give back: emailed, or as it was. Sent once: a
- * second send would find the bill closed. */
+/** The window over a bill closed with its document not sent, and what prints it from there. */
+function undeliveredDocument(
+  api: TillApi,
+  billId: string,
+  ticket: ZeroCloseResult,
+  closed: "unassigned" | "unsent",
+  said: Undelivered,
+) {
+  const { correction } = ticket;
+  return {
+    ticket,
+    undelivered: {
+      ...said,
+      closed,
+      print: {
+        send: (printerId?: string) =>
+          correction
+            ? api.reprintTransaction(correction.saleId, undefined, printerId)
+            : api.printReceipt(billId),
+      },
+    },
+  };
+}
+
+function noPrinterReason(till: PaidBillCloseTill, full: boolean): StringKey {
+  const none: StringKey = full
+    ? "document.no_receipt_printer_assigned_invoice"
+    : "document.no_receipt_printer_assigned";
+  const role = till.equipment()?.roles.find((each) => each.role === "receipt");
+  return receiptPrinterFault(role, none)?.key ?? none;
+}
+
+/** What to say, after `closed`, of the correction the box filed and delivered itself as it closed a
+ * reopened bill. */
+function correctionDelivered(
+  till: PaidBillCloseTill,
+  api: TillApi,
+  billId: string,
+  ticket: ZeroCloseResult,
+  way: CloseWay,
+  recipient: string,
+  closed: string,
+): { ticket: ZeroCloseResult; undelivered?: Undelivered } {
+  const { correction } = ticket;
+  if (!correction) return { ticket };
+  const said = (reason: StringKey) => ({
+    refunded: closed,
+    why: t(reason),
+    reason,
+    correction: true as const,
+  });
+  const undelivered = (kind: "unassigned" | "unsent", reason: StringKey) =>
+    undeliveredDocument(api, billId, ticket, kind, said(reason));
+  const reason = unsentOf(ticket);
+  const { way: went, recipient: to = recipient } = correction;
+  const elsewhere = went === "printed" || to.toLowerCase() !== recipient.toLowerCase();
+  if (went === "emailed" && way === "print") return undelivered("unsent", "table.row_not_printed");
+  if (went === "printed" || went === "emailed")
+    return way === "email" && elsewhere ? { ticket, undelivered: said(reason) } : { ticket };
+  return way !== "email" && !hasPrinter(till, undefined)
+    ? undelivered("unassigned", noPrinterReason(till, correction.fullInvoice))
+    : undelivered("unsent", reason);
+}
+
+/** Closes a reopened bill with money left to pay or give back: printed, emailed, or as it was. Sent
+ * once: a second send would find the bill closed. */
 async function closeUnsettledBill(
   till: PaidBillCloseTill,
   view: PaidBillView,
   expectedRevision: number,
-  close: { how: "email"; recipient: string; requestKey: string } | { how: "unchanged" },
+  close: { how: "email"; recipient: string; requestKey: string } | { how: "print" | "unchanged" },
 ): Promise<PaidBillClosing | undefined> {
-  const session = till.operatorSession();
-  const closed = (lost?: CounterError): PaidBillClosing => ({
-    ticket: undefined,
-    ...(close.how === "email" && { emailed: { lost } }),
-  });
+  const [api, session] = [till.api(), till.operatorSession()];
+  const { billId } = view;
+  const issued = (lost?: CounterError) => close.how !== "unchanged" && { issued: { lost } };
   const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
-  let answer = closed();
+  let answer: PaidBillClosing;
   try {
     if (till.unsaved?.()) throw { code: "draft.out_of_date" };
-    await till.api().closeReopenedBill(view.billId, { ...close, expectedRevision }, { signal });
+    const sent = { ...close, expectedRevision };
+    const { invoice, correction } = await api.closeReopenedBill(billId, sent, { signal });
+    // A till that may not print has nothing to offer for a document listed under Alerts.
+    const says = close.how === "print" && invoice && correction && till.mayPrint();
+    const ticket = says ? { ...invoice, correction } : undefined;
+    answer = {
+      ...(ticket
+        ? correctionDelivered(till, api, billId, ticket, "print", "", t("bill.issued"))
+        : { ticket }),
+      ...issued(),
+    };
   } catch (cause) {
     const { code } = invoiceDeliveryRefusalOf(cause);
     // The shared words for this code speak of a payment, and none is taken here.
@@ -232,7 +304,7 @@ async function closeUnsettledBill(
         : closesInvoice(till, view)
           ? { code }
           : "paid.receipt_unavailable";
-    answer = { refusal, cause, again: async () => closed(refusal) };
+    answer = { refusal, cause, again: async () => ({ ticket: undefined, ...issued(refusal) }) };
   } finally {
     done();
   }
@@ -253,12 +325,17 @@ async function closePaidBill(
 ): Promise<PaidBillClosing | undefined> {
   const { billId, options } = view;
   const unsettled = till.unsettled?.(billId);
-  if (unsettled !== undefined && way === "email") {
+  if (unsettled !== undefined) {
     const requestKey = crypto.randomUUID();
-    return closeUnsettledBill(till, view, unsettled, { how: way, recipient, requestKey });
+    return closeUnsettledBill(
+      till,
+      view,
+      unsettled,
+      way === "email"
+        ? { how: way, recipient, requestKey }
+        : { how: way === "close" ? "unchanged" : way },
+    );
   }
-  if (unsettled !== undefined && way === "close" && options?.nothingToCorrect)
-    return closeUnsettledBill(till, view, unsettled, { how: "unchanged" });
   const [api, session] = [till.api(), till.operatorSession()];
   const reopened = till.reopened?.(billId) !== undefined;
   const held = reopened ? null : till.invoice(billId);
@@ -305,47 +382,18 @@ async function closePaidBill(
     const { correction } = ticket;
     const full = correction?.fullInvoice ?? deliversAsFullInvoice(ticket);
     const documents = till.documentDelivery();
-    const said = (reason: StringKey) => ({
-      refunded: t("close_paid.closed"),
-      why: t(reason),
-      reason,
-      ...(correction && { correction: true as const }),
-    });
-    const undelivered = (closed: "unassigned" | "unsent", reason: StringKey) => ({
-      ticket,
-      undelivered: {
-        ...said(reason),
-        closed,
-        print: {
-          send: (printerId?: string) =>
-            correction
-              ? api.reprintTransaction(correction.saleId, undefined, printerId)
-              : api.printReceipt(billId),
-        },
-      },
-    });
-    const unassigned = () => {
-      const none: StringKey = full
-        ? "document.no_receipt_printer_assigned_invoice"
-        : "document.no_receipt_printer_assigned";
-      const role = till.equipment()?.roles.find((each) => each.role === "receipt");
-      return undelivered("unassigned", receiptPrinterFault(role, none)?.key ?? none);
-    };
-    if (reopened) {
-      // The box delivers a correction itself as it files it.
-      if (!live()) return undefined;
-      if (!correction) return { ticket };
-      const reason = unsentOf(ticket);
-      const { way: went, recipient: to = recipient } = correction;
-      const elsewhere = went === "printed" || to.toLowerCase() !== recipient.toLowerCase();
-      if (went === "emailed" && way === "print")
-        return undelivered("unsent", "table.row_not_printed");
-      if (went === "printed" || went === "emailed")
-        return way === "email" && elsewhere ? { ticket, undelivered: said(reason) } : { ticket };
-      return way !== "email" && !hasPrinter(till, undefined)
-        ? unassigned()
-        : undelivered("unsent", reason);
-    }
+    const closed = t("close_paid.closed");
+    if (reopened)
+      return live()
+        ? correctionDelivered(till, api, billId, ticket, way, recipient, closed)
+        : undefined;
+    const undelivered = (kind: "unassigned" | "unsent", reason: StringKey) =>
+      undeliveredDocument(api, billId, ticket, kind, {
+        refunded: closed,
+        why: t(reason),
+        reason,
+        ...(correction && { correction: true as const }),
+      });
     if (way === "email") {
       let sent: boolean | void;
       if (full) {
@@ -366,7 +414,8 @@ async function closePaidBill(
     }
     if (way === "print") {
       documents.payEmail.clear(billId);
-      if (live() && !hasPrinter(till, delivery)) return unassigned();
+      if (live() && !hasPrinter(till, delivery))
+        return undelivered("unassigned", noPrinterReason(till, full));
       void documents.printOwedReceipt(billId, live());
     }
     return live() ? { ticket } : undefined;
@@ -379,16 +428,21 @@ interface PaidBillView {
   session: number;
   /** Undefined while they are read; null when the read failed. */
   options?: InvoiceDeliveryOptions | null;
+  /** Ends once `options` were read, or a newer read replaced this one. */
+  read?: Promise<void>;
   /** What `till.reopened` said when they were asked for. */
   reopened: string | undefined;
   busy: boolean;
   /** Another change to the bill is being saved, or read back. */
   changing?: boolean;
-  emailing: boolean;
+  /** A close of a reopened bill still to be settled is out. */
+  closing?: boolean;
+  /** What is open over the bill: the window an email's address is typed in, or Close's page. */
+  window?: "email" | "close" | undefined;
   refusal?: InvoiceEmailRefusal | undefined;
 }
 
-/** What closes a bill, and the email window one way opens. */
+/** What closes a bill, and the email window or the page one way opens. */
 export class PaidBillClose {
   #view?: PaidBillView;
   /** Every bill's view with a close or a save out, kept while staff look at another bill. */
@@ -412,10 +466,10 @@ export class PaidBillClose {
     if (view) Object.assign(view, { reopened, options: undefined });
     else {
       const session = this.till.operatorSession();
-      this.#view = view = { billId, session, reopened, busy: false, emailing: false };
+      this.#view = view = { billId, session, reopened, busy: false };
     }
     const asked = view;
-    void readInvoiceDeliveryOptions(this.till.api(), billId).then((options) => {
+    view.read = readInvoiceDeliveryOptions(this.till.api(), billId).then((options) => {
       if (asked.reopened === reopened) this.#update(asked, { options });
     });
     return view;
@@ -427,8 +481,7 @@ export class PaidBillClose {
     this.host.requestUpdate();
   }
 
-  /** The ways offered, neither when the document can go no way, whether they are greyed, and
-   * `unchanged` for a reopened bill still to be settled that is as it was last closed. */
+  /** The ways offered, neither when the document can go no way, and whether they are greyed. */
   buttons(billId: string) {
     const { options, busy } = this.#open(billId);
     const waiting = busy || options === undefined;
@@ -439,7 +492,6 @@ export class PaidBillClose {
       email: options?.emailAvailable ?? true,
       waiting,
       ...(correction && { correction }),
-      ...(options?.nothingToCorrect && { unchanged: true }),
     };
   }
 
@@ -474,7 +526,8 @@ export class PaidBillClose {
   }
 
   /** "email" only opens its window, but a till that takes no orders cannot save another address, so
-   * its full invoice goes to the one saved; "close" is the lone Close bill. */
+   * its full invoice goes to the one saved; "close" is the lone Close bill, or Close, which opens its
+   * page once a reopened bill still to be settled has changed. */
   async press(billId: string, way: CloseWay): Promise<void> {
     const view = this.#open(billId);
     if (view.busy || view.options === undefined) return;
@@ -482,8 +535,24 @@ export class PaidBillClose {
     const saved = mayChoose ? undefined : this.till.invoice(billId)?.delivery;
     const to = saved?.medium === "email" ? saved.recipient : undefined;
     this.till.say(undefined);
-    if (way === "email" && !to) this.#update(view, { emailing: true, refusal: undefined });
+    const asks =
+      way === "close" &&
+      this.till.unsettled?.(billId) !== undefined &&
+      !view.options?.nothingToCorrect;
+    if (asks) this.#update(view, { window: "close", refusal: undefined });
+    else if (way === "email" && !to) this.#update(view, { window: "email", refusal: undefined });
     else await this.#close(view, way, to);
+  }
+
+  /** Presses Close on a bill just shown, once what it would file is read. */
+  async closeOnceRead(billId: string): Promise<void> {
+    let view = this.#open(billId);
+    while (view.options === undefined) {
+      await view.read;
+      if (!this.till.shows(billId) || view.session !== this.till.operatorSession()) return;
+      view = this.#open(billId);
+    }
+    await this.press(billId, "close");
   }
 
   /** Makes another change to the bill, within the till's request limit, while its buttons are greyed.
@@ -497,10 +566,14 @@ export class PaidBillClose {
     const view = this.#open(billId);
     if (view.busy) return;
     this.till.say(undefined);
+    view.refusal = undefined;
     const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
     const failed = async (cause: unknown) => {
       if (view.session === this.till.operatorSession()) {
-        if (this.till.shows(billId)) this.till.say(words(cause));
+        const refusal = words(cause);
+        if (view.window === "close")
+          this.#update(view, { refusal: emailRefusalOf({ refusal, cause }) });
+        else if (this.till.shows(billId)) this.till.say(refusal);
         if (rereads) await this.till.refused(billId, cause);
       }
     };
@@ -525,12 +598,19 @@ export class PaidBillClose {
     return this.#current(billId)?.changing === true;
   }
 
+  /** The bill this sign-in's Close is out for, until it is read again. */
+  closing(): string | null {
+    const session = this.till.operatorSession();
+    const out = [...this.#busy].find((view) => view.closing && view.session === session);
+    return out?.billId ?? null;
+  }
+
   /** Closes a bill whose own buttons were not pressed: its document goes as the bill says. */
   async closeAsSaved(billId: string): Promise<void> {
     const delivery = deliveryOf(this.till.invoice(billId));
     const session = this.till.operatorSession();
     const reopened = this.till.reopened?.(billId);
-    const step = { options: null, busy: false, emailing: false };
+    const step = { options: null, busy: false };
     const view: PaidBillView = { billId, session, reopened, ...step };
     if (reopened !== undefined) await this.#close(view, "close");
     else if (delivery?.medium === "email") await this.#close(view, "email", delivery.recipient);
@@ -539,7 +619,7 @@ export class PaidBillClose {
 
   emailStep(billId: string) {
     const view = this.#current(billId);
-    if (!view?.emailing) return null;
+    if (view?.window !== "email") return null;
     const correction = correctionOf(this.till, billId, view.options);
     const address = correction && view.options?.correctionDue?.emailedTo;
     return {
@@ -549,22 +629,62 @@ export class PaidBillClose {
       ...(correction && { correction }),
       ...(address && { address }),
       send: (recipient: string) => this.#close(view, "email", recipient),
-      cancel: () => this.#update(view, { emailing: false }),
+      cancel: () => this.#update(view, { window: undefined }),
     };
   }
 
-  /** The person left the bill, so coming back does not find its email window open. */
+  /** Close's page; null while it is not open. */
+  closeStep(billId: string) {
+    const view = this.#current(billId);
+    if (view?.window !== "close") return null;
+    // Paid, or closed at another till, under the page.
+    if (this.till.unsettled?.(billId) === undefined && !view.busy) {
+      view.window = undefined;
+      return null;
+    }
+    const { options } = this.#open(billId);
+    const nothing = options?.nothingToCorrect === true;
+    const offer = options === undefined || nothing ? null : this.#offer(billId, options);
+    const goes = !offer || offer.mayPrint || offer.emailAvailable || !!options?.printers.length;
+    return {
+      busy: view.busy && !view.changing,
+      waiting: view.changing === true || options === undefined,
+      refusal: view.refusal?.text,
+      offer,
+      invoiceOffered: this.till.fullInvoices() && this.till.takesOrders() && goes,
+      send: (recipient: string) =>
+        void this.#close(view, nothing ? "close" : recipient ? "email" : "print", recipient),
+      cancel: () => this.#update(view, { window: undefined }),
+    };
+  }
+
+  #offer(billId: string, options: InvoiceDeliveryOptions | null): RefundReceiptOffer {
+    const fullInvoice = this.till.invoice(billId) !== null;
+    const correctionDue = options?.correctionDue ?? { fullInvoice };
+    // An office printer takes a full invoice on a till with no receipt printer of its own.
+    const office = documentDue(correctionDue) !== "receipt" && !!options?.printers.length;
+    return {
+      extra: "0.00",
+      mayPrint: office || this.till.mayPrint(),
+      equipment: office ? null : this.till.equipment(),
+      emailAvailable: options?.emailAvailable ?? true,
+      correctionDue,
+    };
+  }
+
+  /** The person left the bill, so coming back does not find its window open. */
   leave(): void {
-    if (this.#view?.busy) this.#update(this.#view, { emailing: false });
+    if (this.#view?.busy) this.#update(this.#view, { window: undefined });
     else this.#view = undefined;
   }
 
   async #close(view: PaidBillView, way: CloseWay, recipient = ""): Promise<void> {
     if (view.busy) return;
-    this.#update(view, { busy: true, refusal: undefined });
-    const closing = await closePaidBill(this.till, view, way, recipient);
-    if (closing) await this.#answered(view, closing);
-    this.#update(view, { busy: false });
+    const closing = this.till.unsettled?.(view.billId) !== undefined;
+    this.#update(view, { busy: true, closing, refusal: undefined });
+    const closed = await closePaidBill(this.till, view, way, recipient);
+    if (closed) await this.#answered(view, closed);
+    this.#update(view, { busy: false, closing: false });
   }
 
   async #answered(view: PaidBillView, closing: PaidBillClosing): Promise<void> {
@@ -573,14 +693,23 @@ export class PaidBillClose {
     if ("refusal" in closing) {
       // The till asks about a copied bill in a window of its own.
       if (invoiceDeliveryRefusalOf(closing.cause).code === "copied_bill.unanswered")
-        this.#update(view, { emailing: false });
-      else if (view.emailing) this.#update(view, { refusal: emailRefusalOf(closing) });
+        this.#update(view, { window: undefined });
+      else if (view.window) this.#update(view, { refusal: emailRefusalOf(closing) });
       else if (shown) this.till.say(closing.refusal);
       const { again, cause } = closing;
+      // Read again at the same revision, the bill would still say nothing changed.
+      if (
+        invoiceDeliveryRefusalOf(cause).code === "bill.changed_since_last_close" &&
+        view.options
+      ) {
+        const options = { ...view.options };
+        delete options.nothingToCorrect;
+        view.options = options;
+      }
       let closed = await this.till.refused(billId, cause);
       if (!isNetworkFailure(cause)) {
-        if (closed && view.emailing && view.session === this.till.operatorSession()) {
-          this.#update(view, { emailing: false });
+        if (closed && view.window && view.session === this.till.operatorSession()) {
+          this.#update(view, { window: undefined });
           if (this.till.shows(billId)) this.till.say(closing.refusal);
         }
         return;
@@ -597,9 +726,9 @@ export class PaidBillClose {
       if (this.till.shows(billId)) this.till.say(undefined);
       return this.#answered(view, answer);
     }
-    this.#update(view, { emailing: false });
-    const { ticket, undelivered, emailed } = closing;
-    if (emailed) this.till.emailed?.(billId, emailed.lost);
+    this.#update(view, { window: undefined });
+    const { ticket, undelivered, issued } = closing;
+    if (issued) this.till.issued?.(billId, issued.lost);
     const opens = shown && this.till.mayPrint();
     if (ticket && undelivered && shown && !opens) this.till.say(unsentOf(ticket));
     await this.till.closed(billId, ticket, opens ? undelivered : undefined);
@@ -608,9 +737,12 @@ export class PaidBillClose {
 
 export interface PaidBillButtons extends Pick<
   PaidBillClose,
-  "buttons" | "press" | "emailStep" | "leave" | "changing"
+  "buttons" | "press" | "emailStep" | "leave" | "changing" | "closing"
 > {
   closes(billId: string): ReturnType<PaidBillClose["closes"]>;
+  closeStep(billId: string): CloseBillStep | null;
+  /** Shows the bill, then presses its Close. */
+  closeShowing(billId: string): Promise<void>;
   /** Opens a reopened bill's customer, or its receipt to be made a full invoice. */
   changeCustomer(billId: string): void;
   /** Whether the customer page may offer a receipt: with nothing left to pay, only where the invoice

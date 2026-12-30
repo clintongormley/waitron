@@ -296,12 +296,17 @@ export class TillScreenBodies {
     return this.options.kitchenScreens().embedded();
   }
 
+  /** The bill Print the bill or Close is out for. */
+  #billClosing(): string | null {
+    return this.options.printBill().billPrinting() ?? this.#paidBill.closing();
+  }
+
   #orderBusy(): boolean {
-    const { placement, invoiceRecipient, printBill, cancelCredit, bill } = this.options;
+    const { placement, invoiceRecipient, cancelCredit, bill } = this.options;
     return (
       placement.submitting() ||
       invoiceRecipient().reading ||
-      printBill().billPrinting() === bill.activeTabId ||
+      this.#billClosing() === bill.activeTabId ||
       cancelCredit().billReopening() === bill.activeTabId
     );
   }
@@ -412,7 +417,7 @@ export class TillScreenBodies {
       .partyDrafts=${this.options.draftSync?.partyDrafts ?? NO_PARTY_DRAFTS}
       .personId=${this.options.draftSync?.personId ?? this.options.bill.sessionPersonId}
       .busy=${this.#orderBusy()}
-      .billPrintPending=${this.options.printBill().billPrinting() !== null}
+      .billPrintPending=${this.#billClosing() !== null}
       .sendingTender=${this.options.sendingTender()}
       .groupCommandBusy=${this.options.groupCommandBusy()}
       .handheld=${this.options.handheldMode()}
@@ -552,7 +557,7 @@ export class TillScreenBodies {
           .partyDrafts=${this.options.draftSync?.partyDrafts ?? NO_PARTY_DRAFTS}
           .personId=${this.options.draftSync?.personId ?? this.options.bill.sessionPersonId}
           .busy=${this.#orderBusy()}
-          .billPrintPending=${this.options.printBill().billPrinting() !== null}
+          .billPrintPending=${this.#billClosing() !== null}
           .sendingTender=${this.options.sendingTender()}
           .groupCommandBusy=${this.options.groupCommandBusy()}
           .handheld=${this.options.handheldMode()}

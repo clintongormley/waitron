@@ -94,7 +94,7 @@ export class TableOrderBillDocuments {
     // too (`bill.last_bill`, apps/server/src/bill-close.ts).
     const closable = empty && shownBills(host.bills).length > 1;
     const rows: (TemplateResult | typeof nothing)[] = [
-      !shown.reopened && this.printOffered(shown)
+      this.printOffered(shown)
         ? billActionRow(
             "bill.print",
             (event) =>
@@ -104,7 +104,6 @@ export class TableOrderBillDocuments {
             { action: "print-bill", direct: true, disabled: host.busy || host.billPrintPending },
           )
         : nothing,
-      this.#emailRow(shown),
       invoice,
       receipt,
       this.#showsCode(shown)
@@ -266,59 +265,42 @@ export class TableOrderBillDocuments {
                       >
                         ${t("bill.print")}
                       </wt-button>`
-                    : nothing
+                    : this.#closesReopened(firstUnpaid)
+                      ? html`<wt-button
+                          data-close-bill
+                          .disabled=${host.busy || host.billPrintPending}
+                          @click=${() =>
+                            void host.paidBill!.closeShowing(firstUnpaid.workingOrderId)}
+                        >
+                          ${t("bill_pay.close")}
+                        </wt-button>`
+                      : nothing
                 }`
         }
       </div>
     </div>`;
   }
 
-  /** The ways to close a reopened bill still to be settled, where this person may close it now. */
-  #reopenedWays(bill: PartyBill) {
+  /** Whether this person may close `bill` now, reopened with money left to pay or give back. */
+  #closesReopened(bill: PartyBill): boolean {
     const { host } = this.options;
-    const id = bill.workingOrderId;
-    return reopenedUnsettled(bill) && host.takesPayment && !this.#paymentUnanswered(id)
-      ? host.paidBill?.buttons(id)
-      : undefined;
-  }
-
-  /** Email closes a reopened bill as Print the bill does, also where receipts may not print. */
-  #emailRow(shown: PartyBill): TemplateResult | typeof nothing {
-    const { host } = this.options;
-    const ways = this.#reopenedWays(shown);
-    if (!ways?.email) return nothing;
-    return billActionRow(
-      "bill.email",
-      (event) =>
-        this.options.fromMenu(
-          event,
-          () => void host.paidBill!.press(shown.workingOrderId, "email"),
-        ),
-      { action: "email-bill", disabled: host.busy || host.billPrintPending || ways.waiting },
+    return (
+      host.paidBill !== undefined &&
+      reopenedUnsettled(bill) &&
+      host.takesPayment &&
+      !this.#paymentUnanswered(bill.workingOrderId)
     );
   }
 
-  /** What closes a reopened bill still to be settled from the order's foot: Close, no changes while it
-   * is as it was last closed, else Print the bill, or `null` where receipts may not print. */
-  reopenedFoot(bill: PartyBill): ReopenedFoot | null | undefined {
+  /** Close, at the order's foot of a reopened bill still to be settled. */
+  reopenedFoot(bill: PartyBill): ReopenedFoot | undefined {
+    if (!this.#closesReopened(bill)) return undefined;
     const { host } = this.options;
-    const ways = this.#reopenedWays(bill);
-    if (ways === undefined) return undefined;
-    const workingOrderId = bill.workingOrderId;
-    const waiting = host.busy || host.billPrintPending || ways.waiting;
-    if ("unchanged" in ways)
-      return {
-        way: "close",
-        waiting,
-        onPress: () => void host.paidBill!.press(workingOrderId, "close"),
-      };
-    return this.printOffered(bill)
-      ? {
-          way: "print",
-          waiting,
-          onPress: () => this.options.dispatch("end-meal", { workingOrderId }),
-        }
-      : null;
+    const id = bill.workingOrderId;
+    return {
+      waiting: host.busy || host.billPrintPending || host.paidBill!.buttons(id).waiting,
+      onPress: () => void host.paidBill!.press(id, "close"),
+    };
   }
 
   /** The till reads the payments awaiting an answer of the bill on screen only. */
@@ -407,14 +389,19 @@ export class TableOrderBillDocuments {
   }
 
   #printChoiceOpener?: HTMLElement | null;
+  /** Close's page was drawn at the last update. */
+  #closePage = false;
 
   refocusAfterChoice(): void {
     const root = this.options.host.renderRoot as ShadowRoot;
     const closing = root.activeElement?.closest<HTMLElementTagNameMap["wt-button"]>(
-      '[data-foot^="reopened-"]',
+      '[data-foot="reopened-close"]',
     );
+    const page = root.querySelector("till-close-bill-dialog") !== null;
+    const left = this.#closePage && !page && root.activeElement === null;
+    this.#closePage = page;
     // A greyed button loses the focus to the page once it has drawn itself.
-    if (closing?.disabled)
+    if (closing?.disabled || left)
       void focusIn(this.options.host, "[data-table-menu]", { preventScroll: true });
     if (root.querySelector("[data-bill-print-panel]")) {
       if (this.#printChoiceOpener === undefined)

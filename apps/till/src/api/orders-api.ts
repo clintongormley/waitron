@@ -37,7 +37,7 @@ import type {
   CustomItemRate,
   CopiedBillAnswer,
 } from "./order-types.js";
-import type { TillSaleResult, BillParty } from "./payments-api.js";
+import type { TillSaleResult, BillParty, ClosingCorrection } from "./payments-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
 
 /** An order's dishes: `ordered` counts the order's dishes less cancellations, extras left out and a
@@ -672,12 +672,13 @@ export class OrdersApi extends FloorApi {
     return this.#request(`/api/working-orders/${id}/reopen`, "POST", body, options.signal);
   }
   /** Closes a reopened bill as it stands, also one that owes: the box files what changed, if anything,
-   * and prints or emails it. "unchanged" is refused where something changed, and sends nothing. */
+   * and prints or emails it. "unchanged" is refused where something changed, and sends nothing. Only
+   * "print" answers with the bill's receipt and what became of its correction. */
   closeReopenedBill(
     id: string,
     body: ReopenedClose & { expectedRevision: number },
     options: ReadOptions = {},
-  ): Promise<void> {
+  ): Promise<{ invoice?: TillSaleResult; correction?: ClosingCorrection }> {
     return this.#request(`/api/working-orders/${id}/close-reopened`, "POST", body, options.signal);
   }
   askOrderDeadEnds(workingOrderId: string, toZoneId?: string): Promise<DeadEndAnswer> {
