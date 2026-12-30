@@ -2,7 +2,7 @@
 
 When you have finished practising, your Preparation box becomes the real restaurant from the Dashboard. Your products, tables, tills and staff stay, and everything you sold for practice goes. Do it while you are closed, because the tills stop while the box restarts.
 
-A box connected to Waitron Cloud cannot go live this way yet. Follow [Go live on another box](going-live.md#another-box) instead.
+If the box is connected to Waitron Cloud, it stays connected. Your menus’ printed QR codes stop working while the box restarts and reconnects, then open the same menus again.
 
 ## Before you go live {#before-you-start}
 
@@ -56,7 +56,7 @@ If the box restarts but the live restaurant does not open, the box shows a page 
 
 ## Go live on another box {#another-box}
 
-Use this way if the real restaurant will run on a different machine, or if the Preparation box is connected to Waitron Cloud. You export the setup you practised with, import it on an empty box and start selling there. Do it at a time when you are closed.
+Use this way if the real restaurant will run on a different machine. You export the setup you practised with, import it on an empty box and start selling there. Do it at a time when you are closed.
 
 Have these ready:
 

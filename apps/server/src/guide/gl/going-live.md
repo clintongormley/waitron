@@ -2,7 +2,7 @@
 
 Cando remates de practicar, o teu servidor de preparación convértese no restaurante de verdade desde o Panel. Quedan os teus produtos, mesas, puntos de venda e persoal, e bórrase todo o que vendiches para practicar. Faino co local pechado, porque os puntos de venda paran mentres o servidor se reinicia.
 
-Un servidor conectado a Waitron Cloud aínda non pode pasar a En servizo así. Nese caso, segue [Pasa a En servizo noutro servidor](going-live.md#another-box).
+Se o servidor está conectado a Waitron Cloud, segue conectado. Os códigos QR impresos das túas cartas deixan de funcionar mentres o servidor se reinicia e volve conectarse, e despois abren outra vez as mesmas cartas.
 
 ## Antes de pasar a En servizo {#before-you-start}
 
@@ -56,7 +56,7 @@ Se o servidor se reinicia pero o restaurante En servizo non se abre, o servidor 
 
 ## Pasa a En servizo noutro servidor {#another-box}
 
-Faino así se o restaurante de verdade vai funcionar noutra máquina ou se o servidor de preparación está conectado a Waitron Cloud. Exportas a configuración coa que practicaches, impórtala nun servidor baleiro e comezas a vender alí. Faino cando teñas o local pechado.
+Faino así se o restaurante de verdade vai funcionar noutra máquina. Exportas a configuración coa que practicaches, impórtala nun servidor baleiro e comezas a vender alí. Faino cando teñas o local pechado.
 
 Ten a man:
 

@@ -65,6 +65,7 @@ server.unreleased_build | this box runs a test version of Waitron. | este servid
 cloud.unavailable | the box could not reach Waitron Cloud. | el servidor no ha podido conectar con Waitron Cloud. | try_again start_again
 cloud.binding_conflict | Waitron Cloud refused the change. | Waitron Cloud ha rechazado el cambio. | cloud_services cloud_services
 cloud.registration_conflict | Waitron Cloud refused the change. | Waitron Cloud ha rechazado el cambio. | cloud_services cloud_services
+cloud.state_invalid | the saved Cloud connection cannot be read. | no se puede leer la conexión Cloud guardada. | cloud_services cloud_services
 go_live.refused {"reason":"fiscal_test","status":"rejected","rejectionCodes":["4102","fiscal.certificate_not_accepted"]} | the tax agency did not accept the certificate, and gave no reason. | Hacienda no ha aceptado el certificado y no ha dado el motivo. | - start_again
 go_live.refused {"reason":"fiscal_test","status":"rejected","rejectionCodes":["4112"]} | this certificate cannot be used for tax ID B12345678. | este certificado no sirve para el NIF B12345678. | - start_again
 go_live.refused {"reason":"fiscal_test","status":"rejected","rejectionCodes":["4104"]} | the tax agency does not know the tax ID B12345678 with the name Sunny Deli SL. | Hacienda no reconoce el NIF B12345678 con el nombre Sunny Deli SL. | change_details change_details
@@ -133,7 +134,6 @@ it.each([
   refused("environment_fixed"),
   refused("venue_folder"),
   refused("work_folder"),
-  refused("cloud_connected"),
   refused("constructor"),
   { code: "credentials.unusable", params: { purpose: "email.smtp", field: "url" } },
   { code: "go_live.check_failed", params: { check: "counts" } },

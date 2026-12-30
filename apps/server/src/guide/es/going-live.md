@@ -2,7 +2,7 @@
 
 Cuando termines de practicar, tu servidor de preparación se convierte en el restaurante de verdad desde el Panel. Se quedan tus productos, mesas, cajas y personal, y se borra todo lo que vendiste para practicar. Hazlo con el local cerrado, porque las cajas se paran mientras el servidor se reinicia.
 
-Un servidor conectado a Waitron Cloud todavía no puede pasar a En vivo así. En ese caso, sigue [Pasar a En vivo en otro servidor](going-live.md#another-box).
+Si el servidor está conectado a Waitron Cloud, sigue conectado. Los códigos QR impresos de tus cartas dejan de funcionar mientras el servidor se reinicia y vuelve a conectarse, y después abren otra vez las mismas cartas.
 
 ## Antes de pasar a En vivo {#before-you-start}
 
@@ -56,7 +56,7 @@ Si el servidor se reinicia pero el restaurante En vivo no se abre, el servidor m
 
 ## Pasar a En vivo en otro servidor {#another-box}
 
-Hazlo así si el restaurante de verdad va a funcionar en otra máquina o si el servidor de preparación está conectado a Waitron Cloud. Exportas la configuración con la que has practicado, la importas en un servidor vacío y empiezas a vender allí. Hazlo cuando tengas el local cerrado.
+Hazlo así si el restaurante de verdad va a funcionar en otra máquina. Exportas la configuración con la que has practicado, la importas en un servidor vacío y empiezas a vender allí. Hazlo cuando tengas el local cerrado.
 
 Ten a mano:
 

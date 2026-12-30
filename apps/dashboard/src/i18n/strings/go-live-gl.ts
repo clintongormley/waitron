@@ -49,6 +49,7 @@ export const galicianGoLive = {
   "go_live.test_version": "este servidor usa unha versión de proba de Waitron.",
   "go_live.cloud_unreached": "o servidor non puido conectar con Waitron Cloud.",
   "go_live.cloud_refused": "Waitron Cloud rexeitou o cambio.",
+  "go_live.cloud_unreadable": "non se pode ler a conexión gardada con Cloud.",
   "go_live.free_space": "Libera espazo",
   "go_live.see_space": "Mira que ocupa espazo",
   "go_live.open_venue_settings": "Abre Axustes do local",

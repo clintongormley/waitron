@@ -2,7 +2,7 @@
 
 Quan acabes de practicar, el teu servidor de preparació es convertix en el restaurant de veritat des del Tauler. Es queden els productes, les taules, les caixes i el personal, i s’esborra tot el que vas vendre per a practicar. Fes-ho amb el local tancat, perquè les caixes es paren mentres el servidor es reinicia.
 
-Un servidor connectat a Waitron Cloud encara no pot passar a En servei així. En eixe cas, seguix [Passa a En servei en un altre servidor](going-live.md#another-box).
+Si el servidor està connectat a Waitron Cloud, continua connectat. Els codis QR impresos de les teues cartes deixen de funcionar mentres el servidor es reinicia i es torna a connectar, i després obrin una altra vegada les mateixes cartes.
 
 ## Abans de passar a En servei {#before-you-start}
 
@@ -56,7 +56,7 @@ Si el servidor es reinicia però el restaurant En servei no s’obri, el servido
 
 ## Passa a En servei en un altre servidor {#another-box}
 
-Fes-ho així si el restaurant de veritat ha de funcionar en una altra màquina o si el servidor de preparació està connectat a Waitron Cloud. Exportes la configuració amb què has practicat, la importes en un servidor buit i comences a vendre-hi. Fes-ho quan tingues el local tancat.
+Fes-ho així si el restaurant de veritat ha de funcionar en una altra màquina. Exportes la configuració amb què has practicat, la importes en un servidor buit i comences a vendre-hi. Fes-ho quan tingues el local tancat.
 
 Tin a mà:
 

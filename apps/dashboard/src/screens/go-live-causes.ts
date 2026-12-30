@@ -104,6 +104,7 @@ const CAUSES = new Map<string, [StringKey, GoLiveAction | ByWhen]>([
   ["cloud.unavailable", ["go_live.cloud_unreached", AGAIN]],
   ["cloud.binding_conflict", ["go_live.cloud_refused", "cloud_services"]],
   ["cloud.registration_conflict", ["go_live.cloud_refused", "cloud_services"]],
+  ["cloud.state_invalid", ["go_live.cloud_unreadable", "cloud_services"]],
 ]);
 
 /** Whether a refusal with this code is about who asked. */

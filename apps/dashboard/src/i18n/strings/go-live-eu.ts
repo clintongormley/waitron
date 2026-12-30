@@ -55,6 +55,7 @@ export const basqueGoLive = {
   "go_live.cloud_unreached":
     "Waitron zerbitzariak ezin izan [du|duelako] Waitron Cloudekin harremanetan jarri.",
   "go_live.cloud_refused": "Waitron Cloudek aldaketa baztertu [du|duelako].",
+  "go_live.cloud_unreadable": "gordetako Cloud konexioa ezin [da|delako] irakurri.",
   "go_live.free_space": "Egin lekua",
   "go_live.see_space": "Ikusi zerk hartzen duen lekua",
   "go_live.open_venue_settings": "Ireki Lokalaren ezarpenak",

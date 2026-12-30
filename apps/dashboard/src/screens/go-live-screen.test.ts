@@ -439,7 +439,7 @@ describe("in the form's place", () => {
       cannot("The box could not reach Waitron Cloud."),
       "h1",
     ],
-    [{ refusal: refused("cloud_connected") }, GENERAL, "h1"],
+    [{ refusal: refused("environment_fixed") }, GENERAL, "h1"],
     [undefined, GENERAL, "[data-first-read-failed] wt-button"],
   ])("Try again, which reads until it gives the form: %o", async (first, text, place) => {
     const reads: unknown[] = [first, first, goLivePage];
