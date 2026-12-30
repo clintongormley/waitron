@@ -144,6 +144,7 @@ async function counterBill(tx: Transaction, deps: Pick<TillApiDeps, "clock">, bi
     ...priced!,
     ...(takenOff.length > 0 && { takenOff }),
     ...reopening,
+    ...(order.fromCopy && { fromCopy: true as const }),
     partyId: null,
     billNumber: null,
     status: "open" as const,

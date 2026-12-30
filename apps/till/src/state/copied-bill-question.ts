@@ -18,7 +18,9 @@ import { askIfPaid, type CopiedBill } from "../widgets/copied-bill-dialog.js";
 import type { BillRow } from "../api/find-bill-types.js";
 import { orderLabelFor } from "./counter-paid-settlement.js";
 import type { BillPaying } from "./table-pay-quote.js";
+import { expectedEditOf } from "./bill-edit.js";
 import { billLabel } from "./bill-state.js";
+import type { ReopenedBillSession } from "./reopened-bill-session.js";
 
 /** A bill from the copy this box started from, as the answer route expects it read. */
 export interface CopiedBillTarget extends CopiedBill {
@@ -70,6 +72,8 @@ export interface ShownBillReads {
   tableTitle(): string;
   found: Pick<BillLookupRow, "workingOrderId" | "invoiceNumber" | "counter" | "tables"> | null;
   knownBillEdit(billId: string): BillEditExpected | null;
+  /** The reopened bill on its own screen. */
+  own?: Pick<ReopenedBillSession, "billId" | "bill"> | undefined;
 }
 
 /** What this till shows of `billId` on `surface`, from its own reads. */
@@ -79,6 +83,19 @@ export function shownBill(
   reads: ShownBillReads,
 ): ShownBill {
   const held = reads.counter;
+  const own = reads.own?.billId === billId ? reads.own.bill : undefined;
+  if (own) {
+    const { bill: row, place, edit } = own;
+    const counter = row.partyId === null;
+    return {
+      order: row,
+      fromCopy: row.fromCopy === true,
+      reopened: true,
+      label: counter ? t("station.counter") : place.join(", ") || billLabel(row),
+      ...(counter && { counter }),
+      sent: { revision: row.revision, expectedEdit: expectedEditOf(edit) },
+    };
+  }
   const waiting = reads.waiting.find((row) => row.id === billId);
   if (surface === "counter" && held?.id === billId) {
     const sent = { revision: held.revision, expectedEdit: held.expectedEdit };
@@ -229,6 +246,7 @@ export class CopiedBillQuestion {
     action?: "refund",
   ): true | Promise<boolean> {
     const shown = this.host.shown(billId, surface);
+    if (action === "refund" && !shown.reopened) return true;
     return !shown.fromCopy || this.#ask(billId, surface, shown, current, action);
   }
 

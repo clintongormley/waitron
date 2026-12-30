@@ -951,7 +951,10 @@ export class TillApp extends TillStartup {
     orderSheetInsets: (billId, surface) => this.#payOrderPanePlacement({ billId, surface }),
     reread: async (billId, surface, outcome) => {
       if (surface === "found") this.findingBill &&= outcome === "normal";
-      else if (surface === "table") await this.#tableReads.loadPartyBills();
+      else if (surface === "table")
+        await (this.#ownBill?.billId === billId
+          ? this.#ownBill.read()
+          : this.#tableReads.loadPartyBills());
       else await this.#loading.reloadCounterOrder(billId, this.#operatorSession);
     },
     showing: (billId, surface) =>
@@ -5425,6 +5428,7 @@ export class TillApp extends TillStartup {
       found: this.collectionBill,
       paying: this.billPaying,
       knownBillEdit: (id) => this.#tableChecks.knownBillEdit(id),
+      own: this.#ownBill,
     });
   }
 

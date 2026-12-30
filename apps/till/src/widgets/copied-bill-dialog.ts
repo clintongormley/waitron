@@ -294,8 +294,8 @@ export class TillCopiedBillDialog extends LitElement {
   }
 
   override render() {
-    const table = this.bill.refund ? "copied_bill.refund_heading" : "copied_bill.heading";
-    const question = this.bill.counter ? "copied_bill.counter" : table;
+    const paid = this.bill.counter ? "copied_bill.counter" : "copied_bill.heading";
+    const question = this.bill.refund ? "copied_bill.refund_heading" : paid;
     const heading = this.bill.collection
       ? t(this.step === "question" ? "copied_bill.guest" : "copied_bill.collection_paid")
       : t(this.step === "number" ? "copied_bill.paid" : question);

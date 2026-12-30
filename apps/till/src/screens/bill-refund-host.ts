@@ -25,7 +25,7 @@ export type RefundActions = Pick<
   | "payInvoiceFacts"
   | "partyBills"
   | "resend"
-> & { readonly copiedBills: Pick<CopiedBillQuestion, "goOn"> } & Pick<
+> & { readonly copiedBills: Pick<CopiedBillQuestion, "goOn" | "close"> } & Pick<
     TableBillConflictsHost,
     "tableMenus" | "tables"
   > & { errorKey: CounterError | undefined };

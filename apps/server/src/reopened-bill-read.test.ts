@@ -361,6 +361,38 @@ describe("GET /api/working-orders/:id/reopening on a reopened bill", () => {
     });
   });
 
+  it.each(["finished table", "Counter order"])(
+    "says a reopened %s copied from the old box waits for its answer, until staff give it",
+    async (where) => {
+      const counter = where === "Counter order";
+      const billId = counter ? await placedIssuedBill(venue, TORTE) : (await finished()).tabId;
+      if (counter) {
+        await payInCash(venue, billId, "18.00");
+        await inTx(venue, (tx) => handOverOrder(tx, venue.cfg, billId));
+      }
+      await reopen(billId);
+      expect(ok(await reopening(billId)).bill).not.toHaveProperty("fromCopy");
+      venue.db.run(sql`update working_orders set before_restore = 1 where id = ${billId}`);
+
+      const { bill, edit } = ok(await reopening(billId)) as unknown as {
+        bill: { revision: number };
+        edit: Awaited<ReturnType<typeof readBillEditState>>;
+      };
+      expect(bill).toMatchObject({ reopened: true, fromCopy: true });
+
+      const path = `/api/working-orders/${billId}/copied-bill-answer`;
+      const { editorVersion, draftId, draftRevision } = edit;
+      ok(
+        await send(venue.app, venue.cookie, "POST", path, {
+          answer: "normal",
+          expectedRevision: bill.revision,
+          expectedEdit: { billId, editorVersion, draftId, draftRevision },
+        }),
+      );
+      expect(ok(await reopening(billId)).bill).not.toHaveProperty("fromCopy");
+    },
+  );
+
   it("lists every discount as one that may go, the receipt's own and one given since", async () => {
     const party = await seatedWith(venue, "Octopus", "Croquettes", TORTE);
     ok(await discountDish(party.tabId, "Octopus", "5.00"));

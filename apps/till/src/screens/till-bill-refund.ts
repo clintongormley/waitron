@@ -443,12 +443,8 @@ export class BillRefunds {
           ? !this.app.hasLeftCounterOrder(order.billId, session) &&
             generation === this.app.loadGeneration
           : order?.billId === this.actions.activeTabId && order?.visit === this.actions.orderVisit);
-    if (
-      excess !== null &&
-      order?.surface === "table" &&
-      !(await this.#asked(order.billId, current))
-    )
-      return;
+    const asked = excess === null || !order || this.#asked(order.billId, current);
+    if (asked !== true && !(await asked)) return;
     const open = await this.app.openPay(order, current);
     const now = open === null ? null : this.app.billPayingNow(open.id);
     if (now === null) {
@@ -551,9 +547,7 @@ export class BillRefunds {
   }
 
   #asked(billId: string, current: () => boolean): boolean | Promise<boolean> {
-    const { partyBills, copiedBills } = this.actions;
-    const reopened = partyBills.some((bill) => bill.workingOrderId === billId && bill.reopened);
-    return !reopened || copiedBills.goOn(billId, "table", current, "refund");
+    return this.actions.copiedBills.goOn(billId, "table", current, "refund");
   }
 
   async onBillRefund(event: Event): Promise<void> {

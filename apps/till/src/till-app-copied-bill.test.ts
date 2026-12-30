@@ -174,6 +174,25 @@ it("asks before Refund on a reopened table bill from the copy, then opens Refund
   await expect.poll(() => refund()?.suggested).toBe("1.80");
 });
 
+it("opens Refund at once on an ordinary bill from the copy, which the box does not refuse", async () => {
+  const extra = { outstanding: "-1.80", overpaid: "1.80" };
+  const { el, order } = await openMarked({
+    getPartyBills: vi.fn().mockResolvedValue([{ ...marked, ...extra, hasPayments: true }]),
+    getBillBalance: vi.fn().mockResolvedValue(
+      balanceOf({
+        ...extra,
+        received: "121.80",
+        payments: [paymentOf({ applied: "121.80", tendered: "121.80" })],
+      }),
+    ),
+  });
+  order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("till-bill-refund-dialog")?.suggested)
+    .toBe("1.80");
+  expect(sheet(el)).toBeNull();
+});
+
 it("asks before a separate terminal refund from View payments on a copied reopened bill", async () => {
   const extra = { outstanding: "0.00", overpaid: "0.00" };
   const bill = { ...marked, ...extra, reopened: true, hasPayments: true, invoiceNumber: "A/1" };

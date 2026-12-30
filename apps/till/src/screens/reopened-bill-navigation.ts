@@ -89,6 +89,7 @@ export class ReopenedBillNavigation {
       if (kind === "find-bill") this.#closeIfUnchanged(session);
       if (billId === undefined) this.#reopenedHere = undefined;
       session.stop();
+      app.bill.copiedBills.close();
       this.#close.leave();
       this.session = this.#found = this.#closed = undefined;
     }
