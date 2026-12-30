@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
-import { billReopenings, orderEvents, workingOrderLines, type Transaction } from "@waitron/db";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { orderEvents, workingOrderLines, type Transaction } from "@waitron/db";
 import {
   placeSetMenuDiscount,
   readPendingDiscounts,
@@ -92,18 +92,13 @@ function menuDishes({ lines, copies }: BillMenus): GroupingLine[] {
 }
 
 /** Changes when a set menu, or a dish one can hold, comes, goes, moves, is priced again or is held as
- * it is; when the bill records another set menu, takes a share of another bill's discount or is
- * reopened once paid; and when the venue's invoice languages change. */
+ * it is; when the bill records another set menu or takes a share of another bill's discount; and when
+ * the venue's invoice languages change. */
 async function standing(
   tx: Transaction,
-  billId: string,
   menus: BillMenus,
   held: readonly PendingDiscount[],
 ): Promise<string> {
-  const reopened = await tx
-    .select({ id: billReopenings.id })
-    .from(billReopenings)
-    .where(and(eq(billReopenings.workingOrderId, billId), isNull(billReopenings.closedAt)));
   const rows = [
     ...menus.lines.filter(({ setMenuRole }) => setMenuRole === "set_menu"),
     ...menuDishes(menus),
@@ -112,7 +107,6 @@ async function standing(
   const facts = [
     await readInvoiceLocales(tx),
     menus.copies.map(({ copy, versionId }) => `${copy.menuId} ${versionId}`).sort(),
-    reopened,
     held.filter(isShare).map(({ id }) => id),
     rows.sort(),
   ];
@@ -148,7 +142,7 @@ export async function readKeptRun(
   } = last.detail.run as KeptRun;
   const was = new Set(before.discounts.map(({ id }) => id));
   if (!held.some(({ id, setMenuLineId }) => setMenuLineId !== null || was.has(id))) return null;
-  return after === (await standing(tx, billId, await menus(), held)) ? { from, before } : null;
+  return after === (await standing(tx, await menus(), held)) ? { from, before } : null;
 }
 
 async function arrangementOf(tx: Transaction, eventId: string): Promise<Arrangement> {
@@ -188,7 +182,7 @@ export async function keptRunOf(
 ): Promise<KeptRun> {
   return {
     ...(from === undefined ? { before } : { from }),
-    after: await standing(tx, billId, menus, await readPendingDiscounts(tx, [billId])),
+    after: await standing(tx, menus, await readPendingDiscounts(tx, [billId])),
   };
 }
 

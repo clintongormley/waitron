@@ -410,8 +410,8 @@ them before paying would. If that would leave money owing, some of them stay cha
   charge, and by a service cancellation, stays (`set-menu-freeze.ts:25-40`).
   _30 December 2026 (A2616): an × on a sent dish now leaves alone a discounted set menu that lost no
   dish, and an × that follows an × starts from the set menus as they stood before the first, unless
-  something in between changed them (`standing` and `openCancelRun` in
-  `apps/server/src/set-menu-cancel-run.ts`). While that holds, a note, a drink, a payment, or
+  something in between changed them or the bill was paid and reopened (`standing` and
+  `openCancelRun` in `apps/server/src/set-menu-cancel-run.ts`). While that holds, a note, a drink, a payment, or
   taking off one of several set-menu discounts does not sort the bill again._
 - A whole-bill discount is shared at the invoice over what each line is charged, so a dish charged
   0.00 inside its set menu takes none of it and the set-menu row takes the set menu's part. This is

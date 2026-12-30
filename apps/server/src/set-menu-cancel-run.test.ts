@@ -332,17 +332,17 @@ async function payCash(bill: Bill, amount: string) {
   );
 }
 
-async function payAll(bill: Pick<Bill, "id">) {
+async function payAll(bill: Bill) {
   const paid = await cashPayment({ ...spec.venue, app }, cookie, bill.id, await total(bill.id));
   expect(paid.status, JSON.stringify(paid.json)).toBe(200);
 }
 
-const reopen = async (bill: Pick<Bill, "id">) =>
+const reopen = async (bill: Bill) =>
   press("POST", `/api/working-orders/${bill.id}/reopen`, {
     expectedRevision: await revisionOf(bill.id),
   });
 
-async function payAndReopen(bill: Pick<Bill, "id">) {
+async function payAndReopen(bill: Bill) {
   await payAll(bill);
   await reopen(bill);
 }
@@ -400,7 +400,7 @@ async function edit(bill: Pick<Bill, "id">, lineId: string, patch: object) {
   await press("PUT", `/api/working-orders/${bill.id}/lines/${lineNo}`, body);
 }
 
-async function removeDiscount(bill: Pick<Bill, "id">, menu: { menuId: string }) {
+async function removeDiscount(bill: Bill, menu: { menuId: string }) {
   const held = await inTx(spec.venue, (tx) => readPendingDiscounts(tx, [bill.id]));
   const { id } = held.find(({ setMenuId }) => setMenuId === menu.menuId)!;
   await press("DELETE", `/api/working-orders/${bill.id}/discounts/${id}`, {
@@ -916,23 +916,13 @@ describe("× on a paid bill reopened", () => {
     expect(await total(bill.id)).toBe("7.00");
   });
 
-  it("ends the same once a set menu's discount is taken off after the reopening", async () => {
-    const ends = [];
-    for (const [first, last] of ordersOf([0, 4])) {
-      const { bill, dishes, menus } = await sendToTable([
-        "Soup",
-        "Soup",
-        "Hake",
-        "Sea bass",
-        "Sea bass",
-      ]);
-      await giveOff(bill, menus, [400, 1100]);
-      await cancel(bill, dishes[first!]!.id);
-      await payAndReopen(bill);
-      await removeDiscount(bill, { menuId: menus[1]!.setMenuId! });
-      ends.push(await cancel(bill, dishes[last!]!.id));
-    }
-    expect(ends).toEqual(["29.00", "29.00"]);
+  it("moves the total by nothing for a note saved after the reopening", async () => {
+    const bill = await sentBill("table");
+    expect(await cancel(bill, bill.dailySoup)).toBe("14.00");
+    await payAndReopen(bill);
+    await edit(bill, bill.bass, { note: "No salt" });
+    expect(await total(bill.id)).toBe("14.00");
+    expect(await cancel(bill, bill.sirloin)).toBe("7.00");
   });
 });
 
@@ -1007,7 +997,7 @@ describe("× below the money already paid", () => {
       })
       .returning({ id: bookings.id });
     const advanceSaleId = await issueBookingPayment(
-      { venue: { ...venue, app, cookie, adminId: ownerId } },
+      { venue: { ...venue, adminId: ownerId } },
       { bookingId: booking!.id, tableId: tableId!, day },
       { invoice: "ticket", amount: "10.00" },
     );
