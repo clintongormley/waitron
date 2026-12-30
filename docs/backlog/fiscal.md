@@ -1329,6 +1329,12 @@ switch, or has no sent time. What is still wrong:
   receipt to 15.00 by itself and Pay asks 15.00; 10.00 when only 5.00 went back (A2652). It names nobody and no alert
   comes. If the guest had paid the 5.00 before the records came, 5.00 stays filed until staff reopen the bill, when Pay
   asks 10.00. Money the old box kept as a charge stays taken: the guest pays 15.00 for the meal as well.
+  It waits until all the old box's records are here. If they stop half way, the day close corrects the receipt; the old
+  box's own correction coming after that night leaves 25.00 filed where 15.00 is right, with no alert (run).
+- A bill paid with that 10.00 and 5.00 in cash, still reopened at the switch, whose 10.00 the old box then gave back
+  with two of its three dishes: Pay and Bills ask 10.00, and 15.00 is filed for the 15.00 here. Reopened only after the
+  switch and not changed here, it follows the old box: nothing is owed and 5.00 stays filed (run). If the old box gave
+  the 10.00 back but never closed the bill, nothing is asked here and 15.00 stays filed (run).
 - After the old box took the 10.00 wine off and gave a 10.00 payment on account back, with no full invoice, a 4.00
   snack sold here makes Pay ask 14.00, which counts the 10.00 again. The bill closes with 34.00 filed where 24.00 is
   right, and an alert; on a takeaway bill that is 24.00 at 10% and 10.00 at 21%. With the wine taken off here too, Pay
