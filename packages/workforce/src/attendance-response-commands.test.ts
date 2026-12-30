@@ -1166,6 +1166,36 @@ it.each([false, true])(
     await intact();
   },
 );
+it("asks once when the same manager corrects a waiting finish and keeps both reasons", async () => {
+  await clock("2026-01-05T09:00:00Z");
+  await clockEnd("2026-01-05T17:00:00Z");
+  const end = (await readRecordedEntries(suite.db, { personId })).find(
+    (entry) => entry.entryKind === "out",
+  )!;
+  const first = await dayEdit([retime(end.entryId, "2026-01-05T17:30:00Z")], "Stock count");
+  await send(first, manager);
+  const second = await dayEdit([retime(end.entryId, "2026-01-05T18:00:00Z")], "Checked finish", {
+    replaces: first.commandId,
+  });
+  const result = await send(second, manager);
+  expect(await send(second, manager)).toEqual({ ...result, replayed: true });
+  const inbox = await run((tx) => api.readAttendanceInbox(tx, personId));
+  expect(inbox.prompts.map((prompt) => prompt.itemId)).toEqual([second.commandId]);
+  const day = await workDay();
+  expect(day.items.find((item) => item.id === first.commandId)).toMatchObject({
+    status: "overtaken",
+    replaced: true,
+    reason: "Stock count",
+  });
+  expect(day.items.find((item) => item.id === second.commandId)).toMatchObject({
+    status: "waiting-worker",
+    reason: "Checked finish",
+  });
+  await send(await command({ action: "accept", itemId: second.commandId }));
+  expect((await workDay()).record.sessions.map((session) => session.workedMinutes)).toEqual([540]);
+  await intact();
+});
+
 it("replacing a request and then a dispute keeps both histories and can settle on the worker's request", async () => {
   const { questionId, automaticEntryId } = await automaticQuestion();
   const request = await send(
