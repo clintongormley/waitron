@@ -1,3 +1,4 @@
+import { insertDraftShift, seedRosterWeek } from "../test/fixtures.js";
 import { expect, it } from "vitest";
 import { newId } from "@waitron/db";
 import { attendanceFixture } from "../test/attendance-fixture.js";
@@ -56,6 +57,19 @@ function wholeDay(
 ): AttendanceCommandPayload {
   return { action: "request", questionId, date, reason: "Fix my hours", changes };
 }
+it("does not call a worker absent while their missing times await approval", async () => {
+  const versionId = await seedRosterWeek(f.suite.db, "2026-01-05");
+  await insertDraftShift(f.suite.db, { personId: f.personId, rosterVersionId: versionId });
+  await f.run((tx) => f.backend.publishRoster(tx, { versionId }));
+  const report = () =>
+    f.run((tx) =>
+      f.backend.getPlannedVsActual(tx, { period: { start: "2026-01-05", end: "2026-01-06" } }),
+    );
+  expect(await report()).toMatchObject([{ noShow: true }]);
+  await send(wholeDay([missing("in", "09:00"), missing("out", "17:00")]));
+  expect(await report()).toMatchObject([{ noShow: false, workedMinutes: 0 }]);
+});
+
 async function recordedDay() {
   await f.run((tx) => f.backend.clockIn(tx, f.event("2026-01-05T09:00:00Z")));
   await f.run((tx) => f.backend.breakStart(tx, f.event("2026-01-05T12:00:00Z")));

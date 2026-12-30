@@ -648,6 +648,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
   }
   async #openDay(date: string): Promise<void> {
     if (!this.personId || !isCalendarDate(date)) return;
+    this.#scrollToDay = true;
     this.#listRefusals.clear();
     if (this.#url.read("dashboard") !== "hours") {
       this.#showDay(this.personId, date, false);

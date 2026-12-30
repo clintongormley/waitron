@@ -378,6 +378,16 @@ it("keeps the requested month visible and can return from a failed read", async 
   expect(m.root.querySelector("[data-hours-period]")?.textContent?.trim()).toBe("January 2026");
 });
 
+it("brings the opened day into view below a long hours record", async () => {
+  const m = await mountManagerHours();
+  const view = await record(m.root);
+  view.style.minHeight = "200vh";
+  await openDay(m.root);
+  const title = m.root.querySelector("[data-day] h2")!;
+  await expect.poll(() => title.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+  expect(title.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+});
+
 it("includes the year when a manager opens a day from another year", async () => {
   const m = await mountManagerHours();
   await record(m.root);

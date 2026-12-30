@@ -1,4 +1,4 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 import {
   insertInChunks,
   isUniqueViolation,
@@ -7,6 +7,9 @@ import {
   statementChunks,
   type Transaction,
 } from "@waitron/db";
+import { projectCorrectionItems } from "./attendance-responses.js";
+import { attendanceAnswers } from "./schema/attendance-responses.js";
+import { entryDate } from "./record-period.js";
 import { saveTipAssignments } from "./tip-assignments.js";
 import { AppError, type BusinessDayClock } from "@waitron/shared";
 import type { Origin } from "@waitron/shared";
@@ -44,6 +47,7 @@ import {
 import type { TimeRecord } from "./record-types.js";
 import {
   dailyContractedTargetMinutes,
+  groupByPerson,
   projectWorkSessions,
   summarisePeriod,
   type OvertimeModel,
@@ -244,7 +248,30 @@ export class WorkforceBackend {
     const sessions = projectWorkSessions(entries, policy).filter(
       (s) => s.workDate >= query.period.start && s.workDate < query.period.end,
     );
-    return comparePlannedVsActual(plannedShifts, sessions);
+    const rows = comparePlannedVsActual(plannedShifts, sessions);
+    const missed = groupByPerson(rows.filter((row) => row.noShow));
+    const requested = new Set(
+      entries.filter((e) => e.correctionStatus === "requested").map((e) => e.personId),
+    );
+    const people = [...missed.keys()].filter((id) => requested.has(id));
+    if (!people.length) return rows;
+
+    const commands = groupByPerson(
+      await tx.select().from(attendanceAnswers).where(inArray(attendanceAnswers.personId, people)),
+    );
+    const byPerson = groupByPerson(entries);
+    for (const id of people) {
+      const items = projectCorrectionItems(byPerson.get(id)!, commands.get(id) ?? []);
+      for (const item of items) {
+        if (item.status !== "waiting-manager" && item.status !== "waiting-worker") continue;
+        const first = item.changes[0]!;
+        const date =
+          item.date ?? entryDate({ eventAt: first.at, offsetMinutes: first.offsetMinutes });
+        const row = missed.get(id)!.find((candidate) => candidate.workDate === date);
+        if (row) row.noShow = false;
+      }
+    }
+    return rows;
   }
 
   /** Published-only is an owner decision (2026-08-15): a shift on a draft or superseded version, or

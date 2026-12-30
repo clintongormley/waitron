@@ -9458,7 +9458,7 @@ export const es: Record<StringKey, string> = {
   "planned.worked": "Trabajado",
   "planned.late": "Retraso",
   "planned.flags": "Avisos",
-  "planned.no_show": "Ausencia",
+  "planned.no_show": "No se presentó",
   "planned.unplanned": "No previsto",
   "planned.empty": "No hay tiempo previsto ni trabajado esta semana.",
   "planned.loading": "Cargando el tiempo previsto y trabajado…",
