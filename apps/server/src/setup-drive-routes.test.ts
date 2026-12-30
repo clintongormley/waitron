@@ -324,6 +324,18 @@ it("lists storage backups over the owner's transport before asking for a master 
   expect(files.close).toHaveBeenCalledOnce();
 });
 
+it("omits scheduled files a stopped box cannot restore", async () => {
+  const app = new Hono();
+  mountSetup(app, { environment: "preproduction", liveRestoreOnly: true }, vi.fn());
+  storageFixture();
+  const answer = await app.request(
+    storagePath,
+    { ...LIST, body: JSON.stringify({ bucket }) },
+    tls(),
+  );
+  expect(await answer.json()).toEqual({ backups: [], incomplete: false });
+});
+
 it("reports a refused file listing like a refused live backup request", async () => {
   const { app } = await fixture();
   const { files } = storageFixture();

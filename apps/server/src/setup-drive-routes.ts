@@ -44,7 +44,8 @@ export function mountSetupDriveRoutes(
       if (!isJsonRequest(request)) invalidRequest("body");
       const body = asObject(await readDriveJson(request, SETUP_DRIVE_BODY_MAX), "body");
       const bucket = readBucketConfig(body.bucket, invalidRequest);
-      return c.json(await findStorageBackups(bucket, request.signal), 200);
+      const listing = deps.liveRestoreOnly ? { listFiles: async () => [] } : undefined;
+      return c.json(await findStorageBackups(bucket, request.signal, listing), 200);
     }),
   );
 
