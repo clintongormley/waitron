@@ -1993,7 +1993,12 @@ conserva su cuenta, y un tique ya emitido conserva el nombre de la mesa original
 En **Departamentos**, elige tu departamento y abre **Planos de sala** para distribuir las mismas mesas según el servicio. Por
 ejemplo, puedes dejar la terraza libre en el conjunto Estándar y abrirla en el conjunto Terraza de
 verano. Elige una zona dentro de un conjunto para colocar sus mesas. En el móvil, toca el número
-de zonas del conjunto para verlas primero. Las mesas que dejes fuera del plano quedan de reserva.
+de zonas del conjunto para verlas primero.
+
+Pulsa **Colocar** junto a cada mesa que quieras en el plano y después **Guardar**.
+En la caja, elige [Actualizar plano](table-service.md#zone-reset) cuando aparezca la opción.
+
+Las mesas que dejes fuera del plano quedan de reserva.
 Para quitar una mesa de la lista y del plano, confirma **Eliminar** y pulsa **Guardar**.
 Después de guardar, pulsa **Cerrar** para salir del editor. **Cancelar** descarta los cambios sin guardar.
 
@@ -2440,8 +2445,10 @@ navegador y Escape también te llevan a **Cobrar** lo pendiente. En **Pagado**, 
 pago parcial, elige **Otra cantidad**. Para salir de Cobrar y dejar la cuenta abierta, pulsa el
 botón con el nombre del lugar del que venías, por ejemplo **Volver a 4**. En Mostrador, tras cobrar
 una parte igual, comprueba **Queda por pagar**. En un teléfono, pulsa **Cobrar al siguiente** para
-continuar. Si cambia el grupo, cambia cuántas personas quedan por pagar. Tras el
-último pago, elige el [documento para el cliente](table-service.md#settlement-document). Cerrar la mesa es una acción
+continuar. Si cambia el grupo, cambia cuántas personas quedan por pagar.
+Tras el último pago, elige el [documento para el cliente](table-service.md#settlement-document).
+Si han pagado esta cuenta por partes, **Pagado** también muestra el total y cada pago.
+Cerrar la mesa es una acción
 aparte, después del cobro.
 
 **El lector no ha respondido.** En una pantalla ancha, **Cobrar** muestra cuánto se reserva

@@ -76,7 +76,11 @@ async function holdChart(
   { other, revoked, revokedIds }: { other?: string; revoked?: boolean; revokedIds?: string[] } = {},
 ) {
   const mainKey = await readNodeIdentityKey(suite.node, ring, main);
-  const listed = other === undefined ? [oldBox] : [oldBox, other];
+  const listed = revokedIds?.includes(oldBox)
+    ? []
+    : other === undefined
+      ? [oldBox]
+      : [oldBox, other];
   const body = {
     term,
     nodes: [
@@ -277,11 +281,10 @@ describe("POST /api/node/reset-order refuses", () => {
     });
   });
 
-  // The chart vouches for no removed box's key, so its signature is not even checked as its own.
   it.each([
     ["serving-secondary", "standing"],
     ["evicted", "signature"],
-  ] as const)("a signer standing %s", async (standing, reason) => {
+  ] as const)("a signer standing %s without a pending wipe", async (standing, reason) => {
     await holdChart(standing, 3);
     expect(await refusalOf(await ask(await queryBody()))).toEqual({
       code: "handover.reset_query_refused",
@@ -413,6 +416,36 @@ describe("POST /api/node/reset-order refuses", () => {
 });
 
 describe("POST /api/node/reset-order answers", () => {
+  it("after Clear, only the pinned box can collect and acknowledge its outstanding order", async () => {
+    const earlier = await ordered();
+    const order = await orderReset(
+      { db: suite.db, node: suite.node, nodeId: main },
+      { targetNodeId: oldBox, personId, acceptLoss: true },
+    );
+    expect(order.orderId).not.toBe(earlier.orderId);
+    await holdChart("evicted", 3, { revokedIds: [oldBox] });
+    const body = await queryBody({ holdings: { fiscal: [MISSING_CHAIN] } });
+    expect(await refusalOf(await ask(body, main))).toMatchObject({
+      code: "handover.reset_query_refused",
+    });
+    expect(await answerOf(await ask(body))).toEqual({
+      nonce: body.nonce,
+      sourceNodeId: oldBox,
+      order,
+      lacking: { fiscal: [LACKING_CHAIN] },
+    });
+    const ack = { orderId: order.orderId, setAside: true, lacking: {} };
+    expect(
+      await refusalOf(
+        await ask({ ...body, ack: { ...ack, orderId: earlier.orderId, setAside: false } }),
+      ),
+    ).toMatchObject({ params: { reason: "order" } });
+    expect(events("reset_acknowledged")).toEqual([]);
+    expect((await ask({ ...body, ack })).status).toBe(200);
+    expect(events("reset_acknowledged")).toHaveLength(1);
+    expect(await refusalOf(await ask(body))).toMatchObject({ params: { reason: "signature" } });
+  });
+
   it("no order, bound to the sent nonce, without asking the fiscal seat what this box lacks", async () => {
     const lacking = vi.fn(VERIFACTU_HANDOVER.lacking!);
     const watched: WaitronModule[] = [

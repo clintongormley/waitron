@@ -502,6 +502,9 @@ it.each(["pressing Check again on the receipt after Back", "waiting on Pay"])(
       payButton(el)!.click();
     }
     await expect.poll(() => paidScreen(el)).not.toBeNull();
+    const paid = paidScreen(el)!.shadowRoot!.querySelector("till-paid-screen")!;
+    expect(paid.sentence).toBe("€28.90");
+    expect(paid.querySelectorAll("[data-history]")).toHaveLength(4);
     expect(dialog(el)).toBeNull();
     expect(posts).toHaveLength(1);
   },

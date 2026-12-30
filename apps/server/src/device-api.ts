@@ -393,6 +393,7 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
       // even when this read changed nothing.
       const equipment = await deps.db.withWriteLock(async () => ({
         deviceId: device.deviceId,
+        formFactor: device.formFactor,
         waitingTables: await waitingTables(deps.db, device, arrived.wallMs),
         ...(await readDeviceEquipment(deps.db, device.deviceId)),
         ...(await deviceDrawer(deps.db, device.deviceId)),

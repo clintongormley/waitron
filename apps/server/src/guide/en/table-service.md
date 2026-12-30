@@ -1909,6 +1909,10 @@ To arrange the same tables for different services,
 choose your department in **Departments** and open **Floor plans**. You could
 keep the terrace clear in your Standard set and open it in a Summer terrace set. Choose a zone
 under a set to place its tables. On a phone, tap the set’s zone count to show its zones first.
+
+Press **Place** beside each table you want on the plan, then **Save**.
+On the till, choose [Update layout](table-service.md#zone-reset) when offered.
+
 A table you leave off the plan is spare. To remove a table from both the list and the plan,
 confirm **Delete**, then press **Save**.
 After saving, choose **Close** to leave the editor. **Cancel** discards unsaved changes.
@@ -2326,7 +2330,9 @@ button named for the place you came from, such as **Back to 4**. At the Counter,
 share, check **Still to pay**. On a phone, press **Take the next** to continue. If your group
 changes, change how many people are still to pay.
 After the final payment, choose the
-[document to give the guest](table-service.md#settlement-document). Finishing a table is a
+[document to give the guest](table-service.md#settlement-document).
+If the guests paid this bill in parts, **Paid** also shows the total and each payment.
+Finishing a table is a
 separate action after payment.
 
 **The reader hasn't answered.** On a wide till, **Pay** shows how much the card holds and

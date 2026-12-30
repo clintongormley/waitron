@@ -238,6 +238,7 @@ export interface TillSaleResult extends ReceiptPresentation {
   restoredCard?: { ref: string; advanceSaleId?: string };
   /** The payment returned by this action. Ticket reads have no payment from the current action. */
   payment?: BillPaymentView;
+  settledBalance?: BillBalance;
   slipPaymentId?: string;
   receiptPreview?: readonly ReceiptElement[];
   simulatedCardPayment?: boolean;

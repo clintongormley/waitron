@@ -1375,6 +1375,35 @@ line, any other helper it does not recognise, and SQL outside those folders. The
 `scripts/behavioural-triggers.test.ts` tests it with a refunded replacement. Each allowlist entry carries its reason and the number of lines it matches; any other number
 fails the guard.
 
+### A booking payment already used on another bill
+
+_2026-12-30 (A2632):_ Once the old box's records are back, Pay and the request to apply a
+booking payment check whether another bill’s receipt still deducts that payment. A bill can still use its own payment.
+Bookings shows **Used on a bill** and offers neither Refund nor Keep. If staff already kept
+or refunded it here, the booking still shows that decision.
+A payment already applied here before the records arrive stays on the bill. A booking can
+stay open after staff apply one payment here because a different bill here may still use
+another payment from the same booking.
+The table reminder checks the whole party. It can be absent while Pay still offers the
+payment on the original bill.
+
+If the old box sent back receipts for both bills, Pay can still offer the payment even if the old box later
+refunded the whole of this bill. In a separate two-box trial (A2632, 30 December), using €10.00 again
+then left €20.00 filed for two €15.00 meals.
+
+Two tested cases where Pay asks for too much (server tests in
+`booking-payment-used-elsewhere.test.ts`, with a stand-in tax agency):
+
+- If the old box moved €10.00 of dishes onto a new bill, used the payment there and left
+  the original bill open, this box still asks for €15.00. Taking that files €25.00 in all.
+  The returned receipt does not identify which table the dishes came from.
+- If the old box used €5.00 and its day close left €5.00 over, this box offers none of the
+  payment. Taking €15.00 here files €25.00 for €20.00 of meals. The guest is owed €5.00.
+
+In Lane C’s separate A2632 trial L2g (30 December, `receipts/a2632/ways2.log`), the guest had
+no bill here. Cash out recorded €5.00 leaving the drawer and the stand-in still held €10.00
+for a €5.00 meal.
+
 ## A quantity counts whole thousandths and a rate whole basis points, and neither is the money scale
 
 Task P6, 2026-09-21. Seven columns followed money out of `numeric`: two quantities

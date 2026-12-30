@@ -56,7 +56,9 @@ export const catalanServers = {
   "servers.standing.removed": "Retirat",
   "servers.remove": "Treu del local",
   "servers.remove_title": "Vols treure aquest servidor del local?",
-  "servers.remove_explanation": "Treu aquest servidor del local. No canvia res al servidor mateix.",
+  "servers.remove_explanation": "Treu aquest servidor del local.",
+  "servers.remove_unchanged": "No canvia res al servidor mateix.",
+  "servers.wipe_stands": "Això no cancel·la l’esborrament que has sol·licitat.",
   "servers.declare_explanation":
     "Confirma que aquest servidor de reserva està apagat i que ara mateix ningú no està restaurant el local des d’una còpia de seguretat ni passant-lo a un altre servidor.",
   "servers.declare_switched_off": "Aquest servidor de reserva està apagat",
@@ -145,8 +147,9 @@ export const valencianServers = {
     "Mantín-lo encés mentre retorna els seus registres de facturació i les hores treballades.",
   "servers.remove": "Trau del local",
   "servers.remove_title": "Vols traure este servidor del local?",
-  "servers.remove_explanation":
-    "Trau este servidor del local. No canvia res en el servidor mateix.",
+  "servers.remove_explanation": "Trau este servidor del local.",
+  "servers.remove_unchanged": "No canvia res en el servidor mateix.",
+  "servers.wipe_stands": "Això no cancel·la l’esborrament que has sol·licitat.",
   "servers.declare_explanation":
     "Confirma que este servidor de reserva està apagat i que ara mateix ningú no està restaurant el local des d’una còpia de seguretat ni passant-lo a un altre servidor.",
   "servers.declare_switched_off": "Este servidor de reserva està apagat",

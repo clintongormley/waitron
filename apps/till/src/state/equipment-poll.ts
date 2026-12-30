@@ -37,7 +37,7 @@ export class EquipmentPoll<T = DeviceEquipment> {
     return this.#timer !== undefined;
   }
 
-  start(immediate = false): void {
+  start(immediate = false, refreshIfUp = true): void {
     if (this.#timer !== undefined) return;
     const live = this.#options.live?.();
     this.#timer = liveGate(live, {
@@ -45,6 +45,7 @@ export class EquipmentPoll<T = DeviceEquipment> {
       intervalMs: POLL_MS,
       run: () => void this.#read(++this.#requested),
       quietWhileConnected: false,
+      refreshIfUp,
     });
     if (immediate && !live?.up) this.refresh();
   }

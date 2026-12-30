@@ -3124,6 +3124,15 @@ describe("a device's current printers", () => {
     });
   }
 
+  it("equipment reports the assigned form factor before sign-in", async () => {
+    const venue = await setupVenue(suite.db);
+    const app = mountApp(venue.cfg);
+    const { deviceId, jar } = await enrolStationScreen(app, venue, null);
+    const response = await send(app, "GET", "/api/device/equipment", { cookie: jar });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ deviceId, formFactor: "kds" });
+  });
+
   it("GET and PUT /api/device/equipment name the asking device", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountApp(venue.cfg);

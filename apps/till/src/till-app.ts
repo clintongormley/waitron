@@ -580,6 +580,7 @@ export class TillApp extends TillStartup {
   }
 
   readonly #retryBoot = () => {
+    if (this.#equipmentFlow.pinDeviceId !== undefined) return this.#openKitchenFromLock();
     this.errorKey = undefined;
     return this.boot();
   };
@@ -1880,8 +1881,25 @@ export class TillApp extends TillStartup {
     themeHash: () => this.themeHash,
     canChooseKitchenDevice: () => this.#canChooseKitchenDevice(),
   });
+  async #openKitchenFromLock(): Promise<void> {
+    const locked = () =>
+      this.isConnected &&
+      this.screen === "lock" &&
+      !this.frontDoor &&
+      this.operatorName === "" &&
+      !this.loginPending &&
+      !this.booting;
+    if (!locked()) return;
+    const deviceId = this.#equipmentFlow.pinDeviceId ?? this.deviceId;
+    if (this.errorKey === "boot.error") this.errorKey = undefined;
+    await this.boot();
+    // A failed setup read stops the poll. An immediate live refresh would retry in a loop.
+    if (locked() && deviceId) this.#equipmentFlow.startPinScreenPoll(deviceId);
+  }
+
   readonly #equipmentFlow = new TillDeviceEquipment({
     ...this.#deviceHost,
+    openKitchen: () => void this.#openKitchenFromLock(),
     operatorSession: () => this.#operatorSession,
     operatorName: () => this.operatorName,
     loginPending: () => this.loginPending,
@@ -6067,7 +6085,7 @@ export class TillApp extends TillStartup {
         .deviceName=${this.deviceName}
         .kitchenLoading=${this.formFactor === "kds" && this.booting}
         .kitchenUnavailable=${this.formFactor === "kds" && !this.booting}
-        .retryKitchen=${() => this.kitchenScreens.retryFromLock(this, () => this.boot())}
+        .retryKitchen=${() => this.kitchenScreens.retryFromLock(this, () => this.#openKitchenFromLock())}
         .legalName=${this.issuer?.venueName ?? ""}
         .deviceId=${this.deviceId}
         .canChooseDevice=${this.devTab || this.devDevices !== undefined}

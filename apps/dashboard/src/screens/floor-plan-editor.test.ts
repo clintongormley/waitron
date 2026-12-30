@@ -1006,7 +1006,7 @@ it("counts other zones' tables as taken, but not this zone's live or followed ta
   expect(await addTablesHint(el)).toBe("Terrace 21");
 });
 
-it("gives added tables keys no draft table holds, through saves, undo and redo", async () => {
+async function openWithTwoSavedTables() {
   const saveFloorPlan = vi.fn().mockResolvedValue({
     revision: 4,
     ids: { m1: "m1", m2: "m2", "new:1": "m5", "new:2": "m6" },
@@ -1039,7 +1039,34 @@ it("gives added tables keys no draft table holds, through saves, undo and redo",
     },
   );
   const getFloorPlan = vi.fn().mockResolvedValueOnce(terrace()).mockResolvedValue(saved);
-  const el = await open(stubApi({ saveFloorPlan, getFloorPlan }));
+  return open(stubApi({ saveFloorPlan, getFloorPlan }));
+}
+
+it("new tables offer Place until placed, including after Save", async () => {
+  await viewport(1280, 800);
+  const el = await openWithTwoSavedTables();
+  const action = (key: string) =>
+    panelOf(el).shadowRoot!.querySelector<HTMLButtonElement>(
+      `[data-table="${key}"] [data-action=toggle]`,
+    )!;
+  await addViaDialog(el, 2);
+  expect(action("new:1").innerText).toBe("Place");
+  expect(action("new:2").innerText).toBe("Place");
+  await press(el, "save");
+  await expect.poll(() => action("m5")).not.toBeNull();
+  expect(action("m5").innerText).toBe("Place");
+  expect(action("m6").innerText).toBe("Place");
+  await userEvent.click(action("m5"));
+  expect(canvas(el).tables.map((table) => table.key)).toEqual(["m1", "m5"]);
+  expect(canvas(el).selected).toBe("m5");
+  expect(action("m5").innerText).toBe("");
+  expect(action("m6").innerText).toBe("Place");
+  await press(el, "undo");
+  expect(action("m5").innerText).toBe("Place");
+});
+
+it("gives added tables keys no draft table holds, through saves, undo and redo", async () => {
+  const el = await openWithTwoSavedTables();
   const keysUnique = () => {
     const keys = panelOf(el).draft.tables.map((t) => t.key);
     expect(new Set(keys).size).toBe(keys.length);

@@ -2046,7 +2046,12 @@ a conta e, se xa emitiches un tícket, este conserva o nome da mesa orixinal.
 En **Departamentos**, escolle o teu departamento e abre **Planos de sala** para distribuír as mesmas mesas de xeitos distintos
 segundo o servizo. Por exemplo, podes deixar a terraza baleira no conxunto habitual e abrila
 nun conxunto para o verán. Escolle unha zona baixo un conxunto para colocar as mesas. No móbil,
-toca primeiro o número de zonas do conxunto para velas. As mesas que deixas fóra do plano quedan
+toca primeiro o número de zonas do conxunto para velas.
+
+Preme **Coloca** a carón de cada mesa que queiras no plano e despois **Garda**.
+Na caixa, escolle [Actualiza o plano](table-service.md#zone-reset) cando apareza a opción.
+
+As mesas que deixas fóra do plano quedan
 de reserva. Para quitar unha mesa da lista e do plano, confirma **Elimina** e preme **Garda**.
 Despois de gardar, preme **Pecha** para saír do editor. **Cancela** descarta os cambios sen gardar.
 
@@ -2516,6 +2521,7 @@ onde vés, por exemplo **Volve a 4**. No mostrador, despois de cobrar unha parte
 número de persoas que quedan por pagar.
 
 Despois do último pagamento, escolle o [documento que lle vas dar ao cliente](table-service.md#settlement-document).
+Se pagaron esta conta por partes, **Pagado** amosa tamén o total e cada pagamento.
 Pechar a mesa é unha acción á parte, posterior ao pagamento.
 
 **O lector non respondeu.** Nun punto de venda con pantalla ampla, **Cobra** amosa canto está

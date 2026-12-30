@@ -57,7 +57,3 @@ export function pickedInSpan(span: CalendarSpan, date: LocalDate, picked: LocalD
   const prefix = date.slice(0, span === "year" ? 4 : 7);
   return picked.startsWith(`${prefix}-`) ? picked : undefined;
 }
-
-export function yearScrollMonth(year: number, picked: LocalDate, openedFrom: string) {
-  return pickedInSpan("year", String(year).padStart(4, "0"), picked)?.slice(0, 7) ?? openedFrom;
-}

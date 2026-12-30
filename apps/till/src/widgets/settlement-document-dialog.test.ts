@@ -205,12 +205,24 @@ it.each([
   expect(el.shadowRoot!.querySelector('[data-test="refresh-receipt"]')).toBeNull();
 });
 
-it("keeps the hand-over refusal out of the dish summary's muted text", async () => {
+it("shows the full split bill and keeps the hand-over refusal out of the muted dish summary", async () => {
+  const payments = [
+    cardPaymentOf({ applied: "9.00", tip: "1.00" }),
+    cardPaymentOf({ id: "last", submissionId: "last", applied: "3.00" }),
+  ];
+  const total = "12.00";
+  const balance = balanceOf({
+    total,
+    tips: "1.00",
+    received: total,
+    outstanding: "0.00",
+    payments,
+  });
   const { el } = await mountWidget<TillSettlementDocumentDialog>(
     "till-settlement-document-dialog",
     {
       result: invoiceOf("12.00"),
-      paid: { amount: "12.00", method: "card", change: null, tip: "0.00" },
+      paid: { amount: "3.00", method: "card", change: null, tip: "0.00", balance },
       counterPaid: {
         number: 12,
         sourceNumber: undefined,
@@ -220,7 +232,7 @@ it("keeps the hand-over refusal out of the dish summary's muted text", async () 
         handOver: () => {},
         retry: () => {},
         items: {
-          amount: "12.00",
+          amount: "3.00",
           dishes: [{ name: "Lunch", quantity: "1", lineNo: 1 }],
           tip: "0.00",
         },
@@ -228,6 +240,8 @@ it("keeps the hand-over refusal out of the dish summary's muted text", async () 
       },
     },
   );
+  expect(el.shadowRoot!.querySelector("[data-items-paid-bill]")?.textContent).toContain("12.00");
+  expect(el.shadowRoot!.querySelector("till-paid-screen")?.sentence).toBe("€13.00");
   const row = el.shadowRoot!.querySelector("[data-paid-hand-over]")!;
   const line = row.querySelector(".form-message")!;
   expect(getComputedStyle(line).fontSize).toBe("16px");

@@ -2519,6 +2519,7 @@ export const en = {
   "floor_plan_editor.size": "{width} by {height}",
   "floor_plan_editor.name_missing": "Enter a name.",
   "floor_plan_editor.parts_too_few": "Choose at least 2 tables.",
+  "floor_plan_editor.place": "Place",
   "floor_plan_editor.add_tables": "Add tables",
   "floor_plan_editor.add_joined_table": "Add joined table",
   "floor_plan_editor.made_of": "Made of",
@@ -3074,7 +3075,9 @@ export const en = {
   "servers.standing.removed": "Removed",
   "servers.remove": "Remove from venue",
   "servers.remove_title": "Remove this box from the venue?",
-  "servers.remove_explanation": "Take this box off the venue. Nothing on the box itself changes.",
+  "servers.remove_explanation": "Take this box off the venue.",
+  "servers.remove_unchanged": "Nothing on the box itself changes.",
+  "servers.wipe_stands": "This does not cancel the wipe you requested.",
   "servers.declare_explanation":
     "Confirm that this spare is switched off, and that nobody is restoring this venue from a backup or switching it to another box right now.",
   "servers.declare_switched_off": "This spare is switched off",
@@ -8206,6 +8209,7 @@ export const es: Record<StringKey, string> = {
   "floor_plan_editor.size": "{width} por {height}",
   "floor_plan_editor.name_missing": "Escribe un nombre.",
   "floor_plan_editor.parts_too_few": "Elige al menos 2 mesas.",
+  "floor_plan_editor.place": "Colocar",
   "floor_plan_editor.add_tables": "Añadir mesas",
   "floor_plan_editor.add_joined_table": "Añadir mesa unida",
   "floor_plan_editor.made_of": "Formada por",
@@ -8777,8 +8781,9 @@ export const es: Record<StringKey, string> = {
   "servers.standing.removed": "Retirado",
   "servers.remove": "Retirar del local",
   "servers.remove_title": "¿Retirar este servidor del local?",
-  "servers.remove_explanation":
-    "Retira este servidor del local. No cambia nada en el propio servidor.",
+  "servers.remove_explanation": "Retira este servidor del local.",
+  "servers.remove_unchanged": "No cambia nada en el propio servidor.",
+  "servers.wipe_stands": "Esto no cancela el borrado que solicitaste.",
   "servers.declare_explanation":
     "Confirma que este servidor de reserva está apagado y que nadie está restaurando este local desde una copia de seguridad ni pasándolo a otro servidor en este momento.",
   "servers.declare_switched_off": "Este servidor de reserva está apagado",

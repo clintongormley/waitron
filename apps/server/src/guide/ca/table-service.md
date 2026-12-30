@@ -1912,6 +1912,10 @@ compte i un tiquet ja emès conserva el nom original de la taula.
 A **Departaments**, tria el teu departament i obre **Plànols de sala** per distribuir les mateixes taules per a serveis diferents. Per exemple, podries
 deixar la terrassa lliure al conjunt Estàndard i obrir-la en un conjunt Terrassa d’estiu. Tria una zona
 d’un conjunt per col·locar-hi les taules. En un mòbil, toca primer el nombre de zones del conjunt per mostrar-les.
+
+Prem **Col·loca** al costat de cada taula que vulguis al plànol i després **Desa**.
+A la caixa, tria [Actualitza el plànol](table-service.md#zone-reset) quan vegis l’opció.
+
 Una taula que deixis fora del plànol queda de reserva. Per treure una taula de la llista i del plànol,
 confirma **Suprimeix** i després prem **Desa**.
 Després de desar, prem **Tanca** per sortir de l’editor. **Cancel·la** descarta els canvis sense desar.
@@ -2327,7 +2331,9 @@ botó amb el nom del lloc d’on vens, per exemple **Torna a 4**. Al Taulell, de
 igual, comprova **Queda per pagar**. En un mòbil, prem **Cobra el següent** per continuar. Si el grup
 canvia, canvia el nombre de persones que encara han de pagar.
 Després de l’últim pagament, tria el
-[document que has de lliurar al client](table-service.md#settlement-document). El tancament de la taula és una
+[document que has de lliurar al client](table-service.md#settlement-document).
+Si han pagat aquest compte per parts, **Cobrat** també mostra el total i cada pagament.
+El tancament de la taula és una
 acció separada després de cobrar.
 
 **El lector no ha respost.** En una caixa de pantalla ampla, **Cobra** mostra l’import reservat per a la targeta i
