@@ -12,6 +12,8 @@ import {
   orderPlaceFactsSql,
   readPlacedOrders,
   readVenueClock,
+  refundCameBackAt,
+  refundedByReplacedBoxSql,
   type OrderPlaceFacts,
   type Transaction,
   workingOrderLines,
@@ -70,13 +72,20 @@ type RawBill = {
 };
 
 // A payment that paid an advance holds what is left of the advance, as the Pay window counts it
-// (readBillAdvances): a give-back is a corrective of the advance, not a refund of the payment. It
-// holds nothing once its bill gave it up to another.
+// (readBillAdvances): a give-back is a corrective of the advance, not a refund of the payment. Once
+// the advance stands at zero it holds what its payment took less what was given back, and nothing
+// once its bill gave it up to another.
 const paymentHolds = sql`case when a.id is null
           then bp.applied - coalesce((select sum(br.applied_amount) from refunds br
             where br.bill_payment_id = bp.id and br.state = 'completed'),0)
           when ${givenUpAdvanceSql(sql`a.id`, sql`bp.working_order_id`)} then 0
-          else a.total + coalesce((select sum(ac.total) from sales ac where ${correctivesOf(sql`ac`, sql`a.id`)}),0) end`;
+          else coalesce(nullif(a.total + coalesce((select sum(ac.total) from sales ac
+              where ${correctivesOf(sql`ac`, sql`a.id`)}),0), 0),
+            bp.applied - ${refundedByReplacedBoxSql(sql`a.id`, refundCameBackAt)}
+              - coalesce((select sum(rf.applied_amount) from refunds rf
+                join invoice_correction_refunds rl on rl.tender_refund_id = rf.id
+                join invoice_corrections rc on rc.id = rl.invoice_correction_id
+                where rf.sale_id = a.id and rf.state = 'completed' and rc.state = 'filed'),0)) end`;
 
 function findBillsRelation(
   off: PendingOff,

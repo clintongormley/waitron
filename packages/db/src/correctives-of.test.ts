@@ -871,12 +871,12 @@ describe("refundedByReplacedBoxSql", () => {
     await refund(1, 1);
     await refund(20, 3, undefined, failed);
     await refund(300, 3, undefined, { state: "pending", completedAt: null });
-    expect(suite.db.get(counted)).toEqual({ sum: 0 });
+    expect(suite.db.get(counted)).toEqual({ sum: 1 });
     // Made after the last copy, before the switch.
     await refund(4000, 1, 4);
     // Came back waiting, and completed here.
     await refund(50000, 3);
-    expect(suite.db.get(counted)).toEqual({ sum: 54000 });
+    expect(suite.db.get(counted)).toEqual({ sum: 54001 });
 
     const plan = suite.db.all<{ detail: string }>(sql`explain query plan ${counted}`);
     const steps = plan.map(({ detail }) => detail);

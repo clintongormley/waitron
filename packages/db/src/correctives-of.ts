@@ -165,10 +165,12 @@ export const refundedByReplacedBoxSql = (advance: SQL, before: SQL): SQL<number>
             and rb.activated_at <= ${before})))`;
 
 /** The `before` with which {@link refundedByReplacedBoxSql} counts what a replaced box gave back and
- * this box did not know of when it took over: when the refund came back, or was asked for where it
- * came back waiting and completed here. */
-export const refundCameBackAt = sql`coalesce(
-  (select rt.returned_at from returned_rows rt where rt.row_id = rr.id), rr.created_at)`;
+ * this box did not know of when it took over: when the refund came back, or completed here. Null,
+ * never counted, for one a correction filed here already counts. */
+export const refundCameBackAt = sql`iif(exists (select 1 from invoice_correction_refunds rl
+    join invoice_corrections rc on rc.id = rl.invoice_correction_id
+    where rl.tender_refund_id = rr.id and rc.state = 'filed'), null, coalesce(
+  (select rt.returned_at from returned_rows rt where rt.row_id = rr.id), rr.completed_at))`;
 
 /** Whether {@link advanceUsedElsewhereSql} finds one, while `bill` is reopened or its own receipt no
  * longer takes the advance off. */

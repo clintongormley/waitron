@@ -415,7 +415,7 @@ export async function readBillAdvances(
           ? centsToDecimal(Math.max(0, advance.applied - (givenBack?.filed ?? 0) - cameBack))
           : gross,
       tipGivenBack: givenBack?.tips ?? 0,
-      givenBack: (givenBack?.plain ?? 0) - cameBack,
+      givenBack: Math.max(0, (givenBack?.plain ?? 0) - cameBack),
     });
   }
   return { credits, payments };
