@@ -51,6 +51,14 @@ export function attendanceStatus(status: CorrectionItem["status"]): string {
 
 export function managerDecision(item: CorrectionItem): string {
   const label = attendanceStatus(item.status);
+  if (item.status === "overtaken" && item.keptByName) {
+    const kept = hoursText(
+      currentLocale(),
+      item.noHours ? "attendance.counted_none" : "attendance.kept_by",
+      { manager: item.keptByName },
+    );
+    return `${kept} · ${label}`;
+  }
   return item.status === "kept" && !item.workerAgreed
     ? `${label} · ${hoursText(currentLocale(), "hours.disputed")}`
     : label;

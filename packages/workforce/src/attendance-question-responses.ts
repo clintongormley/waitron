@@ -12,7 +12,7 @@ import { commandDate, projectCorrectionItems } from "./attendance-responses.js";
 import { cancelUnclaimedAttendanceMail } from "./attendance-mail.js";
 import { readRotaSubjects } from "./attendance-subjects.js";
 import { entryDate } from "./record-period.js";
-import { isTillUseQuestion, rotaShiftIdOf } from "./attendance-keys.js";
+import { isTillUseQuestion, notWorkingTarget, rotaShiftIdOf } from "./attendance-keys.js";
 
 export function answerForQuestion(
   question: typeof attendanceQuestions.$inferSelect,
@@ -113,6 +113,7 @@ async function missingShiftQuestion(
   tx: Transaction,
   questions: (typeof attendanceQuestions.$inferSelect)[],
   item: CorrectionItem,
+  noHours: boolean,
 ) {
   const date = requestDay(item);
   const shifts = await readRotaSubjects(tx, questions);
@@ -125,7 +126,7 @@ async function missingShiftQuestion(
       entryDate({ eventAt: shift.startsAt, offsetMinutes: shift.startsOffsetMinutes }) === date
     );
   });
-  if (sameDay.length <= 1) return sameDay[0]?.id;
+  if (noHours && sameDay.length <= 1) return sameDay[0]?.id;
   const boundaries = item.changes
     .filter(
       ({ target }) =>
@@ -134,21 +135,23 @@ async function missingShiftQuestion(
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const overlaps = sameDay.filter((question) => {
     const shift = shifts.get(rotaShiftIdOf(question.shiftKey) ?? "");
-    return (
-      shift &&
-      boundaries.some(({ target, at }, index) => {
-        const finish = boundaries[index + 1];
-        return (
-          "missingKind" in target &&
-          target.missingKind === "in" &&
-          finish &&
-          "missingKind" in finish.target &&
-          finish.target.missingKind === "out" &&
-          Date.parse(at) < Date.parse(shift.endsAt) &&
-          Date.parse(finish.at) > Date.parse(shift.startsAt)
-        );
-      })
-    );
+    const target = notWorkingTarget(question);
+    const use = target?.kind === "till-use" ? Date.parse(target.at) : undefined;
+    return boundaries.some(({ target, at }, index) => {
+      const finish = boundaries[index + 1];
+      return (
+        "missingKind" in target &&
+        target.missingKind === "in" &&
+        finish &&
+        "missingKind" in finish.target &&
+        finish.target.missingKind === "out" &&
+        (use !== undefined
+          ? Date.parse(at) <= use && use < Date.parse(finish.at)
+          : shift &&
+            Date.parse(at) < Date.parse(shift.endsAt) &&
+            Date.parse(finish.at) > Date.parse(shift.startsAt))
+      );
+    });
   });
   return overlaps.length === 1 ? overlaps[0]!.id : undefined;
 }
@@ -183,6 +186,7 @@ export async function reconcileAttendanceResponses(
           tx,
           questions.filter((q) => q.active && q.resolvedByEntryId === null),
           kept.item,
+          kept.noHours,
         )
       : undefined;
   for (const question of questions) {

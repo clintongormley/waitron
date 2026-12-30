@@ -1110,3 +1110,19 @@ it("keeps the manager’s waiting finish when changing the start and reports an 
     .poll(() => root.querySelector("[role=alert]")?.textContent?.trim())
     .toBe("The attendance record changed.");
 });
+
+it("keeps the manager's earlier decision in Hours after an agreement", async () => {
+  const m = await mountManagerHours();
+  await record(m.root);
+  const items = m.data.hours.people[0]!.hours.pending.items;
+  items[0] = {
+    ...items[0]!,
+    direction: "manager_proposal",
+    status: "overtaken",
+    keptByName: "Marta Ruiz",
+  };
+  await openDay(m.root);
+  expect(m.root.querySelector("[data-day]")?.textContent).toContain(
+    "Hours kept as clocked by Marta Ruiz.",
+  );
+});

@@ -2154,14 +2154,18 @@ it.each([
   },
 );
 
-async function keepMissingShift() {
-  const proposal = await dayEdit(
+function eveningProposal() {
+  return dayEdit(
     [
       { target: { missingKind: "in" }, at: "2026-01-05T16:00:00Z", offsetMinutes: 0 },
       { target: { missingKind: "out" }, at: "2026-01-05T20:00:00Z", offsetMinutes: 0 },
     ],
     "Evening shift",
   );
+}
+
+async function keepMissingShift() {
+  const proposal = await eveningProposal();
   await send(proposal, manager);
   const itemId = proposal.commandId;
   await send(await command({ action: "disagree", itemId, reason: "I was off" }));
@@ -2238,5 +2242,65 @@ it.each([false, true])(
     expect((await attendanceMailRows(suite.db)).filter((row) => row.status === "pending")).toEqual(
       [],
     );
+  },
+);
+
+it.each([true, false])(
+  "uses decision order when two requests cross (keep last: %s)",
+  async (keepLast) => {
+    const morning = () =>
+      command({
+        action: "request",
+        questionId: null,
+        reason: "Morning",
+        changes: [
+          { target: { missingKind: "in" }, at: "2026-01-05T09:00:00Z", offsetMinutes: 0 },
+          { target: { missingKind: "out" }, at: "2026-01-05T12:00:00Z", offsetMinutes: 0 },
+        ],
+      });
+    const first = await (keepLast ? eveningProposal() : morning());
+    await send(first, keepLast ? manager : personId);
+    const second = await (keepLast ? morning() : eveningProposal());
+    await send(second, keepLast ? personId : manager);
+    const [request, proposal] = keepLast ? [second, first] : [first, second];
+    const agree = async () =>
+      send(await command({ action: "approve", itemId: request!.commandId }), manager);
+    if (keepLast) await agree();
+    const itemId = proposal!.commandId;
+    await send(await command({ action: "disagree", itemId, reason: "I was off" }));
+    await send(await command({ action: "approve", itemId, keepAsClocked: true }), manager);
+    if (!keepLast) await agree();
+    expect((await workDay()).items.find((i) => i.id === itemId)?.status).toBe(
+      keepLast ? "kept" : "overtaken",
+    );
+  },
+);
+
+it.each([true, false])(
+  "leaves an unrelated morning open when keeping the evening (till use: %s)",
+  async (till) => {
+    if (!till) {
+      await clock("2026-01-05T12:00:00Z");
+      await clockEnd("2026-01-05T14:00:00Z");
+    }
+    const shift = await insertDraftShift(suite.db, {
+      personId,
+      startsAt: "2026-01-05T08:00:00Z",
+      endsAt: "2026-01-05T11:00:00Z",
+      startsOffsetMinutes: 0,
+      endsOffsetMinutes: 0,
+    });
+    const id = await question(personId, `rota:${shift}`);
+    const versionId = await seedRosterWeek(suite.db, "2026-01-05");
+    await run((tx) => backend.publishRoster(tx, { versionId }));
+    if (till) {
+      await run((tx) => api.recordStaffActivity(tx, personId, new Date(tillUseAt)));
+      await run((tx) => recheckAttendanceDay(tx, { nodeId, personId, attendanceDayId, now }));
+    }
+    const prompts = async () =>
+      (await run((tx) => listPendingAttendanceQuestions(tx, personId))).map((q) => q.id);
+    expect(await prompts()).toHaveLength(till ? 2 : 1);
+    await keepMissingShift();
+    expect(await prompts()).toEqual([id]);
   },
 );

@@ -228,12 +228,26 @@ export function projectCorrectionItems(
         .sort(compareRecording),
     };
   });
+  const decision = (item: CorrectionItem) => {
+    const answer = byId.get(item.responseEntryIds.at(-1)!)!;
+    return { at: approvals.get(item.id)?.createdAt ?? answer.recordedAt, answer };
+  };
+  const decisions = items.filter(
+    (item) =>
+      item.status === "kept" ||
+      item.status === "settled" ||
+      (item.status === "approved" && !item.selfApproved),
+  );
+  decisions.sort((a, b) => {
+    const left = decision(a);
+    const right = decision(b);
+    return right.at.localeCompare(left.at) || compareRecording(right.answer, left.answer);
+  });
   const agreed = new Set<string>();
-  for (const item of [...items].reverse()) {
+  for (const item of decisions) {
     const day = `${item.personId}/${requestDay(item)}`;
-    if ((item.status === "approved" && !item.selfApproved) || item.status === "settled")
-      agreed.add(day);
-    if (item.status === "kept" && agreed.has(day)) item.status = "overtaken";
+    if (item.status !== "kept") agreed.add(day);
+    else if (agreed.has(day)) item.status = "overtaken";
   }
   const byItemId = new Map(items.map((item) => [item.id, item]));
   const wholeDayItems = new Set(groups.filter((group) => group.fullDay).map((group) => group.id));
