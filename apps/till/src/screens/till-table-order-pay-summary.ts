@@ -42,7 +42,6 @@ import "../widgets/tender-pay.js";
 import type { ConfirmPaymentDetail } from "../widgets/tender-pay.js";
 import {
   beingPaidNotice,
-  bookingPaymentNotice,
   billOrderTotals,
   draftBillDue,
   retryBillBalance,
@@ -148,9 +147,8 @@ export class TableOrderPaySummary {
     const totals = this.#billTotals(draft);
     const actions = this.options.selecting ? nothing : this.#paySection(totals !== nothing);
     return html`${this.options.mealEndOutcome()} ${beingPaidNotice(this.balanceShown())}
-      ${bookingPaymentNotice(this.balanceShown())} ${this.options.discountFoot()}
-      ${this.#billAmount(draft, totals !== nothing)} ${docked ? nothing : this.stillToPay(draft)}
-      ${totals}
+      ${this.options.discountFoot()} ${this.#billAmount(draft, totals !== nothing)}
+      ${docked ? nothing : this.stillToPay(draft)} ${totals}
       <div data-bill-actions ?hidden=${totals !== nothing && actions === nothing}>${actions}</div>`;
   }
 

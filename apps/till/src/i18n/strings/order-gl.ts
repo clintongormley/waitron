@@ -356,7 +356,6 @@ export const galicianOrderEntry = {
   "table.bills_served_differently":
     "Estas contas teñen formas de servizo distintas e non se poden mover pratos entre elas",
   "table.bills_title": "Contas",
-  "table.booking_payment_waiting": "Pago da reserva pendente: {amount}",
   "table.cancel_extra_told": "Retírase da conta e avísase á estación.",
   "table.cancel_line": "Cancela",
   "table.cancel_sent": "Retírase da conta.",

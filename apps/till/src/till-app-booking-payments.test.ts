@@ -76,7 +76,7 @@ afterEach(() => vi.restoreAllMocks());
 const notice = (el: TillApp) =>
   tableOrder(el).shadowRoot!.querySelector("[data-booking-payment-waiting]");
 
-it("the notice shows on the table with a waiting payment and not on another", async () => {
+it("a waiting booking payment stays off both orders until staff assign it", async () => {
   const waiting = balanceOf({
     total: "1400.00",
     outstanding: "1400.00",
@@ -93,9 +93,9 @@ it("the notice shows on the table with a waiting payment and not on another", as
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await openTable(el);
-  await vi.waitFor(() =>
-    expect(text(notice(el))).toBe(`Booking payment waiting: ${money("1000.00")}`),
-  );
+  await expect.poll(() => tableOrder(el).billBalance?.outstanding).toBe("1400.00");
+  await flush(el);
+  expect(notice(el)).toBeNull();
   cleanupWidgets();
 
   const elsewhere = balanceOf({ bookingPaymentsWaiting: [{ ...acme, atThisTable: false }] });
@@ -350,7 +350,8 @@ it("updates the table when a booking payment succeeds after Pay closes", async (
   await flush(el);
   expect(takeOffBookingPayment).toHaveBeenCalledOnce();
   await closeBillPay(el);
-  expect(notice(el)).not.toBeNull();
+  expect(tableOrder(el).billBalance?.outstanding).toBe("1400.00");
+  expect(notice(el)).toBeNull();
   answer.resolve(
     balanceOf({
       total: "1400.00",
