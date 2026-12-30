@@ -318,7 +318,9 @@ export function mountBillPaymentsApi(
   pinThrottle: PinThrottle,
 ): void {
   mountRestoredCard(app, deps, log, run, pinThrottle);
-  mountTillBookingApi(app, deps, log, pinThrottle, readerDeps);
+  const simulation = (body: Record<string, unknown>) =>
+    readCardEntry(body, false, true).simulationOutcome;
+  mountTillBookingApi(app, deps, log, pinThrottle, readerDeps, simulation);
   const readerStops = new Map<
     string,
     { sessionId: string; deviceId: string; stop: RequestReaderStop }

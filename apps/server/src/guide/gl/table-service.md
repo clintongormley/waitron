@@ -465,8 +465,8 @@ Escolle **Cancela a reserva** para cancelala no momento. Se non tes **Xestiona r
 venda pide o PIN de alguén que teña ese permiso.
 Antes de gardar, revisa as outras reservas dese día que aparecen debaixo da mesa.
 
-Para cobrar un anticipo co datáfono, abre a reserva e preme **Cobrar con tarxeta**.
-Introduce o importe. Antes de cobrar, escolle como entregar o tícket ou a factura completa.
+Para cobrar un pagamento a conta co datáfono, abre a reserva e preme **Cobra con tarxeta**.
+Introduce o importe. A caixa imprime o tícket. Para unha factura completa, escolle como entregala.
 Se non tes impresora, introduce o correo do cliente.
 
 Se un pagamento con tarxeta indica **Aínda sen resposta**, preme **Comproba de novo** antes de

@@ -223,7 +223,7 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 - **A447. A part payment whose payer wants a receipt is an advance.** Fiscal: the owner lands it.
   [Detail](backlog/fiscal.md#a447-a-part-payment-whose-payer-wants-a-receipt-is-an-advance).
 
-- **A2178. Offer Refund to card on No-show, Cancel and Refund, and take a booking’s card payment from the Dashboard** (owner, 2026-12-20: "Build now, card later"). Fiscal: the owner lands it.
+- **A2178. Cancel a paid booking on the till, offer Refund to card on No-show, Cancel and Refund, show the last four card digits and take a booking’s card payment from the Dashboard** (owner, 2026-12-20: "Build now, card later"). Fiscal: the owner lands it.
   A booking payment recorded outside Waitron says **Other** on the receipt and emailed document, as in Bills.
 
 - **A448. Whether a customer's email address alone satisfies TRLGDCU art. 63.3 for an emailed full invoice.**
@@ -586,6 +586,11 @@ _Formerly A3, A8 and B6; part of A9._ Detail: [backlog/printers.md](backlog/prin
 
 _Formerly A6, and the old Track C's payments items; part of A9._ Detail: [backlog/payments.md](backlog/payments.md).
 See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1332-owner-kept-every-default-2026-10-07) for how a default reader reaches a till.
+
+- **Check the business address before charging a full invoice on an ordinary bill.**
+  Lane L reported a risk of taking card payment before refusing the invoice for a missing
+  registered address (30 Dec 2026, Lane J questions, 01:34). Verify the ordinary bill path
+  and refuse before asking the reader. A2178 covers the booking path.
 
 - **Test a Stripe reader from the Prepare Dashboard (A2002).** The
   [reader test](superpowers/plans/2026-12-26-j-a2002-prepare-reader-test.md) covers SumUp only.

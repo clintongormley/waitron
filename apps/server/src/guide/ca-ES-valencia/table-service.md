@@ -418,8 +418,8 @@ Tria **Cancel·la la reserva** per a cancel·lar-la al moment. Si no tens **Gest
 caixa demana el PIN d’algú que tinga este permís.
 Abans de guardar, revisa les altres reserves del dia que apareixen davall de la taula.
 
-Per a cobrar una bestreta amb el datàfon, obri la reserva i prem **Cobra amb targeta**.
-Introduïx l’import. Abans de cobrar, tria com lliurar el tiquet o la factura completa.
+Per a cobrar un pagament a compte amb el datàfon, obri la reserva i prem **Cobra amb targeta**.
+Introduïx l’import. La caixa imprimix el tiquet. Per a una factura completa, tria com lliurar-la.
 Si no tens impressora, introduïx el correu del client.
 
 Si un pagament amb targeta indica **Encara sense resposta**, prem **Comprova-ho de nou** abans

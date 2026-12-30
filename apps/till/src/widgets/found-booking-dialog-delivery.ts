@@ -1,0 +1,39 @@
+import type { TillApi } from "../api/client.js";
+import { fill, t } from "../i18n/t.js";
+import { deliveryWords } from "../screens/ticket-delivery.js";
+
+export async function bookingDeliveryStatus(
+  api: TillApi,
+  id: string,
+  email: boolean,
+  full: boolean,
+) {
+  let line: string | undefined;
+  let pending = false;
+  try {
+    if (email) {
+      const attempt = (
+        await (full ? api.getInvoiceDeliveries(id) : api.getReceiptEmailDeliveries(id))
+      )?.current;
+      if (attempt) line = deliveryWords(attempt, false, true, !full);
+      pending = !attempt || attempt.status === "sending" || attempt.status === "queued";
+    } else {
+      const receipt = await api.getReceiptPrintStatus(id);
+      if (receipt.status === "done")
+        line = receipt.printerName
+          ? fill(t(full ? "paid.invoice_printed" : "paid.receipt_printed"), {
+              printer: receipt.printerName,
+            })
+          : t(full ? "paid.invoice_printed_unnamed" : "paid.receipt_printed_unnamed");
+      else if (receipt.status === "failed")
+        line = t(full ? "invoice.print_failed" : "paid.receipt_failed");
+      else if (receipt.status !== "not_queued") {
+        pending = true;
+        line = t(full ? "invoice.print_queued" : "paid.receipt_printing");
+      }
+    }
+  } catch {
+    line = t("invoice.delivery_unknown");
+  }
+  return { line: line ?? t("invoice.delivery_unknown"), pending };
+}

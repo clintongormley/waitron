@@ -1,3 +1,4 @@
+import { requireTaxpayerDomicile } from "@waitron/core";
 import { readReaderRequest, bookingAdvances } from "@waitron/bookings";
 import { findPaymentByBillPayment } from "@waitron/payments";
 import { eq } from "drizzle-orm";
@@ -82,6 +83,9 @@ export function mountTillBookingApi(
     key: string,
     id: string | undefined,
   ) => Promise<Reader>,
+  readSimulation: (
+    body: Body,
+  ) => import("./bill-payment-types.js").BillPaymentRequest["simulationOutcome"],
 ): void {
   const core = bookingAdvanceServices(deps.cfg, { ...deps, log });
 
@@ -151,6 +155,9 @@ export function mountTillBookingApi(
       const id = bookingId(c);
       const body = await readJsonBody<Body>(c);
       const request = readReaderRequest(body);
+      const simulationOutcome = readSimulation(body);
+      if (simulationOutcome !== undefined && deps.cardProvider?.provider !== "simulator")
+        throw invalid("simulationOutcome");
       const { submissionId: billId, amount, delivery } = request;
       function checkDevice({ device }: Session) {
         assertTakesTender(device, "reader-card");
@@ -162,7 +169,12 @@ export function mountTillBookingApi(
         body.readerId === undefined
           ? undefined
           : requireBodyUuid(body.readerId, "readerId").toLowerCase();
-      const print = fingerprint({ bookingId: id, ...request, readerId: readerId ?? null });
+      const print = fingerprint({
+        bookingId: id,
+        ...request,
+        ...(simulationOutcome && { simulationOutcome }),
+        readerId: readerId ?? null,
+      });
       const cfg = requestCfg(deps.cfg, session);
       const operator = { personId: session.personId };
       const existing = async (tx: Transaction | typeof deps.db) =>
@@ -207,7 +219,7 @@ export function mountTillBookingApi(
               ).length
             )
               throw new AppError("submission.id_reused", { submissionId: billId });
-            if (!reader.deps.readerId)
+            if (!reader.deps.readerId && reader.deps.provider.provider !== "simulator")
               throw new AppError("reader.not_found", { id: readerId ?? "" });
             if (booking.status !== "booked")
               throw new AppError("booking.invalid_transition", { bookingId: id });
@@ -223,6 +235,7 @@ export function mountTillBookingApi(
               bookingId: id,
               tableId: booking.tableId,
             });
+            if (recipient) await requireTaxpayerDomicile(tx);
             await createOpenOrder(tx, cfg, billId, [], null, {
               existingService: true,
               invoiceChoice: {
@@ -248,6 +261,7 @@ export function mountTillBookingApi(
               kind: "contribution" as const,
               method: "card" as const,
               entry: "reader" as const,
+              ...(simulationOutcome && { simulationOutcome }),
               amount,
               applied: amount,
               tip: decimal("0.00"),
@@ -326,6 +340,7 @@ export function mountTillBookingApi(
             payments: paid!.payments,
             ...(pendingReaderPayment && { pendingReaderPayment }),
           },
+          emailAvailable: (await core.readBookingPaymentDelivery(tx, tableId)).emailAvailable,
           authorizers: await listActivePersonsWithPermission(tx, "booking.manage"),
         };
       });

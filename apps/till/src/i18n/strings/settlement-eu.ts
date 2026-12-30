@@ -390,6 +390,7 @@ export const basqueSettlement = {
   "manager_pin.unavailable": "Kontu hau ez dago aktibo.",
   "manager_pin.refused": "Ezin duzu pertsona honen PINa ezarri.",
   "found_booking.take_card": "Kobratu txartelarekin",
+  "found_booking.back": "Itzuli erreserbara",
   "found_booking.title": "Erreserba",
   "found_booking.date": "Data",
   "found_booking.time": "Ordua",

@@ -3731,6 +3731,8 @@ announce each change yourself, as **Going live** does.
 
 ### A booking's payments
 
+Use `advanceLabel(locale)` from `@waitron/ui/src/booking-payment-line.js` above the amount on Pay and Paid.
+
 While you wait for a card payment to be confirmed, use `pendingCardLine(amount, createdAt, locale, timeZone)`
 from the same module as `paymentLines`. Pass the time the payment started and the restaurant’s time zone
 so a late payment shows the right date. Show **No answer yet** and **Check again** below the line.
