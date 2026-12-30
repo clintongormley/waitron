@@ -257,6 +257,30 @@ test("the floating refusal announces the failure and its Close button emits wt-c
   expect(closed.mock.calls[0]![0]).toMatchObject({ composed: true, detail: {} });
 });
 
+describe.each(["light", "dark"])("floating colours in %s", (theme) => {
+  test.each(["info", "neutral", "warning"])("matches the %s strip", async (tone) => {
+    const strip = (await mount(`<wt-banner tone="${tone}"></wt-banner>`)) as WtBanner;
+    host.setAttribute("data-theme", theme);
+    const el = (await mount(
+      `<wt-banner variant="floating-dismissible" tone="${tone}" message="Notice"></wt-banner>`,
+    )) as WtBanner;
+    host.setAttribute("data-theme", theme);
+    const plain = getComputedStyle(strip);
+    const panel = getComputedStyle(bar(el));
+    expect(panel.backgroundColor).toBe(plain.backgroundColor);
+    expect(panel.color).toBe(plain.color);
+    expect.soft(panel.borderInlineStartColor).toBe(panel.borderTopColor);
+    if (tone === "warning") expect(getComputedStyle(icon(el)!).color).toBe(plain.color);
+    else expect(icon(el)).toBeNull();
+    const outline = panel.borderTopColor;
+    el.tone = "error";
+    await el.updateComplete;
+    expect(panel.borderTopColor).not.toBe(outline);
+    el.style.setProperty("--wt-color-danger", "rgb(170, 15, 30)");
+    expect(getComputedStyle(icon(el)!).color).toBe("rgb(170, 15, 30)");
+  });
+});
+
 const wrappedRefusal = async () => {
   const el = (await mount(refusalMarkup)) as WtBanner;
   el.message = "This category and its subcategories cannot be chosen as its parent category.";
@@ -343,7 +367,7 @@ const middle = (box: DOMRect) => box.top + box.height / 2;
 /** A refusal at `size` px words whose slotted message is `message`, and where its pieces are. */
 async function refusalHolding(size: string, attribute: string, message: string) {
   const el = (await mount(
-    `<wt-banner variant="floating-dismissible" close-label="Close" ${attribute}><span slot="message">${message}</span></wt-banner>`,
+    `<wt-banner variant="floating-dismissible" tone="error" close-label="Close" ${attribute}><span slot="message">${message}</span></wt-banner>`,
   )) as WtBanner;
   host.style.cssText += "position: relative; width: 360px";
   host.style.setProperty("--wt-floating-refusal-font-size", size);

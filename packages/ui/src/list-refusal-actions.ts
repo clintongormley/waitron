@@ -1,4 +1,5 @@
 import { css, html, nothing, type ReactiveController, type ReactiveControllerHost } from "lit";
+import type { WtBannerTone } from "./components/wt-banner.js";
 import "./components/wt-banner.js";
 import { focusAsHeading } from "./heading-focus.js";
 
@@ -55,12 +56,18 @@ export class ListRefusalActions implements ReactiveController {
     if (target) focusAsHeading(target, { preventScroll: true });
   }
 
-  render(message: string | null, closeLabel: string, slot?: string, announce = true) {
+  render(
+    message: string | null,
+    closeLabel: string,
+    slot?: string,
+    announce = true,
+    tone: WtBannerTone = "error",
+  ) {
     return message
       ? html`<div class="list-refusal" slot=${slot ?? nothing}>
           <wt-banner
             variant="floating-dismissible"
-            tone="error"
+            tone=${tone}
             role=${announce ? "alert" : "group"}
             .message=${message}
             .closeLabel=${closeLabel}

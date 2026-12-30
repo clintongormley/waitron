@@ -424,6 +424,7 @@ export const refusalBox = (
   html`<wt-banner
     class="error"
     variant="floating-dismissible"
+    tone="error"
     data-refusal=${refusal.action ?? nothing}
     holds=${holds(refusal)}
     close-label=${refusal.close ? t("refusal.close_message") : ""}

@@ -1117,7 +1117,10 @@ What each element sends, and what its code does not show at a glance:
   stripe or bottom border. With `variant="panel"`, the title wraps beside the action. If a word
   would split, the action moves to the right of the next line. `wt-banner-action` — `{}`
   (the click is stopped). `variant="floating-dismissible"` defaults to `role="alert"`; without a
-  localized `close-label` it has no Close. On a Dashboard list, put it in a positioned container below
+  localized `close-label` it has no Close. Set `tone="error"` for a red refusal. The other
+  tones use the strip’s background and text colours, with `info` as the default.
+  Only `warning` and `error` show the triangle. Use `wt-toast` for success messages.
+  On a Dashboard list, put it in a positioned container below
   the toolbar, where it floats over the rows. On the till, `RefusalBox` places it above the
   Counter list’s New order bar. On the floor, use `RefusalFoot` with `inStack: true` so
   `FloorRefusalBox` can place the app’s boxes and the floor’s own message together. Close uses a thin
@@ -1137,7 +1140,8 @@ What each element sends, and what its code does not show at a glance:
   `--wt-floating-refusal-font-size` sets the words' size, by default `--wt-font-size-md`.
   Handle `wt-close` — `{}` — to clear the message.
 - `ListRefusalActions`: give it the list's selector and a callback that clears the action
-  message. Add its styles to the host and render the message at the list boundary,
+  message. The fifth argument to `render` sets the tone and defaults to `error`.
+  Add its styles to the host and render the message at the list boundary,
   using `row-refusal` for `wt-data-table` to keep its headings clear. For a refusal inside an open
   editor, render it at the top of the editor's scrolling body so it floats over the content.
   Pass a predicate as the optional fourth constructor argument to keep the message through events
