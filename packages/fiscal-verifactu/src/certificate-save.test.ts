@@ -196,7 +196,7 @@ describe("prepareCertificateSave", () => {
     }
   });
 
-  it("keeps a company's answer for an edited name, and a person's for the same name and 15 minutes", async () => {
+  it("keeps an answer bound to no name for an edited name, and a bound one for the same name and 15 minutes", async () => {
     await save(await prepare(bodyOf(file), {}, { ...asked, legalName: "Bar Lucía e Hijos SL" }));
     const certificate = { fingerprint: otherFile.fingerprint };
     remember({ certificate, boundName: asked.legalName }, 14);

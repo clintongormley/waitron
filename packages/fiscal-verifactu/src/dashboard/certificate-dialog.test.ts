@@ -563,7 +563,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
     );
   });
 
-  it("an installed file's sentence gives way to the button at the first key, and neither changes back", async () => {
+  it("an installed file's sentence goes at the first key and stays away, and the button stays, grey while the saved tax ID is typed", async () => {
     const { dialog, request } = await open({});
     request.mockResolvedValueOnce({ ...opened, installed: true, nameDiffers: false });
     await filled(dialog);

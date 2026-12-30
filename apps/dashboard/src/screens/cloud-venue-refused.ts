@@ -99,7 +99,7 @@ export const openCloudButton = (
     href=${accountUrl}
     target="_blank"
     @click=${pressed}
-    @auxclick=${pressed}
+    @auxclick=${(event: MouseEvent) => event.button === 1 && pressed?.()}
     >${t("suggestions.open_cloud")}</wt-button
   >`;
 
