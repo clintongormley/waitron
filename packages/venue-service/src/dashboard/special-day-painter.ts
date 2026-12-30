@@ -31,19 +31,12 @@ import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import type { ServiceRange } from "../service-day.js";
 import type { OpeningHoursMonth, SeasonDays } from "../opening-hours-calendar.js";
 import type { Paint } from "../paint-model.js";
-import {
-  paintStretch,
-  rebaseDays,
-  refill,
-  samePaint,
-  savedBlocks,
-  withoutPeriods,
-} from "../paint-model.js";
+import { rebaseDays, refill, samePaint, savedBlocks, withoutPeriods } from "../paint-model.js";
 import type { SpecialDayDetail, SpecialDayInput, SpecialDaySummary } from "../special-days.js";
 import { phoneArea, phoneStyles } from "./season-painter-phone.js";
 import { HoursEdit } from "./paint-hours-dialog.js";
 import { addHoursStyles } from "./paint-grid-add-hours.js";
-import { byStart } from "./special-day-hours.js";
+import { byStart, joinedHours } from "./special-day-hours.js";
 import { paintPopupStyles } from "./paint-grid-parts.js";
 import {
   columnLabel,
@@ -1359,24 +1352,20 @@ export class SpecialDayPainter extends LitElement {
     };
     return underlay;
   }
-  private zoneDaysMemo?: {
+  private joinedDaysMemo?: {
     source: ReadonlyMap<string, Paint[]>;
     columns: readonly PaintColumn[];
     days: ReadonlyMap<string, Paint[]>;
   };
-  private zoneDays(source: ReadonlyMap<string, Paint[]>, columns: readonly PaintColumn[]) {
-    if (this.zoneDaysMemo?.source === source && this.zoneDaysMemo.columns === columns)
-      return this.zoneDaysMemo.days;
+  private joinedDays(owner: string) {
+    const source = this.draft.paint.get(owner) ?? NOTHING_BY_KEY;
+    const columns = this.columns();
+    if (this.joinedDaysMemo?.source === source && this.joinedDaysMemo.columns === columns)
+      return this.joinedDaysMemo.days;
     const days = new Map(
-      columns.map(({ key, cutover }) => [
-        key,
-        (source.get(key) ?? []).reduce<Paint[]>(
-          (ranges, block) => paintStretch(ranges, block, cutover ?? this.model.dayCutover, false),
-          [],
-        ),
-      ]),
+      Array.from(source, ([key, hours]) => [key, joinedHours(hours, this.columnCutover(key))]),
     );
-    this.zoneDaysMemo = { source, columns, days };
+    this.joinedDaysMemo = { source, columns, days };
     return days;
   }
   private underlayMemo?: {
@@ -1498,13 +1487,16 @@ export class SpecialDayPainter extends LitElement {
   private phoneEditor(locked: boolean, panel: TemplateResult) {
     const chosen =
       this.draft.dates.find((d) => d.date === this.selectedDate) ?? this.draft.dates[0];
-    if (!chosen) return panel;
+    const picker = this.otherView
+      ? painterViewSwitch(this.otherView, "hours", this.saving)
+      : nothing;
+    if (!chosen) return html`<div class="day-choices">${picker}${panel}</div>`;
     const department = this.department();
     const zone = department && this.zone(department);
     const within = department && this.closedWithin(department);
     const shut = this.closedDates();
     return html`<div class="day-choices">
-        ${panel}${phoneDates({
+        ${picker}${panel}${phoneDates({
           dates: this.draft.dates,
           chosen,
           locked,
@@ -1565,7 +1557,7 @@ export class SpecialDayPainter extends LitElement {
     >`;
     if (phoneDate && department) {
       if (this.seasonPending || this.seasonFailed) return notices;
-      const changes = this.draft.paint.get(owner!)?.get(phoneDate) ?? [];
+      const changes = this.joinedDays(owner!).get(phoneDate) ?? [];
       const periods = zone ? this.zonePeriods(department) : this.periods.pots(department);
       return phoneHours({
         date: phoneDate,
@@ -1663,7 +1655,7 @@ export class SpecialDayPainter extends LitElement {
         : html`<paint-grid
             .target=${`${this.seeded ?? ""}/${owner}`}
             .columns=${columns}
-            .days=${zone ? this.zoneDays(this.draft.paint.get(owner!) ?? NOTHING_BY_KEY, columns) : (this.draft.paint.get(owner!) ?? NOTHING_BY_KEY)}
+            .days=${this.joinedDays(owner!)}
             .underlay=${this.underlay(department, zone?.id)}
             .closedBehind=${within ? this.closedBehind(department, within) : NOTHING_BY_KEY}
             .periods=${periods}
@@ -1734,12 +1726,13 @@ export class SpecialDayPainter extends LitElement {
     const owner = zone ? zoneKey(zone.id) : departmentKey(department.id);
     return edit.render(
       columnLabel(edit.key),
-      this.draft.paint.get(owner)?.get(edit.key) ?? [],
+      this.joinedDays(owner).get(edit.key) ?? [],
       zone ? [this.zonePeriods(department).at(-1)!] : this.periods.pots(department),
       !!zone,
       () => this.periods.open(department),
       (next) => this.setHours(owner, edit.key, next),
       this.underlay(department, zone?.id).get(edit.key),
+      zone ? this.zonePeriods(department) : undefined,
     );
   }
 
@@ -1767,9 +1760,8 @@ export class SpecialDayPainter extends LitElement {
     ]
       .filter(Boolean)
       .join(" · ");
-    const summary = [name || (missingName ? t("special.add_name") : ""), dateSummary]
-      .filter(Boolean)
-      .join(" · ");
+    const title = name || (missingName ? t("special.add_name") : "");
+    const summary = [title, dateSummary].filter(Boolean).join(" · ");
     const fields = specialDayDetails({
       name: this.draft.name,
       repeatsYearly: this.draft.repeatsYearly,
@@ -1810,7 +1802,7 @@ export class SpecialDayPainter extends LitElement {
           this.detailsOpen = event.detail.open;
         }}
       >
-        ${this.phone.matches ? html`<span slot="heading">${name}<small>${dateSummary}</small></span>` : nothing}
+        ${this.phone.matches ? html`<span slot="heading">${title}<small>${dateSummary}</small></span>` : nothing}
         ${fields}
       </wt-disclosure>
     </section>`;
@@ -1969,7 +1961,7 @@ export class SpecialDayPainter extends LitElement {
               </div>`
             : nothing
         }
-        ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
+        ${!this.phone.matches && this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
         <div
           class=${this.phone.matches ? "body phone-week" : "body"}
           ?data-date-picker=${phoneDatePicker}

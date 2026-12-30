@@ -43,6 +43,9 @@ export const specialDayDetailsStyles = css`
     }
   }
   @media (width < 720px), (height < 480px) {
+    wt-disclosure::part(header) {
+      padding-inline: 0;
+    }
     wt-disclosure::part(heading) {
       white-space: normal;
       overflow-wrap: anywhere;

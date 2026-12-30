@@ -83,3 +83,7 @@ export function specialRows(
   }
   return rows.length ? rows : [{ name: t("hours.closed"), muted: true }];
 }
+
+export function joinedHours(day: readonly Paint[], cutover: string) {
+  return day.reduce<Paint[]>((ranges, block) => paintStretch(ranges, block, cutover, false), []);
+}

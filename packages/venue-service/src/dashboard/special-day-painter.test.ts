@@ -1391,6 +1391,7 @@ it("lets staff open a saved day's details on a sideways phone", async () => {
     const details = painter.shadowRoot!.querySelector("wt-disclosure")!;
     painter.otherView = { label: "Staffing", open: () => {} };
     await settle(painter);
+    expect.soft(painter.shadowRoot!.querySelector(".day-choices > [slot=picker]")).not.toBeNull();
     const band = frame(painter).shadowRoot!.querySelector(".band")!;
     expect(
       painter.shadowRoot!.querySelector('[slot="picker"]')!.getBoundingClientRect().top,
@@ -1426,6 +1427,12 @@ it("folds a stored day's details on a phone and opens them for a name refusal", 
     const name = painter.shadowRoot!.querySelector("wt-input[name=name]")!;
     const summary = details.querySelector('[slot="heading"]')!;
     expect(summary.textContent).toContain("Christmas dinners");
+    expect
+      .soft(summary.getBoundingClientRect().left - details.getBoundingClientRect().left)
+      .toBeLessThanOrEqual(4);
+    expect
+      .soft(getComputedStyle(painter.shadowRoot!.querySelector(".day-heading")!).marginBottom)
+      .toBe("0px");
     const dates = summary.querySelector("small")!;
     expect(dates.textContent).toBe("14–⁠15 Dec, 25 Dec · every year");
     expect(dates.getBoundingClientRect().top).toBeGreaterThan(summary.getBoundingClientRect().top);
@@ -1433,6 +1440,8 @@ it("folds a stored day's details on a phone and opens them for a name refusal", 
     expect(part(painter, "covers")).toBeNull();
     await userEvent.click(button);
     await expect.poll(() => name.checkVisibility()).toBe(true);
+    await typeName(painter, "");
+    expect.soft(summary.textContent).toContain("Add a name");
     await typeName(painter, "Dinner");
     await userEvent.click(button);
     await expect.poll(() => details.open).toBe(false);
@@ -1579,6 +1588,9 @@ it("scrolls beyond seven dates and returns to the first after removing the selec
     const strip = painter.shadowRoot!.querySelector("painter-day-strip")!;
     const tile = strip.shadowRoot!.querySelector("wt-choice-tile")!;
     expect.soft(lines(tile.shadowRoot!.querySelector('[part="label"]')!)).toHaveLength(1);
+    expect(
+      parseFloat(getComputedStyle(tile.shadowRoot!.querySelector("button")!).paddingLeft),
+    ).toBeGreaterThanOrEqual(4);
     expect(strip.scrollWidth).toBeGreaterThan(strip.clientWidth);
     strip.shadowRoot!.querySelectorAll("wt-choice-tile")[7]!.click();
     await settle(painter);
@@ -1619,10 +1631,14 @@ it("uses the Calendar tick box size for closing a department or the whole venue"
     const input = painter.shadowRoot!.querySelector<HTMLInputElement>(
       `input[name="${key}.2026-12-14"]`,
     )!;
-    if (key === "venueClosed")
+    if (key === "venueClosed") {
+      const label = painter.shadowRoot!.querySelector("#venue-label")!;
+      const range = document.createRange();
+      range.selectNodeContents(label);
       expect(input.getBoundingClientRect().left).toBeGreaterThan(
-        painter.shadowRoot!.querySelector("#venue-label")!.getBoundingClientRect().right,
+        range.getBoundingClientRect().right,
       );
+    }
     expect(input.getBoundingClientRect().width).toBe(18);
     expect(input.closest("label")!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   }

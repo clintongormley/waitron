@@ -39,7 +39,7 @@ export class PainterDayStrip extends LitElement {
       }
       wt-choice-tile::part(button) {
         justify-content: center;
-        padding-inline: 0;
+        padding-inline: var(--wt-space-1);
         padding-block: calc(
           var(--wt-space-2) + var(--wt-field-line-width-active) - var(--wt-choice-border-width)
         );

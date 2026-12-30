@@ -77,7 +77,7 @@ export class HoursEdit {
     this.host.requestUpdate();
   }
 
-  private preview(day: readonly Paint[], periods: readonly PaintPot[]) {
+  private preview(day: readonly Paint[], periods: readonly PaintPot[], zone: boolean) {
     const span = (p: Paint) => stepSpan(p, this.cutover);
     const [start, end] = span(this.draft);
     const [from, to] = span(this.original);
@@ -89,6 +89,7 @@ export class HoursEdit {
       if (
         (!this.adding && a === from) ||
         block.periodId === this.draft.periodId ||
+        (zone && this.draft.periodId !== null && block.periodId !== null) ||
         a >= end ||
         b <= start
       )
@@ -114,6 +115,7 @@ export class HoursEdit {
     addPeriod: () => void,
     apply: (next: Paint[]) => void,
     season: readonly Paint[] = [],
+    previewPeriods = periods,
   ) {
     const selected = periods.find((p) => p.id === this.draft.periodId);
     const index = day.findIndex((p) => samePaint([p], [this.original]));
@@ -132,7 +134,11 @@ export class HoursEdit {
       return nothing;
     }
     const base =
-      this.special && zone && !this.adding && this.original.periodId === null
+      this.special &&
+      zone &&
+      !this.adding &&
+      this.original.periodId === null &&
+      this.draft.periodId === null
         ? reopenClosure(rest, this.original, season, this.cutover)
         : rest;
     const changed = paintStretch(base, this.draft, this.cutover, !zone && !this.special);
@@ -185,7 +191,7 @@ export class HoursEdit {
             </div>`
       }
       ${hoursFields(this.draft, this.cutover, error, (edge, value) => this.change({ [edge]: value }))}
-      ${error ? nothing : html`<strong>${this.preview(visible, periods)}</strong>`}
+      ${error ? nothing : html`<strong>${this.preview(visible, previewPeriods, zone)}</strong>`}
       ${this.draftActions(disabled, submit, this.adding || (zone && index < 0))}
     </wt-modal>`;
   }

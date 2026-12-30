@@ -95,7 +95,7 @@ export const specialPhoneStyles = [
     :host {
       display: contents;
     }
-    .body,
+    .body:not(.phone-week),
     .edit-layout {
       display: flex;
       gap: var(--wt-space-2);
@@ -168,18 +168,12 @@ export const specialPhoneStyles = [
     }
   `,
   css`
-    @media (height < 480px) {
-      [slot="picker"] {
-        margin-top: var(--wt-space-1);
-      }
-    }
     @media (width < 720px), (height < 480px) {
       wt-button[slot="actions"]::part(button) {
         padding-inline: var(--wt-space-2);
       }
       .body.phone-week {
         display: grid;
-        gap: var(--wt-space-2);
         margin-block-end: calc(-1 * var(--wt-space-5));
         container-type: size;
         overflow-y: auto;
@@ -194,7 +188,11 @@ export const specialPhoneStyles = [
         flex: none;
         flex-direction: column;
       }
+      .day-heading:has(+ .tick) {
+        margin-block-end: 0;
+      }
       .panel {
+        padding-inline: 0;
         inline-size: auto;
         overflow-y: visible;
       }
