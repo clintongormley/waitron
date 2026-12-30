@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { WtButton } from "@waitron/ui";
 import { DashboardApi } from "../api/client.js";
@@ -223,6 +223,43 @@ describe("a run that failed", () => {
       expect(m.buttons()).toEqual(["secondary Go back to Preparation", `primary ${way}`]);
       expect(m.main().href).toBe(href);
       expect(m.main().target).toBe(href === accountUrl ? "_blank" : undefined);
+    },
+  );
+
+  it.each([true, false])(
+    "offers Start again once the person is back from the Cloud account, keyboard on the button: %s",
+    async (onButton) => {
+      // The test's browser opens no tab.
+      const stay = (event: Event) => event.preventDefault();
+      document.addEventListener("click", stay);
+      onTestFinished(() => document.removeEventListener("click", stay));
+      const seen = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+      const turn = async (state: DocumentVisibilityState) => {
+        seen.mockReturnValue(state);
+        document.dispatchEvent(new Event("visibilitychange"));
+        await m.el.updateComplete;
+      };
+      const m = await mount(goLiveChecking);
+      const failure = cloud("permission_denied", { accountUrl });
+      await m.end({ failed: failure, stopped: false, pressed });
+      const ways = (way: string) => ["secondary Go back to Preparation", `primary ${way}`];
+      await vi.waitFor(() => expect(m.buttons()).toEqual(ways("Open Waitron Cloud")));
+      await turn("visible");
+      expect(m.buttons()).toEqual(ways("Open Waitron Cloud"));
+
+      await userEvent.click(m.main());
+      if (!onButton) m.back_().focus();
+      await turn("hidden");
+      expect(m.buttons()).toEqual(ways("Open Waitron Cloud"));
+      await turn("visible");
+      expect(m.buttons()).toEqual(ways(AGAIN));
+      expect(m.line()).toBe(`Going live failed because ${OWNER}`);
+      const focused = onButton ? m.main() : m.back_();
+      await vi.waitFor(() => expect(m.el.shadowRoot!.activeElement).toBe(focused));
+
+      m.box.run = failed(failure);
+      await userEvent.click(m.main());
+      await vi.waitFor(() => expect(m.find("[data-test=go-live]")).not.toBeNull());
     },
   );
 

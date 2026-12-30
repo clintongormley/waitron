@@ -88,8 +88,17 @@ export function cloudSignup(s: CloudConnectionStatus) {
 }
 
 /** Opens the Cloud account in a new tab. */
-export const openCloudButton = (accountUrl: string, variant: "primary" | "secondary") =>
-  html`<wt-button id="cloud-account" variant=${variant} href=${accountUrl} target="_blank"
+export const openCloudButton = (
+  accountUrl: string,
+  variant: "primary" | "secondary",
+  pressed?: () => void,
+) =>
+  html`<wt-button
+    id="cloud-account"
+    variant=${variant}
+    href=${accountUrl}
+    target="_blank"
+    @click=${pressed}
     >${t("suggestions.open_cloud")}</wt-button
   >`;
 

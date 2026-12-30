@@ -65,6 +65,7 @@ import {
   type GoLiveCause,
   type GoLiveError,
 } from "./go-live-causes.js";
+import { mustStack, onceBack } from "./go-live-buttons.js";
 import "./go-live-pack.js";
 import { progressStepsStyles } from "@waitron/ui/src/progress-steps.js";
 import {
@@ -209,7 +210,7 @@ export class GoLiveScreen extends LitElement {
   @state() private run?: GoLiveView;
   /** The run failed, or the person may no longer follow one that may go on. */
   @state() private ended?: Exclude<GoLiveEnded, { live: true }>;
-  /** The page opened on the failure, whose own action no longer helps. */
+  /** The failure's own action no longer helps, or the person is back from the Cloud account. */
   @state() private mayStart = false;
   /** The restaurant is live: "live" at the end of the run, "again" when opened later. */
   @state() private checkingLive?: "live" | "again";
@@ -280,21 +281,9 @@ export class GoLiveScreen extends LitElement {
     if (heading && (hidden || document.activeElement === document.body)) focusAsHeading(heading);
   }
 
-  /** Measures each button at the width of its own words, which is the same stacked or not. */
   async #fitButtons(): Promise<void> {
     const row = this.renderRoot.querySelector("wt-form-actions");
-    if (!row) return;
-    const buttons = [...row.querySelectorAll("wt-button")];
-    await Promise.all([row, ...buttons].map((drawn) => drawn.updateComplete));
-    const line = row.renderRoot.querySelector("[data-actions]")!;
-    const gap = parseFloat(getComputedStyle(line).columnGap);
-    let needed = -gap;
-    for (const button of buttons) {
-      button.style.cssText = "flex: none; width: max-content";
-      needed += button.getBoundingClientRect().width + gap;
-      button.style.cssText = "";
-    }
-    this.stacked = needed > line.getBoundingClientRect().width;
+    if (row) this.stacked = await mustStack(row);
   }
 
   /** `retried` from the failed read's own button, which places the focus itself. */
@@ -563,10 +552,21 @@ export class GoLiveScreen extends LitElement {
     this.#emit("go-live-cancelled");
   }
 
+  /** The person may have put the Cloud account right, which this page cannot tell. */
+  async #offerStart(): Promise<void> {
+    const focused = !!this.shadowRoot!.activeElement?.matches("#cloud-account");
+    this.mayStart = true;
+    await this.updateComplete;
+    if (focused) this.renderRoot.querySelector<HTMLElement>("wt-button[variant=primary]")?.focus();
+  }
+
   /** The control for `action`; nothing where there is none to give. */
   #action(action: GoLiveAction | undefined, variant: "primary" | "secondary", account?: string) {
     if (action === undefined) return nothing;
-    if (action === "open_cloud") return account ? openCloudButton(account, variant) : nothing;
+    if (action === "open_cloud")
+      return account
+        ? openCloudButton(account, variant, () => onceBack(() => void this.#offerStart()))
+        : nothing;
     const { label, page: address } = goLiveAction(action);
     const button = (press: () => unknown) =>
       html`<wt-button variant=${variant} ?loading=${this.busy === "check"} @click=${press}
