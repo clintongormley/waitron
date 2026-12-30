@@ -1346,7 +1346,7 @@ Quan s’hagin cobrat i tancat tots els comptes amb plats i no hi hagi plats per
 una caixa de pantalla ampla. La caixa obre un compte buit per a la tanda.
 
 Si encara no s’ha cobrat tot o queden plats per enviar, al peu hi ha **Cobra** i **Envia**, o bé els
-[botons per tancar el compte](table-service.md#close-paid-bill) si no hi queda res per pagar. Un [compte reobert](table-service.md#print-bill) pot tenir un altre botó en lloc d’**Envia**. **Envia** és gris si no tens res per enviar.
+[botons per tancar el compte](table-service.md#close-paid-bill) si no hi queda res per pagar. **Envia** és gris si no tens res per enviar. En un compte reobert, [**Tanca sense canvis**](table-service.md#print-bill) o [**Imprimeix el compte**](table-service.md#print-bill) surt llavors en lloc d’**Envia**.
 **Cobra** mostra el que queda per pagar d’aquest compte,
 inclosos els plats encara pendents d’enviar i descomptant els pagaments amb targeta que encara esperen resposta. Si no tens **Cobra pagaments**, l’import apareix a **Per pagar** en lloc de
 **Cobra**. Si més d’un compte encara té un import per pagar, cerca **Pendent de pagar en aquesta taula**. Inclou
@@ -1528,6 +1528,7 @@ canvis**: no s’emet ni s’imprimeix res. Quan ha canviat alguna cosa, el bot�
 els clients reben un tiquet o una factura corregits amb tots els plats, el que s’ha pagat i el que queda per
 pagar. Si afegeixes plats, **Envia** torna a aparèixer fins que els hagis enviat. **Envia per correu**, a
 **⋮**, també tanca el compte: envia el tiquet o la factura corregits, o una còpia si no ha canviat res.
+En una caixa que no pot imprimir tiquets no surt **Imprimeix el compte**: fes servir **Envia per correu**.
 
 En un compte reobert, **Imprimeix el compte** imprimeix a la impressora de tiquets d’aquest dispositiu i no
 llista els plats que encara no s’han servit. Amb un client nou, pot imprimir a la impressora de factures en

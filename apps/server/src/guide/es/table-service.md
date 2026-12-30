@@ -1405,8 +1405,8 @@ elige **Cerrar mesa** al pie del pedido cuando se vayan los clientes. Para otra 
 toca un plato en una pantalla ancha. Se abre una cuenta vacía para la ronda.
 
 En los demás casos, el pie mantiene **Cobrar** y **Enviar**, o muestra los
-[botones para cerrar la cuenta](table-service.md#close-paid-bill) si no queda nada por pagar. Una [cuenta reabierta](table-service.md#print-bill) puede tener otro botón en lugar de **Enviar**. **Enviar** aparece en gris cuando no
-tienes nada que enviar. **Cobrar** muestra lo que aún debe esta cuenta, incluidos los platos sin enviar y descontados los pagos con tarjeta que aún esperan respuesta. Sin **Cobrar pagos**, **A pagar** muestra ese importe en
+[botones para cerrar la cuenta](table-service.md#close-paid-bill) si no queda nada por pagar. **Enviar** aparece en gris cuando no
+tienes nada que enviar. En una cuenta reabierta, [**Cerrar sin cambios**](table-service.md#print-bill) o [**Imprimir la cuenta**](table-service.md#print-bill) aparece entonces en lugar de **Enviar**. **Cobrar** muestra lo que aún debe esta cuenta, incluidos los platos sin enviar y descontados los pagos con tarjeta que aún esperan respuesta. Sin **Cobrar pagos**, **A pagar** muestra ese importe en
 lugar de **Cobrar**. Si más de una cuenta tiene aún un importe por pagar, consulta **Queda por pagar en la
 mesa**. Incluye los platos sin enviar de cualquiera de las cuentas de la mesa y descuenta los pagos
 con tarjeta que aún esperan respuesta. Cuando el pedido
@@ -1591,6 +1591,7 @@ error, elige **Cerrar sin cambios**: no se emite ni se imprime nada. Cuando algo
 pagado y lo que queda por pagar. Si añades platos, **Enviar** vuelve a aparecer hasta que los envíes.
 **Enviar por correo**, en **⋮**, también cierra la cuenta: envía el ticket o la factura corregidos, o una
 copia si no ha cambiado nada.
+En una caja que no puede imprimir tickets no aparece **Imprimir la cuenta**: usa **Enviar por correo**.
 
 En una cuenta reabierta, **Imprimir la cuenta** imprime en la impresora de tickets de este dispositivo y
 no muestra los platos sin servir. Con un cliente nuevo, puede imprimir en la impresora de facturas en su

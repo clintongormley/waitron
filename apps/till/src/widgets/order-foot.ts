@@ -134,7 +134,7 @@ export const orderFootStyles = css`
   }
 
   /* A message alone needs no space before the empty action row. */
-  [data-counter-order-foot]:not(:has([data-foot]))::part(footer) {
+  :is([data-counter-order-foot], [data-reopened-pay-alone]):not(:has([data-foot]))::part(footer) {
     gap: 0;
     --wt-form-message-margin: 0;
   }

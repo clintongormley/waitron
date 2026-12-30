@@ -1347,7 +1347,7 @@ When every bill with dishes is paid in full and closed, and there are no dishes 
 a wide till. The till opens an empty bill for the round.
 
 Otherwise, the foot keeps **Pay** and **Send**, or shows the
-[buttons that close the bill](table-service.md#close-paid-bill) when it has nothing left to pay. A [reopened bill](table-service.md#print-bill) can have another button in place of **Send**. **Send** is grey when you have nothing to send.
+[buttons that close the bill](table-service.md#close-paid-bill) when it has nothing left to pay. **Send** is grey when you have nothing to send. On a reopened bill, [**Close, no changes**](table-service.md#print-bill) or [**Print the bill**](table-service.md#print-bill) then takes the place of **Send**.
 **Pay** shows what this bill still owes,
 including dishes not yet sent, less any card payment still waiting for an answer. Without **Take payments**, **To pay** shows that amount instead of
 **Pay**. When more than one bill still has an amount to pay, look for **Still to pay at this table**. It includes
@@ -1526,6 +1526,7 @@ nothing is issued or printed. Once something has changed, the button is **Print 
 get a corrected receipt or invoice with all the dishes, what has been paid and what is still owed. If you
 add dishes, **Send** comes back until you have sent them. **Email** in **⋮** also closes the bill: it sends
 the corrected receipt or invoice, or a copy if nothing has changed.
+A till that may not print receipts has no **Print the bill**: use **Email** there.
 
 On a reopened bill, **Print the bill** prints on this device's receipt printer and does not
 list dishes not yet served. With a new customer, it may print on the invoice printer instead.

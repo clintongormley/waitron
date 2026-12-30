@@ -1453,8 +1453,8 @@ cando marchen os comensais. Se piden outra rolda, no móbil toca **Carta** a car
 nunha pantalla ancha, toca un prato. Ábrese unha conta baleira para a rolda.
 
 Nos demais casos, ao pé do pedido verás **Cobra** e **Envía**, ou os
-[botóns para pechar a conta](table-service.md#close-paid-bill) se non queda nada por pagar. Unha [conta reaberta](table-service.md#print-bill) pode ter outro botón no lugar de **Envía**. **Envía** aparece en gris se non
-tes nada que enviar. **Cobra** indica canto queda por pagar nesta conta, incluídos os pratos sen
+[botóns para pechar a conta](table-service.md#close-paid-bill) se non queda nada por pagar. **Envía** aparece en gris se non
+tes nada que enviar. Nunha conta reaberta, [**Pecha sen cambios**](table-service.md#print-bill) ou [**Imprime a conta**](table-service.md#print-bill) aparece entón no lugar de **Envía**. **Cobra** indica canto queda por pagar nesta conta, incluídos os pratos sen
 enviar e descontando os pagamentos con tarxeta que aínda agardan resposta. Se non tes **Cobra pagamentos**, verás ese importe en **Por pagar**. Se máis dunha conta ten
 aínda un importe por pagar, mira **Queda por pagar nesta mesa**. Inclúe os pratos que aínda non
 enviaches de calquera conta da mesa e desconta os pagamentos con tarxeta que aínda agardan
@@ -1641,6 +1641,7 @@ se emite nin se imprime nada. Cando algo cambiou, o botón é **Imprime a conta*
 tícket ou unha factura corrixidos con todos os pratos, o que se pagou e o que queda por pagar. Se engades
 pratos, **Envía** volve aparecer ata que os envíes. **Envía por correo**, en **⋮**, tamén pecha a conta:
 envía o tícket ou a factura corrixidos, ou unha copia se non cambiou nada.
+Nun punto de venda que non pode imprimir tíckets non aparece **Imprime a conta**: usa **Envía por correo**.
 
 Nunha conta reaberta, **Imprime a conta** imprime na impresora de tíckets deste dispositivo e non amosa os
 pratos sen servir. Cun cliente novo, pode imprimir na impresora de facturas no seu lugar. Tamén podes cobrar

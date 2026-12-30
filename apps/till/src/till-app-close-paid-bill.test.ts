@@ -863,6 +863,26 @@ describe("Email and Close, no changes on a reopened bill with money left to pay 
     expect(line.checkVisibility()).toBe(true);
   });
 
+  it("says why Keep as tip was refused, with no empty button row, where the foot has no button", async () => {
+    const extra = { outstanding: "-9.50", overpaid: "9.50" };
+    const { el } = await openOwing({
+      prints: false,
+      bill: extra,
+      balance: { ...extra, received: "129.50", payments: [paymentOf({ applied: "129.50" })] },
+      api: { keepOverpaidAsTip: vi.fn().mockRejectedValue({ code: "bill.overpaid_changed" }) },
+    });
+    const order = tableOrder(el).shadowRoot!;
+    expect(order.querySelector("[data-order-foot-bar]")).toBeNull();
+    order.querySelector<HTMLElement>("[data-keep-as-tip]")!.click();
+    await expect.poll(() => redLine(el)).toBe(codeMessage("bill.overpaid_changed"));
+    expect(words(el)).toEqual([]);
+    const bar = order.querySelector("[data-order-foot-bar]")!;
+    const line = bar.querySelector("[data-error]")!.getBoundingClientRect();
+    const footer = bar.shadowRoot!.querySelector("footer")!;
+    const room = parseFloat(getComputedStyle(footer).paddingBottom);
+    expect(footer.getBoundingClientRect().bottom - line.bottom).toBeCloseTo(room, 0);
+  });
+
   it.each([
     ["Close, no changes", "close", true],
     ["Print the bill", "print", true],
