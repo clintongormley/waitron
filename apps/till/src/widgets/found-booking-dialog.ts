@@ -89,7 +89,7 @@ import {
 } from "./supervisor-override-dialog.js";
 import { trackDialog } from "./track-dialog.js";
 
-type Write = (override?: OverrideConfirmDetail) => Promise<void>;
+type Write = (override?: OverrideConfirmDetail) => ReturnType<TillApi["cancelBooking"]>;
 
 /** The refusals after which the results may be out of date. `server.internal` also stands for no
  * answer, when the box may have saved the change. */
@@ -298,10 +298,13 @@ export class TillFoundBookingDialog extends LitElement {
     this.refusal = "";
     try {
       const charging = this.payStep === "review";
-      await write(override);
-      if (charging) return;
-      if (!this.isConnected) return;
+      const result = await write(override);
+      if (charging || !this.isConnected) return;
       this.#changed = true;
+      if (result?.receiptFailed) {
+        (this.cancelStep ??= new BookingCancel(this.found!.booking, this)).receiptFailed();
+        this.refusal = t("paid.receipt_failed");
+      }
       if (this.cancelStep?.done) {
         this.approval = undefined;
         await this.updateComplete;
@@ -893,7 +896,10 @@ export class TillFoundBookingDialog extends LitElement {
         if (this.busy) return;
         this.refusal = "";
         if (cancel.done) this.#close();
-        else if (!cancel.back()) this.cancelStep = undefined;
+        else if (!cancel.back()) {
+          this.cancelStep = undefined;
+          cancel.focus("[data-booking-cancel]");
+        }
       };
       return html`${cancel.dialog(
         this.busy,

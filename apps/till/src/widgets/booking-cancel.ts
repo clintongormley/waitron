@@ -44,6 +44,10 @@ export class BookingCancel {
   ) {
     this.drawer = new RefundDrawer(host);
   }
+  receiptFailed() {
+    this.step = "done";
+    this.host.requestUpdate();
+  }
   get done() {
     return this.step === "done";
   }
@@ -52,10 +56,15 @@ export class BookingCancel {
   }
   get heading() {
     return this.done
-      ? t("give_back.refunded")
+      ? t(this.draft ? "give_back.refunded" : "found_booking.cancelled")
       : fill(bookingWords(currentLocale())["payment.cancel_heading"], {
           name: this.booking.contactName,
         });
+  }
+  focus(selector: string) {
+    void this.host.updateComplete.then(() =>
+      this.host.shadowRoot?.querySelector<HTMLElement>(selector)?.focus(),
+    );
   }
   back() {
     if (this.step !== "refund") return false;
@@ -63,6 +72,7 @@ export class BookingCancel {
     this.draft = undefined;
     void this.drawer.load();
     this.host.requestUpdate();
+    this.focus("[data-booking-refund]");
     return true;
   }
   async refund(unavailable = false) {
@@ -71,7 +81,8 @@ export class BookingCancel {
     this.host.requestUpdate();
     await this.drawer.load(this.host.api, unavailable);
     const drawers = this.drawer.choices;
-    if (drawers === undefined || this.step !== "refund") return;
+    if (this.step !== "refund") return;
+    if (drawers === undefined) return this.focus("[data-booking-back]");
     const devices = this.host.devices;
     const assigned =
       devices?.capabilities.includes("take-cash") &&
@@ -95,13 +106,20 @@ export class BookingCancel {
     };
     if (unavailable && this.choices.length) this.draft.method = "cash";
     this.host.requestUpdate();
+    this.focus(
+      this.draft.method === "cash" && unavailable
+        ? "wt-combobox"
+        : this.draft.method
+          ? `[data-way="${this.draft.method}"]`
+          : "wt-choice-tile",
+    );
   }
   readonly send = async (override?: OverrideConfirmDetail) => {
     const { id, payments } = this.booking;
     if (this.step === "ask")
       return this.host.api.cancelBooking(id, override, { payments, deposit: "keep" });
     const { method, drawer, note } = this.draft!;
-    await this.host.api.cancelBooking(id, override, {
+    const result = await this.host.api.cancelBooking(id, override, {
       payments,
       deposit: "give_back",
       place: method === "cash" ? drawer : "outside_waitron",
@@ -110,6 +128,7 @@ export class BookingCancel {
     if (method === "cash") rememberRefundDrawer(drawer);
     this.step = "done";
     this.host.requestUpdate();
+    return result;
   };
   dialog(
     busy: boolean,
@@ -142,18 +161,27 @@ export class BookingCancel {
     );
     const draft = this.draft;
     if (this.done) {
-      const way = draft!.method === "cash" ? "cash" : "outside_waitron";
+      const way = draft?.method === "cash" ? "cash" : "outside_waitron";
       const result = html`<div class="body">
-          ${refundResult({
-            title: "give_back.refunded",
-            heading: refundedHeading([{ amount: balance, way }]),
-            mark: true,
-            now: way === "cash" ? [cashToHandOver(balance)] : [],
-            details: [t("found_booking.cancelled")],
-          })}
+          ${
+            !draft
+              ? nothing
+              : refundResult({
+                  title: "give_back.refunded",
+                  heading: refundedHeading([{ amount: balance, way }]),
+                  mark: true,
+                  now: way === "cash" ? [cashToHandOver(balance)] : [],
+                  details: [t("found_booking.cancelled")],
+                })
+          }
         </div>
-        <wt-form-actions slot="footer" ?stacked=${phone}
-          ><wt-button slot="cancel" variant="secondary" data-booking-results @click=${back}
+        <wt-form-actions slot="footer" .error=${error} ?stacked=${phone}
+          ><wt-button
+            slot="cancel"
+            ?data-outcome=${!draft}
+            variant="secondary"
+            data-booking-results
+            @click=${back}
             >${t("floor.bills")}</wt-button
           ></wt-form-actions
         >`;
@@ -173,6 +201,7 @@ export class BookingCancel {
           >
         </wt-form-actions>`,
       );
+    const missing = !draft?.method || (draft.method === "cash" && !draft.drawer);
     const reason = fill(
       words[
         asking
@@ -191,7 +220,7 @@ export class BookingCancel {
                 <wt-button
                   data-booking-keep
                   variant="secondary"
-                  ?disabled=${busy}
+                  ?loading=${busy}
                   ${ignoreEarlyPress()}
                   @click=${() => send(reason, correctionRights)}
                   >${reason}</wt-button
@@ -237,12 +266,14 @@ export class BookingCancel {
             : html`<wt-button
                 data-booking-confirm
                 variant="primary"
-                ?disabled=${busy}
+                ?loading=${busy}
+                ?unavailable=${draft!.attempted && missing}
                 ${ignoreEarlyPress()}
                 @click=${() => {
-                  if (!draft!.method || (draft!.method === "cash" && !draft!.drawer)) {
+                  if (missing) {
                     draft!.attempted = true;
                     this.host.requestUpdate();
+                    this.focus(draft!.method ? "wt-combobox" : "wt-choice-tile");
                     return;
                   }
                   send(reason, refundRights);

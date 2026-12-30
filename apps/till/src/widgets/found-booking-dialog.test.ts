@@ -219,6 +219,81 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
   },
 );
 
+it("moves focus through Cancel and back to the action that opened each step", async () => {
+  const { el } = await opened({ payments: [waitingDeposit()] });
+  await press(el, "cancel");
+  await press(el, "refund");
+  await vi.waitFor(() => expect(button(el, "confirm")).toBeTruthy());
+  expect(el.shadowRoot!.activeElement?.getAttribute("data-way")).toBe("outside_waitron");
+  await press(el, "back");
+  expect(el.shadowRoot!.activeElement).toBe(button(el, "refund"));
+  await press(el, "back");
+  expect(el.shadowRoot!.activeElement).toBe(button(el, "cancel"));
+});
+
+it("focuses each missing refund choice and dims Confirm until answered", async () => {
+  const { el, box } = await opened({ payments: [waitingDeposit({ place: "card" })] });
+  box.drawers = [
+    { id: "north", name: "North" },
+    { id: "south", name: "South" },
+  ];
+  await press(el, "cancel");
+  await press(el, "refund");
+  await vi.waitFor(() => expect(button(el, "confirm")).toBeTruthy());
+  for (const selector of ["wt-choice-tile", "wt-combobox"]) {
+    button(el, "confirm").focus();
+    await press(el, "confirm");
+    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector(selector));
+    expect(button(el, "confirm").unavailable).toBe(true);
+    if (selector === "wt-choice-tile") await page.getByText("Cash", { exact: true }).click();
+  }
+  expect(box.writes).toHaveLength(0);
+  send(field(el, "wt-combobox", "drawer"), "wt-change", { value: "north" });
+  await el.updateComplete;
+  expect(button(el, "confirm").unavailable).toBe(false);
+});
+
+it.each(["keep", "confirm"])("shows progress on %s until the box answers", async (action) => {
+  const reply = deferred<Response>();
+  const { el } = await opened({ payments: [waitingDeposit()] }, [() => reply.promise]);
+  await press(el, "cancel");
+  if (action === "confirm") await press(el, "refund");
+  await vi.waitFor(() => expect(button(el, action)).toBeTruthy());
+  const label = words(button(el, action));
+  await press(el, action);
+  expect(button(el, action).loading).toBe(true);
+  expect(words(button(el, action))).toBe(label);
+  reply.resolve(refuse("server.internal", 500));
+  await vi.waitFor(() => expect(button(el, action).loading).toBe(false));
+});
+
+it.each(["refund", "correct"])(
+  "shows a missing receipt after %s without offering another cancellation",
+  async (action) => {
+    const payment =
+      action === "refund"
+        ? waitingDeposit()
+        : {
+            ...waitingDeposit({ waiting: false, left: null, place: "card" }),
+            correctionDue: [{ amount: "40.00", on: "2026-06-02" }],
+          };
+    const { el, box, closed } = await opened({ payments: [payment] }, [
+      () => json({ receiptFailed: true }),
+    ]);
+    await press(el, "cancel");
+    if (action === "refund") {
+      await press(el, "refund");
+      await vi.waitFor(() => expect(button(el, "confirm")).toBeTruthy());
+      await press(el, "confirm");
+    }
+    await vi.waitFor(() => expect(refusal(el)).toBe("Receipt could not print"));
+    expect(heading(el)).toBe(action === "refund" ? "Refunded" : "Booking cancelled");
+    await press(el, "results");
+    await vi.waitFor(() => expect(closed).toEqual([true]));
+    expect(box.writes).toHaveLength(1);
+  },
+);
+
 it("sends the assigned drawer without asking for it", async () => {
   const { el, box } = await opened({ payments: [waitingDeposit({ place: "card" })] });
   box.drawers = null;

@@ -421,6 +421,28 @@ it("paid Cancel checks rights and zone before refunding outside Waitron", async 
   expect(await suite.db.select().from(advanceOutcomes)).toEqual([]);
 });
 
+it("reports a missing corrected receipt without undoing a paid cancellation", async () => {
+  const id = await book();
+  const saleId = await deposit(id);
+  const { shownFor } = bookingPaymentCredit(
+    () => venue,
+    () => venue.adminDashboard.split("=")[1]!,
+  );
+  await suite.db
+    .update(printers)
+    .set({ active: false, deletedAt: new Date().toISOString() })
+    .where(eq(printers.id, venue.printerId));
+  expect(
+    await cancel(id, {
+      payments: await shownFor([saleId]),
+      deposit: "give_back",
+      place: "outside_waitron",
+      ...approve(),
+    }),
+  ).toEqual({ status: 200, json: { receiptFailed: true } });
+  expect((await stored(id)).status).toBe("cancelled");
+});
+
 it.each(["keep", "outside_waitron", "cash"])(
   "settles paid Cancel by %s on the requesting till",
   async (way) => {
