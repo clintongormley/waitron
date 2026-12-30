@@ -189,3 +189,36 @@ it("quotes the manager once on the last declined time for a break-only request",
     [...host.querySelectorAll("li")].map((li) => li.textContent!.replace(/\s+/g, " ").trim()),
   ).toEqual(["Declined 12:00", "Declined 12:30 · “Already recorded”"]);
 });
+
+it("shows a missing lunch finish and both dinner edits beside the recorded times", () => {
+  const host = document.createElement("ul");
+  const item = attendanceItem({
+    changes: [
+      { target: { missingKind: "out" }, at: "2026-10-13T12:00:00Z", offsetMinutes: 120 },
+      { target: { entryId: "start" }, at: "2026-10-13T16:30:00Z", offsetMinutes: 120 },
+      { target: { entryId: "end" }, at: "2026-10-13T20:30:00Z", offsetMinutes: 120 },
+    ],
+    history: [
+      attendanceEntry({
+        entryId: "start",
+        entryKind: "in",
+        eventAt: "2026-10-13T16:00:00Z",
+        offsetMinutes: 120,
+      }),
+      attendanceEntry({
+        entryId: "end",
+        entryKind: "out",
+        eventAt: "2026-10-13T20:00:00Z",
+        offsetMinutes: 120,
+      }),
+    ],
+  });
+  render(questionAttendanceProposal("en-GB", item, "Europe/Madrid"), host);
+  expect(
+    [...host.querySelectorAll("li")].map((li) => li.textContent!.replace(/\s+/g, " ")),
+  ).toEqual([
+    expect.stringContaining("14:00"),
+    expect.stringContaining("18:30 instead of 18:00"),
+    expect.stringContaining("22:30 instead of 22:00"),
+  ]);
+});

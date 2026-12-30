@@ -212,7 +212,12 @@ export function questionAttendanceProposal(
   if (
     first &&
     "missingKind" in first.target &&
-    (first.target.missingKind === "in" || first.target.missingKind === "out")
+    (first.target.missingKind === "in" || first.target.missingKind === "out") &&
+    (!second ||
+      (item.changes.length === 2 &&
+        first.target.missingKind === "in" &&
+        "missingKind" in second.target &&
+        second.target.missingKind === "out"))
   ) {
     const day = storedAttendanceTime(first.at, first.offsetMinutes).slice(0, 10);
     const label = `attendance.manager_proposed_${first.target.missingKind}` as const;

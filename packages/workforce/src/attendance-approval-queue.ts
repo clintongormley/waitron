@@ -62,7 +62,10 @@ export async function addRequestDepartments(
   items: AttendanceManagerQueue["items"],
 ) {
   const requests = items.filter(
-    (item) => item.tipDepartment !== undefined || item.status === "disputed",
+    (item) =>
+      item.tipDepartment !== undefined ||
+      item.status === "disputed" ||
+      item.status === "waiting-worker",
   );
   if (requests.length) {
     const saved = await savedTipAssignments(
@@ -75,7 +78,7 @@ export async function addRequestDepartments(
       ),
     );
     for (const item of requests) {
-      if (item.status === "disputed") {
+      if (item.status === "disputed" || item.status === "waiting-worker") {
         item.proposedTips = item.requestEntryIds.flatMap((id, i) => {
           const { target } = item.changes[i]!;
           if (!("missingKind" in target) || target.missingKind !== "in") return [];

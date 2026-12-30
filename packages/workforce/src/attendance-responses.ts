@@ -66,6 +66,18 @@ function isWorkerTime(time: TimeEntryRecord): boolean {
   );
 }
 
+export function originalRequestId(
+  id: string,
+  receipts: ReadonlyMap<string, AttendanceCommandPayload>,
+) {
+  let input = receipts.get(id);
+  while (input?.action === "propose" && input.replaces) {
+    id = input.replaces;
+    input = receipts.get(id);
+  }
+  return id;
+}
+
 export function projectCorrectionItems(
   entries: readonly TimeEntryRecord[],
   commands: readonly AttendanceResponseReceipt[],
@@ -202,16 +214,11 @@ export function projectCorrectionItems(
   const wholeDayItems = new Set(groups.filter((group) => group.fullDay).map((group) => group.id));
   for (const item of items) {
     if (item.status !== "disputed") continue;
-    let previous = receipts.get(item.id);
-    while (previous?.action === "propose" && previous.replaces) {
-      const request = byItemId.get(previous.replaces);
-      if (request?.direction === "worker_request") {
-        const requests = request.requestEntryIds.map((id) => requestById.get(id)!);
-        if (correctionGroupCanApply(entries, requests, wholeDayItems.has(request.id)))
-          item.workerVersion = { itemId: request.id, changes: request.changes };
-        break;
-      }
-      previous = receipts.get(previous.replaces);
+    const request = byItemId.get(originalRequestId(item.id, receipts));
+    if (request?.direction === "worker_request") {
+      const requests = request.requestEntryIds.map((id) => requestById.get(id)!);
+      if (correctionGroupCanApply(entries, requests, wholeDayItems.has(request.id)))
+        item.workerVersion = { itemId: request.id, changes: request.changes };
     }
     if (item.workerVersion) continue;
     const retimes = item.changes.filter(({ target }) => "entryId" in target);

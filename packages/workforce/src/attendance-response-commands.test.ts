@@ -1177,7 +1177,9 @@ it("asks once when the same manager corrects a waiting finish and keeps both rea
   const second = await dayEdit([retime(end.entryId, "2026-01-05T18:00:00Z")], "Checked finish", {
     replaces: first.commandId,
   });
+  const answer = await command({ action: "accept", itemId: first.commandId });
   const result = await send(second, manager);
+  await refused(() => send(answer), "correction.not_pending");
   expect(await send(second, manager)).toEqual({ ...result, replayed: true });
   const inbox = await run((tx) => api.readAttendanceInbox(tx, personId));
   expect(inbox.prompts.map((prompt) => prompt.itemId)).toEqual([second.commandId]);
@@ -1196,6 +1198,23 @@ it("asks once when the same manager corrects a waiting finish and keeps both rea
   await intact();
 });
 
+it.each(["accept", "disagree"] as const)("keeps the worker’s earlier %s answer", async (action) => {
+  const { automaticEntryId } = await automaticQuestion();
+  const first = await dayEdit([retime(automaticEntryId, "2026-01-05T17:30:00Z")], "Stock count");
+  await send(first, manager);
+  const second = await dayEdit([retime(automaticEntryId, "2026-01-05T18:00:00Z")], "Checked", {
+    replaces: first.commandId,
+  });
+  await send(
+    await command(
+      action === "accept"
+        ? { action, itemId: first.commandId }
+        : { action, itemId: first.commandId, reason: "Left earlier" },
+    ),
+  );
+  await refused(() => send(second, manager), "attendance.state_changed");
+});
+
 it("replacing a request and then a dispute keeps both histories and can settle on the worker's request", async () => {
   const { questionId, automaticEntryId } = await automaticQuestion();
   const request = await send(
@@ -1206,6 +1225,7 @@ it("replacing a request and then a dispute keeps both histories and can settle o
       changes: [retime(automaticEntryId, "2026-01-05T18:00:00Z")],
     }),
   );
+  await setBuiltInRoleForTest(suite.db, other, "manager");
   let replaces = request.entryIds[0]!;
   for (const [time, reason] of [
     ["18:30", "First edit"],
@@ -1221,7 +1241,7 @@ it("replacing a request and then a dispute keeps both histories and can settle o
       "correction.not_pending",
     );
     await refused(
-      async () => send(await dayEdit(changes, reason!, { replaces: edit.commandId }), manager),
+      async () => send(await dayEdit(changes, reason!, { replaces: edit.commandId }), other),
       "correction.not_pending",
     );
     const disagree = await command({
@@ -1420,6 +1440,20 @@ it("an edit cannot replace a worker request without answering its requested time
     replaces: request.entryIds[0]!,
   });
   await refused(() => send(edit, manager), "correction.invalid");
+  const reply = await dayEdit([retime(automaticEntryId, "2026-01-05T17:30:00Z")], "Checked", {
+    replaces: request.entryIds[0]!,
+  });
+  await send(reply, manager);
+  await refused(
+    async () =>
+      send(
+        await dayEdit([retime(start.entryId, "2026-01-05T09:30:00Z")], "Moved start", {
+          replaces: reply.commandId,
+        }),
+        manager,
+      ),
+    "correction.invalid",
+  );
 });
 
 it.each([false, true])(

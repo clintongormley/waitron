@@ -407,7 +407,11 @@ export class AttendanceCorrectionDialog extends LitElement {
       edits.length &&
       this.managerDay &&
       changes &&
-      !managerDayEdits(this.managerDay, changes).length
+      (!managerDayEdits(this.managerDay, changes).length ||
+        (this.managerDay.item?.status === "waiting-worker" &&
+          edits.every((edit) => typeof edit.entryId === "string") &&
+          this.#baseline &&
+          equalDrafts(this.draft, { ...this.draft, rows: this.#baseline.rows })))
     );
     return {
       rows,
@@ -541,7 +545,11 @@ export class AttendanceCorrectionDialog extends LitElement {
               reason,
               ...(this.#departments() && { tipDepartment: this.draft.tipDepartment }),
             }
-          : { changes, reason: onlyTips ? "" : reason, ...(edits.length && { tipEdits: edits }) },
+          : {
+              changes: onlyTips ? [] : changes,
+              reason: onlyTips ? "" : reason,
+              ...(edits.length && { tipEdits: edits }),
+            },
         bubbles: true,
         composed: true,
       }),

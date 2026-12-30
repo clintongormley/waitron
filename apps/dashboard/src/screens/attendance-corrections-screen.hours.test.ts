@@ -1041,3 +1041,62 @@ it.each(["en-GB", "es-ES"])(
       .toEqual(["02:30 +02:00–02:30 +01:00", "23:00–01:00 (+1)", "22:00–02:30 +01:00 (+1)"]);
   },
 );
+
+it("keeps the manager’s waiting finish when changing the start and reports an earlier answer", async () => {
+  const m = await mountManagerHours();
+  const hours = m.data.hours.people[0]!.hours;
+  const waiting = hours.pending.items[0]!;
+  hours.pending.items = [
+    {
+      ...waiting,
+      id: "old",
+      status: "overtaken",
+      direction: "manager_proposal",
+      replaced: true,
+      reason: "First estimate",
+    },
+    {
+      ...waiting,
+      id: "mine",
+      date: "2026-01-05",
+      direction: "manager_proposal",
+      status: "waiting-worker",
+      requestedByPersonId: "manager",
+      reason: "Late finish",
+    },
+  ];
+  hours.record.entries.unshift({
+    ...hours.record.entries[0]!,
+    entry: attendanceEntry({
+      entryId: "start",
+      entryKind: "in",
+      personId: "worker",
+      eventAt: "2026-01-05T09:00:00.000Z",
+      offsetMinutes: 60,
+    }),
+  });
+  const day = await openDay(m.root);
+  expect(day.querySelector(".day-history")?.textContent).toContain(
+    "A newer change replaced this request.",
+  );
+  await click(day, "[data-edit-day]");
+  const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
+  await editor.updateComplete;
+  const root = editor.shadowRoot!;
+  await change(root, "attendanceTime0", "09:50");
+  await change(root, "attendanceReason", "Earlier start");
+  m.refuse("attendance.state_changed");
+  await click(root, "[data-save]");
+  await expect.poll(() => m.commands.length).toBe(1);
+  expect(m.commands[0]).toMatchObject({
+    replaces: "mine",
+    expectedRevision: "authoritative-day",
+    changes: [
+      { target: { entryId: "start" }, at: "2026-01-05T08:50:00.000Z" },
+      { target: { entryId: "automatic-out" }, at: "2026-01-05T18:00:00.000Z" },
+    ],
+  });
+  await expect
+    .poll(() => root.querySelector("[role=alert]")?.textContent?.trim())
+    .toBe("The attendance record changed.");
+});

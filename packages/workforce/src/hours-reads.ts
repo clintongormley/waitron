@@ -491,7 +491,7 @@ export async function readAttendanceDay(
   }
   await addRequestDepartments(
     tx,
-    view.items.filter((item) => item.status === "disputed"),
+    view.items.filter((item) => item.status === "disputed" || item.status === "waiting-worker"),
   );
   const entries = view.record.entries.map(({ entry }) => entry);
   const clock = await readVenueClock(tx);

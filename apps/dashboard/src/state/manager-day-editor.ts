@@ -7,7 +7,7 @@ import {
   type ReactiveElement,
 } from "lit";
 import type { AttendanceChange, AttendanceDayView } from "@waitron/dashboard-modules";
-import { proposalCommand, type ManagerDay } from "@waitron/dashboard-modules/hours-ui";
+import { proposalCommand, workerDate, type ManagerDay } from "@waitron/dashboard-modules/hours-ui";
 import { leftToBrowser } from "@waitron/ui";
 import type { AttendanceApi } from "../api/attendance.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -102,7 +102,17 @@ export class ManagerDayEditor implements ReactiveController {
 
   show(day: ManagerDay, opener: HTMLElement | undefined): void {
     this.#returnFocus = opener;
-    this.#day = day;
+    const waiting = day.item
+      ? []
+      : day.view.items.filter(
+          (item) =>
+            item.status === "waiting-worker" &&
+            item.direction === "manager_proposal" &&
+            item.requestedByPersonId === this.page.viewerId() &&
+            item.personId === day.view.personId &&
+            workerDate(item) === day.view.date,
+        );
+    this.#day = waiting.length === 1 ? { ...day, item: waiting[0] } : day;
     this.#setOpen(true);
   }
   close(): void {

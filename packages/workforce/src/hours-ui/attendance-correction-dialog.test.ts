@@ -1086,7 +1086,12 @@ const tipDepartments = [
   { id: "bar", name: "Bar" },
   { id: "deli", name: "Deli" },
 ];
-async function departmentDialog(early = false, selected = ["bar"], second = selected) {
+async function departmentDialog(
+  early = false,
+  selected = ["bar"],
+  second = selected,
+  waiting = false,
+) {
   const view = dayWithShifts();
   view.tipDepartments = tipDepartments;
   if (early)
@@ -1100,7 +1105,16 @@ async function departmentDialog(early = false, selected = ["bar"], second = sele
     end: Date.parse(view.record.entries[i + 1]!.entry.eventAt),
     changes: [{ at: 0, departments: i ? second : selected }],
   }));
-  const { el } = await mount({ managerDay: { name: "Javier", view } });
+  const item = waiting
+    ? dayRequest({
+        direction: "manager_proposal",
+        status: "waiting-worker",
+        changes: [
+          { target: { entryId: "time-1" }, at: "2026-01-05T11:30:00.000Z", offsetMinutes: 60 },
+        ],
+      })
+    : undefined;
+  const { el } = await mount({ managerDay: { name: "Javier", view, item } });
   return { el, sent: watch(el) };
 }
 
@@ -1109,24 +1123,27 @@ it("shows only the later shift's department field when the earlier trading day h
   expect(el.shadowRoot!.querySelectorAll("wt-combobox")).toHaveLength(1);
 });
 
-it("saves just the second shift's departments without asking the worker or requiring a reason", async () => {
-  const { el, sent } = await departmentDialog();
-  const fields = el.shadowRoot!.querySelectorAll("wt-combobox");
-  expect(fields).toHaveLength(2);
-  expect(fields[1]!.hideLabel).toBe(true);
-  expect(fields[1]!.values).toEqual(["bar"]);
-  await userEvent.click(fields[1]!);
-  await page.getByRole("option", { name: "Deli" }).click();
-  await userEvent.keyboard("{Escape}");
-  expect(save(el).textContent?.trim()).toBe("Save");
-  expect(field(el, "attendanceReason")).toBeNull();
-  await userEvent.click(save(el));
-  expect(sent[0]?.detail).toEqual({
-    changes: [],
-    reason: "",
-    tipEdits: [{ entryId: "time-2", changes: [{ at: 0, departments: ["bar", "deli"] }] }],
-  });
-});
+it.each([false, true])(
+  "saves just the second shift's departments without asking the worker or requiring a reason (waiting %s)",
+  async (waiting) => {
+    const { el, sent } = await departmentDialog(false, undefined, undefined, waiting);
+    const fields = el.shadowRoot!.querySelectorAll("wt-combobox");
+    expect(fields).toHaveLength(2);
+    expect(fields[1]!.hideLabel).toBe(true);
+    expect(fields[1]!.values).toEqual(["bar"]);
+    await userEvent.click(fields[1]!);
+    await page.getByRole("option", { name: "Deli" }).click();
+    await userEvent.keyboard("{Escape}");
+    expect(save(el).textContent?.trim()).toBe("Save");
+    expect(field(el, "attendanceReason")).toBeNull();
+    await userEvent.click(save(el));
+    expect(sent[0]?.detail).toEqual({
+      changes: [],
+      reason: "",
+      tipEdits: [{ entryId: "time-2", changes: [{ at: 0, departments: ["bar", "deli"] }] }],
+    });
+  },
+);
 
 it.each([
   ["attendanceTime4", "20", "Enter a valid time."],
