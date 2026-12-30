@@ -1075,26 +1075,32 @@ it("compares a break-only request across split shifts with a paid break and over
   expect(facts.clocked.times[4]?.at).toContain("21:30");
 });
 
-it("keeps a disputed proposal when another request changes the same clock-out", async () => {
-  const { end } = await shift();
-  const proposal = await send(
-    {
-      action: "propose",
-      personId,
-      changes: [{ target: { entryId: end }, at: "2026-01-05T16:00:00Z", offsetMinutes: 0 }],
-      reason: "Left early",
-    },
-    manager,
-    manager,
-  );
-  await send({ action: "disagree", itemId: proposal.entryIds[0]!, reason: "I closed" });
-  const later = await request(end, "2026-01-05T17:30:00Z");
-  await send({ action: "approve", itemId: later.entryIds[0]! }, manager, manager);
-  expect((await queue()).items[0]?.comparison).toMatchObject({
-    clocked: { minutes: [510] },
-    requested: { minutes: [420] },
-  });
-});
+it.each(["start", "end"])(
+  "keeps the disputed day after a later change to its %s",
+  async (which) => {
+    const { start, end } = await shift();
+    const proposal = await send(
+      {
+        action: "propose",
+        personId,
+        changes: [{ target: { entryId: end }, at: "2026-01-05T16:00:00Z", offsetMinutes: 0 }],
+        reason: "Left early",
+      },
+      manager,
+      manager,
+    );
+    await send({ action: "disagree", itemId: proposal.entryIds[0]!, reason: "I closed" });
+    const later =
+      which === "end"
+        ? await request(end, "2026-01-05T17:30:00Z")
+        : await request(start, "2026-01-05T08:30:00Z");
+    await send({ action: "approve", itemId: later.entryIds[0]! }, manager, manager);
+    expect((await queue()).items[0]?.comparison).toMatchObject({
+      clocked: { minutes: [510] },
+      requested: { minutes: [420] },
+    });
+  },
+);
 
 it("marks only the automatic time, not the approved replacement", async () => {
   const input = { nodeId, personId, offsetMinutes: 0, origin };
@@ -1110,30 +1116,53 @@ it("marks only the automatic time, not the approved replacement", async () => {
   expect((await queue()).items[0]?.comparison?.clocked.times[1]?.automatic).toBe(false);
 });
 
-it("shows the proposed missing finish even after a different finish is approved", async () => {
-  await run((tx) =>
-    backend.clockIn(tx, { personId, nodeId, origin, offsetMinutes: 0, at: "2026-01-05T09:00:00Z" }),
-  );
-  const finish = (hour: number) => ({
-    target: { missingKind: "out" as const },
-    at: `2026-01-05T${hour}:00:00Z`,
-    offsetMinutes: 0,
-  });
-  const proposal = await send(
-    { action: "propose", personId, changes: [finish(19)], reason: "Dinner service" },
-    manager,
-    manager,
-  );
-  await send({ action: "disagree", itemId: proposal.entryIds[0]!, reason: "I left early" });
-  const later = await send({
-    action: "request",
-    questionId: null,
-    changes: [finish(18)],
-    reason: "Left at six",
-  });
-  await send({ action: "approve", itemId: later.entryIds[0]! }, manager, manager);
-  const comparison = (await queue()).items[0]?.comparison;
-  expect(comparison?.clocked.minutes).toEqual([540]);
-  expect(comparison?.requested.minutes).toEqual([600]);
-  expect(comparison?.requested.times.map((t) => t.at.slice(11, 16))).toEqual(["09:00", "19:00"]);
-});
+it.each([true, false])(
+  "keeps proposed missing times after approval (whole shift: %s)",
+  async (whole) => {
+    if (!whole)
+      await run((tx) =>
+        backend.clockIn(tx, {
+          personId,
+          nodeId,
+          origin,
+          offsetMinutes: 0,
+          at: "2026-01-05T09:00:00Z",
+        }),
+      );
+    const changes = (hour: number) => [
+      ...(whole
+        ? [{ target: { missingKind: "in" as const }, at: "2026-01-05T09:00:00Z", offsetMinutes: 0 }]
+        : []),
+      {
+        target: { missingKind: "out" as const },
+        at: `2026-01-05T${hour}:00:00Z`,
+        offsetMinutes: 0,
+      },
+    ];
+    const proposal = await send(
+      { action: "propose", personId, changes: changes(19), reason: "Dinner service" },
+      manager,
+      manager,
+    );
+    await send({
+      action: "disagree",
+      itemId: whole ? proposal.commandId : proposal.entryIds[0]!,
+      reason: "I left early",
+    });
+    const later = await send({
+      action: "request",
+      questionId: null,
+      changes: changes(18),
+      reason: "Left at six",
+    });
+    await send(
+      { action: "approve", itemId: whole ? later.commandId : later.entryIds[0]! },
+      manager,
+      manager,
+    );
+    const comparison = (await queue()).items[0]?.comparison;
+    expect(comparison?.clocked.minutes).toEqual([540]);
+    expect(comparison?.requested.minutes).toEqual([600]);
+    expect(comparison?.requested.times.map((t) => t.at.slice(11, 16))).toEqual(["09:00", "19:00"]);
+  },
+);

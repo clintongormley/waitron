@@ -312,12 +312,19 @@ export class HoursApprovalQueue extends LitElement {
         gap: var(--wt-space-2);
       }
       article {
+        gap: var(--wt-space-3);
         padding: calc((var(--wt-space-3) + var(--wt-space-4)) / 2);
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-lg);
         background: var(--wt-color-surface);
       }
+      dl.details .hours-value {
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
       dl.details {
+        margin-block: 0;
+        row-gap: var(--wt-space-1);
         grid-template-columns: fit-content(45%) minmax(0, 1fr);
       }
       dl.details dt {
@@ -529,7 +536,9 @@ export class HoursApprovalQueue extends LitElement {
   ) {
     if (!hours) return nothing;
     if (!hours.times.length) return this.#t("hours.nothing");
-    const show = (text: string) => (row === "asked" ? html`<strong>${text}</strong>` : text);
+    const show = (text: string | TemplateResult) =>
+      row === "asked" ? html`<strong>${text}</strong>` : text;
+    const value = (text: string) => html`<bdi class="hours-value">${text}</bdi>`;
     type Time = ApprovalHours["times"][number];
     const label = (t: Time) =>
       shortAttendanceLabel(storedAttendanceTime(t.at, t.offsetMinutes), date);
@@ -548,17 +557,17 @@ export class HoursApprovalQueue extends LitElement {
           continue;
         }
         const minutes = hours.minutes[shift++];
-        const range = formatTimeRange(label(time), label(end));
+        const range = value(formatTimeRange(label(time), label(end)));
         lines.push(
           html`<p>
-            ${show(row !== "clocked" && minutes !== undefined ? range + " · " + formatDayLength(minutes) : range)}
+            ${show(row !== "clocked" && minutes !== undefined ? html`${range} · ${value(formatDayLength(minutes))}` : range)}
             ${(row === "clocked" || row === "recorded") && end.automatic ? html`<span>${this.#t("hours.time_added_by_waitron", { time: label(end) })}</span>` : nothing}
           </p>`,
         );
       } else if (time.kind === "break_start") {
         lines.push(
           html`<p>
-            ${show(next?.kind === "break_end" ? this.#t("hours.break_label") + " " + formatTimeRange(label(time), label(next)) : this.#t("hours.entry_break_start") + " " + label(time))}
+            ${show(next?.kind === "break_end" ? html`${this.#t("hours.break_label")} ${value(formatTimeRange(label(time), label(next)))}` : this.#t("hours.entry_break_start") + " " + label(time))}
           </p>`,
         );
       }

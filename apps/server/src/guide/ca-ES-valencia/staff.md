@@ -457,8 +457,6 @@ Si veus zero minuts treballats, consulta **Avisos** abans de preguntar per una a
 
 ## Aprova les jornades acabades {#approve-hours}
 
-Abans d’aprovar una sol·licitud, compara **Demana**, **Fitxat** i **Previst**. Revisa les pauses davall de cada torn. Si l’entrada i l’eixida coincidixen, una pausa diferent pot explicar la diferència d’hores.
-
 A la caixa, obri **Més** i tria **Hores per aprovar** o **Per aprovar**. El número indica quantes sol·licituds, desacords
 i jornades acabades pots gestionar des de la caixa. A **En desacord**, compara el canvi del responsable
 amb la resposta de la persona treballadora. Per a canviar hores, tria **Edita** en una sol·licitud o un desacord, o obri una fila a
@@ -466,6 +464,8 @@ amb la resposta de la persona treballadora. Per a canviar hores, tria **Edita** 
 descans no té final abans de l’eixida del torn, omple el seu **Final del descans** buit. Una hora
 marcada amb **(+1)** és de l’endemà. Pots canviar-ne la data a la mateixa fila. Comprova el total nou,
 escriu el **Motiu** i després tria **Guarda i envia a** la persona treballadora.
+
+Abans d’aprovar una sol·licitud, compara **Demana**, **Fitxat** i **Previst**. Revisa les pauses davall de cada torn. Si l’entrada i l’eixida coincidixen, una pausa diferent pot explicar la diferència d’hores.
 
 Si el local té diversos departaments, quan revises un torn acabat pots canviar **Departament** per a tot el torn o prémer
 **Afig un canvi de departament** i indicar l’hora del canvi. Pots triar diversos departaments.

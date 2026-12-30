@@ -264,6 +264,13 @@ it("labels each side of a dispute with the person who gave that time", async () 
     getComputedStyle(proposal!).color,
   );
   expect(worker!.textContent).toContain("10:00–01:15 (+1) · 15 h 15 min");
+  const parts = worker!.querySelectorAll("p:first-child > *");
+  expect([...parts].map((part) => part.textContent)).toEqual(["10:00–01:15 (+1)", "15 h 15 min"]);
+  for (const part of parts) expect(getComputedStyle(part).whiteSpace).toBe("nowrap");
+  const details = ownCard!.querySelector("dl")!;
+  expect(getComputedStyle(details).marginBlockEnd).toBe("0px");
+  expect(getComputedStyle(details).rowGap).toBe("4px");
+  expect(getComputedStyle(ownCard!).rowGap).toBe("12px");
   expect(worker!.textContent).toContain("“I closed the bar.”");
   expect(rota!.textContent).toBe("No shift");
   expect(ownCard!.textContent).not.toContain("Both versions stay on the record.");
@@ -1118,6 +1125,7 @@ it.each([true, false])(
       "Break 12:00–12:15",
     );
     expect(rows[1]).toContain("Break 12:00–12:30");
+    expect(ask!.querySelector("p:nth-child(2) .hours-value")?.textContent).toBe("12:00–12:15");
     expect(rows[1]).toContain("17:00 added by Waitron");
     expect(rows[2]).toContain("10:30–17:15");
     expect(dispute!.querySelector('wt-lozenge[tone="warning"]') !== null).toBe(dashboard);

@@ -20,7 +20,7 @@ export function requestDay(item: CorrectionItem) {
   return item.date ?? entryDate({ eventAt: first.at, offsetMinutes: first.offsetMinutes });
 }
 
-export function comparisonsForPerson(entries: TimeEntryRecord[], policy: PaidBreakPolicy | null) {
+function indexedDays(entries: TimeEntryRecord[]) {
   const source = previewSource(entries);
   const days = new Map<string, TimeEntryRecord[]>();
   let open: string | undefined;
@@ -32,23 +32,28 @@ export function comparisonsForPerson(entries: TimeEntryRecord[], policy: PaidBre
     days.set(date, day);
     if (entry.entryKind === "out") open = undefined;
   }
+  return { source, days };
+}
+
+export function comparisonsForPerson(entries: TimeEntryRecord[], policy: PaidBreakPolicy | null) {
+  const current = indexedDays(entries);
   function root(id: string) {
+    const { source } = current;
     const entry = source.byId.get(id);
     return entry ? originalEntry(entry, source.byId).entryId : id;
   }
   return (item: CorrectionItem, rota: RotaShift[]) => {
-    const day = days.get(requestDay(item)) ?? [];
     function version(changes: AttendanceChange[], proposal?: TimeEntryRecord): ApprovalHours {
-      // A later approval can replace the entry a disputed proposal still points to.
+      // A later approval can also change times the manager left untouched.
+      const { source, days } = proposal
+        ? indexedDays(entries.filter((entry) => compareRecording(entry, proposal) < 0))
+        : current;
+      const base = days.get(requestDay(item)) ?? [];
       const retimed = new Map(
         changes.flatMap((change) =>
           "entryId" in change.target ? [[root(change.target.entryId), change] as const] : [],
         ),
       );
-      // Times first recorded after the dispute's proposal were never part of that proposal.
-      const base = proposal
-        ? day.filter((entry) => compareRecording(originalEntry(entry, source.byId), proposal) < 0)
-        : day;
       const rows = base.map((entry) => {
         const time = retimed.get(root(entry.entryId));
         return {
@@ -77,7 +82,7 @@ export function comparisonsForPerson(entries: TimeEntryRecord[], policy: PaidBre
       clocked: version([]),
       requested: version(
         item.changes,
-        item.status === "disputed" ? source.byId.get(item.requestEntryIds[0]!) : undefined,
+        item.status === "disputed" ? current.source.byId.get(item.requestEntryIds[0]!) : undefined,
       ),
       ...(item.workerVersion && { worker: version(item.workerVersion.changes) }),
       rota,
