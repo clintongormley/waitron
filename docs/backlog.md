@@ -712,7 +712,7 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 - **[A2693. What each person cannot do or prefers](superpowers/plans/2026-12-30-a2693-personal-limits.md).** Also for one week, from the Rota.
 - **[A2694. Days off, long stretches, nights, contract dates and notice](superpowers/plans/2026-12-30-a2694-rota-checks.md).**
 - **[A2695. Pay, the right to see it, and what the rota costs](superpowers/plans/2026-12-30-a2695-pay-and-cost.md).**
-- **[A2696. Hours owed, holidays left and the payroll download](superpowers/plans/2026-12-30-a2696-hours-owed.md).** Open to the owner: whether a leaver's last extra hours count as soon as the contract ends.
+- **[A2696. Hours owed, holidays left and the payroll download](superpowers/plans/2026-12-30-a2696-hours-owed.md).**
 - **[A2697. Add user leads to the contract; the guide and the demo](superpowers/plans/2026-12-30-a2697-add-user-guide-demo.md).**
 
 - **Wages / labour cost (SP16).** Gated on the labour advisor; not fiscal.
