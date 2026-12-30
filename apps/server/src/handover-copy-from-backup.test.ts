@@ -1,7 +1,8 @@
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { existsSync } from "node:fs";
+import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   loadKeyRing,
@@ -15,6 +16,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue } from "@waitron/db/testing/seed.js";
 import { generateNodeKeyPair, signDocumentBody } from "@waitron/membership";
 import { NODE_MIGRATIONS, pinPrimaryKeyTx, setNodeModeTx } from "@waitron/node-db";
+import type { WaitronModule } from "@waitron/module";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import { encryptArtifact } from "./artifact-cipher.js";
 import { packArchive } from "./backup-archive.js";
@@ -29,17 +31,23 @@ import { loadBackupKey, loadUsableBackupKey } from "./backup-config.js";
 import { backupKeyEnv, heldBackupKey, heldBackupKeyName } from "./testing/backup-key.js";
 import { remarked } from "./testing/backup-mark.js";
 import { masterKeyArchiveBytes } from "./testing/master-key-archive.js";
+import { migrationsRootWith } from "./testing/migrations-ahead.js";
 
-const copyFault = vi.hoisted(() => ({ interrupt: false, markerAtWrite: [] as boolean[] }));
+const copyFault = vi.hoisted(() => ({
+  fails: null as { into: "pair-copy" | "handover-check-"; code: string } | null,
+  markerAtWrite: [] as boolean[],
+}));
 vi.mock("node:fs/promises", async (original) => {
   const real = await original<typeof import("node:fs/promises")>();
   return {
     ...real,
     copyFile: async (from: string, to: string) => {
-      if (copyFault.interrupt) {
+      if (copyFault.fails !== null && basename(dirname(to)).startsWith(copyFault.fails.into)) {
         copyFault.markerAtWrite.push(existsSync(join(to, "..", "ready.json")));
         await real.writeFile(to, "partial selected copy");
-        throw Object.assign(new Error("interrupted selected copy"), { code: "EIO" });
+        throw Object.assign(new Error("interrupted selected copy"), {
+          code: copyFault.fails.code,
+        });
       }
       await real.copyFile(from, to);
     },
@@ -88,23 +96,27 @@ beforeEach(async () => {
   ciphertext = await archive();
 });
 afterEach(async () => {
-  copyFault.interrupt = false;
+  copyFault.fails = null;
   copyFault.markerAtWrite = [];
   await rm(root, { recursive: true, force: true });
 });
 
 it("retires the old marker before replacing a selection, and publishes none after interruption", async () => {
   await stage();
-  copyFault.interrupt = true;
+  copyFault.fails = { into: "pair-copy", code: "EIO" };
   await expect(stage()).rejects.toMatchObject({ code: "EIO" });
   expect(copyFault.markerAtWrite).toEqual([false]);
   await expect(stat(join(root, "pair-copy", "ready.json"))).rejects.toMatchObject({
     code: "ENOENT",
   });
   expect(await readdir(join(root, "scratch"))).toEqual([]);
-  copyFault.interrupt = false;
+  copyFault.fails = null;
   await expect(stage()).resolves.toHaveProperty("source", "selected-backup");
 });
+const seedNode = (name: string) =>
+  suite.db
+    .insert(nodes)
+    .values({ id: "d5000000-0000-4000-8000-000000000009", name, publicKey: main.publicKey });
 async function archive(n = 1, version: 1 | 2 = 2) {
   const path = join(root, "copy.db");
   await rm(path, { force: true });
@@ -322,9 +334,9 @@ it("keeps the placed source after a second selection is interrupted", async () =
   const first = await stage();
   expect(await placeFirstCopy({ stateDir: root, venueDir, nodeId, log: () => {} })).toBe(true);
   expect(await checkEmergencyCopy({ stateDir: root, venueDir, modules: [] })).toMatchObject(first);
-  copyFault.interrupt = true;
+  copyFault.fails = { into: "pair-copy", code: "EIO" };
   await expect(stage()).rejects.toMatchObject({ code: "EIO" });
-  copyFault.interrupt = false;
+  copyFault.fails = null;
   await expect(stat(join(root, "pair-copy", "venue.db"))).rejects.toMatchObject({ code: "ENOENT" });
   await writeFile(join(root, "pair-copy", "venue.db"), "a crash left an unmarked partial copy");
   expect(await checkEmergencyCopy({ stateDir: root, venueDir, modules: [] })).toMatchObject(first);
@@ -341,5 +353,85 @@ it("a cancelled backup-copy check preserves the ready copy and discards validati
   await expect(stage({ signal: AbortSignal.abort(reason) })).rejects.toBe(reason);
   expect(await readFile(join(root, "pair-copy", "venue.db"))).toEqual(before);
   expect(await readFile(join(root, "pair-copy", "ready.json"))).toEqual(marker);
+  expect(await readdir(join(root, "scratch"))).toEqual([]);
+});
+
+it("a request closed during the checks preserves the ready copy", async () => {
+  await stage();
+  const before = await readFile(join(root, "pair-copy", "venue.db"));
+  const marker = await readFile(join(root, "pair-copy", "ready.json"));
+  await seedNode("Added later");
+  await archive();
+  const reason = new Error("request closed");
+  const request = new AbortController();
+  const closing = {
+    name: "closing",
+    handover: {
+      checkCopy: async () => {
+        request.abort(reason);
+        return "ok" as const;
+      },
+    },
+  } as unknown as WaitronModule;
+  await expect(stage({ signal: request.signal, modules: [closing] })).rejects.toBe(reason);
+  expect(await readFile(join(root, "pair-copy", "venue.db"))).toEqual(before);
+  expect(await readFile(join(root, "pair-copy", "ready.json"))).toEqual(marker);
+  expect(await readdir(join(root, "scratch"))).toEqual([]);
+});
+
+it("a disk that fills during the scratch copy is named, and the earlier ready copy is kept", async () => {
+  await stage();
+  const before = await readFile(join(root, "pair-copy", "venue.db"));
+  const marker = await readFile(join(root, "pair-copy", "ready.json"));
+  await seedNode("Added later");
+  ciphertext = await archive();
+  copyFault.fails = { into: "handover-check-", code: "ENOSPC" };
+  await expect(stage()).rejects.toMatchObject({
+    code: "storage.disk_full",
+    cause: { code: "ENOSPC" },
+  });
+  expect(await readFile(join(root, "pair-copy", "venue.db"))).toEqual(before);
+  expect(await readFile(join(root, "pair-copy", "ready.json"))).toEqual(marker);
+  expect(await readdir(join(root, "scratch"))).toEqual([]);
+  copyFault.fails = null;
+  await expect(stage()).resolves.toEqual({
+    source: "selected-backup",
+    sourceId: recoveryArchiveSourceId(ciphertext),
+  });
+});
+
+it("a disk that fills while the checked copy is published is named, and a retry works", async () => {
+  copyFault.fails = { into: "pair-copy", code: "ENOSPC" };
+  await expect(stage()).rejects.toMatchObject({
+    code: "storage.disk_full",
+    cause: { code: "ENOSPC" },
+  });
+  expect(await readdir(join(root, "pair-copy"))).toEqual([]);
+  expect(await readdir(join(root, "scratch"))).toEqual([]);
+  copyFault.fails = null;
+  await expect(stage()).resolves.toHaveProperty("source", "selected-backup");
+});
+
+it("stages a backup from an older version unchanged after checking an updated copy", async () => {
+  await suite.db.run(sql`alter table nodes rename column public_key to signing_key`);
+  try {
+    ciphertext = await archive();
+  } finally {
+    await suite.db.run(sql`alter table nodes rename column signing_key to public_key`);
+  }
+  const migrationsRoot = migrationsRootWith(join(root, "newer"), {
+    core: [
+      {
+        tag: "9000_rename",
+        sql: "ALTER TABLE `nodes` RENAME COLUMN `signing_key` TO `public_key`;",
+      },
+    ],
+  });
+  await expect(stage({ migrationsRoot })).resolves.toEqual({
+    source: "selected-backup",
+    sourceId: recoveryArchiveSourceId(ciphertext),
+  });
+  const staged = await readFile(join(root, "pair-copy", "venue.db"));
+  expect(staged.equals(await readFile(join(root, "copy.db")))).toBe(true);
   expect(await readdir(join(root, "scratch"))).toEqual([]);
 });

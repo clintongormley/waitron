@@ -10,8 +10,9 @@ export function followedCopyId(position: { generation: string; appliedTXID: stri
 export async function stageFollowedAsCopy(
   deps: CheckedCopyDeps,
   stopped: { path: string; generation: string; appliedTXID: string },
+  checkScratch?: (directory: string) => Promise<void>,
 ): Promise<SelectedCopy> {
   const selection: SelectedCopy = { source: "followed-copy", sourceId: followedCopyId(stopped) };
-  await stageCheckedCopy(deps, stopped.path, selection);
+  await stageCheckedCopy(deps, stopped.path, selection, checkScratch);
   return selection;
 }

@@ -1,6 +1,7 @@
 import { Socket } from "node:net";
 import { createHostPlaces } from "./box-host-api.js";
 import { TLSSocket } from "node:tls";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
@@ -14,13 +15,15 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { signEnvelope } from "@waitron/handover";
 import { signingPasskey } from "@waitron/identity/test/passkey-signer.js";
 import { setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
-import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { advanceSeriesTo } from "@waitron/db/testing/seed.js";
+import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readTakeFailures } from "@waitron/node-db";
 import type { Logger } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { PAIR_COPY_DIR, SPARE_FOLLOW_DIR, VENUE_FILE } from "@waitron/store";
 import type { FollowProgress } from "@waitron/stream";
-import { createPasswordThrottle } from "./password-throttle.js";
+import { missingBeforeMigration } from "./append-only-watch.js";
+import { createPasswordThrottle, type PasswordThrottle } from "./password-throttle.js";
 import { mountHandoverEmergencyApi } from "./handover-emergency-api.js";
 import { followedCopyId } from "./handover-copy-from-follow.js";
 import {
@@ -31,6 +34,7 @@ import {
 import { beginHandover } from "./handover-store.js";
 import { placeFirstCopy } from "./spare-copy-placement.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
+import { migrationsRootWith, type SyntheticStep } from "./testing/migrations-ahead.js";
 import {
   ADMIN,
   ADMIN_EMAIL,
@@ -115,6 +119,8 @@ function service(
     catchingUp?: boolean;
     failsAfterStop?: boolean;
     log?: Logger;
+    migrationsRoot?: string;
+    passwordThrottle?: PasswordThrottle;
   } = {},
 ) {
   const origin = "https://spare.example";
@@ -141,12 +147,17 @@ function service(
       origin,
       rpId: "spare.example",
       credentialKeyRing: TOTP_KEY_RING,
-      passwordThrottle: createPasswordThrottle(),
+      passwordThrottle: options.passwordThrottle ?? createPasswordThrottle(),
       drives: {
         requests: { storageList: vi.fn(), storageRelease: vi.fn() },
         places: createHostPlaces(),
       },
-      follow: { stopForSwitch, progress: () => seen, restart, migrationsRoot: null },
+      follow: {
+        stopForSwitch,
+        progress: () => seen,
+        restart,
+        migrationsRoot: options.migrationsRoot ?? null,
+      },
       fetch: async (_url, init) => {
         asked();
         if (external.restriction === undefined)
@@ -219,7 +230,7 @@ async function marker(file: "ready.json" | "placed.json", source: string, source
   );
 }
 
-it("stops following, stages the followed copy, signs in against it and restarts", async () => {
+it("stops following, signs in against the followed copy, stages it and restarts", async () => {
   const s = service({ progress: progress() });
   const answer = await s.take();
   expect(answer).toEqual({ status: 200, body: { state: "restarting" } });
@@ -264,7 +275,7 @@ function enrol(file: string, passkey: ReturnType<typeof signingPasskey>): void {
   copy.close();
 }
 
-it("a passkey take signs in against the staged copy's passkey rows, and writes no challenge row", async () => {
+it("a passkey take signs in against the followed copy's passkey rows, and writes no challenge row to this box's database", async () => {
   const passkey = signingPasskey("spare.example");
   enrol(followedVenue(), passkey);
   const s = service();
@@ -275,9 +286,6 @@ it("a passkey take signs in against the staged copy's passkey rows, and writes n
   expect(answer.body).toEqual({ state: "restarting" });
   expect(answer.setCookie).toMatch(new RegExp(`^${SWITCH_PROOF_COOKIE}=`));
   expect(placed.venue.all(sql`select * from sign_in_challenges`)).toEqual([]);
-  const staged = new DatabaseSync(followedVenue(), { readOnly: true });
-  expect(staged.prepare("select * from sign_in_challenges").all()).toEqual([]);
-  staged.close();
   await restarted(s);
 });
 
@@ -600,7 +608,7 @@ it("a failure inside the stop after it has stopped the follower restarts the box
   await restarted(s);
 });
 
-it("signs in only after staging, so the staged copy is the followed output as it stopped", async () => {
+it("stages the followed output as it stopped, and signs in without writing to it", async () => {
   const atStop = await readFile(followedVenue());
   const s = service();
   expect((await s.take()).body).toEqual({ state: "restarting" });
@@ -608,18 +616,30 @@ it("signs in only after staging, so the staged copy is the followed output as it
   expect((await readFile(staged)).equals(atStop)).toBe(true);
   const copy = new DatabaseSync(staged, { readOnly: true });
   expect(copy.prepare("select count(*) as n from dashboard_sessions").get()).toEqual({ n: 0 });
-  const historyBefore = copy.prepare("select count(*) as n from activity_log").get() as {
-    n: number;
-  };
   copy.close();
-  const followed = new DatabaseSync(followedVenue(), { readOnly: true });
-  expect(followed.prepare("select count(*) as n from dashboard_sessions").get()).toEqual({ n: 0 });
-  expect(followed.prepare("select count(*) as n from activity_log").get()).toEqual({
-    n: historyBefore.n + 2,
-  });
-  followed.close();
+  expect((await readFile(followedVenue())).equals(atStop)).toBe(true);
   await restarted(s);
 });
+
+it.each([
+  ["accepted", PASSWORD, { state: "restarting" }],
+  ["refused", "wrong", { error: { code: "password.invalid" } }],
+] as const)(
+  "no copy is ready to place while the sign-in is checked (%s)",
+  async (_name, password, expected) => {
+    const passwordThrottle = createPasswordThrottle();
+    const readyAtSignIn: boolean[] = [];
+    const begin = passwordThrottle.begin.bind(passwordThrottle);
+    vi.spyOn(passwordThrottle, "begin").mockImplementation((...args) => {
+      readyAtSignIn.push(existsSync(readyFile()));
+      return begin(...args);
+    });
+    const s = service({ passwordThrottle });
+    expect((await s.take({ ...signIn, password })).body).toMatchObject(expected);
+    expect(readyAtSignIn).toEqual([false]);
+    await restarted(s);
+  },
+);
 
 it("a refused sign-in keeps its code when the failure count cannot be written", async () => {
   placed.node.run(
@@ -766,7 +786,7 @@ it("after placement, preview reports the followed copy and declare records it", 
   expect(declared.body.declaration?.body.lastCopy).toEqual(shown.body.copy);
 });
 
-it("a refused newer take keeps the placed copy's provenance and discards only what it staged", async () => {
+it("a refused newer take keeps the placed copy's provenance and stages nothing", async () => {
   const first = service();
   expect((await first.take()).body).toEqual({ state: "restarting" });
   await restarted(first);
@@ -855,3 +875,154 @@ it.each([
     expect((await readTakeFailures(placed.node, standby.nodeId))?.failures).toBe(4);
   },
 );
+
+/** The columns the checks and the sign-in read, under the names an older version gave them. */
+const OLDER_NAMES = [
+  ["nodes", "public_key", "signing_key"],
+  ["persons", "password_hash", "password_digest"],
+] as const;
+/** Another version's migrations: today's, plus `steps` in the core set. */
+const versionWith = (name: string, steps: readonly SyntheticStep[]) =>
+  migrationsRootWith(join(root, name), { core: steps });
+const newerVersion = () =>
+  versionWith(
+    "newer",
+    OLDER_NAMES.map(([table, now, before], index) => ({
+      tag: `${9000 + index}_rename`,
+      sql: `ALTER TABLE \`${table}\` RENAME COLUMN \`${before}\` TO \`${now}\`;`,
+    })),
+  );
+/** What the follower received from a main box on the version before {@link newerVersion}. */
+async function followOlderMainBox(alter = "") {
+  await advanceSeriesTo(mainBox.db, primary.nodeId, 8);
+  await rm(followedVenue());
+  mainBox.db.run(sql`vacuum into ${followedVenue()}`);
+  const copy = new DatabaseSync(followedVenue());
+  for (const [table, now, before] of OLDER_NAMES)
+    copy.exec(`alter table ${table} rename column ${now} to ${before}`);
+  copy.exec(alter);
+  const sales = copy.prepare("select * from sales").all();
+  copy.close();
+  expect(new Set(sales.map((sale) => sale.invoice_number))).toEqual(new Set([7]));
+  return { bytes: await readFile(followedVenue()), sales };
+}
+const stagedVenue = () => join(dirs().spareState, PAIR_COPY_DIR, VENUE_FILE);
+const scratchFolders = () => readdir(join(dirs().spareState, "scratch"));
+async function placeStaged() {
+  await placed.close();
+  await placeFirstCopy({
+    stateDir: dirs().spareState,
+    venueDir: dirs().spareVenue,
+    nodeId: standby.nodeId,
+    log: () => {},
+  });
+}
+
+it("a publication that fails after a correct sign-in stages nothing, counts and restarts", async () => {
+  await mkdir(stagedVenue(), { recursive: true });
+  const s = service();
+  const answer = await s.post({}, "followed", cookieOf(await switchProof()));
+  expect(answer.status).toBe(500);
+  renewedProof(answer);
+  await expect(readFile(readyFile())).rejects.toMatchObject({ code: "ENOENT" });
+  expect((await readTakeFailures(placed.node, standby.nodeId))?.failures).toBe(1);
+  await restarted(s);
+  await rm(stagedVenue(), { recursive: true });
+  const again = service();
+  expect((await again.take()).body).toEqual({ state: "restarting" });
+  await restarted(again);
+});
+
+it("a newer spare takes over from an older main box and keeps every sale", async () => {
+  const received = await followOlderMainBox();
+  const migrationsRoot = newerVersion();
+  const s = service({ migrationsRoot });
+  expect(await s.take()).toEqual({ status: 200, body: { state: "restarting" } });
+  await restarted(s);
+  expect((await readFile(stagedVenue())).equals(received.bytes)).toBe(true);
+  expect(await scratchFolders()).toEqual(["spare-follow"]);
+
+  await placeStaged();
+  await applyMigrations(dirs().spareVenue, migrationOptionsFor(manifestSets(), migrationsRoot));
+  placed = await openVenueDatabase(dirs().spareVenue);
+  expect(placed.venue.all(sql`select * from sales`)).toEqual(received.sales);
+  const shown = await service({ migrationsRoot }).post({ signIn }, "preview");
+  expect(shown.body.copy).toMatchObject({
+    source: "followed-copy",
+    sourceId: followedCopyId(POSITION),
+  });
+});
+
+it("an older copy without a record protection reaches the next start without it", async () => {
+  const received = await followOlderMainBox("drop trigger verifactu_records_append_only_delete");
+  const s = service({ migrationsRoot: newerVersion() });
+  expect((await s.take()).body).toEqual({ state: "restarting" });
+  await restarted(s);
+  expect((await readFile(stagedVenue())).equals(received.bytes)).toBe(true);
+  await placeStaged();
+  expect(await missingBeforeMigration(dirs().spareVenue, ["verifactu_records"])).toEqual([
+    "verifactu_records_append_only_delete",
+  ]);
+  placed = await openVenueDatabase(dirs().spareVenue);
+});
+
+it("an older copy that cannot be updated is refused and stays usable", async () => {
+  const received = await followOlderMainBox();
+  const broken = versionWith("broken", [
+    { tag: "9000_broken", sql: "DROP TABLE `no_such_table`;" },
+  ]);
+  const s = service({ migrationsRoot: broken });
+  expect(await s.take()).toMatchObject({
+    status: 409,
+    body: { error: { code: "handover.copy_check_failed" } },
+  });
+  await restarted(s);
+  expect((await readFile(followedVenue())).equals(received.bytes)).toBe(true);
+  await expect(readFile(readyFile())).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await scratchFolders()).toEqual(["spare-follow"]);
+
+  const repaired = service({ migrationsRoot: newerVersion() });
+  expect((await repaired.take()).body).toEqual({ state: "restarting" });
+  await restarted(repaired);
+});
+
+it("a disk that fills while an older copy is updated is answered as a full disk", async () => {
+  await followOlderMainBox();
+  // A page limit makes SQLite itself fail with the full-disk code, 13.
+  const full = versionWith("full", [
+    {
+      tag: "9000_full",
+      sql: "PRAGMA max_page_count = 1;--> statement-breakpoint\nCREATE TABLE `filler` AS SELECT randomblob(50000000) AS `bytes`;",
+    },
+  ]);
+  const s = service({ migrationsRoot: full });
+  expect(await s.take()).toMatchObject({
+    status: 507,
+    body: { error: { code: "storage.disk_full" } },
+  });
+  await restarted(s);
+  await expect(readFile(readyFile())).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await scratchFolders()).toEqual(["spare-follow"]);
+});
+
+it("a copy from a version this box does not know is refused before it is updated", async () => {
+  await applyMigrations(
+    join(dirs().spareState, SPARE_FOLLOW_DIR),
+    migrationOptionsFor(
+      manifestSets(),
+      versionWith("ahead", [{ tag: "9000_ahead", sql: "CREATE TABLE `later` (`id` integer);" }]),
+    ),
+  );
+  const own = versionWith("own", [
+    { tag: "9000_own", sql: "SELECT 1;" },
+    { tag: "9001_own", sql: "CREATE TABLE `later` (`id` text);" },
+  ]);
+  const s = service({ migrationsRoot: own });
+  expect(await s.take()).toMatchObject({
+    status: 409,
+    body: { error: { code: "provisioning.database_ahead" } },
+  });
+  await restarted(s);
+  await expect(readFile(readyFile())).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await scratchFolders()).toEqual(["spare-follow"]);
+});

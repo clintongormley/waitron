@@ -3,7 +3,6 @@ import { peerBodyLimit } from "./peer-route-limits.js";
 import { isUnset } from "./env-value.js";
 import "./errors.js";
 import { isDeepStrictEqual } from "node:util";
-import { dirname } from "node:path";
 import { eq } from "drizzle-orm";
 import type { Context, Hono } from "hono";
 import {
@@ -95,7 +94,6 @@ import {
 } from "./drive-backup-files.js";
 import { followedCopyId, stageFollowedAsCopy } from "./handover-copy-from-follow.js";
 import {
-  discardStagedCopy,
   readSelectedCopy,
   readStagedCopy,
   SELECTED_COPY_SOURCES,
@@ -503,9 +501,9 @@ export function mountHandoverEmergencyApi(
   async function signInAgainstFollowed(
     c: Context,
     signIn: SwitchSignInRequest,
-    path: string,
+    directory: string,
   ): Promise<void> {
-    const followed = await openVenueDatabase(dirname(path));
+    const followed = await openVenueDatabase(directory);
     try {
       await authenticate(c, signIn, followed.venue);
     } finally {
@@ -568,13 +566,8 @@ export function mountHandoverEmergencyApi(
       await stageFollowedAsCopy(
         { ...deps, migrationsRoot: follow.migrationsRoot, signal: c.req.raw.signal },
         stopped,
+        (directory) => signInAgainstFollowed(c, signIn, directory),
       );
-      try {
-        await signInAgainstFollowed(c, signIn, stopped.path);
-      } catch (error) {
-        await discardStagedCopy(deps.stateDir);
-        throw error;
-      }
       // The copy is staged and the restart places it, so a count that stays is logged, not answered.
       await withNodeTransaction(deps.node, (tx) => clearTakeFailuresTx(tx, deps.nodeId)).catch(
         (written: unknown) =>

@@ -768,6 +768,8 @@ judge it.
 
 > **A1018, 2026-11-02:** step 2 now waits for a recorded emergency declaration, and step 3's filing is the spare's alone — see the dated A1018 block at the top.
 
+> **Pointer, 2026-12-30 (A950):** in step 1, the chain check and the sign-in now run on an updated scratch copy of the stopped copy.
+
 In this order, each step refusing cleanly before the next (the existing promotion's discipline):
 
 1. **Stops following**, applies what its store already holds, runs `PRAGMA integrity_check` and the

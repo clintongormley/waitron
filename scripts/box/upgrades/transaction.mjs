@@ -9,7 +9,8 @@ import {
 
 // The Node-only host uses the default layout; the nested-lock test reads the store constants.
 // `start-reports.json` stays too: it tells Waitron Cloud why the version going back did not start.
-const RETAINED_PATHS = ["recovery.lock", "venue/venue.lock", "start-reports.json"];
+// So does `pair-store`: a spare went on receiving the main box's sales in it.
+const RETAINED_PATHS = ["recovery.lock", "venue/venue.lock", "start-reports.json", "pair-store"];
 
 export async function syncDirectory(path) {
   const handle = await fs.open(path, "r");
