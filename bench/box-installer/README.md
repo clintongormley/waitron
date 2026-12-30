@@ -374,10 +374,11 @@ system_case system-update-accept
   versions in its README. One case in `start-record.test.mjs` quotes the start of the boot part's id.
 
 `system-update-old-system` and `system-update-power-cut` fail if the image already holds this
-checkout's Docker versions. The passes of 29 December 2026 had one Docker on both systems.
+checkout's Docker versions. The passes of 29 December 2026 had one Docker on both
+systems. On 30 December both passed from Docker 29.9.3 to 29.10.2.
 
-The emulated PC gets 4 processors and keeps the box's own time limits. The passes of 29 December 2026
-did not: a patch that is not committed made those limits three times longer, so the trial had thirty
+The emulated PC gets 4 processors and keeps the box's own time limits. The passes of 29 and
+30 December 2026 did not: a patch that is not committed made those limits three times longer, so the trial had thirty
 minutes instead of ten. The return in `system-update-stopped` took about 25 minutes, so a return
 within the real ten minutes has not been shown. For `system-update-asked` three more limits had to be
 three times longer: the box's 14 seconds for one request (`waitron-box.sh`), the 10 seconds of its

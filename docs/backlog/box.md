@@ -87,7 +87,9 @@ installation to keep up with security updates."
   one asked for through the box's socket as the server does it, and the return to the old system:
   when Waitron did not start, when the copy's key, disk entry or kernel was broken, and after a
   power cut. The box's time limits were three times longer there,
-  because the emulator is slow, and both systems had the same Docker. Open, in the
+  because the emulator is slow. On 2026-12-30 it also showed the way back from a newer Docker
+  (29.9.3 to 29.10.2): the old one ran the same containers again, after an update that was kept and
+  after a power cut during the trial. Open, in the
   [plan](../superpowers/plans/2026-12-26-a-a2412-one-command-update.md): an update on a disk
   that is not locked was never run in the emulator; and one update on a real box, with its real time
   limits and the plug pulled twice, is needed before the first restaurant (on the list for the
