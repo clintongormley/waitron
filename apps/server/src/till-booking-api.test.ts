@@ -634,8 +634,16 @@ it.each([
 
     const [refundId] = await inTx(venue, (tx) =>
       storeFoundRefunds(tx, { nodeId: venue.cfg.nodeId, now }, payment!.id, [
-        { providerRefundRef: "app", amount: centsToDecimal(amount), at: now },
+        {
+          providerRefundRef: "app",
+          amount: centsToDecimal(amount),
+          at: new Date("2026-06-01T22:30:00Z"),
+        },
       ]),
+    );
+    const [beforeClose] = await inTx(venue, (tx) => services().describeAdvances(tx, ids));
+    expect(beforeClose!.correctionDue).toEqual(
+      amount === 4000 ? [{ amount: "40.00", on: "2026-06-02" }] : undefined,
     );
     expect(await shownFor(ids)).toEqual(amount === 4000 ? [] : [{ ...stale[0], amount: "30.00" }]);
     await expect(credit(ids, { payments: stale })).rejects.toMatchObject({
@@ -682,6 +690,7 @@ it.each([
           status: 200,
           json: { correctives: [{ saleId: sale!.id }] },
         });
+        expect((await read(id)).json).not.toHaveProperty("booking.payments.0.correctionDue");
         expect(await confirm()).toMatchObject({
           status: 409,
           json: { code: "advance.not_waiting" },
@@ -1277,6 +1286,8 @@ it.each(["part", "all"])(
       ]),
     );
     expect(found).toHaveLength(1);
+    const [over] = await inTx(venue, (tx) => services().describeAdvances(tx, ids));
+    expect(over!.correctionDue).toBeUndefined();
     if (before) {
       await expect(
         inTx(venue, (tx) =>

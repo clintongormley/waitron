@@ -403,6 +403,8 @@ export interface DashboardBookingPayment {
   waiting: boolean;
   /** The balance after corrections and completed card returns still awaiting correction. */
   left: string | null;
+  /** Stored card returns covering exactly the uncorrected balance, by venue date. */
+  correctionDue?: { amount: string; on: string }[];
   cardReturns?: string[];
   outcomeAmount?: string;
   /** What a No-show, Cancel or Refund… recorded for it; `on` is `YYYY-MM-DD`. */
