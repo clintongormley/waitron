@@ -1118,7 +1118,9 @@ What each element sends, and what its code does not show at a glance:
   would split, the action moves to the right of the next line. `wt-banner-action` — `{}`
   (the click is stopped). `variant="floating-dismissible"` defaults to `role="alert"`; without a
   localized `close-label` it has no Close. Set `tone="error"` for a red refusal. The other
-  tones use the strip’s background and text colours, with `info` as the default. On a Dashboard list, put it in a positioned container below
+  tones use the strip’s background and text colours, with `info` as the default.
+  Only `warning` and `error` show the triangle. Use `wt-toast` for success messages.
+  On a Dashboard list, put it in a positioned container below
   the toolbar, where it floats over the rows. On the till, `RefusalBox` places it above the
   Counter list’s New order bar. On the floor, use `RefusalFoot` with `inStack: true` so
   `FloorRefusalBox` can place the app’s boxes and the floor’s own message together. Close uses a thin

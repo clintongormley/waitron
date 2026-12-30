@@ -93,7 +93,7 @@ describe.each(["light", "dark"] as const)("wt-banner a11y, panel (%s theme)", (t
 
   test("floating refusal holding a button", async () => {
     const el = (await mountThemed(
-      '<wt-banner variant="floating-dismissible" holds="parts" close-label="Close"><span slot="message"><span style="display: block">The bill has received €5.00 too much.</span><wt-button style="display: block" variant="secondary">Refund €5.00</wt-button></span></wt-banner>',
+      '<wt-banner variant="floating-dismissible" tone="error" holds="parts" close-label="Close"><span slot="message"><span style="display: block">The bill has received €5.00 too much.</span><wt-button style="display: block" variant="secondary">Refund €5.00</wt-button></span></wt-banner>',
       theme,
     )) as WtBanner;
     host.style.position = "relative";
