@@ -4255,6 +4255,7 @@ describe("a chosen version that does not open", () => {
         turn.named = /name ([\d.]+)/.exec(script)?.[1] ?? turn.named;
         return JSON.stringify({ main: true, ...turn }) + "\n";
       };
+      box.docker.node = () => '{"acceptingSales":true}';
       return { ...box, turn, node, operation, questions: () => box.calls.filter(isQuestion) };
     }
     const untouched = async (box) => {
@@ -4444,6 +4445,36 @@ describe("a chosen version that does not open", () => {
       expect(box.calls.some(isTrialSale)).toBe(false);
       await untouched(box);
     });
+
+    it.each([
+      ["spare", true, offered],
+      ["version", false, { status: "deferred", reason: "version-returned" }],
+    ])(
+      "goes back when it cannot reach the spare; the reason is the %s",
+      async (reason, old, next) => {
+        const box = await mainBox({ named: "1.2.3", ready: true });
+        let saved;
+        box.docker.node = (app) => {
+          box.elapse(100_000);
+          if (app.image === "sha256:app:new") {
+            const [attempt] = readdirSync(`${box.root}.upgrades`);
+            saved = readFileSync(join(`${box.root}.upgrades`, attempt, "attempt.json"), "utf8");
+          } else if (!old) return '{"acceptingSales":true}';
+          return '{"acceptingSales":false,"waitingFor":"spare"}';
+        };
+        expect(await box.apply()).toMatchObject({ status: "rolled-back" });
+        expect(JSON.parse(saved).main).toBe(true);
+        expect(box.docker.app).toMatchObject(oldAgain);
+        const result = JSON.parse(await readFile(`${box.root}.upgrade-result.json`, "utf8"));
+        expect(result.reason).toBe(reason);
+        const again = { status: "deferred", reason: "version-returned" };
+        expect(await box.check()).toEqual(again);
+        expect(await box.apply()).toEqual(again);
+        expect(box.docker.app.starts).toBe(1);
+        vi.setSystemTime(start + 86_400_000);
+        expect(await box.check()).toEqual(next);
+      },
+    );
 
     it("refuses a version from another producer, and names nothing", async () => {
       const box = await mainBox();

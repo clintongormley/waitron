@@ -112,17 +112,25 @@ const stopEverything = (compose, run) =>
     "10",
   ]);
 
-/** What the started Waitron answers to `path`; `undefined` for a refusal or no answer. */
-async function askServer(compose, run, path) {
+/** The JSON that `script` prints in the started Waitron; `undefined` for any other answer or none. */
+async function askInside(compose, run, script) {
   // Ending `docker exec` may leave the script running, so it also ends itself.
-  const script = `setTimeout(()=>process.exit(),8000).unref();require("node:https").get({host:"127.0.0.1",port:Number(process.env.WAITRON_HTTP_PORT||443),path:"${path}",rejectUnauthorized:false},(s)=>{let b="";s.on("data",(c)=>(b+=c)).on("end",()=>{if(s.statusCode===200)process.stdout.write(b)})})`;
-  const args = [...compose, "exec", "-T", "app", "node", "-e", script];
+  const ends = `setTimeout(()=>process.exit(),8000).unref();${script}`;
+  const args = [...compose, "exec", "-T", "app", "node", "-e", ends];
   try {
     return JSON.parse((await run("docker", args, undefined, { timeout: 10_000 })).stdout);
   } catch {
     return undefined;
   }
 }
+
+/** What the started Waitron answers to `path`; `undefined` for a refusal or no answer. */
+const askServer = (compose, run, path) =>
+  askInside(
+    compose,
+    run,
+    `require("node:https").get({host:"127.0.0.1",port:Number(process.env.WAITRON_HTTP_PORT||443),path:"${path}",rejectUnauthorized:false},(s)=>{let b="";s.on("data",(c)=>(b+=c)).on("end",()=>{if(s.statusCode===200)process.stdout.write(b)})})`,
+  );
 
 /** The parts Docker does not call healthy; only "stopped" if the server does not run. */
 async function notHealthy(compose, run) {
@@ -288,16 +296,10 @@ export async function showsFailurePage(compose, run) {
   );
 }
 
-/** The JSON the started Waitron answers on `socket` to `line`; `{}` for any other answer or none. */
+/** What the started Waitron answers on `socket` to `line`; an older, joining or stopped one has none. */
 async function askInstallerLine(boxDirectory, run, socket, line = "") {
-  // Ending `docker exec` may leave the script running, so it also ends itself.
-  const script = `setTimeout(()=>process.exit(),8000).unref();const c=require("node:net").connect(${JSON.stringify(socket)});c.write(${JSON.stringify(line)});c.pipe(process.stdout)`;
-  const args = [...composeFor(boxDirectory), "exec", "-T", "app", "node", "-e", script];
-  try {
-    return JSON.parse((await run("docker", args, undefined, { timeout: 10_000 })).stdout) ?? {};
-  } catch {
-    return {}; // An older, joining or stopped Waitron has no such line.
-  }
+  const script = `const c=require("node:net").connect(${JSON.stringify(socket)});c.write(${JSON.stringify(line)});c.pipe(process.stdout)`;
+  return (await askInside(composeFor(boxDirectory), run, script)) ?? {};
 }
 
 /**

@@ -8407,7 +8407,8 @@ The installer (`partsNotOpen`, `scripts/box/upgrades/host.mjs`) asks only for an
 was written. A healthy server that does not answer is asked for up to one more minute; then its last answer
 counts, and if it never answered it counts as opened. If no other part failed that was healthy before the
 upgrade, it then asks the old version in the same way and saves `reason` in the upgrade result: `"spare"` if that one waits too, otherwise `"version"`. After `"spare"` the version is tried again on
-another night. An old version from before this word reads as `"version"`. Nothing writes `main: true` yet.
+another night. An old version from before this word reads as `"version"`. The installer
+writes `main: true` only for an upgrade at night that `mainBoxTurn` let begin.
 
 Guards: "goes back when the new version waits" in `scripts/box/upgrades/host.test.mjs`, "says it waits for its
 spare" in `apps/server/src/boot.start-check.test.ts` and, for a replaced box, "a returning box waits only while

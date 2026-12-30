@@ -808,8 +808,8 @@ those three minutes. If a healthy server does not answer the installer's questio
 if it never answers, it counts as opened. If nothing was written, Waitron puts the old version back. If no
 other part failed that was healthy before the upgrade, `/opt/waitron.upgrade-result.json` also gets a
 `reason`: `spare` if the old version waits for the spare too, otherwise `version`. After `spare` the same
-version is tried again on another night, at most once a night. No upgrade of a main box with a spare starts
-yet.
+version is tried again on another night, at most once a night. The main box
+of a pair installs a version only at night, and only after its spare runs it.
 
 The JSON result says `none`, `deferred`, `deferred-at-stop`, `rolled-back`, `not-opened` or `upgraded`.
 `not-opened` means that the new version did not open and the box stays on it. Every result except `none`
