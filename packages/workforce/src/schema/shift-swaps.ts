@@ -1,5 +1,5 @@
 import { check, foreignKey, index } from "drizzle-orm/sqlite-core";
-import { enumCheck, enumType, id, newId, nowIso, table, tsString } from "@waitron/db";
+import { enumCheck, enumType, id, label, newId, nowIso, table, tsString } from "@waitron/db";
 import { persons } from "@waitron/identity";
 import { shifts } from "./shifts.js";
 
@@ -27,6 +27,7 @@ export const shiftSwaps = table(
     toShiftId: id("to_shift_id"),
     status: shiftSwapStatus("status").notNull().default("requested"),
     decidedByPersonId: id("decided_by_person_id"),
+    declineReason: label("decline_reason"),
     decidedAt: tsString("decided_at"),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
   },

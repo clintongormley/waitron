@@ -168,6 +168,7 @@ export class HoursDayDialog extends LitElement {
       p {
         margin: 0;
       }
+      small,
       p {
         overflow-wrap: anywhere;
       }
@@ -481,6 +482,7 @@ export class HoursDayDialog extends LitElement {
       >${this.#t(attendanceStatusKey(item.status))}
       ${item.selfApproved ? html` · ${this.#t("attendance.self_approved")}` : nothing}
       ${item.reason ? html` · ${item.reason}` : nothing}
+      ${item.declineReason ? html`<br />${this.#t("hours.quoted_reason", { reason: item.declineReason })}` : nothing}
     </small>`;
   }
 

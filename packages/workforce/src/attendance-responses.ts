@@ -95,10 +95,12 @@ export function projectCorrectionItems(
     if (time.entryKind === "out") openDates.delete(time.personId);
   }
   const replacements = new Set<string>();
+  const declines = new Map<string, string>();
   const approvals = new Set<string>();
   const receipts = new Map(commands.map((command) => [command.id, command.input]));
   for (const { input } of commands) {
     if (input.action === "propose" && input.replaces) replacements.add(input.replaces);
+    if (input.action === "decline" && input.reason) declines.set(input.itemId, input.reason);
     if (input.action === "approve") approvals.add(input.itemId);
   }
   const assigned = new Set<string>();
@@ -185,6 +187,8 @@ export function projectCorrectionItems(
         offsetMinutes: r.offsetMinutes,
       })),
       reason: first.correctionReason!,
+      ...(status === "declined" &&
+        declines.has(group.id) && { declineReason: declines.get(group.id) }),
       requestedByPersonId: first.recordedByPersonId!,
       ...(date !== undefined && { date }),
       ...(replaced && { replaced: true }),

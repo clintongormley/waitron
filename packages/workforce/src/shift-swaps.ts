@@ -133,6 +133,7 @@ export interface DecideSwapInput {
   decision: "approved" | "rejected";
   /** Null when unattributed. */
   decidedByPersonId: string | null;
+  declineReason?: string;
 }
 
 /** `accepted → approved | rejected`. Who may decide is the route's gate, not this verb's. */
@@ -153,6 +154,7 @@ export async function decideSwap(tx: Transaction, input: DecideSwapInput): Promi
     .set({
       status: input.decision,
       decidedByPersonId: input.decidedByPersonId,
+      declineReason: input.decision === "rejected" ? input.declineReason : null,
       decidedAt: nowIso(),
     })
     .where(eq(shiftSwaps.id, input.swapId));
@@ -209,6 +211,7 @@ export function selectSwapShifts(tx: Transaction, { staffHours = false } = {}) {
         status: shiftSwaps.status,
         createdAt: shiftSwaps.createdAt,
       },
+      declineReason: shiftSwaps.declineReason,
       fromShift: {
         startsAt: shifts.startsAt,
         startsOffsetMinutes: shifts.startsOffsetMinutes,

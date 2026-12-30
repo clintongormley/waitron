@@ -1551,7 +1551,7 @@ export const en = {
   "schedule.kind.unpaid": "Unpaid leave",
   "schedule.status.requested": "Requested",
   "schedule.status.approved": "Approved",
-  "schedule.status.rejected": "Rejected",
+  "schedule.status.rejected": "Declined",
   // Live floor. The count labels are suffix words, rendered as `${n} ${t(key)}`.
   "floor.closed": "Closed",
   "floor.title": "Tables",

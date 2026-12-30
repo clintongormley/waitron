@@ -35,7 +35,8 @@ export type AttendanceCommandPayload =
       tipEdits?: TipEdit<string | number>[];
       replaces?: string;
     }
-  | { action: "approve" | "decline" | "accept"; itemId: string }
+  | { action: "approve" | "accept"; itemId: string }
+  | { action: "decline"; itemId: string; reason?: string }
   | { action: "disagree"; itemId: string; reason: string };
 export type AttendanceCommand = AttendanceCommandPayload & {
   commandId: string;
@@ -77,6 +78,7 @@ export interface CorrectionItem {
   responseEntryIds: string[];
   changes: AttendanceChange[];
   reason: string;
+  declineReason?: string;
   requestedByPersonId: string;
   date?: string;
   replaced?: boolean;

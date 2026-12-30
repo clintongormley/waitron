@@ -193,6 +193,33 @@ describe("my-schedule-screen", () => {
     expect(el.shadowRoot!.textContent).toContain("lun 4 may 22:00–02:00 (+1)");
   });
 
+  it("shows decline reasons for both directions and leave without offering Accept", async () => {
+    const { el } = await mount(
+      stubApi({
+        listMySwaps: vi.fn().mockResolvedValue(
+          [offeredToMe, requestedByMe].map((row) => ({
+            ...row,
+            status: "rejected",
+            declineReason: "Cover needed",
+          })),
+        ),
+        listMyAbsences: vi
+          .fn()
+          .mockResolvedValue([
+            { ...absences[0], status: "rejected", declineReason: "Fully booked" },
+          ]),
+      }),
+    );
+    await flush(el);
+    const screen = el.shadowRoot!;
+    expect(screen.querySelector("[data-test=swap-sw-offered]")?.textContent).toContain(
+      "Cover needed",
+    );
+    expect(screen.querySelector("[data-test=swap-sw-mine]")?.textContent).toContain("Cover needed");
+    expect(screen.querySelector("[data-test=absence-a1]")?.textContent).toContain("Fully booked");
+    expect(screen.querySelector(".accept, [data-test^=accept-]")).toBeNull();
+  });
+
   it("shows an Accept only on a swap offered to me that is still requested", async () => {
     const { el } = await mount(stubApi());
     await flush(el);

@@ -24,6 +24,10 @@ function keys(value: Record<string, unknown>, allowed: readonly string[], field:
 function uuid(value: unknown, field: string): string {
   return requireBodyUuid(value, field).toLowerCase();
 }
+export function optionalDeclineReason(value: unknown): string | undefined {
+  if (value === undefined || (typeof value === "string" && !value.trim())) return;
+  return reason(value);
+}
 function reason(value: unknown): string {
   if (typeof value !== "string" || value.trim().length === 0 || value.trim().length > 500)
     invalid("reason");
@@ -189,11 +193,17 @@ export function parseAttendanceCommand(
         "expectedRevision",
         "action",
         "itemId",
-        ...(action === "disagree" ? ["reason"] : []),
+        ...(action === "disagree" || (action === "decline" && Object.hasOwn(body, "reason"))
+          ? ["reason"]
+          : []),
       ],
       "command",
     );
     const common = { ...base, itemId: uuid(body.itemId, "itemId") };
+    if (action === "decline" && body.reason !== undefined) {
+      const text = optionalDeclineReason(body.reason);
+      return { ...common, action, ...(text && { reason: text }) };
+    }
     return action === "disagree"
       ? { ...common, action, reason: reason(body.reason) }
       : { ...common, action };

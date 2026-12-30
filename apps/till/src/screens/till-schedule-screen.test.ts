@@ -263,6 +263,31 @@ describe("till-schedule-screen", () => {
     ).toBeTruthy();
   });
 
+  it("shows decline reasons for both directions and leave without offering Accept", async () => {
+    const { el } = await mount(
+      stubApi({
+        listMySwaps: vi.fn().mockResolvedValue(
+          [swaps[0], swaps[2]].map((row) => ({
+            ...row,
+            status: "rejected",
+            declineReason: "Cover needed",
+          })),
+        ),
+        listMyAbsences: vi
+          .fn()
+          .mockResolvedValue([
+            { ...absences[0], status: "rejected", declineReason: "Fully booked" },
+          ]),
+      }),
+    );
+    await flush(el);
+    const screen = el.shadowRoot!;
+    expect(screen.querySelector("[data-swap=sw-offered]")?.textContent).toContain("Cover needed");
+    expect(screen.querySelector("[data-swap=sw-mine]")?.textContent).toContain("Cover needed");
+    expect(screen.querySelector("[data-absence=a1]")?.textContent).toContain("Fully booked");
+    expect(screen.querySelector(".accept, [data-test^=accept-]")).toBeNull();
+  });
+
   it("renders my time off with its kind, dates and status", async () => {
     const { el } = await mount(stubApi());
     expect(root(el).querySelectorAll(".absence")).toHaveLength(1);
@@ -274,7 +299,7 @@ describe("till-schedule-screen", () => {
   });
 
   it.each([
-    ["en-GB", ["Requested", "Approved", "Rejected"], "Counter", "Back to counter"],
+    ["en-GB", ["Requested", "Approved", "Declined"], "Counter", "Back to counter"],
     ["es-ES", ["Solicitada", "Aprobada", "Rechazada"], "Mostrador", "Volver a la caja"],
     ["ca-ES", ["Sol·licitada", "Aprovada", "Rebutjada"], "Taulell", "Torna al taulell"],
     ["ca-ES-valencia", ["Sol·licitada", "Aprovada", "Rebutjada"], "Taulell", "Torna al taulell"],

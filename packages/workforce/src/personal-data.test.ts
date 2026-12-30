@@ -334,6 +334,7 @@ const MARTA_ROTA = {
     {
       direction: "requested_by_me",
       otherPerson: "Colleague Ruiz",
+      declineReason: null,
       status: "accepted",
       decidedBy: null,
       decidedAt: null,
@@ -342,6 +343,7 @@ const MARTA_ROTA = {
     {
       direction: "offered_to_me",
       otherPerson: "Colleague Ruiz",
+      declineReason: null,
       status: "requested",
       decidedBy: null,
       decidedAt: null,
@@ -350,6 +352,7 @@ const MARTA_ROTA = {
     {
       direction: "offered_to_me",
       otherPerson: "Colleague Ruiz",
+      declineReason: null,
       status: "approved",
       decidedBy: "Luis Manager",
       decidedAt: "2026-05-02T14:00:00.000Z",
@@ -775,6 +778,7 @@ describe("WORKFORCE_PERSONAL_DATA", () => {
             endsOn: "2026-02-05",
             status: "requested",
             note: "Flu, doctor's note given",
+            declineReason: null,
             decidedBy: null,
             decidedAt: null,
             createdAt: "2026-04-10T07:45:00.000Z",
@@ -785,6 +789,7 @@ describe("WORKFORCE_PERSONAL_DATA", () => {
             endsOn: "2026-05-22",
             status: "approved",
             note: "Family wedding",
+            declineReason: null,
             decidedBy: "Luis Manager",
             decidedAt: "2026-04-02T16:20:00.000Z",
             createdAt: "2026-04-01T11:05:00.000Z",
@@ -795,6 +800,7 @@ describe("WORKFORCE_PERSONAL_DATA", () => {
             endsOn: "2026-08-12",
             status: "requested",
             note: null,
+            declineReason: null,
             decidedBy: null,
             decidedAt: null,
             createdAt: "2026-07-01T10:00:00.000Z",
@@ -880,6 +886,7 @@ describe("WORKFORCE_PERSONAL_DATA", () => {
       .set({
         status: "rejected",
         decidedByPersonId: people.manager.id,
+        declineReason: "No cover",
         decidedAt: "2026-02-02T10:00:00.000Z",
       })
       .where(eq(shiftSwaps.fromShiftId, draft));
@@ -897,6 +904,7 @@ describe("WORKFORCE_PERSONAL_DATA", () => {
         ...decided,
         status: "rejected",
         decidedBy: "Luis Manager",
+        declineReason: "No cover",
         decidedAt: "2026-02-02T10:00:00.000Z",
       },
       ...otherSwaps,

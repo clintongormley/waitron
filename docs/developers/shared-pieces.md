@@ -424,7 +424,7 @@ The dashboard uses `showPeriodPlaceholder` in My hours. Hours and My hours draw 
 On a phone, the visible title can wrap. Hidden dates used to measure the title stay inside its box.
 
 Both apps open a chosen day through `workforce-hours-day-dialog`. It shows recorded times, the rota
-and requests from the supplied day snapshot. The till uses its full-screen frame. The dashboard
+and requests from the supplied day snapshot. A declined request keeps the employee’s words and shows the manager’s optional reason underneath. The till uses its full-screen frame. The dashboard
 uses the standard dialog and passes `fixHref`, which makes **Fix my hours** a link to that address.
 Both offer **Fix my hours** from the chosen day when a manager isn't
 already considering a request. The till also passes the open questions as `prompts` and the inbox's

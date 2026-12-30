@@ -16,6 +16,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue } from "@waitron/db/testing/seed.js";
 import { startManagementSession } from "@waitron/identity";
 import {
+  listSwapsForPerson,
+  listAbsencesForPerson,
   WORKFORCE_MIGRATIONS,
   attendanceDays,
   absences,
@@ -33,6 +35,7 @@ import "./errors.js";
 const noopLog: Logger = () => {};
 let personId: string;
 let managerCookie: string;
+let staffId: string;
 let staffCookie: string;
 
 const suite = useVenueDb({
@@ -64,9 +67,11 @@ const suite = useVenueDb({
         personId: mgr!.id,
         mSid: mSes.token,
         sSid: sSes.token,
+        staffId: stf!.id,
       };
     });
     personId = seeded.personId;
+    staffId = seeded.staffId;
     managerCookie = `${MANAGEMENT_COOKIE}=${seeded.mSid}`;
     staffCookie = `${MANAGEMENT_COOKIE}=${seeded.sSid}`;
   },
@@ -506,7 +511,11 @@ describe("mountWorkforceApi — publish", () => {
 });
 
 describe("mountWorkforceApi — swap + absence approvals", () => {
-  async function seedAcceptedSwap(paused = false, day = "2054-03-16"): Promise<string> {
+  async function seedAcceptedSwap(
+    paused = false,
+    day = "2054-03-16",
+    partner = personId,
+  ): Promise<string> {
     return withTransaction(suite.db, async (tx) => {
       const versionId = await seedRosterWeek(tx, day);
       const [shift] = await tx
@@ -525,7 +534,7 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
         .values({
           requestedByPersonId: personId,
           fromShiftId: shift!.id,
-          toPersonId: personId,
+          toPersonId: partner,
           status: "accepted",
         })
         .returning({ id: shiftSwaps.id });
@@ -547,6 +556,40 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
       return r!.id;
     });
   }
+
+  it("shows a manager's decline to both swap partners and only the employee on leave", async () => {
+    const app = mountApp();
+    const swap = await seedAcceptedSwap(false, "2054-04-06", staffId);
+    const absence = await seedRequestedAbsence();
+    for (const [kind, id, reason] of [
+      ["swaps", swap, "Cover needed"],
+      ["absences", absence, "Fully booked"],
+    ]) {
+      const url = `/management-api/${kind}/${id}/decide`;
+      const response = await send(app, "POST", url, {
+        body: { decision: "rejected", reason: `  ${reason}  ` },
+      });
+      expect(response.status).toBe(204);
+    }
+    await withTransaction(suite.db, async (tx) => {
+      for (const viewer of [personId, staffId]) {
+        const rows = await listSwapsForPerson(tx, { personId: viewer });
+        expect(rows.find((r) => r.id === swap)).toMatchObject({
+          status: "rejected",
+          declineReason: "Cover needed",
+          direction: viewer === personId ? "requested_by_me" : "offered_to_me",
+        });
+      }
+      const own = await listAbsencesForPerson(tx, { personId });
+      expect(own.find((r) => r.id === absence)).toMatchObject({
+        status: "rejected",
+        declineReason: "Fully booked",
+        note: null,
+      });
+      const others = await listAbsencesForPerson(tx, { personId: staffId });
+      expect(others.some((r) => r.id === absence)).toBe(false);
+    });
+  });
 
   it("GET /management-api/swaps lists the taxpayer's accepted swaps", async () => {
     const swapId = await seedAcceptedSwap();

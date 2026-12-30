@@ -114,6 +114,7 @@ export class MyScheduleScreen extends LitElement {
       }
 
       .meta {
+        overflow-wrap: anywhere;
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
@@ -560,7 +561,8 @@ export class MyScheduleScreen extends LitElement {
       <div>
         ${other} ·
         <span class="meta"
-          >${swapDirectionName(swap.direction)} · ${swapStatusName(swap.status)}</span
+          >${swapDirectionName(swap.direction)} ·
+          ${swapStatusName(swap.status)}${swap.declineReason ? html`<br />${swap.declineReason}` : nothing}</span
         >
         ${
           swap.fromShift || !swap.paused
@@ -683,7 +685,9 @@ export class MyScheduleScreen extends LitElement {
                         >${absenceKindName(absence.kind)} ·
                         ${formatDateRange(absence.startsOn, absence.endsOn, currentLocale())}</span
                       >
-                      <span class="meta">${absenceStatusName(absence.status)}</span>
+                      <span class="meta"
+                        >${absenceStatusName(absence.status)}${absence.declineReason ? html`<br />${absence.declineReason}` : nothing}</span
+                      >
                     </li>`,
                 )}
               </ul>`

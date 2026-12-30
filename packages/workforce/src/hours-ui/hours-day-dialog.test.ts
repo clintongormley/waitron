@@ -550,10 +550,13 @@ it("runs the till's top bar and foot edge to edge, its foot button at the form's
 
 it("draws a request with no row of its own at the size of a row's note", async () => {
   const view = hoursDay();
-  view.items = [dayRequest({ status: "declined", reason: "Not on the rota" })];
+  view.items = [
+    dayRequest({ status: "declined", reason: "Not on the rota", declineReason: "Closed that day" }),
+  ];
   const { el } = await mount({ view });
   const note = el.shadowRoot!.querySelector(".message > small[data-item]")!;
   expect(note.textContent).toContain("Not on the rota");
+  expect(note.textContent).toContain("Closed that day");
   expect(getComputedStyle(note).fontSize).toBe("14px");
 });
 

@@ -150,6 +150,7 @@ export class TillScheduleScreen extends LitElement {
       }
 
       .meta {
+        overflow-wrap: anywhere;
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
@@ -634,22 +635,24 @@ export class TillScheduleScreen extends LitElement {
   }
 
   #swapsSection() {
-    const offered = this.swaps?.filter(
-      (s) => s.direction === "offered_to_me" && s.status === "requested",
+    const visible = this.swaps?.filter(
+      (s) =>
+        (s.direction === "offered_to_me" && s.status === "requested") || s.status === "rejected",
     );
     return html`<section class="swaps">
       <h2>${t("schedule.swaps_title")}</h2>
       ${
-        offered === undefined
+        visible === undefined
           ? this.#listLoading("swaps")
-          : offered.length === 0
+          : visible.length === 0
             ? emptyReadMessage(t("schedule.swaps_empty"))
             : html`<ul>
-                ${offered.map(
+                ${visible.map(
                   (swap) =>
                     html`<li class="swap" data-swap=${swap.id}>
                       <div>
-                        ${this.#personName(swap.requestedByPersonId)}
+                        ${this.#personName(swap.direction === "offered_to_me" ? swap.requestedByPersonId : swap.toPersonId)}
+                        ${swap.status === "rejected" ? html`<div class="meta">${t("schedule.status.rejected")}${swap.declineReason ? html`<br />${swap.declineReason}` : nothing}</div>` : nothing}
                         ${
                           swap.fromShift || !swap.paused
                             ? html`<div class="meta">${this.#swapShift(swap.fromShift)}</div>`
@@ -669,7 +672,7 @@ export class TillScheduleScreen extends LitElement {
                         }
                       </div>
                       ${
-                        !swap.paused && hasFutureSwapShifts(swap)
+                        swap.status === "requested" && !swap.paused && hasFutureSwapShifts(swap)
                           ? html`<wt-button
                               class="accept"
                               variant="primary"
@@ -788,7 +791,9 @@ export class TillScheduleScreen extends LitElement {
                         >${t(`schedule.kind.${absence.kind}`)} ·
                         ${formatDateRange(absence.startsOn, absence.endsOn, currentLocale())}</span
                       >
-                      <span class="meta">${t(`schedule.status.${absence.status}`)}</span>
+                      <span class="meta"
+                        >${t(`schedule.status.${absence.status}`)}${absence.declineReason ? html`<br />${absence.declineReason}` : nothing}</span
+                      >
                     </li>`,
                 )}
               </ul>`
