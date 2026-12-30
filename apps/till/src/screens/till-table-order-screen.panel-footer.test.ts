@@ -675,7 +675,7 @@ describe("A803 pay scope", () => {
     expect(q(el, "[data-pay-sheet]")).not.toBeNull();
   });
 
-  it("keeps Pay for a printed bill not yet paid, whose ⋮ offers Receipt copy and not Print the bill", async () => {
+  it("keeps Pay for a printed bill not yet paid, whose ⋮ offers Print the receipt and not Print the bill", async () => {
     const printed = {
       ...footerBill,
       status: "placed" as const,

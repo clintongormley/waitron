@@ -380,26 +380,17 @@ describe("resendPrintJob", () => {
   const HALFWAY = "print_job.stopped_answering";
   const NO_CONNECTION = "print_job.could_not_connect";
   const NUMBERED = { version: 1, builder: "collection_ticket" };
-  const MARK = { mayHavePrinted: true };
   it.each([
-    ["an original stopped halfway", false, true, HALFWAY, null, MARK],
-    [
-      "a numbered original stopped halfway",
-      false,
-      true,
-      HALFWAY,
-      NUMBERED,
-      { ...NUMBERED, ...MARK },
-    ],
-    ["an original taken and never reported", false, true, null, null, MARK],
+    ["an original stopped halfway", false, true, HALFWAY, null, null],
+    ["a numbered original stopped halfway", false, true, HALFWAY, NUMBERED, NUMBERED],
+    ["an original taken and never reported", false, true, null, null, null],
     ["an original that never connected", false, true, NO_CONNECTION, null, null],
     ["an original refused", false, true, "print_job.connection_refused", null, null],
-    ["an original already marked", false, true, NO_CONNECTION, MARK, MARK],
     ["an original no agent took", false, false, null, null, null],
     ["a copy stopped halfway", true, true, HALFWAY, null, null],
     ["another printout stopped halfway", null, true, HALFWAY, NUMBERED, NUMBERED],
   ] as const)(
-    "marks as possibly printed the resend of %s only when paper may be out",
+    "resends %s with the same document, unmarked",
     async (_name, receiptCopy, taken, failure, before, after) => {
       await setup();
       await withTransaction(suite.db, async (tx) => {

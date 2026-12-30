@@ -421,7 +421,7 @@ export class OrdersApi extends ReportingApi {
   getOrderPrinters(): Promise<{ id: string; name: string }[]> {
     return this.#request("/management-api/orders/printers", "GET");
   }
-  reprintOrder(id: string, printerId: string): Promise<{ jobId: string }> {
+  reprintOrder(id: string, printerId: string): Promise<{ jobId: string; invoiceNumber: string }> {
     return this.#request(`/management-api/orders/${encodeURIComponent(id)}/reprint`, "POST", {
       printerId,
     });
@@ -430,7 +430,7 @@ export class OrdersApi extends ReportingApi {
     id: string,
     printerId: string,
     requestKey: string,
-  ): Promise<OrderDeliveryAttempt> {
+  ): Promise<OrderDeliveryAttempt & { invoiceNumber: string }> {
     return this.#request(
       `/management-api/orders/${encodeURIComponent(id)}/invoice-deliveries`,
       "POST",

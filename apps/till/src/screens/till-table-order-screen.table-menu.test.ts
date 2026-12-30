@@ -1353,7 +1353,7 @@ describe("Table and bill actions", () => {
     expect(partyMenu(el).querySelector('[data-action="join"]')).not.toBeNull();
   });
 
-  it("a paid bill with a receipt offers Full invoice before Receipt copy", async () => {
+  it("a paid bill with a receipt offers Full invoice before Print the receipt", async () => {
     const paid = partyBill("wo-2", 2, "0.00", {
       status: "settled",
       total: "54.00",
@@ -1365,9 +1365,11 @@ describe("Table and bill actions", () => {
     const bill = billActionsOf(el);
     expect(bill.name).toBe("Bill 2 · Paid");
     expect(bill.items).toContain("Name this bill");
-    expect(bill.items).toContain("Receipt copy");
+    expect(bill.items).toContain("Print the receipt");
     expect(bill.items).toContain("Full invoice");
-    expect(bill.items.indexOf("Full invoice")).toBeLessThan(bill.items.indexOf("Receipt copy"));
+    expect(bill.items.indexOf("Full invoice")).toBeLessThan(
+      bill.items.indexOf("Print the receipt"),
+    );
     const opened = capture(el, "paid-order-receipt");
     item(el, "[data-choose-bill-invoice]")!.click();
     expect(opened).toEqual([expect.objectContaining({ id: "wo-2" })]);
@@ -1625,7 +1627,7 @@ describe("Table and bill actions", () => {
     expect(invoice).toEqual([{ workingOrderId: "wo-2", revision: 6 }]);
   });
 
-  it("Receipt copy and Close without paying send their events for the bill on screen", async () => {
+  it("Print the receipt and Close without paying send their events for the bill on screen", async () => {
     const paid = partyBill("wo-1", 1, "0.00", { status: "settled", receiptAvailable: true });
     const presented = partyBill("wo-2", 2, "54.00", { status: "placed", receiptAvailable: true });
     const el = await mountScreen({ bills: [paid, presented], orderId: "wo-1" });
@@ -1767,7 +1769,7 @@ describe("Table and bill actions", () => {
     expect(item(el, '[data-action="print-bill"]')).toBeNull();
   });
 
-  it("a printed bill not yet paid offers Receipt copy, sent for the bill on screen", async () => {
+  it("a printed bill not yet paid offers Print the receipt, sent for the bill on screen", async () => {
     const printed = partyBill("wo-2", 2, "54.00", {
       status: "placed",
       invoiceNumber: "F-0007",
@@ -1776,7 +1778,7 @@ describe("Table and bill actions", () => {
     const el = await mountScreen({ bills: [printed] });
     const reprint = capture(el, "reprint-bill");
 
-    expect(billActionsOf(el).items).toContain("Receipt copy");
+    expect(billActionsOf(el).items).toContain("Print the receipt");
     item(el, "[data-bill-receipt]")!.click();
 
     expect(reprint).toEqual([{ workingOrderId: "wo-2" }]);
@@ -1795,7 +1797,7 @@ describe("Table and bill actions", () => {
       "paid",
       partyBill("wo-2", 2, "0.00", { status: "settled", total: "54.00", receiptAvailable: true }),
     ],
-  ])("offers no Receipt copy of a bill %s where receipts may not print", async (_name, bill) => {
+  ])("offers no Print the receipt of a bill %s where none may print", async (_name, bill) => {
     const el = await mountScreen({ bills: [bill] });
     expect(item(el, "[data-bill-receipt]")).not.toBeNull();
 
@@ -1805,7 +1807,7 @@ describe("Table and bill actions", () => {
     expect(item(el, "[data-bill-receipt]")).toBeNull();
   });
 
-  it("an open bill with no receipt offers no Receipt copy", async () => {
+  it("an open bill with no receipt offers no Print the receipt", async () => {
     const el = await mountScreen();
 
     expect(item(el, "[data-bill-receipt]")).toBeNull();
@@ -1870,12 +1872,12 @@ describe("Table and bill actions", () => {
       expect(billActionsOf(el).items).not.toContain("Merge bills");
     });
 
-    it("a paid bill keeps Name this bill, Receipt copy and Reopen bill", async () => {
+    it("a paid bill keeps Name this bill, Print the receipt and Reopen bill", async () => {
       const el = await mountScreen({ bills: [paid] });
 
       expect(billActionsOf(el).items).toEqual([
         "Full invoice",
-        "Receipt copy",
+        "Print the receipt",
         "New bill",
         "Name this bill",
         "Reopen bill",
@@ -1931,11 +1933,11 @@ describe("Table and bill actions", () => {
       expect(billActionsOf(el).items.includes("Move this bill")).toBe(offered);
     });
 
-    it("a presented bill keeps Name this bill, Move this bill, Receipt copy, Reopen bill and Close without paying", async () => {
+    it("a presented bill keeps Name this bill, Move this bill, Print the receipt, Reopen bill and Close without paying", async () => {
       const el = await mountScreen({ bills: [presented] });
 
       expect(billActionsOf(el).items).toEqual([
-        "Receipt copy",
+        "Print the receipt",
         "New bill",
         "Move this bill",
         "Name this bill",
@@ -1954,7 +1956,7 @@ describe("Table and bill actions", () => {
       expect(billActionsOf(el).items).toEqual([
         "Print the bill",
         "Full invoice",
-        "Receipt copy",
+        "Print the receipt",
         "New bill",
         "Move this bill",
         "Name this bill",
@@ -2036,7 +2038,7 @@ describe("Table and bill actions", () => {
   });
 
   describe("the ⋮'s copies keep the guards of the controls they copy", () => {
-    it("a paid bill without a receipt offers no Receipt copy", async () => {
+    it("a paid bill without a receipt offers no Print the receipt", async () => {
       const paid = partyBill("wo-2", 2, "0.00", {
         status: "settled",
         total: "54.00",

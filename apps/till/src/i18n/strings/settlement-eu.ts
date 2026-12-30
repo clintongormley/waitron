@@ -414,7 +414,6 @@ export const basqueSettlement = {
   "device_sheet.reader_placeholder": "Aukeratu irakurgailua",
   "device_sheet.drawer_placeholder": "Aukeratu tiradera",
   "device_sheet.done": "Eginda",
-  "reprint.error": "Ezin izan da tiketa berriro inprimatu.",
   "reprint_language.title": "Inprimatu berriro tiketa",
   "reprint_language.legend": "Tiketaren hizkuntza",
   "receipt.error": "Ezin izan da tiketa inprimatu.",

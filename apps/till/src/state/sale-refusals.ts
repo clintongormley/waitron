@@ -188,7 +188,7 @@ export function reprintErrorKey(error: unknown): CounterError {
     code === "receipt.no_printer" ||
     code === "receipt.printer_unavailable"
     ? { code }
-    : "reprint.error";
+    : "receipt.error";
 }
 
 /** What a refused payment says once `saleRefusalOf` and any check of the site's own have passed it by. */

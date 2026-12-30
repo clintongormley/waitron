@@ -353,7 +353,7 @@ export const basqueOrderEntry = {
     "Kontu hori aurreko Waitron zerbitzarian ordaindu zen eta itxita dago. Orain hau ageri da: {shown}.",
   "table.show_bill_code": "Erakutsi QRa",
   "table.bill_code": "QR kodea: {bill}",
-  "table.bill_receipt": "Tiketaren kopia",
+  "table.bill_receipt": "Inprimatu tiketa",
   "table.bills_served_differently":
     "Kontu hauek zerbitzu mota desberdinak dituzte, eta horregatik ezin dira elementuak batetik bestera eraman",
   "table.bills_title": "Kontuak",

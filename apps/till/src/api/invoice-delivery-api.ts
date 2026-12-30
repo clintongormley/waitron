@@ -141,7 +141,7 @@ export class InvoiceDeliveryApi extends CustomerChangeApi {
    * Reprint a FILED sale's customer receipt → `POST /api/sales/:id/reprint`, by the till's own
    * working-order id. Paper only: it files NOTHING and ignores automatic receipt selection. An
    * id naming no filed sale is a 200 no-op; a till with no active receipt printer is refused with
-   * `receipt.no_printer` (409). The copy's fixed words
+   * `receipt.no_printer` (409). The paper's fixed words
    * and formatting are in `language`, one of `TillInfo.receiptLanguages` or the sale's own,
    * or without one in the language the sale was filed in.
    */

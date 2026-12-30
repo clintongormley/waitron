@@ -1315,28 +1315,25 @@ describe("a payment after the ticket was issued", () => {
     await expectOutOfDate(stale);
   });
 
-  it.each([
-    ["may have printed", { mayHavePrinted: true }],
-    ["never printed", null],
-  ])("a resend that cannot be laid out again still says the receipt %s", async (_, mark) => {
+  it("a resend that cannot be laid out again and is sent again can still be moved or emailed", async () => {
     const bill = await billPrintedByPrintTheBill();
     const { id } = await originalOf(bill.saleId);
     const input = { orderNumber: 4567, language: "en" };
     await venue.db
       .update(printJobs)
-      .set({ reprintDocument: { version: 1, builder: "collection_ticket", input, ...mark } })
+      .set({ reprintDocument: { version: 1, builder: "collection_ticket", input } })
       .where(eq(printJobs.id, id));
     await payWhileLayoutFails(bill);
     const retried = await retryOriginal(bill);
     const jobId = retried.json.jobId as string;
     const [resent] = await venue.db.select().from(printJobs).where(eq(printJobs.id, jobId));
-    expect(resent!.reprintDocument).toEqual(mark);
+    expect(resent!.reprintDocument).toBeNull();
     await venue.db
       .update(printJobs)
       .set({ createdAt: new Date(Date.now() - 120_000).toISOString() })
       .where(eq(printJobs.id, jobId));
     const stuck = await withTransaction(venue.db, (tx) => originalsEmailMayEnd(tx, [bill.saleId]));
-    expect(stuck).toEqual(mark === null ? [jobId] : []);
+    expect(stuck).toEqual([jobId]);
   });
 
   it("an original that cannot be laid out again never prints without a payment taken before it", async () => {

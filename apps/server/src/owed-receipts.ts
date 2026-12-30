@@ -28,11 +28,11 @@ import {
   saleVoids,
   unpaidDepartures,
   withTransaction,
+  workingOrders,
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import {
   MAX_DELIVERY_ATTEMPTS,
-  NEVER_CONNECTED,
   originalPrintDoneOrTrying,
   PRINT_JOB_MOVED,
   PRINTER_DELETED,
@@ -278,16 +278,8 @@ export async function movablePrintsOf(tx: Transaction, saleId: string): Promise<
 
 const STUCK_AFTER_MS = 60_000;
 
-/** No try of the receipt job, or of the print it resends, may have left paper: `claimPrintJobs` and
- * `resendPrintJob` mark an earlier one. */
-const noPaperOut = (jobs: typeof waitingPrint): SQL =>
-  and(
-    or(isNull(jobs.lastDeliveryFailure), inArray(jobs.lastDeliveryFailure, NEVER_CONNECTED)),
-    sql`json_extract(${jobs.reprintDocument}, '$.mayHavePrinted') is null`,
-  )!;
-
 /** The original receipt prints of `saleIds` that an email may end, no agent holding them: each waits
- * on a printer switched off, or was asked for a while ago and never handed out or could not connect.
+ * on a printer switched off, or was asked for a while ago and never handed out or a try of it failed.
  * Print again on another printer ends one too, for a receipt that stands. */
 export async function originalsEmailMayEnd(
   tx: Transaction,
@@ -302,7 +294,6 @@ export async function originalsEmailMayEnd(
         eq(waitingPrint.kind, "document"),
         eq(waitingPrint.receiptCopy, false),
         mayStillPrint(waitingPrint),
-        noPaperOut(waitingPrint),
         or(
           movable(tx, waitingPrint),
           and(
@@ -511,9 +502,10 @@ function receiptEmailFailed(q: Transaction, saleId: SQLiteColumn): SQL {
   )!;
 }
 
-/** Whether a sale recorded as not delivered, or a receipt whose original's email failed, which
- * {@link neitherVoidedNorReissued} keeps, has no paper or original email that came or may yet, but
- * for a copy held at a switched-off printer. */
+/** Whether a sale recorded as not delivered or whose original print gave up, or a receipt whose
+ * original's email failed, which {@link neitherVoidedNorReissued} keeps, has no paper that printed or
+ * may yet, but for a copy held at a switched-off printer, and no original email that arrived, may
+ * have or may yet. A print that stopped halfway counts as not printed. */
 export async function owesFirstPaper(tx: Transaction, saleId: string): Promise<boolean> {
   const [owed] = await tx
     .select({ id: sales.id })
@@ -521,7 +513,11 @@ export async function owesFirstPaper(tx: Transaction, saleId: string): Promise<b
     .where(
       and(
         eq(sales.id, saleId),
-        or(recordedUndelivered(tx, sales.id), receiptEmailFailed(tx, sales.id)),
+        or(
+          recordedUndelivered(tx, sales.id),
+          receiptEmailFailed(tx, sales.id),
+          hasOriginalJob(tx, sales.id),
+        ),
         neitherVoidedNorReissued(tx, sales.id),
         noDeliveryDoneOrUnderway(tx, sales.id),
         noCompletedPrint(tx),
@@ -529,6 +525,28 @@ export async function owesFirstPaper(tx: Transaction, saleId: string): Promise<b
       ),
     );
   return owed !== undefined;
+}
+
+/** {@link owesFirstPaper}, but not for a full invoice, whose copies are refused until its original
+ * goes out, nor for an unpaid bill, whose original prints when it is paid, unless a print of it gave
+ * up and no staff recorded it as left unpaid. */
+export async function reprintsAsOriginal(tx: Transaction, saleId: string): Promise<boolean> {
+  const [due] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .leftJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
+    .where(
+      and(
+        eq(sales.id, saleId),
+        not(deliversAsFullInvoiceSql()),
+        or(
+          isNull(workingOrders.id),
+          eq(workingOrders.status, "settled"),
+          and(hasOriginalJob(tx, sales.id), not(leftUnpaidByStaff(tx, sales.id))),
+        ),
+      ),
+    );
+  return due !== undefined && (await owesFirstPaper(tx, saleId));
 }
 
 const originalJob = alias(printJobs, "owed_original_job");

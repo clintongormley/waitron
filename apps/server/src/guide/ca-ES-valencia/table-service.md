@@ -428,11 +428,17 @@ l’idioma en què es va emetre. Per a una còpia en paper, tria **Torna a impri
 **Impressora**: les impressores A4 i després les de tiquets, amb la impressora de tiquets d’este dispositiu en primer lloc mentre estiga encesa,
 i les altres que pot usar este dispositiu pel seu nom. Les impressores A4, i les impressores de tiquets que imprimixen sencera una factura completa, només apareixen
 per a una factura completa. Quan
-s’oferix més d’un idioma per a una còpia, **Idioma** comença en l’idioma del tiquet.
+s’oferix més d’un idioma, **Idioma** comença en l’idioma del tiquet.
 Prem **Imprimix a {printer}**. El botó o el gest Enrere del navegador tanca el full
 i deixa el tiquet obert. Les teues tries valen només per a eixa impressió: la impressora d’este
-dispositiu no canvia. Si l’original no s’ha imprés, s’imprimix; si no, s’imprimix una còpia. En un
-compte, el tiquet original normalment només s’imprimix en la impressora de tiquets d’este dispositiu. Si al cap d’un minut cap impressora no ha arreplegat l’original d’un tiquet, o no es pot connectar amb la seua, el full mostra les altres impressores de tiquets. L’original ix llavors per la que tries, i ja no per la primera. Les dos versions d’una factura completa conserven les dades del client registrades.
+dispositiu no canvia. En el cas d’un tiquet, s’imprimix l’original si no consta que se n’haja imprés cap de sencer i és
+segur que no ha arribat per correu; si no, ix una còpia marcada. També pot eixir una còpia marcada si
+el compte encara no s’ha pagat o l’original encara està pendent d’imprimir.
+El tiquet original d’un compte normalment només s’imprimix en la impressora
+de tiquets d’este dispositiu. Si **Comptes** mostra **No s’ha lliurat.** o
+**No s’ha pogut imprimir.** en un tiquet, el full mostra les impressores de tiquets actives que pot
+usar este dispositiu. Si el que ha fallat és l’enviament per correu, pot ser que només mostre la
+d’este dispositiu, o cap. Si al cap d’un minut cap impressora no ha arreplegat l’original d’un tiquet, no es pot connectar amb la seua o la impressió s’ha quedat a mitges, el full mostra les altres impressores de tiquets. L’original ix llavors per la que tries, i ja no per la primera. Les dos versions d’una factura completa conserven les dades del client registrades.
 
 Si és possible que una factura completa vinculada a un compte s’haja imprés, obri-la en **Comptes**
 i comprova primer la impressora d’oficina indicada. Si no s’ha imprés, tria **Torna a imprimir**. La
@@ -459,14 +465,14 @@ Una correcció de factura, una factura d’anul·lació o una factura completa f
 **Envia per correu electrònic**, o **Torna a enviar el correu** després d’un enviament fallit, tret que el servidor de correu haja rebutjat
 l’adreça. Si un d’estos documents no ha arribat al client, també pot eixir per la impressora de tiquets. Mentre encara estiga en cua per a la impressora
 d’oficina o el correu, prem **Imprimix en {printer}**, que nomena la impressora de tiquets. Si la impressió
-falla, comprova la destinació que indica **Torna a provar d’imprimir l’original** o tria en el seu lloc la impressora de tiquets indicada.
+falla, tria **Torna a imprimir** o, si no hi ix cap impressora de tiquets, **Torna a provar d’imprimir l’original**.
 
 Si el correu està configurat, des de **Comptes** també pots enviar per correu un tiquet o una factura
 completa que no haja arribat al client, inclosos els propis d’un comensal, si s’hi oferix l’enviament
 per correu. També ho pots fer si el document encara espera una impressora de tiquets desactivada o si, al cap
-d’un minut, cap impressora de tiquets no l’ha arreplegat o no es pot connectar amb la seua. El correu
+d’un minut, cap impressora de tiquets no l’ha arreplegat, no es pot connectar amb la seua o la impressió s’ha quedat a mitges. El correu
 cancel·la la impressió pendent, de manera que no eixirà més tard. **Comptes** mostra **No s’ha lliurat.** en un tiquet
-així, llevat que n’haja fallat la impressió. També pot aparéixer en **Avisos** del tauler. Si la impressió pendent ja pot haver eixit, no s’oferix el correu.
+així, llevat que n’haja fallat la impressió. També pot aparéixer en **Avisos** del tauler.
 
 Si la caixa diu que la impressora d’oficina s’ha quedat sense paper, posa-hi paper i espera la factura. L’avís
 pot quedar-se en la pantalla d’inici de sessió si la caixa es bloqueja. Si és possible que la factura s’haja imprés, comprova la impressora
@@ -528,7 +534,10 @@ Per a una factura completa, tria **Tiquet** per al paper de tiquets o **Factura*
 les dos opcions conserven la factura i el client registrats. Una factura simplificada obri directament les seues impressores de tiquets.
 Espera que acabe qualsevol original en cua en A4 o per correu abans de triar Tiquet per a una factura completa.
 
-Tria la impressora i prem **Imprimix en {printer}** o **Imprimix una còpia en {printer}**. **A4** identifica una
+Tria la impressora i prem **Imprimix en {printer}** o **Imprimix una còpia en {printer}**. En el cas
+d’un tiquet, s’imprimix l’original si no consta que se n’haja imprés cap de sencer i és segur que no ha arribat per
+correu; si no, ix una còpia marcada. També pot eixir una còpia marcada si el compte encara no s’ha
+pagat, o si l’original encara no s’ha enviat o està pendent d’imprimir. **A4** identifica una
 impressora d’oficina. Abans de recollir una factura completa, comprova en l’avís de la part de baix la impressora
 de destinació. Este navegador recorda per separat l’última impressora acceptada per a Tiquet i per a Factura.
 Si eixa impressora no està disponible, torna a triar. Quan obris la llista d’impressores, si només n’hi ha una
@@ -1320,8 +1329,8 @@ compte ajornat diu **Pagament ajornat**. Un compte que torna a estar obert i que
 queda per pagar, la fila diu **Pagament amb targeta en curs**. En la comanda veus els plats del
 compte actual. En els altres comptes, la llista indica qui té plats per enviar i marca amb **Sense
 enviar** els que tenen plats teus. Tria un compte per a obrir-ne la comanda. Tria **Compte
-nou** al final de la llista o en **⋮** per a començar-ne un altre. Pots posar nom a un compte pagat
-i imprimir-ne una còpia si té tiquet. També pots obrir el tiquet amb **Factura completa**. Posa els plats nous en un compte a part, o tria **Reobri el compte** en **⋮** per a canviar el compte pagat.
+nou** al final de la llista o en **⋮** per a començar-ne un altre. Pots posar nom a un compte pagat.
+Si té tiquet, pots imprimir-lo o obrir-lo amb **Factura completa**. Posa els plats nous en un compte a part, o tria **Reobri el compte** en **⋮** per a canviar el compte pagat.
 
 Amb un teclat, prem Retorn per a obrir el selector, usa les fletxes amunt i avall per a arribar a un
 compte i prem Retorn per a mostrar-lo. Inici i Fi porten a la primera i a l’última opció. Esc tanca
@@ -1486,8 +1495,8 @@ El que passa després depén del compte:
   [impressora de tiquets del departament](printers.md#venue-printers). Si no s’imprimix, apareix en
   **Avisos** del tauler: imprimix-lo des de **Comandes** allí.
 - **Queden diners per cobrar:** Waitron registra la resta com a no pagada. Quan el client torne, obri el compte en
-  [**Comptes**](table-service.md#find-a-bill) i cobra’l amb **Cobra**. Si vol un tiquet i ja s’ha
-  imprés, tria **Torna a imprimir** per a donar-li una còpia marcada. Només pots reobrir el compte d’una
+  [**Comptes**](table-service.md#find-a-bill) i cobra’l amb **Cobra**. Si vol un tiquet i el seu ja
+  s’ha imprés, tria **Torna a imprimir** per a donar-li una còpia marcada. Només pots reobrir el compte d’una
   taula per a canviar-lo si almenys un dels plats es va marcar com a servit. Una comanda del Taulell que ha
   quedat així sense pagar no es pot reobrir.
   Si el compte va ser un error, tria-hi **Cancel·la el compte**. Així també se’n cancel·la el tiquet. Servix per al

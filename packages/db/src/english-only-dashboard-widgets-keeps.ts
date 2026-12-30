@@ -109,7 +109,7 @@ export const DASHBOARD_WIDGET_KEEPS = {
   },
   "apps/dashboard/src/widgets/order-reprint-dialog.test.ts": {
     reason: DASHBOARD_WORDING,
-    findings: 4,
+    findings: 5,
   },
   "apps/dashboard/src/widgets/person-form.test.ts": { reason: DASHBOARD_WORDING, findings: 2 },
   "apps/dashboard/src/widgets/price-source.test.ts": { reason: DASHBOARD_WORDING, findings: 10 },

@@ -372,7 +372,7 @@ export const catalanOrderEntry = {
     "El compte es va pagar al servidor anterior i és tancat. Ara es mostra {shown}.",
   "table.show_bill_code": "Mostra el QR",
   "table.bill_code": "Codi QR de {bill}",
-  "table.bill_receipt": "Còpia del tiquet",
+  "table.bill_receipt": "Imprimeix el tiquet",
   "table.bill_to_pay": "{amount} per pagar",
   "table.bills_served_differently":
     "Aquests comptes tenen modalitats de servei diferents i no s’hi poden traspassar plats",
@@ -809,6 +809,7 @@ export const valencianOrderEntry = {
     "{gone} es va pagar en el servidor anterior i està tancat. Ara es mostra {shown}.",
   "table.bill_paid_on_old_box_unnumbered":
     "El compte es va pagar en el servidor anterior i està tancat. Ara es mostra {shown}.",
+  "table.bill_receipt": "Imprimix el tiquet",
   "table.bill_gone": "{gone} ja no està en esta taula. Ara es mostra {shown}.",
   "table.bill_gone_unnumbered": "El compte ja no està en esta taula. Ara es mostra {shown}.",
   "table.bill_name_not_open": "El compte ja no està obert i el nom no s’ha guardat.",

@@ -68,11 +68,8 @@ import { refuseOtherEditor } from "./bill-editing.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { readCloseDelivery } from "./party-bill-reopen.js";
-import {
-  enqueueOriginalReceipt,
-  enqueueReceiptReprint,
-  resolveReceiptPrinter,
-} from "./receipt-print.js";
+import { enqueueReceiptReprint } from "./receipt-again.js";
+import { enqueueOriginalReceipt, resolveReceiptPrinter } from "./receipt-print.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { storedActingConfig } from "./request-config.js";
 import { hasInvoice } from "./sent-order-open.js";

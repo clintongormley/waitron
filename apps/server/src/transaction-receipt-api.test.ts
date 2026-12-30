@@ -2575,35 +2575,27 @@ describe("a receipt whose original is stuck at a printer", () => {
     ]);
   });
 
-  const COPIED = ["old failed original", "bar queued DUPLICADO"];
   describe.each(["off", "on"])("at a printer switched %s", (power) => {
     it.each([
-      ["moves the original", "could_not_connect", MOVED],
-      ["moves the original", "connection_refused", MOVED],
-      ["prints a copy", "stopped_answering", COPIED],
-      ["prints a copy", "delivery_failed", COPIED],
-      ["prints a copy", "could_not_connect", COPIED, { mayHavePrinted: true }],
-    ] as const)("%s after %s", async (_, reason, papers, reprintDocument?: object) => {
+      "could_not_connect",
+      "connection_refused",
+      "stopped_answering",
+      "delivery_failed",
+    ] as const)("moves the original after %s", async (reason) => {
       const { saleId, jobId, press } = await stuck();
       await setJob(jobId, {
         status: "failed",
         attempts: 1,
         lastDeliveryFailure: `print_job.${reason}`,
         lastDeliveryFailureAt: minutesAgo(1),
-        reprintDocument,
       });
       await switched(power === "on");
-      const moves = papers === MOVED;
       const email = await offeredEmail(saleId);
-      expect(email.state.stuckPrinterId).toBe(moves ? venue.printerId : undefined);
-      expect(email.state.undelivered).toBe(moves || undefined);
-      expect(email.offered).toBe(moves);
-      const original = async () => (await jobs()).prints.find(({ id }) => id === jobId);
-      const before = await original();
-      if (!moves) expect(await email.send()).toMatchObject(NOT_EMAILED);
+      expect(email.state.stuckPrinterId).toBe(venue.printerId);
+      expect(email.state.undelivered).toBe(true);
+      expect(email.offered).toBe(true);
       expect(await press()).toBe(200);
-      expect(await papersOf(saleId)).toEqual(papers);
-      if (papers === COPIED) expect(await original()).toEqual(before);
+      expect(await papersOf(saleId)).toEqual(MOVED);
     });
   });
 
@@ -2642,10 +2634,10 @@ describe("a receipt whose original is stuck at a printer", () => {
   describe.each(AGAIN)("given up and sent again by %s", (_, again) => {
     describe.each(["on, and nobody collects", "off"])("its printer %s", (power) => {
       it.each([
-        ["only the fifth try stopped halfway", "could_not_connect", "stopped_answering", false],
-        ["an earlier try stopped halfway", "stopped_answering", "could_not_connect", false],
-        ["no try connected", "could_not_connect", "connection_refused", true],
-      ] as const)("moves or emails the original only if %s", async (_, fourth, fifth, moves) => {
+        ["only the fifth try stopped halfway", "could_not_connect", "stopped_answering"],
+        ["an earlier try stopped halfway", "stopped_answering", "could_not_connect"],
+        ["no try connected", "could_not_connect", "connection_refused"],
+      ] as const)("moves or emails the original when %s", async (_, fourth, fifth) => {
         const { saleId, jobId, press } = await stuck();
         await agentPrinter();
         await setJob(jobId, {
@@ -2661,26 +2653,21 @@ describe("a receipt whose original is stuck at a printer", () => {
         await switched(power !== "off");
 
         const email = await offeredEmail(saleId);
-        expect(email.offered).toBe(moves);
-        if (!moves) expect(await email.send()).toMatchObject(NOT_EMAILED);
+        expect(email.offered).toBe(true);
         expect(await press()).toBe(200);
-        expect(await papersOf(saleId)).toEqual(
-          moves
-            ? ["old failed original", ...MOVED]
-            : ["old failed original", "old queued original", "bar queued DUPLICADO"],
-        );
+        expect(await papersOf(saleId)).toEqual(["old failed original", ...MOVED]);
       });
     });
   });
 
   it.each([
-    ["stopped halfway", "off", "stopped_answering", false],
-    ["stopped halfway", "on", "stopped_answering", false],
-    ["did not connect", "off", "could_not_connect", true],
-    ["did not connect", "on", "could_not_connect", true],
+    ["stopped halfway", "off", "stopped_answering"],
+    ["stopped halfway", "on", "stopped_answering"],
+    ["did not connect", "off", "could_not_connect"],
+    ["did not connect", "on", "could_not_connect"],
   ] as const)(
-    "after Retry of a full invoice that %s, its printer %s, emails it only if no paper may be out",
-    async (_, power, reason, offered) => {
+    "after Retry of a full invoice that %s, its printer %s, emails the original",
+    async (_, power, reason) => {
       const app = await emailingApp();
       await agentPrinter();
       const { saleId } = (await reissued()).fullInvoice;
@@ -2696,12 +2683,9 @@ describe("a receipt whose original is stuck at a printer", () => {
       await switched(power === "on");
 
       const email = await offeredEmail(saleId);
-      expect(email.offered).toBe(offered);
-      const papers = await papersOf(saleId);
-      expect(await email.send()).toMatchObject({ status: offered ? 200 : 409 });
-      expect(await papersOf(saleId)).toEqual(
-        offered ? ["old failed original", "old failed original"] : papers,
-      );
+      expect(email.offered).toBe(true);
+      expect(await email.send()).toMatchObject({ status: 200, json: { designation: "original" } });
+      expect(await papersOf(saleId)).toEqual(["old failed original", "old failed original"]);
     },
   );
 

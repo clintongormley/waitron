@@ -174,23 +174,15 @@ const NUMBERED = {
 const TICKET = { version: 1, builder: "kitchen_ticket" };
 const MARK = { mayHavePrinted: true };
 
-describe("the mark a print that may have left paper carries", () => {
+describe("the mark only a kitchen ticket that may have left paper carries", () => {
   it.each([
     ["an original on its first try", "queued", null, false, null, null],
-    ["an original whose agent went silent", "printing", null, false, null, MARK],
-    ["an original stopped halfway", "failed", HALFWAY, false, null, MARK],
-    ["an original failed for no known reason", "failed", null, false, null, MARK],
+    ["an original whose agent went silent", "printing", null, false, null, null],
+    ["an original stopped halfway", "failed", HALFWAY, false, null, null],
+    ["an original failed for no known reason", "failed", null, false, null, null],
     ["an original that never connected", "failed", NO_CONNECTION, false, null, null],
     ["an original refused", "failed", "print_job.connection_refused", false, null, null],
-    ["an original already marked", "failed", NO_CONNECTION, false, MARK, MARK],
-    [
-      "an original with its order number",
-      "failed",
-      HALFWAY,
-      false,
-      NUMBERED,
-      { ...NUMBERED, ...MARK },
-    ],
+    ["an original with its order number", "failed", HALFWAY, false, NUMBERED, NUMBERED],
     ["a copy stopped halfway", "failed", HALFWAY, true, null, null],
     ["another printout stopped halfway", "failed", HALFWAY, null, NUMBERED, NUMBERED],
     ["a kitchen ticket on its first try", "queued", null, null, TICKET, TICKET],

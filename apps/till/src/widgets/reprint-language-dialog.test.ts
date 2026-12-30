@@ -56,10 +56,14 @@ function captured(el: TillReprintLanguageDialog) {
 }
 
 describe("till-reprint-language-dialog", () => {
-  it("offers each receipt language by name, one radio each, all named language", async () => {
-    const el = await mountDialog();
+  it.each([
+    ["print", "table.bill_receipt", "refund_ack.print"],
+    ["reprint", "reprint_language.title", "action.reprint"],
+  ] as const)("offers each language by name to %s", async (purpose, title, act) => {
+    const el = await mountDialog({ purpose });
 
-    expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe(t("reprint_language.title"));
+    expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe(t(title));
+    expect(button(el, "confirm").textContent!.trim()).toBe(t(act));
     expect(el.shadowRoot!.querySelector("legend")!.textContent!.trim()).toBe(
       t("reprint_language.legend"),
     );

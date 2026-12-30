@@ -270,10 +270,6 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 - **Loose ends left by C126 (cancelling an order whose invoice was issued credits it, #1030).**
   [Detail](backlog/fiscal.md#c126-cancelling-an-order-whose-invoice-was-issued-credits-it-owner-2026-10-02-option-b-decided-without-the-asesor--landed-as-1030)
 
-- **A receipt printer can lose its reply after printing.**
-  **Next action:** decide how an uncertain physical delivery should be recovered; request deduplication alone does not establish one physical print.
-  [Detail](backlog/fiscal.md#uncertain-receipt-delivery)
-
 - **Takeaway set menus and drinks without food: waiting for the adviser.** He is asked to confirm
   dividing a takeaway set menu's price between its dishes, and to say which rule makes drinks
   served without food 21%; until then every drink served on the premises stays at the one dine-in

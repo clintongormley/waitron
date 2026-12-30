@@ -43,7 +43,6 @@ export const catalanCorrections = {
   "receipt.error": "No s’ha pogut imprimir el tiquet.",
   "refresh.held_after_sale":
     "La venda s’ha registrat, però no s’ha pogut actualitzar la llista de comandes aparcades.",
-  "reprint.error": "No s’ha pogut tornar a imprimir el tiquet.",
   "finish_table.amounts_error": "No s’han pogut carregar els imports.",
   "finish_table.unserved": "{n} plats sense servir",
   "finish_table.unserved_one": "{n} plat sense servir",

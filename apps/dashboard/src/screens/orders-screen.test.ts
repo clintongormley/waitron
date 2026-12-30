@@ -70,7 +70,7 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
       reprints: [],
     }),
     getOrderPrinters: vi.fn().mockResolvedValue([{ id: "printer-1", name: "Bar printer" }]),
-    reprintOrder: vi.fn().mockResolvedValue({ jobId: "job-1" }),
+    reprintOrder: vi.fn().mockResolvedValue({ jobId: "job-1", invoiceNumber: ROW.invoiceNumber }),
     liveData: new LiveData(),
     ...overrides,
   };
@@ -1434,7 +1434,9 @@ describe("dashboard Orders", () => {
     );
     picker.shadowRoot!.querySelector<HTMLElement>("[data-test=print]")!.click();
     await vi.waitFor(() =>
-      expect(picker.shadowRoot!.textContent).toContain("Copy sent to Bar printer"),
+      expect(picker.shadowRoot!.textContent).toContain(
+        `Receipt ${ROW.invoiceNumber} queued for Bar printer.`,
+      ),
     );
     (api.background.listOrdersPage as ReturnType<typeof vi.fn>).mockResolvedValue({
       ...PAGE,
@@ -1442,7 +1444,9 @@ describe("dashboard Orders", () => {
     });
     api.liveData.invalidate([{ type: "working_orders", id: ROW.id }]);
     await vi.waitFor(() => expect(api.background.listOrdersPage).toHaveBeenCalled());
-    expect(picker.shadowRoot!.textContent).toContain("Copy sent to Bar printer");
+    expect(picker.shadowRoot!.textContent).toContain(
+      `Receipt ${ROW.invoiceNumber} queued for Bar printer.`,
+    );
     expect(api.getOrderPrinters).toHaveBeenCalledTimes(1);
   });
 
@@ -1616,7 +1620,8 @@ describe("dashboard Orders", () => {
           personName: null,
           printerHold: null,
           lateSuccess: false,
-        } satisfies OrderDeliveryAttempt),
+          invoiceNumber: full.invoiceNumber!,
+        } satisfies OrderDeliveryAttempt & { invoiceNumber: string }),
       });
       const { el } = await mountWidget<OrdersScreen>("dashboard-orders-screen", { api });
       const table = el.shadowRoot!.querySelector("wt-data-table")!;

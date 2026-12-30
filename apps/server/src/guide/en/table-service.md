@@ -432,11 +432,16 @@ the language it was issued in. For a paper copy, choose **Print again**. In the 
 **Printer**: the A4 printers, then the receipt printers, with this device's receipt printer first while it is switched on
 and the others this device can use by name. A4 printers, and receipt printers that print a full invoice whole, appear only
 for a full invoice. When
-more than one language is offered for a copy, **Language** starts on the receipt's language.
+more than one language is offered, **Language** starts on the receipt's language.
 Press **Print on {printer}**. Your browser's Back button or gesture closes the sheet
 and keeps the receipt open. Your choices apply to that print only: this device's
-printer stays the same. If the original has not printed, it prints; otherwise a copy prints. On a
-bill, the original receipt normally prints only on this device's receipt printer. If, after a minute, no printer has taken a receipt's original or its printer cannot be reached, the sheet lists the other receipt printers. The original then prints on the one you choose, and no longer on the first. Both versions of a full invoice keep the recorded customer details.
+printer stays the same. For a receipt, the original prints if
+the box has no record of a complete print of it and no email of it may have arrived; otherwise a marked copy prints. A
+marked copy can also print if the bill is still unpaid or the original is still waiting to print.
+A bill's original receipt normally prints only on this
+device's receipt printer. If **Bills** says **Not delivered.** or **Printing failed.** on a receipt,
+the sheet lists the receipt printers this device can use that are switched on. After a failed email,
+it may list only this device's own printer, or none. If, after a minute, no printer has taken a receipt's original, its printer cannot be reached or its print stopped halfway, the sheet lists the other receipt printers. The original then prints on the one you choose, and no longer on the first. Both versions of a full invoice keep the recorded customer details.
 
 If a full invoice linked to a bill may have printed, open it in **Bills**
 and check the named office printer first. If it did not print, choose **Print it again**. The
@@ -464,13 +469,13 @@ can also go by email from there: choose **Send by email**, or **Send the email
 again** after a failed one, unless the mail server refused the address. If one of these has not
 reached its customer, it can also go to the receipt printer. While it is still queued for the office
 printer or email, press **Print on {printer} instead**, which names the receipt printer. If printing
-fails, check the destination named by **Retry original** or choose the named receipt printer instead.
+fails, choose **Print again** or, if it lists no receipt printer, **Retry original**.
 
 If email is set up, you can also email a receipt or full invoice that did not reach its customer, a
 guest's own included, from **Bills**, if sending by email is offered there. That covers one still waiting for
-a receipt printer that is switched off, or one that, after a minute, no receipt printer has taken or whose printer cannot be reached. The email cancels the waiting print, so it does not
+a receipt printer that is switched off, or one that, after a minute, no receipt printer has taken, whose printer cannot be reached or whose print stopped halfway. The email cancels the waiting print, so it does not
 come out later. **Bills** says **Not delivered.** on such a receipt, unless its print failed. It may
-also be listed under **Alerts** on the dashboard. If a waiting print may already have come out, email is not offered.
+also be listed under **Alerts** on the dashboard.
 
 If the till says the office printer is out of paper, add paper and wait for the invoice. The notice
 can stay on the sign-in screen if the till locks. If the invoice may have printed, check the printer
@@ -531,7 +536,10 @@ For a full invoice, choose **Receipt** for receipt paper or **Invoice** for the 
 both keep the recorded invoice and customer. A simplified invoice opens its receipt printers directly.
 Wait for any queued original on A4 or by email to finish before choosing Receipt for a full invoice.
 
-Choose your printer and press **Print on {printer}** or **Print a copy on {printer}**. **A4** marks an
+Choose your printer and press **Print on {printer}** or **Print a copy on {printer}**. For a receipt,
+the original prints if the box has no record of a complete print of it and no email of it may have arrived; otherwise a
+marked copy prints. A marked copy can also print if the bill is still unpaid, or if the original has
+not been sent yet or is still waiting to print. **A4** marks an
 office printer. Before collecting a full invoice, check the notice at the bottom for the destination
 printer. This browser remembers the last accepted printer separately for Receipt and Invoice.
 If that printer is unavailable, choose again. When you open the printer list, a sole available
@@ -1274,7 +1282,7 @@ While a waiting card payment covers all that is left, the row says **Card paymen
 You can see the current bill’s dishes on the order itself. For other bills, the list shows who
 has dishes to send and marks bills with your dishes **Unsent**. Choose
 a bill to open its order. Choose **New bill** at the end of the list or in **⋮** to start another.
-You can name a paid bill. If it has a receipt, you can print a copy or open it with **Full invoice**. Put new dishes on a separate bill, or choose **Reopen bill** in **⋮** to change the paid one.
+You can name a paid bill. If it has a receipt, you can print it or open it with **Full invoice**. Put new dishes on a separate bill, or choose **Reopen bill** in **⋮** to change the paid one.
 
 With a keyboard, press Enter to open the switcher, use Up and Down to reach a bill, then press
 Enter to show it. Home and End reach the first and last choices. Escape closes the list.

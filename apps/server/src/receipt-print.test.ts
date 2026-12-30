@@ -1,3 +1,4 @@
+import { enqueueReceiptReprint } from "./receipt-again.js";
 import { fillCapturedCard, payments, SimulatorPaymentProvider } from "@waitron/payments";
 import { seedHeldReader } from "@waitron/payments/test/seed.js";
 import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
@@ -106,7 +107,6 @@ import {
 import {
   DRAWER_KICK,
   layOutSaleReceipt,
-  enqueueReceiptReprint,
   enqueueCollectionTicket,
   enqueueOriginalReceipt,
   enqueueSaleReceipt,
@@ -4188,7 +4188,7 @@ describe("the theme's logo on thermal receipts", () => {
   });
 });
 
-it("keeps the original history after printer deletion and prints a marked copy on its replacement", async () => {
+it("keeps the original history after printer deletion and prints the original on its replacement", async () => {
   const { cfg, each, zoneId } = await setupVenue();
   const firstPrinter = await makePrinter();
   await configureReceipt(cfg, { printerId: firstPrinter });
@@ -4212,18 +4212,17 @@ it("keeps the original history after printer deletion and prints a marked copy o
   const documents = (await suite.db.select().from(printJobs)).filter(
     (job) => job.receiptCopy !== null,
   );
-  expect(documents.filter((job) => job.receiptCopy === false)).toEqual([
+  expect(documents).toEqual([
     expect.objectContaining({
       printerId: firstPrinter,
       status: "failed",
       lastError: "printer.deleted",
     }),
+    expect.objectContaining({ printerId: replacement, status: "queued", receiptCopy: false }),
   ]);
-  const copies = documents.filter((job) => job.receiptCopy === true);
-  expect(copies).toHaveLength(1);
-  expect(copies[0]).toMatchObject({ printerId: replacement, status: "queued" });
-  expect(decodeTicket(copies[0]!.payload)).toContain(receiptLabelsFor(ticket.locale).duplicate);
-  expect(decodeTicket(copies[0]!.payload)).toContain(ticket.invoiceNumber);
+  const paper = decodeTicket(documents[1]!.payload);
+  expect(paper).not.toContain(receiptLabelsFor(ticket.locale).duplicate);
+  expect(paper).toContain(ticket.invoiceNumber);
   expect(await suite.db.select().from(verifactuRecords)).toEqual(fiscal);
   expect(await suite.db.select().from(drawerOpens)).toEqual(drawer);
 });

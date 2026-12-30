@@ -130,7 +130,7 @@ export const galicianOrders = {
   "orders.reprint.load_failed": "Non se puideron cargar as impresoras.",
   "orders.reprint.refresh": "Actualiza as impresoras",
   "orders.reprint.print": "Imprime unha copia",
-  "orders.reprint.sent": "Copia enviada a {printer}",
+  "orders.reprint.queued": "Tícket {invoice} en cola para {printer}.",
   "orders.print_invoice.title": "Imprime a factura",
   "orders.print_invoice.copy_title": "Imprime unha copia da factura",
   "orders.print_invoice.print": "Imprime",

@@ -141,7 +141,8 @@ trabajo. Si el servidor dejó de intentar enviar algún trabajo, esos dispositiv
 imprima una reimpresión (una comanda desde la mesa, un ticket desde su venta) o un reenvío desde
 **Impresoras**. Un ticket original que no se imprimió también se vuelve a intentar por sí solo cada
 10 minutos aproximadamente durante un día después de la venta, así que para imprimirlo ya, abre su
-venta y pulsa **Reintentar original** en lugar de imprimir una copia.
+venta en **Cuentas** y pulsa **Imprimir otra vez** o, si ahí no aparece ninguna impresora de tickets,
+**Reintentar original**.
 
 Si Waitron no puede conectarse a una impresora de cocina, sigue intentándolo. Si la cuenta sigue
 abierta al cierre del día, la comanda pendiente se queda en cola.

@@ -443,7 +443,6 @@ export const galicianCorrections = {
   "receipt.error": "Non se puido imprimir o tícket.",
   "refund_payout.no_drawer": "Este dispositivo non ten ningún caixón asignado.",
   "refund_payout.pin": "Introduce un PIN con permiso para facer devolucións en efectivo",
-  "reprint.error": "Non se puido volver imprimir o tícket.",
   "settlement.closing_no_printer":
     "Este dispositivo non ten impresora de tíckets. O tícket imprimirase se se lle asigna unha no prazo dun día.",
   "settlement.closing_not_allowed":

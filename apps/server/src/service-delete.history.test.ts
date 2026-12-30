@@ -29,7 +29,7 @@ import {
 import { setupPartyVenue, counterOrder, pay } from "./testing/party-venue.js";
 import { moduleCoreServices } from "./parties.js";
 import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
-import { enqueueReceiptReprint } from "./receipt-print.js";
+import { enqueueReceiptReprint } from "./receipt-again.js";
 import { readSettledTicket } from "./till-sale.js";
 import { previewPrintJob } from "./print-job-preview.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
@@ -95,8 +95,10 @@ it("deleted department reprints its original receipt configuration and frozen he
       .set({ receiptPrinterId: printer })
       .where(eq(devices.id, venue.cfg.origin.deviceId)),
   );
-  await run((tx) => enqueueReceiptReprint(tx, venue.cfg, ticket, sale!.id));
-  const beforePrint = (await run((tx) => tx.select().from(printJobs)))[0]!;
+  // The first is the original, and the later ones copies.
+  for (let paper = 0; paper < 2; paper++)
+    await run((tx) => enqueueReceiptReprint(tx, venue.cfg, ticket, sale!.id));
+  const beforePrint = (await run((tx) => tx.select().from(printJobs)))[1]!;
   const beforeText = decodeTicket(beforePrint.payload);
   expect(beforeText).toContain("Retained service subtitle");
   expect(beforeText).toContain("Frozen trading brand");
@@ -179,7 +181,7 @@ it("deleted department reprints its original receipt configuration and frozen he
     });
   });
   await run((tx) => enqueueReceiptReprint(tx, venue.cfg, ticket, sale!.id));
-  const afterPrint = (await run((tx) => tx.select().from(printJobs)))[1]!;
+  const afterPrint = (await run((tx) => tx.select().from(printJobs)))[2]!;
   expect(decodeTicket(afterPrint.payload)).toBe(beforeText);
   expect(previewPrintJob(afterPrint.payload!)).toEqual(previewPrintJob(beforePrint.payload!));
   expect(await run((tx) => readReceiptOrder(tx, billId))).toEqual(grouping);

@@ -367,7 +367,7 @@ export class TillDocumentDelivery {
     }
   }
 
-  /** A copy of a filed sale's receipt: with several receipt languages the dialog asks which first. */
+  /** Prints a filed sale's receipt again: with several receipt languages the dialog asks which first. */
   async reprint(workingOrderId: string, filedLanguage: string | undefined): Promise<void> {
     this.callbacks.reportError(undefined);
     if (this.copyLanguages(filedLanguage).length > 1) {
@@ -495,7 +495,7 @@ export class TillDocumentDelivery {
       if (current()) {
         const refusal = reprintErrorKey(error);
         this.callbacks.reportError(
-          refusal === "reprint.error" ? "refund_ack.print_failed" : refusal,
+          refusal === "receipt.error" ? "refund_ack.print_failed" : refusal,
         );
       }
       return;
@@ -667,15 +667,20 @@ export class TillDocumentDelivery {
       });
       if (!this.#view.invoicePrinterBlocked) {
         this.#update({ invoicePrinterValue: undefined });
+        const offered = this.#view.invoiceDeliveries?.actions.print?.printers[0]?.id;
+        const resolved = this.#view.invoiceEquipment?.resolved;
+        const usable = role === "invoice" || resolved?.available ? resolved?.id : undefined;
         if (
-          role === "invoice" &&
+          (role === "invoice" ||
+            (offered !== undefined && this.callbacks.historicalReceipt() !== null)) &&
           deliversAsFullInvoice(this.callbacks.result()) &&
-          this.#view.invoiceEquipment?.resolved?.id !==
-            this.#view.invoiceDeliveries?.actions.print?.printers[0]?.id
+          usable !== offered
         ) {
-          this.#invoicePrinterSaved = true;
-          this.#update({ invoicePrinterBlocked: true });
-          await this.#readInvoiceDeliveries(target, session, visit);
+          if (role === "invoice") {
+            this.#invoicePrinterSaved = true;
+            this.#update({ invoicePrinterBlocked: true });
+            await this.#readInvoiceDeliveries(target, session, visit);
+          } else await this.#readTicketDelivery(target, session, visit);
         }
       }
     }
@@ -920,7 +925,6 @@ export class TillDocumentDelivery {
         target,
         () => this.callbacks.api().reprintTransaction(target.id),
         {
-          // The code's own text speaks of a copy; this press prints the original.
           refused: (refusal) =>
             this.#refusedInSection(
               refusal.code === "receipt.no_printer"
@@ -965,7 +969,6 @@ export class TillDocumentDelivery {
     } catch (error) {
       if (this.#ticketIsCurrent(target, session, visit)) {
         const code = (error as { code?: string } | undefined)?.code;
-        // The code's own text speaks of a copy; this is the original.
         refused(
           code === "storage.disk_full"
             ? { code }
