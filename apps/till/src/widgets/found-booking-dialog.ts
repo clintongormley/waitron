@@ -301,7 +301,23 @@ export class TillFoundBookingDialog extends LitElement {
         ${row(t("found_booking.notes"), booking.notes)}
       </dl>
       ${bookingText.paymentLines(booking.payments, currentLocale())}
-      ${this.#canAssign(booking, amount) ? html`<till-booking-payment-choice .api=${this.api} .booking=${booking} .floor=${this.floor} .bookingId=${booking.id} .amount=${amount} .disabled=${this.busy}></till-booking-payment-choice>` : nothing}`;
+      ${
+        this.#canAssign(booking, amount)
+          ? html`<till-booking-payment-choice
+              @booking-payments-changed=${() => {
+                this.#refuse("booking.payments_changed");
+                this.found = undefined;
+                void this.#read();
+              }}
+              .api=${this.api}
+              .booking=${booking}
+              .floor=${this.floor}
+              .bookingId=${booking.id}
+              .amount=${amount}
+              .disabled=${this.busy}
+            ></till-booking-payment-choice>`
+          : nothing
+      }`;
   }
 
   #fields(draft: Draft) {

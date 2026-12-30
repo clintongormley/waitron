@@ -2717,6 +2717,21 @@ describe("the way each table bill sells (A1522)", () => {
 });
 
 it.each(["Bills", "Seat"])("opens the assigned bill from %s", async (source) => {
+  const el = await chooseBookingBill(source, false);
+  await expect.poll(() => tableOrder(el)?.orderId, { timeout: 2000 }).toBe("wo-check");
+});
+
+it.each(["Bills", "Seat"])("refreshes changed booking payments from %s", async (source) => {
+  await chooseBookingBill(source, true);
+  await expect
+    .element(page.getByText(/This booking's payments changed/), { timeout: 2000 })
+    .toBeVisible();
+  expect(page.getByRole("button", { name: "Put €40.00 on a bill" }).elements()).toHaveLength(0);
+  expect(page.getByText(/€40.00/).elements()).toHaveLength(0);
+});
+
+async function chooseBookingBill(source: string, changed: boolean) {
+  let used = false;
   const { foundBooking, waitingDeposit, billOptions, listPage, resolvedDates } =
     await import("../test/find-bill-fixtures.js");
   const booking = foundBooking({ payments: [waitingDeposit()] });
@@ -2729,7 +2744,10 @@ it.each(["Bills", "Seat"])("opens the assigned bill from %s", async (source) => 
       dates: resolvedDates,
       upcoming: [booking],
     }),
-    getBooking: async () => ({ booking, authorizers: [] }),
+    getBooking: async () => ({
+      booking: used ? { ...booking, payments: [] } : booking,
+      authorizers: [],
+    }),
     getSeatBooking: async () => ({
       booking: {
         id: booking.id,
@@ -2737,7 +2755,7 @@ it.each(["Bills", "Seat"])("opens the assigned bill from %s", async (source) => 
         partySize: 4,
         time: "21:00",
         note: null,
-        paid: "40.00",
+        paid: used ? undefined : "40.00",
       },
       warnings: [],
     }),
@@ -2745,7 +2763,13 @@ it.each(["Bills", "Seat"])("opens the assigned bill from %s", async (source) => 
     assignBookingPayments: async (
       _booking: unknown,
       { workingOrderId }: Pick<PartyBill, "workingOrderId">,
-    ) => ({ workingOrderId }),
+    ) => {
+      if (changed) {
+        used = true;
+        throw { code: "booking.payments_changed" };
+      }
+      return { workingOrderId };
+    },
   });
   const screen = await toFloor(el);
   if (source === "Seat")
@@ -2758,5 +2782,5 @@ it.each(["Bills", "Seat"])("opens the assigned bill from %s", async (source) => 
   await page.getByRole("button", { name: "A table" }).click({ timeout: 2000 });
   await page.getByRole("button", { name: "4 Seated", exact: true }).click({ timeout: 2000 });
   await page.getByText("Bill 2").click({ timeout: 2000 });
-  await expect.poll(() => tableOrder(el)?.orderId, { timeout: 2000 }).toBe("wo-check");
-});
+  return el;
+}
