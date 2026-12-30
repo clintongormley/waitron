@@ -622,8 +622,8 @@ it.each([
 
 type Look = (url: string, signal: AbortSignal) => Promise<Response>;
 /** SumUp's real client and provider over a server that answers looks as `look` says. The 10.00
- * payment had `returned` given back in SumUp's app, and each refund sent here adds its event. */
-function sumupServer(returned: string) {
+ * payment has an earlier refund event, and each refund sent here adds its event. */
+function sumupServer(returned: string, earlier = "REFUNDED") {
   const event = (id: number, amount: number) => ({
     id,
     event_type: "REFUND",
@@ -631,7 +631,7 @@ function sumupServer(returned: string) {
     amount,
     timestamp: new Date().toISOString(),
   });
-  const events = [event(1, Number(returned))];
+  const events = [{ ...event(1, Number(returned)), status: earlier }];
   const answered = async (url: string) =>
     Response.json({
       id: new URL(url).searchParams.get("id"),
@@ -697,7 +697,7 @@ it.each<[string, Look, number?]>([
 ])(
   "closes a refund as never sent when the look at SumUp gets %s, and sends the next one once",
   async (_name, noAnswer, answers = 0) => {
-    const { sent, server, answered, provider } = sumupServer("3.00");
+    const { sent, server, answered, provider } = sumupServer("3.00", "FAILED");
     let looks = 0;
     server.look = (url, signal) => (++looks <= answers ? answered(url) : noAnswer(url, signal));
     const t = await target("card");
@@ -727,6 +727,14 @@ it.each<[string, Look, number?]>([
     expect((await effects()).refunds).toHaveLength(2);
   },
 );
+
+it("reports failure without sending when SumUp shows €3 back on a tender without a bill payment", async () => {
+  const { sent } = sumupServer("3.00");
+  const t = await target("card");
+  const reply = await create(t.saleId, ask(t.tenderId, { appliedAmount: "3.00" }));
+  expect(reply).toMatchObject({ status: 200, json: { state: "failed" } });
+  expect(sent).toEqual([]);
+});
 
 it("sends nothing to a new request once SumUp shows the payment returned in full", async () => {
   const { sent, server, answered } = sumupServer("10.00");

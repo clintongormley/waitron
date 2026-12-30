@@ -205,6 +205,54 @@ it.each(["failed", "pending", "completed"] as const)(
   },
 );
 
+it("shows the balance when staff open a guest cancellation with a partial return", async () => {
+  const underWay: InvoiceCorrectionView = {
+    ...UNDER_WAY,
+    gross: "25.00",
+    moneyBack: "0.00",
+    left: "25.00",
+    fileNow: null,
+    returned: "5.00",
+    collectionCancelled: true,
+  };
+  const api = withView({ underWay });
+  api.getRefundableTenders.mockResolvedValue([
+    { ...WAITING_TENDER, pendingRefundId: null, appliedRemaining: "20.00" },
+  ]);
+  const { el } = await mount(api);
+  await vi.waitFor(() => expect(text(foot(el, "[data-choice=refund]"))).toContain("Refund €20.00"));
+  const body = text(root(el).querySelector("till-give-back-under-way")!.shadowRoot);
+  expect(body).toContain("SumUp shows €5.00 already refunded.");
+  expect(inUnderWay(el, "[data-back]")!.checkVisibility()).toBe(false);
+  expect(body).toContain("You still owe the guest €20.00.");
+});
+
+it("subtracts the partial SumUp refund from what the cancelled order still owes", async () => {
+  const api = withView({ ways: [{ ...CARD, moneyLeft: "25.00", extraLeft: "0.00" }] });
+  api.giveBack.mockResolvedValue({
+    parts: [
+      { kind: "correction", amount: "0.00", state: "failed", correctionId: "c-1", left: "25.00" },
+    ],
+    refusal: { code: "tender.refunded_elsewhere", params: { money: "5.00" } },
+    underWay: null,
+    rest: null,
+    replayed: false,
+  });
+  const { el } = await mount(api, undefined, "collection-7");
+  await reason(el, "complaint");
+  await openRefundMethod(el);
+  submit(el).click();
+  await vi.waitFor(() =>
+    expect(text(root(el).querySelector("[data-outcome]"))).toContain(
+      "SumUp shows €5.00 already refunded.",
+    ),
+  );
+  expect(Array.from(root(el).querySelectorAll("[data-outcome] p"), text)).toEqual([
+    "The order is cancelled.",
+    "You still owe the guest €20.00.",
+  ]);
+});
+
 it.each([
   ["en", "SumUp shows €17.00 already refunded.", "The order is cancelled."],
   ["es", "En SumUp ya constan devueltos 17,00 €.", null],

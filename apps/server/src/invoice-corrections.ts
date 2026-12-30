@@ -63,7 +63,7 @@ import {
 import { optionalDocument } from "./optional-document.js";
 import { fingerprint } from "./parties.js";
 import { pendingRefundRefusal } from "./tender-refund-balance.js";
-import { returnedElsewhere } from "./closed-bill-money.js";
+import { failedRefundReturned, returnedElsewhere } from "./closed-bill-money.js";
 import type { RefundableTender } from "./tender-refund-types.js";
 import { toTenderRefundView, type TenderRefundDeps } from "./tender-refunds.js";
 import type { TenderRefundView } from "./tender-refund-types.js";
@@ -127,8 +127,9 @@ export interface InvoiceCorrectionView {
   pending: string;
   /** gross less money returned, kept as a tip or pending. */
   left: string;
-  /** What the provider showed returned by a refund this box has no record of, when that covers `left`. */
+  /** A full outside return covering `left`, or the part that stopped a cancelled order’s refund. */
   returned?: string;
+  collectionCancelled?: true;
   reason: string;
   openedAt: string;
   correctiveSaleId: string | null;
@@ -501,14 +502,31 @@ export async function readInvoiceCorrection(
   cfg: ActingConfig,
   correctionId: string,
 ): Promise<InvoiceCorrectionView> {
-  const { view, row, back, pending } = await summaryOf(tx, correctionId);
+  const { view, row, back, pending, refunds } = await summaryOf(tx, correctionId);
   const corrective = await readFiledCorrective(tx, cfg, row);
   const receiptPrint = await readCorrectionReceiptPrint(tx, cfg, row);
   const used = view.legs.map((leg) => leg.tenderId);
   const returned = returnedElsewhere(tx, sql`paid.sale_id = ${view.saleId} or paid.id in ${used}`);
   const left = decimalToCents(decimal(view.left));
+  const stopped = refunds.filter(
+    (r) => r.state === "failed" && !r.sentAt && r.refsBeforeSend?.length,
+  );
+  let found = 0;
+  if (
+    !returned &&
+    stopped.length &&
+    tx.get(sql`select 1 from sales s
+    join collection_schedule c on c.order_id = s.working_order_id
+    where s.id = ${view.saleId} and c.cancelled_at is not null`)
+  ) {
+    for (const refund of stopped) {
+      const amount = failedRefundReturned(tx, refund).returned;
+      if (amount) found += decimalToCents(amount);
+    }
+  }
   return {
     ...view,
+    ...(found > 0 && { returned: centsToDecimal(found), collectionCancelled: true as const }),
     ...(returned && left > 0 && left <= decimalToCents(returned) && { returned }),
     ...(corrective == null ? {} : { corrective }),
     ...(receiptPrint === undefined ? {} : { receiptPrint }),
@@ -562,7 +580,7 @@ function summaryFrom(row: InvoiceCorrectionRow, { refunds, money }: CorrectionLe
     correctiveSaleId: row.correctiveSaleId,
     legs: refunds.map(toTenderRefundView),
   };
-  return { view, row, back, pending };
+  return { view, row, back, pending, refunds };
 }
 
 /** The open corrections whose invoice `inZones` admits ({@link saleScopeInZones}), oldest first,

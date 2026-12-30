@@ -165,6 +165,10 @@ async function runReaderParts(
         });
       });
     }
+    if (index === 0 && settled.state === "failed" && ask.request.cancelCollectionId === undefined)
+      await withTransaction(deps.db, (tx) =>
+        refuseUnseenRefunds(tx, saleId, [...ask.refundsSeen, settled.id]),
+      );
     if (settled.state !== "completed") break;
   }
   const outcome = await withTransaction(deps.db, (tx) =>
@@ -192,8 +196,7 @@ async function readerPart(
       await requireEconomicWrite(tx, cfg, deps.admission);
       const reading = deps.clock.now();
       const stored = await readStoredGiveBack(tx, saleId, ask.ids);
-      // Rows before the first part are another send's of this press. Looked up before every refusal
-      // the till reads as proof that nothing is stored under these ids (`provesNothing`).
+      // A repeated press must see its stored outcome before any new refusal.
       if (stored !== undefined && step === sequence.parts[0]) {
         await sequence.checkResend(tx, reading, stored);
         return "repeated";

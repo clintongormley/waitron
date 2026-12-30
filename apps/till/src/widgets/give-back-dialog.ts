@@ -879,7 +879,12 @@ export class TillGiveBackDialog extends LitElement {
     const underWay = this.#underWayOf(null);
     if (underWay !== null) {
       const foot = this.sendRefusal && { error: this.#sendRefusalText(this.sendRefusal, true) };
-      return { body: this.#underWay(underWay, foot && { given: [], cash: "0.00", foot }) };
+      const collectionCancelled = !!underWay.collectionCancelled;
+      const earlier =
+        collectionCancelled || foot
+          ? { collectionCancelled, given: [], cash: "0.00", foot: foot ?? {} }
+          : null;
+      return { body: this.#underWay(underWay, earlier) };
     }
     if (this.view !== null) return this.#choices(this.view);
     return {

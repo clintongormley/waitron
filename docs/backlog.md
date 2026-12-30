@@ -903,7 +903,8 @@ Not in any track until the standalone primary is done.
 
 - **A1342. Returning records from a stopped box — open.** Fix the refund amount in Bills
   before opening online ordering to restaurants. Decide who corrects the sale if the old
-  box never returns. Check refunds, missing records, duplicate printing, corrections,
+  box never returns. A2406 still needs to deduct money already returned when staff select
+  the same dish again. Check refunds, missing records, duplicate printing, corrections,
   reports and recovery on real boxes.
   [Detail](backlog/replication-cloud.md#a1342-return-a-stopped-boxs-records-before-reset)
 

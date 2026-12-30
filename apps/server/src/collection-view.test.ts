@@ -1029,6 +1029,24 @@ it("says the money is back when the guest presses again on the box that took ove
   }
 });
 
+it("keeps the cancellation and owes only the rest when SumUp shows a part returned", async () => {
+  const { client, box, outside, ask, give } = await paidThroughSumUp();
+  outside("5.00");
+  await box().cancel();
+  expect(client.sendRefundCalls).toEqual([]);
+  expect(await box().says()).toMatchObject({
+    alerts: [{ code: "bill.collection_refund_owed", params: { amount: "20.00" } }],
+    guest: { refunded: "5.00" },
+  });
+  const [request] = await lunch.venue.db.select().from(invoiceCorrections);
+  const url = `/api/invoice-corrections/${request!.id}`;
+  const found = { returned: "5.00", collectionCancelled: true };
+  expect((await ask("GET", url)).json).toMatchObject({ ...found, left: "25.00" });
+  expect(await give("card", "20.00")).toMatchObject({ status: 200 });
+  const paid = (await ask("GET", url)).json;
+  expect(paid).toMatchObject({ ...found, moneyBack: "20.00", left: "5.00" });
+});
+
 it("refuses cash once SumUp has shown the cancelled order's payment returned", async () => {
   const { db } = lunch.venue;
   const { client, box, outside, give, ask } = await paidThroughSumUp();

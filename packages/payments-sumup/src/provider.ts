@@ -325,20 +325,25 @@ export class SumUpCloudProvider implements PaymentProvider {
     try {
       const transaction = await this.opts.client.findTransaction({ id: processorRef });
       if (transaction?.refundEvents === undefined) return { kind: "unknown" };
-      const outcome = SumUpCloudProvider.classify(transaction, this.now());
-      if (outcome.kind !== "captured") return { kind: "unknown" };
-      return {
-        kind: "known",
-        processorRef: outcome.transactionId,
-        captured: outcome.amount,
-        refunds: outcome.refunds.map((refund) => ({
-          providerRefundRef: refund.id,
-          amount: refund.amount,
-        })),
-      };
+      return this.completedRefunds(transaction, false);
     } catch {
       return { kind: "unknown" };
     }
+  }
+
+  private completedRefunds(transaction: SumUpTransaction, withTimes: boolean): CompletedRefunds {
+    const outcome = SumUpCloudProvider.classify(transaction, this.now());
+    if (outcome.kind !== "captured") return { kind: "unknown" };
+    return {
+      kind: "known",
+      processorRef: outcome.transactionId,
+      captured: outcome.amount,
+      refunds: outcome.refunds.map((refund) => ({
+        providerRefundRef: refund.id,
+        amount: refund.amount,
+        ...(withTimes && { at: new Date(refund.timestamp) }),
+      })),
+    };
   }
 
   static classify(t: SumUpTransaction | null, now: Date): PollOutcome {
@@ -750,7 +755,10 @@ export class SumUpCloudProvider implements PaymentProvider {
   /** SumUp's refunds carry none of our ids, so an event can be told from an earlier refund only by
    * this reading, taken before the send. An unknown payment, no list of events, an event that cannot
    * be read or a refunded payment listing no event cannot say. */
-  async existingRefundRefs(processorRef: string): Promise<string[]> {
+  async existingRefundRefs(
+    processorRef: string,
+    report?: (completed: CompletedRefunds) => void,
+  ): Promise<string[]> {
     const t = await this.opts.client.findTransaction({ id: processorRef });
     if (
       t?.refundEvents === undefined ||
@@ -758,6 +766,7 @@ export class SumUpCloudProvider implements PaymentProvider {
       (t.status === "REFUNDED" && t.refundEvents.length === 0)
     )
       throw new Error("SumUp listed no readable events of the transaction");
+    report?.(this.completedRefunds(t, true));
     return t.refundEvents.map((event) => event.id);
   }
 

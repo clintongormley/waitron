@@ -166,10 +166,11 @@ export function cashForPayers(
   return [replayed ? cashToHandOver(amount, true) : give, names];
 }
 
-export function cancellationLines(left: string, returned?: string) {
+export function cancellationLines(left: string, returned?: string, alreadyShown = false) {
   const lines = [t("counter.collection_cancelled")];
-  if (returned) lines.push(elsewhereText(returned));
-  else if (positive(left)) lines.push(fill(t("counter.collection_owed"), { amount: money(left) }));
+  if (returned && !alreadyShown) lines.push(elsewhereText(returned));
+  const owed = returned ? subtractDecimal(decimal(left), decimal(returned)) : left;
+  if (positive(owed)) lines.push(fill(t("counter.collection_owed"), { amount: money(owed) }));
   return lines;
 }
 
