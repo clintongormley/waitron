@@ -443,9 +443,14 @@ async function settleAfterTenderRefund(tx: Transaction, deps: TenderRefundDeps, 
   );
 }
 
-/** Whether an emergency switch replaced the refund's box: that box may have sent a refund the last
- * copy shows unsent, so only the provider or a manager can say. */
-function boxReplaced(tx: Database | Transaction, refund: RefundRow): boolean {
+/** Whether the refund is another box's, replaced by an emergency switch: that box may have sent a
+ * refund the last copy shows unsent, so only the provider or a manager can say. */
+function boxReplaced(
+  tx: Database | Transaction,
+  { cfg }: TenderRefundDeps,
+  refund: RefundRow,
+): boolean {
+  if (refund.nodeId === cfg.nodeId) return false;
   const switches = tx.all(sql`select 1 from handover_activations
     where scenario = 'emergency' and source_node_id = ${refund.nodeId}`);
   return switches.length > 0;
@@ -478,7 +483,7 @@ async function attestRefundIn(
   outcome: "completed" | "failed",
   attestation: Attestation,
 ) {
-  if (outcome === "completed" && refund.sentAt === null && !boxReplaced(tx, refund)) {
+  if (outcome === "completed" && refund.sentAt === null && !boxReplaced(tx, deps, refund)) {
     if (refund.billPaymentId !== null)
       throw new AppError("bill.attestation_contradicted", {
         id: refund.id,
@@ -726,7 +731,7 @@ async function resolve(
   const { expired, signal } = resolution;
   signal.throwIfAborted();
   await withTransaction(deps.db, (tx) => requireEconomicWrite(tx, deps.cfg, deps.admission));
-  const replaced = boxReplaced(deps.db, refund);
+  const replaced = boxReplaced(deps.db, deps, refund);
   if (refund.sentAt === null && resolver !== "retry" && !replaced)
     return recordOutcome(deps, refund.id, { kind: "never_sent" }, resolution);
   const provider = await providerResult(signal, async () => {
