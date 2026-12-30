@@ -137,7 +137,8 @@ function findBillsRelation(
   // advance what Pay takes off (readBillAdvances' credits), as `standingAdvances`.
   const advanceChanges = sql`coalesce((select sum(${takenOffBy(sql`rb.corrective_sale_id`)})
     from bill_reopenings rb where rb.working_order_id = wo.id and rb.corrective_sale_id is not null),0)`;
-  // `corrections` counts a give-back without the deduction it reversed, so that comes off here.
+  // A give-back that reversed a deduction lowered that advance's own total, and `keptCentsSql` took
+  // its refund off too, so the reversed deduction is added back.
   const standingAdvances = sql`coalesce((select sum(iif(
       ${givenUpAdvanceSql(sql`sa.id`, sql`wo.id`)}, 0, min(
         sa.total + coalesce((select sum(ac.total) from sales ac where ${correctivesOf(sql`ac`, sql`sa.id`)}),0),
@@ -181,7 +182,8 @@ function findBillsRelation(
         left join bill_advances ba on ba.bill_payment_id = bp.id
         left join sales a on a.id = ba.advance_sale_id
         where bp.working_order_id = wo.id and bp.state = 'received'
-          and not ${onOldReceipt(sql`bp`)}) end as paid_cents,
+          and not ${onOldReceipt(sql`bp`)})
+        - iif(${reopened}, ${waitingAdvanceRefundSql(sql`wo.id`)}, 0) end as paid_cents,
       (select group_concat(names.name, ' ') from
         (select distinct coalesce(person.display_name, l.credited_to) as name
           from working_order_lines l left join persons person on person.id = l.credited_to
