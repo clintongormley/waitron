@@ -1027,8 +1027,7 @@ export class TillApp extends TillStartup {
     const reread = () =>
       this.#tableReads.rereadAmounts(orderId, visit).then(() => this.#tableDraftFlow.refresh());
     const expectedEdit = bill?.expectedEdits[0] ?? null;
-    const [revision, partyId] = [this.tabRevision, this.orderParty?.id];
-    return { api: this.api, orderId, revision, expectedEdit, current, reread, partyId };
+    return { api: this.api, orderId, revision: this.tabRevision, expectedEdit, current, reread };
   }
 
   async #refreshMakeNow(): Promise<void> {

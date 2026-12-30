@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { flush } from "../test/party-app-fixture.js";
+import { banner, flush } from "../test/party-app-fixture.js";
 import { takenDiscount, takenWine } from "../test/taken-off-fixtures.js";
 import type { CancellationRead } from "./api/line-cancel-types.js";
 import type { TabLine } from "./api/kitchen-api.js";
@@ -16,6 +16,8 @@ import {
   wine as paid,
 } from "./till-app-reopen-own-screen.test-helpers.js";
 import type { TillBillDiscountRow } from "./widgets/bill-discount-row.js";
+import { chooseApprover, typeApproverPin } from "./widgets/approval-step.test-helpers.js";
+import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
 
 beforeEach(() => {
@@ -198,7 +200,7 @@ it("× puts the dish back with one request, and the focus goes to it", async () 
   const { el, api } = await openFromBills({
     putBack: vi.fn(async () => {
       wineBack();
-      return { revision: 8, party: 21 };
+      return { revision: 8, party: { id: "v1", revision: 21 } };
     }),
   });
   putBack(el)!.click();
@@ -231,6 +233,47 @@ it("puts a removed discount back the same way", async () => {
   expect(api.putBack!.mock.calls[0]![1]).toBe("record-discount");
 });
 
+it("asks for a PIN when a discount put back passes a limit, and sends the press again with it", async () => {
+  box.bill = { takenOff: [takenDiscount({ kind: "bill" })] };
+  const { el, api } = await openFromBills({
+    listApprovers: vi.fn(async () => [{ personId: "m-1", displayName: "Ana" }]),
+    putBack: vi
+      .fn()
+      .mockRejectedValueOnce({ code: "adjustment.approval_required", status: 403 })
+      .mockImplementation(async () => {
+        box.bill = {};
+        return { revision: 8, party: { id: "v1", revision: 21 } };
+      }),
+  });
+  const pin = () =>
+    el.shadowRoot!.querySelector<TillSupervisorOverrideDialog>("till-supervisor-override-dialog");
+  putBack(el)!.click();
+  await expect.poll(pin).not.toBeNull();
+  expect(api.listApprovers).toHaveBeenCalledWith("adjustment.approve", expect.anything());
+  await expect
+    .poll(() => pin()!.shadowRoot!.textContent)
+    .toContain("This needs the PIN of someone who can approve it.");
+  expect(banner(el)).toBeNull();
+  expect(markers(el)).toHaveLength(1);
+
+  await chooseApprover(pin()!, "m-1");
+  await typeApproverPin(pin()!, "1234");
+  pin()!.shadowRoot!.querySelector<HTMLElement>(".authorize")!.click();
+  await expect.poll(() => markers(el)).toHaveLength(0);
+  expect(pin()).toBeNull();
+  const [first, again, ...more] = api.putBack!.mock.calls;
+  expect(more).toEqual([]);
+  expect(first![2]).not.toHaveProperty("approver");
+  expect(again!.slice(0, 3)).toEqual([
+    ID,
+    "record-discount",
+    expect.objectContaining({
+      expectedRevision: 6,
+      approver: { personId: "m-1", pin: "1234" },
+    }),
+  ]);
+});
+
 it.each(["working_order.out_of_date", "order.payment_in_flight", "bill.refund_in_progress"])(
   "a refused put-back (%s) reads the bill again and says what failed",
   async (code) => {
@@ -258,7 +301,7 @@ it("sends an unanswered put-back again under the same submission", async () => {
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
       .mockImplementation(async () => {
         wineBack();
-        return { revision: 8, party: 21 };
+        return { revision: 8, party: { id: "v1", revision: 21 } };
       }),
   });
   putBack(el)!.click();

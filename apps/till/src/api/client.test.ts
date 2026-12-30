@@ -3747,7 +3747,7 @@ describe("TillApi", () => {
   });
 
   it("putBack puts back one entry of what was taken off a reopened bill", async () => {
-    const answer = { revision: 8, party: 21 };
+    const answer = { revision: 8, party: { id: "v1", revision: 21 } };
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse(answer));
     const { signal } = new AbortController();
     const command = { submissionId: "s-1", expectedRevision: 7, expectedEdit: null };

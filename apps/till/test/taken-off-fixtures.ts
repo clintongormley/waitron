@@ -10,7 +10,7 @@ export const takenWine: TakenOffDish = {
   lineIds: ["wine"],
   lineNo: 2,
   name: "Red wine",
-  quantity: "1",
+  quantity: "1.000",
   unitPrecision: 0,
   extras: [],
 };

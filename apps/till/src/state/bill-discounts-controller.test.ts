@@ -71,8 +71,9 @@ function setUp(
 describe("BillDiscountsController", () => {
   it("puts back what was taken off with the bill's revision, and notes the party's new one", async () => {
     const { host, removal, ports, controller } = setUp({
-      partyId: "v1",
-      api: { putBack: vi.fn().mockResolvedValue({ revision: 3, party: 21 }) },
+      api: {
+        putBack: vi.fn().mockResolvedValue({ revision: 3, party: { id: "v1", revision: 21 } }),
+      },
     });
 
     host.dispatchEvent(new CustomEvent("put-back", { detail: { recordId: "record-1" } }));

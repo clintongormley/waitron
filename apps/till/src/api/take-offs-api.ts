@@ -1,6 +1,7 @@
 import type { PendingDiscountView } from "@waitron/shared";
 import type { CurrentOrderRow } from "./kitchen-api.js";
 import type { BillEditExpected } from "./order-types.js";
+import type { BillParty } from "./payments-api.js";
 
 interface TakenOffBase {
   /** Names the entry in the put-back path, and stays the same across reads. */
@@ -38,10 +39,11 @@ export interface PutBackCommand {
   submissionId: string;
   expectedRevision: number;
   expectedEdit: BillEditExpected | null;
+  /** Only a discount's put-back is ever refused for the want of one. */
+  approver?: { personId: string; pin: string };
 }
 
-/** `party` is its party's revision, null for a bill at no table. */
 export interface PutBackAnswer {
   revision: number;
-  party: number | null;
+  party: BillParty;
 }
