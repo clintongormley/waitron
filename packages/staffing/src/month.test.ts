@@ -206,6 +206,20 @@ describe("readStaffingMonth", () => {
     expect((await read()).weekStatus).toEqual({ "2026-07-27": "draft" });
   });
 
+  it("marks only drafts that also have a published rota for the same week", async () => {
+    await painted();
+    const backend = new WorkforceBackend();
+    await inTx(async (tx) => {
+      for (const period of ["2026-07-27", "2026-08-03"]) {
+        const versionId = await backend.createRosterVersion(tx, { period });
+        await backend.publishRoster(tx, { versionId });
+      }
+      await backend.createRosterVersion(tx, { period: "2026-07-27" });
+      await backend.createRosterVersion(tx, { period: "2026-08-10" });
+    });
+    expect((await read()).weeksChangedSincePublished).toEqual(["2026-07-27"]);
+  });
+
   it("lists an active area with no paint, on no day", async () => {
     const v = await painted();
     const [pastry] = await inTx((tx) =>

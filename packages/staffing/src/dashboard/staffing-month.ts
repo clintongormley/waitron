@@ -21,6 +21,7 @@ import { styleMap } from "lit/directives/style-map.js";
 import { QueryController, readFailure, currentLocale } from "@waitron/dashboard-kit";
 import { baseStyles, periodStepper, periodStepperStyles, visuallyHiddenStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import {
   addMonths,
@@ -193,7 +194,16 @@ export class StaffingMonthView extends LitElement {
       td[data-closed] .special {
         color: inherit;
       }
+      .week-state {
+        height: auto;
+        padding-block-start: var(--wt-space-2);
+      }
+      .week-state span {
+        margin-inline-start: var(--wt-space-2);
+        color: var(--wt-color-text-muted);
+      }
       .unfilled {
+        color: var(--wt-color-warning);
         font-size: var(--wt-font-size-sm);
         overflow-wrap: anywhere;
       }
@@ -492,19 +502,37 @@ export class StaffingMonthView extends LitElement {
         <tbody>
           ${weeks.map(
             (week) =>
-              html`<tr>
-                ${week.map((day, index) =>
-                  this.#cell(day, this.today || month.today, chosen, names, largest, tints, {
-                    stop: day.date === stop,
-                    joinsPrevious: sameSpecialDay(day, week[index - 1]),
-                    joinsNext: sameSpecialDay(day, week[index + 1]),
-                  }),
-                )}
-              </tr>`,
+              html`${this.#weekState(month, week[0]!.date)}
+                <tr>
+                  ${week.map((day, index) =>
+                    this.#cell(day, this.today || month.today, chosen, names, largest, tints, {
+                      stop: day.date === stop,
+                      joinsPrevious: sameSpecialDay(day, week[index - 1]),
+                      joinsNext: sameSpecialDay(day, week[index + 1]),
+                    }),
+                  )}
+                </tr>`,
           )}
         </tbody>
       </table>
       ${this.#box(month, chosen, names)}`;
+  }
+
+  #weekState(month: StaffingMonth, monday: string) {
+    const status = month.weekStatus[monday];
+    if (!this.canOpenRota || !status) return nothing;
+    const published = status === "published";
+    return html`<tr>
+      <td class="week-state" colspan="7">
+        <wt-lozenge tone=${published ? "success" : "neutral"}
+          >${t(published ? "staffing.rota.published" : "staffing.rota.draft")}</wt-lozenge
+        >${
+          month.weeksChangedSincePublished.includes(monday)
+            ? html`<span>${t("staffing.rota.still_published")}</span>`
+            : nothing
+        }
+      </td>
+    </tr>`;
   }
 
   #shown(day: Day, chosen: string, names: Map<string, string>) {
@@ -531,7 +559,7 @@ export class StaffingMonthView extends LitElement {
       ? []
       : this.#shown(day, chosen, names).map(({ name, needed, unfilled, blocks }) => {
           const count =
-            unfilled === null
+            unfilled === null || unfilled === 0
               ? String(needed)
               : `${needed}, ${tf("staffing.rota.unfilled_count", { count: String(unfilled) })}`;
           if (blocks.length === 0) return { name, text: count };
@@ -563,7 +591,11 @@ export class StaffingMonthView extends LitElement {
         label,
       );
     const monday = month.days[index - (index % 7)]!.date;
-    const status = month.weekStatus[monday] ?? "draft";
+    const detail = month.weeksChangedSincePublished.includes(monday)
+      ? "staffing.rota.still_published"
+      : month.weekStatus[monday] === "published"
+        ? "staffing.rota.week_published"
+        : "staffing.rota.week_unpublished";
     return html`<calendar-day-box
       .heading=${formatDayHeading(day.date)}
       .name=${special?.name ?? ""}
@@ -571,7 +603,7 @@ export class StaffingMonthView extends LitElement {
       .line=${line}
       .rows=${rows}
       .message=${day.closedAllDay ? t("staffing.month.closed") : ""}
-      .detailLine=${this.canOpenRota ? t(status === "published" ? "staffing.rota.week_published" : "staffing.rota.week_unpublished") : ""}
+      .detailLine=${this.canOpenRota ? t(detail) : ""}
       @calendar-day-box-close=${this.#boxClosed}
     >
       ${
@@ -712,7 +744,7 @@ export class StaffingMonthView extends LitElement {
                 ><span class="name" data-test="area-name" title=${name}>${name}</span
                 ><span class="count" data-test="area-count">${` ${needed}`}</span></span
               > </span
-            >${unfilled !== null ? html`${separator}<span class="unfilled" data-test="unfilled">${tf("staffing.rota.unfilled_count", { count: String(unfilled) })}</span>` : nothing}`,
+            >${unfilled !== null && unfilled > 0 ? html`${separator}<span class="unfilled" data-test="unfilled">${tf("staffing.rota.unfilled_count", { count: String(unfilled) })}</span>` : nothing}`,
       )}
     `;
   }

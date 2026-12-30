@@ -34,6 +34,11 @@ export async function readStaffingMonth(
     month,
     today: frame.today,
     areas,
+    weeksChangedSincePublished: rota.versions
+      .filter(
+        (v) => v.status === "published" && rota.selected.get(v.periodStart)?.status === "draft",
+      )
+      .map((v) => v.periodStart),
     weekStatus: Object.fromEntries(
       [...rota.selected].map(([week, { status }]) => [
         week,

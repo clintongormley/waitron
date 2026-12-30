@@ -1568,3 +1568,45 @@ describe("a special day's run", () => {
     expect(runs(el, "2026-12-23")).toHaveLength(0);
   });
 });
+
+function weeksWithRotas() {
+  return fakeApi(async (month) => {
+    const read = staffingMonth(month);
+    read.weekStatus = { "2026-11-30": "published", "2026-12-07": "draft", "2026-12-14": "draft" };
+    read.weeksChangedSincePublished = ["2026-12-14"];
+    read.days.find((day) => day.date === "2026-12-01")!.areas[0]!.unfilled = 0;
+    return read;
+  }).api;
+}
+
+it("labels only weeks with rotas and explains the draft over a published week in both views", async () => {
+  const { el } = await mount({ api: weeksWithRotas(), canOpenRota: true, width: "390px" });
+  const badges = [...root(el).querySelectorAll("tbody wt-lozenge")];
+  expect(
+    badges.map((b) => [
+      b.textContent?.trim(),
+      b.getAttribute("tone"),
+      b.closest("tr")!.nextElementSibling!.firstElementChild!.getAttribute("data-date"),
+    ]),
+  ).toEqual([
+    ["Published", "success", "2026-11-30"],
+    ["Draft", "neutral", "2026-12-07"],
+    ["Draft", "neutral", "2026-12-14"],
+  ]);
+  expect(badges[1]!.closest("tr")!.textContent).not.toContain("Staff still see");
+  expect(badges[2]!.closest("tr")!.textContent).toContain("Staff still see the published week");
+  expect(el.scrollWidth).toBeLessThanOrEqual(390);
+  expect((await openBox(el, "2026-12-15")).detailLine).toBe("Staff still see the published week");
+});
+
+it("keeps week status out of the calendar and day box without Rota access", async () => {
+  const { el } = await mount({ api: weeksWithRotas() });
+  expect(root(el).querySelector("tbody wt-lozenge")).toBeNull();
+  expect((await openBox(el, "2026-12-15")).detailLine).toBe("");
+});
+
+it("omits zero unfilled in the day and its box", async () => {
+  const { el } = await mount({ api: weeksWithRotas(), canOpenRota: true });
+  expect(cell(el, "2026-12-01").textContent).not.toContain("0 unfilled");
+  expect((await openBox(el, "2026-12-01")).rows[0]!.text).toBe("6");
+});
