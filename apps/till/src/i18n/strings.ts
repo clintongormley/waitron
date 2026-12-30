@@ -550,7 +550,8 @@ export const en = {
   "station_today.picker_closed": "{station} · Closed",
 
   "department_transfer.title": "Department transfers",
-  "department_transfer.short": "Transfers",
+  "department_transfer.move": "Move to another department",
+  "department_transfer.waiting_for": "Waiting for {department}",
   "department_transfer.current_tab": "Current tab",
   "department_transfer.source_responsible":
     "Your department remains responsible until the receiving desk accepts.",
@@ -3746,7 +3747,8 @@ export const es: Record<StringKey, string> = {
   "station_today.picker_closed": "{station} · Cerrada",
 
   "department_transfer.title": "Traspasos entre departamentos",
-  "department_transfer.short": "Traspasos",
+  "department_transfer.move": "Mover a otro departamento",
+  "department_transfer.waiting_for": "Esperando respuesta: {department}",
   "department_transfer.current_tab": "Cuenta actual",
   "department_transfer.source_responsible":
     "Tu departamento sigue siendo responsable hasta que el mostrador receptor acepte.",

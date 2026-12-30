@@ -1,4 +1,4 @@
-import { canRequestTransfer } from "../state/department-transfer-monitor.js";
+import { transferMenuLabel } from "./counter-transfer-menu.js";
 import { orderPreview } from "../widgets/order-preview.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
@@ -187,6 +187,12 @@ export class CounterPaidOrder {
       this.#cancelling = asking;
       host.requestUpdate();
     };
+    const transferLabel = transferMenuLabel(
+      id,
+      host.sentTransfers,
+      host.incomingTransfers,
+      this.#tab?.transferableFood === true,
+    );
     const items = [
       host.canEditKitchenNote &&
       order.collection &&
@@ -205,12 +211,9 @@ export class CounterPaidOrder {
             action: "kitchen-note",
           })
         : nothing,
-      !order.collection &&
-      order.collectedAt === null &&
-      this.#tab?.transferableFood &&
-      canRequestTransfer(id, host.sentTransfers)
+      !order.collection && order.collectedAt === null && transferLabel
         ? billActionRow(
-            "department_transfer.short",
+            "department_transfer.move",
             () =>
               host.dispatchEvent(
                 new CustomEvent("open-transfers", {
@@ -219,7 +222,7 @@ export class CounterPaidOrder {
                   detail: { paidId: id, label: title },
                 }),
               ),
-            { action: "transfers" },
+            { action: "transfers", label: transferLabel },
           )
         : nothing,
       host.canMoveStation && order.movableDishes.length

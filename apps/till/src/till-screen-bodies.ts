@@ -7,7 +7,7 @@ import { type BuiltInScreen } from "./built-in-screens.js";
 import type { Draft as PartyDraft } from "./api/drafts-api.js";
 import { counterPaymentWindow, overpaidOf } from "./state/bill-state.js";
 import { billNoticeText } from "./state/reopened-bill.js";
-import { canRequestTransfer } from "./state/department-transfer-monitor.js";
+import { transferMenuLabel } from "./screens/counter-transfer-menu.js";
 import { t, fill, currentLocale } from "./i18n/t.js";
 import { keyed } from "lit/directives/keyed.js";
 import { type TemplateResult, html, nothing } from "lit";
@@ -158,7 +158,7 @@ export class TillScreenBodies {
         .paymentUnconfirmed=${this.options.paymentUnconfirmed(this.options.placement.store.id)}
         .canDefer=${this.options.bill.capabilities.includes("close-deferred")}
         .sentTransfers=${this.options.transferSnapshot()?.sent}
-        .canTransfer=${canRequestTransfer(this.options.transfers().currentTabId, this.options.transferSnapshot()?.sent)}
+        .transferLabel=${transferMenuLabel(this.options.transfers().currentTabId, this.options.transferSnapshot()?.sent, transfers)}
         .live=${this.options.box().live}
         .refreshFloorOrders=${this.options.counterListRefresh().refreshOrders}
         .tables=${this.options.tables()}

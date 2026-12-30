@@ -160,7 +160,7 @@ export class TillCounterScreen extends LitElement {
   @property({ type: Boolean }) canDefer = false;
   @property({ type: Boolean }) paymentUnconfirmed = false;
   @property({ attribute: false }) sentTransfers?: DepartmentTransfer[];
-  @property({ type: Boolean }) canTransfer = false;
+  @property({ attribute: false }) transferLabel?: string;
   @property({ type: Boolean }) counterFloor = false;
   @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
   @property({ attribute: false }) live?: TillLiveConnection;
@@ -823,7 +823,7 @@ export class TillCounterScreen extends LitElement {
             .counterHeading=${heading}
             .paymentUnconfirmed=${this.paymentUnconfirmed}
             .canDefer=${this.canDefer && !this.payHeld && this.weigher === null && this.store.lineCount > 0 && compareDecimal(decimal(payAmount), decimal("0")) > 0}
-            .canTransfer=${this.canTransfer}
+            .transferLabel=${this.transferLabel}
             .counterInvoice=${
               offerInvoice
                 ? { disabled: this.busy || this.payHeld || this.weigher !== null }

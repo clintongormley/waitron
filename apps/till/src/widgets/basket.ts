@@ -97,7 +97,7 @@ export class TillBasket extends LitElement {
   @property({ type: Boolean, reflect: true, attribute: "counter-ticket" }) counterTicket = false;
   @property({ type: Boolean }) canDefer = false;
   @property({ type: Boolean }) paymentUnconfirmed = false;
-  @property({ type: Boolean }) canTransfer = false;
+  @property({ attribute: false }) transferLabel?: string;
   @property({ attribute: false }) counterInvoice?: { disabled: boolean };
   @property({ attribute: false }) draggedLines?: readonly OrderLine[];
   @property({ attribute: false }) openedLine?: OrderLine;

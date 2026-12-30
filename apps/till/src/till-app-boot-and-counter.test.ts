@@ -5954,23 +5954,41 @@ describe("department transfers across operator lifetimes", () => {
     expect(transferRoot(el)?.querySelector("[data-current-tab]")).toBeNull();
   });
 
-  it.each([
-    ["without payment permission", []],
-    ["for a pending request", ["payment.take"]],
-  ] as const)("hides Transfers %s", async (_, permissions) => {
-    const desk = transfers();
-    const { el } = await mountApp({
-      ...desk.calls,
-      listDepartmentSentTransfers: vi.fn(async () => ({
-        requests: [{ ...request, tabId: "counter-tab", status: "pending" }],
-      })),
-      retrieveWorkingOrder: namedCounterTab("Lunch"),
-    });
-    await signIn(el, [...permissions]);
-    const c = await openNamedCounter(el);
-    await flush(el);
-    expect(transferAction(c)).toBeNull();
-  });
+  const transferSummary = {
+    orderNumber: 11,
+    tabLabel: "Lunch",
+    sourceDepartmentName: "Bar",
+    destinationDepartmentName: "Restaurant",
+  };
+  it.each([false, true])(
+    "shows the waiting department only with payment permission (%s)",
+    async (allowed) => {
+      const desk = transfers();
+      const { el } = await mountApp({
+        ...desk.calls,
+        listDepartmentSentTransfers: vi.fn(async () => ({
+          requests: [
+            {
+              ...request,
+              id: "sent-1",
+              tabId: "counter-tab",
+              createdAt: new Date().toISOString(),
+              summary: transferSummary,
+            },
+          ],
+        })),
+        retrieveWorkingOrder: namedCounterTab("Lunch"),
+      });
+      await signIn(el, allowed ? ["payment.take"] : []);
+      const c = await openNamedCounter(el);
+      await flush(el);
+      if (!allowed) expect(transferAction(c)).toBeNull();
+      else
+        expect(transferAction(c)?.querySelector("wt-menu-row")?.label).toBe(
+          t("department_transfer.waiting_for").replace("{department}", "Restaurant"),
+        );
+    },
+  );
 
   it("transfers the displayed paid Counter bill and refreshes pickup after acceptance", async () => {
     const desk = transfers();
@@ -5993,7 +6011,13 @@ describe("department transfers across operator lifetimes", () => {
     };
     const waiting = vi.fn().mockResolvedValue([paid]);
     const sent = vi.fn().mockResolvedValue({ requests: [] });
-    const row = { ...request, tabId: paid.id };
+    const row = {
+      ...request,
+      id: "sent-1",
+      tabId: paid.id,
+      summary: transferSummary,
+      createdAt: new Date(Date.now() - 180_000).toISOString(),
+    };
     const send = vi.fn(async () => {
       sent.mockResolvedValue({ requests: [row] });
       return row;
@@ -6030,7 +6054,11 @@ describe("department transfers across operator lifetimes", () => {
     await flush(el);
     transferRoot(el)!.querySelector<HTMLElement>("[data-save-transfer]")!.click();
     await vi.waitFor(() => expect(send).toHaveBeenCalledWith(paid.id, "restaurant"));
-    await vi.waitFor(() => expect(action()).toBeNull());
+    await vi.waitFor(() =>
+      expect(action()?.querySelector("wt-menu-row")?.label).toBe(
+        t("department_transfer.unanswered").replace("{department}", "Restaurant"),
+      ),
+    );
     waiting.mockResolvedValue([]);
     sent.mockResolvedValue({
       requests: [{ ...row, status: "accepted", currentDepartmentId: "restaurant" }],
@@ -6062,6 +6090,11 @@ describe("department transfers across operator lifetimes", () => {
     c.store.loadFrom("selected-tab", [{ product: c.products[0]!, quantity: "1" }], "Lunch", 1);
     el.requestUpdate();
     await flush(el);
+    expect(transferAction(c)?.querySelector("wt-menu-row")?.label).toBe(
+      t("department_transfer.move"),
+    );
+    expect(transferAction(c)?.previousElementSibling?.getAttribute("data-action")).toBe("move");
+    expect(transferAction(c)?.querySelector("wt-icon")?.getAttribute("name")).toBe("menu-open");
     await openBillTransfers(c);
     await flush(el);
     const requestButton = transferRoot(el)!.querySelector<HTMLElement>("[data-request-transfer]");

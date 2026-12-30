@@ -139,7 +139,7 @@ it("a heading takes focus neither when the window opens nor when Request transfe
   expect(deepActiveElement()?.localName).not.toBe("h3");
 });
 it.each([
-  ["pending", "A transfer is already pending for this bill."],
+  ["pending", "This order is already waiting for another department."],
   ["tab_unavailable", "This bill is no longer available for transfer."],
 ])("explains a refused transfer request (%s)", async (reason, message) => {
   const { el } = await mount();

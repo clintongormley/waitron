@@ -376,12 +376,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Falta o motivo do rexeitamento.",
   },
   "department_transfer.pending": {
-    "eu-ES": "Kontu honek badu eskualdaketa bat zain.",
-    en: "A transfer is already pending for this bill.",
-    es: "Ya hay un traspaso pendiente para esta cuenta.",
-    "ca-ES": "Ja hi ha un traspàs pendent per a aquest compte.",
-    "ca-ES-valencia": "Ja hi ha un traspàs pendent per a este compte.",
-    "gl-ES": "Xa hai un traspaso pendente para esta conta.",
+    "eu-ES": "Eskaera hau beste sail baten zain dago jada.",
+    en: "This order is already waiting for another department.",
+    es: "Este pedido ya está esperando a otro departamento.",
+    "ca-ES": "Aquesta comanda ja està esperant un altre departament.",
+    "ca-ES-valencia": "Esta comanda ja està esperant un altre departament.",
+    "gl-ES": "Este pedido xa está agardando por outro departamento.",
   },
   "department_transfer.tab_unavailable": {
     "eu-ES": "Kontu hau jada ezin da eskualdatu.",

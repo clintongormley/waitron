@@ -174,6 +174,13 @@ export function counterBillActions(
             disabled: busy,
           })
         : nothing,
+      basket.transferLabel
+        ? billActionRow("department_transfer.move", emit("open-transfers"), {
+            action: "transfers",
+            label: basket.transferLabel,
+            disabled: busy,
+          })
+        : nothing,
       basket.canDefer
         ? billActionRow(
             "deferred_close.title",
@@ -191,12 +198,6 @@ export function counterBillActions(
               description: basket.paymentUnconfirmed ? t("deferred_close.payment_unconfirmed") : "",
             },
           )
-        : nothing,
-      basket.canTransfer
-        ? billActionRow("department_transfer.short", emit("open-transfers"), {
-            action: "transfers",
-            disabled: busy,
-          })
         : nothing,
       basket.counterClose
         ? billActionRow(
