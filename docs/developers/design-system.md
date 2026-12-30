@@ -3587,6 +3587,8 @@ Leave it unset in the till’s booking window to hide both. Include `paymentLine
 shadow root that draws the lines itself; inside `wt-data-table`, style the parts
 `booking-payment-line` and `booking-payment-word`. `paymentLine` and `paymentState` give the two
 texts alone. For a card payment or refund, set `place` or `outcome.place` respectively to `"card"`.
+For a return found by the daily check, pass each amount in `cardReturns` and the amount you kept or
+refunded separately in `outcomeAmount`. Use `paymentStates(payment, locale)` to draw one line per result.
 After applying an advance to a bill, pass the amount refunded to the card in `usedOn.refundedCard`.
 For other payments, set `place` to `"outside_waitron"` or `{ id, name, opening }` for a drawer.
 For other refunds, set `outcome.place` to `"outside_waitron"` or `{ name, opening }` for a

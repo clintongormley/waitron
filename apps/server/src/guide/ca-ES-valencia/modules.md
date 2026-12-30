@@ -105,7 +105,9 @@ Tria **Envia per correu** per a enviar el tiquet o la factura a l’adreça que 
 Al mòbil, tria el número del document al menú de la fila de la reserva.
 Si falta el correu de contacte i pots canviar la configuració del local, tria **Ves a Tiquets** per a afegir-lo.
 
-Quan una reserva té un pagament que cap compte no ha descomptat encara, **No s’ha presentat** i
+Si la comprovació diària detecta una devolució a la targeta, la reserva la mostra per separat. Només et pots quedar el saldo o retornar-lo. Si ja s’ha retornat tot, pots cancel·lar la reserva o indicar que el client no s’ha presentat sense triar què fer amb el pagament.
+
+Quan encara queden diners per conservar o retornar en una reserva, **No s’ha presentat** i
 **Cancel·la** obren cadascun un diàleg que diu quant ha pagat el client. Tria **Quedar-se** l’import
 per a conservar els diners, o **Retornar…** per a triar d’on ixen els diners. En tots dos casos, Waitron rectifica a zero el tiquet o la factura del pagament al
 moment. **Arrere** al diàleg el tanca i deixa la reserva com estava. Al mòbil, **Cancel·la** és

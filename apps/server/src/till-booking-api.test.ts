@@ -1,3 +1,8 @@
+import { Hono } from "hono";
+import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { moduleCoreServices } from "./parties.js";
+import { sessionHolding } from "./testing/session-holding.js";
+import { storeFoundRefunds } from "./found-refunds.js";
 import { readBillEditState } from "./bill-editing.js";
 import { openStuckBills } from "./overpaid-bills.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
@@ -15,10 +20,12 @@ import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { bookings } from "@waitron/bookings";
+import { BOOKINGS_ROUTES, bookings } from "@waitron/bookings";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import {
   advanceOutcomes,
+  invoiceCorrectionRefunds,
+  refunds,
   billPayments,
   invoiceDeliveries,
   printers,
@@ -45,7 +52,7 @@ import {
   centsToDecimal,
   workingOrderId,
 } from "@waitron/shared";
-import { ALL_MODULE_PERMISSIONS } from "./modules.js";
+import { ALL_MODULES, enabledTableRemovals, ALL_MODULE_PERMISSIONS } from "./modules.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import * as pinCheck from "./pin-check-ahead.js";
 import {
@@ -595,6 +602,122 @@ it("keeps a reader tip refundable without increasing the booking credit", async 
   ]);
 });
 
+it.each([
+  ["ticket", 1000, "given_back"],
+  ["ticket", 1000, "kept"],
+  ["full", 1000, "given_back"],
+  ["full", 1000, "kept"],
+  ["ticket", 4000, "cancel"],
+  ["full", 4000, "no-show"],
+] as const)(
+  "settles a stored card return once on a %s, %i before %s",
+  async (kind, amount, action) => {
+    await suite.db.update(taxpayer).set({ taxpayerDomicile: "8 High Street, Madrid" });
+    const { id, take } = await readerBooking();
+    expect(
+      (
+        await take(
+          kind === "ticket" ? approve() : { ...approve(), invoice: { kind, recipient: RECIPIENT } },
+        )
+      ).json.outcome,
+    ).toBe("received");
+    const [sale] = await suite.db.select().from(sales);
+    const [payment] = await suite.db.select().from(payments);
+    const ids = [sale!.id];
+    const { services, shownFor, credit } = bookingPaymentCredit(
+      () => venue,
+      () => venue.adminDashboard.split("=")[1]!,
+    );
+    const stale = await shownFor(ids);
+    const now = new Date();
+
+    const [refundId] = await inTx(venue, (tx) =>
+      storeFoundRefunds(tx, { nodeId: venue.cfg.nodeId, now }, payment!.id, [
+        { providerRefundRef: "app", amount: centsToDecimal(amount), at: now },
+      ]),
+    );
+    expect(await shownFor(ids)).toEqual(amount === 4000 ? [] : [{ ...stale[0], amount: "30.00" }]);
+    await expect(credit(ids, { payments: stale })).rejects.toMatchObject({
+      code: "booking.payments_changed",
+    });
+    expect(await cancel(id)).toEqual(refused(409, "booking.payments_changed"));
+    if (action === "cancel" || action === "no-show") {
+      const app = new Hono();
+      BOOKINGS_ROUTES.mount(
+        app,
+        {
+          db: venue.db,
+          cfg: {},
+          core: {
+            ...moduleCoreServices(venue.cfg, enabledTableRemovals(ALL_MODULES), () => new Date()),
+            bookingAdvances: services(),
+          },
+        },
+        () => {},
+      );
+      const close = (cookie: string) =>
+        send(app, cookie, "POST", "/management-api/bookings/" + id + "/" + action, {
+          payments: [],
+        });
+      const { cookie } = await sessionHolding(venue.db, ["booking.manage"]);
+      expect(await close(cookie)).toMatchObject({
+        status: 403,
+        json: { code: "authorization.not_permitted", params: { permission: "sale.rectify" } },
+      });
+      expect((await stored(id)).status).toBe("booked");
+      expect(await suite.db.select().from(invoiceCorrectionRefunds)).toEqual([]);
+      expect(await close(venue.adminDashboard)).toMatchObject({
+        status: 200,
+        json: { correctives: [{ saleId: sale!.id }] },
+      });
+      expect((await stored(id)).status).toBe(action === "cancel" ? "cancelled" : "no_show");
+    } else {
+      await credit(ids, { outcome: action });
+      expect((await cancel(id)).status).toBe(204);
+    }
+    expect(await credit(ids)).toEqual([]);
+    expect(await suite.db.select().from(invoiceCorrectionRefunds)).toMatchObject([
+      { tenderRefundId: refundId },
+    ]);
+    expect(await suite.db.select().from(refunds)).toMatchObject([
+      { id: refundId },
+      ...(action !== "given_back" ? [] : [{ method: "outside_waitron", appliedAmount: 3000 }]),
+    ]);
+    expect(await suite.db.select().from(advanceOutcomes)).toMatchObject([
+      { refundId, amount, outcome: "given_back" },
+      ...(amount === 4000 ? [] : [{ amount: 3000, outcome: action }]),
+    ]);
+    expect(venue.card.refundCalls).toEqual([]);
+    const correctives = await suite.db
+      .select()
+      .from(sales)
+      .where(eq(sales.correctsSaleId, sale!.id));
+    expect(correctives.map((row) => row.total).sort((a, b) => b - a)).toEqual(
+      amount === 4000 ? [-4000] : [-1000, -3000],
+    );
+    for (const row of correctives) {
+      expect(filedInvoiceOf(venue.db, row.id)).toMatchObject({
+        kind: kind === "ticket" ? "R5" : "R1",
+        ...(row.total === -1000
+          ? { correctionKind: "S", total: "30.00" }
+          : { correctionKind: "I", total: centsToDecimal(row.total) }),
+      });
+      expect(
+        await suite.db.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, row.id)),
+      ).toHaveLength(1);
+    }
+    expect((await read(id)).json.booking).toMatchObject({
+      payments: [
+        {
+          waiting: false,
+          cardReturns: [centsToDecimal(amount)],
+          ...(amount === 1000 && { outcomeAmount: "30.00", outcome: { kind: action } }),
+        },
+      ],
+    });
+  },
+);
+
 it("keeps the unrefunded part of an unused card advance available", async () => {
   const { id, take } = await readerBooking();
   expect((await take()).json.outcome).toBe("received");
@@ -1088,3 +1211,44 @@ it("refuses a full invoice without the venue address before charging the booking
   ).toMatchObject({ status: 409, json: { code: "fiscal.taxpayer_domicile_missing" } });
   expect(venue.card.collectCalls).toEqual([]);
 });
+
+it.each(["part", "all"])(
+  "does not split a stored card return after %s of the invoice was credited",
+  async (portion) => {
+    const { take } = await readerBooking();
+    expect((await take()).json.outcome).toBe("received");
+    const [sale] = await suite.db.select().from(sales);
+    const [payment] = await suite.db.select().from(payments);
+    const ids = [sale!.id];
+    const { credit } = bookingPaymentCredit(
+      () => venue,
+      () => venue.adminDashboard.split("=")[1]!,
+    );
+    if (portion === "all") await credit(ids);
+    else {
+      const { press, pressBody, tenderOf } = advanceBills(() => ({
+        venue,
+        offerFor: venue.offerFor,
+      }));
+      const body = await pressBody(sale!.id, "10.00", await tenderOf(sale!.id), {
+        cashInstead: true,
+      });
+      expect((await press(sale!.id, body)).status).toBe(200);
+    }
+    const now = new Date();
+    const found = await inTx(venue, (tx) =>
+      storeFoundRefunds(tx, { nodeId: venue.cfg.nodeId, now }, payment!.id, [
+        { providerRefundRef: "another", amount: centsToDecimal(4000), at: now },
+      ]),
+    );
+    expect(found).toHaveLength(1);
+    expect(await credit(ids)).toEqual([]);
+    expect(await suite.db.select().from(sales)).toHaveLength(2);
+    expect(
+      await suite.db
+        .select()
+        .from(invoiceCorrectionRefunds)
+        .where(eq(invoiceCorrectionRefunds.tenderRefundId, found[0]!)),
+    ).toEqual([]);
+  },
+);

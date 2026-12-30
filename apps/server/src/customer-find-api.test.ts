@@ -58,6 +58,7 @@ function appOn(held: Held, log: Logger = () => {}) {
       customerSearch: { ...held.list, find: held.hits },
       customerBookings: BOOKINGS_CUSTOMERS,
       bookingAdvances: bookingAdvanceServices(venue.cfg, {
+        db: venue.db,
         admission: testTradingAdmission(),
         backend: venue.backend,
         clock: venue.clock,

@@ -69,6 +69,7 @@ const venue = () => at.venue;
 
 function services(opts: { backend?: FiscalBackend } = {}) {
   return bookingAdvanceServices(venue().cfg, {
+    db: venue().db,
     admission: testTradingAdmission(),
     backend: opts.backend ?? venue().backend,
     clock: venue().clock,

@@ -1,7 +1,9 @@
 import "./errors.js";
 import { correctionTargetFor } from "@waitron/core";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, isNull, gt } from "drizzle-orm";
 import {
+  invoiceCorrectionRefunds,
+  refunds,
   advanceOutcomes,
   billAdvances,
   billPayments,
@@ -18,6 +20,7 @@ import type {
 } from "@waitron/module";
 import {
   AppError,
+  centsToDecimal,
   compareDecimal,
   decimalToCents,
   saleId as brandSaleId,
@@ -27,9 +30,16 @@ import { advancesLeftWaiting, currentDocuments } from "./booking-advance-left.js
 import { creditToZero } from "./cancel-credit.js";
 import { readInvoiceDeliveriesFor } from "./invoice-delivery-status.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
-import { refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
-import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
-import type { SaleOriginConfig } from "./trading-context.js";
+import { linkRefundToCorrection, refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
+import { requireEconomicWrite } from "./trading-admission.js";
+import type { ActingConfig } from "./acting-person.js";
+import {
+  checkCorrectionOpenable,
+  insertCorrection,
+  fileCorrectionIn,
+  type InvoiceCorrectionEndDeps,
+} from "./invoice-corrections.js";
+import { fingerprint } from "./parties.js";
 import { enqueueRefundDrawer } from "./receipt-print.js";
 import { insertRefundReservation, refundPrint } from "./tender-refund-reservation.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
@@ -70,15 +80,64 @@ export async function refuseWaitingAdvances(
     throw new AppError("booking.payments_changed", {});
 }
 
+// A provider return reduces the choice on the Dashboard before its correction
+// exists. A bill still needs the uncorrected amount until that document is filed.
+export async function bookingBalance(tx: Transaction, saleIds: readonly string[]) {
+  const left = await advancesLeftWaiting(tx, saleIds);
+  const found =
+    left.size === 0
+      ? []
+      : await tx
+          .select({
+            saleId: refunds.saleId,
+            amount: refunds.appliedAmount,
+            id: refunds.id,
+            submissionId: refunds.submissionId,
+            reason: refunds.reason,
+          })
+          .from(refunds)
+          .leftJoin(
+            invoiceCorrectionRefunds,
+            eq(invoiceCorrectionRefunds.tenderRefundId, refunds.id),
+          )
+          .where(
+            and(
+              inArray(refunds.saleId, [...left.keys()]),
+              eq(refunds.source, "payment_check"),
+              eq(refunds.state, "completed"),
+              gt(refunds.appliedAmount, 0),
+              isNull(invoiceCorrectionRefunds.tenderRefundId),
+            ),
+          )
+          .orderBy(refunds.createdAt, refunds.id);
+  for (const row of found) {
+    const id = row.saleId!;
+    const balance = left.get(id);
+    if (balance === undefined) continue;
+    const remaining = decimalToCents(balance) - row.amount;
+    if (remaining <= 0) left.delete(id);
+    else left.set(id, centsToDecimal(remaining));
+  }
+  return { left, found };
+}
+
+async function checkedAdvance(tx: Transaction, saleId: string) {
+  const advance = brandSaleId(saleId);
+  await refuseWhileCorrectionOpen(tx, advance);
+  const target = await correctionTargetFor(tx, advance);
+  if (target !== advance) await refuseWhileCorrectionOpen(tx, target);
+  return advance;
+}
+
 export async function creditBookingAdvances(
   tx: Transaction,
-  deps: Parameters<typeof creditToZero>[1] & { admission: TradingAdmission },
-  cfg: SaleOriginConfig,
+  deps: InvoiceCorrectionEndDeps,
+  cfg: ActingConfig,
   req: CreditBookingAdvancesRequest,
 ): Promise<CreditedAdvance[]> {
-  const left = await advancesLeftWaiting(tx, req.saleIds);
+  const { left, found } = await bookingBalance(tx, req.saleIds);
   const documents = await refuseUnlessConfirmed(tx, left, req.payments);
-  if (left.size === 0) return [];
+  if (left.size === 0 && !found.length) return [];
   await requireEconomicWrite(tx, cfg, deps.admission);
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
@@ -86,13 +145,56 @@ export async function creditBookingAdvances(
     throw new AppError("management.request_invalid", { field: "place" });
   const venue = await readVenuePrinters(tx);
   const credited: { saleId: string; correctiveSaleId: string }[] = [];
+  for (const row of found) {
+    const saleId = row.saleId!;
+    const available = (await advancesLeftWaiting(tx, [saleId])).get(saleId);
+    if (available === undefined || decimalToCents(available) < row.amount) continue;
+    const advance = await checkedAdvance(tx, saleId);
+    const preview = await checkCorrectionOpenable(
+      tx,
+      deps.backend,
+      cfg,
+      reading,
+      advance,
+      { gross: centsToDecimal(row.amount) },
+      row.amount,
+    );
+    const actor = {
+      personId: req.personId,
+      authorization: { authorizedBy: req.personId, permission: "sale.rectify", viaOverride: false },
+    };
+    const createdAt = reading.instant.toISOString();
+    const ask = { submissionId: row.submissionId };
+    const correction = await insertCorrection(
+      tx,
+      { deps, cfg, actor },
+      advance,
+      ask,
+      preview,
+      fingerprint(ask),
+      row.reason,
+      createdAt,
+    );
+    await linkRefundToCorrection(tx, {
+      invoiceCorrectionId: correction.id,
+      tenderRefundId: row.id,
+      requestId: row.submissionId,
+      createdAt,
+    });
+    const { id } = correction;
+    const { authz, personId } = req;
+    const correctiveSaleId = await fileCorrectionIn(tx, deps, cfg, id, authz, personId, null);
+    credited.push({ saleId, correctiveSaleId });
+  }
+  if (found.length) {
+    const after = await bookingBalance(tx, req.saleIds);
+    await refuseUnlessConfirmed(tx, after.left, req.payments);
+  }
+  let drawerOpened = false;
   for (const saleId of req.saleIds) {
     const amount = left.get(saleId);
     if (amount === undefined) continue;
-    const advance = brandSaleId(saleId);
-    await refuseWhileCorrectionOpen(tx, advance);
-    const target = await correctionTargetFor(tx, advance);
-    if (target !== advance) await refuseWhileCorrectionOpen(tx, target);
+    const advance = await checkedAdvance(tx, saleId);
     const correctiveSaleId = await creditToZero(
       tx,
       deps,
@@ -132,7 +234,7 @@ export async function creditBookingAdvances(
       refundId = refund.id;
       await carryNewTenderRefund(tx, deps, cfg.nodeId, reading, refund, {
         ...(!outside ? { drawer: req.place! } : {}),
-        ...(credited.length === 0
+        ...(!drawerOpened
           ? {
               openDrawer: (done, printers) =>
                 enqueueRefundDrawer(
@@ -149,6 +251,7 @@ export async function creditBookingAdvances(
             }
           : {}),
       });
+      drawerOpened = true;
     }
     await tx.insert(advanceOutcomes).values({
       advanceSaleId: saleId,
@@ -208,7 +311,7 @@ export async function recordGivenBackOnBill(
 export async function giveBackBookingAdvance(
   tx: Transaction,
   deps: Parameters<typeof creditBookingAdvances>[1],
-  cfg: SaleOriginConfig,
+  cfg: ActingConfig,
   req: GiveBackBookingAdvanceRequest,
 ): Promise<CreditedAdvance[]> {
   const left = await advancesLeftWaiting(tx, [req.saleId]);

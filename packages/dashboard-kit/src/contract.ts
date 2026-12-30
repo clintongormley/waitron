@@ -375,10 +375,12 @@ export interface DashboardBookingPayment {
   issuedOn: string;
   total: string;
   kind: "ticket" | "full";
-  /** No bill holds it and its correctives leave something. */
+  /** No bill holds it and there is still money to keep or refund. */
   waiting: boolean;
-  /** What its correctives leave, while it is waiting. */
+  /** The balance after corrections and completed card returns still awaiting correction. */
   left: string | null;
+  cardReturns?: string[];
+  outcomeAmount?: string;
   /** What a No-show, Cancel or Refund… recorded for it; `on` is `YYYY-MM-DD`. */
   outcome:
     | { kind: "kept"; on: string; place?: never }

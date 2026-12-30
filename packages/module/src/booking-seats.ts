@@ -69,10 +69,12 @@ export interface DescribedAdvance {
   issuedOn: string;
   total: Decimal;
   kind: "ticket" | "full";
-  /** No bill holds it and its correctives leave something, whatever the booking's day or status. */
+  /** No bill holds it and there is still money to keep or refund. */
   waiting: boolean;
-  /** What its correctives leave, while it is waiting. */
+  /** The balance after corrections and completed card returns still awaiting correction. */
   left: Decimal | null;
+  cardReturns?: Decimal[];
+  outcomeAmount?: Decimal;
   /** What a No-show, Cancel or Refund… recorded for it, on the venue day its corrective was issued. */
   outcome:
     | { kind: "kept"; on: string; place?: never }

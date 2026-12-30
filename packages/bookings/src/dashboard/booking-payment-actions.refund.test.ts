@@ -566,3 +566,21 @@ describe("a refund's corrected receipt the dialog said is emailed", () => {
     expect(listRefusal(el)).toBeNull();
   });
 });
+
+it("shows a stored card return and the amount kept on separate lines", async () => {
+  const payment: BookingPayment = {
+    ...S4,
+    place: "card",
+    waiting: false,
+    left: null,
+    cardReturns: ["10.00"],
+    outcomeAmount: "30.00",
+    outcome: { kind: "kept", on: "2026-12-14" },
+  };
+  const el = await mount(stubApi([{ ...ANA, payments: [payment] }]));
+  expect(
+    [...el.shadowRoot!.querySelectorAll('[data-test="payment-state"]')].map(
+      (line) => line.textContent,
+    ),
+  ).toEqual(["€10.00 refunded on the card", "Kept by the restaurant · €30.00"]);
+});

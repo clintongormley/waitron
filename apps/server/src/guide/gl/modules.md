@@ -107,7 +107,9 @@ Escolle **Correo electrónico** para enviar o tícket ou a factura ao enderezo q
 Nun móbil, escolle o documento polo número no menú da fila da reserva.
 Se falta o correo de contacto e podes cambiar os axustes do local, escolle **Vai a Tíckets** para engadilo.
 
-Se aínda non se descontou o pagamento de ningunha conta, tanto **Non se presentou**
+Se a comprobación diaria detecta unha devolución á tarxeta, a reserva amósaa por separado. Só podes quedar co saldo ou devolvelo. Se xa se devolveu todo, podes cancelar a reserva ou indicar que o cliente non se presentou sen escoller que facer co pagamento.
+
+Se aínda quedan cartos por conservar ou devolver na reserva, tanto **Non se presentou**
 como **Cancela** abren unha xanela co importe que pagou o cliente. Escolle **Quedar con**
 o importe para conservar os cartos ou **Devolver…** para escoller de onde saen os cartos.
 Nos dous casos, Waitron rectifica decontado o tícket ou a factura do pagamento para deixar
