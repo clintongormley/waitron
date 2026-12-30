@@ -423,7 +423,7 @@ async function clockInThenAutomaticOut(
 }
 
 /**
- * Marta's three attendance questions (two with their reminder email), two answers and two activity
+ * Marta's three attendance questions (two with their reminder email), three answers and two activity
  * facts, beside a colleague's one of each. Times are in the writers' spelling: `toISOString()`,
  * whole seconds for an activity's and a change's `at`. Each list's rows carry ids (or, for the
  * facts, sequence numbers) in the reverse of its sort order, and its created_at order differs
@@ -527,6 +527,25 @@ async function seedAttendance(db: Database, people: Awaited<ReturnType<typeof se
     },
     entryIds: [automaticEntry],
     createdAt: "2026-04-20T10:05:00.000Z",
+  });
+  await db.insert(attendanceAnswers).values({
+    id: "00000000-0000-4000-8000-0000000000b3",
+    requestedByPersonId: manager.id,
+    authorizedByPersonId: manager.id,
+    personId: marta,
+    questionId: null,
+    action: "propose",
+    input: {
+      action: "propose",
+      personId: marta,
+      date: "2026-04-19",
+      withdraw: true,
+      replaces: "00000000-0000-4000-8000-0000000000b1",
+      changes: [],
+      reason: "",
+    },
+    entryIds: [automaticEntry],
+    createdAt: "2026-04-20T10:06:00.000Z",
   });
   await db.insert(attendanceAnswers).values({
     id: "00000000-0000-4000-8000-0000000000b2",
@@ -682,6 +701,14 @@ const MARTA_ATTENDANCE = {
         { at: "2026-04-19T02:10:00+02:00", missingKind: "out" },
       ],
       createdAt: "2026-04-20T10:05:00.000Z",
+    },
+    {
+      action: "withdraw",
+      byYou: false,
+      authorizedBy: "Luis Manager",
+      reason: null,
+      changes: [],
+      createdAt: "2026-04-20T10:06:00.000Z",
     },
   ],
   activity: [
