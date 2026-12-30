@@ -337,8 +337,9 @@ describe("approvals-screen", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=approve-swap-sw1]")!.click();
     await flush(el);
     expect(api.decideSwap).toHaveBeenCalledWith("sw1", "approved");
-    expect(el.shadowRoot!.querySelector("wt-toast")?.message).toContain(
-      "Cambio de turno aprobado: Ben Carter",
+    const swap = fill("approvals.instead", { a: "Ben Carter", b: "Ana Ruiz" });
+    expect(el.shadowRoot!.querySelector("wt-toast")?.message).toBe(
+      fill("approvals.swap_approved", { swap }),
     );
     expect(api.listPendingSwaps).toHaveBeenCalledTimes(2); // both queues reloaded via #loadQueues
     expect(api.listPendingAbsences).toHaveBeenCalledTimes(2);
@@ -363,8 +364,8 @@ describe("approvals-screen", () => {
     find(el, "[data-confirm-decline]")!.click();
     await flush(el);
     expect(api.decideAbsence).toHaveBeenCalledWith("ab1", "rejected");
-    expect(el.shadowRoot!.querySelector("wt-toast")?.message).toContain(
-      "Ausencia rechazada: Ana Ruiz",
+    expect(el.shadowRoot!.querySelector("wt-toast")?.message).toBe(
+      fill("approvals.absence_declined", { name: "Ana Ruiz", days: "2–4 mar 2026" }),
     );
   });
 
