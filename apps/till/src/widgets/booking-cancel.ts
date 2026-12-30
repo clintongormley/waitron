@@ -1,7 +1,9 @@
+import type { LeaveReason } from "@waitron/ui";
+import { trackDialog } from "./track-dialog.js";
 import { bookingWords } from "@waitron/ui/src/i18n/booking-payment-strings.js";
 import { wayLinesStyles } from "@waitron/ui/src/bill-money/way-lines.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
-import { html, nothing } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import {
   bookingRefundDefaults,
   bookingRefundMethods,
@@ -20,6 +22,9 @@ import {
 } from "./give-back-result.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
 import type { OverrideConfirmDetail } from "./supervisor-override-dialog.js";
+
+export const correctionRights = ["booking.manage", "sale.rectify"] as const;
+const refundRights = [...correctionRights, "sale.refund"] as const;
 
 export function correctionOnly({ payments }: FoundBooking) {
   return payments.some((p) => p.correctionDue?.length) ? { payments } : undefined;
@@ -82,14 +87,28 @@ export class BookingCancel {
     this.step = "done";
     this.update();
   };
-  render(
+  dialog(
     busy: boolean,
     phone: boolean,
     error: string,
     back: () => void,
+    mayLeave: (reason: LeaveReason) => Promise<boolean>,
     refund: () => void,
-    send: () => void,
+    send: (reason: string, rights: typeof correctionRights | typeof refundRights) => void,
   ) {
+    const windowFor = (contents: TemplateResult) =>
+      html`<wt-dialog
+        ${trackDialog()}
+        open
+        .heading=${this.heading}
+        .beforeClose=${mayLeave}
+        @wt-close=${(event: Event) => {
+          event.stopPropagation();
+          if (event.target === event.currentTarget) back();
+        }}
+      >
+        ${contents}
+      </wt-dialog>`;
     const name = this.booking.contactName;
     const words = bookingWords(currentLocale());
     const { amount, balance, paidLine } = bookingAdvance(
@@ -100,7 +119,7 @@ export class BookingCancel {
     const draft = this.draft;
     if (this.done) {
       const way = draft!.method === "cash" ? "cash" : "outside_waitron";
-      return html`<div class="body">
+      const result = html`<div class="body">
           ${refundResult({
             title: "give_back.refunded",
             heading: refundedHeading([{ amount: balance, way }]),
@@ -114,9 +133,20 @@ export class BookingCancel {
             >${t("floor.bills")}</wt-button
           ></wt-form-actions
         >`;
+      return windowFor(result);
     }
     const asking = this.step === "ask";
-    return html`<div class="body">
+    const reason = fill(
+      words[
+        asking
+          ? "payment.keep"
+          : draft!.method === "outside_waitron"
+            ? "payment.cancel_outside"
+            : "payment.cancel_drawer"
+      ],
+      { amount },
+    );
+    const choices = html`<div class="body">
         <p>${asking ? paidLine : fill(words["payment.refund_to"], { name, left: amount })}</p>
         ${
           asking
@@ -126,8 +156,8 @@ export class BookingCancel {
                   variant="secondary"
                   ?disabled=${busy}
                   ${ignoreEarlyPress()}
-                  @click=${send}
-                  >${fill(words["payment.keep"], { amount })}</wt-button
+                  @click=${() => send(reason, correctionRights)}
+                  >${reason}</wt-button
                 >
                 <wt-button
                   data-booking-refund
@@ -166,11 +196,12 @@ export class BookingCancel {
                     this.update();
                     return;
                   }
-                  send();
+                  send(reason, refundRights);
                 }}
-                >${fill(words[draft!.method === "outside_waitron" ? "payment.cancel_outside" : "payment.cancel_drawer"], { amount })}</wt-button
+                >${reason}</wt-button
               >`
         }
       </wt-form-actions>`;
+    return windowFor(choices);
   }
 }
