@@ -1317,6 +1317,12 @@ causes were not looked into. A 5.00 dish that only the old box took off a paid b
 and the 5.00 has been given back here: Pay 0.00, Bills 5.00 (`return-old-box-corrected`, `return-paid-twice`). A card
 payment still in progress: Bills still asks for its amount, Pay does not.
 
+**Paid still does not add up on three kinds of bill (A2614).** Only what the screen shows is wrong, not what is owed or
+filed. The old box kept the 10.00 of a 15.00 bill already closed here: Total 5.00 and Paid 15.00, until Reopen bill. The
+old box gave back the whole 10.00, of which this closed bill had used 5.00: Paid -5.00. Part of a payment on account with
+its own receipt is given back and its correction is not filed yet: Paid is 5.00 too low on a printed bill. View payments
+also lists a booking payment that no longer counts on the bill at its full 10.00, without saying so.
+
 **A booking payment the old box used can be used a second time here (A2632).** With the old box's records back, staff
 can still take the same 10.00 off a second bill on this box, as before A2601, so the agency holds 10.00 too little.
 Reopen bill then asks for it; nothing refuses the second use.
