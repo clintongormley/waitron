@@ -203,9 +203,9 @@ export async function startConnected(
           "cloud.binding_conflict",
           {
             reason: error.reason,
-            ...(error.reason !== "backup_settings_missing" && {
-              accountUrl: `${options.origin}/account`,
-            }),
+            ...(error.reason === "backup_settings_missing"
+              ? {}
+              : { accountUrl: `${options.origin}/account` }),
           },
           { reason: error.reason },
         );
