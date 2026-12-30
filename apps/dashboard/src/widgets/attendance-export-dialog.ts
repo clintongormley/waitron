@@ -219,7 +219,7 @@ export class AttendanceExportDialog extends LitElement {
         errors[key] = value ? t("attendance_export.invalid_date") : EMPTY_REQUIRED;
     }
     if (!errors.from && !errors.to && this.draft.from > this.draft.to)
-      errors.from = errors.to = t("attendance_export.invalid_range");
+      errors.to = t("attendance_export.invalid_range");
     if (
       this.mode === "manager" &&
       this.draft.personId &&
@@ -359,7 +359,7 @@ export class AttendanceExportDialog extends LitElement {
                 ?disabled=${this.busy}
                 @wt-change=${(e: CustomEvent<{ value: string }>) => this.#change(e, "to")}
               ></wt-input>
-              ${this.mode === "manager" ? html`<wt-combobox name="exportPerson" label=${t("attendance_export.person")} .value=${this.draft.personId} .options=${[{ value: "", label: t("attendance_export.everyone") }, ...this.people.map((p) => ({ value: p.personId, label: p.displayName }))]} .error=${errors.personId ?? ""} ?disabled=${this.busy} @wt-change=${(e: CustomEvent<{ value: string }>) => this.#change(e, "personId")}></wt-combobox>` : nothing}
+              ${this.mode === "manager" ? html`<wt-combobox name="exportPerson" show-empty-option label=${t("attendance_export.person")} .value=${this.draft.personId} .options=${[{ value: "", label: t("attendance_export.everyone") }, ...this.people.map((p) => ({ value: p.personId, label: p.displayName }))]} .error=${errors.personId ?? ""} ?disabled=${this.busy} @wt-change=${(e: CustomEvent<{ value: string }>) => this.#change(e, "personId")}></wt-combobox>` : nothing}
               <wt-combobox
                 name="exportAudience"
                 required

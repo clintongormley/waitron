@@ -96,7 +96,7 @@ export function attendanceExportFixture(
     locale: "es",
     audience,
     period: { start: "2020-01-01", end: "2026-02-01" },
-    notes: ["Solo cuentan los turnos completados. NOTE-MARKER", "Antes de no está incluido."],
+    notes: ["Solo cuentan los turnos completados. NOTE-MARKER", "Se incluyen ambas fechas."],
     sections: [
       {
         key: "sessions",

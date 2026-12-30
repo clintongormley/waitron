@@ -810,6 +810,7 @@ it("names the venue once and gives entries and closures no workplace column", as
     "accessHolder",
   ]);
   expect(metadata.columns.slice(0, 3).map((c) => c.label)).toEqual(["Workplace", "From", "To"]);
+  expect(cells(english, "metadata")[0]!.periodEnd).toBe("2026-01-31");
   expect(cells(english, "metadata")[0]!.venueName).toBe("Deli");
   for (const key of ["history", "frozen-history", "closures"])
     expect(english.sections.find((s) => s.key === key)!.columns.map((c) => c.key)).not.toContain(

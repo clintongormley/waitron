@@ -115,6 +115,9 @@ it("offers manager Everyone or one person and representatives XLSX", async () =>
   });
   expect(field(el, "exportPerson").value).toBe("two");
   await change(el, "exportPerson", "");
+  expect(field(el, "exportPerson").shadowRoot!.querySelector(".value")!.textContent).toBe(
+    t("attendance_export.everyone"),
+  );
   await change(el, "exportAudience", "representatives");
   await change(el, "exportFormat", "xlsx");
   await send(el);
@@ -127,12 +130,16 @@ it("offers manager Everyone or one person and representatives XLSX", async () =>
 it("rejects reversed dates and exports a single leap day with the next day excluded", async () => {
   const { el, request, clicked } = await fixture();
   await change(el, "exportFrom", "2024-02-29");
+  await change(el, "exportTo", "0099-12-31");
+  await send(el);
+  expect(field(el, "exportTo").error).toBe(t("attendance_export.invalid_date"));
   await change(el, "exportTo", "9999-12-31");
   await send(el);
   expect(field(el, "exportTo").error).toBe(t("attendance_export.invalid_date"));
   await change(el, "exportTo", "2024-02-28");
   await send(el);
   expect(field(el, "exportTo").error).toBe(t("attendance_export.invalid_range"));
+  expect(field(el, "exportFrom").error).toBe("");
   expect(request).toHaveBeenCalledTimes(1);
   await change(el, "exportTo", "2024-02-29");
   await send(el);
@@ -187,14 +194,17 @@ it.each(["2026-99-99", "2026-00-01", "2026-01-00"])(
     expect(clicked).toEqual([]);
   },
 );
-it("keeps a refused action retryable and puts a named refusal beside the field", async () => {
+it.each([
+  ["from", "exportFrom"],
+  ["before", "exportTo"],
+])("keeps a refused action retryable and puts %s beside %s", async (name, control) => {
   let attempts = 0;
   const { el, clicked } = await fixture({}, async () => {
-    if (attempts++ === 0) throw { code: "management.request_invalid", params: { field: "from" } };
+    if (attempts++ === 0) throw { code: "management.request_invalid", params: { field: name } };
     return new Blob(["retry"]);
   });
   await send(el);
-  await expect.poll(() => field(el, "exportFrom").error).not.toBe("");
+  await expect.poll(() => field(el, control).error).not.toBe("");
   expect(el.shadowRoot!.querySelector<WtButton>("[data-test=export-download]")!.disabled).toBe(
     false,
   );
@@ -489,4 +499,8 @@ it("names the export options when the box answers but cannot load them", async (
   await expect
     .poll(() => el.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent)
     .toContain(t("attendance_export.options_load_failed"));
+});
+it("leaves To empty while the period is unavailable", async () => {
+  const { el } = await fixture({ period: { start: "", end: "" } });
+  expect(field(el, "exportTo").value).toBe("");
 });
