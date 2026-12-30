@@ -7,6 +7,15 @@ import {
   shouldRereadDelivery,
 } from "../screens/ticket-delivery.js";
 
+export interface PaidAdvance {
+  amount: string;
+  reader: string;
+  failed?: boolean;
+  billId: string;
+  paymentId: string;
+  line: string;
+}
+
 export async function bookingDeliveryStatus(
   api: TillApi,
   id: string,
