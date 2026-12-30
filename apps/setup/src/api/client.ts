@@ -740,10 +740,6 @@ export class SetupApi {
     return this.#request<unknown>("/recovery-api/status", "GET", undefined, {}, signal);
   }
 
-  /**
-   * The server takes the admin account's language from `Accept-Language`, so `locale` is sent there
-   * only when the operator chose one; otherwise the browser's own header stands.
-   */
   provision(
     body: ProvisionBody,
     locale?: string,

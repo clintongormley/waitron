@@ -1695,7 +1695,7 @@ describe("setup-app", () => {
     await flush(el);
     expect(provision).toHaveBeenCalledWith(
       expect.objectContaining({ mode: "prepare" }),
-      undefined,
+      "en-GB",
       "en-GB",
     );
     expect(await screenText(el, "done", "h1")).toBe("Recovery pack");
@@ -6361,16 +6361,33 @@ describe("the wizard's language", () => {
     expect(provision.mock.calls[0]![1]).toBe("es-ES");
   });
 
-  it("leaves the admin account's language to the browser's header when nothing was chosen", async () => {
-    const provision = vi.fn().mockResolvedValue({ provisioned: true, restarting: true });
-    const el = await mountWithBrowserLanguages(["es-ES"], stubApi({ provision }));
-    provisionRequest(el);
-    await flush(el);
-    expect(provision).toHaveBeenCalledOnce();
-    expect(provision.mock.calls[0]).toHaveLength(3);
-    expect(provision.mock.calls[0]![1]).toBeUndefined();
-    expect(provision.mock.calls[0]![2]).toBe("es-ES");
-  });
+  it.each(["prepare", "demo"] as const)(
+    "sends the English shown to a French browser for the %s administrator",
+    async (mode) => {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValue(Response.json({ provisioned: true, restarting: true }));
+      const client = new SetupApi("", fetchImpl);
+      const el = await mountWithBrowserLanguages(
+        ["fr-FR"],
+        stubApi({ provision: client.provision.bind(client) }),
+      );
+      patch(el, { mode });
+      await flush(el);
+      expect(document.documentElement.lang).toBe("en-GB");
+      provisionRequest(el);
+      await flush(el);
+      expect(fetchImpl).toHaveBeenCalledExactlyOnceWith(
+        "/setup-api/provision",
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            "accept-language": "en-GB",
+            "x-waitron-recovery-pack-locale": "en-GB",
+          }),
+        }),
+      );
+    },
+  );
 
   it.each(["demo", "prepare"] as const)(
     "sends the visible Valencian language for the completion pack in %s mode",
@@ -6385,7 +6402,7 @@ describe("the wizard's language", () => {
         await flush(el);
         expect(provision).toHaveBeenCalledWith(
           expect.objectContaining({ mode }),
-          undefined,
+          "ca-ES-valencia",
           "ca-ES-valencia",
         );
       } finally {

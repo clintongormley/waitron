@@ -2091,7 +2091,9 @@ export class SetupApp extends LitElement {
           )
         : this.api.provision(
             request,
-            this.#localeChosen ? locale : undefined,
+            request.mode === "prepare" || request.mode === "demo" || this.#localeChosen
+              ? locale
+              : undefined,
             locale,
             ...cloudSignInArgs,
           ));
