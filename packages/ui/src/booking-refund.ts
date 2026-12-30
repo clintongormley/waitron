@@ -52,6 +52,7 @@ export function bookingRefundMethods(
   busy: boolean,
   change: (patch: Partial<BookingRefundDraft>) => void,
   keydown?: (event: KeyboardEvent) => void,
+  till?: { assigned: boolean; noDrawer: string },
 ) {
   const words = billMoneyWords(locale);
   const outside = {
@@ -75,12 +76,13 @@ export function bookingRefundMethods(
   };
   const cash = {
     id: "cash",
+    reason: drawers.length ? undefined : till?.noDrawer,
     name: words["tender.cash"],
     choose: () => {
       change({ method: "cash" });
     },
     field:
-      draft.method === "cash"
+      draft.method === "cash" && !till?.assigned
         ? cashFrom({
             locale,
             drawers,
@@ -95,7 +97,7 @@ export function bookingRefundMethods(
           })
         : undefined,
   };
-  return wayLines(drawers.length ? [cash, outside] : [outside], draft.method, locale, {
+  return wayLines(drawers.length || till ? [cash, outside] : [outside], draft.method, locale, {
     busy,
     invalid: draft.attempted && !draft.method,
   });

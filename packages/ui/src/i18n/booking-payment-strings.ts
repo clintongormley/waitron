@@ -1,6 +1,7 @@
 const line = "{purpose}: {kind} {number} · {amount} · {place} · {date}";
 
 const en = {
+  "payment.drawers_load_failed": "The drawers could not be loaded.",
   "payment.cancel_heading": "Cancel {name}'s booking?",
   "payment.paid_advance": "{name} made a {amount} advance payment.",
   "payment.paid_advance_left": "{name} made a {paid} advance payment; {left} of it is left.",
@@ -29,6 +30,7 @@ const en = {
 export type BookingPaymentWords = typeof en;
 
 const es: BookingPaymentWords = {
+  "payment.drawers_load_failed": "No se pudieron cargar los cajones.",
   "payment.cancel_heading": "¿Cancelar la reserva de {name}?",
   "payment.paid_advance": "{name} hizo un pago a cuenta de {amount}.",
   "payment.paid_advance_left": "{name} hizo un pago a cuenta de {paid}; quedan {left}.",
@@ -55,6 +57,7 @@ const es: BookingPaymentWords = {
 };
 
 const ca: BookingPaymentWords = {
+  "payment.drawers_load_failed": "No s’han pogut carregar els calaixos.",
   "payment.cancel_heading": "Cancel·lar la reserva de {name}?",
   "payment.paid_advance": "{name} va fer un pagament a compte de {amount}.",
   "payment.paid_advance_left": "{name} va fer un pagament a compte de {paid}; queden {left}.",
@@ -81,6 +84,7 @@ const ca: BookingPaymentWords = {
 };
 
 const gl: BookingPaymentWords = {
+  "payment.drawers_load_failed": "Non se puideron cargar os caixóns.",
   "payment.cancel_heading": "Cancelar a reserva de {name}?",
   "payment.paid_advance": "{name} fixo un pagamento a conta de {amount}.",
   "payment.paid_advance_left": "{name} fixo un pagamento a conta de {paid}; quedan {left}.",
@@ -107,6 +111,7 @@ const gl: BookingPaymentWords = {
 };
 
 const eu: BookingPaymentWords = {
+  "payment.drawers_load_failed": "Ezin izan dira tiraderak kargatu.",
   "payment.cancel_heading": "Bertan behera utzi bezero honen erreserba ({name})?",
   "payment.paid_advance": "{name} bezeroak {amount} ordaindu ditu aldez aurretik.",
   "payment.paid_advance_left":

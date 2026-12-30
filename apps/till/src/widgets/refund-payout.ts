@@ -98,6 +98,10 @@ export class RefundDrawer {
     private changed?: () => void,
   ) {}
 
+  get choices() {
+    return this.drawers;
+  }
+
   get loading() {
     return this.drawers === undefined && !this.failed;
   }

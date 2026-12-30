@@ -2,7 +2,9 @@ import type { LeaveReason } from "@waitron/ui";
 import { trackDialog } from "./track-dialog.js";
 import { bookingWords } from "@waitron/ui/src/i18n/booking-payment-strings.js";
 import { wayLinesStyles } from "@waitron/ui/src/bill-money/way-lines.js";
-import type { DeviceEquipment } from "../api/device-session-api.js";
+import { RefundDrawer } from "./refund-payout.js";
+import type { TillFoundBookingDialog } from "./found-booking-dialog.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
 import { html, nothing, type TemplateResult } from "lit";
 import {
   bookingRefundDefaults,
@@ -11,7 +13,7 @@ import {
   type BookingRefundDraft,
 } from "@waitron/ui/src/booking-refund.js";
 import { rememberRefundDrawer } from "@waitron/ui/src/bill-money/cash-from.js";
-import type { TillApi } from "../api/client.js";
+
 import type { FoundBooking } from "../api/find-bill-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import {
@@ -33,13 +35,15 @@ export function correctionOnly({ payments }: FoundBooking) {
 export class BookingCancel {
   static readonly styles = [refundResultStyles, wayLinesStyles];
   private step: "ask" | "refund" | "done" = "ask";
-  private drawers: { id: string; name: string }[] = [];
+  private choices: { id: string; name: string }[] = [];
+  private drawer: RefundDrawer;
   private draft?: BookingRefundDraft;
   constructor(
     private booking: FoundBooking,
-    private api: TillApi,
-    private update: () => void,
-  ) {}
+    private host: TillFoundBookingDialog,
+  ) {
+    this.drawer = new RefundDrawer(host);
+  }
   get done() {
     return this.step === "done";
   }
@@ -56,28 +60,48 @@ export class BookingCancel {
   back() {
     if (this.step !== "refund") return false;
     this.step = "ask";
-    this.update();
+    this.draft = undefined;
+    void this.drawer.load();
+    this.host.requestUpdate();
     return true;
   }
-  async refund(equipment?: DeviceEquipment | null) {
-    const drawers = await this.api.refundDrawers();
-    const assigned = equipment?.roles.find((role) => role.role === "cash_drawer")?.resolved;
-    this.drawers =
-      drawers ?? (assigned && assigned.id === equipment?.drawerPrinterId ? [assigned] : []);
+  async refund(unavailable = false) {
+    this.step = "refund";
+    if (this.draft) this.draft.unavailable = unavailable;
+    this.host.requestUpdate();
+    await this.drawer.load(this.host.api, unavailable);
+    const drawers = this.drawer.choices;
+    if (drawers === undefined || this.step !== "refund") return;
+    const devices = this.host.devices;
+    const assigned =
+      devices?.capabilities.includes("take-cash") &&
+      devices.capabilities.includes("open-cash-drawer") &&
+      devices.equipment?.roles.find((r) => r.role === "cash_drawer")?.resolved;
+    this.choices =
+      drawers ??
+      (assigned && assigned.id === devices?.equipment?.drawerPrinterId && !unavailable
+        ? [assigned]
+        : []);
     const defaults = bookingRefundDefaults(
       this.booking.payments.filter((p) => p.waiting),
-      this.drawers,
+      this.choices,
     );
-    this.draft = { ...defaults, note: "", attempted: false, unavailable: false };
-    this.step = "refund";
-    this.update();
+    this.draft = {
+      ...defaults,
+      drawer: unavailable ? "" : drawers ? defaults.drawer : (this.choices[0]?.id ?? ""),
+      note: "",
+      attempted: unavailable,
+      unavailable,
+    };
+    if (unavailable && this.choices.length) this.draft.method = "cash";
+    this.host.requestUpdate();
   }
   readonly send = async (override?: OverrideConfirmDetail) => {
     const { id, payments } = this.booking;
     if (this.step === "ask")
-      return this.api.cancelBooking(id, override, { payments, deposit: "keep" });
+      return this.host.api.cancelBooking(id, override, { payments, deposit: "keep" });
     const { method, drawer, note } = this.draft!;
-    await this.api.cancelBooking(id, override, {
+    await this.host.api.cancelBooking(id, override, {
       payments,
       deposit: "give_back",
       place: method === "cash" ? drawer : "outside_waitron",
@@ -85,7 +109,7 @@ export class BookingCancel {
     });
     if (method === "cash") rememberRefundDrawer(drawer);
     this.step = "done";
-    this.update();
+    this.host.requestUpdate();
   };
   dialog(
     busy: boolean,
@@ -136,6 +160,19 @@ export class BookingCancel {
       return windowFor(result);
     }
     const asking = this.step === "ask";
+    if (!asking && (this.drawer.loading || (!draft && !this.drawer.error)))
+      return windowFor(html`<wt-placeholder></wt-placeholder>`);
+    if (!asking && this.drawer.choices === undefined)
+      return windowFor(
+        html`<wt-form-actions slot="footer" .error=${words["payment.drawers_load_failed"]}>
+          <wt-button slot="cancel" variant="secondary" data-booking-back @click=${back}
+            >${t("action.back")}</wt-button
+          >
+          <wt-button @click=${() => this.refund(draft?.unavailable)}
+            >${t("server.try_again")}</wt-button
+          >
+        </wt-form-actions>`,
+      );
     const reason = fill(
       words[
         asking
@@ -167,13 +204,25 @@ export class BookingCancel {
                   >${fill(words["payment.refund_choice"], { amount })}</wt-button
                 >
               </div>`
-            : bookingRefundMethods(currentLocale(), this.drawers, draft!, busy, (patch) => {
-                Object.assign(draft!, patch);
-                this.update();
-              })
+            : bookingRefundMethods(
+                currentLocale(),
+                this.choices,
+                draft!,
+                busy,
+                (patch) => {
+                  Object.assign(draft!, patch);
+                  this.host.requestUpdate();
+                },
+                undefined,
+                { assigned: this.drawer.choices === null, noDrawer: t("refund_payout.no_drawer") },
+              )
         }
       </div>
-      <wt-form-actions slot="footer" ?stacked=${phone && !asking} .error=${error}>
+      <wt-form-actions
+        slot="footer"
+        ?stacked=${phone && !asking}
+        .error=${error || (asking ? "" : this.drawer.error)}
+      >
         <wt-button
           slot="cancel"
           data-booking-back
@@ -193,7 +242,7 @@ export class BookingCancel {
                 @click=${() => {
                   if (!draft!.method || (draft!.method === "cash" && !draft!.drawer)) {
                     draft!.attempted = true;
-                    this.update();
+                    this.host.requestUpdate();
                     return;
                   }
                   send(reason, refundRights);

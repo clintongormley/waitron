@@ -47,6 +47,7 @@ async function opened(
     reads: 0,
     down: false,
     stallBill: false,
+    drawerRead: undefined as Promise<Response> | undefined,
     tables: Promise.resolve(),
     writes: [] as Write[],
   };
@@ -60,7 +61,7 @@ async function opened(
       box.permissions = new URL(String(url), location.origin).searchParams.getAll("permission");
       return json([manager]);
     }
-    if (path === "/api/refund-drawers") return json({ drawers: box.drawers });
+    if (path === "/api/refund-drawers") return box.drawerRead ?? json({ drawers: box.drawers });
     if (path === "/api/address-lookup") return json({ available: false });
     if (path === "/api/tables/state" && !box.down) {
       await box.tables;
@@ -218,7 +219,7 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
   },
 );
 
-it("names the assigned drawer and reads the new choices on returning to Refund", async () => {
+it("sends the assigned drawer without asking for it", async () => {
   const { el, box } = await opened({ payments: [waitingDeposit({ place: "card" })] });
   box.drawers = null;
   el.devices = {
@@ -232,14 +233,70 @@ it("names the assigned drawer and reads the new choices on returning to Refund",
   await press(el, "cancel");
   await press(el, "refund");
   await page.getByText("Cash", { exact: true }).click();
-  expect(field(el, "wt-combobox", "drawer").options[0]!.label).toContain("Barra");
+  expect(field(el, "wt-combobox", "drawer")).toBeNull();
+  await press(el, "confirm");
+  await vi.waitFor(() => expect(box.writes[0]?.body.place).toBe(BAR_PRINTER.id));
+});
+
+it("opens while loading and retries a failed drawer read with cash unavailable", async () => {
+  const { el, box } = await opened({ payments: [waitingDeposit({ place: "card" })] });
+  const read = deferred<Response>();
+  box.drawerRead = read.promise;
+  await press(el, "cancel");
+  await press(el, "refund");
+  expect(el.shadowRoot!.querySelector("wt-placeholder")).not.toBeNull();
+  read.resolve(refuse("server.internal", 500));
+  await vi.waitFor(() => expect(refusal(el)).toBe("The drawers could not be loaded."));
+  box.drawerRead = undefined;
+  box.drawers = null;
+  await page.getByText("Try again").click();
+  await vi.waitFor(() =>
+    expect(words(el.shadowRoot!.querySelector("[data-way-reason]"))).toBe(
+      t("refund_payout.no_drawer"),
+    ),
+  );
+  expect(el.shadowRoot!.querySelector('[data-way="cash"]')!.hasAttribute("disabled")).toBe(true);
+  await press(el, "confirm");
+  await vi.waitFor(() => expect(box.writes[0]?.body.place).toBe("outside_waitron"));
+});
+
+it("reads the new choices on returning to Refund and clears a lost drawer", async () => {
+  const { el, box } = await opened({ payments: [waitingDeposit({ place: "card" })] }, [
+    () => refuse("drawer.assignment_changed"),
+  ]);
+  await press(el, "cancel");
+  await press(el, "refund");
+  await page.getByText("Cash", { exact: true }).click();
   await press(el, "back");
   box.drawers = [{ id: "terrace", name: "Terrace" }];
   await press(el, "refund");
   await page.getByText("Cash", { exact: true }).click();
   expect(field(el, "wt-combobox", "drawer").value).toBe("terrace");
+  box.drawers = [{ id: "bar", name: "Bar" }];
   await press(el, "confirm");
   await vi.waitFor(() => expect(box.writes[0]?.body.place).toBe("terrace"));
+  const drawer = () => field(el, "wt-combobox", "drawer");
+  await vi.waitFor(() => expect(drawer()?.error).toBe(t("give_back.drawer_unavailable")));
+  expect(drawer().value).toBe("");
+  expect(drawer().options.map((o) => o.value)).toEqual(["bar"]);
+  expect(el.shadowRoot!.activeElement).toBe(drawer());
+});
+
+it("keeps the drawer refusal after retrying a failed refresh with no choices left", async () => {
+  const { el, box } = await opened({ payments: [waitingDeposit({ place: "card" })] }, [
+    () => refuse("drawer.assignment_changed"),
+  ]);
+  await press(el, "cancel");
+  await press(el, "refund");
+  await page.getByText("Cash", { exact: true }).click();
+  box.drawerRead = Promise.resolve(refuse("server.internal", 500));
+  await press(el, "confirm");
+  await vi.waitFor(() => expect(refusal(el)).toBe("The drawers could not be loaded."));
+  box.drawerRead = undefined;
+  box.drawers = [];
+  await page.getByText("Try again").click();
+  await vi.waitFor(() => expect(refusal(el)).toBe(t("give_back.drawer_unavailable")));
+  expect(words(button(el, "confirm"))).toBe("Cancel and record refund");
 });
 
 it("asks only managers who can correct and refund, naming the amount in the PIN window", async () => {
