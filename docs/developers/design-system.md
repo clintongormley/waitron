@@ -3885,7 +3885,9 @@ While the picker sends the payment, it ignores requests to dismiss the sheet.
 If the connection fails, choosing the same table and party again (and the same bill when
 asked) resends the original request with its submission id and revisions.
 Listen for `open-table` to open the returned bill by its `billId`, or `open-parked` for a Counter order.
-For **Find a bill**, pass `chooseBookingBill` and `bookingSubtitle` to `till-find-bill-screen`.
+For **Find a bill**, pass `chooseBookingBill`, `bookingSubtitle` and the floor as `snapshot` to `till-find-bill-screen`.
+Include the live connection, tables, Counter orders and refresh callback so the rows show the same state as Bills.
+Pass a refusal as `bookingRefusal` with its text in `said` and a `close` callback to clear it when staff search or change a filter.
 A grouped table row has no single bill revision. Ask which bill to use before sending the payment.
 
 ### The table picker (till)

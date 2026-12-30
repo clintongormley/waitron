@@ -1,6 +1,6 @@
 import { findBillHeading } from "./find-bill-heading.js";
 import { addDecimal, decimal, formatMoney, searchBy } from "@waitron/shared";
-import type { FloorZone, PartyBill, TableState } from "../api/floor-api.js";
+import type { PartyBill, TableState } from "../api/floor-api.js";
 import { partlyActive } from "../state/sent-panel.js";
 import { billLabel, owing } from "../state/bill-state.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
@@ -34,10 +34,7 @@ export function waitingAmount({ payments }: FoundBooking): string {
   return formatMoney(amount, currentLocale());
 }
 
-export interface PaymentFloor {
-  tables: readonly TableState[];
-  zones?: readonly FloorZone[];
-}
+export type PaymentFloor = import("../screens/find-bill-open.js").BillListSnapshot;
 
 @customElement("till-booking-payment-choice")
 export class BookingPaymentChoice extends LitElement {
@@ -256,7 +253,10 @@ export class BookingPaymentChoice extends LitElement {
 
   #found = (bill: BillRow) => {
     if (bill.revision !== undefined || bill.partyId === null) {
-      if (bill.orderStatus !== "open")
+      if (
+        bill.orderStatus !== "open" &&
+        !(bill.orderStatus === "placed" && bill.partyId === null && !bill.saleId)
+      )
         return void (this.refusal = codeMessage("working_order.not_open"));
       return void this.#assign(bill);
     }
@@ -313,9 +313,10 @@ export class BookingPaymentChoice extends LitElement {
                 .active=${true}
                 .busy=${this.busy}
                 .bookingSubtitle=${this.amount + " · " + (this.booking?.contactName ?? this.guest)}
+                .snapshot=${this.floor}
+                .bookingRefusal=${this.refusal ? { said: this.refusal, close: () => (this.refusal = "") } : undefined}
                 .chooseBookingBill=${this.#found}
               ></till-find-bill-screen>
-              ${this.refusal ? html`<div slot="footer">${formMessage(this.refusal)}</div>` : nothing}
             </wt-dialog>`
           : nothing
       }

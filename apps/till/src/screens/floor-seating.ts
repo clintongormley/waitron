@@ -1,6 +1,6 @@
 import { html, nothing } from "lit";
 import type { TillApi } from "../api/client.js";
-import type { FloorZone, SeatBookings, TableState } from "../api/floor-api.js";
+import type { SeatBookings, TableState } from "../api/floor-api.js";
 import { seatingCapacity } from "../state/floor-map.js";
 import { seatGroupName } from "../state/floor-today.js";
 import type { SeatConfirmDetail } from "../widgets/seat-dialog.js";
@@ -34,17 +34,16 @@ export async function readSeatBooking(
 
 export function floorSeatDialog(
   seating: FloorSeating | null,
-  api: TillApi | undefined,
-  tables: readonly TableState[],
-  zones: readonly FloorZone[],
+  host: import("./till-floor-screen.js").TillFloorScreen,
   confirm: (detail: SeatConfirmDetail, seating: FloorSeating) => void,
   retry: (seat: FloorSeating) => Promise<void>,
   cancel: () => void,
 ) {
   if (seating === null) return nothing;
+  const { tables, zones, live, billOrders: orders, refreshCounterOrders: refresh } = host;
   return html`<till-seat-dialog
-    .api=${api}
-    .floor=${{ tables, zones }}
+    .api=${host.api}
+    .floor=${{ tables, zones, live, orders, refresh }}
     .tableLabel=${seating.heading}
     .booking=${seating.booking}
     .warnings=${seating.warnings ?? []}

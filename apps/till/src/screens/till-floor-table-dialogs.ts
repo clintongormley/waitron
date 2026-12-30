@@ -476,9 +476,7 @@ export class FloorTableDialogs {
     const { host, layoutEdits, deliveryMove } = this.options;
     return html`${floorSeatDialog(
       this.options.seating(),
-      host.api,
-      host.tables,
-      host.zones,
+      host,
       (detail, seating) => this.#onSeatConfirm(detail, seating),
       (seat) => {
         const pending = { ...seat, booking: undefined, failed: false };

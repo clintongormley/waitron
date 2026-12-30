@@ -1,7 +1,7 @@
 import { html } from "lit";
 import { t } from "../i18n/t.js";
 import type { BillRow, FoundRow, TransactionRow } from "../api/find-bill-types.js";
-import type { BillSnapshot } from "./find-bill-open.js";
+import type { BillListSnapshot } from "./find-bill-open.js";
 import { openRow } from "./find-bill-open-row.js";
 import { findBillRow, foundLine, paymentRow } from "./find-bill-row.js";
 
@@ -10,7 +10,7 @@ export function resultRow(
   view: {
     timeZone: string;
     disabled: boolean;
-    snapshot?: BillSnapshot;
+    snapshot?: BillListSnapshot;
     mixed: boolean;
     choose?: (bill: BillRow) => void;
     tip: (row: TransactionRow) => void;

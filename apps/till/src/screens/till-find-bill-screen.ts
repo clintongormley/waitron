@@ -9,7 +9,7 @@ import {
 import { repeat } from "lit/directives/repeat.js";
 import { liveRefresh } from "../state/live-gate.js";
 import { TILL_LIVE_TYPES } from "../api/live-connection.js";
-import type { BillSnapshot } from "./find-bill-open.js";
+import type { BillListSnapshot } from "./find-bill-open.js";
 import {
   localRefusals,
   localRefusalStyles,
@@ -210,9 +210,10 @@ export class TillFindBillScreen extends LitElement {
   ];
   @property({ attribute: false }) capabilities: string[] = [];
   @property({ attribute: false }) equipment: DeviceEquipment | null = null;
+  @property({ attribute: false }) bookingRefusal?: { said: string; close: () => void };
   @property() bookingSubtitle = "";
   @property({ attribute: false }) chooseBookingBill?: (bill: BillRow) => void;
-  @property({ attribute: false }) snapshot?: BillSnapshot;
+  @property({ attribute: false }) snapshot?: BillListSnapshot;
   readonly #clock = new TickingClock(this, 5000, undefined, {
     startOnConnect: false,
     onTick: () => this.#watch?.tick(),
@@ -248,7 +249,7 @@ export class TillFindBillScreen extends LitElement {
       )
         return;
       changed = false;
-      this.snapshot?.refresh();
+      this.snapshot?.refresh?.();
       void this.#reread(true, () => {
         changed = true;
       });
@@ -407,7 +408,7 @@ export class TillFindBillScreen extends LitElement {
     if (
       changed.has("active") ||
       changed.has("api") ||
-      ((changed.get("snapshot") as BillSnapshot | undefined)?.live !== this.snapshot?.live &&
+      ((changed.get("snapshot") as BillListSnapshot | undefined)?.live !== this.snapshot?.live &&
         changed.has("snapshot"))
     )
       this.#watchList();
@@ -504,6 +505,7 @@ export class TillFindBillScreen extends LitElement {
     }
   }
   #schedule(debounce = false): void {
+    this.bookingRefusal?.close();
     this.#cancel();
     this.listError = null;
     this.#clearRows();
@@ -951,6 +953,7 @@ export class TillFindBillScreen extends LitElement {
       </wt-full-screen-panel>
       ${localRefusals(
         ...this.#app.boxes,
+        this.bookingRefusal ? refusalBox(this.bookingRefusal, { resting: () => this }) : nothing,
         this.cardDecline
           ? refusalBox(
               { said: this.cardDecline, close: () => (this.cardDecline = "") },

@@ -2745,27 +2745,41 @@ it.each(["Bills", "Seat"])(
 it.each(["Bills", "Seat"])(
   "opens the saved Counter balance after assignment from %s",
   async (source) => {
-    const el = await chooseBookingBill(source, false, "counter");
-    await expect.poll(() => counter(el)?.store.id, { timeout: 2000 }).toBe("bill-1");
-    await expect.element(page.getByText("Still to pay"), { timeout: 2000 }).toBeVisible();
-    await expect
-      .element(page.getByRole("button", { name: /Pay.*€20.00/ }), { timeout: 2000 })
-      .toBeVisible();
+    await checkCounterBalance(source, "counter");
   },
 );
 
-async function chooseBookingBill(source: string, changed: boolean, search?: "group" | "counter") {
+it.each(["Bills", "Seat"])("shows and opens a ready Counter order from %s", async (source) => {
+  await checkCounterBalance(source, "ready");
+});
+
+async function checkCounterBalance(source: string, search: "counter" | "ready") {
+  const el = await chooseBookingBill(source, false, search);
+  await expect.poll(() => counter(el)?.store.id, { timeout: 2000 }).toBe("bill-1");
+  await expect.element(page.getByText("Still to pay"), { timeout: 2000 }).toBeVisible();
+  const pay = page.getByRole("button", { name: /Pay.*€20.00/ });
+  await expect.element(pay, { timeout: 2000 }).toBeVisible();
+  await expect.element(pay).toBeEnabled();
+}
+
+async function chooseBookingBill(
+  source: string,
+  changed: boolean,
+  search?: "group" | "counter" | "ready",
+) {
   let used = false;
   const { foundBooking, waitingDeposit, billOptions, listPage, resolvedDates, openPage, billRow } =
     await import("../test/find-bill-fixtures.js");
   const booking = foundBooking({ payments: [waitingDeposit()] });
-  const saved = search === "counter";
+  const ready = search === "ready";
+  const saved = search === "counter" || ready;
   const result = saved
     ? billRow({
         tables: [],
         zoneId: "zone-counter",
         label: "Group lunch",
-        state: "held",
+        orderStatus: ready ? "placed" : "open",
+        state: ready ? "unpaid" : "held",
         revision: 3,
         total: "60.00",
         paid: "0.00",
@@ -2779,7 +2793,22 @@ async function chooseBookingBill(source: string, changed: boolean, search?: "gro
           { menus: [defaultMenu], products: [{ ...coffee, unitPrice: "30.00" }] },
           { zoneId: "zone-counter" },
         ),
-      retrieveWorkingOrder: async (id: string) => ({
+      ...(ready && {
+        getTabLines: async () => ({
+          revision: 3,
+          lines: [
+            {
+              ...tabLine,
+              quantity: "2.000",
+              productId: coffee.id,
+              menuItemId: coffee.menuItemId,
+              sentAt: result.openedAt,
+            },
+          ],
+        }),
+      }),
+      [ready ? "retrievePlacedOrder" : "retrieveWorkingOrder"]: async (id: string) => ({
+        ...(ready && { canAddRound: true, serviceMode: "ticket_then_pay" }),
         kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 3 },
         id,
         zoneId: result.zoneId,
@@ -2788,10 +2817,29 @@ async function chooseBookingBill(source: string, changed: boolean, search?: "gro
         orderNumber: result.orderNumber,
         revision: 3,
         discounts: [],
-        lines: [{ menuItemId: coffee.menuItemId, productId: coffee.id, quantity: "2.000" }],
+        lines: [
+          {
+            workingOrderLineId: tabLine.id,
+            menuItemId: coffee.menuItemId,
+            productId: coffee.id,
+            quantity: "2.000",
+          },
+        ],
       }),
-      listWorkingOrders: async () => [
+      [ready ? "listCounterWaiting" : "listWorkingOrders"]: async () => [
         {
+          ...(ready
+            ? {
+                status: "placed",
+                serviceMode: "ticket_then_pay",
+                readyAt: new Date(Date.now() - 120000).toISOString(),
+                settledAt: null,
+                collectedAt: null,
+                canHandOver: false,
+                movableDishes: [],
+              }
+            : { partyId: null }),
+          counts: { ordered: 2, unsent: 0, held: 0, waiting: 0, ready: 2 },
           id: result.workingOrderId,
           orderNumber: result.orderNumber,
           zoneId: result.zoneId,
@@ -2801,7 +2849,6 @@ async function chooseBookingBill(source: string, changed: boolean, search?: "gro
           total: result.total,
           hasPayments: used,
           outstanding: used ? "20.00" : "60.00",
-          partyId: null,
           openedAt: result.openedAt,
         },
       ],
@@ -2860,6 +2907,12 @@ async function chooseBookingBill(source: string, changed: boolean, search?: "gro
   if (search) {
     await page.getByRole("button", { name: "Find a bill", exact: true }).click({ timeout: 2000 });
     await expect.element(page.getByText("€40.00 · Marta Ruiz"), { timeout: 2000 }).toBeVisible();
+    if (ready)
+      await expect
+        .element(page.getByRole("button", { name: /Group lunch.*Ready to hand over/ }).last(), {
+          timeout: 2000,
+        })
+        .toBeVisible();
     await page
       .getByRole("button", { name: /Group lunch/ })
       .last()

@@ -21,6 +21,7 @@ import {
   inTx,
   partyRevisionOf,
   seatedWith,
+  statusOf,
   send,
   takeCashContribution,
 } from "./testing/bill-venue.js";
@@ -34,6 +35,8 @@ import {
   provisionOrderVenue,
   type OrderVenue,
 } from "./testing/order-venue.js";
+import { placeOrder } from "./testing/order-writer-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import { SESSION_COOKIE } from "./till-session.js";
 
 const suite = useVenueDb({
@@ -361,9 +364,16 @@ it("rejects payments outside this and the previous business day before cutover",
   }
 });
 
-it("completes each paying booking when its bill closes, even without its own tab", async () => {
+it.each(["open", "placed"])("completes paying bookings at close (%s Counter)", async (state) => {
   const today = addDay(venueToday(), -1);
   const counter = await parked(venue, TORTE);
+  if (state === "placed")
+    await placeOrder(
+      { ...venue, admission: testTradingAdmission() },
+      venue.cfg,
+      counter,
+      venue.operatorId,
+    );
   const party = await seatedWith(venue, TORTE);
   const host = await book({ status: "seated", tableId: party.tableId, tabId: party.tabId });
   async function assign(billId: string, target: object, bookingDate = today, applied = [100]) {
@@ -410,6 +420,7 @@ it("completes each paying booking when its bill closes, even without its own tab
   });
   const walkIn = await assign(counter, {});
   const future = await assign(counter, {}, venueToday(), [100, 100]);
+  expect(await statusOf(venue, counter)).toBe(state);
   async function settle(billId: string) {
     const answer = await cashPayment(venue, venue.cookie, billId, "20.00");
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);

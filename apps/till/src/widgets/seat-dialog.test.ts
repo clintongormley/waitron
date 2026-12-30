@@ -526,27 +526,34 @@ it("refreshes a changed bill and waits for another choice before applying the pa
   );
 });
 
-it("retries the saved Counter bill with its original revision and opens it after success", async () => {
-  const { api, el, booking } = await paymentTable({});
-  const opened: unknown[] = [];
-  el.addEventListener("open-parked", (event) => opened.push((event as CustomEvent).detail));
-  api.assignBookingPayments.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-  const row = page.getByRole("button", { name: /Lucy/ });
-  await row.click({ timeout: 2000 });
-  await expect
-    .element(page.getByRole("alert"), { timeout: 1500 })
-    .toHaveTextContent("The box did not answer.");
-  expect(opened).toEqual([]);
-  api.getBooking.mockResolvedValue({ booking: { ...booking, payments: [] }, authorizers: [] });
-  await row.click({ timeout: 2000 });
-  await expect.poll(() => opened).toMatchObject([{ id: "wo-4", zoneId: "zone-1" }]);
-  expect(api.assignBookingPayments).toHaveBeenCalledWith(
-    booking,
-    { workingOrderId: "wo-4", revision: 7 },
-    expect.any(String),
-  );
-  expect(api.assignBookingPayments.mock.calls[1]).toEqual(api.assignBookingPayments.mock.calls[0]);
-});
+it.each(["open", "placed"] as const)(
+  "retries the %s Counter bill with its original revision and opens it after success",
+  async (orderStatus) => {
+    const { api, el, booking } = await paymentTable({ orderStatus });
+    const opened: unknown[] = [];
+    el.addEventListener("open-parked", (event) => opened.push((event as CustomEvent).detail));
+    api.assignBookingPayments.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const row = page.getByRole("button", { name: /Lucy/ });
+    await row.click({ timeout: 2000 });
+    await expect
+      .element(page.getByRole("alert"), { timeout: 1500 })
+      .toHaveTextContent("The box did not answer.");
+    expect(opened).toEqual([]);
+    api.getBooking.mockResolvedValue({ booking: { ...booking, payments: [] }, authorizers: [] });
+    await row.click({ timeout: 2000 });
+    await expect
+      .poll(() => opened)
+      .toMatchObject([{ id: "wo-4", zoneId: "zone-1", placed: orderStatus === "placed" }]);
+    expect(api.assignBookingPayments).toHaveBeenCalledWith(
+      booking,
+      { workingOrderId: "wo-4", revision: 7 },
+      expect.any(String),
+    );
+    expect(api.assignBookingPayments.mock.calls[1]).toEqual(
+      api.assignBookingPayments.mock.calls[0],
+    );
+  },
+);
 
 it("uses the searched table bill and revisions even if the table now has another bill", async () => {
   const { api, booking } = await paymentTable({
@@ -579,6 +586,11 @@ it("refuses a departed printed bill from search without assigning to the remaini
     .element(page.getByRole("alert"), { timeout: 1500 })
     .toHaveTextContent("This bill is no longer open: it has been presented, paid or discarded");
   expect(api.assignBookingPayments).not.toHaveBeenCalled();
+  await expect
+    .element(page.getByRole("button", { name: "Close message" }), { timeout: 1500 })
+    .toBeVisible();
+  await page.getByRole("searchbox").fill("Lucy", { timeout: 1500 });
+  await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
   await page.getByRole("button", { name: "Back", exact: true }).click({ timeout: 2000 });
   await expect.element(page.getByRole("button", { name: "A table" })).toBeVisible();
 });

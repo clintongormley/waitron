@@ -2554,7 +2554,7 @@ Abans d’asseure el grup des de la reserva, comprova quant ha pagat. Waitron af
 
 Si els clients ja estan asseguts, obri la reserva en **Comptes**. També pots fer servir la fitxa de la reserva en asseure el grup. Tria **Posa 10,00 € en un compte** → **Una taula**. Només veus taules amb clients asseguts. Només hi apareixen els comptes oberts. Tria el que té els seus plats. Waitron afig tots els pagaments pendents alhora i obri el compte.
 
-Per a una comanda guardada del Taulell, tria **Busca un compte** i selecciona el compte obert pel nom o el número de comanda. Si tries una taula amb diversos comptes, selecciona el que té els plats dels clients.
+Per a una comanda del Taulell, tria **Busca un compte** i selecciona el compte obert pel nom o el número de comanda. Si tries una taula amb diversos comptes, selecciona el que té els plats dels clients.
 
 Si el pagament es va facturar a un altre client, tria un compte al seu nom o fes servir **Retornar…** en **Reserves** del tauler i cobra el menjar a part. Si el tiquet no porta nom i el client vol el pagament al seu nom, obri el tiquet en **Comptes** i tria **Passa a factura completa** si tens l’opció abans de tancar el compte.
 
