@@ -159,7 +159,8 @@ Si hi ha un servidor de reserva, este instal·la primer la versió nova. El prin
 la instal·la a la nit, quan el de reserva ja la té. Si un dels dos servidors mostra la
 pàgina de recuperació, la versió reparada no s’instal·la sola. Si el servidor de reserva falla en els pocs
 minuts en què el principal canvia de versió, pot ser que al matí el principal encara l’espere i no
-venga. Torna a vendre a soles quan el de reserva respon. Si el de reserva està apagat, la
+venga. Al cap de deu minuts, el servidor envia un correu als responsables, si el restaurant té el seu propi
+servidor de correu. Torna a vendre a soles quan el de reserva respon. Si el de reserva està apagat, la
 pàgina del principal permet a un administrador triar
 [**Pren el relleu com a servidor principal**](servers.md#carry-on).
 

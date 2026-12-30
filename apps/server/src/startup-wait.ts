@@ -10,6 +10,7 @@ import { mountHandoverStatusApi } from "./handover-status-api.js";
 import type { HealthState } from "./health.js";
 import type { Logger } from "./logger.js";
 import { isFenced } from "./membership-fence.js";
+import { emailWhileWaitingForSpare } from "./spare-wait-email.js";
 import { startMdnsResponder, type MdnsSocket } from "./mdns.js";
 import { mountNodeMembershipApi } from "./node-membership-api.js";
 import { mountPeerStatusApi } from "./peer-status-api.js";
@@ -26,7 +27,7 @@ import { startWaiting, WAIT_RECHECK_MS } from "./waiting-start.js";
 const INITIAL_BUCKET_ASK_MS = 5_000;
 const BUCKET_WAIT_MS = 60_000;
 
-interface WaitingDeps {
+export interface WaitingDeps {
   db: Database;
   node: NodeDatabase;
   nodeId: string;
@@ -124,6 +125,8 @@ export function openStartupWait(deps: WaitingDeps, wait: Wait) {
         ),
     ],
     node,
+    emailManagers:
+      wait.kind === "peer" ? (...args) => emailWhileWaitingForSpare(deps, ...args) : undefined,
     recheck: wait.kind === "shutdown" ? undefined : wait.check,
     intervalMs: deps.intervalMs ?? WAIT_RECHECK_MS,
     listen: (app, steppingDown) => {

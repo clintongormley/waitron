@@ -155,7 +155,8 @@ Se hai un servidor de reserva, este instala primeiro a versión nova. O principa
 instálaa pola noite, cando o de reserva xa a ten. Se un dos dous servidores amosa a
 páxina de recuperación, a versión reparada non se instala soa. Se o servidor de reserva falla nos poucos
 minutos en que o principal cambia de versión, pode que pola mañá o principal aínda agarde por el e non
-venda. Volve vender por si só en canto o de reserva responde. Se o de reserva está apagado, a
+venda. Aos dez minutos, o servidor envía un correo aos responsables, se o restaurante ten o seu propio
+servidor de correo. Volve vender por si só en canto o de reserva responde. Se o de reserva está apagado, a
 páxina do principal permite que un administrador escolla
 [**Toma o relevo como servidor principal**](servers.md#carry-on).
 

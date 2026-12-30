@@ -147,6 +147,7 @@ With a spare box, the spare installs the new version first. The main box keeps s
 at night, once the spare runs that version. If either box shows the recovery page, the repaired version is not
 installed by itself. If the spare box fails in the few minutes in which the
 main box changes version, the main box may still be waiting for it in the morning and sells nothing.
+After ten minutes the box emails the managers, if the restaurant has its own mail server.
 It starts selling by itself as soon as the spare answers. If the spare is switched off, the page on
 the main box lets an administrator choose
 [**Take over as the main box**](servers.md#carry-on).

@@ -41,7 +41,11 @@ function readVenueGeography(
 }
 
 export async function readVenueLocale(db: Database): Promise<SupportedLocale> {
-  const { country, area } = await readVenueGeography(db);
+  return withTransaction(db, venueLocaleIn);
+}
+
+export async function venueLocaleIn(tx: Transaction): Promise<SupportedLocale> {
+  const { country, area } = await geographyIn(tx);
   return resolveInstalledCountryLocale(SUPPORTED_LOCALE_CODES, {
     area,
     country,

@@ -414,6 +414,29 @@ export const BACKUP_DOWNLOADED_EMAIL_WORDS = {
   },
 } as const satisfies MailCopy;
 
+/** `{action}` is the button on the waiting page. */
+export const WAITING_FOR_SPARE_EMAIL_WORDS = {
+  en: {
+    subject: "{venue}: the main box is not selling",
+    text: 'The main box, {main}, has been waiting since {since} for an answer from the spare box, {spare}. Until it knows whether the spare box has taken over, it records no sales and sends nothing to the tax agency. It asks again every 15 seconds, and starts selling by itself once the spare box answers that it has not taken over. If the spare box is switched off, an administrator can choose "{action}" on {main}\'s own page.',
+  },
+  "ca-ES": {
+    subject: "{venue}: el servidor principal no està fent vendes",
+    text: "El servidor principal, {main}, espera des del {since} una resposta del servidor de reserva, {spare}. Fins que sàpiga si el servidor de reserva ha pres el relleu, no fa vendes ni envia registres a Hisenda. Ho torna a preguntar cada 15 segons i comença a vendre tot sol quan el servidor de reserva respon que no ha pres el relleu. Si el servidor de reserva està apagat, un administrador pot triar «{action}» a la pàgina de {main}.",
+  },
+  "ca-ES-valencia": {
+    text: "El servidor principal, {main}, espera des del {since} una resposta del servidor de reserva, {spare}. Fins que sàpia si el servidor de reserva ha pres el relleu, no fa vendes ni envia registres a Hisenda. Ho torna a preguntar cada 15 segons i comença a vendre tot sol quan el servidor de reserva respon que no ha pres el relleu. Si el servidor de reserva està apagat, un administrador pot triar «{action}» en la pàgina de {main}.",
+  },
+  "gl-ES": {
+    subject: "{venue}: o servidor principal non está a facer vendas",
+    text: "O servidor principal, {main}, agarda desde o {since} unha resposta do servidor de reserva, {spare}. Ata saber se o servidor de reserva tomou o relevo, non fai vendas nin envía nada á Axencia Tributaria. Vólveo preguntar cada 15 segundos e comeza a vender por si só cando o servidor de reserva responde que non tomou o relevo. Se o servidor de reserva está apagado, un administrador pode escoller «{action}» na páxina de {main}.",
+  },
+  es: {
+    subject: "{venue}: el servidor principal no está haciendo ventas",
+    text: "El servidor principal, {main}, espera desde el {since} una respuesta del servidor de reserva, {spare}. Hasta saber si el servidor de reserva ha tomado el relevo, no hace ventas ni envía nada a Hacienda. Vuelve a preguntar cada 15 segundos y empieza a vender por sí solo cuando el servidor de reserva responde que no ha tomado el relevo. Si el servidor de reserva está apagado, un administrador puede elegir «{action}» en la página de {main}.",
+  },
+} as const satisfies MailCopy;
+
 export const FILING_WARNING_WORDS = {
   en: {
     link: "Open Alerts",

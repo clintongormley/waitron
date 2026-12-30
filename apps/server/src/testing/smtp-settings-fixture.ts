@@ -39,6 +39,7 @@ export async function smtpRig(
     echoRecipient?: boolean;
     recipientReply?: string;
     senderReply?: string;
+    dropFirst?: number;
   } = {},
 ) {
   const material = options.wrongHostname ? smtpWrongHostTls : smtpTestTls;
@@ -155,6 +156,7 @@ export async function smtpRig(
     : createServer(handle);
   server.on("connection", (socket) => {
     connections++;
+    if (connections <= (options.dropFirst ?? 0)) socket.destroy();
     sockets.add(socket);
     socket.on("close", () => {
       sockets.delete(socket);
