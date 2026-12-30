@@ -198,7 +198,7 @@ Canviar o traure el logotip i activar un altre tema afecta el pròxim rebut o fa
 reimprimisques una venda anterior. Si el tema no està en ús, no se n’imprimix el logotip. Si el rebut ja
 era a la cua, reimprimix-lo per obtindre una còpia amb el logotip nou.
 
-Si no has triat cap logotip a **Rebuts**, la previsualització mostra el del tema. Si Waitron
+Si no has triat cap logotip a **Tiquets**, la previsualització mostra el del tema. Si Waitron
 no pot llegir la configuració guardada dels rebuts del departament, ni la previsualització ni els
 rebuts ni les factures mostren cap logotip. Així evites imprimir-ne un d’equivocat.
 
@@ -208,7 +208,7 @@ de la llengua dels controls del panell.
 Si falla la previsualització, prem **Torna-ho a provar** per veure l’esborrany sense guardar-lo.
 Al paper de mostra es manté l’última previsualització correcta fins que es carrega la nova.
 
-Si afiges un telèfon estranger a **Rebuts**, comença amb `+` i el prefix del país,
+Si afiges un telèfon estranger a **Tiquets**, comença amb `+` i el prefix del país,
 per exemple `+44 7700 900123`.
 
 ## Ajusta els colors i el text a mà {#advanced}
