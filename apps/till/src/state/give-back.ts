@@ -386,10 +386,21 @@ export class GiveBackSession {
     });
   }
 
-  keepTerminal(saleId: string, ask: GiveBackAsk, needs: GiveBackRight[]): void {
+  keepTerminal(
+    saleId: string,
+    { ask, needs }: { ask: GiveBackAsk; needs: GiveBackRight[] },
+    confirmed = true,
+  ): void {
     try {
       const saved = this.read(saleId);
-      if (!saved?.sent)
+      if (!confirmed) {
+        if (
+          saved?.sent?.firstSendRefused &&
+          saved.sent.manualConfirmed &&
+          fingerprint(saved.sent) === fingerprint({ ...ask, manualConfirmed: true })
+        )
+          this.#write(saved.rest === null ? null : { ...saved, sent: null }, saleId);
+      } else if (!saved?.sent)
         this.#write(
           { saleId, rest: saved?.rest ?? null, sent: confirmedPress(ask, needs) },
           saleId,

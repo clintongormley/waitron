@@ -403,10 +403,7 @@ export class TillGiveBackDialog extends LitElement {
     if (pending?.sent?.manualConfirmed) return void (this.step = savedStep(pending));
     const cash = this.draft.way === "cash";
     if (cash && !this.#drawer.valid(this.api)) return;
-    if (this.#errors().size > 0) {
-      await focusPaymentError(this.#feedback, this.shadowRoot!);
-      return;
-    }
+    if (this.#errors().size > 0) return focusPaymentError(this.#feedback, this.shadowRoot!);
     const pressed = JSON.stringify(comparable(this.draft));
     const refundsSeen = this.view!.refundIds;
     if (this.#answer() === null) {
@@ -533,9 +530,10 @@ export class TillGiveBackDialog extends LitElement {
         refusal.code === "busy"
           ? { ...this.#lost()!, said: t("give_back.busy") }
           : lostAfter(sending, this.#saved()?.sent, this.#lost());
-    } else if (override !== undefined && APPROVER_REFUSALS.has(refusal.code))
+    } else if (override !== undefined && APPROVER_REFUSALS.has(refusal.code)) {
       this.pinError = approverRefusal(error, override.personId);
-    else if (override === undefined && NEEDS_APPROVER.has(refusal.code))
+      if (this.step?.kind === "terminal") this.step = { ...this.step, retry: true };
+    } else if (override === undefined && NEEDS_APPROVER.has(refusal.code))
       void this.#askApprover({
         ...sending,
         rights: approverRights(sending.needs, refusal.permission),
@@ -577,8 +575,7 @@ export class TillGiveBackDialog extends LitElement {
       this.step = terminalRequest(step.terminal, step.needs, true);
     else if (step?.kind === "terminal" && step.confirmed) {
       this.step = { ...step, retry: true };
-      if (refusal.code === "approvers")
-        this.session.keepTerminal(this.saleId, step.ask, step.needs);
+      if (refusal.code === "approvers") this.session.keepTerminal(this.saleId, step);
     } else this.step = null;
     if (refusal.code === "drawer.assignment_changed") return void this.#drawer.load(this.api, true);
     this.sendRefusal = read ? { ...refusal, reading: true } : refusal;
@@ -825,6 +822,7 @@ export class TillGiveBackDialog extends LitElement {
         },
         {
           confirm: (confirmed) => {
+            if (step.retry) this.session.keepTerminal(this.saleId, step, confirmed);
             this.step = { ...step, confirmed };
           },
           back: () => {

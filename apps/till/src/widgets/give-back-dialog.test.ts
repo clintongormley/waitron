@@ -3891,13 +3891,15 @@ describe("sending", () => {
     },
   );
 
-  it.each(["Back", "reopen", "approvers"])(
-    "returns to the paid terminal step after %s",
+  it.each(["Back", "reopen", "approvers", "untick", "retick", "PIN"])(
+    "keeps or clears the confirmed terminal tick after %s",
     async (route) => {
       const api = fakeGiveBackApi({ ...VIEW, ways: [CASH, { ...CARD, manual: true }] });
-      const approvalNeeded = route === "approvers";
+      const approvalNeeded = route === "approvers" || route === "PIN";
       answering(api, { manual: true, needs: approvalNeeded ? ["sale.refund"] : [] });
-      if (approvalNeeded) api.listApprovers.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      if (route === "PIN") api.giveBack.mockRejectedValueOnce({ code: "pin.invalid", status: 403 });
+      else if (approvalNeeded)
+        api.listApprovers.mockRejectedValueOnce(new TypeError("Failed to fetch"));
       else api.giveBack.mockRejectedValueOnce({ code: "clock.unconfirmed", status: 409 });
       let el = await press(api, "card-1", "10");
       const tick = () =>
@@ -3907,10 +3909,36 @@ describe("sending", () => {
       await el.updateComplete;
       const record = () => root(el).querySelector<HTMLElement>("[data-record]")!;
       record().click();
-      await vi.waitFor(() => expect(bottom(el)).not.toBe(""));
-      if (route === "Back") {
+      if (route === "PIN") {
+        await approve(el, "0000");
+        await vi.waitFor(() => expect(approval(el)!.error).not.toBeNull());
+        approval(el)!.dispatchEvent(new CustomEvent("override-cancel"));
+        await el.updateComplete;
+        expect(text(root(el).querySelector("[data-terminal]"))).not.toContain(
+          "on that terminal now",
+        );
+      } else await vi.waitFor(() => expect(bottom(el)).not.toBe(""));
+      if (route === "untick" || route === "retick") {
+        tick()!.click();
+        await el.updateComplete;
+        expect(text(root(el).querySelector("[data-terminal]"))).toContain("on that terminal now");
+        expect(new GiveBackSession(SCOPE, api).read("sale-1")).toBeNull();
+        if (route === "retick") {
+          tick()!.click();
+          await el.updateComplete;
+        }
+      }
+      if (route === "Back" || route === "retick" || route === "untick") {
         root(el).querySelector<HTMLElement>("[data-terminal-back]")!.click();
         await el.updateComplete;
+        if (route === "untick") {
+          cleanupWidgets();
+          answering(api, { manual: false, needs: [] });
+          el = await press(api, "cash", "5");
+          await vi.waitFor(() => expect(outcomeText(el)).toContain("€5.00 refunded in cash"));
+          expect(sent(api, 1).request).toMatchObject({ amount: "5.00", way: "cash" });
+          return;
+        }
         submit(el).click();
       } else {
         cleanupWidgets();
