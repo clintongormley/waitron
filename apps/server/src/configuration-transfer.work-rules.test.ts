@@ -163,6 +163,10 @@ it("refuses a file whose profiles or terms the box could not have written, namin
       edit("employment_terms", { employment_id: crypto.randomUUID() }),
       "employment_terms.employment_id",
     ],
+    [edit("rule_profile_versions", { starts_on: "2026-2-5" }), "rule_profile_versions.starts_on"],
+    [edit("employment_terms", { starts_on: "2026-12-30 " }), "employment_terms.starts_on"],
+    [edit("employment_terms", { minutes_per_week: 1200.5 }), "employment_terms.minutes_per_week"],
+    [edit("employment_terms", { minutes_per_week: "1200.5" }), "employment_terms.minutes_per_week"],
     [edit("rule_profiles", { name_folded: "other" }), "rule_profiles.name_folded"],
     [
       edit("rule_profiles", { name: "ÉPICA", name_folded: "épica" }, true),
