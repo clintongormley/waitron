@@ -43,7 +43,7 @@ async function listen(answer: SpareUpgradeAnswer | null = answered()) {
   const dir = await mkdtemp(join(tmpdir(), "um-"));
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, "s");
-  const turn = createTurnMemory();
+  const turn = createTurnMemory(10_000);
   const box = { main: true };
   const askSpare = vi.fn(async () => answer);
   const close = await listenForMainUpgrade(path, {

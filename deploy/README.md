@@ -807,13 +807,17 @@ On the main box of a pair the new version has also not opened while it still wai
 those three minutes. If a healthy server does not answer the installer's question, it has one more minute;
 if it never answers, it counts as opened. If nothing was written, Waitron puts the old version back. If no
 other part failed that was healthy before the upgrade, `/opt/waitron.upgrade-result.json` also gets a
-`reason`: `spare` if the old version waits for the spare too, otherwise `version`. After `spare` the same
+`reason`: `spare` if the old version, asked for as long, says even once that it waits for the spare,
+otherwise `version`. After `spare` the same
 version is tried again on another night, at most once a night. The main box
-of a pair installs a version only at night, and only after its spare runs it.
+of a pair installs a version only at night, and only after its spare runs it. It names the version to its
+spare for three hours; after that, its next look in the same or a later night tries the version on a copy
+and names it again.
 
 The JSON result says `none`, `deferred`, `deferred-at-stop`, `rolled-back`, `not-opened` or `upgraded`.
 `not-opened` means that the new version did not open and the box stays on it. Every result except `none`
-and `upgraded` includes a reason. After `not-opened`, if the server itself did not start properly,
+and `upgraded` includes a reason. After `not-opened`, if the server itself did not start properly
+or still waited for the spare,
 **Waitron version** and the bell say so for up to 14 days, once Waitron opens. After that, the
 row says that the box was upgraded. There is no warning if the server was already not healthy before
 the upgrade and is still running, or if only the print agent is not healthy; the row then says only

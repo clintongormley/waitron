@@ -19,7 +19,7 @@ export function readableTurn(value: unknown): PairTurn | null {
 }
 
 /** The last turn set, held only in memory and for at most `maxAgeMs`. */
-export function createTurnMemory(maxAgeMs = Infinity) {
+export function createTurnMemory(maxAgeMs: number) {
   let held: { at: number; turn: PairTurn } | null = null;
   return {
     set(turn: PairTurn | null) {

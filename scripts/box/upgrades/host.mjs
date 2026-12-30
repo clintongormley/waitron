@@ -144,8 +144,11 @@ async function notHealthy(compose, run) {
   return parts;
 }
 
-/** The parts that have not opened at `deadline`; with `main`, "spare" while it waits for that box. */
-async function partsNotOpen(compose, run, deadline, main) {
+/**
+ * The parts that have not opened at `deadline`; with `main`, "spare" while it waits for that box.
+ * With `once`, the first such answer decides.
+ */
+async function partsNotOpen(compose, run, deadline, main, once = false) {
   let waits;
   while (true) {
     const parts = await notHealthy(compose, run);
@@ -155,6 +158,7 @@ async function partsNotOpen(compose, run, deadline, main) {
     // One lost question must decide nothing: a healthy server gets a minute more to answer.
     const extra = answer || parts.includes("app") ? 0 : 60_000;
     if (waits) parts.push("spare");
+    if (waits && once) return parts;
     if ((answer && parts.length === 0) || performance.now() >= deadline + extra) return parts;
     await delay(1000);
   }
@@ -171,9 +175,9 @@ function openingSteps(boxDirectory, run, { offline = false, hold, release }) {
   return {
     resume: reopenWith(),
     start: reopenWith({ wait: false }),
-    /** Asks the version put back what the new one was asked, for as long. */
+    /** A spare that was away even for a moment may be why the new version could not reach it. */
     oldWaitsForSpare: async () =>
-      (await partsNotOpen(compose, run, performance.now() + 3 * 60_000, true)).includes("spare"),
+      (await partsNotOpen(compose, run, performance.now() + 180_000, true, true)).includes("spare"),
     async open(images, main) {
       await pinImages(boxDirectory, images);
       if (offline) return false;

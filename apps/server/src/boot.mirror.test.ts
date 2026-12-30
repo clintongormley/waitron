@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { isAppError } from "@waitron/shared";
 import {
   invoiceSeries,
@@ -23,6 +23,8 @@ import {
   type VenueDatabase,
 } from "@waitron/db";
 import { MDNS_TTL_SECONDS, type MdnsQuerySocket } from "./box-lookup.js";
+import * as deployment from "./deployment-holders.js";
+import * as handover from "./handover-gate.js";
 import type { MainAskResult } from "./main-silence-watch.js";
 import type { PeerStatusApiDeps } from "./peer-status-api.js";
 import type { createMainBoxAsk } from "./start-peer-check.js";
@@ -1074,10 +1076,13 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
     }
   }, 60_000);
 
-  it("a started spare tells the installer the version its main box named, and a main box names one to its spare, until each closes (control: neither opens the other's line, nor a removed spare either)", async () => {
+  it("a started spare tells the installer the version its main box named, and a main box names one to its spare for three hours, until each closes (control: neither opens the other's line, nor a removed spare either)", async () => {
     const dir = await mkdtemp(join(tmpdir(), "us-"));
     const upgradeSpareSocket = join(dir, "s");
     const upgradeMainSocket = join(dir, "m");
+    const roles = vi.spyOn(deployment, "createDeploymentHolders");
+    const gates = vi.spyOn(handover, "createHandoverGate");
+    onTestFinished(() => [roles, gates].forEach((spy) => spy.mockRestore()));
     const start = async (venue: VenueName) =>
       startServer(
         {
@@ -1125,8 +1130,26 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
             try {
               expect(joinWiring.readTurn!()).toBeNull();
               const named = '{"main":true,"named":"1.2.3","ready":false}\n';
+              const from = performance.now();
+              const clock = vi.spyOn(performance, "now").mockReturnValue(from);
+              onTestFinished(() => clock.mockRestore());
               expect(await ask(upgradeMainSocket, "name 1.2.3\n")).toBe(named);
+              clock.mockReturnValue(from + 3 * 3_600_000);
+              expect(await ask(upgradeMainSocket, "look\n")).toBe(named);
               expect(joinWiring.readTurn!()).toEqual({ kind: "waitron", version: "1.2.3" });
+              clock.mockReturnValue(from + 3 * 3_600_000 + 1);
+              expect(joinWiring.readTurn!()).toBeNull();
+              expect(await ask(upgradeMainSocket, "look\n")).toBe(named.replace('"1.2.3"', "null"));
+              expect(await ask(upgradeMainSocket, "name 1.2.3\n")).toBe(named);
+              clock.mockRestore();
+              const { singletonRole } = roles.mock.results.at(-1)!.value;
+              singletonRole.current = "secondary";
+              expect(await ask(upgradeMainSocket, "look\n")).toBe('{"main":false}\n');
+              singletonRole.current = "primary";
+              expect(await ask(upgradeMainSocket, "look\n")).toContain('"main":true');
+              const gate = gates.mock.results.at(-1)!.value;
+              gate.close({ allowed: () => true });
+              expect(await ask(upgradeMainSocket, "look\n")).toBe('{"main":false}\n');
             } finally {
               await removePair();
             }

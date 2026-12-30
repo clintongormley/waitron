@@ -4113,8 +4113,8 @@ describe("a chosen version that does not open", () => {
       const box = await opensWith(answers, []);
       await box.recover();
       expect(box.docker.app).toMatchObject({ ...opensAgain, starts: 2 });
-      const saved = await result(box);
-      expect([saved.status, saved.reason]).toEqual(["upgraded", undefined]);
+      const { status, reason, notOpened } = await result(box);
+      expect([status, reason, notOpened]).toEqual(["upgraded", undefined, undefined]);
     });
 
     it("gives a server that hangs no extra minute to answer", async () => {
@@ -4140,7 +4140,7 @@ describe("a chosen version that does not open", () => {
       await box.recover();
       expect(box.docker.app).toMatchObject(opensAgain);
       expect(box.count("sales")).toBe(2);
-      expect(await result(box)).toMatchObject({ status: "upgraded" });
+      expect(await result(box)).toMatchObject({ status: "upgraded", notOpened: true });
     });
 
     it.each([
@@ -4309,10 +4309,12 @@ describe("a chosen version that does not open", () => {
       expect(await box.waiting()).toMatchObject({ version: "1.2.3", reason: "other" });
       box.turn.ready = true;
       expect(await box.check()).toEqual(offered);
-      Object.assign(box.turn, { named: null, ready: false }); // Waitron restarted: the turn is lost.
+      Object.assign(box.turn, { named: null, ready: false }); // Lost at a restart, or too old.
       expect(await box.check()).toEqual(offered);
       box.turn.named = "1.2.2"; // The offer has moved on.
       expect(await box.check()).toEqual(offered);
+      Object.assign(box.turn, { named: null, ready: true });
+      expect(await box.apply()).toEqual({ status: "upgraded" });
     });
 
     it("installs once its spare is ready, and asks it last of all before closing", async () => {
@@ -4446,33 +4448,41 @@ describe("a chosen version that does not open", () => {
       await untouched(box);
     });
 
+    const again = { status: "deferred", reason: "version-returned" };
+    const noSpare = '{"acceptingSales":false,"waitingFor":"spare"}';
+    const sells = '{"acceptingSales":true}';
     it.each([
-      ["spare", true, offered],
-      ["version", false, { status: "deferred", reason: "version-returned" }],
+      ["spare", "waits too", [noSpare], offered],
+      ["spare", "waits at first", [noSpare, sells], offered],
+      ["version", "sells", [sells], again],
     ])(
-      "goes back when it cannot reach the spare; the reason is the %s",
-      async (reason, old, next) => {
+      "goes back when it cannot reach the spare; the reason is the %s if the old version %s",
+      async (reason, _, old, next) => {
         const box = await mainBox({ named: "1.2.3", ready: true });
         let saved;
+        let answers = [...old];
         box.docker.node = (app) => {
           box.elapse(100_000);
           if (app.image === "sha256:app:new") {
             const [attempt] = readdirSync(`${box.root}.upgrades`);
             saved = readFileSync(join(`${box.root}.upgrades`, attempt, "attempt.json"), "utf8");
-          } else if (!old) return '{"acceptingSales":true}';
-          return '{"acceptingSales":false,"waitingFor":"spare"}';
+          } else return answers.length > 1 ? answers.shift() : answers[0];
+          return noSpare;
         };
         expect(await box.apply()).toMatchObject({ status: "rolled-back" });
         expect(JSON.parse(saved).main).toBe(true);
         expect(box.docker.app).toMatchObject(oldAgain);
         const result = JSON.parse(await readFile(`${box.root}.upgrade-result.json`, "utf8"));
         expect(result.reason).toBe(reason);
-        const again = { status: "deferred", reason: "version-returned" };
         expect(await box.check()).toEqual(again);
         expect(await box.apply()).toEqual(again);
         expect(box.docker.app.starts).toBe(1);
         vi.setSystemTime(start + 86_400_000);
         expect(await box.check()).toEqual(next);
+        if (next === again) return;
+        answers = [...old];
+        expect(await box.apply()).toMatchObject({ status: "rolled-back" });
+        expect(await box.check()).toEqual(again);
       },
     );
 

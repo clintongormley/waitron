@@ -151,6 +151,7 @@ async function openOrGoBack(directory, host, marker, resultPath) {
   if (opened.length > 0) {
     const serverNotOpened =
       opened.includes("stopped") ||
+      opened.includes("spare") ||
       (opened.includes("app") && marker.unhealthyBefore.every((part) => part === "print-agent"));
     if (serverNotOpened) marker = { ...marker, serverNotOpened };
     await record(directory, marker).catch(() => {}); // The start matters more.

@@ -8389,7 +8389,8 @@ A started main box answers on `/tmp/waitron-upgrade-main.sock` (`apps/server/src
 by `mainBoxTurn` in the same `host.mjs`. The installer says `look`, or `name <version>` once its own
 trial of that version, test sale included, has passed on a copy; the server then tells its spare that
 version. The answer is `{"main":false}` or `{"main":true,"named":"1.2.3","ready":true}`: `named` is held
-in memory only, and `ready` means that the spare, asked for this answer, has ended its own upgrade on
+in memory only, for three hours after the installer last said `name` (a spare that is plugged in later must not
+close for it in the middle of a day), and `ready` means that the spare, asked for this answer, has ended its own upgrade on
 that version and follows this box's sales. The installer asks last just before it closes the box, then
 reads the box's own role, chart and open handovers from its files. Without a matching `ready` answer the
 box stays open. Guard: the "on the main box of a pair" cases there, with the same limit.
@@ -8404,9 +8405,9 @@ and a joining spare do not. The word also covers a spare that answers but has no
 
 The installer (`partsNotOpen`, `scripts/box/upgrades/host.mjs`) asks only for an attempt saved with
 `main: true`. If the new version still says so when the three minutes end, it goes back, unless something
-was written. A healthy server that does not answer is asked for up to one more minute; then its last answer
+was written; then it stays, and the upgrade result gets `notOpened`. A healthy server that does not answer is asked for up to one more minute; then its last answer
 counts, and if it never answered it counts as opened. If no other part failed that was healthy before the
-upgrade, it then asks the old version in the same way and saves `reason` in the upgrade result: `"spare"` if that one waits too, otherwise `"version"`. After `"spare"` the version is tried again on
+upgrade, it then asks the old version for as long and saves `reason` in the upgrade result: `"spare"` as soon as that one says once that it waits too, otherwise `"version"`. After `"spare"` the version is tried again on
 another night. An old version from before this word reads as `"version"`. The installer
 writes `main: true` only for an upgrade at night that `mainBoxTurn` let begin.
 

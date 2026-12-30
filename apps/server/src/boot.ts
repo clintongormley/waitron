@@ -1461,7 +1461,8 @@ async function bootServer(
   }
   await endMirrorViewer(db);
   const release = seams.builtRelease ?? builtRelease();
-  const ownTurn = createTurnMemory();
+  // Named at night: a spare that is plugged in later must not close for it in the middle of a day.
+  const ownTurn = createTurnMemory(3 * 3_600_000);
   const mainTurn = createTurnMemory(2 * MAIN_ASK_INTERVAL_MS);
   const askMainBox = createMainBoxAsk(peerDeps, config, seams.boxLookup, mainTurn.set);
   const mainNodeId =

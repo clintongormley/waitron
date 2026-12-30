@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { once } from "node:events";
 import { get } from "node:https";
 import { json } from "node:stream/consumers";
-import { createServer } from "node:net";
+import { createServer, type AddressInfo } from "node:net";
 import { beforeAll, afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { eq, ne, sql } from "drizzle-orm";
 import {
@@ -396,9 +396,13 @@ it("accepts a sale recorded just after another record joined the chain", async (
   }
 });
 
-it("makes the sale on a copy of a main box without its spare, for which an ordinary start on the same files still waits", async () => {
+it("makes the sale on a copy of a main box without asking its spare, for which an ordinary start on the same files asks and waits", async () => {
   const f = await fixture();
+  const asked = vi.fn();
+  const spareBox = createServer((client) => (asked(), client.destroy()));
   try {
+    await once(spareBox.listen(0, "127.0.0.1"), "listening");
+    const spareUrl = `http://127.0.0.1:${(spareBox.address() as AddressInfo).port}`;
     const main = venue.cfg.nodeId;
     const spare = "77777777-7777-4777-8777-777777777777";
     const ring = loadKeyRing(f.env);
@@ -409,13 +413,12 @@ it("makes the sale on a copy of a main box without its spare, for which an ordin
       const { publicKey } = keyPair;
       await box.venue.insert(nodes).values({ id: spare, name: "Spare", publicKey });
       const privateKey = await readNodeIdentityKey(box.node, ring, main);
-      const contactUrl = "http://127.0.0.1:1";
       const chart = signedMembershipDoc(1, {
         signerNodeId: main,
         keyPair: { ...keyPair, privateKey },
         nodes: [
-          { nodeId: main, contactUrl, standing: "serving-primary" },
-          { nodeId: spare, contactUrl, standing: "serving-secondary" },
+          { nodeId: main, contactUrl: "http://127.0.0.1:1", standing: "serving-primary" },
+          { nodeId: spare, contactUrl: spareUrl, standing: "serving-secondary" },
         ],
       });
       await writeNodeMembership(box.venue, chart);
@@ -434,6 +437,7 @@ it("makes the sale on a copy of a main box without its spare, for which an ordin
       total: "1.00",
       fiscalRecords: 2,
     });
+    expect(asked).not.toHaveBeenCalled();
     // Counted, so the start does not wait for a backup that the copy cannot reach.
     expect(await vi.mocked(startServer).mock.lastCall![2]!.peerCheck!()).toEqual({
       result: "proceed",
@@ -447,11 +451,13 @@ it("makes the sale on a copy of a main box without its spare, for which an ordin
     try {
       const url = `https://127.0.0.1:${config.httpPort}/api/node`;
       const [answer] = await once(get(url, { rejectUnauthorized: false }), "response");
-      expect(await json(answer)).toMatchObject({ acceptingSales: false });
+      expect(await json(answer)).toMatchObject({ acceptingSales: false, waitingFor: "spare" });
+      expect(asked).toHaveBeenCalled();
     } finally {
       await server.close();
     }
   } finally {
+    spareBox.close();
     await f.close();
   }
 }, 60_000);
