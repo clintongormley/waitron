@@ -1,5 +1,12 @@
 import { eq } from "drizzle-orm";
-import { parties, readVenueClock, workingOrders, type Transaction } from "@waitron/db";
+import {
+  orderEvents,
+  triggerRaised,
+  parties,
+  readVenueClock,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import type { CustomerBooking, CustomerBookings, CustomerBookingPayment } from "@waitron/module";
 import {
   addDay,
@@ -11,6 +18,7 @@ import {
 import { requireBodyUuid } from "@waitron/server-kit";
 import { invalid } from "./bill-allocation.js";
 import { refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
+import { bookingReleaseDetail } from "./booking-release.js";
 import { applySeatedAdvances } from "./booking-advance-take-off.js";
 import { whole } from "./floor-today-api.js";
 import { guardReopenedBillParty } from "./reopened-party-guard.js";
@@ -79,13 +87,24 @@ export async function assignBookingPayments(
     0,
     Number.MAX_SAFE_INTEGER,
   );
-  await checkZones(tx, session, [...(target ? [{ orderId: target }] : []), { partyId }]);
+  const source =
+    body.fromOrderId === undefined
+      ? null
+      : {
+          orderId: requireBodyUuid(body.fromOrderId, "fromOrderId").toLowerCase(),
+          revision: whole(body.fromRevision, "fromRevision", 0, Number.MAX_SAFE_INTEGER),
+        };
+  await checkZones(tx, session, [
+    ...(source ? [source] : []),
+    ...(target ? [{ orderId: target }] : []),
+    { partyId },
+  ]);
   return runServiceCommand(
     tx,
     target === null ? { kind: "party", partyId } : { kind: "bill", workingOrderId: target },
     submissionId,
     "booking.assign",
-    { bookingId, partyId, revision, expectedPartyRevision, payments },
+    { bookingId, partyId, revision, expectedPartyRevision, payments, source },
     async () => {
       if (!(await isBookingPaymentDay(tx, deps.clock.now().instant, booking)))
         throw new AppError("booking.invalid_transition", { bookingId });
@@ -103,6 +122,26 @@ export async function assignBookingPayments(
         const bill = await requireEditableOrder(tx, workingOrderId, revision);
         if (bill.partyId !== partyId) throw new AppError("bill.other_party", { workingOrderId });
         await guardReopenedBillParty(tx, partyId, expected, { billId: workingOrderId });
+      }
+      if (source) {
+        if (source.orderId === workingOrderId) throw new AppError("booking.payments_changed", {});
+        await requireEditableOrder(tx, source.orderId, source.revision);
+        const detail = await bookingReleaseDetail(tx, seat, source.orderId, bookingId);
+        if (detail.payments.length !== payments.length)
+          throw new AppError("booking.payments_changed", {});
+        try {
+          await tx.insert(orderEvents).values({
+            kind: "booking.released",
+            actorId: session.personId,
+            fromOrderId: source.orderId,
+            toOrderId: workingOrderId,
+            detail,
+          });
+        } catch (error) {
+          if (triggerRaised(error, "booking release refused"))
+            throw new AppError("booking.payments_changed", {});
+          throw error;
+        }
       }
       const waiting = (await readPayments()).filter((payment) => payment.waiting);
       const seen = new Map(payments.map((p) => [p.saleId, p.left]));

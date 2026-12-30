@@ -25,7 +25,9 @@ import {
   tillSessions,
 } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { addDay } from "@waitron/shared";
+import * as advances from "./bill-advances.js";
+import { adminSessionOf, fileCorrectiveOf } from "./testing/invoice-correction.js";
+import { AppError, addDay, saleId as brandSaleId } from "@waitron/shared";
 import { ALL_MODULE_PERMISSIONS } from "./modules.js";
 import * as pinCheck from "./pin-check-ahead.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
@@ -779,3 +781,126 @@ it("checks both the booking and destination zones before assignment", async () =
     }),
   ).toEqual(outside);
 });
+
+it.each(["unused", "cash", "printed", "changed"])(
+  "moves a booking group once from the %s bill",
+  async (state) => {
+    const source = await seatedWith(venue, TORTE);
+    const target = await seatedWith(venue, TORTE);
+    const id = await book({
+      bookingDate: venueToday(),
+      status: "seated",
+      tableId: source.tableId,
+      tabId: source.tabId,
+    });
+    const pay = (amount: string) =>
+      issueBookingPayment(
+        { venue },
+        { bookingId: id, tableId: source.tableId, day: venueToday() },
+        { invoice: "ticket", amount },
+      );
+    const ids = [await pay("10.00"), await pay("5.00")];
+    const correct = async () =>
+      fileCorrectiveOf(venue, brandSaleId(ids[0]!), "4.00", await adminSessionOf(venue));
+    if (state === "unused") await correct();
+    if (state === "cash") await takeCashContribution(venue, source.tabId, "1.00");
+    const services = bookingAdvanceServices(venue.cfg, {
+      ...venue,
+      admission: testTradingAdmission(),
+    });
+    await inTx(venue, (tx) => services.applySeatedAdvances(tx, source.tabId, venue.adminId, ids));
+    if (state === "changed") await correct();
+    if (state === "printed") await printed(venue, source);
+    const payments = ids.map((saleId, i) => ({
+      saleId,
+      left: i ? "5.00" : state === "unused" || state === "changed" ? "6.00" : "10.00",
+    }));
+    const body = {
+      submissionId: randomUUID(),
+      fromOrderId: source.tabId,
+      fromRevision: await billRevisionOf(venue, source.tabId),
+      partyId: target.partyId,
+      expectedPartyRevision: await partyRevisionOf(venue, target.tabId),
+      workingOrderId: target.tabId,
+      revision: await billRevisionOf(venue, target.tabId),
+      payments,
+    };
+    const move = (changes: object = {}) =>
+      send(venue.app, venue.cookie, "POST", `/api/bookings/${id}/assign`, { ...body, ...changes });
+    const links = () =>
+      suite.db.all(
+        sql`select advance_sale_id, bill_payment_id, working_order_id from bill_advances order by advance_sale_id`,
+      );
+    const original = links();
+    expect(original).toHaveLength(2);
+    if (state !== "unused") {
+      expect(await move()).toEqual(
+        state === "printed"
+          ? refused(409, "working_order.not_open", { workingOrderId: source.tabId })
+          : refused(409, "booking.payments_changed"),
+      );
+      expect(links()).toEqual(original);
+      return;
+    }
+    expect(await move({ payments: payments.slice(1) })).toEqual(
+      refused(409, "booking.payments_changed"),
+    );
+    expect(links()).toEqual(original);
+    const link = advances.linkBookingAdvance;
+    const failure = vi
+      .spyOn(advances, "linkBookingAdvance")
+      .mockImplementationOnce(link)
+      .mockRejectedValueOnce(new AppError("advance.not_waiting", { advanceSaleId: ids[1]! }));
+    try {
+      expect(await move()).toEqual(refused(409, "advance.not_waiting", { advanceSaleId: ids[1] }));
+      expect(links()).toEqual(original);
+      expect(
+        await suite.db
+          .select()
+          .from(billPayments)
+          .where(eq(billPayments.workingOrderId, target.tabId)),
+      ).toEqual([]);
+    } finally {
+      failure.mockRestore();
+    }
+    const invoices = await suite.db.select().from(sales);
+    const result = { status: 200, json: { workingOrderId: target.tabId } };
+    expect(await move()).toEqual(result);
+    expect(await move()).toEqual(result);
+    expect(links()).toEqual(
+      ids.sort().map((advance_sale_id) => ({
+        advance_sale_id,
+        working_order_id: target.tabId,
+        bill_payment_id: expect.any(String),
+      })),
+    );
+    expect(await suite.db.select().from(sales)).toEqual(invoices);
+    expect(
+      suite.db.all(sql`select actor_id from order_events where kind='booking.released'`),
+    ).toEqual([{ actor_id: venue.operatorId }]);
+    expect(
+      await move({
+        submissionId: randomUUID(),
+        fromOrderId: target.tabId,
+        fromRevision: await billRevisionOf(venue, target.tabId),
+        partyId: source.partyId,
+        expectedPartyRevision: await partyRevisionOf(venue, source.tabId),
+        workingOrderId: source.tabId,
+        revision: await billRevisionOf(venue, source.tabId),
+      }),
+    ).toEqual({ status: 200, json: { workingOrderId: source.tabId } });
+    const undone = links();
+    expect(await move()).toEqual(result);
+    expect(links()).toEqual(undone);
+    expect(
+      await move({
+        submissionId: randomUUID(),
+        expectedPartyRevision: await partyRevisionOf(venue, target.tabId),
+      }),
+    ).toEqual(result);
+    expect((await cashPayment(venue, venue.cookie, source.tabId, "18.00")).status).toBe(200);
+    expect((await stored(id)).status).toBe("seated");
+    expect((await cashPayment(venue, venue.cookie, target.tabId, "7.00")).status).toBe(200);
+    expect((await stored(id)).status).toBe("completed");
+  },
+);
