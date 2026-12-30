@@ -7,8 +7,7 @@ import { reopenedBillKind, reopenedBillOf } from "../navigation.js";
 import { expectedEditOf } from "../state/bill-edit.js";
 import { moneyMoves, overpaidOf } from "../state/bill-state.js";
 import { PaidBillClose, type CloseWay, type PaidBillCloseTill } from "../state/close-paid-bill.js";
-import { heldInvoiceOf } from "../state/held-invoice.js";
-import { shownInvoiceFor } from "../state/pay-invoice-choice.js";
+import { heldInvoiceOf, shownInvoiceOf } from "../state/held-invoice.js";
 import { ReopenedBillSession, type OwnScreenBill } from "../state/reopened-bill-session.js";
 import { counterZeroTender, type PayingOrder } from "../state/table-pay-quote.js";
 import { receiptSubtitle } from "./find-bill-row.js";
@@ -18,7 +17,7 @@ import type { TillApp } from "../till-app.js";
 import { renderCloseEmailDialog } from "../widgets/invoice-email-dialog.js";
 import type { RefundDid } from "./refund-outcome.js";
 import { tablePaidBillTill } from "./table-paid-bill.js";
-import { reopenedBillName } from "./till-reopened-bill-screen.js";
+import { reopenedBillName, reopenedBillPlace } from "./till-reopened-bill-screen.js";
 
 /** Where the corrected document goes. */
 function documentWords({ way, fullInvoice, recipient }: Omit<ClosingCorrection, "saleId">): string {
@@ -190,7 +189,7 @@ export class ReopenedBillNavigation {
   async #showReceipt(receipt: NewestReceipt | undefined, closed?: string): Promise<void> {
     const { bill, timeZone } = this.session ?? {};
     const found = ({ issuedAt, issuedBy }: TransactionReceipt) =>
-      receiptSubtitle(bill?.place.join(", "), issuedAt, issuedBy, timeZone);
+      receiptSubtitle(bill && reopenedBillPlace(bill), issuedAt, issuedBy, timeZone);
     this.#toBills();
     if (!receipt) return;
     await this.app.opening().openHistoricalReceipt({ ...receipt, refundId: null, found, closed });
@@ -214,10 +213,7 @@ export class ReopenedBillNavigation {
           ...counterZeroTender(app.takesCash(), bill.capabilities),
           revision: row.revision,
           expectedEdit: expectedEditOf(edit),
-          shownInvoice: shownInvoiceFor(
-            { bills: [row], chosen: undefined, stored: undefined },
-            billId,
-          ),
+          shownInvoice: shownInvoiceOf(heldInvoiceOf(undefined, row)),
         };
       },
       reopened: (billId) => {

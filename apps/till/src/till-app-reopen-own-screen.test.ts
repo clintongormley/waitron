@@ -9,6 +9,7 @@ import {
   tableOrder,
   till,
 } from "../test/party-app-fixture.js";
+import { heldSummary } from "../test/till-app-shared.js";
 import { transactionRow } from "../test/find-bill-fixtures.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import type { BillRow } from "./api/find-bill-types.js";
@@ -96,6 +97,41 @@ it("opens from Bills on its own screen, before any pay window, and touches no ta
   expect(shell(el).shadowRoot!.querySelector("[data-bills]")!.getAttribute("aria-current")).toBe(
     "page",
   );
+});
+
+const counter = () =>
+  reopenedRow({
+    partyId: null,
+    tables: [],
+    orderNumber: 41,
+    offTable: { paidAt: "2026-10-16T20:41:00Z" },
+  });
+
+it("resumes yesterday’s reopened Counter order from Bills without closing it on Back", async () => {
+  box.listed = counter();
+  const { el, api } = await openFromBills();
+  expect(inOwn(el, "[data-title-name]")!.textContent).toBe("Order 41 · Yesterday");
+  back(el);
+  await expect.poll(() => billsShown(el)).toBe(true);
+  expect(api.closeReopenedUnchanged!).not.toHaveBeenCalled();
+});
+
+it("resumes the reopened bill even when the Counter list still offers the basket", async () => {
+  box.listed = counter();
+  const api = boxApi();
+  const { el } = await mountApp(api);
+  await openBills(el);
+  const view = bills(el)!;
+  view.snapshot = {
+    ...view.snapshot!,
+    canOpen: () => true,
+    orders: [{ ...heldSummary, id: ID, sentAt: PAID_AT }],
+  };
+  await view.updateComplete;
+  billRowOf(el)!.click();
+  await flush(el, 8);
+  expect(api.getFindBill!).toHaveBeenCalledWith(ID, expect.anything());
+  expect(own(el)).not.toBeNull();
 });
 
 it("has its own address, which opens the same bill after a reload", async () => {
@@ -640,6 +676,29 @@ describe("Reopen bill on a receipt opened from Bills", () => {
     expect(receipt(el)).toBeNull();
   });
 
+  it("keeps the Counter number through Reopen and Close, no changes", async () => {
+    box.listed = counter();
+    const { el } = await openReceipt({
+      reopenBill: vi.fn(async () => {
+        box.reopened = true;
+        return { id: ID, orderNumber: 41, atTable: false };
+      }),
+      getTransactionReceipt: vi.fn(async () => ({
+        ...saleResult,
+        issuedAt: box.listed.offTable!.paidAt,
+        issuedBy: "Marcos",
+      })),
+    });
+    await pressReopen(el);
+    await expect.poll(() => own(el) && inOwn(el, "[data-foot]")).toBeTruthy();
+    expect(inOwn(el, "[data-title-name]")!.textContent).toBe("Order 41 · Yesterday");
+    press(el, "[data-foot]");
+    await expect.poll(() => receipt(el)).not.toBeNull();
+    expect(receipt(el)!.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe(
+      "Order 41 · Yesterday · Marcos",
+    );
+  });
+
   it("asks about a correction by the bill it names", async () => {
     const { el, api } = await openReceipt(
       { getTransactionReceipt: vi.fn().mockResolvedValue({ ...saleResult, billId: ID }) },
@@ -689,6 +748,7 @@ describe("Reopen bill on a receipt opened from Bills", () => {
     box.mayReopen = false;
     stream.event("change", '[{"type":"refunds"}]');
     await expect.poll(() => reopenRow(el)).toBeNull();
+    expect(receipt(el)!.shadowRoot!.querySelector("[data-give-back]")).not.toBeNull();
   });
 
   it("asks for a PIN on an earlier day, and keeps asking after a wrong one", async () => {

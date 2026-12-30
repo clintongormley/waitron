@@ -122,9 +122,14 @@ export const boxApi = (over: Record<string, unknown> = {}): Record<string, Mock>
     box.reopened
       ? {
           reopened: true,
-          bill: { ...row, ...box.bill },
-          place: ["Table 12"],
-          paidAt: PAID_AT,
+          bill: {
+            ...row,
+            partyId: box.listed.partyId,
+            orderNumber: box.listed.orderNumber,
+            ...box.bill,
+          },
+          place: box.listed.tables,
+          paidAt: box.listed.offTable?.paidAt ?? PAID_AT,
           atTable: box.atTable,
           receipt: box.receipt,
           dishes: billOrderRows(ID, box.lines),

@@ -40,9 +40,12 @@ import { TakenOffFollow } from "./taken-off-follow.js";
 import type { AdjustDetail } from "./till-table-order-screen.js";
 import { tableOrderStyleSheets } from "./table-order-screen-styles.js";
 
-const nameParts = ({ place, paidAt }: OwnScreenBill, timeZone?: string) => [
-  place.join(", "),
-  ...(paidAt === null ? [] : [dayOrTime(paidAt, timeZone)]),
+export const reopenedBillPlace = ({ bill, place }: OwnScreenBill) =>
+  bill.partyId === null ? `${t("table.view_order")} ${bill.orderNumber}` : place.join(", ");
+
+const nameParts = (row: OwnScreenBill, timeZone?: string) => [
+  reopenedBillPlace(row),
+  ...(row.paidAt === null ? [] : [dayOrTime(row.paidAt, timeZone)]),
 ];
 
 /** "Table 12 · Yesterday": where the bill was, and when it was paid. */

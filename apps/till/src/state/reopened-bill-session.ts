@@ -103,7 +103,7 @@ export class ReopenedBillSession {
           money.catch(() => undefined);
           const found = await api.getBillReopening(billId, { signal });
           if (!found.reopened) return { receipt: found.receipt };
-          if (found.atTable) return { partyId: found.bill.partyId };
+          if (found.atTable && found.bill.partyId !== null) return { partyId: found.bill.partyId };
           const [tab, balance] = await money;
           return { ...found, tab, balance };
         },

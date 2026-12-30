@@ -110,6 +110,7 @@ export function openRow(
       (order && "hasPayments" in order && !order.hasPayments && (ready || b.state === "held"));
     if (
       direct &&
+      !b.offTable &&
       b.zoneId &&
       snapshot?.canOpen(b.zoneId, b.workingOrderId) !== false &&
       !b.partyId &&
