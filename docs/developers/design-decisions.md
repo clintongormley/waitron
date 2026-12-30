@@ -294,6 +294,8 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 - Calendar on a phone (A2671, #7948 and #7969): the drawings, owner, 30 Dec 2026, "lgtm" (`~/waitron-campaign-d/queue.md`). Not owner decisions: the hours Add hours and Add closed hours open on, and the striped row for a zone's closure outside its department's hours, the watcher, 30 Dec 2026 15:52, 16:02 and 16:10; the case where the day already has those hours, lane P; Delete special day's label on two lines, lane D, after a CI run in a wider font pushed Save onto a second row (the drawing shows one line in Spanish at 360 px).
 - Copy previous week (A2681, #7967): owner, 30 Dec 2026 17:55, "Yes, all seven (Recommended)". The hours line, "No shifts copied" and the silence about closed areas: the watcher, 30 Dec 2026 19:01; not owner decisions.
 - Approvals, the facts on the hours cards (A2676 part 4a, #7965): owner, 30 Dec 2026 17:31, "Yes, as drawn (Recommended)".
+- Approvals, the reason for a decline as the employee reads it (A2676 part 3a, #7966): owner, 30 Dec 2026 17:31, "Yes, as drawn (Recommended)". Which declined swaps the till lists: the watcher, 30 Dec 2026 18:50; not an owner decision.
+- Users, the Staff roles column (A2681 part 5, #7974): owner, 30 Dec 2026 17:55, "Yes, all seven (Recommended)".
 - Hours, the closing line, and Venue settings, the Staff hours card (A2677 part 2, #7968): owner, 30 Dec 2026 17:52, "Yes, as drawn, from 10 minutes (Recommended)". That the line always writes the day: lane P, not an owner decision. The export's From and To: #7960.
 
 ## Guest, box and form pages
