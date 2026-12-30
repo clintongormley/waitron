@@ -947,25 +947,21 @@ export class AttendanceCorrectionsScreen extends LitElement {
                 ? html`<wt-button data-own-hours variant="primary" .href=${ownDayAddress(view.date)}
                     >${t("hours.open_mine")}</wt-button
                   >`
-                : needsDecision
-                  ? html`<wt-button variant="primary" href="/time-corrections"
+                : needsDecision || this.#hoursDay(view)?.leave?.status === "requested"
+                  ? html`<wt-button variant="primary" href="/approvals"
                       >${t("hours.go_to_approvals")}</wt-button
                     >`
-                  : view && this.#hoursDay(view)?.leave?.status === "requested"
-                    ? html`<wt-button variant="primary" href="/approvals"
-                        >${t("hours.go_to_approvals")}</wt-button
-                      >`
-                    : html`${edit}${
-                        !waitingForWorker && view?.approval?.status === "pending"
-                          ? html`<wt-button
-                              data-approve-day
-                              variant="primary"
-                              .disabled=${disabled}
-                              @click=${() => this.#approveDay(view)}
-                              >${t("attendance.approve")}</wt-button
-                            >`
-                          : nothing
-                      }`,
+                  : html`${edit}${
+                      !waitingForWorker && view?.approval?.status === "pending"
+                        ? html`<wt-button
+                            data-approve-day
+                            variant="primary"
+                            .disabled=${disabled}
+                            @click=${() => this.#approveDay(view)}
+                            >${t("attendance.approve")}</wt-button
+                          >`
+                        : nothing
+                    }`,
             )
           : nothing
       }

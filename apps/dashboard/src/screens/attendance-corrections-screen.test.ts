@@ -316,7 +316,7 @@ describe("dashboard attendance corrections", () => {
     );
     m.data.day.items[0]!.history.push(m.data.day.record.entries[0]!.entry);
     const windowRoot = await details(m.root);
-    expectDecisionFooter(windowRoot, "/time-corrections");
+    expectDecisionFooter(windowRoot, "/approvals");
     expect(m.reads.some((r) => r.path.includes("/day?personId=worker&date=2026-10-14"))).toBe(true);
     expect(m.commands).toEqual([]);
     const history = windowRoot.querySelector("wt-disclosure")!;
@@ -701,7 +701,7 @@ it("a worker's dispute delivered by the live feed updates the mounted manager de
   const card = m.root.querySelector("[data-dispute-comparison]")!;
   expect(card.textContent).toContain("Worker’s time 18:00");
   expect(card.textContent).toContain("I left at the original time");
-  expectDecisionFooter(dialog()!, "/time-corrections");
+  expectDecisionFooter(dialog()!, "/approvals");
   expect(m.commands).toEqual([]);
 });
 
@@ -952,7 +952,7 @@ it.each([
   };
   m.liveData!.invalidate([{ type: "time_entries" }]);
   await expect.poll(() => dayRefusal(m.root)).toBe(message);
-  expect(dayWindow(m.root)!.querySelector('[href="/time-corrections"]')).toBeTruthy();
+  expect(dayWindow(m.root)!.querySelector('[href="/approvals"]')).toBeTruthy();
   expect(m.commands).toEqual([]);
 });
 

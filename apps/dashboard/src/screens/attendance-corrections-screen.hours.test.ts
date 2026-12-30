@@ -361,7 +361,7 @@ it("keeps the pending decision in view over a long hours record", async () => {
   view.style.minHeight = "200vh";
   const day = await openDay(m.root);
   expect(day.querySelector("[data-waiting]")?.textContent).toContain("Old pending hours");
-  const decision = expectDecisionFooter(day, "/time-corrections");
+  const decision = expectDecisionFooter(day, "/approvals");
   await expect.poll(() => decision.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
   expect(decision.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
 });

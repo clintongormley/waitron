@@ -114,12 +114,14 @@ async function mount(
     listPendingAbsences = vi.fn().mockResolvedValue([]),
     viewerId = "boss",
     earlier = true,
+    commandReply,
     dayApprovalReply,
     own,
   }: {
     listPendingAbsences?: DashboardApi["listPendingAbsences"];
     viewerId?: string;
     earlier?: boolean;
+    commandReply?: Promise<void>;
     dayApprovalReply?: Promise<void>;
     own?: (path: string, method: string) => Promise<unknown> | undefined;
   } = {},
@@ -168,6 +170,7 @@ async function mount(
         return new Response(null, { status: 204 });
       }
       if (path.endsWith("/attendance/commands") && init.method === "POST") {
+        await commandReply;
         const { commandId } = JSON.parse(String(init.body)) as { commandId: string };
         return Response.json({ commandId, entryIds: ["saved"], replayed: false });
       }
@@ -754,8 +757,7 @@ it("shows the decision in view when returning to the same Hours day from request
   await expect
     .poll(
       () =>
-        managerWindow(root)!.querySelector('[href="/time-corrections"]')!.getBoundingClientRect()
-          .bottom,
+        managerWindow(root)!.querySelector('[href="/approvals"]')!.getBoundingClientRect().bottom,
     )
     .toBeLessThanOrEqual(innerHeight);
 });
@@ -839,7 +841,7 @@ it.each([
       .poll(() => managerWindow(root)?.querySelector("[data-waiting]")?.textContent ?? "")
       .toContain(requestItem.reason);
     const day = managerWindow(root)!;
-    const approvals = expectDecisionFooter(day, "/time-corrections");
+    const approvals = expectDecisionFooter(day, "/approvals");
     const close = day.querySelector('wt-form-actions [slot="cancel"]')!;
     await expect
       .poll(() => approvals.getBoundingClientRect().left)
@@ -884,7 +886,7 @@ it.each([
     expect(dialog?.open).toBe(true);
     const day = dialog!.shadowRoot!;
     expect(day.querySelector("[data-waiting]")?.textContent).toContain("Old pending hours");
-    expectDecisionFooter(day, "/time-corrections");
+    expectDecisionFooter(day, "/approvals");
   } else expect(approvalEditor(root).open).toBe(false);
   await expect
     .element(
@@ -930,7 +932,7 @@ it.each([
   await expect.poll(() => location.pathname).toBe(remaining);
   expect(editor.open).toBe(false);
   if (itemId) {
-    expect(managerWindow(root)!.querySelector('[href="/time-corrections"]')).toBeTruthy();
+    expect(managerWindow(root)!.querySelector('[href="/approvals"]')).toBeTruthy();
     await expect
       .poll(() => root.activeElement)
       .toBe(root.querySelector("workforce-hours-day-dialog"));
@@ -1048,7 +1050,7 @@ it("keeps Edit while waiting for the worker and restores a saved general Edit", 
   const mixed = await open(hoursRequestAddress, true);
   const mixedDay = () => managerWindow(hoursScreen(mixed.el));
   await expect.poll(() => mixedDay()?.querySelector("wt-form-actions")).toBeTruthy();
-  expectDecisionFooter(mixedDay()!, "/time-corrections");
+  expectDecisionFooter(mixedDay()!, "/approvals");
   const address = hoursEditAddress;
   cleanupWidgets();
   const fresh = await open(address);
@@ -1065,7 +1067,7 @@ it.each([
   "opens the Approvals list from an Hours $source and restores it on Back",
   async ({ address, source }) => {
     const approvalsLink = () =>
-      managerWindow(hoursScreen(el))?.querySelector('[href="/time-corrections"]');
+      managerWindow(hoursScreen(el))?.querySelector('[href="/approvals"]');
     const { el } = await mount(
       ["workforce"],
       ["workforce.correct"],
