@@ -19,6 +19,7 @@ import {
 } from "@waitron/db";
 import type { ReceiptLanguageRules, RequiredContentLanguageNote } from "@waitron/country";
 import { getCountryPack } from "@waitron/country-packs";
+import { credentialRevision } from "@waitron/credentials";
 import type { FiscalContribution } from "@waitron/fiscal";
 import { authorizeManager, requireFreshManagementSignIn } from "@waitron/identity";
 import {
@@ -85,6 +86,7 @@ const run = createErrorBoundary(
     "venue.detail_read_only": 400,
     "venue.detail_locked": 409,
     "sif.identity_change_waiting": 409,
+    "fiscal.certificate_not_validated": 409,
     "venue.detail_changed": 409,
   },
   "management.failed",
@@ -484,10 +486,12 @@ export function mountVenueSettingsApi(
   const access = deps.taxIdChange;
   const changeId = deps.fiscal.changePreparationTaxId;
   const taxIdPath = "/management-api/venue-details/tax-id";
+  const certificateInstalled = async (tx: Transaction) =>
+    (await credentialRevision(tx, { purpose: "fiscal.aeat" })) !== null;
   app.get(taxIdPath, (c) =>
     run(c, log, async () => {
-      const result = await gated(requireManagementSession(c), async () => ({
-        available: !!access && !!changeId,
+      const result = await gated(requireManagementSession(c), async (tx) => ({
+        available: !!access && !!changeId && !(await certificateInstalled(tx)),
       }));
       return c.json(result);
     }),
@@ -521,6 +525,8 @@ export function mountVenueSettingsApi(
             permission: "venue.configure",
           });
           await requireFreshManagementSignIn(tx, sessionId);
+          if (await certificateInstalled(tx))
+            throw new AppError("fiscal.certificate_not_validated", {});
           await refuseBusyOrSpare(access, tx);
         },
         setTaxId: (tx, id) => setPreparationTaxId(tx, id, operatorId),

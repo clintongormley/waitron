@@ -43,7 +43,13 @@ import {
   seedZone,
 } from "@waitron/db/testing/seed.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
-import { getCredential, loadKeyRing, tryGetCredential, type KeyRing } from "@waitron/credentials";
+import {
+  getCredential,
+  loadKeyRing,
+  putCredential,
+  tryGetCredential,
+  type KeyRing,
+} from "@waitron/credentials";
 import { createStripeCardProvider, type MakeStripe } from "@waitron/payments-stripe";
 import { SUMUP_CARD_PROVIDER } from "@waitron/payments-sumup";
 import {
@@ -2490,6 +2496,7 @@ describe("reader delete", () => {
       access,
       save,
       expected,
+      available: async () => (await send(app, "GET", url, { cookie })).json(),
       expire: () => withTransaction(db, (tx) => setFreshManagementSignIn(tx, cookie, false)),
       id,
       bank: () =>
@@ -2588,6 +2595,33 @@ describe("reader delete", () => {
       expect((await save()).status).toBe(403);
       expect(read).toHaveBeenCalledTimes(during ? 1 : 0);
       expect(await suite.db.select().from(taxpayer)).toMatchObject([{ taxId: expected }]);
+    },
+  );
+
+  it.each([false, true])(
+    "refuses an unchecked tax ID beside a certificate, installed during clock read %s",
+    async (during) => {
+      const { access, save, expected, available } = await taxIdWindow();
+      const install = () =>
+        withTransaction(suite.db, (tx) =>
+          putCredential(tx, RING, {
+            personId: null,
+            purpose: "fiscal.aeat",
+            value: { pfxBase64: "AA==", passphrase: "x", certKind: "sello" },
+          }),
+        );
+      expect(await available()).toEqual({ available: true });
+      if (!during) await install();
+      const read = vi.fn(() => install().then(() => true));
+      access.readClock = read;
+      const refused = await save();
+      expect(refused.status).toBe(409);
+      expect(await refused.json()).toEqual({
+        error: { code: "fiscal.certificate_not_validated", params: {} },
+      });
+      expect(read).toHaveBeenCalledTimes(during ? 1 : 0);
+      expect(await suite.db.select().from(taxpayer)).toMatchObject([{ taxId: expected }]);
+      expect(await available()).toEqual({ available: false });
     },
   );
 
