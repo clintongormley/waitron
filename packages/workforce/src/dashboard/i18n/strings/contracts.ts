@@ -1,6 +1,72 @@
 import { pickLocale } from "@waitron/dashboard-kit";
 
 const words = {
+  threshold: {
+    en: "In shifts of more than",
+    es: "En turnos de más de",
+    "ca-ES": "En torns de més de",
+    "gl-ES": "En quendas de máis de",
+    "eu-ES": "Hau baino luzeagoak diren txandetan",
+  },
+  counts: {
+    en: "The break counts as work",
+    es: "El descanso cuenta como trabajo",
+    "ca-ES": "El descans compta com a treball",
+    "gl-ES": "O descanso conta como traballo",
+    "eu-ES": "Atsedenaldia lan gisa zenbatzen da",
+  },
+  effect: {
+    en: "A new break also changes the hours already worked in months you have not closed.",
+    es: "Un descanso nuevo también cambia las horas ya trabajadas en los meses que no has cerrado.",
+    "ca-ES": "Un descans nou també canvia les hores ja treballades en els mesos que no has tancat.",
+    "gl-ES": "Un descanso novo tamén cambia as horas xa traballadas nos meses que non pechaches.",
+    "eu-ES":
+      "Atsedenaldi berri batek itxi ez dituzun hilabeteetan dagoeneko lan egindako orduak ere aldatzen ditu.",
+  },
+  changed: {
+    en: "Someone else changed these settings.",
+    es: "Otra persona ha cambiado estos ajustes.",
+    "ca-ES": "Una altra persona ha canviat aquests ajustos.",
+    "ca-ES-valencia": "Una altra persona ha canviat estos ajustos.",
+    "gl-ES": "Outra persoa cambiou estes axustes.",
+    "eu-ES": "Beste norbaitek ezarpen hauek aldatu ditu.",
+  },
+  reload: {
+    en: "Reload",
+    es: "Volver a cargar",
+    "ca-ES": "Torna a carregar",
+    "gl-ES": "Volver cargar",
+    "eu-ES": "Kargatu berriro",
+  },
+  increase: {
+    en: "Increase {label}",
+    es: "Aumentar {label}",
+    "ca-ES": "Augmenta {label}",
+    "gl-ES": "Aumentar {label}",
+    "eu-ES": "Handitu {label}",
+  },
+  decrease: {
+    en: "Decrease {label}",
+    es: "Disminuir {label}",
+    "ca-ES": "Redueix {label}",
+    "ca-ES-valencia": "Reduïx {label}",
+    "gl-ES": "Diminuír {label}",
+    "eu-ES": "Txikitu {label}",
+  },
+  minutesRange: {
+    en: "Enter a whole number from 0 to 120.",
+    es: "Escribe un número entero de 0 a 120.",
+    "ca-ES": "Escriu un nombre enter de 0 a 120.",
+    "gl-ES": "Escribe un número enteiro de 0 a 120.",
+    "eu-ES": "Idatzi 0 eta 120 arteko zenbaki oso bat.",
+  },
+  hoursRange: {
+    en: "Enter a number from 0 to 24.",
+    es: "Escribe un número de 0 a 24.",
+    "ca-ES": "Escriu un nombre de 0 a 24.",
+    "gl-ES": "Escribe un número de 0 a 24.",
+    "eu-ES": "Idatzi 0 eta 24 arteko zenbaki bat.",
+  },
   profiles: {
     en: "Rule profiles",
     es: "Perfiles de reglas",
