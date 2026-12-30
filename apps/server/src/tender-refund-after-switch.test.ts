@@ -128,23 +128,62 @@ it.each([
   );
   if (!heard) await waits(way);
   await (said === "a manager denies" ? confirmed("failed") : declined());
+  await payOnce(now, billId, method, () => refund(way));
+});
+
+it.each([
+  ["cash", true, { cashInstead: true }],
+  ["card", true, {}],
+  ["outside_waitron", true, { outside: true, outsideNote: "By hand" }],
+  ["cash", false, { cashInstead: true }],
+] as const)(
+  "gives 5.00 back once by %s after an outright first refusal (switch %s)",
+  async (method, switched, way) => {
+    const { old, billId, paymentId } = await owedFive();
+    old.venue.card.scriptNextRefund({
+      made: false,
+      answer: {
+        kind: "refused",
+        documented: true,
+        httpStatus: 409,
+        reason: "provider_balance_unavailable",
+      },
+    });
+    await refundAsManager(old.venue, billId, paymentId, "5.00", { overpaid: true });
+    expect(old.venue.db.all(sql`select state, send_count, provider_status from refunds`)).toEqual([
+      { state: "failed", send_count: 1, provider_status: null },
+    ]);
+    const now = switched ? await takeOverOnCopy(old) : old;
+    if (switched) await answerNotPaid(now, billId);
+    await payOnce(now, billId, method, () =>
+      refundAsManager(now.venue, billId, paymentId, "5.00", { overpaid: true, ...way }),
+    );
+  },
+);
+
+async function payOnce(
+  now: AdvanceVenue,
+  billId: string,
+  method: string,
+  refund: () => ReturnType<typeof refundAsManager>,
+) {
   const { refundDestinations } = await on(now).onAdvance.balance(billId);
   expect(refundDestinations?.overpaid).toContainEqual(
     expect.objectContaining({ method, maximum: "5.00" }),
   );
-  on(now).ok(await refund(way));
+  on(now).ok(await refund());
   const once = [
     { state: "failed", method: "card", cents: 500 },
     { state: "completed", method, cents: 500 },
   ];
   expect(refundsOn(now)).toEqual(once);
-  expect(await refund(way)).toMatchObject({ json: { code: "bill.overpaid_changed" } });
+  expect(await refund()).toMatchObject({ json: { code: "bill.overpaid_changed" } });
   expect(refundsOn(now)).toEqual(once);
   on(now).ok(await on(now).onAdvance.close(billId));
   expect(on(now).billOf(billId).status).toBe("settled");
   expect(await on(now).correctionsOf(billId)).toMatchObject([{ total: -500 }]);
   expect(on(now).advances.keptAndDeclared(billId)).toEqual({ kept: 3000, declared: 3000 });
-});
+}
 
 it("offers and accepts nothing more once a manager confirms the old box's refund was made", async () => {
   const { now, billId, refund, confirmed } = await waitingAtTheSwitch();
