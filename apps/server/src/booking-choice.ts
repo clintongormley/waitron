@@ -54,23 +54,27 @@ export async function assignBookingPayments(
       return { saleId: requireBodyUuid(entry.saleId, "saleId").toLowerCase(), left: entry.left };
     })
     .sort((a, b) => a.saleId.localeCompare(b.saleId));
-  const partyId = requireBodyUuid(body.partyId, "partyId").toLowerCase();
+  const partyId =
+    body.partyId === undefined ? null : requireBodyUuid(body.partyId, "partyId").toLowerCase();
   const target =
-    body.workingOrderId === undefined
+    body.workingOrderId === undefined && partyId !== null
       ? null
       : requireBodyUuid(body.workingOrderId, "workingOrderId").toLowerCase();
   const revision =
     target === null ? 0 : whole(body.revision, "revision", 0, Number.MAX_SAFE_INTEGER);
-  const expectedPartyRevision = whole(
-    body.expectedPartyRevision,
-    "expectedPartyRevision",
-    0,
-    Number.MAX_SAFE_INTEGER,
-  );
-  await checkZones(tx, session, [...(target ? [{ orderId: target }] : []), { partyId }]);
+  const expectedPartyRevision =
+    partyId === null
+      ? null
+      : whole(body.expectedPartyRevision, "expectedPartyRevision", 0, Number.MAX_SAFE_INTEGER);
+  await checkZones(tx, session, [
+    ...(target ? [{ orderId: target }] : []),
+    ...(partyId ? [{ partyId }] : []),
+  ]);
   return runServiceCommand(
     tx,
-    target === null ? { kind: "party", partyId } : { kind: "bill", workingOrderId: target },
+    target === null
+      ? { kind: "party", partyId: partyId! }
+      : { kind: "bill", workingOrderId: target },
     submissionId,
     "booking.assign",
     { bookingId, partyId, revision, expectedPartyRevision, payments },
@@ -78,19 +82,31 @@ export async function assignBookingPayments(
       if (!(await isBookingPaymentDay(tx, deps.clock.now().instant, booking.bookingDate)))
         throw new AppError("booking.invalid_transition", { bookingId });
       const cfg = requestCfg(deps.cfg, session);
-      const family = await tx
-        .select({ id: workingOrders.id })
-        .from(workingOrders)
-        .where(notAbandonedInFamily(await partyFamily(tx, partyId)));
-      const expected = { expectedPartyRevision };
+      const family =
+        partyId === null
+          ? []
+          : await tx
+              .select({ id: workingOrders.id })
+              .from(workingOrders)
+              .where(notAbandonedInFamily(await partyFamily(tx, partyId)));
       let workingOrderId = target;
       if (workingOrderId === null) {
         if (family.length) throw new AppError("booking.payments_changed", {});
-        workingOrderId = (await createPartyBill(tx, cfg, partyId, expected)).billId;
+        workingOrderId = (
+          await createPartyBill(tx, cfg, partyId!, {
+            expectedPartyRevision: expectedPartyRevision!,
+          })
+        ).billId;
       } else {
         const bill = await requireEditableOrder(tx, workingOrderId, revision);
         if (bill.partyId !== partyId) throw new AppError("bill.other_party", { workingOrderId });
-        await guardReopenedBillParty(tx, partyId, expected, { billId: workingOrderId });
+        if (partyId !== null)
+          await guardReopenedBillParty(
+            tx,
+            partyId,
+            { expectedPartyRevision: expectedPartyRevision! },
+            { billId: workingOrderId },
+          );
       }
       const waiting = (await readPayments()).filter((payment) => payment.waiting);
       const seen = new Map(payments.map((p) => [p.saleId, p.left]));
@@ -103,7 +119,7 @@ export async function assignBookingPayments(
       await refusePendingPartPayment(tx, [workingOrderId], "any");
       await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
       await assertPaymentAllergyAnswered(tx, workingOrderId, partyId);
-      if (booking.status === "booked") {
+      if (partyId !== null && booking.status === "booked") {
         const [tableId] = await memberTables(tx, partyId);
         const ids = family.map(({ id }) => id);
         if (tableId && !(await seat.read(tx, ids)).length) {
