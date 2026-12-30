@@ -528,6 +528,7 @@ The rest of this section was moved on 30 Dec 2026 (A2688) from DESIGN.md's Till 
 - Users, the Staff roles column (A2681 part 5, #7974): owner, 30 Dec 2026 17:55, "Yes, all seven (Recommended)".
 - Hours, the closing line, and Venue settings, the Staff hours card (A2677 part 2, #7968): owner, 30 Dec 2026 17:52, "Yes, as drawn, from 10 minutes (Recommended)". That the line always writes the day: lane P, not an owner decision. The export's From and To: #7960.
 - Hours, the manager's day window (A2677 part 4, #7987): the drawing, owner, 30 Dec 2026 17:52, "Yes, as drawn, from 10 minutes (Recommended)". Edit while a change waits for the employee, and closing after Approve and Save, follow the drawing (the watcher, 30 Dec 2026 21:54; not an owner decision).
+- Hours, the page (A2677 part 5, #7990): the drawing, owner, 30 Dec 2026 17:52, "Yes, as drawn, from 10 minutes (Recommended)". Not owner decisions: the "Only differences" switch above the list instead of in the Filters panel (lane P, 30 Dec 2026); › off at the period that holds today, lane P's reading of "days to come belong to the Rota" (the watcher, 30 Dec 2026 21:54).
 
 ## Guest, box and form pages
 
