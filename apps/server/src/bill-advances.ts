@@ -252,6 +252,7 @@ export interface AdvanceTicket {
 
 /** What the bill payment that paid an advance holds on its bill. */
 export interface AdvancePaymentMoney {
+  bookingRecord?: { at: string; operatorId: string | null };
   /** The advance's own sale. */
   saleId: string;
   /** Keep the difference took less off the bill than the booking paid: none of it is given back. */
@@ -305,6 +306,7 @@ export async function readBillAdvances(
       code: invoiceSeries.code,
       number: sales.invoiceNumber,
       issuedAt: sales.issuedAt,
+      operatorId: sales.operatorId,
       issuedOffsetMinutes: sales.issuedOffsetMinutes,
       total: sales.total,
       vatBreakdown: sales.vatBreakdown,
@@ -386,6 +388,9 @@ export async function readBillAdvances(
     const givenBack = refundsBack.find((row) => row.saleId === advance.saleId);
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
+      ...(advance.method === "booking_advance" && {
+        bookingRecord: { at: advance.issuedAt, operatorId: advance.operatorId },
+      }),
       keptPart: tookLessThanPaid(advance),
       ...(advance.waitingTip > 0 && { waitingTip: centsToDecimal(advance.waitingTip) }),
       ...(advance.fullInvoice === null ? {} : { fullInvoiceSaleId: advance.fullInvoice.saleId }),
