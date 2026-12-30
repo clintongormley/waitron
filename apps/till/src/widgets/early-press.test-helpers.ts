@@ -24,7 +24,8 @@ export function usePressClock(): void {
  * press meant to land inside the first half second stays inside it however slowly the test runs. */
 export function holdPressClock(): void {
   if (clock === undefined) throw new Error("call usePressClock() in the test file first");
-  held = performance.now() - ahead;
+  // Whole milliseconds keep a 500 ms step from rounding below the early press cutoff.
+  held = Math.ceil(performance.now() - ahead);
 }
 
 /** A person presses a newly drawn button well after it appears; a press begun sooner is ignored

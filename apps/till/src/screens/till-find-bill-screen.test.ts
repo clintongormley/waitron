@@ -4911,10 +4911,14 @@ it.each(tipRefundScenarios)(
         : "Refund €2.00";
     expect(words(sheet())).toContain(label);
     expect(words(sheet()?.querySelector("[slot=footer]"))).toContain(label);
-    pastEarlyPress();
-    await userEvent.click(
-      [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === label)!,
-    );
+    const pressRefund = async (text: string) => {
+      const button = () =>
+        [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === text);
+      await vi.waitFor(() => expect(button()?.disabled).toBe(false));
+      pastEarlyPress();
+      await userEvent.click(button()!);
+    };
+    await pressRefund(label);
     if (offline) {
       const leave = () =>
         sheet()!.querySelector<HTMLElement>(manual ? "[data-terminal-back]" : "[data-close]");
@@ -5026,8 +5030,8 @@ it.each(tipRefundScenarios)(
       expect(words(sheet()?.querySelector("[data-outcome]"))).toContain("€3.00 refunded in cash");
       pastEarlyPress();
       await userEvent.click(retry()!);
-      pastEarlyPress();
-      await userEvent.click(retry()!);
+      await el.updateComplete;
+      await pressRefund("Refund €2.00");
     }
     await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(mode === "retry" ? 3 : 2));
     await vi.waitFor(() => expect(sheet()?.querySelector("[data-completed]")).toBeTruthy());
