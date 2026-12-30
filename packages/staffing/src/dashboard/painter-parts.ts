@@ -142,7 +142,6 @@ export function areaPicker(
     slot="picker"
     name="area"
     label=${t("staffing.painter.area")}
-    hide-label
     search="never"
     ?disabled=${disabled}
     .value=${shown}

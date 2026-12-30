@@ -323,6 +323,9 @@ it("cannot step with only one season", async () => {
 
 it("lists the departments and then the prep stations, grouped, and starts from the address's area", async () => {
   const { painter } = await mount({ area: "station:st-kitchen" });
+  expect(picker(painter).shadowRoot!.querySelector("label")?.innerText).toBe(
+    "Department or prep station",
+  );
   expect(picker(painter).options).toEqual([
     { value: "department:dep-restaurant", label: "Restaurant", group: "Departments" },
     { value: "department:dep-bar", label: "Bar", group: "Departments" },
