@@ -5,6 +5,7 @@ import {
   billAdvances,
   billPayments,
   billReopenings,
+  returnedRows,
   saleLines,
   sales,
   withTransaction,
@@ -1053,7 +1054,7 @@ describe("what closing a reopened bill may file that no other correction may (A1
         });
       }
 
-      it.each(["spent elsewhere", "only here", "cash", "unlinked"])(
+      it.each(["spent elsewhere", "local receipt", "only here", "cash", "unlinked"])(
         "reverses a booking deduction only with proof it was spent elsewhere (%s)",
         async (kind) => {
           const advance = await paidOnAccount("18.18", "1.82", "20.00");
@@ -1061,7 +1062,13 @@ describe("what closing a reopened bill may file that no other correction may (A1
           const { bill, change } = await meal();
           if (kind !== "unlinked")
             await payment(bill.billId, advance, 2000, kind === "cash" ? "cash" : "booking_advance");
-          if (kind !== "only here") await meal();
+          if (kind !== "only here") {
+            const other = await meal();
+            if (kind !== "local receipt")
+              await suite.db
+                .insert(returnedRows)
+                .values({ rowId: other.bill.saleId, returnedAt: AT });
+          }
           if (kind === "spent elsewhere")
             expect(await filedAsReopening(bill, change)).toMatchObject({
               total: 2000,

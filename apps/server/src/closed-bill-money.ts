@@ -278,7 +278,7 @@ export const deductedHereSql = (advance: SQL, bill: SQL) =>
 export const spentOnReopeningSql = (advance: SQL, bill: SQL) =>
   sql<number>`case when exists (select 1 from bill_reopenings br
     where br.working_order_id = ${bill} and (br.closed_at is null or not ${deductedHereSql(advance, bill)}))
-    then ${advanceUsedElsewhereSql(advance, bill)} is not null else 0 end`;
+    then ${advanceUsedElsewhereSql(advance, bill, "returned")} is not null else 0 end`;
 
 /** What the advance `av`, paid by `ap`, is for in cents over what the settled bill's sale `sale` and
  * the corrections its reopenings filed take off for it; a deduction reversed outside a reopening

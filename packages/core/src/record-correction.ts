@@ -708,6 +708,7 @@ async function advancesOfReopened(
       other: advanceUsedElsewhereSql(
         sql`${billAdvances.advanceSaleId}`,
         sql`${billPayments.workingOrderId}`,
+        "returned",
       ),
       method: billPayments.method,
       applied: billPayments.applied,

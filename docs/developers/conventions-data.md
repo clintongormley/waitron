@@ -1385,8 +1385,8 @@ or refunded it here, the booking still shows that decision.
 A payment already applied here stays on the bill for its first close. If the records arrive
 after the bill has settled, even after a reopening closed unchanged, the settled figures stay
 as they were while the receipt still deducts the payment.
-If you reopen it, Pay leaves out the payment when the same check finds another bill still
-using it. The correction reverses the earlier deduction. The settled bill offers none of that
+If you reopen it, Pay leaves out the payment only when a receipt returned by the old box
+shows another bill still using it. The correction reverses the earlier deduction. The settled bill offers none of that
 payment back (A2689, `booking-payment-used-elsewhere.test.ts`, “spent elsewhere on reopening”).
 A booking can stay open after staff apply one payment here because a different bill here may still use
 another payment from the same booking.

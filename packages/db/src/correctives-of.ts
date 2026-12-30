@@ -136,12 +136,21 @@ export const returnWholeSql = (node: SQL): SQL<number> => sql<number>`
  * count while a receipt of its bill that this box issued stands above zero, that bill being charged
  * twice, or while the return after the latest switch from the box that issued it is known to be partial.
  * That counts batches, where `returnCompletedFor` also checks their digests. */
-export function advanceUsedElsewhereSql(advance: SQL, bill: SQL): SQL<string | null> {
+export function advanceUsedElsewhereSql(
+  advance: SQL,
+  bill: SQL,
+  scope: "all" | "returned" = "all",
+): SQL<string | null> {
+  // On reopening, an earlier local receipt can belong to this meal under a different bill id.
+  const returned =
+    scope === "returned"
+      ? sql`and exists (select 1 from returned_rows tt where tt.row_id = te.id)`
+      : sql``;
   return sql<
     string | null
   >`(select te.id from sale_lines tl cross join sales te on te.id = tl.sale_id
       where tl.deducts_sale_id = ${advance} and te.corrects_sale_id is null
-        and te.working_order_id is not ${bill}
+        and te.working_order_id is not ${bill} ${returned}
         and not exists (select 1 from sale_reissues ti where ti.invoice_sale_id = te.id)
         and not exists (select 1 from returned_sale_bills tr join sales ts on ts.id = tr.sale_id
           where tr.working_order_id = ${bill} and ts.corrects_sale_id is null)
