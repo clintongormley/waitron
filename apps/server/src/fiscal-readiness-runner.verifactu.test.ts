@@ -491,10 +491,12 @@ async function checkSample(fetch: typeof globalThis.fetch, check?: { signal: Abo
   });
 }
 
-const refusal = (code: number, side = "Client") => async () =>
-  new Response(
-    `<env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/"><env:Body><env:Fault><faultcode>env:${side}</faultcode><faultstring>Codigo[${code}].Refused.</faultstring></env:Fault></env:Body></env:Envelope>`,
-  );
+const refusal =
+  (code: number, side = "Client") =>
+  async () =>
+    new Response(
+      `<env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/"><env:Body><env:Fault><faultcode>env:${side}</faultcode><faultstring>Codigo[${code}].Refused.</faultstring></env:Fault></env:Body></env:Envelope>`,
+    );
 const faultOf = (code: number, side = "Client") => ({
   reason: "aeat_fault",
   details: { faultCode: `env:${side}`, faultReason: `Codigo[${code}].Refused.` },

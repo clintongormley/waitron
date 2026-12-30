@@ -305,6 +305,7 @@ import { paidMailReaders, paidMailResume, type PaidMailRetryDeps } from "./paid-
 import { SERVER_SETTINGS_KEYS } from "./mail-settings.js";
 import { mountEmailSettingsApi } from "./email-settings-api.js";
 import { mountFiscalCertificateApi } from "./fiscal-certificate-api.js";
+import { certificateSample } from "./certificate-sample.js";
 import { mountTaxDetailsApi } from "./tax-details-api.js";
 import type { TaxIdChangeAccess } from "./tax-details-checks.js";
 import { createMailpitClient } from "./mailpit-client.js";
@@ -2577,6 +2578,7 @@ async function bootServer(
       mayUseCertificate: () => filesRecords() || practiceCertificate(),
       taxIdChange,
       accepted,
+      sample: isPreparationBox(config) ? certificateSample({ db, config, log }) : undefined,
       now,
     },
     log,

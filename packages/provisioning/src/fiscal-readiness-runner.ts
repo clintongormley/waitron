@@ -63,7 +63,8 @@ export function fiscalReadinessDatabaseKey(input: FiscalReadinessInput): string 
   return fiscalReadinessBinding(input);
 }
 
-/** Exercise the normal record and drain path in a retained, isolated preproduction database. */
+/** Exercise the normal record and drain path in an isolated preproduction database, which it leaves
+ * in `stateDir`. */
 export async function submitFiscalReadiness(args: {
   stateDir: string;
   migrationsRoot?: string;

@@ -27,8 +27,8 @@ export async function undiciWithoutNetwork(original: () => Promise<typeof import
       aeatNetwork.asked.push({ address, body: String(init.body) });
       if (aeatNetwork.aeat === undefined || address !== TEST_SERVICE)
         throw new Error("no network here");
-      const { method, headers, body } = init;
-      const reply = await aeatNetwork.aeat(address, { method, headers, body });
+      const { method, headers, body, signal } = init;
+      const reply = await aeatNetwork.aeat(address, { method, headers, body, signal });
       // `undici`'s own class, as the real transport returns: Hono replaces the global one with a
       // class whose `text` the filing client cannot wrap.
       return new actual.Response(await reply.text(), { status: reply.status });

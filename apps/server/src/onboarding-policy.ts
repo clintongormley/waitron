@@ -10,7 +10,8 @@ export interface FiscalDrainPolicy {
   fiscalTestSubmissions: boolean;
 }
 
-/** Demo and Prepare never submit. Preproduction submission exists only for a dedicated integration target. */
+/** Whether this box sends its own sales. Demo and Prepare never do; in preproduction only a dedicated
+ * integration target does. */
 export function fiscalDrainEnabled(policy: FiscalDrainPolicy): boolean {
   if (isPractice(policy.onboardingIntent)) return false;
   if (policy.environment === "production") return true;
