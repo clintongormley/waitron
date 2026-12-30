@@ -557,6 +557,9 @@ it("only spare tables offer Place", async () => {
   el.draft = apart;
   await el.updateComplete;
   expect(toggle(row(el, "Counter 4")).innerText).toBe("Place");
+  expect(getComputedStyle(row(el, "Counter 4").querySelector(".place")!).textDecorationLine).toBe(
+    "underline",
+  );
   expect(toggle(row(el, "Counter 3")).innerText).toBe("");
 });
 

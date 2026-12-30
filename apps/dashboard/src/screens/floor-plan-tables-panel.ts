@@ -91,6 +91,7 @@ export class FloorPlanTablesPanel extends LitElement {
         column-gap: var(--column-gap);
       }
       .place {
+        text-decoration: underline;
         font-size: var(--wt-font-size-sm);
         color: var(--wt-color-primary-text);
       }
