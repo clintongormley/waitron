@@ -304,8 +304,8 @@ export class TillFoundBookingDialog extends LitElement {
       ${
         this.#canAssign(booking, amount)
           ? html`<till-booking-payment-choice
-              @booking-payments-changed=${() => {
-                this.#refuse("booking.payments_changed");
+              @booking-payments-changed=${(event: CustomEvent<string>) => {
+                this.#refuse(event.detail);
                 this.found = undefined;
                 void this.#read();
               }}

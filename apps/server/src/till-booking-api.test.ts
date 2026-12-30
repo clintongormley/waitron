@@ -1,3 +1,4 @@
+import { clockAt, deferredCloseKit } from "./testing/deferred-close-fixture.js";
 import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
 import { guestBillBalance } from "./guest-table.js";
 import { TORTE } from "./testing/venue-dessert.js";
@@ -409,6 +410,11 @@ it("completes each paying booking when its bill closes, even without its own tab
     expect(await stored(bookingId)).toMatchObject({ status: "booked", tabId: null });
     return bookingId;
   }
+  const deferred = await parked(venue, TORTE);
+  const debtor = await assign(deferred);
+  const kit = deferredCloseKit(venue, venue.zoneId);
+  await kit.close(await kit.requestFor(deferred, "18.00", null));
+  expect((await read(debtor)).json.booking).toHaveProperty("payments.0.usedOn", { table: null });
   const guest = await assign(party.tabId);
   const walkIn = await assign(counter);
   const early = await assign(counter, venueToday(), "00:30:00");
@@ -430,6 +436,9 @@ it("completes each paying booking when its bill closes, even without its own tab
   expect((await read(guest)).json.booking).toMatchObject({
     payments: [{ usedOn: { paidTime: formatClockTime(bill!.settledAt!, "Europe/Madrid") } }],
   });
+  const tomorrow = venue.appAt(clockAt(Date.parse(bill!.settledAt!) + 86400000));
+  const later = await send(tomorrow, venue.cookie, "GET", `/api/bookings/${guest}`);
+  expect(later.json.booking).toHaveProperty("payments.0.usedOn.paidDay", "yesterday");
   expect((await stored(guest)).status).toBe("completed");
   expect(await stored(host)).toMatchObject({ status: "seated", tabId: party.tabId });
 });

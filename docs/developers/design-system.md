@@ -3880,7 +3880,7 @@ from the same file and use the table warning styles above.
 
 Pass the live floor, API, booking ID and formatted waiting amount to
 `till-booking-payment-choice` in `apps/till/src/widgets/booking-payment-choice.ts`.
-Bills also passes the booking. Seat lets the picker read it when you choose the table. Bills offers Move when the booking carries a `move` group. Pass its remaining total as the amount. The payment line shows `usedOn.paidTime` in venue time when supplied.
+Bills also passes the booking. Seat lets the picker read it when you choose the table. Bills offers Move when the booking carries a `move` group. Pass its remaining total as the amount. The payment line shows `usedOn.paidTime` in venue time. For other days, pass `paidDay` as `yesterday` or the local date. Omit both for deferred bills.
 While the picker sends the payment, it ignores requests to dismiss the sheet.
 If the connection fails, choosing the same table and party again (and the same bill when
 asked) resends the original request with its submission id and revisions.

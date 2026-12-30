@@ -3,7 +3,7 @@ import { readStateCopy } from "./i18n/read-state-strings.js";
 import { guard } from "lit/directives/guard.js";
 import { until } from "lit/directives/until.js";
 import { css, html, nothing, type TemplateResult } from "lit";
-import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
+import { formatDayAndMonth, formatAbsoluteDate, formatMoney } from "@waitron/shared";
 import { billMoneyWords, fill } from "./i18n/bill-money-strings.js";
 import { bookingPaymentWords, type BookingPaymentWords } from "./i18n/booking-payment-strings.js";
 
@@ -30,6 +30,7 @@ export interface BookingPaymentFacts {
   /** What has gone back from it there: `refunded` in cash, `refundedOutside` outside Waitron. */
   usedOn: {
     paidTime?: string;
+    paidDay?: string;
     table: string | null;
     refunded?: string;
     refundedOutside?: string;
@@ -165,8 +166,13 @@ export function paymentState(
       ["payment.state_refunded_outside", refundedOutside],
     ] as const)
       if (back !== undefined) used = fill(said[key], { used, amount: formatMoney(back, locale) });
-    if (payment.usedOn.paidTime)
-      used += ` · ${billMoneyWords(locale)["paid.title"]} ${payment.usedOn.paidTime}`;
+    const { paidDay, paidTime } = payment.usedOn;
+    if (paidTime) {
+      const yesterday = paidDay === "yesterday";
+      const time =
+        paidDay && !yesterday ? `${formatDayAndMonth(paidDay, locale)} ${paidTime}` : paidTime;
+      used += " · " + fill(said[yesterday ? "payment.paid_yesterday" : "payment.paid"], { time });
+    }
     return used;
   }
   const { outcome } = payment;

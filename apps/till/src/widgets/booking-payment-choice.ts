@@ -130,11 +130,13 @@ export class BookingPaymentChoice extends LitElement {
     };
   }
 
-  #paymentsChanged() {
+  #paymentsChanged(detail = "booking.payments_changed") {
     this.open = false;
     this.choices = undefined;
     this.query = undefined;
-    this.dispatchEvent(new Event("booking-payments-changed", { bubbles: true, composed: true }));
+    this.dispatchEvent(
+      new CustomEvent("booking-payments-changed", { detail, bubbles: true, composed: true }),
+    );
   }
 
   async #table(table: TableState, selected?: PartyBill) {
@@ -165,7 +167,9 @@ export class BookingPaymentChoice extends LitElement {
         return void (this.refusal = t("party.changed_gone"));
       if ((!this.booking && booking.move) || waitingAmount(booking) !== this.amount)
         return this.#paymentsChanged();
-      const open = bills.filter(owing);
+      const open = bills.filter((b) => owing(b) && b.workingOrderId !== booking.move?.fromOrderId);
+      if (!open.length && bills.some((b) => b.workingOrderId === booking.move?.fromOrderId))
+        return void (this.refusal = t("find_page.none"));
       if (bills.length && !open.length) {
         this.refusal = fill(t("found_booking.table_closed"), { table: shownName(table) });
         return;
@@ -188,6 +192,8 @@ export class BookingPaymentChoice extends LitElement {
       if (isNetworkFailure(error)) return void (this.refusal = t("deferred_close.unanswered"));
       const code = asRefusal(error)?.refused ?? "server.internal";
       if (code === "booking.payments_changed") return this.#paymentsChanged();
+      if (code === "working_order.out_of_date" && this.booking?.move)
+        return this.#paymentsChanged(code);
       if (code === "working_order.out_of_date" && this.choices) {
         const { booking } = this.choices;
         this.choices = undefined;
@@ -232,6 +238,10 @@ export class BookingPaymentChoice extends LitElement {
       this.query === undefined
         ? []
         : pickableTables(this.floor?.tables.filter((table) => table.party !== null) ?? [], zones);
+    const source = this.booking?.move?.fromOrderId;
+    const destinations = seated.filter(
+      ({ party }) => !source || party?.billCount !== 1 || party.openingBillId !== source,
+    );
     return html`<button
         type="button"
         data-row-choice
@@ -284,7 +294,7 @@ export class BookingPaymentChoice extends LitElement {
                           .value=${this.query}
                           @wt-change=${(event: CustomEvent<{ value: string }>) => (this.query = event.detail.value)}
                         ></wt-input>
-                        ${tablePicker(searchBy(this.query, seated, shownName), (table) => void this.#table(table), { zones, empty: t(seated.length ? "find_page.none" : "found_booking.no_seated") })}
+                        ${tablePicker(searchBy(this.query, destinations, shownName), (table) => void this.#table(table), { zones, empty: t(seated.length ? "find_page.none" : "found_booking.no_seated") })}
                       </div>`
                     : html`<div data-menu-options>
                         ${partyActionRow("table", "floor.destination_table", null, () => (this.query = ""))}

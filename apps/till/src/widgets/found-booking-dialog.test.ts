@@ -1,3 +1,4 @@
+import { sentCurrent } from "../../test/sent-row-fixtures.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -9,7 +10,7 @@ import { foundBooking, json, waitingDeposit } from "../../test/find-bill-fixture
 import { codeMessage } from "../i18n/codes.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, partyBillOf } from "./test-helpers.js";
 import "./found-booking-dialog.js";
 import type { TillFoundBookingDialog } from "./found-booking-dialog.js";
 
@@ -513,9 +514,31 @@ it("offers the amount still on the bill through the table picker", async () => {
     fromRevision: 1,
     payments: [{ saleId: "sale-4", left: "6.00" }],
   };
-  await opened({ status: "seated", payments, move });
+  const { el, box } = await opened({ status: "seated", payments, move }, [
+    () => refuse("working_order.out_of_date"),
+  ]);
+  const { table, party } = await import("../../test/draft-app-fixture.js");
+  const source = party({ openingBillId: "old" });
+  el.floor = { tables: [table("t4", "Garden", source)] };
+  const bills = [partyBillOf("v1", "old"), partyBillOf("v1", "other", 2)];
+  vi.spyOn(el.api, "getPartyBills").mockResolvedValue(bills);
+  vi.spyOn(el.api, "readCurrentOrders").mockResolvedValue(sentCurrent());
   await page.getByRole("button", { name: "Move €6.00 to another bill" }).click();
   await expect.element(page.getByRole("button", { name: "A table" })).toBeVisible();
+  await page.getByRole("button", { name: "A table" }).click();
+  await expect.element(page.getByText("No results")).toBeVisible();
+  el.floor = { tables: [table("t4", "Garden", { ...source, billCount: 2 })] };
+  await page.getByRole("button", { name: /Garden/ }).click();
+  await expect.element(page.getByText("Bill 2")).toBeVisible();
+  expect(page.getByText("Bill 1").elements()).toHaveLength(0);
+  box.booking = foundBooking({ ...box.booking, move: { ...move, fromRevision: 2 } });
+  await page.getByText("Bill 2").click();
+  await expect.poll(() => box.reads).toBe(2);
+  await page.getByRole("button", { name: "Move €6.00 to another bill" }).click();
+  await page.getByRole("button", { name: "A table" }).click();
+  await page.getByRole("button", { name: /Garden/ }).click();
+  await page.getByText("Bill 2").click();
+  await expect.poll(() => box.writes[1]?.body.fromRevision).toBe(2);
 });
 
 it("shows when the bill was paid without offering Move", async () => {
