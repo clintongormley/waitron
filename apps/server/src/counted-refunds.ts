@@ -78,7 +78,9 @@ export async function shareEqual(
 ): Promise<RefundLookup> {
   const matches =
     answer.kind === "match" ? [answer] : answer.kind === "ambiguous" ? answer.matches : undefined;
-  if (!matches || row.providerRefundRef) return answer;
+  if (!matches) return answer;
+  if (row.providerRefundRef)
+    return matches.find((m) => m.providerRefundRef === row.providerRefundRef) ?? answer;
   const rows = await deps.db
     .select()
     .from(refunds)
@@ -103,7 +105,6 @@ export async function shareEqual(
   const free = matches.filter(
     (m) => !rows.some((r) => r.providerRefundRef === m.providerRefundRef),
   );
-  if (free.length > equal.length) return answer;
   for (const r of equal) {
     const i = free.findIndex((m) => !r.refsBeforeSend?.includes(m.providerRefundRef));
     const selected = i < 0 ? undefined : free.splice(i, 1)[0];
@@ -126,8 +127,8 @@ export async function alertLateRefund(tx: Transaction, row: Row, now: Date) {
   }>(sql`select c.id,${parent(sql`c`)} as bill from refunds c
     where c.state='completed' and c.failed_at is not null and c.attested_by is not null
       and ${parent(sql`c`)}=(select ${parent(sql`m`)} from refunds m where m.id=${row.id})
-      and (exists(select 1 from refunds r where r.state='completed' and r.id<>c.id and r.created_at>=c.failed_at and ${parent(sql`r`)}=${parent(sql`c`)})
-      or exists(select 1 from bill_kept_tips k join bill_payments q on q.id=k.bill_payment_id where q.working_order_id=${parent(sql`c`)} and k.kept_at>=c.failed_at)
+      and (exists(select 1 from refunds r where r.state='completed' and r.id<>c.id and r.created_at between c.failed_at and c.completed_at and ${parent(sql`r`)}=${parent(sql`c`)})
+      or exists(select 1 from bill_kept_tips k join bill_payments q on q.id=k.bill_payment_id where q.working_order_id=${parent(sql`c`)} and k.kept_at between c.failed_at and c.completed_at)
       or exists(select 1 from invoice_correction_refunds l join invoice_corrections i on i.id=l.invoice_correction_id where l.tender_refund_id=c.id and i.state='discarded'))`);
   for (const { id, bill } of late) {
     const [refund] = await tx.select().from(refunds).where(eq(refunds.id, id));

@@ -31,13 +31,7 @@ import { readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
 import { onOldReceipt } from "./bill-payment-rows.js";
 import { readReopenedInvoices } from "./reopened-choices.js";
 import { newestCustomerJoin } from "./newest-customer.js";
-import {
-  lateAdvanceSql,
-  deductedBySql,
-  heldCentsSql,
-  usedCentsSql,
-  keptCentsSql,
-} from "./closed-bill-money.js";
+import { deductedBySql, heldCentsSql, usedCentsSql, keptCentsSql } from "./closed-bill-money.js";
 import "./errors.js";
 
 type RawBill = {
@@ -79,7 +73,7 @@ type RawBill = {
 const paymentHolds = sql`case when a.id is null
           then bp.applied - coalesce((select sum(br.applied_amount) from refunds br
             where br.bill_payment_id = bp.id and br.state = 'completed'),0)
-          else a.total - ${lateAdvanceSql(sql`a.id`)} + coalesce((select sum(ac.total) from sales ac where ${correctivesOf(sql`ac`, sql`a.id`)}),0) end`;
+          else a.total + coalesce((select sum(ac.total) from sales ac where ${correctivesOf(sql`ac`, sql`a.id`)}),0) end`;
 
 function findBillsRelation(
   off: PendingOff,

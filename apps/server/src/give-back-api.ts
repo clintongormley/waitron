@@ -11,7 +11,12 @@ import { refundProvidersOf } from "./bill-refunds.js";
 import { holdCorrectionFiling } from "./correction-filing-hold.js";
 import { giveBack } from "./give-back.js";
 import { planGiveBack } from "./give-back-plan.js";
-import { readGiveBackOutcome, type GiveBackWriteDeps } from "./give-back-press.js";
+import {
+  parseGiveBackWrite,
+  readStoredGiveBack,
+  readGiveBackOutcome,
+  type GiveBackWriteDeps,
+} from "./give-back-press.js";
 import { readGiveBack } from "./give-back-read.js";
 import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
 import { correctionSaleOf } from "./sale-payments.js";
@@ -158,12 +163,16 @@ export function mountGiveBackApi(
       const cfg = requestCfg(deps.cfg, session),
         opened = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const body = asObject(await readRawJsonBody<unknown>(c));
-      const saleId = await withTransaction(deps.db, async (tx) => {
+      const { saleId, stored } = await withTransaction(deps.db, async (tx) => {
         const id = await correctionSaleOf(tx, opened);
         await checkAccess(tx, session, id);
-        return id;
+        return {
+          saleId: id,
+          stored: await readStoredGiveBack(tx, id, parseGiveBackWrite(body).ids),
+        };
       });
-      await checkBeforeRefund(filingDeps, { saleId }, body.way !== "cash" && !body.cashInstead);
+      if (!stored)
+        await checkBeforeRefund(filingDeps, { saleId }, body.way !== "cash" && !body.cashInstead);
       const override = overrideOf(body);
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
       // Checked whoever is signed in: the rights needed are known only inside the transaction.

@@ -862,7 +862,8 @@ export async function refundPayment(
       });
     };
     const card = !req.cashInstead && !req.outside && paymentId;
-    await checkBeforeRefund(deps, workingOrderId, card);
+    if (!(await findSubmission(deps.db, workingOrderId, req.submissionId)).refund)
+      await checkBeforeRefund(deps, workingOrderId, card);
     const begun =
       operator.attempts === undefined
         ? await begin(undefined)

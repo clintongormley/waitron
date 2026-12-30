@@ -52,14 +52,16 @@ export async function newProviderRefunds(
       ),
     )
     .orderBy(refunds.sentAt);
-  if (
-    ours.some(
-      (refund) =>
-        refund.state === "pending" ||
-        (countedOpen(refund) && now.getTime() - Date.parse(refund.sentAt!) < week),
-    )
-  )
-    return [];
+  if (ours.some((refund) => refund.state === "pending")) return [];
+  for (const row of ours) {
+    if (!countedOpen(row) || now.getTime() - Date.parse(row.sentAt!) >= week) continue;
+    for (const [id, event] of fresh)
+      if (
+        decimalToCents(event.amount) === row.appliedAmount + row.tipAmount &&
+        !row.refsBeforeSend?.includes(id)
+      )
+        fresh.delete(id);
+  }
   const unlisted = ours.filter(
     (refund) => refund.state === "completed" && !fresh.has(refund.providerRefundRef ?? ""),
   );
