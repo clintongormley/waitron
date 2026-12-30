@@ -353,7 +353,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     ]);
   });
 
-  it("refuses Close, no changes on a bill that changed, leaving it reopened and filing nothing", async () => {
+  it("refuses an unchanged close of a bill that changed, leaving it reopened and filing nothing", async () => {
     const party = await printedBill(TORTE, "Croquettes");
     await reopen(party.tabId);
     await giveAway(party.tabId, "Croquettes");
@@ -1553,7 +1553,7 @@ describe("Print on a reopened bill, answering what it did", () => {
     expect(await statusOf(venue, tabId)).toBe("placed");
   });
 
-  it("answers no invoice or correction to Email or Close, no changes", async () => {
+  it("answers no invoice or correction to Email or an unchanged close", async () => {
     const [changed, unchanged] = [await changedBill(), await printedBill(TORTE)];
     await reopen(unchanged.tabId);
 

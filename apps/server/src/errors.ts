@@ -1004,7 +1004,7 @@ declare module "@waitron/shared" {
     "bill.collection_cancelled": { workingOrderId: string };
     /** Corrections took the bill's receipt or full invoice, and its payments on account, to zero. */
     "bill.closed_at_zero": { workingOrderId: string };
-    /** Close, no changes: the bill differs from the bill as last closed. */
+    /** An `unchanged` close: the bill differs from the bill as last closed. */
     "bill.changed_since_last_close": { workingOrderId: string };
     /** A reopened bill would charge a dish less than was given back on it, as goodwill or for the dish. */
     "bill.dish_holds_goodwill": { workingOrderId: string };

@@ -172,7 +172,7 @@ export function stillOwed(bill: Pick<PartyBill, "outstanding" | "stillOwed">): s
   return bill.stillOwed ?? bill.outstanding;
 }
 
-/** A reopened bill with money left to pay or give back. With neither, the order's foot closes it. */
+/** A reopened bill with money left to pay or give back. */
 export function reopenedUnsettled(
   bill: Pick<PartyBill, "reopened" | "outstanding" | "stillOwed" | "overpaid">,
 ): boolean {

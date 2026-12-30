@@ -1432,8 +1432,8 @@ completó; esa ventana no acepta un cobro nuevo mientras haya platos sin enviar.
 Si eliges **Cerrar mesa** con una cuenta aún sin pagar, la caja indica **Hay una cuenta de esta mesa
 sin pagar.** encima del pie. **Cobrar esta cuenta** pone en pantalla
 una cuenta sin pagar para que la cobres. **Imprimir la cuenta**, cuando aparece, pone esa cuenta
-en pantalla y la imprime, o muestra los platos aún sin servir. En una cuenta reabierta, **Cerrar** pone
-la cuenta en pantalla y [la cierra](table-service.md#print-bill).
+en pantalla y la imprime, o muestra los platos aún sin servir. En una cuenta reabierta, [**Cerrar**](table-service.md#print-bill)
+pone la cuenta en pantalla y la cierra, o antes pregunta cómo quieren el ticket los clientes.
 
 Si has cobrado de más, elige **Devolver** o **Dejar de propina** en **Cerrar mesa**.
 Al dejar de propina todo lo pagado de más, quedan registrados tu nombre y la hora.
@@ -1595,7 +1595,7 @@ aparecer hasta que los envíes.
 Si la cuenta tiene factura completa, o has indicado un cliente, la página muestra el nombre del cliente con **Cambiar**. Si el ticket iba a pasar a ser la
 factura completa de ese cliente, **Ticket en su lugar** lo deja como ticket, cuando el total lo permite.
 
-Para un ticket, una caja que no puede imprimir muestra solo la dirección de correo, y puedes dejarla en
+Una caja que no puede imprimir muestra solo la dirección de correo, y puedes dejarla en
 blanco. Si el ticket o la factura no se puede imprimir ni enviar por correo, la página lo dice. **Cerrar**
 cierra la cuenta igualmente, y en **Avisos** del panel aparece lo que no se ha imprimido ni enviado. Si esta
 caja puede imprimir pero no tiene ninguna impresora asignada para el ticket o la factura, al cerrar la cuenta se abre **Documento

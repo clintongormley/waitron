@@ -1373,8 +1373,8 @@ pendents d’enviar.
 Si tries **Tanca la taula** mentre hi ha un compte impagat, la caixa diu **Encara hi ha un compte sense pagar
 en aquesta taula.** damunt del peu. **Cobra** mostra un compte
 impagat a la pantalla perquè el puguis cobrar. **Imprimeix el compte**, quan apareix, posa el compte a la
-pantalla i l’imprimeix, o llista els plats encara pendents de servir. En un compte reobert, **Tanca** posa el
-compte a la pantalla i [el tanca](table-service.md#print-bill).
+pantalla i l’imprimeix, o llista els plats encara pendents de servir. En un compte reobert, [**Tanca**](table-service.md#print-bill)
+posa el compte a la pantalla i el tanca, o abans pregunta com volen el tiquet els clients.
 
 Si has cobrat de més, tria **Retorna** o **Conserva com a propina** a **Tanca la taula**.
 Quan conserves tot el que has cobrat de més com a propina, es registren el teu nom i l’hora.
@@ -1533,7 +1533,7 @@ aparèixer fins que els hagis enviat.
 Si el compte té una factura completa, o has indicat un client, la pàgina mostra el nom del client amb **Canvia**. Si el tiquet havia de passar a ser la
 factura completa d’aquest client, **Fes un tiquet** el deixa com a tiquet, quan el total ho permet.
 
-Per a un tiquet, una caixa que no pot imprimir només mostra l’adreça electrònica, i la pots deixar en
+Una caixa que no pot imprimir només mostra l’adreça electrònica, i la pots deixar en
 blanc. Si el tiquet o la factura no es pot imprimir ni enviar per correu, la pàgina ho diu. **Tanca** tanca el
 compte igualment, i a **Avisos** del tauler surt el que no s’ha imprès ni enviat. Si aquesta caixa pot
 imprimir però no té cap impressora assignada per al tiquet o la factura, en tancar el compte s’obre **Document per al client**. Tria-hi

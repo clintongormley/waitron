@@ -432,7 +432,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) mealEndRefusal: string | null = null;
   @property({ attribute: false }) mealEndServedToast: TemplateResult | typeof nothing = nothing;
   @property({ attribute: false }) servedUndoPending = false;
-  /** This sign-in's Print the bill request has no answer yet, for any bill: it sends one at a time. */
+  /** This sign-in's Print the bill or Close has no answer yet, for any bill. */
   @property({ type: Boolean }) billPrintPending = false;
   /** This device's profile hands over orders, which marking a dish served needs. */
   @property({ type: Boolean }) canMarkServed = false;

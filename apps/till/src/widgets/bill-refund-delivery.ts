@@ -95,7 +95,7 @@ export const billRefundDeliveryStyles = css`
   }
 `;
 
-/** How the document a refund window asks about goes to the customer. */
+/** How the document a refund window or Close's page asks about goes to the customer. */
 export class BillRefundDelivery {
   draft: RefundDeliveryDraft = {};
   #invalid = false;

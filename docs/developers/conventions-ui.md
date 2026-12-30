@@ -2745,9 +2745,9 @@ repair permanently refused. An expired or unusable reserved CA still refuses.
 
 By default, `enqueueOriginalReceipt` keeps the existing original job for F1 and F2, including
 failed jobs. When `close-reopened` is asked to print an unchanged reopened bill on a till that can print, a full invoice or its correction can get a new original job after exhausting its print attempts.
+An active attempt blocks it (`invoice-delivery.ts`, `reserveInvoiceDelivery`).
 A till that may not print receipts, or has no receipt printer, closes the bill too: it queues no copy and lists
 the bill's earlier documents still owed as not delivered (`closeAndPrintReopenedBill`, `apps/server/src/bill-reopen-close.ts`).
-An active attempt blocks it (`invoice-delivery.ts`, `reserveInvoiceDelivery`).
 After successful delivery, Print queues a marked copy
 (`reopened-bill-money.test.ts`, “prints the full invoice after reopening”).
 When the receipt helper resolves no printer, it adds no job. Deleting an original's printer

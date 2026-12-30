@@ -1375,8 +1375,8 @@ are unsent.
 If you choose **Finish table** while a bill is still unpaid, the till says **A bill for this table
 is still unpaid.** above the foot. **Take payment** puts an
 unpaid bill on screen so you can take its payment. **Print the bill**, when offered, puts that bill on
-screen and prints it, or lists dishes not yet served. On a reopened bill, **Close** puts the bill on
-screen and [closes it](table-service.md#print-bill).
+screen and prints it, or lists dishes not yet served. On a reopened bill, [**Close**](table-service.md#print-bill) puts
+the bill on screen and closes it, or first asks how the guests want their receipt.
 
 If a bill is overpaid, choose **Refund** or **Keep as tip** in **Finish table**.
 **Keep as tip** records the whole overpayment, who kept it and when.
@@ -1531,7 +1531,7 @@ you add dishes, **Send** comes back until you have sent them.
 If the bill has a full invoice, or you named a customer, the page shows their name with **Change**. If a receipt was going to become that
 customer's full invoice, **Receipt instead** keeps it a receipt, when the total allows it.
 
-For a receipt, a till that may not print shows only the email address, and you can leave it blank. If
+A till that may not print shows only the email address, and you can leave it blank. If
 the receipt or invoice can be neither printed nor emailed, the page says so. **Close** still closes the bill,
 and **Alerts** on the dashboard lists what was neither printed nor emailed. If this till may print but has no
 printer assigned for the receipt or invoice, closing the bill opens **Customer document**. Choose another printer there, or **Send by

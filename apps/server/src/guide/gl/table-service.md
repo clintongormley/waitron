@@ -1482,7 +1482,8 @@ Se escolles **Pecha a mesa** cando aínda queda unha conta por pagar, verás por
 **Aínda queda unha conta desta mesa por pagar.**
 Escolle **Cobra esta conta** para ver unha conta pendente e cobrala. Se aparece **Imprime
 a conta**, ao escollela verás esa conta e imprimirase ou verás os pratos que faltan por servir. Nunha conta
-reaberta, **Pecha** mostra a conta en pantalla e [péchaa](table-service.md#print-bill).
+reaberta, [**Pecha**](table-service.md#print-bill) mostra a conta en pantalla e péchaa, ou antes pregunta como queren
+o tícket os clientes.
 
 Se pagaron, por exemplo, 5,00 € de máis, escolle **Devolve 5,00 €** ou **Deixa 5,00 € de propina**
 en **Pecha a mesa**. A segunda opción garda todo o que pagaron de máis como propina e rexistra
@@ -1645,7 +1646,7 @@ os pratos, o que se pagou e o que queda por pagar. Se engades pratos, **Envía**
 Se a conta ten factura completa, ou indicaches un cliente, a páxina mostra o nome do cliente con **Cambia**. Se o tícket ía pasar a ser a factura
 completa dese cliente, **Usa un tícket** déixao como tícket, cando o total o permite.
 
-Para un tícket, un punto de venda que non pode imprimir mostra só o enderezo de correo, e podes deixalo en
+Un punto de venda que non pode imprimir mostra só o enderezo de correo, e podes deixalo en
 branco. Se o tícket ou a factura non se pode imprimir nin enviar por correo, a páxina dío. **Pecha** pecha a
 conta igualmente, e en **Avisos** do panel de control aparece o que non se imprimiu nin se enviou. Se este punto
 de venda pode imprimir pero non ten ningunha impresora asignada para o tícket ou a factura, ao pechar a conta ábrese **Documento para o
