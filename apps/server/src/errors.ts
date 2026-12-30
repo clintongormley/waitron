@@ -139,6 +139,8 @@ declare module "@waitron/shared" {
     "cloud.menu_changed": { menuId: string; menu: string };
     "cloud.binding_conflict": {
       reason?: "billing_business_change" | "permission_denied" | "backup_settings_missing";
+      /** The Cloud account's public address, for the two reasons that are settled there. */
+      accountUrl?: string;
     };
     "cloud.registration_conflict": Record<string, never>;
     "cloud.busy": Record<string, never>;

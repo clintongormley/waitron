@@ -12,6 +12,8 @@ export type GoLiveRefusal =
   | "venue_folder"
   | "environment_fixed"
   | "reader_test"
+  | "live_on_another_box"
+  | "cloud_unfinished"
   | "cancelled"
   | "running";
 

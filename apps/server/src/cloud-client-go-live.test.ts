@@ -359,6 +359,20 @@ it("refuses to contact Cloud without the saved confirming person", async () => {
   expect(f.actions()).toEqual([]);
 });
 
+it("keeps trying a saved switch when Cloud refuses it without a reason", async () => {
+  const f = await pending();
+  const client = createCloudConnection(f.options);
+  const spy = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(Response.json({ error: "invalid_proof" }, { status: 401 }));
+  try {
+    await expect(f.tick()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  } finally {
+    spy.mockRestore();
+  }
+  expect((await client.status()).automaticGoLive).toBe("waiting");
+});
+
 it("keeps the bell failure when completion returns no registration", async () => {
   const f = await pending();
   f.patchReply({ state: "awaiting_local", registration: undefined });
@@ -487,11 +501,27 @@ it.each([
   await f.unchanged();
 });
 
-it("reports an unavailable switch before shutdown without asking for a pairing code", async () => {
+it.each([
+  [400, "pairing_unavailable"],
+  [401, "invalid_proof"],
+  [409, "binding_conflict"],
+])("reports a refusal before shutdown when Cloud answers %s %s", async (status, error) => {
   const f = await connectedStart();
-  vi.mocked(fetch).mockResolvedValueOnce(
-    Response.json({ error: "pairing_unavailable" }, { status: 400 }),
-  );
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ error }, { status }));
+  await expect(f.start()).rejects.toMatchObject({ code: "cloud.binding_conflict", params: {} });
+  await f.unchanged();
+});
+
+it.each<[string, () => Promise<Response>]>([
+  ["nothing", () => Promise.reject(new TypeError("fetch failed"))],
+  ["503", async () => Response.json({ error: "unavailable" }, { status: 503 })],
+  ["408", async () => Response.json({ error: "timeout" }, { status: 408 })],
+  ["429", async () => Response.json({ error: "rate_limited" }, { status: 429 })],
+  ["404 with a page", async () => new Response("<h1>Not found</h1>", { status: 404 })],
+  ["404 without an error", async () => Response.json({}, { status: 404 })],
+])("reports Cloud as unreached before shutdown when it answers %s", async (_, answer) => {
+  const f = await connectedStart();
+  vi.mocked(fetch).mockImplementationOnce(answer);
   await expect(f.start()).rejects.toMatchObject({ code: "cloud.unavailable" });
   await f.unchanged();
 });
@@ -524,17 +554,20 @@ it("reports an outage if refresh fails while preparing Live", async () => {
   await expect(f.start()).rejects.toMatchObject({ code: "cloud.unavailable" });
 });
 
-it.each(["billing_business_change", "permission_denied", "backup_settings_missing"])(
-  "passes %s to the Go live page",
-  async (reason) => {
-    const f = await connectedStart();
-    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ error: reason }, { status: 400 }));
-    await expect(f.start()).rejects.toMatchObject({
-      code: "cloud.binding_conflict",
-      params: { reason },
-    });
-  },
-);
+it.each([
+  ["billing_business_change", true],
+  ["permission_denied", true],
+  ["backup_settings_missing", false],
+])("passes %s to the Go live page, with the account's address: %s", async (reason, account) => {
+  const f = await connectedStart();
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ error: reason }, { status: 400 }));
+  const refusal: unknown = await f.start().catch((error: unknown) => error);
+  expect(refusal).toMatchObject({ code: "cloud.binding_conflict" });
+  expect((refusal as { params: object }).params).toEqual({
+    reason,
+    ...(account && { accountUrl: `${f.options.origin}/account` }),
+  });
+});
 
 it("refuses a registration still waiting for its first lease", async () => {
   const f = await connectedStart();

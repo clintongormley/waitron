@@ -196,11 +196,19 @@ export async function startConnected(
       )
         throw new AppError(
           "cloud.binding_conflict",
-          { reason: error.reason },
+          {
+            reason: error.reason,
+            ...(error.reason !== "backup_settings_missing" && {
+              accountUrl: `${options.origin}/account`,
+            }),
+          },
           { reason: error.reason },
         );
-      if (error instanceof AppError && error.code === "cloud.request_unavailable")
-        throw new AppError("cloud.unavailable", {});
+      if (
+        error instanceof AppError &&
+        (error.code === "cloud.request_unavailable" || error.reason === ANSWERED_NO)
+      )
+        throw new AppError("cloud.binding_conflict", {});
       throw error;
     });
     if (
@@ -283,6 +291,9 @@ export async function resumeGoLive(
   await write(state);
 }
 
+/** The log's reason when Cloud answered and refused without a reason this box knows. */
+const ANSWERED_NO = "refused";
+
 export async function requestPairing<T>(
   origin: string,
   action: string,
@@ -321,6 +332,9 @@ export async function requestPairing<T>(
             value.error === "placement_conflict")
         )
           throw new AppError("cloud.binding_conflict", {}, { reason: value.error });
+        const { status } = response;
+        if (typeof value.error === "string" && status < 500 && status !== 408 && status !== 429)
+          throw new AppError("cloud.unavailable", {}, { reason: ANSWERED_NO });
       }
       throw new Error();
     }

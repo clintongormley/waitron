@@ -225,6 +225,18 @@ it("refuses an active production registration on a practice box", async () => {
   expect(await answer({ cloud: f.client })).toBe("cloud.registration_conflict");
 });
 
+it("refuses a connection by code until it is finished", async () => {
+  await preparationBox();
+  const f = await installationFixture(undefined, { unpaired: true });
+  onTestFinished(() => f.close());
+  await f.client.start();
+  expect((await f.client.status()).state).toBe("awaiting_cloud");
+  expect(await answer({ cloud: f.client })).toBe("cloud_unfinished");
+  f.approve();
+  expect((await f.client.check()).state).toBe("awaiting_local");
+  expect(await answer({ cloud: f.client })).toBe("cloud_unfinished");
+});
+
 it("Go live rechecks an old stop without restoring access, and remembers a replacement", async () => {
   await preparationBox();
   const f = await installationFixture(undefined, { startupRenewal: true });
@@ -241,10 +253,10 @@ it("Go live rechecks an old stop without restoring access, and remembers a repla
     expect(stopped.installation?.state).toBe("revoked");
     expect(stopped.installation).not.toHaveProperty("wentLive");
     f.replaceByLiveBox();
-    expect(await answer({ cloud: f.client })).toBe("cloud.registration_conflict");
+    expect(await answer({ cloud: f.client })).toBe("live_on_another_box");
     f.offline();
     const restarted = createCloudConnection(f.options);
-    expect(await answer({ cloud: restarted })).toBe("cloud.registration_conflict");
+    expect(await answer({ cloud: restarted })).toBe("live_on_another_box");
     expect((await restarted.status()).installation).toMatchObject({
       state: "revoked",
       wentLive: true,

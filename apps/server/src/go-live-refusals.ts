@@ -217,17 +217,16 @@ export async function assertMayOpen(
     connection.installation?.state === "pending"
   )
     throw new AppError("cloud.unavailable", {});
+  if (connection.installation?.wentLive) refuseGoLive("live_on_another_box");
+  if (connection.state === "awaiting_cloud" || connection.state === "awaiting_local")
+    refuseGoLive("cloud_unfinished");
   const registration =
     connection.state === "complete" &&
     connection.environment === "test" &&
     connection.installation?.state === "active"
       ? connection.registration
       : undefined;
-  if (
-    connection.demo ||
-    connection.installation?.wentLive ||
-    (!registration && !cloudDisconnected(connection))
-  )
+  if (connection.demo || (!registration && !cloudDisconnected(connection)))
     throw new AppError("cloud.registration_conflict", {});
   if (await spaceLow(deps)) refuseGoLive(await tooLittleSpace(deps));
   return registration;
