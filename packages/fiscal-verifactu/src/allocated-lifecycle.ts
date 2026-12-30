@@ -4,7 +4,7 @@ import type { ModuleOperationInput, NodeSeed, ProvisionedNode, RestoreHook } fro
 import { AppError, hasCode, isAppError } from "@waitron/shared";
 import { activatePreparedModuleAllocation } from "./allocation-preparation.js";
 import { readModuleAllocationSeries } from "./allocation-operation.js";
-import { filedInstallation } from "./filed-installation.js";
+import { filedInstallationOfRow } from "./filed-installation.js";
 import { currentSif } from "./registro-sif.js";
 import { liveSeriesBases } from "./reserved-series.js";
 
@@ -20,7 +20,8 @@ async function activate(
     throw new AppError("sif.allocation_invalid", { reason: "event_mismatch" });
   const result = await activatePreparedModuleAllocation(tx, node, operation);
   const sif = await currentSif(tx, node.nodeId);
-  const identity = `SIF ${result.sifId} (installation ${filedInstallation(sif)})`;
+  const number = filedInstallationOfRow(sif.numeroInstalacion, sif.bases);
+  const identity = `SIF ${result.sifId} (installation ${number})`;
   if (operation.binding.action === "setup") return identity;
   return `${identity}; series ${result.series.map((series) => series.code).join(", ")}`;
 }

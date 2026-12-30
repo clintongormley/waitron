@@ -2,9 +2,11 @@ import { and, asc, eq, inArray, isNotNull, isNull, not, or, sql } from "drizzle-
 import { alias } from "drizzle-orm/sqlite-core";
 import { invoiceSeries, type Transaction } from "@waitron/db";
 import { IssuanceRefusedError } from "@waitron/fiscal";
+import { nodeId as brandNodeId } from "@waitron/shared";
 import "./errors.js";
 import { appendHistory, historyNodeForRecord } from "./history.js";
 import { filedInstallationOfRow } from "./filed-installation.js";
+import { currentSif } from "./registro-sif.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
 import { verifactuIdentities } from "./schema/verifactu-identities.js";
@@ -169,15 +171,8 @@ export async function readShownConflicts(
   const active = await readActiveConflicts(tx, nodeId);
   if (active.length === 0) return active;
   // A conflict is active only on the node's open installation.
-  const [open] = await tx
-    .select({
-      number: verifactuIdentities.numeroInstalacion,
-      // Raw text: decoding the column throws when the codes cannot be read.
-      bases: sql<string | null>`${verifactuIdentities.bases}`,
-    })
-    .from(verifactuIdentities)
-    .where(and(eq(verifactuIdentities.nodeId, nodeId), isNull(verifactuIdentities.revocadoEn)));
-  const installationIdentity = filedInstallationOfRow(open!.number, open!.bases);
+  const sif = await currentSif(tx, brandNodeId(nodeId));
+  const installationIdentity = filedInstallationOfRow(sif.numeroInstalacion, sif.bases);
   return active.map((conflict) => ({ ...conflict, installationIdentity }));
 }
 

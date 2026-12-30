@@ -1,12 +1,13 @@
 import { allocationRows } from "../test/allocation-rows.js";
 import { seriesWithNextNumber, advanceSeriesTo } from "@waitron/db/testing/seed.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { eq, isNull } from "drizzle-orm";
+import { eq, isNull, sql } from "drizzle-orm";
 import { deployment, invoiceSeries, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { withOperationAuthority, type OperationBinding } from "@waitron/module";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedTaxpayers, TAXPAYER_A } from "../test/fixtures.js";
+import { withoutIdentityTriggers } from "../test/sif-fixture.js";
 import { withHourAdmission, type AllocationContext } from "./allocation-envelope.js";
 import { activateModuleAllocation, withCollectedModuleAllocation } from "./allocation-operation.js";
 import { activateAuthenticatedHourStandbyAllocation } from "./allocation.js";
@@ -161,6 +162,18 @@ it("refuses a new event for an already active standby without retiring its serie
     params: { reason: "standby_already_active" },
   });
   expect(await snapshot()).toEqual(before);
+});
+
+it("says the standby is already active when its kept invoice codes cannot be read", async () => {
+  await activate();
+  await withoutIdentityTriggers(suite.db, async (tx) =>
+    tx.execute(sql`update verifactu_identities set bases = '{"x":1}'
+      where node_id = ${standby.nodeId}`),
+  );
+  await expect(activate(fixture("promote", "0CNRC", "replacement"))).rejects.toMatchObject({
+    code: "sif.allocation_invalid",
+    params: { reason: "standby_already_active" },
+  });
 });
 
 it("also refuses reuse after the original SIF and every original series are retired", async () => {

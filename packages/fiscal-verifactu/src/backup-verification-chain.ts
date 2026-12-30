@@ -1,7 +1,7 @@
 import { compareBackupTables } from "@waitron/db";
 import type { BackupQuery, BackupRow, BackupValue } from "@waitron/store";
 import { validate, verifyHuella } from "@waitron/verifactu";
-import { filedInstallation, keptCodes } from "./filed-installation.js";
+import { behindPrefix, keptCodes } from "./filed-installation.js";
 import { decodeRegistroRow, fromRegistroRow, type RegistroRow } from "./registro-row.js";
 
 export const FISCAL_CHAIN_TABLES = ["verifactu_records", "verifactu_identities"];
@@ -92,10 +92,7 @@ async function walk(query: BackupQuery): Promise<boolean> {
         return false;
       const bases = keptCodes(sif.bases);
       if (bases === null && sif.bases !== null) return false;
-      const filedNumber = filedInstallation({
-        numeroInstalacion: String(sif.numero_instalacion),
-        bases,
-      });
+      const filedNumber = behindPrefix(String(sif.numero_instalacion), bases);
       identities.set(sif.id, { ...sif, filedNumber });
       if (sif.revocado_en === null) {
         if (current !== null) return false;

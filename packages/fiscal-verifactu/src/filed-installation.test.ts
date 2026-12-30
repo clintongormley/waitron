@@ -106,7 +106,14 @@ const chainChecks = (db: Database, damage?: string) =>
   );
 
 // Kept codes nobody can read: text that is no JSON, and JSON of another shape.
-const UNREADABLE = ["{", '{"x":1}', '[{"code":1,"purpose":"standard"}]', "[null]"];
+const UNREADABLE = [
+  "{",
+  '{"x":1}',
+  '[{"code":1,"purpose":"standard"}]',
+  "[null]",
+  "null",
+  JSON.stringify(B2.map((b) => (b.purpose === "full" ? { ...b, code: 1 } : b))),
+];
 
 const damageTo = (bases: string) =>
   `drop trigger verifactu_identities_guard_update; update verifactu_identities set bases = '${bases}' where bases is not null`;
@@ -280,17 +287,14 @@ it("the chain checks accept a box that kept no codes", async () => {
   expect(await chainChecks(barB.db)).toEqual(["ok", true]);
 });
 
-it.each([
-  ["{", SyntaxError],
-  ['{"x":1}', TypeError],
-])("a sale on kept codes nobody can read records nothing (%s)", async (text, error) => {
+it.each(UNREADABLE)("a sale on kept codes nobody can read records nothing (%s)", async (text) => {
   const db = barB.db;
   const box = await install(db, await seedVenue(db), "0FY3V", B2);
   await withoutIdentityTriggers(db, async (tx) =>
     tx.execute(sql`update verifactu_identities set bases = ${text} where bases is not null`),
   );
 
-  await expect(sell(db, box)).rejects.toThrow(error);
+  await expect(sell(db, box)).rejects.toThrow(TypeError);
 
   expect(filed(db)).toEqual([]);
   expect(db.all(sql`select id from sales`)).toEqual([]);

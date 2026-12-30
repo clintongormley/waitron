@@ -173,7 +173,7 @@ export async function registerSif(
     nif: params.nif,
     idSistemaInformatico: params.idSistemaInformatico,
     numeroInstalacion,
-    bases: params.bases ?? null,
+    bases: params.bases === undefined ? null : JSON.stringify(params.bases),
     registradoEn: inserted.registradoEn,
     revocadoEn: null,
   };

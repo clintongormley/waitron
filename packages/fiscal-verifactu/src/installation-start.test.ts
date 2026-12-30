@@ -1,4 +1,5 @@
-import { seedFixtureSif } from "../test/sif-fixture.js";
+import { seedFixtureSif, withoutIdentityTriggers } from "../test/sif-fixture.js";
+import { sql } from "drizzle-orm";
 import { withTransaction, type Database, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { NodeId } from "@waitron/shared";
@@ -38,6 +39,21 @@ describe("FISCAL_SLOT.installationStartedAt", () => {
   it("answers when the node's live identity was registered", async () => {
     const sif = await withTransaction(db, (tx) =>
       seedFixtureSif(tx, { ...SIF, nodeId: TAXPAYER_A.nodeId }),
+    );
+
+    expect(await installationStartedAt(TAXPAYER_A.nodeId)).toEqual(sif.registradoEn);
+  });
+
+  it("answers it when the installation's kept invoice codes cannot be read", async () => {
+    const sif = await withTransaction(db, (tx) =>
+      seedFixtureSif(tx, {
+        ...SIF,
+        nodeId: TAXPAYER_A.nodeId,
+        bases: [{ code: "S", purpose: "standard" }],
+      }),
+    );
+    await withoutIdentityTriggers(db, async (tx) =>
+      tx.execute(sql`update verifactu_identities set bases = '{'`),
     );
 
     expect(await installationStartedAt(TAXPAYER_A.nodeId)).toEqual(sif.registradoEn);
