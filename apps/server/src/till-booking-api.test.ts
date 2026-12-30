@@ -652,7 +652,10 @@ it.each(["before applying", "after applying", "after closing"])(
     expect(await suite.db.select().from(advanceOutcomes)).toMatchObject([
       { advanceSaleId: saleId, amount: 100, outcome: "given_back" },
     ]);
-    expect((await read(id)).json.booking).toMatchObject({
+    const booking = (await read(id)).json.booking;
+    if (when === "after applying")
+      expect(booking).not.toHaveProperty("payments.0.usedOn.countsOnOpenBill");
+    expect(booking).toMatchObject({
       payments: [
         {
           waiting: false,

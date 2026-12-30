@@ -46,6 +46,7 @@ import {
   saleId as brandSaleId,
   workingOrderId as brandWorkingOrderId,
 } from "@waitron/shared";
+import { advancesLeftWaiting } from "./booking-advance-left.js";
 import { applySeatedAdvances } from "./booking-advance-take-off.js";
 import {
   advancesLeftHere,
@@ -460,7 +461,9 @@ export async function describeAdvances(
     const used = billTables.get(saleId);
     const back = refunded.get(saleId);
     const returned =
-      decimalToCents(back?.refunded ?? ZERO) + decimalToCents(back?.refundedOutside ?? ZERO);
+      decimalToCents(back?.refunded ?? ZERO) +
+      decimalToCents(back?.refundedCard ?? ZERO) +
+      decimalToCents(back?.refundedOutside ?? ZERO);
     described.push({
       saleId,
       ...(places.get(saleId) ?? { place: "card" }),
