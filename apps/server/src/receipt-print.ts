@@ -809,7 +809,7 @@ export async function refreshWaitingOriginals(
           status: "failed",
           attempts: MAX_DELIVERY_ATTEMPTS,
           lastError: RECEIPT_OUT_OF_DATE,
-          reprintDocument: sql`case when json_extract(${printJobs.reprintDocument}, '$.mayHavePrinted') then '{"mayHavePrinted":true}' end`,
+          reprintDocument: null,
           nextAttemptAt: null,
         })
         .where(and(eq(printJobs.id, job.id), waitingOriginal));
