@@ -2187,6 +2187,7 @@ describe("menu-screen", () => {
     await vi.waitFor(() =>
       expect(form.shadowRoot!.querySelector("tbody")?.textContent).toContain("Cheese"),
     );
+    expect(list(el).products).toEqual([cheese]);
     save(form);
     await vi.waitFor(() =>
       expect(editor(el).currentValue.modifiers).toEqual([{ kind: "extras", id: "ex-new" }]),

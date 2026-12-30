@@ -38,6 +38,7 @@ type Lookups = Pick<ProductEditorChoices, "units" | "courses" | "extraLists" | "
 
 interface Effects {
   api(): DashboardApi;
+  reloadProducts?(): Promise<void>;
   address?(): MenuStructureAddress;
   savedProduct?(id: string): boolean;
   canExport?(): boolean;
@@ -74,6 +75,7 @@ export class MenuStructureProductEditor {
   ) {
     this.#dialog = new ProductEditorDialog(host, {
       api: effects.api,
+      reloadProducts: effects.reloadProducts,
       variantAddress: () => effects.address?.().variants,
       variantLink: (parent, id, action) => this.#variantLink(parent, id, action),
       canExport: effects.canExport,

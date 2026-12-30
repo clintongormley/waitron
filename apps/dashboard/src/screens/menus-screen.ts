@@ -549,6 +549,7 @@ export class MenusScreen extends LitElement {
   readonly #structureRefusal = new MenuStructureRefusal(this);
   @state() private editFailure: { error: unknown; retry: () => void } | null = null;
   readonly #productEditor = new MenuStructureProductEditor(this, {
+    reloadProducts: () => this.#watchLibraryProducts(),
     api: () => this.api,
     address: () => this.#structureAddress,
     savedProduct: (id) => this.#structureSave.draft.savedProductIds().has(id),

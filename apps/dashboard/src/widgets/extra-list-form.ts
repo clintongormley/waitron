@@ -612,6 +612,7 @@ export class ExtraListForm extends LitElement {
   addProduct(productId: string): void {
     if (this.busy || !productId) return;
     this.#editItems(() => {
+      // Saving replaces the rows, so each item needs its own id to keep it across saves.
       const item: DraftItem = {
         id: newRowId(),
         productId,

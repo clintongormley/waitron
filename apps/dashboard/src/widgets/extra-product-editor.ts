@@ -76,11 +76,7 @@ export class ExtraProductEditor {
         await this.#editor.openNew(current, this.#name);
         return;
       }
-      if (form.reloadProducts) await form.reloadProducts();
-      else {
-        const products = await (form.api!.background ?? form.api!).listProducts();
-        if (current()) form.products = products;
-      }
+      await form.reloadProducts!();
       await form.updateComplete;
       if (current() && this.#pending) form.productReadError = { error: null };
     } catch (error) {
