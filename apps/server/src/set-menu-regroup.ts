@@ -416,7 +416,7 @@ async function menusOf(
   return { lines, copies, held: await linesLeftAlone(tx, lines) };
 }
 
-/** Whether the bill's set menus stay as its last cancel left them, for the next to carry on from
+/** Whether the bill's set menus stay as one of its cancels left them, for the next to carry on from
  * ({@link readKeptRun}). `lines` stand in for the bill's saved ones. */
 export async function keepsCancelledMenus(
   tx: Transaction,

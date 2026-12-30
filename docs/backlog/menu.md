@@ -198,7 +198,10 @@ retain the earlier scope and the six follow-ups.
 - **The total can still depend on which sent dish is cancelled first** when, between the two cancels,
   a dish a set menu can hold is added, paid for or changed (its quantity, or a discount on it), a set
   menu is given a discount, or the bill is printed or paid, and reopened; and when the bill holds a
-  share of another bill's discount (A2616, watcher, 2026-12-30).
+  share of another bill's discount (A2616, watcher, 2026-12-30). On a reopened bill it can also change at the
+  next note or drink when two dishes of set menus with discounts were taken off, on a bill that had lost a
+  set-menu dish before it was paid, and only the first was put back: 15.00 became 9.00 (run, A2531). Curing that
+  needs the put-back to record how the set menus stand, a further change of the database.
   [Design, section 6.7](../superpowers/specs/2026-11-27-discounts-as-bill-lines-design.md).
 
 ### Filters keeps a fixed breakpoint
