@@ -62,8 +62,9 @@ async function waitingLeft(
   seats: readonly BookingPayments[],
   advanceSaleId: string,
   now: Date,
+  bill: string,
 ): Promise<Decimal | undefined> {
-  return (await waitingBookingAdvances(tx, seats, now)).find(
+  return (await waitingBookingAdvances(tx, seats, now, bill)).find(
     ({ payment }) => payment.saleId === advanceSaleId,
   )?.left;
 }
@@ -140,7 +141,13 @@ export async function takeOffBookingAdvance(
   if (order?.status !== "open") throw new AppError("working_order.not_open", { workingOrderId });
   await refuseReopenedBills(tx, [workingOrderId]);
   await refusePendingPartPayment(tx, [workingOrderId], "any");
-  const left = await waitingLeft(tx, deps.bookingPayments, advanceSaleId, reading.instant);
+  const left = await waitingLeft(
+    tx,
+    deps.bookingPayments,
+    advanceSaleId,
+    reading.instant,
+    workingOrderId,
+  );
   if (left === undefined) throw new AppError("advance.not_waiting", { advanceSaleId });
   await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
   const { held, advances } = await readHeld(tx, [workingOrderId]);

@@ -95,14 +95,15 @@ async function usedTwice(setup: Setup = {}, when: "after" | "before" | "never" =
   const { old, billId, other, payments } = await twoTables(setup);
   const now = await takeOverOnCopy(old);
   await paidWith(old, other, payments, setup.rest);
-  if (when === "before") await returnedTo(now, old);
   await answerNotPaid(now, billId);
   if (setup.paper) {
     const { nodeId } = now.venue.cfg;
     await now.venue.db.insert(invoiceSeries).values({ nodeId, code: "NX", purpose: "full" });
     await chooseFullInvoice(now.venue, billId);
   }
-  await paidWith(now, billId, payments, setup.rest, setup.how);
+  await paidWith(now, billId, payments, "0.00");
+  if (when === "before") await returnedTo(now, old);
+  if (setup.rest !== "0.00") await pay(now, billId, setup.rest ?? "5.00", setup.how ?? "cash");
   papersGone(now);
   if (when === "after") await returnedTo(now, old);
   return { old, now, billId, other, mia: payments[0]! };

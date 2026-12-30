@@ -739,7 +739,13 @@ export async function readBillBalance(
   const bookingPaymentsWaiting =
     waiting === undefined
       ? undefined
-      : await readWaitingBookingPayments(tx, waiting.seats, order.partyId, waiting.now);
+      : await readWaitingBookingPayments(
+          tx,
+          waiting.seats,
+          order.partyId,
+          waiting.now,
+          workingOrderId,
+        );
   const uncounted = await uncountedCash(tx, rows);
   const payers = await bookingPayers(
     tx,

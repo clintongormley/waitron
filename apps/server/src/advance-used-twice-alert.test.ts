@@ -453,9 +453,9 @@ it("waits for this box's bill to close when the old box's records come back firs
   const { old, billId, other, payments } = await twoTables();
   const now = await takeOverOnCopy(old);
   await paidWith(old, other, payments);
-  await returnedTo(now, old);
   await answerNotPaid(now, billId);
   await take(now, billId, payments);
+  await returnedTo(now, old);
   expect(await said(now)).toEqual([]);
   await on(now).settled.pay(billId, "cash", "5.00");
   expect(await said(now)).toEqual([ALERT]);
@@ -906,12 +906,14 @@ it("keeps the alerts of two bills apart, and the name of the person who marked o
   const now = await takeOverOnCopy(old);
   await paidWith(old, at.other, at.payments);
   await paidWith(old, elsewhere, paid);
-  await returnedTo(now, old);
   await answerNotPaid(now, at.billId);
-  await paidWith(now, at.billId, at.payments);
-  expect(await said(now)).toEqual(["bill.advance_used_twice 10.00 NS/1 A/3"]);
+  await take(now, at.billId, at.payments);
   await answerNotPaid(now, second.billId);
-  await paidWith(now, second.billId, paid);
+  await take(now, second.billId, paid);
+  await returnedTo(now, old);
+  await on(now).settled.pay(at.billId, "cash", "5.00");
+  expect(await said(now)).toEqual(["bill.advance_used_twice 10.00 NS/1 A/3"]);
+  await on(now).settled.pay(second.billId, "cash", "5.00");
   papersGone(now);
   expect((await said(now)).sort()).toEqual([
     "bill.advance_used_twice 10.00 NS/1 A/3",

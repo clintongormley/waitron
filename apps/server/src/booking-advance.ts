@@ -31,7 +31,11 @@ import {
   saleId as brandSaleId,
   type Decimal,
 } from "@waitron/shared";
-import { advancesLeftWaiting, currentDocuments } from "./booking-advance-left.js";
+import {
+  advancesLeftWaiting,
+  advancesUsedElsewhere,
+  currentDocuments,
+} from "./booking-advance-left.js";
 import { paymentOnAccountLines } from "./bill-advances.js";
 import { checkBookingDelivery, readBookingPaymentDelivery } from "./booking-payment-delivery.js";
 import { wholeCreditGoes } from "./cancel-credit.js";
@@ -306,6 +310,8 @@ export async function describeAdvances(
   const places = await advancePlacesOf(tx, saleIds, Date.now());
   const outcomes = await outcomesOf(tx, saleIds);
   const billTables = await billTablesOf(tx, saleIds);
+  for (const id of await advancesUsedElsewhere(tx, saleIds))
+    if (!billTables.has(id)) billTables.set(id, null);
   const refunded = await refundedOf(tx, [...billTables.keys()]);
   const targets = await correctionTargetsFor(
     tx,

@@ -1316,10 +1316,6 @@ old box gave back the whole 10.00, of which this closed bill had used 5.00: Paid
 its own receipt is given back and its correction is not filed yet: Paid is 5.00 too low on a printed bill. View payments
 also lists a booking payment that no longer counts on the bill at its full 10.00, without saying so.
 
-**A booking payment the old box used can be used a second time here (A2632).** With the old box's records back, staff
-can still take the same 10.00 off a second bill on this box, as before A2601, so the agency holds 10.00 too little.
-Reopen bill then asks for it; nothing refuses the second use.
-
 **What the two alerts about such a payment leave out (A2601).** Once the old box's records are all back, Alerts says
 that the old box also used a booking payment on this box's bill, or that it refunded one, until Reopen bill has filed
 the money. The first follows Reopen bill's own rule, so it also speaks in the cases above where the agency then ends

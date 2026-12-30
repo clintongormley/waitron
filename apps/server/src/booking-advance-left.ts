@@ -1,6 +1,7 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
+  advanceUsedElsewhereSql,
   billAdvances,
   invoiceSeries,
   standingDocumentId,
@@ -54,13 +55,29 @@ export async function currentDocuments(tx: Transaction, saleIds: readonly string
   );
 }
 
+/** Of `saleIds`, those another box took off a bill other than `bill`, its receipt back here. */
+export async function advancesUsedElsewhere(
+  tx: Transaction,
+  saleIds: readonly string[],
+  bill = "",
+): Promise<Set<string>> {
+  const used = advanceUsedElsewhereSql(sql`${sales}.id`, sql`${bill}`);
+  const rows = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(and(inArray(sales.id, [...saleIds]), sql`${used} is not null`));
+  return new Set(rows.map(({ id }) => id));
+}
+
 /**
- * What is left of each of `saleIds` that is waiting: no bill holds it (`bill_advances`) and its
- * correctives leave something above zero. A payment that is not waiting has no entry.
+ * What is left of each of `saleIds` that is waiting: no bill holds it (`bill_advances`), no other
+ * box used it on a bill other than `bill`, and its correctives leave something above zero. A
+ * payment that is not waiting has no entry.
  */
 export async function advancesLeftWaiting(
   tx: Transaction,
   saleIds: readonly string[],
+  bill?: string,
 ): Promise<Map<string, Decimal>> {
   if (saleIds.length === 0) return new Map();
   const taken = new Set(
@@ -71,7 +88,8 @@ export async function advancesLeftWaiting(
         .where(inArray(billAdvances.advanceSaleId, [...saleIds]))
     ).map(({ saleId }) => saleId),
   );
-  const open = saleIds.filter((saleId) => !taken.has(saleId));
+  const elsewhere = await advancesUsedElsewhere(tx, saleIds, bill);
+  const open = saleIds.filter((saleId) => !taken.has(saleId) && !elsewhere.has(saleId));
   if (open.length === 0) return new Map();
   const own = await advanceOwnGroups(tx, open);
   return new Map(
