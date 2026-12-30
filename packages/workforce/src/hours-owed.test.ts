@@ -484,6 +484,35 @@ describe("a contract that has ended", () => {
     expect(on("2027-01-05", running)).toMatchObject(settled);
     expect(on("2027-01-05", closed("2026-12", part("+2")))).toMatchObject(settled);
   });
+  it("has not ended on its last day: the date and the question stay", () => {
+    expect(
+      owed({
+        today: "2026-12-20",
+        ending: "2026-12-20",
+        rotaUntil: "2026-12-20",
+        months: [closed("2026-11", part("+2:30", EITHER)), open("2026-12", part("+3", EITHER))],
+      }),
+    ).toMatchObject({
+      total: "2:30",
+      owed: ["2:30 by 2027-03-31"],
+      question: "2:30 from 2026-11",
+      lines: ["month 2026-11 2:30"],
+    });
+  });
+  it("settles its last month before a payroll row made as the day after starts", () => {
+    expect(
+      owed({
+        today: "2026-12-22",
+        ending: "2026-12-20",
+        months: [open("2026-12", part("+2"))],
+        payroll: [toPayroll("2026-12-21", "2", { at: "2026-12-21T00:00:00.000Z" })],
+      }),
+    ).toMatchObject({
+      total: "0:00",
+      paid: ["2026-12 part 0:00 full 2:00"],
+      lines: ["month 2026-12 2:00", "payroll pay 2026-12 -2:00"],
+    });
+  });
   it("settles a month that is still open before the last one", () => {
     const months = [
       open("2026-12", part("+2")),

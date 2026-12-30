@@ -145,7 +145,11 @@ export function holidayYear(input: {
    * before counting starts, and `days` is `null` when the field was left empty.
    */
   before: { until: string; days: number | null } | null;
-  /** Days left at the end of each earlier year, oldest first; `null` when they are not known. */
+  /**
+   * Each earlier year's own days still left, oldest first: the `earlier` that the last year
+   * returned, then that year with its `left` less the sum of its `earlier`. A year whose days are
+   * not known is passed as `{ year, days: null }` in every later year.
+   */
   earlier: readonly { year: number; days: number | null }[];
   payroll: number;
   corrected: number;

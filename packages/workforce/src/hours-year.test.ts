@@ -451,6 +451,39 @@ describe("holidayYear", () => {
       expect(taking(5)).toEqual([]);
     });
 
+    it("go on over three years, each year's own days once", () => {
+      const in2028 = (earlier: Input["earlier"]) =>
+        holidays({
+          year: 2028,
+          today: "2028-02-01",
+          parts: [part("2028-01-01", "2028-12-31")],
+          earlier,
+        });
+      /** The years to hand on to the year after. */
+      const handOn = ({ year, left, earlier }: ReturnType<typeof holidayYear>) => [
+        ...earlier,
+        { year, days: left - earlier.reduce((total, { days }) => total + days, 0) },
+      ];
+      // 2027 uses the 5 days of 2026 and 22 of its own.
+      const last = after(25, { today: "2027-12-31", holidays: dates("2027-01-11", 27) });
+      expect(last).toMatchObject({ taken: 27, left: 8, earlier: [] });
+      expect(in2028(handOn(last))).toMatchObject({ left: 38, earlier: [{ year: 2027, days: 8 }] });
+      // With 3 taken in 2027, 2 days of 2026 are left beside the 30 of 2027.
+      const both = after(25, { holidays: dates("2027-01-11", 3) });
+      expect(in2028(handOn(both))).toMatchObject({
+        left: 62,
+        earlier: [...from2026(2), { year: 2027, days: 30 }],
+      });
+
+      const notKnown = { year: 2026, days: null };
+      const afterNotKnown = in2027({ earlier: [notKnown] });
+      expect(in2028([notKnown, ...handOn(afterNotKnown)])).toMatchObject({
+        left: 60,
+        earlier: [{ year: 2027, days: 30 }],
+        unknown: 2026,
+      });
+    });
+
     it("are corrected in their own year", () => {
       // 2 of the 3 days left were taken in January, then the last one was taken off.
       const january = { holidays: dates("2027-01-11", 2) };
