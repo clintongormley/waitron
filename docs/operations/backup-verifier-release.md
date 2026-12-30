@@ -52,10 +52,19 @@ git -C "$WAITRON_CHECKOUT" fetch --tags https://github.com/clintongormley/waitro
 node packages/backups/src/checker-switch-cli.ts v0.1.0
 ```
 
-On 28 December 2026 Cloud's notes said that its Amazon test Cloud and LAN worker still had to be
-switched. The checkers described for them (`amazon-test-target.json` and `streamed-target.json`,
-Waitron `948e12ea6e`) refuse copies from the Waitron of 27 December (`target_incompatible`). Remove
-this paragraph in the change that records the first switch.
+**Before the first real venue, switch the running Cloud once, in this order.** On 30 December 2026 no
+running Cloud (the Amazon test Cloud and the LAN worker) had been switched to a checker that knows the
+letters a venue's invoice numbers start with. Until it is, Cloud marks every backup of a venue with letters as
+failed. No real venue exists yet, so nothing is lost by waiting until then.
+
+1. Reset every box connected to that Cloud onto the new release. This erases their data, and an update alone
+   does not start where the starting database was rewritten. The new checker refuses their older copies for
+   good.
+2. Switch the checker and its worker the same day. A copy the earlier checker called wrong counts as failed, so
+   waiting longer lets the clean-up delete it before it is checked again.
+3. Take a new copy on each box and see it pass on Cloud's **Backups** page.
+
+Reset boxes only while no real venue is connected. Remove this part in the change that records the switch.
 
 The command changes Cloud's database only. The worker that checks the copies has to change with it,
 so read
