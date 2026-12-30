@@ -2289,16 +2289,49 @@ describe("Month view", () => {
       expect(location.pathname).toBe("/opening-hours/view/month/month/2026-03");
     });
 
+    it("drops a failed Today request before a later Month read", async () => {
+      const { el, view, failNext } = await monthMount("/opening-hours/view/month/month/2026-11");
+      const month = await shown(view, "2026-11");
+      vi.setSystemTime(new Date("2026-12-29T12:00:00Z"));
+      failNext(1, "2026-12");
+      month.shadowRoot!.querySelector<HTMLElement>("[data-step=today]")!.click();
+      await expect.poll(() => el.shadowRoot!.querySelector("[role=alert]")).not.toBeNull();
+      const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+      onTestFinished(() => scroll.mockRestore());
+      el.api.rereadWithSpecialDays();
+      await shown(view);
+      expect(scroll).not.toHaveBeenCalled();
+    });
+
+    it("leaves Year at the top if Month is still loading Today", async () => {
+      const { el, view } = await monthMount("/opening-hours/view/month/month/2026-11");
+      const month = await shown(view, "2026-11");
+      vi.setSystemTime(new Date("2026-12-29T12:00:00Z"));
+      const watch = vi.spyOn(el.api, "watchMonth").mockImplementation(() => () => {});
+      const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+      onTestFinished(() => scroll.mockRestore());
+      month.shadowRoot!.querySelector<HTMLElement>("[data-step=today]")!.click();
+      await expect.poll(() => watch.mock.calls[0]?.[0]).toBe("2026-12");
+      spanOption(el, "month").focus();
+      await userEvent.keyboard("{ArrowLeft}");
+      await expect.poll(() => year(el)?.model?.year).toBe(2026);
+      await year(el)!.updateComplete;
+      expect(scroll).not.toHaveBeenCalled();
+    });
+
     it.each([390, 1280])("scrolls Month only on Today at %i px", async (width) => {
       await useViewport(width, 600);
       const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
       onTestFinished(() => scroll.mockRestore());
-      const { view } = await monthMount("/opening-hours/view/month/month/2026-11");
-      vi.setSystemTime(new Date("2026-12-29T12:00:00Z"));
-      const month = await shown(view, "2026-11");
+      const { view } = await monthMount("/opening-hours/view/month/month/2026-12", false, () =>
+        vi.setSystemTime(new Date("2026-12-29T12:00:00Z")),
+      );
+      const month = await shown(view);
       expect(scroll).not.toHaveBeenCalled();
       const today = () =>
         month.shadowRoot!.querySelector<HTMLElement>("[data-step=today]")!.click();
+      month.shadowRoot!.querySelector<HTMLElement>("[data-step=next]")!.click();
+      await shown(view, "2027-01");
       today();
       await shown(view);
       const cell = month.shadowRoot!.querySelector('td[data-date="2026-12-29"]');

@@ -318,6 +318,22 @@ export class OpeningHoursYearView extends LitElement {
     return this.today || this.model?.today || null;
   }
 
+  #scrollMonth = "";
+  scrollToToday(date: LocalDate): void {
+    this.#scrollMonth = date.slice(0, 7);
+    this.requestUpdate();
+  }
+
+  protected override updated(): void {
+    const key = this.#scrollMonth;
+    if (!key) return;
+    if (!this.readFailed && key.startsWith(`${yearKey(this.year)}-`)) {
+      if (this.model?.year !== this.year) return;
+      this.renderRoot.querySelector(`[data-month="${key}"]`)?.scrollIntoView({ block: "nearest" });
+    }
+    this.#scrollMonth = "";
+  }
+
   #connection = {};
   #dayPicker = new DayPicker(this, {
     button: (date) => this.#dayButton(date),

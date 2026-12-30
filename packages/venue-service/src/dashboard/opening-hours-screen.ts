@@ -54,7 +54,6 @@ import {
   dateFromWeek,
   dateInSpan,
   pickedInSpan,
-  scrollCalendarToToday,
   type CalendarSpan as View,
 } from "./calendar-navigation.js";
 import { openingHoursScreenStyles } from "./opening-hours-screen-styles.js";
@@ -618,7 +617,6 @@ export class OpeningHoursScreen extends LitElement {
     )
       void this.placeDayBox();
     if (this.weekFocus) void this.focusPendingWeekDay();
-    if (this.scrollDate) this.scrollDate = scrollCalendarToToday(this.renderRoot, this.scrollDate);
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has("readOnly")) {
@@ -668,16 +666,17 @@ export class OpeningHoursScreen extends LitElement {
     if (this.view !== "year" || !this.model) return 0;
     return this.requestedYear || Number((this.civilToday() || browserToday()).slice(0, 4));
   }
-  private scrollDate?: LocalDate;
   private async jumpToToday(event: Event) {
     event.stopPropagation();
     const date = this.civilToday() || browserToday();
     const view = this.view;
     if (view !== "year" || this.shownYear() !== Number(date.slice(0, 4)) || this.pickedDate)
       await this.openSpan(view, date, false);
-    if (view === "week" || this.view !== view) return;
-    this.scrollDate = date;
-    this.requestUpdate();
+    else this.requestUpdate();
+    await this.updateComplete;
+    if (view === "year") this.shadowRoot?.querySelector("opening-hours-year")?.scrollToToday(date);
+    if (view === "month")
+      this.shadowRoot?.querySelector("opening-hours-month")?.scrollToToday(date);
   }
   private watchYear() {
     const year = this.shownYear();
@@ -1621,6 +1620,7 @@ export class OpeningHoursScreen extends LitElement {
   private month() {
     return html`${this.stationChangePolicy()}
       <opening-hours-month
+        .readFailed=${!!(this.monthReadError || this.stationReadError)}
         .model=${this.monthModel}
         .civilToday=${this.overlaid() ? this.civilToday() : this.now.civilToday}
         .mark=${this.now.mark}

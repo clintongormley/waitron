@@ -57,23 +57,3 @@ export function pickedInSpan(span: CalendarSpan, date: LocalDate, picked: LocalD
   const prefix = date.slice(0, span === "year" ? 4 : 7);
   return picked.startsWith(`${prefix}-`) ? picked : undefined;
 }
-
-/** Keep the request only while the matching read is still on its way. */
-export function scrollCalendarToToday(root: ParentNode, date: LocalDate): LocalDate | undefined {
-  const year = root.querySelector("opening-hours-year");
-  const month = root.querySelector("opening-hours-month");
-  const key = date.slice(0, 7);
-  const view = year ?? month;
-  if (!view) return;
-  if (year) {
-    if (year.year !== Number(date.slice(0, 4)) || year.readFailed) return;
-    if (year.model?.year !== year.year) return date;
-  } else if (month) {
-    if (month.month !== key) return;
-    if (month.model?.month !== key) return date;
-  }
-  const selector = year ? `[data-month="${key}"]` : `td[data-date="${date}"]`;
-  void view.updateComplete.then(() => {
-    view.shadowRoot?.querySelector(selector)?.scrollIntoView({ block: "nearest" });
-  });
-}
