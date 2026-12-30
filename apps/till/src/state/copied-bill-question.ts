@@ -42,7 +42,8 @@ export type CopiedBillSurface = "table" | "counter" | "found";
 export interface ShownBill {
   order?: CopiedBillTarget["order"];
   place?: string | undefined;
-  counter?: true;
+  /** Left out when only the surface says whether it is a Counter order. */
+  counter?: boolean;
   /** This till's own read says the bill came from the copy and awaits its answer. */
   fromCopy: boolean;
   collection?: NonNullable<CopiedBill["collection"]> & { refresh(): void };
@@ -91,8 +92,8 @@ export function shownBill(
       order: row,
       fromCopy: row.fromCopy === true,
       reopened: true,
-      label: counter ? t("station.counter") : place.join(", ") || billLabel(row),
-      ...(counter && { counter }),
+      label: counter ? t("station.counter") : place.join(", "),
+      counter,
       sent: { revision: row.revision, expectedEdit: expectedEditOf(edit) },
     };
   }
@@ -313,7 +314,7 @@ export class CopiedBillQuestion {
       if (target === null && reason === "refused") this.host.say("copied_bill.answered_elsewhere");
       if (target === null) return false;
     }
-    if (surface === "counter" || counter) target.counter = true;
+    if (counter ?? surface === "counter") target.counter = true;
     const details = target.order ?? order;
     if (details?.orderNumber != null && details.total != null) {
       const where = target.counter ? t("station.counter") : place || target.label;

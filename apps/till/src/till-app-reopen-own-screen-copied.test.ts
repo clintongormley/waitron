@@ -1,15 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { flush } from "../test/party-app-fixture.js";
+import { cash, choosePayWay, dialog, inDialog, takenOf, till } from "../test/bill-pay-app.js";
+import { takeCash } from "../test/cash-pay.js";
+import { banner, emit, flush, mountApp, shell } from "../test/party-app-fixture.js";
+import { coffee, toCounter } from "../test/till-app-fixture.js";
 import type { TillApp } from "./till-app.js";
 import {
   ID,
   back,
+  balance,
+  billRowOf,
   billsShown,
   box,
+  boxApi,
   card,
   inOwn,
   openFromBills,
+  own,
   press,
+  receipt,
   resetBox,
 } from "./till-app-reopen-own-screen.test-helpers.js";
 import { shownBill, type ShownBillReads } from "./state/copied-bill-question.js";
@@ -25,14 +33,18 @@ afterEach(() => {
 });
 
 const PLACES = [
-  { place: "finished table", info: "No. 17 · Table 12 · €40.00" },
-  { place: "Counter order", info: "No. 17 · Counter · €40.00" },
+  { place: "finished table", at: "Table 12", asked: "Has this table paid?" },
+  { place: "Counter order", at: "Counter", asked: "Has this order been paid?" },
 ];
+
+const listedAt = (place: string) => {
+  box.listed = { ...box.listed, orderNumber: 17 };
+  if (place === "Counter order") box.listed = { ...box.listed, partyId: null, tables: [] };
+};
 
 /** A bill paid €60.00 and now worth €40.00, which came from the old box unless `fromCopy` is off. */
 function overpaidAt(place: string, fromCopy: { fromCopy?: true } = { fromCopy: true }) {
-  box.listed = { ...box.listed, orderNumber: 17 };
-  if (place === "Counter order") box.listed = { ...box.listed, partyId: null, tables: [] };
+  listedAt(place);
   box.unchanged = false;
   const money = { total: "40.00", outstanding: "-20.00", overpaid: "20.00" };
   box.bill = { ...money, ...fromCopy };
@@ -71,7 +83,7 @@ async function asks(el: TillApp) {
   await question(el)!.updateComplete;
 }
 
-describe.each(PLACES)("a reopened $place copied from the old box", ({ place, info }) => {
+describe.each(PLACES)("a reopened $place copied from the old box", ({ place, at, asked }) => {
   it("asks whether it was already refunded before Refund, then opens Refund", async () => {
     overpaidAt(place);
     const { el, api } = await openFromBills({ answerCopiedBill: answered() });
@@ -81,7 +93,7 @@ describe.each(PLACES)("a reopened $place copied from the old box", ({ place, inf
 
     await asks(el);
     expect(text(inQuestion(el, "[data-copied-heading]"))).toBe("Already refunded?");
-    expect(text(inQuestion(el, ".order-info"))).toBe(info);
+    expect(text(inQuestion(el, ".order-info"))).toBe(`No. 17 · ${at} · €40.00`);
     expect(text(inQuestion(el, "[data-copied-normal]"))).toBe("Go to Refund");
     expect(inQuestion(el, "[data-copied-paid]")).toBeNull();
     expect(refund(el)).toBeNull();
@@ -133,6 +145,121 @@ describe.each(PLACES)("a reopened $place copied from the old box", ({ place, inf
     inQuestion(el, "[data-copied-normal]")!.click();
     await expect.poll(() => refund(el)).not.toBeNull();
   });
+
+  it("asks before Pay, keeps the Counter's unsaved order, and then takes the payment", async () => {
+    listedAt(place);
+    box.unchanged = false;
+    box.bill = { outstanding: "20.00", fromCopy: true };
+    box.balance = { received: "40.00", outstanding: "20.00" };
+    Object.assign(box.listed, { state: "part-paid", paid: "40.00", stillOwed: "20.00" });
+    const api = boxApi({
+      answerCopiedBill: answered(),
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        capabilities: ["print-receipt", "take-cash", "take-orders"],
+      }),
+      retrieveWorkingOrder: vi.fn(async () => ({
+        zoneId: null,
+        kitchenNote: {
+          scope: { workingOrderId: ID },
+          note: null,
+          revision: 0,
+          ownerRevision: 7,
+        },
+        id: ID,
+        orderNumber: 17,
+        label: null,
+        revision: 7,
+        discounts: [],
+        lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "5.000" }],
+      })),
+      takeBillPayment: vi.fn(async () => {
+        box.bill.outstanding = "0.00";
+        box.balance = { received: "60.00", outstanding: "0.00" };
+        return takenOf(
+          { id: "cash-2", applied: "20.00", tendered: "20.00", change: "0.00" },
+          { ...balance, ...box.balance },
+        );
+      }),
+      previewBillPayment: vi.fn().mockResolvedValue(cash("20.00", "0.00")),
+    });
+    const { el } = await mountApp(api);
+    const { store } = await toCounter(el, true, ["payment.take"]);
+    store.addProduct({ ...coffee, unitPrice: "2.50" }, "1");
+    const basket = store.id;
+    emit(shell(el), "find-bill");
+    await expect.poll(() => billRowOf(el)).not.toBeNull();
+    billRowOf(el)!.click();
+    await expect.poll(() => own(el) && inOwn(el, '[data-foot="pay"]')).toBeTruthy();
+    const reads = api.getBillReopening!.mock.calls.length;
+
+    press(el, '[data-foot="pay"]');
+
+    await asks(el);
+    expect(text(inQuestion(el, "[data-copied-heading]"))).toBe(asked);
+    expect(text(inQuestion(el, ".order-info"))).toBe(`No. 17 · ${at} · €60.00`);
+    inQuestion(el, "[data-copied-normal]")!.click();
+    await expect.poll(() => dialog(el)).toBeTruthy();
+    expect.soft(store.id).toBe(basket);
+    expect
+      .soft(store.lines.map(({ product, quantity }) => [product.id, quantity]))
+      .toEqual([["cafe", "1"]]);
+    expect(api.getBillReopening!.mock.calls.length).toBeGreaterThan(reads);
+
+    await expect.poll(() => inDialog(el, '[data-quiet-pay-way="whole"]')).toBeTruthy();
+    await choosePayWay(el, "whole");
+    await takeCash(el, { tendered: "20" });
+    await expect.poll(() => api.takeBillPayment!.mock.calls.length).toBe(1);
+    expect(api.takeBillPayment!.mock.calls[0]![0]).toBe(ID);
+    await expect.poll(() => inOwn(el, '[data-foot="close-print"]')).toBeTruthy();
+  });
+
+  it("asks when Close, no changes is refused, and closes once it is answered", async () => {
+    listedAt(place);
+    box.bill = { fromCopy: true };
+    const close = boxApi().closeReopenedUnchanged!;
+    const { el, api } = await openFromBills({
+      answerCopiedBill: answered(),
+      closeReopenedUnchanged: vi.fn(async (...args: unknown[]) => {
+        if (box.bill.fromCopy) throw { code: "copied_bill.unanswered", status: 409 };
+        return close(...args);
+      }),
+    });
+    await expect.poll(() => inOwn(el, '[data-foot="close-close"]')).not.toBeNull();
+
+    pastEarlyPress();
+    press(el, '[data-foot="close-close"]');
+
+    await asks(el);
+    expect(text(inQuestion(el, "[data-copied-heading]"))).toBe(asked);
+    expect(inQuestion(el, "[data-copied-paid]")).toBeNull();
+    expect(banner(el)).toBeNull();
+    inQuestion(el, "[data-copied-normal]")!.click();
+    await expect.poll(() => question(el)).toBeNull();
+    await expect.poll(() => api.getBillReopening!.mock.calls.length).toBeGreaterThan(2);
+    await flush(el);
+
+    pastEarlyPress();
+    press(el, '[data-foot="close-close"]');
+
+    await expect.poll(() => receipt(el)).not.toBeNull();
+    expect(api.closeReopenedUnchanged!.mock.calls.map((call) => call[1])).toEqual([6, 7]);
+  });
+
+  it("asks when Print corrected receipt is refused, offering no Paid on the old box", async () => {
+    listedAt(place);
+    box.unchanged = false;
+    const cause = { code: "copied_bill.unanswered", status: 409 };
+    const { el } = await openFromBills({ closeZeroBill: vi.fn().mockRejectedValue(cause) });
+    await expect.poll(() => inOwn(el, '[data-foot="close-print"]')).not.toBeNull();
+
+    pastEarlyPress();
+    press(el, '[data-foot="close-print"]');
+
+    await asks(el);
+    expect(text(inQuestion(el, "[data-copied-heading]"))).toBe(asked);
+    expect(inQuestion(el, "[data-copied-paid]")).toBeNull();
+  });
 });
 
 it("takes the question away with the bill's screen, and answers nothing", async () => {
@@ -149,19 +276,24 @@ it("takes the question away with the bill's screen, and answers nothing", async 
   expect(api.answerCopiedBill).not.toHaveBeenCalled();
 });
 
-it("asks a Counter order's own question when Keep as tip is refused, offering no Paid on the old box", async () => {
-  overpaidAt("Counter order");
-  const { el } = await openFromBills({
-    keepOverpaidAsTip: vi.fn().mockRejectedValue({ code: "copied_bill.unanswered", status: 409 }),
+it("asks nothing over Bills when Close, no changes is refused after staff left", async () => {
+  let refuse!: () => void;
+  const answer = new Promise<never>((_, reject) => {
+    refuse = () => reject({ code: "copied_bill.unanswered", status: 409 });
   });
-  await expect.poll(() => inOwn(el, "[data-keep-as-tip]")).not.toBeNull();
+  const { el, api } = await openFromBills({ closeReopenedUnchanged: vi.fn(() => answer) });
+  await expect.poll(() => inOwn(el, '[data-foot="close-close"]')).not.toBeNull();
+  press(el, '[data-foot="close-close"]');
+  expect(api.closeReopenedUnchanged).toHaveBeenCalledOnce();
+  back(el);
+  await expect.poll(() => billsShown(el)).toBe(true);
 
-  pastEarlyPress();
-  press(el, "[data-keep-as-tip]");
+  refuse();
+  await flush(el);
+  await flush(el);
 
-  await asks(el);
-  expect(text(inQuestion(el, "[data-copied-heading]"))).toBe("Has this order been paid?");
-  expect(inQuestion(el, "[data-copied-paid]")).toBeNull();
+  expect(question(el)).toBeNull();
+  expect(banner(el)).toBeNull();
 });
 
 it("says nothing of the bill on its own screen when asked about another", () => {

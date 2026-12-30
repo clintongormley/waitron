@@ -142,6 +142,10 @@ export class ReopenedBillNavigation {
         .then(() => {
           if (this.session === session) this.#closed = closedWords();
         })
+        .catch((error: unknown) => {
+          if (this.session !== session || !this.app.bill.copiedBills.refused(error, billId))
+            throw error;
+        })
         .finally(() => session.read());
     await this.#close.save(billId, close, false);
   }

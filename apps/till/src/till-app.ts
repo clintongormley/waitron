@@ -950,11 +950,9 @@ export class TillApp extends TillStartup {
     shown: (billId, surface) => this.#shownBill(billId, surface),
     orderSheetInsets: (billId, surface) => this.#payOrderPanePlacement({ billId, surface }),
     reread: async (billId, surface, outcome) => {
-      if (surface === "found") this.findingBill &&= outcome === "normal";
-      else if (surface === "table")
-        await (this.#ownBill?.billId === billId
-          ? this.#ownBill.read()
-          : this.#tableReads.loadPartyBills());
+      if (this.#ownBill?.billId === billId) await this.#ownBill.read();
+      else if (surface === "found") this.findingBill &&= outcome === "normal";
+      else if (surface === "table") await this.#tableReads.loadPartyBills();
       else await this.#loading.reloadCounterOrder(billId, this.#operatorSession);
     },
     showing: (billId, surface) =>

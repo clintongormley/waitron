@@ -654,6 +654,38 @@ it("asks about an order copied from the old box instead of refusing it", async (
   expect(appRefusal(el)).toBeNull();
 });
 
+it("reads a copied order on the Counter again once it is answered", async () => {
+  const cause = { code: "copied_bill.unanswered", status: 409, workingOrderId: ID };
+  const order: Record<string, unknown> = { fromCopy: true };
+  const { el, api } = await openCounter({
+    sent: true,
+    order,
+    api: {
+      closeZeroBill: vi.fn().mockRejectedValue(cause),
+      answerCopiedBill: vi.fn(async () => {
+        delete order.fromCopy;
+        order.revision = 9;
+        return { revision: 9 };
+      }),
+    },
+  });
+  await ready(el);
+  press(el, "print");
+  const question = () => el.shadowRoot!.querySelector("till-copied-bill-dialog");
+  const inQuestion = (part: string) => question()?.shadowRoot?.querySelector<HTMLElement>(part);
+  await expect.poll(() => inQuestion("[data-copied-normal]")).toBeTruthy();
+  expect(text(inQuestion("[data-copied-heading]"))).toBe("Has this order been paid?");
+  const { store } = counter(el);
+  expect(store.revision).toBe(4);
+
+  inQuestion("[data-copied-normal]")!.click();
+
+  await expect.poll(() => store.revision).toBe(9);
+  expect(api.answerCopiedBill).toHaveBeenCalledOnce();
+  expect(store.id).toBe(ID);
+  expect(store.lines.map(({ product }) => product.id)).toEqual(["meal"]);
+});
+
 it("locks the basket while the order closes", async () => {
   const answer = deferred<ReturnType<typeof invoiceOf>>();
   const { el } = await openCounter({
