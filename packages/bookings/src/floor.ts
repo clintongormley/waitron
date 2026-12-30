@@ -2,7 +2,7 @@ import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import type { FloorAnnotator, FloorDestinationBooking } from "@waitron/module";
 import { AppError } from "@waitron/shared";
-import { getBooking, linkSeatedBooking, updateBooking } from "./bookings.js";
+import { bookingSaleIds, getBooking, linkSeatedBooking, updateBooking } from "./bookings.js";
 import { bookings } from "./schema/bookings.js";
 import { venueWallClockAt } from "./wall-clock.js";
 
@@ -140,7 +140,7 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
     },
   },
   seating: {
-    async read(tx, now, tableId) {
+    async read(tx, now, tableId, waitingTotal) {
       const { date, time } = await venueWallClockAt(tx, now);
       const [booking] = await tx
         .select({
@@ -156,7 +156,8 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
         .limit(1);
       if (booking === undefined || clockMinutes(booking.time) > clockMinutes(time) + 30)
         return null;
-      return { ...booking, time: booking.time.slice(0, 5) };
+      const paid = waitingTotal && (await waitingTotal(await bookingSaleIds(tx, booking.id)));
+      return { ...booking, time: booking.time.slice(0, 5), ...(paid && { paid }) };
     },
     async open(tx, now, tableId, bookingId, seat) {
       const { date } = await venueWallClockAt(tx, now);
@@ -167,7 +168,10 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
         booking.bookingDate !== date
       )
         throw new AppError("booking.invalid_transition", { bookingId });
-      const seated = await seat({ name: booking.contactName, partySize: booking.partySize });
+      const seated = await seat(
+        { name: booking.contactName, partySize: booking.partySize },
+        await bookingSaleIds(tx, bookingId),
+      );
       await linkSeatedBooking(tx, bookingId, tableId, seated.tabId);
       return seated;
     },

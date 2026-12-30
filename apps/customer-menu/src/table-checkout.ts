@@ -41,7 +41,7 @@ type Attempt = {
   billId: string;
   amount: string;
   payment?: PhonePayment;
-  changes?: CheckoutChanges & { sent: boolean };
+  changes?: CheckoutChanges & { sent: boolean; billId?: string };
   orderId?: string;
   stop?: "requested" | "sent";
 };
@@ -112,9 +112,14 @@ export class TableCheckout {
   private stoppedOrder?: string;
   private order?: { id: string; total: string; withdraw?: (back?: boolean) => void };
 
-  recordChanges({ submissionId, changes, state }: Awaited<ReturnType<typeof tableDecision>>) {
+  recordChanges({
+    submissionId,
+    billId,
+    changes,
+    state,
+  }: Awaited<ReturnType<typeof tableDecision>>) {
     if (!changes || this.attempt?.orderId !== submissionId) return;
-    this.attempt.changes = { ...changes, sent: state === "sent" };
+    this.attempt.changes = { ...changes, billId, sent: state === "sent" };
     sessionStorage.setItem(this.key, JSON.stringify(this.attempt));
     this.update();
   }
@@ -132,12 +137,16 @@ export class TableCheckout {
 
   payOrder(
     id: string,
-    { total, needsWaiter }: { total: string; needsWaiter?: boolean },
+    { total, owed, needsWaiter }: { total: string; owed?: string; needsWaiter?: boolean },
     withdraw: (back?: boolean) => void,
   ) {
     if (needsWaiter === false && this.stoppedOrder === id) return withdraw(true);
     if (this.active && this.attempt?.orderId !== id) return;
-    this.order = { id, total, withdraw: needsWaiter === false ? withdraw : undefined };
+    this.order = {
+      id,
+      total: owed ?? total,
+      withdraw: needsWaiter === false ? withdraw : undefined,
+    };
     this.kind = "everything";
     this.update();
   }
@@ -551,6 +560,8 @@ export class TableCheckout {
     };
     const money = (value: string) => formatMoney(value, language);
     const latest = this.latest?.bill;
+    const foodOnBill =
+      empty && latest && latest.billId === changes?.billId && Number(latest.total) > 0;
     const tips = this.order ? this.latest?.tips : bill?.tips;
     const sent = attempt && (JSON.parse(attempt.body) as { table: Sent }).table;
     const receipt = sent?.receipt;
@@ -732,7 +743,7 @@ export class TableCheckout {
                                     >${changes.unavailable.length === 1 && (changes.unavailable[0]!.unitName || changes.unavailable[0]!.hardwareUnit || changes.unavailable[0]!.quantity === 1) ? text.unavailableOne : text.unavailableMany}</strong
                                   >
                                   <span>${names(changes.unavailable)}</span>
-                                  ${Number(changes.held) > 0 ? html`<span>${text.restaurantWillReturn!.replace("{price}", money(changes.held))}</span>` : nothing}
+                                  ${!foodOnBill && Number(changes.held) > 0 ? html`<span>${text.restaurantWillReturn!.replace("{price}", money(changes.held))}</span>` : nothing}
                                 </div>`
                             : attempt.orderId && outcome === "dish.sent"
                               ? html`<strong>${text.sentKitchen}</strong>`

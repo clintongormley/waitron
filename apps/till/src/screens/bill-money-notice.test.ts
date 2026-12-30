@@ -438,3 +438,26 @@ describe("bill money notices", () => {
     expect(host.querySelector("[data-overpaid], [data-give-back], [data-keep-as-tip]")).toBeNull();
   });
 });
+
+it.each([
+  ["0.00", "24.00", "Overpaid", "€6.00"],
+  ["8.00", "24.00", "Overpaid", "€6.00"],
+  ["24.00", "34.00", "Still to pay", "€4.00"],
+  ["0.00", "8.00", "Overpaid", "€22.00"],
+  ["0.00", "10.00", "Overpaid", "€20.00"],
+])("counts both payments on a draft from €%s to €%s", (total, draftTotal, label, amount) => {
+  overpaid({
+    draftTotal,
+    balance: balance({
+      total,
+      received: "30.00",
+      outstanding: (Number(total) - 30).toFixed(2),
+      overpaid: total === "0.00" ? "20.00" : (30 - Number(total)).toFixed(2),
+      payments: [card("10.00"), cardPaymentOf({ id: "phone", entry: "online", applied: "20.00" })],
+    }),
+  });
+  expect(text(host.querySelector("[data-bill-received]"))).toContain("€30.00");
+  expect(text(host.querySelector("[data-last]"))).toContain(label);
+  expect(text(host.querySelector("[data-last]"))).toContain(amount);
+  expect(host.querySelector(".bill-money-notice")).toBeNull();
+});

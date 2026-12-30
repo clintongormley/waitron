@@ -68,11 +68,12 @@ type RawBill = {
   recipient_identifier_country_code: string | null;
 };
 
-// A payment that paid an advance holds what is left of the advance, as the Pay window counts it
-// (readBillAdvances): a give-back is a corrective of the advance, not a refund of the payment.
+const netApplied = sql`bp.applied - coalesce((select sum(br.applied_amount) from refunds br
+            where br.bill_payment_id = bp.id and br.state = 'completed'),0)`;
+
+// Match appliedToFood for a sold-out dish. An advance is corrected on its own invoice.
 const paymentHolds = sql`case when a.id is null
-          then bp.applied - coalesce((select sum(br.applied_amount) from refunds br
-            where br.bill_payment_id = bp.id and br.state = 'completed'),0)
+          then case when bp.held > 0 then max(0, ${netApplied}) else ${netApplied} end
           else a.total + coalesce((select sum(ac.total) from sales ac where ${correctivesOf(sql`ac`, sql`a.id`)}),0) end`;
 
 function findBillsRelation(

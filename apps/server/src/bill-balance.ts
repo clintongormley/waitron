@@ -33,6 +33,7 @@ import type { AdvanceTicket, AdvancePaymentMoney } from "./bill-advances.js";
 import { money, cashChange, ZERO } from "./bill-allocation.js";
 import { keptTipShares } from "./kept-tip-shares.js";
 import { billCardRefundRemaining } from "./tender-refund-balance.js";
+import { hasStoredLines } from "./stored-order-lines.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import {
   type PaymentRow,
@@ -178,7 +179,7 @@ export interface BillBalance {
   received: Decimal;
   /** Pending amounts still held against the bill, including cards counted as paid. */
   reserved: Decimal;
-  /** The total less received and reserved, negative when overpaid; zero once the bill is
+  /** The total less received and reserved, zero once the bill is
    * abandoned. */
   outstanding: Decimal;
   /** Money still undecided after day close plus any later excess, `overpaidInAdvances` included. */
@@ -442,7 +443,7 @@ function toView(
     | (PaymentMoney &
         Pick<
           AdvancePaymentMoney,
-          "saleId" | "keptPart" | "fullInvoiceSaleId" | "ticket" | "givenBack"
+          "bookingRecord" | "saleId" | "keptPart" | "fullInvoiceSaleId" | "ticket" | "givenBack"
         > & {
           takenOffBy: TakenOffBy | undefined;
         })
@@ -466,8 +467,9 @@ function toView(
       : refundableOf(payment, own, advance);
   const manual = card?.provider === MANUAL_PROVIDER ? card : undefined;
   const cardLast4 = manual === undefined && payment.state === "received" ? card?.cardLast4 : null;
+  const recorder = advance?.bookingRecord ? advance.bookingRecord.operatorId : payment.requestedBy;
   return {
-    ...(payment.requestedBy !== null && { by: choices.names.get(payment.requestedBy)! }),
+    ...(recorder !== null && { by: choices.names.get(recorder)! }),
     ...(choices.uncounted && { uncountedCash: true as const }),
     ...(choices.payer !== undefined && { payer: choices.payer }),
     ...(choices.kept && { keptTip: centsToDecimal(choices.kept) }),
@@ -513,7 +515,9 @@ function toView(
         : cashChange(payment.tendered, receivedBeforeTip(payment), payment.tip),
     state: payment.state,
     createdAt: payment.createdAt,
-    receivedAt: payment.receivedAt && ((card && cardSaleMoment(card)) ?? payment.receivedAt),
+    receivedAt:
+      advance?.bookingRecord?.at ??
+      (payment.receivedAt && ((card && cardSaleMoment(card)) ?? payment.receivedAt)),
     ...((payment.method === "card" || payment.method === "cash") &&
     receivedOnEarlierDay !== undefined
       ? {
@@ -617,8 +621,14 @@ export async function readBillBalance(
     rows.map((row) => row.id),
   );
   const shares = rows.some((row) => row.tip > 0) ? await readKeeps(tx, [workingOrderId]) : [];
+  const advances = await advancesPaidBy(tx, [workingOrderId], advanced);
   const names = await billStaffNames(tx, [
-    ...rows.map((row) => row.requestedBy).filter((id) => id !== null),
+    ...rows
+      .map((row) => {
+        const record = advances.payments.get(row.id)?.bookingRecord;
+        return record ? record.operatorId : row.requestedBy;
+      })
+      .filter((id) => id !== null),
     ...refunds.map((row) => row.requestedBy).filter((id) => id !== null),
     ...shares.map((share) => share.keptBy),
   ]);
@@ -630,7 +640,6 @@ export async function readBillBalance(
     keeps.set(key, { by: names.get(share.keptBy)!, at: share.keptAt, amount: money(amount) });
     kept.set(share.paymentId, (kept.get(share.paymentId) ?? 0) + share.amount);
   }
-  const advances = await advancesPaidBy(tx, [workingOrderId], advanced);
   const held = moneyOf(rows, refunds, advances.payments);
   const cards = await findPaymentsByBillPayments(
     tx,
@@ -665,7 +674,21 @@ export async function readBillBalance(
   const received =
     owed === undefined ? funds.received : subtractDecimal(funds.total, centsToDecimal(owed));
   const outstanding = subtractDecimal(subtractDecimal(funds.total, received), funds.reserved);
-  const liveExcess = Math.max(0, -decimalToCents(outstanding) - (issued ? 0 : inReceipts));
+  // Until the first dish, the booking pays for the next order. Finish table handles a departure.
+  const booking = current.filter(({ row }) => row.method === "booking_advance");
+  const waitingForFood =
+    order.status === "open" &&
+    !issued &&
+    order.partyId !== null &&
+    booking.length &&
+    compareDecimal(funds.total, ZERO) === 0 &&
+    !(await hasStoredLines(tx, workingOrderId))
+      ? decimalToCents(fundsOf(workingOrderId, ZERO, booking).received)
+      : 0;
+  const liveExcess = Math.max(
+    0,
+    -decimalToCents(outstanding) - (issued ? 0 : inReceipts) - waitingForFood,
+  );
   const undecided =
     rows.some((row) => row.held > 0) && (order.status === "settled" || order.status === "open")
       ? await undecidedPayments(
@@ -692,6 +715,7 @@ export async function readBillBalance(
       ? undefined
       : {
           ...payment,
+          bookingRecord: advance.bookingRecord,
           saleId: advance.saleId,
           keptPart: advance.keptPart,
           fullInvoiceSaleId: advance.fullInvoiceSaleId,
@@ -778,6 +802,7 @@ export async function readBillBalance(
         centsToDecimal(heldInAdvances(advancesForTip(excesses, advances.payments))),
       ),
     }),
+    ...(waitingForFood > 0 && liveExcess > 0 && { keepAsTip: ZERO }),
     tips: money(sumDecimals(tipsHeld(current))),
     ...(dashboard && isUnansweredCopy(order) && { unansweredCopy: true as const }),
     ...(dashboard && { billNumber: order.billNumber, billName: order.billName }),
@@ -795,11 +820,15 @@ export async function readBillBalance(
           names,
           kept: kept.get(payment.row.id) ?? 0,
           tendered: tendered.has(payment.row.id),
-          overpaid: undecided.length
-            ? centsToDecimal(
-                mealExtra + (undecided.find(({ row }) => row.id === payment.row.id)?.cents ?? 0),
-              )
-            : overpaid,
+          overpaid:
+            waitingForFood && payment.row.method === "booking_advance"
+              ? ZERO
+              : undecided.length
+                ? centsToDecimal(
+                    mealExtra +
+                      (undecided.find(({ row }) => row.id === payment.row.id)?.cents ?? 0),
+                  )
+                : overpaid,
           now,
           uncounted: uncounted.has(payment.row.id),
           payer: payers.get(advances.payments.get(payment.row.id)?.saleId ?? ""),

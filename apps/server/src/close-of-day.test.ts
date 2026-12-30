@@ -50,6 +50,9 @@ import { createDepartment, createServiceZone, setRoutingCell } from "@waitron/ve
 // Imported before anything that reaches till-sale.js: entered first, close-of-day.js binds to the
 // mocked till-sale.js below rather than to the original still loading inside the mock factory.
 import { closeOfDayConfig, issueBillAtClose, type CloseOfDayRule } from "./close-of-day.js";
+import { bookings } from "@waitron/bookings";
+import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
+import { bookingAdvanceServices } from "./booking-advance.js";
 import { freeTableAtClose } from "./day-close-finish.js";
 import { readBillEditState } from "./bill-editing.js";
 import { liveKitchenDish } from "./kitchen-ticket-state.js";
@@ -567,6 +570,39 @@ describe("issueBillAtClose", () => {
       }
     },
   );
+
+  it("completes a seated booking when the day ends with the balance unpaid", async () => {
+    const { tabId, tableId } = await seatedWith(venue, "Red wine bottle");
+    const day = venueToday();
+    const bookingId = randomUUID();
+    await venue.db.insert(bookings).values({
+      id: bookingId,
+      tableId,
+      tabId,
+      bookingDate: day,
+      bookingTime: "21:00",
+      partySize: 2,
+      contactName: "Mia",
+      createdBy: venue.adminId,
+      status: "seated",
+    });
+    const sale = await issueBookingPayment(
+      { venue },
+      { bookingId, tableId, day },
+      { amount: "10.00", invoice: "ticket" },
+    );
+    await inTx(venue, (tx) =>
+      bookingAdvanceServices(venue.cfg, {
+        ...venue,
+        admission: testTradingAdmission(),
+      }).applySeatedAdvances(tx, tabId, venue.adminId, [sale]),
+    );
+    await close(tabId);
+    expect(leftUnpaid(tabId)).toEqual([{ amount: 2000 }]);
+    expect(
+      await venue.db.select().from(bookings).where(eq(bookings.id, bookingId)).get(),
+    ).toMatchObject({ status: "completed" });
+  });
 
   it("issues an unprinted, unpaid table bill for its total, with no print or kitchen job", async () => {
     const party = await seatedWith(venue, "Red wine bottle");

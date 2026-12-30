@@ -188,6 +188,84 @@ it("keeps Pay disabled with the current amount while checking a changed order", 
     .toBeDisabled();
 });
 
+it("shows the booking payment and asks only for the first round balance", async () => {
+  const { read, respond, show, order } = await payFirstBasket();
+  Object.assign(order, { owed: "7.50" });
+  read.mockImplementation(async (url, init) => respond(url, init));
+  await show(false, { total: "17.50", paid: "10.00", owed: "7.50" });
+  const button = page.getByRole("button", { name: "Pay €7.50" });
+  await expect.element(button, { timeout: 1500 }).toBeEnabled();
+  const root = document.querySelector("customer-menu-page")!.shadowRoot!;
+  expect(root.querySelector("[data-pay-received]")).toHaveTextContent("Paid €10.00");
+  await button.click();
+  await expect.element(page.getByRole("textbox")).toBeVisible();
+  await expect.element(button).toBeVisible();
+});
+
+it("keeps one balance while the first round waits for a waiter and after acceptance", async () => {
+  const { read, respond, show, order } = await payFirstBasket();
+  order.state = "waiting";
+  read.mockImplementation(async (url, init) => {
+    const response = await respond(url, init);
+    if (url !== "/_order/api/table/first") return response;
+    const table = await response.json();
+    return Response.json({ ...table, bill: { ...table.bill, ...prepaidBill() } });
+  });
+  await show(true, { total: "17.50", paid: "10.00", owed: "7.50" });
+  await page.getByRole("button", { name: "Send order" }).click();
+  const article = page.getByRole("article");
+  const checkBalance = () => {
+    expect(
+      [...article.element().querySelectorAll(".balance dd")].map((d) => d.textContent),
+    ).toEqual(["€17.50", "€10.00", "€7.50"]);
+  };
+  await expect.element(article.getByText("Then you pay.")).toBeVisible();
+  checkBalance();
+  Object.assign(order, { state: "pay", paid: "10.00", owed: "7.50" });
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.element(article.getByText("Order accepted.")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Pay €7.50" })).toBeVisible();
+  checkBalance();
+
+  Object.assign(order, {
+    state: "waiting",
+    revision: { lines: [{ key: "0", price: "15.00" }], total: "15.00" },
+  });
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.element(article.getByText("Then you pay.")).toBeVisible();
+  expect(article.element().querySelector("[data-pay-outstanding]")).toHaveTextContent(
+    "Still to pay €5.00",
+  );
+
+  Object.assign(order, { state: "pay", paid: "8.00", owed: "7.00" });
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.element(page.getByRole("button", { name: "Pay €7.00" })).toBeVisible();
+  expect(article.element().querySelector("[data-pay-received]")).toHaveTextContent("Paid €8.00");
+});
+
+it("shows the excess while a covered round waits for a waiter", async () => {
+  const { read, respond, show, order } = await payFirstBasket();
+  order.state = "waiting";
+  read.mockImplementation(async (url, init) => respond(url, init));
+  await show(true, { total: "8.00", paid: "10.00", owed: "0.00" });
+  await page.getByRole("button", { name: "Send to the kitchen" }).click();
+  const article = page.getByRole("article");
+  await expect.element(article).toBeVisible();
+  expect([...article.element().querySelectorAll(".balance dd")].map((d) => d.textContent)).toEqual([
+    "€8.00",
+    "€10.00",
+    "€2.00",
+  ]);
+});
+
+it("sends a covered first round without asking for payment", async () => {
+  const { show } = await payFirstBasket();
+  await show(false, { total: "8.00", paid: "10.00", owed: "0.00" });
+  await expect
+    .element(page.getByRole("button", { name: "Send to the kitchen" }), { timeout: 1500 })
+    .toBeEnabled();
+});
+
 it("opens direct Pay without waiting for a second answer or announcing a waiter", async () => {
   const { read, respond, show } = await payFirstBasket();
   read.mockImplementation(async (url, init) => {
@@ -1719,6 +1797,45 @@ it("drops a read of the table sent before the box answered with the split", asyn
   expect(presses).toEqual(["Bearer split"]);
 });
 
+function prepaidBill() {
+  const at = new Date().toISOString();
+  return {
+    paid: "10.00",
+    owed: "-10.00",
+    overpaid: "0.00",
+    history: {
+      timeZone: "Europe/Madrid",
+      tips: "0.00",
+      payments: [
+        {
+          state: "received",
+          method: "booking_advance",
+          applied: "10.00",
+          tip: "0.00",
+          createdAt: at,
+          receivedAt: at,
+          refunds: [],
+        },
+      ],
+    },
+  };
+}
+
+it("shows the booking payment without promising a refund before the first dish", async () => {
+  const { open } = sharedBill(
+    () => Response.json({ pass: "shared", table: { bill: { billId: "second" } } }),
+    prepaidBill(),
+  );
+  open();
+  const tab = page.getByRole("tab", { name: "Our order" });
+  await tab.click();
+  const root = page.getByText("Paid", { exact: true }).element().getRootNode() as ShadowRoot;
+  expect([...root.querySelectorAll(".balance dd")].map((d) => d.textContent)).toEqual([
+    "€0.00",
+    "€10.00",
+  ]);
+});
+
 it("shows a removed dish and the return still due on the selected bill", async () => {
   const at = new Date().toISOString();
   const { open } = sharedBill(
@@ -1846,4 +1963,46 @@ it("closes direct Pay on waiting even without a new total", async () => {
     .element(page.getByRole("article").getByText("Then you pay."), { timeout: 1500 })
     .toBeVisible();
   expect(page.getByRole("textbox").query()).toBeNull();
+});
+
+it("drops the sold-out refund promise when new food uses the booking and phone payments", async () => {
+  const { read, respond, show, order } = await payFirstBasket();
+  Object.assign(order, { owed: "20.00" });
+  let total = "0.00";
+  read.mockImplementation(async (url, init) => {
+    if (url === "/_order/api/payments")
+      return Response.json({ payment: { paymentId: "payment", state: "paid" } });
+    const response = await respond(url, init);
+    if (url !== "/_order/api/table/first") return response;
+    const table = await response.json();
+    const overpaid = total === "0.00" ? "20.00" : "6.00";
+    return Response.json({
+      ...table,
+      bill: { ...table.bill, total, paid: "30.00", overpaid, owed: "-" + overpaid },
+    });
+  });
+  await show(false, { total: "30.00", paid: "10.00", owed: "20.00" });
+  const pay = page.getByRole("button", { name: "Pay €20.00" });
+  await pay.click();
+  await page.getByRole("textbox").fill("a@example.org");
+  await pay.click();
+  await expect.poll(() => sessionStorage.getItem("guest-pay:signed")).toContain('"paid"');
+  Object.assign(order, {
+    state: "paid",
+    billId: "first",
+    changes: {
+      kept: [],
+      unavailable: [{ names: { en: "Roast pepper" }, quantity: 1 }],
+      held: "20.00",
+    },
+  });
+  document.dispatchEvent(new Event("visibilitychange"));
+  const promise = page.getByText("The restaurant will return €20.00.");
+  await expect.element(promise).toBeVisible();
+  total = "24.00";
+  document.dispatchEvent(new Event("visibilitychange"));
+  const host = document.querySelector("customer-menu-page")!;
+  await expect.poll(() => host.table?.bill?.total).toBe("24.00");
+  await host.updateComplete;
+  expect(promise.query()).toBeNull();
 });

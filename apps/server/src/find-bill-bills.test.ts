@@ -533,6 +533,36 @@ describe("Find Bills SQL paging", () => {
       state: "paid-not-handed-over",
     });
   });
+  it("counts both terminal payouts even when they exceed the payment on an open bill", async () => {
+    const id = await parked(venue, "Red wine bottle", "Croquettes");
+    const paymentId = await contribute(id, "34.00", "0.00", {
+      method: "card",
+      entry: "reader",
+      tendered: undefined,
+    });
+    await inTx(venue, async (tx) => {
+      for (const reason of ["First payout", "Second payout"]) {
+        await tx.insert(refunds).values({
+          ...billRefundFields(tx, venue.cfg.nodeId, paymentId),
+          billPaymentId: paymentId,
+          submissionId: randomUUID(),
+          fingerprint: reason,
+          appliedAmount: 2000,
+          reason,
+          authorizedBy: venue.adminId,
+          requestedBy: venue.operatorId,
+          ...venue.cfg.origin,
+          state: "completed",
+          completedAt: new Date().toISOString(),
+        });
+      }
+      expect.soft(await readFindBill(tx, id)).toMatchObject({ paid: "-6.00", stillOwed: "46.00" });
+      expect(await readBillBalance(tx, id, { now: null })).toMatchObject({
+        received: "-6.00",
+        outstanding: "46.00",
+      });
+    });
+  });
   it("a settled counter bill whose tender later gave money back reads it as owed, as its Pay window does", async () => {
     const id = await parked(venue, "Red wine bottle");
     const paymentId = await contribute(id, "30.00");

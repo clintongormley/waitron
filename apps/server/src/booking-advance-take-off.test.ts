@@ -46,10 +46,11 @@ import {
   send,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { guestBillBalance } from "./guest-table.js";
 import { expectClosedByButton, pressClose } from "./testing/exactly-paid-fixture.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
-import { reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { reopenInPlace, revisionOf } from "./testing/split-after-print-fixture.js";
 import {
   bookedParty as bookedPartyAt,
   issueBookingPayment,
@@ -879,11 +880,12 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
     expect(await bookingStatus(bookingId)).toBe("completed");
   });
 
-  it.each(["10.00", "12.00", "22.00", "5.00", "cancel", "discard"])(
-    "checks allergies before applying a booking advance at a pay-first table (%s)",
+  it.each(["10.00", "12.00", "22.00", "5.00", "cancel", "discard", "seated", "send seated"])(
+    "checks allergies before sending dishes paid by a booking advance at a pay-first table (%s)",
     (mode) =>
       withTablePayFirst(venue, async () => {
-        const amount = mode === "cancel" || mode === "discard" ? "10.00" : mode;
+        const seated = mode === "seated" || mode === "send seated";
+        const amount = seated || mode === "cancel" || mode === "discard" ? "10.00" : mode;
         const day = venueToday();
         const tableId = (
           await inTx(venue, (tx) =>
@@ -914,11 +916,31 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
           { bookingId, tableId, day },
           { amount, invoice: "ticket" },
         );
-        const seat = await send(venue.app, venue.cookie, "POST", `/api/tables/${tableId}/seat`, {
-          bookingId,
-        });
+        const seat = await send(
+          venue.app,
+          venue.cookie,
+          "POST",
+          `/api/tables/${tableId}/seat`,
+          seated ? { bookingId } : { guestCount: 2 },
+        );
         expect(seat.status, JSON.stringify(seat.json)).toBe(200);
         const id = seat.json.tabId as string;
+        if (seated) {
+          const empty = await inTx(venue, (tx) =>
+            guestBillBalance(tx, { billId: id, number: 1, name: null }, new Date(), venue.zoneId),
+          );
+          expect(empty).toMatchObject({ total: "0.00", paid: "10.00", overpaid: "0.00" });
+          const original = await venue.db
+            .select({ issuedAt: sales.issuedAt })
+            .from(sales)
+            .where(eq(sales.id, advance))
+            .get();
+          const bill = await getBillBalance(venue, id, { now: new Date() });
+          const issuedAt = original!.issuedAt;
+          expect(bill.payments[0]).toMatchObject({ receivedAt: issuedAt, by: "Administrator" });
+          expect(empty.history.payments[0]).toMatchObject({ receivedAt: issuedAt });
+          expect(empty.history.payments[0]).not.toHaveProperty("by");
+        }
         const addRound = () =>
           inTx(venue, async (tx) => {
             const round = await priceTabRound(tx, venue.cfg, id, [
@@ -926,16 +948,17 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
             ]);
             await insertTabRound(tx, venue.cfg, round, round.rows);
           });
-        await addRound();
         const read = () =>
           venue.db.all(
             sql`select l.sent_at, t.id as ticket, t.quantity from working_order_lines l left join ticket_items t on t.working_order_line_id=l.id where l.working_order_id=${id}`,
           );
-        expect(read()).toEqual([{ sent_at: null, ticket: null, quantity: null }]);
-
+        if (mode !== "send seated") {
+          await addRound();
+          expect(read()).toEqual([{ sent_at: null, ticket: null, quantity: null }]);
+        }
         const partyId = seat.json.partyId as string;
         const draft =
-          mode === "discard"
+          mode === "discard" || mode === "send seated"
             ? await inTx(venue, (tx) =>
                 saveDraftForTest(tx, partyId, venue.operatorId, {
                   billId: id,
@@ -955,8 +978,47 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
                 }),
               )
             : null;
+        if (mode === "send seated" && draft) {
+          const order = await send(
+            venue.app,
+            venue.cookie,
+            "POST",
+            `/api/parties/${partyId}/drafts/${draft.id}/submit`,
+            {
+              expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, id)),
+              submissionId: randomUUID(),
+              expectedPartyRevision: revisionOf(venue, partyId),
+              draftRevision: draft.revision,
+              dining: "eat_in",
+              intent: "pay-and-send",
+              allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+              groups: [{ lineIds: draft.lines.map(({ id }) => id), release: "fire" }],
+            },
+          );
+          expect(order.status, JSON.stringify(order.json)).toBe(200);
+          expect(read()).toEqual([
+            { sent_at: expect.anything(), ticket: expect.anything(), quantity: 1000 },
+          ]);
+          expect(await statusOf(id)).toBe("open");
+          expect(await bookingStatus(bookingId)).toBe("seated");
+          return;
+        }
         const submissionId = randomUUID();
-        const apply = () => takeOff(id, advance, venue.cookie, submissionId);
+        if (seated) {
+          const phone = await inTx(venue, (tx) =>
+            guestBillBalance(tx, { billId: id, number: 1, name: null }, new Date(), venue.zoneId),
+          );
+          expect(phone).toMatchObject({
+            total: "10.00",
+            paid: "10.00",
+            owed: "0.00",
+            history: { payments: [{ method: "booking_advance", applied: "10.00" }] },
+          });
+        }
+        const apply = () =>
+          seated
+            ? pressClose(venue, venue.cookie, id)
+            : takeOff(id, advance, venue.cookie, submissionId);
         const alerts = () =>
           venue.db.all(sql`select params from incidents where code='route.dish_not_sent'`);
         const before = written();
@@ -968,7 +1030,7 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
         });
         expect(written()).toEqual(before);
         expect(await statusOf(id)).toBe(prior);
-        expect(await bookingStatus(bookingId)).toBe("seated");
+        expect(await bookingStatus(bookingId)).toBe(seated ? "seated" : "booked");
         expect(await restOf(id)).toBeUndefined();
         expect(read()).toEqual([{ sent_at: null, ticket: null, quantity: null }]);
         expect(alerts()).toEqual(warnings);
@@ -1034,6 +1096,9 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
               });
           expect(read()).toEqual([sent]);
           await expectClosedByButton(venue, venue.cookie, id, closed);
+        } else if (seated) {
+          await expectClosedByButton(venue, venue.cookie, id, seat);
+          expect(await bookingStatus(bookingId)).toBe("completed");
         } else {
           const applied = await apply();
           expect(read()).toEqual([sent]);

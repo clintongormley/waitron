@@ -1,3 +1,4 @@
+import { centsToDecimal, decimal, decimalToCents } from "@waitron/shared";
 import { bodyId, object } from "./menu-request-fields.js";
 import { bumpPartyRevision, survivingParty } from "./party-revision.js";
 import {
@@ -5,10 +6,24 @@ import {
   workingOrderLines,
   orderDrafts,
   billPayments,
+  refunds,
   guestTableOrders,
   type Transaction,
 } from "@waitron/db";
-import { isNull, notExists, sql, inArray, and, eq, or, isNotNull } from "drizzle-orm";
+import {
+  desc,
+  exists,
+  not,
+  ne,
+  isNull,
+  notExists,
+  sql,
+  inArray,
+  and,
+  eq,
+  or,
+  isNotNull,
+} from "drizzle-orm";
 
 // Staff keep the order link for the phone’s payment result, without holding the bill for checkout.
 export const guestControlsPayment = sql`${guestTableOrders.reason} is not 'staff'`;
@@ -16,6 +31,21 @@ export const guestControlsPayment = sql`${guestTableOrders.reason} is not 'staff
 export function awaitingReview() {
   const { pending } = guestTableOrders;
   return and(isNotNull(pending), sql`${pending} ->> '$.approved' is null`);
+}
+
+function bookingPaid(tx: Transaction) {
+  return exists(
+    tx
+      .select({ id: billPayments.id })
+      .from(billPayments)
+      .where(
+        and(
+          eq(billPayments.workingOrderId, workingOrders.id),
+          eq(billPayments.method, "booking_advance"),
+          eq(billPayments.state, "received"),
+        ),
+      ),
+  );
 }
 
 export async function releaseGuestReservations(
@@ -41,6 +71,39 @@ export async function releaseGuestReservations(
     if (staff && (typeof cause === "string" || !(await cause.staffBillEmpty()))) continue;
     if (row.acceptedBillId) {
       const bill = workingOrders;
+      if (cancelledBill && !staff) {
+        const seat = await tx
+          .select({ partyId: bill.partyId })
+          .from(bill)
+          .where(
+            and(
+              eq(bill.id, cancelledBill),
+              eq(bill.status, "open"),
+              eq(bill.beforeRestore, false),
+              bookingPaid(tx),
+            ),
+          )
+          .get();
+        if (seat) {
+          const { portions } = row.pending as typeof row.pending & { portions: string[][] };
+          // Restore also releases reservations, but its standalone tools ship without the email theme.
+          const { deleteDishes } = await import("./working-order-removal.js");
+          const { regroupBills } = await import("./set-menu-regroup.js");
+          await deleteDishes(
+            tx,
+            cancelledBill,
+            portions.flat().map((id) => ({ id, started: false })),
+            undefined,
+          );
+          await regroupBills(tx, [cancelledBill]);
+          if (seat.partyId) await bumpPartyRevision(tx, seat.partyId);
+          await tx
+            .update(guestTableOrders)
+            .set({ acceptedBillId: null })
+            .where(eq(guestTableOrders.submissionId, row.submissionId));
+          continue;
+        }
+      }
       const ended = await tx
         .update(bill)
         .set({ status: "abandoned" })
@@ -104,23 +167,47 @@ export async function abandonUnusedSeat(
   if (abandoned) await bumpPartyRevision(tx, partyId);
 }
 
-export function unusedSeat(
+function unusedSeat(
   tx: Transaction,
   partyId: string,
   pending: NonNullable<typeof guestTableOrders.$inferSelect.pending>,
 ) {
-  // Joining renumbers the scanned party’s empty bill.
-  const selected = object(object(pending.body.table, "table").bill, "table.bill");
-  const joinedBill =
-    partyId !== pending.partyId && "billId" in selected
-      ? bodyId(selected.billId, "billId")
-      : undefined;
+  return and(
+    roundSeatCriteria(tx, partyId, pending),
+    notExists(
+      tx.select().from(billPayments).where(eq(billPayments.workingOrderId, workingOrders.id)),
+    ),
+  );
+}
 
+function roundSeatCriteria(
+  tx: Transaction,
+  partyId: string,
+  pending?: NonNullable<typeof guestTableOrders.$inferSelect.pending>,
+) {
+  // Joining renumbers the scanned party’s empty bill.
+  const selected =
+    pending &&
+    partyId !== pending.partyId &&
+    object(object(pending.body.table, "table").bill, "table.bill");
+  const joinedBill =
+    selected && "billId" in selected ? bodyId(selected.billId, "billId") : undefined;
+
+  const fullyReturned = exists(
+    tx
+      .select({ id: refunds.billPaymentId })
+      .from(refunds)
+      .where(and(eq(refunds.billPaymentId, billPayments.id), eq(refunds.state, "completed")))
+      .groupBy(refunds.billPaymentId)
+      .having(
+        sql`sum(${refunds.appliedAmount}) = ${billPayments.applied} and sum(${refunds.tipAmount}) = ${billPayments.tip}`,
+      ),
+  );
   const bill = workingOrders;
   return and(
     eq(bill.partyId, partyId),
-    joinedBill ? eq(bill.id, joinedBill) : eq(bill.billNumber, 1),
-    isNull(bill.billName),
+    joinedBill ? eq(bill.id, joinedBill) : or(eq(bill.billNumber, 1), bookingPaid(tx)),
+    or(isNull(bill.billName), bookingPaid(tx)),
     notExists(
       tx
         .select()
@@ -133,8 +220,91 @@ export function unusedSeat(
         ),
     ),
     eq(bill.status, "open"),
+    or(bookingPaid(tx), roundReady(tx)),
     notExists(
-      tx.select().from(workingOrderLines).where(eq(workingOrderLines.workingOrderId, bill.id)),
+      tx
+        .select()
+        .from(billPayments)
+        .where(
+          and(
+            eq(billPayments.workingOrderId, bill.id),
+            or(ne(billPayments.method, "booking_advance"), ne(billPayments.state, "received")),
+            or(
+              not(
+                or(
+                  eq(billPayments.state, "failed"),
+                  and(
+                    eq(billPayments.state, "received"),
+                    or(
+                      isNotNull(billPayments.phoneId),
+                      and(isNull(billPayments.phoneId), fullyReturned),
+                    ),
+                  ),
+                )!,
+              ),
+              not(bookingPaid(tx)),
+            ),
+          ),
+        ),
+    ),
+  );
+}
+
+export async function roundSeat(
+  tx: Transaction,
+  partyId: string,
+  pending?: NonNullable<typeof guestTableOrders.$inferSelect.pending>,
+) {
+  const seats = await tx
+    .select({ id: workingOrders.id, prepaid: bookingPaid(tx), ready: roundReady(tx) })
+    .from(workingOrders)
+    .where(roundSeatCriteria(tx, partyId, pending))
+    .orderBy(desc(bookingPaid(tx)), workingOrders.billNumber);
+  for (const { id, prepaid, ready } of seats) {
+    if (!prepaid) return { id, credit: 0 };
+    const { readBillBalance } = await import("./bill-balance.js");
+    const { outstanding, total } = await readBillBalance(tx, id, { now: null });
+    const credit = -decimalToCents(outstanding);
+    if (!ready) {
+      if (credit > 0) {
+        const { refuse } = await import("./collection-send.js");
+        refuse(409, "bill.payment_in_progress", {});
+      }
+      continue;
+    }
+    if (credit > 0 || !decimalToCents(total)) return { id, credit };
+  }
+}
+
+export async function prepaidRound(
+  tx: Transaction,
+  partyId: string | null | undefined,
+  total: string,
+  pending?: NonNullable<typeof guestTableOrders.$inferSelect.pending>,
+) {
+  if (!partyId) return;
+  const seat = await roundSeat(tx, partyId, pending);
+  if (!seat?.credit) return;
+  return {
+    billId: seat.id,
+    paid: centsToDecimal(seat.credit),
+    owed: centsToDecimal(Math.max(0, decimalToCents(decimal(total)) - seat.credit)),
+  };
+}
+
+function roundReady(tx: Transaction) {
+  const bill = workingOrders;
+  return and(
+    notExists(
+      tx
+        .select()
+        .from(workingOrderLines)
+        .where(
+          and(
+            eq(workingOrderLines.workingOrderId, bill.id),
+            or(isNull(workingOrderLines.sentAt), not(bookingPaid(tx))),
+          ),
+        ),
     ),
     notExists(
       tx
@@ -142,6 +312,5 @@ export function unusedSeat(
         .from(orderDrafts)
         .where(and(eq(orderDrafts.billId, bill.id), eq(orderDrafts.state, "open"))),
     ),
-    notExists(tx.select().from(billPayments).where(eq(billPayments.workingOrderId, bill.id))),
-  );
+  )!;
 }

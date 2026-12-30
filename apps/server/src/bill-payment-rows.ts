@@ -245,6 +245,13 @@ export async function readPaymentsAndRefunds(
 /** A pending payment, one being replaced by another left out. */
 const isReserved = ({ row }: PaymentMoney) =>
   row.state === "pending" && row.readerChoice !== "replace";
+
+// A refund of a sold-out dish returns a hold, not money applied to food.
+// Two payouts against an ordinary payment can leave the bill owing more.
+function appliedToFood({ netApplied, row }: PaymentMoney): Decimal {
+  return row.held > 0 && compareDecimal(netApplied, ZERO) < 0 ? ZERO : netApplied;
+}
+
 export function fundsOf(
   workingOrderId: string,
   total: Decimal,
@@ -253,16 +260,7 @@ export function fundsOf(
   return {
     workingOrderId,
     total,
-    received: sumDecimals(
-      money
-        // A refund of money the day close set aside leaves its payment below nothing. An advance two
-        // boxes gave back stands below nothing itself, and its bill owes that too.
-        .filter(
-          ({ row, netApplied, ofAdvance }) =>
-            row.state === "received" && (ofAdvance || compareDecimal(netApplied, ZERO) > 0),
-        )
-        .map((payment) => payment.netApplied),
-    ),
+    received: sumDecimals(money.filter(({ row }) => row.state === "received").map(appliedToFood)),
     reserved: sumDecimals(money.filter(isReserved).map(({ row }) => centsToDecimal(row.applied))),
   };
 }
@@ -373,7 +371,7 @@ function keptByIssuedBill({ held, advances }: HeldMoney, workingOrderId: string)
         row.state === "received" &&
         !advances.payments.has(row.id),
     )
-    .map(({ netApplied }) => netApplied);
+    .map(appliedToFood);
 }
 /** What an issued bill's own payments have kept so far ({@link keptByIssuedBill}), tips aside. */
 export async function paidOnIssuedBill(tx: Transaction, workingOrderId: string): Promise<Decimal> {
@@ -463,7 +461,7 @@ export async function readPaymentsByBill(
       const waiting = money.advances.payments.get(payment.row.id)?.waitingTip ?? ZERO;
       received.set(
         bill,
-        addDecimal(received.get(bill) ?? ZERO, subtractDecimal(payment.netApplied, waiting)),
+        addDecimal(received.get(bill) ?? ZERO, subtractDecimal(appliedToFood(payment), waiting)),
       );
     }
     if (isReserved(payment))

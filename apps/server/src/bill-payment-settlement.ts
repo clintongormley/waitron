@@ -765,6 +765,7 @@ export async function completeBillPayment(
       ? undefined
       : Math.min(pending!.applied, actual);
   let remainingAfter: number | undefined;
+  let alreadyPaid = 0;
   if (pending!.method === "card") {
     const { held, advances } = await readHeld(tx, [pending!.workingOrderId]);
     const funds = fundsOf(
@@ -772,6 +773,7 @@ export async function completeBillPayment(
       await billPaymentTotal(tx, pending!.workingOrderId, advances),
       held,
     );
+    alreadyPaid = decimalToCents(funds.received);
     remainingAfter = decimalToCents(
       subtractDecimal(
         subtractDecimal(funds.total, funds.received),
@@ -781,6 +783,7 @@ export async function completeBillPayment(
   }
   const checkout = await preparePaidGuestOrder(tx, cfg, billPaymentId, deps.clock.now().instant);
   const change = checkout?.change;
+  if (change && !change.kept.length && change.meal <= alreadyPaid) change.empty = true;
   let [payment] = await tx
     .update(billPayments)
     .set({
@@ -796,8 +799,22 @@ export async function completeBillPayment(
     .returning();
   if (await reconcileOldReceipt(tx, cfg, payment!, deps.log))
     return { payment: payment!, invoice: null };
-  if (change) payment = await holdGuestCharge(tx, payment!, change, deps.log);
-  if (change?.empty) return { payment: payment!, invoice: null };
+  let stop = false;
+  if (change)
+    ({ payment, stop } = await holdGuestCharge(tx, payment!, change, alreadyPaid, deps.log));
+  if (stop) {
+    if (!change!.empty) {
+      const bill = payment!.workingOrderId;
+      const notSent = await releasePaidTableRound(tx, cfg, bill);
+      await completePaidGuestOrder(tx, bill, notSent ? null : payment!.receivedAt);
+      if (notSent) {
+        const origin = { source: "customer", deviceId: null } as const;
+        const now = deps.clock.now().instant;
+        await raiseDishesNotSent(tx, { origin }, null, bill, notSent, now, deps.log);
+      }
+    }
+    return { payment: payment!, invoice: null };
+  }
   if (payment!.source === "customer") {
     const result = await completeCustomerPayment(cfg, payment!, (customer) =>
       issueOrSettleWhenFullyPaid(tx, deps, customer, payment!.workingOrderId, undefined, {

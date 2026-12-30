@@ -5,13 +5,20 @@ import {
   and,
   asc,
   eq,
+  exists,
   getTableColumns,
   inArray,
   sql,
   type InferSelectModel,
   type SQL,
 } from "drizzle-orm";
-import { tableInService, diningTables, type Transaction } from "@waitron/db";
+import {
+  billAdvances,
+  billPayments,
+  tableInService,
+  diningTables,
+  type Transaction,
+} from "@waitron/db";
 import { AppError, bookingPartyName, isValidGuestCount, type Decimal } from "@waitron/shared";
 import type {
   BookingAdvanceServices,
@@ -445,14 +452,10 @@ async function closeWithPayments(
   by: BookingCloser,
   outcome: "kept" | "given_back",
 ): Promise<ClosedPayment[]> {
-  const links = await tx
-    .select({ saleId: bookingAdvances.advanceSaleId })
-    .from(bookingAdvances)
-    .where(eq(bookingAdvances.bookingId, id))
-    .orderBy(asc(bookingAdvances.createdAt), asc(bookingAdvances.id));
-  if (links.length === 0 && by.payments.length === 0) return [];
+  const saleIds = await bookingSaleIds(tx, id);
+  if (saleIds.length === 0 && by.payments.length === 0) return [];
   const credited = await by.core.creditBookingAdvances(tx, {
-    saleIds: links.map((link) => link.saleId),
+    saleIds,
     payments: by.payments,
     ...(by.place === undefined ? {} : { place: by.place, note: by.note }),
     outcome,
@@ -473,12 +476,43 @@ function outcomeOf(by: BookingCloser): "kept" | "given_back" {
 /** Every status Cancel closes from, which includes No-show's. */
 const CANCELLABLE: readonly (typeof bookings.$inferSelect)["status"][] = ["booked", "seated"];
 
+function linkedPayment(tx: Transaction, currentBillId?: string) {
+  return exists(
+    tx
+      .select({ id: bookingAdvances.id })
+      .from(bookingAdvances)
+      .innerJoin(billAdvances, eq(billAdvances.advanceSaleId, bookingAdvances.advanceSaleId))
+      .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
+      .where(
+        and(
+          eq(bookingAdvances.bookingId, bookings.id),
+          // Reopening moves the payment but leaves the booking and advance on the printed bill.
+          eq(billAdvances.workingOrderId, bookings.tabId),
+          currentBillId === undefined ? undefined : eq(billPayments.workingOrderId, currentBillId),
+        ),
+      ),
+  );
+}
+
+export async function completeSeatedBill(tx: Transaction, billId: string): Promise<void> {
+  await tx
+    .update(bookings)
+    .set({ status: "completed" })
+    .where(and(eq(bookings.status, "seated"), linkedPayment(tx, billId)));
+}
+
 export async function cancelBooking(
   tx: Transaction,
   id: string,
   by: BookingCloser,
 ): Promise<ClosedPayment[]> {
   const outcome = outcomeOf(by);
+  const linked = await tx
+    .select({ id: bookings.id })
+    .from(bookings)
+    .where(and(eq(bookings.id, id), linkedPayment(tx)))
+    .get();
+  if (linked) throw new AppError("booking.invalid_transition", { bookingId: id });
   await advanceStatus(tx, id, CANCELLABLE, "cancelled");
   return closeWithPayments(tx, id, by, outcome);
 }
@@ -564,6 +598,9 @@ export async function seatBooking(
     name: bookingPartyName(booking.contactName),
   });
   await linkSeatedBooking(tx, id, tableId, tabId);
+  const saleIds = await bookingSaleIds(tx, id);
+  if (saleIds.length)
+    await core.bookingAdvances.applySeatedAdvances(tx, tabId, req.seatedBy, saleIds);
   return { tabId };
 }
 
@@ -581,4 +618,13 @@ export async function linkSeatedBooking(
   if (seated.length === 0) {
     throw new AppError("booking.invalid_transition", { bookingId: id });
   }
+}
+
+export async function bookingSaleIds(tx: Transaction, id: string): Promise<string[]> {
+  const links = await tx
+    .select({ saleId: bookingAdvances.advanceSaleId })
+    .from(bookingAdvances)
+    .where(eq(bookingAdvances.bookingId, id))
+    .orderBy(asc(bookingAdvances.createdAt), asc(bookingAdvances.id));
+  return links.map((link) => link.saleId);
 }

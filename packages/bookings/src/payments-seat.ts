@@ -1,13 +1,14 @@
 import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import type { BookingPayments } from "@waitron/module";
 import { addDay } from "@waitron/shared";
-import { completeAfterUse } from "./bookings.js";
+import { completeAfterUse, completeSeatedBill } from "./bookings.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
 import { bookings } from "./schema/bookings.js";
 import { venueWallClockAt } from "./wall-clock.js";
 
 /** Yesterday's bookings stay listed for a dinner that runs past midnight. */
 export const BOOKINGS_PAYMENTS: BookingPayments = {
+  completeSeatedBill,
   async waiting(tx, now) {
     const { date: today } = await venueWallClockAt(tx, now);
     return tx

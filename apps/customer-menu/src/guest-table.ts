@@ -38,6 +38,7 @@ export interface OrderMoney {
   paid?: string;
   waiting?: string;
   owed?: string;
+  overpaid?: string;
   history?: {
     total?: string;
     reduction?: string;
@@ -497,18 +498,18 @@ export function tableTabs(
   </wt-tabs>`;
 }
 
-function emptyBill(bill: NonNullable<GuestTable["bill"]>) {
+function emptyBill(bill: NonNullable<GuestTable["bill"]>, paidInOrder = false) {
   return (
     !bill.cancelledDishes?.length &&
-    !bill.history?.payments.length &&
+    (paidInOrder || !bill.history?.payments.length) &&
     !bill.setMenus.length &&
     !bill.courses.some((course) => course.dishes.length)
   );
 }
 
-export function visibleTable(table?: GuestTable) {
+export function visibleTable(table?: GuestTable, paidInOrder = false) {
   const bill = table?.bill;
-  if (!table?.payFirst || !bill || !emptyBill(bill)) return table;
+  if (!table?.payFirst || !bill || !emptyBill(bill, paidInOrder)) return table;
   return {
     ...table,
     bill: undefined,
@@ -556,9 +557,13 @@ export function orderPayments(bill: OrderMoney, language: string, toReturn: stri
     alreadyRefunded: history?.reduction,
     payments: history?.payments ?? [],
   };
-  const overpaid = centsToDecimal(
-    stringToCents(paidOnBill(balance)) - stringToCents(balance.total) - stringToCents(balance.tips),
-  );
+  const overpaid =
+    bill.overpaid ??
+    centsToDecimal(
+      stringToCents(paidOnBill(balance)) -
+        stringToCents(balance.total) -
+        stringToCents(balance.tips),
+    );
   return html`<section class="payments" role="status" lang=${language}>
     ${billPayBalance({ ...balance, overpaid }, language, toReturn)}
     ${paymentHistory(balance, language, history?.timeZone, undefined, false)}

@@ -27,6 +27,7 @@ import type {
 } from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
 import {
+  finishBalance,
   mayHaveSaved,
   refusalOf,
   unansweredAfter,
@@ -114,7 +115,6 @@ export function liveRefundRefusal(balance: BillBalance) {
     : "bill_refund.no_eligible_payment";
 }
 
-/** What the bill is paid over, but never more than `most`. */
 function excessUpTo(balance: BillBalance | null, most: string | undefined): string | null {
   const excess = refundableOverpaid(balance);
   if (excess === null || most === undefined) return excess;
@@ -156,8 +156,10 @@ export function directBillRefund(
   current: () => boolean,
   most?: string,
   sent?: RefundSubmission | null,
+  finish?: true,
 ): BillRefunding | { error: CounterError } {
-  const { balance, refusal } = pay;
+  const { refusal } = pay;
+  const balance = finish && pay.balance ? finishBalance(pay.balance) : pay.balance;
   if (refusal?.code === "network") return { error: "bill_pay.unconfirmed" };
   if (refusal?.code === "unread" || balance === null)
     return { error: "bill_pay.balance_unavailable" };
@@ -460,8 +462,6 @@ export class BillRefunds {
     );
   }
 
-  /** Over a payments list already open on the bill, the window of the one payment left in it, unless
-   * staff already opened a window from the list. */
   async refundCancelled(suggested: string, order: PayingOrder): Promise<number | undefined> {
     const open = this.app.billPaying?.billId === order.billId ? this.app.billPaying : null;
     if (open?.openingRefund) this.app.closeBillPaying();
@@ -522,7 +522,7 @@ export class BillRefunds {
     const { balance } = now;
     if (order !== undefined && !perPayment && balance?.cancelled !== true) {
       const sent = this.#sentFrom && stillUnanswered(this.#unansweredRefund, balance);
-      const direct = directBillRefund(++this.#billRefunds, now, order, current, most, sent);
+      const direct = directBillRefund(++this.#billRefunds, now, order, current, most, sent, finish);
       this.app.billPaying = null;
       this.app.refundedOn = undefined;
       if ("error" in direct) {

@@ -58,7 +58,7 @@ type TillSaleDeps = BaseTillSaleDeps & {
 import { type DiskFullState } from "./disk-full-state.js";
 import { type DishesNotSent } from "./dish-not-sent-alert.js";
 import { readIssuedSales, type IssuedSale } from "./sale-due.js";
-import { VENUE_SERVICE } from "./modules.js";
+import { ALL_MODULES, enabledBookingPayments, VENUE_SERVICE } from "./modules.js";
 import { newestCustomerJoin } from "./newest-customer.js";
 import { readReceiptOrder } from "./receipt-order.js";
 import { receiptLines } from "./receipt-adjustments.js";
@@ -557,10 +557,22 @@ export async function settleIssuedOwingNothing(
   await settleIssuedOrder(tx, { workingOrderId, saleId }, [], deps.clock.now().instant, deps.log);
 }
 
+export async function completePrepaidBooking(tx: Transaction, billId: string) {
+  const payment = await tx
+    .select({ id: billPayments.id })
+    .from(billPayments)
+    .where(and(eq(billPayments.workingOrderId, billId), eq(billPayments.method, "booking_advance")))
+    .get();
+  if (payment)
+    for (const seat of enabledBookingPayments(ALL_MODULES))
+      await seat.completeSeatedBill(tx, billId);
+}
+
 export async function recordTableSettlement(tx: Transaction, billId: string) {
   await tx.run(sql`insert into bill_departures (bill_id, party_id, kind)
     select id, party_id, 'settlement' from working_orders
     where id = ${billId} and party_id is not null`);
+  await completePrepaidBooking(tx, billId);
 }
 
 /**

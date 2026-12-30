@@ -1,8 +1,10 @@
+import { readBillBalance } from "./bill-balance.js";
 import { tableNames } from "./receipt-order.js";
 import {
   businessDayAt,
   businessDayBounds,
   centsToDecimal,
+  decimalToCents,
   type BusinessDayClock,
 } from "@waitron/shared";
 import { readIssuedSales } from "./sale-due.js";
@@ -53,8 +55,22 @@ export async function openExcess(tx: Transaction, clock: BusinessDayClock, now: 
     cross join working_orders ew on ew.id = ep.working_order_id
     left join sales es on es.working_order_id = ew.id
     where ew.status = 'settled' and ${advanceExcessCentsSql(sql`es.id`, sql`ew.id`)} > 0`);
+  const holds = await tx.execute<{ id: string }>(sql`
+    select distinct wo.id from service_commands c
+    join working_orders wo on wo.id = c.scope_id
+    where c.scope_kind = 'bill' and c.kind = 'guest-unavailable' and wo.before_restore = 0
+      and (wo.status = 'placed' or (wo.status = 'open'
+        and not exists (select 1 from sales where working_order_id = wo.id)))`);
+  const unissued: { id: string; cents: number }[] = [];
+  for (const { id } of holds.rows) {
+    const { overpaid } = await readBillBalance(tx, id, { now });
+    unissued.push({ id, cents: decimalToCents(overpaid) });
+  }
   return JSON.stringify([
-    ...[...money].map(([id, { owed }]) => ({ id, cents: -owed })),
+    ...unissued,
+    ...[...money]
+      .filter(([id]) => !unissued.some((hold) => hold.id === id))
+      .map(([id, { owed }]) => ({ id, cents: -owed })),
     ...closedAgain,
     ...overAdvances,
   ]);
@@ -73,8 +89,8 @@ export function overpaidRelation(open: string) {
     left join bill_reopenings br on br.working_order_id = wo.id and br.closed_at is null`;
 }
 
-export const guestHoldAt = sql`(select created_at from service_commands
-  where scope_kind = 'bill' and scope_id = wo.id and submission_id = 'guest-unavailable'
+export const guestHoldAt = sql`(select min(created_at) from service_commands
+  where scope_kind = 'bill' and scope_id = wo.id
   and kind = 'guest-unavailable')`;
 
 export { tableNames };

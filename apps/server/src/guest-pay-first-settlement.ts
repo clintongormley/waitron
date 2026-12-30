@@ -38,7 +38,13 @@ export async function completePaidGuestOrder(
     .where(and(eq(orders.acceptedBillId, billId), isNotNull(orders.pending)));
 }
 
-type CheckoutChange = { kept: DishCount[]; unavailable: DishCount[]; empty: boolean; meal: number };
+type CheckoutChange = {
+  submissionId: string;
+  kept: DishCount[];
+  unavailable: DishCount[];
+  empty: boolean;
+  meal: number;
+};
 
 export async function preparePaidGuestOrder(
   tx: Transaction,
@@ -160,13 +166,21 @@ export async function preparePaidGuestOrder(
     await remove(portions.flat().filter((id) => lines.has(id) && !rejected.includes(id)));
     unavailable.push(...kept.splice(0));
   }
-  return { change: { kept, unavailable, empty: meal === 0, meal } };
+  return {
+    change: {
+      submissionId: body.submissionId as string,
+      kept,
+      unavailable,
+      empty: meal === 0,
+      meal,
+    },
+  };
 }
 
 type DishCount = Partial<StaffUnit> & { names: Record<string, string>; quantity: number };
 type Changes = { kept: DishCount[]; unavailable: DishCount[]; held: string };
 
-export async function checkoutChanges(tx: Transaction, bill: string) {
+export async function checkoutChanges(tx: Transaction, bill: string, submissionId: string) {
   const c = serviceCommands;
   const row = await tx
     .select({ result: c.result })
@@ -175,7 +189,7 @@ export async function checkoutChanges(tx: Transaction, bill: string) {
       and(
         eq(c.scopeKind, "bill"),
         eq(c.scopeId, bill),
-        eq(c.submissionId, "guest-unavailable"),
+        eq(c.submissionId, `guest-unavailable:${submissionId}`),
         eq(c.kind, "guest-unavailable"),
       ),
     )
@@ -187,22 +201,26 @@ export async function holdGuestCharge(
   tx: Transaction,
   payment: PaymentRow,
   change: CheckoutChange,
+  alreadyPaid: number,
   log: Logger | undefined,
 ) {
   const bill = payment.workingOrderId;
+  const used = Math.min(payment.applied, Math.max(0, change.meal - alreadyPaid));
+  // The bill stays open with other money on it: what the phone paid counts for later food.
+  const applied = used === 0 && alreadyPaid > 0 ? payment.applied : used;
   const [held] = await tx
     .update(billPayments)
     .set({
-      applied: change.meal,
-      held: payment.applied - change.meal,
-      receiptEmail: change.empty ? null : undefined,
+      applied,
+      held: payment.applied - applied,
+      receiptEmail: used === 0 ? null : undefined,
     })
     .where(eq(billPayments.id, payment.id))
     .returning();
   await tx.insert(serviceCommands).values({
     scopeKind: "bill",
     scopeId: bill,
-    submissionId: "guest-unavailable",
+    submissionId: `guest-unavailable:${change.submissionId}`,
     kind: "guest-unavailable",
     fingerprint: fingerprint({ id: payment.id }),
     createdAt: payment.receivedAt!,
@@ -210,16 +228,16 @@ export async function holdGuestCharge(
       value: {
         kept: change.kept,
         unavailable: change.unavailable,
-        held: centsToDecimal(held!.held),
+        held: centsToDecimal(payment.applied - used),
       } satisfies Changes,
     },
   });
-  if (change.empty) {
+  if (used === 0 && change.empty) {
     await tx
       .update(guestTableOrders)
       .set({ pending: null, reason: "order.changed" })
-      .where(eq(guestTableOrders.acceptedBillId, bill));
-    await settleEmptyBill(tx, bill, payment.receivedAt!, false, log);
+      .where(and(eq(guestTableOrders.acceptedBillId, bill), isNotNull(guestTableOrders.pending)));
+    if (!alreadyPaid) await settleEmptyBill(tx, bill, payment.receivedAt!, false, log);
   }
-  return held!;
+  return { payment: held!, stop: used === 0 };
 }
