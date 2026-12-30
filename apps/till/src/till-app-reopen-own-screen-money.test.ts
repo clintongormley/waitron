@@ -78,7 +78,7 @@ const refundOf = (over: Partial<BillRefundView> = {}): BillRefundView => ({
   ...over,
 });
 
-/** An overpaid bill that also holds a booking's payment, so the box closes it at the refund. */
+/** An overpaid bill that also holds a booking's payment. */
 function overpaidWithBooking() {
   overpaid();
   const [paid] = box.balance.payments!;
@@ -140,7 +140,7 @@ const receiptsRead = (api: Awaited<ReturnType<typeof openFromBills>>["api"]) =>
 
 describe("Refund on a finished table's reopened bill", () => {
   it.each(["after", "before"])(
-    "closes a bill with a booking's payment and opens its corrected receipt once, when the box's news comes %s its answer",
+    "opens the corrected receipt once when the bill is closed by the time the refund answers, with the box's news %s its answer",
     async (order) => {
       overpaidWithBooking();
       const stream = liveReadFixture();
@@ -305,7 +305,7 @@ describe("Refund on a finished table's reopened bill", () => {
     expect(banner(el)).toBeNull();
   });
 
-  it("prints what is owed when Keep closes a bill with a booking payment", async () => {
+  it("prints what is owed when the bill is closed by the time Keep as tip answers", async () => {
     overpaidWithBooking();
     box.balance.keepAsTip = "20.00";
     const { el, api } = await openFromBills({
@@ -446,7 +446,7 @@ describe("Refund on a finished table's reopened bill", () => {
     expect(receiptsRead(api)).toEqual(["sale-r"]);
   });
 
-  it("says nothing above the receipt when a waiting card refund closes the bill later", async () => {
+  it("says nothing above the receipt when the bill closes after a waiting card refund", async () => {
     overpaidWithBooking();
     const stream = liveReadFixture();
     const { el, api } = await openFromBills({
