@@ -146,7 +146,7 @@ en vez da do orixinal. Os títulos das columnas dependen do idioma do local.
 - O que devolviches figura en **Devolto ao cliente (EUR)**, **Devuelto al cliente (EUR)**
   ou **Refunded to the customer (EUR)**.
 
-Ao pechar a conta, complétase a reserva. Para devolver o pagamento, abre a conta no punto de venda.
+Unha vez sentado o grupo, devolve o pagamento desde a conta no punto de venda. Ao pechar a conta, complétase a reserva.
 
 ## Activa ou desactiva Pagamentos ou a normativa laboral española {#module-state}
 
