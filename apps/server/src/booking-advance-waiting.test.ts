@@ -10,6 +10,7 @@ import { saleLines, sales, tenders, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { advancesTakenOff } from "./advance-taken-off.js";
+import { currentDocuments } from "./booking-advance-left.js";
 import type { GiveBackRequest } from "./give-back-plan.js";
 import { advanceBills, printed, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, statusOf } from "./testing/bill-venue.js";
@@ -200,6 +201,29 @@ describe("Booking payments waiting on the bill balance", () => {
     expect(lines.some((line) => line.includes(ticketNumber))).toBe(false);
     const words = await caption(reissue.invoiceSaleId);
     expect(lines.filter((line) => line.includes(words))).toHaveLength(1);
+  });
+
+  it("reads the passport and issuing country from a booking receipt's replacement invoice", async () => {
+    const { advanceSaleId } = await bookedParty(at, "Set dinner", { invoice: "ticket" });
+    const cookie = await inTx(venue(), (tx) => adminTillCookie(tx, venue()));
+    const identity = { taxId: "AB12345", identifierType: "passport", identifierCountryCode: "FR" };
+    const answer = await send(
+      venue().app,
+      cookie,
+      "POST",
+      `/api/transactions/${advanceSaleId}/full-invoice`,
+      {
+        recipient: {
+          ...identity,
+          legalName: "Customer",
+          countryCode: "ES",
+          address: "2 Main Street, 28013 Madrid, Madrid",
+        },
+      },
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const documents = await inTx(venue(), (tx) => currentDocuments(tx, [advanceSaleId]));
+    expect(documents.get(advanceSaleId)).toMatchObject(identity);
   });
 
   it("a cancelled booking's payment is not listed", async () => {
