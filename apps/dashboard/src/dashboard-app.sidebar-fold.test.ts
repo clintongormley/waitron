@@ -70,6 +70,7 @@ function stubApi(me: Record<string, unknown> = {}): DashboardApi {
     getLegalAbout: async () => ({ release: null, build: "test" }),
     getContentLanguages: async () => ({ defaultLanguage: "es", languages: ["es"] }),
     listAlerts: async () => ({ visible: false, alerts: [] }),
+    getApprovalCount: async () => ({ count: 0 }),
     getDiskStop: async () => ({ stopped: false, deleted: null }),
     getSalesOverview: async () => ({
       businessDay: "2026-08-30",
@@ -817,7 +818,9 @@ describe("a section with several pages opens a panel beside its icon", () => {
 
   it("picking a page opens it and closes the panel, the strip staying folded and nothing stored", async () => {
     await atSize(1280, 800, async () => {
-      const { el } = await mountFoldedReading("team");
+      const { el } = await mountFoldedReading("team", {
+        permissions: ["venue.view", "schedule.manage"],
+      });
       localStorage.removeItem(FOLDED_KEY);
       await userEvent.click(stripButton(el, "team"));
       await el.updateComplete;
@@ -838,7 +841,9 @@ describe("a section with several pages opens a panel beside its icon", () => {
 
   it("picking the page already showing closes it too, putting focus on its icon", async () => {
     await atSize(1280, 800, async () => {
-      const { el } = await mountFoldedReading("team");
+      const { el } = await mountFoldedReading("team", {
+        permissions: ["venue.view", "schedule.manage"],
+      });
       await userEvent.click(stripButton(el, "team"));
       await el.updateComplete;
       await userEvent.click(
@@ -1158,5 +1163,55 @@ describe.each(["light", "dark"] as const)("the folded strip (%s theme)", (theme)
       expect(panel(el)).not.toBeNull();
       await expectNoA11yViolations(host);
     });
+  });
+});
+
+async function mountApprover(count: number) {
+  const api = stubApi({ permissions: ["venue.view", "schedule.manage"], locale: "en-GB" });
+  Object.defineProperty(api, "background", {
+    value: { ...api, getApprovalCount: async () => ({ count }) },
+  });
+  const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+  await expect.poll(() => sidebar(el)?.querySelector("wt-count-badge")?.count).toBe(count);
+  return el;
+}
+
+it("moves the passive approval count between Team, Approvals, search and the folded panel", async () => {
+  await atSize(1280, 800, async () => {
+    const el = await mountApprover(11);
+    const button = (key: string) =>
+      sidebar(el).querySelector<HTMLButtonElement>(`[data-test=${key}]`)!;
+    const team = button("nav-group-team");
+    if (team.getAttribute("aria-expanded") === "true") team.click();
+    await el.updateComplete;
+    expect(team.getAttribute("aria-label")).toBe("Team, 11 to approve");
+    expect(team.querySelector("wt-count-badge")?.tone).toBe("warning");
+    team.click();
+    await el.updateComplete;
+    expect(team.querySelector("wt-count-badge")).toBeNull();
+    expect(button("nav-approvals").getAttribute("aria-label")).toBe("Approvals, 11 to approve");
+    button("nav-search").dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "Approvals" } }),
+    );
+    await el.updateComplete;
+    expect(button("nav-approvals").querySelector("wt-count-badge")?.count).toBe(11);
+    toggle(el).click();
+    await el.updateComplete;
+    expect(stripButton(el, "team").getAttribute("aria-label")).toBe("Team, 11 to approve");
+    stripButton(el, "team").click();
+    await el.updateComplete;
+    expect(button("strip-panel-approvals").querySelector("wt-count-badge")?.count).toBe(11);
+  });
+});
+
+it("caps the visible count inside the phone drawer and leaves the menu button alone", async () => {
+  await atSize(390, 844, async () => {
+    const el = await mountApprover(103);
+    expect(toggle(el).querySelector("wt-count-badge")).toBeNull();
+    toggle(el).click();
+    await el.updateComplete;
+    const badge = sidebar(el).querySelector("wt-count-badge")!;
+    expect(badge.shadowRoot!.textContent).toContain("99+");
+    expect(badge.closest("button")?.getAttribute("aria-label")).toContain("103 to approve");
   });
 });

@@ -1650,3 +1650,30 @@ it.each(["listPendingSwaps", "listPendingAbsences"] as const)(
     });
   },
 );
+
+it("reads the approval total passively after decisions and rota changes and repeats for expiry", async () => {
+  const fetchImpl = vi.fn<(path: string, init: RequestInit) => Promise<Response>>(
+    async () => new Response(JSON.stringify({ count: 11 })),
+  );
+  expect(QUERY_DEPENDENCIES).toHaveProperty("getApprovalCount");
+  const query = dashboardQuery(new DashboardApi("", fetchImpl).background, "getApprovalCount", []);
+  expect(query.refreshMs).toBe(300_000);
+  expect(query.quietWhileConnected).toBe(false);
+  for (const type of [
+    "time_entries",
+    "attendance_questions",
+    "attendance_answers",
+    "shift_swaps",
+    "absences",
+    "shifts",
+    "roster_versions",
+  ]) {
+    expect(query.dependencies).toContainEqual({ type });
+  }
+  expect(await query.read()).toEqual({ count: 11 });
+  expect(fetchImpl).toHaveBeenCalledWith(
+    "/management-api/approvals/count",
+    expect.objectContaining({ method: "GET" }),
+  );
+  expect(new Headers(fetchImpl.mock.calls[0]![1].headers).get("x-waitron-live")).toBe("1");
+});

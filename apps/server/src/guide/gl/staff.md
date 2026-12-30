@@ -300,7 +300,8 @@ Se só cambias os departamentos, **Garda** conserva as fichaxes e non envía nad
 os departamentos actualízanse no momento e a persoa recibe as horas propostas.
 Volve descargar o ficheiro para a asesoría se a corrección afecta un mes que xa enviaches.
 
-No panel, abre **Equipo** e escolle **Aprobacións**. Se tamén xestionas o cadro de quendas, verás os cambios de quenda e as ausencias. En **Horas**, escolle **Aproba** ou **Rexeita…** na solicitude. Se aparece a marca **En desacordo**, compara as horas propostas coa resposta da persoa e escolle o botón co seu nome, por exemplo **Acepta a hora de Ana**, cando estea dispoñible.
+No panel, abre **Equipo** e escolle **Aprobacións**. Mira o número a carón de **Equipo** para saber cantas decisións tes pendentes, incluídas as xornadas rematadas. Ao abrir **Equipo**, verás o número a carón de **Aprobacións**.
+Se tamén xestionas o cadro de quendas, verás os cambios de quenda e as ausencias. En **Horas**, escolle **Aproba** ou **Rexeita…** na solicitude. Se aparece a marca **En desacordo**, compara as horas propostas coa resposta da persoa e escolle o botón co seu nome, por exemplo **Acepta a hora de Ana**, cando estea dispoñible.
 
 Para cambiar as horas, escolle **Edita** nunha solicitude ou nun desacordo ou abre unha fila en **Xornadas rematadas**. Ábrese o día enteiro. Cambia as horas, engade o motivo e revisa o novo total traballado. Escolle **Garda e envía a** seguido do nome da persoa. A persoa poderá aceptar ou expresar o seu desacordo a próxima vez que inicie sesión.
 

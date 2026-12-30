@@ -1,3 +1,4 @@
+import { ApprovalCount } from "./approval-count.js";
 import * as safeMode from "./dashboard-app-safe-mode.js";
 import {
   CORE_SCREENS,
@@ -862,6 +863,7 @@ export class DashboardApp extends LitElement {
     },
   );
   @state() private diskStop: DiskStopResponse | null = null;
+  readonly #approvals = new ApprovalCount(this, () => this.api);
   readonly #diskStopQueries = new DashboardQueries(
     this,
     () => this.api,
@@ -1394,6 +1396,7 @@ export class DashboardApp extends LitElement {
     this.#writeCurrentUrl(true);
     this.#loadContentLanguages();
     this.#watchAlerts();
+    this.#approvals.watch(this.#canOpenScreen("approvals"));
     this.#watchDiskStop();
     this.#monthNotice.watch(this.#sessionPermissions.includes("invoice.inspect"));
     this.#backupNotice.watch(this.#sessionPermissions.includes("node.manage"));
@@ -1414,15 +1417,11 @@ export class DashboardApp extends LitElement {
       this.diskStop = null;
       return;
     }
+    const apply = (answer: DiskStopResponse) => {
+      this.diskStop = answer;
+    };
     void this.#diskStopQueries
-      .watch(
-        "getDiskStop",
-        [],
-        (answer) => {
-          this.diskStop = answer;
-        },
-        { passive: true },
-      )
+      .watch("getDiskStop", [], apply, { passive: true })
       .catch(() => undefined);
   }
 
@@ -1710,6 +1709,7 @@ export class DashboardApp extends LitElement {
     this.#venueCountry = undefined;
     this.screen = "login";
     this.myPersonId = "";
+    this.#approvals.watch(false);
     this.#sessionPermissions = [];
     this.#enabledModules = [];
     this.#activeScreens.clear();
@@ -3345,7 +3345,7 @@ export class DashboardApp extends LitElement {
       type="button"
       class="icon-button strip-button"
       data-test="strip-${test}"
-      aria-label=${label}
+      aria-label=${this.#approvals.label(test === "team", label, label)}
       aria-current=${current ?? nothing}
       aria-expanded=${controls ? String(controls.open) : nothing}
       aria-controls=${controls?.open ? controls.id : nothing}
@@ -3357,7 +3357,9 @@ export class DashboardApp extends LitElement {
       @focus=${trackIconTooltip}
       @blur=${trackIconTooltip}
     >
-      <wt-icon name=${icon}></wt-icon><span class="icon-tooltip" aria-hidden="true">${label}</span>
+      <wt-icon name=${icon}></wt-icon>
+      ${this.#approvals.badge(test === "team")}
+      <span class="icon-tooltip" aria-hidden="true">${label}</span>
     </button>`;
   }
 
@@ -3378,6 +3380,7 @@ export class DashboardApp extends LitElement {
             type="button"
             class="nav-item"
             aria-current=${this.#isCurrentNavPage(page) ? "page" : nothing}
+            aria-label=${this.#approvals.label(page.screen === "approvals", page.label)}
             data-test="strip-panel-${navPageKey(page)}"
             @click=${() => {
               const icon = this.#isCurrentNavPage(page) ? this.#stripPanelParts()?.icon : undefined;
@@ -3386,7 +3389,7 @@ export class DashboardApp extends LitElement {
               icon?.focus();
             }}
           >
-            ${page.label}
+            ${page.label}${this.#approvals.badge(page.screen === "approvals")}
           </button>`,
       )}
     </div>`;
@@ -3506,6 +3509,7 @@ export class DashboardApp extends LitElement {
                   : html`<button
                       type="button"
                       class="nav-group"
+                      aria-label=${this.#approvals.label(collapsed && group.id === "team", t(group.headerKey))}
                       aria-expanded=${!collapsed}
                       aria-controls=${panelId}
                       ?data-current=${current}
@@ -3515,6 +3519,7 @@ export class DashboardApp extends LitElement {
                     >
                       <wt-icon class="group-icon" size="lg" name=${group.icon}></wt-icon>
                       <span class="nav-group-label">${t(group.headerKey)}</span>
+                      ${this.#approvals.badge(collapsed && group.id === "team")}
                       <wt-icon name="chevron-down" class="chevron"></wt-icon>
                     </button>`
             }
@@ -3534,11 +3539,12 @@ export class DashboardApp extends LitElement {
                     type="button"
                     class="nav-item"
                     aria-current=${this.#isCurrentNavPage(page) ? "page" : nothing}
+                    aria-label=${this.#approvals.label(page.screen === "approvals", page.label)}
                     data-test="nav-${navPageKey(page)}"
                     @click=${() => this.#openFromNav(page)}
                   >
                     ${page.icon ? html`<wt-icon class="pinned-icon" size="lg" name=${page.icon}></wt-icon>` : nothing}
-                    ${page.label}
+                    ${page.label}${this.#approvals.badge(page.screen === "approvals")}
                   </button>`,
               )}
             </div>

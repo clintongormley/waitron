@@ -345,6 +345,21 @@ export const QUERY_DEPENDENCIES = {
   listStaffPage: ["persons", "person_roles", "roles", "staff_roles", "person_staff_roles"],
   listAccessRoles: ["roles", "person_roles", "persons"],
   getStaffRoster: ["persons"],
+  getApprovalCount: [
+    "persons",
+    "absences",
+    "shifts",
+    "roster_versions",
+    "shift_swaps",
+    "time_entries",
+    "pay_period_closures",
+    "attendance_questions",
+    "attendance_answers",
+    "settings.business_day",
+    "settings.venue",
+    "day_cutover_changes",
+    "settings.workforce",
+  ],
   listPendingAbsences: ["persons", "absences", "shifts", "roster_versions"],
   listPendingSwaps: ["persons", "shift_swaps", "shifts", "roster_versions"],
   listMenus: ["menus", "sections", "section_members"],
@@ -672,14 +687,18 @@ export function dashboardQuery<N extends DashboardQueryName>(
       return read.apply(client, args);
     },
     refreshMs:
-      name === "getOverdueOrders" || name === "getDiskStop"
-        ? 30_000
-        : name === "pairingMode" || name === "listDiscoveredPrinters"
-          ? 5_000
-          : name === "getBoxHealth" || name === "listRecentJobs"
-            ? 15_000
-            : name === "getEmailInbox" || name === "getBackupStatus" || name === "getStreamSettings"
-              ? 10_000
-              : 60_000,
+      name === "getApprovalCount"
+        ? 300_000
+        : name === "getOverdueOrders" || name === "getDiskStop"
+          ? 30_000
+          : name === "pairingMode" || name === "listDiscoveredPrinters"
+            ? 5_000
+            : name === "getBoxHealth" || name === "listRecentJobs"
+              ? 15_000
+              : name === "getEmailInbox" ||
+                  name === "getBackupStatus" ||
+                  name === "getStreamSettings"
+                ? 10_000
+                : 60_000,
   };
 }

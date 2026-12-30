@@ -71,6 +71,16 @@ export const dashboardAppStyles = css`
     color: var(--wt-color-text-muted);
   }
 
+  .nav-item wt-count-badge {
+    margin-inline-start: auto;
+  }
+  .strip-button wt-count-badge {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    pointer-events: none;
+  }
+
   .strip-button > wt-icon {
     inline-size: calc(var(--wt-space-4) + var(--wt-space-1));
     block-size: calc(var(--wt-space-4) + var(--wt-space-1));

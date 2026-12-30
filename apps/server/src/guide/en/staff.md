@@ -477,7 +477,8 @@ If you change only departments, **Save** leaves the clocked times alone and send
 the department changes take effect immediately and the worker gets the proposed times.
 Download the accountant’s workbook again if the correction affects a month you already sent.
 
-In the dashboard, open **Team** and choose **Approvals**. If you also manage the rota, you’ll see shift swaps and absences here too.
+In the dashboard, open **Team** and choose **Approvals**. Check the number beside **Team** to see how many decisions are waiting for you, including finished days. When you open **Team**, the number moves to **Approvals**.
+If you also manage the rota, you’ll see shift swaps and absences here too.
 Choose **Approve** or **Decline…** on a request under **Hours**. For a request marked **Disputed**, compare
 the proposed times with the worker’s reply, then choose the button with the worker’s name, such as
 **Take Ana’s time**, when it is available. To change the times, choose **Edit** on a request or

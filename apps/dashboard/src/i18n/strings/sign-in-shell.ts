@@ -120,6 +120,7 @@ export const catalanSignInAndShell = {
   "nav.account_menu_person": "Menú del compte: {name}",
   "nav.appearance": "Aspecte",
   "nav.approvals": "Aprovacions",
+  "nav.approval_count": "{label}, {n} per aprovar",
   "nav.backup": "Còpies de seguretat",
   "nav.box_status": "Estat del servidor",
   "nav.check_card_payments": "Comprova els pagaments amb targeta",
@@ -311,6 +312,7 @@ export const catalanSignInAndShell = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianSignInAndShell = {
+  "nav.approval_count": "{label}, {n} per a aprovar",
   "mode.safe.read_only": "Este servidor no pot vendre, per això no pots activar res.",
   "collection.online": "Els clients poden demanar en línia per a recollir",
   "collection.no_times": "Hui no hi ha recollides",
