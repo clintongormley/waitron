@@ -105,7 +105,7 @@ const HOLIDAYS = holidayYear({
   before: null,
   earlier: [],
   payroll: 0,
-  corrected: 0,
+  corrected: null,
   country,
 });
 function monthPart(contractMinutes: number, more: Partial<MonthPart> = {}): MonthPart {
@@ -314,7 +314,7 @@ describe("yearHours", () => {
       before: null,
       earlier: [{ year: 2026, days: 5 }],
       payroll: 0,
-      corrected: 0,
+      corrected: null,
       country,
     });
     const months = [month("2027-01", monthPart(mins(177, 9)))];
@@ -353,7 +353,7 @@ describe("holidayYear", () => {
       before: null,
       earlier: [],
       payroll: 0,
-      corrected: 0,
+      corrected: null,
       country,
       ...input,
     });
@@ -406,7 +406,7 @@ describe("holidayYear", () => {
         ...input,
       });
     /** 2027 after a 2026 with so many days taken. */
-    const after = (takenIn2026: number, input: Input = {}, corrected = 0) => {
+    const after = (takenIn2026: number, input: Input = {}, corrected: number | null = null) => {
       const { year, left } = holidays({ holidays: dates("2026-07-01", takenIn2026), corrected });
       return in2027({ earlier: [{ year, days: left }], ...input });
     };
@@ -507,6 +507,34 @@ describe("holidayYear", () => {
         holidays({ before: before(null), holidays: ["2026-10-31", ...november] }),
       ).toMatchObject({ taken: 3, left: 27, unknown: null });
       expect(holidays({}).unknown).toBe(null);
+    });
+
+    describe("with the holiday taken before left empty and none recorded", () => {
+      const sofia = (corrected: number | null) =>
+        holidays({ before: { until: "2026-10-31", days: null }, corrected });
+
+      it("are known once a manager corrects them, and go on", () => {
+        const { year, left, unknown } = sofia(-25);
+        expect({ year, left, unknown }).toEqual({ year: 2026, left: 5, unknown: null });
+        expect(in2027({ earlier: [{ year, days: left }] })).toMatchObject({
+          left: 35,
+          earlier: from2026(5),
+          unknown: null,
+        });
+      });
+
+      it("are known when corrected to the same number", () => {
+        expect(sofia(0)).toMatchObject({ corrected: 0, left: 30, unknown: null });
+      });
+
+      it("are not known when nobody corrected them", () => {
+        expect(sofia(null)).toMatchObject({ corrected: 0, left: 30, unknown: 2026 });
+      });
+    });
+
+    it("stay not known for an earlier year when only this one is corrected", () => {
+      const earlier = [{ year: 2026, days: null }];
+      expect(in2027({ earlier, corrected: -3 })).toMatchObject({ left: 27, unknown: 2026 });
     });
 
     it("say the next year that they are not known, and none go on", () => {

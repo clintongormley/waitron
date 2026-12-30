@@ -152,11 +152,13 @@ export function holidayYear(input: {
    */
   earlier: readonly { year: number; days: number | null }[];
   payroll: number;
-  corrected: number;
+  /** `null` when nobody corrected this year; any number, 0 too, makes its days known. */
+  corrected: number | null;
   country: CountryWorkRules;
 }): HolidayYear {
   const { year, today, parts, publicHolidays, before, country } = input;
-  const { payroll, corrected } = input;
+  const { payroll } = input;
+  const corrected = input.corrected ?? 0;
   const ofYear = sum(
     parts,
     (part) => calendarDays(part) * (part.rules.figures ?? country.noProfile).holidayDays,
@@ -174,7 +176,8 @@ export function holidayYear(input: {
   };
   const isBefore = (date: string) => before !== null && date <= before.until;
   const takenBefore = before?.days ?? count(isBefore);
-  const isUnknown = before !== null && before.days === null && takenBefore === 0;
+  const isUnknown =
+    input.corrected === null && before !== null && before.days === null && takenBefore === 0;
   const taken = takenBefore + count((date) => !isBefore(date) && date <= today);
   const booked = count((date) => !isBefore(date) && date > today);
 
