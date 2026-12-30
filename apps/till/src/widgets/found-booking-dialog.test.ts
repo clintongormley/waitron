@@ -62,6 +62,8 @@ async function opened(
       return json([manager]);
     }
     if (path === "/api/refund-drawers") return box.drawerRead ?? json({ drawers: box.drawers });
+    if (path === "/api/invoice-corrections/c")
+      return json({ state: "filed", receiptPrint: { status: "failed" } });
     if (path === "/api/address-lookup") return json({ available: false });
     if (path === "/api/tables/state" && !box.down) {
       await box.tables;
@@ -236,6 +238,28 @@ it("moves focus through Cancel and back to the action that opened each step", as
   expect(el.shadowRoot!.activeElement).toBe(button(el, "refund"));
   await press(el, "back");
   expect(el.shadowRoot!.activeElement).toBe(button(el, "cancel"));
+});
+
+it("checks both refunds and asks again only for the unanswered amount", async () => {
+  const payments = ["40.00", "20.00"].map((amount, i) => {
+    const saleId = String(i);
+    const pendingRefund = { id: saleId, amount };
+    return waitingDeposit({ saleId, place: "card", left: amount, total: amount, pendingRefund });
+  });
+  const done = () => json({ state: "completed", filedCorrection: true });
+  const cancel = () => new Response(null, { status: 204 });
+  const pending = () => json({ state: "pending" });
+  const { el, box } = await opened({ payments }, [cancel, done, pending, done]);
+  await press(el, "cancel");
+  await expect.element(page.getByText("€60.00 still waiting")).toBeVisible();
+  await press(el, "check");
+  await expect.element(page.getByText("€20.00 still waiting")).toBeVisible();
+  expect(el.shadowRoot!.querySelector("[data-completed]")).toBeNull();
+  await press(el, "check");
+  await vi.waitFor(() => expect(heading(el)).toBe("Refunded"));
+  expect(box.writes.slice(1).map((w) => w.path)).toEqual(
+    ["0", "1", "1"].map((id) => `/api/tender-refunds/${id}/retry`),
+  );
 });
 
 it("cancels without a second payout when the whole advance is being refunded", async () => {
@@ -1438,15 +1462,17 @@ async function chooseRefund(el: TillFoundBookingDialog) {
   await vi.waitFor(() => expect(button(el, "confirm")).not.toBeNull());
 }
 
+const pendingCard = (id: string) => () =>
+  json({
+    parts: [{ state: "pending" }],
+    underWay: { id: "c", legs: [{ state: "pending", id }] },
+  });
+
 it("repeats a lost booking card reply with the same request and checks only the pending refund", async () => {
   const { el, box } = await opened({ payments: [advanceOnCard] }, [
     () => Promise.reject(new TypeError("disconnected")),
     () => json({ parts: [{ state: "not_started" }], rest: null, refusal: null }),
-    () =>
-      json({
-        parts: [{ state: "pending" }],
-        underWay: { legs: [{ state: "pending", id: "return" }] },
-      }),
+    pendingCard("return"),
     () => json({ state: "completed" }),
   ]);
   await chooseRefund(el);
@@ -1469,6 +1495,8 @@ it("repeats a lost booking card reply with the same request and checks only the 
   await press(el, "check");
   await vi.waitFor(() => expect(heading(el)).toBe("Refunded"));
   expect(words(el.shadowRoot!.querySelector("wt-dialog"))).toContain("1234");
+  expect(refusal(el)).toBe(t("paid.receipt_failed"));
+  expect(el.shadowRoot!.querySelector("[data-completed]")).toBeTruthy();
   expect(box.writes[2]).toEqual(box.writes[0]);
   expect(box.writes[3]?.path).toBe("/api/tender-refunds/return/retry");
   expect(button(el, "check")).toBeNull();
@@ -1506,11 +1534,7 @@ it.each([undefined, "40.00"])(
   "shows a late refusal without reopening the cancelled booking (returned %s)",
   async (returned) => {
     const { el } = await opened({ payments: [advanceOnCard] }, [
-      () =>
-        json({
-          parts: [{ state: "pending" }],
-          underWay: { legs: [{ state: "pending", id: "r" }] },
-        }),
+      pendingCard("r"),
       () => json({ state: "pending" }),
       () => json({ state: "failed", returned }),
     ]);
