@@ -1,0 +1,63 @@
+import { profilePeople } from "./rule-profiles-tab.js";
+import { html, nothing } from "lit";
+import { currentLocale } from "@waitron/dashboard-kit";
+import { formatAbsoluteDate } from "@waitron/shared";
+import { settingsCard, settingsRows } from "@waitron/ui";
+import { inForce, nextAfter, type Dated } from "../dated-changes.js";
+import { contractsText as t } from "./i18n/strings/contracts.js";
+
+export function changeLabel(day: string) {
+  return day === "0001-01-01"
+    ? t("original")
+    : t("fromDate").replace("{date}", formatAbsoluteDate(day, currentLocale()));
+}
+
+export function changesCard<T extends Dated>(
+  rows: readonly T[],
+  today: string,
+  describe: (row: T) => string,
+  open: (row: T) => void,
+) {
+  const current = inForce(rows, today);
+  return settingsCard({
+    id: "changes",
+    heading: t("changes"),
+    editing: false,
+    action: nothing,
+    body: html`${[...rows]
+      .reverse()
+      .map(
+        (row, i) =>
+          html` <wt-menu-row
+            action
+            chevron
+            ?divider=${i > 0}
+            .label=${changeLabel(row.startsOn)}
+            .description=${describe(row)}
+            .value=${row === current ? html`<wt-lozenge tone="success">${t("now")}</wt-lozenge>` : ""}
+            @click=${() => open(row)}
+          ></wt-menu-row>`,
+      )}`,
+  });
+}
+
+export function changeDetails<T extends Dated>(
+  rows: readonly T[],
+  day: string,
+  today: string,
+  describe: (row: T) => string,
+  uses?: { personId: string; from: string; before: string | null }[],
+) {
+  const next = nextAfter(rows, day);
+  const affected = next ? uses?.filter((use) => use.from < next.startsOn) : uses;
+  return html`${affected ? settingsRows([{ label: t("people"), value: String(profilePeople({ uses: affected }, day)), dataTest: "people" }]) : nothing}
+  ${
+    next
+      ? html`<p class="settings-note">
+          ${t(next.startsOn > today ? "planned" : "entered")
+            .replace("{date}", formatAbsoluteDate(next.startsOn, currentLocale()))
+            .replace("{summary}", () => describe(next))}
+        </p>`
+      : nothing
+  }`;
+}

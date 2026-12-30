@@ -1,0 +1,72 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
+import { render } from "lit";
+import { currentLocale, setLocale } from "@waitron/dashboard-kit";
+import { applyTokens } from "@waitron/ui";
+import { changeDetails, changesCard } from "./changes-card.js";
+
+const original = currentLocale();
+afterEach(() => {
+  document.body.replaceChildren();
+  setLocale(original);
+});
+
+const rows = [
+  { id: "first", startsOn: "0001-01-01", summary: "First rules" },
+  { id: "second", startsOn: "2026-12-31", summary: "Kitchen" },
+  { id: "third", startsOn: "2027-01-01", summary: "Floor" },
+];
+
+it("opens the selected version, newest first, marking the one starting today", async () => {
+  setLocale("en");
+  const host = document.createElement("div");
+  document.body.append(host);
+  applyTokens(host);
+  const open = vi.fn();
+  render(
+    changesCard(rows, "2026-12-31", (row) => row.summary, open),
+    host,
+  );
+  const buttons = page.getByRole("button");
+  await expect.poll(() => buttons.elements().length).toBe(3);
+  await expect.element(buttons.nth(0)).toHaveAccessibleName(/From 1 Jan 2027.*Floor/);
+  await expect.element(buttons.nth(1)).toHaveAccessibleName(/From 31 Dec 2026.*Kitchen.*Now/);
+  await expect.element(buttons.nth(2)).toHaveAccessibleName(/^Original rules First rules$/);
+  expect(page.getByText("Now", { exact: true }).elements()).toHaveLength(1);
+  await buttons.nth(0).click();
+  expect(open).toHaveBeenCalledWith(rows[2]);
+});
+
+it("counts each affected person once and stops at the next change", () => {
+  setLocale("en");
+  const host = document.createElement("div");
+  document.body.append(host);
+  const uses = [
+    { personId: "one", from: "2026-01-01", before: "2026-12-30" },
+    { personId: "one", from: "2026-12-30", before: "2026-12-31" },
+    { personId: "two", from: "2026-12-30", before: null },
+    { personId: "three", from: "2027-01-01", before: null },
+  ];
+  const show = (day: string) => {
+    render(
+      changeDetails(rows, day, "2026-12-30", (row) => row.summary, uses),
+      host,
+    );
+    return host.textContent!.replace(/\s+/g, " ").trim();
+  };
+  expect(show("2026-12-29")).toMatch(/People\s*2.*31 Dec 2026.*already planned.*Kitchen/);
+  expect(show("2026-12-31")).toMatch(/People\s*1.*1 Jan 2027.*Floor/);
+  expect(show("2027-01-01")).toMatch(/^People\s*2$/);
+});
+
+it("describes a change that already applies without counting people for a contract", () => {
+  setLocale("en");
+  const host = document.createElement("div");
+  render(
+    changeDetails(rows, "2026-12-30", "2026-12-31", (row) => row.summary),
+    host,
+  );
+  expect(host.textContent!.trim()).toBe(
+    "From 31 Dec 2026, the change already entered applies instead: Kitchen.",
+  );
+});

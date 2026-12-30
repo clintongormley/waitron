@@ -1,6 +1,44 @@
 import { pickLocale } from "@waitron/dashboard-kit";
 
 const words = {
+  planned: {
+    en: "From {date}, the change already planned applies instead: {summary}.",
+    es: "Desde el {date} se aplica en su lugar el cambio ya previsto: {summary}.",
+    "ca-ES": "Des del {date} s’aplica en lloc seu el canvi ja previst: {summary}.",
+    "gl-ES": "Desde o {date} aplícase no seu lugar o cambio xa previsto: {summary}.",
+    "eu-ES":
+      "{date} egunetik aurrera, aurreikusitako aldaketa aplikatuko da horren ordez: {summary}.",
+  },
+  entered: {
+    en: "From {date}, the change already entered applies instead: {summary}.",
+    es: "Desde el {date} se aplica en su lugar el cambio ya registrado: {summary}.",
+    "ca-ES": "Des del {date} s’aplica en lloc seu el canvi ja registrat: {summary}.",
+    "gl-ES": "Desde o {date} aplícase no seu lugar o cambio xa rexistrado: {summary}.",
+    "eu-ES":
+      "{date} egunetik aurrera, erregistratutako aldaketa aplikatzen da horren ordez: {summary}.",
+  },
+  changes: {
+    en: "Changes",
+    es: "Cambios",
+    "ca-ES": "Canvis",
+    "gl-ES": "Cambios",
+    "eu-ES": "Aldaketak",
+  },
+  now: { en: "Now", es: "Ahora", "ca-ES": "Ara", "gl-ES": "Agora", "eu-ES": "Orain" },
+  original: {
+    en: "Original rules",
+    es: "Reglas iniciales",
+    "ca-ES": "Regles inicials",
+    "gl-ES": "Regras iniciais",
+    "eu-ES": "Hasierako arauak",
+  },
+  fromDate: {
+    en: "From {date}",
+    es: "Desde el {date}",
+    "ca-ES": "Des del {date}",
+    "gl-ES": "Desde o {date}",
+    "eu-ES": "{date} egunetik aurrera",
+  },
   threshold: {
     en: "In shifts of more than",
     es: "En turnos de más de",
