@@ -94,6 +94,17 @@ export class RuleProfileWindow extends LitElement {
           grid-template-columns: minmax(0, 1fr);
         }
       }
+      wt-number-stepper {
+        --wt-stepper-field-width: 100%;
+      }
+      .fields {
+        display: grid;
+        gap: var(--wt-space-4);
+      }
+      wt-disclosure::part(header),
+      wt-disclosure::part(body) {
+        padding-inline: 0;
+      }
       wt-disclosure::part(header) {
         margin-block-start: calc((1lh - var(--wt-tap-min)) / 2);
       }
@@ -356,7 +367,7 @@ export class RuleProfileWindow extends LitElement {
         ${this.cards(rules, (rules) => (this.correction = { row, rules }), true)}
       </div>
       <wt-form-actions slot="footer">
-        ${future ? html`<wt-button slot="start" data-remove variant="danger" @click=${() => finish(true)}>${t("removeChange")}</wt-button>` : nothing}
+        ${future ? html`<wt-button slot="secondary" data-remove variant="danger" @click=${() => finish(true)}>${t("removeChange")}</wt-button>` : nothing}
         <wt-button slot="cancel" variant="secondary" @click=${() => (this.correction = undefined)}
           >${hoursText(currentLocale(), "action.cancel")}</wt-button
         >
@@ -383,18 +394,20 @@ export class RuleProfileWindow extends LitElement {
       >
         <div class="form" ?inert=${this.busy}>
           <wt-card raised
-            ><wt-input
-              required
-              name="name"
-              label=${t("name")}
-              .value=${name}
-              .error=${error}
-              @wt-change=${(e: CustomEvent<{ value: string }>) => {
-                e.stopPropagation();
-                this.edit({ name: e.detail.value });
-              }}
-            ></wt-input>
-            ${this.profile ? settingsRows([{ label: t("people"), dataTest: "people", value: String(profilePeople(this.profile, this.today)) }]) : nothing}</wt-card
+            ><div class="fields">
+              <wt-input
+                required
+                name="name"
+                label=${t("name")}
+                .value=${name}
+                .error=${error}
+                @wt-change=${(e: CustomEvent<{ value: string }>) => {
+                  e.stopPropagation();
+                  this.edit({ name: e.detail.value });
+                }}
+              ></wt-input>
+              ${this.profile ? settingsRows([{ label: t("people"), dataTest: "people", value: String(profilePeople(this.profile, this.today)) }]) : nothing}
+            </div></wt-card
           >
           ${this.cards(rules, edit, check)}
           ${this.profile ? changesCard(this.draft.versions, this.today, summary, (row) => (this.correction = { row, rules: ruleDraft(row.figures, this.start) })) : nothing}
@@ -404,7 +417,7 @@ export class RuleProfileWindow extends LitElement {
           slot="footer"
           .error=${count ? invalidFieldsMessage(count) : this.conflict ? t("changed") : this.refusal}
         >
-          ${this.profile ? html`<wt-button slot="start" data-delete variant="danger" ?disabled=${!!this.busy} @click=${() => (this.deletion = {})}>${t("delete")}</wt-button>` : nothing}
+          ${this.profile ? html`<wt-button slot="secondary" data-delete variant="danger" ?disabled=${!!this.busy} @click=${() => (this.deletion = {})}>${t("delete")}</wt-button>` : nothing}
           <wt-button
             slot="cancel"
             variant="secondary"

@@ -54,7 +54,7 @@ export function changeDetails<T extends Dated>(
   return html`${affected ? settingsRows([{ label: t("people"), value: String(profilePeople({ uses: affected }, day)), dataTest: "people" }]) : nothing}
   ${
     next
-      ? html`<p class="settings-note">
+      ? html`<p style="margin: 0">
           ${t(next.startsOn > today ? "planned" : "entered")
             .replace("{date}", formatAbsoluteDate(next.startsOn, currentLocale()))
             .replace("{summary}", () => describe(next))}
@@ -95,19 +95,21 @@ export function changeDateWindow({
       submitOnEnter(e, (e.currentTarget as HTMLElement).querySelector("[data-apply]"));
     }}
   >
-    <wt-input
-      name="applies"
-      type="date"
-      required
-      label=${t("applies")}
-      .value=${day}
-      .error=${error}
-      @wt-change=${(e: CustomEvent<{ value: string }>) => {
-        e.stopPropagation();
-        change(e.detail.value);
-      }}
-    ></wt-input>
-    ${error ? nothing : details}
+    <div style="display:grid; gap:var(--wt-space-4)">
+      <wt-input
+        name="applies"
+        type="date"
+        required
+        label=${t("applies")}
+        .value=${day}
+        .error=${error}
+        @wt-change=${(e: CustomEvent<{ value: string }>) => {
+          e.stopPropagation();
+          change(e.detail.value);
+        }}
+      ></wt-input>
+      ${error ? nothing : details}
+    </div>
     <wt-form-actions slot="footer">
       <wt-button slot="cancel" variant="secondary" @click=${cancel}
         >${hoursText(currentLocale(), "action.cancel")}</wt-button
