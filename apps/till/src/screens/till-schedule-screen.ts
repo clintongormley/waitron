@@ -1,3 +1,4 @@
+import { hoursText } from "@waitron/workforce/hours-strings";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { localRefusals, localRefusalStyles, refusalBox } from "../widgets/refusal-box.js";
@@ -149,6 +150,16 @@ export class TillScheduleScreen extends LitElement {
         border-radius: var(--wt-radius-md);
       }
 
+      li:has(> .reason) {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        row-gap: var(--wt-space-1);
+      }
+      .reason {
+        display: block;
+        grid-column: 1 / -1;
+        white-space: pre-line;
+      }
       .meta {
         overflow-wrap: anywhere;
         color: var(--wt-color-text-muted);
@@ -517,10 +528,6 @@ export class TillScheduleScreen extends LitElement {
     });
   }
 
-  #personName(personId: string): string {
-    return this.staff.find((s) => s.personId === personId)?.displayName ?? personId;
-  }
-
   #shiftLabel(shift: MyShift): string {
     const { date, timeRange } = formatScheduledShift(shift, currentLocale());
     const time = `${date} ${timeRange}`;
@@ -635,10 +642,17 @@ export class TillScheduleScreen extends LitElement {
   }
 
   #swapsSection() {
+    const now = Date.now();
     const visible = this.swaps?.filter(
-      (s) =>
-        (s.direction === "offered_to_me" && s.status === "requested") || s.status === "rejected",
+      (s) => s.direction === "offered_to_me" && s.status === "requested",
     );
+    for (const swap of this.swaps ?? []) {
+      if (
+        swap.status === "rejected" &&
+        [swap.fromShift, swap.toShift].some((shift) => shift && Date.parse(shift.startsAt) > now)
+      )
+        visible!.push(swap);
+    }
     return html`<section class="swaps">
       <h2>${t("schedule.swaps_title")}</h2>
       ${
@@ -651,8 +665,9 @@ export class TillScheduleScreen extends LitElement {
                   (swap) =>
                     html`<li class="swap" data-swap=${swap.id}>
                       <div>
-                        ${this.#personName(swap.direction === "offered_to_me" ? swap.requestedByPersonId : swap.toPersonId)}
-                        ${swap.status === "rejected" ? html`<div class="meta">${t("schedule.status.rejected")}${swap.declineReason ? html`<br />${swap.declineReason}` : nothing}</div>` : nothing}
+                        ${swap.otherPersonName} ·
+                        <span class="meta">${t(`schedule.${swap.direction}`)}</span>
+                        ${swap.status === "rejected" ? html`<div class="meta">${hoursText(currentLocale(), "attendance.declined")}</div>` : nothing}
                         ${
                           swap.fromShift || !swap.paused
                             ? html`<div class="meta">${this.#swapShift(swap.fromShift)}</div>`
@@ -670,6 +685,7 @@ export class TillScheduleScreen extends LitElement {
                             ? html`<div class="meta">${codeMessage("swap.shift_unavailable")}</div>`
                             : nothing
                         }
+                        ${this.#declineReason(swap.declineReason)}
                       </div>
                       ${
                         swap.status === "requested" && !swap.paused && hasFutureSwapShifts(swap)
@@ -774,6 +790,14 @@ export class TillScheduleScreen extends LitElement {
     ></wt-combobox>`;
   }
 
+  #declineReason(reason?: string) {
+    return reason
+      ? html`<span class="meta reason"
+          >${hoursText(currentLocale(), "hours.quoted_reason", { reason })}</span
+        >`
+      : nothing;
+  }
+
   #absencesSection() {
     const absences = this.absences;
     return html`<section class="absences">
@@ -791,9 +815,8 @@ export class TillScheduleScreen extends LitElement {
                         >${t(`schedule.kind.${absence.kind}`)} ·
                         ${formatDateRange(absence.startsOn, absence.endsOn, currentLocale())}</span
                       >
-                      <span class="meta"
-                        >${t(`schedule.status.${absence.status}`)}${absence.declineReason ? html`<br />${absence.declineReason}` : nothing}</span
-                      >
+                      <span class="meta">${t(`schedule.status.${absence.status}`)}</span>
+                      ${this.#declineReason(absence.declineReason)}
                     </li>`,
                 )}
               </ul>`

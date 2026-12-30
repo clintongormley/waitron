@@ -168,6 +168,9 @@ export class HoursDayDialog extends LitElement {
       p {
         margin: 0;
       }
+      .reason {
+        white-space: pre-line;
+      }
       small,
       p {
         overflow-wrap: anywhere;
@@ -478,11 +481,19 @@ export class HoursDayDialog extends LitElement {
   }
 
   #outcome(item: CorrectionItem) {
+    if (item.declineReason) {
+      return html`<small data-item=${item.id}>
+        ${item.reason ? html`<span class="reason">${this.#t("hours.quoted_reason", { reason: item.reason })}</span><br />` : nothing}
+        ${this.#t(attendanceStatusKey(item.status))} ·
+        <span class="reason"
+          >${this.#t("hours.quoted_reason", { reason: item.declineReason })}</span
+        >
+      </small>`;
+    }
     return html`<small data-item=${item.id}
       >${this.#t(attendanceStatusKey(item.status))}
       ${item.selfApproved ? html` · ${this.#t("attendance.self_approved")}` : nothing}
       ${item.reason ? html` · ${item.reason}` : nothing}
-      ${item.declineReason ? html`<br />${this.#t("hours.quoted_reason", { reason: item.declineReason })}` : nothing}
     </small>`;
   }
 

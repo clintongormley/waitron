@@ -100,6 +100,8 @@ export const basqueShifts = {
   "schedule.shifts_title": basqueScheduleWords.shifts_title,
   "schedule.shifts_empty": basqueScheduleWords.shifts_empty,
   "schedule.swaps_title": "Nire txanda-trukeak",
+  "schedule.offered_to_me": "Niri eskainita",
+  "schedule.requested_by_me": "Nik eskatuta",
   "schedule.swaps_empty": "Ez dizute trukerik eskaini.",
   "schedule.accept": basqueScheduleWords.accept,
   "schedule.return_shift": basqueScheduleWords.return_shift,

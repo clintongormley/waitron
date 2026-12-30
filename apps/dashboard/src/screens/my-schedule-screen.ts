@@ -1,3 +1,4 @@
+import { hoursText } from "@waitron/dashboard-modules/hours-ui";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import {
   dashboardReadNotice,
@@ -113,6 +114,16 @@ export class MyScheduleScreen extends LitElement {
         color: var(--wt-color-text);
       }
 
+      li:has(> .reason) {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        row-gap: var(--wt-space-1);
+      }
+      .reason {
+        display: block;
+        grid-column: 1 / -1;
+        white-space: pre-line;
+      }
       .meta {
         overflow-wrap: anywhere;
         color: var(--wt-color-text-muted);
@@ -454,10 +465,6 @@ export class MyScheduleScreen extends LitElement {
     );
   }
 
-  #personName(personId: string): string {
-    return this.roster.find((r) => r.personId === personId)?.displayName ?? personId;
-  }
-
   #shiftLabel(shift: MyShift): string {
     const { date, timeRange } = formatScheduledShift(shift, currentLocale());
     const time = `${date} ${timeRange}`;
@@ -548,10 +555,6 @@ export class MyScheduleScreen extends LitElement {
   }
 
   #swapRow(swap: MySwap): TemplateResult {
-    const other =
-      swap.direction === "offered_to_me"
-        ? this.#personName(swap.requestedByPersonId)
-        : this.#personName(swap.toPersonId);
     const acceptable =
       swap.direction === "offered_to_me" &&
       swap.status === "requested" &&
@@ -559,10 +562,9 @@ export class MyScheduleScreen extends LitElement {
       hasFutureSwapShifts(swap);
     return html`<li data-test=${`swap-${swap.id}`}>
       <div>
-        ${other} ·
+        ${swap.otherPersonName} ·
         <span class="meta"
-          >${swapDirectionName(swap.direction)} ·
-          ${swapStatusName(swap.status)}${swap.declineReason ? html`<br />${swap.declineReason}` : nothing}</span
+          >${swapDirectionName(swap.direction)} · ${swapStatusName(swap.status)}</span
         >
         ${
           swap.fromShift || !swap.paused
@@ -577,6 +579,7 @@ export class MyScheduleScreen extends LitElement {
             : nothing
         }
         ${swap.paused ? html`<div class="meta">${codeMessage("swap.shift_unavailable")}</div>` : nothing}
+        ${this.#declineReason(swap.declineReason)}
       </div>
       ${
         acceptable
@@ -664,6 +667,14 @@ export class MyScheduleScreen extends LitElement {
     </section>`;
   }
 
+  #declineReason(reason?: string) {
+    return reason
+      ? html`<span class="meta reason"
+          >${hoursText(currentLocale(), "hours.quoted_reason", { reason })}</span
+        >`
+      : nothing;
+  }
+
   #absencesSection(): TemplateResult {
     const absences = this.absences;
     return html`<section class="absences" aria-labelledby="absences-h">
@@ -685,9 +696,8 @@ export class MyScheduleScreen extends LitElement {
                         >${absenceKindName(absence.kind)} ·
                         ${formatDateRange(absence.startsOn, absence.endsOn, currentLocale())}</span
                       >
-                      <span class="meta"
-                        >${absenceStatusName(absence.status)}${absence.declineReason ? html`<br />${absence.declineReason}` : nothing}</span
-                      >
+                      <span class="meta">${absenceStatusName(absence.status)}</span>
+                      ${this.#declineReason(absence.declineReason)}
                     </li>`,
                 )}
               </ul>`

@@ -453,6 +453,7 @@ it("accepting an offered swap does not cancel an unrelated time-off leave questi
         toShiftId: null,
         status: "requested",
         createdAt: "2026-10-01T10:00:00Z",
+        otherPersonName: "Colleague",
         direction: "offered_to_me",
       },
     ],

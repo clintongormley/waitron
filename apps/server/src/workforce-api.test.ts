@@ -577,6 +577,7 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
         expect(rows.find((r) => r.id === swap)).toMatchObject({
           status: "rejected",
           declineReason: "Cover needed",
+          otherPersonName: viewer === personId ? "The Clerk" : "The Manager",
           direction: viewer === personId ? "requested_by_me" : "offered_to_me",
         });
       }

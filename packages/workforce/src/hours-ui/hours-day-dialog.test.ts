@@ -557,6 +557,7 @@ it("draws a request with no row of its own at the size of a row's note", async (
   const note = el.shadowRoot!.querySelector(".message > small[data-item]")!;
   expect(note.textContent).toContain("Not on the rota");
   expect(note.textContent).toContain("Closed that day");
+  expect(note.textContent).toMatch(/“Not on the rota”\s*Declined ·\s+“Closed that day”/);
   expect(getComputedStyle(note).fontSize).toBe("14px");
 });
 

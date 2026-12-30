@@ -40,6 +40,7 @@ export interface PersonSwapRow {
   status: ShiftSwapStatus;
   declineReason?: string;
   createdAt: string;
+  otherPersonName: string;
   direction: SwapDirection;
   paused: boolean;
   fromShift: ShiftTiming | null;
@@ -119,7 +120,7 @@ export async function listSwapsForPerson(
   tx: Transaction,
   input: { personId: string },
 ): Promise<PersonSwapRow[]> {
-  const rows = await selectSwapShifts(tx, { staffHours: true })
+  const rows = await selectSwapShifts(tx, input.personId)
     .where(
       or(
         eq(shiftSwaps.requestedByPersonId, input.personId),
@@ -132,6 +133,7 @@ export async function listSwapsForPerson(
     const decided = swap.status === "approved" || swap.status === "rejected";
     return {
       ...swap,
+      otherPersonName: row.otherPersonName!,
       ...(row.declineReason && { declineReason: row.declineReason }),
       direction: swap.requestedByPersonId === input.personId ? "requested_by_me" : "offered_to_me",
       paused: !decided && swapIsPaused(row),

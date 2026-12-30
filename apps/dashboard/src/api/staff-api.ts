@@ -175,6 +175,7 @@ export interface MyShift {
 }
 
 export interface MySwap {
+  otherPersonName: string;
   declineReason?: string;
   id: string;
   requestedByPersonId: string;

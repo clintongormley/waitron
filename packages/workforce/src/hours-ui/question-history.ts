@@ -95,13 +95,19 @@ export function questionAttendanceHistory(
     if (hidden.has(entry.entryId) || (!clockTimes && isClockEntry(entry))) return nothing;
     const declineLabel = declineLabels.get(entry.entryId);
     if (declineLabel) {
+      const declineReason =
+        !earlierDeclines.has(entry.entryId) &&
+        items.find((item) => item.responseEntryIds.includes(entry.entryId))?.declineReason;
       const reason =
         entry.correctionReason && !earlierDeclines.has(entry.entryId)
           ? `: ${entry.correctionReason}`
           : "";
       return html`<li>
         ${withHourArticle(declineLabel, entry.eventAt, entry.offsetMinutes)}
-        ${show(entry)}${reason}<span class="muted"> · ${t("attendance.declined_by_manager")}</span>
+        ${show(entry)}${reason}<span class="muted">
+          ·
+          ${t("attendance.declined_by_manager")}${declineReason ? html` · <span class="decline-reason">${hoursText(locale, "hours.quoted_reason", { reason: declineReason })}</span>` : nothing}</span
+        >
       </li>`;
     }
     const author = entry.extension?.authorKind ?? "worker";

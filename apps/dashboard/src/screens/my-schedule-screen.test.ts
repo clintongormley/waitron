@@ -43,6 +43,7 @@ const offeredToMe: MySwap = {
   toShift: shifts[0]!,
   status: "requested",
   createdAt: "2026-05-01T10:00:00Z",
+  otherPersonName: "Colleague",
   direction: "offered_to_me",
   paused: false,
 };
@@ -56,6 +57,7 @@ const requestedByMe: MySwap = {
   toShift: null,
   status: "requested",
   createdAt: "2026-05-02T10:00:00Z",
+  otherPersonName: "Colleague",
   direction: "requested_by_me",
   paused: false,
 };
@@ -217,6 +219,14 @@ describe("my-schedule-screen", () => {
     );
     expect(screen.querySelector("[data-test=swap-sw-mine]")?.textContent).toContain("Cover needed");
     expect(screen.querySelector("[data-test=absence-a1]")?.textContent).toContain("Fully booked");
+    const reason = Array.from(screen.querySelectorAll("li span")).find(
+      (span) => span.textContent === "«Fully booked»",
+    );
+    expect(reason).toBeDefined();
+    expect(getComputedStyle(reason!).whiteSpace).toBe("pre-line");
+    expect(reason!.getBoundingClientRect().width).toBeGreaterThan(
+      reason!.closest("li")!.clientWidth * 0.8,
+    );
     expect(screen.querySelector(".accept, [data-test^=accept-]")).toBeNull();
   });
 
@@ -429,12 +439,13 @@ describe("my-schedule-screen", () => {
     resolve();
   });
 
-  it("labels an undescribed shift without a trailing separator, and names an off-roster swap party by raw id", async () => {
+  it("labels an undescribed shift without a trailing separator, and names an off-roster swap party by name", async () => {
     const roleless: MyShift = { ...shifts[0]!, id: "s-noRole", description: null };
     const fromStranger: MySwap = {
       ...offeredToMe,
       id: "sw-stranger",
-      requestedByPersonId: "ghost", // not on the roster → falls back to the raw id
+      requestedByPersonId: "ghost",
+      otherPersonName: "Alex",
     };
     const api = stubApi({
       listMyShifts: vi.fn().mockResolvedValue([roleless]),
@@ -447,7 +458,7 @@ describe("my-schedule-screen", () => {
     expect(shiftText).not.toContain("·");
     expect(
       el.shadowRoot!.querySelector("[data-test=swap-sw-stranger]")!.textContent ?? "",
-    ).toContain("ghost");
+    ).toContain("Alex");
   });
 
   it("shows the empty prompts when every list is empty", async () => {

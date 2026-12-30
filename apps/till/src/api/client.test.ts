@@ -3850,6 +3850,7 @@ describe("TillApi", () => {
         toShiftId: null,
         status: "requested",
         createdAt: "2026-05-04T10:00:00Z",
+        otherPersonName: "Colleague",
         direction: "offered_to_me",
         paused: false,
         fromShift: null,

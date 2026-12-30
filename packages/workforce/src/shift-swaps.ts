@@ -197,7 +197,7 @@ export interface PendingSwapRow {
   paused: boolean;
 }
 
-export function selectSwapShifts(tx: Transaction, { staffHours = false } = {}) {
+export function selectSwapShifts(tx: Transaction, viewerId?: string) {
   const returnShift = alias(shifts, "return_shift");
   const returnRoster = alias(rosterVersions, "return_roster");
   return tx
@@ -212,6 +212,11 @@ export function selectSwapShifts(tx: Transaction, { staffHours = false } = {}) {
         createdAt: shiftSwaps.createdAt,
       },
       declineReason: shiftSwaps.declineReason,
+      otherPersonName: viewerId
+        ? sql<string>`(select display_name from persons
+        where id = case when ${shiftSwaps.requestedByPersonId} = ${viewerId}
+          then ${shiftSwaps.toPersonId} else ${shiftSwaps.requestedByPersonId} end)`
+        : sql<null>`null`,
       fromShift: {
         startsAt: shifts.startsAt,
         startsOffsetMinutes: shifts.startsOffsetMinutes,
@@ -226,11 +231,11 @@ export function selectSwapShifts(tx: Transaction, { staffHours = false } = {}) {
       },
       fromRosterStatus: rosterVersions.status,
       toRosterStatus: returnRoster.status,
-      fromHasPublishedHours: (staffHours
+      fromHasPublishedHours: (viewerId
         ? hasPublishedSwapHours(rosterVersions, shifts, shiftSwaps.requestedByPersonId)
         : sql`0`
       ).mapWith(Boolean),
-      toHasPublishedHours: (staffHours
+      toHasPublishedHours: (viewerId
         ? hasPublishedSwapHours(returnRoster, returnShift, shiftSwaps.toPersonId)
         : sql`0`
       ).mapWith(Boolean),

@@ -41,6 +41,7 @@ const swaps: MySwap[] = [
     toShift: shifts[0]!,
     status: "requested",
     createdAt: "2026-05-01T10:00:00Z",
+    otherPersonName: "Colleague",
     direction: "offered_to_me",
     paused: false,
   },
@@ -54,6 +55,7 @@ const swaps: MySwap[] = [
     toShiftId: null,
     status: "accepted",
     createdAt: "2026-05-01T09:00:00Z",
+    otherPersonName: "Colleague",
     direction: "offered_to_me",
     paused: false,
   },
@@ -67,6 +69,7 @@ const swaps: MySwap[] = [
     toShiftId: null,
     status: "requested",
     createdAt: "2026-05-02T09:00:00Z",
+    otherPersonName: "Colleague",
     direction: "requested_by_me",
     paused: false,
   },
@@ -174,17 +177,24 @@ describe("till-schedule-screen", () => {
     expect(root(el).textContent).not.toContain("· null");
   });
 
-  it("names an off-roster swap requester by their id when they are not on the roster", async () => {
+  it("names an off-roster swap requester by the name sent with the swap", async () => {
     const api = stubApi({
       listMySwaps: vi
         .fn()
         .mockResolvedValue([
-          { ...swaps[0], id: "sw-x", requestedByPersonId: "ghost", toShiftId: null, toShift: null },
+          {
+            ...swaps[0],
+            id: "sw-x",
+            requestedByPersonId: "ghost",
+            otherPersonName: "Alex",
+            toShiftId: null,
+            toShift: null,
+          },
         ]),
     });
     const { el } = await mount(api);
     const row = root(el).querySelector(".swap");
-    expect(row?.textContent).toContain("ghost");
+    expect(row?.textContent).toContain("Alex");
     expect(row?.textContent).not.toContain("Return shift");
   });
 
@@ -263,11 +273,37 @@ describe("till-schedule-screen", () => {
     ).toBeTruthy();
   });
 
+  it("puts open offers first and keeps declines until the later shift starts", async () => {
+    const past = { ...shifts[0], startsAt: "2026-04-30T09:00:00Z" };
+    const swap = { ...swaps[0], status: "rejected", fromShift: past };
+    const { el } = await mount(
+      stubApi({
+        listMySwaps: vi
+          .fn()
+          .mockResolvedValue([
+            { ...swap, id: "expired", toShift: past },
+            { ...swap, id: "later-return", toShift: shifts[0] },
+            { ...swap, id: "later-first", fromShift: shifts[0], toShift: past },
+            swaps[0],
+          ]),
+      }),
+    );
+    const rows = Array.from(root(el).querySelectorAll(".swap"));
+    expect(rows.map((row) => row.getAttribute("data-swap"))).toEqual([
+      "sw-offered",
+      "later-return",
+      "later-first",
+    ]);
+    expect(rows[0]!.textContent).toContain("Offered to me");
+    expect(rows[0]!.querySelector(".accept")).not.toBeNull();
+    expect(rows[1]!.textContent).toContain("Declined");
+  });
+
   it("shows decline reasons for both directions and leave without offering Accept", async () => {
     const { el } = await mount(
       stubApi({
         listMySwaps: vi.fn().mockResolvedValue(
-          [swaps[0], swaps[2]].map((row) => ({
+          [swaps[0], { ...swaps[2], fromShift: shifts[0] }].map((row) => ({
             ...row,
             status: "rejected",
             declineReason: "Cover needed",
@@ -282,10 +318,19 @@ describe("till-schedule-screen", () => {
     );
     await flush(el);
     const screen = el.shadowRoot!;
+    expect(screen.querySelector("[data-swap=sw-mine]")?.textContent).toContain("Requested by me");
     expect(screen.querySelector(".swaps h2")?.textContent).toBe("My shift swaps");
     expect(screen.querySelector("[data-swap=sw-offered]")?.textContent).toContain("Cover needed");
     expect(screen.querySelector("[data-swap=sw-mine]")?.textContent).toContain("Cover needed");
     expect(screen.querySelector("[data-absence=a1]")?.textContent).toContain("Fully booked");
+    const reason = Array.from(screen.querySelectorAll("li span")).find(
+      (span) => span.textContent === "“Fully booked”",
+    );
+    expect(reason).toBeDefined();
+    expect(getComputedStyle(reason!).whiteSpace).toBe("pre-line");
+    expect(reason!.getBoundingClientRect().width).toBeGreaterThan(
+      reason!.closest("li")!.clientWidth * 0.8,
+    );
     expect(screen.querySelector(".accept, [data-test^=accept-]")).toBeNull();
   });
 

@@ -729,6 +729,10 @@ describe("attendance questions before work", () => {
               "Pediste añadir una entrada a las 09:00: The till was offline · rechazada por un responsable",
             ],
       );
+      el.inbox = attendanceInbox([prompt], [{ ...item, declineReason: "Closed that day" }]);
+      await el.updateComplete;
+      expect(lines().filter((line) => line.includes("«Closed that day»"))).toHaveLength(1);
+      expect(lines().at(-1)).toContain("The till was offline");
     },
   );
 
