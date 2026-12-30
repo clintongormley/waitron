@@ -1667,6 +1667,10 @@ Obre **Més → Traspassos entre departaments** per veure les sol·licituds pend
 has enviat i rebut. Desplega **Anteriors** per veure les que s’han respost o retirat
 durant la jornada actual.
 
+Per veure una sol·licitud des d’una altra pantalla, toca **Obre** a l’avís.
+Si n’arriben unes quantes, toca el nombre per veure la llista. Si tanques l’avís,
+la sol·licitud continua pendent.
+
 També pots traspassar una comanda del Taulell ja pagada si has enviat tots els plats
 i encara queden plats de cuina per servir. El compte continua pagat.
 

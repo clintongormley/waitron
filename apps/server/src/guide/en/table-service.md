@@ -1663,6 +1663,10 @@ After three minutes without an answer, you can also tap the reminder on **Tables
 Open **More → Department transfers** to see pending requests in both directions.
 Expand **Earlier** to see requests answered or withdrawn this business day.
 
+To review a request while you’re on another screen, tap **Open** in the notice.
+If several requests arrive, tap the count to see the list. Closing the notice leaves the
+request pending.
+
 You can also transfer a paid Counter order once you’ve sent all the dishes and the kitchen
 still has food for you to serve. The bill stays paid.
 

@@ -459,6 +459,7 @@ export class TillShell extends LitElement {
           <div class="drill" ?hidden=${!hasDrill}>
             <slot name="drill" @slotchange=${() => this.requestUpdate()}></slot>
           </div>
+          <slot name="transfer-notice"></slot>
         </div>
         ${
           orderBar || drillFooter

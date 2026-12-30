@@ -253,14 +253,43 @@ export class TillDepartmentTransferFlow {
   #notice?: HTMLElementTagNameMap["wt-toast"];
   #bounds?: DOMRect;
   #restartGuard?: () => void;
+  #board?: HTMLElement;
+  readonly #resize = new ResizeObserver(() => this.noticePlaced());
   readonly #watchNotice = (element?: Element) => {
+    this.#resize.disconnect();
+    this.#board?.style.removeProperty("--transfer-room");
+    this.#board = undefined;
+    if (element) this.#resize.observe(element);
     this.#notice = element as HTMLElementTagNameMap["wt-toast"] | undefined;
     this.#bounds = undefined;
     this.#restartGuard = guardPress(element);
   };
   noticePlaced() {
     if (!this.#notice?.open) return;
-    const rect = this.#notice.getBoundingClientRect();
+    const notice = this.#notice;
+    const board =
+      notice.parentElement?.querySelector<HTMLElement>(
+        "till-station-screen:not([inert]), till-pass-screen:not([inert])",
+      ) ?? undefined;
+    if (this.#board !== board) {
+      if (this.#board) {
+        this.#resize.unobserve(this.#board);
+        this.#board.style.removeProperty("--transfer-room");
+      }
+      this.#board = board;
+      if (board) this.#resize.observe(board);
+    }
+    const root = board?.shadowRoot;
+    const below =
+      root?.querySelector("[data-undo-bar]") ??
+      root
+        ?.querySelector("till-station-today")
+        ?.shadowRoot?.querySelector("[data-local-refusals]") ??
+      root?.querySelector("[data-local-refusals]");
+    if (below) notice.style.bottom = `${innerHeight - below.getBoundingClientRect().top + 8}px`;
+    else notice.style.removeProperty("bottom");
+    board?.style.setProperty("--transfer-room", `${notice.offsetHeight + 8}px`);
+    const rect = notice.getBoundingClientRect();
     const previous = this.#bounds;
     if (
       previous &&
@@ -296,6 +325,7 @@ export class TillDepartmentTransferFlow {
       newest ? [newest.id, message, remaining, more].join(":") : message,
       html`<wt-toast
         ${ref(this.#watchNotice)}
+        slot="transfer-notice"
         data-transfer-confirmation
         tone="info"
         .message=${message}

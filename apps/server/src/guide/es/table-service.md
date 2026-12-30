@@ -1733,6 +1733,10 @@ Abre **Más → Traspasos entre departamentos** para ver las solicitudes pendien
 has enviado y recibido. Despliega **Anteriores** para ver las que se han respondido
 o retirado en la jornada actual.
 
+Para ver una solicitud desde otra pantalla, toca **Abrir** en el aviso.
+Si llegan varias, toca el número para ver la lista. Si cierras el aviso, la solicitud
+sigue pendiente.
+
 También puedes traspasar un pedido de Mostrador ya pagado si has enviado todos los platos
 y aún quedan platos de cocina por servir. La cuenta sigue pagada.
 

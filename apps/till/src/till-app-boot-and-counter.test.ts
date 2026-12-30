@@ -5796,6 +5796,127 @@ describe("department transfers across operator lifetimes", () => {
     return c;
   }
 
+  it("keeps a transfer above kitchen Undo and lets the last card scroll clear over the Counter", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(390, 844);
+    const queuedAt = new Date().toISOString();
+    const queue = Array.from({ length: 7 }, (_, i) => ({
+      orderId: String(i),
+      orderNumber: i + 1,
+      label: String(i),
+      dining: "eat_in",
+      kitchenNote: null,
+      queuedAt,
+      status: "settled",
+      bumpMode: "line",
+      thresholds: { warmAfterMinutes: 5, overdueAfterMinutes: 10, forgottenAfterMinutes: 15 },
+      items: [
+        {
+          id: String(i),
+          workingOrderLineId: String(i),
+          state: "queued",
+          name: "Coffee",
+          quantity: "2.000",
+          course: null,
+          allergy: null,
+          firedAt: queuedAt,
+          phase: "waiting",
+          requestedAt: queuedAt,
+          readyAt: null,
+          passControlled: false,
+          queuedAt,
+        },
+      ],
+    }));
+    const station = {
+      id: "st-1",
+      name: "Kitchen",
+      open: true,
+      isDefault: true,
+      active: true,
+      byHand: null,
+      sendsTo: null,
+      why: "default",
+    };
+    const { el } = await mountApp({
+      getDepartmentTransfer: async () => currentDetail,
+      ...transfers().calls,
+      listIncomingDepartmentTransfers: async () => ({
+        receiving: true,
+        count: 1,
+        requests: [
+          {
+            ...request,
+            summary: {
+              ...transferSummary,
+              sourceDepartmentName: "Poolside terrace",
+              tabLabel: "Marta and the wedding party",
+            },
+          },
+        ],
+      }),
+      getDeviceIdentity: vi.fn().mockResolvedValue({
+        deviceId: "till-dev",
+        name: "Till 1",
+        formFactor: "pos",
+        kitchenScreens: [
+          {
+            ...kitchenScreen("station"),
+            stations: [{ id: "st-1", name: "Kitchen", available: true }],
+          },
+        ],
+      }),
+      listStations: vi.fn().mockResolvedValue([station]),
+      getStationQueue: vi.fn().mockResolvedValue({ items: queue, notices: [], printersDown: [] }),
+      moveStationCardItem: vi
+        .fn()
+        .mockResolvedValueOnce({})
+        .mockRejectedValueOnce({ code: "storage.disk_full" }),
+    });
+    await signIn(el);
+    expect(await counterTransferRows(el)).toHaveLength(1);
+    emit(counter(el)!, "show-station");
+    await flush(el);
+    const board = el.shadowRoot!.querySelector("till-station-screen")!.shadowRoot!;
+    const cards = () =>
+      board.querySelector("till-station-queue")?.shadowRoot?.querySelectorAll("[data-card-step]");
+    await expect.poll(() => cards()?.length).toBe(7);
+    const notice = () => transferToast(el)!.getBoundingClientRect();
+    const controls = shell(el)!.shadowRoot!.querySelector(".floor-controls")!;
+    await expect.poll(() => controls.getBoundingClientRect().top - notice().bottom).toBe(8);
+    emit(board.querySelector(".screen")!, "advance-dishes", {
+      itemIds: ["0", "1"],
+      stationId: "st-1",
+      to: "preparing",
+      card: "Table 1",
+    });
+    await flush(el);
+    const undo = board.querySelector("[data-undo-bar]")!;
+    const refusal = board.querySelector("[data-local-refusals]")!;
+    await expect
+      .poll(() => undo.getBoundingClientRect().bottom)
+      .toBeLessThan(refusal.getBoundingClientRect().top);
+    await expect.poll(() => undo.getBoundingClientRect().top - notice().bottom).toBe(8);
+    const action = transferToast(el)!.querySelector("wt-button")!.getBoundingClientRect();
+    expect(
+      el
+        .shadowRoot!.elementFromPoint(action.x + 10, action.y + 10)
+        ?.closest("[data-transfer-confirmation]"),
+    ).toBe(transferToast(el));
+    const last = [...cards()!].at(-1)!.closest("article")!;
+    expect(last.getBoundingClientRect().bottom).toBeGreaterThan(innerHeight);
+    last.scrollIntoView({ block: "start", behavior: "instant" });
+    expect(last.getBoundingClientRect().bottom).toBeLessThan(notice().top);
+    emit(undo, "wt-close");
+    await expect.poll(() => refusal.getBoundingClientRect().top - notice().bottom).toBe(8);
+    pastEarlyPress(400);
+    await userEvent.click(transferToast(el)!.querySelector("wt-button")!);
+    await expect
+      .poll(() => transferRoot(el)?.querySelector("[data-decline]")?.checkVisibility())
+      .toBe(true);
+  });
+
   it("dismisses a notice without removing its durable pending request or accepting it", async () => {
     const desk = transfers();
     const accept = vi.fn();

@@ -1742,6 +1742,10 @@ Obri **Més → Traspassos entre departaments** per a vore les sol·licituds pen
 has enviat i rebut. Desplega **Anteriors** per a vore les que s’han respost o retirat
 durant la jornada actual.
 
+Per a vore una sol·licitud des d’una altra pantalla, toca **Obre** en l’avís.
+Si n’arriben unes quantes, toca el nombre per a vore la llista. Si tanques l’avís,
+la sol·licitud continua pendent.
+
 També pots traspassar una comanda del Taulell ja pagada si has enviat tots els plats
 i encara queden plats de cuina per servir. El compte continua pagat.
 
