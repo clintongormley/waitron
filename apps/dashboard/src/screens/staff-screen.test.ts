@@ -765,6 +765,36 @@ describe("staff-screen", () => {
     );
   });
 
+  it("sends selected staff roles with the invitation only when scheduling is allowed", async () => {
+    const listJobRoles = vi.fn().mockResolvedValue([{ id: "cook", name: "Cook", holderIds: [] }]);
+    const api = stubApi({ listJobRoles });
+    const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
+      canAdminister: true,
+      api,
+    });
+    await flush(el);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=add]")!.click();
+    await flush(el);
+    const picker = () => form(el).shadowRoot!.querySelector('wt-combobox[name="jobRoles"]');
+    expect(picker()).toBeNull();
+    expect(listJobRoles).not.toHaveBeenCalled();
+    listJobRoles.mockRejectedValueOnce({ code: "server.internal" });
+    el.canManageSchedule = true;
+    await flush(el);
+    const retry = form(el).shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+    expect(retry?.parentElement?.textContent).toContain(t("device_profiles.roles_load_failed"));
+    retry!.click();
+    await flush(el);
+    expect(picker()).not.toBeNull();
+    picker()!.dispatchEvent(new CustomEvent("wt-change", { detail: { values: ["cook"] } }));
+    await createThroughForm(el);
+    await flush(el);
+    expect(api.createPerson).toHaveBeenCalledWith({
+      ...createdThroughForm,
+      staffRoleIds: ["cook"],
+    });
+  });
+
   it("forwards the email into createPerson", async () => {
     const api = stubApi();
     const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {

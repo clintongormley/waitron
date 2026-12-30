@@ -1,4 +1,4 @@
-import { LitElement, css, html, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { isValidVenueTelephone } from "@waitron/country-packs";
 import { deriveDisplayName, isValidEmail } from "@waitron/shared";
@@ -22,7 +22,8 @@ import "@waitron/ui/src/components/wt-input.js";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import { sameValue } from "./product-editor-model.js";
 import type { DashboardApi } from "../api/client.js";
-import type { AccessRole } from "../api/staff-api.js";
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
+import type { AccessRole, JobRole } from "../api/staff-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { accessRoleName } from "../i18n/domain.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -47,10 +48,32 @@ export function refusedField(code: string | null, paramsField: string | null): s
   return CODE_FIELDS[code];
 }
 
+export function staffRolePicker(
+  roles: JobRole[],
+  values: string[],
+  disabled: boolean,
+  change: (ids: string[]) => void,
+) {
+  return html`<wt-combobox
+    multiple
+    name="jobRoles"
+    label=${t("person.job_roles")}
+    hint=${t("person.job_roles_hint")}
+    .values=${values}
+    .options=${roles.map((r) => ({ value: r.id, label: r.name }))}
+    ?disabled=${disabled}
+    @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
+      event.stopPropagation();
+      change([...event.detail.values].sort());
+    }}
+  ></wt-combobox>`;
+}
+
 @customElement("dashboard-person-form")
 export class PersonForm extends LitElement {
   static override styles = [
     baseStyles,
+    dashboardReadNoticeStyles,
     css`
       wt-modal {
         --wt-form-max-width: none;
@@ -75,6 +98,24 @@ export class PersonForm extends LitElement {
   @property() error: string | null = null;
   /** The refused request's `params.field`, when it named one. */
   @property({ attribute: false }) errorField: string | null = null;
+
+  @property({ attribute: false }) scheduleApi?: Pick<DashboardApi, "listJobRoles">;
+  @state() private staffRoles: JobRole[] = [];
+  @state() private staffRoleIds: string[] = [];
+  @state() private staffFailure?: { error: unknown };
+  #roleRead = 0;
+
+  async #loadRoles() {
+    const read = ++this.#roleRead;
+    this.staffFailure = undefined;
+    if (!this.scheduleApi || !this.open) return;
+    try {
+      const roles = await this.scheduleApi.listJobRoles();
+      if (read === this.#roleRead) this.staffRoles = roles;
+    } catch (error) {
+      if (read === this.#roleRead) this.staffFailure = { error };
+    }
+  }
 
   @property({ attribute: false }) accessRoles: AccessRole[] = [];
   @property({ attribute: false }) viewerPermissions: string[] = [];
@@ -110,6 +151,11 @@ export class PersonForm extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("open") || changed.has("scheduleApi")) {
+      this.staffRoles = [];
+      this.staffRoleIds = [];
+      void this.#loadRoles();
+    }
     if (changed.has("error")) this.#feedback.newRefusal();
     if (changed.has("open") && this.open) {
       this.#feedback.reset();
@@ -135,6 +181,7 @@ export class PersonForm extends LitElement {
           this.email = value.email;
           this.telephone = value.telephone ?? "";
           this.selectedRoleIds = [...value.roleIds];
+          this.staffRoleIds = value.staffRoleIds ?? [];
           this.tipDepartmentIds = value.tipDepartmentIds ?? [];
         },
       });
@@ -225,6 +272,9 @@ export class PersonForm extends LitElement {
       displayName: this.displayName.trim(),
       email: this.email.trim(),
       telephone: this.telephone.trim() || null,
+      ...(this.scheduleApi && this.staffRoleIds.length
+        ? { staffRoleIds: [...this.staffRoleIds] }
+        : {}),
       ...(this.tipDepartmentIds.length
         ? { tipDepartmentIds: [...this.tipDepartmentIds].sort() }
         : {}),
@@ -359,6 +409,17 @@ export class PersonForm extends LitElement {
             this.#scope?.changed();
           }}
         ></wt-combobox>
+        ${this.staffFailure ? dashboardReadNotice(this.staffFailure.error, () => this.#loadRoles(), t("device_profiles.roles_load_failed")) : nothing}
+        ${
+          this.staffRoles.length
+            ? html`<div class="field">
+                ${staffRolePicker(this.staffRoles, this.staffRoleIds, this.busy, (ids) => {
+                  this.staffRoleIds = ids;
+                  this.#scope?.changed();
+                })}
+              </div>`
+            : nothing
+        }
         ${this.#tipLists()}
         <wt-form-actions slot="footer" .error=${bottom}>
           <wt-button

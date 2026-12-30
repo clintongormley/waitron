@@ -573,14 +573,7 @@ export class StaffScreen extends LitElement {
   }
 
   async #onCreatePerson(
-    event: CustomEvent<{
-      displayName: string;
-      firstNames: string;
-      lastNames: string;
-      telephone: string | null;
-      roleIds: string[];
-      email: string;
-    }>,
+    event: CustomEvent<Parameters<DashboardApi["createPerson"]>[0]>,
   ): Promise<void> {
     event.stopPropagation();
     if (this.#creating) return;
@@ -893,6 +886,7 @@ export class StaffScreen extends LitElement {
         </wt-form-actions>
       </wt-dialog>
       <dashboard-person-form
+        .scheduleApi=${this.canManageSchedule ? this.api : undefined}
         .tips=${this.tips}
         .venueCountry=${this.venueCountry}
         .accessRoles=${this.accessRoles}
@@ -902,16 +896,8 @@ export class StaffScreen extends LitElement {
         .open=${this.formOpen}
         .error=${this.formOpen ? this.errorKey : null}
         .errorField=${this.errorField}
-        @create-person=${(
-          e: CustomEvent<{
-            displayName: string;
-            firstNames: string;
-            lastNames: string;
-            telephone: string | null;
-            roleIds: string[];
-            email: string;
-          }>,
-        ) => void this.#onCreatePerson(e)}
+        @create-person=${(e: CustomEvent<Parameters<DashboardApi["createPerson"]>[0]>) =>
+          void this.#onCreatePerson(e)}
         @wt-close=${() => (this.formOpen = false)}
       ></dashboard-person-form>
       <dashboard-person-edit

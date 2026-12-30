@@ -28,7 +28,7 @@ import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-re
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { FirstListRead } from "./first-list-read.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { refusedField } from "./person-form.js";
+import { refusedField, staffRolePicker } from "./person-form.js";
 import { sameValue } from "./product-editor-model.js";
 
 type EditableField = "displayName" | "firstNames" | "lastNames" | "email" | "locale";
@@ -521,20 +521,15 @@ export class PersonEdit extends LitElement {
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save-job-roles]"))}
     >
       <div class="lookup">
-        <wt-combobox
-          multiple
-          name="jobRoles"
-          label=${t("person.job_roles")}
-          hint=${t("person.job_roles_hint")}
-          .values=${this.jobRoleIds}
-          .options=${this.jobRoles.map((r) => ({ value: r.id, label: r.name }))}
-          ?disabled=${!this.jobRolesLoaded || this.busy || this.jobRolesBusy}
-          @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
-            event.stopPropagation();
-            this.jobRoleIds = [...event.detail.values].sort();
+        ${staffRolePicker(
+          this.jobRoles,
+          this.jobRoleIds,
+          !this.jobRolesLoaded || this.busy || this.jobRolesBusy,
+          (values) => {
+            this.jobRoleIds = values;
             this.#jobScope?.changed();
-          }}
-        ></wt-combobox>
+          },
+        )}
         ${this.#jobs.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
       </div>
       ${this.jobRolesLoaded ? nothing : this.#readNotice(this.#jobs, this.jobRolesError, () => this.#loadJobRoles(), t("device_profiles.roles_load_failed"))}

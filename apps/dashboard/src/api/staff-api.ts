@@ -289,6 +289,7 @@ export class StaffApi extends AccountApi {
     return this.#request<PersonSummary[]>("/management-api/staff", "GET");
   }
   createPerson(input: {
+    staffRoleIds?: string[];
     tipDepartmentIds?: string[];
     displayName: string;
     firstNames: string;
