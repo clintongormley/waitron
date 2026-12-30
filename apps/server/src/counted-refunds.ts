@@ -3,6 +3,8 @@ import { raiseRefundFound, refundAmountOf } from "./bill-refund-alerts.js";
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { billPayments, refunds, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
+import { closedAndOwing } from "./pay-again.js";
+import { readBillBalance } from "./bill-balance.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
 import { checkCountedRefund } from "./tender-refund-sends.js";
 
@@ -121,6 +123,26 @@ export async function shareEqual(
   // A failed attempt must not hide money already returned or still on its way.
   const priority = { completed: 0, pending: 1, failed: 2 };
   free.sort((a, b) => priority[a.outcome] - priority[b.outcome]);
+  const counted = rows.filter((r) => countedOpen(r) && r.failedAt);
+  const outside = counted.length
+    ? await deps.db
+        .select()
+        .from(refunds)
+        .where(
+          and(
+            eq(refunds.method, "outside_waitron"),
+            eq(refunds.state, "completed"),
+            sql`${paidBy(sql`${refunds}`)} = (select ${paidBy(sql`m`)} from refunds m where m.id = ${row.id})`,
+          ),
+        )
+    : [];
+  for (const o of outside) {
+    const i = free.findIndex(
+      (m) => m.at && counted.every((r) => m.at!.toISOString() > r.failedAt!),
+    );
+    if (i >= 0 && o.appliedAmount + o.tipAmount === row.appliedAmount + row.tipAmount)
+      free.splice(i, 1);
+  }
   for (const r of equal) {
     const i = free.findIndex((m) => !r.refsBeforeSend?.includes(m.providerRefundRef));
     const selected = i < 0 ? undefined : free.splice(i, 1)[0];
@@ -134,6 +156,9 @@ const parent = (
 ) => sql`(select p.working_order_id from bill_payments p where p.id=coalesce(${r}.bill_payment_id,
   (select bill_payment_id from tenders where id=${r}.tender_id),
   (select bill_payment_id from bill_advances where advance_sale_id=${r}.sale_id)))`;
+
+const paidBy = (r: SQL) =>
+  sql`coalesce(${r}.bill_payment_id,(select bill_payment_id from tenders where id=${r}.tender_id))`;
 
 // Either the replacement or the late refund can finish first.
 export async function alertLateRefund(tx: Transaction, row: Row, now: Date) {
@@ -150,4 +175,10 @@ export async function alertLateRefund(tx: Transaction, row: Row, now: Date) {
     const [refund] = await tx.select().from(refunds).where(eq(refunds.id, id));
     await raiseRefundFound(tx, refund!, bill, now);
   }
+  const own = tx.get<{ bill: string | null }>(
+    sql`select ${parent(sql`m`)} as bill from refunds m where m.id=${row.id}`,
+  )?.bill;
+  if (row.failedAt && own && !late.some((l) => l.id === row.id))
+    if (closedAndOwing(await readBillBalance(tx, own, { now })))
+      await raiseRefundFound(tx, row, own, now);
 }
