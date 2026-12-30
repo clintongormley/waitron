@@ -1,3 +1,4 @@
+import { bookingWords } from "@waitron/ui/src/i18n/booking-payment-strings.js";
 import { actionSheetPart, chooseOption, frames, slidIn } from "@waitron/ui/src/test-helpers.js";
 import {
   BAR_PRINTER,
@@ -187,13 +188,21 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
     const { el, box, closed } = await opened({ payments });
     expect(button(el, "cancel").unavailable).toBe(false);
     await press(el, "cancel");
-    expect(heading(el)).toBe(t("found_booking.cancel"));
     const amount = formatMoney("60.00", locale);
+    const name = box.booking.contactName;
+    const copy = bookingWords(locale);
+    expect(heading(el)).toBe(fill(copy["payment.cancel_heading"], { name }));
     expect(el.shadowRoot!.querySelector("p")!.textContent).toBe(
-      fill(t("found_booking.has_advance"), { amount }),
+      fill(copy["payment.paid_advance_left"], {
+        name,
+        paid: formatMoney("65.00", locale),
+        left: amount,
+      }),
     );
-    expect(button(el, "keep").textContent).toContain(amount);
-    expect(words(button(el, "refund"))).toBe(t("bill_pay.refund") + "…");
+    expect(button(el, "keep").textContent).toBe(fill(copy["payment.keep"], { amount }));
+    expect(button(el, "refund").textContent).toBe(fill(copy["payment.refund_choice"], { amount }));
+    expect(button(el, "refund").closest(".body")).not.toBeNull();
+    expect(button(el, "back").slot).toBe("cancel");
     const bounds = (name: string) => button(el, name).getBoundingClientRect();
     expect(bounds("keep").bottom).toBeLessThan(bounds("refund").top);
     expect(bounds("refund").bottom).toBeLessThan(bounds("back").top);
@@ -274,6 +283,12 @@ it.each(["cash", "outside_waitron"])(
       expect(el.shadowRoot!.querySelectorAll("wt-choice-tile")).toHaveLength(2),
     );
     await page.getByText(place === "cash" ? "Cash" : "Outside Waitron", { exact: true }).click();
+    expect(words(button(el, "confirm"))).toBe(
+      place === "cash" ? "Cancel and refund €30.00" : "Cancel and record refund",
+    );
+    expect(heading(el)).toBe("Cancel Marta Ruiz's booking?");
+    expect(words(el.shadowRoot!.querySelector("p"))).toBe("Refund €30.00 to Marta Ruiz.");
+    expect(button(el, "back").slot).toBe("cancel");
     if (place !== "cash") send(field(el, "wt-input", "note"), "wt-change", { value: "  bank  " });
     await press(el, "confirm");
     await vi.waitFor(() => expect(heading(el)).toBe("Refunded"));

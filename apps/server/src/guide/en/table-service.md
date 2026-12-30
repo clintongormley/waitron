@@ -420,6 +420,8 @@ Press the booking to see its details.
 Choose **Change booking** to change the guests, date, time or table, then **Save**. Choose **Cancel
 booking** to cancel it. If you don't have **Manage bookings**, the till asks for the PIN of
 someone who has it.
+To keep or refund an advance payment, you also need **Issue corrective receipts and invoices**.
+For a refund, you need **Give cash refunds** too.
 Before you save, check the other bookings listed under the table for that day.
 
 To take an advance payment on the card reader, open the booking and choose **Take card payment**.

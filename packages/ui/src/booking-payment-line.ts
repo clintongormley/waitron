@@ -5,7 +5,7 @@ import { until } from "lit/directives/until.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
 import { billMoneyWords, fill } from "./i18n/bill-money-strings.js";
-import { bookingPaymentWords, type BookingPaymentWords } from "./i18n/booking-payment-strings.js";
+import { bookingWords as words } from "./i18n/booking-payment-strings.js";
 
 /** What a booking's payment line reads of the payment. */
 export interface BookingPaymentFacts {
@@ -65,13 +65,6 @@ export const paymentLineStyles = css`
     text-wrap: nowrap;
   }
 `;
-
-function words(locale: string): BookingPaymentWords {
-  const language = locale.toLowerCase().split("-")[0]!;
-  return Object.hasOwn(bookingPaymentWords, language)
-    ? bookingPaymentWords[language as keyof typeof bookingPaymentWords]
-    : bookingPaymentWords.en;
-}
 
 export const advanceLabel = (locale: string) => words(locale)["payment.purpose_advance"];
 

@@ -1,7 +1,9 @@
+import { compareDecimal, decimal, formatMoney, sumDecimals } from "@waitron/shared";
+import { bookingWords } from "./i18n/booking-payment-strings.js";
 import { cashFrom, readRefundDrawer } from "./bill-money/cash-from.js";
 import { outsideNote } from "./bill-money/outside-note.js";
 import { wayLines } from "./bill-money/way-lines.js";
-import { billMoneyWords } from "./i18n/bill-money-strings.js";
+import { billMoneyWords, fill } from "./i18n/bill-money-strings.js";
 export interface BookingBalance {
   saleId: string;
   invoiceNumber: string;
@@ -97,4 +99,24 @@ export function bookingRefundMethods(
     busy,
     invalid: draft.attempted && !draft.method,
   });
+}
+
+export function bookingAdvance(
+  payments: readonly { left: string | null; total: string }[],
+  name: string,
+  locale: string,
+) {
+  const words = bookingWords(locale);
+  const left = sumDecimals(payments.map((p) => decimal(p.left!)));
+  const paid = sumDecimals(payments.map((p) => decimal(p.total)));
+  const amount = formatMoney(left, locale);
+  const paidLine =
+    compareDecimal(left, paid) < 0
+      ? fill(words["payment.paid_advance_left"], {
+          name,
+          paid: formatMoney(paid, locale),
+          left: amount,
+        })
+      : fill(words["payment.paid_advance"], { name, amount });
+  return { amount, paidLine, balance: left };
 }

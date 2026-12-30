@@ -438,6 +438,8 @@ visitas anteriores. Pulsa la reserva para ver sus datos.
 Elige **Cambiar reserva** para cambiar los comensales, la fecha, la hora o la mesa y después
 **Guardar**. Elige **Cancelar reserva** para cancelarla. Si no tienes **Gestionar
 reservas**, la caja pide el PIN de alguien que lo tenga.
+Para conservar o devolver un pago a cuenta, también necesitas **Emitir tickets y facturas rectificativos**.
+Para devolverlo, necesitas además **Dar devoluciones en efectivo**.
 Antes de guardar, revisa las otras reservas de ese día que aparecen debajo de la mesa.
 
 Para cobrar un pago a cuenta con el datáfono, abre la reserva y pulsa **Cobrar con tarjeta**.

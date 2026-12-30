@@ -2,6 +2,7 @@ import {
   bookingRefundDefaults,
   bookingRefundMethods,
   namedPayments,
+  bookingAdvance,
 } from "@waitron/ui/src/booking-refund.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -16,15 +17,7 @@ import { baseStyles, submitOnEnter } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import {
-  capitaliseFirst,
-  compareDecimal,
-  conjunctionList,
-  decimal,
-  formatMoney,
-  sumDecimals,
-  type Decimal,
-} from "@waitron/shared";
+import { capitaliseFirst, conjunctionList } from "@waitron/shared";
 import {
   codeMessage,
   codeOf,
@@ -145,28 +138,6 @@ interface CarriedChoice {
   note: string;
   drawer: string;
   drawers: PaymentDeliveryWays["drawers"] | null;
-}
-
-function sumOf(amounts: readonly string[]): Decimal {
-  return sumDecimals(amounts.map((a) => decimal(a)));
-}
-
-/** What the waiting payments still hold together, in the venue's money format. */
-function heldMoney(payments: readonly BookingPayment[]): string {
-  return formatMoney(sumOf(payments.map((p) => p.left!)), currentLocale());
-}
-
-function paidLine(payments: readonly BookingPayment[], name: string): string {
-  const left = sumOf(payments.map((p) => p.left!));
-  const paid = sumOf(payments.map((p) => p.total));
-  const locale = currentLocale();
-  if (compareDecimal(left, paid) < 0)
-    return tf("payment.paid_advance_left", {
-      name,
-      paid: formatMoney(paid, locale),
-      left: formatMoney(left, locale),
-    });
-  return tf("payment.paid_advance", { name, amount: formatMoney(left, locale) });
 }
 
 /** The correctives `answer` says could not be emailed, among those the confirmation showing
@@ -561,7 +532,7 @@ export class BookingPaymentActions extends LitElement {
     if (shown === null) return nothing;
     const name = shown.booking.contactName;
     const waiting = this.#waiting(this.reread ?? shown.booking, shown);
-    const amount = heldMoney(waiting);
+    const { amount, paidLine } = bookingAdvance(waiting, name, currentLocale());
     const refund = shown.action === "refund";
     const heading = refund
       ? t("payment.refund_heading_advance")
@@ -578,9 +549,7 @@ export class BookingPaymentActions extends LitElement {
         this.#stop();
       }}
     >
-      <p>
-        ${this.refunding ? tf("payment.refund_to", { left: amount, name }) : paidLine(waiting, name)}
-      </p>
+      <p>${this.refunding ? tf("payment.refund_to", { left: amount, name }) : paidLine}</p>
 
       ${
         this.refunding
