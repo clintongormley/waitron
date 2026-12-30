@@ -2719,6 +2719,9 @@ describe("the way each table bill sells (A1522)", () => {
 it.each(["Bills", "Seat"])("opens the assigned bill from %s", async (source) => {
   const el = await chooseBookingBill(source, false);
   await expect.poll(() => tableOrder(el)?.orderId, { timeout: 2000 }).toBe("wo-check");
+  const actions = page.getByRole("button", { name: "Bill actions" });
+  await actions.click({ timeout: 2000 });
+  await expect.element(actions, { timeout: 2000 }).toHaveAttribute("aria-expanded", "true");
 });
 
 it.each(["Bills", "Seat"])("refreshes changed booking payments from %s", async (source) => {
