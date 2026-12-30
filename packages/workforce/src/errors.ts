@@ -2,6 +2,11 @@
 // fresh ambient module.
 import "@waitron/shared";
 
+export type ScheduleDecision = {
+  decidedBy: string;
+  decision: "approved" | "rejected";
+};
+
 /**
  * This package's codes in the shared error registry. Clock-in/out failures are `attendance.*`
  * because packages/fiscal owns `clock.*` for the trusted clock.
@@ -55,7 +60,7 @@ declare module "@waitron/shared" {
      * after approval (approval is a second append), so its own status cannot show this. */
     "correction.not_pending": { correctionId: string };
     "absence.shifts_changed": Record<string, never>;
-    "absence.not_found": { absenceId: string };
+    "absence.not_found": { absenceId: string } & Partial<ScheduleDecision>;
     /** The range overlaps another absence for the same person, inclusive on both ends. */
     "absence.overlaps": { personId: string };
     /** The absence ends before it starts. Shaped like `shift.invalid`: on create there is no id yet. */
@@ -72,6 +77,6 @@ declare module "@waitron/shared" {
     "swap.suspended": Record<string, never>;
     "swap.shift_unavailable": Record<string, never>;
     /** Only an `accepted` swap may be approved or rejected. */
-    "swap.not_decidable": { swapId: string };
+    "swap.not_decidable": { swapId: string } & Partial<ScheduleDecision>;
   }
 }
