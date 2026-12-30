@@ -113,7 +113,7 @@ export const hoursTimesEditor = "times";
 export const clearedDayAddress = { dayPerson: null, ...dayAddressSuffix, hoursEdit: null };
 
 export function hoursDayAddress(
-  screen: "hours" | "time-corrections",
+  screen: "hours" | "approvals",
   personId: string,
   date: string,
   requestId?: string | null,
@@ -200,6 +200,8 @@ export function removeOldInvitationDetails(url: URL): boolean {
 
 export function movedDashboardPage(screen: string | null) {
   switch (screen) {
+    case "time-corrections":
+      return { screen: "approvals", view: null };
     case "periods":
     case "floor-plans":
       return { screen: "venue-operations", view: screen };
@@ -280,6 +282,7 @@ export const dashboardPath: UrlPathConfig = {
     staff: { person: "person" },
     hours: { dayPerson: "person", day: "day", request: "request", hoursEdit: "edit", view: "view" },
     "my-hours": { day: "day", hoursEdit: "edit", question: "question" },
+    approvals: { dayPerson: "person", day: "day", request: "request" },
     "time-corrections": { dayPerson: "person", day: "day", request: "request" },
     "access-roles": { role: "role" },
     appearance: { theme: "theme", "theme-rename": "rename" },

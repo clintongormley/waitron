@@ -334,7 +334,7 @@ Use the existing hint for the name of the guest who already has the dish.
   Use `TOUCH_DRAG_MS` and `SLOP_PX` rather than copying their numbers when judging a touch yourself, as the till's `cancelled-tap.ts` does.
   [Source](../../packages/ui/src/gestures.ts)
 - Use `holdPressesWhileBusy` to keep a control's presses from reaching the page while it is busy, as while a reply is awaited: a click is dropped while `busy(event)` holds, and so is a pointer click, Space or Enter whose press began while it held. `wt-answer-row`, `wt-choice-tile` and the Discount sheet's segmented control use it. The order footer uses it for the first 400 ms after the actions change (`FOOT_PRESS_GUARD_MS`), or 800 ms when **Finish table** replaces the buttons that close a bill (`MOVED_PRESS_GUARD_MS`). In till tests use [`usePressClock()`](../../apps/till/src/widgets/early-press.test-helpers.ts) and call `pastEarlyPress()` before an ordinary press on a changed footer. [Source](../../packages/ui/src/busy-press.ts)
-- Use `MovedItems` when a list's cards can move up under the finger. Give `reorder` the ids before and after each change: it marks an id that moved up, or a new id in a place a card held. `holdPresses` then drops a press on that card begun within 800 ms (`MOVED_PRESS_GUARD_MS`) of the move, or while `busy()` holds. Check your times uses it for its question cards, and the till's My hours day for its questions. [Source](../../packages/ui/src/moved-press.ts)
+- Use `MovedItems` when a list's cards can move up under the finger. Give `reorder` the ids before and after each change: it marks an id that moved up, or a new id in a place a card held. On Approvals, pass `"both"` as the third argument so a request pushed down by a new earlier date also ignores presses. `holdPresses` then drops a press on that card begun within 800 ms (`MOVED_PRESS_GUARD_MS`) of the move, or while `busy()` holds. Check your times uses it for its question cards, and the till's My hours day for its questions. [Source](../../packages/ui/src/moved-press.ts)
 - Use [ItemAddress](../../packages/ui/src/item-address.ts) for a dashboard window that opens over a list, such as Rename in Menus and Floor plans.
 - Use `itemEditLink` for Edit and other links slotted directly into `wt-row-actions`, or for an item named in a sentence when the view handles the ordinary click. Pass the destination and an `open` handler. For Calendar’s pencil, use `label` for the accessible name and `title` for the tooltip. Reserve `swatchLabel` for colour swatches. Rota uses `className` and `data` to style cards and find them by shift or slot, and Routes uses them for its cells, with `target` for the cell's own choice (empty when it follows another setting) and `style` for how the cell is drawn. The day rows in My hours use `day` and `fix`, both holding the row's date. Pass Lit content for a text link without an icon, as Fiscal filing does in its conflict notice and the alert row (in the bell and the Alerts page's narrow rows) does for a filing case. Use it in a pop-up panel that closes on a click. A row menu can focus the anchor directly, and the browser handles new-tab gestures. [Source](../../packages/ui/src/item-edit-link.ts), [Fiscal filing](../../packages/fiscal-verifactu/src/dashboard/fiscal-filing-screen.ts), [Alert row](../../apps/dashboard/src/widgets/alert-row.ts)
 - Use a plain `<a>` for a link in a sentence when the destination is enough, as in the Order details dialog’s invoice link and Box status’s filing case. All these examples set the link colour to `--wt-color-primary-text` and use the browser’s underline. [Order details](../../apps/dashboard/src/widgets/order-detail-dialog.ts), [Box status](../../apps/dashboard/src/screens/box-status-alerts.ts)
@@ -462,17 +462,26 @@ For a rota question, read the date from `fixMyHoursDayToRead`. A shift starting 
 business day starts opens on its local calendar date. Pass `rotaShift` and `missingKinds` from
 `fixMyHoursOpening` so the Rota pill fills only times still needed.
 
-Both apps draw **To approve** with
+The till’s **To approve** and the dashboard’s **Approvals** share
 [`workforce-hours-approval-queue`](../../packages/workforce/src/hours-ui/hours-approval-queue.ts):
 the **Asked to change** and **Disputed** cards with their **Approve**, **Decline**, **Edit** and
 take-the-worker's-time buttons, and **Finished days** with each day's worked total and
 **Approve all**. Use the same cards to compare each shift and its breaks with the request and
 the published rota. On disputes, the clocked hours come first, followed by the manager’s
 proposal, the worker’s reply and the rota. It reads nothing and sends events. Pass `readError` and set `readUnreachable` for a
-connection failure. The dashboard supplies `finishedDayHref` so eligible Finished days rows
-open the worker’s day over **To approve**, with the shared `rowLinkChevron`. The dashboard’s
-`row-refusal` slot floats a saved-link refusal below the first list heading. Close returns focus
-to **To approve**. Pass the queue a `retryRead` that returns the read, as both apps do; the Dashboard also passes one
+connection failure. On the dashboard, pass the translated **Hours** label in `dashboardHours` to group
+requests and disputes by date. The till keeps separate headings. Use `approvalHeading` to count decisions the viewer can make.
+Use `approvalStyles` for the heading, request cards and their action buttons.
+The dashboard supplies `finishedDayHref` so eligible Finished days rows
+open the worker’s day over **Approvals**, with the shared `rowLinkChevron`. The dashboard’s
+`row-refusal` slot floats a refusal below **Hours** or **Finished days**. For a saved link, set
+`refusalTarget` to `"page"` to show the message above the groups. Close returns focus
+to **Approvals**. Use the dashboard’s `schedule` slot for shift swaps and absences before **Finished days**.
+Use the dashboard’s [ApprovalCards](../../apps/dashboard/src/screens/approval-cards.ts) across both lists and the schedule slot to hold presses on moving cards and focus the next name.
+Pass the translated **Nothing to approve.** in `dashboardEmpty` once the schedule lists have
+loaded with no requests, or when the viewer has no schedule permission. The queue checks the
+hours and finished days before it shows the card.
+Pass the queue a `retryRead` that returns the read, as both apps do; the Dashboard also passes one
 to its correction dialog, and the till's full-screen manager window draws no **Retry read**. With
 it, the panel and the components' own **Retry read** buttons restore focus after the read. Without
 it, both send `retry-attendance`.

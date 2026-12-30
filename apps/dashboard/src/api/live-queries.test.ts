@@ -1641,3 +1641,12 @@ it("refreshes both Sales reports when an outstanding balance or tip share change
 it("refreshes access role holders when a person is renamed", () => {
   expect(QUERY_DEPENDENCIES.listAccessRoles).toContain("persons");
 });
+
+it.each(["listPendingSwaps", "listPendingAbsences"] as const)(
+  "refreshes names in %s when someone is renamed",
+  (name) => {
+    expect(dashboardQuery(new DashboardApi(), name, []).dependencies).toContainEqual({
+      type: "persons",
+    });
+  },
+);

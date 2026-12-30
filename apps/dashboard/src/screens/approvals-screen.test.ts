@@ -4,35 +4,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget, streamsOver } from "../widgets/test-helpers.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import { t } from "../i18n/t.js";
+import { absenceKindName } from "../i18n/domain.js";
+import { fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
-import type { PendingAbsence, PendingSwap, PersonSummary } from "../api/staff-api.js";
+import type { PendingAbsence, PendingSwap } from "../api/staff-api.js";
 import { ApprovalsScreen } from "./approvals-screen.js";
 
 useLocale("es-ES");
 
-const staff: PersonSummary[] = [
-  {
-    personId: "p1",
-    displayName: "Ana Ruiz",
-    roleIds: ["staff"],
-    status: "active",
-    hasPassword: false,
-    hasTotp: false,
-    email: null,
-  },
-  {
-    personId: "p2",
-    displayName: "Ben Carter",
-    roleIds: ["staff"],
-    status: "active",
-    hasPassword: false,
-    hasTotp: false,
-    email: null,
-  },
-];
 const swap: PendingSwap = {
+  requester: "Ana Ruiz",
+  offeredTo: "Ben Carter",
   fromShift: {
     startsAt: "2026-12-07T21:00:00Z",
     startsOffsetMinutes: 60,
@@ -50,6 +33,7 @@ const swap: PendingSwap = {
   paused: false,
 };
 const absence: PendingAbsence = {
+  displayName: "Ana Ruiz",
   preview: { remove: [], keep: [] },
   id: "ab1",
   personId: "p1",
@@ -63,7 +47,7 @@ const absence: PendingAbsence = {
 
 function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
   return {
-    listStaff: vi.fn().mockResolvedValue(staff),
+    listStaff: vi.fn(),
     listPendingSwaps: vi.fn().mockResolvedValue([swap]),
     listPendingAbsences: vi.fn().mockResolvedValue([absence]),
     decideSwap: vi.fn().mockResolvedValue(undefined),
@@ -88,7 +72,7 @@ const pagePanelText = (el: ApprovalsScreen) =>
     .trim();
 const cannotReach = () => readStateCopy("es-ES").unreachable;
 const queueHeadings = (el: ApprovalsScreen) =>
-  [...el.shadowRoot!.querySelectorAll("h2")].map((heading) => heading.textContent);
+  [...el.shadowRoot!.querySelectorAll("h2")].map((heading) => heading.textContent?.trim());
 const bothHeadings = () => [t("approvals.swaps_title"), t("approvals.absences_title")];
 async function pressTryAgain(el: ApprovalsScreen, panel: string): Promise<void> {
   find(el, `[data-test=${panel}] [data-first-read-retry]`)!.focus();
@@ -104,6 +88,44 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 afterEach(cleanupWidgets);
+
+it("names both swap partners and a suspended absence requester without reading the staff directory", async () => {
+  const api = stubApi({
+    listStaff: vi.fn().mockRejectedValue({ code: "permission.denied" }),
+    listPendingAbsences: vi
+      .fn()
+      .mockResolvedValue([{ ...absence, personId: "suspended", displayName: "Sam Lee" }]),
+  });
+  const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+  await flush(el);
+  expect(api.listStaff).not.toHaveBeenCalled();
+  expect(find(el, "[data-test=absence-ab1]")?.textContent).toContain("Sam Lee");
+  const text = find(el, "[data-test=swap-sw1]")?.textContent;
+  expect(text).toContain("Ben Carter");
+  expect(text).toContain("Ana Ruiz");
+  expect(panelCount(el)).toBe(0);
+});
+
+it("orders swaps and absences by the day affected and shows the employee’s note", async () => {
+  const api = stubApi({
+    listPendingSwaps: async () => [
+      swap,
+      { ...swap, id: "early", fromShift: { ...swap.fromShift, startsAt: "2026-12-05T18:00:00Z" } },
+    ],
+    listPendingAbsences: async () => [
+      absence,
+      { ...absence, id: "early", startsOn: "2026-03-01", note: null },
+    ],
+  });
+  const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+  await flush(el);
+  expect(
+    [...el.shadowRoot!.querySelectorAll("li[data-test]")].map((row) =>
+      row.getAttribute("data-test"),
+    ),
+  ).toEqual(["swap-early", "swap-sw1", "absence-early", "absence-ab1"]);
+  expect(find(el, "[data-test=absence-ab1]")?.textContent).toContain("«trip»");
+});
 
 describe("approvals-screen", () => {
   it("keeps shift details readable beside actions and the pause explanation on a phone", async ({
@@ -136,15 +158,22 @@ describe("approvals-screen", () => {
       "2–4\u00a0mar\u00a02026",
     );
     const row = el.shadowRoot!.querySelector("[data-test=swap-sw1]")!;
-    expect(row.textContent).toContain("Ana Ruiz → Ben Carter");
+    expect(row.textContent).toContain(
+      fill("approvals.instead", { a: "Ben Carter", b: "Ana Ruiz" }),
+    );
     expect(row.textContent).not.toContain("Turno a cambio");
     const parts = [...row.querySelectorAll(".shift-part")];
     expect(parts.map((part) => part.textContent)).toEqual(["lun 7 dic", "22:00–02:00 (+1)"]);
     const [pausedDate, pausedHours] = el.shadowRoot!.querySelectorAll(
       "[data-test=swap-sw2] .shift-part",
     );
-    expect(pausedDate!.getBoundingClientRect().top).toBe(pausedHours!.getBoundingClientRect().top);
-    const namesSize = parseFloat(getComputedStyle(row.firstElementChild!).fontSize);
+    expect(pausedDate!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      pausedHours!.getBoundingClientRect().top,
+    );
+    await page.viewport(1280, 844);
+    expect.soft(row.getBoundingClientRect().width).toBe(760);
+    expect.soft(parts.map((part) => getComputedStyle(part).fontSize)).toEqual(["14px", "14px"]);
+    const namesSize = parseFloat(getComputedStyle(row.querySelector("h3")!).fontSize);
     const gutter = parseFloat(getComputedStyle(host).paddingInlineEnd);
     for (const width of [390, 320]) {
       await page.viewport(width, 844);
@@ -159,6 +188,25 @@ describe("approvals-screen", () => {
         const rects = [...range.getClientRects()];
         expect(rects).toHaveLength(1);
         expect(rects[0]!.right).toBeLessThanOrEqual(right);
+      }
+    }
+  });
+
+  it("names the request on each decision button", async () => {
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", {
+      api: stubApi(),
+    });
+    await flush(el);
+    for (const [id, request] of [
+      ["swap-sw1", fill("approvals.instead", { a: "Ben Carter", b: "Ana Ruiz" }) + ", lun 7 dic"],
+      ["absence-ab1", "Ana Ruiz, " + absenceKindName("holiday") + ", 2–4\u00a0mar\u00a02026"],
+    ]) {
+      const buttons = find(el, '[data-test="' + id + '"]')!.querySelectorAll("wt-button");
+      expect(buttons).toHaveLength(2);
+      for (const button of buttons) {
+        expect(button.shadowRoot!.querySelector("button")!.ariaLabel).toBe(
+          `${button.textContent!.trim().replace("…", "")}: ${request}`,
+        );
       }
     }
   });
@@ -179,8 +227,62 @@ describe("approvals-screen", () => {
     await flush(el);
     const row = el.shadowRoot!.querySelector("[data-test=swap-sw1]")!;
     expect(row.textContent?.replace(/\s+/g, " ")).toContain(
-      "Turno a cambio: mié 9 dic 00:00–13:15",
+      fill("approvals.instead", { a: "Ana Ruiz", b: "Ben Carter" }) + " mié 9 dic 00:00–13:15",
     );
+    const decline = find(el, "[data-test=reject-swap-sw1]")!;
+    expect(decline.ariaLabel).toContain("mié 9 dic");
+    decline.click();
+    await flush(el);
+    const modal = find(el, "wt-modal")!;
+    expect(modal.getAttribute("description")?.split("\n")).toEqual([
+      fill("approvals.instead", { a: "Ben Carter", b: "Ana Ruiz" }) +
+        " · lun 7 dic · 22:00\u2060–\u206002:00 (+1)",
+      fill("approvals.instead", { a: "Ana Ruiz", b: "Ben Carter" }) +
+        " · mié 9 dic · 00:00\u2060–\u206013:15",
+    ]);
+    expect(
+      getComputedStyle(modal.shadowRoot!.querySelector('[part="description"]')!).whiteSpace,
+    ).toBe("pre-line");
+  });
+
+  it("moves focus to the next absence name instead of its Approve button", async () => {
+    const next = { ...absence, id: "ab2", displayName: "Ben Carter" };
+    const api = stubApi({
+      listPendingAbsences: vi.fn().mockResolvedValueOnce([absence, next]).mockResolvedValue([next]),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    await userEvent.click(find(el, "[data-test=approve-absence-ab1]")!);
+    await flush(el);
+    expect(el.shadowRoot!.activeElement).toBe(find(el, "[data-test=absence-ab2] h3"));
+  });
+
+  it("holds the request pushed down into another request's place", async () => {
+    const api = stubApi({
+      listPendingSwaps: vi
+        .fn()
+        .mockResolvedValueOnce([swap])
+        .mockResolvedValue([{ ...swap, id: "new" }, swap]),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    find(el, "[data-test=approve-absence-ab1]")!.click();
+    await flush(el);
+    find(el, "[data-test=approve-swap-sw1]")!.click();
+    expect(api.decideSwap).not.toHaveBeenCalled();
+  });
+
+  it("leaves focus with the manager if they moved on before the answer", async () => {
+    const api = stubApi({
+      listPendingSwaps: vi.fn().mockResolvedValueOnce([swap]).mockResolvedValue([]),
+    });
+    const { el, host } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    const input = host.appendChild(document.createElement("input"));
+    find(el, "[data-test=approve-swap-sw1]")!.click();
+    input.focus();
+    await flush(el);
+    expect(document.activeElement).toBe(input);
   });
 
   it("explains why a paused swap cannot be decided and brings back both actions on publication", async () => {
@@ -204,6 +306,30 @@ describe("approvals-screen", () => {
     expect(row.textContent).not.toContain(codeMessage("swap.shift_unavailable"));
   });
 
+  it("holds the absence that moves under a swap, then focuses the title after the last decision", async () => {
+    const api = stubApi({
+      listPendingSwaps: vi.fn().mockResolvedValueOnce([swap]).mockResolvedValue([]),
+      listPendingAbsences: vi
+        .fn()
+        .mockResolvedValueOnce([absence])
+        .mockResolvedValueOnce([absence])
+        .mockResolvedValue([]),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    find(el, "[data-test=approve-swap-sw1]")!.click();
+    await flush(el);
+    const next = find(el, "[data-test=approve-absence-ab1]")!;
+    next.click();
+    expect(api.decideAbsence).not.toHaveBeenCalled();
+    expect(el.shadowRoot!.activeElement).toBe(find(el, "h3"));
+    await new Promise((resolve) => setTimeout(resolve, 850));
+    next.click();
+    await flush(el);
+    expect(api.decideAbsence).toHaveBeenCalledOnce();
+    expect(el.shadowRoot!.activeElement).toBe(find(el, "h1"));
+  });
+
   it("approves a swap → calls decideSwap and reloads both queues", async () => {
     const api = stubApi();
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
@@ -211,10 +337,17 @@ describe("approvals-screen", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=approve-swap-sw1]")!.click();
     await flush(el);
     expect(api.decideSwap).toHaveBeenCalledWith("sw1", "approved");
+    const swap = fill("approvals.instead", { a: "Ben Carter", b: "Ana Ruiz" });
+    expect(el.shadowRoot!.querySelector("wt-toast")?.message).toBe(
+      fill("approvals.swap_approved", { swap }),
+    );
     expect(api.listPendingSwaps).toHaveBeenCalledTimes(2); // both queues reloaded via #loadQueues
     expect(api.listPendingAbsences).toHaveBeenCalledTimes(2);
-    // A decide reloads only the queues: staff is fetched once on connect and NOT refetched.
-    expect(api.listStaff).toHaveBeenCalledTimes(1);
+    expect(api.listStaff).not.toHaveBeenCalled();
+    vi.mocked(api.decideAbsence).mockRejectedValueOnce({ code: "absence.shifts_changed" });
+    find(el, "[data-test=approve-absence-ab1]")!.click();
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("wt-toast")?.open).toBe(false);
   });
 
   it("rejects an absence → calls decideAbsence with 'rejected'", async () => {
@@ -223,7 +356,17 @@ describe("approvals-screen", () => {
     await flush(el);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=reject-absence-ab1]")!.click();
     await flush(el);
+    expect(api.decideAbsence).not.toHaveBeenCalled();
+    expect(find(el, "wt-modal")?.getAttribute("heading")).toContain("Ana Ruiz");
+    expect(find(el, "wt-modal")?.getAttribute("description")).toBe(
+      absenceKindName("holiday") + " · 2–4 mar 2026",
+    );
+    find(el, "[data-confirm-decline]")!.click();
+    await flush(el);
     expect(api.decideAbsence).toHaveBeenCalledWith("ab1", "rejected");
+    expect(el.shadowRoot!.querySelector("wt-toast")?.message).toBe(
+      fill("approvals.absence_declined", { name: "Ana Ruiz", days: "2–4 mar 2026" }),
+    );
   });
 
   it("files at most one decide when a button is double-clicked (single-flight)", async () => {
@@ -237,39 +380,56 @@ describe("approvals-screen", () => {
     expect(api.decideSwap).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the empty prompts when both queues are empty", async () => {
+  it("shows a single empty card when both queues are empty", async () => {
     const api = stubApi({
       listPendingSwaps: vi.fn().mockResolvedValue([]),
       listPendingAbsences: vi.fn().mockResolvedValue([]),
     });
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
     await flush(el);
-    expect(find(el, "[data-test=no-swaps] .empty-read-message")?.textContent).toBe(
-      t("approvals.none_swaps"),
+    expect(queueHeadings(el)).toEqual([]);
+    const messages = el.shadowRoot!.querySelectorAll("wt-card .empty-read-message");
+    expect(messages).toHaveLength(1);
+    expect(messages[0]!.textContent).toBe(t("approvals.empty"));
+    const frame = getComputedStyle(
+      messages[0]!.closest("wt-card")!.shadowRoot!.querySelector(".card")!,
     );
-    expect(find(el, "[data-test=no-absences] .empty-read-message")?.textContent).toBe(
-      t("approvals.none_absences"),
+    expect(frame.borderTopWidth).toBe("1px");
+    expect(frame.borderTopLeftRadius).toBe(
+      getComputedStyle(el).getPropertyValue("--wt-radius-lg").trim(),
     );
+    expect(frame.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
   });
 
-  it("frames each empty sentence and leaves a queue with rows unframed", async () => {
-    const queues = {
-      "no-swaps": "listPendingSwaps",
-      "no-absences": "listPendingAbsences",
-    } as const;
-    for (const [empty, read] of Object.entries(queues)) {
+  it("counts actionable requests and keeps paused swaps visible", async () => {
+    const api = stubApi({
+      listPendingSwaps: vi.fn().mockResolvedValue([swap, { ...swap, id: "paused", paused: true }]),
+      listPendingAbsences: vi.fn().mockResolvedValue([absence, { ...absence, id: "second" }]),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    expect(queueHeadings(el)).toEqual(bothHeadings());
+    expect(find(el, "[data-test=swap-paused]")).not.toBeNull();
+    expect(
+      [
+        ...el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-count-badge"]>(
+          "h2 wt-count-badge",
+        ),
+      ].map((badge) => badge.count),
+    ).toEqual([1, 2]);
+  });
+
+  it("omits an empty section when the other list has requests", async () => {
+    for (const [read, heading] of [
+      ["listPendingSwaps", "approvals.absences_title"],
+      ["listPendingAbsences", "approvals.swaps_title"],
+    ] as const) {
       const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", {
         api: stubApi({ [read]: vi.fn().mockResolvedValue([]) }),
       });
       await flush(el);
-      const card = find(el, `[data-test=${empty}]`)!;
-      expect(card.localName).toBe("wt-card");
-      expect(card.querySelector(".empty-read-message")).not.toBeNull();
-      const frame = getComputedStyle(card.shadowRoot!.querySelector(".card")!);
-      const tokens = getComputedStyle(el);
-      expect(frame.borderTopWidth).toBe("1px");
-      expect(frame.borderTopLeftRadius).toBe(tokens.getPropertyValue("--wt-radius-lg").trim());
-      expect(frame.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+      expect(queueHeadings(el)).toEqual([t(heading)]);
+      expect(find(el, ".empty-read-message")).toBeNull();
       const list = find(el, ".queue ul")!;
       expect(list.closest("wt-card")).toBeNull();
       const rows = getComputedStyle(list);
@@ -306,10 +466,16 @@ describe("approvals-screen", () => {
     expect((el as unknown as { errorKey: string | null }).errorKey).toBe("swap.not_decidable");
     // busy was released in the finally, so this second decide fires rather than being single-flighted
     // away — proven both by decideAbsence being called and by the banner switching to its code.
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=reject-absence-ab1]")!.click();
+    const decline = find(el, "[data-test=reject-absence-ab1]")!;
+    await userEvent.click(decline);
+    await flush(el);
+    expect(api.decideAbsence).not.toHaveBeenCalled();
+    expect(find(el, "wt-modal")?.getAttribute("heading")).toContain("Ana Ruiz");
+    await userEvent.click(find(el, "[data-confirm-decline]")!);
     await flush(el);
     expect(api.decideAbsence).toHaveBeenCalledWith("ab1", "rejected");
     expect((el as unknown as { errorKey: string | null }).errorKey).toBe("absence.not_found");
+    expect(el.shadowRoot!.activeElement).toBe(decline);
   });
 });
 
@@ -330,11 +496,45 @@ it.each(changes)("refreshes displayed absences on %s changes", async (type) => {
 });
 
 describe("approvals-screen — remaining decisions", () => {
+  it("keeps Cancel available when someone else decides the last swap during Decline", async () => {
+    const liveData = new LiveData();
+    const api = Object.assign(stubApi({ listPendingAbsences: vi.fn().mockResolvedValue([]) }), {
+      liveData,
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", {
+      api,
+      embedded: true,
+    });
+    await flush(el);
+    await userEvent.click(find(el, "[data-test=reject-swap-sw1]")!);
+    const cancel = find(el, "[data-cancel-decline]")!;
+    vi.mocked(api.listPendingSwaps).mockResolvedValue([]);
+    liveData.refresh();
+    await expect.poll(() => find(el, "[data-test=swap-sw1]")).toBeNull();
+    await expect.element(cancel).toBeVisible();
+    await userEvent.click(cancel);
+    await expect.poll(() => find(el, "wt-modal")).toBeNull();
+    expect(el.hidden).toBe(true);
+    expect(api.decideSwap).not.toHaveBeenCalled();
+  });
+
   it("rejects a swap → calls decideSwap with 'rejected' and reloads the queues", async () => {
     const api = stubApi();
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=reject-swap-sw1]")!.click();
+    const opener = find(el, "[data-test=reject-swap-sw1]")!;
+    await userEvent.click(opener);
+    await flush(el);
+    expect(api.decideSwap).not.toHaveBeenCalled();
+    expect(find(el, "wt-modal")?.getAttribute("description")).toContain("Ben Carter");
+    find(el, "[data-cancel-decline]")!.click();
+    await flush(el);
+    await expect.poll(() => find(el, "wt-modal")).toBeNull();
+    await expect.poll(() => el.shadowRoot!.activeElement === opener).toBe(true);
+    expect(api.decideSwap).not.toHaveBeenCalled();
+    find(el, "[data-test=reject-swap-sw1]")!.click();
+    await flush(el);
+    find(el, "[data-confirm-decline]")!.click();
     await flush(el);
     expect(api.decideSwap).toHaveBeenCalledExactlyOnceWith("sw1", "rejected");
     expect(api.listPendingSwaps).toHaveBeenCalledTimes(2);
@@ -410,37 +610,30 @@ describe("approvals-screen — recovery after the server answers again", () => {
     expect(el.shadowRoot!.querySelector("[data-test=approve-swap-sw1]")).not.toBeNull();
   });
 
-  it("shows both queues once the staff read that failed on opening succeeds", async () => {
+  it("refreshes both names when a schedule manager receives a name change", async () => {
     const liveData = new LiveData();
-    const api = Object.assign(
-      stubApi({
-        listStaff: vi
-          .fn()
-          .mockRejectedValueOnce({ code: "connection.failed" })
-          .mockResolvedValue(staff),
-      }),
-      { liveData },
-    );
+    const api = Object.assign(stubApi(), { liveData });
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
-    await vi.waitFor(() => expect(pagePanelText(el)).toBe(cannotReach()));
-    expect(el.shadowRoot!.querySelector("[data-test=approve-swap-sw1]")).toBeNull();
+    await vi.waitFor(() =>
+      expect(find(el, "[data-test=swap-sw1]")?.textContent).toContain("Ana Ruiz"),
+    );
+    vi.mocked(api.listPendingSwaps).mockResolvedValue([{ ...swap, requester: "Ann Ruiz" }]);
+    vi.mocked(api.listPendingAbsences).mockResolvedValue([{ ...absence, displayName: "Ann Ruiz" }]);
     liveData.refresh();
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=approve-swap-sw1]")).not.toBeNull(),
+      expect(find(el, "[data-test=swap-sw1]")?.textContent).toContain("Ann Ruiz"),
     );
-    const text = el.shadowRoot!.textContent ?? "";
-    expect(text).toContain("Ana");
-    expect(text).toContain("Vacaciones");
-    expect(panelCount(el)).toBe(0);
+    expect(find(el, "[data-test=absence-ab1]")?.textContent).toContain("Ann Ruiz");
+    expect(api.listStaff).not.toHaveBeenCalled();
   });
 
-  it("refreshes reattached queues while the staff read recovers", async () => {
+  it("refreshes reattached queues while the absence read recovers", async () => {
     const liveData = new LiveData();
     const api = Object.assign(stubApi(), { liveData });
     const { el, host } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
     await vi.waitFor(() => expect(api.listPendingSwaps).toHaveBeenCalledOnce());
     el.remove();
-    vi.mocked(api.listStaff).mockRejectedValueOnce({ code: "connection.failed" });
+    vi.mocked(api.listPendingAbsences).mockRejectedValueOnce({ code: "connection.failed" });
     host.appendChild(el);
     await vi.waitFor(() => expect(pagePanelText(el)).toBe(cannotReach()));
     liveData.refresh();
@@ -486,19 +679,10 @@ describe("approvals-screen — recovery after the server answers again", () => {
   );
 });
 
-it("starts one stream with both queues while names are pending, then shows named decisions", async () => {
-  let finish!: (value: PersonSummary[]) => void;
+it("starts one stream for both queues and their names", async () => {
   const liveData = new LiveData();
   const { streams, liveUpdates } = streamsOver(liveData);
-  const api = stubApi({
-    liveData,
-    listStaff: vi.fn(
-      () =>
-        new Promise<PersonSummary[]>((r) => {
-          finish = r;
-        }),
-    ),
-  });
+  const api = stubApi({ liveData });
   const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
   try {
     liveUpdates.start();
@@ -507,8 +691,7 @@ it("starts one stream with both queues while names are pending, then shows named
     expect(decodeURIComponent(streams[0]!.url)).toContain('"type":"absences"');
     expect(decodeURIComponent(streams[0]!.url)).toContain('"type":"shift_swaps"');
     expect(decodeURIComponent(streams[0]!.url)).toContain('"type":"shifts"');
-    expect(el.shadowRoot!.querySelector("[data-test=approve-swap-sw1]")).toBeNull();
-    finish(staff);
+    expect(decodeURIComponent(streams[0]!.url)).toContain('"type":"persons"');
     await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Ana"));
     expect(el.shadowRoot!.querySelector("[data-test=approve-swap-sw1]")).not.toBeNull();
     expect(streams).toHaveLength(1);
@@ -520,7 +703,7 @@ it("starts one stream with both queues while names are pending, then shows named
 });
 
 describe("approvals-screen — loading and failed loads", () => {
-  it.each(["listStaff", "listPendingSwaps", "listPendingAbsences"] as const)(
+  it.each(["listPendingSwaps", "listPendingAbsences"] as const)(
     "draws grey shapes, and no queue, while %s is the one read still out",
     async (last) => {
       const waiting = deferred<never[]>();
@@ -535,13 +718,11 @@ describe("approvals-screen — loading and failed loads", () => {
       expect(loading()).not.toBeNull();
       await expect.poll(() => loading()?.querySelectorAll("wt-placeholder").length).toBe(4);
       expect(queueHeadings(el)).toEqual([]);
-      expect(find(el, "[data-test=no-swaps]")).toBeNull();
-      expect(find(el, "[data-test=no-absences]")).toBeNull();
+      expect(find(el, ".empty-read-message")).toBeNull();
       waiting.resolve([]);
       await vi.waitFor(() => expect(loading()).toBeNull());
-      expect(queueHeadings(el)).toEqual(bothHeadings());
-      expect(find(el, "[data-test=no-swaps]")).not.toBeNull();
-      expect(find(el, "[data-test=no-absences]")).not.toBeNull();
+      expect(queueHeadings(el)).toEqual([]);
+      expect(find(el, ".empty-read-message")).not.toBeNull();
     },
   );
 
@@ -561,38 +742,6 @@ describe("approvals-screen — loading and failed loads", () => {
     expect(find(el, "[data-test=absence-ab1]")).not.toBeNull();
   });
 
-  it("shows the page's panel and no empty sentence when the names fail to load on opening", async () => {
-    const api = stubApi({
-      listStaff: vi.fn().mockRejectedValue({ code: "server.internal" }),
-      listPendingSwaps: vi.fn().mockResolvedValue([]),
-    });
-    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
-    await flush(el);
-    expect(pagePanelText(el)).toBe(t("approvals.load_failed"));
-    expect(panelCount(el)).toBe(1);
-    expect(queueHeadings(el)).toEqual(bothHeadings());
-    expect(find(el, "[data-test=no-swaps]")).toBeNull();
-    expect(find(el, "[data-test=no-absences]")).toBeNull();
-    expect(find(el, "[data-test=absence-ab1]")).toBeNull();
-  });
-
-  it("reads only the names again from the page's panel when only the names failed", async () => {
-    const api = stubApi({
-      listStaff: vi
-        .fn()
-        .mockRejectedValueOnce({ code: "server.internal" })
-        .mockResolvedValue(staff),
-    });
-    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
-    await flush(el);
-    await pressTryAgain(el, "read-error");
-    await vi.waitFor(() => expect(find(el, "[data-test=approve-swap-sw1]")).not.toBeNull());
-    expect(panelCount(el)).toBe(0);
-    expect(api.listStaff).toHaveBeenCalledTimes(2);
-    expect(api.listPendingSwaps).toHaveBeenCalledTimes(1);
-    expect(api.listPendingAbsences).toHaveBeenCalledTimes(1);
-  });
-
   it.each([
     {
       read: "listPendingSwaps",
@@ -601,7 +750,7 @@ describe("approvals-screen — loading and failed loads", () => {
       heading: "swaps-h",
       subject: "approvals.swaps_failed",
       row: "swap-sw1",
-      empty: "no-swaps",
+
       otherRow: "absence-ab1",
     },
     {
@@ -611,12 +760,12 @@ describe("approvals-screen — loading and failed loads", () => {
       heading: "absences-h",
       subject: "approvals.absences_failed",
       row: "absence-ab1",
-      empty: "no-absences",
+
       otherRow: "swap-sw1",
     },
   ] as const)(
     "shows a panel in the queue when $read fails for its own reason, and Try again repeats only it",
-    async ({ read, other, panel, heading, subject, row, empty, otherRow }) => {
+    async ({ read, other, panel, heading, subject, row, otherRow }) => {
       const answer = read === "listPendingSwaps" ? [swap] : [absence];
       const api = stubApi({
         [read]: vi
@@ -631,7 +780,8 @@ describe("approvals-screen — loading and failed loads", () => {
       expect(shown.querySelector(".first-read-notice.inline")).not.toBeNull();
       expect(shown.previousElementSibling!.id).toBe(heading);
       expect(panelCount(el)).toBe(1);
-      expect(find(el, `[data-test=${empty}]`)).toBeNull();
+      expect(find(el, `#${heading} wt-count-badge`)).toBeNull();
+      expect(find(el, ".empty-read-message")).toBeNull();
       expect(find(el, `[data-test=${otherRow}]`)).not.toBeNull();
 
       await pressTryAgain(el, panel);
@@ -640,7 +790,7 @@ describe("approvals-screen — loading and failed loads", () => {
       await vi.waitFor(() => expect(el.shadowRoot!.activeElement?.localName).toBe("h1"));
       expect(api[read]).toHaveBeenCalledTimes(2);
       expect(api[other]).toHaveBeenCalledTimes(1);
-      expect(api.listStaff).toHaveBeenCalledTimes(1);
+      expect(api.listStaff).not.toHaveBeenCalled();
     },
   );
 
@@ -660,9 +810,8 @@ describe("approvals-screen — loading and failed loads", () => {
     expect(pagePanelText(el)).toBe(cannotReach());
     expect(panelCount(el)).toBe(1);
     expect(find(el, "[data-test=read-error] [data-stage=unreachable].inline")).not.toBeNull();
-    expect(queueHeadings(el)).toEqual(bothHeadings());
-    expect(find(el, "[data-test=no-swaps]")).toBeNull();
-    expect(find(el, "[data-test=no-absences]")).toBeNull();
+    expect(queueHeadings(el)).toEqual([]);
+    expect(find(el, ".empty-read-message")).toBeNull();
 
     await pressTryAgain(el, "read-error");
     await vi.waitFor(() => expect(find(el, "[data-test=swap-sw1]")).not.toBeNull());
@@ -671,12 +820,11 @@ describe("approvals-screen — loading and failed loads", () => {
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement?.localName).toBe("h1"));
     expect(api.listPendingSwaps).toHaveBeenCalledTimes(2);
     expect(api.listPendingAbsences).toHaveBeenCalledTimes(2);
-    expect(api.listStaff).toHaveBeenCalledTimes(1);
+    expect(api.listStaff).not.toHaveBeenCalled();
   });
 
-  it("says the box cannot be reached when one queue cannot reach it and the names fail otherwise", async () => {
+  it("says the box cannot be reached and retries only the unreachable queue", async () => {
     const api = stubApi({
-      listStaff: vi.fn().mockRejectedValue({ code: "server.internal" }),
       listPendingAbsences: vi.fn().mockRejectedValue({ code: "connection.failed" }),
     });
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
@@ -684,8 +832,8 @@ describe("approvals-screen — loading and failed loads", () => {
     expect(pagePanelText(el)).toBe(cannotReach());
     expect(panelCount(el)).toBe(1);
     await pressTryAgain(el, "read-error");
-    await vi.waitFor(() => expect(api.listStaff).toHaveBeenCalledTimes(2));
-    expect(api.listPendingAbsences).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(api.listPendingAbsences).toHaveBeenCalledTimes(2));
+    expect(api.listStaff).not.toHaveBeenCalled();
     expect(api.listPendingSwaps).toHaveBeenCalledTimes(1);
   });
 
@@ -714,17 +862,17 @@ describe("approvals-screen — loading and failed loads", () => {
     },
   );
 
-  it("says no queue is empty while the names' later read is failing", async () => {
+  it("says no queue is empty while its later read is failing", async () => {
     const liveData = new LiveData();
     const api = Object.assign(stubApi({ listPendingSwaps: vi.fn().mockResolvedValue([]) }), {
       liveData,
     });
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
-    await vi.waitFor(() => expect(find(el, "[data-test=no-swaps]")).not.toBeNull());
-    vi.mocked(api.listStaff).mockRejectedValue({ code: "server.internal" });
+    await vi.waitFor(() => expect(find(el, "[data-test=absence-ab1]")).not.toBeNull());
+    vi.mocked(api.listPendingSwaps).mockRejectedValue({ code: "connection.failed" });
     liveData.refresh();
-    await vi.waitFor(() => expect(pagePanelText(el)).toBe(t("approvals.load_failed")));
-    expect(find(el, "[data-test=no-swaps]")).toBeNull();
+    await vi.waitFor(() => expect(pagePanelText(el)).toBe(cannotReach()));
+    expect(find(el, ".empty-read-message")).toBeNull();
     expect(find(el, "[data-test=absence-ab1]")).not.toBeNull();
   });
 
@@ -770,11 +918,16 @@ describe("approvals-screen — loading and failed loads", () => {
         (find(el, `[data-test=${other}]`) as HTMLElement & { disabled: boolean }).disabled;
       find(el, `[data-test=${decided}]`)!.click();
       await el.updateComplete;
-      expect(disabled()).toBe(true);
+      expect(disabled()).toBe(false);
+      find(el, `[data-test=${other}]`)!.click();
+      const send = other === "approve-absence-ab1" ? api.decideAbsence : api.decideSwap;
+      expect(send).not.toHaveBeenCalled();
       await vi.waitFor(() => expect(find(el, `[data-test=${panel}]`)).not.toBeNull());
       await flush(el);
       expect(api[held]).toHaveBeenCalledTimes(2);
       expect(disabled()).toBe(false);
+      find(el, `[data-test=${other}]`)!.click();
+      expect(send).toHaveBeenCalledOnce();
 
       stillOut.reject({ code: "server.internal" });
       await vi.waitFor(() => expect(panelCount(el)).toBe(2));
@@ -782,14 +935,35 @@ describe("approvals-screen — loading and failed loads", () => {
     },
   );
 
+  it("scrolls a refused absence back into view", async () => {
+    const api = stubApi({
+      decideAbsence: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+    });
+    const { el, host } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    host.style.cssText = "height:120px;overflow:auto";
+    await flush(el);
+    host.scrollTop = host.scrollHeight;
+    expect(find(el, "#absences-h")!.getBoundingClientRect().bottom).toBeLessThan(
+      host.getBoundingClientRect().top,
+    );
+    find(el, "[data-test=approve-absence-ab1]")!.click();
+    await flush(el);
+    expect(find(el, ".list-refusal wt-banner")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      host.getBoundingClientRect().top,
+    );
+  });
+
   it("shows a refused absence only under Absences", async () => {
     const api = stubApi({
       decideAbsence: vi.fn().mockRejectedValue({ code: "connection.failed" }),
     });
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
     await flush(el);
+    const cardTop = () => find(el, "[data-test=absence-ab1]")!.getBoundingClientRect().top;
+    const before = cardTop();
     find(el, "[data-test=approve-absence-ab1]")!.click();
     await flush(el);
+    expect(cardTop()).toBe(before);
     expect(
       find<HTMLElementTagNameMap["wt-banner"]>(el, "#absences-h + .list-refusal > wt-banner")
         ?.message,

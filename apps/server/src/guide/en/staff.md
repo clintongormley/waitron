@@ -391,10 +391,12 @@ shift in the request. A shift that ends the following day shows **(+1)** beside 
 You can see the same times before accepting an offer in **My schedule** on the till or dashboard.
 While either week is being edited, **My schedule** shows **The rota for this shift is being
 changed.** below the published date and hours.
-**Accept** in **My schedule** and **Approve** and **Reject** in **Approvals** return when both
+**Accept** in **My schedule** and **Approve** and **Decline…** in **Approvals** return when both
 shifts are published unchanged. If you manage the rota and save a change to either shift’s person
 or hours, or delete either shift, the open swap disappears from both people’s schedules. This
 also withdraws offers waiting for a manager’s decision.
+
+To decline a request, choose **Decline…**, check the details and choose **Decline request**.
 
 In **Approvals**, check which shifts you’ll need to cover before you approve time off. Approval removes future shifts from the draft and published rota. Shifts that have started stay. You can’t approve a swap that gives someone a shift starting on an approved day off.
 
@@ -475,24 +477,24 @@ If you change only departments, **Save** leaves the clocked times alone and send
 the department changes take effect immediately and the worker gets the proposed times.
 Download the accountant’s workbook again if the correction affects a month you already sent.
 
-In the dashboard, open **Team** and choose **To approve**. It shows the same lists as the till.
-Choose **Approve** or **Decline** on a request under **Asked to change**. Under **Disputed**, compare
+In the dashboard, open **Team** and choose **Approvals**. If you also manage the rota, you’ll see shift swaps and absences here too.
+Choose **Approve** or **Decline…** on a request under **Hours**. For a request marked **Disputed**, compare
 the proposed times with the worker’s reply, then choose the button with the worker’s name, such as
 **Take Ana’s time**, when it is available. To change the times, choose **Edit** on a request or
 dispute, or open a row under **Finished days**. The whole day opens: change the times, add a reason
 and check the new worked total, then choose **Save and send to** the worker. The worker can accept
 or disagree at their next sign-in.
 
-If **Hours** or **To approve** fails to load, choose **Try again** below the filters.
+If **Hours** or **Approvals** fails to load, choose **Try again**.
 If you see **Try again** in a correction after sending it, it checks whether the box received
 your proposal without sending it again.
 
 In the dashboard, Ctrl-click a row under **Finished days** (Cmd-click on a Mac) to open the day
 in another tab and keep your place in the list. The same shortcut works on **Edit** on a request
 or dispute, and on **Open day to propose a change** after you choose a worker and date. In the new
-tab, the editor opens over **To approve**.
+tab, the editor opens over **Approvals**.
 
-To change a day nobody asked about, choose the **Worker** and the **Date** above the lists, then
+To change a day nobody asked about, choose the **Worker** and the **Date** below the lists, then
 **Open day to propose a change**. A shift that started that day with no clock-out shows an empty
 **Clocked out** time. Fill it to close the shift, or leave it empty to send no clock-out. If you
 choose your own name, change your hours in **My hours** instead.

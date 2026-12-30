@@ -36,6 +36,7 @@ export interface ManagerDayEditorHost {
   /** What must render before the editor's opener is enabled again, when the page holds it back. */
   focusWaitsFor?(): Promise<unknown> | undefined;
   closed?(): void;
+  saved?(): void;
 }
 
 type Selection = "personId" | "date";
@@ -74,6 +75,7 @@ export class ManagerDayEditor implements ReactiveController {
       generation: () => page.generation(),
       editorOpen: () => this.#open,
       closeEditor: () => this.close(),
+      saved: () => page.saved?.(),
       refresh: () => page.refresh(),
       liveReads: () => page.liveReads(),
     });

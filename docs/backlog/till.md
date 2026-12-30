@@ -2087,7 +2087,7 @@ same picker when a booking today keeps a table on the plan (§9.6).
 · [Build plan](../superpowers/plans/2026-11-26-till-handheld-redesign-pass-1.md).
 Pass 3's third part (27 November; §7.14): the working-time record stores daily approvals and
 the Hours reads carry the status for each finished day. The till's **To approve** list shows both
-versions of a disputed day. In the dashboard's **To approve** list,
+versions of a disputed day. In the dashboard's **Approvals** list,
 managers can approve the displayed finished days together, edit a whole day for the worker to
 review, and settle a dispute in favour of the worker's time or send another edit. On the till,
 workers send their requests to managers. Managers can open **To approve** from **More** on

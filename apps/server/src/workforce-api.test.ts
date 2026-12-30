@@ -3,6 +3,7 @@ import {
   insertDraftShift,
   seedRosterWeek,
 } from "@waitron/workforce/test/fixtures.js";
+import { sessionHolding } from "./testing/session-holding.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { WorkforceBackend } from "@waitron/workforce";
@@ -590,6 +591,31 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
       const others = await listAbsencesForPerson(tx, { personId: staffId });
       expect(others.some((r) => r.id === absence)).toBe(false);
     });
+  });
+
+  it("names both swap partners and a suspended absence requester with schedule.manage alone", async () => {
+    const { cookie, personId: cover } = await sessionHolding(suite.db, ["schedule.manage"], {
+      displayName: "The Cover Manager",
+    });
+    const [worker] = await seedPersons(suite.db, {
+      displayName: "Former Cook",
+      status: "suspended",
+    });
+    const absence = await insertAbsence(suite.db, { personId: worker!.id });
+    const swap = await seedAcceptedSwap(false, "2054-04-06", cover);
+    const app = mountApp();
+    const swaps = await send(app, "GET", "/management-api/swaps", { cookie });
+    const absencesList = await send(app, "GET", "/management-api/absences", { cookie });
+    expect.soft(await swaps.json()).toContainEqual(
+      expect.objectContaining({
+        id: swap,
+        requester: "The Manager",
+        offeredTo: "The Cover Manager",
+      }),
+    );
+    expect(await absencesList.json()).toContainEqual(
+      expect.objectContaining({ id: absence, displayName: "Former Cook" }),
+    );
   });
 
   it("GET /management-api/swaps lists the taxpayer's accepted swaps", async () => {

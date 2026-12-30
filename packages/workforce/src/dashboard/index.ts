@@ -9,48 +9,28 @@ export { projectWorkSessions } from "../projection.js";
 
 export const WORKFORCE_DASHBOARD: DashboardContribution & DashboardFurtherScreen = {
   module: "workforce",
+  strings: WORKFORCE_STRINGS,
   screen: {
-    id: "time-corrections",
-    navLabelKey: "nav.time_corrections",
+    id: "hours",
+    navLabelKey: "nav.hours",
     group: "team",
-    order: 40,
+    order: 30,
     requiresPermission: "workforce.correct",
   },
-  moreScreens: [
-    {
-      screen: {
-        id: "hours",
-        navLabelKey: "nav.hours",
-        group: "team",
-        order: 30,
-        requiresPermission: "workforce.correct",
-      },
-      create(ctx) {
-        const screen = createRef<
-          HTMLElement & {
-            navigationScopes(destination: URL): readonly object[];
-          }
-        >();
-        return {
-          navigationScopes: (destination) => screen.value?.navigationScopes(destination),
-          render: () =>
-            html`<dashboard-attendance-corrections-screen
-              ${ref(screen)}
-              .request=${ctx.request}
-              .liveData=${ctx.liveData}
-            ></dashboard-attendance-corrections-screen>`,
-        };
-      },
-    },
-  ],
-  strings: WORKFORCE_STRINGS,
   create(ctx) {
+    const screen = createRef<
+      HTMLElement & {
+        navigationScopes(destination: URL): readonly object[];
+      }
+    >();
     return {
+      navigationScopes: (destination) => screen.value?.navigationScopes(destination),
       render: () =>
-        html`<dashboard-hours-approval-screen
+        html`<dashboard-attendance-corrections-screen
+          ${ref(screen)}
           .request=${ctx.request}
           .liveData=${ctx.liveData}
-        ></dashboard-hours-approval-screen>`,
+        ></dashboard-attendance-corrections-screen>`,
     };
   },
 };

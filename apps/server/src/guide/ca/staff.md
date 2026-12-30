@@ -399,10 +399,12 @@ torn de la sol·licitud. Un torn que acaba l’endemà mostra **(+1)** al costat
 Pots veure les mateixes hores abans d’acceptar una oferta a **El meu horari**, a la caixa o al tauler.
 Mentre s’edita qualsevol de les dues setmanes, **El meu horari** mostra **S’està modificant
 l’horari d’aquest torn.** sota la data i les hores publicades.
-**Accepta** a **El meu horari** i **Aprova** i **Rebutja** a **Aprovacions** tornen quan tots dos
+**Accepta** a **El meu horari** i **Aprova** i **Rebutja…** a **Aprovacions** tornen quan tots dos
 torns estan publicats sense canvis. Si gestiones el quadrant i deses un canvi de persona o d’hores
 en qualsevol dels dos torns, o n’elimines un, el canvi obert desapareix de l’horari de totes dues
 persones. Això també retira les ofertes que esperen la decisió d’un responsable.
+
+Per rebutjar una sol·licitud, tria **Rebutja…**, comprova les dades i tria **Rebutja la sol·licitud**.
 
 A **Aprovacions**, comprova quins torns hauràs de cobrir abans d’aprovar una absència. Quan l’aproves, es treuen els torns futurs de l’esborrany i del quadrant publicat. Els que ja han començat es mantenen. No pots aprovar un canvi que assigni a algú un torn que comenci en un dia d’absència aprovat.
 
@@ -483,24 +485,24 @@ Si només canvies els departaments, **Desa** conserva els fitxatges i no envia r
 els departaments s’actualitzen al moment i la persona rep les hores proposades.
 Torna a baixar el fitxer per a la gestoria si la correcció afecta un mes que ja has enviat.
 
-Al tauler, obre **Equip** i tria **Per aprovar**. Mostra les mateixes llistes que la caixa.
-Tria **Aprova** o **Rebutja** en una sol·licitud a **Canvis demanats**. A **En desacord**, compara
+Al tauler, obre **Equip** i tria **Aprovacions**. Si també gestiones el quadrant, hi veuràs els canvis de torn i les absències.
+Tria **Aprova** o **Rebutja…** en una sol·licitud a **Hores**. Si hi veus **En desacord**, compara
 les hores proposades amb la resposta de la persona treballadora i després tria el botó amb el seu nom, com ara
 **Accepta l’hora de Ana**, quan estigui disponible. Per canviar les hores, tria **Edita** en una sol·licitud o
 un desacord, o obre una fila a **Jornades acabades**. S’obre tota la jornada: canvia les hores, afegeix un motiu
 i comprova el nou total treballat; després tria **Desa i envia a** la persona treballadora. La persona pot acceptar-ho
 o indicar-ne el desacord el proper cop que iniciï la sessió.
 
-Si **Hores** o **Per aprovar** no es carrega, tria **Torna-ho a provar** sota els filtres.
+Si **Hores** o **Aprovacions** no es carrega, tria **Torna-ho a provar**.
 Si veus **Torna-ho a provar** en una correcció després d’enviar-la, el botó comprova si el servidor ha rebut
 la teva proposta sense tornar-la a enviar.
 
 Al tauler, fes Ctrl-clic en una fila de **Jornades acabades** (Cmd-clic en un Mac) per obrir la jornada
 en una altra pestanya i no perdre el lloc a la llista. La mateixa drecera funciona a **Edita** en una sol·licitud
 o un desacord, i a **Obre la jornada per proposar un canvi** després de triar una persona treballadora i una data. A la pestanya
-nova, l’editor s’obre sobre **Per aprovar**.
+nova, l’editor s’obre sobre **Aprovacions**.
 
-Per canviar un dia sobre el qual ningú no ha preguntat, tria la **Persona treballadora** i la **Data** sobre les llistes i després
+Per canviar un dia sobre el qual ningú no ha preguntat, tria la **Persona treballadora** i la **Data** sota les llistes i després
 **Obre la jornada per proposar un canvi**. Un torn que va començar aquell dia sense sortida mostra buida
 l’hora de **Sortida**. Omple-la per tancar el torn, o deixa-la buida per no enviar cap sortida. Si
 tries el teu propi nom, canvia les teves hores a **Les meves hores**.

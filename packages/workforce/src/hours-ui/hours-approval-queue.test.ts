@@ -99,6 +99,25 @@ async function mount(
 const labels = (root: ShadowRoot) =>
   [...root.querySelectorAll("wt-button")].map((button) => button.textContent?.trim());
 
+it("interleaves disputed hours by date on Dashboard and keeps ineligible days out of the count", async () => {
+  const { root } = await mount(
+    {
+      items: [requested, { ...disputed, date: "2026-10-11", personId: "colleague" }],
+      finishedDays: [
+        { ...other, times: [...times] },
+        { ...own, times: [] },
+      ],
+    },
+    { dashboard: true },
+  );
+  const cards = root.querySelectorAll("article");
+  expect(cards[0]!.querySelectorAll("wt-lozenge[tone=warning]")).toHaveLength(1);
+  expect(cards[0]!.querySelector("wt-lozenge[tone=warning]")?.textContent).toBe("Disputed");
+  expect(cards[1]!.textContent).toContain("Javier Torres");
+  expect(root.querySelector(".finished li")?.textContent).toContain("Marta Ruiz");
+  expect([...root.querySelectorAll("wt-count-badge")].map((b) => b.count)).toEqual([2, 1]);
+});
+
 it("shows each finished day's worked total and offers only the eligible days to approve", async () => {
   const queue = {
     items: [],
@@ -507,15 +526,8 @@ it("does not show or count a correction that waits for the worker", async () => 
   const queue = { items: [waiting], finishedDays: [] };
   const { root } = await mount(queue, { dashboard: true });
   expect(root.querySelector("article")).toBeNull();
-  expect(root.querySelector(".list wt-card .empty-read-message")?.textContent).toBe(
-    "No hours are waiting for your approval.",
-  );
-  const header = root.querySelector("[data-finished-days] > header")!;
-  expect(getComputedStyle(header).marginBlockStart).toBe("0px");
-  expect(
-    root.querySelector("wt-card")!.getBoundingClientRect().top -
-      header.getBoundingClientRect().bottom,
-  ).toBe(16);
+  expect(root.querySelector("[data-finished-days]")).toBeNull();
+  expect(root.querySelector("h2")).toBeNull();
   expect(root.querySelector("ul.finished")).toBeNull();
   expect(approvalCount("p1", lookups(), queue)).toBe(0);
   expect(

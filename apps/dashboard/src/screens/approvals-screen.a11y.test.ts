@@ -3,30 +3,12 @@ import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/
 import "./approvals-screen.js";
 import type { ApprovalsScreen } from "./approvals-screen.js";
 import type { DashboardApi } from "../api/client.js";
-import type { PendingAbsence, PendingSwap, PersonSummary } from "../api/staff-api.js";
+import type { PendingAbsence, PendingSwap } from "../api/staff-api.js";
 
-const staff: PersonSummary[] = [
-  {
-    personId: "p1",
-    displayName: "Ana",
-    roleIds: ["staff"],
-    status: "active",
-    hasPassword: false,
-    hasTotp: false,
-    email: null,
-  },
-  {
-    personId: "p2",
-    displayName: "Beto",
-    roleIds: ["staff"],
-    status: "active",
-    hasPassword: false,
-    hasTotp: false,
-    email: null,
-  },
-];
 const swaps: PendingSwap[] = [
   {
+    requester: "Ana",
+    offeredTo: "Beto",
     id: "sw1",
     requestedByPersonId: "p1",
     fromShiftId: "s1",
@@ -47,6 +29,7 @@ const swaps: PendingSwap[] = [
 const absences: PendingAbsence[] = [
   {
     preview: { remove: [swaps[0]!.fromShift], keep: [] },
+    displayName: "Ana",
     id: "ab1",
     personId: "p1",
     kind: "holiday",
@@ -60,7 +43,6 @@ const absences: PendingAbsence[] = [
 
 function stubApi(withRows: boolean): DashboardApi {
   return {
-    listStaff: vi.fn().mockResolvedValue(staff),
     listPendingSwaps: vi.fn().mockResolvedValue(withRows ? swaps : []),
     listPendingAbsences: vi.fn().mockResolvedValue(withRows ? absences : []),
   } as unknown as DashboardApi;

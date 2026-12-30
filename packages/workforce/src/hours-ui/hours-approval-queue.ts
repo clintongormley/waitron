@@ -1,6 +1,7 @@
 import { detailListStyles, detailRow } from "@waitron/ui/src/detail-list.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import type { ApprovalHours } from "../attendance-contract.js";
+import { repeat } from "lit/directives/repeat.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
@@ -38,6 +39,65 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-icon.js";
+
+import "@waitron/ui/src/components/wt-count-badge.js";
+
+export const approvalStyles = css`
+  article {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--wt-space-3);
+    padding: var(--wt-space-4);
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-lg);
+    background: var(--wt-color-surface);
+  }
+  article header :is(strong, h3) {
+    font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+  }
+  article time {
+    font-size: var(--wt-font-size-md);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wt-space-2);
+  }
+  .actions > * {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  @container approvals (min-width: 500px) {
+    .actions > * {
+      flex: 0 0 auto;
+      min-inline-size: var(--wt-approval-action-min-width);
+    }
+  }
+  h2.approval-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-space-2);
+    min-block-size: var(--wt-space-6);
+    margin: 0;
+    padding: 0;
+    font-size: var(--wt-font-size-lg);
+    font-weight: var(--wt-font-weight-bold);
+    color: var(--wt-color-text);
+    letter-spacing: normal;
+    text-transform: none;
+  }
+`;
+
+export function approvalHeading(id: string, title: string, count: number) {
+  return html`<h2
+    class="approval-heading"
+    tabindex="-1"
+    id=${id}
+    aria-label=${count ? `${title}, ${count}` : title}
+  >
+    ${title}${count ? html`<wt-count-badge .count=${count}></wt-count-badge>` : nothing}
+  </h2>`;
+}
 
 type StringKey = keyof typeof hoursViewEnglish;
 type Named = { personId: string; displayName: string };
@@ -97,6 +157,16 @@ export function canEdit(viewerId: string, item: CorrectionItem): boolean {
   );
 }
 
+function requestCount(
+  viewerId: string,
+  lookups: AttendanceLookups | null,
+  items: CorrectionItem[],
+): number {
+  return items.filter(
+    (item) => canEdit(viewerId, item) || canSettle(viewerId, lookups, item, "approve"),
+  ).length;
+}
+
 export function approvalCount(
   viewerId: string,
   lookups: AttendanceLookups | null,
@@ -104,9 +174,7 @@ export function approvalCount(
 ): number {
   return (
     queue.finishedDays.filter((day) => canApproveDay(viewerId, lookups, day.personId)).length +
-    queue.items.filter(
-      (item) => canEdit(viewerId, item) || canSettle(viewerId, lookups, item, "approve"),
-    ).length
+    requestCount(viewerId, lookups, queue.items)
   );
 }
 
@@ -115,6 +183,26 @@ function recordedEntry(item: CorrectionItem, change: AttendanceChange) {
   return "entryId" in target
     ? item.history.find((entry) => entry.entryId === target.entryId)
     : undefined;
+}
+
+function changeKind(item: CorrectionItem, change: AttendanceChange) {
+  const recorded = recordedEntry(item, change);
+  return "missingKind" in change.target
+    ? change.target.missingKind
+    : (recorded?.extension?.missingEntryKind ?? recorded?.entryKind);
+}
+
+export function requestedTimes(item: CorrectionItem) {
+  const date = workerDate(item);
+  const labels = item.changes.map(({ at, offsetMinutes }) =>
+    shortAttendanceLabel(storedAttendanceTime(at, offsetMinutes), date),
+  );
+  const [start, end] = item.changes;
+  return labels.length === 2 &&
+    changeKind(item, start!) === "in" &&
+    changeKind(item, end!) === "out"
+    ? formatTimeRange(labels[0]!, labels[1]!)
+    : labels.join(" · ");
 }
 
 function disputeReply(item: CorrectionItem): string | null | undefined {
@@ -253,6 +341,7 @@ export class HoursApprovalQueue extends LitElement {
   static override styles = [
     baseStyles,
     detailListStyles,
+    approvalStyles,
     firstReadNoticeStyles,
     emptyReadMessageStyles,
     css`
@@ -267,16 +356,24 @@ export class HoursApprovalQueue extends LitElement {
         padding: var(--wt-space-3);
       }
       :host([dashboard]) .list {
+        container-name: approval-queue approvals;
+        gap: var(--wt-space-5);
         max-inline-size: none;
         padding: 0;
       }
-      section,
-      article {
+      :host([dashboard]) .list > .first-read-notice {
+        margin-block-end: calc(-1 * var(--wt-space-2));
+      }
+      :host([dashboard]) section {
+        gap: var(--wt-space-3);
+      }
+      section {
         display: grid;
         gap: var(--wt-space-2);
         min-inline-size: 0;
       }
       h2,
+      h3,
       p,
       dl,
       dd {
@@ -297,7 +394,7 @@ export class HoursApprovalQueue extends LitElement {
       slot[name="row-refusal"] {
         display: block;
         position: absolute;
-        inset-block-start: 100%;
+        inset-block-start: calc(100% + var(--wt-space-3));
         inset-inline: 0;
         z-index: 4;
       }
@@ -311,12 +408,11 @@ export class HoursApprovalQueue extends LitElement {
         align-items: baseline;
         gap: var(--wt-space-2);
       }
-      article {
-        gap: var(--wt-space-3);
+      :host(:not([dashboard])) article time {
+        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+      }
+      :host(:not([dashboard])) article {
         padding: calc((var(--wt-space-3) + var(--wt-space-4)) / 2);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-lg);
-        background: var(--wt-color-surface);
       }
       dl.details .hours-value {
         white-space: nowrap;
@@ -333,21 +429,6 @@ export class HoursApprovalQueue extends LitElement {
       dl.details p {
         margin: 0;
       }
-
-      article header strong {
-        font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
-      }
-      article time {
-        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
-      }
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-      }
-      .actions > * {
-        flex: 1;
-      }
       .muted,
       article time {
         color: var(--wt-color-text-muted);
@@ -357,10 +438,12 @@ export class HoursApprovalQueue extends LitElement {
       }
       [data-finished-days] > header {
         align-items: center;
-        margin-block-start: calc(-1 * var(--wt-space-2));
       }
-      :host([dashboard]) [data-finished-days]:has(> wt-card) > header {
-        margin-block: 0 var(--wt-space-4);
+      :host([dashboard]) [data-approve-all] {
+        margin-inline-start: auto;
+      }
+      :host(:not([dashboard])) [data-finished-days] > header {
+        margin-block-start: calc(-1 * var(--wt-space-2));
       }
       [data-approve-all] {
         --wt-action-text: var(--wt-color-primary-text);
@@ -437,6 +520,18 @@ export class HoursApprovalQueue extends LitElement {
       .spoken-duration {
         ${visuallyHiddenStyles}
       }
+      @container approvals (width < 500px) {
+        .day-facts:not([data-edit-day]),
+        [data-edit-day]::part(button) {
+          grid-template-columns: minmax(0, 1fr) auto var(--chevron);
+          row-gap: var(--wt-space-1);
+          min-block-size: calc(2 * var(--wt-space-6));
+          padding-block: var(--wt-space-3);
+        }
+        .day-facts [data-approval-name] {
+          grid-column: 1 / -1;
+        }
+      }
       @container approval-queue (min-width: 500px) {
         .day-facts:not([data-edit-day]) {
           grid-template-columns:
@@ -482,7 +577,11 @@ export class HoursApprovalQueue extends LitElement {
     this.firstRead = "quiet";
   }
 
+  @property() refusalTarget: "page" | "hours" | "finished" = "hours";
+  @property() dashboardHours = "";
+  @property() dashboardEmpty = "";
   @property({ type: Boolean }) reading = false;
+  @property({ attribute: false }) decision?: { id: string; action: ApprovalDecision | "all" };
   @property({ type: Boolean }) busy = false;
   /**
    * A sent command's answer is unknown: "uncertain" until its receipt is read, "retry" once it
@@ -600,10 +699,17 @@ export class HoursApprovalQueue extends LitElement {
           : this.#t("hours.manager_proposed");
     const settle = (action: ApprovalDecision) =>
       canSettle(this.personId, this.lookups, item, action);
+    const buttonName = (action: string) =>
+      this.dashboard ? action + ": " + name + ", " + this.#shortDate(date) : nothing;
+    const approve = disputed
+      ? this.#t("hours.take_worker_time", { name: worker })
+      : this.#t("hours.approve");
+    const decline = this.#t("hours.decline") + (this.dashboard ? "…" : "");
     const editHref = this.requestEditHref?.(item, date);
-    return html`<article ?data-disputed=${disputed}>
+    return html`<article data-approval=${"hours-" + item.id} ?data-disputed=${disputed}>
       <header>
-        <strong>${name}</strong><time datetime=${date}>${this.#shortDate(date)}</time>
+        ${this.dashboard ? html`<h3 data-approval-name tabindex="-1">${name}</h3>` : html`<strong data-approval-name>${name}</strong>`}
+        <time datetime=${date}>${this.#shortDate(date)}</time>
       </header>
       ${disputed && this.dashboard ? html`<wt-lozenge tone="warning" wrap>${this.#t("hours.disputed")}</wt-lozenge>` : nothing}
       <dl class="details">
@@ -615,12 +721,13 @@ export class HoursApprovalQueue extends LitElement {
       </dl>
       ${disputed ? nothing : quoted(item.reason)}
       <div class="actions">
-        ${settle("approve") ? html`<wt-button data-approve-request variant=${blocked || disputed ? "secondary" : "primary"} .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "approve" })}>${disputed ? this.#t("hours.take_worker_time", { name: worker }) : this.#t("hours.approve")}</wt-button>` : nothing}
+        ${settle("approve") ? html`<wt-button .loading=${this.decision?.action === "approve" && this.decision.id === "hours-" + item.id} aria-label=${buttonName(approve)} data-approve-request variant=${blocked || disputed ? "secondary" : "primary"} .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "approve" })}>${approve}</wt-button>` : nothing}
         ${
           canEdit(this.personId, item)
             ? html`<wt-button
                 variant="secondary"
                 .disabled=${blocked}
+                aria-label=${buttonName(this.#t("hours.edit"))}
                 .href=${editHref}
                 ?data-own-click=${!!editHref}
                 @click=${(event: MouseEvent) => {
@@ -636,7 +743,7 @@ export class HoursApprovalQueue extends LitElement {
               >`
             : nothing
         }
-        ${settle("decline") ? html`<wt-button variant="secondary" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "decline" })}>${this.#t("hours.decline")}</wt-button>` : nothing}
+        ${settle("decline") ? html`<wt-button aria-label=${buttonName(this.#t("hours.decline"))} .loading=${this.decision?.action === "decline" && this.decision.id === "hours-" + item.id} variant="secondary" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "decline" })}>${decline}</wt-button>` : nothing}
       </div>
     </article>`;
   }
@@ -654,7 +761,9 @@ export class HoursApprovalQueue extends LitElement {
       .join(" · ");
     const minutes = day.workedMinutes;
     const facts = html`
-      <strong>${this.#name(day.personId)}</strong>
+      <strong data-approval-name tabindex=${this.dashboard ? "-1" : nothing}
+        >${this.#name(day.personId)}</strong
+      >
       <span>
         <time datetime=${day.date}>${this.#shortDate(day.date)}</time>${starts.map(
           (start, i) =>
@@ -675,7 +784,7 @@ export class HoursApprovalQueue extends LitElement {
       }
     `;
     const href = this.finishedDayHref?.(day);
-    return html`<li>
+    return html`<li data-approval=${"day-" + day.personId + "-" + day.date}>
       ${
         day.personId === this.personId
           ? html`<div class="day-facts">${facts}</div>`
@@ -750,17 +859,26 @@ export class HoursApprovalQueue extends LitElement {
     this.#names = new Map(
       this.lookups?.people.map(({ personId, displayName }) => [personId, displayName]),
     );
-    const { items = [], finishedDays = [] } = this.queue ?? {};
+    const { items = [], finishedDays: days = [] } = this.queue ?? {};
+    const finishedDays = this.dashboard
+      ? [...days].sort((a, b) => a.date.localeCompare(b.date))
+      : days;
     const asked = items.filter((item) => item.status === "waiting-manager");
     const disputed = items.filter((item) => item.status === "disputed");
+    if (this.dashboard) {
+      asked.push(...disputed);
+      asked.sort((a, b) => workerDate(a).localeCompare(workerDate(b)));
+    }
     const eligible = finishedDays.filter((day) =>
       canApproveDay(this.personId, this.lookups, day.personId),
     );
     const blocked = this.busy || this.reading || this.recovery !== null;
-    const empty = asked.length + disputed.length + finishedDays.length === 0;
+    const empty = !asked.length && !disputed.length && !finishedDays.length;
+    const atHours = this.refusalTarget === "hours" && asked.length > 0;
+    const atFinished = this.refusalTarget === "finished" && finishedDays.length > 0;
     const rowRefusal = this.dashboard ? html`<slot name="row-refusal"></slot>` : nothing;
     return html`<div class="list" aria-busy=${this.reading}>
-      ${!this.queue ? rowRefusal : nothing}
+      ${!atHours && !atFinished ? rowRefusal : nothing}
       ${
         this.firstRead === "quiet"
           ? nothing
@@ -788,46 +906,49 @@ export class HoursApprovalQueue extends LitElement {
         asked.length
           ? html`<section aria-labelledby="asked">
               <header>
-                <h2 id="asked">${this.#t("hours.asked")} · ${asked.length}</h2>
-                ${rowRefusal}
+                ${this.dashboard ? approvalHeading("asked", this.dashboardHours, requestCount(this.personId, this.lookups, asked)) : html`<h2 id="asked">${this.#t("hours.asked")} · ${asked.length}</h2>`}
+                ${atHours ? rowRefusal : nothing}
               </header>
-              ${asked.map((item) => this.#item(item, blocked))}
+              ${repeat(
+                asked,
+                (item) => item.id,
+                (item) => this.#item(item, blocked),
+              )}
             </section>`
           : nothing
       }
       ${
-        disputed.length
+        !this.dashboard && disputed.length
           ? html`<section aria-labelledby="disputed">
               <header>
                 <h2 id="disputed">${this.#t("hours.disputed")} · ${disputed.length}</h2>
-                ${!asked.length ? rowRefusal : nothing}
               </header>
               ${disputed.map((item) => this.#item(item, blocked))}
             </section>`
           : nothing
       }
+      ${this.dashboard ? html`<slot name="schedule"></slot>` : nothing}
       ${
-        this.queue
+        this.dashboard && this.queue && empty && this.dashboardEmpty
+          ? html`<wt-card>${emptyReadMessage(this.dashboardEmpty)}</wt-card>`
+          : nothing
+      }
+      ${
+        this.queue && (!this.dashboard || finishedDays.length)
           ? html`<section data-finished-days aria-labelledby="finished">
               <header>
-                <h2 id="finished">${this.#t("hours.finished")} · ${finishedDays.length}</h2>
-                ${!asked.length && !disputed.length ? rowRefusal : nothing}
-                ${eligible.length ? html`<wt-button data-approve-all variant="ghost" .disabled=${blocked || this.readError !== ""} @click=${(event: Event) => this.#emit(event, "hours-approval-approve-days", { days: eligible })}>${this.#t("hours.approve_all", { count: String(eligible.length) })}</wt-button>` : nothing}
+                ${this.dashboard ? approvalHeading("finished", this.#t("hours.finished"), eligible.length) : html`<h2 id="finished">${this.#t("hours.finished")} · ${finishedDays.length}</h2>`}
+                ${atFinished ? rowRefusal : nothing}
+                ${eligible.length ? html`<wt-button .loading=${this.decision?.action === "all"} data-approve-all variant="ghost" .disabled=${blocked || this.readError !== ""} @click=${(event: Event) => this.#emit(event, "hours-approval-approve-days", { days: eligible })}>${this.#t("hours.approve_all", { count: String(eligible.length) })}</wt-button>` : nothing}
               </header>
-              ${
-                !empty
-                  ? nothing
-                  : this.dashboard
-                    ? html`<wt-card>${emptyReadMessage(this.#t("hours.no_approvals"))}</wt-card>`
-                    : emptyReadMessage(this.#t("hours.no_approvals"))
-              }
-              ${
-                !this.dashboard || finishedDays.length > 0
-                  ? html`<ul class="finished" role="list">
-                      ${finishedDays.map((day) => this.#finishedDay(day, blocked))}
-                    </ul>`
-                  : nothing
-              }
+              ${empty ? emptyReadMessage(this.#t("hours.no_approvals")) : nothing}
+              <ul class="finished" role="list">
+                ${repeat(
+                  finishedDays,
+                  (day) => day.personId + "-" + day.date,
+                  (day) => this.#finishedDay(day, blocked),
+                )}
+              </ul>
             </section>`
           : nothing
       }

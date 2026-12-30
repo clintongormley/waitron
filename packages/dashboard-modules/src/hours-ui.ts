@@ -1,6 +1,8 @@
 export { HoursView } from "@waitron/workforce/hours-ui";
 export { HoursDayDialog } from "@waitron/workforce/hours-day-dialog";
 export {
+  approvalHeading,
+  approvalStyles,
   canEdit,
   canSettle,
   currentItem,
@@ -9,6 +11,7 @@ export {
   onApprovalEvents,
   personName,
   proposalCommand,
+  requestedTimes,
   settleCommand,
   workerDate,
   type ApprovalDecision,

@@ -631,8 +631,21 @@ own Retry read button uses it too, and dispatches `retry-attendance` only withou
 an editable Finished days row as a link. Pass `requestEditHref(item, date)` to draw **Edit** on
 an eligible request or dispute as a link. A plain click on either still emits `hours-approval-edit`. The app
 that supplies the address opens the editor and handles its history. On the dashboard, give the
-queue’s `row-refusal` slot the result of `ListRefusalActions.render` to float a saved-link refusal
-above the first group’s rows.
+queue’s `row-refusal` slot the result of `ListRefusalActions.render` to float the message.
+Set `refusalTarget` to `"finished"` for a finished day or `"page"` for a saved link. The default is
+`"hours"`. If the group disappears, the message goes above the groups. The dashboard queue’s `schedule` slot places shift swaps and absences between hour requests and finished days.
+Pass `dashboardHours` the translated **Hours** heading. Disputes appear in that list with an
+amber label. Use `approvalHeading(id, title, count)` with `approvalStyles` for the same
+count badge on each schedule list. Wrap each request in an `article` with a `header` for the
+name and date and an `.actions` row for the decision buttons. Give each button an accessible
+name that includes its action, the person and the date.
+
+Set `busy` across the page while saving. Pass `decision` with the card’s `data-approval` id and
+action (`approve`, `decline` or `all`) for the spinner. Mark the name with `data-approval-name`
+and `tabindex="-1"` so it can take focus when the previous card leaves.
+
+Set `dashboardEmpty` to an empty string while a schedule list is loading, has requests or has
+failed. Otherwise pass the translated empty message. The till supplies its own message.
 
 Pass the hours approval queue each request’s `comparison` from the box. Its `minutes` values
 follow the completed shifts in time order and include the venue’s paid break allowance.
@@ -646,10 +659,10 @@ Pass `retryRead` to `workforce-hours-view`, `workforce-hours-day-dialog`,
 `workforce-attendance-questions` and `workforce-attendance-correction-dialog` to return the read
 promise for keyboard focus; their own Retry read buttons use it too. Without it, the hours view
 dispatches `hours-refresh` and the others dispatch `retry-attendance`. `ManagerDayEditor.dialog`
-takes a `retryRead` option for a page whose retry does more than the editor's, as To approve's
+takes a `retryRead` option for a page whose retry does more than the editor's, as the one on Approvals
 also clears its list refusal.
 
-On Dashboard **To approve**, pass the same day address as `openDayHref` to
+On Dashboard **Approvals**, pass the same day address as `openDayHref` to
 `ManagerDayEditor.picker` once the worker and date are available. Plain click and Enter use the
 picker’s `openDay` callback. The browser handles opening the link in another tab.
 On Dashboard **Hours**, `dashboard-hours-record` accepts `dayHref(date)` for the same inline

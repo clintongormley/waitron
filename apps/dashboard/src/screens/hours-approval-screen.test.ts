@@ -145,8 +145,7 @@ async function mount(
   const root = mounted.el.shadowRoot!;
   const queue = root.querySelector("workforce-hours-approval-queue")!;
   const view = queue.shadowRoot!;
-  if (!lookupFailure)
-    await expect.poll(() => view.querySelector("[data-finished-days]")).toBeTruthy();
+  if (!lookupFailure) await expect.poll(() => queue.queue).not.toBeNull();
   return {
     ...mounted,
     root,
@@ -207,7 +206,7 @@ function rowMessage(m: Mounted) {
 function atApprovalList() {
   const { href } = location;
   const state = history.state;
-  history.replaceState(null, "", "/time-corrections");
+  history.replaceState(null, "", "/approvals");
   onTestFinished(() => history.replaceState(state, "", href));
 }
 async function openEditor(m: Mounted, label = "Edit") {
@@ -227,12 +226,21 @@ async function openChosenDay(m: Mounted) {
   return editor;
 }
 
-it("shows the shared queue under To approve, passively read as soon as lookups arrive, with no export", async () => {
+it("shows the shared queue under Approvals, passively read as soon as lookups arrive, with no export", async () => {
   const m = await mount();
-  expect(m.root.querySelector("h1")!.textContent).toBe("To approve");
+  expect(m.root.querySelector("h1")!.textContent).toBe("Approvals");
   expect(m.queue.dashboard).toBe(true);
-  expect(m.view.textContent).toContain("Asked to change");
-  expect(m.view.textContent).toContain("Finished days");
+  for (const label of ["Approve", "Edit", "Decline…"])
+    expect
+      .soft(button(m.view, label)?.ariaLabel)
+      .toContain(label.replace("…", "") + ": Ana Worker, Wed 14 Oct");
+  expect(m.view.querySelector("article h3")?.textContent).toBe("Ana Worker");
+  expect(
+    m.queue.compareDocumentPosition(m.root.querySelector("[name=attendancePerson]")!) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(m.view.querySelector("h2")?.getAttribute("aria-label")).toBe("Hours, 1");
+  expect(m.view.textContent).not.toContain("Finished days");
   expect(m.view.textContent).toContain("Closed the shop late");
   expect(m.view.textContent).toContain("Ana Worker");
   expect(m.reads.some((read) => read.path.endsWith("/queue"))).toBe(true);
@@ -245,7 +253,20 @@ it.each(["approve", "decline"] as const)(
   "%s sends the exact command with the day's current revision and refreshes without a feed",
   async (action) => {
     const m = await mount();
-    await press(m.view, action === "approve" ? "Approve" : "Decline");
+    const title = m.root.querySelector("h1")!;
+    const top = title.getBoundingClientRect().top;
+    await press(m.view, action === "approve" ? "Approve" : "Decline…");
+    if (action === "decline") {
+      expect(title.getBoundingClientRect().top).toBe(top);
+      expect(m.root.querySelector("wt-modal[open]")?.getAttribute("heading")).toContain(
+        "Ana Worker",
+      );
+      expect(m.root.querySelector("wt-modal[open]")?.getAttribute("description")).toBe(
+        "Wed 14 Oct · 18:30",
+      );
+      expect(m.commands).toHaveLength(0);
+      await press(m.root, "Decline request");
+    }
     await expect.poll(() => m.commands.length).toBe(1);
     expect(m.commands[0]).toEqual({
       action,
@@ -257,19 +278,50 @@ it.each(["approve", "decline"] as const)(
       true,
     );
     await expect.poll(() => m.view.textContent).not.toContain("Closed the shop late");
+    const toast = m.root.querySelector("wt-toast");
+    expect(toast?.open).toBe(true);
+    expect(toast?.duration).toBe(8000);
+    expect(toast?.message).toContain(
+      action === "approve" ? "Hours approved: Ana Worker" : "Hours declined: Ana Worker",
+    );
     expect(m.reads.filter((read) => read.path.endsWith("/queue")).length).toBeGreaterThan(1);
   },
 );
+
+it("moves focus to the next hours request name after approval", async () => {
+  const m = await mount({ items: [item, { ...item, id: "second" }] });
+  await press(m.view, "Approve");
+  await expect.poll(() => m.view.querySelectorAll("article").length).toBe(1);
+  expect(m.view.activeElement).toBe(m.view.querySelector("article h3"));
+});
+
+it("names an overnight shift in the Decline question", async () => {
+  const m = await mount({
+    items: [
+      {
+        ...item,
+        changes: [
+          { target: { missingKind: "in" }, at: "2026-10-14T16:30:00Z", offsetMinutes: 120 },
+          { target: { missingKind: "out" }, at: "2026-10-14T23:15:00Z", offsetMinutes: 120 },
+        ],
+      },
+    ],
+  });
+  await press(m.view, "Decline…");
+  expect(m.root.querySelector("wt-modal[open]")?.getAttribute("description")).toBe(
+    "Wed 14 Oct · 18:30\u2060–\u206001:15 (+1)",
+  );
+});
 
 it("an admin can self-approve, a non-admin cannot, and nobody can self-decline or self-edit", async () => {
   const m = await mount({ own: true });
   expect(m.view.textContent).toContain("Closed the shop late");
   expect(button(m.view, "Approve")).toBeUndefined();
-  expect(button(m.view, "Decline")).toBeUndefined();
+  expect(button(m.view, "Decline…")).toBeUndefined();
   expect(button(m.view, "Edit")).toBeUndefined();
   m.host.remove();
   const admin = await mount({ own: true, admin: true });
-  expect(button(admin.view, "Decline")).toBeUndefined();
+  expect(button(admin.view, "Decline…")).toBeUndefined();
   expect(button(admin.view, "Edit")).toBeUndefined();
   await press(admin.view, "Approve");
   await expect.poll(() => admin.commands.length).toBe(1);
@@ -322,7 +374,10 @@ it.each(["current", "changed"] as const)(
       ],
     });
     expect(m.view.textContent).toContain("Closed the shop late");
-    expect(m.view.textContent).toContain("Asked to change");
+    expect([...m.view.querySelectorAll("h2")].map((h) => h.getAttribute("aria-label"))).toEqual([
+      "Hours, 2",
+      "Finished days, 1",
+    ]);
     expect(m.view.textContent).toContain("Disputed");
     expect(m.view.querySelector("article[data-disputed]")).not.toBeNull();
     expect(m.view.textContent).not.toContain("Waiting for a reply");
@@ -343,6 +398,12 @@ it.each(["current", "changed"] as const)(
     expect(m.approvals).toEqual([{ days: [other] }]);
     if (state === "changed") {
       await expect.poll(() => rowMessage(m)).toContain("The hours changed before approval.");
+      expect(
+        section().querySelector<HTMLSlotElement>('slot[name="row-refusal"]')?.assignedElements(),
+      ).toHaveLength(1);
+      expect(m.queue.querySelector("wt-banner")!.getBoundingClientRect().top).toBe(
+        section().querySelector("ul")!.getBoundingClientRect().top,
+      );
       m.refuse(null);
       await expect.poll(() => section().textContent).toContain("20:00");
       await expect
@@ -427,7 +488,7 @@ it("starts with no worker chosen and opens a day only once a worker and a date a
   expect(openDay().querySelector("button")?.disabled).toBe(true);
   await change(m.root, "attendancePerson", "worker");
   expect(openDay().querySelector("a")?.getAttribute("href")).toBe(
-    "/time-corrections/person/worker/day/2026-10-14",
+    "/approvals/person/worker/day/2026-10-14",
   );
   await change(m.root, "attendanceDay", "");
   expect(openDay().querySelector("button")?.disabled).toBe(true);
@@ -442,9 +503,24 @@ it.each([
     const size = { width: window.innerWidth, height: window.innerHeight };
     await page.viewport(width, 900);
     try {
-      const m = await mount();
+      const m = await mount({ finishedDays: [finishedDay] });
       const box = (selector: string) => m.root.querySelector(selector)!.getBoundingClientRect();
       const heading = box("h1");
+      const rect = (selector: string) => m.view.querySelector(selector)!.getBoundingClientRect();
+      expect
+        .soft([
+          rect("section").top - heading.bottom,
+          rect("article").top - rect("section > header").bottom,
+          rect("[data-finished-days] header").top - rect("article").bottom,
+          rect(".finished").top - rect("[data-finished-days] header").bottom,
+          box(".chooser").top - rect(".finished").bottom,
+        ])
+        .toEqual([24, 12, 24, 12, 24]);
+      if (!oneLine) expect(rect(".day-facts").height).toBeGreaterThanOrEqual(64);
+      if (!oneLine)
+        expect(rect(".day-facts time").top).toBeGreaterThanOrEqual(
+          rect(".day-facts strong").bottom,
+        );
       const parts = [
         box("[name=attendancePerson]"),
         box("[name=attendanceDay]"),
@@ -457,6 +533,16 @@ it.each([
       const sameLine =
         Math.max(...parts.map((part) => part.top)) < Math.min(...parts.map((part) => part.bottom));
       expect(sameLine).toBe(oneLine);
+      const approve = button(m.view, "Approve")!.getBoundingClientRect();
+      if (oneLine)
+        expect(approve.width).toBe(
+          8 * parseFloat(getComputedStyle(document.documentElement).fontSize),
+        );
+      else
+        expect(approve.width).toBeCloseTo(
+          button(m.view, "Decline…")!.getBoundingClientRect().width,
+          0,
+        );
       if (!oneLine) expect(parts[1]!.top).toBeGreaterThanOrEqual(parts[0]!.bottom);
     } finally {
       await page.viewport(size.width, size.height);
@@ -548,7 +634,7 @@ it("retries just the day when Edit cannot load a request", async () => {
   m.failDay();
   await press(m.view, "Edit");
   const retry = () =>
-    m.root.querySelector<HTMLElement>(".chooser + .first-read-notice [data-first-read-retry]");
+    m.root.querySelector<HTMLElement>("h1 + .first-read-notice [data-first-read-retry]");
   await expect.poll(retry).not.toBeNull();
   const before = m.reads.length;
   m.failDay(false);
@@ -560,16 +646,27 @@ it("retries just the day when Edit cannot load a request", async () => {
   expect(retry()).toBeNull();
 });
 
+it("shows a refused saved link above the groups even when Hours has requests", async () => {
+  atApprovalList();
+  const m = await mount();
+  history.pushState(null, "", "/approvals/person/worker/day/2026-10-14/request/gone");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await expect.poll(() => rowMessage(m)).toBeTruthy();
+  expect(
+    m.view.querySelector<HTMLSlotElement>('.list > slot[name="row-refusal"]')?.assignedElements(),
+  ).toHaveLength(1);
+});
+
 it("retries a failed request link with the same request selected", async () => {
   atApprovalList();
   const m = await mount();
   m.failDay();
-  const address = "/time-corrections/person/worker/day/2026-10-14/request/request-1";
+  const address = "/approvals/person/worker/day/2026-10-14/request/request-1";
   history.pushState(null, "", address);
   window.dispatchEvent(new PopStateEvent("popstate"));
   const retry = () => m.root.querySelector<HTMLElement>("[data-first-read-retry]");
   await expect.poll(retry).not.toBeNull();
-  expect(location.pathname).toBe("/time-corrections");
+  expect(location.pathname).toBe("/approvals");
   m.failDay(false);
   await userEvent.click(retry()!);
   const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
@@ -581,14 +678,12 @@ it("opens the selected request at its own address after a day link failed", asyn
   atApprovalList();
   const m = await mount();
   m.failDay();
-  history.pushState(null, "", "/time-corrections/person/worker/day/2026-10-10");
+  history.pushState(null, "", "/approvals/person/worker/day/2026-10-10");
   window.dispatchEvent(new PopStateEvent("popstate"));
   await expect.poll(() => m.root.querySelector("[data-first-read-retry]")).not.toBeNull();
   m.failDay(false);
   await openEditor(m);
-  expect(location.pathname).toBe(
-    "/time-corrections/person/worker/day/2026-10-14/request/request-1",
-  );
+  expect(location.pathname).toBe("/approvals/person/worker/day/2026-10-14/request/request-1");
 });
 
 it("offers one retry when the queue also loses contact during Edit", async () => {
@@ -625,15 +720,15 @@ it("a day for the wrong person is refused without opening its editor", async () 
   await change(m.root, "attendanceDay", "2026-10-14");
   await userEvent.click(m.root.querySelector<HTMLElement>("[data-open-day]")!);
   await expect
-    .poll(() => m.root.querySelector(".chooser + .first-read-notice [role=alert]")?.textContent)
+    .poll(() => m.root.querySelector("h1 + .first-read-notice [role=alert]")?.textContent)
     .toBeTruthy();
   expect(m.root.querySelector("[data-first-read-retry]")).not.toBeNull();
   expect(m.queue.readError).toBe("");
   expect(m.root.querySelector("workforce-attendance-correction-dialog")!.open).toBe(false);
-  expect(location.pathname).toBe("/time-corrections");
+  expect(location.pathname).toBe("/approvals");
 });
 
-it("Edit on a request answers it from the day's current times and names To approve on its back control", async () => {
+it("Edit on a request answers it from the day's current times and names Approvals on its back control", async () => {
   atApprovalList();
   const m = await mount();
   const out = m.data.day.record.entries[0]!;
@@ -643,12 +738,10 @@ it("Edit on a request answers it from the day's current times and names To appro
     entry: { ...out.entry, entryId: "in-1", entryKind: "in", eventAt: "2026-10-14T08:00:00.000Z" },
   });
   const editor = await openEditor(m);
-  expect(location.pathname).toBe(
-    "/time-corrections/person/worker/day/2026-10-14/request/request-1",
-  );
+  expect(location.pathname).toBe("/approvals/person/worker/day/2026-10-14/request/request-1");
   const form = editor.shadowRoot!;
   expect(form.querySelector("wt-top-bar")?.heading).toContain("Ana ·");
-  expect(form.querySelector("wt-top-bar")?.backLabel).toBe("To approve");
+  expect(form.querySelector("wt-top-bar")?.backLabel).toBe("Approvals");
   expect(form.querySelector("[name=attendanceTime1]")).toHaveProperty("value", "18:30");
   expect(form.textContent).toContain("Waitron: 18:00 · Ana asked for 18:30.");
   await change(form, "attendanceTime1", "19:00");
@@ -666,11 +759,14 @@ it("Edit on a request answers it from the day's current times and names To appro
     reason: "Confirmed with the shift lead",
     changes: [{ target: { entryId: "out-1" }, at: "2026-10-14T17:00:00.000Z", offsetMinutes: 120 }],
   });
+  await expect
+    .poll(() => m.root.querySelector("wt-toast")?.message)
+    .toContain("Change sent to Ana Worker");
 });
 
 it("a finished day that gained a request since the list was read is refused and opens no editor", async () => {
   const previous = location.href;
-  history.replaceState(null, "", "/time-corrections");
+  history.replaceState(null, "", "/approvals");
   onTestFinished(() => history.replaceState(null, "", previous));
   const finished: FinishedAttendanceDay = {
     personId: "worker",
@@ -688,7 +784,7 @@ it("a finished day that gained a request since the list was read is refused and 
   await userEvent.click(m.view.querySelector<HTMLElement>("[data-edit-day]")!);
   await expect.poll(() => rowMessage(m)).toContain("The attendance record changed.");
   expect(m.root.querySelector("workforce-attendance-correction-dialog")!.open).toBe(false);
-  expect(location.pathname).toBe("/time-corrections");
+  expect(location.pathname).toBe("/approvals");
   await expect.poll(() => m.view.textContent).toContain(item.reason);
 });
 
@@ -749,11 +845,11 @@ it("Edit on a request the day no longer holds is refused and opens no editor", a
   expect(m.root.querySelector("workforce-attendance-correction-dialog")!.open).toBe(false);
 });
 
-it("names To approve on the editor's back control in Spanish", async () => {
+it("names Approvals on the editor's back control in Spanish", async () => {
   setLocale("es-ES");
   const m = await mount();
   const editor = await openEditor(m, "Editar");
-  expect(editor.shadowRoot!.querySelector("wt-top-bar")!.backLabel).toBe("Por aprobar");
+  expect(editor.shadowRoot!.querySelector("wt-top-bar")!.backLabel).toBe(es["nav.approvals"]);
   expect(editor.backLabel).toBe(m.root.querySelector("h1")!.textContent);
 });
 
@@ -813,9 +909,13 @@ it("a changed live day preserves an edited proposal, blocks its stale submission
 
 it("a refusal survives a later successful passive read", async () => {
   const m = await mount({ live: true });
+  m.host.style.cssText = "height:100px;overflow:auto";
   m.refuse("attendance.state_changed");
   await press(m.view, "Approve");
   await expect.poll(() => rowMessage(m)).toBeTruthy();
+  expect(m.queue.querySelector("wt-banner")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    m.host.getBoundingClientRect().top,
+  );
   const message = rowMessage(m);
   const count = m.reads.filter((r) => r.path.endsWith("/queue")).length;
   m.liveData!.invalidate([{ type: "time_entries" }]);
@@ -852,7 +952,7 @@ it("a lost POST checks its command receipt before any retry and never sends auto
   await press(m.view, "Approve");
   await expect.poll(() => m.view.querySelector("[data-retry-read]")).not.toBeNull();
   expect(m.commands).toHaveLength(1);
-  expect(button(m.view, "Decline")!.disabled).toBe(true);
+  expect(button(m.view, "Decline…")!.disabled).toBe(true);
   m.receipt({ commandId: m.commands[0]!.commandId, entryIds: ["approval"], replayed: true });
   await userEvent.click(m.view.querySelector<HTMLElement>("[data-retry-read]")!);
   await expect.poll(() => m.view.querySelector("[data-retry-read]")).toBeNull();
@@ -907,7 +1007,7 @@ it("a known absent receipt offers an explicit retry of only the original command
   expect(m.commands).toHaveLength(1);
   expect(m.view.textContent).toContain("No response was recorded.");
   const original = structuredClone(m.commands[0]);
-  expect(button(m.view, "Decline")!.disabled).toBe(true);
+  expect(button(m.view, "Decline…")!.disabled).toBe(true);
   expect(
     (m.root.querySelector("[name=attendancePerson]") as HTMLElement & { disabled: boolean })
       .disabled,
@@ -926,7 +1026,7 @@ it("a receipt naming another command remains uncertain and never unlocks another
   await press(m.view, "Approve");
   await expect.poll(() => m.view.querySelector("[data-retry-read]")).not.toBeNull();
   expect(button(m.view, "Retry response")).toBeUndefined();
-  button(m.view, "Decline")!.click();
+  button(m.view, "Decline…")!.click();
   expect(m.commands).toHaveLength(1);
 });
 
@@ -986,7 +1086,7 @@ it("starts one stream despite failed lookups, hiding self-actions and the choose
     m.liveData!.invalidate([{ type: "persons" }]);
     await expect.poll(() => m.view.textContent).toContain("Closed the shop late");
     expect(button(m.view, "Approve")).toBeUndefined();
-    expect(button(m.view, "Decline")).toBeUndefined();
+    expect(button(m.view, "Decline…")).toBeUndefined();
     expect(m.reads.every((read) => read.passive === "1")).toBe(true);
     expect(streams).toHaveLength(1);
     expect(streams[0]!.close).not.toHaveBeenCalled();
@@ -1106,7 +1206,7 @@ it("a finished day whose read fails says so as the opening's failure and leaves 
   m.failDay();
   await userEvent.click(m.view.querySelector<HTMLElement>("[data-edit-day]")!);
   await expect
-    .poll(() => m.root.querySelector(".chooser + .first-read-notice [role=alert]")?.textContent)
+    .poll(() => m.root.querySelector("h1 + .first-read-notice [role=alert]")?.textContent)
     .toBeTruthy();
   expect(m.queue.readError).toBe("");
   expect(m.root.querySelector("workforce-attendance-correction-dialog")!.open).toBe(false);
@@ -1140,7 +1240,7 @@ it("Try again reads a lookups read that failed after the page loaded", async () 
   await expect.poll(() => m.queue.readError).not.toBe("");
   const panel = m.view.querySelector("[data-first-read-failed]")!.getBoundingClientRect();
   expect([
-    panel.top - m.root.querySelector(".chooser")!.getBoundingClientRect().bottom,
+    panel.top - m.root.querySelector("h1")!.getBoundingClientRect().bottom,
     m.view.querySelector("section")!.getBoundingClientRect().top - panel.bottom,
   ]).toEqual([16, 16]);
   m.allowLookups();
@@ -1161,10 +1261,13 @@ it("with live data, an approved request or approved days read the queue once mor
   await settled();
   expect(queueReads(m)).toBe(before + 1);
   await expect.poll(() => approveAll(m).disabled).toBe(false);
+  expect(m.view.activeElement).toBe(m.view.querySelector(".day-facts strong"));
+  await new Promise((resolve) => setTimeout(resolve, 850));
   await userEvent.click(approveAll(m));
   await expect.poll(() => m.approvals.length).toBe(1);
   await expect.poll(() => m.view.querySelector("[data-approve-all]")).toBeNull();
   await settled();
+  expect(m.root.activeElement).toBe(m.root.querySelector("h1"));
   expect(queueReads(m)).toBe(before + 2);
 });
 
@@ -1177,8 +1280,10 @@ it("with live data, an approval holds the queue's actions until the queue read a
   await expect.poll(() => m.commands.length).toBe(1);
   await expect.poll(() => queueReads(m)).toBe(before + 1);
   await settled();
-  expect(button(m.view, "Approve")?.disabled).toBe(true);
-  expect(approveAll(m).disabled).toBe(true);
+  expect(m.view.activeElement).toBe(button(m.view, "Approve"));
+  expect(approveAll(m).disabled).toBe(false);
+  approveAll(m).click();
+  expect(m.approvals).toEqual([]);
   queueRead.resolve({ finishedDays: [finishedDay], items: [] });
   await expect.poll(() => m.view.textContent).not.toContain(item.reason);
   await expect.poll(() => approveAll(m).disabled).toBe(false);
@@ -1194,7 +1299,9 @@ it("with live data, approved days hold Approve all until the queue read again ar
   await userEvent.click(approveAll(m));
   await expect.poll(() => m.approvals.length).toBe(1);
   await settled();
-  expect(approveAll(m).disabled).toBe(true);
+  expect(approveAll(m).hasAttribute("loading")).toBe(true);
+  expect(m.view.activeElement).toBe(approveAll(m));
+  expect(m.root.querySelector("wt-toast")?.message).toContain("Day approved: Ana Worker");
   queueRead.resolve({ finishedDays: [], items: [] });
   await expect.poll(() => m.view.querySelector("[data-approve-all]")).toBeNull();
 });
@@ -1206,7 +1313,7 @@ it("with live data, a queue read again that fails ends the wait and says the rea
   await userEvent.click(button(m.view, "Approve")!);
   await expect.poll(() => m.commands.length).toBe(1);
   await settled();
-  expect(button(m.view, "Approve")?.disabled).toBe(true);
+  expect(m.view.activeElement).toBe(button(m.view, "Approve"));
   queueRead.reject(new Error("offline"));
   await expect.poll(() => m.queue.readError).not.toBe("");
   await expect.poll(() => button(m.view, "Approve")?.disabled).toBe(false);
