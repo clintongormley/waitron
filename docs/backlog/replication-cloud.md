@@ -188,7 +188,11 @@ controls remain open; no provider work is authorised.
   unresolved `handover.peer_unknown` even from a box whose silence would allow sales
   (`apps/server/src/boot.reconcile.test.ts`). Lane A’s two-server trials on 30 December 2026
   showed both boxes can sell and file for as long as the two boxes cannot reach each other.
-  A link working only from the new main box to the old one can leave both selling.
+  Once the link worked both ways, both still sold for up to 28.9 seconds in those trials.
+  Slow or failed replies can extend that time. A one-way link can leave both selling,
+  including when only the old main box can reach the new one after “Will not return”.
+  A box the old main box removed after taking over can reappear as a spare on the new
+  main box without a message.
   If the new main box returns briefly and fails, the old box can stay stopped without Take over.
   If each box removed the other, both may sell. After restoring an old backup, the wrong box
   can keep selling while the right one waits until someone switches the wrong one off.

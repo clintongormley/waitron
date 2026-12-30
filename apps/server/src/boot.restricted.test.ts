@@ -748,7 +748,7 @@ describe("a full start's stepdown, through its test seam", () => {
     const replacedBySpare =
       () =>
       (nodeId: string): MembershipDocumentBody["nodes"] => [
-        { nodeId, contactUrl: "https://box.example", standing: "evicted" },
+        { nodeId, contactUrl: "https://box.example", standing: "sell-only" },
         { nodeId: SPARE.nodeId, contactUrl: spareUrl, standing: "serving-primary" },
       ];
 
