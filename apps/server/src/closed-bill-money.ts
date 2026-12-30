@@ -5,8 +5,10 @@ import {
   workingOrders,
   billPayments,
   correctivesOf,
+  givenUpAdvanceSql,
   invoiceCorrections,
   refunds as refundRows,
+  standingDeduction,
   tenders,
   type Transaction,
 } from "@waitron/db";
@@ -248,6 +250,21 @@ export function goodwillCents(tx: Transaction, billId: string): number {
   return row?.goodwill ?? 0;
 }
 
+/** Whether the receipt `saleId`, or its bill once `reopened`, takes nothing off for `advance`, and no
+ * give-back is why: {@link givenBackCentsSql} counts the advance's money when one is. */
+export function stoppedCounting(
+  tx: Transaction,
+  saleId: string,
+  advance: string,
+  reopened: boolean,
+): boolean {
+  return !!tx.get(sql`select 1 where (${reopened ? 1 : 0}
+      or ${standingDeduction(sql`${saleId}`, sql`${advance}`)} = 0)
+    and not exists (select 1 from sales gc join sale_lines gl on gl.sale_id = gc.id
+      where gl.deducts_sale_id = ${advance} and ${correctivesOf(sql`gc`, sql`${saleId}`)}
+        and ${givenBackSql(sql`gc`)})`);
+}
+
 function giveBacksSql(sale: SQL, each: SQL): SQL {
   return sql`(select coalesce(-sum(${each}), 0) from sales gc
       where ${correctivesOf(sql`gc`, sale)} and ${givenBackSql(sql`gc`)})`;
@@ -282,11 +299,13 @@ const unfiledBackSql = sql`coalesce((select sum(ur.applied_amount) from invoice_
             join refunds ur on ur.id = ul.tender_refund_id
             where uc.original_sale_id = av.id and uc.state <> 'filed' and +ur.state = 'completed'), 0)`;
 
-/** The money each of the settled bill `bill`'s advances holds over it ({@link overBillSql}), added up. */
+/** The money each of the settled bill `bill`'s advances holds over it ({@link overBillSql}), added up,
+ * leaving out one the bill gave up ({@link givenUpAdvanceSql}). */
 export function advanceExcessCentsSql(sale: SQL, bill: SQL): SQL {
   return sql`coalesce((select sum(${overBillSql(sale, unfiledBackSql)})
         from bill_payments ap join bill_advances ba on ba.bill_payment_id = ap.id
-        join sales av on av.id = ba.advance_sale_id where ap.working_order_id = ${bill}), 0)`;
+        join sales av on av.id = ba.advance_sale_id where ap.working_order_id = ${bill}
+          and not ${givenUpAdvanceSql(sql`av.id`, bill)}), 0)`;
 }
 
 /** What one of a settled bill's advances has over the bill, in cents: the money it holds (`held`), and
@@ -297,7 +316,8 @@ export interface AdvanceExcess {
   declared: number;
 }
 
-/** Each {@link AdvanceExcess} of the bill `billId`; none for a bill not settled. */
+/** Each {@link AdvanceExcess} of the bill `billId`, leaving out an advance it gave up; none for a bill
+ * not settled. */
 export function advanceExcesses(tx: Transaction, billId: string): AdvanceExcess[] {
   return tx
     .all<AdvanceExcess>(
@@ -307,7 +327,8 @@ export function advanceExcesses(tx: Transaction, billId: string): AdvanceExcess[
     from working_orders wo left join sales s on s.working_order_id = wo.id
     join bill_payments ap on ap.working_order_id = wo.id
     join bill_advances ba on ba.bill_payment_id = ap.id join sales av on av.id = ba.advance_sale_id
-    where wo.id = ${billId} and wo.status = 'settled'`,
+    where wo.id = ${billId} and wo.status = 'settled'
+      and not ${givenUpAdvanceSql(sql`av.id`, sql`wo.id`)}`,
     )
     .filter(({ declared }) => declared > 0);
 }

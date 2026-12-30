@@ -890,6 +890,7 @@ declare module "@waitron/shared" {
     "advance.exceeds_bill": { mealTotal: string; advances: string };
     /** The booking's payment `advanceSaleId` is not one Pay lists today, or a bill has already
      * taken it off, or nothing is left of it. */
+    "advance.customer_different": { legalName: string };
     "advance.not_waiting": { advanceSaleId: string };
     /** A refund of the advance `saleId` after the invoice `finalSaleId` took it off, unless it can
      * correct both (`refuseUncorrectableAdvance`), or it gives back no more than the advance holds over
@@ -930,6 +931,18 @@ declare module "@waitron/shared" {
     "bill.corrected_twice":
       | { orderId?: string; original: string; returned: string; standing: string }
       | { invoice: string; receipt: boolean; orderId?: string };
+    /** An incident: `amount` of booking payments came off the bill `orderId`, and another bill, on
+     * another box, took the same payments off. `other` names that bill's receipt or invoice. */
+    "bill.advance_used_twice": {
+      orderId: string;
+      amount: string;
+      invoice: string;
+      other: string;
+    };
+    /** An incident: a box replaced before the bill `orderId` was sold, which may be this one after a
+     * switch back, refunded `amount` of the booking payments the bill takes off, counting no more
+     * than the bill takes off beyond what is left of them. */
+    "bill.advance_given_back": { orderId: string; amount: string; invoice: string };
     /** An incident: `amount` too much was refunded on `paymentId`, a bill payment or lone tender:
      * beyond the payment, or beyond its tip. */
     "bill.excess_refund": {
@@ -1020,7 +1033,8 @@ declare module "@waitron/shared" {
      * Reopen bill found dishes neither served in full nor taken off service, printed with Print
      * anyway; Mark served on `released` ones lets it carry on. `canStop`: the asking device may stop
      * dishes (no device, or a profile with `take-orders`), something on the bill was served or its
-     * charge kept, and the bill was not handed over.
+     * charge kept, and the bill was not handed over. Close without paying refuses a table's closed
+     * bill that owes for the same dishes, `canStop` then always false.
      */
     "bill.unserved_dishes": {
       workingOrderId: string;

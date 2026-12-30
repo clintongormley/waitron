@@ -4,7 +4,6 @@ import { billPayDialogStyleSheets } from "./bill-pay-dialog-styles.js";
 import { amountPayStyles } from "./amount-pay.js";
 import { otherCardPayStyles, openingMachine } from "./other-card-pay.js";
 import { type PayRequest, type PayWay } from "./bill-pay-confirmation.js";
-import { BookingTakeOff, type TakeOff } from "./booking-payments-pay.js";
 import { pickedDishCount, reconcileItemPicks, type PayLine } from "./items-pay.js";
 import { type TablePayQuote } from "../state/table-pay-quote.js";
 import type { PaymentSlipAction, PayNotice } from "./pay-equipment.js";
@@ -199,7 +198,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) counterZoneName = "";
   @property({ attribute: false }) zeroClose?: () => Promise<void>;
   @property({ attribute: false }) rereadBalance?: () => Promise<BillBalance | undefined>;
-  @property({ attribute: false }) takeOff?: TakeOff;
   @property({ type: Boolean }) quiet = false;
   @property({ type: Boolean }) printedTableBill = false;
   @property() billName = "";
@@ -244,7 +242,6 @@ export class TillBillPayDialog extends LitElement {
     owed: this.balance?.outstanding,
     checkTime: this.checkTimeOffered,
   }));
-  readonly #takeOff = new BookingTakeOff(this);
   @state() private selectedAmount: PayAmountName | null = null;
   readonly #landscape = new SidewaysFoot(this, "data-quiet-pay-");
   readonly #compactKeys = compactKeys(this);
@@ -377,7 +374,6 @@ export class TillBillPayDialog extends LitElement {
     quietMethod: (method) => this.#quietMethod(method),
     requestClose: () => this.#requestClose(),
     sharePay: () => this.#sharePay,
-    takeOffAction: () => this.#takeOff,
     quietTip: () => this.quietTip,
     rowOpen: () => this.rowOpen,
     selectedAmount: () => this.selectedAmount,

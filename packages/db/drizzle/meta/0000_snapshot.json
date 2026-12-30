@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "cbc8bcc6-3271-4fbd-bee3-84452d6db848",
+  "id": "80996c89-04b4-4364-820f-3d4a4909b5bc",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -2687,7 +2687,7 @@
       "checkConstraints": {
         "order_events_kind_ck": {
           "name": "order_events_kind_ck",
-          "value": "\"order_events\".\"kind\" in ('dish.moved', 'dish.cancelled', 'group.submitted', 'group.joined', 'group.fired', 'group.reordered', 'group.lines_moved', 'group.removed', 'draft.created', 'draft.taken_over', 'draft.submitted', 'draft.discarded', 'bill.closed')"
+          "value": "\"order_events\".\"kind\" in ('dish.moved', 'dish.cancelled', 'group.submitted', 'group.joined', 'group.fired', 'group.reordered', 'group.lines_moved', 'group.removed', 'draft.created', 'draft.taken_over', 'draft.submitted', 'draft.discarded', 'bill.closed', 'booking.released')"
         },
         "order_events_dish_ck": {
           "name": "order_events_dish_ck",
@@ -2696,6 +2696,10 @@
         "order_events_group_ck": {
           "name": "order_events_group_ck",
           "value": "\"order_events\".\"kind\" not like 'group.%' or\n        (\"order_events\".\"party_id\" is not null and case\n          when json_extract(\"order_events\".\"detail\", '$.source') is 'customer' then\n            \"order_events\".\"kind\" in ('group.submitted', 'group.joined', 'group.removed')\n            and \"order_events\".\"actor_id\" is null and \"order_events\".\"actor_device_id\" is null\n          when json_extract(\"order_events\".\"detail\", '$.source') is 'business_day_close' then\n            \"order_events\".\"kind\" = 'group.removed'\n            and \"order_events\".\"actor_id\" is null and \"order_events\".\"actor_device_id\" is null\n          else (\"order_events\".\"actor_id\" is null) <> (\"order_events\".\"actor_device_id\" is null)\n        end)"
+        },
+        "order_events_release_ck": {
+          "name": "order_events_release_ck",
+          "value": "\"order_events\".\"kind\" <> 'booking.released' or\n        (\"order_events\".\"from_order_id\" is not null and \"order_events\".\"actor_id\" is not null)"
         },
         "order_events_bill_ck": {
           "name": "order_events_bill_ck",

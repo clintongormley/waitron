@@ -79,11 +79,8 @@ export const billPayments = table(
     recipientIdentifierType: label("recipient_identifier_type"),
     recipientIdentifierCountryCode: label("recipient_identifier_country_code"),
     invoiceDelivery: json<StagedInvoiceDelivery>("invoice_delivery"),
-    /** The highest `rowid` of this table when a pending payment moved to received, written by
-     * `completeBillPayment` in that move; `bill_payments_guard_update` refuses any other change to
-     * it. Rows are never deleted, so a payment whose row was written later has a higher `rowid`:
-     * this one was received before that row was written exactly when this value is lower. Null for
-     * a payment received as its row was written. */
+    /** Highest rowid on this bill when a pending payment became received. A rowid from
+     * another bill could be reused after a deletion. Null for immediate payments. */
     receivedAfterRow: bigCount("received_after_row"),
   },
   (t) => [

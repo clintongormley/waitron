@@ -1,7 +1,7 @@
 import { latenessJob, mapLook, TAB_KINDS } from "../state/floor-look.js";
 import { counterDishSummary, counterBalance } from "../widgets/counter-floor-row.js";
 import { counterPreparationAlert, readyToHandOver } from "../state/counter-ready.js";
-import type { BillSnapshot } from "./find-bill-open.js";
+import type { BillListSnapshot } from "./find-bill-open.js";
 import { html, nothing } from "lit";
 import { addDecimal, decimal, formatMoney } from "@waitron/shared";
 import type { OpenRow } from "../api/find-bill-types.js";
@@ -15,7 +15,7 @@ export function openRow(
   row: OpenRow,
   timeZone: string,
   disabled: boolean,
-  snapshot: BillSnapshot | undefined,
+  snapshot: BillListSnapshot | undefined,
   emit: (name: string, detail: unknown) => void,
 ) {
   const money = (amount: string) => formatMoney(amount, currentLocale());
@@ -61,7 +61,7 @@ export function openRow(
   const now = Date.now();
   const look = members?.length ? mapLook(members, now) : null;
   const job = look?.job;
-  const order = !b.partyId ? snapshot?.orders.find((o) => o.id === b.workingOrderId) : undefined;
+  const order = !b.partyId ? snapshot?.orders?.find((o) => o.id === b.workingOrderId) : undefined;
   const ready = order && readyToHandOver(order);
   function state() {
     if (b.copiedCollection) return t("copied_bill.guest");
@@ -92,7 +92,7 @@ export function openRow(
     if (
       direct &&
       b.zoneId &&
-      snapshot?.canOpen(b.zoneId, b.workingOrderId) !== false &&
+      snapshot?.canOpen?.(b.zoneId, b.workingOrderId) !== false &&
       !b.partyId &&
       !b.copiedCollection &&
       !b.collectionStatus &&

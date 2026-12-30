@@ -42,7 +42,6 @@ import "../widgets/tender-pay.js";
 import type { ConfirmPaymentDetail } from "../widgets/tender-pay.js";
 import {
   beingPaidNotice,
-  bookingPaymentNotice,
   billOrderTotals,
   draftBillDue,
   retryBillBalance,
@@ -148,9 +147,8 @@ export class TableOrderPaySummary {
     const totals = this.#billTotals(draft);
     const actions = this.options.selecting ? nothing : this.#paySection(totals !== nothing);
     return html`${this.options.mealEndOutcome()} ${beingPaidNotice(this.balanceShown())}
-      ${bookingPaymentNotice(this.balanceShown())} ${this.options.discountFoot()}
-      ${this.#billAmount(draft, totals !== nothing)} ${docked ? nothing : this.stillToPay(draft)}
-      ${totals}
+      ${this.options.discountFoot()} ${this.#billAmount(draft, totals !== nothing)}
+      ${docked ? nothing : this.stillToPay(draft)} ${totals}
       <div data-bill-actions ?hidden=${totals !== nothing && actions === nothing}>${actions}</div>`;
   }
 
@@ -338,9 +336,16 @@ export class TableOrderPaySummary {
     if (this.screen.billGone !== null && this.screen.orderId === undefined) return false;
     if (!this.screen.canSettle || !this.chargeable()) return false;
     const draftDue = this.#draftBillDue(this.options.draftStore);
-    return draftDue === undefined
-      ? this.#overpaidHere() === null
-      : compareDecimal(draftDue, decimal("0")) > 0;
+    if (draftDue !== undefined) return compareDecimal(draftDue, decimal("0")) > 0;
+    const balance = this.balanceShown();
+    // Before the first dish the booking counts as paid without being overpaid.
+    if (
+      balance?.total === "0.00" &&
+      balance.received !== "0.00" &&
+      balance.payments.some((payment) => payment.method === "booking_advance")
+    )
+      return false;
+    return this.#overpaidHere() === null;
   }
 
   /** Also when new dishes leave a paid bill paid. */

@@ -204,6 +204,7 @@ día da devolución. Aínda non se probou este caso con SumUp.
 Se a comprobación de pagamentos de cada noite atopa unha devolución feita na aplicación do teu provedor de tarxetas que Waitron non tiña,
 **Avisos** do panel de control indica o provedor, o importe e o tícket ou a factura completa, por exemplo **SumUp devolveu 26,70 € do tícket A/118.**
 Se o cliente aínda debe ese diñeiro e a conta mostra **Cobra**, cóbrao aí: na mesa se segue aberta ou, se non, no tícket, en **Contas**.
+Se xa marchou e a mesa segue aberta, escolle **Pecha sen cobrar** en **⋮** cando todos os pratos estean marcados como servidos.
 
 ## Escoller os documentos despois de cobrar {#settlement-document}
 
@@ -458,8 +459,9 @@ factura non se enviou por correo, ábrea e escolle **Envía por correo electrón
 ## Buscar, cambiar ou cancelar unha reserva {#find-booking}
 
 Cando un cliente chame por unha reserva, abre **Contas** e escribe o seu nome ou o teléfono.
-As reservas de hoxe en diante saen as primeiras, baixo **Próximas** se a busca atopa tamén visitas
-anteriores. Preme a reserva para ver os seus datos.
+Se tamén atopas visitas anteriores, en **Próximas** verás as reservas de hoxe en diante dos clientes que aínda non sentaron.
+Preme a reserva para ver os seus datos.
+Tamén podes buscar as reservas de onte cun pagamento pendente ou xa engadido a unha conta.
 
 Escolle **Cambia a reserva** para cambiar os comensais, a data, a hora ou a mesa e despois **Garda**.
 Escolle **Cancela a reserva** para cancelala no momento. Se non tes **Xestiona reservas**, o punto de
@@ -1912,6 +1914,9 @@ Toca unha mesa libre para sentar un grupo. Se ves unha reserva na pantalla, toca
 chegada para abrir o pedido co nome e o número de comensais da reserva. Debaixo da ficha tamén
 podes sentar un grupo sen reserva. A reserva segue asignada á mesa.
 
+Toca **Teñen reserva** ou **Outra reserva** para buscar por nome, teléfono, mesa ou hora.
+Se escolles unha reserva doutra mesa, esa mesa quedará libre cando confirmes a chegada do grupo.
+
 Cando sentas un grupo en varias mesas xuntas, o título amosa o nome completo gardado de cada mesa.
 
 Antes de sentar o grupo, consulta as horas das reservas sobre o número de comensais. Se as mesas
@@ -2589,27 +2594,24 @@ Ao pechala, escolle como entregar o tícket ou a factura.
 
 ## Usa o pagamento dunha reserva nunha conta {#booking-payment}
 
-Ás veces unha empresa paga a reserva por transferencia bancaria antes do día da comida.
-Un responsable rexistra o pagamento na reserva
-([Rexistrar o pagamento dunha reserva](modules.md#booking-payment-record)) e Waitron emítelle
-á empresa o tícket ou a factura completa nese momento. O día da comida, como os cartos xa se
-recibiron, engades o pagamento á conta da mesa para non cobralo outra vez.
+Antes de sentar o grupo desde a reserva, comproba canto pagou. Waitron engade o pagamento á conta automaticamente. Se os comensais fan un pedido de 17,50 € desde o móbil e xa pagaron 10,00 €, o móbil pídelles 7,50 € ([Rexistra o pagamento dunha reserva](modules.md#booking-payment-record)).
 
-Se hai algún pagamento de reserva pendente de usar, na parte superior de **Cobra** verás
-**Poñer o pagamento dunha reserva nesta conta**. Aparecen os pagamentos aínda sen usar de reservas de hoxe e de
-onte que seguen reservadas ou cuxos comensais xa están sentados. Primeiro aparecen os das mesas
-desta conta. En cada pagamento verás o número de factura, quen pagou, a data e o número de
-comensais da reserva e o importe. Non aparecen os pagamentos de reservas canceladas nin de
-clientes que non se presentaron. A pantalla da mesa tamén avisa se hai algún pagamento de
-reserva pendente de usar nunha das súas mesas.
+Se os clientes xa están sentados, abre a reserva en **Contas**. Tamén podes usar a ficha da reserva ao sentar o grupo. Escolle **Poñer 10,00 € nunha conta** → **Unha mesa**. Só ves mesas con clientes sentados. Só aparecen as contas abertas. Escolle a que ten os seus pratos. Waitron engade todos os pagamentos pendentes á vez e abre a conta.
 
-Comproba quen pagou, a data e o importe antes de escoller o pagamento. Cun toque engades todo o
-pagamento a esta conta. Non podes pasalo a outra. Se hai que pagar os pratos antes de que vaian
+Se escolliches unha conta equivocada, abre a reserva en **Contas**. Cando apareza **Mover 10,00 € a outra conta**, preme esa opción e escolle a mesa e a conta correctas. Podes mover o pagamento ata que a conta teña outro pagamento, se imprima ou se peche, ou se devolva parte do pagamento ou se deixe como propina.
+
+Para un pedido do Mostrador, escolle **Busca unha conta** e selecciona a conta aberta polo nome ou polo número de pedido. Se escolles unha mesa con varias contas, selecciona a que ten os pratos dos clientes.
+
+Se o pagamento se facturou a outro cliente, escolle unha conta ao seu nome ou usa **Devolver…** en **Reservas** do panel e cobra a comida por separado. Se o tícket non leva nome e o cliente quere o pagamento ao seu nome, abre o tícket en **Contas** e escolle **Convérteo en factura completa** se tes a opción antes de pechar a conta.
+
+No menú da mesa, escolle **Reserva** e comproba o nome e o importe. O pagamento aplícase á conta que ves. Desde **Mesas**, aplícase á primeira conta aberta. Escolle **Sen reserva** para devolver a reserva á lista sen mesa.
+
+Se hai que pagar os pratos antes de que vaian
 á cociña, Waitron pregúntache primeiro polas alerxias se aínda non respondiches por este grupo.
 
 Se o pagamento cobre a conta, Waitron envía decontado á cociña os pratos pendentes de pagamento. A conta segue aberta.
 
-Supoñamos que a empresa pagou 10,00 € ao reservar.
+Supoñamos que unha empresa pagou 10,00 € ao reservar.
 
 - Se a comida custa 14,00 €, cobra os 4,00 € pendentes en **Cobra**.
 - Se custa 10,00 €, a conta segue aberta. Péchaa cando rematen os comensais.
@@ -2619,8 +2621,7 @@ Supoñamos que a empresa pagou 10,00 € ao reservar.
 Engadir o pagamento non move efectivo e por iso non volve contar no peche de caixa do día.
 Se outro punto de venda xa usou o pagamento, Waitron rexeita o segundo intento.
 
-Se a reserva non ten ningún outro pagamento pendente, pasa automaticamente ao estado
-**Completada** ([Rexistrar o pagamento dunha reserva](modules.md#booking-payment-record)).
+Se marchan sen pedir nada, escolle **Pecha a mesa** para devolver o pagamento ou deixalo de propina.
 
 **Devolve parte do pagamento.** Se a empresa pagou máis do que chegou á mesa, podes devolver a
 diferenza en efectivo, ou escoller **Fóra de Waitron** se a envías ti, por exemplo por transferencia

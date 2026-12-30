@@ -65,6 +65,8 @@ export type FindBillOptions = {
 };
 
 export interface BillRow {
+  revision?: number;
+  expectedPartyRevision?: number;
   copiedCollection?: {
     name: string;
     wantedAt: string;
@@ -171,6 +173,7 @@ export interface TransactionOpen {
 /** A booking still to come. `bookingDate` is `YYYY-MM-DD` and `bookingTime` `HH:MM:SS`, both the
  * venue's own. */
 export interface UpcomingBooking {
+  past?: true;
   id: string;
   bookingDate: string;
   bookingTime: string;
@@ -178,8 +181,22 @@ export interface UpcomingBooking {
   contactName: string;
   tableName: string | null;
 }
-export type FoundBookingPayment = BookingPaymentFacts & { waiting: boolean; left: string | null };
+export type FoundBookingPayment = BookingPaymentFacts & {
+  saleId: string;
+  waiting: boolean;
+  left: string | null;
+};
+type BookingParty = { partyId: string; expectedPartyRevision: number };
+type BookingBill = { workingOrderId: string; revision: number };
+export type BookingDestination =
+  BookingParty | (BookingParty & BookingBill) | (BookingBill & { partyId?: never });
 export interface FoundBooking extends UpcomingBooking {
+  move?: {
+    fromOrderId: string;
+    fromRevision: number;
+    payments: { saleId: string; left: string }[];
+  };
+  paymentDay: boolean;
   contactPhone: string | null;
   notes: string | null;
   tableId: string | null;

@@ -1487,6 +1487,9 @@ describe("append-only triggers at boot", () => {
   );
 
   it.each([
+    ["bill_advances", "no_update"],
+    ["bill_advances", "no_delete"],
+    ["bill_payments", "no_delete"],
     ["verifactu_submissions", "guard_update"],
     ["verifactu_submissions", "no_delete"],
     ["verifactu_identities", "guard_update"],
@@ -1517,6 +1520,39 @@ describe("append-only triggers at boot", () => {
     },
     60_000,
   );
+
+  it("restores missing booking payment guards at startup", async () => {
+    const venueDir = await seededVenueDir();
+    const env = await tradingEnv(venueDir, await stateDir(undefined, { leaf: true }));
+    const guards = [
+      "bill_advances_no_update",
+      "bill_advances_no_delete",
+      "booking_release",
+      "bill_payments_no_delete",
+    ];
+    tamper(venueDir, guards.map((name) => `drop trigger ${name};`).join(" "));
+    const lines = await withLoggedLines(async () => {
+      const server = await startServer(env);
+      await server.close();
+    });
+    const reopened = await openVenueDatabase(venueDir);
+    try {
+      for (const name of guards)
+        expect(
+          reopened.venue.all(
+            sql`select name from sqlite_master where type='trigger' and name=${name}`,
+          ),
+        ).toEqual([{ name }]);
+    } finally {
+      await reopened.close();
+    }
+    expect(lines).toContainEqual(
+      expect.objectContaining({
+        event: "append_only.triggers_restored",
+        triggers: guards,
+      }),
+    );
+  }, 60_000);
 
   it("repairs both payment guards with Payments Off, retaining payment and journal", async () => {
     const venueDir = await seededVenueDir();

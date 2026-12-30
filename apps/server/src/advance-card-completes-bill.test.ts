@@ -308,6 +308,19 @@ describe("a reader card with its own receipt while another till's reader card is
   });
 });
 
+it("records the last payment on this bill when the reader replies, even if another bill took cash", async () => {
+  const billId = await bill70();
+  const other = await bill70();
+  const card = await heldCard(billId, {});
+  const cash = await cashOnOtherTill(other, "10.00");
+  await released(card);
+  expect(cash.status, JSON.stringify(cash.json)).toBe(200);
+  expect(
+    venue().db.all(sql`select received_after_row = rowid as own from bill_payments
+    where working_order_id = ${billId}`),
+  ).toEqual([{ own: 1 }]);
+});
+
 describe("a reader card with its own receipt started after another till's reader card was received", () => {
   it("that paid the bill off when it was taken is part of the bill's one €70 invoice", async () => {
     const billId = await bill70();

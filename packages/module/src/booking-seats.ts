@@ -89,7 +89,12 @@ export interface DescribedAdvance {
   /** The bill that took it off, by its table's name as the bill's receipt names it (null when that
    * names none); null when no bill took it. What has gone back from it there is `refunded` in cash and
    * `refundedOutside` outside Waitron. */
-  usedOn: { table: string | null; refunded?: Decimal; refundedOutside?: Decimal } | null;
+  usedOn: {
+    table: string | null;
+    countsOnOpenBill?: true;
+    refunded?: Decimal;
+    refundedOutside?: Decimal;
+  } | null;
 }
 
 /** A waiting payment as the person's confirmation named it. */
@@ -138,6 +143,12 @@ export interface CreditedAdvance {
 
 /** Core's verbs for a payment a booking receives before its day. */
 export interface BookingAdvanceServices {
+  applySeatedAdvances(
+    tx: Transaction,
+    tabId: string,
+    personId: string,
+    saleIds: readonly string[],
+  ): Promise<void>;
   /** Runs `fn` in a transaction whose issuance refusal is recorded as an incident once it rolls back. */
   withIssuance<T>(db: Database, fn: (tx: Transaction) => Promise<T>): Promise<T>;
   /** For the payments of a booking at `tableId`, or at none yet. */
@@ -192,6 +203,11 @@ export interface WaitingBookingPayment {
 }
 
 export interface BookingPayments {
+  completeSeatedBill(
+    tx: Transaction,
+    billId: string,
+    stillWaiting: (saleIds: readonly string[]) => Promise<boolean>,
+  ): Promise<void>;
   /**
    * The payments of bookings dated the venue's day at `now` or the day before that are booked or
    * seated, whether or not a bill has taken them off since.
@@ -231,6 +247,8 @@ export interface CustomerBooking {
 export type CustomerBookingPayment = DescribedAdvance;
 
 export interface CustomerBookings {
+  unlinkSeatedBooking(tx: Transaction, id: string, tabId: string): Promise<void>;
+  linkSeatedBooking(tx: Transaction, id: string, tableId: string, tabId: string): Promise<void>;
   /**
    * The bookings whose guests were seated on exactly these orders, the earliest first. It checks no
    * permission and follows no link between orders.
@@ -247,7 +265,8 @@ export interface CustomerBookings {
   ): Promise<{ found: CustomerBooking[]; bookingOf: Map<string, string> }>;
   /**
    * Those `ids` name, as {@link find} reads them, that are still booked for the venue day `from`
-   * (`YYYY-MM-DD`) or later, the earliest first. It checks no permission.
+   * (`YYYY-MM-DD`) or later, plus booked, seated or completed bookings with payment links
+   * on that day or the previous day, earliest first. The caller checks payment state and access.
    */
   upcoming(tx: Transaction, ids: readonly string[], from: string): Promise<CustomerBooking[]>;
   /** `bookings` in their order, each with its payments, as the Bookings page lists them. */

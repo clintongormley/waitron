@@ -265,6 +265,7 @@ it.each([false, true])("opens the table menu from the bill menu (wide: %s)", asy
     "pencil",
     "menu-guests",
     "table-tag",
+    "calendar",
     "menu-bill",
     "menu-open",
     "table-join",

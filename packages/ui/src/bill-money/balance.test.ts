@@ -157,3 +157,13 @@ it("labels the amount owed to a guest in the guest's words", () => {
   render(ui.billPayBalance({ ...bill, overpaid: "19.00" }, "en-GB", "To be returned"), root);
   expect(root.querySelector("[data-pay-overpaid] dt")?.textContent).toBe("To be returned");
 });
+
+it("leaves out of Paid what a payment no longer pays here, its tip still counted", () => {
+  const booking = { state: "received", applied: "10.00", tip: "1.00", notCounted: "6.00" };
+  const back = { state: "completed", appliedAmount: "4.00", tipAmount: "0.00" };
+  const cash = { state: "received", applied: "5.00", tip: "0.00" };
+  const paid = (...payments: BillMoneyBalance["payments"]) =>
+    show({ ...bill, payments }).querySelector("[data-pay-received] dd")?.textContent;
+  expect(paid({ ...booking, refunds: [back] }, cash)).toBe("€6.00");
+  expect(paid({ ...booking, notCounted: undefined, refunds: [back] }, cash)).toBe("€12.00");
+});

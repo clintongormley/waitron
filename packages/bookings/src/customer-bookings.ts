@@ -1,6 +1,13 @@
-import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, or, sql } from "drizzle-orm";
+import { addDay } from "@waitron/shared";
 import type { CustomerBookings } from "@waitron/module";
-import { advanceStatus, bookingsWhere, updateBooking, withPayments } from "./bookings.js";
+import {
+  advanceStatus,
+  bookingsWhere,
+  linkSeatedBooking,
+  updateBooking,
+  withPayments,
+} from "./bookings.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
 import { bookings } from "./schema/bookings.js";
 
@@ -9,6 +16,13 @@ const oneOf = (ids: readonly string[]) =>
   sql`(select value from json_each(${JSON.stringify(ids)}))`;
 
 export const BOOKINGS_CUSTOMERS: CustomerBookings = {
+  linkSeatedBooking,
+  async unlinkSeatedBooking(tx, id, tabId) {
+    await tx
+      .update(bookings)
+      .set({ status: "booked", tableId: null, tabId: null })
+      .where(and(eq(bookings.id, id), eq(bookings.status, "seated"), eq(bookings.tabId, tabId)));
+  },
   async read(tx, orderIds) {
     return bookingsWhere(tx, inArray(bookings.tabId, [...orderIds]));
   },
@@ -32,8 +46,17 @@ export const BOOKINGS_CUSTOMERS: CustomerBookings = {
     return bookingsWhere(
       tx,
       and(
-        eq(bookings.status, "booked"),
-        gte(bookings.bookingDate, from),
+        or(
+          and(eq(bookings.status, "booked"), gte(bookings.bookingDate, from)),
+          and(
+            inArray(bookings.bookingDate, [addDay(from, -1), from]),
+            inArray(bookings.status, ["booked", "seated", "completed"]),
+            inArray(
+              bookings.id,
+              tx.select({ id: bookingAdvances.bookingId }).from(bookingAdvances),
+            ),
+          ),
+        ),
         sql`(${bookings.id} in ${named} or ${bookings.id} in ${paid})`,
       )!,
     );

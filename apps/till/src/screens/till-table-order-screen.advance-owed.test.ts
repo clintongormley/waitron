@@ -73,3 +73,15 @@ it("Pay reads the box's still-owed figure as sent, not one worked out from the b
 
   await expect.element(dock.getByRole("button", { name: "Pay €30.00", exact: true })).toBeVisible();
 });
+
+it.each([
+  ["still owes", { outstanding: "10.00" }, true],
+  ["owes nothing", { outstanding: "0.00" }, false],
+  ["was left unpaid", { outstanding: "10.00", leftUnpaid: true }, false],
+])(
+  "offers Close without paying on a closed bill only while it owes: it %s",
+  async (...[, over, is]) => {
+    const { menu } = await shown(printed({ status: "settled", stillOwed: undefined, ...over }));
+    expect(menu.querySelector('[data-action="close-without-paying"]') !== null).toBe(is);
+  },
+);

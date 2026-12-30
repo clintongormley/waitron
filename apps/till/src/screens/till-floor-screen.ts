@@ -372,6 +372,8 @@ export class TillFloorScreen extends LitElement {
   /** Called as a person chooses a room or All zones, which may open only after a slide. */
   @property({ attribute: false }) zoneChosen?: () => void;
   @property({ attribute: false }) writeZone?: (changes: Record<string, string>) => void;
+  @property({ attribute: false }) billOrders: import("./find-bill-open.js").BillSnapshot["orders"] =
+    [];
   @property({ attribute: false }) counterReady: readonly CounterReadyZone[] = [];
   @property({ attribute: false }) roomParks: ReturnType<typeof roomParks> = [];
   @property({ attribute: false }) counterCards: readonly CounterZoneSummary[] = [];

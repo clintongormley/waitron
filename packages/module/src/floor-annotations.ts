@@ -1,3 +1,4 @@
+import type { Decimal } from "@waitron/shared";
 import type { Transaction } from "@waitron/db";
 
 export type BookingTableOffLayout = (
@@ -11,9 +12,16 @@ export interface FloorSeatBooking {
   name: string;
   partySize: number;
   note: string | null;
+  paid?: string;
 }
 
-export type FloorMoveBooking = Omit<FloorSeatBooking, "note">;
+export interface FloorBookingChoice extends FloorSeatBooking {
+  phone: string | null;
+  tableId: string | null;
+  tableLabel: string | null;
+}
+
+export type FloorMoveBooking = Omit<FloorSeatBooking, "note" | "paid">;
 
 export type FloorDestinationBooking = Omit<FloorMoveBooking, "id"> & { tableId: string };
 
@@ -54,13 +62,29 @@ export interface FloorAnnotator {
     ): Promise<void>;
   };
   seating?: {
-    read(tx: Transaction, now: Date, tableId: string): Promise<FloorSeatBooking | null>;
+    choices(
+      tx: Transaction,
+      now: Date,
+      scope: ReadonlySet<string> | null,
+      waiting: (saleIds: string[]) => Promise<ReadonlyMap<string, Decimal>>,
+    ): Promise<FloorBookingChoice[]>;
+    read(
+      tx: Transaction,
+      now: Date,
+      tableId: string,
+      waitingTotal?: (
+        saleIds: readonly string[],
+        bookingDate: string,
+        bookingTime: string,
+      ) => Promise<string | undefined>,
+    ): Promise<FloorSeatBooking | null>;
     open<T extends { tabId: string }>(
       tx: Transaction,
       now: Date,
       tableId: string,
       bookingId: string,
-      seat: (party: { name: string; partySize: number }) => Promise<T>,
+      seat: (party: { name: string; partySize: number }, saleIds: readonly string[]) => Promise<T>,
+      fromTableId?: string | null,
     ): Promise<T>;
   };
 }

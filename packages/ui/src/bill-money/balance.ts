@@ -18,6 +18,8 @@ export interface BillMoneyPayment {
   applied: string;
   tip: string;
   held?: string;
+  /** The part of `applied` that no longer pays this bill: another box used or kept it. */
+  notCounted?: string;
   refunds?: readonly { state: string; appliedAmount: string; tipAmount: string }[];
 }
 
@@ -56,7 +58,8 @@ export function paidOnBill(balance: BillMoneyBalance): Decimal {
       .filter((refund) => refund.state === "completed")
       .map((refund) => moneyPlus(refund.appliedAmount, refund.tipAmount)),
   );
-  return subtractDecimal(sumDecimals(received.map(paymentTotal)), sumDecimals(returned));
+  const less = received.map((payment) => decimal(payment.notCounted ?? "0.00")).concat(returned);
+  return subtractDecimal(sumDecimals(received.map(paymentTotal)), sumDecimals(less));
 }
 
 export function cancelledRefundAmount(balance: BillMoneyBalance | null): Decimal | undefined {

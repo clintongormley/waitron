@@ -23,6 +23,7 @@ import type { StringKey } from "../i18n/strings.js";
 import type { AdjustTarget } from "../state/adjust-target.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { setMenuDiscountPicker, type SetMenuDiscountChoice } from "./table-set-menu-discount.js";
+import { finishWaitsOn } from "./finish-table-pricing.js";
 import { billActionRow } from "./order-bill-sheet.js";
 import { orderSheetPlacement } from "./table-action-panel-placement.js";
 import { billActions, correctedToZero, discountBillRow, isPaid } from "./table-bill-controls.js";
@@ -200,7 +201,7 @@ export class TableOrderBillDocuments {
     const store = this.options.draftStore;
     const unsent = store?.lines ?? [];
     if (
-      !owing(shown) ||
+      !(owing(shown) || finishWaitsOn(shown)) ||
       shown.leftUnpaid ||
       shown.reopened ||
       (this.options.host.lines.length === 0 && unsent.length === 0)
@@ -218,11 +219,12 @@ export class TableOrderBillDocuments {
     );
   }
 
-  /** Finish table's refusal while a bill is unpaid, naming the bill {@link finishBlocker} picks. */
+  /** Finish table's refusal while a bill is unpaid, naming a bill in the way. */
   finishRefusal(): TemplateResult | typeof nothing {
     const { host } = this.options;
     if (host.party === null || !host.finishRefused) return nothing;
-    const firstUnpaid = finishBlocker(shownBills(host.bills), host.orderId);
+    const bills = shownBills(host.bills);
+    const firstUnpaid = finishBlocker(bills, host.orderId) ?? bills.find(finishWaitsOn);
     if (firstUnpaid !== undefined && overpaidOf(firstUnpaid) !== null) return nothing;
     return html`<div class="finish-refusal" data-finish-refusal>
       ${formMessage(codeMessage("party.bill_outstanding"))}

@@ -1,5 +1,6 @@
 import type { RecipientIdentifierType } from "@waitron/country";
 import type {
+  FloorBookingChoice,
   FloorDestinationBooking,
   FloorMoveBooking,
   FloorSeatBooking,
@@ -153,6 +154,7 @@ export interface PartyBill {
   reserved?: string;
   /** A payment is pending or received on the bill, which the single payment refuses. */
   hasPayments: boolean;
+  seatedBookingId?: string;
   /** A booking's payment waits at one of the party's tables. */
   bookingPaymentWaiting?: true;
   /** The bill holds money: a pending payment, or received money not all given back. */
@@ -484,9 +486,19 @@ export class FloorApi extends InvoiceDeliveryApi {
   }
   getSeatBooking(
     tableId: string,
-    withTableIds: string[] = [],
+    withTableIds: string[],
+    mode: "choices",
+  ): Promise<{ choices: FloorBookingChoice[] } | null>;
+  getSeatBooking(
+    tableId: string,
+    withTableIds?: string[],
     mode?: "warningsOnly",
-  ): Promise<SeatBookings | null> {
+  ): Promise<SeatBookings | null>;
+  getSeatBooking(
+    tableId: string,
+    withTableIds: string[] = [],
+    mode?: "warningsOnly" | "choices",
+  ): Promise<SeatBookings | { choices: FloorBookingChoice[] } | null> {
     const query = new URLSearchParams();
     for (const id of withTableIds) query.append("withTableIds", id);
     if (mode) query.set(mode, "1");
@@ -498,10 +510,15 @@ export class FloorApi extends InvoiceDeliveryApi {
   seatBooking(
     tableId: string,
     bookingId: string,
-    { kitchenNote, closedZoneId }: Omit<SeatOptions, "name"> = {},
+    {
+      kitchenNote,
+      closedZoneId,
+      fromTableId,
+    }: Omit<SeatOptions, "name"> & { fromTableId?: string | null } = {},
   ): Promise<SeatResult> {
     return this.#request(`/api/tables/${tableId}/seat`, "POST", {
       bookingId,
+      ...(fromTableId === undefined ? {} : { fromTableId }),
       ...(kitchenNote === undefined ? {} : { kitchenNote }),
       ...(closedZoneId === undefined ? {} : { closedZoneId }),
     });

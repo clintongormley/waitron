@@ -104,6 +104,7 @@ import { removedUnshared } from "./removed-unshared.js";
 import { readIssuedSales } from "./sale-due.js";
 import { handedOver, servedOrCharged, type ServedBillDish } from "./served-dishes.js";
 import { invoicedCustomer } from "./split-after-print.js";
+import { leaveSettledUnpaid, settledCloseMoney } from "./settled-departure.js";
 import { readInvoiceNumbers, storedOrderTotal } from "./stored-order-lines.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
 import { requireEconomicWrite } from "./trading-admission.js";
@@ -257,7 +258,7 @@ export interface CloseWithoutPayingView {
   sent: CloseGroup & { cancelSlip: boolean };
   /** `cancelSlip`: some of it is on HOLD paper, so the close sends a Hold Cancelled slip. */
   held: CloseGroup & { cancelSlip: boolean };
-  /** What each payment has kept, tips aside, payments on account included. */
+  /** What each payment has kept, tips aside; on a closed bill, its part of `paid` (a deferred payment has no row). */
   payments: { method: string; amount: Decimal }[];
   paid: Decimal;
   /** The tips the received payments still hold. */
@@ -321,14 +322,14 @@ async function readPaid(tx: Transaction, billId: string) {
   const onAccount = kept.some(({ row }) => money.advances.payments.has(row.id));
   return {
     money,
-    kept,
+    kept: kept.map(({ row, netApplied }) => ({ method: row.method, amount: netApplied })),
     onAccount,
     paid: centsOf(kept.map(({ netApplied }) => netApplied)),
     tips: centsOf(tipsHeld(money.held)),
   };
 }
 
-type Paid = Awaited<ReturnType<typeof readPaid>>;
+type Paid = Awaited<ReturnType<typeof readPaid>> & { settledOwed?: number };
 
 /**
  * The figures of closing the bill `billId` without payment, and the checks the read and the close
@@ -363,11 +364,12 @@ export async function prepareCloseWithoutPaying(
       ? [await readCounterBill(tx, billId)]
       : (await readBillsOfParties(tx, [partyId])).get(partyId)!;
   const bill = bills.find((row) => row.workingOrderId === billId)!;
-  // A settled bill that owes is paid or recorded unpaid, never closed without paying. One the day
-  // close left unpaid can still be cancelled, its table freed or not.
+  // A bill the day close left unpaid can still be cancelled, its table freed or not.
   const byDayClose = await leftUnservedByDayClose(tx, billId, cfg.nodeId);
   const owing = byDayClose ? { ...bill, leftUnpaid: false } : bill;
-  if (!(await owesBeforeSettlement(tx, billId, owing)) || (await isCancelled(tx, billId)))
+  const settled = partyId === null ? undefined : await settledCloseMoney(tx, bill);
+  const owes = settled !== undefined || (await owesBeforeSettlement(tx, billId, owing));
+  if (!owes || (await isCancelled(tx, billId)))
     throw new AppError("bill.nothing_outstanding", { workingOrderId: billId });
   if (partyId !== null && !byDayClose) await requireOpenParty(tx, partyId);
   const revision = partyId === null ? billRevision : await partyRevision(tx, partyId);
@@ -384,7 +386,7 @@ export async function prepareCloseWithoutPaying(
   const issued = (await readIssuedSales(tx, [billId])).get(billId);
   // Closed first, the bill could not take the correction, which would then never file.
   if (issued !== undefined) await refuseWhileAdvanceCorrectionOpen(tx, billId);
-  const money = await readPaid(tx, billId);
+  const money = { ...(await readPaid(tx, billId)), ...settled };
   // A cancel opened from Find a bill does not go on to a refund.
   if (byDayClose && money.paid + money.tips > 0)
     throw new AppError("bill.payments_received", { workingOrderId: billId });
@@ -407,7 +409,7 @@ export async function prepareCloseWithoutPaying(
   const figures = {
     ...worked.figures,
     held: { ...held, dishes: [...held.dishes, ...saved] },
-    payments: money.kept.map(({ row, netApplied }) => ({ method: row.method, amount: netApplied })),
+    payments: money.kept,
     paid: centsToDecimal(money.paid),
     tips: centsToDecimal(money.tips),
   } satisfies Omit<CloseWithoutPayingView, "needs" | "shown">;
@@ -456,12 +458,12 @@ async function workOutOnReceipt(
   cfg: DeviceRequestConfig,
   billId: string,
   { saleId, amountDue }: { saleId: SaleId; amountDue: Decimal },
-  { money, onAccount, paid }: Paid,
+  { money, onAccount, paid, settledOwed }: Paid,
 ): Promise<Worked<CloseOnReceipt>> {
   const coming = await comingOffReceipt(tx, billId, saleId);
   const { gross, lineAmounts } = coming;
   const off = decimalToCents(gross);
-  const unpaid = decimalToCents(stillOwedOf(money, billId, amountDue)) - off;
+  const unpaid = (settledOwed ?? decimalToCents(stillOwedOf(money, billId, amountDue))) - off;
   const served = servedGroup(coming, unpaid + paid);
   const ending = served.dishes.length === 0 ? "cancel" : "unpaid";
 
@@ -793,10 +795,10 @@ export type CloseDeps = UnpaidDepartureDeps & Pick<InvoiceCorrectionDeps, "invoi
 
 /**
  * Closes the bill `billId` without payment, at most once per submission id: takes the dishes not
- * served off it, discards those not sent, and leaves the rest unpaid ({@link leaveUnpaid}). A bill
- * with a receipt files one corrective, only when the dishes coming off are worth more than 0.00; a
- * bill with none files one receipt, for the dishes left. With nothing served, the ending `cancel`
- * cancels the whole bill instead ({@link cancelBill}).
+ * served off it, discards those not sent, and leaves the rest unpaid ({@link leaveUnpaid}; for a table's
+ * closed bill {@link leaveSettledUnpaid}, which files nothing). A bill with a receipt files one corrective,
+ * only when the dishes coming off are worth more than 0.00; one with none files one receipt, for the
+ * dishes left. With nothing served, `cancel` cancels the whole bill instead ({@link cancelBill}).
  * `fallbackLocale` names the reason for an operator with no language of their own. The answer's
  * `state` is the party's, except that a cancel at a table answers `open` also when its table was freed;
  * a bill with no party answers `closed`, even one still waiting for a refund.
@@ -885,6 +887,12 @@ export async function closeWithoutPaying(
           ...(await unprintedReceipt(tx, cfg, credit)),
         };
       }
+      const by = { operatorId, authorizedBy: approvedBy ?? operatorId };
+      if (partyId !== null && bill.status === "settled") {
+        const expectedPartyRevision = await partyRevision(tx, partyId);
+        const asked = { ...req, billId, reason, expectedPartyRevision };
+        return leaveSettledUnpaid(tx, deps.backend, cfg, partyId, asked, by, deps.log, deps);
+      }
       const { saleId, amountDue: due } =
         prepared.saleId === null
           ? await issueOwing(
@@ -907,8 +915,7 @@ export async function closeWithoutPaying(
         partyId,
         expectedEdits: req.expectedEdits.map((sent) => (sent.billId === billId ? edit : sent)),
         reason,
-        operatorId,
-        authorizedBy: approvedBy ?? operatorId,
+        ...by,
         activityKey: `close-without-paying:${billId}:${req.submissionId}`,
         stopEveryDish: true,
       });

@@ -503,14 +503,14 @@ export function closedBillHistory(
   return Object.assign(draw, { payButton });
 }
 
-/** Whether the receipt Refund opens for a booking's payment refuses it: a receipt took the payment
- * off, and its bill was reopened without being over. */
 function bookingReceiptRefuses(payment: BillPaymentView, balance: BillBalance): boolean {
+  if (payment.method !== "booking_advance" || balance.status !== "open") return false;
+  if (payment.takenOffBy !== undefined) return overpaidOf(balance) === null;
   return (
-    payment.method === "booking_advance" &&
-    payment.takenOffBy !== undefined &&
-    balance.status === "open" &&
-    overpaidOf(balance) === null
+    !balance.saleId &&
+    !balance.cancelled &&
+    balance.total === "0.00" &&
+    compareDecimal(decimal(balance.received), decimal(balance.overpaid ?? "0.00")) > 0
   );
 }
 

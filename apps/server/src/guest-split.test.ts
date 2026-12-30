@@ -17,6 +17,13 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments, type CheckoutRequest } from "@waitron/payments";
+import { bookings } from "@waitron/bookings";
+import { menuItems } from "@waitron/menu";
+import { VENUE_SERVICE } from "./modules.js";
+import { publishWorkingMenu } from "./testing/publish-menu.js";
+import { addDish } from "./testing/added-dish.js";
+import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
+import { bookingAdvanceServices } from "./booking-advance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
@@ -28,6 +35,7 @@ import { insertPartyBill } from "./parties.js";
 import { mergeBills } from "./testing/bill-action-fixture.js";
 import { billRefundFields, observedPaymentBody } from "./testing/bill-payment-fixture.js";
 import {
+  type BillVenue,
   cashPayment,
   inTx,
   partyRevisionOf,
@@ -41,7 +49,11 @@ import { guestBuild } from "./testing/guest-build.js";
 import { scanTable } from "./testing/guest-scan.js";
 import { createTable } from "./testing/live-table.js";
 import { setPhonePaymentForTest, setTipsForTest } from "./testing/payment-settings.js";
-import { printed, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import {
+  printed,
+  reopenInPlace,
+  split as reopenPrinted,
+} from "./testing/split-after-print-fixture.js";
 import { tableSnapshot } from "./testing/table-snapshot.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
@@ -63,7 +75,14 @@ const EMAIL = { kind: "email", email: "guest@example.org", language: "en" };
 async function table(...dishes: string[]) {
   const db = suite.db;
   const venue = await provisionBillVenue(db, { printReceipts: true });
-  const { tableId, tabId: billId, partyId } = await seatedWith(venue, ...dishes);
+  return phonesAt(venue, await seatedWith(venue, ...dishes));
+}
+
+async function phonesAt(
+  venue: BillVenue,
+  { tableId, tabId: billId, partyId }: { tableId: string; tabId: string; partyId: string },
+) {
+  const { db } = venue;
   const phone = await scanTable(db, tableId);
   await setPhonePaymentForTest(db, true, phone.ring);
   await setTipsForTest(db, true);
@@ -174,6 +193,104 @@ const refusal = (code: string, params: object = {}, status = 409) => ({
 });
 
 const INVALID = refusal("request.invalid", { field: "body" }, 400);
+
+async function seatedPrepaid(grossPrice: number) {
+  const db = suite.db;
+  const venue = await provisionBillVenue(db, { printReceipts: true });
+  const { id: tableId } = await inTx(venue, (tx) =>
+    createTable(tx, { label: "Dining 4", zoneId: venue.zoneId }),
+  );
+  const day = venueToday();
+  const { id: bookingId } = await db
+    .insert(bookings)
+    .values({
+      tableId,
+      bookingDate: day,
+      bookingTime: "14:00",
+      partySize: 2,
+      contactName: "Mia",
+      createdBy: venue.adminId,
+    })
+    .returning()
+    .get();
+  const saleId = await issueBookingPayment(
+    { venue },
+    { bookingId, tableId, day },
+    { invoice: "ticket", amount: "10.00" },
+  );
+  const seated = await send(venue.app, venue.cookie, "POST", `/api/tables/${tableId}/seat`, {
+    bookingId,
+  });
+  expect(seated.status).toBe(200);
+  const { partyId, tabId } = seated.json as { partyId: string; tabId: string };
+  await inTx(venue, (tx) =>
+    VENUE_SERVICE.writePartyAllergy(tx, partyId, { answer: "none", guests: [] }, venue.operatorId),
+  );
+  const dish = venue.offerFor("Octopus");
+  await inTx(venue, async (tx) => {
+    const { menuId } = await tx
+      .update(menuItems)
+      .set({ grossPrice })
+      .where(eq(menuItems.id, dish))
+      .returning({ menuId: menuItems.menuId })
+      .get();
+    await publishWorkingMenu(tx, menuId);
+  });
+  await addDish(venue, { partyId, tabId }, dish, "fire");
+  return { db, venue, tableId, partyId, tabId, bookingId, saleId };
+}
+
+it.each([false, true])(
+  "keeps the booking payment until the remaining cash is paid (reopen printed bill: %s)",
+  async (reopen) => {
+    const { db, venue, partyId, tabId, bookingId, saleId } = await seatedPrepaid(1400);
+    const services = bookingAdvanceServices(venue.cfg, {
+      ...venue,
+      admission: testTradingAdmission(),
+    });
+    const payment = () => inTx(venue, (tx) => services.describeAdvances(tx, [saleId]));
+    await printed(venue, { partyId, tabId });
+    expect(await payment()).toMatchObject([{ usedOn: { countsOnOpenBill: true } }]);
+    let current = tabId;
+    if (reopen) {
+      const result = await reopenPrinted(venue, tabId, venue.cookie);
+      expect(result.status).toBe(200);
+      current = result.json.billId as string;
+      expect.soft(await payment()).toMatchObject([{ usedOn: { countsOnOpenBill: true } }]);
+      expect(
+        await db.select().from(bookings).where(eq(bookings.id, bookingId)).get(),
+      ).toMatchObject({
+        status: "seated",
+      });
+    }
+    expect((await cashPayment(venue, venue.cookie, current, "4.00")).status).toBe(200);
+    expect((await payment())[0]!.usedOn?.countsOnOpenBill).toBeUndefined();
+    expect(await db.select().from(bookings).where(eq(bookings.id, bookingId)).get()).toMatchObject({
+      status: "completed",
+    });
+  },
+);
+
+it("splits only what remains after staff seat a party with a booking payment", async () => {
+  const { db, venue, tableId, partyId, tabId } = await seatedPrepaid(1750);
+  const { read, set, share, settle, pay, initiate } = await phonesAt(venue, {
+    tableId,
+    partyId,
+    tabId,
+  });
+  expect(await read()).toMatchObject({ total: "17.50", paid: "10.00", owed: "7.50" });
+  expect(await set(start(2))).toMatchObject({ status: 200 });
+  expect((await read()).split).toMatchObject({ shares: ["3.75", "3.75"] });
+  expect((await pay(ONE, "8.75")).status).toBe(409);
+  expect(initiate).not.toHaveBeenCalled();
+  await settle(await share(1, "3.75"), { state: "paid", externalRef: "first" });
+  expect(await read()).toMatchObject({ owed: "3.75", split: { left: 1, shares: ["3.75"] } });
+  await settle(await share(1, "3.75", { receipt: EMAIL }), { state: "paid", externalRef: "last" });
+  expect(await db.select({ total: sales.total }).from(sales).orderBy(sales.total)).toEqual([
+    { total: 750 },
+    { total: 1000 },
+  ]);
+});
 
 it("starts a split once, and offers each person's share and tip in turn", async () => {
   const { set, read, rows, tableId, db } = await table(...FIVE);

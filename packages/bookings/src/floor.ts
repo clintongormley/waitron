@@ -1,8 +1,9 @@
 import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
-import type { Transaction } from "@waitron/db";
+import { diningTables, readVenueClock, type Transaction } from "@waitron/db";
 import type { FloorAnnotator, FloorDestinationBooking } from "@waitron/module";
-import { AppError } from "@waitron/shared";
-import { getBooking, linkSeatedBooking, updateBooking } from "./bookings.js";
+import { AppError, businessDayAt, sumDecimals, type Decimal } from "@waitron/shared";
+import { bookingSaleIds, getBooking, linkSeatedBooking, updateBooking } from "./bookings.js";
+import { bookingAdvances } from "./schema/booking-advances.js";
 import { bookings } from "./schema/bookings.js";
 import { venueWallClockAt } from "./wall-clock.js";
 
@@ -140,7 +141,44 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
     },
   },
   seating: {
-    async read(tx, now, tableId) {
+    async choices(tx, now, scope, waiting) {
+      const { date } = await venueWallClockAt(tx, now);
+      const start = businessDayAt(await readVenueClock(tx), now);
+      const rows = await tx
+        .select({
+          id: bookings.id,
+          name: bookings.contactName,
+          phone: bookings.contactPhone,
+          partySize: bookings.partySize,
+          note: bookings.notes,
+          time: bookings.bookingTime,
+          tableId: bookings.tableId,
+          tableLabel: diningTables.label,
+          zone: diningTables.zoneId,
+          sale: bookingAdvances.advanceSaleId,
+        })
+        .from(bookings)
+        .leftJoin(diningTables, eq(diningTables.id, bookings.tableId))
+        .leftJoin(bookingAdvances, eq(bookingAdvances.bookingId, bookings.id))
+        .where(and(eq(bookings.status, "booked"), inArray(bookings.bookingDate, [start, date])))
+        .orderBy(bookings.bookingDate, bookings.bookingTime, bookings.id);
+      const visible = rows.flatMap(({ zone, ...row }) =>
+        !scope || !row.tableId || (zone && scope.has(zone)) ? [row] : [],
+      );
+      const amounts = await waiting(visible.flatMap((row) => (row.sale ? [row.sale] : [])));
+      const cards = new Map<
+        string,
+        Omit<(typeof rows)[number], "zone" | "sale"> & { paid?: Decimal }
+      >();
+      for (const { sale, time, ...card } of visible) {
+        const amount = sale && amounts.get(sale);
+        const previous = cards.get(card.id)?.paid;
+        const paid = amount && previous ? sumDecimals([previous, amount]) : amount || previous;
+        cards.set(card.id, { ...card, time: time.slice(0, 5), ...(paid && { paid }) });
+      }
+      return [...cards.values()];
+    },
+    async read(tx, now, tableId, waitingTotal) {
       const { date, time } = await venueWallClockAt(tx, now);
       const [booking] = await tx
         .select({
@@ -156,18 +194,26 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
         .limit(1);
       if (booking === undefined || clockMinutes(booking.time) > clockMinutes(time) + 30)
         return null;
-      return { ...booking, time: booking.time.slice(0, 5) };
+      const paid =
+        waitingTotal &&
+        (await waitingTotal(await bookingSaleIds(tx, booking.id), date, booking.time));
+      return { ...booking, time: booking.time.slice(0, 5), ...(paid && { paid }) };
     },
-    async open(tx, now, tableId, bookingId, seat) {
+    async open(tx, now, tableId, bookingId, seat, fromTableId) {
       const { date } = await venueWallClockAt(tx, now);
       const booking = await getBooking(tx, bookingId);
       if (
         booking?.status !== "booked" ||
-        booking.tableId !== tableId ||
-        booking.bookingDate !== date
+        booking.tableId !== (fromTableId === undefined ? tableId : fromTableId) ||
+        (booking.bookingDate !== date &&
+          (fromTableId === undefined ||
+            booking.bookingDate !== businessDayAt(await readVenueClock(tx), now)))
       )
         throw new AppError("booking.invalid_transition", { bookingId });
-      const seated = await seat({ name: booking.contactName, partySize: booking.partySize });
+      const seated = await seat(
+        { name: booking.contactName, partySize: booking.partySize },
+        await bookingSaleIds(tx, bookingId),
+      );
       await linkSeatedBooking(tx, bookingId, tableId, seated.tabId);
       return seated;
     },

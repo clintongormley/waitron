@@ -10,16 +10,14 @@ export interface WaitingBookingAdvance {
   left: Decimal;
 }
 
-/**
- * The `seats`' payments at `now` that no bill has taken off and whose correctives leave something,
- * with what is left of each, in the seats' order.
- */
+/** Payments available to this bill, in the seats' order. */
 export async function waitingBookingAdvances(
   tx: Transaction,
   seats: readonly BookingPayments[],
   now: Date,
+  bill?: string,
 ): Promise<WaitingBookingAdvance[]> {
-  return stillWaiting(tx, await listedPayments(tx, seats, now));
+  return stillWaiting(tx, await listedPayments(tx, seats, now), bill);
 }
 
 async function listedPayments(
@@ -32,14 +30,15 @@ async function listedPayments(
   return listed;
 }
 
-/** Of `listed`, those no bill has taken off and whose correctives leave something. */
 async function stillWaiting(
   tx: Transaction,
   listed: readonly WaitingBookingPayment[],
+  bill?: string,
 ): Promise<WaitingBookingAdvance[]> {
   const left = await advancesLeftWaiting(
     tx,
     listed.map(({ saleId }) => saleId),
+    bill,
   );
   return listed.flatMap((payment) => {
     const amount = left.get(payment.saleId);
@@ -80,8 +79,9 @@ export async function readWaitingBookingPayments(
   seats: readonly BookingPayments[],
   partyId: string | null,
   now: Date,
+  bill?: string,
 ): Promise<WaitingBookingPaymentView[]> {
-  const waiting = await waitingBookingAdvances(tx, seats, now);
+  const waiting = await waitingBookingAdvances(tx, seats, now, bill);
   if (waiting.length === 0) return [];
   const tables = partyId === null ? new Set<string>() : await partyTableIds(tx, partyId);
   const documents = await currentDocuments(

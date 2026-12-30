@@ -268,6 +268,10 @@ export class TableOrderTopBar {
         this.options.actionWindow().closeActions();
         this.options.host.renderRoot.querySelector("till-order-kitchen-note")?.openEditor("menu");
         break;
+      case "booking":
+        this.options.actionWindow().closeActions();
+        this.options.dispatch("choose-booking", {});
+        break;
       case "name":
         this.options.names().openNaming();
         break;

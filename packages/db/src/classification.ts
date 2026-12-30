@@ -83,7 +83,7 @@ export const CORE_OWN_CLASSIFICATION: readonly ClassifiedTable[] = [
     "ledger",
     "each payment share kept as a tip; a refund records its reversal separately",
   ),
-  appendOnly(
+  classify(
     "bill_advances",
     "ledger",
     "which advance invoice was issued against which bill; never corrected",

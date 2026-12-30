@@ -1,19 +1,35 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { correctionTargetFor, latestVersionOf } from "@waitron/core";
 import { parties, sales, type Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
-import { AppError, centsToDecimal, saleId as brandSaleId } from "@waitron/shared";
+import {
+  AppError,
+  addDecimal,
+  centsToDecimal,
+  decimalToCents,
+  saleId as brandSaleId,
+  subtractDecimal,
+  sumDecimals,
+  type Decimal,
+} from "@waitron/shared";
+import { ZERO } from "./bill-allocation.js";
+import { readBillBalance } from "./bill-balance.js";
+import type { BillPaymentMethod } from "./bill-payment-method.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
+import type { ClosingBill } from "./close-without-paying-counter.js";
 import type { Logger } from "./logger.js";
+import { unservedDishes } from "./meal-end.js";
 import { refuseChangedInvoice } from "./merge-invoice.js";
 import { optionalDocument } from "./optional-document.js";
 import { departureOwesReceipt } from "./owed-receipts.js";
 import { checkAndBumpParty, readBillsOfParties } from "./parties.js";
 import { deliverDepartureReceipt } from "./receipt-undelivered.js";
+import { handedOver, servedOrCharged } from "./served-dishes.js";
 import { settledBillOwing } from "./settled-bill-payable.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import {
+  closePartyIfReady,
   insertDeparture,
   type RecordedDeparture,
   type UnpaidDepartureRequest,
@@ -25,6 +41,7 @@ import "./errors.js";
  * receipt is filed and settled already, so nothing is issued or filed, and its party may already be closed.
  * A receipt still owed, with no original queued and no later version replacing it, is delivered
  * here, as the job that prints owed receipts skips a bill left unpaid.
+ * With `closing`, it then closes the party unless something else keeps it open.
  */
 export async function leaveSettledUnpaid(
   tx: Transaction,
@@ -34,6 +51,7 @@ export async function leaveSettledUnpaid(
   req: UnpaidDepartureRequest,
   by: { operatorId: string; authorizedBy: string },
   log: Logger | undefined,
+  closing?: Parameters<typeof closePartyIfReady>[1],
 ): Promise<{ state: "open" | "closed"; departures: RecordedDeparture[] }> {
   const bill = (await readBillsOfParties(tx, [partyId]))
     .get(partyId)
@@ -80,9 +98,59 @@ export async function leaveSettledUnpaid(
     },
   );
   await clearBillRequestIfPaid(tx, req.billId, log);
+  if (closing !== undefined)
+    await closePartyIfReady(tx, closing, partyId, by.operatorId, req.expectedEdits);
   const [party] = await tx
     .select({ state: parties.state })
     .from(parties)
     .where(eq(parties.id, partyId));
   return { state: party!.state === "open" ? "open" : "closed", departures };
+}
+
+/** What a settled bill still owes and what Pay says it received, in cents, and the payments that make
+ * that up, except a deferred payment, which Pay counts as received. Undefined when it owes nothing,
+ * was left unpaid, or has no dish served or charged. Refuses `bill.unserved_dishes` when it owes and
+ * has a dish not served: taking it off would file. */
+export async function settledCloseMoney(
+  tx: Transaction,
+  { workingOrderId: billId, status, leftUnpaid }: ClosingBill,
+): Promise<
+  | { settledOwed: number; paid: number; kept: { method: BillPaymentMethod; amount: Decimal }[] }
+  | undefined
+> {
+  if (status !== "settled" || leftUnpaid) return undefined;
+  const settledOwed = await settledBillOwing(tx, billId);
+  if (settledOwed === undefined) return undefined;
+  const dishes = (await handedOver(tx, billId)) ? [] : await unservedDishes(tx, billId);
+  if (dishes.length > 0)
+    throw new AppError("bill.unserved_dishes", { workingOrderId: billId, dishes, canStop: false });
+  if ((await servedOrCharged(tx, billId)).length === 0) return undefined;
+  const { received, payments } = await readBillBalance(tx, billId, { now: null });
+  const paid = decimalToCents(received);
+  // As in keptCentsSql, a refund counts once its correction is filed.
+  const unfiled = tx.all<{ id: string }>(sql`select l.tender_refund_id as id
+    from invoice_correction_refunds l join invoice_corrections c on c.id = l.invoice_correction_id
+    join sales s on s.id = c.original_sale_id
+    where s.working_order_id = ${billId} and c.state <> 'filed'`);
+  // Advances last: each counts for what is left of it, within what the others leave of `paid`.
+  let rest = paid;
+  const kept = payments
+    .filter(({ state }) => state === "received")
+    .sort((a, b) => Number(a.saleId !== undefined) - Number(b.saleId !== undefined))
+    .flatMap(({ method, left, applied, held, refunds }) => {
+      const back = refunds.filter(
+        ({ id, state }) => state === "completed" && !unfiled.some((refund) => refund.id === id),
+      );
+      const holds =
+        left ??
+        subtractDecimal(
+          addDecimal(applied, held ?? ZERO),
+          sumDecimals(back.map((refund) => refund.appliedAmount)),
+        );
+      const cents = Math.min(rest, decimalToCents(holds));
+      if (cents <= 0) return [];
+      rest -= cents;
+      return [{ method, amount: centsToDecimal(cents) }];
+    });
+  return { settledOwed, paid, kept };
 }

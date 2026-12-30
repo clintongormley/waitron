@@ -14,6 +14,7 @@ import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { settleFromProviderRow } from "./bill-payments-loop.js";
 import { closedBillMoney } from "./closed-bill-money.js";
+import { readFindBill } from "./find-bill-bills.js";
 import { reopenedBillMoney } from "./reopened-bill-money.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
@@ -221,6 +222,14 @@ async function sendDish(
 }
 
 describe("closing a bill reopened after a goodwill refund", () => {
+  it("says in Bills, as in Pay, that nothing is owed", async () => {
+    const { tabId } = await reopenedAfterGoodwill();
+    const bill = await inTx(venue(), (tx) => readFindBill(tx, tabId));
+    expect(bill).toMatchObject({ total: "30.00", paid: "20.00", stillOwed: "0.00" });
+    const pay = await inTx(venue(), (tx) => readBillBalance(tx, tabId, { now: null }));
+    expect(pay.outstanding).toBe("0.00");
+  });
+
   it("closes with Close, no changes, filing nothing", async () => {
     const { tabId, saleId } = await reopenedAfterGoodwill();
     const filed = fiscalRecordCount(venue());

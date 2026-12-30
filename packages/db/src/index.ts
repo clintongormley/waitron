@@ -30,15 +30,22 @@ export type {
 export type { SQL } from "drizzle-orm";
 export { runMigrations } from "./migrate.js";
 export {
+  advanceGivenUp,
+  advanceUsedElsewhereSql,
   cameBackSql,
   closedReopeningSql,
   correctivesOf,
   documentCancelledBy,
   earliestOfRepeats,
   firstOfRepeatsSql,
+  givenUpAdvanceSql,
   linkFromReceipt,
   movedOn,
   ownCorrectivesOf,
+  refundCameBackAt,
+  refundedByReplacedBoxSql,
+  returnWholeSql,
+  standingDeduction,
 } from "./correctives-of.js";
 export { newestVersionFirst, standingDocumentId } from "./standing-document.js";
 export { removedLine } from "./removed-line.js";

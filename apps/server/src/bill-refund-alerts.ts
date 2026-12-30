@@ -14,7 +14,13 @@ import { AppError, centsToDecimal, jobOrigin, readOrigin, saleId } from "@waitro
 import type { Decimal, Origin } from "@waitron/shared";
 import { collectionRefundsOwed, excessRefunds, readRefundCoverage } from "./closed-bill-money.js";
 import { openAlert } from "./correction-incidents.js";
-import { correctedByBothBoxes, differsUnsaid, issuedByBothBoxes } from "./taken-over-correction.js";
+import {
+  advancesGivenBack,
+  advancesUsedTwice,
+  correctedByBothBoxes,
+  differsUnsaid,
+  issuedByBothBoxes,
+} from "./taken-over-correction.js";
 import "./errors.js";
 
 type RefundRow = typeof refunds.$inferSelect;
@@ -268,4 +274,48 @@ export async function raiseExcessRefunds(db: Database, now: Date): Promise<void>
         await markIncidentHandled(tx, { id: open.id, personId: null, handledAt: now });
       await raiseOnReceipt(tx, row, now, { amount, paymentId });
     });
+}
+
+/** Ends once `read` no longer finds the bill, and can then be raised again. While open, or once a person
+ * marked it handled, its amount is said once: only a larger one ends the open alert and is raised again. */
+export async function raiseAdvancesElsewhere(
+  db: Database,
+  now: Date,
+  code: "bill.advance_used_twice" | "bill.advance_given_back",
+): Promise<void> {
+  if (!db.get(sql`select 1 from handover_activations limit 1`)) return;
+  const read = (tx: Transaction) => {
+    const found = (code === "bill.advance_given_back" ? advancesGivenBack : advancesUsedTwice)(tx);
+    type Told = { id: string; sale: string; open: number; amount: number };
+    const told = tx.all<Told>(sql`
+      select id, sale_id as sale, acknowledged_at is null as open,
+        round(params ->> 'amount' * 100) as amount from incidents where code = ${code}
+        and (acknowledged_at is null or acknowledged_by is not null)`);
+    const tells = ({ sale, amount }: Told, row: (typeof found)[number]) =>
+      sale === row.filed && amount >= row.amount;
+    const over = told.filter((alert) => alert.open && !found.some((row) => tells(alert, row)));
+    const untold = found.filter((row) => !told.some((alert) => tells(alert, row)));
+    return { over, untold };
+  };
+  const { over, untold } = read(db);
+  if (over.length + untold.length === 0) return;
+  await withTransaction(db, async (tx) => {
+    const { over, untold } = read(tx);
+    for (const { id } of over)
+      await markIncidentHandled(tx, { id, personId: null, handledAt: now });
+    for (const row of untold) {
+      const { orderId, otherCode, otherNumber } = row;
+      const invoice = formatInvoiceNumber(row.code, row.number);
+      const bill = { orderId, amount: centsToDecimal(row.amount), invoice };
+      const error =
+        otherCode === null || otherNumber === null
+          ? new AppError("bill.advance_given_back", bill)
+          : new AppError("bill.advance_used_twice", {
+              ...bill,
+              other: formatInvoiceNumber(otherCode, otherNumber),
+            });
+      const alert = { origin: jobOrigin("payment_check"), saleId: saleId(row.filed), error };
+      await recordIncidentOnce(tx, { ...alert, severity: "error", detectedAt: now });
+    }
+  });
 }

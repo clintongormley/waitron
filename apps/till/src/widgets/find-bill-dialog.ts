@@ -1,3 +1,4 @@
+import { findBillHeading } from "./find-bill-heading.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
@@ -69,6 +70,7 @@ export interface FindBillPayDetail {
 export class TillFindBillDialog extends LitElement {
   static override styles = [
     baseStyles,
+    findBillHeading,
     firstReadNoticeStyles,
     paymentRowStyles,
     approvalStepStyles,
@@ -77,13 +79,6 @@ export class TillFindBillDialog extends LitElement {
     payNoticeStyles,
     formMessageStyles,
     css`
-      wt-step-sheet::part(heading) {
-        font-size: var(--wt-font-size-lg);
-        font-weight: var(--wt-font-weight-bold);
-        color: var(--wt-color-text);
-        letter-spacing: normal;
-        text-transform: none;
-      }
       wt-step-sheet:has(> till-supervisor-override-dialog)::part(rows) {
         padding-inline: 0;
       }

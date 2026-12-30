@@ -9,6 +9,7 @@ import {
 } from "./widgets/server-connection-notice.js";
 import { tillAppLayoutStyles } from "./till-app-layout-styles.js";
 import { finishOverpaidStyles } from "./widgets/finish-overpaid-sheet.js";
+import { bookingPickerStyles } from "./widgets/booking-picker.js";
 import { firstReadNoticeStyles } from "./widgets/first-read-notice.js";
 import { floorShellStyles } from "./widgets/floor-bar-styles.js";
 import { refusalBoxStyles, refusalPartStyles } from "./widgets/refusal-box.js";
@@ -133,6 +134,7 @@ export const tillAppStyles = css`
 export const tillAppSheets = [
   guestApprovalStyles,
   serverConnectionNoticeStyles,
+  bookingPickerStyles,
   firstReadNoticeStyles,
   floorShellStyles,
   ...refusalBoxStyles,

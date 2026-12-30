@@ -41,6 +41,18 @@ it("claims append_only., chain., clock. and invoice_correction. incidents for fi
       },
       { prefix: "bill.excess_refund", area: "bills", permission: "report.view", screen: "orders" },
       {
+        prefix: "bill.advance_used_twice",
+        area: "bills",
+        permission: "report.view",
+        screen: "orders",
+      },
+      {
+        prefix: "bill.advance_given_back",
+        area: "bills",
+        permission: "report.view",
+        screen: "orders",
+      },
+      {
         prefix: "bill.closed_at_day_end",
         area: "bills",
         permission: "report.view",

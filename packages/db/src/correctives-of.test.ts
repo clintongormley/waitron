@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
+  advanceGivenUp,
+  advanceUsedElsewhereSql,
   cameBackSql,
   closedReopeningSql,
   correctivesOf,
@@ -11,19 +13,28 @@ import {
   linkFromReceipt,
   movedOn,
   ownCorrectivesOf,
+  refundCameBackAt,
+  refundedByReplacedBoxSql,
 } from "./correctives-of.js";
+import { withTransaction } from "./tenancy.js";
 import { triggerRaised } from "./constraint-target.js";
 import { COVERAGE_REFUSAL } from "./trigger-refusals.js";
 import { captureError } from "./testing/errors.js";
 import { CORE_MIGRATIONS } from "./migrations.js";
 import { billReopenings } from "./schema/bill-reopenings.js";
+import { handoverActivations, handoverReturnBatches } from "./schema/handover/index.js";
+import { refunds } from "./schema/refunds.js";
+import { returnedRows } from "./schema/returned-rows.js";
 import { returnedSaleBills } from "./schema/returned-sale-bills.js";
 import { saleLines, saleSettlements, sales, tenders } from "./schema/sales.js";
 import { invoiceSeries } from "./schema/series.js";
 import {
   correctionReasonFor,
+  seedCashSale,
+  seedCompletedCashRefund,
   seedDevice,
   seedNode,
+  seedPerson,
   seedVenue,
   seedWorkingOrder,
 } from "./testing/seed.js";
@@ -475,4 +486,400 @@ it("came back when it has no lines or its return named its bill, and is only a c
     { back: 1, closed: 1 },
     { back: 1, closed: 1 },
   ]);
+});
+
+describe("advanceGivenUp", () => {
+  /** An advance, and a way to sell bills whose receipts take it off. */
+  async function anAdvance() {
+    const sell = await seller();
+    const line = async (saleId: string, lineGross: number, of: string, corrects?: string) => {
+      const [stored] = await suite.db
+        .insert(saleLines)
+        .values({
+          saleId,
+          lineNo: 1,
+          name: "Payment on account",
+          descriptions: { es: "Payment on account" },
+          quantity: corrects ? -1000 : 1000,
+          unitPrice: -909,
+          vatRate: 1000,
+          lineTotal: lineGross < 0 ? -909 : 909,
+          lineGross,
+          advanceRole: "deduction",
+          deductsSaleId: of,
+          correctsLineId: corrects ?? null,
+        })
+        .returning({ id: saleLines.id });
+      return stored!.id;
+    };
+    const advance = await sell(1000);
+    const nodeId = suite.db.get<{ id: string }>(sql`select node_id as id from sales limit 1`)!.id;
+    const placed = async () =>
+      (await seedWorkingOrder(suite.db, { deviceId: null, nodeId, status: "placed" })).id;
+    const taking = (receipt: string, deduction: string) => ({
+      receipt,
+      /** A correction that stops taking it off. */
+      reverse: async () =>
+        void (await line(await sell(1000, { correctsSaleId: receipt }), 1000, advance, deduction)),
+      /** A later correction that takes it off again. */
+      again: async () =>
+        void (await line(await sell(-1000, { correctsSaleId: receipt }), -1000, advance)),
+      /** Made a full invoice, as here or as it comes back: neither the credit nor the invoice names a bill. */
+      invoiced: async () => {
+        const credit = await sell(-500, { creditsSaleId: receipt });
+        const invoice = await sell(500, CUSTOMER);
+        await line(credit, 1000, advance, deduction);
+        const taken = await line(invoice, -1000, advance);
+        await reissue(receipt, credit, invoice);
+        return taking(invoice, taken);
+      },
+    });
+    const bill = async (of = advance) => {
+      const id = await placed();
+      const receipt = await sell(500, { workingOrderId: id });
+      const reopen = async () =>
+        void (await suite.db.insert(billReopenings).values({
+          workingOrderId: id,
+          reopenedAt: "2026-11-01T12:00:00.000Z",
+          reopenedByClose: true,
+          statusBefore: "placed",
+          reopenedVersionId: receipt,
+        }));
+      const givenUp = () =>
+        withTransaction(suite.db, async (tx) => advanceGivenUp(tx, advance, id));
+      return { id, ...taking(receipt, await line(receipt, -1000, of)), reopen, givenUp };
+    };
+    /** A receipt from another box, naming `workingOrderId` where this box holds its bill. */
+    const cameBack = async (workingOrderId?: string) => {
+      const saleId = await sell(500);
+      const deduction = await line(saleId, -1000, advance);
+      if (workingOrderId)
+        await suite.db.insert(returnedSaleBills).values({ saleId, workingOrderId });
+      return taking(saleId, deduction);
+    };
+    return { sell, advance, nodeId, placed, bill, cameBack };
+  }
+
+  /** A box taken over from; the answer records one batch of its records as back. */
+  async function returning(sourceNodeId: string) {
+    const operationId = randomUUID();
+    await suite.db.insert(handoverActivations).values({
+      operationId,
+      scenario: "emergency",
+      sourceNodeId,
+      destinationNodeId: await seedNode(suite.db),
+      evidence: {} as never,
+      personId: await seedPerson(suite.db, { displayName: operationId }),
+      activatedAt: "2026-11-01T12:00:00.000Z",
+    });
+    return async (inventory: string, batchIndex: number, batchCount: number) => {
+      const batch = { operationId, inventory, batchIndex, batchCount, batchDigest: "0" };
+      await suite.db.insert(handoverReturnBatches).values(batch);
+    };
+  }
+
+  it("holds for a bill reopened, or that no longer takes it off, while another's receipt does", async () => {
+    const { bill } = await anAdvance();
+    const [mine, other] = [await bill(), await bill()];
+    expect([await mine.givenUp(), await other.givenUp()]).toEqual([false, false]);
+    await mine.reopen();
+    expect([await mine.givenUp(), await other.givenUp()]).toEqual([true, false]);
+    await other.reverse();
+    expect([await mine.givenUp(), await other.givenUp()]).toEqual([false, true]);
+  });
+
+  it("is over once the bill is closed with it still taken off", async () => {
+    const { bill } = await anAdvance();
+    const mine = await bill();
+    await bill();
+    await mine.reopen();
+    expect(await mine.givenUp()).toBe(true);
+    await suite.db
+      .update(billReopenings)
+      .set({ closedAt: "2026-11-01T13:00:00.000Z", closedHow: "day_close" });
+    expect(await mine.givenUp()).toBe(false);
+  });
+
+  it("does not hold for a bill with no receipt", async () => {
+    const { bill, placed, advance } = await anAdvance();
+    await bill();
+    const unpaid = await placed();
+    expect(await withTransaction(suite.db, async (tx) => advanceGivenUp(tx, advance, unpaid))).toBe(
+      false,
+    );
+  });
+
+  it("does not count a receipt taking another advance off", async () => {
+    const { bill, sell } = await anAdvance();
+    const mine = await bill();
+    await bill(await sell(1000));
+    await mine.reopen();
+    expect(await mine.givenUp()).toBe(false);
+  });
+
+  it.each(["another bill held here", "a bill not held here"])(
+    "counts a receipt that came back of %s, until it stops taking it off",
+    async (whose) => {
+      const { bill, placed, cameBack } = await anAdvance();
+      const mine = await bill();
+      await mine.reopen();
+      const back = await cameBack(whose.startsWith("another") ? await placed() : undefined);
+      expect(await mine.givenUp()).toBe(true);
+      await back.reverse();
+      expect(await mine.givenUp()).toBe(false);
+    },
+  );
+
+  it("counts a receipt of a bill not held here that was made a full invoice, until that stops", async () => {
+    const { bill, cameBack } = await anAdvance();
+    const mine = await bill();
+    await mine.reopen();
+    const invoice = await (await cameBack()).invoiced();
+    expect(await mine.givenUp()).toBe(true);
+    await invoice.reverse();
+    expect(await mine.givenUp()).toBe(false);
+  });
+
+  it("does not count another box's receipt of the same bill, nor the full invoice made from it", async () => {
+    const { bill, cameBack } = await anAdvance();
+    const mine = await bill();
+    await mine.reopen();
+    const theirs = await cameBack(mine.id);
+    expect(await mine.givenUp()).toBe(false);
+    await theirs.invoiced();
+    expect(await mine.givenUp()).toBe(false);
+  });
+
+  it("counts no receipt, naming a bill or none, once the other box's receipt of this bill came back", async () => {
+    const { bill, placed, cameBack } = await anAdvance();
+    const mine = await bill();
+    await mine.reopen();
+    await cameBack();
+    expect(await mine.givenUp()).toBe(true);
+    const theirs = await cameBack(mine.id);
+    await theirs.reverse();
+    expect(await mine.givenUp()).toBe(false);
+    await cameBack(await placed());
+    expect(await mine.givenUp()).toBe(false);
+  });
+
+  it("counts a receipt naming no bill where only a correction of this bill, or another's receipt, came back", async () => {
+    const { bill, placed, sell, cameBack } = await anAdvance();
+    const mine = await bill();
+    await mine.reopen();
+    await cameBack();
+    const saleId = await sell(-100, { correctsSaleId: mine.receipt });
+    await suite.db.insert(returnedSaleBills).values({ saleId, workingOrderId: mine.id });
+    await (await cameBack(await placed())).reverse();
+    expect(await mine.givenUp()).toBe(true);
+  });
+
+  it("does not count a receipt of a bill this box charged too, until that is given back", async () => {
+    const { bill, placed, sell, cameBack } = await anAdvance();
+    const mine = await bill();
+    await mine.reopen();
+    const theirs = await placed();
+    await cameBack(theirs);
+    expect(await mine.givenUp()).toBe(true);
+    const correctsSaleId = await sell(1500, { workingOrderId: theirs });
+    await sell(-500, { correctsSaleId });
+    expect(await mine.givenUp()).toBe(false);
+    await sell(-1000, { correctsSaleId });
+    expect(await mine.givenUp()).toBe(true);
+  });
+
+  it("counts no receipt of a box whose records are only partly back, until one return is whole", async () => {
+    const { bill, cameBack, nodeId } = await anAdvance();
+    const mine = await bill();
+    await mine.reopen();
+    await cameBack();
+    const theirs = await returning(nodeId);
+    await (
+      await returning(await seedNode(suite.db))
+    )("another box's", 0, 1);
+    expect(await mine.givenUp()).toBe(true);
+    await theirs("stopped", 0, 2);
+    expect(await mine.givenUp()).toBe(false);
+    await theirs("sent again", 0, 2);
+    expect(await mine.givenUp()).toBe(false);
+    await theirs("sent again", 1, 2);
+    expect(await mine.givenUp()).toBe(true);
+  });
+
+  it("counts no receipt of a box replaced again while only part of its latest return is back", async () => {
+    const { bill, cameBack, nodeId } = await anAdvance();
+    const mine = await bill();
+    await mine.reopen();
+    await cameBack();
+    await (
+      await returning(nodeId)
+    )("first", 0, 1);
+    expect(await mine.givenUp()).toBe(true);
+    const again = await returning(nodeId);
+    await again("second", 0, 2);
+    expect(await mine.givenUp()).toBe(false);
+    await again("second", 1, 2);
+    expect(await mine.givenUp()).toBe(true);
+  });
+
+  it("counts a receipt of a box whose records are all back, another box's only partly", async () => {
+    const { bill, cameBack, nodeId } = await anAdvance();
+    const mine = await bill();
+    await mine.reopen();
+    await cameBack();
+    await (
+      await returning(nodeId)
+    )("whole", 0, 1);
+    await (
+      await returning(await seedNode(suite.db))
+    )("stopped", 0, 2);
+    expect(await mine.givenUp()).toBe(true);
+  });
+
+  it("does not count the bill's own full invoice", async () => {
+    const { bill } = await anAdvance();
+    const mine = await bill();
+    await mine.reopen();
+    await mine.invoiced();
+    expect(await mine.givenUp()).toBe(false);
+  });
+
+  it("does not count a bill's own correction that took it off again", async () => {
+    const { bill } = await anAdvance();
+    const mine = await bill();
+    await mine.reverse();
+    await mine.again();
+    await mine.reopen();
+    expect(await mine.givenUp()).toBe(false);
+  });
+
+  it("looks the other receipts up by the advance they take off", async () => {
+    const { advance } = await anAdvance();
+    const plan = suite.db.all<{ detail: string }>(
+      sql`explain query plan select ${advanceUsedElsewhereSql(sql`${advance}`, sql`${randomUUID()}`)}`,
+    );
+    const steps = plan.map(({ detail }) => detail);
+    expect(steps).toContain(
+      "SEARCH tl USING INDEX sale_lines_deducts_sale_idx (deducts_sale_id=?)",
+    );
+    expect(steps.filter((step) => step.startsWith("SCAN t"))).toEqual([]);
+  });
+});
+
+describe("refundedByReplacedBoxSql", () => {
+  async function twoBoxes() {
+    await seedVenue(suite.db, { name: "Fixture Venue" });
+    const { saleId, tenderId, nodeId: old } = await seedCashSale(suite.db);
+    const spare = await seedNode(suite.db);
+    const personId = await seedPerson(suite.db, { displayName: "Operator" });
+    const refund = (nodeId: string, appliedAmount: number) =>
+      seedCompletedCashRefund(suite.db, { saleId, tenderId, nodeId, personId, appliedAmount });
+    const switched = (from: string, to: string, day: number) =>
+      suite.db.run(sql`insert into handover_activations values (${randomUUID()}, 'controlled',
+        ${from}, ${to}, '{}', ${personId}, ${`2026-11-0${day}T10:00:00.000Z`})`);
+    const refunded = (day: number) => {
+      const before = sql`${`2026-11-0${day}T12:00:00.000Z`}`;
+      return suite.db.get<{ sum: number }>(
+        sql`select ${refundedByReplacedBoxSql(sql`${saleId}`, before)} as sum`,
+      )!.sum;
+    };
+    return { saleId, tenderId, personId, old, spare, refund, switched, refunded };
+  }
+
+  it("counts each refund once, of a box replaced by then and not switched back to by then", async () => {
+    const { old, spare, refund, switched, refunded } = await twoBoxes();
+    await refund(old, 400);
+    await refund(spare, 50);
+    expect(refunded(9)).toBe(0);
+    switched(old, spare, 2);
+    expect([refunded(1), refunded(2)]).toEqual([0, 400]);
+    switched(spare, old, 3);
+    expect(refunded(9)).toBe(50);
+    switched(old, spare, 4);
+    expect([refunded(3), refunded(4)]).toEqual([50, 400]);
+  });
+
+  it("leaves out a refund that failed or is still waiting", async () => {
+    const { saleId, tenderId, personId, old, spare, refund, switched, refunded } = await twoBoxes();
+    await refund(old, 400);
+    switched(old, spare, 2);
+    const other = { saleId, tenderId, nodeId: old, authorizedBy: personId, requestedBy: personId };
+    const cash = { source: "operator_script", method: "cash", reason: "Goodwill" } as const;
+    for (const [appliedAmount, outcome] of [
+      [30, { state: "pending" }],
+      [7, { state: "failed", failedAt: "2026-11-01T10:00:00.000Z" }],
+    ] as const)
+      await suite.db.insert(refunds).values({
+        ...other,
+        ...cash,
+        ...outcome,
+        appliedAmount,
+        submissionId: randomUUID(),
+        fingerprint: "cash refund",
+      });
+    expect(refunded(9)).toBe(400);
+  });
+
+  it("goes on counting a refund when that box is switched back to after the moment", async () => {
+    const { old, spare, refund, switched, refunded } = await twoBoxes();
+    await refund(old, 400);
+    switched(old, spare, 2);
+    switched(spare, old, 4);
+    expect([refunded(3), refunded(4)]).toEqual([400, 0]);
+  });
+
+  it("counts a refund when another box than that one was switched to since", async () => {
+    const { old, spare, refund, switched, refunded } = await twoBoxes();
+    const third = await seedNode(suite.db);
+    await refund(old, 400);
+    switched(old, spare, 2);
+    switched(spare, third, 3);
+    expect(refunded(9)).toBe(400);
+  });
+
+  it("counts, by when they came back, only completed refunds this box was not copied with", async () => {
+    const { saleId, tenderId, personId, old, spare, switched } = await twoBoxes();
+    switched(old, spare, 2);
+    const at = (day: number) => `2026-11-0${day}T10:00:00.000Z`;
+    const refund = async (appliedAmount: number, day: number, backOn?: number, state = {}) => {
+      const [made] = await suite.db
+        .insert(refunds)
+        .values({
+          saleId,
+          tenderId,
+          nodeId: old,
+          appliedAmount,
+          submissionId: randomUUID(),
+          authorizedBy: personId,
+          requestedBy: personId,
+          source: "operator_script",
+          method: "cash",
+          state: "completed",
+          fingerprint: "refund",
+          reason: "Goodwill",
+          createdAt: at(day),
+          completedAt: at(5),
+          ...state,
+        })
+        .returning({ id: refunds.id });
+      if (backOn)
+        await suite.db.insert(returnedRows).values({ rowId: made!.id, returnedAt: at(backOn) });
+    };
+    const counted = sql`select ${refundedByReplacedBoxSql(sql`${saleId}`, refundCameBackAt)} as sum`;
+    const failed = { state: "failed", completedAt: null, failedAt: at(5) };
+    // Asked for before the switch, and completed only here.
+    await refund(1, 1);
+    await refund(20, 3, undefined, failed);
+    await refund(300, 3, undefined, { state: "pending", completedAt: null });
+    expect(suite.db.get(counted)).toEqual({ sum: 1 });
+    // Made after the last copy, before the switch.
+    await refund(4000, 1, 4);
+    // Came back waiting, and completed here.
+    await refund(50000, 3);
+    expect(suite.db.get(counted)).toEqual({ sum: 54001 });
+
+    const plan = suite.db.all<{ detail: string }>(sql`explain query plan ${counted}`);
+    const steps = plan.map(({ detail }) => detail);
+    expect(steps.filter((step) => /^SCAN r[rt]/.test(step))).toEqual([]);
+  });
 });

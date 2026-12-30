@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
+import type { Transaction } from "./client.js";
 
 /**
  * A condition true when the `sales` row the caller names `corrective` is one of the correctives
@@ -113,3 +114,73 @@ export function closedReopeningSql(c: SQL): SQL<number> {
   return sql<number>`(exists (select 1 from bill_reopenings cr where cr.corrective_sale_id = ${c}.id)
     or ${cameBackSql(c)})`;
 }
+
+/** What the receipt `sale` and its correctives still take off for the advance `advance`, in cents: 0 or less. */
+export const standingDeduction = (sale: SQL, advance: SQL) => sql`(
+  select coalesce(sum(tn.line_gross), 0)
+  from sale_lines tn join sales tc on tc.id = tn.sale_id where tn.deducts_sale_id = ${advance}
+    and (tc.id = ${sale} or ${correctivesOf(sql`tc`, sale)}))`;
+
+/** Whether the box `node` is not known to have sent only part of its records back after its latest switch. */
+export const returnWholeSql = (node: SQL): SQL<number> => sql<number>`
+        coalesce((select max(whole) from (select count(*) = hb.batch_count as whole
+          from handover_activations ha join handover_return_batches hb on hb.operation_id = ha.operation_id
+          where ha.source_node_id = ${node} and not exists (select 1 from handover_activations hn
+            where hn.source_node_id = ha.source_node_id and hn.rowid > ha.rowid)
+          group by hb.operation_id, hb.inventory)), 1)`;
+
+/** The receipt of another bill than `bill` that still takes the advance `advance` off, null for none. Two
+ * boxes can each have used one booking payment. None counts once a receipt of `bill` came back too: the
+ * other box may have moved part of that bill onto the bill it used the payment on. A receipt that comes
+ * back names its bill only where this box holds that bill, so one naming none counts as another bill's.
+ * A full invoice made from a receipt names none either, and that receipt answers for it. Nor does one
+ * count while a receipt of its bill that this box issued stands above zero, that bill being charged
+ * twice, or while the return after the latest switch from the box that issued it is known to be partial.
+ * That counts batches, where `returnCompletedFor` also checks their digests. */
+export function advanceUsedElsewhereSql(advance: SQL, bill: SQL): SQL<string | null> {
+  return sql<
+    string | null
+  >`(select te.id from sale_lines tl cross join sales te on te.id = tl.sale_id
+      where tl.deducts_sale_id = ${advance} and te.corrects_sale_id is null
+        and te.working_order_id is not ${bill}
+        and not exists (select 1 from sale_reissues ti where ti.invoice_sale_id = te.id)
+        and not exists (select 1 from returned_sale_bills tr join sales ts on ts.id = tr.sale_id
+          where tr.working_order_id = ${bill} and ts.corrects_sale_id is null)
+        and not exists (select 1 from returned_sale_bills tb
+          join sales tw on tw.working_order_id = tb.working_order_id where tb.sale_id = te.id
+            and tw.total + coalesce((select sum(tz.total) from sales tz
+              where ${correctivesOf(sql`tz`, sql`tw.id`)}), 0) > 0)
+        and ${returnWholeSql(sql`te.node_id`)}
+        and ${standingDeduction(sql`te.id`, advance)} < 0 limit 1)`;
+}
+
+/** What boxes replaced by the moment `before`, and not switched back to by then, have refunded of
+ * `advance`, in cents. A refund that failed or still waits does not count. */
+export const refundedByReplacedBoxSql = (advance: SQL, before: SQL): SQL<number> => sql<number>`(
+  select coalesce(sum(rr.applied_amount), 0) from refunds rr where rr.sale_id = ${advance}
+    and rr.state = 'completed' and exists (select 1 from handover_activations ra
+      where ra.source_node_id = rr.node_id and ra.activated_at <= ${before}
+        and not exists (select 1 from handover_activations rb
+          where rb.destination_node_id = rr.node_id and rb.rowid > ra.rowid
+            and rb.activated_at <= ${before})))`;
+
+/** The `before` with which {@link refundedByReplacedBoxSql} counts what a replaced box gave back and
+ * this box did not know of when it took over: when the refund came back, or completed here. Null,
+ * never counted, for one a correction filed here already counts. */
+export const refundCameBackAt = sql`iif(exists (select 1 from invoice_correction_refunds rl
+    join invoice_corrections rc on rc.id = rl.invoice_correction_id
+    where rl.tender_refund_id = rr.id and rc.state = 'filed'), null, coalesce(
+  (select rt.returned_at from returned_rows rt where rt.row_id = rr.id), rr.completed_at))`;
+
+/** Whether {@link advanceUsedElsewhereSql} finds one, while `bill` is reopened or its own receipt no
+ * longer takes the advance off. */
+export function givenUpAdvanceSql(advance: SQL, bill: SQL): SQL<number> {
+  return sql<number>`(exists (select 1 from sales own where own.working_order_id = ${bill}
+      and (${standingDeduction(sql`own.id`, advance)} = 0 or exists (select 1 from bill_reopenings gr
+        where gr.working_order_id = ${bill} and gr.closed_at is null)))
+    and ${advanceUsedElsewhereSql(advance, bill)} is not null)`;
+}
+
+/** {@link givenUpAdvanceSql} of the advance `advanceId` and the bill `billId`. */
+export const advanceGivenUp = (tx: Transaction, advanceId: string, billId: string): boolean =>
+  tx.get(sql`select 1 where ${givenUpAdvanceSql(sql`${advanceId}`, sql`${billId}`)}`) !== undefined;

@@ -65,8 +65,8 @@ Un administrador sense contrasenya no pot fer servir aquesta opció de recuperac
 Quan una empresa paga la reserva abans del dia reservat, registra el pagament
 a la reserva. Waitron emet el tiquet o la factura completa per a l’empresa al moment i
 l’imprimeix o l’envia per correu, segons el que triïs.
-El dia de la reserva, el personal afegeix el pagament al compte de la taula per no tornar-lo
-a cobrar ([Aplica el pagament d’una reserva a un compte](table-service.md#booking-payment)).
+Quan asseus el grup des de la reserva, Waitron afegeix el pagament al compte
+([Aplica el pagament d’una reserva a un compte](table-service.md#booking-payment)).
 Et cal **Gestiona les reserves**. Els encarregats tenen aquest permís per defecte.
 
 A **Reserves**, busca la reserva i tria **Registra un pagament…** (al mòbil, al menú de la fila).
@@ -138,8 +138,7 @@ mateixa, no la de l’original, mostra els diners que et quedes, sense el seu IV
 indemnització (EUR)**, aquest IVA a **IVA que el client podria reclamar (EUR)**, o els diners que
 has retornat a **Retornat al client (EUR)**.
 
-Quan un compte utilitza el pagament d’una reserva **Reservada** o **A taula**, i cap altre pagament
-de la reserva no està pendent, la reserva passa sola a **Completada**.
+Un cop assegut el grup, retorna el pagament des del compte al terminal. En tancar el compte, es completa la reserva.
 
 ## Activa o desactiva Pagaments o les normes laborals espanyoles {#module-state}
 

@@ -15,7 +15,6 @@ import { partPaidStyles } from "./part-paid.js";
 import { payNoticeStyles, paymentSlipStyles } from "./pay-equipment.js";
 import { quietPayStyles } from "./quiet-pay.js";
 import { sharePaidStyles } from "./share-paid.js";
-import { bookingPaymentsStyles } from "./booking-payments-pay.js";
 
 export { historyStyles };
 
@@ -399,5 +398,4 @@ export const billPayDialogStyleSheets = [
   partPaidStyles,
   cashPayStyles,
   payInputStyles,
-  ...bookingPaymentsStyles,
 ];

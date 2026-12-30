@@ -1,6 +1,7 @@
+import type { FloorBookingChoice } from "@waitron/module";
 import { html, nothing } from "lit";
 import type { TillApi } from "../api/client.js";
-import type { FloorZone, SeatBookings, TableState } from "../api/floor-api.js";
+import type { SeatBookings, TableState } from "../api/floor-api.js";
 import { seatingCapacity } from "../state/floor-map.js";
 import { seatGroupName } from "../state/floor-today.js";
 import type { SeatConfirmDetail } from "../widgets/seat-dialog.js";
@@ -13,6 +14,7 @@ export interface FloorSeating {
   booking: SeatBookings["booking"] | undefined;
   warnings?: SeatBookings["warnings"];
   failed?: boolean;
+  choices?: FloorBookingChoice[];
 }
 
 export function seatHeading(table: TableState, members: readonly TableState[] | null) {
@@ -34,20 +36,27 @@ export async function readSeatBooking(
 
 export function floorSeatDialog(
   seating: FloorSeating | null,
-  tables: readonly TableState[],
-  zones: readonly FloorZone[],
+  host: import("./till-floor-screen.js").TillFloorScreen,
   confirm: (detail: SeatConfirmDetail, seating: FloorSeating) => void,
   retry: (seat: FloorSeating) => Promise<void>,
   cancel: () => void,
 ) {
   if (seating === null) return nothing;
+  const { tables, zones, live, billOrders: orders, refreshCounterOrders: refresh } = host;
   return html`<till-seat-dialog
+    .api=${host.api}
+    .floor=${{ tables, zones, live, orders, refresh }}
     .tableLabel=${seating.heading}
+    .choices=${seating.choices ?? []}
+    .tableId=${seating.table.id}
     .booking=${seating.booking}
     .warnings=${seating.warnings ?? []}
     .retryBookings=${seating.failed ? () => retry(seating) : undefined}
     .room=${zones.find((zone) => zone.id === seating.table.zoneId)?.name ?? ""}
     .seats=${seatingCapacity(tables, seating.table.id, seating.withTableIds)}
+    @booking-payments-changed=${() => retry(seating)}
+    @open-table=${cancel}
+    @open-parked=${cancel}
     @seat-confirm=${(event: CustomEvent<SeatConfirmDetail>) => {
       event.stopPropagation();
       confirm(event.detail, seating);

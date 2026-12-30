@@ -32,6 +32,7 @@ import type { AdvanceTicket, AdvancePaymentMoney } from "./bill-advances.js";
 import { money, cashChange, ZERO } from "./bill-allocation.js";
 import { keptTipShares } from "./kept-tip-shares.js";
 import { billCardRefundRemaining } from "./tender-refund-balance.js";
+import { hasStoredLines } from "./stored-order-lines.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import {
   type PaymentRow,
@@ -55,6 +56,7 @@ import {
   paymentMove,
   paymentReturned,
   refundsOfPayments,
+  stoppedCounting,
   tenderedPayments,
   undecidedPayments,
 } from "./closed-bill-money.js";
@@ -131,6 +133,8 @@ export interface BillPaymentView extends OutsideCardDetails {
   entry: "manual" | "reader" | "online" | null;
   applied: Decimal;
   held?: Decimal;
+  /** What refunds leave of `applied` when another box used or kept it and `received` leaves it out. */
+  notCounted?: Decimal;
   tip: Decimal;
   tendered: Decimal | null;
   /** Cash only: handed back when the payment was taken. */
@@ -441,9 +445,10 @@ function toView(
     | (PaymentMoney &
         Pick<
           AdvancePaymentMoney,
-          "saleId" | "keptPart" | "fullInvoiceSaleId" | "ticket" | "givenBack"
+          "bookingRecord" | "saleId" | "keptPart" | "fullInvoiceSaleId" | "ticket" | "givenBack"
         > & {
           takenOffBy: TakenOffBy | undefined;
+          counted: boolean;
         })
     | undefined,
   receivedOnEarlierDay: boolean | undefined,
@@ -463,10 +468,14 @@ function toView(
     advance?.keptPart || own.some((r) => r.emergencySource)
       ? { applied: ZERO, tip: ZERO }
       : refundableOf(payment, own, advance);
+  const back = own.map((refund) => (refund.state === "completed" ? refund.appliedAmount : 0));
+  const notCounted =
+    advance?.counted === false ? back.reduce((left, cents) => left - cents, payment.applied) : 0;
   const manual = card?.provider === MANUAL_PROVIDER ? card : undefined;
   const cardLast4 = manual === undefined && payment.state === "received" ? card?.cardLast4 : null;
+  const recorder = advance?.bookingRecord ? advance.bookingRecord.operatorId : payment.requestedBy;
   return {
-    ...(payment.requestedBy !== null && { by: choices.names.get(payment.requestedBy)! }),
+    ...(recorder !== null && { by: choices.names.get(recorder)! }),
     ...(choices.uncounted && { uncountedCash: true as const }),
     ...(choices.payer !== undefined && { payer: choices.payer }),
     ...(choices.kept && { keptTip: centsToDecimal(choices.kept) }),
@@ -504,6 +513,7 @@ function toView(
       payment.method !== "card" ? null : payment.phoneId ? "online" : manual ? "manual" : "reader",
     applied: centsToDecimal(payment.applied),
     ...(payment.held > 0 ? { held: centsToDecimal(payment.held) } : {}),
+    ...(notCounted > 0 && { notCounted: centsToDecimal(notCounted) }),
     tip: centsToDecimal(payment.tip),
     tendered: payment.tendered === null ? null : centsToDecimal(payment.tendered),
     change:
@@ -512,7 +522,9 @@ function toView(
         : cashChange(payment.tendered, receivedBeforeTip(payment), payment.tip),
     state: payment.state,
     createdAt: payment.createdAt,
-    receivedAt: payment.receivedAt && ((card && cardSaleMoment(card)) ?? payment.receivedAt),
+    receivedAt:
+      advance?.bookingRecord?.at ??
+      (payment.receivedAt && ((card && cardSaleMoment(card)) ?? payment.receivedAt)),
     ...((payment.method === "card" || payment.method === "cash") &&
     receivedOnEarlierDay !== undefined
       ? {
@@ -615,8 +627,14 @@ export async function readBillBalance(
     rows.map((row) => row.id),
   );
   const shares = rows.some((row) => row.tip > 0) ? await readKeeps(tx, [workingOrderId]) : [];
+  const advances = await advancesPaidBy(tx, [workingOrderId], advanced);
   const names = await billStaffNames(tx, [
-    ...rows.map((row) => row.requestedBy).filter((id) => id !== null),
+    ...rows
+      .map((row) => {
+        const record = advances.payments.get(row.id)?.bookingRecord;
+        return record ? record.operatorId : row.requestedBy;
+      })
+      .filter((id) => id !== null),
     ...refunds.map((row) => row.requestedBy).filter((id) => id !== null),
     ...shares.map((share) => share.keptBy),
   ]);
@@ -628,7 +646,6 @@ export async function readBillBalance(
     keeps.set(key, { by: names.get(share.keptBy)!, at: share.keptAt, amount: money(amount) });
     kept.set(share.paymentId, (kept.get(share.paymentId) ?? 0) + share.amount);
   }
-  const advances = await advancesPaidBy(tx, [workingOrderId], advanced);
   const held = moneyOf(rows, refunds, advances.payments);
   const cards = await findPaymentsByBillPayments(
     tx,
@@ -660,19 +677,45 @@ export async function readBillBalance(
   const funds = fundsOf(workingOrderId, totalAtPay, current);
   const alreadyRefunded = reopened && money(centsToDecimal(reopened.handedBack));
   const owed = (closed ?? reopened)?.owed;
-  const received =
+  const appliedMoney =
     owed === undefined ? funds.received : subtractDecimal(funds.total, centsToDecimal(owed));
-  const outstanding = subtractDecimal(subtractDecimal(funds.total, received), funds.reserved);
-  const liveExcess = Math.max(0, -decimalToCents(outstanding) - (issued ? 0 : inReceipts));
-  const undecided =
-    rows.some((row) => row.held > 0) && (order.status === "settled" || order.status === "open")
-      ? await undecidedPayments(
-          tx,
-          workingOrderId,
-          order.status === "open" ? liveExcess : undefined,
-          closed?.own,
-        )
+  // An unissued bill has no tender for the phone charge held after a sell-out.
+  // Show the unreturned hold as paid without applying it to any dishes.
+  const unissuedHold =
+    order.status === "open" && !issued && current.some(({ row }) => row.held > 0)
+      ? await undecidedPayments(tx, workingOrderId, Infinity)
       : [];
+  const received = addDecimal(
+    appliedMoney,
+    centsToDecimal(unissuedHold.reduce((sum, move) => sum + move.cents, 0)),
+  );
+  const outstanding = subtractDecimal(subtractDecimal(funds.total, received), funds.reserved);
+  // Until the first dish, the booking pays for the next order. Finish table handles a departure.
+  const booking = current.filter(({ row }) => row.method === "booking_advance");
+  const waitingForFood =
+    order.status === "open" &&
+    !issued &&
+    order.partyId !== null &&
+    booking.length &&
+    compareDecimal(funds.total, ZERO) === 0 &&
+    !(await hasStoredLines(tx, workingOrderId))
+      ? decimalToCents(fundsOf(workingOrderId, ZERO, booking).received)
+      : 0;
+  const liveExcess = Math.max(
+    0,
+    -decimalToCents(outstanding) - (issued ? 0 : inReceipts) - waitingForFood,
+  );
+  const undecided =
+    order.status === "open" && !issued
+      ? unissuedHold
+      : rows.some((row) => row.held > 0) && (order.status === "settled" || order.status === "open")
+        ? await undecidedPayments(
+            tx,
+            workingOrderId,
+            order.status === "open" ? liveExcess : undefined,
+            closed?.own,
+          )
+        : [];
   const heldTotal = undecided.reduce((sum, move) => sum + move.cents, 0);
   const mealExtra = order.status === "settled" ? liveExcess : liveExcess - heldTotal;
   const overpaid = order.status === "abandoned" ? ZERO : centsToDecimal(heldTotal + mealExtra);
@@ -684,18 +727,28 @@ export async function readBillBalance(
     tx,
     [...advances.payments.values()].map((advance) => advance.saleId),
   );
+  // A bill that owes by its receipts counts an advance by its credit, any other by what is left of it.
+  const countedOf = ({ saleId, left }: AdvancePaymentMoney) =>
+    owed === undefined
+      ? left
+      : advances.credits.get(workingOrderId)!.find((credit) => credit.saleId === saleId)!.gross;
   const advanceOf = (payment: PaymentMoney) => {
     const advance = advances.payments.get(payment.row.id);
     return advance === undefined
       ? undefined
       : {
           ...payment,
+          bookingRecord: advance.bookingRecord,
           saleId: advance.saleId,
           keptPart: advance.keptPart,
           fullInvoiceSaleId: advance.fullInvoiceSaleId,
           ticket: advance.ticket,
           givenBack: advance.givenBack,
           takenOffBy: takenOff.get(advance.saleId),
+          counted:
+            decimalToCents(countedOf(advance)) !== 0 ||
+            !issued ||
+            !stoppedCounting(tx, issued.saleId, advance.saleId, reopened !== undefined),
         };
   };
   const [reissue] =
@@ -721,7 +774,13 @@ export async function readBillBalance(
   const bookingPaymentsWaiting =
     waiting === undefined
       ? undefined
-      : await readWaitingBookingPayments(tx, waiting.seats, order.partyId, waiting.now);
+      : await readWaitingBookingPayments(
+          tx,
+          waiting.seats,
+          order.partyId,
+          waiting.now,
+          workingOrderId,
+        );
   const uncounted = await uncountedCash(tx, rows);
   const payers = await bookingPayers(
     tx,

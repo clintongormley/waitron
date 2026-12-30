@@ -1151,8 +1151,10 @@ that would refuse the write anyway.
 `packages/db/src/activity-log.ts` (`recordActivity`, or `recordActivities` for many entries). `invoice_corrections` is written only in
 `apps/server/src/invoice-corrections.ts`. `invoice_correction_refunds` is written only in
 `apps/server/src/invoice-correction-legs.ts`, where `linkRefundToCorrection` links a refund to its
-correction; `reserveTenderRefund` calls it. `bill_advances` is written only in
-`apps/server/src/bill-advances.ts`. `booking_advances` is written only in
+correction; `reserveTenderRefund` calls it. The server inserts `bill_advances` in
+`apps/server/src/bill-advances.ts`. Outside the guard, the `booking_release` trigger in
+`packages/db/triggers/core.sql` removes the links and payments together when the bill’s
+`booking.released` event records the original choices. `booking_advances` is written only in
 `packages/bookings/src/bookings.ts`. `product_takeaway_vat_rates` is written in
 `packages/menu/src/takeaway-vat-rates.ts` and by the configuration import's table-by-table copy in
 `packages/provisioning/src/configuration-transfer.ts`, which builds the table's name at run time
@@ -1374,6 +1376,128 @@ line, any other helper it does not recognise, and SQL outside those folders. The
 `packages/db/triggers/core.sql` is such SQL: it spells the same rule out by hand, and
 `scripts/behavioural-triggers.test.ts` tests it with a refunded replacement. Each allowlist entry carries its reason and the number of lines it matches; any other number
 fails the guard.
+
+### A booking payment already used on another bill
+
+_2026-12-30 (A2632):_ Once the old box's records are back, Pay and the request to apply a
+booking payment check the other bill's receipt as Reopen bill does below. A bill can still use its own payment.
+Bookings shows **Used on a bill** and offers neither Refund nor Keep. If staff already kept
+or refunded it here, the booking still shows that decision.
+A payment already applied here before the records arrive stays on the bill. A booking can
+stay open after staff apply one payment here because a different bill here may still use
+another payment from the same booking.
+The table reminder checks the whole party. It can be absent while Pay still offers the
+payment on the original bill.
+
+See also the exceptions and limits for Reopen bill below. In particular, if the old box sent
+back receipts for both bills, Pay can still offer the payment even if the old box later
+refunded the whole of this bill. In a separate two-box trial (A2632, 30 December), using €10.00 again
+then left €20.00 filed for two €15.00 meals.
+
+Two tested cases where Pay asks for too much (server tests in
+`booking-payment-used-elsewhere.test.ts`, with a stand-in tax agency):
+
+- If the old box moved €10.00 of dishes onto a new bill, used the payment there and left
+  the original bill open, this box still asks for €15.00. Taking that files €25.00 in all.
+  The returned receipt does not identify which table the dishes came from.
+- If the old box used €5.00 and its day close left €5.00 over, this box offers none of the
+  payment. Taking €15.00 here files €25.00 for €20.00 of meals. The guest is owed €5.00.
+
+In Lane C’s separate A2632 trial L2g (30 December, `receipts/a2632/ways2.log`), the guest had
+no bill here. Cash out recorded €5.00 leaving the drawer and the stand-in still held €10.00
+for a €5.00 meal.
+
+### A reopened bill can stop taking off a booking payment another bill used
+
+_2026-12-29 (A2601):_ a reopened bill may stop taking off an advance that still stands above zero
+where the receipt of another bill still takes it off (`givenUpAdvanceSql`), as when two boxes used
+one booking payment on two bills. It then counts for nothing on the reopened bill, whose guest is
+asked for the money, and a refund of it from that bill is refused. A receipt that comes back names
+its bill (`returned_sale_bills`) only where this box holds that bill, so one that names none, and is
+not the full invoice made from a receipt (`sale_reissues`), counts as another bill's: a table opened
+on the old box after the last copy. No receipt counts once the old box's own receipt of the reopened
+bill came back too: the old box may have moved part of that bill onto the one it used the payment on.
+Two more cases count no receipt:
+
+- One that came back of a bill this box charged too, while this box's receipt of it stands above
+  zero: that guest paid twice, and the €10.00 is not asked of this one. Nothing is filed: €30.00
+  stays right where the old receipt's €5.00 was given back, and €35.00 stays until one of the two is
+  put right. Once this box's €15.00 is given back, Reopen bill brings €20.00 to €30.00. Where this
+  box charges the other bill only after the cure, the cured bill shows €10.00 overpaid (€45.00
+  filed); giving that and the old receipt's €5.00 back ends at €30.00.
+- One from a box whose return after its latest switch has begun and is not complete: its receipt of
+  the reopened bill may be still to come. For a box replaced twice, an earlier whole return does not
+  answer for the later one. A return that never completes leaves the bill as before A2601. It is
+  read from `handover_return_batches`, so a return that recorded no batch there is not seen as
+  partial (read in the code, not run): one to a box that did not itself take over from the sender,
+  or one whose only batches so far were incomplete.
+
+Limits, for a €15.00 table paid on the spare with a €10.00 booking payment and €5.00 cash. Where two
+figures are given, they are what AEAT holds before and after Reopen bill, then Print or payment:
+
+- The old box moved every dish to a new bill: no receipt that comes back names the first bill, so
+  €20.00 becomes €30.00, where €15.00 is right.
+- The old box moved €10.00 of its dishes to a new bill, used the payment there and left the first
+  table open: €15.00, which is right, becomes €25.00. Nothing that comes back tells this bill from a
+  table opened after the last copy.
+- The old box moved a €5.00 dish to a bill that already held one, used the payment there and left the
+  first table open: €15.00 becomes €25.00, where €20.00 is right.
+- A box that never held the bill passed its receipt on, which takes two lost boxes and then an older
+  backup: €20.00 becomes €30.00, where €15.00 is right.
+- The old box used only €5.00 of the €10.00 on another bill and its day close left the rest over:
+  €15.00 becomes €25.00, where €20.00 is right. Giving €5.00 back on the spare's receipt puts it
+  right. Where staff there chose Keep the difference, €25.00 is right.
+- Part of the booking payment was given back on the spare first. The bill it was used on there took
+  €10.00 off where €5.00 still stands, and nobody is asked for the rest. A €5.00 dish came off the
+  table and €5.00 went back: €15.00 becomes €20.00, where €25.00 is right.
+- The old box's own receipt of the table came back too: nothing is asked and nothing is filed, as
+  before A2601. A table it split stays at €20.00, where €15.00 is right. One it closed in cash and
+  gave back in full, with the payment used on a separate table, stays at €20.00, where €30.00 is right.
+- The table was printed before the switch, both boxes then took a dish off it, and a third box used the
+  payment on another table (run with a third box made by hand): €10.00 is asked and nothing is filed.
+  Once paid, the bill shows it as overpaid.
+
+Guards: `packages/core/src/record-correction.two-boxes.test.ts`, `packages/db/src/correctives-of.test.ts`
+and `apps/server/src/return-booking-payment-twice.test.ts`, weaker than the rule: named cases only,
+and of the limits only the split table's.
+
+### An open bill does not count a booking payment the old box gave back
+
+_2026-12-29 (A2614):_ once the correction that brought a payment's receipt to zero has come back,
+an open bill takes off what the payment took less what the old box refunded of it
+(`refundedByReplacedBoxSql` with `refundCameBackAt`), and Bills shows the same. A refund counts once
+it is completed: from when it came back or, where it came back waiting, from when it completed here,
+whenever the payment went on the bill. One already completed in the last copy does not: the bill
+counted it before the switch. Nor does one a correction filed here already counts.
+
+Limits, for a €15.00 bill on the spare with a €10.00 booking payment on it:
+
+- The old box kept the €10.00 and the bill is still open: €5.00 is asked, and the bill then stays
+  open with nothing to pay. Print files €15.00, which is right, but Finish table is refused
+  (`party.bill_outstanding`). Reopen bill makes Pay and Bills ask €10.00 again, or €15.00 where the
+  €5.00 was not paid. With €4.00 given back and €6.00 kept, €9.00 is asked, and Reopen bill then asks
+  €6.00, or €15.00. Print, then Close without paying, ends it with €15.00 filed and the table free,
+  but records €10.00 (€6.00) as unpaid that the old box holds. Before Print, Close without paying is
+  refused (`bill.served_dishes_paid`); a reopened bill needs Print again first.
+- The old box kept the €10.00 and the bill was already closed: €5.00 stands filed for a €15.00 meal,
+  and nobody is told.
+- The old box gave the €10.00 back and has not yet filed the correction, as with a reopened bill it
+  has not closed: €5.00 is asked until the correction comes back. Where staff take the €5.00 first,
+  the bill closes, and €5.00 stays filed for the €15.00 meal until Reopen bill, which asks the €10.00.
+  Paying it files €15.00. If the guest has gone, two ways free the table, both once every dish is
+  served: Finish table, only if pressed before Reopen bill; or, after Reopen bill and Print, Close
+  without paying, which records the €10.00 as unpaid even where the old box kept it.
+- A card deposit paid on the bill itself, given back by the old box when the spare's bill is already
+  closed: €5.00 stands filed for a €15.00 meal, and nobody is told.
+- The spare's payment check finds the €10.00 card refund at the provider before the old box's records
+  come back: it counts as the spare's own and €5.00 is asked. The "refund found" alert speaks.
+
+A planned switch back to the old box with the bill still open, and a later switch to the spare, go on
+asking €15.00 (run with the switches added by hand).
+
+Guards: `packages/db/src/correctives-of.test.ts` and `apps/server/src/return-deposit-refund.test.ts`,
+weaker than the rule: named cases only, and of the limits only the first, without its ways to end the
+bill, and the third where the €5.00 was paid first, with both ways to free the table.
 
 ## A quantity counts whole thousandths and a rate whole basis points, and neither is the money scale
 

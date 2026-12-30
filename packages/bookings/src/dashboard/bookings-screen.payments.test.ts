@@ -175,6 +175,31 @@ describe("a booking's payments", () => {
     usedOn: { table: null, refundedOutside: "10.00" },
   };
 
+  it.each([390, 1280])(
+    "offers Complete only after the last payment is returned at %i px",
+    async (width) => {
+      const active = {
+        ...PART_BACK,
+        usedOn: { ...PART_BACK.usedOn, countsOnOpenBill: true as const },
+      };
+      const api = stubApi([
+        { ...ACME, status: "seated", payments: [WHOLE_BACK, active] },
+        { ...ACME, id: "returned", status: "seated", payments: [WHOLE_BACK] },
+      ]);
+      const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+      host.style.inlineSize = width + "px";
+      const root = el.shadowRoot!;
+      const complete = (id: string) =>
+        width === 390
+          ? root
+              .querySelector("wt-data-table")
+              ?.shadowRoot?.querySelector(`[data-row-key="${id}"] wt-button[icon=menu-finish]`)
+          : root.querySelector(`[data-test="complete-${id}"]`);
+      await expect.poll(() => complete("returned")).toBeTruthy();
+      expect(complete(ACME.id)).toBeNull();
+    },
+  );
+
   const wideRows = (el: BookingsScreen) =>
     [...el.shadowRoot!.querySelectorAll(".payment")].map((row) =>
       [...row.querySelectorAll("[data-test=payment-line], [data-test=payment-state]")].map((line) =>

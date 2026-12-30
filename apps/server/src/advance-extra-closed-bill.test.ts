@@ -528,6 +528,10 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
         expect(
           await openAlert(venue().db, "invoice_correction.filing_refused", acme),
         ).toMatchObject([{ params: { moneyBack: back } }]);
+        expect(await inTx(venue(), (tx) => readFindBill(tx, bill))).toMatchObject({
+          paid: "5.00",
+          stillOwed: "0.00",
+        });
       } finally {
         refusal.mockRestore();
       }

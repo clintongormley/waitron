@@ -444,6 +444,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   entry: "manual" | "reader" | "online" | null;
   applied: string;
   held?: string;
+  notCounted?: string;
   tip: string;
   tendered: string | null;
   /** Cash only: handed back when the payment was taken. */
@@ -841,20 +842,6 @@ export class PaymentsApi extends KitchenApi {
       `/api/working-orders/${billId}/overpaid/keep-as-tip`,
       "POST",
       { submissionId, overpaid: ask.overpaid },
-      options.signal,
-    );
-  }
-  /** Takes a booking's payment off the bill → `POST /api/working-orders/:id/booking-payments`. */
-  takeOffBookingPayment(
-    billId: string,
-    submissionId: string,
-    advanceSaleId: string,
-    options: ReadOptions = {},
-  ): Promise<BillBalance> {
-    return this.#request(
-      `/api/working-orders/${billId}/booking-payments`,
-      "POST",
-      { submissionId, advanceSaleId },
       options.signal,
     );
   }

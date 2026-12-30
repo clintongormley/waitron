@@ -22,7 +22,6 @@ import {
   dialog,
   emit,
   flush,
-  inDialog,
   invoiceOf,
   line,
   lock,
@@ -936,48 +935,15 @@ it("offers a Counter that sends first no way to close an order it has not sent",
   expect(wayWords(el)).toEqual([]);
 });
 
-it("offers Close when a booking covers the Counter order in Pay", async () => {
-  let paid = false;
-  const waiting = {
-    saleId: "s",
-    invoiceNumber: "F/3",
-    kind: "full" as const,
-    payer: "Acme SL",
-    bookingDate: "2026-12-14",
-    partySize: 2,
-    left: "9.00",
-    atThisTable: false,
-  };
-  const balance = () =>
-    balanceOf({
-      workingOrderId: ID,
-      revision: 4,
-      total: "9.00",
-      outstanding: paid ? "0.00" : "9.00",
-      received: paid ? "9.00" : "0.00",
-      bookingPaymentsWaiting: paid ? [] : [waiting],
-      payments: paid
-        ? [paymentOf({ method: "booking_advance", applied: "9.00", hasTicket: true })]
-        : [],
-    });
+it("offers Close when an assigned booking covers the Counter order", async () => {
   const { el } = await openCounter({
     price: "9.00",
-    api: {
-      getBillBalance: vi.fn(async () => balance()),
-      listWorkingOrders: vi.fn(async () => [
-        paid ? paidRow : { ...paidRow, outstanding: "9.00", hasPayments: false },
-      ]),
-      takeOffBookingPayment: vi.fn(async () => {
-        paid = true;
-        return balance();
-      }),
+    balance: {
+      received: "9.00",
+      payments: [paymentOf({ method: "booking_advance", applied: "9.00", hasTicket: true })],
     },
+    api: { listWorkingOrders: vi.fn().mockResolvedValue([paidRow]) },
   });
-  pastEarlyPress();
-  tender(el).shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
-  await expect.poll(() => inDialog(el, "[data-booking-payment]")).toBeTruthy();
-  inDialog(el, "[data-booking-payment]")!.click();
-  await expect.poll(() => dialog(el)).toBeNull();
   await ready(el);
   expect(words(el)).toEqual(PAIR);
 });

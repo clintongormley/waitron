@@ -8,9 +8,12 @@ import {
   billPayments,
   workingOrders,
   correctivesOf,
+  givenUpAdvanceSql,
   orderPlaceFactsSql,
   readPlacedOrders,
   readVenueClock,
+  refundCameBackAt,
+  refundedByReplacedBoxSql,
   type OrderPlaceFacts,
   type Transaction,
   workingOrderLines,
@@ -31,7 +34,14 @@ import { readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
 import { onOldReceipt } from "./bill-payment-rows.js";
 import { readReopenedInvoices } from "./reopened-choices.js";
 import { newestCustomerJoin } from "./newest-customer.js";
-import { deductedBySql, heldCentsSql, usedCentsSql, keptCentsSql } from "./closed-bill-money.js";
+import {
+  deductedBySql,
+  givenBackCentsSql,
+  handedBackCentsSql,
+  heldCentsSql,
+  usedCentsSql,
+  keptCentsSql,
+} from "./closed-bill-money.js";
 import "./errors.js";
 
 type RawBill = {
@@ -68,12 +78,28 @@ type RawBill = {
   recipient_identifier_country_code: string | null;
 };
 
-// A payment that paid an advance holds what is left of the advance, as the Pay window counts it
-// (readBillAdvances): a give-back is a corrective of the advance, not a refund of the payment.
+const reopenedSql = (bill: SQL) =>
+  sql`exists(select 1 from bill_reopenings r where r.working_order_id = ${bill} and r.closed_at is null)`;
+
+// A payment that paid an advance holds what is left of the advance, up to what a booking's payment
+// took and its bill kept as a tip, as the Pay window counts it (readBillAdvances): a give-back is a
+// corrective of the advance, not a refund of the payment. Once the advance stands at zero it holds
+// what its payment took less what was given back, but nothing on a reopened bill, nor once its bill
+// gave it up to another.
 const paymentHolds = sql`case when a.id is null
           then bp.applied - coalesce((select sum(br.applied_amount) from refunds br
             where br.bill_payment_id = bp.id and br.state = 'completed'),0)
-          else a.total + coalesce((select sum(ac.total) from sales ac where ${correctivesOf(sql`ac`, sql`a.id`)}),0) end`;
+          when ${givenUpAdvanceSql(sql`a.id`, sql`bp.working_order_id`)} then 0
+          else coalesce(nullif(min(a.total + coalesce((select sum(ac.total) from sales ac
+              where ${correctivesOf(sql`ac`, sql`a.id`)}),0), iif(bp.method = 'booking_advance',
+              bp.applied + coalesce((select sum(k.amount) from bill_kept_tips k
+                where k.bill_payment_id = bp.id),0), a.total)), 0),
+            iif(${reopenedSql(sql`bp.working_order_id`)}, 0,
+              max(0, bp.applied - ${refundedByReplacedBoxSql(sql`a.id`, refundCameBackAt)}
+              - coalesce((select sum(rf.applied_amount) from refunds rf
+                join invoice_correction_refunds rl on rl.tender_refund_id = rf.id
+                join invoice_corrections rc on rc.id = rl.invoice_correction_id
+                where rf.sale_id = a.id and rf.state = 'completed' and rc.state = 'filed'),0)))) end`;
 
 function findBillsRelation(
   off: PendingOff,
@@ -110,17 +136,28 @@ function findBillsRelation(
   // are each corrective's total with the deductions it reverses taken back out.
   const takenOffBy = deductedBySql;
   const takenOff = takenOffBy(sql`s.id`);
-  // Closing a reopening replaces the original deduction. Until close, the payout alone reduces paid.
+  // Closing a reopening replaces the original deduction. Until close, a reopened bill counts for each
+  // advance what Pay takes off (readBillAdvances' credits), as `standingAdvances`.
   const advanceChanges = sql`coalesce((select sum(${takenOffBy(sql`rb.corrective_sale_id`)})
     from bill_reopenings rb where rb.working_order_id = wo.id and rb.corrective_sale_id is not null),0)`;
+  // A give-back that reversed a deduction lowered that advance's own total, and `keptCentsSql` took
+  // its refund off too, so the reversed deduction is added back.
+  const standingAdvances = sql`coalesce((select sum(iif(
+      ${givenUpAdvanceSql(sql`sa.id`, sql`wo.id`)}, 0, min(
+        sa.total + coalesce((select sum(ac.total) from sales ac where ${correctivesOf(sql`ac`, sql`sa.id`)}),0),
+        iif(gp.method = 'booking_advance', gp.applied + coalesce((select sum(k.amount)
+          from bill_kept_tips k where k.bill_payment_id = gp.id),0), sa.total))))
+    from bill_payments gp join bill_advances ga on ga.bill_payment_id = gp.id
+    join sales sa on sa.id = ga.advance_sale_id where gp.working_order_id = wo.id),0)
+    + ${givenBackCentsSql(sql`s.id`)} - ${handedBackCentsSql(sql`s.id`)}`;
   const liveTotal = sql`((select coalesce(sum(l.line_total),0) from working_order_lines l where l.working_order_id = wo.id) - ${off.of(sql`wo.id`)})`;
-  const reopened = sql`exists(select 1 from bill_reopenings r where r.working_order_id = wo.id and r.closed_at is null)`;
+  const reopened = reopenedSql(sql`wo.id`);
   // A received payment leaves a bill its guests left in collection, where Reopen bill is.
   const outOfCollection = sql`exists(select 1 from bill_payments bp where bp.working_order_id = f.id
           and (bp.state = 'pending'
             or (bp.state = 'received' and f.collection_candidate = 'waiting_for_payment')))`;
   return sql`with facts as (
-    select wo.id, (wo.reopened_from is not null or ${reopened}) as reopened, wo.collected_at, cs.cancelled_at as collection_cancelled_at, cs.wanted_at, cs.name as guest_name, wo.trusted_opened_at, case when wo.source = 'customer' and s.id is null and not ${fromTable} then wo.revision end as copy_revision, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.state as party_state, p.bill_requested_at,
+    select wo.id, wo.revision, p.revision as party_revision, (wo.reopened_from is not null or ${reopened}) as reopened, wo.collected_at, cs.cancelled_at as collection_cancelled_at, cs.wanted_at, cs.name as guest_name, wo.trusted_opened_at, case when wo.source = 'customer' and s.id is null and not ${fromTable} then wo.revision end as copy_revision, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.state as party_state, p.bill_requested_at,
       case when ud.id is null then wo.bill_name else coalesce(wo.bill_name, wo.label) end as bill_name,
       wo.delivery_table_id,
       case when ud.id is not null then
@@ -139,16 +176,17 @@ function findBillsRelation(
        left join line_service_cancellations cancelled on cancelled.line_id = l.id
        where l.working_order_id = wo.id and l.parent_line_id is null) as item_count,
       case when ${reopened} then ${liveTotal} else coalesce(s.total + ${takenOff}, ${liveTotal}) end as total_cents,
-      case when ${reopened} then 0 else coalesce((select sum(c.total + ${takenOffBy(sql`c.id`)}) from sales c where ${correctivesOf(sql`c`, sql`s.id`)}),0) end as corrections,
+      case when ${reopened} then -${handedBackCentsSql(sql`s.id`)} else coalesce((select sum(c.total + ${takenOffBy(sql`c.id`)}) from sales c where ${correctivesOf(sql`c`, sql`s.id`)}),0) end as corrections,
       case when exists(select 1 from sale_settlements settled where settled.sale_id = s.id) then
-        ${keptCentsSql(sql`s.id`, sql`wo.id`)} + ${takenOff} + ${advanceChanges}
-        + case when ${reopened} then ${heldCentsSql(sql`wo.id`)} - ${waitingAdvanceRefundSql(sql`wo.id`)} else ${usedCentsSql(sql`s.id`, sql`wo.id`)} end
+        ${keptCentsSql(sql`s.id`, sql`wo.id`)}
+        + case when ${reopened} then ${heldCentsSql(sql`wo.id`)} - ${waitingAdvanceRefundSql(sql`wo.id`)} + ${standingAdvances} else ${takenOff} + ${advanceChanges} + ${usedCentsSql(sql`s.id`, sql`wo.id`)} end
       else (select coalesce(sum(${paymentHolds}),0)
         from bill_payments bp
         left join bill_advances ba on ba.bill_payment_id = bp.id
         left join sales a on a.id = ba.advance_sale_id
         where bp.working_order_id = wo.id and bp.state = 'received'
-          and not ${onOldReceipt(sql`bp`)}) end as paid_cents,
+          and not ${onOldReceipt(sql`bp`)})
+        - iif(${reopened}, ${waitingAdvanceRefundSql(sql`wo.id`)}, 0) end as paid_cents,
       (select group_concat(names.name, ' ') from
         (select distinct coalesce(person.display_name, l.credited_to) as name
           from working_order_lines l left join persons person on person.id = l.credited_to
@@ -339,6 +377,8 @@ export async function openCandidates(
   const relation = findBillsRelation(await readPendingOff(tx), inZones, undefined, canAnswer, true);
   const { rows } = await tx.execute<
     RawBill & {
+      revision: number;
+      party_revision: number | null;
       bill_requested_at: string | null;
       awaiting_handover: number;
       reopened: number;
@@ -349,7 +389,7 @@ export async function openCandidates(
       owner_name: string | null;
     }
   >(sql`${relation}
-    select ${selection}, r.bill_requested_at,
+    select ${selection}, r.revision, r.party_revision, r.bill_requested_at,
       (r.party_id is null and r.departed_at is null
         and r.collected_at is null and r.collection_cancelled_at is null) as awaiting_handover,
       r.reopened, ${canConfirm ? exists(restoredCards(tx, sql`r.id`)) : sql`0`} as restored, ss.settled_at, d.owner_id as owner, p.display_name as owner_name,
@@ -367,6 +407,8 @@ export async function openCandidates(
       bill.staff.push({ id: owner, name: owner_name });
     return {
       ...bill,
+      revision: rows[i]!.revision,
+      partyRevision: rows[i]!.party_revision,
       awaitingHandover: !!rows[i]!.awaiting_handover,
       billRequested: rows[i]!.bill_requested_at !== null,
       reopened: rows[i]!.reopened === 1,

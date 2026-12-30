@@ -17,6 +17,9 @@ import {
   invoiceCorrections,
   invoiceSeries,
   standingDocumentId,
+  givenUpAdvanceSql,
+  refundCameBackAt,
+  refundedByReplacedBoxSql,
   sales,
   refunds,
   workingOrders,
@@ -252,6 +255,7 @@ export interface AdvanceTicket {
 
 /** What the bill payment that paid an advance holds on its bill. */
 export interface AdvancePaymentMoney {
+  bookingRecord?: { at: string; operatorId: string | null };
   /** The advance's own sale. */
   saleId: string;
   /** Keep the difference took less off the bill than the booking paid: none of it is given back. */
@@ -261,14 +265,17 @@ export interface AdvancePaymentMoney {
   fullInvoiceSaleId?: string;
   ticket: AdvanceTicket;
   /** What is left of its advance: the advance's total plus its correctives; once they bring it to
-   * zero, what its payment took less the refunds filed corrections gave back from it. */
+   * zero, what its payment took less the refunds filed corrections, or a replaced box whose records
+   * came back, gave back from it; nothing once the bill gave it up to another
+   * ({@link givenUpAdvanceSql}). */
   left: Decimal;
   /** Still part of the issued advance until the correction is filed. */
   waitingTip?: Decimal;
   /** The tips, in cents, of the completed `refunds` against its tender on the advance. */
   tipGivenBack: number;
   /** The applied amounts, in cents, of those refunds that are no leg of a Correct invoice: what
-   * Refund a payment gave back; `left` still counts it. */
+   * Refund a payment gave back, which `left` still counts. Once the receipt stands at zero, less what
+   * a replaced box refunded, which `left` no longer counts. */
   givenBack: number;
 }
 
@@ -305,6 +312,7 @@ export async function readBillAdvances(
       code: invoiceSeries.code,
       number: sales.invoiceNumber,
       issuedAt: sales.issuedAt,
+      operatorId: sales.operatorId,
       issuedOffsetMinutes: sales.issuedOffsetMinutes,
       total: sales.total,
       vatBreakdown: sales.vatBreakdown,
@@ -318,6 +326,8 @@ export async function readBillAdvances(
         vatBreakdown: fullInvoiceSales.vatBreakdown,
       },
       fullInvoiceCode: fullInvoiceSeries.code,
+      givenUp: givenUpAdvanceSql(sql`${sales.id}`, sql`${billPayments.workingOrderId}`),
+      cameBack: refundedByReplacedBoxSql(sql`${sales.id}`, refundCameBackAt),
     })
     .from(billPayments)
     .innerJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
@@ -379,13 +389,20 @@ export async function readBillAdvances(
       saleId: advance.saleId,
       invoiceNumber,
       issuedAt: paper.issuedAt,
-      groups,
-      gross,
+      // Listed at nothing, so that a reopened bill's close reverses the deduction.
+      ...(advance.givenUp
+        ? { gross: ZERO, groups: groups.map(({ rate }) => ({ rate, base: ZERO, tax: ZERO })) }
+        : { groups, gross }),
     });
     credits.set(advance.workingOrderId, list);
     const givenBack = refundsBack.find((row) => row.saleId === advance.saleId);
+    const backedOut = compareDecimal(gross, ZERO) === 0;
+    const cameBack = backedOut ? advance.cameBack : 0;
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
+      ...(advance.method === "booking_advance" && {
+        bookingRecord: { at: advance.issuedAt, operatorId: advance.operatorId },
+      }),
       keptPart: tookLessThanPaid(advance),
       ...(advance.waitingTip > 0 && { waitingTip: centsToDecimal(advance.waitingTip) }),
       ...(advance.fullInvoice === null ? {} : { fullInvoiceSaleId: advance.fullInvoice.saleId }),
@@ -398,12 +415,13 @@ export async function readBillAdvances(
       },
       // A backed-out advance stands at zero, yet what is left on its payment pays the invoice that
       // took it off.
-      left:
-        compareDecimal(gross, ZERO) === 0
-          ? centsToDecimal(advance.applied - (givenBack?.filed ?? 0))
+      left: advance.givenUp
+        ? ZERO
+        : backedOut
+          ? centsToDecimal(Math.max(0, advance.applied - (givenBack?.filed ?? 0) - cameBack))
           : gross,
       tipGivenBack: givenBack?.tips ?? 0,
-      givenBack: givenBack?.plain ?? 0,
+      givenBack: Math.max(0, (givenBack?.plain ?? 0) - cameBack),
     });
   }
   return { credits, payments };

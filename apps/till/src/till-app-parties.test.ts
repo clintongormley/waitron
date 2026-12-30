@@ -1,8 +1,11 @@
+import { coffee, counter, defaultMenu, fixtureOffers } from "../test/till-app-fixture.js";
+import { balanceOf } from "../test/bill-pay-app.js";
 import { sheetRefusal } from "./widgets/test-helpers.js";
 import { openTestTable, waitForTableExit } from "../test/open-test-table.js";
 import { shownView } from "./screens/till-table-order-screen.test-helpers.js";
 import { billChoiceText } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { sentCurrent } from "../test/sent-row-fixtures.js";
 import { page, userEvent } from "vitest/browser";
 import type { WtDialog } from "@waitron/ui";
 import {
@@ -131,9 +134,7 @@ describe("till-app: seating a party", () => {
     }
   });
 
-  it("seats the booking after closed-zone confirmation and keeps its note off the order", async ({
-    onTestFinished,
-  }) => {
+  it.each([undefined, "t4", null])("keeps booking source %s on zone retry", async (fromTableId) => {
     const previous = { width: innerWidth, height: innerHeight };
     onTestFinished(() => page.viewport(previous.width, previous.height));
     await page.viewport(390, 844);
@@ -145,9 +146,24 @@ describe("till-app: seating a party", () => {
       partySize: 4,
       note: "Birthday cake",
     };
-    const getSeatBooking = vi
-      .fn()
-      .mockResolvedValue({ booking: { ...booking, tableLabel: "4" }, warnings: [] });
+    const getSeatBooking = vi.fn().mockImplementation(async (_id, _others, mode) =>
+      mode === "choices"
+        ? {
+            choices: [
+              {
+                ...booking,
+                id: "chosen",
+                name: "Mia",
+                paid: "10.00",
+                phone: "5551234",
+                tableId: fromTableId,
+                tableLabel: fromTableId ? "Dining 4" : null,
+              },
+              booking,
+            ],
+          }
+        : { booking: { ...booking, tableLabel: "4" }, warnings: [] },
+    );
     const seatBooking = vi
       .fn()
       .mockRejectedValueOnce({
@@ -188,17 +204,39 @@ describe("till-app: seating a party", () => {
         .shadowRoot!.querySelector("till-seat-dialog")!
         .renderRoot.querySelector("wt-card .caption")?.textContent,
     ).toContain("Booked for 21:30 · 4");
-    await userEvent.click(page.getByRole("button", { name: "Garcia has arrived · seat 4" }));
+    if (fromTableId === undefined) {
+      await userEvent.click(page.getByRole("button", { name: "Garcia has arrived · seat 4" }));
+    } else {
+      await userEvent.click(page.getByRole("button", { name: "Another booking" }));
+      const search = page.getByRole("searchbox");
+      await expect.element(page.getByRole("button", { name: /Garcia.*21:30/ })).toBeVisible();
+      await search.fill("5551234");
+      await expect
+        .element(page.getByRole("button", { name: /Garcia.*21:30/ }))
+        .not.toBeInTheDocument();
+      await userEvent.click(page.getByRole("button", { name: /Mia.*10.00/ }));
+      expect(seatBooking).not.toHaveBeenCalled();
+      const card = screen.shadowRoot!.querySelector("till-seat-dialog")!.renderRoot;
+      expect(card.textContent?.includes("Dining 4 will be free.")).toBe(Boolean(fromTableId));
+      expect(card.querySelector("till-booking-payment-choice")).toBeNull();
+      await userEvent.click(page.getByRole("button", { name: "Mia has arrived · seat 4" }));
+    }
     const modal = () => el.shadowRoot!.querySelector("till-late-send-dialog");
     await expect
       .poll(() => modal()?.shadowRoot?.querySelector("wt-dialog")?.heading)
       .toBe("Terrace closed at 22:00");
     await userEvent.click(modal()!.shadowRoot!.querySelector<HTMLElement>("[data-late-agreed]")!);
     await flush(el, 5);
-    expect(seatBooking.mock.calls).toEqual([
-      ["t9", "booked-9"],
-      ["t9", "booked-9", { closedZoneId: "z1" }],
-    ]);
+    if (fromTableId !== undefined) {
+      expect(seatBooking.mock.calls).toEqual([
+        ["t9", "chosen", { fromTableId }],
+        ["t9", "chosen", { fromTableId, closedZoneId: "z1" }],
+      ]);
+    } else
+      expect(seatBooking.mock.calls).toEqual([
+        ["t9", "booked-9"],
+        ["t9", "booked-9", { closedZoneId: "z1" }],
+      ]);
     const order = tableOrder(el)!;
     expect(order.party).toMatchObject({
       name: "Garcia",
@@ -264,6 +302,33 @@ describe("till-app: seating a party", () => {
     );
     await flush(el);
     expect(reopened.renderRoot.querySelector("wt-card")?.textContent).toContain("Garcia");
+  });
+
+  it("retries a failed list without losing a walk-in count and hides an empty list", async () => {
+    const getSeatBooking = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ choices: [] });
+    const { el } = await mountApp({
+      getTill: vi
+        .fn()
+        .mockResolvedValue({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
+      getSeatBooking,
+    });
+    const screen = await toFloor(el);
+    screen.shadowRoot!.querySelector<HTMLElement>('[data-table="t9"]')!.click();
+    await flush(el);
+    const root = screen.shadowRoot!.querySelector("till-seat-dialog")!.renderRoot;
+    expect(root.textContent).toContain("The bookings could not be loaded.");
+    await userEvent.click(root.querySelector<HTMLElement>('[data-count="3"]')!);
+    await userEvent.click(root.querySelector<HTMLElement>("[data-first-read-retry]")!);
+    await flush(el);
+    expect(getSeatBooking).toHaveBeenLastCalledWith("t9", [], "choices");
+    expect(root.textContent).not.toContain("The bookings could not be loaded.");
+    expect(root.querySelector("[data-seat-confirm]")?.hasAttribute("disabled")).toBe(false);
+    expect(root.querySelector("wt-menu-row")).toBeNull();
   });
 
   it("leaves a closed-zone table free on Escape and seats it only after confirmation", async () => {
@@ -628,6 +693,8 @@ describe("till-app: the party's bills and Finish table", () => {
 
   it("says a bill owing nothing still holds money when Finish is refused for it, in its own words", async () => {
     const { el } = await mountApp({
+      getBillBalance: async (workingOrderId: string) =>
+        balanceOf({ workingOrderId, total: "0.00", outstanding: "0.00" }),
       finishTable: vi.fn().mockRejectedValue({
         code: "bill.payments_received",
         status: 409,
@@ -2711,3 +2778,221 @@ describe("the way each table bill sells (A1522)", () => {
     expect(order.shadowRoot!.querySelector("[data-dining-label]")).toBeNull();
   });
 });
+
+it.each(["Bills", "Seat"])("opens the assigned bill from %s", async (source) => {
+  const el = await chooseBookingBill(source, false);
+  await expect.poll(() => tableOrder(el)?.orderId, { timeout: 2000 }).toBe("wo-check");
+  const actions = page.getByRole("button", { name: "Bill actions" });
+  await actions.click({ timeout: 2000 });
+  await expect.element(actions, { timeout: 2000 }).toHaveAttribute("aria-expanded", "true");
+});
+
+it.each(["Bills", "Seat"])("refreshes changed booking payments from %s", async (source) => {
+  await chooseBookingBill(source, true);
+  await expect
+    .element(page.getByText(/This booking's payments changed/), { timeout: 2000 })
+    .toBeVisible();
+  expect(page.getByRole("button", { name: "Put €40.00 on a bill" }).elements()).toHaveLength(0);
+  expect(page.getByText(/€40.00/).elements()).toHaveLength(0);
+});
+
+it.each(["Bills", "Seat"])(
+  "asks which bill to use for a grouped search result from %s",
+  async (source) => {
+    const el = await chooseBookingBill(source, false, "group");
+    await expect.poll(() => tableOrder(el)?.orderId, { timeout: 2000 }).toBe("wo-check");
+  },
+);
+
+it.each(["Bills", "Seat"])(
+  "opens the saved Counter balance after assignment from %s",
+  async (source) => {
+    await checkCounterBalance(source, "counter");
+  },
+);
+
+it.each(["Bills", "Seat"])("shows and opens a ready Counter order from %s", async (source) => {
+  await checkCounterBalance(source, "ready");
+});
+
+it("opens the chosen Counter order from Bills when another saved order is open", async () => {
+  await checkCounterBalance("Bills", "counter", true);
+});
+
+async function checkCounterBalance(source: string, search: "counter" | "ready", otherOpen = false) {
+  const el = await chooseBookingBill(source, false, search, otherOpen);
+  await expect.poll(() => counter(el)?.store.id, { timeout: 2000 }).toBe("bill-1");
+  await expect.element(page.getByText("Still to pay"), { timeout: 2000 }).toBeVisible();
+  const pay = page.getByRole("button", { name: /Pay.*€20.00/ });
+  await expect.element(pay, { timeout: 2000 }).toBeVisible();
+  await expect.element(pay).toBeEnabled();
+}
+
+async function chooseBookingBill(
+  source: string,
+  changed: boolean,
+  search?: "group" | "counter" | "ready",
+  otherOpen = false,
+) {
+  let used = false;
+  const { foundBooking, waitingDeposit, billOptions, listPage, resolvedDates, openPage, billRow } =
+    await import("../test/find-bill-fixtures.js");
+  const booking = foundBooking({ payments: [waitingDeposit()] });
+  const ready = search === "ready";
+  const saved = search === "counter" || ready;
+  const result = saved
+    ? billRow({
+        tables: [],
+        zoneId: "zone-counter",
+        label: "Group lunch",
+        orderStatus: ready ? "placed" : "open",
+        state: ready ? "unpaid" : "held",
+        revision: 3,
+        total: "60.00",
+        paid: "0.00",
+        stillOwed: "60.00",
+      })
+    : billRow({ partyId: "v1", label: "Group lunch" });
+  const { el } = await mountApp({
+    ...(saved && {
+      listZoneOffers: async () =>
+        fixtureOffers(
+          { menus: [defaultMenu], products: [{ ...coffee, unitPrice: "30.00" }] },
+          { zoneId: "zone-counter" },
+        ),
+      ...(ready && {
+        getTabLines: async () => ({
+          revision: 3,
+          lines: [
+            {
+              ...tabLine,
+              quantity: "2.000",
+              productId: coffee.id,
+              menuItemId: coffee.menuItemId,
+              sentAt: result.openedAt,
+            },
+          ],
+        }),
+      }),
+      [ready ? "retrievePlacedOrder" : "retrieveWorkingOrder"]: async (id: string) => ({
+        ...(ready && { canAddRound: true, serviceMode: "ticket_then_pay" }),
+        kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 3 },
+        id,
+        zoneId: result.zoneId,
+        label: id === "other" ? "Other order" : result.label,
+        total: result.total,
+        orderNumber: id === "other" ? 99 : result.orderNumber,
+        revision: 3,
+        discounts: [],
+        lines: [
+          {
+            workingOrderLineId: tabLine.id,
+            menuItemId: coffee.menuItemId,
+            productId: coffee.id,
+            quantity: "2.000",
+          },
+        ],
+      }),
+      [ready ? "listCounterWaiting" : "listWorkingOrders"]: async () => [
+        {
+          ...(ready
+            ? {
+                status: "placed",
+                serviceMode: "ticket_then_pay",
+                readyAt: new Date(Date.now() - 120000).toISOString(),
+                settledAt: null,
+                collectedAt: null,
+                canHandOver: false,
+                movableDishes: [],
+              }
+            : { partyId: null }),
+          counts: { ordered: 2, unsent: 0, held: 0, waiting: 0, ready: 2 },
+          id: result.workingOrderId,
+          orderNumber: result.orderNumber,
+          zoneId: result.zoneId,
+          label: result.label,
+          items: [],
+          signals: [],
+          total: result.total,
+          hasPayments: used,
+          outstanding: used ? "20.00" : "60.00",
+          openedAt: result.openedAt,
+        },
+      ],
+      getBillBalance: async (workingOrderId: string) =>
+        balanceOf({
+          workingOrderId,
+          total: "60.00",
+          received: used ? "40.00" : "0.00",
+          outstanding: used ? "20.00" : "60.00",
+        }),
+    }),
+    getTill: async () => ({ ...till, capabilities: ["take-orders", "print-receipt"] }),
+    findBillOptions: async () => billOptions,
+    listInvoiceCorrections: async () => ({ corrections: [], waitingRefunds: [] }),
+    listTransactions: async () => ({
+      ...(search ? openPage([result]) : listPage([], 0)),
+      dates: resolvedDates,
+      upcoming: [booking],
+    }),
+    getBooking: async () => ({
+      booking: used ? { ...booking, payments: [] } : booking,
+      authorizers: [],
+    }),
+    getSeatBooking: async () => ({
+      booking: {
+        id: booking.id,
+        name: booking.contactName,
+        partySize: 4,
+        time: "21:00",
+        note: null,
+        paid: used ? undefined : "40.00",
+      },
+      warnings: [],
+    }),
+    readCurrentOrders: async () => sentCurrent(),
+    assignBookingPayments: async (
+      _booking: unknown,
+      { workingOrderId }: Pick<PartyBill, "workingOrderId">,
+    ) => {
+      if (changed) {
+        used = true;
+        throw { code: "booking.payments_changed" };
+      }
+      if (saved) used = workingOrderId === result.workingOrderId;
+      return { workingOrderId };
+    },
+  });
+  const screen = await toFloor(el);
+  if (otherOpen) {
+    emit(screen, "open-parked", { id: "other", zoneId: result.zoneId });
+    await expect.poll(() => counter(el)?.store.id).toBe("other");
+    await expect.poll(() => counter(el)?.store.lineCount).toBeGreaterThan(0);
+  }
+  if (source === "Seat")
+    screen.shadowRoot!.querySelector<HTMLElement>('[data-table="t9"]')!.click();
+  else {
+    emit(shell(el)!, "find-bill");
+    await page.getByRole("button", { name: /Marta Ruiz/ }).click({ timeout: 2000 });
+  }
+  await page.getByRole("button", { name: "Put €40.00 on a bill" }).click({ timeout: 2000 });
+  if (search) {
+    await page.getByRole("button", { name: "Find a bill", exact: true }).click({ timeout: 2000 });
+    await expect.element(page.getByText("€40.00 · Marta Ruiz"), { timeout: 2000 }).toBeVisible();
+    if (ready)
+      await expect
+        .element(page.getByRole("button", { name: /Group lunch.*Ready to hand over/ }).last(), {
+          timeout: 2000,
+        })
+        .toBeVisible();
+    await page
+      .getByRole("button", { name: /Group lunch/ })
+      .last()
+      .click({ timeout: 2000 });
+  } else {
+    await page.getByRole("button", { name: "A table" }).click({ timeout: 2000 });
+    await page.getByRole("button", { name: "4 Seated", exact: true }).click({ timeout: 2000 });
+  }
+  if (!saved) await page.getByText("Bill 2").click({ timeout: 2000 });
+  return el;
+}

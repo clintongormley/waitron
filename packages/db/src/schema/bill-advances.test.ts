@@ -159,20 +159,19 @@ describe("bill_advances and a sale line's advance columns", () => {
     ).toBe(true);
   });
 
-  it("refuses an update and a delete", async () => {
+  it.each(["update", "delete"])("refuses a direct %s", async (operation) => {
     const [written] = await db
       .insert(billAdvances)
       .values({ workingOrderId: billId, advanceSaleId: await sale(5000), billPaymentId: paymentId })
       .returning({ id: billAdvances.id });
-    const raised = "bill_advances is append-only";
-    const update = await captureError(() =>
-      db.run(sql`update bill_advances set bill_payment_id = null where id = ${written!.id}`),
+    const error = await captureError(() =>
+      db.run(
+        operation === "update"
+          ? sql`update bill_advances set bill_payment_id = null where id = ${written!.id}`
+          : sql`delete from bill_advances where id = ${written!.id}`,
+      ),
     );
-    expect(triggerRaised(update, raised)).toBe(true);
-    const remove = await captureError(() =>
-      db.run(sql`delete from bill_advances where id = ${written!.id}`),
-    );
-    expect(triggerRaised(remove, raised)).toBe(true);
+    expect(triggerRaised(error, "bill_advances is append-only")).toBe(true);
     expect(await db.select().from(billAdvances).where(eq(billAdvances.id, written!.id))).toEqual([
       expect.objectContaining({ billPaymentId: paymentId }),
     ]);

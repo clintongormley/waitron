@@ -1,11 +1,24 @@
+import { bookingPicker, bookingPickerStyles } from "./booking-picker.js";
+import type { FloorBookingChoice } from "@waitron/module";
+import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
+import type { PaymentFloor } from "./booking-payment-choice.js";
+import "./booking-payment-choice.js";
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import type { FloorSeatBooking } from "@waitron/module";
 import type { SeatBookings } from "../api/floor-api.js";
 import { warningStrip, tableWarningBandStyles } from "./table-status.js";
-import { PARTY_NAME_MAX } from "@waitron/shared";
-import { baseStyles, draftScopeFor, focusFirstInvalid, submitOnEnter } from "@waitron/ui";
+import { formatMoney, PARTY_NAME_MAX } from "@waitron/shared";
+import { codeMessage } from "../i18n/codes.js";
+import {
+  formMessage,
+  formMessageStyles,
+  baseStyles,
+  draftScopeFor,
+  focusFirstInvalid,
+  submitOnEnter,
+} from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -18,7 +31,7 @@ import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 
 export function guestPad(
   value: string,
@@ -44,7 +57,8 @@ export function bookingWarning(warning: SeatBookings["warnings"][number]) {
   });
 }
 
-export type SeatConfirmDetail = { guestCount: number; name?: string } | { bookingId: string };
+export type SeatConfirmDetail =
+  { guestCount: number; name?: string } | { bookingId: string; fromTableId?: string | null };
 
 type SeatingDraft = { count: number | null; name: string; pad: string | null };
 const emptyDraft: SeatingDraft = { count: null, name: "", pad: null };
@@ -52,11 +66,21 @@ const tileCounts = [1, 2, 3, 4, 5, 6, 7];
 
 @customElement("till-seat-dialog")
 export class TillSeatDialog extends LitElement {
+  @property({ attribute: false }) api?: import("./booking-payment-choice.js").PaymentApi;
+  @property({ attribute: false }) floor?: PaymentFloor;
   static override styles = [
     baseStyles,
+    bookingPickerStyles,
+    actionChoiceStyles,
+    formMessageStyles,
     ...firstReadNoticeStyles,
     tableWarningBandStyles,
     css`
+      button[data-row-choice] {
+        background: var(--wt-color-surface);
+        border-radius: var(--wt-radius-md);
+        border: var(--wt-field-line-width) solid var(--wt-color-border);
+      }
       .fields {
         display: grid;
         gap: calc(var(--wt-space-4) + var(--wt-space-1));
@@ -245,11 +269,16 @@ export class TillSeatDialog extends LitElement {
     (FloorSeatBooking & { tableLabel?: string }) | null | undefined = null;
   @property({ attribute: false }) warnings: SeatBookings["warnings"] = [];
   @property({ attribute: false }) retryBookings?: () => Promise<void>;
+  @property({ attribute: false }) choices: FloorBookingChoice[] = [];
+  @property() tableId = "";
+  @state() private chosen?: FloorBookingChoice;
+  @state() private query?: string;
   @property() tableLabel = "";
   @property() room = "";
   @property({ attribute: false }) seats: number | null = null;
 
   @state() private draft = emptyDraft;
+  @state() private paymentsChanged = false;
   @state() private attempted = false;
   @state() private active = true;
   @state() private bookingRead: FirstReadView = "quiet";
@@ -387,8 +416,9 @@ export class TillSeatDialog extends LitElement {
     </div>`;
   }
 
-  #bookingCard({ id, time, name, partySize, note }: FloorSeatBooking) {
-    const table = this.booking?.tableLabel;
+  #bookingCard({ id, time, name, partySize, note, paid }: FloorSeatBooking) {
+    const table = this.chosen ? undefined : this.booking?.tableLabel;
+    const free = this.chosen && this.chosen.tableId !== this.tableId && this.chosen.tableLabel;
     const booked = fill(t("seat.booked_for"), { time });
     return html`
       <wt-card class="booking">
@@ -405,8 +435,13 @@ export class TillSeatDialog extends LitElement {
             String(partySize),
           )}
         </p>
+        ${paid ? html`<p class="booking-party-size">${fill(t("table.split_bill_part_paid"), { amount: formatMoney(paid, currentLocale()) })}</p>` : nothing}
         ${note ? html`<p class="booking-note"><q>${note}</q></p>` : nothing}
-        <wt-button variant="primary" @click=${() => this.#emitConfirm({ bookingId: id })}>
+        ${free ? html`<p>${fill(t("seat.free"), { table: free })}</p>` : nothing}
+        <wt-button
+          variant="primary"
+          @click=${() => this.#emitConfirm(this.chosen ? { bookingId: id, fromTableId: this.chosen.tableId } : { bookingId: id })}
+        >
           ${t("seat.booking_arrived")
             .replace("{n}", String(partySize))
             .replace("{name}", () => name)}
@@ -442,12 +477,13 @@ export class TillSeatDialog extends LitElement {
     const count = this.#count();
     const inPad = this.draft.pad !== null;
     const loading = this.booking === undefined;
-    const showBooking = !inPad && this.booking != null;
+    const card = this.chosen ?? this.booking;
+    const showBooking = !inPad && card != null;
     const error =
       this.attempted && this.draft.name.trim().length > PARTY_NAME_MAX
         ? t("table.name_too_long")
         : "";
-    return html`<wt-dialog
+    const seat = html`<wt-dialog
       ${trackDialog()}
       full-screen
       aria-label=${title}
@@ -467,7 +503,18 @@ export class TillSeatDialog extends LitElement {
         ${loading ? this.#loadingFields() : nothing}
         <div class="fields" ?hidden=${loading}>
           ${!inPad && this.retryBookings ? firstReadNotice({ failed: "seat.bookings_failed" }, this.retryBookings, true) : nothing}
-          ${!inPad && this.booking != null ? this.#bookingCard(this.booking) : nothing}
+          ${showBooking ? this.#bookingCard(card) : nothing}
+          ${
+            !inPad && this.choices.length
+              ? html`<button type="button" data-row-choice @click=${() => (this.query = "")}>
+                  <wt-menu-row .label=${t(card ? "seat.another" : "seat.they")} chevron
+                    ><wt-icon slot="leading" name="calendar" size="lg" aria-hidden="true"></wt-icon
+                  ></wt-menu-row>
+                </button>`
+              : nothing
+          }
+          ${showBooking && !this.chosen && this.booking?.paid ? html`<till-booking-payment-choice @booking-payments-changed=${() => (this.paymentsChanged = true)} .api=${this.api} .floor=${this.floor} .guest=${this.booking.name} .bookingId=${this.booking.id} .amount=${formatMoney(this.booking.paid, currentLocale())}></till-booking-payment-choice>` : nothing}
+          ${!inPad && this.paymentsChanged ? formMessage(codeMessage("booking.payments_changed")) : nothing}
           ${!inPad && this.warnings.length ? html`<div class="table-warning-bands">${this.warnings.map(bookingWarning)}</div>` : nothing}
           ${showBooking ? html`<p class="walk-in-divider">${t("seat.or_walk_in")}</p>` : nothing}
           ${
@@ -548,6 +595,21 @@ export class TillSeatDialog extends LitElement {
         </div>
       </wt-full-screen-panel>
     </wt-dialog>`;
+    return html`${seat}
+    ${
+      this.query === undefined
+        ? nothing
+        : bookingPicker(
+            this.choices,
+            this.tableLabel,
+            this.query,
+            (q) => (this.query = q),
+            (b) => {
+              this.chosen = b;
+              this.query = undefined;
+            },
+          )
+    }`;
   }
 }
 

@@ -9,6 +9,7 @@ import type {
   FindBillOptions,
   FoundBooking,
   BookingChange,
+  BookingDestination,
 } from "./find-bill-types.js";
 import type {
   GiveBackView,
@@ -146,6 +147,23 @@ export class FindBillApi extends DrawerApi {
   /** `authorizers` are who may approve a change by PIN. */
   getBooking(id: string): Promise<{ booking: FoundBooking; authorizers: StaffMember[] }> {
     return this.#request(`/api/bookings/${encodeURIComponent(id)}`, "GET");
+  }
+  assignBookingPayments(
+    booking: FoundBooking | { id: string },
+    destination: BookingDestination,
+    submissionId: string,
+  ): Promise<{ workingOrderId: string }> {
+    return this.#request(`/api/bookings/${encodeURIComponent(booking.id)}/assign`, "POST", {
+      ...destination,
+      submissionId,
+      ...(!("payments" in booking)
+        ? {}
+        : (booking.move ?? {
+            payments: booking.payments
+              .filter((payment) => payment.waiting)
+              .map(({ saleId, left }) => ({ saleId, left })),
+          })),
+    });
   }
   alsoBooked(id: string, tableId: string, date: string): Promise<TableBooking[]> {
     return this.#request(
