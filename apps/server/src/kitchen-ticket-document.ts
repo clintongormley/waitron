@@ -50,6 +50,7 @@ export function correctionSlipDocument(
 export function renderKitchenPrintDocument(
   document: KitchenPrintDocument,
   printer: EscSetting,
+  copyTime?: Date,
 ): Uint8Array {
   const { timeZone } = document;
   if (document.builder === "correction_slip")
@@ -59,7 +60,7 @@ export function renderKitchenPrintDocument(
       {
         ...ticket,
         firedAt: new Date(firedAt),
-        reprintedAt: reprintedAt === undefined ? undefined : new Date(reprintedAt),
+        reprintedAt: copyTime ?? (reprintedAt === undefined ? undefined : new Date(reprintedAt)),
       },
       printer,
       timeZone,
@@ -76,6 +77,7 @@ export function supportsKitchenPrintDocument(version: unknown, builder: unknown)
 export function renderSavedKitchenPrintDocument(
   value: unknown,
   printer: EscSetting,
+  copyTime?: Date,
 ): Uint8Array | undefined {
   if (
     typeof value !== "object" ||
@@ -88,7 +90,7 @@ export function renderSavedKitchenPrintDocument(
   )
     return undefined;
   try {
-    return renderKitchenPrintDocument(value as KitchenPrintDocument, printer);
+    return renderKitchenPrintDocument(value as KitchenPrintDocument, printer, copyTime);
   } catch (error) {
     if (error instanceof TypeError || error instanceof RangeError) return undefined;
     throw error;

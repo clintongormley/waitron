@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "nod
 import { join } from "node:path";
 import process from "node:process";
 import console from "node:console";
+import { URL } from "node:url";
 import { SYSTEM_PATHS, isDay } from "../../scripts/box/system/state.mjs";
 import { app, applyOffered, compare, openHours, opened, run, start, traced } from "./upgrade.mjs";
 
@@ -28,6 +29,10 @@ export function takeBase({ base }, { target, vars, tpmRoot }) {
     copyFile(join(base, "tpm", file), join(tpmRoot, file));
 }
 
+const LIST = "/opt/waitron-host/box/system-update/system/docker-packages.txt";
+const [oldDocker, newDocker, ran] = ["docker-old", "docker-new", "containers"].map(
+  (name) => `/opt/waitron/a2412-${name}`,
+);
 const PREPARE = "waitron-system-update@prepare.service";
 const RESTART = "waitron-system-update@restart.service";
 const TRIAL = "waitron-system-trial.service";
@@ -35,6 +40,12 @@ const done = "\necho A2412_DONE\nsync\nsystemctl poweroff\n";
 const head = `${traced}
 at() { jq -e "$1" ${STATE_PATH}; }
 system() { sed -n 's/.*rd\\.waitron\\.system=\\([ab]\\).*/\\1/p' /proc/cmdline; }
+installed() { dpkg-query -Wf '\${Package}=\${Version}\\n' $(sed 's/=.*//' ${LIST}) | sort; }
+docker_is() {
+ installed | cmp - "$1"
+ docker version --format 'docker-ce=5:{{.Server.Version}}-' | grep -Ff - "$1"
+}
+containers() { docker inspect $(docker ps -q) | jq -S 'map({(.Name):.Image}) | add'; }
 slots() { cryptsetup luksDump --dump-json-metadata /dev/vda3 | jq '.keyslots | length'; }
 ended() {
  [ "$1" != 0 ] || return 0
@@ -46,6 +57,10 @@ trap 'ended $?' EXIT
 `;
 const copyParts = `mkdir -p /run/a2412-copy
 mount -o subvol=@rootfs-b "$(findmnt -nro SOURCE / | sed 's/\\[.*//')" /run/a2412-copy
+`;
+// The clock check then cannot pass, so the box cannot keep the update before the power goes.
+const holdTrial = `${copyParts}systemctl --root=/run/a2412-copy mask systemd-timesyncd.service
+umount /run/a2412-copy
 `;
 const emptyJournal = "sync\nfsfreeze -f /boot\nfsfreeze -u /boot\n";
 const wrongKey = run(
@@ -106,7 +121,19 @@ export async function rehearseSystemUpdate({ caseName, settings, runDir, paths, 
   };
 
   const ask = (day = date) => `echo ${day} >/run/waitron-system-date\n`;
-  const prepare = (day) => `${ask(day)}systemctl start ${PREPARE}\nat '.state=="ready"'\n`;
+  const list = readFileSync(
+    new URL("../../scripts/box/system/docker-packages.txt", import.meta.url),
+    "utf8",
+  );
+  // As a Waitron upgrade would bring it.
+  const newList = `printf '%s' '${list}' | tee ${LIST} | sort >${newDocker}\n`;
+  const recordOld = `installed >${oldDocker}
+docker_is ${oldDocker}
+${newList}if cmp ${oldDocker} ${newDocker}; then exit 1; fi
+${opened}containers >${ran}
+`;
+  const prepare = (day) =>
+    `${newList}${ask(day)}systemctl start ${PREPARE}\nat '.state=="ready"'\n`;
   // In a unit of its own, because the restart would end this one as failed and power the PC off.
   const leave = (day) => `${ask(day)}${opened}
 echo A2412_DONE
@@ -130,7 +157,7 @@ test -z "$(grub-editenv /boot/once.env list)"
 test ! -e /boot/trial
 test "$(cat /etc/waitron-system)" = ${day}
 ${start}${compare}`;
-  const back = (name, filter) =>
+  const back = (name, filter, more = "") =>
     whole(
       name,
       `test "$(system)" = a
@@ -139,7 +166,8 @@ ${start}${compare}${opened}
 test "$(grub-editenv /boot/usual.env list)" = usual=a
 test -z "$(grub-editenv /boot/once.env list)"
 test ! -e /boot/trial
-at '${filter}'${done}`,
+at '${filter}'
+${more}${done}`,
     );
 
   const cases = {
@@ -214,7 +242,7 @@ while sleep 1; do docker ps -q --filter label=com.docker.compose.service=app | x
     async "system-update-power-cut"() {
       const cut = async (name, payload) =>
         (await begin(name, payload, { marker: "A2412_CUT", hours: 6 })).cut();
-      const during = (condition) => `${start}${ask()}before=$(slots)
+      const during = (condition) => `${start}${newList}${ask()}before=$(slots)
 systemctl start --no-block ${PREPARE}
 sleep 2
 set +x
@@ -237,9 +265,20 @@ sleep infinity
         ),
       );
       await back("after-key", '.state=="preparing" and .step=="key"');
-      await restarted("prepare", prepare());
-      await cut("cut-trial", `${onTrial}echo A2412_CUT\nsleep infinity\n`);
-      await back("after-trial", '.state=="failed"');
+      await restarted("prepare", `${recordOld}${prepare()}${holdTrial}`);
+      await cut(
+        "cut-trial",
+        `${onTrial}${opened}docker_is ${newDocker}
+containers | cmp - ${ran}
+test "$(timedatectl show -p NTPSynchronized --value)" = no
+at '.passed | index("clock")'
+${onTrial}echo A2412_CUT
+sleep infinity
+`,
+      );
+      // The box starts Waitron with `--pull never`, so the old Docker had these images already.
+      const same = `docker_is ${oldDocker}\ncontainers | cmp - ${ran}`;
+      await back("after-trial", '.state=="failed"', same);
     },
     async "system-update-broken-copy"() {
       await whole("prepare", `${start}${prepare()}${done}`, { hours: 6 });
@@ -265,10 +304,11 @@ umount /run/a2412-copy\n`,
       }
     },
     async "system-update-old-system"() {
-      await restarted("prepare", prepare());
+      await restarted("prepare", `${recordOld}${prepare()}`);
       await whole(
         "upgrade",
-        `${accepted()}${openHours}${opened}
+        `${accepted()}docker_is ${newDocker}
+${openHours}${opened}
 ${applyOffered("0.0.2")}
 jq -e '.status=="upgraded" and .toVersion=="0.0.2"' /opt/waitron.upgrade-result.json
 ${opened}${compare}
@@ -283,7 +323,7 @@ test ! -e /run/waitron-trial
 test "$(cat /run/waitron-disk-opened)" = chip
 test "$(cat /etc/waitron-system)" = ${from}
 if grep a2412 /usr/local/lib/waitron/upgrade-restart.sh; then exit 1; fi
-${start}${opened}${compare}
+${start}${opened}${compare}docker_is ${oldDocker}
 test "$(docker inspect --format '{{index .Config.Labels "a950"}}' "${app}")" = next${done}`,
       );
     },

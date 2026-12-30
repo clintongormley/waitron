@@ -48,6 +48,7 @@ function plan(m1x = 2): FloorPlan {
         seats: 4,
         fixed: false,
         placement: { ...m1Placement, x: m1x },
+        typeId: "standard",
         partIds: [],
         keptSize: null,
       },
@@ -59,6 +60,7 @@ function plan(m1x = 2): FloorPlan {
         seats: 2,
         fixed: true,
         placement: null,
+        typeId: "standard",
         partIds: [],
         keptSize: null,
       },
@@ -70,6 +72,7 @@ function plan(m1x = 2): FloorPlan {
         seats: null,
         fixed: false,
         placement: null,
+        typeId: "standard",
         partIds: [],
         keptSize: null,
       },
@@ -153,6 +156,7 @@ const afterFirstSave: FloorPlan = {
       seats: null,
       fixed: false,
       placement: null,
+      typeId: "standard",
       partIds: [],
       keptSize: null,
     },
@@ -164,6 +168,7 @@ const afterFirstSave: FloorPlan = {
       seats: 2,
       fixed: false,
       placement: t5Placement,
+      typeId: "standard",
       partIds: [],
       keptSize: null,
     },
@@ -174,7 +179,7 @@ function withT5(label = "T5"): FloorPlanDraft {
   let n = 0;
   const added = addTables(
     draftFromPlan(plan()),
-    [{ label, seats: 2, fixed: false }],
+    [{ label, typeId: "standard", seats: 2, fixed: false }],
     () => `new:${++n}`,
   );
   return patchTable(added, "new:1", { placement: t5Placement });
@@ -378,6 +383,7 @@ it("a first save's re-read gives a new table its live table", async () => {
         seats: null,
         fixed: false,
         placement: null,
+        typeId: "standard",
         partIds: [],
         keptSize: null,
       },
@@ -389,6 +395,7 @@ it("a first save's re-read gives a new table its live table", async () => {
         seats: 2,
         fixed: false,
         placement: t5Placement,
+        typeId: "standard",
         partIds: [],
         keptSize: null,
       },
@@ -971,7 +978,7 @@ it("the save body never carries a remembered place", async () => {
     key: "m1",
     label: "T1",
     shortName: "T1",
-    seats: 4,
+    typeId: "standard",
     fixed: false,
     placement: null,
     partKeys: [],
@@ -1001,4 +1008,36 @@ it("clears the stale warning when retry replaces the plan after undoing the edit
   await expect.poll(() => placed(el, "m1").x).toBe(7);
   expect(button(el, "load-newer")).toBeNull();
   expect(message(el)).toBe("");
+});
+
+it("undoes and redoes a type change and keeps it when the type has been deleted", async () => {
+  const api = stubApi({
+    saveFloorPlan: vi
+      .fn()
+      .mockRejectedValue({ code: "table_type.not_found", params: { typeId: "round" } }),
+  });
+  const el = await open(api);
+  await fromCanvas(el, "floor-plan-change", {
+    draft: patchTable(draftFromPlan(plan()), "m1", { typeId: "round" }),
+  });
+  expectSave(el, "awake");
+  await press(el, "undo");
+  expectSave(el, "quiet");
+  await press(el, "redo");
+  await press(el, "save");
+  expect(vi.mocked(api.saveFloorPlan).mock.calls[0]![2].tables[0]!.typeId).toBe("round");
+  expect(el.fieldError?.message).toBe("This table type no longer exists.");
+  expect(el.fieldError).toMatchObject({ key: "m1", field: "typeId" });
+  expectSave(el, "awake");
+});
+
+it("marks a missing type on the table and keeps the save local", async () => {
+  const api = stubApi();
+  const el = await open(api);
+  await fromCanvas(el, "floor-plan-change", {
+    draft: patchTable(draftFromPlan(plan()), "m1", { typeId: "" }),
+  });
+  await press(el, "save");
+  expect(el.fieldError).toMatchObject({ key: "m1", field: "typeId" });
+  expect(api.saveFloorPlan).not.toHaveBeenCalled();
 });

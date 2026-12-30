@@ -1,3 +1,4 @@
+import { joinPairs } from "../testing/floor-plan-pairs.js";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -42,13 +43,16 @@ const plan = (zoneId: string, id: string): FloorPlan => ({
       seats: 4,
       fixed: false,
       placement,
+      typeId: "standard",
       partIds: [],
       keptSize: null,
     },
   ],
 });
 
-async function mount() {
+async function mount(joined = false) {
+  const terrace = plan("z1", "m1");
+  if (joined) joinPairs(terrace);
   history.replaceState(null, "", "/floor-plan/set/s1/zone/z1?back=%2Foverview");
   const api = {
     liveData: new LiveData(),
@@ -85,7 +89,7 @@ async function mount() {
       displayName: "Ada",
     }),
     getFloorPlan: vi.fn(async (_setId: string, zoneId: string) =>
-      zoneId === "z2" ? plan("z2", "b1") : plan("z1", "m1"),
+      zoneId === "z2" ? plan("z2", "b1") : terrace,
     ),
     listZones: async () => [
       { id: "z1", name: "Terrace", displayOrder: 0, active: true },
@@ -281,7 +285,7 @@ it("refused text standing in a field holds the plan, though the draft is unchang
   const before = [window.innerWidth, window.innerHeight] as const;
   await page.viewport(1280, 800);
   onTestFinished(() => page.viewport(...before));
-  const { app } = await mount();
+  const { app } = await mount(true);
   const el = editor(app);
   canvasOf(el)!.dispatchEvent(
     new CustomEvent("wt-table-select", { detail: { key: "m1" }, bubbles: true, composed: true }),
@@ -391,7 +395,7 @@ it("Discard clears refused text standing in a field when the editor stays open",
   const before = [window.innerWidth, window.innerHeight] as const;
   await page.viewport(1280, 800);
   onTestFinished(() => page.viewport(...before));
-  const { app } = await mount();
+  const { app } = await mount(true);
   const el = editor(app);
   canvasOf(el)!.dispatchEvent(
     new CustomEvent("wt-table-select", { detail: { key: "m1" }, bubbles: true, composed: true }),

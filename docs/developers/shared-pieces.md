@@ -49,6 +49,8 @@ see [Primitives](design-system.md#primitives).
 
 ## Fields and forms
 
+- Use `wt-table-type-dialog` to add or edit a department’s table type from Floor plans or its editor. [Table types](design-system.md#table-types)
+
 For an allergy dish choice, `wt-choice-tile round-check` draws an empty circle or the selected tick.
 Use the existing hint for the name of the guest who already has the dish.
 
@@ -235,7 +237,7 @@ Use the existing hint for the name of the guest who already has the dish.
 - `wt-amount-block` shows a formatted amount with a label and optional breakdown. [Source](../../packages/ui/src/components/wt-amount-block.ts)
 - Use [alertWords](../../apps/till/src/widgets/order-alert.ts) for the wait on an order’s course heading, in the bill picker and in the link to another bill. It uses the same words and minutes as Floor.
 - `counterFloorRow()` draws the order number, dishes and elapsed time with the amount or action at the right. In Preparing, “not sent” follows “not paid” when you have added dishes without sending them. A late order says "Late 12 min" in bold amber, then "Forgotten 23 min" in bold red, at the kitchen deadlines; the dishes shorten first, then the words go onto the next line, never under the menu or the amount. A deferred order expands to show its dishes. A paid order opens the [read-only column](../../apps/till/src/screens/counter-paid-order.ts), which shares [sent dish cells](../../apps/till/src/widgets/sent-row.ts) with table orders. The Counter uses it for sent orders and moved bills in Preparing or Ready to hand over. [Source](../../apps/till/src/widgets/counter-floor-row.ts)
-- All zones and Counter use `counterFloorRow()` with `parkedDetail()` for the dishes, who parked the order and how long ago. Parked rows show the number and any source table without the collection name. Below the total, they show how much is left to pay or how much was overpaid when a payment has been made. Tap the row to open the order. Open the bill menu for Move to a table and Discard. [Source](../../apps/till/src/widgets/parked-row.ts)
+- All zones and Counter use `counterFloorRow()` with `parkedDetail()` for the dishes, who parked the order and how long ago. Parked rows show the number and any source table without the collection name. Below the total, they show how much is left to pay or how much was overpaid when a payment has been made. Tap the row to open the order. Open the bill menu for Move to a table and, on unsent orders, Cancel order. [Source](../../apps/till/src/widgets/parked-row.ts)
 - `wt-share-list` shows the payment state and amount of each share of a bill. Its `current` slot shows content under the share being paid, such as its tip. See **Shares** above **Photo**.
 - `wt-course-heading` shows a course name, its service state and an optional action. Till Order gives it an expanded state to let staff fold the dishes from the heading, with the [leading triangle it shares with Done](../../packages/ui-core/src/fold-marker.ts) beside the title’s first line. It uses `wt-lozenge` for the grey Held status. See **Drinks · fired 12 min ago** and **Mains · held**.
   The till’s New order and sent groups share [the heading drag visuals](../../apps/till/src/widgets/course-heading-drag-paint.ts).
@@ -484,5 +486,7 @@ Both staff schedules use `hasFutureSwapShifts` from the same file to show Accept
 the offered shift and any return shift have yet to start.
 
 ## Email
+
+Use [bookingEmail](../../packages/ui-core/src/email.ts) for guest bookings. It returns a subject, HTML and plain text for the box and Cloud. Render a reminder just before sending so its heading reflects the date at the venue.
 
 Use [invoiceEmail](../../packages/ui-core/src/email.ts) for receipts, invoices, corrections and copies. It uses `renderEmail` for the layout. It shows the sender’s name even when the mail reader blocks images. For a cancelled collection order refunded in full by card, use its opening above the corrective receipt. For staff account emails, put the roles in `subtitle` below the greeting and the code expiry in `deadline`. For warnings and test messages, omit `highlight`. Pass `rows` as pairs of labels and values for report figures and bank details. A row with one text and no value is a sentence about the row above it: it runs across both columns, with no line above it. Use `body` for details above a button. Put the word for a practice document or a copy in `badge`. For receipts and codes, use the same labelled total or code in HTML and plain text. Let the reader display the attached PDF.

@@ -743,8 +743,8 @@ Se un extra ten o seu propio ×, tócao para cancelar só ese extra.
 ## Mover un pedido aparcado a unha mesa {#move-parked-order}
 
 En **Mostrador**, abre o pedido e escolle **Move a unha mesa** no menú **⋮**. Waitron garda o
-pedido antes de que escollas a mesa. Se cancelas, o pedido gardado queda aberto. Para descartar
-un pedido sen enviar, escolle **Descarta** no mesmo menú.
+pedido antes de que escollas a mesa. Se cancelas, o pedido gardado queda aberto. Se aínda non enviaches
+ningún prato, toca **Cancela o pedido** no mesmo menú para cancelalo ao instante.
 
 Se un pedido sen enviar nesa mesa impide o cambio, escolle **Asume o pedido** para cada conta da
 lista. Pecha a mensaxe e volve escoller a mesa.
@@ -2045,6 +2045,14 @@ escoller outro ou deixar que usen o predeterminado. As mesas consérvanse. Confi
 
 Se aparece **Non se puideron cargar os planos de sala**, escolle **Téntao de novo** para volver
 cargalos.
+
+## Tipos de mesa {#table-types}
+
+En **Departamentos**, escolle o teu departamento e abre **Planos de sala**. En **Tipos de mesa**, escolle **Engade un tipo de mesa** ou abre un tipo para cambiar todas as mesas que o usan.
+
+No plano, escolle o **Tipo** dunha mesa ou de todas as que engadas á vez. Para unha mesa xunta, indica as **Prazas**.
+
+Conta as prazas que perdes en cada lado que toca outra mesa. Se unha mesa ten catro prazas e perde unha por lado unido, dúas mesas xuntas teñen seis prazas e tres teñen oito.
 
 ## Restaurar o plano de hoxe dunha zona {#zone-reset}
 

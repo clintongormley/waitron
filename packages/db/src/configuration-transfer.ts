@@ -201,8 +201,21 @@ export function validateCoreConfiguration(
   }
   // A room's reset looks for a saved table's live table, and a part's joined table, only in that
   // room.
+  const zoneDepartments = new Map(
+    (tables.floor_zones ?? []).map((row) => [row.id, row.department_id]),
+  );
+  const types = new Map((tables.table_types ?? []).map((row) => [row.id, row]));
   const savedZone = new Map((tables.floor_plan_tables ?? []).map((row) => [row.id, row.zone_id]));
   for (const row of tables.floor_plan_tables ?? []) {
+    if (row.type_id !== null && row.type_id !== undefined) {
+      const type = types.get(row.type_id);
+      if (
+        type === undefined ||
+        type.department_id !== zoneDepartments.get(row.zone_id) ||
+        type.seats !== row.seats
+      )
+        throw new AppError("setup.request_invalid", { field: "floor_plan_tables.type_id" });
+    }
     const joinedId = row.part_of_table_id;
     if (joinedId === undefined || joinedId === null) continue;
     if (savedZone.get(joinedId) !== row.zone_id)
@@ -318,6 +331,7 @@ export const CORE_CONFIGURATION_TRANSFER = {
     },
     { name: "floor_plan_sets" },
     { name: "floor_plans" },
+    { name: "table_types" },
     { name: "floor_plan_tables" },
     { name: "floor_plan_placements" },
     {

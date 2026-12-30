@@ -1,3 +1,4 @@
+import type { TableFigures } from "@waitron/shared";
 import { collection } from "./collection.js";
 import type { DeleteImpact, Dining, DiningPolicy, TableWarningMinutes } from "@waitron/shared";
 import type { FloorPlanSetDeleteImpact, FloorPlanSetsModel } from "../floor-plan-set-types.js";
@@ -164,7 +165,56 @@ export type TableCodeSheet =
 const TABLE_ORDERING = "/management-api/venue-service/table-ordering";
 const FLOOR_PLAN_SETS = "/management-api/venue-service/floor-plan-sets";
 
+export interface TableTypeInput extends TableFigures {
+  name: string;
+}
+
+export interface TableType extends TableTypeInput {
+  id: string;
+  tables: number;
+}
+
+function typesPath(departmentId: string) {
+  return `/management-api/departments/${encodeURIComponent(departmentId)}/table-types`;
+}
+
 export class VenueServiceApi {
+  watchTableTypes(
+    departmentId: string,
+    apply: (rows: TableType[]) => void,
+    failed: (error: unknown) => void,
+    recovered: () => void,
+  ) {
+    return this.#watches.watch(
+      `venue-service:table-types:${departmentId}`,
+      QUERY_DEPENDENCIES["table-types"],
+      () => this.request<TableType[]>(typesPath(departmentId), "GET", undefined, { passive: true }),
+      apply,
+      failed,
+      recovered,
+    );
+  }
+
+  rereadTableTypes() {
+    this.#watches.reread(QUERY_DEPENDENCIES["table-types"]);
+  }
+
+  addTableType(departmentId: string, input: TableTypeInput) {
+    return this.request<{ id: string }>(typesPath(departmentId), "POST", input);
+  }
+
+  changeTableType(id: string, input: TableTypeInput) {
+    return this.request<void>(
+      `/management-api/table-types/${encodeURIComponent(id)}`,
+      "PATCH",
+      input,
+    );
+  }
+
+  deleteTableType(id: string) {
+    return this.request<void>(`/management-api/table-types/${encodeURIComponent(id)}`, "DELETE");
+  }
+
   readonly openingHours: OpeningHoursApi;
   readonly #watches: ModelWatches;
   constructor(

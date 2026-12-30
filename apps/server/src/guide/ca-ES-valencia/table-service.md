@@ -677,7 +677,7 @@ Si un extra té una × pròpia, toca-la per a cancel·lar només eixe extra.
 
 En **Taulell**, obri la comanda i tria **Mou a una taula** en el menú **⋮**.
 Waitron guarda la comanda abans que tries la taula. Si cancel·les, la comanda guardada continua
-oberta. Per a descartar una comanda sense enviar, tria **Descarta** en el mateix menú.
+oberta. Si encara no has enviat cap plat, toca **Cancel·la la comanda** en el mateix menú per a cancel·lar-la a l’instant.
 
 Si una comanda sense enviar d’eixa taula
 bloqueja el trasllat, tria **Fes-te càrrec de la comanda** en cada compte de la llista. Tanca el
@@ -2014,6 +2014,14 @@ taules es conserven. Confirma **Elimina**.
 
 Si veus **No s’han pogut carregar els plànols de sala**, tria **Torna-ho a provar** per a tornar a
 carregar els plànols de sala.
+
+## Tipus de taula {#table-types}
+
+A **Departaments**, tria el teu departament i obre **Plànols de sala**. A **Tipus de taula**, tria **Afig un tipus de taula** o obre un tipus per canviar totes les taules que el fan servir.
+
+Al plànol, tria el **Tipus** d’una taula o de totes les que afiges alhora. Per a una taula unida, indica els **Seients**.
+
+Compta les places que perds a cada costat que toca una altra taula. Si una taula té quatre places i en perd una per costat unit, dos taules juntes tenen sis places i tres en tenen huit.
 
 ## Restaura una zona al plànol de hui {#zone-reset}
 

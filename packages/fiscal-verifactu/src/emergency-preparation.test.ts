@@ -252,6 +252,31 @@ it.each([
   },
 );
 
+it.each([
+  ["no allocation", null, "malformed_allocation"],
+  ["another tax ID", { taxpayerNif: "11111111H" }, "taxpayer_mismatch"],
+  ["another environment", { environment: "production" }, "environment_mismatch"],
+  ["fewer series", { series: [] }, "series_mismatch"],
+])(
+  "refuses a retained record holding %s, keeping the committed result",
+  async (_label, change, reason) => {
+    await attempt();
+    const before = await allocationRows(suite.db);
+    const { path, data } = await incident();
+    const allocation = change && { ...data.allocation, ...change };
+    await writeFile(path, JSON.stringify({ ...data, allocation }));
+    await writeFile(
+      confirmationPath,
+      JSON.stringify({ ...confirmation, priorActivation: "committed" }),
+    );
+    await expect(attempt()).rejects.toMatchObject({
+      code: "sif.allocation_invalid",
+      params: { reason },
+    });
+    expect(await allocationRows(suite.db)).toEqual(before);
+  },
+);
+
 it("refuses a submitted draw or outside authority instead of trusting restored input", async () => {
   await expect(
     attempt({ emergency: { version: 1, identity: "E00000000000000000000000000" }, approval }),

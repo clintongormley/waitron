@@ -1,3 +1,6 @@
+import { typeField, typeDialog } from "./floor-plan-type-field.js";
+import type { PlanType } from "../api/venue-api.js";
+import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -31,7 +34,6 @@ import { codeMessage } from "../i18n/codes.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { wholeWithin } from "../widgets/form-fields.js";
 import {
-  MAX_SEATS,
   addTables,
   followName,
   sendChange,
@@ -43,7 +45,7 @@ const MAX_TABLES = 100;
 
 interface AddForm {
   count: string;
-  seats: string;
+  typeId: string;
   naming: "automatic" | "custom";
   prefix: string;
   /** One per table of the last valid count, so a count typed through a blank keeps the names. */
@@ -54,7 +56,7 @@ interface AddForm {
 
 interface AddErrors {
   count: string;
-  seats: string;
+  typeId: string;
   prefix: string;
   names: string[];
   shortNames: string[];
@@ -69,7 +71,7 @@ const copyForm = (form: AddForm): AddForm => ({
 function sameForm(a: AddForm, b: AddForm): boolean {
   return (
     a.count === b.count &&
-    a.seats === b.seats &&
+    a.typeId === b.typeId &&
     a.naming === b.naming &&
     a.prefix === b.prefix &&
     a.fixed === b.fixed &&
@@ -118,6 +120,10 @@ export class FloorPlanAddTables extends LitElement {
   ];
 
   @property({ attribute: false }) draft!: FloorPlanDraft;
+  @property({ attribute: false }) types: readonly PlanType[] = [];
+  @property() departmentId = "";
+  @property({ attribute: false }) request?: DashboardRequest;
+  @state() private addingType = false;
   @property() zoneName = "";
   @property({ attribute: false }) takenElsewhere: ReadonlySet<string> = new Set();
   @property({ attribute: false }) nextKey!: () => string;
@@ -160,7 +166,7 @@ export class FloorPlanAddTables extends LitElement {
     this.#feedback.reset();
     this.addForm = {
       count: "1",
-      seats: "4",
+      typeId: (this.types.find((row) => row.seats === 4) ?? this.types[0])?.id ?? "",
       naming: "automatic",
       prefix: this.zoneName,
       names: [""],
@@ -216,7 +222,7 @@ export class FloorPlanAddTables extends LitElement {
 
   #errors(form: AddForm): AddErrors {
     const count = wholeWithin(form.count, 1, MAX_TABLES);
-    const seatsValid = form.seats.trim() === "" || wholeWithin(form.seats, 0, MAX_SEATS) !== null;
+
     const errors: AddErrors = {
       count:
         form.count.trim() === ""
@@ -224,7 +230,7 @@ export class FloorPlanAddTables extends LitElement {
           : count === null
             ? t("floor_plan_editor.count_invalid")
             : "",
-      seats: seatsValid ? "" : t("floor_plan_editor.seats_invalid"),
+      typeId: this.types.some((row) => row.id === form.typeId) ? "" : EMPTY_REQUIRED,
       prefix: "",
       names: form.names.map(() => ""),
       shortNames: form.names.map(() => ""),
@@ -276,7 +282,7 @@ export class FloorPlanAddTables extends LitElement {
   #failing(errors: AddErrors): boolean {
     return (
       errors.count !== "" ||
-      errors.seats !== "" ||
+      errors.typeId !== "" ||
       errors.prefix !== "" ||
       errors.names.some((e) => e !== "") ||
       errors.shortNames.some((e) => e !== "")
@@ -292,16 +298,22 @@ export class FloorPlanAddTables extends LitElement {
       return;
     }
     const count = wholeWithin(form.count, 1, MAX_TABLES)!;
-    const seats = form.seats.trim() === "" ? null : wholeWithin(form.seats, 0, MAX_SEATS);
+    const { id: typeId, seats } = this.types.find((row) => row.id === form.typeId)!;
     const tables =
       form.naming === "custom"
         ? form.names.map((name, i) => ({
             label: name.trim(),
             shortName: form.shortNames[i]!.trim(),
+            typeId,
             seats,
             fixed: form.fixed,
           }))
-        : this.#automatic(form, count).map((label) => ({ label, seats, fixed: form.fixed }));
+        : this.#automatic(form, count).map((label) => ({
+            label,
+            typeId,
+            seats,
+            fixed: form.fixed,
+          }));
     const draft = addTables(this.draft, tables, this.nextKey);
     sendChange(this, draft);
     this.#addScope?.commit(copyForm(form));
@@ -360,16 +372,29 @@ export class FloorPlanAddTables extends LitElement {
                 .error=${shown?.count ?? ""}
                 @wt-change=${(e: CustomEvent<{ value: string }>) => this.#edit({ count: value(e) })}
               ></wt-number-stepper>
-              <wt-number-stepper
-                name="seats"
-                clearable
-                label=${t("floor_plan_editor.seats")}
-                .min=${0}
-                .max=${MAX_SEATS}
-                .value=${form.seats}
-                .error=${shown?.seats ?? ""}
-                @wt-change=${(e: CustomEvent<{ value: string }>) => this.#edit({ seats: value(e) })}
-              ></wt-number-stepper>
+              ${typeField(
+                this.types,
+                form.typeId,
+                shown?.typeId ?? "",
+                (row) => this.#edit({ typeId: row.id }),
+                () => {
+                  this.addingType = true;
+                },
+              )}
+              ${
+                this.addingType
+                  ? typeDialog(this.request, this.departmentId, this.#addId, (row) => {
+                      this.addingType = false;
+                      if (row) {
+                        this.types = [...this.types, row];
+                        this.#edit({ typeId: row.id });
+                      }
+                      void this.updateComplete.then(() =>
+                        this.renderRoot.querySelector<HTMLElement>("[name=typeId]")?.focus(),
+                      );
+                    })
+                  : nothing
+              }
               <wt-combobox
                 name="naming"
                 search="never"

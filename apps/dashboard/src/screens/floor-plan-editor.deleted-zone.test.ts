@@ -23,6 +23,7 @@ const plan: FloorPlan = {
       seats: 4,
       fixed: false,
       placement: { x: 2, y: 3, width: 8, height: 8, shape: "rect", rotation: 0 },
+      typeId: "standard",
       partIds: [],
       keptSize: null,
     },

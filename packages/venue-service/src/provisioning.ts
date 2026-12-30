@@ -1,3 +1,4 @@
+import { seedTableTypes } from "./provisioning-table-types.js";
 import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 import {
   getCountryPack,
@@ -61,6 +62,7 @@ export const VENUE_SERVICE_PROVISIONING: ModuleProvisioning = {
             })
             .returning({ id: departments.id });
           departmentId = inserted!.id;
+          await seedTableTypes(tx, departmentId, staffLanguage);
           const taxpayer = await readTaxpayer(tx);
           const courses =
             taxpayer === null ? [] : (getCountryPack(taxpayer.country)?.starterCourses ?? []);

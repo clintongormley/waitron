@@ -4,6 +4,13 @@ import * as pageSignIn from "../src/state/page-sign-in.js";
 // Each test starts as a new tab would: with no sign-in noted by an earlier test's page.
 beforeEach(() => pageSignIn.clear());
 
+// Nor with the person an earlier test, in this file or another, last signed in: the lock screen
+// would start on that person.
+beforeEach(() => {
+  for (const key of Object.keys(localStorage))
+    if (key.startsWith("waitron.lastOperator.")) localStorage.removeItem(key);
+});
+
 // These fixtures sign in to Tables and choose an order from there.
 beforeEach(() => {
   if (!customElements.get("till-app")) return;

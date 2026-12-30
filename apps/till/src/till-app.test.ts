@@ -1057,6 +1057,7 @@ describe("till-app", () => {
     await pad.updateComplete;
     pad.shadowRoot!.querySelector<HTMLElement>("[data-key='0']")!.click();
     await screen.updateComplete;
+    expect(screen.shadowRoot!.querySelectorAll("[data-pin-dot]")).toHaveLength(1);
     const original = currentLocale();
     expect(document.documentElement.lang).toBe(original);
     const next = original === "en" ? "es" : "en";
@@ -1077,6 +1078,10 @@ describe("till-app", () => {
     expect(question.open).toBe(false);
     expect(lock(el)).not.toBe(screen);
     expect(lock(el)!.shadowRoot!.querySelector("till-numeric-pad")).toBeNull();
+    lock(el)!.shadowRoot!.querySelector<HTMLElement>("[data-person]")!.click();
+    await lock(el)!.updateComplete;
+    expect(lock(el)!.shadowRoot!.querySelector("till-numeric-pad")).not.toBeNull();
+    expect(lock(el)!.shadowRoot!.querySelectorAll("[data-pin-dot]")).toHaveLength(0);
     expect(currentApi.login).not.toHaveBeenCalled();
   });
 

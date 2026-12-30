@@ -49,7 +49,7 @@
       "typed-rest-client>qs": "^6.16.0",
       "@esbuild-kit/core-utils>esbuild": "^0.25.0",
       "archiver-utils>glob": "^14.0.6",
-      "minimatch@>=7 <11.0.8": "^11.0.8"
+      "minimatch@>=7 <11.0.25": "^11.0.25"
     },
     "neverBuiltDependencies": [
       "cpu-features",

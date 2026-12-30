@@ -20,6 +20,7 @@ import {
   table,
   tsString,
 } from "./columns.js";
+import { tableTypes } from "./table-types.js";
 import { diningTables } from "./dining-tables.js";
 import { departments } from "./venue-service/service.js";
 import { floorZones } from "./floor-zones.js";
@@ -138,6 +139,7 @@ export const floorPlanTables = table(
     zoneId: id("zone_id").notNull(),
     label: label("label").notNull(),
     shortName: label("short_name"),
+    typeId: id("type_id").references(() => tableTypes.id),
     seats: count("seats"),
     fixed: flag("fixed").notNull().default(false),
     partOfTableId: id("part_of_table_id").references((): AnySQLiteColumn => floorPlanTables.id),

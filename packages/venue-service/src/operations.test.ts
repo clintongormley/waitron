@@ -41,6 +41,7 @@ import {
   products,
   floorZones,
   floorPlanTables,
+  tableTypes,
   invoiceSeries,
   kitchenCourses,
   kitchenStations,
@@ -147,6 +148,35 @@ it("lists a zone's staff menus in the period's order, active ones only", async (
 });
 
 describe("order flow from sale policies", () => {
+  it("reuses a numbered type when a second zone brings the same tables", async () => {
+    await seedFixtureVenue("Move two rooms");
+    await scoped(async (tx) => {
+      const from = await createDepartment(tx, { name: "From" });
+      const to = await createDepartment(tx, { name: "To" });
+      const [bench] = await tx
+        .insert(tableTypes)
+        .values({ departmentId: from.id, name: "Bench", seats: 8, lostPerSide: 0 })
+        .returning();
+      await tx.insert(tableTypes).values([
+        { departmentId: to.id, name: "Bench", seats: 6, lostPerSide: 0 },
+        { departmentId: to.id, name: "Bench (2)", seats: 8, lostPerSide: 1 },
+      ]);
+      for (const name of ["Front", "Back"]) {
+        const { id: zoneId } = await createServiceZone(tx, { name, departmentId: from.id });
+        await tx
+          .insert(floorPlanTables)
+          .values({ zoneId, label: name, typeId: bench!.id, seats: 8 });
+        await configureZone(tx, { zoneId, departmentId: to.id });
+      }
+      const rows = await tx
+        .select({ name: tableTypes.name })
+        .from(floorPlanTables)
+        .innerJoin(tableTypes, eq(tableTypes.id, floorPlanTables.typeId))
+        .where(eq(tableTypes.departmentId, to.id));
+      expect(rows).toEqual([{ name: "Bench (3)" }, { name: "Bench (3)" }]);
+    });
+  });
+
   it("keeps a zone in its department while it is a profile's only allowed zone", async () => {
     await seedFixtureVenue("Profile zone move");
     const { source, target, zone, profileId } = await scoped(async (tx) => {

@@ -18,7 +18,9 @@ async function mount(state: string, theme: "light" | "dark") {
   const wrapper = await mountThemed("<div></div>", theme);
   const screen = document.createElement("dashboard-floor-plans-screen") as FloorPlansScreen;
   screen.departmentId = state === "no-table-service" ? "deli" : "restaurant";
-  screen.api = new VenueServiceApi((async () => {
+  screen.api = new VenueServiceApi((async (path: string) => {
+    if (path.endsWith("/table-types"))
+      return [{ id: "b", name: "Bench", seats: 4, lostPerSide: 1, tables: 3 }];
     if (state === "loading") return new Promise<never>(() => {});
     if (state === "load-failed") throw new Error("offline");
     if (state === "empty") return { departments: [] };

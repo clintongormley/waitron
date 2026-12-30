@@ -62,7 +62,12 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "table.short_name_taken": 409,
   "table.booked": 409,
   "floor_plan.out_of_date": 409,
+  "floor_plan.table_type_required": 400,
   "floor_plan.invalid": 400,
+  "table_type.invalid": 400,
+  "table_type.name_taken": 409,
+  "table_type.not_found": 404,
+  "table_type.in_use": 409,
   "floor_plan_set.not_found": 404,
   "floor_plan_set.invalid": 400,
   "station.not_found": 404,
@@ -99,6 +104,6 @@ export const runBodyPrinters = runBodyIds("printer.not_found");
 // A product's course is named by the body's `courseId`.
 export const runProductCourse = runBodyIds("course.not_found");
 // A floor-plan save and a replacement of table codes name their tables only in the body.
-export const runBodyTables = runBodyIds("table.not_found");
+export const runBodyTables = runBodyIds("table.not_found", "table_type.not_found");
 // Printing table codes names its printer and tables only in the body.
 export const runTableLabels = runBodyIds("table.not_found", "printer.not_found");

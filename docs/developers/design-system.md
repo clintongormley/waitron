@@ -2525,6 +2525,10 @@ Guards: `packages/ui/src/components/wt-help-tooltip.help-mode.test.ts`,
 `wt-menu-row.test.ts`, `wt-data-table.help.test.ts` and `wt-tabs.help.test.ts`. A badge a screen
 places outside a primitive's `help` slot is checked only by that screen's own tests.
 
+### Table types
+
+Import `@waitron/venue-service/dashboard/table-type-dialog`. Mount a fresh `wt-table-type-dialog` with the Dashboard `request`, `departmentId` and the enclosing draft’s `draftParent` identifier. Pass the saved row as `type` to edit it. The dialog saves the name, seats and loss per joined side. Remove it on `wt-close` or `wt-table-type-saved`. The latter carries the row in `detail`. Read the list again for current table counts.
+
 ### Forms
 
 How a form, its fields and its buttons look, and what they say, is in DESIGN.md:
@@ -3755,7 +3759,7 @@ Pass the open action and the action or amount. Pass the ready time in Ready to h
 `preparationTiming`: a late row writes "Late 12 min" in bold amber, a forgotten one "Forgotten 23 min"
 in bold red.
 The row keeps the number, time and amount visible when it shortens the name or dish list.
-A tap on the row opens the order. The separate action handles its own tap. Move to a table and Discard belong in the open order’s bill menu.
+A tap on the row opens the order. The separate action handles its own tap. Move to a table and, on unsent orders, Cancel order belong in the open order’s bill menu.
 Pass a preview only for an order closed with payment deferred. Opening it shows the full list below
 the heading. For a paid order, send `open-paid-order` with its ID. `CounterPaidOrder` uses
 `remainingDishes` with an undefined label to draw read-only sent rows. A string label selects the
@@ -4028,6 +4032,8 @@ The M1 cases in `periods-list.test.ts` check that the table and its cells fit at
 and Spanish, including with Verdana. Their data offers no floor plan.
 
 ## Document email
+
+Pass theme defaults and a `BookingEmail` to `bookingEmail` from `@waitron/ui-core/email`. Set the message class, venue display name, guest locale, venue time zone and booking facts. Pass the venue’s default language as `fallback` for unsupported guest languages. Leave out `until` for an open-ended sitting and `changeUntil` when the deadline has passed. Use an empty string for a missing venue phone or address. Supply only checked links. Use `bookingUrl` for the private booking or request and `bookAgainUrl` for a new booking after a decline or cancellation. Pass `logo` only with the attached image. Use the returned subject, text and HTML together. Render reminders on each delivery attempt. The subject and heading change from “See you tomorrow” to “See you today” at local midnight at the start of the booking’s business day. A table at 00:15 on Sunday that belongs to Saturday night keeps “today” from Saturday morning until arrival.
 
 Use `invoiceEmail` from `@waitron/ui-core/email` for a receipt or invoice. Pass the theme defaults, then the sender, locale, invoice number, invoice type and decimal total. Set `practice` and `duplicate` separately so the practice mark comes first. For a cancelled collection order, pass the order number and refund amount in `cancellation`. The amount going back on the card can differ from the signed total on the correction. Attach the PDF separately.
 

@@ -15,6 +15,25 @@ describe("seriesPurposeLabel", () => {
       "Tickets rectificativos",
       "Facturas rectificativas",
     ]);
+    expect(seriesPurposes.map((purpose) => seriesPurposeLabel(purpose, "eu-ES"))).toEqual([
+      "Faktura sinplifikatuak (tiketak)",
+      "Faktura osoak",
+      "Tiket zuzentzaileak",
+      "Faktura zuzentzaileak",
+    ]);
+    expect(seriesPurposes.map((purpose) => seriesPurposeLabel(purpose, "gl-ES"))).toEqual([
+      "Facturas simplificadas (tíckets)",
+      "Facturas completas",
+      "Tíckets rectificativos",
+      "Facturas rectificativas",
+    ]);
+    for (const locale of ["ca-ES", "ca-ES-valencia"] as const)
+      expect(seriesPurposes.map((purpose) => seriesPurposeLabel(purpose, locale))).toEqual([
+        "Factures simplificades (tiquets)",
+        "Factures completes",
+        "Tiquets rectificatius",
+        "Factures rectificatives",
+      ]);
   });
 
   it("shows a purpose outside the list as written, never as a known label", () => {

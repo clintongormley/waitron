@@ -7,7 +7,7 @@ import type { CertKind } from "./aeat-transport.js";
 import { seedTaxpayerNodeSif, TAXPAYER_A } from "../test/fixtures.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { recordTakeover } from "../test/takeover-fixture.js";
-import { queueReminders, wordReminder } from "./certificate-reminders.js";
+import { currentReminderInstall, queueReminders, wordReminder } from "./certificate-reminders.js";
 import { recordInstall } from "./certificate-record.js";
 
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS, timeoutMs: 120_000 });
@@ -73,6 +73,16 @@ describe("queueReminders", () => {
     await install(TAXPAYER_A.nodeId);
     await expect(queueAt("2026-08-25T10:00:00Z")).resolves.toBe(0);
     await expect(mails()).resolves.toEqual([]);
+  });
+
+  it("names the asking box's newest certificate, and none when it has installed none", async () => {
+    const current = () =>
+      withTransaction(suite.db, (tx) => currentReminderInstall(tx, TAXPAYER_A.nodeId));
+    await install(TAXPAYER_A.nodeId2);
+    await expect(current()).resolves.toBeNull();
+    await install(TAXPAYER_A.nodeId);
+    const newest = await install(TAXPAYER_A.nodeId, "sello");
+    await expect(current()).resolves.toBe(newest);
   });
 
   it("queues the first warning once for each person and stores no address", async () => {

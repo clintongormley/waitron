@@ -56,6 +56,10 @@ async function mount(props: Partial<FloorPlanAddTables> = {}): Promise<FloorPlan
   const { el } = await mountWidget<FloorPlanAddTables>("floor-plan-add-tables", {
     draft,
     zoneName: "Terrace",
+    types: [
+      { id: "two", name: "Small", seats: 2 },
+      { id: "four", name: "Square", seats: 4 },
+    ],
     nextKey: () => `new:${++n}`,
     ...props,
   });
@@ -136,7 +140,7 @@ it("Add tables opens with one table, four seats and the zone's name as prefix", 
   const el = await openAdd();
   expect(addDialog(el).open).toBe(true);
   expect(addField(el, "table-count").value).toBe("1");
-  expect(addField(el, "seats").value).toBe("4");
+  expect(addField(el, "typeId").value).toBe("four");
   expect(addField(el, "naming").value).toBe("automatic");
   expect(addField(el, "prefix").value).toBe("Terrace");
   expect(addField<HTMLElement & { hint: string }>(el, "prefix").hint).toBe("");
@@ -174,6 +178,7 @@ it("automatic names number on from the highest with the prefix", async () => {
       liveTableId: null,
       label,
       shortName: `T${i + 11}`,
+      typeId: "four",
       seats: 4,
       fixed: false,
       placement: null,
@@ -274,16 +279,13 @@ it("a count outside 1 to 100 is refused beside its field", async () => {
   expect(changes).toEqual([]);
 });
 
-it("a seat count outside 0 to 999 is refused beside its field", async () => {
+it("adds ten tables of the selected type", async () => {
   const el = await openAdd();
   const { changes } = listen(el);
-  await set(el, addField(el, "seats"), "1000");
+  await set(el, addField(el, "table-count"), "10");
+  await set(el, addField(el, "typeId"), "two");
   await pressAdd(el);
-  expect(addField(el, "seats").error).toBe("Enter 0 to 999.");
-  expect(changes).toEqual([]);
-  await set(el, addField(el, "seats"), "0");
-  await pressAdd(el);
-  expect(added(changes).map((t) => t.seats)).toEqual([0]);
+  expect(added(changes).map((t) => [t.typeId, t.seats])).toEqual(Array(10).fill(["two", 2]));
 });
 
 it("turning Moveable off adds fixed tables", async () => {
@@ -300,12 +302,12 @@ it("turning Moveable off adds fixed tables", async () => {
   expect(added(changes).map((t) => t.fixed)).toEqual([true, true]);
 });
 
-it("an empty seat count adds tables with no seats", async () => {
-  const el = await openAdd();
+it("requires a type when the department has none", async () => {
+  const el = await openAdd({ types: [] });
   const { changes } = listen(el);
-  await set(el, addField(el, "seats"), "");
   await pressAdd(el);
-  expect(added(changes).map((t) => t.seats)).toEqual([null]);
+  expect(addField(el, "typeId").error).toBe(EMPTY_REQUIRED);
+  expect(changes).toEqual([]);
 });
 
 it("Cancel adds nothing", async () => {
@@ -337,7 +339,7 @@ it("a refused Save moves focus to the first field it marks", async () => {
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(addField(el, "table-count"));
 });
 
-it("a count or seats written as other than plain digits is refused", async () => {
+it("a count written as other than plain digits is refused", async () => {
   const el = await openAdd();
   const { changes } = listen(el);
   for (const value of ["1e1", " 5", "0x2"]) {
@@ -346,9 +348,7 @@ it("a count or seats written as other than plain digits is refused", async () =>
     expect(addField(el, "table-count").error).toBe("Enter 1 to 100.");
   }
   await set(el, addField(el, "table-count"), "2");
-  await set(el, addField(el, "seats"), "1e1");
-  await pressAdd(el);
-  expect(addField(el, "seats").error).toBe("Enter 0 to 999.");
+  expect(addField(el, "table-count").error).toBe("");
   expect(changes).toEqual([]);
 });
 
@@ -529,3 +529,29 @@ for (const [width, height] of [
     for (const short of shortNameFields(el)) expect(box(short).right).toBeCloseTo(end, 0);
   });
 }
+
+it("offers Add table type last and selects the type saved in the dialog", async () => {
+  const el = await openAdd({ departmentId: "d1" });
+  const field = addField<
+    HTMLElement & { options: { label: string; value: string }[]; value: string }
+  >(el, "typeId");
+  expect(field.options.map((o) => o.label)).toEqual(["Small", "Square", "Add table type…"]);
+  field.shadowRoot!.querySelector<HTMLElement>(".trigger")!.click();
+  await el.updateComplete;
+  const rows = [...field.shadowRoot!.querySelectorAll<HTMLElement>("li[role=option]")];
+  expect(rows.at(-1)!.textContent).toContain("Add table type…");
+  expect(rows[0]!.textContent).toContain("2 seats");
+  rows.at(-1)!.click();
+  await el.updateComplete;
+  const dialog = addDialog(el).querySelector("wt-table-type-dialog")!;
+  expect(dialog.departmentId).toBe("d1");
+  dialog.dispatchEvent(
+    new CustomEvent("wt-table-type-saved", {
+      detail: { id: "oval", name: "Oval", seats: 8, lostPerSide: 1, tables: 0 },
+    }),
+  );
+  await el.updateComplete;
+  expect(field.value).toBe("oval");
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(field);
+  expect(addDialog(el).querySelector("wt-table-type-dialog")).toBeNull();
+});

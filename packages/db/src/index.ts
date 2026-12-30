@@ -607,3 +607,4 @@ export {
   withFoldedPersonKeys,
   withFoldedPersonChanges,
 } from "./schema/identity/fold.js";
+export { tableTypes } from "./schema/table-types.js";

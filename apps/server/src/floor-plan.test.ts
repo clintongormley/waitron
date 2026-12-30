@@ -11,6 +11,7 @@ import {
   floorPlanPlacements,
   floorPlans,
   floorPlanTables,
+  tableTypes,
   floorResetTables,
   shortNameColumns,
   floorZones,
@@ -1278,6 +1279,7 @@ describe("floor plans without adoption", () => {
     await liveTable(z, fresh("Unplanned"));
     const { setId } = await layoutOf(z);
     expect(await readDefault(z)).toEqual({
+      departmentId: expect.any(String),
       zoneId: z,
       setId,
       setName: "Standard",
@@ -1688,6 +1690,52 @@ describe("short names", () => {
         tables: [entry("t", terrace, { id: terraceId, seats: 6 })],
       });
       expect((await shortNamesOf(zoneB)).get(terraceId)).toBe(s);
+    });
+  });
+});
+
+it("refuses a type from another department even with the same seat count", async () => {
+  await inTx(v, async (tx) => {
+    const other = await createDepartment(tx, { name: fresh("Other") });
+    const [type] = await tx.select().from(tableTypes).where(eq(tableTypes.departmentId, other.id));
+    const at = await defaultLayout(tx, v.tables.zoneId);
+    const { revision } = await readLayout(tx, at);
+    await expect(
+      checkLayoutSave(
+        tx,
+        [],
+        at,
+        {
+          revision,
+          tables: [
+            {
+              key: "a",
+              label: fresh("A"),
+              typeId: type!.id,
+              seats: type!.seats,
+              fixed: false,
+              placement: null,
+              partKeys: [],
+            },
+          ],
+        },
+        NOW,
+      ),
+    ).rejects.toMatchObject({ code: "table_type.not_found", params: { typeId: type!.id } });
+  });
+});
+
+it("refuses a department type on a joined table with its own seat count", async () => {
+  await inTx(v, async (tx) => {
+    const dept = await createDepartment(tx, { name: fresh("Joined") });
+    const zone = await createServiceZone(tx, { departmentId: dept.id, name: fresh("Room") });
+    const [type] = await tx.select().from(tableTypes).where(eq(tableTypes.departmentId, dept.id));
+    const at = await defaultLayout(tx, zone.id);
+    const tables = longTableEntries();
+    tables[3]!.typeId = type!.id;
+    await expect(checkLayoutSave(tx, [], at, { revision: 0, tables }, NOW)).rejects.toMatchObject({
+      code: "floor_plan.invalid",
+      params: { field: "tables.3.typeId" },
     });
   });
 });

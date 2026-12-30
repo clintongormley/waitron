@@ -60,6 +60,7 @@ export const QUERY_DEPENDENCIES = {
     "floor_zones",
     "table_merges",
   ],
+  "table-types": ["table_types", "departments", "floor_plan_tables"],
   "floor-plan-sets": [
     "floor_plan_sets",
     "floor_plans",

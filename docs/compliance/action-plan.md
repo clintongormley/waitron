@@ -70,6 +70,13 @@ Written **2026-07-26**. Plain action list; the reasoning and sources are in
 >   2026 that there is no separate agreement: a restaurant connected to Cloud that has no mail
 >   server of its own will send its email through Cloud. So the terms it accepts when it connects
 >   must cover those emails. This is not on for any restaurant yet.
+> - Must the page where a restaurant allows menu translation say how long the translation company may
+>   keep the menu names? It names OpenAI, Anthropic and Google, and says when Cloud deletes the names,
+>   but not that OpenAI keeps its abuse monitoring logs, which may hold what it was sent, for "up to
+>   30 days, unless longer retention is required by law" or needed to prevent harm
+>   ([OpenAI's data page](https://developers.openai.com/api/docs/guides/your-data), read on
+>   30 December 2026). Cloud's data processing register allows no real
+>   menu to be sent yet.
 
 ---
 

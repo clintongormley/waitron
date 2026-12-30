@@ -701,7 +701,7 @@ Si un extra tiene su propia ×, tócala para cancelar solo ese extra.
 
 En **Mostrador**, abre el pedido y elige **Mover a una mesa** en el menú **⋮**.
 Waitron guarda el pedido antes de que elijas la mesa. Si cancelas, el pedido guardado sigue abierto.
-Para descartar un pedido sin enviar, elige **Descartar** en el mismo menú.
+Si aún no has enviado ningún plato, toca **Cancelar el pedido** en el mismo menú para cancelarlo al instante.
 
 Si un pedido sin enviar de
 esa mesa bloquea el traslado, elige **Tomar el pedido** en cada cuenta indicada. Cierra el aviso
@@ -1991,6 +1991,14 @@ Para eliminar un conjunto, elige **Eliminar…** en su menú. Si algún periodo 
 otro conjunto o dejar que use el predeterminado. Las mesas se conservan. Confirma con **Eliminar**.
 
 Si ves **No se pudieron cargar los planos de sala**, pulsa **Reintentar** para volver a cargarlos.
+
+## Tipos de mesa {#table-types}
+
+En **Departamentos**, elige tu departamento y abre **Planos de sala**. En **Tipos de mesa**, elige **Añadir tipo de mesa** o abre un tipo para cambiar todas las mesas que lo usan.
+
+En el plano, elige el **Tipo** de una mesa o de todas las que añadas a la vez. Para una mesa unida, indica las **Plazas**.
+
+Cuenta las plazas que pierdes en cada lado que toca otra mesa. Si una mesa tiene cuatro plazas y pierde una por lado unido, dos mesas juntas tienen seis plazas y tres tienen ocho.
 
 ## Restablecer una zona al plano de hoy {#zone-reset}
 

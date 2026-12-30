@@ -3,6 +3,7 @@ import { waitingCollections } from "./department-collections.js";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import {
   floorPlanSets,
+  tableTypes,
   departments,
   departmentTransferRequests,
   floorZones,
@@ -265,6 +266,7 @@ async function remove(
     );
   await floor.clear(tx, zoneIds, now, departmentId);
   if (departmentId !== null) {
+    await tx.delete(tableTypes).where(eq(tableTypes.departmentId, departmentId));
     const links = await tx
       .select({ setId: floorPlanSets.id })
       .from(floorPlanSets)

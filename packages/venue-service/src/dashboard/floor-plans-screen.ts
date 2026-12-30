@@ -1,3 +1,4 @@
+import "./table-types-section.js";
 import { floorPlanGridStyles } from "./floor-plan-grid.styles.js";
 import { ItemAddress } from "@waitron/ui/src/item-address.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
@@ -303,7 +304,13 @@ export class FloorPlansScreen extends LitElement {
   readonly #rename = new ItemAddress(this.#url, "venue-operations", "rename");
   #pendingRename?: Promise<void>;
   blocksNavigation() {
-    return this.#pendingRename?.catch(() => {}) ?? false;
+    return (
+      this.#pendingRename?.catch(() => {}) ??
+      this.shadowRoot
+        ?.querySelector("wt-table-types-section")
+        ?.shadowRoot?.querySelector("wt-table-type-dialog")?.pending ??
+      false
+    );
   }
 
   private restoreRename() {
@@ -617,6 +624,16 @@ export class FloorPlansScreen extends LitElement {
                 </div>`
               : this.grid(department, headingId)
       }
+      <wt-table-types-section
+        .pageReadFailed=${this.pageReadFailed || !!this.readError}
+        .unavailable=${(message?: string) => {
+          this.actionError = message ? { message } : undefined;
+        }}
+        .api=${this.api}
+        .departmentId=${department.id}
+        .readOnly=${this.readOnly}
+        .draftParent=${this}
+      ></wt-table-types-section>
     </section>`;
   }
 

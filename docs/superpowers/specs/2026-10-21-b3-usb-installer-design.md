@@ -945,6 +945,8 @@ installer once with Secure Boot off and once with no virtual TPM, and expects bo
 
 > **2026-12-29 (A2412):** the update of a second copy, called "planned, not built" below, is built,
 > and so is the button on Box status that starts it. [Plan](../plans/2026-12-26-a-a2412-one-command-update.md).
+> Docker comes in that update too, in the exact versions a Waitron release names, not in the quiet hour
+> with `live-restore`. [Plan](../plans/2026-12-29-a-a2412-docker.md).
 
 > **2026-12-26 (A2412):** Debian's signed start files are copied into the image, not installed as
 > packages, so `apt` on a box does not replace them. The menu starts the kernel and startup image in
@@ -1539,6 +1541,8 @@ with it.
 > **2026-12-29 (A2412):** Debian's fixes reach a box installed from the stick through an update of a
 > second copy of its system, which a person starts, not through `unattended-upgrades`.
 > [Plan](../plans/2026-12-26-a-a2412-one-command-update.md).
+> Docker comes the same way, in the exact versions a Waitron release names, not in the quiet hour with
+> `live-restore` (§8). [Plan](../plans/2026-12-29-a-a2412-docker.md).
 
 A950 designs how a box upgrades; this design says only where it learns a release exists.
 

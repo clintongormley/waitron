@@ -55,9 +55,9 @@ Pictures in `~/waitron-campaign-shared/mockups/2026-12-29-online-booking/picture
 
 | | Pull request | Needs | Product | Tests |
 | --- | --- | --- | ---: | ---: |
-| 1 | Table types, stored and served | – | 330–480 | 350–550 |
-| 2 | Table types on the Floor plans tab | 1 | 380–560 | 330–520 |
-| 3 | Type in the floor plan editor | 1, 2 | 150–280 | 200–360 |
+| 1 | Table types, stored and served | – | 330–600 | 350–700 |
+| 2 | Table types on the Floor plans tab | 1 | 740–820 | 330–520 |
+| 3 | Type in the floor plan editor | 1, 2 | 150–320 | 200–390 |
 | 4 | The arranger | – | 320–480 | 500–800 |
 | 5a | A booking has a department, a business day and an end | lanes I and J, below | 280–430 | 300–480 |
 | 5b | A booking can hold several tables | 5a | 300–480 | 260–450 |
@@ -171,9 +171,26 @@ Conditions the spec implies that are easy to miss. Each has its test in the pull
 
 ```
 Land-check:
-product: 330-480
-tests: 350-550
+product: 330-600
+tests: 350-700
 files:
+- docs/superpowers/plans/2026-12-30-a1013-1-diary-that-counts.md
+- packages/provisioning/src/configuration-transfer*
+- packages/provisioning/test/configuration-bundle.ts
+- packages/venue-service/src/index.ts
+- packages/venue-service/src/move-table-types.ts
+- packages/venue-service/src/service-delete.ts
+- scripts/transferred-fields.ts
+- scripts/personal-log-params.test.ts
+- scripts/schema-constraints.test.ts
+- apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts
+- apps/server/scripts/demo-seed/testing/madrid-semantics.ts
+- apps/server/src/cloud-remote-management.ts
+- apps/server/src/configuration-import.test.ts
+- apps/server/src/configuration-transfer.test.ts
+- apps/server/src/first-setup-command-start-again.test.ts
+- apps/server/src/service-delete.integration.test.ts
+- apps/server/src/testing/clear-provision-fixture.ts
 - packages/shared/src/table-type*
 - packages/shared/src/index.ts
 - packages/db/src/schema/table-types*
@@ -204,10 +221,10 @@ Pictures 07, 08. **Files.** New in `packages/venue-service/src/dashboard/`: `tab
 
 **Pieces used.** `wt-data-table` rows with `wt-row-actions`, as the plans above it; the dialog and footer of `floor-plan-set-dialog.ts`; `wt-number-input`. **New piece:** `joined-tables-picture.ts`, two and three tables in a line with their chairs and the totals. Nothing draws chairs from figures today.
 
-- [ ] The list shows each type's seats, seats lost and how many tables use it, and "Add table type".
+- [ ] At both widths the list shows seats under each type’s name, how many tables use it on the right, and "Add table type" below. Edit shows seats lost (picture 07, watcher 30 December 02:09).
 - [ ] The dialog's two sentences come from `lineSeats`: for 4 and 1, "2 joined seat 6, 3 joined seat 8". They follow the boxes while typing. The picture says the same to a screen reader.
 - [ ] A new type's Seats lost starts at 0 for 1 or 2 seats and at 1 from 3, and stops following Seats once changed by hand.
-- [ ] Delete… of a type in use says "10 tables are Tables for 4. Give them another type first." with only Close. It uses the saved type name.
+- [ ] Delete… of a type in use says "10 tables use 'Table for 4'." with only Close. It uses the saved type name.
 - [ ] A person without the floor plan permission sees the list read-only. Unsaved changes ask before leaving, as the plan dialog does.
 - [ ] Guide: `table-service.md` gains "Table types" with a shared `{#id}`.
 
@@ -215,9 +232,16 @@ Pictures 07, 08. **Files.** New in `packages/venue-service/src/dashboard/`: `tab
 
 ```
 Land-check:
-product: 380-560
+product: 740-820
 tests: 330-520
 files:
+- apps/dashboard/src/navigation.ts
+- packages/venue-service/package.json
+- packages/venue-service/src/dashboard/venue-departments-shell*
+- packages/venue-service/src/dashboard/department-viewer.ts
+- docs/developers/design-system.md
+- docs/backlog.md
+- docs/superpowers/plans/2026-12-30-a1013-1-diary-that-counts.md
 - packages/venue-service/src/dashboard/table-type*
 - packages/venue-service/src/dashboard/joined-tables-picture*
 - packages/venue-service/src/dashboard/floor-plans-screen*
@@ -232,18 +256,22 @@ files:
 
 Pictures 09. **Files.** `apps/dashboard/src/screens/floor-plan-{draft,table-panel,add-tables,add-joined-table,editor}.ts` and their tests, a new `floor-plan-type-field.ts` for the list with "Add table type…", strings, and the server's save.
 
-- [ ] A table's panel shows Type where Seats stood. A joined table still shows Seats. The Type list ends with "Add table type…", which opens PR 2's dialog and selects the new type.
+- [ ] A table's panel shows Type where Seats stood. A joined table still shows Seats. The Type list shows seats as in Made of. It ends with "Add table type…", which opens PR 2's dialog and selects the new type.
 - [ ] Add tables asks for a type. Ten tables added at once carry one `typeId`.
-- [ ] Under Moveable, on: "For a bigger booking, Waitron can join this table to others in this zone." Off: "This table stays where it is. For a bigger booking, Waitron can join moveable tables to it." Not shown on a joined table.
+- [ ] Keep the Moveable switch. Its explanation comes with 6b (watcher, 30 December 2026, 02:57).
 - [ ] `DraftTable.seats` becomes `typeId` (`sameTable`, `saveFromDraft`, `checkDraft`, undo). Saving without a type on a table that is not joined is refused beside the field: `floor_plan.table_type_required`.
 - [ ] A type deleted by somebody else while the editor is open: the save answers `table_type.not_found`, the draft stays.
 - [ ] Guide sentence in `table-service.md`.
 
 ```
 Land-check:
-product: 150-280
-tests: 200-360
+product: 150-320
+tests: 200-390
 files:
+- apps/dashboard/src/testing/floor-plan-pairs.ts
+- apps/server/src/boot.test.ts
+- apps/server/src/management-api*.test.ts
+- docs/superpowers/plans/2026-12-30-a1013-1-diary-that-counts.md
 - apps/dashboard/src/screens/floor-plan-*
 - apps/dashboard/src/i18n/*
 - apps/dashboard/src/api/*
@@ -406,6 +434,17 @@ files:
 
 ## 6b · Waitron chooses the tables
 
+- [ ] When automatic joining works, show the matching line under Moveable in the floor plan editor and give the switch the same spoken description. Omit it on joined tables. See picture 09 and the watcher’s decision on 30 December 2026 at 02:57.
+
+| Language | On | Off |
+| --- | --- | --- |
+| en | For a bigger booking, Waitron can join this table to others in this zone. | This table stays where it is. For a bigger booking, Waitron can join moveable tables to it. |
+| es | Para una reserva más grande, Waitron puede juntar esta mesa con otras de la zona. | Esta mesa se queda en su sitio. Para una reserva más grande, Waitron puede juntar mesas movibles con ella. |
+| ca | Per a una reserva més gran, Waitron pot ajuntar aquesta taula amb altres de la zona. | Aquesta taula es queda al seu lloc. Per a una reserva més gran, Waitron hi pot ajuntar taules mòbils. |
+| ca-ES-valencia | Per a una reserva més gran, Waitron pot ajuntar esta taula amb altres de la zona. | Esta taula es queda al seu lloc. Per a una reserva més gran, Waitron hi pot ajuntar taules mòbils. |
+| gl | Para unha reserva máis grande, Waitron pode xuntar esta mesa con outras da zona. | Esta mesa queda no seu sitio. Para unha reserva máis grande, Waitron pode xuntar mesas móbiles con ela. |
+| eu | Erreserba handiago baterako, Waitronek mahai hau eremu bereko beste batzuekin elkartu dezake. | Mahai hau bere lekuan geratzen da. Erreserba handiago baterako, Waitronek mahai mugikorrak elkartu diezazkioke. |
+
 **Files.** New `packages/bookings/src/settle-room.ts`; `bookings.ts`, `routes.ts`, `table-removal.ts`; `till-booking-api.ts`.
 
 ```ts
@@ -437,6 +476,8 @@ Land-check:
 product: 280-430
 tests: 380-580
 files:
+- apps/dashboard/src/screens/floor-plan-table-panel*
+- apps/dashboard/src/i18n/*
 - packages/bookings/src/*
 - packages/module/src/booking-*
 - packages/module/src/table-removal*

@@ -41,6 +41,7 @@ const plan: FloorPlan = {
       seats: 4,
       fixed: false,
       placement: m1Placement,
+      typeId: "standard",
       partIds: [],
       keptSize: null,
     },
@@ -52,6 +53,7 @@ const plan: FloorPlan = {
       seats: 2,
       fixed: true,
       placement: null,
+      typeId: "standard",
       partIds: [],
       keptSize: null,
     },
@@ -63,6 +65,7 @@ const plan: FloorPlan = {
       seats: null,
       fixed: false,
       placement: null,
+      typeId: "standard",
       partIds: [],
       keptSize: null,
     },
@@ -86,6 +89,7 @@ const joinedPlan: FloorPlan = {
       seats: 2,
       fixed: false,
       placement: null,
+      typeId: "standard",
       partIds: [],
       keptSize: null,
     },
@@ -97,6 +101,7 @@ const joinedPlan: FloorPlan = {
       seats: 6,
       fixed: false,
       placement: null,
+      typeId: "standard",
       partIds: [],
       keptSize: null,
     },
@@ -108,6 +113,7 @@ const joinedPlan: FloorPlan = {
       seats: 4,
       fixed: false,
       placement: null,
+      typeId: "standard",
       partIds: [],
       keptSize: null,
     },
@@ -139,7 +145,14 @@ function table(draft: FloorPlanDraft, key: string) {
 }
 
 function shortNamePlan(): FloorPlan {
-  const base = { seats: null, fixed: false, placement: null, partIds: [], keptSize: null };
+  const base = {
+    seats: null,
+    fixed: false,
+    placement: null,
+    typeId: "standard",
+    partIds: [],
+    keptSize: null,
+  };
   return {
     ...plan,
     tables: [
@@ -277,7 +290,7 @@ describe("short names", () => {
   ])("checkDraft refuses a new or changed short name holding +: %s", (shortName, problem) => {
     const d = addTables(
       { tables: [] },
-      [{ label: "Terrace", shortName, seats: null, fixed: false }],
+      [{ label: "Terrace", shortName, typeId: "small", seats: null, fixed: false }],
       counter("new"),
     );
     expect(checkDraft(d)).toEqual(problem === null ? null : { key: "new:1", problem });
@@ -301,6 +314,8 @@ describe("short names", () => {
 });
 
 describe("floor plan draft", () => {
+  const fixedSmall = { label: "T5", typeId: "small", seats: 3, fixed: true };
+  const small = { label: "T5", typeId: "small", seats: 3, fixed: false };
   it("keys every master table by id", () => {
     const d = open();
     expect(d.tables.map((t) => t.key)).toEqual(["m1", "m2", "m9"]);
@@ -310,6 +325,7 @@ describe("floor plan draft", () => {
       liveTableId: "l9",
       label: "T9",
       shortName: "T9",
+      typeId: "standard",
       seats: null,
       fixed: false,
       placement: null,
@@ -322,6 +338,7 @@ describe("floor plan draft", () => {
       liveTableId: "l1",
       label: "T1",
       shortName: "T1",
+      typeId: "standard",
       seats: 4,
       fixed: false,
       placement: m1Placement,
@@ -341,7 +358,7 @@ describe("floor plan draft", () => {
           key: "m1",
           label: "T1",
           shortName: "T1",
-          seats: 4,
+          typeId: "standard",
           fixed: false,
           placement: m1Placement,
           partKeys: [],
@@ -351,7 +368,7 @@ describe("floor plan draft", () => {
           key: "m2",
           label: "T2",
           shortName: "T2",
-          seats: 2,
+          typeId: "standard",
           fixed: true,
           placement: null,
           partKeys: [],
@@ -361,7 +378,7 @@ describe("floor plan draft", () => {
           key: "m9",
           label: "T9",
           shortName: "T9",
-          seats: null,
+          typeId: "standard",
           fixed: false,
           placement: null,
           partKeys: [],
@@ -373,13 +390,13 @@ describe("floor plan draft", () => {
   });
 
   it("never sends a live-table adoption field for an unsaved draft table", () => {
-    const d = addTables(open(), [{ label: "T5", seats: 3, fixed: true }], counter("new"));
+    const d = addTables(open(), [fixedSmall], counter("new"));
     d.tables[3]!.liveTableId = "linked";
     expect(saveFromDraft(3, d).tables[3]).toEqual({
       key: "new:1",
       label: "T5",
       shortName: "T5",
-      seats: 3,
+      typeId: "small",
       fixed: true,
       placement: null,
       partKeys: [],
@@ -387,13 +404,13 @@ describe("floor plan draft", () => {
   });
 
   it("sends a new table with neither id nor live table", () => {
-    const d = addTables(open(), [{ label: "T5", seats: 3, fixed: true }], counter("new"));
+    const d = addTables(open(), [fixedSmall], counter("new"));
     const sent = saveFromDraft(3, d).tables[3]!;
     expect(sent).toEqual({
       key: "new:1",
       label: "T5",
       shortName: "T5",
-      seats: 3,
+      typeId: "small",
       fixed: true,
       placement: null,
       partKeys: [],
@@ -403,7 +420,7 @@ describe("floor plan draft", () => {
   });
 
   it("re-keys a saved draft from the answer's ids", () => {
-    const d = addTables(open(), [{ label: "T5", seats: 3, fixed: false }], counter("new"));
+    const d = addTables(open(), [small], counter("new"));
     const before = structuredClone(d);
     const r = rekeyDraft(d, { m1: "m1", m2: "m2", m9: "m9", "new:1": "m5" });
     expect(d).toEqual(before);
@@ -419,7 +436,7 @@ describe("floor plan draft", () => {
       key: "m9",
       label: "T9",
       shortName: "T9",
-      seats: null,
+      typeId: "standard",
       fixed: false,
       placement: null,
       partKeys: [],
@@ -430,7 +447,7 @@ describe("floor plan draft", () => {
       key: "m5",
       label: "T5",
       shortName: "T5",
-      seats: 3,
+      typeId: "small",
       fixed: false,
       placement: null,
       partKeys: [],
@@ -438,7 +455,7 @@ describe("floor plan draft", () => {
   });
 
   it("leaves a key the answer does not name as it was", () => {
-    const d = addTables(open(), [{ label: "T5", seats: 3, fixed: false }], counter("new"));
+    const d = addTables(open(), [small], counter("new"));
     const r = rekeyDraft(d, { m9: "m9" });
     expect(r.tables.map((t) => t.key)).toEqual(["m1", "m2", "m9", "new:1"]);
     expect(table(r, "new:1").id).toBeNull();
@@ -601,7 +618,7 @@ describe("floor plan draft", () => {
 
   it("deletes every selected master or new table, even one with a live link", () => {
     const d = open();
-    const fresh = addTables(d, [{ label: "T5", seats: 3, fixed: false }], counter("new"));
+    const fresh = addTables(d, [small], counter("new"));
     expect(deleteTable(d, "m9").tables.map((t) => t.key)).toEqual(["m1", "m2"]);
     expect(deleteTable(fresh, "new:1").tables.map((t) => t.key)).toEqual(["m1", "m2", "m9"]);
     fresh.tables[3]!.liveTableId = "linked";
@@ -609,14 +626,7 @@ describe("floor plan draft", () => {
   });
 
   it("adds tables unplaced with fresh keys", () => {
-    const d = addTables(
-      open(),
-      [
-        { label: "T5", seats: 3, fixed: false },
-        { label: "T6", seats: null, fixed: true },
-      ],
-      counter("new"),
-    );
+    const d = addTables(open(), [small, { label: "T6", seats: null, fixed: true }], counter("new"));
     expect(d.tables.slice(3)).toEqual([
       {
         key: "new:1",
@@ -624,6 +634,7 @@ describe("floor plan draft", () => {
         liveTableId: null,
         label: "T5",
         shortName: "T5",
+        typeId: "small",
         seats: 3,
         fixed: false,
         placement: null,
@@ -757,7 +768,7 @@ describe("floor plan draft", () => {
   });
 
   it("gives tables keyed as in another draft that draft's live tables, and leaves the rest", () => {
-    const d = addTables(open(), [{ label: "T5", seats: 3, fixed: false }], counter("new"));
+    const d = addTables(open(), [small], counter("new"));
     const from: FloorPlanDraft = {
       tables: [
         { ...table(d, "m1"), liveTableId: "l7" },
@@ -1054,5 +1065,19 @@ describe("floor plan draft", () => {
     const resent = saveFromDraft(3, restored).tables;
     expect(resent.find((t) => t.id === "long")!.partKeys).toContain("c3");
     expect(resent.filter((t) => t.placement !== null).map((t) => t.id)).toEqual(["m1", "long"]);
+  });
+});
+
+it("tracks a different type even when both seat four and saves only the type", () => {
+  const draft = draftFromPlan({ ...plan, tables: [{ ...plan.tables[0]!, typeId: "square" }] });
+  expect(draft.tables[0]!.typeId).toBe("square");
+  const changed = patchTable(draft, "m1", { typeId: "round" });
+  expect(sameDraft(draft, changed)).toBe(false);
+  const saved = saveFromDraft(3, changed).tables[0]!;
+  expect(saved.typeId).toBe("round");
+  expect(saved).not.toHaveProperty("seats");
+  expect(checkDraft(patchTable(changed, "m1", { typeId: "" }))).toEqual({
+    key: "m1",
+    problem: "table_type_required",
   });
 });

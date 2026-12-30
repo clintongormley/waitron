@@ -63,3 +63,12 @@ export const STARTER_COURSE_NAMES = {
   },
   Coffee: { es: "Café", ca: "Cafè", "ca-ES-valencia": "Café", gl: "Café", eu: "Kafea" },
 } as const satisfies StarterTranslations<StarterContentLanguage>;
+
+export const STARTER_TABLE_NAMES = {
+  "Table for N": {
+    es: "Mesa para N",
+    ca: "Taula per a N",
+    gl: "Mesa para N",
+    eu: "N lagunentzako mahaia",
+  },
+} as const satisfies StaffNames;

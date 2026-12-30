@@ -269,6 +269,7 @@ export function discardError(error: unknown): CounterError {
   const code = (error as { code?: string } | undefined)?.code;
   if (code === "draft.taken_over") return "held.discard_editing";
   if (code === "bill.unsent_dishes") return "held.discard_unsent";
+  if (code === "working_order.not_open" || code === "working_order.not_found") return "held.stale";
   return code === "fiscal.fingerprint_mismatch" ||
     code === "fiscal.chain_handed_over" ||
     code === "order.payment_in_flight" ||
@@ -277,7 +278,7 @@ export function discardError(error: unknown): CounterError {
     code === "clock.unconfirmed" ||
     code === "draft.out_of_date"
     ? { code }
-    : "held.stale";
+    : "held.park_error";
 }
 
 export function refusedBillIn(error: unknown): { billId?: string } {

@@ -1,3 +1,5 @@
+import { listTableTypes } from "./table-types.js";
+import { mountTableTypeRoutes } from "./table-type-routes.js";
 import {
   type Transaction,
   floorZones,
@@ -90,16 +92,21 @@ function parseZonePlanSave(body: unknown): ZonePlanSave {
       if (typeof table.fixed !== "boolean") refuse(`${at}.fixed`);
       if (table.placement !== null && !isRecord(table.placement)) refuse(`${at}.placement`);
       const id = stringUnlessNullish(table.id, `${at}.id`);
+      const typeId = stringUnlessNullish(table.typeId, `${at}.typeId`);
       const shortName = stringUnlessNullish(table.shortName, `${at}.shortName`);
       const partKeys = table.partKeys;
       if (!Array.isArray(partKeys) || !partKeys.every((key) => typeof key === "string")) {
-        refuse(`${at}.partKeys`);
+        return refuse(`${at}.partKeys`);
+      }
+      if (!partKeys.length && !typeId) {
+        throw new AppError("floor_plan.table_type_required", { field: `${at}.typeId` });
       }
       return {
         ...(id === undefined ? {} : { id }),
+        ...(typeId === undefined ? {} : { typeId }),
         key: table.key as string,
         label: table.label as string,
-        seats: table.seats as number | null,
+        seats: partKeys.length ? (table.seats as number | null) : null,
         fixed: table.fixed as boolean,
         placement: table.placement as ZonePlanSave["tables"][number]["placement"],
         partKeys: partKeys as string[],
@@ -110,6 +117,7 @@ function parseZonePlanSave(body: unknown): ZonePlanSave {
 }
 
 export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, log: Logger): void {
+  mountTableTypeRoutes(app, deps, log);
   // ── Zones and tables ──
   app.get("/management-api/zones", (c) =>
     run(c, log, async () => {
@@ -179,7 +187,12 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
         setId: requireSetId(c.req.param("setId")),
         zoneId: requireZoneId(c.req.param("zoneId")),
       };
-      return c.json(await withVenueAuth(deps, sessionId, (tx) => readLayout(tx, at)));
+      return c.json(
+        await withVenueAuth(deps, sessionId, async (tx) => {
+          const plan = await readLayout(tx, at);
+          return { ...plan, tableTypes: await listTableTypes(tx, plan.departmentId) };
+        }),
+      );
     }),
   );
 

@@ -5,6 +5,7 @@ import {
   floorPlanPlacements,
   floorPlans,
   floorPlanTables,
+  tableTypes,
   floorResetTables,
   floorZones,
   newId,
@@ -28,6 +29,7 @@ export interface PlanTable {
   liveTableId: string | null;
   label: string;
   shortName: string | null;
+  typeId?: string;
   seats: number | null;
   fixed: boolean;
   placement: Placement | null;
@@ -46,6 +48,7 @@ export interface ZonePlan {
   zoneId: string;
   setId: string;
   setName: string;
+  departmentId: string;
   /** 0 when the set has no layout of the zone yet. */
   revision: number;
   savedAt: string | null;
@@ -60,6 +63,7 @@ export interface ZonePlanSave {
     key: string;
     label: string;
     shortName?: string;
+    typeId?: string;
     seats: number | null;
     fixed: boolean;
     placement: Placement | null;
@@ -196,6 +200,7 @@ async function planTables(tx: Transaction, masters: LayoutTable[]): Promise<Plan
     liveTableId: followers.get(master.id) ?? null,
     label: master.label,
     shortName: master.shortName,
+    ...(master.typeId === null ? {} : { typeId: master.typeId }),
     seats: master.seats,
     fixed: master.fixed,
     placement: master.placement,
@@ -223,6 +228,7 @@ export async function readLayout(tx: Transaction, at: LayoutRef): Promise<ZonePl
     zoneId: at.zoneId,
     setId: at.setId,
     setName: set.name,
+    departmentId: set.departmentId,
     revision: plan?.revision ?? 0,
     savedAt: plan?.savedAt ?? null,
     tables: await planTables(tx, await layoutTables(tx, at.zoneId, plan?.id ?? null)),
@@ -368,14 +374,31 @@ async function checkSave(
   }
   // A set's layout shares the zone's tables, so it holds them all even before its first save.
   const masters = await layoutTables(tx, zoneId, plan?.id ?? null);
-  const masterIds = new Set(masters.map((m) => m.id));
+  const masterById = new Map(masters.map((m) => [m.id, m]));
   const followers = await followersOf(tx, [
-    ...new Set([...masterIds, ...input.tables.flatMap((t) => t.id ?? [])]),
+    ...new Set([...masterById.keys(), ...input.tables.flatMap((t) => t.id ?? [])]),
   ]);
-  const tables = input.tables;
   checkEntries(input);
+  const types = new Map(
+    (
+      await tx
+        .select({ id: tableTypes.id, seats: tableTypes.seats })
+        .from(tableTypes)
+        .where(eq(tableTypes.departmentId, departmentId))
+    ).map((t) => [t.id, t.seats]),
+  );
+  const tables = input.tables.map((table, index) => {
+    const typeId =
+      table.typeId ??
+      (table.partKeys.length || table.id === undefined ? null : masterById.get(table.id)?.typeId);
+    if (typeId === null || typeId === undefined) return table;
+    const seats = types.get(typeId);
+    if (seats === undefined) throw new AppError("table_type.not_found", { typeId });
+    if (table.partKeys.length > 0) throw invalid(`tables.${index}.typeId`);
+    return { ...table, typeId, seats };
+  });
   for (const table of tables) {
-    if (table.id !== undefined && !masterIds.has(table.id)) {
+    if (table.id !== undefined && !masterById.has(table.id)) {
       throw new AppError("table.not_found", { tableId: table.id });
     }
   }
@@ -388,7 +411,6 @@ async function checkSave(
       throw new AppError("table.label_taken", { label });
     seen.add(label);
   }
-  const masterById = new Map(masters.map((m) => [m.id, m]));
   const shortNames = resolveShortNames(
     tables.map((table) => {
       const master = table.id === undefined ? undefined : masterById.get(table.id);
@@ -430,7 +452,12 @@ async function checkSave(
 }
 
 function masterColumns(table: CheckedTable) {
-  return { shortName: table.shortName, seats: table.seats, fixed: table.fixed };
+  return {
+    typeId: table.typeId ?? null,
+    shortName: table.shortName,
+    seats: table.seats,
+    fixed: table.fixed,
+  };
 }
 
 /** A zone's first save builds today's plan at once, from the layout due now. */
@@ -486,34 +513,7 @@ export async function saveLayout(
     }
   }
   const saved = await writeSave(tx, at, checked, now);
-  if (shared) {
-    const sets = await VENUE_SERVICE.readFloorPlanSets(tx, {
-      departmentId: checked.departmentId,
-    });
-    const others = sets.map((s) => s.setId).filter((id) => id !== at.setId);
-    if (others.length > 0) {
-      const existing = await tx
-        .select({ setId: floorPlans.setId })
-        .from(floorPlans)
-        .where(and(eq(floorPlans.zoneId, at.zoneId), inArray(floorPlans.setId, others)));
-      await tx
-        .update(floorPlans)
-        .set({ revision: sql`${floorPlans.revision} + 1` })
-        .where(and(eq(floorPlans.zoneId, at.zoneId), inArray(floorPlans.setId, others)));
-      const held = new Set(existing.map((row) => row.setId));
-      const missing = others.filter((id) => !held.has(id));
-      if (missing.length > 0) {
-        await tx.insert(floorPlans).values(
-          missing.map((setId) => ({
-            zoneId: at.zoneId,
-            setId,
-            revision: 1,
-            savedAt: now.toISOString(),
-          })),
-        );
-      }
-    }
-  }
+  if (shared) await bumpLayoutRevisions(tx, checked.departmentId, at.zoneId, now, at.setId);
   await firstSaveReset(tx, removals, at.zoneId, now);
   const answer: SavedLayout = { revision: saved.revision, ids: saved.ids };
   const layouts = [];
@@ -658,6 +658,7 @@ function changedShared(masters: LayoutTable[], tables: CheckedTable[]): boolean 
     if (
       master.label !== table.label.trim() ||
       master.shortName !== table.shortName ||
+      master.typeId !== (table.typeId ?? null) ||
       master.seats !== table.seats ||
       master.fixed !== table.fixed
     ) {
@@ -670,4 +671,39 @@ function changedShared(masters: LayoutTable[], tables: CheckedTable[]): boolean 
   return tables.some(
     (table) => masterOf.get(table.id!)!.partOf !== (parentOf.get(table.key) ?? null),
   );
+}
+
+export async function bumpLayoutRevisions(
+  tx: Transaction,
+  departmentId: string,
+  zoneId: string,
+  now: Date,
+  savedSet?: string,
+) {
+  const sets = await VENUE_SERVICE.readFloorPlanSets(tx, {
+    departmentId: departmentId,
+  });
+  const others = sets.map((s) => s.setId).filter((id) => id !== savedSet);
+  if (others.length > 0) {
+    const existing = await tx
+      .select({ setId: floorPlans.setId })
+      .from(floorPlans)
+      .where(and(eq(floorPlans.zoneId, zoneId), inArray(floorPlans.setId, others)));
+    await tx
+      .update(floorPlans)
+      .set({ revision: sql`${floorPlans.revision} + 1` })
+      .where(and(eq(floorPlans.zoneId, zoneId), inArray(floorPlans.setId, others)));
+    const held = new Set(existing.map((row) => row.setId));
+    const missing = others.filter((id) => !held.has(id));
+    if (missing.length > 0) {
+      await tx.insert(floorPlans).values(
+        missing.map((setId) => ({
+          zoneId: zoneId,
+          setId,
+          revision: 1,
+          savedAt: now.toISOString(),
+        })),
+      );
+    }
+  }
 }

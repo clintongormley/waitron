@@ -246,6 +246,7 @@ export const dashboardPath: UrlPathConfig = {
       zone: "zone",
       period: "period",
       rename: "rename",
+      "table-type": "table-type",
     },
     menus: {
       rename: "rename",

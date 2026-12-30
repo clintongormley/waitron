@@ -20,6 +20,8 @@ export interface DraftTable {
   liveTableId: string | null;
   label: string;
   shortName: string;
+  typeId?: string;
+  /** For ordinary tables the count is for display and joined-table suggestions only. */
   seats: number | null;
   fixed: boolean;
   placement: PlanPlacement | null;
@@ -61,7 +63,7 @@ export const seatCount = (seats: number) =>
     : fill("floor_plan_editor.seat_count", { count: String(seats) });
 
 type TablePatch = Partial<
-  Pick<DraftTable, "label" | "shortName" | "seats" | "fixed" | "placement">
+  Pick<DraftTable, "label" | "shortName" | "typeId" | "seats" | "fixed" | "placement">
 >;
 
 export function draftFromPlan(plan: FloorPlan): FloorPlanDraft {
@@ -72,6 +74,7 @@ export function draftFromPlan(plan: FloorPlan): FloorPlanDraft {
       liveTableId: t.liveTableId,
       label: t.label,
       shortName: t.shortName ?? proposeShortName(t.label),
+      ...(t.typeId ? { typeId: t.typeId } : {}),
       seats: t.seats,
       fixed: t.fixed,
       placement: t.placement === null ? null : { ...t.placement },
@@ -90,7 +93,7 @@ export function saveFromDraft(revision: number, draft: FloorPlanDraft): FloorPla
       key: t.key,
       label: t.label,
       shortName: t.shortName.trim(),
-      seats: t.seats,
+      ...(t.parts === null ? { typeId: t.typeId } : { seats: t.seats }),
       fixed: t.fixed,
       placement: t.placement,
       partKeys: t.parts === null ? [] : [...t.parts],
@@ -175,6 +178,7 @@ function sameTable(a: DraftTable, b: DraftTable): boolean {
     a.liveTableId !== b.liveTableId ||
     a.label !== b.label ||
     a.shortName !== b.shortName ||
+    a.typeId !== b.typeId ||
     a.seats !== b.seats ||
     a.fixed !== b.fixed ||
     !sameParts(a.parts, b.parts)
@@ -212,6 +216,7 @@ export type DraftProblem =
   | "short_name_too_long"
   | "short_name_plus"
   | "short_name_repeated"
+  | "table_type_required"
   | "parts_too_few";
 
 export interface DraftCheck {
@@ -245,6 +250,7 @@ export function checkDraft(draft: FloorPlanDraft): DraftCheck | null {
         shortName,
       };
     shortNames.set(shortNameKey(shortName), t);
+    if (t.parts === null && !t.typeId) return { key: t.key, problem: "table_type_required" };
     if (t.parts !== null && t.parts.length < 2) return { key: t.key, problem: "parts_too_few" };
   }
   return null;
@@ -367,7 +373,13 @@ export function restoreTable(
 
 export function addTables(
   draft: FloorPlanDraft,
-  tables: { label: string; shortName?: string; seats: number | null; fixed: boolean }[],
+  tables: {
+    label: string;
+    shortName?: string;
+    typeId?: string;
+    seats: number | null;
+    fixed: boolean;
+  }[],
   nextKey: () => string,
 ): FloorPlanDraft {
   return {
@@ -380,6 +392,7 @@ export function addTables(
         liveTableId: null,
         label: t.label,
         shortName: t.shortName ?? proposeShortName(t.label),
+        ...(t.typeId ? { typeId: t.typeId } : {}),
         seats: t.seats,
         fixed: t.fixed,
         placement: null,
@@ -438,4 +451,26 @@ export function freeTables(draft: FloorPlanDraft, joinedKey?: string): DraftTabl
 
 export function madeOfText(names: readonly string[]): string {
   return [...names].sort(createLabelComparator(currentLocale())).join(", ");
+}
+
+/** The marked table keeps its mark while it fails at all, even when `checkDraft` blames another. */
+export function tableProblem(draft: FloorPlanDraft, key: string): DraftCheck | null {
+  const table = draft.tables.find((t) => t.key === key);
+  if (table === undefined) return null;
+  const label = table.label.trim();
+  if (label === "") return { key, problem: "label_missing" };
+  if (draft.tables.some((t) => t.key !== key && t.label.trim() === label))
+    return { key, problem: "label_repeated" };
+  const shortName = table.shortName.trim();
+  if (shortName === "") return { key, problem: "short_name_missing" };
+  if (shortNameLength(shortName) > SHORT_NAME_MAX) return { key, problem: "short_name_too_long" };
+  if (refusesShortNamePlus(shortName, table.savedShortName))
+    return { key, problem: "short_name_plus" };
+  const holder = draft.tables.find(
+    (t) => t.key !== key && shortNameKey(t.shortName.trim()) === shortNameKey(shortName),
+  );
+  if (holder !== undefined)
+    return { key, problem: "short_name_repeated", takenBy: tableName(holder), shortName };
+  if (table.parts === null && !table.typeId) return { key, problem: "table_type_required" };
+  return table.parts !== null && table.parts.length < 2 ? { key, problem: "parts_too_few" } : null;
 }
