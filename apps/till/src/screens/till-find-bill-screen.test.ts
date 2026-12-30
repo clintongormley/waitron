@@ -4875,7 +4875,7 @@ it.each(tipRefundScenarios)(
     expect(
       sheet()!.querySelector<HTMLElement>("[slot=footer] [variant=primary]")!.offsetHeight,
     ).toBe(52);
-    if (mode === "card") holdPressClock();
+    holdPressClock();
     pastEarlyPress();
     await userEvent.click(sheet()!.querySelector<HTMLElement>("[slot=footer] [variant=primary]")!);
     expect(words(sheet()?.querySelector("h2"))).toBe("Refund method");
