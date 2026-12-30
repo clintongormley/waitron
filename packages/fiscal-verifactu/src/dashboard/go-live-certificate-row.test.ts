@@ -105,7 +105,7 @@ async function draw(
   const find = <T extends Element = HTMLElement>(selector: string) =>
     part.value!.shadowRoot!.querySelector<T>(selector);
   return {
-    part: part.value as GoLiveCertificateRow & LitElement,
+    part: part.value as GoLiveCertificateRow & LitElement & { view: GoLiveCertificateRowState },
     again,
     find,
     openWindow,
