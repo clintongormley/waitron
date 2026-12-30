@@ -1377,11 +1377,16 @@ fails the guard.
 ### A booking payment already used on another bill
 
 _2026-12-30 (A2632):_ Once the old box's records are back, Pay and the request to apply a
-booking payment check the other bill's receipt as Reopen bill does below. The same bill can
-still use it. Bookings shows **Used on a bill** and offers neither Refund nor Keep.
+booking payment check the other bill's receipt as Reopen bill does below. A bill can still use its own payment.
+Bookings shows **Used on a bill** and offers neither Refund nor Keep. If staff already kept
+or refunded it here, the booking still shows that decision.
 A payment already applied here before the records arrive stays on the bill.
 
-Two limits, with a €10.00 payment and a €15.00 meal (server tests in
+The exceptions for Reopen bill below also apply to Pay. In particular, if the old box sent
+back receipts for both bills, Pay can still offer the payment even if the old box later
+refunded the whole of this bill. Using €10.00 again then leaves €20.00 filed for two €15.00 meals.
+
+Two cases where Pay asks for too much (server tests in
 `booking-payment-used-elsewhere.test.ts`, with a stand-in tax agency):
 
 - If the old box moved €10.00 of dishes onto a new bill, used the payment there and left
@@ -1389,7 +1394,6 @@ Two limits, with a €10.00 payment and a €15.00 meal (server tests in
   The returned receipt does not identify which table the dishes came from.
 - If the old box used €5.00 and its day close left €5.00 over, this box offers none of the
   payment. Taking €15.00 here files €25.00 for €20.00 of meals. The guest is owed €5.00.
-  Without a bill for that guest here, Cash out records the payout but leaves the filing unchanged.
 
 ### A reopened bill can stop taking off a booking payment another bill used
 

@@ -10,10 +10,7 @@ export interface WaitingBookingAdvance {
   left: Decimal;
 }
 
-/**
- * The `seats`' payments at `now` that no bill has taken off and whose correctives leave something,
- * with what is left of each, in the seats' order.
- */
+/** Payments available to this bill, in the seats' order. */
 export async function waitingBookingAdvances(
   tx: Transaction,
   seats: readonly BookingPayments[],
@@ -33,7 +30,6 @@ async function listedPayments(
   return listed;
 }
 
-/** Of `listed`, those no bill has taken off and whose correctives leave something. */
 async function stillWaiting(
   tx: Transaction,
   listed: readonly WaitingBookingPayment[],

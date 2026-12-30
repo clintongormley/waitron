@@ -55,7 +55,7 @@ export async function currentDocuments(tx: Transaction, saleIds: readonly string
   );
 }
 
-/** Of `saleIds`, those another box took off a bill other than `bill`, its receipt back here. */
+// With no bill in view, no returned bill can claim the same-bill exception.
 export async function advancesUsedElsewhere(
   tx: Transaction,
   saleIds: readonly string[],
@@ -69,15 +69,24 @@ export async function advancesUsedElsewhere(
   return new Set(rows.map(({ id }) => id));
 }
 
-/**
- * What is left of each of `saleIds` that is waiting: no bill holds it (`bill_advances`), no other
- * box used it on a bill other than `bill`, and its correctives leave something above zero. A
- * payment that is not waiting has no entry.
- */
 export async function advancesLeftWaiting(
   tx: Transaction,
   saleIds: readonly string[],
   bill?: string,
+): Promise<Map<string, Decimal>> {
+  if (saleIds.length === 0) return new Map();
+  const elsewhere = await advancesUsedElsewhere(tx, saleIds, bill);
+  return advancesLeftHere(
+    tx,
+    saleIds.filter((id) => !elsewhere.has(id)),
+  );
+}
+
+/** A returned receipt can rule out a payment on one bill while another can still use it.
+ * Completing the booking would hide that payment from both. */
+export async function advancesLeftHere(
+  tx: Transaction,
+  saleIds: readonly string[],
 ): Promise<Map<string, Decimal>> {
   if (saleIds.length === 0) return new Map();
   const taken = new Set(
@@ -88,8 +97,7 @@ export async function advancesLeftWaiting(
         .where(inArray(billAdvances.advanceSaleId, [...saleIds]))
     ).map(({ saleId }) => saleId),
   );
-  const elsewhere = await advancesUsedElsewhere(tx, saleIds, bill);
-  const open = saleIds.filter((saleId) => !taken.has(saleId) && !elsewhere.has(saleId));
+  const open = saleIds.filter((saleId) => !taken.has(saleId));
   if (open.length === 0) return new Map();
   const own = await advanceOwnGroups(tx, open);
   return new Map(

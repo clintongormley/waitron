@@ -128,7 +128,7 @@ export function mountTillDraftRoutes(
         const family = (await readBillsOfParties(tx, [partyId], log)).get(partyId)!;
         const { locale: namesLocale } = await readReceiptLanguage(tx);
         const bills = [];
-        // Every row is this party's, so the payments read's waiting list is the same for each.
+        // Split lists payments for the party. Pay checks the bill separately.
         let bookingPaymentsWaiting: WaitingBookingPaymentView[] | undefined;
         const now = deps.clock.now().instant;
         for (const bill of family) {

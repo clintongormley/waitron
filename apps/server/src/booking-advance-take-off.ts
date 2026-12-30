@@ -17,7 +17,7 @@ import { linkBookingAdvance, refuseWhileAdvanceCorrectionOpen } from "./bill-adv
 import { money, ZERO } from "./bill-allocation.js";
 import { readTillBalance } from "./guest-split.js";
 import type { BillBalance } from "./bill-balance.js";
-import { advancesLeftWaiting } from "./booking-advance-left.js";
+import { advancesLeftHere } from "./booking-advance-left.js";
 import { waitingBookingAdvances } from "./booking-advance-waiting.js";
 import { fundsOf, readBillFigures, readHeld } from "./bill-payment-rows.js";
 import { assertPaymentAllergyAnswered } from "./bill-payment-allergy.js";
@@ -214,7 +214,7 @@ export async function takeOffBookingAdvance(
   await linkBookingAdvance(tx, { workingOrderId, billPaymentId: payment!.id }, advanceSaleId);
   for (const seat of deps.bookingPayments)
     await seat.usedOnBill(tx, advanceSaleId, (ids) =>
-      advancesLeftWaiting(tx, ids).then((left) => left.size > 0),
+      advancesLeftHere(tx, ids).then((left) => left.size > 0),
     );
   if (approval !== undefined && req.keepDifference === true)
     await recordActivity(tx, {

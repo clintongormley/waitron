@@ -123,23 +123,36 @@ it.each([true, false])(
   },
 );
 
-it("still offers the second payment on the booking", async () => {
-  const { old, billId, other, mia, bookingId, tableId } = await tables();
-  const second = await issueBookingPayment(
-    old,
-    { bookingId, tableId, day: venueToday() },
-    { amount: "4.00", invoice: "ticket" },
-  );
-  const now = await takeOverOnCopy(old);
-  on(old).ok(await take(old, other, mia));
-  await cash(old, other, "5.00");
-  await returnedTo(now, old);
-  await answerNotPaid(now, billId);
-  expect(await offered(now, billId)).toEqual(["4.00"]);
-  on(now).ok(await take(now, billId, second));
-  await cash(now, billId, "11.00");
-  expect(await filed(now)).toBe("30.00");
-});
+it.each([true, false])(
+  "keeps the other payment available on its own bill (both used there %s)",
+  async (both) => {
+    const { old, billId, other, mia, bookingId, tableId } = await tables();
+    const second = await issueBookingPayment(
+      old,
+      { bookingId, tableId, day: venueToday() },
+      { amount: "4.00", invoice: "ticket" },
+    );
+    const now = await takeOverOnCopy(old);
+    on(old).ok(await take(old, other, mia));
+    if (both) on(old).ok(await take(old, other, second));
+    await cash(old, other, both ? "1.00" : "5.00");
+    await returnedTo(now, old);
+    await answerNotPaid(now, other);
+    if (both) {
+      on(now).ok(await take(now, other, mia));
+      expect(await offered(now, other)).toEqual(["4.00"]);
+      on(now).ok(await take(now, other, second));
+      expect((await on(now).onAdvance.balance(other)).outstanding).toBe("1.00");
+      return;
+    }
+    await answerNotPaid(now, billId);
+    expect(await offered(now, billId)).toEqual(["4.00"]);
+    on(now).ok(await take(now, billId, second));
+    expect(await offered(now, other)).toEqual(["10.00"]);
+    await cash(now, billId, "11.00");
+    expect(await filed(now)).toBe("30.00");
+  },
+);
 
 it("cannot distinguish a split from another table opened after the copy", async () => {
   const { old, billId, mia } = await tables();
@@ -171,5 +184,30 @@ it.each([3, 2])(
     if (freed) on(now).ok(await take(now, billId, mia));
     await cash(now, billId, freed ? "5.00" : "15.00");
     expect(await filed(now)).toBe(freed ? "15.00" : "25.00");
+  },
+);
+
+it.each(["kept", "given_back", "used"] as const)(
+  "preserves the local payment history when records arrive (%s)",
+  async (action) => {
+    const { now, old, billId, mia } = await paidThere();
+    const session = await adminSession(now);
+    const dashboard = bookingPaymentCredit(
+      () => now.venue,
+      () => session,
+    );
+    if (action === "used") {
+      await answerNotPaid(now, billId);
+      on(now).ok(await take(now, billId, mia));
+    } else {
+      await dashboard.credit([mia], { outcome: action });
+    }
+    const describe = async () =>
+      (await inTx(now.venue, (tx) => dashboard.services().describeAdvances(tx, [mia])))[0]!;
+    const before = await describe();
+    if (action === "used") expect(before.usedOn?.table).toEqual(expect.any(String));
+    else expect(before.outcome?.kind).toBe(action);
+    await returnedTo(now, old);
+    expect(await describe()).toMatchObject({ outcome: before.outcome, usedOn: before.usedOn });
   },
 );
