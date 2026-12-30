@@ -625,9 +625,9 @@ export class FloorPlansScreen extends LitElement {
               : this.grid(department, headingId)
       }
       <wt-table-types-section
-        .pageReadFailed=${this.pageReadFailed}
-        .unavailable=${(message: string) => {
-          this.actionError = { message };
+        .pageReadFailed=${this.pageReadFailed || !!this.readError}
+        .unavailable=${(message?: string) => {
+          this.actionError = message ? { message } : undefined;
         }}
         .api=${this.api}
         .departmentId=${department.id}

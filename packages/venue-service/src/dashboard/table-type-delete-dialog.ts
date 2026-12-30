@@ -1,3 +1,5 @@
+import "@waitron/ui/src/components/wt-delete-dialog.js";
+import { namedDeleteCopy } from "./service-delete-copy.js";
 import { html, nothing } from "lit";
 import { format } from "./hours-view.js";
 import { t } from "./strings.js";
@@ -11,21 +13,18 @@ export function deleteDialog(
   remove: (row: TableType) => void,
 ) {
   const { tables, name } = row;
-  return html`<wt-modal
+  const copy = namedDeleteCopy(format("season.delete_heading", { name }));
+  if (tables) copy.cancel = t("venue.close_notice");
+  return html`<wt-delete-dialog
     open
-    size="compact"
-    heading=${format("season.delete_heading", { name })}
-    .dismissible=${!busy}
+    .impact=${{ target: row, refusals: [], ends: [], removes: [] }}
+    .copy=${copy}
+    .closeOnly=${tables > 0}
+    .submitting=${busy}
+    .actionError=${error}
     @wt-close=${close}
+    @wt-delete-confirm=${() => remove(row)}
   >
-    <p>
-      ${tables ? format(tables === 1 ? "types.used_one" : "types.used", { name, n: String(tables) }) : t("venue.delete_irreversible")}
-    </p>
-    <wt-form-actions slot="footer" .error=${error}>
-      <wt-button slot="cancel" variant="secondary" ?disabled=${busy} @click=${close}
-        >${t(tables ? "venue.close_notice" : "venue.cancel")}</wt-button
-      >
-      ${tables ? nothing : html`<wt-button variant="danger" ?loading=${busy} ?disabled=${busy} @click=${() => remove(row)}>${t("venue.delete")}</wt-button>`}
-    </wt-form-actions></wt-modal
-  >`;
+    ${tables ? html`<p slot="blocked-detail">${format(tables === 1 ? "types.used_one" : "types.used", { name, n: String(tables) })}</p>` : nothing}
+  </wt-delete-dialog>`;
 }

@@ -1164,9 +1164,10 @@ it("lists the department's types below its sets, linking the row to Edit", async
     .poll(() => section?.querySelector("wt-data-table")?.shadowRoot?.textContent)
     .toContain("Corner booth");
   const table = section!.querySelector("wt-data-table")!.shadowRoot!;
-  expect([...table.querySelectorAll("tbody td")].map(text)).toEqual(
-    expect.arrayContaining(["6", "2", "10"]),
-  );
+  await expect.poll(() => text(table.querySelector("tbody")!)).toContain("6 seats");
+  expect(text(table.querySelector("tbody")!)).toContain("10 tables");
+  expect(table.textContent).not.toContain("Seats lost");
+  expect(text(table.querySelector("wt-row-actions")!)).toContain("Edit…");
   const link = table.querySelector<HTMLAnchorElement>('a[href$="/table-type/booth"]')!;
   expect(link.getAttribute("href")).toBe(floorTab + "/table-type/booth");
   link.click();
@@ -1228,18 +1229,19 @@ it.each([0, 1, 10])("only offers deletion for an unused type (%i tables)", async
     section.querySelector("wt-data-table")?.shadowRoot?.querySelector("wt-row-actions");
   await expect.poll(actions).toBeTruthy();
   actions()!.querySelector<HTMLElement>('[icon="menu-delete"]')!.click();
-  await expect.poll(() => section.querySelector("wt-modal")).toBeTruthy();
-  const dialog = section.querySelector("wt-modal")!;
+  await expect.poll(() => section.querySelector("wt-delete-dialog")).toBeTruthy();
+  const host = section.querySelector("wt-delete-dialog")!;
+  const dialog = host.shadowRoot!;
   if (tables) {
-    expect(text(dialog)).toContain(
+    expect(text(host)).toContain(
       tables === 1 ? "1 table uses 'Corner booth'." : "10 tables use 'Corner booth'.",
     );
-    expect(text(dialog)).toContain("Corner booth");
+    expect(text(host)).toContain("Corner booth");
     expect([...dialog.querySelectorAll("wt-button")].map(text)).toEqual(["Close"]);
     expect(writes).toHaveLength(0);
   } else {
     dialog.querySelector<HTMLElement>('[variant="danger"]')!.click();
-    await expect.poll(() => section.querySelector("wt-modal")).toBeNull();
+    await expect.poll(() => section.querySelector("wt-delete-dialog")).toBeNull();
     expect(writes).toEqual([
       { path: "/management-api/table-types/booth", method: "DELETE", body: undefined },
     ]);
@@ -1247,13 +1249,28 @@ it.each([0, 1, 10])("only offers deletion for an unused type (%i tables)", async
 });
 
 it("waits for the seat change to finish before Back can offer Discard", async () => {
-  history.replaceState(null, "", floorTab + "/table-type/booth");
+  let dirty = false;
+  const guard = new NavigationGuard(window, {
+    isDirty: () => dirty,
+    request: async (proceed) => {
+      await screen.blocksNavigation();
+      await proceed();
+      return "proceeded";
+    },
+  });
+  onTestFinished(() => guard.dispose());
   let finish!: () => void;
   const saving = new Promise<void>((resolve) => {
     finish = resolve;
   });
   const { screen, root, writes } = await mountScreen({ types: () => [booth], write: () => saving });
   const section = root.querySelector("wt-table-types-section")!.shadowRoot!;
+  const link = () =>
+    section
+      .querySelector("wt-data-table")
+      ?.shadowRoot?.querySelector<HTMLAnchorElement>('a[href$="/table-type/booth"]');
+  await expect.poll(link).toBeTruthy();
+  link()!.click();
   await expect.poll(() => section.querySelector("wt-table-type-dialog")).toBeTruthy();
   const dialog = section.querySelector("wt-table-type-dialog")!;
   dialog
@@ -1262,10 +1279,18 @@ it("waits for the seat change to finish before Back can offer Discard", async ()
   await dialog.updateComplete;
   dialog.shadowRoot!.querySelector<HTMLElement>("[data-save]")!.click();
   expect(writes[0]?.method).toBe("PATCH");
+  dirty = true;
+  const backStep = vi.spyOn(history, "back").mockImplementation(() => {});
+  onTestFinished(() => {
+    backStep.mockRestore();
+  });
+  const move = guard.write(floorTab);
   const hold = screen.blocksNavigation();
   finish();
   expect(hold).toBeInstanceOf(Promise);
   await hold;
+  expect(await move).toBe("proceeded");
+  expect(backStep).not.toHaveBeenCalled();
   await expect.poll(() => screen.blocksNavigation()).toBe(false);
 });
 
@@ -1278,6 +1303,10 @@ it.each([true, false])(
     expect(root.querySelector("wt-banner")?.message).toBe(
       readOnly ? "You don't have permission to do that." : "This table type no longer exists.",
     );
+    if (!readOnly) {
+      root.querySelector("wt-table-types-section")!.shadowRoot!.querySelector("wt-button")!.click();
+      await expect.poll(() => root.querySelector("wt-banner")).toBeNull();
+    }
   },
 );
 
@@ -1292,5 +1321,38 @@ it("lets the page report a shared failure once", async () => {
     .shadowRoot!.querySelector("wt-data-table")!;
   await expect.poll(() => table.readError).toBeTruthy();
   screen.pageReadFailed = true;
-  await expect.poll(() => table.readError).toBeUndefined();
+  await screen.updateComplete;
+  await frames(2);
+  expect(table.getClientRects()).toHaveLength(0);
+});
+
+it("keeps a single retry when plans and types both fail and restores both", async () => {
+  let offline = false;
+  const read = () => {
+    if (offline) throw { code: "connection.failed" };
+  };
+  const { screen, root } = await mountScreen({
+    page: () => {
+      read();
+      return casaMarina();
+    },
+    types: () => {
+      read();
+      return [booth];
+    },
+  });
+  const table = root
+    .querySelector("wt-table-types-section")!
+    .shadowRoot!.querySelector("wt-data-table")!;
+  await expect.poll(() => table.rows).toEqual([booth]);
+  offline = true;
+  screen.api.rereadFloorPlanSets();
+  await expect.poll(() => root.querySelector("[data-test=read-error]")).toBeTruthy();
+  await frames(2);
+  expect(table.readError).toBeUndefined();
+  expect(table.rows).toEqual([booth]);
+  offline = false;
+  await userEvent.click(page.getByRole("button", { name: "Try again" }));
+  await expect.poll(() => root.querySelector("[data-test=read-error]")).toBeNull();
+  expect(table.readError).toBeUndefined();
 });

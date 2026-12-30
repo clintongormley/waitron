@@ -39,6 +39,7 @@ async function mount(type?: TableType, locale: "en" | "es" | "eu-ES" = "en") {
 it("starts with no loss for two, follows seats until a manual choice and returns the created type", async () => {
   const { root, field, change, save, saved, request } = await mount();
   expect(root?.querySelector("wt-modal")?.heading).toBe("Add table type");
+  expect(root.querySelector("[data-save]")?.textContent?.trim()).toBe("Save");
   await change("name", " Booth ");
   await change("seats", "2");
   expect(field("lostPerSide").value).toBe("0");
@@ -73,7 +74,7 @@ it("keeps a saved loss when seats change and saves only the editable fields", as
 });
 
 it("holds an invalid draft and keeps the name after a duplicate refusal", async () => {
-  const { field, change, save, request, saved } = await mount(bench);
+  const { root, field, change, save, request, saved } = await mount(bench);
   await change("seats", "1000");
   save();
   await vi.waitFor(() =>
@@ -88,6 +89,7 @@ it("holds an invalid draft and keeps the name after a duplicate refusal", async 
   );
   expect(field("name").value).toBe("Bench");
   expect(saved).not.toHaveBeenCalled();
+  expect(root.querySelector("[data-save]")).toHaveProperty("disabled", false);
 });
 
 it("reports Cancel to the editor without creating a type", async () => {

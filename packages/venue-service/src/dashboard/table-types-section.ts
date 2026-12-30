@@ -5,6 +5,7 @@ import {
   baseStyles,
   encodePathSegment,
   itemEditLink,
+  navigationGuardFor,
   rowActionTail,
   UrlStateController,
 } from "@waitron/ui";
@@ -28,7 +29,8 @@ export class TableTypesSection extends LitElement {
       :host {
         display: grid;
         gap: var(--wt-space-3);
-        margin-top: var(--wt-space-6);
+        margin-top: var(--wt-space-5);
+        max-inline-size: var(--wt-form-max-width);
         min-width: 0;
       }
       h3 {
@@ -47,7 +49,7 @@ export class TableTypesSection extends LitElement {
   @property({ attribute: false }) draftParent?: object;
   @property({ type: Boolean }) readOnly = false;
   @property({ type: Boolean }) pageReadFailed = false;
-  @property({ attribute: false }) unavailable!: (message: string) => void;
+  @property({ attribute: false }) unavailable!: (message?: string) => void;
   @state() private rows?: TableType[];
   @state() private failure?: { error: unknown };
   @state() private edit?: TableType | "add";
@@ -94,21 +96,24 @@ export class TableTypesSection extends LitElement {
     return `/venue-operations/department/${encodePathSegment(this.departmentId)}/view/floor-plans/table-type/${encodePathSegment(row.id)}`;
   }
   private open(row: TableType) {
+    this.unavailable();
     void this.#address.open(row.id).then(() => this.restore());
   }
   private close() {
     const row = this.edit;
     this.edit = undefined;
-    if (row && row !== "add") void this.#address.close(row.id);
+    if (row && row !== "add" && !navigationGuardFor(window)?.hasPendingNavigation)
+      void this.#address.close(row.id);
   }
   private actions(row: TableType) {
     return html`<wt-row-actions label=${t("venue.actions") + " " + row.name}>
-      ${itemEditLink({ test: "edit-type", disabled: false, content: t("venue.edit"), href: this.href(row), open: () => this.open(row) })}
+      ${itemEditLink({ test: "edit-type", disabled: false, content: t("venue.edit") + "…", href: this.href(row), open: () => this.open(row) })}
       ${rowActionTail(true, [
         html`<wt-button
           icon="menu-delete"
           variant="danger"
           @click=${() => {
+            this.unavailable();
             this.deleteError = "";
             this.deletion = row;
           }}
@@ -144,9 +149,8 @@ export class TableTypesSection extends LitElement {
   override render() {
     const columns: DataTableColumn<TableType>[] = [
       { key: "name", label: t("floor_plans.name"), cell: (r) => r.name },
-      { key: "seats", label: t("types.seats"), cell: (r) => String(r.seats) },
-      { key: "lostPerSide", label: t("types.short"), cell: (r) => String(r.lostPerSide) },
-      { key: "tables", label: t("types.tables"), cell: (r) => String(r.tables) },
+      { key: "seats", numeric: true, label: t("types.seats"), cell: (r) => String(r.seats) },
+      { key: "tables", numeric: true, label: t("types.tables"), cell: (r) => String(r.tables) },
     ];
     if (!this.readOnly)
       columns.push({
@@ -157,6 +161,7 @@ export class TableTypesSection extends LitElement {
       });
     return html`<h3>${t("types.title")}</h3>
       <wt-data-table
+        ?hidden=${this.pageReadFailed && this.failure && !this.rows?.length}
         aria-label=${t("types.title")}
         .columns=${columns}
         .rows=${this.rows ?? []}
@@ -177,6 +182,7 @@ export class TableTypesSection extends LitElement {
                 variant="secondary"
                 icon="menu-add"
                 @click=${() => {
+                  this.unavailable();
                   this.edit = "add";
                 }}
                 >${t("types.add")}</wt-button

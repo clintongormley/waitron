@@ -72,7 +72,7 @@ export class TableTypeDialog extends LitElement {
         fill: none;
       }
       rect {
-        fill: var(--wt-color-surface);
+        fill: var(--wt-color-bg);
       }
       text {
         fill: var(--wt-color-text);
@@ -257,9 +257,9 @@ export class TableTypeDialog extends LitElement {
           data-save
           variant=${s.variant}
           ?loading=${this.busy}
-          ?disabled=${s.unchanged || this.busy || !!this.error("name") || !!this.error("seats") || !!this.error("lostPerSide")}
+          ?disabled=${s.unchanged || this.busy || (this.feedback.attempted && (!this.draft.name.trim() || !!invalid("seats", seats) || !!invalid("lostPerSide", lostPerSide)))}
           @click=${this.save}
-          >${t(this.type ? "venue.save" : "types.add")}</wt-button
+          >${t("venue.save")}</wt-button
         >
       </wt-form-actions></wt-modal
     >`;
