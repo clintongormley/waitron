@@ -74,7 +74,7 @@ a la factura. Si un compte de Restaurant inclou menjar i beguda, tot l’import 
 
 Mentre un compte no té factura, els seus pagaments compten al departament del compte. A
 **Sense assignar** veuràs els pagaments de comptes sense departament. **Efectiu** i **Targeta** inclouen les propines. **Comptes tancats**
-mostra quants comptes es van tancar i l’import total.
+mostra quants comptes es van tancar i la suma dels imports dels tiquets o factures originals.
 
 ## Tria quines categories vols veure {#category-report-mode}
 

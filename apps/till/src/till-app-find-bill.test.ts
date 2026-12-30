@@ -1,3 +1,4 @@
+import { burgerLine } from "../test/sent-row-fixtures.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { applyTokens } from "@waitron/ui";
 import { allZones, chooseRoom, navigate } from "../test/floor-navigation.js";
@@ -2308,6 +2309,37 @@ describe("A737 Find a bill page", () => {
       movableDishes: [],
     };
   }
+
+  it("opens Nora’s paid order from Bills over an empty new counter order", async () => {
+    const row = billRow({
+      label: "Nora",
+      orderStatus: "settled",
+      state: "paid-not-handed-over",
+      total: "9.50",
+      paid: "9.50",
+      stillOwed: "0.00",
+      zoneId: "zone-counter",
+      tables: [],
+    });
+    const order = {
+      ...waitingBill(row),
+      label: row.label,
+      status: "settled",
+      settledAt: row.openedAt,
+      canHandOver: true,
+      items: [{ name: "Burger", quantity: "1", extras: [] }],
+    };
+    const { view, el } = await open({
+      listTransactions: vi.fn().mockResolvedValue(openPage([row])),
+      listCounterWaiting: vi.fn().mockResolvedValue([order]),
+      getTabLines: vi.fn().mockResolvedValue({ settled: true, lines: [burgerLine("burger", 1)] }),
+    });
+    await chooseBill(view);
+    await expect
+      .poll(() => counter(el)?.shadowRoot?.querySelector(".order-title")?.textContent)
+      .toContain("Nora");
+    await expect.poll(() => counter(el)?.shadowRoot?.textContent).toContain("Burger");
+  });
 
   it.each([false, true])(
     "settled counter tap opens the paid view or deferred preview (deferred %s)",

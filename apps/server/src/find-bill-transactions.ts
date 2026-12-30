@@ -154,16 +154,18 @@ function givenThroughTicket(refund: SQL): SQL {
     where icr.tender_refund_id = ${refund}.id)`;
 }
 
+const receivedMethods = sql`select distinct bp.working_order_id, bp.method, pay.card_last4 as last4
+    from bill_payments bp left join payments pay on bp.method = 'card'
+      and pay.bill_payment_id = bp.id and pay.state in ('captured','refunded','partially_refunded')
+    where bp.state = 'received'`;
+
 export function keptTipRelation(inZones?: OrderZoneCondition, open = "[]"): SQL {
   return sql`with shares as (
     ${keptBillShares}
     union all
     select bill, null, closed, 'overpaid', 1, cents from (${overpaidRelation(open)})
   ), bill_methods as (
-    select distinct bp.working_order_id, bp.method, pay.card_last4 as last4
-    from bill_payments bp left join payments pay on bp.method = 'card'
-      and pay.bill_payment_id = bp.id and pay.state in ('captured','refunded','partially_refunded')
-    where bp.state = 'received' and bp.working_order_id in (select working_order_id from shares)
+    ${receivedMethods} and bp.working_order_id in (select working_order_id from shares)
   ), transactions as (
     select k.type as kind, wo.id, wo.id as working_order_id, null as sale_id, null as refund_id,
       k.kept_at as issued_at, sr.code || '/' || s.invoice_number as invoice_number, k.type, null as customer_name,
@@ -218,6 +220,7 @@ const columnsOf = {
     sql`(select display_name from persons where id = i.operator_id)`,
     sql`(select display_name from persons where id = r.requested_by)`,
   ],
+  original_total: [sql`i.original_total`, sql`null`],
   amount_cents: [sql`i.amount_cents`, sql`-(r.applied_amount + r.tip_amount)`],
   order_number: [sql`i.order_number`, sql`i.order_number`],
   zone_name: [sql`i.zone_name`, sql`i.zone_name`],
@@ -232,6 +235,14 @@ const columnsOf = {
   card_search: [sql`i.card_search`, sql`r.last4`],
 } satisfies Record<string, [sale: SQL, refund: SQL]>;
 type TransactionColumn = keyof typeof columnsOf;
+
+// A payment taken after reopening can have no tender on the original receipt.
+const reclosed = sql`exists(select 1 from bill_reopenings br
+  where br.working_order_id = original.working_order_id and br.closed_at is not null)`;
+const reclosedTotal = sql`(select v.restated_total from bill_reopenings br
+  join sales v on v.id = br.corrective_sale_id
+  where br.working_order_id = original.working_order_id and v.restated_total is not null
+  order by br.rowid desc limit 1)`;
 
 export const paidOrIssued = sql`coalesce((select settled_at from sale_settlements where sale_id = s.id), s.issued_at)`;
 
@@ -257,8 +268,13 @@ export function findTransactionsRelation(
   const own = sql`coalesce(s.working_order_id,
     (select case when count(*) = 1 then min(so.order_id) end from scope_orders so
       where so.sale_id = s.id))`;
-  const paidFor = sql`coalesce(
-    (select original_sale_id from sale_reissues where invoice_sale_id = s.id), s.id)`;
+  const methods = tenderMethods(sql`original.id`);
+  const ways = columns.includes("methods")
+    ? sql`(select method, last4 from ${methods}
+        union select method, last4 from (${receivedMethods} and bp.working_order_id = original.working_order_id
+          and not exists(select 1 from bill_advances ba where ba.bill_payment_id = bp.id))
+        where ${reclosed} order by method, last4)`
+    : methods;
   const distinctLabels = (label: SQL) => sql`(select group_concat(o.name, ', ') from
     (select distinct ${label} as name from order_labels where sale_id = s.id order by name) o)`;
   const pick = (row: 0 | 1) =>
@@ -285,7 +301,8 @@ export function findTransactionsRelation(
           then case when ${leavesNothingOwing} then 'cancellation' else 'correction' end
         when s.counterparty_tax_id is not null then 'full-invoice' else 'sale' end as type,
       (select latest.counterparty_legal_name from sales latest
-        where latest.id = ${latestVersionIdSql(sql`s.id`)}) as customer_name, s.operator_id, s.total as amount_cents,
+        where latest.id = ${latestVersionIdSql(sql`s.id`)}) as customer_name, s.operator_id,
+      original.total as original_total, coalesce(${reclosedTotal}, s.total) as amount_cents,
       (select order_number from working_orders where id = ${own}) as order_number,
       (select name from floor_zones where id = ${VENUE_SERVICE.orderZoneIdSql(own)}) as zone_name,
       (select json_group_array(so.order_id) from
@@ -295,12 +312,14 @@ export function findTransactionsRelation(
       (select group_concat(o.order_number || ' ' || coalesce(o.label,'') || ' ' || coalesce(o.party_name,'') || ' ' || coalesce(o.table_names,''), ' ')
         from order_labels o where o.sale_id = s.id) as order_search,
       (select json_group_array(json_object('method',m.method,'last4',m.last4)) from
-        ${tenderMethods(paidFor)} m) as methods,
-      (select group_concat(m.last4,' ') from ${tenderMethods(paidFor)} m) as card_search,
+        ${ways} m) as methods,
+      (select group_concat(m.last4,' ') from ${ways} m) as card_search,
       (s.corrects_sale_id is not null or s.counterparty_tax_id is not null
         or s.credits_sale_id is not null
         or exists(select 1 from sale_settlements ss where ss.sale_id = s.id)) as listed
     from sales s join invoice_series sr on sr.id = s.series_id
+    left join sale_reissues ri on ri.invoice_sale_id = s.id
+    join sales original on original.id = coalesce(ri.original_sale_id, s.id)
     where ${scopeCondition(inZones, place)}
       and not exists(select 1 from sale_voids v where v.sale_id = s.id)
       ${saleIds === undefined ? sql`` : sql`and s.id in ${saleIds}`}
@@ -349,9 +368,7 @@ function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDa
     clauses.push(sql`r.type in ('sale','full-invoice')
       and exists(select 1 from sale_settlements ss where ss.sale_id = r.sale_id)
       and not exists(select 1 from deferred_closures dc where dc.sale_id = r.sale_id)
-      and not exists(select 1 from sales s where s.id = r.sale_id and
-        (${cancelledSale} or exists(select 1 from bill_reopenings br
-          where br.working_order_id = s.working_order_id and br.closed_at is null)))`);
+      and not exists(select 1 from sales s where s.id = r.sale_id and ${cancelledSale})`);
   else if (query.type === "cancelled")
     clauses.push(sql`r.type in ('sale','full-invoice') and exists(
       select 1 from sales s where s.id = r.sale_id and ${cancelledSale})`);
@@ -412,7 +429,8 @@ const amountMatchOf = (cents: number, overpaid: boolean) =>
         ? sql`exists(select 1 from bill_payments bp
       where bp.working_order_id = r.working_order_id and bp.state = 'received'
         and ${receivedBeforeTip(sql`bp`)} + bp.tip = ${cents})`
-        : sql`r.refund_id is null and exists(select 1 from tenders t
+        : sql`abs(r.original_total) = ${cents} then 'payment'
+      when r.refund_id is null and exists(select 1 from tenders t
       where t.sale_id = r.sale_id and t.amount = ${cents})`
     } then 'payment' end`;
 
@@ -475,7 +493,16 @@ async function newestFound(
         ...(query ? { place: query } : {}),
         saleIds: idSet(rows.map((row) => row.sale_id)),
         refunds: paid ? sql`0` : sql`r.id in ${idSet(rows.map((row) => row.id))}`,
-        columns: ["id", "sale_id", "refund_id", "amount_cents", "kind", "type", "operator_id"],
+        columns: [
+          "id",
+          "sale_id",
+          "refund_id",
+          "original_total",
+          "amount_cents",
+          "kind",
+          "type",
+          "operator_id",
+        ],
       })} select r.id from transactions r where ${listedFor(found, amountMatch)} and ${filter}`,
     );
     const listed = new Set(shown.map((row) => row.id));
@@ -623,10 +650,41 @@ export async function readMixedTransactions<
   const anyDate = (found !== undefined || near !== undefined) && query.dates.preset === "unchosen";
   const dates = resolveFindBillDates(clock, anyDate ? { preset: "any" } : query.dates, now);
   const amount = amountSearchCents(query.q);
+  if (
+    found &&
+    amount &&
+    (mixed || query.type === "paid" || query.type === "full-invoice" || query.type === "sale")
+  ) {
+    const { rows } = await tx.execute<{ id: string }>(sql`
+      with reopened as (
+        select distinct original.id from bill_reopenings br
+        join sales original on original.working_order_id = br.working_order_id
+        where br.closed_at is not null and (original.total = ${amount.cents} or ${reclosedTotal} = ${amount.cents})
+      )
+      select value as id from ${found.all} union select id from reopened
+      union select invoice_sale_id from sale_reissues where original_sale_id in reopened`);
+    found = { ...found, all: idSet(rows.map(({ id }) => id)) };
+  }
   const overpaid = query.type === "overpaid";
   const amountMatch = amount === null ? sql`null` : amountMatchOf(amount.cents, overpaid);
   const excess = overpaid ? keptTipRelation(inZones, await openExcess(tx, clock, now)) : undefined;
-  const filter = filtered(query, dates, clock);
+  let filter = filtered(query, dates, clock);
+  if (query.type === "paid") {
+    // A reprint can leave a balance despite the original settlement. A later refund
+    // has its own row and does not undo the payment history.
+    const { rows } = await tx.execute<{ id: string }>(sql`
+      select original.id from sales original join (
+        select working_order_id, count(*) > count(closed_at) as still_open
+        from bill_reopenings group by working_order_id
+      ) br on br.working_order_id = original.working_order_id
+      where br.still_open or ${reclosedTotal} >
+        (select coalesce(sum(t.amount - t.tip_amount), 0) from tenders t where t.sale_id = original.id)
+        + (select coalesce(sum(bp.applied), 0) from bill_payments bp
+          where bp.working_order_id = original.working_order_id and bp.state = 'received'
+          and not exists(select 1 from tenders t where t.bill_payment_id = bp.id)
+          and not exists(select 1 from bill_advances a where a.bill_payment_id = bp.id))`);
+    filter = sql`${filter} and r.sale_id not in ${idSet(rows.map(({ id }) => id))}`;
+  }
   let times: SQL | undefined;
   let recentRefunds: SQL | undefined;
   let moreRefunds = false;
@@ -711,6 +769,7 @@ export async function readMixedTransactions<
           "sale_id",
           "refund_id",
           "issued_at",
+          "original_total",
           "amount_cents",
           "operator_id",
           ...(query.type === undefined ? [] : (["type"] as const)),

@@ -3,7 +3,7 @@ import { sql, type SQL } from "drizzle-orm";
 import type { Hono } from "hono";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { IssuanceRefusal } from "@waitron/core";
-import { withTransaction } from "@waitron/db";
+import { taxpayer, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -26,10 +26,17 @@ import {
   takeContribution,
   tendersOfBill,
 } from "./testing/bill-venue.js";
+import { readyList } from "./testing/customer-search.js";
 import { changeThenPress, pressClose } from "./testing/exactly-paid-fixture.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
-import { adminTillCookie, ask, giveBackBody } from "./testing/full-invoice-give-back.js";
+import {
+  adminTillCookie,
+  ask,
+  chooseFullInvoice,
+  madeFullInvoiceOf,
+  giveBackBody,
+} from "./testing/full-invoice-give-back.js";
 import {
   refuseCorrectionEmails,
   sentHow,
@@ -218,6 +225,95 @@ describe("a reopened bill closes once it is settled", () => {
     expect(printersOf(correctives[0]!.id)).toEqual([{ printerId: v.printer1 }]);
     expect(await statusOf(venue(), tabId)).toBe("settled");
   });
+
+  it("keeps a reprinted bill with money owing out of Paid but lists its revised total in Bills", async () => {
+    const { tabId, partyId, saleId } = await reopenedCardBill();
+    await sendDish(partyId, tabId);
+    ok(
+      await send(
+        venue().app,
+        venue().cookie,
+        "POST",
+        `/api/working-orders/${tabId}/close-reopened`,
+        { how: "print", expectedRevision: await billRevisionOf(venue(), tabId) },
+      ),
+    );
+    const list = async (type: string) => {
+      const result = await send(
+        venue().app,
+        venue().cookie,
+        "GET",
+        `/api/transactions?type=${type}&preset=any`,
+      );
+      expect(result.status).toBe(200);
+      return result.json.rows;
+    };
+    expect(await list("bills")).toContainEqual(
+      expect.objectContaining({ saleId, amount: "36.50" }),
+    );
+    expect(await list("paid")).not.toContainEqual(expect.objectContaining({ saleId }));
+  });
+
+  it("keeps the payment history after a later refund", async () => {
+    const { tabId, partyId, cardId, saleId } = await reopenedCardBill();
+    await sendDish(partyId, tabId);
+    await pay(tabId, "cash", "6.50");
+    ok(await refund(tabId, cardId, "5.00"));
+    const paid = await send(
+      venue().app,
+      venue().cookie,
+      "GET",
+      "/api/transactions?type=paid&preset=any",
+    );
+    expect(paid.json.rows).toContainEqual(expect.objectContaining({ saleId, amount: "36.50" }));
+  });
+
+  it.each(["receipt", "split", "tipped", "full invoice", "converted before", "converted after"])(
+    "lists the final amount and both ways to pay after reopening (%s)",
+    async (kind) => {
+      const { tabId, partyId } = await seatedWith(venue(), "Octopus", "Croquettes");
+      const receipt = ["receipt", "split", "tipped"].includes(kind);
+      if (!receipt) {
+        await inTx(venue(), (tx) =>
+          tx.update(taxpayer).set({ taxpayerDomicile: "8 Main Street, 28001 Madrid" }),
+        );
+        if (kind === "full invoice") await chooseFullInvoice(venue(), tabId);
+      }
+      if (kind === "split" || kind === "converted before") {
+        await pay(tabId, "card", "15.00");
+        await pay(tabId, "card", "15.00");
+      } else if (kind === "tipped") {
+        await takeContribution(venue(), tabId, "30.00", { method: "card", tip: "2.00" });
+      } else await pay(tabId, "card", "30.00");
+      let saleId =
+        kind === "converted before"
+          ? await madeFullInvoiceOf(venue(), tabId)
+          : await ownSale(tabId);
+      ok(await reopenInPlace(venue(), tabId));
+      await sendDish(partyId, tabId);
+      await pay(tabId, "cash", "6.50");
+      if (kind === "converted after") saleId = await madeFullInvoiceOf(venue(), tabId);
+      const types = !receipt ? ["full-invoice"] : ["paid", "all", "bills"];
+      const held = await readyList(venue().db);
+      const app = venue().appWith({ customerSearch: { find: held.hits } });
+      for (const type of types)
+        for (const search of ["", "&q=36.50", "&q=30.00"]) {
+          const url = `/api/transactions?type=${type}&preset=any${search}`;
+          const result = await send(app, venue().cookie, "GET", url);
+          expect(result.status).toBe(200);
+          expect.soft(result.json.rows, url).toContainEqual(
+            expect.objectContaining({
+              saleId,
+              amount: "36.50",
+              methods: [
+                { method: "card", last4: null },
+                { method: "cash", last4: null },
+              ],
+            }),
+          );
+        }
+    },
+  );
 
   it("answers the payment that closes it with the correction's ticket, and the same press again alike", async () => {
     const { tabId, partyId, saleId } = await reopenedCardBill();
@@ -432,6 +528,13 @@ describe("a reopened bill closes once it is settled", () => {
 
     await pay(tabId, "cash", "6.50");
 
+    const paid = await send(
+      venue().app,
+      venue().cookie,
+      "GET",
+      "/api/transactions?type=paid&preset=any",
+    );
+    expect(paid.json.rows).toContainEqual(expect.objectContaining({ saleId, amount: "43.00" }));
     expect(correctivesOf(saleId)).toEqual([
       first,
       expect.objectContaining({ restatesSaleId: first!.id, restated: 4300 }),
