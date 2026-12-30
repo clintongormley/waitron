@@ -740,6 +740,10 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   [Detail](backlog/box.md#a1323-one-master-key-for-the-venue)
 
 
+- **A2370. Try Go live on a real box, with a real power cut half way, before the first venue** (owner,
+  told on 27 December 2026; watcher, 30 December). Go live was tried only on a Mac with stand-ins, and
+  power cuts only in tests. Try it also with an encrypted disk, a card reader and the tax agency's own test service.
+
 - **A1089: authenticated server-certificate recovery is missing from the public connection page.**
   [Detail](backlog/box.md#authenticated-server-certificate-recovery)
 
