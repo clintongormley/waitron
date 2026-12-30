@@ -61,7 +61,7 @@ export async function openExcess(tx: Transaction, clock: BusinessDayClock, now: 
     where bp.held > 0 and bp.state = 'received' and wo.before_restore = 0
       and (wo.status = 'placed' or (wo.status = 'open'
         and not exists (select 1 from sales where working_order_id = wo.id)))`);
-  const unissued = [];
+  const unissued: { id: string; cents: number }[] = [];
   for (const { id } of holds.rows) {
     const { overpaid } = await readBillBalance(tx, id, { now });
     unissued.push({ id, cents: decimalToCents(overpaid) });

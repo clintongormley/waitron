@@ -508,3 +508,19 @@ it.each(["8.00", "10.00"])(
     );
   },
 );
+
+it.each([undefined, "14.00"])(
+  "does not call an ordinary excess a sold-out phone payment (draft %s)",
+  (draftTotal) => {
+    overpaid({
+      ...(draftTotal && { draftTotal }),
+      balance: balance({
+        received: "15.00",
+        outstanding: draftTotal ? "-2.00" : "2.00",
+        overpaid: "7.00",
+      }),
+    });
+    expect(text(host.querySelector("[data-bill-received]"))).toContain("€15.00");
+    expect(text(host)).not.toContain("Phone payment for sold-out dishes");
+  },
+);

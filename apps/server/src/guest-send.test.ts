@@ -505,21 +505,26 @@ it("quotes without a submission id, refuses a stale total on send and hides refu
   expect(await firedTicketLineIds(seat.partyId)).toEqual([]);
 });
 
-async function staffRefund(tabId: string, v: Venue, full = false) {
+async function staffRefund(
+  tabId: string,
+  v: Venue,
+  refund: "partial" | "full" | "waiting" | "tip left" = "partial",
+) {
+  const completed = refund === "full" || refund === "tip left";
   const billPaymentId = await seedCashWithTip(db, tabId, ALEX);
   await db.insert(refunds).values({
     billPaymentId,
     ...billRefundFields(db, v.cfg.nodeId, billPaymentId),
     submissionId: randomUUID(),
     fingerprint: "refund",
-    appliedAmount: full ? 1000 : 400,
-    tipAmount: full ? 100 : 0,
+    appliedAmount: refund === "partial" ? 400 : 1000,
+    tipAmount: refund === "full" || refund === "waiting" ? 100 : 0,
     reason: "Returned",
     authorizedBy: ALEX,
     requestedBy: ALEX,
     ...v.cfg.origin,
-    state: full ? "completed" : "pending",
-    ...(full && { completedAt: at.toISOString() }),
+    state: completed ? "completed" : "pending",
+    ...(completed && { completedAt: at.toISOString() }),
   });
 }
 
@@ -4463,7 +4468,7 @@ it.each(["failed", "refunded", "received"])(
         .update(billPayments)
         .set({ state: "failed", failedAt: at.toISOString() })
         .where(eq(billPayments.id, id));
-    } else if (state === "refunded") await staffRefund(billId, v, true);
+    } else if (state === "refunded") await staffRefund(billId, v, "full");
     if (state === "received") {
       await seedCashWithTip(db, billId, ALEX);
       expect(await pay(visit.pass, "0.00", "30.00")).toMatchObject({
@@ -4492,3 +4497,39 @@ it("keeps the seated bill name when a covered order asks for a new name", async 
   });
   expect(result).toMatchObject({ table: { bill: { billId, name: "Mia" } } });
 });
+
+it.each(["waiting", "tip left"] as const)(
+  "leaves the booking on its bill while a staff refund is incomplete (%s)",
+  async (state) => {
+    const { visit, billId, pay, v } = await prepaidCheckout();
+    await staffRefund(billId, v, state);
+    expect(await pay(visit.pass, "0.00", "30.00")).toMatchObject({
+      payment: { amount: "30.00" },
+    });
+  },
+);
+
+it.each([
+  { applied: 100, held: 100, tip: 0 },
+  { applied: 0, held: 0, tip: 100 },
+])(
+  "leaves credit on a bill with phone money applied to food or just a tip ($applied, $held)",
+  async (amounts) => {
+    const { visit, billId, pay } = await prepaidCheckout();
+    await db.insert(billPayments).values({
+      ...amounts,
+      workingOrderId: billId,
+      submissionId: randomUUID(),
+      fingerprint: "phone contribution",
+      kind: "contribution",
+      method: "card",
+      source: "customer",
+      phoneId: visit.phoneId,
+      state: "received",
+      receivedAt: at.toISOString(),
+    });
+    expect(await pay(visit.pass, "0.00", "30.00")).toMatchObject({
+      payment: { amount: "30.00" },
+    });
+  },
+);
