@@ -1,3 +1,8 @@
+import { savePaymentDifference } from "./return-payment-differences.js";
+import { addDish } from "./testing/added-dish.js";
+import { takeOverOnCopy, comesBack } from "./testing/taken-over-box.js";
+import { stampDeployment } from "@waitron/db";
+import * as returns from "@waitron/fiscal-verifactu/src/handover-return.js";
 import { readPaymentsSince } from "./old-box-data-since.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { takeOver } from "./testing/taken-over.js";
@@ -950,7 +955,10 @@ it.each(["bill", "give back", "receipt"])(
   },
 );
 
-async function lateAdvance(kind: "single" | "split" | "whole" | "empty" | "six" = "single") {
+async function lateAdvance(
+  kind: "single" | "split" | "whole" | "empty" | "six" = "single",
+  beforeSend?: () => Promise<void>,
+) {
   const on = dayCloseReopenedSteps(() => at);
   const whole = kind === "whole";
   const empty = kind === "empty" || kind === "six";
@@ -959,6 +967,7 @@ async function lateAdvance(kind: "single" | "split" | "whole" | "empty" | "six" 
   const sale = await on.advances.cardDeposit(id, kind === "split" ? "5.00" : "10.00", "reader");
   if (whole || kind === "split") await on.advances.advance(id, "5.00");
   for (let n = whole || empty ? 3 : 2; n > 0; n--) await on.onAdvance.cancel(id, "Small plate");
+  await beforeSend?.();
   const s = provider();
   await on.onAdvance.refundAdvance(id, sale, amount);
   const first = await s.count();
@@ -1324,5 +1333,89 @@ it.each([true, false])(
       ["card", "completed"],
       ...(cash ? [["cash", "completed"]] : []),
     ]);
+  },
+);
+
+it.each(["print", "pay"])(
+  "leaves a deposit already deducted by %s alone when filing resumes",
+  async (how) => {
+    const s = await lateAdvance();
+    const v = at.venue;
+    s.show();
+    const check = vi.spyOn(v.backend, "checkIntegrity").mockResolvedValue({
+      ok: false,
+      checked: 1,
+      issues: [{ code: "predecessor-hash-mismatch", params: {} }],
+    } as Awaited<ReturnType<typeof v.backend.checkIntegrity>>);
+    try {
+      await s.recover();
+      expect(s.totals()).toEqual([1000]);
+      const partyId = v.db.select().from(workingOrders).where(eq(workingOrders.id, s.id)).get()!
+        .partyId!;
+      await addDish(v, { partyId, tabId: s.id }, at.offerFor("Small plate"), "fire");
+      if (how === "print") await s.print();
+      else await takeContribution(v, s.id, "5.00");
+    } finally {
+      check.mockRestore();
+    }
+    await s.recover(300000);
+    expect(s.totals().reduce((a, b) => a + b, 0)).toBe(1000);
+    expect(await s.balance()).toMatchObject({
+      outstanding: how === "print" ? "5.00" : "0.00",
+      overpaid: "0.00",
+    });
+  },
+);
+
+it.each(["before", "counted", "missing"])(
+  "returns a numbered late refund on a %s copy",
+  async (when) => {
+    await stampDeployment(at.venue.db, "preproduction");
+    let copy: AdvanceVenue | undefined;
+    const s = await lateAdvance("single", async () => {
+      if (when !== "counted") copy = await takeOverOnCopy(at);
+    });
+    s.show();
+    s.events[0]!.status = "PENDING";
+    await s.recover();
+    const spare = copy ?? (await takeOverOnCopy(at));
+    s.events[0]!.status = "REFUNDED";
+    await s.recover(240000);
+    expect(s.totals()).toEqual([1000, -500]);
+    const db = spare.venue.db;
+    const now = new Date(at.venue.clock.now().instant.getTime() + 600000);
+    if (when === "missing") {
+      const source = at.venue.cfg.nodeId;
+      const sent = await inTx(at.venue, (tx) => returns.readReturnedOriginals(tx, source));
+      sent.refunds = sent.refunds.filter((r) => r.state !== "failed");
+      expect(
+        await inTx(spare.venue, (tx) =>
+          returns.receiveReturnedOriginals(tx, source, sent, now, {
+            own: {
+              recordDifference: (row) =>
+                savePaymentDifference(
+                  tx,
+                  db.get<{ id: string }>(sql`select operation_id as id from handover_activations`)!
+                    .id,
+                  row,
+                  now,
+                ),
+            },
+          }),
+        ),
+      ).toMatchObject({ complete: true });
+      expect(
+        db.all(sql`select code from incidents where code='handover.payment_difference'`),
+      ).toHaveLength(1);
+    } else {
+      await comesBack(at, spare, now);
+      await comesBack(at, spare, now);
+      const balance = await dayCloseReopenedSteps(() => spare).onAdvance.balance(s.id);
+      expect(balance).toMatchObject({ outstanding: "0.00", overpaid: "0.00" });
+      const history = await readPaymentsSince(db, { kind: "all" });
+      expect(history.filter((r) => r.kind === "refund" && r.state === "completed")).toMatchObject([
+        { refundReference: "late" },
+      ]);
+    }
   },
 );
