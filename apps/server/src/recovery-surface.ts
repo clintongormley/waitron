@@ -79,7 +79,7 @@ import {
   restartingPage,
 } from "./start-failure-page.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
-import { renderStartFailureReport } from "./start-failure-report.js";
+import { renderStartFailureReport, type FailureReportDeps } from "./start-failure-report.js";
 import type { RecoveryState } from "./recovery-state.js";
 import {
   readStartFailureBox,
@@ -677,14 +677,21 @@ export function recoveryApp(given: RecoveryDeps) {
     };
     const showBackup =
       !asked && pages.backup && secure && !requestFromBox(c) && (await canSave(view.offers));
-    const result =
-      showBackup && c.req.query("preparing") !== undefined ? backup?.result(c) : undefined;
+    const preparing = c.req.query("preparing") !== undefined;
+    const copy =
+      showBackup && (preparing || c.req.query("saved") !== undefined)
+        ? backup?.result(c)
+        : undefined;
+    const result = preparing || (typeof copy === "object" && "name" in copy) ? copy : undefined;
     const links = new URLSearchParams(asked === undefined ? {} : { [asked]: "" });
     if (view.useKey) links.set("key", "");
     if (result) links.set("preparing", "");
     if (c.req.query(REPORT_QUERY) !== undefined) {
       const first = await drawFirst({ locale, secure, offers: offersFor(secure) });
-      const report = await reportMessage(locale, links, deps, first, onBox);
+      const fromSetup = deps.setup && c.req.query("from-setup") !== undefined;
+      const back = fromSetup ? new URLSearchParams({ recover: "" }) : links;
+      const report = await reportMessage(locale, back, deps, first, onBox);
+      if (fromSetup) links.set("from-setup", "");
       links.set(REPORT_QUERY, "");
       return c.html(renderStartFailurePage(locale, report, links));
     }
@@ -724,20 +731,7 @@ export function recoveryApp(given: RecoveryDeps) {
     );
   }
 
-  app.get("/recovery-api/report", async (c) =>
-    c.text(await renderStartFailureReport(deps, movedFolder?.()), 200, {
-      "Cache-Control": "no-store",
-      "Content-Disposition": 'attachment; filename="waitron-report.txt"',
-      "X-Content-Type-Options": "nosniff",
-    }),
-  );
-
-  app.get("/recovery-api/report-sent", async (c) => {
-    c.header("Cache-Control", "no-store");
-    c.header(START_HEADER, id);
-    if (!(await deps.reports?.acceptedFor(deps.state.lastErrorCode))) return c.body(null, 204);
-    return c.text(RECOVERY_PAGE_WORDS[boxMessageLocale(c)].reportSent);
-  });
+  mountFailureReport(app, deps, id, movedFolder);
 
   // Named one by one, to leave out the clear count and the trigger names.
   app.get("/recovery-api/status", (c) => {
@@ -756,4 +750,26 @@ export function recoveryApp(given: RecoveryDeps) {
   });
 
   return Object.assign(app, { startRetry });
+}
+
+export function mountFailureReport(
+  app: Hono,
+  deps: FailureReportDeps,
+  id: string,
+  movedFolder?: () => string | undefined,
+) {
+  app.get("/recovery-api/report", async (c) =>
+    c.text(await renderStartFailureReport(deps, movedFolder?.()), 200, {
+      "Cache-Control": "no-store",
+      "Content-Disposition": 'attachment; filename="waitron-report.txt"',
+      "X-Content-Type-Options": "nosniff",
+    }),
+  );
+
+  app.get("/recovery-api/report-sent", async (c) => {
+    c.header("Cache-Control", "no-store");
+    c.header(START_HEADER, id);
+    if (!(await deps.reports?.acceptedFor(deps.state.lastErrorCode))) return c.body(null, 204);
+    return c.text(RECOVERY_PAGE_WORDS[boxMessageLocale(c)].reportSent);
+  });
 }

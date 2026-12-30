@@ -536,9 +536,11 @@ it("a finishable Start again while another connection holds the venue lock keeps
   const holder = await holdVenueElsewhere(f.venueDir);
   try {
     const before = { state: await listing(f.stateDir), venue: await listing(f.venueDir) };
-    const entry = await resolveFirstSetupEntry(f, {});
+    const logDir = join(f.root, "logs");
+    const entry = await resolveFirstSetupEntry(f, { WAITRON_LOG_DIR: logDir });
     expect(entry.kind).toBe("resolution");
     expect({ state: await listing(f.stateDir), venue: await listing(f.venueDir) }).toEqual(before);
+    expect(await readFile(join(logDir, "waitron.log"), "utf8")).toContain("server.boot_failed");
   } finally {
     await holder.stop();
   }

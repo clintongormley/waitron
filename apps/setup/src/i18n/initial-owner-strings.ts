@@ -1,14 +1,21 @@
 import { BOX_CANNOT_START } from "@waitron/shared";
 
 const shared = (locale: keyof typeof BOX_CANNOT_START) => {
-  const { settingsFault, restartTitle, restartSlow, dataClosed } = BOX_CANNOT_START[locale];
-  return { settingsFault, restartTitle, settingsSlow: restartSlow, restaurantClosed: dataClosed };
+  const { settingsFault, restartTitle, restartSlow, dataClosed, technicalDetails } =
+    BOX_CANNOT_START[locale];
+  return {
+    settingsFault,
+    restartTitle,
+    settingsSlow: restartSlow,
+    restaurantClosed: dataClosed,
+    technicalDetails,
+    setupStopped: BOX_CANNOT_START[locale].setupStopped,
+  };
 };
 
 export const initialOwnerStrings = {
   en: {
     secureSetup: "Setup needs a secure connection.",
-    setupStopped: "Setup stopped before it finished",
     cannotContinue: "Waitron cannot use what was entered so far, so setup cannot carry on.",
     startOptions:
       "Start again. You can then set up a new restaurant, or recover yours from a backup.",
@@ -111,7 +118,6 @@ export const initialOwnerStrings = {
   },
   es: {
     secureSetup: "La configuración necesita una conexión segura.",
-    setupStopped: "La configuración se detuvo antes de terminar",
     cannotContinue:
       "Waitron no puede usar los datos introducidos hasta ahora y la configuración no puede continuar.",
     startOptions:
@@ -226,7 +232,6 @@ export const initialOwnerStrings = {
 
 export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string> = {
   secureSetup: "La configuració necessita una connexió segura.",
-  setupStopped: "La configuració s’ha aturat abans d’acabar",
   cannotContinue:
     "Waitron no pot fer servir les dades introduïdes fins ara i la configuració no pot continuar.",
   startOptions:
@@ -415,7 +420,6 @@ export const initialOwnerValencia = {
 
 const galicianOwnerWords: typeof initialOwnerCa = {
   secureSetup: "A configuración precisa dunha conexión segura.",
-  setupStopped: "A configuración detívose antes de rematar",
   cannotContinue:
     "Waitron non pode usar os datos introducidos ata agora e a configuración non pode continuar.",
   startOptions:
@@ -535,7 +539,6 @@ export function initialOwnerWords(locale: string): typeof initialOwnerCa {
 
 const basqueOwnerWords: typeof initialOwnerCa = {
   secureSetup: "Konfigurazioak konexio segurua behar du.",
-  setupStopped: "Konfigurazioa amaitu aurretik gelditu da",
   cannotContinue:
     "Waitronek ezin ditu orain arte sartutako datuak erabili eta konfigurazioak ezin du aurrera egin.",
   startOptions:

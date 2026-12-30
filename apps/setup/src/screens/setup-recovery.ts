@@ -92,12 +92,30 @@ export class SetupRecovery {
     return matchBrowserLocale(language ? [language, ...languages] : languages);
   }
 
+  static details() {
+    return html`<wt-button
+      class="technical-details"
+      variant="ghost"
+      data-test="technical-details"
+      href="/?report&amp;from-setup&amp;box-language=${currentLocale()}"
+      >${initialOwnerWords(currentLocale()).technicalDetails}<wt-icon name="chevron-right"></wt-icon
+    ></wt-button>`;
+  }
+
   static styles = [
     pageTitleStyles,
     fieldStyles,
     tickListStyles,
     oldBoxStyles,
     css`
+      .technical-details {
+        --wt-button-padding-inline: var(--wt-space-2);
+        margin-inline-start: calc(-1px - var(--wt-space-2));
+        margin-block-start: var(--wt-space-5);
+      }
+      .technical-details wt-icon {
+        color: var(--wt-color-text-muted);
+      }
       .recovery-write time {
         white-space: nowrap;
       }
@@ -224,6 +242,10 @@ export class SetupRecovery {
     const full = this.phase === "full";
     const waiting = this.phase === "waiting";
     const sending = this.phase === "sending";
+    const details =
+      !sending && !waiting && !offline && !this.repair.sending && !this.repair.waiting
+        ? SetupRecovery.details()
+        : nothing;
     const readable = status.salesReadable;
     const unsent = readable ? status.unsentRecords : undefined;
     const title = !sales
@@ -292,8 +314,10 @@ export class SetupRecovery {
               : html`${spare ? summary : heading}${steps}`
           }
           ${this.repair.render(host, inspection, focus, () => arrive("retry"), spare?.alternative)}
+          ${details}
         </section>`;
-      if (spare) return html`<section data-test="screen-first-owner">${summary}${steps}</section>`;
+      if (spare)
+        return html`<section data-test="screen-first-owner">${summary}${steps}${details}</section>`;
       return html`<section data-test="screen-first-owner">
         ${summary} ${formMessage(error)}
         <div class="recovery-choices" ?inert=${sending}>
@@ -333,6 +357,7 @@ export class SetupRecovery {
               </form>`
             : nothing
         }
+        ${details}
       </section>`;
     }
     return html`<section data-test="screen-first-owner">
@@ -381,6 +406,7 @@ export class SetupRecovery {
               }
             </wt-form-actions>`
       }
+      ${details}
     </section>`;
   }
 }

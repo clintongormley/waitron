@@ -63,7 +63,6 @@ export class OrderReprintDialog extends LitElement {
   @state() private printerId = "";
   @state() private printing = false;
   #sending: { printer: string; copy: boolean } | null = null;
-  @state() private sentTo: { invoice: string; printer: string } | null = null;
   @state() private printerError: string | null = null;
   /** Counts openings, so a print sent from an earlier one never updates this one. */
   #opening = 0;
@@ -119,7 +118,6 @@ export class OrderReprintDialog extends LitElement {
     this.unavailablePrinter = false;
     this.printing = false;
     this.#sending = null;
-    this.sentTo = null;
     this.printerError = null;
     this.error = null;
     this.readFailure = null;
@@ -236,8 +234,7 @@ export class OrderReprintDialog extends LitElement {
     this.printerError = null;
     this.error = null;
     try {
-      let invoiceNotice: string | null = null;
-      let printed = "";
+      let notice: string;
       if (invoiceType === "F1") {
         const attempt = await this.api.requestOrderPrintDelivery(
           billId,
@@ -245,17 +242,19 @@ export class OrderReprintDialog extends LitElement {
           crypto.randomUUID(),
         );
         this.api.liveData.invalidate([{ type: "invoice_deliveries" }]);
-        invoiceNotice = fill(
+        notice = fill(
           attempt.designation === "original"
             ? "orders.print_invoice.queued"
             : "orders.print_invoice.copy_queued",
           { invoice: attempt.invoiceNumber, printer: printerName },
         );
-      } else printed = (await this.api.reprintOrder(billId, printerId)).invoiceNumber;
+      } else {
+        const { invoiceNumber: invoice } = await this.api.reprintOrder(billId, printerId);
+        notice = fill("orders.reprint.queued", { invoice, printer: printerName });
+      }
       rememberDocumentPrinter(document, printerId);
       if (opening !== this.#opening) return;
-      if (invoiceNotice === null) this.sentTo = { invoice: printed, printer: printerName };
-      else this.dispatchEvent(new CustomEvent("order-print-queued", { detail: invoiceNotice }));
+      this.dispatchEvent(new CustomEvent("order-print-queued", { detail: notice }));
     } catch (error) {
       if (opening !== this.#opening) return;
       const code = codeOf(error);
@@ -359,7 +358,6 @@ export class OrderReprintDialog extends LitElement {
           : this.#renderPrinters()
       }
       ${this.unavailablePrinter ? html`<p role="status">${t("orders.print_document.unavailable")}</p>` : nothing}
-      ${this.sentTo === null ? nothing : html`<p role="status">${fill("orders.reprint.queued", this.sentTo)}</p>`}
       ${
         !this.readFailure &&
         this.mode !== "choose" &&

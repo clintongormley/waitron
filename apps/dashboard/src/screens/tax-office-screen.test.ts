@@ -1010,6 +1010,61 @@ it("offers Print for the visible bill and opens its invoice printer chooser", as
   expect(chooser.shadowRoot!.querySelector("[data-test=document-back]")).toBeNull();
 });
 
+it.each([
+  [1280, 800],
+  [390, 780],
+])(
+  "closes the print window after a receipt and says so above the buttons, over a page longer than a %i by %i screen",
+  async (width, height) => {
+    const before = [innerWidth, innerHeight] as const;
+    await browserPage.viewport(width, height);
+    onTestFinished(() => browserPage.viewport(...before));
+    const paper = Object.assign(document.createElement("canvas"), { width: 1400, height: 4000 });
+    const data = paper.toDataURL().split(",")[1]!;
+    const receipt = { ...printableOrder, invoiceType: "F2" as const };
+    const reprintOrder = vi.fn().mockResolvedValue({ jobId: "job-1", invoiceNumber: "B/7" });
+    const el = await mount({
+      listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([twoRates])),
+      getTaxOfficeInvoicePreview: vi.fn().mockResolvedValue({
+        ...preview(receipt),
+        pages: [{ data, width: 1400, height: 4000 }],
+      }),
+      getOrderPrinters: vi.fn().mockResolvedValue([{ id: "printer-1", name: "Bar" }]),
+      reprintOrder,
+    });
+    await userEvent.click(await previewOpener(el));
+    const dialog = await visiblePreview(el);
+    await expect
+      .poll(() => dialog.querySelector(".invoice-page")!.getBoundingClientRect().height)
+      .toBeGreaterThan(innerHeight);
+    const print = dialog.querySelector<HTMLElement>("[data-test=preview-print]")!;
+    await userEvent.click(print);
+    const root = invoiceWindow(el)!.shadowRoot!;
+    const chooser = root.querySelector("dashboard-order-reprint-dialog")!;
+    await vi.waitFor(() =>
+      expect(chooser.shadowRoot!.querySelector("wt-combobox")?.value).toBe("printer-1"),
+    );
+    const chooserWindow = chooser
+      .shadowRoot!.querySelector("wt-dialog")!
+      .shadowRoot!.querySelector("dialog")!;
+    expect(chooserWindow.open).toBe(true);
+    await userEvent.click(chooser.shadowRoot!.querySelector<HTMLElement>("[data-test=print]")!);
+    await expect.poll(() => chooserWindow.open).toBe(false);
+    expect(reprintOrder).toHaveBeenCalledExactlyOnceWith("bill-2", "printer-1");
+    expect(dialog.open).toBe(true);
+    const notice = dialog.querySelector("wt-toast")!;
+    await expect
+      .poll(() => notice.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim())
+      .toBe("Receipt B/7 queued for Bar.");
+    const box = notice.getBoundingClientRect();
+    expect(box.height).toBeGreaterThan(0);
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.bottom).toBeLessThanOrEqual(print.getBoundingClientRect().top);
+    expect(print.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+    await expect.poll(() => root.activeElement).toBe(print);
+  },
+);
+
 it("hides Print without a visible bill and downloads one PDF on request", async () => {
   const downloadTaxOfficeInvoicePdf = vi.fn().mockResolvedValue(new Blob(["%PDF"]));
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:the-pdf");

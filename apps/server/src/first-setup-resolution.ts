@@ -238,6 +238,7 @@ export function createFirstSetupResolutionActions(
     /** Tests only: the deletion marker's size limit. */
     markerLimit?: number;
     log?: Logger;
+    inspectionFailed?: (error: unknown) => void;
     mayRecover?: () => Promise<boolean>;
   },
 ) {
@@ -528,6 +529,7 @@ export function createFirstSetupResolutionActions(
             };
           } catch (error) {
             const failure = error instanceof SetupDatabaseReadFailed ? error.failure : error;
+            options.inspectionFailed?.(failure);
             return {
               mayHaveSales: sales,
               salesReadable,

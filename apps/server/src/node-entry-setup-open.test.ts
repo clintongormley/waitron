@@ -30,6 +30,7 @@ import { runEntry, startServerOrFirstSetupResolution } from "./node-entry.js";
 import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 
 const first = "https://box.test/setup-api/first-setup";
+const reportEnv = { WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64") };
 async function confirmRecovery(app: import("hono").Hono, mayHaveSales: boolean) {
   const { inspectionId, revision, ownerGeneration } = await (
     await app.request(first + "/resolution")
@@ -59,7 +60,18 @@ it.each(["complete", "partial"])(
     const entry = await resolveFirstSetupEntry(roots, {}, restart);
     if (entry.kind !== "resolution") throw new Error(entry.kind);
     const check = async () => (await entry.app.request(first + "/status")).json();
+    await mkdir(join(roots.stateDir, "logs"), { recursive: true });
+    await writeFile(
+      join(roots.stateDir, "logs", "waitron.log"),
+      '{"event":"server.boot_failed","at":"2025-01-02T03:04:05Z","detail":"setup-marker"}',
+    );
+    const report = async (url: string) => (await entry.app.request(url)).text();
+    expect(await report("/recovery-api/report")).not.toContain("setup-marker");
     expect(await check()).toMatchObject({ mayHaveSales: false });
+    const details = await report("/?report&from-setup&box-language=en-GB");
+    expect(details).toContain("Why the last start failed (");
+    expect(details).toContain("Setup stopped before it finished");
+    expect(await report("/recovery-api/report")).toContain("setup-marker");
     await rm(file + "-journal");
     copyFileSync(venueDb(f), file);
     if (kind === "partial") damagePages(file, "opening_hours");
@@ -78,6 +90,10 @@ it.each(["complete", "partial"])(
         ? { salesReadable: false }
         : { salesReadable: true, unsentRecords: 1 }),
     });
+    const page = await report("/?report&from-setup&box-language=en-GB");
+    expect(page).toContain("The log is not shown because the box could not read its keys.");
+    expect(page).not.toContain("setup-marker");
+    expect(await report("/recovery-api/report")).not.toContain("setup-marker");
   },
 );
 
@@ -87,7 +103,7 @@ it("keeps a damaged sales file and its log together on confirmed Move", async ()
   await writeFile(file, "x");
   foreignWal(file + "-wal", "page-1");
   const log = await readFile(file + "-wal");
-  const entry = await resolveFirstSetupEntry(f.roots, {}, vi.fn());
+  const entry = await resolveFirstSetupEntry(f.roots, reportEnv, vi.fn());
   if (entry.kind !== "resolution") throw new Error(entry.kind);
   expect(await (await entry.app.request(first + "/status")).json()).toEqual({
     claimed: true,
@@ -95,6 +111,17 @@ it("keeps a damaged sales file and its log together on confirmed Move", async ()
     mayHaveSales: true,
     salesReadable: false,
   });
+  const page = await entry.app.request("/?report&from-setup&box-language=en-GB");
+  expect(page.status).toBe(200);
+  const html = (await page.text()).replaceAll("<wbr>", "");
+  expect(html).toContain("Waitron cannot open this restaurant");
+  expect(html).toContain("provisioning.database_unreachable");
+  expect(html).toContain("Nothing about this failure has been sent to Waitron.");
+  const download = await (await entry.app.request("/recovery-api/report")).text();
+  expect(download).toContain("Last error: provisioning.database_unreachable");
+  expect(html).toContain("<h2>Why the last start failed</h2>");
+  expect(download).toContain("was not counted");
+  expect(download).toContain("Level: recovery.");
   expect((await confirmRecovery(entry.app, true)).status).toBe(200);
   const [folder] = await readdir(join(f.roots.stateDir, START_AGAIN_SET_ASIDE_DIR));
   const saved = join(f.roots.stateDir, setAsideDestinations(folder!).venue, "venue.db");
@@ -479,7 +506,7 @@ it("counts unsent records from the readable copy with a leftover journal", async
   const file = venueDb(f);
   await writeFile(file + "-journal", "leftover");
   const unchanged = unchangedVenue(file);
-  const entry = await resolveFirstSetupEntry(f.roots, {});
+  const entry = await resolveFirstSetupEntry(f.roots, reportEnv);
   if (entry.kind !== "resolution") throw new Error(entry.kind);
   expect(await (await entry.app.request(first + "/status")).json()).toEqual({
     claimed: true,
@@ -488,12 +515,25 @@ it("counts unsent records from the readable copy with a leftover journal", async
     salesReadable: true,
     unsentRecords: 2,
   });
+  const details = async () =>
+    (await entry.app.request("/?report&from-setup&box-language=en-GB")).text();
+  expect(await details()).not.toContain("Last failure</dt>");
   using blocked = vi.spyOn(handover, "inspectSetupMove");
   blocked.mockRejectedValueOnce(new Error("blocked"));
   expect(await (await entry.app.request(first + "/status")).json()).toMatchObject({
     moveUnavailable: true,
     salesReadable: true,
   });
+  blocked.mockRejectedValueOnce(new Error("second inspection"));
+  await entry.app.request(first + "/status");
+  const report = await (await entry.app.request("/recovery-api/report")).text();
+  expect(report).toContain("Error: blocked");
+  expect(report).not.toContain("second inspection");
+  expect(report).toContain("Last error: none");
+  const html = await details();
+  expect(html).toContain("Waitron did not start");
+  expect(html).not.toContain("Last failure</dt>");
+  expect(html).not.toContain('class="why">Error: blocked');
   unchanged();
 });
 

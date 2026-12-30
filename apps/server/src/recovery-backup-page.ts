@@ -34,7 +34,7 @@ export function backupForm(
       `
 <form method="post" action="/recovery-api/backup" class="box-form" novalidate>
 ${recoveryKeyField(view, "backup-password")}
-${error}<div class="foot"><a class="quiet" href="${address(locale)}">${html(words.cancel)}</a>
+${error}<div class="foot"><a class="quiet" href="${address(locale, undefined, { saved: "" })}">${html(words.cancel)}</a>
 <button type="submit" name="choice" value="move">${html(words.save)}</button></div></form>`,
     style: SIGN_IN_STYLE,
   };

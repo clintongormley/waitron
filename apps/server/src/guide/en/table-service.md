@@ -540,7 +540,7 @@ Choose your printer and press **Print on {printer}** or **Print a copy on {print
 the original prints if the box has no record of a complete print of it and no email of it may have arrived; otherwise a
 marked copy prints. A marked copy can also print if the bill is still unpaid, or if the original has
 not been sent yet or is still waiting to print. **A4** marks an
-office printer. Before collecting a full invoice, check the notice at the bottom for the destination
+office printer. Before collecting a receipt or full invoice, check the notice at the bottom for the destination
 printer. This browser remembers the last accepted printer separately for Receipt and Invoice.
 If that printer is unavailable, choose again. When you open the printer list, a sole available
 printer starts selected.

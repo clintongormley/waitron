@@ -566,7 +566,7 @@ Elige la impresora y pulsa **Imprimir en {printer}** o **Imprimir una copia en {
 caso de un ticket, se imprime el original si no consta que se haya impreso ninguno entero y es seguro que no ha
 llegado por correo; si no, sale una copia marcada. También puede salir una copia marcada si la cuenta
 sigue sin pagar, o si el original aún no se ha enviado o sigue pendiente de imprimirse. **A4**
-identifica una impresora de oficina. Antes de recoger una factura completa, comprueba la impresora de
+identifica una impresora de oficina. Antes de recoger un ticket o una factura completa, comprueba la impresora de
 destino en el aviso inferior. Este navegador recuerda por separado la última impresora que aceptó un
 envío para Ticket y Factura. Si ya no está disponible, vuelve a elegir. Al abrir la lista,
 si solo hay una impresora disponible, aparece seleccionada. Usa **Actualizar impresoras** si no

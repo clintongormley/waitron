@@ -18,6 +18,7 @@ import type {
   OrdersPageDto,
   OrdersPageQuery,
 } from "../api/orders-api.js";
+import type { OrderReprintDialog } from "../widgets/order-reprint-dialog.js";
 import "./orders-screen.js";
 import type { OrdersScreen } from "./orders-screen.js";
 
@@ -143,6 +144,26 @@ async function loaded(api = stubApi()) {
   );
   return { el, api };
 }
+
+const windowOpen = (picker: OrderReprintDialog) =>
+  picker.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!.open;
+
+/** Prints on the only printer offered, and waits for the print window to close. */
+async function printReceipt(picker: OrderReprintDialog) {
+  await vi.waitFor(() =>
+    expect(picker.shadowRoot!.querySelector("wt-combobox")?.value).toBe("printer-1"),
+  );
+  expect(windowOpen(picker)).toBe(true);
+  await userEvent.click(picker.shadowRoot!.querySelector<HTMLElement>("[data-test=print]")!);
+  await expect.poll(() => windowOpen(picker)).toBe(false);
+}
+
+/** What the notice drawn directly in `parent` says. */
+const shownNotice = (parent: ParentNode) =>
+  [...parent.children]
+    .find((child) => child.matches("wt-toast"))
+    ?.shadowRoot!.querySelector('[role="status"]')
+    ?.textContent?.trim();
 
 beforeEach(() => {
   setLocale("en-GB");
@@ -1420,34 +1441,52 @@ describe("dashboard Orders", () => {
     expect(picker.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
   });
 
-  it("keeps the sent confirmation when a refresh replaces the bill object", async () => {
+  it("closes the print window after a receipt from the row's menu and keeps the sent confirmation when a refresh replaces the bill object", async () => {
     const { el, api } = await loaded();
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
-    table
-      .shadowRoot!.querySelector("wt-row-actions")!
-      .querySelector<HTMLElement>('wt-button[icon="menu-print"]')!
-      .click();
+    const menu = table.shadowRoot!.querySelector("wt-row-actions")!;
+    const trigger = menu.shadowRoot!.querySelector<HTMLButtonElement>('button[part="trigger"]')!;
+    await userEvent.click(trigger);
+    await userEvent.click(menu.querySelector<HTMLElement>('wt-button[icon="menu-print"]')!);
     const picker = el.shadowRoot!.querySelector("dashboard-order-reprint-dialog")!;
-    await vi.waitFor(() =>
-      expect(picker.shadowRoot!.querySelector("wt-combobox")?.value).toBe("printer-1"),
-    );
-    picker.shadowRoot!.querySelector<HTMLElement>("[data-test=print]")!.click();
-    await vi.waitFor(() =>
-      expect(picker.shadowRoot!.textContent).toContain(
-        `Receipt ${ROW.invoiceNumber} queued for Bar printer.`,
-      ),
-    );
+    await printReceipt(picker);
+    const sent = `Receipt ${ROW.invoiceNumber} queued for Bar printer.`;
+    await expect.poll(() => shownNotice(el.shadowRoot!)).toBe(sent);
+    await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
+    const refreshed = { ...ROW };
     (api.background.listOrdersPage as ReturnType<typeof vi.fn>).mockResolvedValue({
       ...PAGE,
-      rows: [{ ...ROW }],
+      rows: [refreshed],
     });
     api.liveData.invalidate([{ type: "working_orders", id: ROW.id }]);
     await vi.waitFor(() => expect(api.background.listOrdersPage).toHaveBeenCalled());
-    expect(picker.shadowRoot!.textContent).toContain(
-      `Receipt ${ROW.invoiceNumber} queued for Bar printer.`,
-    );
+    await vi.waitFor(() => expect(table.rows[0]).toBe(refreshed));
+    expect(shownNotice(el.shadowRoot!)).toBe(sent);
+    expect(windowOpen(picker)).toBe(false);
     expect(api.getOrderPrinters).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes the print window after a receipt from the details and says so inside them", async () => {
+    const { el } = await loaded();
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    await userEvent.click(table.shadowRoot!.querySelector<HTMLElement>("tbody .row-activate")!);
+    const details = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
+    const print = await vi.waitFor(() => {
+      const found = details.shadowRoot!.querySelector<HTMLElement>(
+        "wt-form-actions wt-button:not([slot])",
+      );
+      expect(found?.textContent?.trim()).toBe("Print…");
+      return found!;
+    });
+    await userEvent.click(print);
+    await printReceipt(el.shadowRoot!.querySelector("dashboard-order-reprint-dialog")!);
+    await expect
+      .poll(() => shownNotice(details))
+      .toBe(`Receipt ${ROW.invoiceNumber} queued for Bar printer.`);
+    expect(details.orderId).toBe(ROW.id);
+    await expect.poll(() => details.shadowRoot!.activeElement).toBe(print);
   });
 
   it.each([
@@ -1653,8 +1692,7 @@ describe("dashboard Orders", () => {
       choose("printerId", "page-1");
       await picker.updateComplete;
       picker.shadowRoot!.querySelector<HTMLElement>("[data-test=print]")!.click();
-      const modal = picker.shadowRoot!.querySelector("wt-dialog")!;
-      await expect.poll(() => modal.shadowRoot!.querySelector("dialog")!.open).toBe(false);
+      await expect.poll(() => windowOpen(picker)).toBe(false);
       const notice = el.shadowRoot!.querySelector("wt-toast")!;
       await expect
         .poll(() => notice.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim())
@@ -1671,14 +1709,7 @@ describe("dashboard Orders", () => {
         );
         await userEvent.keyboard("{Escape}");
         await closed;
-        await expect
-          .poll(() => {
-            const pageNotice = el.shadowRoot!.querySelector("wt-toast");
-            return pageNotice?.parentNode === el.shadowRoot
-              ? pageNotice.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()
-              : null;
-          })
-          .toBe(message);
+        await expect.poll(() => shownNotice(el.shadowRoot!)).toBe(message);
         await guard.write(`/orders/order/${next.id}`);
       } else
         table

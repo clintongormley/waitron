@@ -9,6 +9,8 @@ import { redactSecrets } from "./redact-secrets.js";
 import { UnreadableKeys } from "./box-env.js";
 import { secretMask } from "./recovery-secrets.js";
 
+export type FailureReportDeps = Omit<RecoveryDeps, "onRetry">;
+
 const HOLDER_NAMES: Record<VenueHolderKind, string> = {
   server: "the main Waitron program",
   restore: "a restore from a backup",
@@ -109,7 +111,7 @@ async function readLog(deps: Pick<RecoveryDeps, "logDir" | "knownSecrets">): Pro
 /** `undefined` means no reader was given, so the report carries no free-space line at all. */
 type FreeSpaceReading = number | null | undefined;
 
-async function readFreeSpace(deps: RecoveryDeps): Promise<FreeSpaceReading> {
+async function readFreeSpace(deps: FailureReportDeps): Promise<FreeSpaceReading> {
   if (deps.freeSpace === undefined) return undefined;
   let bytes: number | null;
   try {
@@ -125,7 +127,7 @@ async function readFreeSpace(deps: RecoveryDeps): Promise<FreeSpaceReading> {
 const shownTime = (at: string) =>
   Number.isFinite(Date.parse(at)) ? formatAbsoluteTime(at, "en-GB") : at;
 
-function levelLine({ state, uncounted, refusedAtStart }: RecoveryDeps): string {
+function levelLine({ state, uncounted, refusedAtStart }: FailureReportDeps): string {
   if (state.refused === true) return "Stopped while running.";
   if (refusedAtStart === true)
     return "This start was refused before it began, and was not counted.";
@@ -133,7 +135,7 @@ function levelLine({ state, uncounted, refusedAtStart }: RecoveryDeps): string {
   return `Failed ${state.failures} times.`;
 }
 
-export async function startFailureDetails(deps: RecoveryDeps) {
+export async function startFailureDetails(deps: FailureReportDeps) {
   const { lastErrorCode, lastFailureAt, holderKind, refused, refusedTriggers } = deps.state;
   const [log, freeBytes, fault, sent] = await Promise.all([
     readLog(deps),
@@ -157,7 +159,7 @@ export async function startFailureDetails(deps: RecoveryDeps) {
   };
 }
 function* detailLines(
-  deps: RecoveryDeps,
+  deps: FailureReportDeps,
   details: Awaited<ReturnType<typeof startFailureDetails>>,
 ): Generator<string> {
   const { freeBytes, code, lastFailureAt, missing, altered, holder, version } = details;
@@ -177,7 +179,7 @@ function* detailLines(
 
 /** What Waitron needs to find the fault, in English whatever the page's language. */
 export async function renderStartFailureReport(
-  deps: RecoveryDeps,
+  deps: FailureReportDeps,
   movedFolder?: string,
 ): Promise<string> {
   const details = await startFailureDetails(deps);
