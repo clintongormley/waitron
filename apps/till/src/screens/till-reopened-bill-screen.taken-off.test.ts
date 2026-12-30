@@ -237,6 +237,17 @@ describe("focus", () => {
     expect(find("[data-totals-said]")!.getAttribute("role")).toBe("status");
   });
 
+  it("stops saying totals the bill no longer has", async () => {
+    const { el, find } = await mount({ bill: whole() });
+    find('.sent-row:has([data-sent-row="wine"]) [data-sent-line-void]')!.click();
+    el.bill = off();
+    await expect.poll(() => said(el)).toBe("Total €40.00. €20.00 overpaid");
+    const refunded = off();
+    refunded.bill = { ...refunded.bill, overpaid: "0.00" };
+    el.bill = refunded;
+    await expect.poll(() => said(el)).toBe("");
+  });
+
   it("goes back to the dish once it is put back", async () => {
     const { el } = await mount({ bill: off() });
     const [why] = await markers(el);

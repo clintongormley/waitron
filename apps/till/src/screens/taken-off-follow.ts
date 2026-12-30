@@ -67,7 +67,7 @@ export class TakenOffFollow implements ReactiveController {
     if (target) {
       this.#target = target;
       this.#say(totalsText(bill));
-    }
+    } else if (this.#said !== totalsText(bill)) this.#say("");
     // A window still open over the bill keeps the focus until it closes.
     const at = deepActiveElement();
     if (this.#target && (!at || composedContains(at, this.host) || composedContains(this.host, at)))
