@@ -182,17 +182,20 @@ export function mountBillReopenApi(
               ...(correction && { correction }),
             };
           }
+          const pressed =
+            email === undefined
+              ? cfg
+              : { ...cfg, receiptWay: { billId: id, email: email.recipient } };
           if (email !== undefined && (await readWaitingCustomers(tx, [id])).has(id)) {
             if (!(await readEmailNow(tx, deps, await ownSaleOf(tx, id))).emailAvailable)
               throw new AppError("invoice_delivery.email_unavailable", {});
-            const pressed = { ...cfg, receiptWay: { billId: id, email: email.recipient } };
             await filing(
               closeAndDeliverReopenedBill(tx, deps, pressed, id, session.personId, closing),
             );
             return answered();
           }
           const { correctiveSaleId } = await filing(
-            closeReopenedBill(tx, deps, cfg, id, async (changed) => closing(changed), {
+            closeReopenedBill(tx, deps, pressed, id, async (changed) => closing(changed), {
               personId: session.personId,
             }),
           );

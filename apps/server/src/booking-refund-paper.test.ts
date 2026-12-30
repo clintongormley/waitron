@@ -21,6 +21,7 @@ import {
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { billRevisionOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { readBillEditState } from "./bill-editing.js";
+import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { readClosingCorrection } from "./refund-receipt-way.js";
 import { storeWaitingCustomer } from "./waiting-customer.js";
 import "./errors.js";
@@ -477,6 +478,66 @@ describe("with another payer, each booking's paper keeps its own way", () => {
   });
 });
 
+/** Presses Email on the reopened bill's own Close, whose request a repeat of `body` sends again. */
+const emailClose = async (billId: string) => {
+  const body = {
+    how: "email",
+    recipient: EVA,
+    requestKey: randomUUID(),
+    expectedRevision: await billRevisionOf(venue(), billId),
+  };
+  const app = venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+  const press = () =>
+    send(app, venue().cookie, "POST", `/api/working-orders/${billId}/close-reopened`, body);
+  const closed = await press();
+  expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+  expect(await statusOf(venue(), billId)).toBe("settled");
+  return press;
+};
+
+describe("Email on the reopened bill's own Close", () => {
+  it.each(["full", "ticket"] as const)(
+    "%s: sends the booking's paper to the address too, once",
+    async (invoice) => {
+      const { billId, advanceSaleId } = await booked(TEN, invoice);
+      await cut(billId, "4.00", [[await apply(billId, advanceSaleId), "4.00"]]);
+      const again = await emailClose(billId);
+      const sent = () => {
+        const given = correctionOf(advanceSaleId);
+        const own = correctionOf(ownSale(billId));
+        return { totals: [given.total, own.total], given: went(given.id), own: went(own.id) };
+      };
+      expect(sent()).toEqual({ totals: [-400, 0], given: [EVA], own: [EVA] });
+
+      const last = lastSale();
+      expect((await again()).status).toBe(409);
+      expect(lastSale()).toBe(last);
+      expect(sent()).toEqual({ totals: [-400, 0], given: [EVA], own: [EVA] });
+    },
+  );
+
+  it("leaves the booking's paper on its own way beside another payer", async () => {
+    const { billId, advanceSaleId } = await booked(FIFTEEN);
+    await steps.pay(billId, "cash", "5.00");
+    const booking = await apply(billId, advanceSaleId);
+    await cut(billId, "4.00", [[booking, "4.00"]]);
+    await emailClose(billId);
+    expect(correctionOf(advanceSaleId).total).toBe(-400);
+    expect(went(correctionOf(advanceSaleId).id)).toEqual(["printed"]);
+    expect(went(correctionOf(ownSale(billId)).id)).toEqual([EVA]);
+  });
+
+  it("sends nothing of another company's booking to the address", async () => {
+    const { billId, advanceSaleId } = await booked(TEN, "full", LIGHTHOUSE);
+    await chooseFullInvoice(venue(), billId);
+    await cut(billId, "4.00", [[await apply(billId, advanceSaleId), "4.00"]]);
+    await emailClose(billId);
+    expect(correctionOf(advanceSaleId).total).toBe(-400);
+    expect(went(correctionOf(advanceSaleId).id)).toEqual(["printed"]);
+    expect(went(correctionOf(ownSale(billId)).id)).toEqual([EVA]);
+  });
+});
+
 describe("the paper a reopened bill's own screen opens", () => {
   const reopening = async (billId: string) => {
     const { app, cookie } = venue();
@@ -507,6 +568,69 @@ describe("the paper a reopened bill's own screen opens", () => {
     expect(await opens(billId)).toEqual(correction(given.id));
     expect((await pressClose(venue(), cookie, billId)).status).toBe(200);
     expect(await opens(billId)).toEqual(correction(given.id));
+  });
+
+  it("is the booking's, emailed to the address typed, after Email on the bill's own Close", async () => {
+    const { billId, advanceSaleId } = await booked(TEN);
+    await cut(billId, "4.00", [[await apply(billId, advanceSaleId), "4.00"]]);
+    await emailClose(billId);
+    const given = correctionOf(advanceSaleId);
+    expect(await reopening(billId)).toMatchObject({
+      receipt: correction(given.id),
+      correction: { saleId: given.id, way: "emailed", recipient: EVA },
+    });
+  });
+
+  it("is the booking's, listed, when only its email failed after Email on the bill's own Close", async () => {
+    const { billId, advanceSaleId } = await booked(TEN);
+    await cut(billId, "4.00", [[await apply(billId, advanceSaleId), "4.00"]]);
+    refuseBookingCorrectionEmails();
+    await emailClose(billId);
+    const given = correctionOf(advanceSaleId);
+    expect(went(correctionOf(ownSale(billId)).id)).toEqual([EVA]);
+    expect(await reopening(billId)).toMatchObject({
+      receipt: correction(given.id),
+      correction: { saleId: given.id, way: "listed" },
+    });
+  });
+
+  it("is an ordinary bill's own correction, emailed to the address typed", async () => {
+    const { billId } = await booked(TEN);
+    const cash = await steps.pay(billId, "cash", "10.00");
+    await cut(billId, "4.00", [[cash, "4.00"]]);
+    await emailClose(billId);
+    const own = correctionOf(ownSale(billId));
+    expect(await reopening(billId)).toMatchObject({
+      receipt: correction(own.id),
+      correction: { saleId: own.id, way: "emailed", recipient: EVA },
+    });
+  });
+
+  it("says an ordinary bill's correction was printed when its email failed, also once a copy is emailed", async () => {
+    const { billId } = await booked(TEN);
+    const cash = await steps.pay(billId, "cash", "10.00");
+    await cut(billId, "4.00", [[cash, "4.00"]]);
+    venue().db.run(sql`create trigger refuse_email before insert on outgoing_mail
+      begin select raise(abort, 'refused'); end`);
+    try {
+      await close(billId, EMAIL);
+    } finally {
+      venue().db.run(sql`drop trigger refuse_email`);
+    }
+    const own = correctionOf(ownSale(billId));
+    const printed = { saleId: own.id, way: "printed" };
+    expect((await reopening(billId)).correction).toMatchObject(printed);
+    venue().db.run(sql`update print_jobs set status = 'done' where sale_id = ${own.id}`);
+    await inTx(venue(), (tx) =>
+      requestEmailDelivery(tx, own.id, {
+        requestKey: randomUUID(),
+        personId: venue().operatorId,
+        recipient: EVA,
+        transport: () => Promise.resolve(true),
+      }),
+    );
+    expect(went(own.id)).toEqual([EVA, "printed"]);
+    expect((await reopening(billId)).correction).toMatchObject(printed);
   });
 
   it("is the bill's own when cash went back beside the booking's money", async () => {

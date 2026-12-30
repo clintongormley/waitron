@@ -128,7 +128,6 @@ async function closingCorrectionOf(
   if (!saleId) return (await paymentCorrectionAtClose(tx, reopening))?.paper;
   const { id } = (await readOrderInvoice(tx, reopening.workingOrderId))!;
   const waited = await namesWaitingCustomer(tx, reopening.reopenedVersionId, saleId);
-  const emailed = reopening.closedHow === "emailed";
   const [filed] = await tx
     .select({
       corrects: sql`coalesce(${sales.correctsSaleId}, ${sales.creditsSaleId})`,
@@ -136,6 +135,7 @@ async function closingCorrectionOf(
     })
     .from(sales)
     .where(eq(sales.id, saleId));
+  const emailed = reopening.closedHow === "emailed";
   const sent = await firstDeliveryOf(tx, saleId, reopening.id, waited, emailed);
   if (filed!.standsAt === 0) {
     const payment = await paymentCorrectionAtClose(tx, reopening);
