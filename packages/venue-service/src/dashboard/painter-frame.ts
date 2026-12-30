@@ -171,6 +171,13 @@ export class PainterFrame extends LitElement {
       :is(.bar, .footer)[data-actions] [data-test="save"] {
         margin-inline-start: var(--wt-space-4);
       }
+      [data-list] .footer[data-actions] .actions {
+        flex-wrap: nowrap;
+        align-items: center;
+      }
+      [data-list] .footer slot[name="actions"]::slotted(*) {
+        margin-inline-end: var(--wt-space-1);
+      }
       [data-list] .footer[data-actions] [data-test="save"] {
         margin-inline-start: auto;
       }

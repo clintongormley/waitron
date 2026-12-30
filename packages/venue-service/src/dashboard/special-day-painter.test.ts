@@ -277,6 +277,7 @@ describe("a stored special day", () => {
           bar.querySelector("[data-test=save]")!.getBoundingClientRect(),
         ];
         expect(quit.right).toBeLessThanOrEqual(at.left);
+        if (width === 360) expect(at.height).toBe(44);
         if (width === 360) expect(Math.round(keep.left - at.right)).toBeGreaterThanOrEqual(12);
         else expect(keep.left - at.right).toBeGreaterThanOrEqual(16);
         if (width < 720) expect(at.left - quit.right).toBe(8);

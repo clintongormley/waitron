@@ -170,6 +170,9 @@ export const specialPhoneStyles = [
   css`
     @media (width < 720px), (height < 480px) {
       wt-button[slot="actions"]::part(button) {
+        border-inline-width: 0;
+        line-height: 1.2;
+        padding-block: var(--wt-space-1);
         padding-inline: var(--wt-space-2);
       }
       .body.phone-week {
