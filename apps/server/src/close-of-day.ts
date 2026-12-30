@@ -32,6 +32,7 @@ import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import { readBillAdvances, refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import { excessPayments } from "./bill-overpaid.js";
 import { closeAndDeliverReopenedBill } from "./bill-reopen-close.js";
+import { billsTakingOffTooMuch, correctReceiptsTakingOffTooMuch } from "./copied-bill-return.js";
 import {
   latestHeldAcceptance,
   partPaymentTenders,
@@ -275,6 +276,17 @@ async function closeReopenedAtClose(
   await leaveOwing(tx, deps, cfg, billId, takenOff);
   deps.log?.("info", "close_of_day.reopened_closed", { workingOrderId: billId });
   return { kind: "reopened_closed" };
+}
+
+/** Corrects the receipt of `billId` that could not be when the old box's records came back. */
+async function correctAtClose(
+  tx: Transaction,
+  deps: CloseOfDayDeps,
+  cfg: SaleOriginConfig,
+  billId: string,
+): Promise<CloseOfDayOutcome> {
+  await correctReceiptsTakingOffTooMuch(tx, deps, cfg, billId);
+  return { kind: "not_due" };
 }
 
 async function finishPaidBill(
@@ -609,6 +621,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
       ];
     });
     // Read without the write lock: each is checked again in its own transaction.
+    for (const billId of billsTakingOffTooMuch(deps.db)) yield { billId, finish: correctAtClose };
     for (const { id } of await dueUnpaid(deps.db, rule, cfg.nodeId))
       yield { billId: id, finish: closePrintedAtClose };
     for (const id of dueTables(deps.db, rule)) yield { billId: id, finish: freeTableAtClose };

@@ -199,7 +199,7 @@ async function totalOf(saleId: string) {
 }
 
 function found(log: Logger = capturing().log) {
-  return billsSoldOnOldBox(venue.db, log);
+  return billsSoldOnOldBox(venue.db, venue.cfg.nodeId, log);
 }
 
 function capturing() {
@@ -320,6 +320,19 @@ describe("closeBillsSoldOnOldBox", () => {
     expect(after.revision).toBe(before.revision + 1);
     expect(await partyRevisionOf(venue, billId)).toBe(partyBefore + 1);
     expect(counts()).toEqual(countsBefore);
+  });
+
+  it("closes a bill staff answered Not paid, for which this box filed nothing", async () => {
+    const billId = await copiedBill();
+    await staffAnswer(billId, { answer: "normal" });
+    await soldOnOldBox(billId);
+
+    expect(await closeFound()).toContain(billId);
+    expect(await answerRows(billId)).toMatchObject([
+      { answer: "normal" },
+      { answer: "sold_on_old_box", personId: null },
+    ]);
+    expect(await salesOf(billId)).toEqual([]);
   });
 
   it("closes a printed bill whose receipt the old box then took payment for", async () => {
@@ -796,9 +809,10 @@ describe("closeBillsSoldOnOldBox", () => {
       await leftAsking(billId);
     });
 
-    it("a bill staff answered Not paid", async () => {
+    it("a bill staff answered Not paid, once this box has filed its own receipt for it", async () => {
       const billId = await copiedBill();
       await staffAnswer(billId, { answer: "normal" });
+      await printOrderForTest(deps(), venue.cfg, billId, venue.operatorId);
       await soldOnOldBox(billId);
 
       await leftAsking(billId);

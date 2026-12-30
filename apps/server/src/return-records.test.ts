@@ -35,6 +35,7 @@ import {
   returnDigest,
   returnVenue,
 } from "./return-records.js";
+import { returnTrading } from "./testing/returning-box.js";
 import { mountReturnRecordsApi } from "./return-records-api.js";
 import { returnCompletedFor } from "./return-completion.js";
 import { abandonReturn } from "./return-abandoned.js";
@@ -148,6 +149,7 @@ function destination(
       requireWritable,
       wake: () => {},
       tradingContext: { nodeId: asNodeId(receiver), locale: "es", simplifiedInvoiceLimit: null },
+      trading: returnTrading(handles.db),
     },
     log,
   );
@@ -650,6 +652,7 @@ function hoursDestination(destinationModules = hoursFirst, returnStops: ReturnSt
       requireWritable: () => {},
       wake: () => {},
       tradingContext: { nodeId: asNodeId(receiver), locale: "es", simplifiedInvoiceLimit: null },
+      trading: returnTrading(suite.db),
     },
     () => {},
   );

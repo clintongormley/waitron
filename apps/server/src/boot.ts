@@ -2725,6 +2725,12 @@ async function bootServer(
       wake: wakeFiscalDrain,
       now,
       tradingContext,
+      trading: {
+        admission: tradingAdmission,
+        backend: nodeBackend,
+        clock: tillClock,
+        invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
+      },
     },
     log,
   );

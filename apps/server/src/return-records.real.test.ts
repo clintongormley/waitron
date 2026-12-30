@@ -92,6 +92,7 @@ import {
   runReturnRecordsPass,
   startReturnRecordsDuty,
 } from "./return-records.js";
+import { returnTrading } from "./testing/returning-box.js";
 import { mountReturnRecordsApi } from "./return-records-api.js";
 import { returnStopAlertSource, type ReturnStops } from "./return-stop-alert.js";
 import { readHoldings } from "./old-box-holdings.js";
@@ -185,6 +186,7 @@ it("returns a real fiscal tail between isolated boxes and files it through the r
       },
       now: () => now,
       tradingContext: { nodeId: receiverId, locale: "es", simplifiedInvoiceLimit: null },
+      trading: returnTrading(current.db),
     },
     () => {},
   );
@@ -556,6 +558,7 @@ async function activatedTakeover(options: {
       now: options.now ?? (() => now),
       returnStops: options.returnStops ?? new Map(),
       tradingContext: { nodeId: receiverId, locale: "es", simplifiedInvoiceLimit: null },
+      trading: returnTrading(current.db),
     },
     options.log ?? (() => {}),
   );
@@ -931,6 +934,7 @@ it("returns an earlier box's records the main box lacks before the old box's own
     wake: () => {},
     now: () => now,
     tradingContext: { nodeId: receiverId, locale: "es", simplifiedInvoiceLimit: null },
+    trading: returnTrading(current.db),
   };
   mountReturnRecordsApi(app, receiverDeps, () => {});
   mountResetOrderApi(app, { ...receiverDeps, reloadStream: async () => {} }, () => {});

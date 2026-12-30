@@ -85,6 +85,7 @@ import { mountMembershipRemovalApi } from "./membership-removal-api.js";
 import { mountNodeMembershipApi } from "./node-membership-api.js";
 import { createPairingMode } from "./pairing-mode.js";
 import { mountPeerStatusApi } from "./peer-status-api.js";
+import { returnTrading } from "./testing/returning-box.js";
 import { mountReturnRecordsApi } from "./return-records-api.js";
 import { runReturnRecordsPass } from "./return-records.js";
 import { knownHandoverSuccessor, recordSupersededAtStart } from "./start-peer-check.js";
@@ -513,6 +514,7 @@ function returnReceiver(store: OpenStore, nodeId: string, modules: readonly Wait
       requireWritable: () => {},
       wake: () => {},
       tradingContext: { nodeId: asNodeId(nodeId), locale: "es-ES", simplifiedInvoiceLimit: null },
+      trading: returnTrading(store.venue),
     },
     () => undefined,
   );

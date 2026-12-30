@@ -18,12 +18,18 @@ import {
 } from "@waitron/db";
 import { canonicalize, type CanonicalValue } from "@waitron/membership";
 import { codeOf, createErrorBoundary, readJsonBody, type Logger } from "@waitron/server-kit";
-import { billsSoldOnOldBox, closeBillsSoldOnOldBox } from "./copied-bill-return.js";
+import {
+  billsSoldOnOldBox,
+  billsTakingOffTooMuch,
+  closeBillsSoldOnOldBox,
+  correctReceiptsTakingOffTooMuch,
+} from "./copied-bill-return.js";
 import { signAsThisBox } from "./handover-signing.js";
 import { returnDigest, type ReturnRecordsDeps } from "./return-records.js";
 import { checkedSeat, refuseReturn } from "./return-records-check.js";
 import { watchReturn, type ReturnStops } from "./return-stop-alert.js";
 import type { TradingContext } from "./trading-context.js";
+import type { TillSaleDeps } from "./working-order-context.js";
 import "./errors.js";
 
 export function mountReturnRecordsApi(
@@ -32,6 +38,7 @@ export function mountReturnRecordsApi(
     requireWritable(): void;
     wake(): void;
     tradingContext: TradingContext;
+    trading: Omit<TillSaleDeps, "db" | "log">;
     returnStops: ReturnStops;
   },
   log: Logger,
@@ -170,16 +177,18 @@ export function mountReturnRecordsApi(
 }
 
 async function closeSoldBills(
-  deps: ReturnRecordsDeps & { requireWritable(): void; tradingContext: TradingContext },
+  deps: Parameters<typeof mountReturnRecordsApi>[1],
   log: Logger,
 ): Promise<void> {
   try {
-    const billIds = await billsSoldOnOldBox(deps.db, log);
-    if (billIds.length === 0) return;
+    const billIds = await billsSoldOnOldBox(deps.db, deps.tradingContext.nodeId, log);
+    if (billIds.length === 0 && billsTakingOffTooMuch(deps.db).length === 0) return;
     const cfg = { ...deps.tradingContext, origin: jobOrigin("handover_return") };
     await withTransaction(deps.db, async (tx) => {
       deps.requireWritable();
       await closeBillsSoldOnOldBox(tx, cfg, billIds, log);
+      const { db, trading, tradingContext } = deps;
+      await correctReceiptsTakingOffTooMuch(tx, { ...trading, db, log }, tradingContext);
     });
   } catch (error) {
     log("error", "copied_bill.return_close_failed", { errorCode: codeOf(error) });

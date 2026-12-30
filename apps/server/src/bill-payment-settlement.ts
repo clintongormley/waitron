@@ -797,7 +797,7 @@ export async function completeBillPayment(
     })
     .where(eq(billPayments.id, billPaymentId))
     .returning();
-  if (await reconcileOldReceipt(tx, cfg, payment!, deps.log))
+  if (await reconcileOldReceipt(tx, deps, cfg, payment!))
     return { payment: payment!, invoice: null };
   let stop = false;
   if (change)
@@ -894,7 +894,7 @@ export async function failBillPayment(
     .where(eq(billPayments.id, billPaymentId))
     .returning();
   await putItemsBack(tx, deps, cfg, payment!);
-  await reconcileOldReceipt(tx, cfg, payment!, deps.log);
+  await reconcileOldReceipt(tx, deps, cfg, payment!);
   return payment!;
 }
 // Pay for items held the source invoice back for this payment. If the dishes stay
