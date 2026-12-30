@@ -49,6 +49,31 @@ const states: Record<string, () => Promise<void>> = {
     const el = await view();
     expect(root(el).querySelectorAll("[data-test=area-line]").length).toBeGreaterThan(0);
   },
+  "published and edited weeks with unfilled places": async () => {
+    const el = await view(async (month) => {
+      const read = staffingMonth(month);
+      read.weekStatus = { "2026-12-14": "draft", "2026-12-28": "published" };
+      read.weeksChangedSincePublished = ["2026-12-14"];
+      for (const date of ["2026-12-15", "2026-12-16", "2027-01-01"]) {
+        const day = read.days.find((day) => day.date === date)!;
+        day.closedAllDay = date === "2026-12-16";
+        day.areas[0]!.unfilled = 2;
+      }
+      return read;
+    });
+    el.canOpenRota = true;
+    await el.updateComplete;
+    expect(root(el).querySelectorAll("wt-lozenge")).toHaveLength(2);
+    expect(root(el).querySelector("td[data-closed] .unfilled")).toBeNull();
+    const counts = root(el).querySelectorAll(".unfilled");
+    expect(counts).toHaveLength(2);
+    const sample = document.createElement("span");
+    sample.style.color = "var(--wt-color-warning)";
+    el.shadowRoot!.append(sample);
+    for (const count of counts)
+      expect(getComputedStyle(count).color).toBe(getComputedStyle(sample).color);
+    sample.remove();
+  },
   "one area": async () => {
     const el = await view(undefined, { area: "station:st-kitchen" });
     expect(root(el).querySelector("td[data-date='2026-12-01']")!.textContent).toContain(

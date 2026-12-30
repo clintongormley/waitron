@@ -1224,6 +1224,7 @@ it("goes Back from a staffing day link to the same Month and area", async () => 
         today: "2026-12-14",
         seasons: model.seasons,
         weekStatus: {},
+        weeksChangedSincePublished: [],
         areas: [{ area: { kind: "department", id: "restaurant" }, name: "Restaurant" }],
         days: Array.from({ length: 7 }, (_, i) => ({
           date: "2026-12-" + (14 + i),
