@@ -669,6 +669,14 @@ export class ProductsScreen extends LitElement {
     const tableOffline = readError && isUnreachableReadError(readError.error);
     const relatedOffline = related && isUnreachableReadError(related.error);
     const routingOffline = this.routingError && isUnreachableReadError(this.routingError.error);
+    const editorWarning =
+      tableOffline || relatedOffline
+        ? codeMessage("connection.failed")
+        : readError
+          ? dashboardReadError(readError.error, t("products.load_error")).message
+          : related
+            ? dashboardReadError(related.error, related.subject).message
+            : "";
     const retryTogether = routingOffline && (tableOffline || relatedOffline);
     const retry = () =>
       this.#retryTable(
@@ -768,7 +776,7 @@ export class ProductsScreen extends LitElement {
           }
         </div>
       </dashboard-product-browser>
-      ${this.#editor.render(this.#editorChoices(), this.busy)}
+      ${this.#editor.render(this.#editorChoices(), this.busy, editorWarning)}
       <dashboard-add-to-menus
         @wt-close=${() => this.#refocusAdd()}
         .open=${this.placing !== null}

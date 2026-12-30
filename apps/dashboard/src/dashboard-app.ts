@@ -1106,7 +1106,7 @@ export class DashboardApp extends LitElement {
       !this.#permissionContinuation.open &&
       !this.#permissionContinuation.unresolved
     ) {
-      void this.#probeSession();
+      void this.#probeSession(undefined, "tab-return");
     }
   };
 
@@ -1328,7 +1328,7 @@ export class DashboardApp extends LitElement {
 
   #historyNavigationCount = 0;
 
-  async #probeSession(preference?: PendingLoginPreference): Promise<void> {
+  async #probeSession(preference?: PendingLoginPreference, source?: "tab-return"): Promise<void> {
     const generation = this.sessionGeneration;
     const localeChoice = this.#sessionLocaleChoice;
     const wasAuthenticated = this.sessionPersonId !== undefined;
@@ -1346,15 +1346,11 @@ export class DashboardApp extends LitElement {
       if (!this.isConnected || generation !== this.sessionGeneration || read !== this.#sessionRead)
         return;
       const code = codeOf(error);
-      if (
-        code === "management_session.expired" ||
-        code === "person.suspended" ||
-        code === "node.reset"
-      ) {
+      if (code === "management_session.expired" || code === "person.suspended") {
         this.#returnToLogin(code);
       } else if (wasAuthenticated) {
-        if (code === "management_session.required") this.#returnToLogin(null);
-        else this.api.liveData?.refresh();
+        if (source !== "tab-return" || code === "management_session.required")
+          this.#returnToLogin(null);
       } else {
         // Boot starts on login. A later refusal leaves the recorded sign-in screen in place.
         if (this.checkingSession) diag.record("info", "nav", { screen: "login" });

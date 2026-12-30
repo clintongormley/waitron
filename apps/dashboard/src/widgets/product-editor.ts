@@ -407,6 +407,7 @@ export class ProductEditor extends LitElement {
   @property({ attribute: false }) extraLists: Pick<ExtraList, "id" | "name" | "items">[] = [];
   @property({ attribute: false }) optionLists: ModifierListChoice[] = [];
   @property({ attribute: false }) courses: ProductRoutingChoice[] = [];
+  @property({ attribute: false }) readWarning = "";
   @property({ attribute: false }) fieldErrors: Record<string, string> = {};
   @property({ attribute: false }) api?: DashboardApi;
   @property({ attribute: false }) canExport = false;
@@ -1945,7 +1946,7 @@ export class ProductEditor extends LitElement {
             >${this.renderPrice()}${this.inherited ? nothing : html`${this.renderVariants()}${this.renderModifiers()}`}</wt-card
           >
         </div>
-        <wt-form-actions slot="footer" .error=${bottom}
+        <wt-form-actions slot="footer" .error=${bottom || this.readWarning}
           ><wt-button
             slot="cancel"
             variant="secondary"

@@ -498,7 +498,7 @@ export class ProductEditorDialog implements ReactiveController {
     this.#child.cancel();
   }
 
-  render(choices: ProductEditorChoices, busy = this.busy) {
+  render(choices: ProductEditorChoices, busy = this.busy, readWarning = "") {
     const locales = choices.contentLanguages?.languages ?? [];
     const variantAddress = this.effects.variantAddress?.();
     const refusals = this.#childRefusalErrors();
@@ -526,6 +526,7 @@ export class ProductEditorDialog implements ReactiveController {
         .takeawayVatToday=${choices.menuSettings?.takeawayVatToday ?? null}
         .defaultColor=${choices.menuSettings?.defaultColor ?? null}
         .newCategoryId=${this.#newCategoryId}
+        .readWarning=${readWarning}
         .fieldErrors=${this.#fieldErrors}
         .units=${choices.units}
         .categories=${categories}

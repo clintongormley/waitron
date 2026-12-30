@@ -10671,6 +10671,18 @@ describe("dashboard-app: session signals", () => {
     expect(notice(el)).toBe(shown === null ? null : codeMessage(shown));
   });
 
+  it("leaves the manager page if invoice-only access cannot be confirmed", async () => {
+    const getMe = vi
+      .fn()
+      .mockResolvedValueOnce(meResponse)
+      .mockRejectedValueOnce({ code: "connection.failed" });
+    const { el } = await signedIn({ getMe });
+    sessionInvalid("authorization.inspection_only");
+    await flush(el);
+    expect(login(el)).not.toBeNull();
+    expect(overview(el)).toBeNull();
+  });
+
   it("drops a re-check failure that lands after the session has already ended", async () => {
     let fail!: (error: unknown) => void;
     const getMe = vi

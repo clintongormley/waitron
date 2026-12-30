@@ -10,6 +10,7 @@ import { deferred } from "./testing/department-receipt-editor-fixture.js";
 import { observeNavigation } from "@waitron/ui/src/navigation-guard.js";
 import {
   chooseOption,
+  formMessageOf,
   mediaTestReference,
   useMediaPresentations,
 } from "@waitron/ui/src/test-helpers.js";
@@ -2710,30 +2711,38 @@ describe("Products browser history", () => {
     expect(editor().currentValue.name).toBe(value);
   }
 
-  it.each([{ code: "connection.failed" }, { code: "server.internal", status: 404 }])(
-    "keeps an edited product when returning to the tab during $code",
-    async (failure) => {
-      const liveData = new LiveData();
-      const m = await onProducts("/products", { liveData });
-      await editBurger(m);
-      const editor = m.editor();
-      const address = location.pathname;
-      vi.spyOn(m.app.api, "getMe").mockRejectedValueOnce(failure);
-      const units = vi.spyOn(m.app.api, "listUnits").mockRejectedValueOnce(failure);
-      document.dispatchEvent(new Event("visibilitychange"));
-      const alert = () => m.products()?.shadowRoot?.querySelector("[role=alert]");
-      await expect
-        .poll(() => alert()?.textContent?.trim())
-        .toBe(failure.status ? "Units could not be loaded." : "Can't reach the box.");
-      expect(location.pathname).toBe(address);
-      expect(m.editor()).toBe(editor);
-      expect(editor.currentValue.name).toBe("Edited Burger");
-      liveData.refresh();
-      await expect.poll(() => alert()).toBeNull();
-      expect(units).toHaveBeenCalledTimes(2);
-      await changeProductName(m.editor, "Burger after reconnect");
-    },
-  );
+  it.each([
+    { code: "connection.failed" },
+    { code: "server.internal", status: 404 },
+    { code: "server.waiting_for_clock", status: 503 },
+  ])("keeps an edited product when returning to the tab during $code", async (failure) => {
+    const liveData = new LiveData();
+    const m = await onProducts("/products", { liveData });
+    await editBurger(m);
+    const editor = m.editor();
+    const address = location.pathname;
+    const check = vi.spyOn(m.app.api, "getMe").mockRejectedValueOnce(failure);
+    const units = vi.spyOn(m.app.api, "listUnits").mockRejectedValueOnce(failure);
+    liveData.refresh();
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(check).toHaveBeenCalledOnce();
+    const alert = () => m.products()?.shadowRoot?.querySelector("[role=alert]");
+    await expect
+      .poll(() => alert()?.textContent?.trim())
+      .toBe(failure.status ? "Units could not be loaded." : "Can't reach the box.");
+    expect(location.pathname).toBe(address);
+    expect(m.editor()).toBe(editor);
+    expect(editor.currentValue.name).toBe("Edited Burger");
+    const message = () => formMessageOf(editor.shadowRoot!.querySelector("wt-form-actions")!);
+    expect((await message())?.textContent?.trim()).toBe(
+      failure.status ? "Units could not be loaded." : codeMessage("connection.failed"),
+    );
+    liveData.refresh();
+    await expect.poll(() => alert()).toBeNull();
+    expect(await message()).toBeNull();
+    expect(units).toHaveBeenCalledTimes(2);
+    await changeProductName(m.editor, "Burger after reconnect");
+  });
 
   it("opens and revisits a variant Edit link over an unsaved Products editor", async () => {
     const product = { ...menuProduct, variants: [menuProductVariant] };
