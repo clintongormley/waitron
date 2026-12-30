@@ -28,11 +28,8 @@ export async function checkBeforeRefund(
       : deps.db.get<{ id: string }>(sql`select coalesce(p.working_order_id,s.working_order_id) as id
     from sales s left join bill_advances a on a.advance_sale_id=s.id left join bill_payments p on p.id=a.bill_payment_id
     where s.id=${target.saleId}`)?.id;
-  const where = and(
-    countedSql,
-    sql`(${refunds.saleId}=${sale ?? null} or ${parent(sql`${refunds}`)}=${bill ?? null})`,
-  );
-  const prior = await deps.db.select().from(refunds).where(where);
+  const where = sql`(${refunds.saleId}=${sale ?? null} or ${parent(sql`${refunds}`)}=${bill ?? null})`;
+  const prior = await deps.db.select().from(refunds).where(where).orderBy(refunds.id);
   const card =
     typeof toCard === "boolean"
       ? toCard
@@ -43,6 +40,7 @@ export async function checkBeforeRefund(
             .where(and(eq(billPayments.id, toCard), eq(billPayments.workingOrderId, bill!)))
         )[0]?.method === "card";
   for (const row of prior) {
+    if (!countedOpen(row)) continue;
     const checked = await checkCountedRefund(deps, row.id);
     const found = checked?.lookup;
     if (checked?.refund.state === "completed")
@@ -65,10 +63,19 @@ export async function checkBeforeRefund(
         ? new AppError("bill.refund_in_progress", { workingOrderId: bill })
         : new AppError("tender.refund_in_progress", { tenderId: row.tenderId! });
   }
-  if (!card) return;
-  return (tx: Transaction) => {
-    const current = tx.select({ id: refunds.id }).from(refunds).where(where).all();
-    if (current.some(({ id }) => !prior.some((r) => r.id === id)))
+  if (!card && sale !== undefined) return;
+  return (tx: Transaction, own: string[] = []) => {
+    const current = tx
+      .select({ id: refunds.id, state: refunds.state })
+      .from(refunds)
+      .where(where)
+      .orderBy(refunds.id)
+      .all()
+      .filter(({ id }) => !own.includes(id));
+    if (
+      current.length !== prior.length ||
+      current.some(({ id, state }, i) => id !== prior[i]!.id || state !== prior[i]!.state)
+    )
       throw sale
         ? new AppError("give_back.changed", { saleId: sale })
         : new AppError("bill.changed", { workingOrderId: bill! });

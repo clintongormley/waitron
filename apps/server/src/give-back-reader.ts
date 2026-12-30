@@ -199,7 +199,6 @@ async function readerPart(
         return "repeated";
       }
       await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
-      deps.recheckCard?.(tx);
       const fresh = await sequence.authorize(tx, step.part, reading);
       const orderId = ask.request.cancelCollectionId;
       if (orderId !== undefined)
@@ -218,6 +217,7 @@ async function readerPart(
         correctionId = opened.correction.id;
       }
       const own = [...(stored?.refund ?? []), ...(stored?.extra ?? [])].map((row) => row.id);
+      deps.recheckCard?.(tx, own);
       await refuseUnseenRefunds(tx, saleId, [...ask.refundsSeen, ...own]);
       if (step.refund === null) return null;
       const { request, actor, saleId: paymentSaleId } = step.refund(correctionId ?? "", fresh);

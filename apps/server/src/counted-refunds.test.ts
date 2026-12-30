@@ -118,7 +118,8 @@ async function partialRefund() {
   const { tabId, partyId } = await seatedWith(v, "Octopus", "Croquettes");
   const payment = await takeContribution(v, tabId, "20.00", { method: "card" });
   const s = provider();
-  const part = () => refundAsManager(v, tabId, payment, "5.00");
+  const part = (cash = false) =>
+    refundAsManager(v, tabId, payment, "5.00", cash ? { cashInstead: true } : {});
   expect((await part()).status).toBe(200);
   const show = () =>
     s.events.push({
@@ -166,6 +167,31 @@ it("stops a second card send if a manager counts the first after the check", asy
     pause.mockRestore();
   }
 });
+
+it.each(["card", "cash"])(
+  "stops a %s part refund when the earlier one settles after the check",
+  async (method) => {
+    const s = await partialRefund();
+    await s.count();
+    const check = checks.checkBeforeRefund;
+    const pause = vi.spyOn(checks, "checkBeforeRefund").mockImplementationOnce(async (...args) => {
+      const result = await check(...args);
+      s.show();
+      await s.recover();
+      expect(at.venue.db.select().from(refunds).get()?.state).toBe("completed");
+      return result;
+    });
+    try {
+      const again = await s.part(method === "cash");
+      expect(s.posts).toHaveLength(1);
+      expect(again.status, JSON.stringify(again.json)).toBe(409);
+      expect(again.json).toEqual({ code: "bill.changed", params: { workingOrderId: s.tabId } });
+      expect(at.venue.db.select().from(refunds).all()).toHaveLength(1);
+    } finally {
+      pause.mockRestore();
+    }
+  },
+);
 
 it("allows another part refund after the first settled", async () => {
   const s = await partialRefund();
@@ -638,7 +664,8 @@ it("allows cash but stops another card send when the provider cannot open", asyn
       throw new Error("provider unavailable");
     },
   };
-  await expect(checkBeforeRefund(deps, tabId, false)).resolves.toBeUndefined();
+  const checkCash = await checkBeforeRefund(deps, tabId, false);
+  await inTx(v, async (tx) => expect(checkCash!(tx)).toBeUndefined());
   await expect(checkBeforeRefund(deps, tabId, true)).rejects.toMatchObject({
     code: "bill.refund_not_sent",
   });

@@ -421,7 +421,6 @@ export async function refundPayment(
           if (!allowed || cash !== (req.drawer !== undefined) || (cash && req.manualConfirmed))
             throw new AppError("bill.refund_unsupported", { paymentId });
         }
-        if (!earlier.refund) recheck?.(tx);
         const ownRepeat =
           earlier.refund?.fingerprint === print &&
           earlier.refund.requestedBy === operator.personId &&
@@ -560,6 +559,7 @@ export async function refundPayment(
               overpaid: money(refundableOverpaid(balance!)),
             });
         }
+        if (!req.skipOpening) recheck?.(tx);
         let heldLimit: number | undefined;
         if (req.overpaid) {
           const excess = balance
