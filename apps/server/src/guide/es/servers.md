@@ -473,14 +473,13 @@ esperarlo en cada inicio.
 
 Antes de borrar el servidor que no vayas a usar, descarga sus datos para conservar una copia de las ventas. Déjalo apagado hasta que lo borres.
 
-Si el otro servidor responde antes, manda su respuesta. Un servidor que ya ha pasado el local no puede
-tomar el relevo. Su página lo indica en lugar de mostrar el formulario.
+Si el otro servidor responde, este sigue parado. Si el servidor de reserva falla tras un [cambio de emergencia](servers.md#emergency), apágalo y vuelve a abrir la página del servidor anterior. Cuando aparezca el formulario, puedes volver a intentar tomar el relevo. Un traspaso planificado ya completado es definitivo.
 
 Debajo del formulario, la página también ofrece **Descargar los datos de este servidor**, la misma
 descarga que en [un servidor que ya no lleva el local](servers.md#handed-over).
 
 Si la copia de seguridad confirma que otro servidor ha tomado el relevo, este servidor no puede
-tomarlo. Si ves **Abrir el otro servidor**, pulsa el botón. Si la confirmación llega después
+tomarlo. Si el otro servidor funciona, pulsa **Abrir el otro servidor**. Si ha fallado y está apagado, elige **Recuperar desde una copia de seguridad** si aparece. Vuelve a iniciar sesión y ten a mano la clave maestra. Si la confirmación llega después
 de que este servidor tome el relevo, este servidor deja de aceptar ventas. Usa el nuevo servidor principal. Los servidores antiguos
 pueden compartir dirección: comprueba qué servidor has abierto.
 

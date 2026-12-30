@@ -464,14 +464,13 @@ estiga en marxa [retira-la](servers.md#remove-a-spare) perquè no l’esperi cad
 
 Abans d’esborrar el servidor que no faràs servir, descarrega’n les dades per conservar les vendes. Mantén-lo apagat fins que l’esborres.
 
-Si l’altre respon abans, preval la resposta. Si este servidor ja ha traspassat el local,
-no pot prendre el relleu. La pàgina t’ho indica en lloc de mostrar el formulari.
+Si l’altre servidor respon, este continua aturat. Si el servidor de reserva falla després d’un [canvi d’emergència](servers.md#emergency), apaga’l i torna a obrir la pàgina del servidor anterior. Quan aparega el formulari, pots tornar a intentar prendre el relleu. Un traspàs planificat ja acabat és definitiu.
 
 Sota el formulari també pots descarregar les dades igual que en
 [un servidor que ja no gestiona el local](servers.md#handed-over).
 
 Si la còpia confirma que un altre servidor ha pres el relleu, este no pot fer-ho.
-Si veus **Obri l’altre servidor**, prem el botó. Si la confirmació arriba després que este servidor prenga el relleu, este deixa
+Si l’altre servidor funciona, prem **Obri l’altre servidor**. Si ha fallat i està apagat, tria **Recupera una còpia de seguretat** si apareix. Torna a iniciar sessió i tingues a mà la clau mestra. Si la confirmació arriba després que este servidor prenga el relleu, este deixa
 d’acceptar vendes. Fes servir el principal nou. Els servidors antics poden compartir adreça.
 Comprova quin has obert.
 
