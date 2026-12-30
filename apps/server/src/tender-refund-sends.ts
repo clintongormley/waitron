@@ -201,6 +201,30 @@ async function read(tx: Transaction, id: string): Promise<RefundRow> {
   return row;
 }
 
+export async function readRefundWithSale(tx: Transaction, id: string) {
+  const row = await read(tx, id);
+  if (row.billPaymentId) {
+    const link = await correctionOfLeg(tx, id);
+    if (link) {
+      const { originalSaleId } = await readCorrectionRow(tx, link);
+      return {
+        ...row,
+        saleId: originalSaleId,
+        tenderId: row.billPaymentId,
+        invoiceCorrection: { id: link, requestId: row.submissionId },
+      };
+    }
+  }
+  return row;
+}
+
+export async function readSaleRefund(tx: Transaction, id: string) {
+  const row = await readRefundWithSale(tx, id);
+  if (row.saleId === null || row.tenderId === null)
+    throw new AppError("tender.refund_not_found", { refundId: id });
+  return { ...row, saleId: row.saleId, tenderId: row.tenderId };
+}
+
 async function readTenderRefund(tx: Transaction, id: string): Promise<RefundRow> {
   const refund = await read(tx, id);
   if (refund.saleId === null) throw new AppError("tender.refund_not_found", { refundId: id });
@@ -238,7 +262,7 @@ async function raiseConflict(
   );
 }
 
-async function capture(tx: Transaction, refund: RefundRow) {
+export async function capture(tx: Transaction, refund: RefundRow) {
   const [row] = await tx
     .select()
     .from(payments)
@@ -736,7 +760,7 @@ export async function resumeTenderRefund(
   refundId: string,
   resolver: RefundResolver,
 ) {
-  const { refund, release } = await claimPendingRefund(deps, refundId, readTenderRefund);
+  const { refund, release } = await claimPendingRefund(deps, refundId, readSaleRefund);
   if (release === null)
     return { ...toTenderRefundView(refund), ...failedRefundReturned(deps.db, refund) };
   return resolveClaimedTenderRefund(deps, refundId, resolver, release);

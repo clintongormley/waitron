@@ -50,7 +50,7 @@ import { isPartPayment, moneyCents } from "./tender-refund-reservation.js";
 import { refundPermission, type RefundOf, type RefundPermission } from "./refund-permission.js";
 import type { RefundableTender } from "./tender-refund-types.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
-import { anyReceivedOnEarlierDay } from "./trading-day.js";
+import { anyReceivedOnEarlierDay, laterPaymentFacts } from "./trading-day.js";
 import "./errors.js";
 
 export interface GiveBackRequest {
@@ -357,7 +357,8 @@ export async function tenderMethods(tx: Transaction, ids: readonly string[]) {
     .select({ id: tenders.id, method: tenders.method })
     .from(tenders)
     .where(inArray(tenders.id, ids));
-  return new Map(originals.map((row) => [row.id, row.method]));
+  const later = await laterPaymentFacts(tx, ids, originals);
+  return new Map([...originals, ...later].map((row) => [row.id, row.method]));
 }
 
 /** The money a give-back by `way` sends: out in cash for cash instead of a card and for every way
@@ -539,7 +540,7 @@ export async function planWithRights(
         lineIds:
           allocation === undefined
             ? linesHold
-              ? named.map((line) => line.id)
+              ? named.flatMap((line) => facts.namedFor(line.id).map((row) => row.id))
               : []
             : ticked.map((line) => line.id).filter((id) => allocation[id] !== undefined),
         ...(allocation === undefined ? {} : { allocation }),

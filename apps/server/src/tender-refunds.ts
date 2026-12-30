@@ -1,3 +1,4 @@
+import { laterPayments } from "./correction-payments.js";
 import { eq, inArray, or } from "drizzle-orm";
 import { carryNewTenderRefund, refuseUntilRefundable } from "./tender-refund-completion.js";
 import { requireEconomicWrite } from "./trading-admission.js";
@@ -20,6 +21,7 @@ import type {
   TenderRefundView,
 } from "./tender-refund-types.js";
 import {
+  capture,
   claimTenderRefund,
   resolveClaimedTenderRefund,
   resumeTenderRefund,
@@ -54,9 +56,16 @@ export async function capturesFor(
   const found = new Map<string, typeof payments.$inferSelect | undefined>();
   if (tenderIds.length === 0) return found;
   const originals = await tx.select().from(tenders).where(eq(tenders.saleId, saleId));
-  const billIds = originals.flatMap((row) =>
-    row.billPaymentId === null ? [] : [row.billPaymentId],
-  );
+  const later = tenderIds.some((id) => !originals.some((row) => row.id === id))
+    ? await laterPayments(tx, saleId)
+    : [];
+  const all = [
+    ...originals,
+    ...later
+      .filter((row) => row.method === "card")
+      .map((row) => ({ id: row.id, billPaymentId: row.id, saleId, amount: row.applied })),
+  ];
+  const billIds = all.flatMap((row) => (row.billPaymentId === null ? [] : [row.billPaymentId]));
   const captures = await tx
     .select()
     .from(payments)
@@ -70,7 +79,7 @@ export async function capturesFor(
     (row) => row.method === "card" && row.billPaymentId === null,
   ).length;
   for (const tenderId of tenderIds) {
-    const tender = originals.find((row) => row.id === tenderId);
+    const tender = all.find((row) => row.id === tenderId);
     found.set(
       tenderId,
       tender === undefined
@@ -87,6 +96,14 @@ export async function capturesFor(
 
 /** The capture `refund`'s payment was taken with. */
 export async function captureFor(tx: Transaction, refund: RefundRow) {
+  if (refund.billPaymentId !== null) {
+    if (refund.providerPaymentRef !== null) return capture(tx, refund);
+    const [manual] = await tx
+      .select()
+      .from(payments)
+      .where(eq(payments.billPaymentId, refund.billPaymentId));
+    return manual;
+  }
   return (await capturesFor(tx, refund.saleId!, [refund.tenderId!])).get(refund.tenderId!);
 }
 
@@ -190,7 +207,8 @@ export async function refundSettledTender(
   const release =
     correctionId === undefined ? undefined : holdCorrectionFiling(deps.db, correctionId);
   try {
-    const refund = await settleTenderRefund(deps, cfg, saleId, request, operator);
+    const settled = await settleTenderRefund(deps, cfg, saleId, request, operator);
+    const refund = { ...settled, saleId, tenderId: settled.tenderId ?? request.tenderId };
     if (refund.state !== "completed" || correctionId === undefined) return refund;
     const filed = await fileAfterRefund(deps, cfg, correctionId, refund.id);
     return filed ? { ...refund, filedCorrection: true } : refund;

@@ -56,7 +56,8 @@ import {
   type RefundRow,
   type StoredGiveBack,
 } from "./give-back-press.js";
-import { isCardWay, readFacts, OUTSIDE_WAITRON } from "./give-back-read.js";
+import { correctionTargetLines } from "./cancelled-lines.js";
+import { isCardWay, readFacts, OUTSIDE_WAITRON, refundFamilies } from "./give-back-read.js";
 import { giveBackOnReader, type PartAuthority } from "./give-back-reader.js";
 import { giveCorrectionCash } from "./invoice-correction-cash.js";
 import { deviceDrawer, enqueueRefundDrawer } from "./receipt-print.js";
@@ -229,13 +230,31 @@ async function checkResend(
         )
           throw reused();
       }
-      const counted = Object.entries(row.allocation ?? {}).filter(([, line]) => line.count > 0);
+      let quoted = row.allocation;
+      let quotedIds = row.lineIds;
+      if (row.allocation !== null) {
+        const { lines } = await correctionTargetLines(tx, saleId);
+        const ids = [...new Set([...lines.map((line) => line.id), ...Object.keys(row.allocation)])];
+        const familyOf = await refundFamilies(tx, saleId, lines, ids);
+        quoted = {};
+        for (const line of lines) {
+          for (const id of familyOf(line.id)) {
+            const amount = row.allocation[id];
+            if (amount === undefined) continue;
+            const total = (quoted[line.id] ??= { count: 0, cents: 0 });
+            total.cents += amount.cents;
+            total.count += amount.count;
+          }
+        }
+        quotedIds = Object.keys(quoted);
+      }
+      const counted = Object.entries(quoted ?? {}).filter(([, line]) => line.count > 0);
       if (
         row.gross !== part.amount ||
-        JSON.stringify([...(row.lineIds ?? [])].sort()) !== JSON.stringify(part.lineIds ?? []) ||
-        (row.allocation === null ? undefined : JSON.stringify(orderedEntries(row.allocation))) !==
+        JSON.stringify([...(quotedIds ?? [])].sort()) !== JSON.stringify(part.lineIds ?? []) ||
+        (quoted === null ? undefined : JSON.stringify(orderedEntries(quoted))) !==
           JSON.stringify(part.allocation) ||
-        (row.allocation !== null &&
+        (quoted !== null &&
           JSON.stringify(
             orderedEntries(Object.fromEntries(counted.map(([id, row]) => [id, row.count]))),
           ) !== JSON.stringify(ask.request.portionCounts ?? {})) ||
@@ -244,8 +263,8 @@ async function checkResend(
         !sameCorrectiveDelivery(row.delivery, ask.request.correctiveDelivery)
       )
         throw new AppError("submission.id_reused", { submissionId: ask.ids.correction });
-      if (row.allocation !== null && counted.length === 0) {
-        const ids = JSON.stringify(Object.keys(row.allocation));
+      if (quoted !== null && counted.length === 0) {
+        const ids = JSON.stringify(Object.keys(quoted));
         const allocated = await tx
           .select({ dish: sql<string>`coalesce(${saleLines.parentLineId}, ${saleLines.id})` })
           .from(saleLines)
@@ -321,6 +340,19 @@ async function matchesPayout(
         ),
         cashInstead ? undefined : ne(tenders.method, "card"),
       ),
+    );
+  const later = rows.flatMap((row) => (row.billPaymentId === null ? [] : [row.billPaymentId]));
+  if (later.length)
+    originals.push(
+      ...(await tx
+        .select({ id: billPayments.id })
+        .from(billPayments)
+        .where(
+          and(
+            inArray(billPayments.id, later),
+            cashInstead ? undefined : ne(billPayments.method, "card"),
+          ),
+        )),
     );
   return rows.every((row) => originals.some(({ id }) => id === row.tenderId));
 }
@@ -469,8 +501,7 @@ async function recordTerminalPayout(
   const of = await giveBackRefundOf(tx, ask.request, true, tipAmount > 0, [], reading.instant);
   const granted = await authorizeRefund(tx, who, who.override, of);
   const row = await insertRefundReservation(tx, cfg, {
-    saleId,
-    tenderId,
+    ...(capture.billPaymentId === tenderId ? { billPaymentId: tenderId } : { saleId, tenderId }),
     submissionId: ask.ids.refund,
     fingerprint: terminalPrint(ask),
     appliedAmount,

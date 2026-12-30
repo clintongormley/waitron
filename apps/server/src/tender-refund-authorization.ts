@@ -1,5 +1,9 @@
+import { capturesFor } from "./tender-refunds.js";
 import { and, eq, isNull, or } from "drizzle-orm";
 import {
+  refunds,
+  invoiceCorrectionRefunds,
+  invoiceCorrections,
   devices,
   deviceProfiles,
   tenders,
@@ -49,13 +53,45 @@ import "./errors.js";
 async function tenderToRefund(
   tx: Transaction,
   saleId: string,
-  tenderId: string,
+  request: TenderRefundRequest,
 ): Promise<{ kind: TenderKind; id: string } | undefined> {
-  const id = canonicaliseUuid(tenderId);
+  const id = canonicaliseUuid(request.tenderId);
   if (id === null) return undefined;
   const originals = await tx.select().from(tenders).where(eq(tenders.saleId, saleId));
   const tender = originals.find((row) => row.id === id);
-  if (tender === undefined) return undefined;
+  if (tender === undefined) {
+    if (!request.invoiceCorrection) return undefined;
+    const capture = (await capturesFor(tx, saleId, [id])).get(id);
+    if (!capture) {
+      const submission = canonicaliseUuid(request.submissionId);
+      const correction = canonicaliseUuid(request.invoiceCorrection.id);
+      if (!submission || !correction) return undefined;
+      const [prior] = await tx
+        .select({ manual: refunds.manual })
+        .from(refunds)
+        .innerJoin(
+          invoiceCorrectionRefunds,
+          eq(invoiceCorrectionRefunds.tenderRefundId, refunds.id),
+        )
+        .innerJoin(
+          invoiceCorrections,
+          eq(invoiceCorrections.id, invoiceCorrectionRefunds.invoiceCorrectionId),
+        )
+        .where(
+          and(
+            eq(invoiceCorrections.originalSaleId, saleId),
+            eq(invoiceCorrections.id, correction),
+            eq(refunds.billPaymentId, id),
+            eq(refunds.submissionId, submission),
+            eq(refunds.state, "completed"),
+            eq(refunds.method, "card"),
+          ),
+        );
+      if (!prior) return undefined;
+      return { kind: prior.manual ? "hand-keyed-card" : "reader-card", id };
+    }
+    return { kind: capture.provider === MANUAL_PROVIDER ? "hand-keyed-card" : "reader-card", id };
+  }
   const kind = await refundTenderKind(tx, saleId, tender, originals);
   return kind === undefined ? undefined : { kind, id };
 }
@@ -175,7 +211,7 @@ export async function withTenderRefundAuthorization<T>(
     request.invoiceCorrection !== undefined &&
     (await readCorrectionRow(tx, request.invoiceCorrection.id)).source === "customer";
   const needed = async (): Promise<RefundPermission | "sale.rectify" | undefined> => {
-    const tender = await tenderToRefund(db, saleId, request.tenderId);
+    const tender = await tenderToRefund(db, saleId, request);
     if (
       tender &&
       (await guestRequest(db)) &&
@@ -202,7 +238,7 @@ export async function withTenderRefundAuthorization<T>(
         },
         saleId,
       );
-      const tender = await tenderToRefund(tx, saleId, request.tenderId);
+      const tender = await tenderToRefund(tx, saleId, request);
       if (tender === undefined)
         throw new AppError("tender.refund_unavailable", { tenderId: request.tenderId });
       const { kind } = tender;

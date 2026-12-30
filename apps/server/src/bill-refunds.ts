@@ -22,8 +22,9 @@ import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { and, eq } from "drizzle-orm";
 import { billAdvances, refunds, billPayments, sales, withTransaction } from "@waitron/db";
-import { refuseAdvanceRefund } from "./advance-taken-off.js";
 import type { Transaction } from "@waitron/db";
+import { refuseAdvanceRefund } from "./advance-taken-off.js";
+import { readOutstandingSaleForOrder } from "./till-sale.js";
 import { authorize, type PinAttempts, type SecretCheck } from "@waitron/identity";
 import type { Override } from "@waitron/identity";
 import { MANUAL_PROVIDER, assertReversible, findPaymentByBillPayment } from "@waitron/payments";
@@ -227,8 +228,6 @@ export function parseRefundSource(body: Record<string, unknown>, req: BillRefund
   return req;
 }
 
-/** The bill payment a refund names, with the advance it paid if any, and its card's provider
- * record. */
 export async function readRefundPayment(
   tx: Transaction,
   workingOrderId: string,
@@ -276,7 +275,6 @@ export function refundTender({ found, provided }: RefundPayment): TenderKind | u
   return provided?.provider === MANUAL_PROVIDER ? "hand-keyed-card" : "reader-card";
 }
 
-/** The reason a refund is stored with: the request's, or the fixed one for an overpaid refund. */
 function tenderRefundReason(req: BillRefundRequest, locale: string): string {
   return req.overpaid ? overpaidRefundReason(locale) : req.reason;
 }
@@ -693,6 +691,10 @@ export async function refundPayment(
           return { kind: "send" as const, refundId: refund.id, provider: undefined };
         }
 
+        if (status === "settled" && payment.held === 0 && advanceSaleId === null) {
+          const issued = await readOutstandingSaleForOrder(tx, workingOrderId);
+          if (issued) await refuseWhileCorrectionOpen(tx, issued.saleId);
+        }
         const held = await readOnePaymentMoney(tx, payment);
         const available =
           heldLimit !== undefined

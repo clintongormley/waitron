@@ -1,3 +1,5 @@
+import { correctionFunds } from "./correction-payments.js";
+import { capturesFor } from "./tender-refunds.js";
 import { remainingKeptTip } from "./kept-tip-shares.js";
 import { and, eq, or, sql } from "drizzle-orm";
 import {
@@ -12,7 +14,7 @@ import { refuseUncorrectableAdvance } from "./advance-reopening.js";
 import { refusePlainRefundOfAdvance } from "./advance-taken-off.js";
 import type { FiscalBackend, TrustedReading } from "@waitron/fiscal";
 import type { Authorization } from "@waitron/identity";
-import { assertReversible, payments } from "@waitron/payments";
+import { assertReversible } from "@waitron/payments";
 import {
   AppError,
   centsToDecimal,
@@ -37,9 +39,9 @@ import {
   canRetryCollection,
   emergencyRefundTenders,
   returnedElsewhere,
+  paymentReturned,
 } from "./closed-bill-money.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
-import { matchTenderRefundCapture } from "./tender-refund-capture.js";
 import { canonicaliseUuid } from "./till-session.js";
 import type { CustomerRequestConfig, SaleOriginConfig } from "./trading-context.js";
 import type { TenderRefundReservationRequest } from "./tender-refund-types.js";
@@ -237,7 +239,15 @@ export async function reserveTenderRefund(
   const [earlier] = await tx
     .select()
     .from(refunds)
-    .where(and(eq(refunds.saleId, saleId), eq(refunds.submissionId, submissionId)));
+    .where(
+      and(
+        or(
+          eq(refunds.saleId, saleId),
+          correctionLink ? eq(refunds.billPaymentId, tenderId) : undefined,
+        ),
+        eq(refunds.submissionId, submissionId),
+      ),
+    );
   if (earlier !== undefined) {
     assertRefundReplay(earlier, print, submissionId, request.outsideNote);
     if ("authorize" in actor) await actor.authorize();
@@ -284,9 +294,9 @@ export async function reserveTenderRefund(
       throw new AppError("sale.correction_not_admitted", { reason: "missing_lines" });
   }
 
-  const refundable = (await readRefundableTenders(tx, saleId)).find(
-    (row) => row.tenderId === tenderId,
-  );
+  const funds =
+    correctionLink && !fiscal.collectionCancellation ? correctionFunds : readRefundableTenders;
+  const refundable = (await funds(tx, saleId)).find((row) => row.tenderId === tenderId);
   if (refundable === undefined) throw new AppError("tender.refund_unavailable", { tenderId });
   if (refundable.pendingRefundId !== null)
     throw new AppError("tender.refund_in_progress", { tenderId });
@@ -312,25 +322,12 @@ export async function reserveTenderRefund(
   let provider: string | null = null;
   let providerPaymentRef: string | null = null;
   if (refundable.method === "card") {
-    const originals = await tx.select().from(tenders).where(eq(tenders.saleId, saleId));
-    const tender = originals.find((row) => row.id === tenderId)!;
-    const captures = await tx
-      .select()
-      .from(payments)
-      .where(
-        or(
-          eq(payments.saleId, saleId),
-          tender.billPaymentId === null
-            ? undefined
-            : eq(payments.billPaymentId, tender.billPaymentId),
-        ),
-      );
-    const capture = matchTenderRefundCapture(
-      { ...tender, amount: centsToDecimal(tender.amount) },
-      captures,
-      originals.filter((row) => row.method === "card" && row.billPaymentId === null).length,
-    );
+    const capture = (await capturesFor(tx, saleId, [tenderId])).get(tenderId);
     if (capture === undefined) throw new AppError("tender.refund_unavailable", { tenderId });
+    if (notToCard && refundable.billPaymentId) {
+      const returned = paymentReturned(tx, capture.provider, capture.paymentRef);
+      if (returned) throw new AppError("tender.refunded_elsewhere", { money: returned });
+    }
     if (capture.billPaymentId !== null) {
       const [pending] = await tx
         .select({ id: refunds.id })
@@ -396,8 +393,9 @@ export async function reserveTenderRefund(
   const authorizedBy =
     "authorize" in actor ? (await actor.authorize()).authorizedBy : actor.authorizedBy;
   const refund = await insertRefundReservation(tx, cfg, {
-    saleId,
-    tenderId,
+    ...(refundable.billPaymentId
+      ? { billPaymentId: refundable.billPaymentId }
+      : { saleId, tenderId }),
     submissionId,
     fingerprint: print,
     appliedAmount,

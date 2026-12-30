@@ -1,5 +1,5 @@
 import { alreadyBackSql, deductedBySql } from "./closed-bill-money.js";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { getTableColumns, and, asc, eq, inArray, sql } from "drizzle-orm";
 import {
   invoiceCorrectionRefunds,
   invoiceCorrections,
@@ -129,12 +129,22 @@ export async function readCorrectionLegsOf(
       ...(await tx
         .select({
           correctionId: invoiceCorrectionRefunds.invoiceCorrectionId,
-          refund: refundRows,
+          // A later payment has no tender. Correction readers use the original sale and
+          // the payment id that Refund offered, including after its balance reaches zero.
+          refund: {
+            ...getTableColumns(refundRows),
+            saleId: sql<string>`coalesce(${refundRows.saleId}, ${invoiceCorrections.originalSaleId})`,
+            tenderId: sql<string>`coalesce(${refundRows.tenderId}, ${refundRows.billPaymentId})`,
+          },
           requestId: invoiceCorrectionRefunds.requestId,
         })
         .from(invoiceCorrectionRefunds)
         .innerJoin(refundRows, eq(refundRows.id, invoiceCorrectionRefunds.tenderRefundId))
-        .innerJoin(tenders, eq(tenders.id, refundRows.tenderId))
+        .innerJoin(
+          invoiceCorrections,
+          eq(invoiceCorrections.id, invoiceCorrectionRefunds.invoiceCorrectionId),
+        )
+        .leftJoin(tenders, eq(tenders.id, refundRows.tenderId))
         .where(
           inArray(
             invoiceCorrectionRefunds.invoiceCorrectionId,
@@ -143,6 +153,7 @@ export async function readCorrectionLegsOf(
         )
         .orderBy(
           asc(invoiceCorrectionRefunds.createdAt),
+          asc(sql`${tenders.id} is null`),
           asc(tenders.settledAt),
           asc(tenders.id),
           asc(invoiceCorrectionRefunds.id),

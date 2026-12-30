@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, or, like } from "drizzle-orm";
 import {
+  billPayments,
+  sales,
   invoiceCorrections,
   refunds as refundRows,
   tenders as tenderRows,
@@ -16,6 +18,7 @@ import {
   centsToDecimal,
   decimal,
   decimalToCents,
+  shareByWeight,
   isUuid,
   type SaleId,
 } from "@waitron/shared";
@@ -257,14 +260,30 @@ export async function readStoredGiveBack(
     .where(eq(tenderRows.saleId, saleId));
   // Each payment can take two refunds of a part: an extra's tip and its overpayment.
   const idsOfPart = (submissionId: string) =>
-    [...payments, ...payments].map((_, index) => partSubmissionId(submissionId, index));
+    Array.from({ length: Math.max(1, payments.length * 2) }, (_, index) =>
+      partSubmissionId(submissionId, index),
+    );
   const rows = await tx
     .select()
     .from(refundRows)
     .where(
-      and(
-        eq(refundRows.saleId, saleId),
-        inArray(refundRows.submissionId, [...idsOfPart(ids.refund), ...idsOfPart(ids.extra)]),
+      or(
+        and(
+          eq(refundRows.saleId, saleId),
+          inArray(refundRows.submissionId, [...idsOfPart(ids.refund), ...idsOfPart(ids.extra)]),
+        ),
+        and(
+          eq(refundRows.submissionId, ids.refund),
+          like(refundRows.fingerprint, "terminal:%"),
+          inArray(
+            refundRows.billPaymentId,
+            tx
+              .select({ id: billPayments.id })
+              .from(billPayments)
+              .innerJoin(sales, eq(sales.workingOrderId, billPayments.workingOrderId))
+              .where(eq(sales.id, saleId)),
+          ),
+        ),
       ),
     );
   const [correction] = await tx
@@ -505,19 +524,36 @@ export async function openCorrectionPart(
   part: GiveBackPart,
   actor: { personId: string; authorization: Authorization },
 ) {
-  const lineIds = part.kind === "correction" && part.lineIds.length > 0 ? part.lineIds : null;
-  const allocation = part.kind === "correction" ? part.allocation : undefined;
+  let lineIds = part.kind === "correction" && part.lineIds.length > 0 ? part.lineIds : null;
+  let allocation = part.kind === "correction" ? part.allocation : undefined;
   if (allocation !== undefined) {
-    const { view } = await readFacts(tx, deps, cfg, reading, saleId, null, {
+    const { view, namedFor } = await readFacts(tx, deps, cfg, reading, saleId, null, {
       includeDishDetails: true,
       ...(ask.request.cashInstead ? { cashInstead: true } : {}),
     });
+    const rows: InvoiceCorrectionAllocation = {};
     for (const [id, { count, cents }] of Object.entries(allocation)) {
-      if (count === 0) continue;
       const line = view.lines.find((line) => line.id === id);
-      const value = line === undefined ? undefined : pickedValue(line, count);
+      const value =
+        line === undefined
+          ? undefined
+          : count === 0
+            ? decimalToCents(decimal(line.left))
+            : pickedValue(line, count);
       if (value === undefined || cents > value) throw new AppError("give_back.changed", { saleId });
+      const members = namedFor(id);
+      // The preview prices a dish once. Its increase and its original price have separate filing limits.
+      const amounts = shareByWeight(
+        centsToDecimal(cents),
+        members.map(({ left }) => left),
+      );
+      for (const [at, member] of members.entries()) {
+        const amount = decimalToCents(amounts[at]!);
+        if (amount > 0) rows[member.id] = { count: member.id === id ? count : 0, cents: amount };
+      }
     }
+    allocation = rows;
+    lineIds = Object.keys(rows);
   }
   const selection = correctionSelection(
     { lineIds, allocation: allocation ?? null },

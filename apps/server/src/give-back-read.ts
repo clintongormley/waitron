@@ -6,8 +6,8 @@ import {
   refuseCreditCorrection,
   type CorrectableLine,
 } from "@waitron/core";
-import { eq } from "drizzle-orm";
-import { sales, workingOrders, type Transaction } from "@waitron/db";
+import { eq, inArray } from "drizzle-orm";
+import { saleLines, sales, workingOrders, type Transaction } from "@waitron/db";
 import type { FiscalBackend, TrustedReading } from "@waitron/fiscal";
 import {
   AppError,
@@ -30,6 +30,9 @@ import {
   type BillBalance,
 } from "./bill-balance.js";
 import type { RefundProviderFor } from "./bill-refunds.js";
+import { shareOfPortion } from "./cancellation-refund-value.js";
+import { productKey } from "./added-rows.js";
+import { dishLinesOfRows } from "./copied-row-dishes.js";
 import { filedLineUnit, type StaffUnit } from "./staff-unit-names.js";
 import { freeAndPortionsByLine, correctionTargetLines } from "./cancelled-lines.js";
 import { advanceExcessesOnce, closedMoneyCountedOnce } from "./closed-money-counted-once.js";
@@ -432,7 +435,10 @@ function waysOf(
           ? { code: "tender.refund_unavailable", params: { tenderId: first.tenderId } }
           : (heldReason ?? (first.method === "other" && !outside ? noDrawer : null))));
     const cashReason = pendingReason ?? cashRefusal ?? heldReason;
-    const own = group.filter((tender) => tender.saleId === ownSaleId);
+    // An extra files no correction, and a payment with no tender goes back only through one.
+    const own = group.filter(
+      (tender) => tender.saleId === ownSaleId && tender.billPaymentId === undefined,
+    );
     const tipLeft = sumDecimals(own.map((tender) => decimal(tender.tipRemaining)));
     const overpaidHere = Math.min(
       overpaid,
@@ -610,8 +616,43 @@ interface GiveBackFacts {
    * back as payment money, with no correction. */
   overpaidOn: ReadonlyMap<string, number>;
   fullInvoice: boolean;
+  namedFor: (id: string) => CorrectableLine[];
   lineValues: ReadonlyMap<string, { menu: Decimal; quantity: number }>;
   recordsUnchecked: () => Promise<boolean>;
+}
+
+export async function refundFamilies(
+  tx: Transaction,
+  saleId: SaleId,
+  filed: Awaited<ReturnType<typeof correctionTargetLines>>["lines"],
+  ids: string[],
+) {
+  const own = new Set(filed.map((line) => line.id));
+  const members = new Map<string, string[]>();
+  if (ids.some((id) => !own.has(id))) {
+    const dishes = await dishLinesOfRows(tx, saleId, ids);
+    const rows = new Map(
+      (await tx.select().from(saleLines).where(inArray(saleLines.id, ids))).map((row) => [
+        row.id,
+        row,
+      ]),
+    );
+    const first = new Map<string, string>();
+    for (const id of ids) {
+      const row = rows.get(id)!;
+      const sources = dishes.get(id) ?? [];
+      const key = JSON.stringify([sources.sort(), productKey(row), row.vatRate]);
+      const parent = first.get(key);
+      if (!own.has(id) && parent !== undefined && sources.length > 0) {
+        members.get(parent)!.push(id);
+      } else {
+        first.set(key, id);
+        members.set(id, [id]);
+        if (!own.has(id)) filed.push(row);
+      }
+    }
+  }
+  return (id: string) => members.get(id) ?? [id];
 }
 
 export async function readFacts(
@@ -714,8 +755,10 @@ export async function readFacts(
   );
   const pressable = await pressableLines(tx, deps, cfg, saleId, correctable);
   const correctableById = new Map(pressable.lines?.map((line) => [line.id, line]));
+  const familyOf = await refundFamilies(tx, saleId, filed, [...correctableById.keys()]);
   const lines = filed.map((line) => {
     const corrected = correctableById.get(line.id);
+    const family = corrected ? familyOf(line.id).map((id) => correctableById.get(id)!) : [];
     const optionLabels = line.optionSnapshots
       ?.map(({ labelName }) => Object.values(labelName)[0] ?? "")
       .filter(Boolean);
@@ -726,8 +769,12 @@ export async function readFacts(
       ...(optionLabels?.length ? { optionLabels } : {}),
       quantity,
       ...filedLineUnit(line, quantity),
-      gross: centsToDecimal(line.lineGross ?? 0),
-      left: corrected?.left ?? centsToDecimal(line.lineGross ?? 0),
+      gross: corrected
+        ? sumDecimals(family.map((row) => row.gross))
+        : centsToDecimal(line.lineGross ?? 0),
+      left: corrected
+        ? sumDecimals(family.map((row) => row.left))
+        : centsToDecimal(line.lineGross ?? 0),
       givenFree: free.has(line.id),
     };
     const checked = lineAvailability(view, waits, money);
@@ -735,8 +782,16 @@ export async function readFacts(
       checked.available || checked.reason !== null
         ? checked
         : { available: false, reason: pressable.paidFor.get(line.id) ?? null };
-    const amounts = portionAmounts.get(line.id);
-    const credited = decimalToCents(corrected?.credited ?? ZERO);
+    const portions = portionAmounts.get(line.id);
+    const amounts =
+      family.length > 1
+        ? portions?.map((_, i) =>
+            centsToDecimal(
+              shareOfPortion(decimalToCents(view.gross), portions.length, portions.length - 1 - i),
+            ),
+          )
+        : portions;
+    const credited = family.reduce((sum, row) => sum + decimalToCents(row.credited ?? ZERO), 0);
     return {
       ...view,
       ...availability,
@@ -827,6 +882,11 @@ export async function readFacts(
     plainRoom,
     overpaidOn: new Map(waysHere.map(({ way, overpaidHere }) => [way.way, overpaidHere])),
     fullInvoice: correctable.fullInvoice,
+    namedFor: (id) =>
+      familyOf(id).flatMap((key) => {
+        const row = correctableById.get(key);
+        return row && positive(row.left) ? [row] : [];
+      }),
     lineValues: new Map(
       filed.map((line) => [
         line.id,

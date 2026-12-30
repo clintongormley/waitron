@@ -410,11 +410,12 @@ export function advanceBills(current: () => AdvanceVenue) {
           union select advance_sale_id from bill_advances where working_order_id = ${billId}),
         ids as (select id from own
           union select id from sales where corrects_sale_id in (select id from own))
-      select (select coalesce(sum(applied), 0) from bill_payments
+      select (select coalesce(sum(applied + held), 0) from bill_payments
                where working_order_id = ${billId} and state = 'received')
            - (select coalesce(sum(r.applied_amount), 0) from refunds r
-                join tenders t on t.id = r.tender_id
-               where r.state = 'completed' and t.sale_id in (select id from ids)) as kept,
+               where r.state = 'completed' and (r.sale_id in (select id from ids)
+                  or r.bill_payment_id in (select id from bill_payments
+                                           where working_order_id = ${billId}))) as kept,
              (select sum(total) from sales where id in (select id from ids)) as declared`);
     return money!;
   }

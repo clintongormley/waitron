@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { refunds as refundRows, type billPayments, type Transaction } from "@waitron/db";
 import {
   MONEY_SCALE,
@@ -39,7 +39,11 @@ export function netOfRefunds<R extends RefundMoney>(
 }
 
 /** The completed refunds of these bill payments, oldest first. */
-export async function completedRefundsOf(tx: Transaction, rows: readonly Pick<PaymentRow, "id">[]) {
+export async function completedRefundsOf(
+  tx: Transaction,
+  rows: readonly Pick<PaymentRow, "id">[],
+  include?: SQL,
+) {
   if (rows.length === 0) return [];
   return tx
     .select({
@@ -58,6 +62,7 @@ export async function completedRefundsOf(tx: Transaction, rows: readonly Pick<Pa
           rows.map((row) => row.id),
         ),
         eq(refundRows.state, "completed"),
+        include,
       ),
     )
     .orderBy(refundRows.completedAt, sql`${refundRows}.rowid`);

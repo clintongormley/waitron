@@ -1,3 +1,4 @@
+import { readRefundWithSale } from "./tender-refund-sends.js";
 import { and, eq } from "drizzle-orm";
 import {
   billPayments,
@@ -5,7 +6,6 @@ import {
   printJobs,
   readTaxpayer,
   sales,
-  refunds,
   tenders,
   workingOrders,
   type Transaction,
@@ -34,8 +34,7 @@ export async function readTenderRefundAcknowledgment(
   refundId: string,
   checkAccess: (parent: string | { workingOrderId: string }) => Promise<unknown>,
 ): Promise<{ acknowledgment: TenderRefundAcknowledgment; locale: string }> {
-  const [row] = await tx.select().from(refunds).where(eq(refunds.id, refundId));
-  if (row === undefined) throw new AppError("tender.refund_not_found", { refundId });
+  const row = await readRefundWithSale(tx, refundId);
   const methodFor = (paidBy: TenderMethod | "booking_advance") =>
     paidBy === "other" || paidBy === "booking_advance"
       ? null
@@ -50,7 +49,7 @@ export async function readTenderRefundAcknowledgment(
       .limit(1);
     return job !== undefined;
   };
-  if (row.billPaymentId !== null) {
+  if (row.billPaymentId !== null && row.saleId === null) {
     const [bill] = await tx
       .select({
         workingOrderId: billPayments.workingOrderId,
@@ -122,10 +121,16 @@ export async function readTenderRefundAcknowledgment(
     .select({ customerName: sales.counterpartyLegalName })
     .from(sales)
     .where(eq(sales.id, await latestVersionOf(tx, corrected)));
-  const [paid] = await tx
-    .select({ method: tenders.method, billPaymentId: tenders.billPaymentId })
-    .from(tenders)
-    .where(eq(tenders.id, row.tenderId));
+  const [paid] =
+    row.billPaymentId !== null
+      ? await tx
+          .select({ method: billPayments.method, billPaymentId: billPayments.id })
+          .from(billPayments)
+          .where(eq(billPayments.id, row.billPaymentId))
+      : await tx
+          .select({ method: tenders.method, billPaymentId: tenders.billPaymentId })
+          .from(tenders)
+          .where(eq(tenders.id, row.tenderId));
   const outsideCard =
     row.method === "outside_waitron" && paid!.billPaymentId !== null
       ? await findPaymentByBillPayment(tx, paid!.billPaymentId)
