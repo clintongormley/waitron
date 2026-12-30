@@ -43,6 +43,7 @@ async function setupVenue(): Promise<Venue> {
     name: "Main room",
     invoiceLocales: ["es-ES"],
   });
+  await seedZone(db, { name: "Dining room" });
   const nodeId = await seedNode(db);
 
   const { managerId, managerSid, staffSid } = await withTransaction(db, async (tx: Transaction) => {
@@ -1463,3 +1464,30 @@ it.each(["create", "edit"])(
     expect(await res.json()).toEqual({ error: { code: "table.not_found", params: { tableId } } });
   },
 );
+
+it("requires a department for an unassigned booking when two have tables", async () => {
+  const { ctx, managerCookie } = await setupVenue();
+  const app = mountApp(ctx);
+  await seedTable();
+  const [roof] = await suite.db
+    .insert(departments)
+    .values({ name: "Roof", tradingName: "Roof" })
+    .returning();
+  const zone = await seedZone(suite.db, { name: "Roof", departmentId: roof!.id });
+  await suite.db.insert(diningTables).values({ label: "R", zoneId: zone.id, onFloor: true });
+
+  for (const departmentId of [undefined, randomUUID()]) {
+    const res = await send(
+      app,
+      "POST",
+      "/management-api/bookings",
+      managerCookie,
+      bookingBody({ tableId: null, departmentId }),
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: { code: "booking.department_required", params: {} },
+    });
+  }
+  await createBooking(app, managerCookie, { tableId: null, departmentId: roof!.id });
+});

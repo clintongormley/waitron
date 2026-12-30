@@ -164,8 +164,8 @@ export async function createBooking(
   requireValidBooking(input);
   const time = storedTime(input.bookingTime);
   if (room) await requireArrival(tx, room, input.bookingDate, time);
+  await bookingDepartment(tx, input.departmentId, input.tableId);
   if (input.tableId !== undefined) {
-    await bookingDepartment(tx, input.departmentId, input.tableId);
     await requireTableOnLayout(tx, checkLayout, {
       tableId: input.tableId,
       date: input.bookingDate,

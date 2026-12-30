@@ -252,7 +252,7 @@ function screenCreate(v: Record<string, unknown>): Omit<CreateBookingInput, "cre
   if (v.contactPhone !== undefined && v.contactPhone !== null)
     input.contactPhone = requireString(v.contactPhone, "contactPhone");
   if (v.notes !== undefined && v.notes !== null) input.notes = requireString(v.notes, "notes");
-  if (v.tableId != null && v.departmentId !== undefined)
+  if (v.departmentId !== undefined)
     input.departmentId = requireBodyUuid(v.departmentId, "departmentId").toLowerCase();
   if (v.tableId !== undefined && v.tableId !== null)
     input.tableId = requireBodyUuid(v.tableId, "tableId");

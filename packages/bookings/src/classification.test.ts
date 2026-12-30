@@ -142,6 +142,7 @@ describe("booking change interests", () => {
   });
   it("a booking given an order, and changed after, names that order", async () => {
     await seedVenue(suite.db, { name: "Events", invoiceLocales: ["es"] });
+    await seedZone(suite.db, { name: "Dining room" });
     const personId = await seedPerson(suite.db);
     const { id: tabId } = await withTransaction(suite.db, (tx) => seedWorkingOrder(tx));
     const { id } = await withTransaction(suite.db, (tx) =>
@@ -179,6 +180,7 @@ describe("booking change interests", () => {
   });
   it("a booking payment recorded tells the Bookings screen", async () => {
     await seedVenue(suite.db, { name: "Events", invoiceLocales: ["es"] });
+    await seedZone(suite.db, { name: "Dining room" });
     const personId = await seedPerson(suite.db);
     const { id: bookingId } = await withTransaction(suite.db, (tx) =>
       createBooking(tx, {

@@ -81,6 +81,7 @@ async function setupVenue(): Promise<Venue> {
     name: "Front counter",
     invoiceLocales: ["es-ES"],
   });
+  await seedZone(db, { name: "Dining room" });
   return {
     createdBy: await seedPerson(db),
   };
@@ -678,6 +679,7 @@ describe("seatBooking", () => {
       name: "Front counter",
       invoiceLocales: ["es-ES"],
     });
+    await seedZone(db, { name: "Dining room" });
     const nodeId = await seedNode(db);
     return {
       core: fakeCore({ nodeId }),
@@ -1037,6 +1039,7 @@ describe("recordBookingAdvance", () => {
 
   async function setupPaymentVenue() {
     await seedVenue(db, { name: "Front counter", invoiceLocales: ["es-ES"] });
+    await seedZone(db, { name: "Dining room" });
     return {
       core: fakeCore({ nodeId: await seedNode(db) }),
       createdBy: await seedPerson(db),
