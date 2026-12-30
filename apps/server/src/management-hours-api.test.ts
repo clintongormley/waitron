@@ -224,7 +224,13 @@ it("lets only a system manager change the working days before monthly close", as
         sql`select module, doc, updated_by from settings where module = 'workforce'`,
       )
     ).rows,
-  ).toEqual([{ module: "workforce", doc: '{"closeGraceDays":0,"break":null}', updated_by: owner }]);
+  ).toEqual([
+    {
+      module: "workforce",
+      doc: '{"closeGraceDays":0,"break":null,"socialSecurityBasisPoints":null}',
+      updated_by: owner,
+    },
+  ]);
   expect(await (await ask(hours, undefined, ownerCookie)).json()).toMatchObject({
     monthClose: {
       graceDays: 0,

@@ -1,10 +1,10 @@
-import { readSettings, withTransaction, type Transaction } from "@waitron/db";
-import { authorizeManager, withManagementRead } from "@waitron/identity";
+import { readSettings, saveSettings, withTransaction, type Transaction } from "@waitron/db";
+import { authorizeManager, holds, withManagementRead } from "@waitron/identity";
 import type { ModuleRoutes } from "@waitron/module";
 import { createErrorBoundary, readJsonBody, requireManagementSession } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { readContracts, readPersonContracts, savePersonContracts } from "./contracts.js";
-import { setBreakRule, WORKFORCE_SETTINGS } from "./pay-periods.js";
+import { WORKFORCE_SETTINGS } from "./pay-periods.js";
 import {
   createRuleProfile,
   deleteRuleProfile,
@@ -42,14 +42,14 @@ export const WORKFORCE_ROUTES: ModuleRoutes = {
       (transact: typeof withManagementRead) =>
       <T>(
         managementSessionId: string,
-        action: (tx: Transaction, personId: string) => Promise<T>,
+        action: (tx: Transaction, personId: string, canManagePay: boolean) => Promise<T>,
       ): Promise<T> =>
         transact(ctx.db, async (tx) => {
-          const { authorizedBy } = await authorizeManager(tx, {
+          const { authorizedBy, authority } = await authorizeManager(tx, {
             managementSessionId,
             permission: "schedule.manage",
           });
-          return action(tx, authorizedBy);
+          return action(tx, authorizedBy, holds(authority, "staff_pay.manage"));
         });
     const manage = manageIn(withTransaction);
     const read = manageIn(withManagementRead);
@@ -78,7 +78,13 @@ export const WORKFORCE_ROUTES: ModuleRoutes = {
       }),
     );
     app.get(profiles, (c) =>
-      run(c, log, async () => c.json(await read(requireManagementSession(c), readRuleProfiles))),
+      run(c, log, async () =>
+        c.json(
+          await read(requireManagementSession(c), (tx, _, canManagePay) =>
+            readRuleProfiles(tx, canManagePay),
+          ),
+        ),
+      ),
     );
     app.post(profiles, (c) =>
       run(c, log, async () => {
@@ -94,13 +100,24 @@ export const WORKFORCE_ROUTES: ModuleRoutes = {
         const session = requireManagementSession(c);
         const body = await readJsonBody<Record<string, unknown>>(c);
         return c.json(
-          await manage(session, async (tx, personId) => {
+          await manage(session, async (tx, personId, canManagePay) => {
+            const hasRate = Object.hasOwn(body, "socialSecurityBasisPoints");
+            if (hasRate && !canManagePay)
+              throw new AppError("authorization.not_permitted", { permission: "staff_pay.manage" });
             const { doc, revision } = await readSettings(tx, WORKFORCE_SETTINGS);
             if (body.revision !== revision) throw new AppError("rule_profile.changed", {});
-            const parsed = WORKFORCE_SETTINGS.parse({ ...doc, break: body.break });
-            if (!parsed.ok || parsed.doc.break === null)
-              throw new AppError("work_rules.invalid", { field: "break" });
-            await setBreakRule(tx, parsed.doc.break, personId);
+            const parsed = WORKFORCE_SETTINGS.parse({
+              ...doc,
+              ...(hasRate ? { socialSecurityBasisPoints: body.socialSecurityBasisPoints } : {}),
+              ...(!hasRate || Object.hasOwn(body, "break") ? { break: body.break } : {}),
+            });
+            if (!parsed.ok) throw new AppError("work_rules.invalid", { field: parsed.field });
+            if (body.break === null) throw new AppError("work_rules.invalid", { field: "break" });
+            await saveSettings(tx, WORKFORCE_SETTINGS, {
+              doc: parsed.doc,
+              expectedRevision: revision,
+              personId,
+            });
             return { revision: revision + 1 };
           }),
         );
@@ -119,7 +136,7 @@ export const WORKFORCE_ROUTES: ModuleRoutes = {
     );
     app.delete(profilePath, (c) =>
       run(c, log, async () => {
-        await manage(requireManagementSession(c), (tx) => deleteRuleProfile(tx, c.req.param("id")));
+        await read(requireManagementSession(c), (tx) => deleteRuleProfile(tx, c.req.param("id")));
         return c.json({ ok: true });
       }),
     );

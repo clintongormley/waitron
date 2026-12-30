@@ -32,6 +32,7 @@ export const SPAIN_WORK_RULES: CountryWorkRules = {
     noticeDays: null,
     extraHours: { ...noProfile.extraHours, kind: "time_off" },
   },
+  socialSecurityBasisPoints: 3223,
   breakRule: { minutes: 15, overMinutes: 360, counts: false },
   fullTimeWeekMinutes: 2400,
   leave: {

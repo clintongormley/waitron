@@ -124,3 +124,47 @@ describe.each(["/contracts", "/contracts/:manager", "/rule-profiles"])("GET %s",
     expect(statuses).toEqual([401, 401, 403]);
   });
 });
+
+it("only lets a pay holder see or change the venue contribution, including zero", async () => {
+  const { app, cookie } = await routed(suite.db, "admin");
+  const manager = await routed(suite.db, "manager");
+  const rule = { minutes: 25, overMinutes: 330, counts: true };
+  const save = (token: string, revision: number, patch: object) =>
+    app.request(base + "/venue-rules", {
+      method: "PUT",
+      headers: { cookie: token, "content-type": "application/json" },
+      body: JSON.stringify({ revision, ...patch }),
+    });
+  const read = async (token: string) =>
+    (await app.request(base, { headers: { cookie: token } })).json();
+  expect(await read(cookie)).toMatchObject({ venue: { socialSecurityBasisPoints: 3223 } });
+  expect((await save(cookie, 0, { break: rule, socialSecurityBasisPoints: 3150 })).status).toBe(
+    200,
+  );
+  const limited = await read(manager.cookie);
+  expect(limited).toMatchObject({ venue: { revision: 1, break: rule } });
+  expect(JSON.stringify(limited)).not.toContain("socialSecurityBasisPoints");
+  for (const value of [0, null]) {
+    expect(
+      (
+        await save(manager.cookie, 1, {
+          break: { ...rule, minutes: 5 },
+          socialSecurityBasisPoints: value,
+        })
+      ).status,
+    ).toBe(403);
+  }
+  expect(await read(cookie)).toMatchObject({
+    venue: { revision: 1, break: rule, socialSecurityBasisPoints: 3150 },
+  });
+  expect((await save(cookie, 1, { socialSecurityBasisPoints: 10001 })).status).toBe(400);
+  expect((await save(cookie, 1, { socialSecurityBasisPoints: 0 })).status).toBe(200);
+  expect(await read(cookie)).toMatchObject({
+    venue: { revision: 2, break: rule, socialSecurityBasisPoints: 0 },
+  });
+  const shorter = { ...rule, minutes: 5 };
+  expect((await save(manager.cookie, 2, { break: shorter })).status).toBe(200);
+  expect(await read(cookie)).toMatchObject({
+    venue: { revision: 3, break: shorter, socialSecurityBasisPoints: 0 },
+  });
+});
