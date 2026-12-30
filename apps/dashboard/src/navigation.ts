@@ -71,6 +71,10 @@ export function deviceProfileAddress(id: string): string {
   return `/device-profiles/profile/${encodePathSegment(id)}`;
 }
 
+export function departmentReceiptAddress(id: string): string {
+  return `/venue-operations/department/${encodePathSegment(id)}/view/receipt`;
+}
+
 export function printerAddress(view: "printers" | "queue", id: string): string {
   return `/printers/view/${view}/printer/${encodePathSegment(id)}`;
 }

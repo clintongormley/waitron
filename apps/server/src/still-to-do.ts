@@ -1,9 +1,10 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { CARD_PROVIDERS } from "@waitron/composition";
 import { listCredentials } from "@waitron/credentials";
 import {
   defineSettingsDocument,
+  departments,
   devices,
   deviceProfiles,
   readSettings,
@@ -14,9 +15,11 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { authorizeManager } from "@waitron/identity";
+import { resolveDevicePrinterIds } from "@waitron/layouts";
 import { createErrorBoundary, readJsonBody, requireManagementSession } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { copyPlaces, readBackupDocument } from "./backup-copy-places.js";
+import { canEmailInvoice } from "./invoice-email-contact.js";
 import type { Logger } from "./logger.js";
 
 type Choice = "cards" | "email" | "backups";
@@ -42,10 +45,33 @@ export const STILL_TO_DO = defineSettingsDocument<Choices>({
   },
 });
 
+type EmailTask =
+  | "email"
+  | "email_unprinted"
+  | { row: "contact" | "contact_unprinted"; department: { id: string; name: string } };
+
 interface Dependencies {
   db: Database;
   live: boolean;
   invoiceEmailAvailableIn: (tx: Transaction) => Promise<boolean>;
+}
+
+async function emailTask(
+  tx: Transaction,
+  deps: Dependencies,
+  unprinted: boolean,
+): Promise<EmailTask | undefined> {
+  if (!(await deps.invoiceEmailAvailableIn(tx))) return unprinted ? "email_unprinted" : "email";
+  const [department] = await tx
+    .select({ id: departments.id, name: departments.name })
+    .from(departments)
+    .where(and(eq(departments.isDefault, true), eq(departments.active, true)));
+  if (
+    !department ||
+    (await canEmailInvoice(tx, { kind: "department", departmentId: department.id }, true))
+  )
+    return undefined;
+  return { row: unprinted ? "contact_unprinted" : "contact", department };
 }
 
 export function mountStillToDo(app: Hono, deps: Dependencies, log: Logger): void {
@@ -76,18 +102,17 @@ export function mountStillToDo(app: Hono, deps: Dependencies, log: Logger): void
       withTransaction(deps.db, async (tx) => {
         await authorize(tx, requireManagementSession(c), false);
         c.header("Cache-Control", "no-store");
-        const rows: string[] = [];
+        const rows: (string | EmailTask)[] = [];
         if (!deps.live) return c.json(rows);
         const { doc } = await readSettings(tx, STILL_TO_DO);
         if ((await readSettings(tx, RECOVERY_PACK_SETTINGS)).doc.pending) rows.push("pack");
-        // A retired till still counts. A kitchen screen does not.
-        const [till] = await tx
-          .select({ id: devices.id })
+        // For the Tills row a retired till still counts. A kitchen screen does not.
+        const tills = await tx
+          .select({ id: devices.id, active: devices.active })
           .from(devices)
           .innerJoin(deviceProfiles, eq(devices.deviceProfileId, deviceProfiles.id))
-          .where(eq(deviceProfiles.formFactor, "pos"))
-          .limit(1);
-        if (!till) rows.push("tills");
+          .where(eq(deviceProfiles.formFactor, "pos"));
+        if (tills.length === 0) rows.push("tills");
         if (!doc.dismissed.includes("cards")) {
           const credentials = await listCredentials(tx);
           if (
@@ -95,8 +120,14 @@ export function mountStillToDo(app: Hono, deps: Dependencies, log: Logger): void
           )
             rows.push(doc.hadStripe ? "stripe" : "cards");
         }
-        if (!doc.dismissed.includes("email") && !(await deps.invoiceEmailAvailableIn(tx)))
-          rows.push("email");
+        const activeTills = tills.filter((till) => till.active).map((till) => till.id);
+        const receiptPrinters = await resolveDevicePrinterIds(tx, activeTills, "receipt");
+        const unprinted =
+          receiptPrinters.size > 0 && [...receiptPrinters.values()].every((id) => id === null);
+        if (unprinted || !doc.dismissed.includes("email")) {
+          const task = await emailTask(tx, deps, unprinted);
+          if (task) rows.push(task);
+        }
         if (!doc.dismissed.includes("backups")) {
           const { copies } = copyPlaces(await readBackupDocument(tx));
           if (copies !== "unreadable" && !copies.continuous && !copies.scheduled && !copies.cloud)

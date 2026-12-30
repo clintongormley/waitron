@@ -327,7 +327,13 @@ export type BackupDownloadDto =
     } & AskedDownload);
 
 export type DismissibleTask = "cards" | "email" | "backups";
-export type OpenTask = DismissibleTask | "stripe" | "pack" | "tills";
+export type OpenTask =
+  | DismissibleTask
+  | "stripe"
+  | "pack"
+  | "tills"
+  | "email_unprinted"
+  | { row: "contact" | "contact_unprinted"; department: { id: string; name: string } };
 
 export class BackupApi extends CloudApi {
   readonly #request: DashboardRequest;

@@ -256,7 +256,7 @@ carta inclosa, a la mateixa finestra tria **Fes servir la imatge de la carta inc
 de la versió a **Versions programades** i tria **Cancel·la aquesta versió…**.
 
 El logotip d’un tiquet també manté la foto en ús. A la biblioteca hi diu **Logotip del tiquet de
-<departament>**. L’enllaç obre **Rebuts** del departament. Tria **Treu** al costat del logotip
+<departament>**. L’enllaç obre **Tiquets** del departament. Tria **Treu** al costat del logotip
 i desa. Si el departament ja no està actiu, hi diu **(Departament eliminat)** després del nom,
 sense enllaç. Si no té logotip per als tiquets, imprimeix el del tema en ús, tal com s’explica a
 [Als tiquets i les factures](appearance.md#logo-receipts).

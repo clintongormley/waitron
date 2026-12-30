@@ -31,6 +31,9 @@ contraseñas llegan a buzones reales. Consulta **Sistema → Correo** para ver c
 facturas. Si guardas tu propio servidor de correo, tiene prioridad. Los
 servidores de desarrollo guardan las facturas localmente.
 
+Para enviar tickets y facturas por correo, añade también un correo de contacto en la pestaña **Recibos** del
+departamento, en **Departamentos**.
+
 En Demostración, usa **Bandeja de correo** en la barra superior. Con **Gestionar permisos del personal**,
 puedes leer los mensajes guardados debajo de la lista. Haz clic con el botón derecho en un mensaje
 para abrirlo en otra pestaña. Si abriste un mensaje desde la lista, usa **Atrás** para volver a ella.

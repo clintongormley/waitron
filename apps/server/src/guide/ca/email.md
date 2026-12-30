@@ -32,6 +32,9 @@ s’envien a bústies reals. Consulta **Sistema → Correu electrònic** per veu
 Si deses un servidor de correu propi, té preferència.
 Els servidors de desenvolupament conserven els correus de factures localment.
 
+Per enviar tiquets i factures per correu, afegeix també un correu de contacte a la pestanya **Tiquets** del
+departament, a **Departaments**.
+
 A la demostració, obre **Safata d’entrada** a la barra superior. Inicia sessió com a encarregat
 o administrador per obrir els missatges capturats.
 

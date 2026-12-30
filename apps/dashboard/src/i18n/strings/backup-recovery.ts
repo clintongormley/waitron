@@ -25,6 +25,13 @@ export const catalanBackupRecovery = {
   "todo.stripe_action": "Connecta Stripe",
   "todo.email": "El servidor no pot enviar tiquets per correu.",
   "todo.email_action": "Configura el correu",
+  "todo.email_unprinted":
+    "El servidor no pot enviar tiquets per correu i cap caixa té impressora de tiquets.",
+  "todo.contact":
+    "Els tiquets de {department} no es poden enviar per correu perquè falta el seu correu de contacte.",
+  "todo.contact_unprinted":
+    "Els tiquets de {department} no es poden enviar per correu perquè falta el seu correu de contacte, i cap caixa té impressora de tiquets.",
+  "todo.contact_action": "Afegeix un correu de contacte",
   "todo.backups": "No hi ha còpies de seguretat fora d’aquest servidor.",
   "todo.backups_action": "Configura les còpies",
   "master_key_dialog.taken": "Algú ja ha descarregat, imprès o copiat un paquet de recuperació.",
@@ -177,6 +184,7 @@ export const valencianBackupRecovery = {
   "todo.tills_action": "Afig una caixa",
   "todo.cards": "Encara no es pot usar cap lector de targetes.",
   "todo.stripe": "Els lectors de targetes no funcionen fins que connectes Stripe.",
+  "todo.contact_action": "Afig un correu de contacte",
   "todo.backups": "No hi ha còpies de seguretat fora d’este servidor.",
   "master_key_dialog.taken": "Algú ja ha descarregat, imprés o copiat un paquet de recuperació.",
   "master_key_dialog.text":

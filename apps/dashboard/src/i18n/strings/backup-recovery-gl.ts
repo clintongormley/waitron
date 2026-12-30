@@ -62,6 +62,13 @@ export const galicianBackupRecovery = {
   "todo.stripe_action": "Conecta Stripe",
   "todo.email": "O servidor non pode enviar tíckets por correo.",
   "todo.email_action": "Configura o correo",
+  "todo.email_unprinted":
+    "O servidor non pode enviar tíckets por correo e ningunha caixa ten impresora de tíckets.",
+  "todo.contact":
+    "Os tíckets de {department} non se poden enviar por correo porque falta o seu correo de contacto.",
+  "todo.contact_unprinted":
+    "Os tíckets de {department} non se poden enviar por correo porque falta o seu correo de contacto, e ningunha caixa ten impresora de tíckets.",
+  "todo.contact_action": "Engade un correo de contacto",
   "todo.backups": "Non hai copias de seguridade fóra deste servidor.",
   "todo.backups_action": "Configura as copias",
   "master_key_dialog.taken": "Alguén xa descargou, imprimiu ou copiou un paquete de recuperación.",

@@ -28,6 +28,8 @@ sends invitations and password reset emails to real inboxes. Check **System → 
 invoices are sent. Your own mail server takes priority when you save one. Development boxes
 keep invoice email locally.
 
+To email receipts and invoices, also add a contact email on the department's **Receipts** tab in **Departments**.
+
 In Demo, use the **Email inbox** link in the top bar. With **Manage staff permissions**,
 you can read captured messages below the list. Right-click a message to open it in a new tab.
 If you opened a message from the list, use **Back** to return to the list.

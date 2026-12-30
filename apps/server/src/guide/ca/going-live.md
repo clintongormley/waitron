@@ -90,7 +90,7 @@ Tria **Inicia un restaurant nou**. Si la configuració ha trobat el servidor de 
 
 A **Importa una configuració**, tria el fitxer, introdueix-ne la contrasenya i tria **Revisa la configuració**. Tria **Mateix NIF** si ha d’emetre les factures la mateixa empresa, o **NIF nou** si les ha d’emetre una altra. Després omple les dades del teu compte, comprova les dades del local i afegeix el certificat. Si fas servir el teu propi servidor de correu, introdueix-ne les dades i tria **Envia un missatge de prova**. Revisa el resum, tria **Activa aquest servidor** i mantén la pàgina oberta fins que acabi. Si et pregunta si l’hora és correcta, comprova-la i respon.
 
-Fins que el servidor pugui enviar correus, imprimeix els rebuts i les factures. Les invitacions al personal i els missatges per restablir contrasenyes no es poden enviar per correu.
+Fins que el servidor pugui [enviar correus](email.md#set-up), imprimeix els rebuts i les factures. Les invitacions al personal i els missatges per restablir contrasenyes no es poden enviar per correu.
 
 Desa el [paquet de recuperació](backups.md#recovery-pack) nou. El del servidor de preparació no obre les còpies del nou.
 
