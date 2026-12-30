@@ -1,3 +1,4 @@
+import { readPaidBreakPolicy } from "@waitron/workforce";
 import { withTransaction, readVenueClock, type Database, type Transaction } from "@waitron/db";
 import { and, eq, gt, sql } from "drizzle-orm";
 import {
@@ -112,8 +113,7 @@ export function attendanceJob(
           if (due === null || new Date(due.scheduledCloseAt) > closingAt) return;
           const ruleset: WorkSummaryRuleset | null =
             (await deps.exporter?.workSummaryRules?.(tx)) ?? null;
-          const paidBreakPolicy: PaidBreakPolicy | null =
-            (await deps.exporter?.paidBreakPolicy?.(tx)) ?? null;
+          const paidBreakPolicy: PaidBreakPolicy | null = await readPaidBreakPolicy(tx);
           if (!isPrimary() || deps.clockUnconfirmed()) return;
           await closePayPeriod(tx, {
             ...due,

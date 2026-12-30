@@ -1,3 +1,4 @@
+import { readPaidBreakPolicy } from "@waitron/workforce";
 import "./errors.js";
 import type { Context, Hono } from "hono";
 import { readVenueClock, withTransaction, type Database, type Transaction } from "@waitron/db";
@@ -30,7 +31,6 @@ import {
   parseAttendanceDayQuery,
 } from "./attendance-request.js";
 import type { Logger } from "./logger.js";
-import type { ModuleTimeRecordExport } from "@waitron/module";
 import { readAttendanceLookups } from "./attendance-lookups.js";
 import { mountAttendanceExportApi } from "./attendance-export-api.js";
 import { parseHoursQuery, parseOwnAttendanceCommand } from "./hours-request.js";
@@ -39,7 +39,6 @@ export interface ManagementAttendanceApiDeps {
   db: Database;
   cfg: { nodeId: string };
   now: () => Date;
-  exporter?: ModuleTimeRecordExport;
 }
 const run = createErrorBoundary(
   {
@@ -99,7 +98,7 @@ export function mountManagementAttendanceApi(
           return readPersonHours(
             tx,
             { ...scope, personId: viewer.personId, clock, now },
-            (await deps.exporter?.paidBreakPolicy?.(tx)) ?? null,
+            await readPaidBreakPolicy(tx),
           );
         }),
       );
@@ -115,7 +114,7 @@ export function mountManagementAttendanceApi(
           return readAttendanceDay(
             tx,
             { ...scope, personId: viewer.personId },
-            (await deps.exporter?.paidBreakPolicy?.(tx)) ?? null,
+            await readPaidBreakPolicy(tx),
           );
         }),
       );
@@ -167,7 +166,7 @@ export function mountManagementAttendanceApi(
           const hours = await readManagerHours(
             tx,
             { ...scope, clock, now, canManageLeave: holds(authority, "schedule.manage") },
-            (await deps.exporter?.paidBreakPolicy?.(tx)) ?? null,
+            await readPaidBreakPolicy(tx),
           );
           const settings = await readPayPeriodSettings(tx);
           if (settings.frequency !== "monthly") return hours;
@@ -255,7 +254,7 @@ export function mountManagementAttendanceApi(
           await authorize(tx, token);
           noQuery(c);
           return readAttendanceManagerQueue(tx, {
-            paidBreakPolicy: (await deps.exporter?.paidBreakPolicy?.(tx)) ?? null,
+            paidBreakPolicy: await readPaidBreakPolicy(tx),
           });
         }),
       );
@@ -290,7 +289,7 @@ export function mountManagementAttendanceApi(
           return readAttendanceDay(
             tx,
             { ...scope, personId: scope.personId!, manager: true },
-            (await deps.exporter?.paidBreakPolicy?.(tx)) ?? null,
+            await readPaidBreakPolicy(tx),
           );
         }),
       );

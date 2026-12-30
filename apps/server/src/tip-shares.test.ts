@@ -104,18 +104,18 @@ it("returns the payment tip and kept excess to their separate trading days' list
     dayCutover: "05:00",
     cutoverChanges: [],
   };
-  expect(await tips.namedTipShares(db, firstDay, undefined)).toBeUndefined();
-  expect(await accountantTips(db, firstDay, first, undefined, "en")).toBeUndefined();
+  expect(await tips.namedTipShares(db, firstDay)).toBeUndefined();
+  expect(await accountantTips(db, firstDay, first, "en")).toBeUndefined();
   await shift(venue.nodeId, ana, first, "12:00");
   await shift(venue.nodeId, marc, first, "11:00");
   await shift(venue.nodeId, marc, second, "13:00");
   await withTransaction(db, async (tx) => {
-    expect(await tips.namedTipShares(tx, firstDay, undefined)).toMatchObject({
+    expect(await tips.namedTipShares(tx, firstDay)).toMatchObject({
       multipleDepartments: false,
       unchosen: [{ department: "Deli", from: null }],
       rows: [{ personId: null, cents: 600 }],
     });
-    const unshared = await accountantTips(tx, firstDay, first, undefined, "en");
+    const unshared = await accountantTips(tx, firstDay, first, "en");
     expect(unshared?.rows.at(-1)?.at(-1)).toMatchObject({
       number: (await computeDailyClose(tx, firstDay)).cash.tipTotal,
     });
@@ -128,7 +128,7 @@ it("returns the payment tip and kept excess to their separate trading days' list
       { number: "6.00" },
     ]);
     await saveTipChoice(tx, dept!.id, second, { method: "hours", from: second, personIds: [ana] });
-    expect(await tips.namedTipShares(tx, firstDay, undefined)).toMatchObject({
+    expect(await tips.namedTipShares(tx, firstDay)).toMatchObject({
       unchosen: [{ department: "Deli", from: second, editable: true }],
     });
     await saveTipChoice(tx, dept!.id, first, {
@@ -153,20 +153,20 @@ it("returns the payment tip and kept excess to their separate trading days' list
           .sort(),
       ).toEqual([400, 500]);
       expect(await read(returned)).toEqual([]);
-      const sheet = await accountantTips(tx, firstDay, returned, undefined, "en");
+      const sheet = await accountantTips(tx, firstDay, returned, "en");
       expect(sheet?.rows.slice(-2).map((row) => row.slice(0, 3))).toEqual([
         [second, second, "Marc"],
         [first, second, { text: "Total", bold: true }],
       ]);
       vi.setSystemTime(new Date("2026-08-05T02:59:59Z"));
       expect(await read(first)).toEqual([]);
-      expect(await tips.namedTipShares(tx, firstDay, undefined)).toBe("running");
+      expect(await tips.namedTipShares(tx, firstDay)).toBe("running");
       vi.setSystemTime(new Date("2026-08-03T12:00:00Z"));
       expect(
-        await tips.namedTipShares(tx, { ...firstDay, businessDay: "2026-08-03" }, undefined),
+        await tips.namedTipShares(tx, { ...firstDay, businessDay: "2026-08-03" }),
       ).toBeUndefined();
       vi.setSystemTime(new Date("2026-08-05T03:00:00Z"));
-      expect(await tips.namedTipShares(tx, firstDay, undefined, second)).toMatchObject({
+      expect(await tips.namedTipShares(tx, firstDay, second)).toMatchObject({
         counted: { from: first, to: first },
         rows: expect.arrayContaining([expect.objectContaining({ cents: 400 })]),
       });
@@ -297,7 +297,7 @@ it("returns the payment tip and kept excess to their separate trading days' list
       new Date(day.endAt),
       await seedAttendanceDay(tx, day),
     );
-    expect(await tips.namedTipShares(tx, firstDay, undefined)).not.toHaveProperty("firstMissing");
+    expect(await tips.namedTipShares(tx, firstDay)).not.toHaveProperty("firstMissing");
   });
   const app = new Hono();
   mountReportApi(app, { db, cfg: venue, venueLocale: "es-ES", workforceEnabled: true }, () => {});
@@ -759,7 +759,6 @@ it.each([false, true])("only service here counts (bar: %s)", async (multiple) =>
         tx,
         { businessDay: day, timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
         day,
-        undefined,
         "en",
       );
       expect(sheet?.rows).toEqual([
@@ -943,7 +942,7 @@ it("keeps the departments and their hours distinct after one closes", async () =
       lines: [{ vatRate: "10.00", lineTotal: "10.00" }],
     });
   }
-  const read = () => accountantTips(db, input, day, undefined, "en");
+  const read = () => accountantTips(db, input, day, "en");
   const share = (id: string) =>
     withTransaction(db, (tx) =>
       saveTipChoice(tx, id, day, { method: "hours", from: day, personIds: [ana] }),
@@ -1003,7 +1002,7 @@ it("recomputes the accountant's two euros after a late shift and department corr
     { workingOrderId: orderId, deviceId: venue.deviceId },
     { method: "card", applied: "10.00", tip: "2.00", state: "received", at },
   );
-  const read = async () => (await accountantTips(db, clock, day, undefined, "en"))!.rows[1];
+  const read = async () => (await accountantTips(db, clock, day, "en"))!.rows[1];
   const view = () =>
     withTransaction(db, (tx) =>
       workforce.readAttendanceDay(tx, { personId, date: day, manager: true }),

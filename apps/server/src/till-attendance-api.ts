@@ -1,4 +1,4 @@
-import type { ModuleTimeRecordExport } from "@waitron/module";
+import { readPaidBreakPolicy } from "@waitron/workforce";
 import "./errors.js";
 import type { Context, Hono } from "hono";
 import { eq } from "drizzle-orm";
@@ -41,7 +41,6 @@ import { parseHoursQuery, parseOwnAttendanceCommand } from "./hours-request.js";
 import type { Logger } from "./logger.js";
 
 export interface TillAttendanceApiDeps {
-  exporter?: ModuleTimeRecordExport;
   db: Database;
   devMode?: boolean;
   deviceChooserEnabled?: boolean;
@@ -123,7 +122,7 @@ export function mountTillAttendanceApi(app: Hono, deps: TillAttendanceApiDeps, l
           return readPersonHours(
             tx,
             { ...scope, personId: session.personId, clock, now },
-            (await deps.exporter?.paidBreakPolicy?.(tx)) ?? null,
+            await readPaidBreakPolicy(tx),
           );
         }),
       );
@@ -165,7 +164,7 @@ export function mountTillAttendanceApi(app: Hono, deps: TillAttendanceApiDeps, l
           return readAttendanceDay(
             tx,
             { ...scope, personId: session.personId },
-            (await deps.exporter?.paidBreakPolicy?.(tx)) ?? null,
+            await readPaidBreakPolicy(tx),
           );
         }),
       );
@@ -248,7 +247,7 @@ export function mountTillAttendanceApi(app: Hono, deps: TillAttendanceApiDeps, l
           await admitManager(tx, session);
           noQuery(c);
           return readAttendanceManagerQueue(tx, {
-            paidBreakPolicy: (await deps.exporter?.paidBreakPolicy?.(tx)) ?? null,
+            paidBreakPolicy: await readPaidBreakPolicy(tx),
           });
         }),
       );
@@ -264,7 +263,7 @@ export function mountTillAttendanceApi(app: Hono, deps: TillAttendanceApiDeps, l
           return readAttendanceDay(
             tx,
             { ...scope, personId: scope.personId!, manager: true },
-            (await deps.exporter?.paidBreakPolicy?.(tx)) ?? null,
+            await readPaidBreakPolicy(tx),
           );
         }),
       );

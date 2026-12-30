@@ -1,3 +1,4 @@
+import type { CountryWorkRules } from "./work-rules.js";
 import type { CountryHolidayCalendar } from "./holidays.js";
 
 export type ValidationFailureReason = "empty" | "format" | "checksum" | "unsupported";
@@ -224,6 +225,7 @@ export interface CountryDemoIdentity {
 }
 
 export interface CountryPack {
+  readonly work?: CountryWorkRules;
   readonly countryCode: string;
   readonly defaultLocale: string;
   readonly defaultTimeZone: string;

@@ -107,3 +107,18 @@ it("uses the unavailable summary when a manager moved the clock-in onto a differ
   });
   expect(clockOutPreview(view, working, new Date("2026-01-06T01:00:00.000Z"))).toBeNull();
 });
+
+it.each([
+  ["01:00", 320],
+  ["01:01", 336],
+] as const)("credits a long pause only beyond the venue threshold at %s", (end, minutes) => {
+  const view = day([
+    ["in", second],
+    ["break_start", pause],
+    ["break_end", "2026-01-05T23:50:00.000Z"],
+  ]);
+  view.paidBreakPolicy = { thresholdMinutes: 360, allowanceMinutes: 15 };
+  expect(clockOutPreview(view, working, new Date("2026-01-06T" + end + ":00Z"))).toMatchObject([
+    { workedMinutes: minutes, breakMinutes: 40 },
+  ]);
+});

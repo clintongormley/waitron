@@ -1,10 +1,6 @@
+import { readPaidBreakPolicy } from "@waitron/workforce";
 import { departments, readVenueClock, type Database } from "@waitron/db";
-import {
-  jsonFile,
-  selectTimeRecordExport,
-  type PersonalDataPart,
-  type WaitronModule,
-} from "@waitron/module";
+import { jsonFile, type PersonalDataPart, type WaitronModule } from "@waitron/module";
 import { businessDayAt } from "@waitron/shared";
 import { readTipHistory, readPersonalTipAssignments } from "@waitron/workforce";
 import { groupBy } from "./group-by.js";
@@ -15,7 +11,6 @@ export function tipsPersonalData(
   db: Database,
 ): PersonalDataPart[] {
   if (!modules.some((m) => m.name === "workforce")) return [];
-  const exporter = selectTimeRecordExport(modules);
   return [
     {
       owner: "server",
@@ -52,7 +47,7 @@ export function tipsPersonalData(
             const rows = await readDailyTips(
               db,
               { ...clock, businessDay },
-              (await exporter?.paidBreakPolicy?.(db)) ?? null,
+              await readPaidBreakPolicy(db),
               businessDayAt(clock, at),
             );
             const shares = [...groupBy(rows, (r) => r.businessDay)].flatMap(([day, daily]) =>

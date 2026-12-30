@@ -146,8 +146,8 @@ it.each([
   expect(api.WORKFORCE_SETTINGS.parse(doc)).toEqual({ ok: false, field });
 });
 it("accepts an imported workforce settings document with valid grace days", () => {
-  expect(api.WORKFORCE_SETTINGS.parse({ closeGraceDays: 0 })).toEqual({
+  expect(api.WORKFORCE_SETTINGS.parse({ closeGraceDays: 0, break: null })).toEqual({
     ok: true,
-    doc: { closeGraceDays: 0 },
+    doc: { closeGraceDays: 0, break: null },
   });
 });

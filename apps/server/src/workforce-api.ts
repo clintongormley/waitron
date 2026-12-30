@@ -1,5 +1,5 @@
+import { readPaidBreakPolicy } from "@waitron/workforce";
 import { optionalDeclineReason } from "./attendance-request.js";
-import type { ModuleTimeRecordExport } from "@waitron/module";
 // Loads the host registry for `management.request_invalid`, thrown by the screens below.
 import "./errors.js";
 import type { Hono } from "hono";
@@ -36,7 +36,6 @@ import { markAttendanceSourceChanged } from "./attendance-source-changes.js";
 
 export interface WorkforceApiDeps {
   attendanceEnabled: boolean;
-  exporter?: ModuleTimeRecordExport;
   resolveRules?: typeof resolveWorkTimeRuleset;
   db: Database;
   // The chain a clock event or correction would be appended under. No handler below reads it yet:
@@ -439,7 +438,7 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
         backend.getPlannedVsActual(
           tx,
           { period: { start: from, end: to } },
-          (await deps.exporter?.paidBreakPolicy?.(tx)) ?? null,
+          await readPaidBreakPolicy(tx),
         ),
       );
       return c.json(rows);

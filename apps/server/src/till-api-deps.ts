@@ -6,7 +6,6 @@ import type {
   BookingPayments,
   CustomerBookings,
   FloorAnnotator,
-  ModuleTimeRecordExport,
   TableRemoval,
 } from "@waitron/module";
 import type {
@@ -33,7 +32,6 @@ export interface TillApiDeps {
   /** A box that does not know its mode is a practice one, and must not charge a real card. */
   modeUnknown?: boolean;
   takesOnlinePayments?: boolean;
-  exporter?: ModuleTimeRecordExport;
   admission: TradingAdmission;
   attendance?: AttendanceRecorder;
   liveEvents?: LiveEvents;

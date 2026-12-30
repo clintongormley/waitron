@@ -1,6 +1,6 @@
+import { setBreakRule } from "@waitron/workforce";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { listAdminHolders } from "@waitron/identity";
-import { convenioConfig } from "@waitron/workforce-es";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { once } from "node:events";
 import { request as httpsRequest } from "node:https";
@@ -363,13 +363,9 @@ for (const spain of [false, true]) {
             });
             return `waitron_management_session=${session.token}`;
           });
-          await suite.db.insert(convenioConfig).values({
-            breakThresholdMinutes: 300,
-            splitMinSegmentMinutes: 180,
-            splitMaxSegmentMinutes: 300,
-            splitMinGapMinutes: 90,
-            continuousPaidBreakMinutes: 20,
-          });
+          await withTransaction(suite.db, (tx) =>
+            setBreakRule(tx, { minutes: 20, overMinutes: 300, counts: true }),
+          );
           const backend = new WorkforceBackend();
           for (const [kind, at] of [
             ["clockIn", "09:00"],

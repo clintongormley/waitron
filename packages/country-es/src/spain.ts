@@ -1,3 +1,4 @@
+import { SPAIN_WORK_RULES } from "./work-rules.js";
 import type {
   AdministrativeArea,
   CountryPack,
@@ -358,6 +359,7 @@ function completeSpanishPostalAddress(address: string): boolean {
 }
 
 export const SPAIN: CountryPack = {
+  work: SPAIN_WORK_RULES,
   countryCode: "ES",
   postalAddress: { isComplete: completeSpanishPostalAddress },
   addressSearchIgnoredWords: [

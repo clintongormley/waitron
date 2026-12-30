@@ -64,11 +64,11 @@ Weekly-rest warnings compare against 48 hours only for a person with shifts in b
 and a later week; a one-week rota alone does not get this check. You can still publish a rota
 with warnings.
 
-A completed continuous session longer than five hours counts up to 20 minutes of its recorded
-pauses as worked time. Each session qualifies separately. A single pause of 90 minutes or more
-makes the session split, with no break credit. Shorter pauses share one 20-minute allowance.
-Use Start break and End break for pauses; clock out when work ends. The recorded pause duration
-stays visible beside the worked total. Keep `breaks_count_as_worked` unchanged.
+**30 December 2026.** The agreement row above still sets the rota warnings. For an open
+month, the [venue’s break setting](../superpowers/plans/2026-12-30-a2691-work-rules.md#1-country-rules-and-the-venues-break--routine)
+determines how much of a recorded pause counts as work. Spain’s default is 15 minutes after
+more than six hours, with no paid credit. If you count the break as work, a longer pause
+still earns up to the allowance. The recorded pause stays visible beside the worked total.
 
 For a person with split stretches on the same local start day, the rota warns about stretches
 shorter than 180 or longer than 300 minutes, or gaps shorter than 90 minutes. Touching assignments

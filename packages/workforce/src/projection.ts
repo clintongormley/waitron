@@ -131,7 +131,8 @@ function closeShift(
   const creditMs =
     policy !== null &&
     spanMs > policy.thresholdMinutes * MS_PER_MINUTE &&
-    open.longestBreakMs < policy.splitGapMinutes * MS_PER_MINUTE
+    (policy.splitGapMinutes === undefined ||
+      open.longestBreakMs < policy.splitGapMinutes * MS_PER_MINUTE)
       ? Math.min(open.breakMs, policy.allowanceMinutes * MS_PER_MINUTE)
       : 0;
   const session = {

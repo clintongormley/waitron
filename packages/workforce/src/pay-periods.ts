@@ -1,7 +1,11 @@
+import { NEUTRAL_WORK_RULES, type CountryWorkRules } from "@waitron/country";
+import { getCountryPack } from "@waitron/country-packs";
+import type { PaidBreakPolicy } from "./ruleset.js";
 import { eq } from "drizzle-orm";
 import {
   defineSettingsDocument,
   readSettings,
+  readTaxpayer,
   saveSettings,
   type Database,
   type Transaction,
@@ -86,20 +90,42 @@ function validCloseGraceDays(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 10;
 }
 
-export const WORKFORCE_SETTINGS = defineSettingsDocument<{ closeGraceDays: number }>({
+type BreakRule = CountryWorkRules["breakRule"];
+
+function validBreak(value: unknown): value is BreakRule {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const { minutes, overMinutes, counts } = value as Record<string, unknown>;
+  return (
+    Object.keys(value).length === 3 &&
+    typeof minutes === "number" &&
+    Number.isInteger(minutes) &&
+    minutes >= 0 &&
+    minutes <= 120 &&
+    typeof overMinutes === "number" &&
+    Number.isInteger(overMinutes) &&
+    overMinutes >= 0 &&
+    overMinutes <= 1440 &&
+    typeof counts === "boolean"
+  );
+}
+
+export const WORKFORCE_SETTINGS = defineSettingsDocument<{
+  closeGraceDays: number;
+  break: BreakRule | null;
+}>({
   module: "workforce",
   version: 1,
   transfers: true,
-  defaults: () => ({ closeGraceDays: 3 }),
+  defaults: () => ({ closeGraceDays: 3, break: null }),
   parse(doc) {
     if (typeof doc !== "object" || doc === null || Array.isArray(doc))
       return { ok: false, field: "doc" };
-    const extra = Object.keys(doc).find((key) => key !== closeGraceField);
+    const extra = Object.keys(doc).find((key) => key !== closeGraceField && key !== "break");
     if (extra !== undefined) return { ok: false, field: extra };
-    const { closeGraceDays } = doc as Record<string, unknown>;
-    return validCloseGraceDays(closeGraceDays)
-      ? { ok: true, doc: { closeGraceDays } }
-      : { ok: false, field: closeGraceField };
+    const { closeGraceDays, break: rule } = doc as Record<string, unknown>;
+    if (!validCloseGraceDays(closeGraceDays)) return { ok: false, field: closeGraceField };
+    if (rule !== null && !validBreak(rule)) return { ok: false, field: "break" };
+    return { ok: true, doc: { closeGraceDays, break: rule } };
   },
 });
 
@@ -113,12 +139,44 @@ export async function setPayPeriodCloseGraceDays(
   personId: string | null = null,
 ): Promise<void> {
   if (!validCloseGraceDays(value)) invalidPeriod(closeGraceField);
-  const { revision } = await readSettings(tx, WORKFORCE_SETTINGS);
+  await updateWorkforceSettings(tx, { closeGraceDays: value }, personId);
+}
+
+export async function setBreakRule(
+  tx: Transaction,
+  rule: BreakRule | null,
+  personId: string | null = null,
+) {
+  if (rule !== null && !validBreak(rule)) invalidPeriod("break");
+  await updateWorkforceSettings(tx, { break: rule }, personId);
+}
+
+async function updateWorkforceSettings(
+  tx: Transaction,
+  change: { closeGraceDays: number } | { break: BreakRule | null },
+  personId: string | null,
+) {
+  const { revision, doc } = await readSettings(tx, WORKFORCE_SETTINGS);
   await saveSettings(tx, WORKFORCE_SETTINGS, {
     expectedRevision: revision,
     personId,
-    doc: { closeGraceDays: value },
+    doc: { ...doc, ...change },
   });
+}
+
+export async function readBreakRule(tx: Transaction): Promise<BreakRule> {
+  const { doc } = await readSettings(tx, WORKFORCE_SETTINGS);
+  if (doc.break !== null) return doc.break;
+  const taxpayer = await readTaxpayer(tx);
+  const pack = taxpayer && getCountryPack(taxpayer.country);
+  return (pack?.work ?? NEUTRAL_WORK_RULES).breakRule;
+}
+
+export async function readPaidBreakPolicy(tx: Transaction): Promise<PaidBreakPolicy | null> {
+  const rule = await readBreakRule(tx);
+  return rule.counts && rule.minutes > 0
+    ? { thresholdMinutes: rule.overMinutes, allowanceMinutes: rule.minutes }
+    : null;
 }
 
 export async function payPeriodCloseBoundary(

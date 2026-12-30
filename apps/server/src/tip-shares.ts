@@ -1,4 +1,4 @@
-import type { ModuleTimeRecordExport } from "@waitron/module";
+import { readPaidBreakPolicy } from "@waitron/workforce";
 import { and, eq, inArray, max } from "drizzle-orm";
 import { groupBy } from "./group-by.js";
 import { type BusinessDayClock, businessDayAt, cutoverForBusinessDay } from "@waitron/shared";
@@ -299,7 +299,6 @@ export function tipTotals(rows: readonly DailyTips[]) {
 export async function namedTipShares(
   tx: Transaction,
   input: DailyCloseInput,
-  exporter: ModuleTimeRecordExport | undefined,
   to = input.businessDay,
   canViewHours = false,
 ) {
@@ -315,7 +314,7 @@ export async function namedTipShares(
       return "running" as const;
     return undefined;
   }
-  const daily = await readDailyTips(tx, input, (await exporter?.paidBreakPolicy?.(tx)) ?? null, to);
+  const daily = await readDailyTips(tx, input, await readPaidBreakPolicy(tx), to);
   const totals = tipTotals(daily);
   if (!totals.length) return undefined;
   const { names, labels, multipleDepartments } = await tipLabels(tx, totals);

@@ -32,6 +32,7 @@ function closure(over: Partial<PayPeriodClosure> = {}): PayPeriodClosure {
       entries: row.snapshot.entries,
       summaries: row.snapshot.summaries,
       markedAutomaticEntryIds: row.snapshot.markedAutomaticEntryIds,
+      paidBreakPolicy: row.snapshot.paidBreakPolicy,
     },
     row.sequenceNo,
     row.prevClosureHash,
@@ -39,6 +40,17 @@ function closure(over: Partial<PayPeriodClosure> = {}): PayPeriodClosure {
   return { ...row, closureHash: createHash("sha256").update(bytes).digest("hex").toUpperCase() };
 }
 describe("pay-period closure verification", () => {
+  it("verifies the split gap stored with a closed month", () => {
+    const row = closure({
+      snapshot: {
+        ...closure().snapshot,
+        paidBreakPolicy: { thresholdMinutes: 300, allowanceMinutes: 20, splitGapMinutes: 90 },
+      },
+    });
+    expect(api.verifyPayPeriodClosures([row])).toEqual({ ok: true });
+    row.snapshot.paidBreakPolicy!.splitGapMinutes = 91;
+    expect(api.verifyPayPeriodClosures([row]).ok).toBe(false);
+  });
   it("verifies a complete independently hashed closure segment regardless of row order", () => {
     const first = closure();
     const second = closure({

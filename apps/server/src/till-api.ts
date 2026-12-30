@@ -129,7 +129,6 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
         deviceChooserEnabled: deps.deviceChooserEnabled,
         cfg: deps.cfg,
         now: () => deps.clock.now().instant,
-        exporter: deps.exporter,
       },
       log,
     );

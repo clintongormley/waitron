@@ -41,7 +41,12 @@ it("exports each saved transferring document at the code's version", async () =>
   expect(await exportSettingsDocuments(suite.db, ALL_MODULES, () => true)).toEqual(entries);
 });
 it("transfers the monthly close grace in the workforce document", async () => {
-  const value = { workforce: { version: 1, doc: { closeGraceDays: 0 } } };
+  const value = {
+    workforce: {
+      version: 1,
+      doc: { closeGraceDays: 0, break: { minutes: 0, overMinutes: 360, counts: false } },
+    },
+  };
   await withTransaction(suite.db, (tx) => importSettingsDocuments(tx, value, ALL_MODULES));
   expect(await exportSettingsDocuments(suite.db, ALL_MODULES, () => true)).toEqual(value);
 });

@@ -36,5 +36,5 @@ export interface WorkTimeRuleset {
 export interface PaidBreakPolicy {
   thresholdMinutes: number;
   allowanceMinutes: number;
-  splitGapMinutes: number;
+  splitGapMinutes?: number;
 }
