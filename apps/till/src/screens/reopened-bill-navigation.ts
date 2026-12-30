@@ -10,6 +10,7 @@ import { PaidBillClose, type CloseWay, type PaidBillCloseTill } from "../state/c
 import { heldInvoiceOf, shownInvoiceOf } from "../state/held-invoice.js";
 import { ReopenedBillSession, type OwnScreenBill } from "../state/reopened-bill-session.js";
 import { counterZeroTender, type PayingOrder } from "../state/table-pay-quote.js";
+import type { ReopenedPaymentWay } from "../state/till-app-types.js";
 import { tipOnAdvance } from "../state/refusal-errors.js";
 import { SIGN_IN_ENDED } from "../state/tender-refund.js";
 import { keepBillTip } from "./find-tip-sheet.js";
@@ -153,6 +154,20 @@ export class ReopenedBillNavigation {
   payment(id: string, invoice?: number): Promise<void> {
     if (invoice === undefined && this.session?.billId === id) return this.session.read();
     return this.app.opening().refreshCollection(id, invoice);
+  }
+
+  /** Pay at the bill's table, opened on the way chosen before the bill was reopened. */
+  async payAtTable(billId: string, way: ReopenedPaymentWay): Promise<void> {
+    const { bill } = this.app;
+    const checks = this.app.paymentChecks();
+    if (bill.activeTabId !== billId) return;
+    this.app.tableTip().reopened(billId, way.agreed);
+    const pay = await checks.openBillPaying("whole", checks.payLinesOnScreen());
+    const open = () =>
+      pay !== null && bill.activeTabId === billId && bill.billPayingNow(pay.id) !== null;
+    if (!open()) return;
+    await this.app.app.updateComplete;
+    if (open()) this.app.app.renderRoot.querySelector("till-bill-pay-dialog")?.openPartPayment(way);
   }
 
   /** This till has taken a payment on `billId`. */

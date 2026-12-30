@@ -53,6 +53,20 @@ import type { CounterLoad } from "./item-cancellation.js";
 
 type KitchenRead = { read: CancellationRead } | { refused: unknown };
 
+/** Whether the saved order has each of the dishes picked, and each has gone to the kitchen. */
+export const allSent = (
+  { lines }: StoredLines,
+  { lineIds, lineId }: Pick<AdjustTarget, "lineIds"> & { lineId: string },
+): boolean =>
+  (lineIds ?? [lineId]).every((key) =>
+    lines.some(
+      (row) =>
+        row.id === key &&
+        row.parentLineNo === null &&
+        (row.sentAt !== null || row.firedAt !== null),
+    ),
+  );
+
 function nothingFocused(): boolean {
   const active = deepActiveElement();
   return active === null || active === document.body || !active.isConnected;

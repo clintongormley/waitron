@@ -183,7 +183,7 @@ import "./screens/till-schedule-screen.js";
 import "./screens/till-floor-screen.js";
 import type { FloorJoinRefusal, FloorRefreshDetail } from "./screens/till-floor-screen.js";
 import "./screens/till-table-order-screen.js";
-import { TillAdjustments } from "./screens/till-adjustments.js";
+import { allSent, TillAdjustments } from "./screens/till-adjustments.js";
 import { TillInvoiceRecipient } from "./screens/till-invoice-recipient.js";
 import { TillReceiptLanguage } from "./screens/till-receipt-language.js";
 import { endingRefusals, pageRefusal, RefusalBox } from "./widgets/refusal-box.js";
@@ -352,7 +352,6 @@ import type {
   ActiveBillEditConflict,
   BillRefunding,
   CancelCrediting,
-  ReopenedPaymentWay,
   MealEndAnswer,
   BillQuestion,
   BillPaymentInFlight,
@@ -3570,18 +3569,6 @@ export class TillApp extends TillStartup {
   #dropCounterChoice(billId: string): void {
     if (this.invoiceChoice?.orderId === billId) this.invoiceChoice = undefined;
   }
-  async #payAfterReopen(billId: string, way: ReopenedPaymentWay): Promise<void> {
-    if (this.activeTabId !== billId) return;
-    this.#tableTip.reopened(billId, way.agreed);
-    const pay = await this.#paymentChecks.openBillPaying(
-      "whole",
-      this.#paymentChecks.payLinesOnScreen(),
-    );
-    if (pay === null || this.activeTabId !== billId || this.#billPayingNow(pay.id) === null) return;
-    await this.updateComplete;
-    if (this.activeTabId === billId && this.#billPayingNow(pay.id) !== null)
-      this.shadowRoot!.querySelector("till-bill-pay-dialog")?.openPartPayment(way);
-  }
 
   async #readPayInvoiceOrder(open: BillPaying): Promise<void> {
     if (open.found && open.surface === "counter")
@@ -4386,7 +4373,7 @@ export class TillApp extends TillStartup {
   );
   readonly #cancelCredit = new CancelCredit(
     this.#billActionHost,
-    (billId, way) => this.#payAfterReopen(billId, way),
+    (billId, way) => this.#bodies.reopenedBill.payAtTable(billId, way),
     (billId) => this.#bodies.reopenedBill.open(billId, true),
   );
   readonly #printBill = new PrintBill(this.#billActionHost);
@@ -5051,18 +5038,7 @@ export class TillApp extends TillStartup {
           )
             return;
           const listing = app.#counterListing(true);
-          if (
-            !app.#canAddCounterRound() ||
-            listing?.orderId !== id ||
-            !(target.lineIds ?? [target.lineId]).every((key) =>
-              listing.lines.some(
-                (row) =>
-                  row.id === key &&
-                  row.parentLineNo === null &&
-                  (row.sentAt !== null || row.firedAt !== null),
-              ),
-            )
-          ) {
+          if (!app.#canAddCounterRound() || listing?.orderId !== id || !allSent(listing, target)) {
             app.errorKey = { code: "tab.cancel_context_changed" };
             return;
           }
