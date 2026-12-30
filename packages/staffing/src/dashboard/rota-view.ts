@@ -561,6 +561,17 @@ export class RotaView extends LitElement {
               ))
               ? { ...fill, words }
               : undefined;
+          if (!this.pendingFill && this.#pick()) {
+            const selector = this.picked
+              ? (["slot-picker", "data-person", fill.personId] as const)
+              : (["rota-open-slots", "data-slot", fill.slot.key] as const);
+            void this.updateComplete.then(() => {
+              const [menu, attribute, value] = selector;
+              this.shadowRoot!.querySelector(menu)
+                ?.shadowRoot?.querySelector<HTMLElement>(`[${attribute}="${CSS.escape(value)}"]`)
+                ?.focus();
+            });
+          }
         }
       })
       .catch(() => undefined)
@@ -924,14 +935,15 @@ export class RotaView extends LitElement {
       aria-label=${t("staffing.rota.days")}
       data-test="strip"
     >
-      ${read.days.map(({ businessDay }) => {
+      ${read.days.map(({ businessDay, notInSlot }) => {
         const { counts, closed } = rotaModel(read, show).days.get(businessDay)!;
         const attention =
           counts.unfilled + counts.partly + counts.over > 0 ||
           read.shifts.some(
             (s) =>
-              s.businessDay === businessDay &&
-              (show.kind === "everyone" || (s.area && areaKey(s.area) === show.key)) &&
+              ((s.businessDay === businessDay &&
+                (show.kind === "everyone" || (s.area && areaKey(s.area) === show.key))) ||
+                notInSlot.some((n) => n.shiftId === s.shiftId)) &&
               conflict(read, s.personId, s),
           );
         return html`<button

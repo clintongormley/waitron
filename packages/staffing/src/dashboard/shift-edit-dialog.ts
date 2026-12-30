@@ -120,7 +120,7 @@ export class ShiftEditDialog extends LitElement {
           };
       this.baseline = copy(this.draft);
     }
-    if (this.confirmation === "save" && !this.conflictWords()) this.confirmation = undefined;
+    if (this.confirmation === "save" && !this.conflictWords()) void this.answerQuestion(false);
     if (this.isConnected && !this.scope) {
       const { scope, coordinator } = draftScopeFor(this, {
         id: this.identity,
@@ -206,6 +206,14 @@ export class ShiftEditDialog extends LitElement {
       },
       this.hasSwap(),
     );
+  }
+  private async answerQuestion(accepted: boolean) {
+    const identity = this.identity;
+    this.confirmation = undefined;
+    if (accepted) await this.save(true);
+    await this.updateComplete;
+    if (this.open && identity === this.identity)
+      this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")?.focus();
   }
   private hasSwap(): boolean {
     return this.week.openSwaps.some(
@@ -444,13 +452,8 @@ export class ShiftEditDialog extends LitElement {
             ? confirmAssignment(
                 this.conflictWords()!,
                 false,
-                () => {
-                  this.confirmation = undefined;
-                },
-                () => {
-                  this.confirmation = undefined;
-                  void this.save(true);
-                },
+                () => void this.answerQuestion(false),
+                () => void this.answerQuestion(true),
               )
             : nothing
         }

@@ -460,7 +460,9 @@ it("warns once when an edit overlaps another shift, but allows touching times", 
   expect(el.shadowRoot!.querySelectorAll("wt-modal")[1]?.textContent).toContain(
     "Already working 09:00–14:00 · Kitchen.",
   );
-  button("keep").click();
+  await userEvent.click(button("keep"));
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-test=confirm]")).toBeNull();
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(button("save"));
   await change("startsAt", "14:00");
   button("save").click();
   await vi.waitFor(() => expect(el.open).toBe(false));
@@ -474,4 +476,26 @@ it("does not ask again for an existing clash when only the role changes", async 
   button("save").click();
   await el.updateComplete;
   expect(api.updateRotaShift).toHaveBeenCalledTimes(1);
+});
+
+it("returns to the editor when saving a confirmed clash fails", async () => {
+  const api = await mount();
+  api.updateRotaShift.mockRejectedValueOnce({ code: "connection.failed" });
+  await change("personId", "joan");
+  await userEvent.click(button("save"));
+  await userEvent.click(button("confirm"));
+  await expect.poll(() => api.updateRotaShift.mock.calls.length).toBe(1);
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(button("save"));
+});
+
+it("returns to Save if a refresh clears the clash", async () => {
+  await mount();
+  await change("personId", "joan");
+  await userEvent.click(button("save"));
+  await expect.poll(() => button("confirm")).toBeTruthy();
+  await userEvent.tab();
+  el.week = { ...el.week, shifts: el.week.shifts.filter((s) => s.shiftId !== "part") };
+  await el.updateComplete;
+  expect(button("confirm")).toBeNull();
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(button("save"));
 });

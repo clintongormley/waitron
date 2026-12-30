@@ -572,7 +572,9 @@ it("waits for confirmed warnings in Publish and retries only warnings inside the
     dialog.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=publish]")!;
   live.invalidate([{ type: "shifts" }]);
   await vi.waitFor(() => expect(warnings).toHaveBeenCalledTimes(2));
-  expect(dialog.querySelector(".empty-read-message")).toBeNull();
+  expect(dialog.querySelector("li")?.textContent).toContain(
+    "Kitchen · Sous chef · 09:00–\u206017:00",
+  );
   expect(publish().disabled).toBe(true);
   pending.reject({ code: "server.internal" });
   await initial().catch(() => undefined);
@@ -583,7 +585,9 @@ it("waits for confirmed warnings in Publish and retries only warnings inside the
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => publish().disabled).toBe(false);
   expect(dialog.textContent).toContain("1 unfilled");
-  expect(dialog.querySelector(".empty-read-message")).toBeNull();
+  expect(dialog.querySelector("li")?.textContent).toContain(
+    "Kitchen · Sous chef · 09:00–\u206017:00",
+  );
   expect(publish().disabled).toBe(false);
   expect(read).toHaveBeenCalledTimes(2);
   expect(warnings).toHaveBeenCalledTimes(3);
@@ -624,7 +628,9 @@ it("does not offer to publish on stale checks after a failed refresh", async () 
   live.invalidate([{ type: "shifts" }]);
   const dialog = el.shadowRoot!.querySelector("rota-publish-dialog")!.shadowRoot!;
   await expect.poll(() => dialog.textContent).toContain("The rota could not be loaded.");
-  expect(dialog.querySelector(".empty-read-message")).toBeNull();
+  expect(dialog.querySelector("li")?.textContent).toContain(
+    "Kitchen · Sous chef · 09:00–\u206017:00",
+  );
   expect(
     dialog.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=publish]")!.disabled,
   ).toBe(true);
@@ -650,11 +656,14 @@ it("asks before filling a place during leave and lets the manager go ahead", asy
 it("marks a phone day with a leave clash even when every place is filled", async () => {
   const week = rotaWeek(A);
   const day = week.days[2]!.businessDay;
+  const previous = week.shifts.find((s) => s.shiftId === "unlinked")!.businessDay;
+  week.absences.push({ personId: "ana", startsOn: previous, endsOn: previous });
   week.absences.push({ personId: "marc", startsOn: day, endsOn: day });
   const { el } = await mount({ read: async () => week });
   el.parentElement!.style.width = "390px";
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-test=strip]")).toBeTruthy());
   expect(el.shadowRoot!.querySelector('[data-day="' + day + '"] .dot')).toBeTruthy();
+  expect(el.shadowRoot!.querySelector('[data-day="' + A + '"] .dot')).toBeTruthy();
 });
 
 it("marks both overlapping shifts and lists conflicts and staffing gaps even without rules", async () => {
@@ -679,14 +688,18 @@ it("marks both overlapping shifts and lists conflicts and staffing gaps even wit
     "1 partly uncovered",
     "1 not needed",
     "Ana",
-    "Kitchen · Sous chef · 09:00–17:00",
+    "Kitchen · Sous chef · 09:00–\u206017:00",
     "Laia",
-    "09:00–17:00 · Kitchen",
-    "09:00–14:00 · Kitchen",
+    "09:00–\u206017:00 · Kitchen",
+    "also working 09:00–\u206014:00 · Kitchen",
     "Marc",
     "on leave",
   ])
     expect(list).toContain(words);
+  expect(list.indexOf("also working")).toBeLessThan(list.indexOf("1 unfilled"));
+  const body = el.shadowRoot!.querySelector("rota-publish-dialog")!.shadowRoot!;
+  expect(body.querySelectorAll("h3")).toHaveLength(3);
+  expect([...body.querySelectorAll("ul")].every((ul) => ul.children.length > 0)).toBe(true);
   expect(list.match(/Ana/g)).toHaveLength(2); // One uncovered place and one clash.
   expect(
     el.shadowRoot!.querySelector("rota-publish-dialog")!.shadowRoot!.querySelectorAll("li"),
@@ -788,4 +801,30 @@ it("lists an open holiday's places even without department hours", async () => {
   const list = el.shadowRoot!.querySelector("rota-publish-dialog")!.shadowRoot!;
   expect(list.textContent).toContain("1 unfilled");
   expect(list.querySelector("[data-test=publish]")!.getAttribute("variant")).toBe("primary");
+});
+
+it("keeps Everyone's question until leave clears and returns focus to the place", async () => {
+  const week = rotaWeek(A);
+  const { el, live } = await mount({ read: async () => ({ ...week }) });
+  el.params = { area: "everyone" };
+  const grid = () => el.shadowRoot!.querySelector("rota-by-person")!;
+  await vi.waitFor(() => expect(grid()).toBeTruthy());
+  click(grid(), '[data-person=laia] td[data-day="2026-12-04"] [data-test=day-add]');
+  await vi.waitFor(() => expect(popupOpen(el)).toBe(true));
+  const menu = el.shadowRoot!.querySelector("rota-open-slots")!;
+  const place = () => menu.shadowRoot!.querySelector<HTMLElement>("[data-slot=empty]")!;
+  await userEvent.click(place());
+  const question = () => el.shadowRoot!.querySelector("[data-test=confirm-fill]");
+  await expect.poll(question).toBeTruthy();
+  const refresh = async () => {
+    live.invalidate([{ type: "shifts" }]);
+    await live.settled(["staffing:rota:" + A]);
+    await el.updateComplete;
+  };
+  await refresh();
+  expect(question()).toBeTruthy();
+  week.absences = [];
+  await refresh();
+  expect(question()).toBeNull();
+  await expect.poll(() => menu.shadowRoot!.activeElement).toBe(place());
 });

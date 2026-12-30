@@ -1,20 +1,20 @@
 import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { formatTimeRange } from "@waitron/shared";
-import { areaName, conflicts, otherShift } from "./rota-conflicts.js";
+import { areaName, conflicts, otherShift, keepTimesTogether } from "./rota-conflicts.js";
 import { dateLabel } from "./format.js";
 import { shiftTime } from "./rota-format.js";
 import { shiftOf } from "./rota-cards.js";
-import { LitElement, html } from "lit";
+import { LitElement, html, css } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import type { RotaWeek } from "../staffing-types.js";
 import { breachText } from "./rota-warnings.js";
-import { t, countWords } from "./strings.js";
+import { t, tf, countWords } from "./strings.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
-export function publishIssues(week: RotaWeek) {
+export function publishIssues(week: RotaWeek, breaches: RosterBreach[] = []) {
   const groups: { unfilled: string[]; partly: string[]; over: string[] } = {
     unfilled: [],
     partly: [],
@@ -48,11 +48,15 @@ export function publishIssues(week: RotaWeek) {
     }
   const list = (lines: string[]) =>
     html`<ul>
-      ${lines.map((line) => html`<li>${line}</li>`)}
+      ${lines.map((line) => html`<li>${keepTimesTogether(line)}</li>`)}
     </ul>`;
   const issues = (["unfilled", "partly", "over"] as const)
     .filter((k) => groups[k].length)
-    .map((k) => html`<strong>${countWords(k, groups[k].length)}</strong>${list(groups[k])}`);
+    .map(
+      (k) =>
+        html`<h3>${countWords(k, groups[k].length)}</h3>
+          ${list(groups[k])}`,
+    );
   const warnings: string[] = [];
   for (const shift of week.shifts) {
     const { leave, overlapping } = conflicts(week, shift.personId, shift);
@@ -62,15 +66,38 @@ export function publishIssues(week: RotaWeek) {
         .join(" · ");
     if (leave) warnings.push(line(t("staffing.rota.leave")));
     for (const other of overlapping)
-      if (shift.shiftId < other.shiftId) warnings.push(line(otherShift(week, other)));
+      if (shift.shiftId < other.shiftId)
+        warnings.push(line(tf("staffing.rota.also", { times: otherShift(week, other) })));
   }
-  if (warnings.length) issues.push(list(warnings));
+  for (const b of breaches)
+    warnings.push([name(b.personId), breachText(b)].filter(Boolean).join(" · "));
+  if (warnings.length) issues.unshift(list(warnings));
   return issues;
 }
 
 @customElement("rota-publish-dialog")
 export class PublishDialog extends LitElement {
-  static override styles = [baseStyles, firstReadNoticeStyles];
+  static override styles = [
+    baseStyles,
+    firstReadNoticeStyles,
+    css`
+      h3 {
+        margin: 0 0 var(--wt-space-2);
+        font-size: var(--wt-font-size-md);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      ul {
+        margin: 0 0 var(--wt-space-3);
+        padding-inline-start: var(--wt-space-5);
+      }
+      li {
+        overflow-wrap: anywhere;
+      }
+      li + li {
+        margin-top: var(--wt-space-1);
+      }
+    `,
+  ];
   @property({ type: Boolean }) open = false;
   @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) breaches: RosterBreach[] = [];
@@ -82,7 +109,7 @@ export class PublishDialog extends LitElement {
     if (!this.busy) this.dispatchEvent(new CustomEvent("back", { bubbles: true, composed: true }));
   }
   override render() {
-    const issues = this.open ? publishIssues(this.week) : [];
+    const issues = this.open ? publishIssues(this.week, this.breaches) : [];
     return html`<wt-modal
       size="compact"
       .open=${this.open}
@@ -91,9 +118,6 @@ export class PublishDialog extends LitElement {
       @wt-close=${() => this.#back()}
     >
       ${this.notice} ${issues}
-      <ul>
-        ${this.breaches.map((b) => html`<li>${this.week.people.find((p) => p.personId === b.personId)?.name} · ${breachText(b)}</li>`)}
-      </ul>
       <wt-form-actions slot="footer" .error=${this.error}>
         <wt-button
           slot="cancel"

@@ -106,3 +106,7 @@ export function confirmAssignment(
     </wt-form-actions>
   </wt-modal>`;
 }
+
+export function keepTimesTogether(line: string) {
+  return line.replaceAll(/(\d\d:\d\d–)(?=\d\d:\d\d)/g, "$1\u2060");
+}

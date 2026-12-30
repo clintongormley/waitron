@@ -1,4 +1,4 @@
-import { conflict } from "./rota-conflicts.js";
+import { conflict, keepTimesTogether } from "./rota-conflicts.js";
 import { itemEditLink } from "@waitron/ui";
 import { EVERYONE, type Show } from "./rota-model.js";
 import { rotaPath } from "./rota-path.js";
@@ -69,7 +69,7 @@ function personName(week: RotaWeek, shiftId: string) {
 function shiftNotes(week: RotaWeek, shiftId: string) {
   const shift = shiftOf(week, shiftId);
   const words = conflict(week, shift.personId, shift);
-  return html`${words ? html`<small class="danger">${words}</small>` : nothing}${swapNote(week, shiftId)}`;
+  return html`${words ? html`<small class="danger">${keepTimesTogether(words)}</small>` : nothing}${swapNote(week, shiftId)}`;
 }
 function swapNote(week: RotaWeek, shiftId: string) {
   return week.openSwaps.some((s) => s.fromShiftId === shiftId || s.toShiftId === shiftId)
