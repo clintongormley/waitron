@@ -96,7 +96,11 @@ export const owedChanged = (refusal: PayRefusal | null, owed: string): boolean =
   refusal?.owedWas !== undefined && refusal.owedWas !== owed;
 
 export function refusalText(refusal: PayRefusal, wording: RefusalWording = {}): string {
-  const cause = causeText(refusal, wording);
+  const reason = causeText(refusal, wording);
+  const cause =
+    refusal.manualCard && refusal.code === "fiscal.taxpayer_domicile_missing"
+      ? `${reason} ${t("recovery.manual_card")}`
+      : reason;
   const said = refusal.unsent === undefined ? refusedOnBill(refusal.billLabel, cause) : cause;
   return wording.owed !== undefined && owedChanged(refusal, wording.owed)
     ? `${said} ${codeMessage("bill.allocation_changed")}`

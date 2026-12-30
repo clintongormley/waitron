@@ -15,7 +15,9 @@ import {
 import { es } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
-import { refusalText } from "./pay-refusal.js";
+import { wholeTabErrorOf } from "../state/sale-refusals.js";
+import { errorText } from "./counter-error-message.js";
+import { payRefusalOf, refusalText } from "./pay-refusal.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { EMPTY_REQUIRED, type WtFormActions } from "@waitron/ui";
 import "./presented-pay-dialog.js";
@@ -521,6 +523,37 @@ describe("till-presented-pay-dialog: Other card machine is the shared screen", (
     await pick(el, "manual");
     return el;
   }
+
+  it("keeps the amount without asking for another charge during recording or after an invoice refusal", async () => {
+    const el = await openOther();
+    const screen = root(el);
+    const recorded = () => {
+      expect(screen.querySelector(".other-card-steps")).toBeNull();
+      expect(screen.querySelector("[data-other-card-declined]")).toBeNull();
+      expect(text(screen)).not.toContain(t("other_card.amount"));
+      expect(text(screen.querySelector("[data-quiet-pay-amount]"))).toBe(money("62.40"));
+      expect(screen.querySelector("[data-pay-continue]")).not.toBeNull();
+    };
+    expect(screen.querySelector(".other-card-steps")).not.toBeNull();
+    await take(el);
+    el.busy = true;
+    await el.updateComplete;
+    recorded();
+    const code = "fiscal.taxpayer_domicile_missing";
+    const error = wholeTabErrorOf({ code }, { manualCard: true });
+    el.refusal = payRefusalOf(error, errorText(error, [], []));
+    el.busy = false;
+    await el.updateComplete;
+    expect(actions(el).error).toContain(codeMessage(code));
+    expect(actions(el).error).toContain(t("recovery.manual_card"));
+    recorded();
+    await type(el, "externalRef", "4821");
+    recorded();
+    picker(el)!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: sabadell.id } }));
+    await el.updateComplete;
+    expect(picker(el)!.value).toBe(sabadell.id);
+    recorded();
+  });
 
   it("opens with the remembered machine and records it with the trimmed operation number", async () => {
     const el = await openOther();

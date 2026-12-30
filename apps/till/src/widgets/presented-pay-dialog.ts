@@ -198,6 +198,7 @@ export class TillPresentedPayDialog extends LitElement {
   @property({ type: Boolean }) autoPicking = false;
   @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) failedCardWarning?: string | null;
+  @property({ attribute: false }) checkPayment?: () => Promise<boolean>;
   @property({ attribute: false }) refusal: PayRefusal | null = null;
   /** A whole payment sent with no answer: the sheet shows it, fixed, and only sends it again. */
   @property({ attribute: false }) confirmation: RetainedTender | undefined = undefined;
@@ -294,9 +295,15 @@ export class TillPresentedPayDialog extends LitElement {
 
   /** A tap on greyed-out Cash or Other card machine starts nothing and says that the payment could
    * not be confirmed: in place of `card_timeout` or `sale.unconfirmed`, after any other refusal. */
-  #unlessBarred(open: () => void): void {
-    if (!this.readerOnly) open();
-    else if (UNANSWERED_REFUSALS.has(this.shownRefusal?.code ?? "")) this.shownRefusal = null;
+  async #unlessBarred(open: () => void): Promise<void> {
+    if (!this.readerOnly) {
+      if (this.busy) return;
+      if (this.checkPayment) {
+        if (!(await this.checkPayment())) return;
+        await this.updateComplete;
+      }
+      if (this.isConnected) open();
+    } else if (UNANSWERED_REFUSALS.has(this.shownRefusal?.code ?? "")) this.shownRefusal = null;
     else this.tappedOver = this.shownRefusal;
   }
 
@@ -600,6 +607,7 @@ export class TillPresentedPayDialog extends LitElement {
       sumUpConnected: this.sumUpConnected,
       reference: this.externalRef,
       refused,
+      manualCardRefused: this.refusal?.manualCard === true,
       feedback: refused ? "" : this.#bottomMessage(),
       recovery: recoveryLink(this.shownRefusal),
       notice: this.notice,

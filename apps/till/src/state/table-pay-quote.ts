@@ -138,6 +138,7 @@ export function counterZeroPay(
 export interface TablePayQuoteRequest {
   context: string;
   asked: PayDialog.PayRequest;
+  invoice?: ItemsInvoice;
   card: boolean;
   cash: boolean;
 }
@@ -211,7 +212,9 @@ function quoteReader(
       checkedEdit ??= editForQuote();
       const paidEdit = await checkedEdit;
       return {
-        preview: current() ? await previewPayment(api, billId, asked, paidEdit) : null,
+        preview: current()
+          ? await previewPayment(api, billId, asked, paidEdit, request.invoice)
+          : null,
         refusal: null,
       };
     } catch (error) {

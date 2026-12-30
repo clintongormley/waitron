@@ -22,7 +22,13 @@ import { PresentedTender } from "./presented-tender.js";
 import * as payInvoice from "./pay-invoice-choice.js";
 import { isInvoiceChanged } from "./held-invoice.js";
 import type { PayRefusal } from "../widgets/pay-refusal.js";
-import { isPaymentsReceived, paymentNotRecorded, cardMachineRefused } from "./bill-payment.js";
+import { previewPayment } from "./pay-for-items.js";
+import {
+  refusalOf,
+  isPaymentsReceived,
+  paymentNotRecorded,
+  cardMachineRefused,
+} from "./bill-payment.js";
 import { owedChangedRefusal } from "./counter-owed.js";
 import type { BillPaying } from "./table-pay-quote.js";
 import type { TableBillActionsHost } from "../screens/table-bill-actions.js";
@@ -314,6 +320,32 @@ export class WholeBillPay {
         const now = this.presentedNow(id);
         return now !== null && !this.shared.submitting() && !this.shared.unanswered.has(now.billId);
       });
+  }
+
+  async checkPresented(id: number): Promise<boolean> {
+    const open = this.presentedNow(id);
+    if (!open || this.shared.submitting()) return false;
+    this.shared.setSubmitting(true);
+    try {
+      const expected = this.host.expectedEditFor(open.billId);
+      if (expected == null) throw { code: "draft.out_of_date" };
+      await previewPayment(
+        this.actions.api,
+        open.billId,
+        {
+          choice: { kind: "whole" },
+          pay: { method: "card" },
+        },
+        expected,
+      );
+      this.showPresentedRefusal(id, null);
+      return this.presentedNow(id) !== null;
+    } catch (error) {
+      this.showPresentedRefusal(id, refusalOf(error, false));
+      return false;
+    } finally {
+      this.shared.setSubmitting(false);
+    }
   }
 
   closePresented(id?: number): void {

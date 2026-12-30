@@ -769,7 +769,7 @@ export class PaymentsApi extends KitchenApi {
    * `POST /api/working-orders/:id/payments/preview`. Refuses as the payment would. */
   previewBillPayment(
     billId: string,
-    ask: BillPaymentAsk,
+    ask: BillPaymentAsk & Pick<BillPaymentRequest, "ownReceipt" | "invoice">,
     options: ReadOptions = {},
   ): Promise<AllocationPreview> {
     return this.#request(

@@ -141,6 +141,8 @@ export function saleRefusalOf(
   switch (refusal?.code) {
     case "bill.tip_not_allowed":
       return tender.manualCard ? "tender.tip_not_recorded" : undefined;
+    case "fiscal.taxpayer_domicile_missing":
+      return tender.manualCard ? { code: refusal.code, manualCard: true } : { code: refusal.code };
     case "sale.full_invoice_unavailable":
     case "fiscal.fingerprint_mismatch":
       return { code: refusal.code };

@@ -370,7 +370,24 @@ export class BillPayCharge {
         : standalone || (manual && method === "card")
           ? { ...this.#request("manual"), card: { entry: "manual" } as const }
           : this.#request(method);
-    return { context: this.pay.quoteContext, asked, card, cash: this.pay.takesCash };
+    const request: TablePayQuoteRequest = {
+      context: this.pay.quoteContext,
+      asked,
+      card,
+      cash: this.pay.takesCash,
+    };
+    const amount = this.opts.quietAmount();
+    if (
+      (standalone || method === "cash") &&
+      this.opts.ownReceipt() &&
+      amount &&
+      offersOwnReceipt(this.pay, amount)
+    ) {
+      const invoice = ownInvoiceAt(this.pay, amount)?.invoice;
+      if (invoice?.invoiceType === "F1")
+        request.invoice = { invoiceType: "F1", recipient: invoice.recipient };
+    }
+    return request;
   }
 
   openingQuote(request = this.quoteRequest()): TablePayQuote | null {
@@ -687,6 +704,7 @@ export class BillPayCharge {
       sumUpConnected: this.pay.sumUpConnected,
       reference: this.opts.externalRef(),
       refused,
+      manualCardRefused: this.pay.refusal?.manualCard === true,
       feedback:
         refused || failure
           ? ""

@@ -31,6 +31,7 @@ import {
   till,
   toTake,
   type,
+  typeCash,
 } from "../test/bill-pay-app.js";
 import {
   SPANISH_CUSTOMER,
@@ -40,6 +41,7 @@ import {
 } from "../test/invoice-choice-requests-app.js";
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
 import { takeCash } from "../test/cash-pay.js";
+import { deferred } from "../test/clock-app.js";
 import { cleanupWidgets, mountWidget, segmentedButton } from "./widgets/test-helpers.js";
 import { setLocale, t } from "./i18n/t.js";
 import "./till-app.js";
@@ -176,6 +178,43 @@ describe("till-app: a part payer's own full invoice", () => {
     );
     return el;
   }
+
+  it.each(["cash", "manual"])(
+    "checks the separate invoice on opening %s before asking for money",
+    async (method) => {
+      const preview = { ...cash("30.00", "0.00"), charged: "30.00" };
+      const previewBillPayment = vi.fn().mockResolvedValue(preview);
+      const el = await separateChosen(
+        {},
+        {
+          previewBillPayment,
+          getTill: vi.fn().mockResolvedValue({
+            ...ordering,
+            capabilities: [...ordering.capabilities, "hand-keyed-card-payment"],
+          }),
+        },
+      );
+      await chooseGuest(el, "[data-full-invoice-instead]");
+      for (const [, ask] of previewBillPayment.mock.calls)
+        expect(ask).not.toHaveProperty("invoice");
+      const check = deferred<typeof preview>();
+      previewBillPayment.mockClear().mockReturnValue(check.promise);
+      await press(el, `[data-quiet-pay-${method}]`);
+      if (method === "cash") await typeCash(el, "30", false);
+      expect(inDialog(el, ".other-card-steps")).toBeNull();
+      await expect
+        .poll(() => previewBillPayment.mock.calls[0]?.[1])
+        .toMatchObject({
+          ownReceipt: true,
+          invoice: guestInvoice,
+        });
+      expect(previewBillPayment.mock.calls[0]![1].invoice).not.toHaveProperty("delivery");
+      check.resolve(preview);
+      if (method === "manual")
+        await expect.poll(() => inDialog(el, ".other-card-steps")).not.toBeNull();
+      expect(sent()).toEqual([]);
+    },
+  );
 
   it("clears payer delivery when the separate invoice changes customer", async () => {
     const el = await separateWithEmail();

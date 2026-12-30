@@ -526,6 +526,7 @@ export class TillPayViews {
       .otherCardMachineVenue=${this.options.issuer()?.nif}
       .checkTimeOffered=${this.options.bill.checkTimeOffered}
       .open=${true}
+      .checkPayment=${open.found ? undefined : () => this.options.wholePay().checkPresented(open.id)}
       .amount=${view.amount}
       .tableName=${view.tableName}
       .billName=${view.billName}

@@ -326,6 +326,7 @@ export async function previewPayment(
   billId: string,
   asked: PayRequest,
   expectedEdit: BillEditExpected | null,
+  invoice?: ItemsInvoice,
 ): Promise<AllocationPreview> {
   const limit = limited(TABLE_REQUEST_LIMIT_MS);
   const options = { signal: limit.signal };
@@ -337,7 +338,10 @@ export async function previewPayment(
       );
     return await api.previewBillPayment(
       billId,
-      paymentAsk(asked.choice, asked.pay, expectedEdit),
+      {
+        ...paymentAsk(asked.choice, asked.pay, expectedEdit),
+        ...(invoice && { ownReceipt: true, invoice }),
+      },
       options,
     );
   } finally {

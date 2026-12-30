@@ -133,6 +133,7 @@ export function otherCardPay(view: {
   notice: PayNotice | null;
   capture?: TemplateResult | typeof nothing;
   busy: boolean;
+  manualCardRefused: boolean;
   ready: boolean;
   missingMachine: boolean;
   checks: FormFeedback;
@@ -144,6 +145,7 @@ export function otherCardPay(view: {
   type: (reference: string) => void;
 }) {
   const { machines, machineId, amount, busy, checks, missingMachine } = view;
+  const recording = busy || view.manualCardRefused;
   const missing = missingMachine && checks.attempted;
   const ready = view.ready && !missing && !(view.refused && missingMachine);
   // If the selected machine disappears, staff must choose before recording against another one.
@@ -161,7 +163,7 @@ export function otherCardPay(view: {
     wrapBack: false,
     close: view.back,
     amount: amount || undefined,
-    amountLabel: t("other_card.amount"),
+    amountLabel: recording || !view.ready ? "" : t("other_card.amount"),
     breakdown:
       view.breakdown === "" ? nothing : html`<span slot="breakdown">${view.breakdown}</span>`,
     body: html`${
@@ -169,11 +171,13 @@ export function otherCardPay(view: {
           ? view.feedback === ""
             ? html`<div class="other-card-loading">${view.loading}</div>`
             : nothing
-          : html`<ol class="other-card-steps">
-              <li>${fill(t("other_card.type_amount"), { amount })}</li>
-              <li>${t("other_card.wait")}</li>
-              <li>${t("other_card.tap")}</li>
-            </ol>`
+          : recording || !view.ready
+            ? nothing
+            : html`<ol class="other-card-steps">
+                <li>${fill(t("other_card.type_amount"), { amount })}</li>
+                <li>${t("other_card.wait")}</li>
+                <li>${t("other_card.tap")}</li>
+              </ol>`
       }
       <div class="other-card-fields">
         ${
@@ -252,14 +256,16 @@ export function otherCardPay(view: {
           }}
           >${amount === "" ? t("bill_pay.method_other_terminal") : fill(t("other_card.record"), { amount })}</wt-button
         >`,
-        html`<wt-button
-          data-other-card-declined
-          data-quiet-pay-declined
-          variant="secondary"
-          .disabled=${busy}
-          @click=${view.decline}
-          >${t("other_card.declined")}</wt-button
-        >`,
+        recording
+          ? nothing
+          : html`<wt-button
+              data-other-card-declined
+              data-quiet-pay-declined
+              variant="secondary"
+              .disabled=${busy}
+              @click=${view.decline}
+              >${t("other_card.declined")}</wt-button
+            >`,
       )}</wt-foot-button-bar
     >`,
   });

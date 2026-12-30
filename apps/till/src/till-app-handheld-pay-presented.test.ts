@@ -570,6 +570,34 @@ describe("a presented bill on a handheld", () => {
     expect(presented(el)).toBeNull();
   });
 
+  it.each(["cash", "manual"])("checks a presented bill again on each %s press", async (method) => {
+    const code = "fiscal.taxpayer_domicile_missing";
+    const previewBillPayment = vi
+      .fn()
+      .mockRejectedValueOnce({ code })
+      .mockResolvedValue({
+        ...cashPreview("120.00", "0.00"),
+        charged: "120.00",
+      });
+    const { el } = await openPresented({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([{ ...placedBill, receiptAvailable: false, invoiceType: "F1" }]),
+      previewBillPayment,
+    });
+    const press = () => userEvent.click(inPresented(el, `[data-quiet-pay-${method}]`)!);
+    await press();
+    await expect.poll(() => sheetMessage(el)).toBe(codeMessage(code));
+    expect(inPresented(el, ".other-card-steps, [data-cash-pay]")).toBeNull();
+    expect(previewBillPayment).toHaveBeenCalledTimes(1);
+    await press();
+    await expect
+      .poll(() => inPresented(el, method === "cash" ? "[data-cash-pay]" : ".other-card-steps"))
+      .not.toBeNull();
+    expect(previewBillPayment).toHaveBeenCalledTimes(2);
+    expect(api.collectOrder).not.toHaveBeenCalled();
+  });
+
   it("another card machine with no operation number sends none", async () => {
     const { el } = await openPresented();
     await payFromSheet(el, { method: "manual" });
