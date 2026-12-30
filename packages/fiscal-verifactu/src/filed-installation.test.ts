@@ -1,7 +1,3 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { backup, DatabaseSync } from "node:sqlite";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
@@ -12,11 +8,11 @@ import { hashPin, registerModulePermissions, startManagementSession } from "@wai
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { seriesCodesFor, seriesId as brandSeriesId, type SeriesCodes } from "@waitron/shared";
-import { openBackupQuery, type BackupQuery } from "@waitron/store";
 import { seedTaxpayerWithSif, type SeededNodeWithSif } from "../test/fixtures.js";
+import { withBackup } from "../test/first-invoice.js";
 import { setFreshManagementSignIn } from "../test/fresh-management-sign-in.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
-import { registerSif } from "../test/sif-fixture.js";
+import { registerSif, withoutIdentityTriggers } from "../test/sif-fixture.js";
 import {
   refusedByAeat,
   refusedWithCaseOpen,
@@ -31,7 +27,8 @@ import { openFilingCase } from "./filing-cases.js";
 import { readFilingOverview } from "./filing-overview.js";
 import { checkFiscalChains } from "./handover-chain-check.js";
 import { fiscalHoldings } from "./handover-holdings.js";
-import { fiscalUnreturned } from "./handover-unreturned.js";
+import { summariseChains } from "./handover-summary.js";
+import { fiscalUnreturned, otherChainsToReturn } from "./handover-unreturned.js";
 import { FISCAL_PERMISSIONS } from "./permissions.js";
 import { mountRecordRemedies } from "./record-remedy-routes.js";
 import { markReturnedInvoices, returnedInvoices } from "./returned-invoices.js";
@@ -100,41 +97,19 @@ const filed = (db: Database) =>
       json_extract(sistema_informatico, '$.NumeroInstalacion') as box
     from verifactu_records order by secuencia`);
 
-/** Runs `check` on two readers of one backup of `db`. */
-async function withBackup<T>(
-  db: Database,
-  check: (before: BackupQuery, after: BackupQuery) => Promise<T>,
-  damage?: string,
-): Promise<T> {
-  const directory = await mkdtemp(join(tmpdir(), "waitron-filed-installation-"));
-  try {
-    const [{ file }] = db.all<{ file: string }>(sql`pragma database_list`) as [{ file: string }];
-    const source = new DatabaseSync(file, { readOnly: true });
-    try {
-      await backup(source, join(directory, "copy.db"));
-    } finally {
-      source.close();
-    }
-    if (damage !== undefined) {
-      const copy = new DatabaseSync(join(directory, "copy.db"));
-      copy.exec(damage);
-      copy.close();
-    }
-    const before = await openBackupQuery(join(directory, "copy.db"));
-    try {
-      const after = await openBackupQuery(join(directory, "copy.db"));
-      try {
-        return await check(before.query, after.query);
-      } finally {
-        await after.close();
-      }
-    } finally {
-      await before.close();
-    }
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-}
+/** What a handover's and a backup's chain check say of a copy of `db`. */
+const chainChecks = (db: Database, damage?: string) =>
+  withBackup(
+    db,
+    async (copy) => [await checkFiscalChains(copy), await verifyBackupFiscalChains(copy, copy)],
+    damage,
+  );
+
+// Kept codes nobody can read: text that is no JSON, and JSON of another shape.
+const UNREADABLE = ["{", '{"x":1}', '[{"code":1,"purpose":"standard"}]', "[null]"];
+
+const damageTo = (bases: string) =>
+  `drop trigger verifactu_identities_guard_update; update verifactu_identities set bases = '${bases}' where bases is not null`;
 
 /** Adds a correctly hashed record naming the box `number`. */
 async function appendNaming(
@@ -255,19 +230,13 @@ describe("checking the box number of stored records", () => {
     await sell(barB.db, box);
     await sell(barB.db, box);
 
-    expect(await withBackup(barB.db, verifyBackupFiscalChains)).toBe(true);
+    expect(await withBackup(barB.db, (copy) => verifyBackupFiscalChains(copy, copy))).toBe(true);
   });
 
   it("that box's backup verifies, the older records as 0FY3V and the remedy as B2", async () => {
     const db = await remedyOlderInvoice("record-correction");
 
-    expect(await withBackup(db, verifyBackupFiscalChains)).toBe(true);
-  });
-
-  it("a handover's chain check accepts a prefixed box", async () => {
-    await sell(barB.db, await install(barB.db, await seedVenue(barB.db), "0FY3V", B2));
-
-    expect(await withBackup(barB.db, checkFiscalChains)).toBe("ok");
+    expect(await withBackup(db, (copy) => verifyBackupFiscalChains(copy, copy))).toBe(true);
   });
 
   it.each([
@@ -277,40 +246,54 @@ describe("checking the box number of stored records", () => {
   ])(
     "a handover's and a backup's chain check refuse a wrong box number: %s",
     async (_label, bases, wrong, right) => {
-      const check = (db: Database) =>
-        withBackup(db, async (before, after) => [
-          await checkFiscalChains(before),
-          await verifyBackupFiscalChains(before, after),
-        ]);
       const good = await install(barA.db, await seedVenue(barA.db), "0FY3V", bases);
       await appendNaming(barA.db, good, right);
       const bad = await install(barB.db, await seedVenue(barB.db), "0FY3V", bases);
       await appendNaming(barB.db, bad, wrong);
 
-      expect(await check(barA.db)).toEqual(["ok", true]);
-      expect(await check(barB.db)).toEqual(["broken", false]);
+      expect(await chainChecks(barA.db)).toEqual(["ok", true]);
+      expect(await chainChecks(barB.db)).toEqual(["broken", false]);
     },
   );
 });
 
-it("the chain checks refuse a copy whose kept codes cannot be read", async () => {
-  await sell(barB.db, await install(barB.db, await seedVenue(barB.db), "0FY3V", B2));
-  const check = (damage?: string) =>
-    withBackup(
-      barB.db,
-      async (before, after) => [
-        await checkFiscalChains(before),
-        await verifyBackupFiscalChains(before, after),
-      ],
-      damage,
-    );
+it.each([
+  ["B2-0FY3V", B2],
+  ["0FY3V", PLAIN],
+])(
+  "the chain checks refuse a copy whose kept codes cannot be read (records naming %s)",
+  async (_number, bases) => {
+    await sell(barB.db, await install(barB.db, await seedVenue(barB.db), "0FY3V", bases));
 
-  expect(await check()).toEqual(["ok", true]);
+    expect(await chainChecks(barB.db)).toEqual(["ok", true]);
+    for (const text of UNREADABLE)
+      expect([text, await chainChecks(barB.db, damageTo(text))]).toEqual([text, ["broken", false]]);
+  },
+);
+
+it("the chain checks accept a box that kept no codes", async () => {
+  await sell(barB.db, await install(barB.db, await seedVenue(barB.db), "0FY3V"));
+
   expect(
-    await check(
-      `pragma ignore_check_constraints = on; drop trigger verifactu_identities_guard_update; update verifactu_identities set bases = '{"x":1}'`,
-    ),
-  ).toEqual(["broken", false]);
+    barB.db.all(sql`select bases from verifactu_identities where revocado_en is null`),
+  ).toEqual([{ bases: null }]);
+  expect(await chainChecks(barB.db)).toEqual(["ok", true]);
+});
+
+it.each([
+  ["{", SyntaxError],
+  ['{"x":1}', TypeError],
+])("a sale on kept codes nobody can read records nothing (%s)", async (text, error) => {
+  const db = barB.db;
+  const box = await install(db, await seedVenue(db), "0FY3V", B2);
+  await withoutIdentityTriggers(db, async (tx) =>
+    tx.execute(sql`update verifactu_identities set bases = ${text} where bases is not null`),
+  );
+
+  await expect(sell(db, box)).rejects.toThrow(error);
+
+  expect(filed(db)).toEqual([]);
+  expect(db.all(sql`select id from sales`)).toEqual([]);
 });
 
 describe("the box number a person sees", () => {
@@ -337,10 +320,8 @@ describe("the box number a person sees", () => {
     expect(shown).toEqual(filed(db).map(({ box }) => box));
   });
 
-  // The screen says the box has stopped when a case and a conflict carry one invoice and one name.
-  it("a conflict on a prefixed box still says the box has stopped", async () => {
-    const db = barB.db;
-    const box = await install(db, await seedVenue(db), "0FY3V", B2);
+  /** Sells on `box` and leaves that invoice refused with a case and a conflict, and its series with one. */
+  async function sellIntoConflict(db: Database, box: SeededNodeWithSif & { sifId: string }) {
     const { saleId, fiscal } = await sell(db, box);
     await withTransaction(db, async (tx) => {
       await refusedByAeat(tx, saleId, "3000");
@@ -369,6 +350,13 @@ describe("the box number a person sees", () => {
         },
       });
     });
+  }
+
+  // The screen says the box has stopped when a case and a conflict carry one invoice and one name.
+  it("a conflict on a prefixed box still says the box has stopped", async () => {
+    const db = barB.db;
+    const box = await install(db, await seedVenue(db), "0FY3V", B2);
+    await sellIntoConflict(db, box);
 
     const { cases, activeConflicts } = await overview(db, box.nodeId);
 
@@ -426,12 +414,64 @@ describe("the box number a person sees", () => {
   it("the old box's data names a chain as its records do, and its summary keeps the stored name", async () => {
     await sell(barB.db, await install(barB.db, await seedVenue(barB.db), "0FY3V", B2));
 
-    const [chains, holdings] = await withBackup(barB.db, async (one, other) => [
-      await fiscalUnreturned(one, undefined),
-      await fiscalHoldings(other),
+    const [chains, holdings] = await withBackup(barB.db, async (copy) => [
+      await fiscalUnreturned(copy, undefined),
+      await fiscalHoldings(copy),
     ]);
 
     expect(chains.map(({ ids }) => ids.numeroInstalacion)).toEqual(["B2-0FY3V"]);
     expect(holdings.map(({ numeroInstalacion }) => numeroInstalacion)).toEqual(["0FY3V"]);
   });
+
+  it.each(UNREADABLE)(
+    "a handover still reads the chains when the kept codes cannot be read (%s)",
+    async (text) => {
+      const box = await install(barB.db, await seedVenue(barB.db), "0FY3V", B2);
+      await sell(barB.db, box);
+
+      const read = await withBackup(
+        barB.db,
+        async (copy) => ({
+          holdings: (await fiscalHoldings(copy)).map((each) => each.numeroInstalacion),
+          summary: (await summariseChains(copy)).map((each) => each.numeroInstalacion),
+          toReturn: await otherChainsToReturn(copy, [], "another box", "main box"),
+          unreturned: (await fiscalUnreturned(copy, undefined)).map(
+            ({ ids }) => ids.numeroInstalacion,
+          ),
+        }),
+        damageTo(text),
+      );
+
+      expect(read).toEqual({
+        holdings: ["0FY3V"],
+        summary: ["0FY3V"],
+        toReturn: [{ nodeId: box.nodeId, sifId: box.sifId, after: 0 }],
+        unreturned: ["0FY3V"],
+      });
+    },
+  );
+
+  it.each(UNREADABLE)(
+    "the Fiscal filing screen still opens when the kept codes cannot be read (%s)",
+    async (text) => {
+      const db = barB.db;
+      await stampDeployment(db, "preproduction");
+      const seeded = await seedVenue(db);
+      await install(db, seeded, "0FY9A", B2);
+      const box = await install(db, seeded, "0FY3V", B2);
+      await sellIntoConflict(db, box);
+      await withoutIdentityTriggers(db, async (tx) =>
+        tx.execute(sql`update verifactu_identities set bases = ${text} where bases is not null`),
+      );
+
+      const { cases, activeConflicts, missingHistory } = await overview(db, box.nodeId);
+
+      expect(cases.map(({ record }) => record.numeroInstalacion)).toEqual(["B2-0FY3V"]);
+      expect(activeConflicts.map((each) => each.installationName)).toEqual(["0FY3V", "0FY3V"]);
+      expect(missingHistory.identityChanges.at(-1)).toMatchObject({
+        earlierInstallationName: "0FY9A",
+        installationName: "0FY3V",
+      });
+    },
+  );
 });

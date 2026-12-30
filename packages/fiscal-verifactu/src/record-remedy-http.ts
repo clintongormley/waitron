@@ -9,7 +9,8 @@ import type { AltaInput, RegistroAlta } from "@waitron/verifactu";
 import { applyRecordCorrection, type RemedyPolicy } from "./record-remedy.js";
 import { readCorrectedRecordFacts, type CorrectedRecordFacts } from "./record-remedy-facts.js";
 import { invalid, object, only, requestCaseRegistroId, text } from "./record-remedy-request.js";
-import { currentSif, filedInstallation } from "./registro-sif.js";
+import { filedInstallation } from "./filed-installation.js";
+import { currentSif } from "./registro-sif.js";
 import { decodeRegistroRow, fromRegistroRow } from "./registro-row.js";
 import {
   producerFields,

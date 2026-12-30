@@ -7,8 +7,6 @@ import type { Transaction } from "@waitron/db";
 import type { KeptCodes } from "./filed-installation.js";
 import { verifactuIdentities } from "./schema/verifactu-identities.js";
 
-export { filedInstallation, filedInstallationOfRow } from "./filed-installation.js";
-
 export interface SifRegistration {
   id: string;
   nodeId: NodeId;

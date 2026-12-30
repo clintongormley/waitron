@@ -4,7 +4,8 @@ import type { ModuleOperationInput, NodeSeed, ProvisionedNode, RestoreHook } fro
 import { AppError, hasCode, isAppError } from "@waitron/shared";
 import { activatePreparedModuleAllocation } from "./allocation-preparation.js";
 import { readModuleAllocationSeries } from "./allocation-operation.js";
-import { currentSif, filedInstallation } from "./registro-sif.js";
+import { filedInstallation } from "./filed-installation.js";
+import { currentSif } from "./registro-sif.js";
 import { liveSeriesBases } from "./reserved-series.js";
 
 async function activate(

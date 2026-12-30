@@ -1,15 +1,14 @@
 import type { CanonicalValue } from "@waitron/membership";
 import { MalformedHoldingsError } from "@waitron/module";
 import type { BackupQuery, BackupValue } from "@waitron/store";
-import { filedInstallationOfRow } from "./registro-sif.js";
 
 export type ChainHead = {
   readonly nodeId: string;
   readonly sifId: string;
   readonly idSistemaInformatico: string;
   readonly numeroInstalacion: string;
-  /** The number the chain's records file, with any prefix of the venue's. */
-  readonly filedInstallation: string;
+  /** The installation's kept series codes as stored, which may not be readable. */
+  readonly bases: string | null;
   readonly count: number;
   readonly secuencia: number;
   readonly headRegistroId: string;
@@ -71,10 +70,7 @@ export async function* chainHeads(query: BackupQuery): AsyncGenerator<ChainHead>
       sifId: text(chain.sif_id),
       idSistemaInformatico: text(chain.id_sistema_informatico),
       numeroInstalacion: text(chain.numero_instalacion),
-      filedInstallation: filedInstallationOfRow(
-        text(chain.numero_instalacion),
-        chain.bases === null ? null : text(chain.bases),
-      ),
+      bases: chain.bases === null ? null : text(chain.bases),
       count: Number(required(chain.records)),
       secuencia: Number(required(chain.head)),
       headRegistroId,

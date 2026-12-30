@@ -23,12 +23,27 @@ export function filedInstallation(sif: {
   return prefix === "" ? sif.numeroInstalacion : `${prefix}-${sif.numeroInstalacion}`;
 }
 
-/** `filedInstallation` of a row read in plain SQL, where the kept codes are JSON text. */
+/** The codes in the stored JSON `text`, or null when it is not a list of codes and purposes. */
+export function keptCodes(text: unknown): KeptCodes | null {
+  if (typeof text !== "string") return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  return Array.isArray(value) &&
+    value.every((row) => typeof row?.code === "string" && typeof row.purpose === "string")
+    ? value
+    : null;
+}
+
+/**
+ * `filedInstallation` of a stored row, for a person to read: the stored number alone when its
+ * codes cannot be read. Never for filing, which must not guess a number.
+ */
 export function filedInstallationOfRow(numeroInstalacion: string, bases: string | null): string {
-  return filedInstallation({
-    numeroInstalacion,
-    bases: bases === null ? null : (JSON.parse(bases) as KeptCodes),
-  });
+  return filedInstallation({ numeroInstalacion, bases: keptCodes(bases) });
 }
 
 /** `filedInstallation` of an installation not opened yet, whose codes already end in its number. */

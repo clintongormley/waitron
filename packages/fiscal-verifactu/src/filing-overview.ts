@@ -24,7 +24,7 @@ import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
 import { verifactuSeriesConflicts } from "./schema/verifactu-series-conflicts.js";
 import { verifactuIdentities } from "./schema/verifactu-identities.js";
-import { filedInstallationOfRow } from "./registro-sif.js";
+import { filedInstallationOfRow } from "./filed-installation.js";
 
 /**
  * What the Fiscal filing screen shows, read in the caller's one transaction by a fixed number of

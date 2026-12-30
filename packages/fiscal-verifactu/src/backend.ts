@@ -55,7 +55,8 @@ import type {
   SistemaInformatico,
 } from "@waitron/verifactu";
 import { appendToChain, latestRecord, refuseUnlessServingPrimary } from "./chain.js";
-import { currentSif, filedInstallation } from "./registro-sif.js";
+import { filedInstallation } from "./filed-installation.js";
+import { currentSif } from "./registro-sif.js";
 import { assertNoActiveConflict } from "./conflict-evidence.js";
 import type { SifRegistration } from "./registro-sif.js";
 import { decodeRegistroRow, fromRegistroRow, toAeatDate } from "./registro-row.js";

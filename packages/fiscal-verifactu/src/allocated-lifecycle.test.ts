@@ -19,6 +19,7 @@ import {
 } from "@waitron/module";
 import { fakeModule } from "@waitron/module/src/testing/fake-module.js";
 import { AppError } from "@waitron/shared";
+import { B2_CODES } from "../test/first-invoice.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedTaxpayers, TAXPAYER_A } from "../test/fixtures.js";
 import {
@@ -228,14 +229,8 @@ it("the setup seed creates exactly the supplied SIF and every purpose without sc
 });
 
 it("the set-up command prints the box number with its prefix", async () => {
-  const codes = [
-    { code: "B2-S", purpose: "standard" },
-    { code: "B2-F", purpose: "full" },
-    { code: "B2-SR", purpose: "corrective" },
-    { code: "B2-FR", purpose: "full_corrective" },
-  ];
   const report = await attempt("setup", (tx, operation) => seed.run(tx, node, operation), {
-    codes,
+    codes: B2_CODES,
   });
   expect(report).toMatch(/^SIF \S+ \(installation B2-S000001\)$/);
 });

@@ -11,6 +11,7 @@ import {
 } from "@waitron/module";
 import { AppError } from "@waitron/shared";
 import type { Logger } from "@waitron/server-kit";
+import { B2_CODES } from "../test/first-invoice.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedLiveConflict, liveConflictNode } from "../test/live-conflict-fixture.js";
 import { withoutIdentityTriggers } from "../test/sif-fixture.js";
@@ -160,12 +161,7 @@ it("names a prefixed box in the status as its records file it", async () => {
   await withoutIdentityTriggers(suite.db, (tx) =>
     tx.update(verifactuIdentities).set({
       numeroInstalacion: "0FY3V",
-      bases: [
-        { code: "B2-S", purpose: "standard" },
-        { code: "B2-F", purpose: "full" },
-        { code: "B2-SR", purpose: "corrective" },
-        { code: "B2-FR", purpose: "full_corrective" },
-      ],
+      bases: B2_CODES,
     }),
   );
 

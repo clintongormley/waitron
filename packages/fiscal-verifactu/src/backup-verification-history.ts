@@ -53,7 +53,7 @@ function timestamp(value: unknown): value is string {
     new Date(value).toISOString() === value
   );
 }
-export function json(value: BackupValue | undefined): unknown {
+function json(value: BackupValue | undefined): unknown {
   if (typeof value !== "string") return null;
   try {
     return JSON.parse(value) as unknown;
@@ -84,7 +84,7 @@ const SCOPE = [
   ["allocation_key", "allocationId"],
 ] as const;
 const BINDING = ["eventId", "operatorId", "sourceId", "targetNodeId", "incidentEvidence"] as const;
-export function bases(value: unknown): value is { code: string; purpose: string }[] {
+function bases(value: unknown): value is { code: string; purpose: string }[] {
   return (
     Array.isArray(value) &&
     value.every((row) => exact(row, ["code", "purpose"]) && text(row.code) && text(row.purpose))

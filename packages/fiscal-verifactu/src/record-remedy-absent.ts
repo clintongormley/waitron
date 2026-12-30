@@ -9,7 +9,8 @@ import { appendToChain } from "./chain.js";
 import { caseEventByActionKey, findFilingCase, recordCaseEvent } from "./filing-cases.js";
 import { admitRecordRemedy, isInHistory, type RemedyPolicy } from "./record-remedy.js";
 import type { RegistroRow } from "./registro-row.js";
-import { currentSif, filedInstallation } from "./registro-sif.js";
+import { filedInstallation } from "./filed-installation.js";
+import { currentSif } from "./registro-sif.js";
 import { queueSubmission } from "./queue-submission.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
 import {
