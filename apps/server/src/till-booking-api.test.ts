@@ -1,3 +1,4 @@
+import { attestTenderRefund, tenderRefundIsLive } from "./tender-refund-sends.js";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
 import { Hono } from "hono";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
@@ -1451,4 +1452,95 @@ it("sends no second refund for a booking already returned in full by the provide
     { state: "failed", providerStatus: "completed", sentAt: null },
   ]);
   expect(venue.card.refundCalls).toEqual([]);
+});
+
+async function countedBookingRefund() {
+  const { id, take } = await readerBooking();
+  expect((await take()).json.outcome).toBe("received");
+  const [sale] = await suite.db.select().from(sales);
+  const saleId = sale!.id;
+  const { pressBody, press, tenderOf } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+  const tenderId = await tenderOf(saleId);
+  venue.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "network" } });
+  expect((await press(saleId, await pressBody(saleId, "40.00", tenderId))).status).toBe(200);
+  const [first] = await suite.db.select().from(refunds);
+  await attestTenderRefund(
+    { ...venue, admission: testTradingAdmission(), refundProviderFor: async () => venue.card },
+    first!.id,
+    "failed",
+    { attestedBy: venue.adminId, note: "Not listed" },
+  );
+  return { id, saleId, tenderId, refundId: first!.id };
+}
+
+it("checks for a late card return before paying outside on till Cancel", async () => {
+  const { id, saleId } = await countedBookingRefund();
+  const { shownFor } = bookingPaymentCredit(
+    () => venue,
+    () => venue.adminDashboard.split("=")[1]!,
+  );
+  const body = {
+    deposit: "give_back",
+    place: "outside_waitron",
+    payments: await shownFor([saleId]),
+  };
+  const lookup = vi.spyOn(venue.card, "lookupRefund").mockResolvedValue({
+    kind: "match",
+    providerRefundRef: "late",
+    outcome: "completed",
+    providerStatus: "succeeded",
+  });
+  expect((await cancel(id, { ...body, ...approve("9999") })).status).toBe(401);
+  expect(lookup).not.toHaveBeenCalled();
+  const result = await cancel(id, { ...body, ...approve() });
+  expect(await suite.db.select().from(refunds)).toMatchObject([
+    { state: "completed", providerRefundRef: "late" },
+  ]);
+  expect(result).toEqual(refused(409, "give_back.changed", { saleId }));
+  expect((await stored(id)).status).toBe("booked");
+});
+
+it("allows cash after a booking card refund check times out", async () => {
+  const { saleId, tenderId, refundId } = await countedBookingRefund();
+  const [link] = await suite.db.select().from(invoiceCorrectionRefunds);
+  const invoiceCorrectionId = link!.invoiceCorrectionId;
+  const post = (url: string, fields: object) =>
+    send(venue.app, venue.cookie, "POST", url, {
+      submissionId: randomUUID(),
+      ...approve(),
+      ...fields,
+    });
+  let release!: () => void;
+  const hold = new Promise<{ kind: "unreachable" }>((resolve) => {
+    release = () => resolve({ kind: "unreachable" });
+  });
+  const lookup = vi.spyOn(venue.card, "lookupRefund").mockReturnValue(hold);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const attempt = post(`/api/transactions/${saleId}/refunds`, {
+      tenderId,
+      invoiceCorrectionId,
+      appliedAmount: "40.00",
+      tipAmount: "0.00",
+      reason: "Cancelled",
+    });
+    await vi.waitFor(() => expect(lookup).toHaveBeenCalled());
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await attempt).toMatchObject({ status: 409, json: { code: "bill.refund_in_progress" } });
+    const cash = post(`/api/invoice-corrections/${invoiceCorrectionId}/cash`, {
+      amount: "40.00",
+      cashInstead: true,
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+    const paid = await cash;
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+  } finally {
+    vi.useRealTimers();
+    release();
+    await vi.waitFor(() => expect(tenderRefundIsLive(suite.db, refundId)).toBe(false));
+  }
+  expect(await suite.db.select().from(refunds)).toMatchObject([
+    { state: "failed" },
+    { state: "completed", method: "cash", appliedAmount: 4000 },
+  ]);
 });
