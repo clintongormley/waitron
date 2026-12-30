@@ -435,3 +435,12 @@ it("keeps the current hidden role's name and allows time edits without assigning
     expect.objectContaining({ endsAt: "18:00" }),
   );
 });
+
+it.each([true, false])("groups the shift areas by kind (existing %s)", async (existing) => {
+  await mount(existing);
+  const menu = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=area]")!;
+  expect(menu.options.map(({ label, group }) => [label, group])).toEqual([
+    ["Restaurant", "Departments"],
+    ["Kitchen", "Prep stations"],
+  ]);
+});

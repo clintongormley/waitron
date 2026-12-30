@@ -316,7 +316,7 @@ describe("rota-day's heading", () => {
     el.show = kitchen;
     el.businessDay = "2026-12-03";
     await el.updateComplete;
-    expect(text(root.querySelector("[data-day-head]"))).toBe("Thu 3 Dec 1 over");
+    expect(text(root.querySelector("[data-day-head]"))).toBe("Thu 3 Dec 1 not needed");
   });
   it.each([
     ["an area", kitchen],

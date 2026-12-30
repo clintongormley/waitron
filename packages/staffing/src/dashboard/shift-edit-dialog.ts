@@ -15,6 +15,7 @@ import {
 } from "@waitron/ui";
 import { hoursText } from "@waitron/workforce/hours-strings";
 import { codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
+import { areaOptions } from "./area-options.js";
 import { areaKey, blockSpan } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
@@ -328,9 +329,7 @@ export class ShiftEditDialog extends LitElement {
       { value: string; label: string; disabled?: boolean }[]
     > = {
       personId: this.week.people.map((p) => ({ value: p.personId, label: p.name })),
-      area: this.week.areas
-        .filter((a) => a.active)
-        .map((a) => ({ value: areaKey(a.area), label: a.name })),
+      area: areaOptions(this.week.areas.filter((a) => a.active)),
       staffRoleId: this.week.staffRoles
         .filter((r) => !r.hidden || (this.shiftId && r.id === this.baseline.staffRoleId))
         .sort(compareNamedLabels)

@@ -81,13 +81,15 @@ describe("the Rota by area", () => {
       expect(text(el)).toContain(label);
     expect(normal(r.querySelector("[data-slot=empty]")!.textContent!)).toBe("09:00–17:00 · Fill");
     const attention = el.shadowRoot!.querySelector("[data-test=attention]")!;
-    expect(normal(attention.textContent!)).toContain("1 unfilled · 1 partly uncovered · 1 over");
+    expect(normal(attention.textContent!)).toContain(
+      "1 unfilled · 1 partly uncovered · 1 not needed",
+    );
     expect(
       [...attention.querySelectorAll(".count")].map((b) => [b.localName, normal(b.textContent!)]),
     ).toEqual([
       ["button", "1 unfilled"],
       ["button", "1 partly uncovered"],
-      ["button", "1 over"],
+      ["button", "1 not needed"],
     ]);
     expect(el.shadowRoot!.querySelector("[data-person]")).toBeNull();
     expect(area(el).shadowRoot!.querySelector("[data-person]")).toBeNull();
@@ -338,10 +340,11 @@ describe("the Rota's Show menu", () => {
     expect(menu.label).toBe("Show");
     expect(menu.options.map((o) => o.value)).toEqual([
       "everyone",
-      "station:kitchen",
       "department:restaurant",
+      "station:kitchen",
     ]);
-    expect(menu.options.map((o) => o.label)).toEqual(["Everyone", "Kitchen", "Restaurant"]);
+    expect(menu.options.map((o) => o.label)).toEqual(["Everyone", "Restaurant", "Kitchen"]);
+    expect(menu.options.map((o) => o.group)).toEqual([undefined, "Departments", "Prep stations"]);
     menu.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "everyone" } }));
     expect(el.open).toHaveBeenCalledWith("rota", { week: "2026-11-30", area: "everyone" });
     expect(el.shadowRoot!.querySelector("[data-test=by-area]")).toBeNull();
@@ -524,7 +527,7 @@ describe("the Rota's bar", () => {
     expect(shown.map((b) => [b.localName, normal(b.textContent!)])).toEqual([
       ["button", "1 unfilled"],
       ["button", "1 partly uncovered"],
-      ["button", "1 over"],
+      ["button", "1 not needed"],
     ]);
     const still = q(el, "[data-test=still-published]");
     const left = [
@@ -632,7 +635,7 @@ describe("the Rota's bar", () => {
     await vi.waitFor(() => expect(q(el, "[data-test=no-rules]")).toBeTruthy());
     expect(q(el, "[data-test=labour-count]")).toBeNull();
     expect(normal(q(el, "[data-test=bar]")!.textContent!)).toContain(
-      "1 unfilled · 1 partly uncovered · 1 over · No labour rules to check against",
+      "1 unfilled · 1 partly uncovered · 1 not needed · No labour rules to check against",
     );
     expect(box(q(el, "[data-test=no-rules]")!).left).toBeGreaterThan(box(counts(el).at(-1)!).left);
   });
@@ -716,8 +719,8 @@ describe("the Rota's bar", () => {
   });
   it("zero counts are left out; with none it reads All slots filled", async () => {
     const some = await mount(rotaApi(async (w) => allFilled(w, true)).api);
-    expect(counts(some).map((b) => normal(b.textContent!))).toEqual(["1 over"]);
-    expect(normal(q(some, "[data-test=attention]")!.textContent!)).toBe("1 over");
+    expect(counts(some).map((b) => normal(b.textContent!))).toEqual(["1 not needed"]);
+    expect(normal(q(some, "[data-test=attention]")!.textContent!)).toBe("1 not needed");
     expect(getComputedStyle(counts(some)[0]!).color).toBe(tokenColour("--wt-color-warning"));
     const none = await mount(rotaApi(async (w) => allFilled(w)).api);
     expect(counts(none)).toEqual([]);
@@ -760,7 +763,7 @@ describe("the Rota's bar", () => {
     expect(q(el, "[data-test=attention]")!.hasAttribute("role")).toBe(false);
     const status = q(el, "[data-test=attention-status]")!;
     expect(status.getAttribute("role")).toBe("status");
-    expect(normal(status.textContent!)).toBe("1 unfilled · 1 partly uncovered · 1 over");
+    expect(normal(status.textContent!)).toBe("1 unfilled · 1 partly uncovered · 1 not needed");
     expect(box(status).width).toBeLessThanOrEqual(1);
     const filled = await mount(rotaApi(async (w) => allFilled(w)).api);
     expect(normal(q(filled, "[data-test=attention-status]")!.textContent!)).toBe(
@@ -1169,6 +1172,19 @@ const dayHead = (root: ShadowRoot, day: string) =>
   root.querySelector<HTMLElement>(`th[data-day-head="${day}"]`)!;
 
 describe("the Rota's count buttons and day headers", () => {
+  it("a mouse click outlines the shift until another click", async () => {
+    const el = await mount();
+    const card = area(el).shadowRoot!.querySelector<HTMLElement>("[data-shift=over]")!;
+    await userEvent.click(countButton(el, "over"));
+    expect(getComputedStyle(card).outlineStyle).toBe("solid");
+    expect(getComputedStyle(card).outlineWidth).toBe("2px");
+    await userEvent.click(countButton(el, "partly"));
+    expect(getComputedStyle(card).outlineStyle).toBe("none");
+    expect(
+      getComputedStyle(area(el).shadowRoot!.querySelector("[data-slot=part]")!).outlineStyle,
+    ).toBe("solid");
+  });
+
   it("each count button focuses the next such slot, wrapping", async () => {
     const el = await mount(twoUnfilled());
     const r = area(el).shadowRoot!;
@@ -1218,8 +1234,13 @@ describe("the Rota's count buttons and day headers", () => {
     const el = await mount(twoUnfilled(), "1280px", { area: "everyone" }, "rota-by-person");
     const r = await everyone(el);
     for (const day of ["2026-12-01", "2026-12-04", "2026-12-01"]) {
-      countButton(el, "unfilled").click();
+      await userEvent.click(countButton(el, "unfilled"));
       await vi.waitFor(() => expect(r.activeElement).toBe(dayHead(r, day)));
+      expect(getComputedStyle(dayHead(r, day)).outlineStyle).toBe("solid");
+      const style = getComputedStyle(dayHead(r, day));
+      expect(parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth)).toBeLessThanOrEqual(
+        0,
+      );
       expect(r.activeElement!.textContent).toContain("unfilled");
       expect(r.activeElement!.getAttribute("tabindex")).toBe("-1");
     }
@@ -1235,7 +1256,7 @@ describe("the Rota's count buttons and day headers", () => {
     const r = area(el).shadowRoot!;
     expect(normal(dayHead(r, "2026-12-04").textContent!)).toContain("1 unfilled");
     expect(normal(dayHead(r, "2026-12-01").textContent!)).toContain("1 partly uncovered");
-    expect(normal(dayHead(r, "2026-12-03").textContent!)).toContain("1 over");
+    expect(normal(dayHead(r, "2026-12-03").textContent!)).toContain("1 not needed");
     expect(normal(dayHead(r, "2026-12-02").textContent!)).toBe("Wed 2");
     expect(normal(dayHead(r, "2026-11-30").textContent!)).toContain("Closed");
     expect([...r.querySelectorAll("td")].filter((c) => c.textContent!.includes("Closed"))).toEqual(
@@ -1531,7 +1552,7 @@ describe("the Rota on a phone", () => {
     expect(show(el)).toBeTruthy();
     expect(q(el, "[data-test=state]")).toBeTruthy();
     expect(normal(q(el, "[data-test=attention]")!.textContent!)).toBe(
-      "1 unfilled · 1 partly uncovered · 1 over",
+      "1 unfilled · 1 partly uncovered · 1 not needed",
     );
     const week = q(el, "[data-test=week]")!;
     expect(week.querySelector("button")).toBeNull();
@@ -1636,8 +1657,9 @@ describe("the Rota on a phone", () => {
     );
     await userEvent.click(strip(el)[0]!);
     const unfilled = q(el, "[data-test=attention] [data-kind=unfilled]")!;
-    unfilled.click();
+    await userEvent.click(unfilled);
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(strip(el)[4]));
+    expect(getComputedStyle(strip(el)[4]!).outlineStyle).toBe("solid");
     expect(strip(el)[4]!.getAttribute("aria-pressed")).toBe("true");
     expect(day(el).businessDay).toBe("2026-12-04");
     unfilled.click();

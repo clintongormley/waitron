@@ -29,6 +29,15 @@ export function dayHead(week: RotaWeek, show: Show, businessDay: string) {
   </th>`;
 }
 
+export function markCountTarget(target: HTMLElement) {
+  target.setAttribute("data-count-target", "");
+  target.addEventListener("blur", () => target.removeAttribute("data-count-target"), {
+    once: true,
+  });
+  target.focus();
+  target.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
 /** Focuses a target's slot, card or day header, letting focus land on one that is not a button.
  *  False when the grid does not draw it. */
 export function focusIn(root: ShadowRoot, target: Target, bySlot: boolean): boolean {
@@ -42,8 +51,7 @@ export function focusIn(root: ShadowRoot, target: Target, bySlot: boolean): bool
   const found = selector ? root.querySelector<HTMLElement>(selector) : null;
   if (!found) return false;
   if (found.tabIndex < 0) found.tabIndex = -1;
-  found.focus();
-  found.scrollIntoView({ block: "nearest", inline: "nearest" });
+  markCountTarget(found);
   return true;
 }
 
@@ -158,6 +166,13 @@ export class RotaByArea extends LitElement {
           var(--wt-field-line-width-active) solid var(--wt-color-focus)
         );
         outline-offset: var(--wt-focus-offset);
+      }
+      :focus[data-count-target] {
+        outline: var(--wt-state-outline);
+        outline-offset: var(--wt-focus-offset);
+      }
+      th:focus[data-count-target] {
+        outline-offset: calc(-1 * var(--wt-focus-offset));
       }
       small {
         display: block;
