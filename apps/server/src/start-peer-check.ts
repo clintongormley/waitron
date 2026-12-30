@@ -415,7 +415,8 @@ export async function recordSupersededAtStart(
 }
 
 // A backup stop names a term ahead of the held list. A planned switch has an operation id.
-// A crash after signing can leave our own next list alongside the emergency stop.
+// Our own list can still be current when the spare declares an emergency before signing,
+// or already renewed if we crashed between signing and clearing the stop.
 export function emergencyStop(
   stop: HandoverRestriction | null,
   held: SignedMembershipDocument | null,
@@ -436,7 +437,6 @@ export function emergencyStop(
       standingOf(held, stop.nodeId) === "sell-only") ||
     (main === stop.nodeId &&
       held.signerNodeId === main &&
-      held.body.term > stop.membershipTerm &&
       standingOf(held, stop.successorNodeId) === "serving-secondary")
   );
 }

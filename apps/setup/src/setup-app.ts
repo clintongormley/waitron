@@ -972,6 +972,7 @@ export class SetupApp extends LitElement {
     this.otherBoxFound = state === "other-box-answers";
   }
 
+  // Bound retries because a box with its LAN answer off never asks.
   #startVenueNameReads(): void {
     this.#stopVenueNameReads();
     const justRead = this.#venueNameJustRead;
@@ -1039,6 +1040,7 @@ export class SetupApp extends LitElement {
 
   @state() private joinRefusal?: { code: string; params?: Record<string, unknown> };
   @state() private connectError?: Message;
+  #liveRestoreOnly?: SetupStatus;
   @state() private restoreError?: Message;
   @state() private restoreInvalidField?: RestoreField;
   /** Set from `restore.stream_source_live`/`restore.stream_source_unchecked` on the archive path. */
@@ -1121,8 +1123,6 @@ export class SetupApp extends LitElement {
   override firstUpdated(): void {
     void this.#boot();
   }
-
-  #liveRestoreOnly?: SetupStatus;
   /** Late initial reads must not overwrite a newer user-initiated connection check. */
   async #boot(): Promise<void> {
     const generation = ++this.#connectionGeneration;

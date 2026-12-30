@@ -26,6 +26,7 @@ import { advanceHandover, beginHandover } from "./handover-store.js";
 import type { ReturnState } from "./return-records.js";
 import {
   readSuccessor,
+  renderRestrictedPage,
   restrictedPageAnswer,
   restrictedPageRoute,
   successorText,
@@ -1455,4 +1456,12 @@ describe("the restricted page's download section", () => {
       expect(markup(passwordGone)).not.toContain('role="alert"');
     },
   );
+});
+
+it("a stopped emergency box explains the HTTP restriction instead of promising Take over", () => {
+  const view = { follow: true, planned: false, returnState: null };
+  expect(renderRestrictedPage(view, "en-GB", true)).toContain("this page will offer");
+  const insecure = renderRestrictedPage(view, "en-GB", false);
+  expect(insecure).toContain("This box cannot take over as the main box over HTTP.");
+  expect(insecure).not.toContain("this page will offer");
 });

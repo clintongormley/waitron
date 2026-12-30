@@ -35,7 +35,7 @@ Deixa apagat el servidor anterior fins i tot després de confirmar la substituci
 
 Revisa els pagaments abans de tornar a cobrar. Un client pot haver pagat amb el mòbil sense que la venda conste al servidor anterior. El datàfon pot haver cobrat sense que s’imprimisca el rebut. Els cobraments en efectiu posteriors a la còpia, les factures sense enviar i les comandes sense imprimir poden estar només al servidor anterior.
 
-Per tornar a treballar amb este servidor, conserva la còpia més recent del servidor de substitució i apaga’l. Si apareix **Recupera una còpia de seguretat**, tria esta opció, torna a iniciar sessió i introduïx la clau mestra. Este servidor ompli les dades guardades de la ubicació de la còpia. En un servidor nou, tingues també a mà les dades de l’emmagatzematge.
+Per tornar a treballar amb este servidor, conserva la còpia més recent del servidor de substitució i apaga’l. Si apareix **Recupera una còpia de seguretat**, tria esta opció, torna a iniciar sessió i introduïx la clau mestra. Este servidor ompli les dades guardades de la ubicació de la còpia de seguretat. En un servidor nou, tingues també a mà les dades de l’emmagatzematge.
 
 Per a restaurar des de la línia d’ordres, para el servei de Waitron i executa l’ordre de restauració de l’apartat sobre les ordres de l’operador (`bin-restore.js`) de la guia
 d’instal·lació. Fes servir les credencials que permeten obrir la còpia triada i autoritzar la restauració. Quan

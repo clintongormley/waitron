@@ -49,6 +49,7 @@ async function fixture(
   log?: Logger,
   lastErrorCode = "restore.flow_unreadable",
   emergencyRestore = false,
+  version?: string,
 ) {
   const stateDir = await mkdtemp(join(tmpdir(), "restore-discard-"));
   dirs.push(stateDir);
@@ -80,7 +81,12 @@ async function fixture(
   );
   if (phase === "unreadable")
     await writeFile(join(stateDir, "flows/restore/record.json"), "broken");
-  const state = { ...FRESH, level: "recovery" as const, lastErrorCode };
+  const state = {
+    ...FRESH,
+    level: "recovery" as const,
+    lastErrorCode,
+    ...(version && { version }),
+  };
   await writeRecoveryState(stateDir, state);
   const onRetry = vi.fn(() => Promise.resolve());
   const app = recoveryApp({
@@ -125,6 +131,28 @@ async function fixture(
     );
   return { stateDir, venueDir, request, discard, onRetry, app };
 }
+it.each(["provisioning.database_ahead", "server.unreleased_build"])(
+  "shows another box without retrying a saved emergency restore held by %s",
+  async (code) => {
+    vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version: "1.2.2" });
+    try {
+      const f = await fixture("placing", undefined, code, true, "1.2.2");
+      const stop = f.app.startRetry();
+      try {
+        const html = await (await f.request("/")).text();
+        expect.soft(html).toContain("<h2>Recover the restaurant on another box</h2>");
+        expect(html).not.toContain("This restaurant now sells on another box");
+        expect(html).not.toContain(">Try again</button>");
+        expect((await f.request("/recovery-api/retry", "")).status).toBe(409);
+        expect((await f.discard()).status).toBe(409);
+      } finally {
+        stop();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);
 it.each([
   ["staged", "storage.disk_full"],
   ["placing", "storage.disk_full"],
@@ -142,7 +170,7 @@ it.each([
       expect.soft(html).toContain("<h1>Recovering from backup did not finish</h1>");
     } else {
       expect.soft(html).toContain("disk is full</h1>");
-      expect.soft(html).toContain("Recovering from backup did not finish");
+      expect.soft(html).toContain("Recovering from backup did not finish.");
       expect.soft(html).toContain("Other files");
     }
     expect(html).toContain("Technical details");

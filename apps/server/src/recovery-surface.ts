@@ -348,12 +348,12 @@ export function recoveryApp(given: RecoveryDeps) {
       path !== "/recovery-api/report-sent" &&
       path !== "/box-screen" &&
       path !== "/recovery-api/status" &&
-      enabled &&
+      (enabled || waitsForAnotherVersion(deps.state)) &&
       emergency &&
       (await emergency)
     ) {
       if (
-        (method === "POST" && path === "/recovery-api/retry") ||
+        (enabled && method === "POST" && path === "/recovery-api/retry") ||
         (method === "GET" && path === "/recovery-api/report")
       )
         return next();

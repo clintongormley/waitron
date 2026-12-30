@@ -846,6 +846,66 @@ describe("the start check on a real start", () => {
     expect(await health.json()).toEqual({ ok: true, tradingAvailable: false });
   }, 60_000);
 
+  it.each(["emergency", "controlled"] as const)(
+    "after a signed %s operation and silence, only an emergency allows Take over",
+    async (scenario) => {
+      const url = await startPeer((box) => ({
+        openOperation: {
+          operationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          role: "destination",
+          scenario,
+          state: scenario === "emergency" ? "emergency_declared" : "filing_assumed",
+          sourceNodeId: box,
+          destinationNodeId: SPARE.nodeId,
+        },
+        ...(scenario === "controlled" && {
+          heldMembership: spareChart(2, [
+            [box, "sell-only", OWN_URL],
+            [SPARE.nodeId, "serving-primary", "https://spare.example"],
+          ]),
+        }),
+      }));
+      const booted = await boot(suite, { spareUrl: url, joined: true });
+      expect(booted.acceptingSales).toBe(false);
+      expect((await readNodeMembership(suite.db))?.body.term).toBe(
+        scenario === "emergency" ? 1 : 2,
+      );
+      expect(await readHandoverRestriction(suite.node, booted.nodeId)).toMatchObject({
+        successorNodeId: SPARE.nodeId,
+      });
+      await server!.close();
+      server = undefined;
+      await new Promise<void>((done) => peer!.close(() => done()));
+      peer = undefined;
+      beforeServerStarts();
+      server = await startServer(booted.env, booted.env, {
+        waitingStart: { intervalMs: 60_000, secure: () => true },
+        timings: { maxTickMs: 600_000 },
+      });
+      const base = `http://127.0.0.1:${httpPort()}`;
+      const home = await (await fetch(base + "/", { headers: { accept: "text/html" } })).text();
+      expect(home.includes('action="/carry-on"')).toBe(scenario === "emergency");
+      expect(await (await fetch(base + "/api/node")).json()).toMatchObject({
+        acceptingSales: false,
+      });
+      if (scenario === "emergency") {
+        const response = await fetch(base + "/carry-on", {
+          method: "POST",
+          body: new URLSearchParams({
+            email: "owner@example.test",
+            password: "dashPass123",
+            switchedOff: "yes",
+            noOtherRecovery: "yes",
+          }),
+        });
+        expect(response.status).toBe(200);
+        expect(await readHandoverRestriction(suite.node, booted.nodeId)).toBeNull();
+        expect((await readNodeMembership(suite.db))?.body.term).toBe(2);
+      }
+    },
+    60_000,
+  );
+
   it("a joined peer holding a newer chart that fences this box: the chart is held and the box starts restricted", async () => {
     const url = await startPeer((box) => ({
       heldMembership: spareChart(2, [

@@ -37,7 +37,7 @@ import {
 } from "./i18n/restricted-page.js";
 import { emergencyStop } from "./start-peer-check.js";
 import { foldedDownload, leaveWhenDoneScript, WAITING_HEADER } from "./waiting-page.js";
-import { LIVE_BOX_WORDS, type WaitingUiLocale } from "./i18n/waiting-page.js";
+import { LIVE_BOX_WORDS, WAITING_PAGE_WORDS, type WaitingUiLocale } from "./i18n/waiting-page.js";
 import { mainBoxToAsk } from "./main-box-answer.js";
 import type { ReplacedResetMarker } from "./replaced-reset.js";
 
@@ -483,7 +483,7 @@ export function renderRestrictedPage(
 ${httpsLinkLine(view.successorUrl, text.openDashboard)}
 ${line === undefined ? "" : `<p>${escapeHtml(line)}</p>`}
 ${view.handoverPage === undefined || !/^https?:\/\//.test(view.handoverPage) ? "" : `<p><a href="${escapeHtml(view.handoverPage)}">${escapeHtml(text.progress)}</a></p>`}
-${view.follow ? `<p>${escapeHtml(LIVE_BOX_WORDS[locale].how)}</p><script>${follow}</script>` : ""}
+${view.follow ? `<p>${escapeHtml(secure ? LIVE_BOX_WORDS[locale].how : WAITING_PAGE_WORDS[locale].carryOn.insecure)}</p><script>${follow}</script>` : ""}
 ${downloadSection(view, locale, secure)}`,
     BOX_FORM_STYLE,
   );

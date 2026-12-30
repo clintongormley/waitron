@@ -277,7 +277,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
         secure: carryOn.secure,
         passkey: carryOn.passkey,
         throttle,
-        // A waiting box holds no handover restriction: it did not hand over in a planned handover.
+        // A planned handover never enters this wait.
         planned: async () => false,
         answer: (c, status, download) =>
           waitingPageAnswer(

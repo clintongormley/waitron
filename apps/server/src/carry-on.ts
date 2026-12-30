@@ -52,6 +52,7 @@ import type { Logger } from "./logger.js";
 import { requireNodeOperationHttps } from "./node-operation-https.js";
 import { createPasswordThrottle, type PasswordThrottle } from "./password-throttle.js";
 import { isSecure } from "./encrypted-connection.js";
+import { FORM_MESSAGE_STYLE } from "@waitron/ui-core/form-message-style";
 import { escapeHtml } from "./html-page.js";
 import { formLine, pageLanguage, renderLogoBoxPage } from "./guide-pages.js";
 import { readSuccessor, successorText, type OldBoxDownloadState } from "./restricted-page.js";
@@ -73,7 +74,7 @@ import {
 
 /**
  * What a carry-on finds once any re-ask in flight has settled. A peer's answer wins over the
- * person's statement (Ruling R16): it is signed evidence, and a known handover cannot be undone.
+ * person's statement (Ruling R16): a live replacement rules out taking over.
  */
 export type CarryOnTurn =
   | { kind: "live" | "failed" }
@@ -519,7 +520,21 @@ export function mountCarryOn(
       case "carried-on":
         return carriedOn();
       case "answered":
-        if (turn.outcome.result === "superseded") return known(turn.outcome.successorNodeId);
+        if (turn.outcome.result === "superseded") {
+          if (turn.outcome.plannedOperationId !== undefined)
+            return known(turn.outcome.successorNodeId);
+          return c.html(
+            renderLogoBoxPage(
+              locale,
+              words.peerAnsweredTitle,
+              `<h1>${escapeHtml(words.peerAnsweredTitle)}</h1>` +
+                formLine(LIVE_BOX_WORDS[locale].refused) +
+                `<p><a href="${escapeHtml(destination)}">${escapeHtml(words.back)}</a></p>`,
+              FORM_MESSAGE_STYLE,
+            ),
+            409,
+          );
+        }
         return c.html(
           flowPage(
             locale,
@@ -554,7 +569,7 @@ export function mountCarryOn(
         const held = await readNodeMembership(deps.db);
         if (!held || !emergencyStop(stop, held))
           throw new AppError("handover.known_handover", { successorNodeId: stop.successorNodeId });
-        if (held.signerNodeId !== deps.nodeId) {
+        if (held.signerNodeId !== deps.nodeId || held.body.term === stop.membershipTerm) {
           const next = await mintNextMembershipDocument(
             { db: deps.db, node: deps.node, ring: deps.credentialKeyRing },
             {

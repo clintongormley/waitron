@@ -278,12 +278,12 @@ export function startFailureText(
     lines.unshift(place.spare ? words.isSpareNamed : words.isSpare);
   if (given.emergencyRetry) {
     const full = title === "diskFull" || state.lastErrorCode === "restore.archive_resource_limit";
-    if (full) lines.unshift(words.recovery);
+    if (full) lines.unshift(`${words.recovery}.`);
     return {
       title: full ? words.diskFull : layout === UNKNOWN ? words.recovery : words[heading],
       ...(red && { red: words[red] }),
       lines,
-      retry: true,
+      retry: !waitsForAnotherVersion(state),
       ways: [recoverElsewhereOnBox(locale)],
     };
   }
