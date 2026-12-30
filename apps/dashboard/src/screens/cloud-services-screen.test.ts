@@ -970,7 +970,7 @@ it("ages a displayed observation without extending the login or reading the stat
   const translation = () => el.shadowRoot!.querySelector('wt-menu-row[label="Translate all"]');
   expect(translation()?.getAttribute("value")).toBe("Not working");
   expect(label()).toBe("Needs attention");
-  await expect.poll(label, { timeout: 2000 }).toBeUndefined();
+  await expect.poll(label, { timeout: 2000 }).toBe("Not working");
   expect(translation()).toBeNull();
   // The plan's one opening read (A1185) is the only request besides the status.
   expect(calls).toEqual(["/management-api/cloud/status", "/management-api/cloud/billing"]);

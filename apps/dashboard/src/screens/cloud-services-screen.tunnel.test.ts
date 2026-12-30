@@ -273,8 +273,10 @@ for (const enabled of [false, true])
 it.each([
   ["active", false, "ready", "healthy", undefined],
   ["active", false, "failed", "failed", undefined],
-  ["unavailable", true, "ready", "failed", undefined],
+  ["unavailable", true, "ready", "failed", "Not working"],
   ["active", true, "ready", "healthy", undefined],
+  ["active", true, "unconfigured", "unknown", "Not working"],
+  ["active", true, "ready", "unknown", "Not working"],
   ["active", true, "ready", "failed", "Not working"],
   ["active", true, "failed", "failed", "Setup failed"],
   ["active", true, "provisioning", "unknown", "Setting up"],

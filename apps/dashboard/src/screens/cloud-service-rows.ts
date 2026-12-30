@@ -207,9 +207,11 @@ export function serviceRows(
   const trouble =
     remote?.state === "failed" || remote?.state === "provisioning"
       ? t(`cloud.state_${remote.state}`)
-      : remote?.health === "failed" || remote?.health === "degraded"
-        ? t(`cloud.health_${remote.health}`)
-        : "";
+      : remote?.state !== "ready" || remote.health === "unknown"
+        ? t("cloud.health_failed")
+        : remote.health === "failed" || remote.health === "degraded"
+          ? t(`cloud.health_${remote.health}`)
+          : "";
   const translationFailed = recent.some(
     ({ service, health }) => service === "content_translation" && health === "failed",
   );
