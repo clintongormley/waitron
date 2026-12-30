@@ -2269,7 +2269,8 @@ export const en = {
     "The box cannot send receipts by email and no till has a receipt printer.",
   "todo.contact":
     "Receipts from {department} cannot be sent by email because it has no contact email.",
-  "todo.contact_unprinted": "{department} has no contact email and no till has a receipt printer.",
+  "todo.contact_unprinted":
+    "Receipts from {department} cannot be sent by email because it has no contact email, and no till has a receipt printer.",
   "todo.contact_action": "Add a contact email",
   "todo.backups": "There are no backups outside this box.",
   "todo.backups_action": "Set up backups",
@@ -7956,7 +7957,7 @@ export const es: Record<StringKey, string> = {
   "todo.contact":
     "Los tickets de {department} no se pueden enviar por correo porque falta su correo de contacto.",
   "todo.contact_unprinted":
-    "{department} no tiene correo de contacto y ninguna caja tiene impresora de tickets.",
+    "Los tickets de {department} no se pueden enviar por correo porque falta su correo de contacto, y ninguna caja tiene impresora de tickets.",
   "todo.contact_action": "Añadir un correo de contacto",
   "todo.backups": "No hay copias de seguridad fuera de este servidor.",
   "todo.backups_action": "Configurar las copias",

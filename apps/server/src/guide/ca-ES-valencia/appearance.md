@@ -185,7 +185,7 @@ La pantalla ho torna a provar cada minut i mostra la imatge quan es carrega.
 El logotip del tema en ús s’imprimix amb punts negres sobre el nom del local als rebuts i les
 factures A4 dels departaments sense logotip propi per als rebuts i a les vendes sense departament.
 
-El logotip propi de la pestanya **Rebuts** del departament sempre té prioritat. Així un departament
+El logotip propi de la pestanya **Tiquets** del departament sempre té prioritat. Així un departament
 pot imprimir una imatge diferent de la resta del local. Al paper sempre s’imprimix el logotip
 principal, mai la versió per a pantalles fosques.
 

@@ -316,7 +316,7 @@ Si apareix **Envia la factura** al costat de les dades del client, tria allí co
 
 Una impressora A4 o un correu envia l’original per si sol una vegada emesa la factura. Amb una impressora
 de tiquets, la factura s’imprimix quan tries **Imprimix el compte**; si no, s’imprimix quan
-tanques la finestra després del cobrament. Si la pantalla diu que no s’oferix el correu, afig un correu de contacte en la pestanya **Rebuts** del departament,
+tanques la finestra després del cobrament. Si la pantalla diu que no s’oferix el correu, afig un correu de contacte en la pestanya **Tiquets** del departament,
 en **Departaments**, en el tauler.
 
 ## Configura les dades del negoci per a les factures {#business-details}

@@ -30,7 +30,7 @@ export const catalanBackupRecovery = {
   "todo.contact":
     "Els tiquets de {department} no es poden enviar per correu perquè falta el seu correu de contacte.",
   "todo.contact_unprinted":
-    "{department} no té correu de contacte i cap caixa té impressora de tiquets.",
+    "Els tiquets de {department} no es poden enviar per correu perquè falta el seu correu de contacte, i cap caixa té impressora de tiquets.",
   "todo.contact_action": "Afegeix un correu de contacte",
   "todo.backups": "No hi ha còpies de seguretat fora d’aquest servidor.",
   "todo.backups_action": "Configura les còpies",

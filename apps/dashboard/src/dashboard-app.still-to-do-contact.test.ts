@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { DashboardApp } from "./dashboard-app.js";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
+import { es } from "./i18n/strings.js";
 import { setLocale } from "./i18n/t.js";
 import { mountReceiptApp, receiptTabEditor } from "./testing/department-receipt-app-fixture.js";
 
@@ -64,9 +65,9 @@ it.each([
   [
     "es-ES",
     "email_unprinted",
-    "Correo",
-    "El servidor no puede enviar tickets por correo y ninguna caja tiene impresora de tickets.",
-    "Configurar el correo",
+    es["nav.email"],
+    es["todo.email_unprinted"].replace("{department}", department.name),
+    es["todo.email_action"],
   ],
   [
     "en-GB",
@@ -78,23 +79,23 @@ it.each([
   [
     "es-ES",
     "contact",
-    "Correo",
-    "Los tickets de Bar & Grill no se pueden enviar por correo porque falta su correo de contacto.",
-    "Añadir un correo de contacto",
+    es["nav.email"],
+    es["todo.contact"].replace("{department}", department.name),
+    es["todo.contact_action"],
   ],
   [
     "en-GB",
     "contact_unprinted",
     "Email",
-    "Bar & Grill has no contact email and no till has a receipt printer.",
+    "Receipts from Bar & Grill cannot be sent by email because it has no contact email, and no till has a receipt printer.",
     "Add a contact email",
   ],
   [
     "es-ES",
     "contact_unprinted",
-    "Correo",
-    "Bar & Grill no tiene correo de contacto y ninguna caja tiene impresora de tickets.",
-    "Añadir un correo de contacto",
+    es["nav.email"],
+    es["todo.contact_unprinted"].replace("{department}", department.name),
+    es["todo.contact_action"],
   ],
 ])("in %s words %s, with Dismiss only while a till prints", async (locale, row, ...words) => {
   const { app } = await openOverview(

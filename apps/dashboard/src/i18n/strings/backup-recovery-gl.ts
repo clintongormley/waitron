@@ -67,7 +67,7 @@ export const galicianBackupRecovery = {
   "todo.contact":
     "Os tíckets de {department} non se poden enviar por correo porque falta o seu correo de contacto.",
   "todo.contact_unprinted":
-    "{department} non ten correo de contacto e ningunha caixa ten impresora de tíckets.",
+    "Os tíckets de {department} non se poden enviar por correo porque falta o seu correo de contacto, e ningunha caixa ten impresora de tíckets.",
   "todo.contact_action": "Engade un correo de contacto",
   "todo.backups": "Non hai copias de seguridade fóra deste servidor.",
   "todo.backups_action": "Configura as copias",
