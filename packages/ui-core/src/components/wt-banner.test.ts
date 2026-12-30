@@ -276,7 +276,8 @@ describe.each(["light", "dark"])("floating colours in %s", (theme) => {
     el.tone = "error";
     await el.updateComplete;
     expect(panel.borderTopColor).not.toBe(outline);
-    expect(icon(el)).not.toBeNull();
+    el.style.setProperty("--wt-color-danger", "rgb(170, 15, 30)");
+    expect(getComputedStyle(icon(el)!).color).toBe("rgb(170, 15, 30)");
   });
 });
 
