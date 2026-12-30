@@ -1325,6 +1325,7 @@ async function bootServer(
         kind: "peer",
         waitingOn: outcome.waitingOn ?? [],
         reply: outcome.reply,
+        pauseSales: outcome.pauseSales,
         held: await readNodeMembership(db),
         check: checkAtStart,
       });

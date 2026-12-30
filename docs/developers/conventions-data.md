@@ -8384,6 +8384,26 @@ place before the upgrade, so it is the older server that answers. Guard: the "on
 cases in `scripts/box/upgrades/host.test.mjs`, weaker than the rule: they compare the socket path in one
 commit's two sides, never an earlier release's.
 
+## A main box that waits for its spare says so
+
+A main box whose start waits for a box it counts still answers `/health` with 200, so an upgrade would
+count as opened while nobody sells. Its `GET /api/node` therefore answers `"waitingFor":"spare"`
+(2026-12-30, A950). A replaced box, a box that another one does not know, a box that waits for its time
+and a joining spare do not. The word also covers a spare that answers but has not yet confirmed the main box's new address. Tills know only
+`"bucket"` and show the ordinary waiting notice.
+
+The installer (`partsNotOpen`, `scripts/box/upgrades/host.mjs`) asks only for an attempt saved with
+`main: true`. If the new version still says so when the three minutes end, it goes back, unless something
+was written. A healthy server that does not answer is asked for up to one more minute; then its last answer
+counts, and if it never answered it counts as opened. If no other part failed that was healthy before the
+upgrade, it then asks the old version in the same way and saves `reason` in the upgrade result: `"spare"` if that one waits too, otherwise `"version"`. After `"spare"` the version is tried again on
+another night. An old version from before this word reads as `"version"`. Nothing writes `main: true` yet.
+
+Guards: "goes back when the new version waits" in `scripts/box/upgrades/host.test.mjs`, "says it waits for its
+spare" in `apps/server/src/boot.start-check.test.ts` and, for a replaced box, "a returning box waits only while
+the other box answers" in `apps/server/src/boot.reconcile.test.ts`, weaker than the rule: they compare one
+commit's two sides, never an earlier release's.
+
 ## Root receipts moved on 2026-11-24
 
 These excerpts are from `CLAUDE.md` at `ce8d3f6f1474733a701ab982996caa898d00b243`. The headings identify the original entries.

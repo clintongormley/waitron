@@ -295,9 +295,9 @@ are relative to this file.
   `scripts/backup-staging-touchers.test.ts`, weaker than its name. Receipt:
   [conventions-data.md](../../docs/developers/conventions-data.md#backup-staging-is-touched-only-inside-the-staging-turn).
 - **Work that a start does by itself writes no row in `venue.db` or `node.db` while an overnight
-  upgrade may still go back (up to three minutes to open, then the comparison), unless
-  `scripts/box/upgrades/copy.mjs` already lets that column or table differ: the box goes back only
-  when nothing else changed. Known exceptions, after which the box stays: the alert after an
+  upgrade may still go back (up to three minutes to open, about four on the main box of a pair, then
+  the comparison), unless `scripts/box/upgrades/copy.mjs` already lets that column or table differ: the
+  box goes back only when nothing else changed. Known exceptions, after which the box stays: the alert after an
   unplanned stop; `clock.unusable`, emailed at once because no sale can be recorded; and cancelling an
   alert email left waiting from before the start.** Never add to those lists to make room for a write. Two exceptions:
   `_litestream_seq` is the bucket copy program's own counter, and `declaraciones_responsables` may
@@ -416,6 +416,13 @@ are relative to this file.
   `/tmp/waitron-upgrade-spare.sock` and its answer's `spare` and `version` as they are.** Guard: the
   "on the spare of a pair" cases in `scripts/box/upgrades/host.test.mjs`, weaker than the rule.
   [Limits](../../docs/developers/conventions-data.md#the-installer-asks-a-running-spare-which-version-to-install).
+  **It also asks a main box, new and old, `GET /api/node`: `waitingFor` is `"spare"` exactly while the
+  start of the venue's main box waits for a box it counts, and none says that it replaced this one or
+  does not know it; keep the word and its meaning.** Guards: "goes back when the new version waits" in
+  the same file, "says it waits for its spare" in
+  `apps/server/src/boot.start-check.test.ts` and "a returning box waits only while the other box answers" in
+  `apps/server/src/boot.reconcile.test.ts`, weaker than the rule.
+  [Why](../../docs/developers/conventions-data.md#a-main-box-that-waits-for-its-spare-says-so).
 - **A module with a migration set names in `requires` every other set its SQL references, puts a
   trigger on, names in a trigger body or writes at top level.** Guard: `scripts/module-graph-honesty.test.ts`,
   weaker than its name.

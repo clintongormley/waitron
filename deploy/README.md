@@ -803,6 +803,14 @@ the backup record with its two emails, and the emails about low disk space and i
 may not have. It does not put off the backup record when an email about a stopped backup is still waiting
 and is no longer true: it cancels that email, and then the box stays on the new version.
 
+On the main box of a pair the new version has also not opened while it still waits for a silent spare after
+those three minutes. If a healthy server does not answer the installer's question, it has one more minute;
+if it never answers, it counts as opened. If nothing was written, Waitron puts the old version back. If no
+other part failed that was healthy before the upgrade, `/opt/waitron.upgrade-result.json` also gets a
+`reason`: `spare` if the old version waits for the spare too, otherwise `version`. After `spare` the same
+version is tried again on another night, at most once a night. No upgrade of a main box with a spare starts
+yet.
+
 The JSON result says `none`, `deferred`, `deferred-at-stop`, `rolled-back`, `not-opened` or `upgraded`.
 `not-opened` means that the new version did not open and the box stays on it. Every result except `none`
 and `upgraded` includes a reason. After `not-opened`, if the server itself did not start properly,
@@ -815,8 +823,8 @@ status** for the most recent completed offered upgrade or rollback.
 
 After a rollback, including a manual upgrade from a numbered release to a stable release
 that reached the candidate checks,
-the box defers that version with `version-returned` and waits for a newer one. An
-automatic upgrade interrupted as Waitron closes also counts as a rollback if its checks had not ended.
+the box defers that version with `version-returned` and waits for a newer one, or after the saved reason
+`spare` for the next night. An automatic upgrade interrupted as Waitron closes also counts as a rollback if its checks had not ended.
 A manual upgrade counts only after the copy is complete. If you retry that version by hand and it opens
 successfully, the box clears the rollback warning for that version. The box remembers only the latest result, so an older version
 that failed gets one more attempt if you offer it again. It keeps that result in

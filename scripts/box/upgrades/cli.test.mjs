@@ -320,6 +320,15 @@ it("defers a version that went back on this box", async () => {
   expect(await check("1.2.3")).toEqual(deferred("version-returned"));
 });
 
+it.each([
+  ["spare", "2026-11-21T02:20:00.000Z", deferred("version-returned")],
+  ["spare", "2026-11-21T01:00:00.000Z", { status: "offered", version: "1.2.3" }],
+  ["version", "2026-11-21T01:00:00.000Z", deferred("version-returned")],
+])("tries again once a night only for the spare (%s, %s)", async (reason, finishedAt, answer) => {
+  const check = await quietNight({ ...wentBack, reason, finishedAt });
+  expect(await check("1.2.3")).toEqual(answer);
+});
+
 it("offers a newer version after one went back", async () => {
   const check = await quietNight(wentBack);
   expect(await check("1.2.4")).toEqual({ status: "offered", version: "1.2.4" });
@@ -688,11 +697,13 @@ it.each([
   ["1.2.4", "03:29:00", "offer-changed"],
   ["1.2.3", "03:30:01", "outside the offered upgrade start window"],
   ["1.2.3", "03:30:00", null],
-  ["1.2.3", "03:29:00", "version-returned"],
-])("rechecks target %s at %s UTC while this attempt is preparing", async (target, time, reason) => {
+  ["1.2.3", "03:29:00", "version-returned", {}],
+  ["1.2.3", "03:29:00", "version-returned", { reason: "spare", finishedAt: "2026-11-21T03:00Z" }],
+  ["1.2.3", "03:29:00", null, { reason: "spare", finishedAt: "2026-11-20T03:00Z" }],
+])("rechecks target %s at %s UTC: %s after %j", async (target, time, reason, last) => {
   const f = await offerFixture();
-  if (reason === "version-returned")
-    await fs.writeFile(`${f.box}.upgrade-result.json`, JSON.stringify(wentBack));
+  if (last)
+    await fs.writeFile(`${f.box}.upgrade-result.json`, JSON.stringify({ ...wentBack, ...last }));
   await f.check(f.offer(4, "1.2.3"));
   await fs.mkdir(join(`${f.box}.upgrades`, "preparing"), { recursive: true });
   await installVenueZone(f.state);

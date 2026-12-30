@@ -13,7 +13,7 @@ import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js"
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { eq, sql } from "drizzle-orm";
@@ -60,6 +60,7 @@ import {
   type SignedMembershipDocument,
 } from "@waitron/membership";
 import { emptyDrainResult } from "@waitron/fiscal";
+import { changeSinceCopy } from "../../../scripts/box/upgrades/copy.mjs";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { nodeHandoverEvents, readHandoverRestriction, writeMirrorLink } from "@waitron/node-db";
 import { mintBoxAuthority, startBoxServer } from "./testing/box-authority.js";
@@ -715,6 +716,42 @@ describe("the start check on a real start", () => {
     const html = await page.text();
     expect(html).toContain("<h1>This box cannot reach the spare box</h1>");
     expect(html).toContain(`<strong>${new URL(url).host}</strong>`);
+  }, 60_000);
+
+  it("says it waits for its spare, with nothing written, until an administrator carries on", async () => {
+    const off = await startPeer(() => ({}));
+    await new Promise((done) => peer!.close(done));
+    peer = undefined;
+    const state = await mkdtemp(join(tmpdir(), "waitron-boot-silent-spare-"));
+    scratch.push(state);
+    const copy = join(state, "attempt", "copy");
+    const booted = await boot(suite, {
+      spareUrl: off,
+      joined: true,
+      seams: { waitingStart: { intervalMs: 50, secure: () => true } },
+      beforeStart: async () => {
+        await mkdir(join(copy, "venue"), { recursive: true });
+        suite.db.run(sql`vacuum into ${join(copy, "venue", "venue.db")}`);
+        suite.node.run(sql`vacuum into ${join(copy, "venue", "node.db")}`);
+      },
+    });
+    await symlink(booted.env.WAITRON_VENUE_DIR!, join(state, "venue"));
+    const base = () => `http://127.0.0.1:${httpPort()}`;
+    const node = async () => (await fetch(`${base()}/api/node`)).json();
+    await new Promise((done) => setTimeout(done, 1_000));
+    expect(await node()).toMatchObject({ acceptingSales: false, waitingFor: "spare" });
+    expect(await changeSinceCopy(state, copy)).toBeNull();
+
+    const carried = await fetch(`${base()}/carry-on`, {
+      method: "POST",
+      body: new URLSearchParams(
+        "email=owner@example.test&password=dashPass123&switchedOff=yes&noOtherRecovery=yes",
+      ),
+    });
+    expect(carried.status).toBe(200);
+    await expect.poll(node, { timeout: 30_000 }).toMatchObject({ acceptingSales: true });
+    expect(await node()).not.toHaveProperty("waitingFor");
+    expect(await changeSinceCopy(state, copy)).not.toBeNull();
   }, 60_000);
 
   describe("while it waits", () => {

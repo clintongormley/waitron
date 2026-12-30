@@ -19,7 +19,8 @@ export interface NodeApiDeps {
    * promoted-but-not-restarted process must keep answering false.
    */
   acceptingSales: boolean;
-  waitingFor?: "bucket";
+  /** What this start waits for before it sells; `GET /api/node` asks at each request. */
+  waitingFor?: (standing: NodeProbe["standing"]) => NodeProbe["waitingFor"];
   admissionsClosed?: () => boolean;
   readTradingAdmission?: () => TradingAdmissionView;
   /** Echoed so a till can refuse to follow a server in a different environment from the one it was
@@ -34,7 +35,8 @@ interface NodeProbe {
   term: number | null;
   standing: NodeStanding | null;
   acceptingSales: boolean;
-  waitingFor?: "bucket";
+  /** An upgrade's installer reads "spare" from another version: `partsNotOpen`, `host.mjs`. */
+  waitingFor?: "bucket" | "spare";
   environment: DeploymentEnvironment;
 }
 
@@ -56,12 +58,13 @@ export function mountNodeApi(app: Hono, deps: NodeApiDeps, log: Logger): void {
       if (admission !== undefined && admission.state !== "ready")
         return c.json({ acceptingSales: false });
       const held = await deps.readMembership();
+      const standing = held === null ? null : (standingOf(held, deps.nodeId) ?? null);
       const body: NodeProbe = {
         nodeId: deps.nodeId,
         term: held?.body.term ?? null,
-        standing: held === null ? null : (standingOf(held, deps.nodeId) ?? null),
+        standing,
         acceptingSales: deps.acceptingSales && !deps.admissionsClosed?.(),
-        waitingFor: deps.waitingFor,
+        waitingFor: deps.waitingFor?.(standing),
         environment: deps.environment,
       };
       c.header("cache-control", "no-store");
