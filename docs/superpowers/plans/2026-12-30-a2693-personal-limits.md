@@ -60,7 +60,7 @@ The answer of `GET /management-api/roster/breaches` gains `clock`. In `GET /mana
 
 ## 1a. The table and its routes — full review (migration)
 
-`person_limits`: `id`, `person_id` (restrict), `kind`, `weekdays` (json), `starts_at` and `ends_at` (`timeOfDay`, null), `from_date` and `until_date` (null), `created_by_person_id`, `created_at`; index on `person_id`. Checks: both times or neither, times not equal, `until_date` not before `from_date`. `parseLimit` is the only way in, for the routes and for an imported file; it needs the changeover in force for point 1, 15-minute steps, and names the field.
+`person_limits`: `id`, `person_id` (restrict), `kind`, `weekdays` (json), `starts_at` and `ends_at` (`timeOfDay`, null), `from_date` and `until_date` (null), `created_by_person_id`, `created_at`; index on `person_id`. Checks: both times or neither, times not equal, `until_date` not before `from_date`. `parseLimit` is the only way in, for the routes and for an imported file; it needs 15-minute steps and names the field. The routes also give it the changeover in force, for point 1. An import does not: a venue can hold a limit that a later changeover crosses, and its own file must still load.
 
 Remove `availability` from `schema/`, `index.ts`, `classification.ts`, `configuration-transfer.ts`, `personal-data.ts`, `backup-verification.ts`, the readme words, `scripts/transferred-fields.ts`, `scripts/schema-constraints.test.ts` and the fixtures, and put `person_limits` there. The person's data copy has every limit, also those over.
 

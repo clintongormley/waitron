@@ -125,7 +125,7 @@ function validateWorkRules(tables: Readonly<Record<string, readonly Row[]>>): vo
   }
 }
 
-function validateLimits(rows: readonly Row[], dayCutover: string): void {
+function validateLimits(rows: readonly Row[]): void {
   for (const { weekdays: stored, ...row } of rows)
     checkRules("person_limits", "weekdays", stored, (weekdays) => {
       const limit = parseLimit(
@@ -137,7 +137,7 @@ function validateLimits(rows: readonly Row[], dayCutover: string): void {
           fromDate: row.from_date,
           untilDate: row.until_date,
         },
-        dayCutover,
+        null,
       );
       if (JSON.stringify(limit.weekdays) !== stored) refuse("person_limits.weekdays");
     });
@@ -172,13 +172,9 @@ export const WORKFORCE_CONFIGURATION_TRANSFER = {
     { name: "pay_period_settings" },
     { name: "shift_templates" },
   ],
-  validate(
-    tables: Readonly<Record<string, readonly Row[]>>,
-    bundle?: { readonly dayCutover: string },
-  ) {
+  validate(tables: Readonly<Record<string, readonly Row[]>>) {
     validateWorkRules(tables);
-    // The import always gives the file's own venue.
-    validateLimits(tables.person_limits ?? [], bundle!.dayCutover);
+    validateLimits(tables.person_limits ?? []);
   },
   async afterImport(tx: Transaction, now: Date) {
     // The import leaves out the exporting person's own contracts.

@@ -35,8 +35,11 @@ const isTime = (value: unknown): value is string =>
 const isWeekday = (value: unknown): value is number =>
   Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 6;
 
-/** `dayCutover` is the changeover in force: a pair of times stays inside one business day. */
-export function parseLimit(value: unknown, dayCutover: string): LimitValues {
+/**
+ * `dayCutover` is the changeover in force: a pair of times stays inside one business day. It is null
+ * for an import, since a changeover moved later may cut a limit the venue already holds.
+ */
+export function parseLimit(value: unknown, dayCutover: string | null): LimitValues {
   if (typeof value !== "object" || value === null || Array.isArray(value)) invalidLimit("limits");
   const { kind, weekdays, startsAt, endsAt, fromDate, untilDate } = value as Record<
     string,
@@ -55,8 +58,10 @@ export function parseLimit(value: unknown, dayCutover: string): LimitValues {
   if (startsAt === null && endsAt !== null) invalidLimit("startsAt");
   if (startsAt !== null) {
     if (endsAt === null || endsAt === startsAt) invalidLimit("endsAt");
-    const { start, end } = rangeSpan({ startsAt, endsAt }, dayCutover);
-    if (end <= start) invalidLimit("endsAt");
+    if (dayCutover !== null) {
+      const { start, end } = rangeSpan({ startsAt, endsAt }, dayCutover);
+      if (end <= start) invalidLimit("endsAt");
+    }
   }
   if (fromDate !== null && !isRecordDate(fromDate)) invalidLimit("fromDate");
   if (untilDate !== null && !isRecordDate(untilDate)) invalidLimit("untilDate");

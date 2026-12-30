@@ -67,6 +67,14 @@ describe("parseLimit", () => {
     );
   });
 
+  it("accepts that pair, but not equal times, when no changeover is given", () => {
+    const night = { ...limit, startsAt: "22:00", endsAt: "05:00" };
+    expect(parseLimit(night, null)).toEqual(night);
+    expect(() => parseLimit({ ...night, endsAt: "22:00" }, null)).toThrow(
+      expect.objectContaining({ code: "person_limit.invalid", params: { field: "endsAt" } }),
+    );
+  });
+
   it("accepts one day as both the first and the last", () => {
     const dates = { fromDate: "2027-01-04", untilDate: "2027-01-04" };
     expect(parseLimit({ ...limit, ...dates }, "05:00")).toEqual({ ...limit, ...dates });

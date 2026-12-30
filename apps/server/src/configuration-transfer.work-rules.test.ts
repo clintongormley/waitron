@@ -2,6 +2,7 @@ import { asc } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { NEUTRAL_WORK_RULES, type RuleFigures } from "@waitron/country";
 import { persons, withFoldedPersonKeys } from "@waitron/db";
+import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { validateConfigurationBundle, type ConfigurationBundle } from "@waitron/provisioning";
@@ -15,7 +16,7 @@ import {
   ruleProfileVersions,
 } from "@waitron/workforce";
 import { ALL_MODULES } from "./modules.js";
-import { practiceVenue, setUpImporting } from "./testing/practice-export.js";
+import { practiceRequest, practiceVenue, setUpImporting } from "./testing/practice-export.js";
 import { useTestProducer } from "./testing/test-producer.js";
 
 useTestProducer();
@@ -321,6 +322,7 @@ it("refuses a file whose profiles, terms or limits the box could not have writte
     [edit("person_limits", { weekdays: "[" }), "person_limits.weekdays"],
     [edit("person_limits", { starts_at: null }), "person_limits.starts_at"],
     [edit("person_limits", { ends_at: "05:05" }), "person_limits.ends_at"],
+    [edit("person_limits", { ends_at: "22:00" }), "person_limits.ends_at"],
     [edit("person_limits", { from_date: "2026-1-1" }), "person_limits.from_date"],
     [edit("person_limits", { until_date: "2025-12-31" }), "person_limits.until_date"],
   ];
@@ -330,19 +332,13 @@ it("refuses a file whose profiles, terms or limits the box could not have writte
       .toThrow(expect.objectContaining({ code: "setup.request_invalid", params: { field } }));
 });
 
-it("checks an imported limit's times against the changeover of the venue in the file", async () => {
-  const { bundle } = await venueWithContracts();
-  const check = (dayCutover: string) =>
-    validateConfigurationBundle(
-      { ...bundle, venue: { ...bundle.venue, dayCutover } },
-      ALL_MODULES,
-      bundle.modules,
-    );
-  expect(() => check("05:00:00")).not.toThrow();
-  expect(() => check("04:00:00")).toThrow(
-    expect.objectContaining({
-      code: "setup.request_invalid",
-      params: { field: "person_limits.ends_at" },
-    }),
-  );
+it("brings a limit that a changeover moved since then would cut, with the same values", async () => {
+  const { limits, exported, importInto } = await venueWithContracts();
+  await seedBusinessDay(source.db, { dayCutover: "04:00" });
+  const bundle = await exported();
+  expect(bundle.venue.dayCutover).toMatch(/^04:00/);
+  await setUpImporting(target, importInto(bundle), { ...practiceRequest(), dayCutover: "04:00" });
+  expect(await target.db.select().from(personLimits)).toEqual([
+    { ...limits[0], startsAt: "22:00", endsAt: "05:00", createdByPersonId: null },
+  ]);
 });
