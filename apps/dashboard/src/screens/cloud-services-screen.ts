@@ -696,6 +696,7 @@ export class CloudServicesScreen extends LitElement {
     this.#billingKey = undefined;
     this.billing = undefined;
   }
+  #remoteOnAt = 0;
   #checkingStatus = false;
   protected override updated() {
     clearTimeout(this.#clock);
@@ -736,6 +737,7 @@ export class CloudServicesScreen extends LitElement {
     try {
       const result = await request();
       if (generation === this.#generation) {
+        if (action === "remote-access" && result.remoteAccessEnabled) this.#remoteOnAt = Date.now();
         this.#showResult(result);
         this.requestUnavailable = false;
       }
@@ -908,6 +910,7 @@ export class CloudServicesScreen extends LitElement {
     const { remoteStatus, links } = serviceRows(
       s,
       details.filter((row) => row !== nothing),
+      this.#remoteOnAt,
     );
     return html`${connectionCard(
       s,
