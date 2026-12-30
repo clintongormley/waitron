@@ -2,7 +2,7 @@ import { compareDecimal, decimal, formatMoney, sumDecimals } from "@waitron/shar
 import { bookingWords } from "./i18n/booking-payment-strings.js";
 import { cashFrom, readRefundDrawer } from "./bill-money/cash-from.js";
 import { outsideNote } from "./bill-money/outside-note.js";
-import { wayLines } from "./bill-money/way-lines.js";
+import { refundMethodName, wayLines } from "./bill-money/way-lines.js";
 import { billMoneyWords, fill } from "./i18n/bill-money-strings.js";
 export interface BookingBalance {
   saleId: string;
@@ -20,7 +20,8 @@ export function namedPayments(booking: { payments: readonly BookingBalance[] }) 
 
 type Drawers = readonly { id: string; name: string }[];
 export interface BookingRefundDraft {
-  method: "" | "cash" | "outside_waitron";
+  card?: { last4: string | null } | undefined;
+  method: "" | "card" | "cash" | "outside_waitron";
   drawer: string;
   note: string;
   attempted: boolean;
@@ -97,7 +98,20 @@ export function bookingRefundMethods(
           })
         : undefined,
   };
-  return wayLines(drawers.length || till ? [cash, outside] : [outside], draft.method, locale, {
+  const rows = [
+    ...(drawers.length || till ? [cash] : []),
+    ...(draft.card
+      ? [
+          {
+            id: "card",
+            name: refundMethodName(locale, "card", draft.card.last4),
+            choose: () => change({ method: "card" }),
+          },
+        ]
+      : []),
+    outside,
+  ];
+  return wayLines(rows, draft.method, locale, {
     busy,
     invalid: draft.attempted && !draft.method,
   });

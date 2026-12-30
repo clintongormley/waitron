@@ -1168,6 +1168,10 @@ it.each(["completed", "pending"])("Cancel to card survives a lost %s reply", asy
   for (const replayed of [false, true]) {
     const result = await cancel(id, body);
     expect(result.json).toMatchObject({ replayed, parts: [{ state }], refusal: null });
+    if (state === "pending") {
+      const [refund] = await suite.db.select().from(refunds);
+      expect(result.json.underWay.legs).toMatchObject([{ state, id: refund!.id }]);
+    }
     expect((await stored(id)).status).toBe("cancelled");
   }
   expect(venue.card.refundCalls).toMatchObject([{ amount: "40.00" }]);
