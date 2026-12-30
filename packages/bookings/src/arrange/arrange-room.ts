@@ -1,4 +1,4 @@
-import type { TableFigures } from "@waitron/shared";
+import { lineSeats, type TableFigures } from "@waitron/shared";
 import { joins, line, type Place } from "./join-tables.js";
 import { overlap, clash } from "./room-clash.js";
 export interface RoomTable extends TableFigures {
@@ -83,7 +83,9 @@ function options(layout: RoomLayout, b: RoomBooking) {
       const tableIds = b.held.filter(
         (id) => held.some((t) => t.id === id) || units.some((u) => u.tableIds.includes(id)),
       );
-      return { tables, singles, current: { ...current, tableIds } };
+      // A partial unit blocks its table but has no capacity of its own.
+      const seats = units.length && !same(current.tableIds, tableIds) ? 0 : current.seats;
+      return { tables, singles, current: { ...current, seats, tableIds } };
     }
   }
   const held = tables.filter((t) => b.held.includes(t.id));
@@ -125,7 +127,7 @@ export function arrangeRoom(q: RoomQuestion): RoomAnswer {
     }
     return false;
   }
-  function* choices(b: RoomBooking, freeOnly: boolean) {
+  function* choices(b: RoomBooking, freeOnly: boolean, limit?: () => number) {
     const { tables, singles, current } = available.get(b)!;
     const fits = (p: Place) => !busy(b, p) && (!freeOnly || !taken(b, p));
     const keep = current && (b !== wanted || current.seats >= b.party) && fits(current);
@@ -136,7 +138,7 @@ export function arrangeRoom(q: RoomQuestion): RoomAnswer {
       yield p;
     }
     const pool = tables.filter((_, i) => fits(singles[i]!));
-    for (const p of joins(pool, b.party, step)) {
+    for (const p of joins(pool, b.party, step, limit)) {
       if (current && keep && same(current.tableIds, p.tableIds)) continue;
       yield p;
     }
@@ -179,45 +181,52 @@ export function arrangeRoom(q: RoomQuestion): RoomAnswer {
     if (original.size === group.length) best = total;
     const trial: Assignment = new Map();
     let answer = original;
-    const targets = wanted && available.get(wanted)!.singles;
-    const only = targets?.length === 1 ? targets[0] : undefined;
+    // Ignore clashes for this lower bound. If a single fits, any join costs more.
+    const minimum = [zero];
+    for (const b of [...group].reverse()) {
+      const { singles, current } = available.get(b)!;
+      let cheapest = [2, 0, 0, 0, 0];
+      for (const p of singles) {
+        if (p.seats < b.party && (p !== current || b === wanted)) continue;
+        const value = cost(b, p);
+        if (compare(value, cheapest) < 0) cheapest = value;
+      }
+      minimum.unshift(add(cheapest, minimum[0]!));
+    }
+    function possible(b: RoomBooking) {
+      const { singles, tables } = available.get(b)!;
+      const free = (p: Place) => !taken(b, p) && !busy(b, p);
+      if (singles.some((p) => p.seats >= b.party && free(p))) return true;
+      // Even allowing every zone and every fixed table together must leave enough seats.
+      return lineSeats(tables.filter((_, i) => free(singles[i]!))) >= b.party;
+    }
     function search(index: number, spent: number[]) {
       const b = group[index]!;
-      for (const p of choices(b, false)) {
+      const rest = minimum[index + 1]!;
+      const limit = () => (best ? best[0]! - spent[0]! - rest[0]! : Infinity);
+      for (const p of choices(b, false, limit)) {
         if (taken(b, p)) continue;
-        // A zone with one place cannot offer an alternative join.
-        if (
-          only &&
-          wanted &&
-          b !== wanted &&
-          !assigned.has(wanted) &&
-          overlap(b, wanted) &&
-          only.tableIds.some((id) => p.tableIds.includes(id))
-        )
-          continue;
         const next = add(spent, cost(b, p));
-        // Every booking left needs at least one place.
-        const lower = [...next];
-        lower[0] = next[0]! + group.length - index - 1;
-        if (best && compare(lower, best) >= 0) continue;
+        if (best && compare(add(next, rest), best) >= 0) continue;
         assigned.set(b, p);
         trial.set(b, p);
         if (index + 1 === group.length) {
           best = next;
           answer = new Map(trial);
-        } else search(index + 1, next);
+        } else if (!wanted || assigned.has(wanted) || !overlap(b, wanted) || possible(wanted))
+          search(index + 1, next);
         assigned.delete(b);
         if (left < 0) return;
       }
     }
-    search(0, zero);
+    if (group.length && (!best || compare(minimum[0]!, best) < 0)) search(0, zero);
     for (const [b, p] of answer) assigned.set(b, p);
   }
   for (const group of components(
     ordered.filter((b) => b === wanted || (assigned.has(b) && b.mayMove && !frozen.has(b))),
   )) {
-    if (locked || left < 0) break;
-    if (!wanted || group.includes(wanted)) improve(group);
+    if (left < 0) break;
+    if (!wanted || group.includes(wanted)) improve(group.filter((b) => !locked || b !== wanted));
   }
   const changes = new Map<string, readonly string[]>();
   for (const b of ordered) {

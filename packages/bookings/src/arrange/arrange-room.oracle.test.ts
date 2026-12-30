@@ -8,14 +8,14 @@ function rooms() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return Math.floor((seed / 2 ** 32) * n);
   }
-  return Array.from({ length: 300 }, () => {
+  return Array.from({ length: 300 }, (_, room) => {
     const length = 2 + pick(5);
     const tables: RoomTable[] = Array.from({ length }, (_, i) => {
       const seats = 2 + 2 * pick(3);
       return {
         id: String(i),
         order: i + 1,
-        zoneId: "hall",
+        zoneId: room % 3 === 0 && i >= length / 2 ? "garden" : "hall",
         moveable: pick(4) !== 0,
         seats,
         lostPerSide: seats === 2 ? 0 : 1,
@@ -39,7 +39,7 @@ function rooms() {
           layout: "day",
           from,
           until: from + 1 + pick(3),
-          zoneIds: null,
+          zoneIds: i === 0 && room % 3 === 0 ? ["hall"] : null,
           mayMove: i === 0 || pick(4) !== 0,
         };
       },
@@ -71,6 +71,12 @@ function places(b: RoomBooking, { tables, units }: RoomLayout) {
   }
   for (let mask = 1; mask < 2 ** tables.length; mask++) {
     const group = tables.filter((_, i) => mask & (1 << i));
+    if (
+      group.some(
+        (t) => t.zoneId !== group[0]!.zoneId || (b.zoneIds && !b.zoneIds.includes(t.zoneId)),
+      )
+    )
+      continue;
     const moved = Number(group.length !== 1 || group[0]!.id !== b.held[0]);
     if (moved && !b.mayMove) continue;
     const fixed = group.filter((t) => !t.moveable);

@@ -48,6 +48,7 @@ export function* joins(
   tables: readonly RoomTable[],
   party: number,
   step: () => boolean,
+  limit: () => number = () => Infinity,
 ): Generator<Place> {
   const zones = new Map<string, RoomTable[]>();
   for (const t of tables) {
@@ -72,7 +73,7 @@ export function* joins(
     end = Math.max(end, seats - lostPerSide);
     middle = Math.max(middle, seats - 2 * lostPerSide);
   }
-  for (let size = 2; size <= tables.length && groups.length; size++) {
+  for (let size = 2; size <= tables.length && size <= limit() && groups.length; size++) {
     if (2 * end + (size - 2) * middle < party) continue;
     const places: Place[] = [];
     let stopped = false;
