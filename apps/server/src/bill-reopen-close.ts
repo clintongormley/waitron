@@ -393,7 +393,11 @@ export async function refuseClosingFirst(
     if (await isReopenedIn(tx, null, billId)) await refuseClosing(tx, billId, personId);
 }
 
-async function refuseClosing(tx: Transaction, billId: string, personId: string): Promise<void> {
+export async function refuseClosing(
+  tx: Transaction,
+  billId: string,
+  personId: string,
+): Promise<void> {
   await refuseOtherEditor(tx, billId, personId);
   await assertBillHasNoUnsent(tx, billId);
   await refusePaymentInFlight(tx, [billId]);

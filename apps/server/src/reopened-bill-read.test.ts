@@ -16,6 +16,7 @@ import {
   seatedWith,
   send,
   statusOf,
+  strandedPending,
   type Answer,
 } from "./testing/bill-venue.js";
 import {
@@ -415,6 +416,39 @@ describe("× pressed on a till that has not read the bill since", () => {
     return removeDiscount(bill.tabId, discount!, seen);
   }
 
+  it.each(["finished table", "Counter"])(
+    "refuses every direct close while a card payment waits at the %s",
+    async (place) => {
+      const bill = place === "finished table" ? await finished() : await counter();
+      ok(await refundedSince(bill));
+      const { tabId } = bill;
+      await strandedPending(venue, tabId, 400);
+      const before = fiscalRecordCount(venue);
+      const expectedRevision = await billRevisionOf(venue, tabId);
+      for (const how of ["print", "email", "unchanged"]) {
+        const answer = await send(
+          venue.app,
+          venue.cookie,
+          "POST",
+          `/api/working-orders/${tabId}/close-reopened`,
+          {
+            how,
+            expectedRevision,
+            ...(how === "email" && { recipient: "guest@example.test", requestKey: randomUUID() }),
+          },
+        );
+        expect(answer).toMatchObject({ status: 409, json: { code: "order.payment_in_flight" } });
+      }
+      expect(await statusOf(venue, tabId)).toBe("open");
+      expect(fiscalRecordCount(venue)).toBe(before);
+    },
+  );
+
+  async function counter() {
+    const tabId = await placedIssuedBill(venue, TORTE);
+    return { tabId, cardId: await pay(tabId, "card", "18.00") };
+  }
+
   it("takes the discount off a finished table after a refund and collects the difference", async () => {
     const bill = await finished();
     ok(await refundedSince(bill));
@@ -449,8 +483,7 @@ describe("× pressed on a till that has not read the bill since", () => {
   });
 
   it("takes the discount off a Counter order, where Pay takes what is then owed", async () => {
-    const tabId = await placedIssuedBill(venue, TORTE);
-    const cardId = await pay(tabId, "card", "18.00");
+    const { tabId, cardId } = await counter();
     ok(await refundedSince({ tabId, cardId }));
     expect(heldDiscounts(tabId)).toEqual([]);
   });

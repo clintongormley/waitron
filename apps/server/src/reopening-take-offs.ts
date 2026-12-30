@@ -338,7 +338,8 @@ export async function readTakeOffs(tx: Transaction, billId: string) {
       reasonId: adjustments.reasonId,
       reasonName: adjustments.reasonName,
       policySnapshot: adjustments.policySnapshot,
-      barred: sql<number>`${parties.state} is 'closed' and ${refundedSinceReopening(billId)}`,
+      barred: sql<number>`(${workingOrders.partyId} is null or ${parties.state} is 'closed')
+        and ${refundedSinceReopening(billId)}`,
     })
     .from(reopeningTakeOffs)
     .innerJoin(billReopenings, eq(billReopenings.id, reopeningTakeOffs.reopeningId))

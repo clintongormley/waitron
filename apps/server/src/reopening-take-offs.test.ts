@@ -711,6 +711,19 @@ describe("a put-back is refused", () => {
     await expectRefused(bill, {}, "order.payment_in_flight");
   });
 
+  it("once money went back on a collected Counter order", async () => {
+    const tabId = await placedIssuedBill(venue, TORTE, "Small beer");
+    const cardId = await steps.pay(tabId, "card", "21.00");
+    await inVenue((tx) => handOverOrder(tx, venue.cfg, tabId));
+    ok(await reopenInPlace(venue, tabId));
+    await takeOff(tabId, TORTE);
+    const [dish] = await takenOff(tabId);
+    expect(dish!.canPutBack).toBe(true);
+    ok(await steps.refund(tabId, cardId, "1.00", { overpaid: true }));
+    expect(await takenOff(tabId)).toMatchObject([{ canPutBack: false }]);
+    await expectRefused({ tabId, recordId: dish!.recordId }, {}, "working_order.out_of_date");
+  });
+
   it("once money went back and the table has finished, but not at its table", async () => {
     for (const finished of [true, false]) {
       const bill = await wineOff({ finished });
