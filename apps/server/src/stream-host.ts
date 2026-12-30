@@ -195,19 +195,25 @@ async function readConfiguredPointer(
 }
 
 async function readMainPointer(
-  deps: BucketMainDeps,
+  deps: BucketMainDeps & { emergencySuccessorId?: string },
   signal: AbortSignal | undefined,
   openStore: typeof createS3ObjectStore,
 ) {
   const stored = (await readConfiguredPointer(deps, signal, openStore))?.stored ?? null;
   if (stored === null) return null;
   const held = await readNodeMembership(deps.db);
-  if (held === null || stored.pointer.body.term <= held.body.term) return null;
+  if (held === null) return null;
+  // A renewed emergency list can outrank the replacement's last backup.
+  if (
+    stored.pointer.body.nodeId !== deps.emergencySuccessorId &&
+    stored.pointer.body.term <= held.body.term
+  )
+    return null;
   return { pointer: stored.pointer, held };
 }
 
 export async function readNewerBucketMain(
-  deps: BucketMainDeps,
+  deps: BucketMainDeps & { emergencySuccessorId?: string },
   signal?: AbortSignal,
   openStore: typeof createS3ObjectStore = createS3ObjectStore,
 ): Promise<NewerBucketMain | null> {

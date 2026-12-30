@@ -106,7 +106,15 @@ export function openStartupWait(deps: WaitingDeps, wait: Wait) {
             ...(wait.kind === "shutdown" ? { shutdown: wait.clear } : {}),
             credentialKeyRing: ring,
             modules: deps.modules,
-            readNewerMain: () => readNewerBucketMain({ db, node, ring, nodeId, store: deps.store }),
+            readNewerMain: () =>
+              readNewerBucketMain({
+                db,
+                node,
+                ring,
+                nodeId,
+                store: deps.store,
+                emergencySuccessorId: emergency?.successorNodeId,
+              }),
             ...(deps.secure === undefined ? {} : { secure: deps.secure }),
             passkey: {
               rpId: config.managementRpId,
