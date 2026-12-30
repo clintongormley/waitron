@@ -192,6 +192,11 @@ it("keeps a draft when Reload is declined and reloads after explicit Discard", a
   await screen.updateComplete;
   screen.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
   await expect.poll(() => screen.shadowRoot!.querySelector("[data-test=reload]")).toBeTruthy();
+  const actions = screen.shadowRoot!.querySelectorAll("[data-test=form-actions] [slot=cancel]");
+  expect(Array.from(actions, (button) => button.getAttribute("data-test"))).toEqual([
+    null,
+    "reload",
+  ]);
   screen.shadowRoot!.querySelector<HTMLElement>("[data-test=reload]")!.click();
   await choose(app, "keep");
   expect(field.value).toBe("Draft");

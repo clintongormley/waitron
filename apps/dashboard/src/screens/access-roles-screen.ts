@@ -788,7 +788,6 @@ export class AccessRolesScreen extends LitElement {
                 data-test="form-actions"
                 error=${this.#feedback.message({ request: this.error, name: nameError }, new Set(nameError ? ["name"] : []), invalidFieldsMessage)}
               >
-                ${clash ? html`<wt-button slot="cancel" data-test="reload" variant="secondary" ?disabled=${this.busy} @click=${() => void this.#reloadEditor()}>${t("access_roles.reload")}</wt-button>` : nothing}
                 <wt-button
                   slot="cancel"
                   variant="secondary"
@@ -796,6 +795,7 @@ export class AccessRolesScreen extends LitElement {
                   @click=${() => void this.#close("cancel")}
                   >${t("action.cancel")}</wt-button
                 >
+                ${clash ? html`<wt-button slot="cancel" data-test="reload" variant="secondary" ?disabled=${this.busy} @click=${() => void this.#reloadEditor()}>${t("access_roles.reload")}</wt-button>` : nothing}
                 <wt-button
                   data-test="save"
                   variant=${save.variant}
