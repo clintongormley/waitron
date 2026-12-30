@@ -269,13 +269,13 @@ export function recordRefund(tx: Transaction, params: RefundParams): Promise<Pay
 export async function storeRefund(
   tx: Transaction,
   params: RefundParams,
-  alreadyPaidOnTerminal: boolean,
+  alreadyPaidManually: boolean,
 ): Promise<PaymentRow> {
   const row = await requireRow(tx, params);
   if (
     row.state !== "captured" &&
     row.state !== "partially_refunded" &&
-    !(alreadyPaidOnTerminal && row.state === "refunded")
+    !(alreadyPaidManually && row.state === "refunded")
   ) {
     throw new AppError("payment.not_refundable", {
       paymentRef: params.paymentRef,
@@ -290,7 +290,7 @@ export async function storeRefund(
   const afterThis = addDecimal(alreadyRefunded, params.amount);
   const captured = decimal(row.amount);
   // Two staff can each pay against the same balance before either records it.
-  if (compareDecimal(alreadyPaidOnTerminal ? params.amount : afterThis, captured) > 0) {
+  if (compareDecimal(alreadyPaidManually ? params.amount : afterThis, captured) > 0) {
     throw new AppError("payment.refund_exceeds_capture", {
       paymentRef: params.paymentRef,
       captured,
