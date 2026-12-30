@@ -4008,7 +4008,7 @@ and Spanish, including with Verdana. Their data offers no floor plan.
 
 ## Document email
 
-Pass theme defaults and a `BookingEmail` to `bookingEmail` from `@waitron/ui-core/email`. Set the message class, venue display name, guest locale, venue time zone and booking facts. Supply only checked links. Use `bookingUrl` for the private booking or request and `bookAgainUrl` for a new booking after a decline or cancellation. Pass `logo` only with the attached image. Use the returned subject, text and HTML together.
+Pass theme defaults and a `BookingEmail` to `bookingEmail` from `@waitron/ui-core/email`. Set the message class, venue display name, guest locale, venue time zone and booking facts. Leave out `changeUntil` when the deadline has passed. Use an empty string for a missing venue phone or address. Supply only checked links. Use `bookingUrl` for the private booking or request and `bookAgainUrl` for a new booking after a decline or cancellation. Pass `logo` only with the attached image. Use the returned subject, text and HTML together.
 
 Use `invoiceEmail` from `@waitron/ui-core/email` for a receipt or invoice. Pass the theme defaults, then the sender, locale, invoice number, invoice type and decimal total. Set `practice` and `duplicate` separately so the practice mark comes first. For a cancelled collection order, pass the order number and refund amount in `cancellation`. The amount going back on the card can differ from the signed total on the correction. Attach the PDF separately.
 

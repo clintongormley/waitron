@@ -1,3 +1,5 @@
+import { bookingWords } from "./i18n/guest-email.js";
+import { guestMenuWords } from "@waitron/shared/src/i18n/guest-menu.js";
 import { expect, it, vi } from "vitest";
 import { WAITRON_DEFAULTS } from "../theme/waitron.js";
 import { bookingEmail, type BookingEmail } from "../email.js";
@@ -125,7 +127,7 @@ it("escapes the guest name and only shows the staff message on decline", () => {
     }
   }
 });
-it("keeps a name out of subsequent messages and the subject", () => {
+it("does not reuse the previous guest’s name or put it in the subject", () => {
   const first = bookingEmail(WAITRON_DEFAULTS, { ...venue, class: "booking_confirmed", facts });
   expect(first.subject).not.toContain(facts.guestName);
   const next = bookingEmail(WAITRON_DEFAULTS, {
@@ -135,26 +137,58 @@ it("keeps a name out of subsequent messages and the subject", () => {
   });
   expect(JSON.stringify(next)).not.toContain(facts.guestName);
 });
-it.each(["es", "ca", "ca-ES-valencia", "gl"])(
-  "uses %s words throughout all seven messages",
-  (locale) => {
-    const headings = new Set<string>();
-    for (const kind of kinds) {
-      const mail = bookingEmail(WAITRON_DEFAULTS, { ...venue, locale, class: kind, facts });
-      headings.add(mail.subject);
-      expect(mail.subject).not.toBe(subjects[kind]);
-      for (const part of [mail.text, mail.html]) {
-        expect(part).toContain(mail.subject);
-        expect(part).toContain(venue.displayName);
-        expect(part).toContain("21:00–23:00");
-        expect(part).not.toMatch(
-          /Guests|You can change|View booking|View request|Book a table|undefined/,
-        );
+it.each([
+  ["es", "es"],
+  ["ca", "ca-ES"],
+  ["ca-ES-valencia", "ca-ES-valencia"],
+  ["gl", "gl-ES"],
+] as const)("uses %s words throughout all seven messages", (locale, key) => {
+  const words = bookingWords[key];
+  const headings = new Set<string>();
+  for (const kind of kinds) {
+    const mail = bookingEmail(WAITRON_DEFAULTS, { ...venue, locale, class: kind, facts });
+    headings.add(mail.subject);
+    expect(mail.subject).toBe(words[kind]);
+    expect(mail.subject).not.toBe(subjects[kind]);
+    for (const part of [mail.text, mail.html]) {
+      expect(part).toContain(mail.subject);
+      expect(part).toContain(venue.displayName);
+      expect(part).toContain("21:00–23:00");
+      expect(part).not.toContain("..");
+      expect(part).toContain(guestMenuWords(locale, "en").text.partyGuests!);
+      if (kind === "booking_requested") expect(part).toContain(words.pending);
+      if (kind === "booking_reminder") expect(part).toContain(words.reminder);
+      if (kind === "booking_confirmed" || kind === "booking_changed") {
+        expect(part).toContain(words.when);
+        expect(part).toContain(words.address);
+        expect(part).toContain(words.hold.replace("{minutes}", "15"));
+        expect(part).toContain("19:00");
+        expect(part).not.toMatch(/[{][a-z]+[}]/);
       }
+      expect(part).not.toMatch(
+        /Guests|You can change|View booking|View request|Book a table|undefined/,
+      );
     }
-    expect(headings.size).toBe(7);
-  },
-);
+  }
+  expect(headings.size).toBe(7);
+  const late = bookingEmail(WAITRON_DEFAULTS, {
+    ...venue,
+    locale,
+    class: "booking_confirmed",
+    facts: {
+      ...facts,
+      holdMinutes: 1,
+      businessDay: "2027-01-09",
+      arrival: "2027-01-09T23:15Z",
+      until: "2027-01-10T01:15Z",
+      changeUntil: "2027-01-09T21:15Z",
+    },
+  });
+  expect(late.text).toContain(words.one);
+  expect(late.text).toMatch(/00:15 .*10/);
+  expect(late.text).toMatch(/22:15 .*9 /);
+  expect(late.text).not.toMatch(/[{}]/);
+});
 it("never logs guest details", () => {
   const spies = (["log", "info", "debug", "warn", "error"] as const).map((method) =>
     vi.spyOn(console, method),
@@ -174,4 +208,24 @@ it("never offers a private key in place of a missing public address", () => {
     expect(mail.text).not.toContain("https:");
     expect(mail.html).not.toContain("<a ");
   }
+});
+it.each([
+  ["fr", "en"],
+  ["en_GB", "en"],
+  ["es-MX", "es"],
+  ["ca-valencia", "ca-ES-valencia"],
+])("uses a single supported language for %s", (locale, expected) => {
+  const render = (tag: string) =>
+    bookingEmail(WAITRON_DEFAULTS, { ...venue, locale: tag, class: "booking_confirmed", facts });
+  expect(render(locale)).toEqual(render(expected));
+});
+it("omits blank venue contact rows and keeps a guest name on one line", () => {
+  const mail = bookingEmail(WAITRON_DEFAULTS, {
+    ...venue,
+    class: "booking_confirmed",
+    facts: { ...facts, guestName: "Alex\r\nPhone  123", venueAddress: "", venuePhone: "" },
+  });
+  expect(mail.text).toContain("Name  Alex Phone 123");
+  expect(mail.text).not.toMatch(/\n(?:Address|Phone)/);
+  expect(mail.html).not.toMatch(/>(?:Address|Phone)<\/th>/);
 });

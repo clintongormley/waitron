@@ -1,3 +1,5 @@
+import { matchLocale } from "@waitron/shared/src/language-match.js";
+import { SUPPORTED_LOCALE_CODES, FALLBACK_LOCALE } from "@waitron/shared/src/locales.js";
 import { guestMenuWords } from "@waitron/shared/src/i18n/guest-menu.js";
 import { fillTemplate } from "./email/fill-template.js";
 import { DOCUMENT_LABELS } from "@waitron/shared/src/i18n/document-labels.js";
@@ -5,6 +7,7 @@ import { bookingWords, cancellationOpening, invoiceOrderLabel } from "./email/i1
 import {
   calendarDateKey,
   formatBusinessDate,
+  formatTimeRange,
   formatWeekday,
   formatWeekdayDate,
   formatClockTime,
@@ -446,14 +449,11 @@ export interface BookingEmail {
 
 export function bookingEmail(defaults: WaitronDefaults, input: BookingEmail) {
   const { class: kind, displayName, locale, timeZone, facts, logo } = input;
-  const tags: Record<string, string> = {
-    en: "en-GB",
-    es: "es-ES",
-    ca: "ca-ES",
-    "ca-valencia": "ca-ES-valencia",
-    gl: "gl-ES",
-  };
-  const language = tags[locale] ?? locale;
+  const language = matchLocale(
+    [{ range: locale, weight: 1, index: 0 }],
+    SUPPORTED_LOCALE_CODES,
+    FALLBACK_LOCALE,
+  );
   const words = mailWords(bookingWords, mailLanguage(language));
   const subject = words[kind];
   const day = (instant: string) => calendarDateKey(instant, timeZone);
@@ -464,9 +464,7 @@ export function bookingEmail(defaults: WaitronDefaults, input: BookingEmail) {
     arrivalDay === facts.businessDay
       ? formatWeekdayDate(arrivalDay, language) +
         " " +
-        time(facts.arrival) +
-        "–" +
-        time(facts.until)
+        formatTimeRange(time(facts.arrival), time(facts.until))
       : fillTemplate(words.night, {
           day: formatWeekday(facts.businessDay, language, "long"),
           time: time(facts.arrival),
@@ -479,9 +477,10 @@ export function bookingEmail(defaults: WaitronDefaults, input: BookingEmail) {
     [guestMenuWords(language, "es").text.partyGuests!, count.format(facts.party)],
   ];
   if (!refused && !request && facts.area) rows.push([words.area, facts.area]);
-  if (!refused) rows.push([words.name, facts.guestName]);
-  if (!refused && !request) rows.push([words.address, facts.venueAddress]);
-  rows.push([words.phone, facts.venuePhone]);
+  if (!refused) rows.push([words.name, facts.guestName.replace(/\s+/g, " ").trim()]);
+  if (!refused && !request && facts.venueAddress.trim())
+    rows.push([words.address, facts.venueAddress]);
+  if (facts.venuePhone.trim()) rows.push([words.phone, facts.venuePhone]);
 
   let body;
   if (kind === "booking_confirmed" || kind === "booking_changed") {
@@ -491,7 +490,7 @@ export function bookingEmail(defaults: WaitronDefaults, input: BookingEmail) {
       sentences.push(
         fillTemplate(words.deadline, {
           time: time(changeUntil),
-          date: formatBusinessDate(day(changeUntil), language),
+          date: formatBusinessDate(day(changeUntil), language).replace(/\.$/, ""),
         }),
       );
     if (holdMinutes)
