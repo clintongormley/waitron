@@ -3844,6 +3844,117 @@ describe("sending", () => {
     expect(sent(api).override).toBeUndefined();
   });
 
+  it.each([true, false])(
+    "keeps the confirmed payout for another Record after a refusal (approvers %s)",
+    async (approvers) => {
+      const api = fakeGiveBackApi({ ...VIEW, ways: [CASH, { ...CARD, manual: true }] });
+      answering(api, { manual: true, needs: approvers ? ["sale.refund"] : [] });
+      if (approvers) api.listApprovers.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      else api.giveBack.mockRejectedValueOnce({ code: "clock.unconfirmed", status: 409 });
+      const el = await press(api, "card-1", "10");
+      const record = () => root(el).querySelector<HTMLElement>("[data-record]");
+      await vi.waitFor(() => expect(record()).not.toBeNull());
+      root(el)
+        .querySelector("wt-switch[name=terminal-done]")!
+        .shadowRoot!.querySelector("input")!
+        .click();
+      await el.updateComplete;
+      expect(text(root(el).querySelector("[data-terminal]"))).toContain(
+        "Refund €10.00 on that terminal now",
+      );
+      const held = holding();
+      const reads = api.readGiveBack.mock.calls.length;
+      record()!.click();
+      await vi.waitFor(() =>
+        expect(bottom(el)).toBe(
+          approvers ? t("give_back.not_recorded") : codeMessage("clock.unconfirmed", "en"),
+        ),
+      );
+      const panel = text(root(el).querySelector("[data-terminal]"));
+      expect(panel).not.toContain("Refund €10.00 on that terminal now");
+      expect(panel).not.toContain("Refund it on the separate card terminal");
+      expect(panel).toContain("€10.00");
+      expect(held()).toBe(true);
+      expect(record()).not.toBeNull();
+      record()!.click();
+      if (approvers) await approve(el);
+      await vi.waitFor(() =>
+        expect(outcomeText(el)).toContain("€10.00 refunded on the separate card terminal"),
+      );
+      expect(api.readGiveBack).toHaveBeenCalledTimes(reads);
+      if (!approvers) {
+        const first = api.giveBack.mock.calls[0]![1];
+        const retry = api.giveBack.mock.calls[1]![1];
+        expect(retry.submissionIds).not.toEqual(first.submissionIds);
+        expect(retry).toEqual({ ...first, submissionIds: retry.submissionIds });
+      }
+    },
+  );
+
+  it.each(["Back", "reopen", "approvers", "untick", "retick", "PIN"])(
+    "keeps or clears the confirmed terminal tick after %s",
+    async (route) => {
+      const api = fakeGiveBackApi({ ...VIEW, ways: [CASH, { ...CARD, manual: true }] });
+      const approvalNeeded = route === "approvers" || route === "PIN";
+      answering(api, { manual: true, needs: approvalNeeded ? ["sale.refund"] : [] });
+      if (route === "PIN") api.giveBack.mockRejectedValueOnce({ code: "pin.invalid", status: 403 });
+      else if (approvalNeeded)
+        api.listApprovers.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      else api.giveBack.mockRejectedValueOnce({ code: "clock.unconfirmed", status: 409 });
+      let el = await press(api, "card-1", "10");
+      const tick = () =>
+        root(el).querySelector("wt-switch[name=terminal-done]")?.shadowRoot?.querySelector("input");
+      await vi.waitFor(() => expect(tick()).toBeTruthy());
+      tick()!.click();
+      await el.updateComplete;
+      const record = () => root(el).querySelector<HTMLElement>("[data-record]")!;
+      record().click();
+      if (route === "PIN") {
+        await approve(el, "0000");
+        await vi.waitFor(() => expect(approval(el)!.error).not.toBeNull());
+        approval(el)!.dispatchEvent(new CustomEvent("override-cancel"));
+        await el.updateComplete;
+        expect(text(root(el).querySelector("[data-terminal]"))).not.toContain(
+          "on that terminal now",
+        );
+      } else await vi.waitFor(() => expect(bottom(el)).not.toBe(""));
+      if (route === "untick" || route === "retick") {
+        tick()!.click();
+        await el.updateComplete;
+        expect(text(root(el).querySelector("[data-terminal]"))).toContain("on that terminal now");
+        expect(new GiveBackSession(SCOPE, api).read("sale-1")).toBeNull();
+        if (route === "retick") {
+          tick()!.click();
+          await el.updateComplete;
+        }
+      }
+      if (route === "Back" || route === "retick" || route === "untick") {
+        root(el).querySelector<HTMLElement>("[data-terminal-back]")!.click();
+        await el.updateComplete;
+        if (route === "untick") {
+          cleanupWidgets();
+          answering(api, { manual: false, needs: [] });
+          el = await press(api, "cash", "5");
+          await vi.waitFor(() => expect(outcomeText(el)).toContain("€5.00 refunded in cash"));
+          expect(sent(api, 1).request).toMatchObject({ amount: "5.00", way: "cash" });
+          return;
+        }
+        submit(el).click();
+      } else {
+        cleanupWidgets();
+        el = (await mount(api)).el;
+      }
+      await vi.waitFor(() => expect(tick()?.checked).toBe(true));
+      expect(text(root(el).querySelector("[data-terminal]"))).not.toContain("on that terminal now");
+      record().click();
+      if (approvalNeeded) await approve(el);
+      await vi.waitFor(() =>
+        expect(outcomeText(el)).toContain("€10.00 refunded on the separate card terminal"),
+      );
+      expect(new GiveBackSession(SCOPE, api).read("sale-1")).toBeNull();
+    },
+  );
+
   it("asks for only what the separate terminal's card gives back when its correction leaves money under way", async () => {
     const api = fakeGiveBackApi({ ...VIEW, ways: [CASH, { ...CARD, manual: true }] });
     answering(api, {
@@ -3862,6 +3973,25 @@ describe("sending", () => {
       root(el).querySelector<HTMLElementTagNameMap["wt-switch"]>("wt-switch[name=terminal-done]")!
         .label,
     ).toBe("I have refunded €30.00 on the separate card terminal");
+    api.giveBack.mockImplementationOnce(async (_saleId: string, body: GiveBackWrite) => ({
+      ...completedFor(body),
+      paymentOnly: true,
+      parts: [{ kind: "refund", amount: "30.00", state: "completed", refundId: "refund-1" }],
+    }));
+    root(el)
+      .querySelector("wt-switch[name=terminal-done]")!
+      .shadowRoot!.querySelector("input")!
+      .click();
+    await el.updateComplete;
+    root(el).querySelector<HTMLElement>("[data-record]")!.click();
+    await vi.waitFor(() =>
+      expect(outcomeText(el)).toContain("Refund recorded. The receipt hasn’t changed."),
+    );
+    el.fullInvoice = true;
+    await el.updateComplete;
+    expect(outcomeText(el)).toContain("Refund recorded. The invoice hasn’t changed.");
+    expect(sent(api)).toMatchObject({ manualConfirmed: true, leftUnderWay: "15.00" });
+    expect(outcomeText(el)).toContain("€30.00");
   });
 
   it("shows a saved card refund and its Check again when the receipt cannot be read", async () => {
@@ -4972,6 +5102,32 @@ describe("sending", () => {
         },
       );
 
+      it.each(["read", "unread", "under way"])(
+        "keeps a confirmed payout after Send again meets a clock refusal (%s)",
+        async (mode) => {
+          const api = terminalApi();
+          api.giveBack.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+          const first = await record(api);
+          await vi.waitFor(() => expect(bottom(first)).toBe(t("give_back.lost")));
+          cleanupWidgets();
+          api.readGiveBack.mockImplementation(
+            mode === "unread" ? unread : mode === "read" ? async () => LATER : underWayRead,
+          );
+          const { el } = await mount(api);
+          api.giveBack.mockRejectedValueOnce({ code: "clock.unconfirmed", status: 409 });
+          root(el).querySelector<HTMLElement>("[data-send-again]")!.click();
+          await vi.waitFor(() => expect(bottom(el)).toBe(UNCONFIRMED));
+          const retry = root(el).querySelector<HTMLElement>("[data-record],[data-send-again]");
+          expect(retry).not.toBeNull();
+          retry!.click();
+          await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledTimes(3));
+          expect(sent(api, 2)).toEqual({ ...sent(api), submissionIds: sent(api, 2).submissionIds });
+          await vi.waitFor(() =>
+            expect(outcomeText(el)).toContain("€5.00 refunded on the separate card terminal"),
+          );
+        },
+      );
+
       const unread = () => Promise.reject({ code: "server.internal", status: 500 });
       const underWayRead = async () => ({ ...LATER, underWay: UNDER_WAY });
       it.each([
@@ -5006,10 +5162,15 @@ describe("sending", () => {
           const api = terminalApi();
           api.giveBack.mockImplementationOnce(async () => {
             api.readGiveBack.mockResolvedValue(view);
+            api.previewGiveBack.mockClear();
             throw { code: "give_back.changed", status: 409 };
           });
           const el = await record(api);
           await vi.waitFor(() => expect(bottom(el)).toBe(`${first} ${NOT_RECORDED}`));
+          if (_case === "no other refund") {
+            root(el).querySelector<HTMLElement>("[data-terminal-back]")!.click();
+            await vi.waitFor(() => expect(api.previewGiveBack).toHaveBeenCalled());
+          }
         },
       );
 

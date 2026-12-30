@@ -225,6 +225,34 @@ describe("Give money back on a full invoice", () => {
     expect(view.json).not.toHaveProperty("receiptPrint");
   });
 
+  it("waits for the full invoice check before recording a second terminal refund", async () => {
+    const { saleId } = await fullInvoice({ card: "37.00" });
+    const way = await tenderOf(saleId, "card");
+    const prepare = async () => ({
+      ...(await giveBody(saleId, ask("goodwill", "5.00", { way }))),
+      manualConfirmed: true,
+    });
+    const two = await prepare();
+    expect((await give(saleId, await prepare())).status).toBe(200);
+    const check = vi.spyOn(venue.backend, "checkIntegrity").mockResolvedValue({
+      ok: false,
+      checked: 1,
+      issues: [{ code: "predecessor-hash-mismatch", params: {} }],
+    } as Awaited<ReturnType<typeof venue.backend.checkIntegrity>>);
+    onTestFinished(() => check.mockRestore());
+    expect(await give(saleId, two)).toMatchObject({
+      status: 409,
+      json: { code: "invoice_correction.chain_unsound" },
+    });
+    expect(moneyOf(saleId)).toHaveLength(1);
+    check.mockRestore();
+    expect(await give(saleId, two)).toMatchObject({
+      status: 200,
+      json: { parts: [{ kind: "correction", state: "completed" }] },
+    });
+    expect(moneyOf(saleId)).toHaveLength(2);
+  });
+
   it("files goodwill refunded on a separate terminal as one R1", async () => {
     const { saleId } = await fullInvoice({ card: "37.00" });
     const card = await tenderOf(saleId, "card");

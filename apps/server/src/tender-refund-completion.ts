@@ -18,6 +18,7 @@ type RefundRow = typeof refunds.$inferSelect;
 type RefundCompletion = {
   drawer?: string;
   beforeCompletion?: (refund: RefundRow) => Promise<void>;
+  alreadyPaid?: boolean;
   manualPaymentRef?: (refund: RefundRow) => Promise<string>;
   openDrawer?: (refund: RefundRow, printers: PrinterLookup) => Promise<void>;
 };
@@ -56,6 +57,7 @@ export async function completeRefundReservation(
   if (source === "customer" || source === "payment_check") return refund;
   if (refund.manual) {
     await recordManualRefund(tx, {
+      alreadyPaid: steps.alreadyPaid === true,
       paymentRef: await steps.manualPaymentRef!(refund),
       amount: centsToDecimal(refund.appliedAmount + refund.tipAmount),
       authorizedBy: refund.authorizedBy!,

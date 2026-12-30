@@ -136,12 +136,11 @@ export async function storeFoundRefunds(
   return stored;
 }
 
-/** What came back counts for the receipt first and the rest for the tip; more than both still held,
- * when cash had already given some back, counts for the receipt. */
-async function receiptThenTip(
+export async function receiptThenTip(
   tx: Transaction,
   bill: typeof billPayments.$inferSelect,
   cents: number,
+  requestedTip = 0,
 ) {
   const earlier = (await refundsOfPayments(tx, [bill.id])).filter((row) => row.state !== "failed");
   const left = (paid: number, pick: (row: (typeof earlier)[number]) => number) =>
@@ -151,7 +150,8 @@ async function receiptThenTip(
     );
   const receipt = left(receivedBeforeTip(bill), (row) => row.appliedAmount);
   const tipAmount = Math.min(
-    Math.max(0, cents - receipt),
+    Math.max(requestedTip, cents - receipt),
+    cents,
     left(bill.tip, (row) => row.tipAmount),
   );
   return {

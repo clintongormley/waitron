@@ -59,7 +59,11 @@ export async function listOutsidePayments(
     ...(row.state === "refunded" || row.state === "partially_refunded"
       ? {
           state:
-            refunded === "0" ? "captured" : refunded === amount ? "refunded" : "partially_refunded",
+            refunded === "0"
+              ? "captured"
+              : BigInt(refunded) >= BigInt(amount)
+                ? "refunded"
+                : "partially_refunded",
         }
       : {}),
     invoiceNumber: code === null || number === null ? null : formatInvoiceNumber(code, number),

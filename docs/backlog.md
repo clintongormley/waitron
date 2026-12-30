@@ -576,7 +576,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 - **Test a Stripe reader from the Prepare Dashboard (A2002).** The
   [reader test](superpowers/plans/2026-12-26-j-a2002-prepare-reader-test.md) covers SumUp only.
 
-- **Separate terminal ([A2349](superpowers/plans/2026-12-24-c-a2349-refund-two-tills.md#limits)).** If the receipt can no longer take a refund already paid on the terminal, the box refuses it and leaves it unrecorded. This happened on the second €20 against €34 and the second refund of the same €4 dish.
+- **Separate terminal ([A2646](superpowers/plans/2026-12-30-a2646-terminal-record.md)).** Check how to record a payout already made when another refund intervenes in the bill or tip window or on an advance. A2646 covers the receipt window on the original bill payment.
 
 - **Card reader paired step's ticks.** On the paired step of pairing a card reader, decide whether
   the shared ticks gain an option for frame r12's 20 px boxes and rows without dividing lines (left

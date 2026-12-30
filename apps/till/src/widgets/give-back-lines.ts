@@ -238,6 +238,7 @@ export const givenSoFar = ({ outcome, before = "0.00" }: Done) =>
  * the payment its first part went to. */
 export function givenBack(step: Done, way: GiveBackWay | undefined): GivenBack[] {
   const method = wayMethod(step.way);
+  const terminal = step.terminal || way?.manual;
   const cash = method === "cash";
   // Another press may have finished a cash press's correction, and the answer does not say how.
   const elsewhere = partsDone(step.outcome)
@@ -246,8 +247,8 @@ export function givenBack(step: Done, way: GiveBackWay | undefined): GivenBack[]
   const given: GivenBack[] = [
     {
       amount: subtractDecimal(decimal(givenSoFar(step)), decimal(sumOf(elsewhere))),
-      way: method === "card" && way?.manual ? "terminal" : method,
-      card: method !== "card" || way?.manual ? "" : refundCardDigits(way?.last4),
+      way: method === "card" && terminal ? "terminal" : method,
+      card: method !== "card" || terminal ? "" : refundCardDigits(way?.last4),
     },
     { amount: sumOf(elsewhere), way: null },
   ];

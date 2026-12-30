@@ -179,3 +179,18 @@ it("selects workbook payments across boxes by venue civil dates, including uninv
     saleId: null,
   });
 });
+
+it("reports both terminal payouts and marks the charge fully refunded", async () => {
+  const at = "2026-11-03T12:00:00.000Z";
+  const { id } = await payment(at, { amount: 3400, state: "refunded" });
+  await suite.db.insert(paymentRefunds).values([
+    { paymentId: id, amount: 2000, state: "succeeded", createdAt: at },
+    { paymentId: id, amount: 2000, state: "succeeded", createdAt: at },
+  ]);
+  const response = await app.request("/management-api/reports/daily-close?businessDay=2026-11-03", {
+    headers: { cookie },
+  });
+  expect((await response.json()).outsidePayments).toMatchObject([
+    { id, refunded: "40.00", state: "refunded" },
+  ]);
+});

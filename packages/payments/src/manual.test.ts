@@ -136,6 +136,31 @@ describe("recordManualRefund", () => {
     });
   });
 
+  it("caps each previously paid terminal refund at the charge even when their sum exceeds it", async () => {
+    const seeded = await seedWorkingOrder(suite.db, freshNif());
+    const { paymentRef } = await suite.db.transaction((tx) =>
+      recordManualCardPayment(tx, {
+        origin: deviceOrigin(seeded.deviceId),
+        workingOrderId: seeded.workingOrderId,
+        nodeId: seeded.nodeId,
+        amount: decimal("34.00"),
+        settledAt: SETTLED,
+      }),
+    );
+    const record = (amount: string, alreadyPaid = true) =>
+      suite.db.transaction((tx) =>
+        recordManualRefund(tx, { paymentRef, amount: decimal(amount), at: SETTLED, alreadyPaid }),
+      );
+    await record("20.00", false);
+    await expect(record("20.00", false)).rejects.toMatchObject({
+      code: "payment.refund_exceeds_capture",
+    });
+    await expect(record("34.01")).rejects.toMatchObject({ code: "payment.refund_exceeds_capture" });
+    expect((await record("20.00")).state).toBe("refunded");
+    await expect(record("1.00", false)).rejects.toMatchObject({ code: "payment.not_refundable" });
+    expect((await record("34.00")).state).toBe("refunded");
+  });
+
   it("exposes the sentinel provider id as MANUAL_PROVIDER", () => {
     expect(MANUAL_PROVIDER).toBe("manual");
   });

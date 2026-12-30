@@ -86,6 +86,23 @@ const drawerJobs = () =>
 const fullCorrectiveSeries = () =>
   inTx(venue(), (tx) => readLiveSeriesIdTx(tx, venue().cfg.nodeId, "full_corrective"));
 
+it("refuses a second terminal payout on a deposit while the bill is open", async () => {
+  const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+  const saleId = await cardDeposit(billId, "22.00");
+  const way = await tenderOf(saleId);
+  const prepare = async () => ({
+    ...(await pressBody(saleId, "15.00", way)),
+    manualConfirmed: true,
+  });
+  const first = await prepare();
+  const second = await prepare();
+  expect((await press(saleId, first)).status).toBe(200);
+  expect(await press(saleId, second)).toMatchObject({
+    status: 409,
+    json: { code: "tender.refund_of_advance" },
+  });
+});
+
 describe("a deposit or the table's ticket made a full invoice", () => {
   it("the deposit made a full invoice to Acme SL: €55.00 back credits that full invoice to zero by an R4 in the full correctives' series, sent by email as it went, and restates the ticket at €16.50", async () => {
     const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
@@ -235,7 +252,7 @@ describe("the deposit's card refund failing, then File now", () => {
     const { saleId, advanceId, card } = await filedForOwnMoney();
     const printer = await letTheTillPrintReceipts(venue());
     const drawersBefore = drawerJobs();
-    const body = { ...(await pressBody(saleId, "5.50", card)), manualConfirmed: true };
+    const body = await pressBody(saleId, "5.50", card);
 
     const given = await press(saleId, body);
     expect(given.status, JSON.stringify(given.json)).toBe(200);
@@ -254,7 +271,7 @@ describe("the deposit's card refund failing, then File now", () => {
   it("answers not_queued when the deposit's credit cannot be queued though the ticket's correction printed", async () => {
     const { saleId, advanceId, card } = await filedForOwnMoney();
     await letTheTillPrintReceipts(venue());
-    const body = { ...(await pressBody(saleId, "5.50", card)), manualConfirmed: true };
+    const body = await pressBody(saleId, "5.50", card);
     venue().db.run(
       sql.raw(`create trigger test_no_credit_print before insert on print_jobs
                when new.kind = 'document' and new.sale_id in
@@ -309,7 +326,7 @@ describe("the deposit's card refund failing, then File now", () => {
   it("answers failed when the deposit's credit failed to print though the ticket's correction is still queued", async () => {
     const { saleId, advanceId, card } = await filedForOwnMoney();
     await letTheTillPrintReceipts(venue());
-    const body = { ...(await pressBody(saleId, "5.50", card)), manualConfirmed: true };
+    const body = await pressBody(saleId, "5.50", card);
     expect((await press(saleId, body)).status).toBe(200);
     const [credit] = await correctivesAgainst(advanceId);
     const ticket = (await correctivesAgainst(saleId)).at(-1)!;
@@ -361,7 +378,7 @@ describe("the deposit's card refund failing, then File now", () => {
         recipient: "deposit@example.test",
       });
       await beforePreview(advanceId);
-      const body = { ...(await pressBody(saleId, "5.50", card)), manualConfirmed: true };
+      const body = await pressBody(saleId, "5.50", card);
       const printedBefore = printJobCount();
       beforePress();
       const given = await send(
@@ -429,7 +446,7 @@ describe("the deposit's card refund failing, then File now", () => {
         await markDelivered(venue(), saleId, { medium: "email", recipient: "table@example.test" });
         const deposit = { medium: "email", recipient: "deposit@example.test" } as const;
         if (depositEmailed) await markDelivered(venue(), advanceId, deposit);
-        const body = { ...(await pressBody(saleId, "5.50", card)), manualConfirmed: true };
+        const body = await pressBody(saleId, "5.50", card);
         const printedBefore = printJobCount();
         const pressIt = () =>
           send(mailApp, venue().cookie, "POST", `/api/transactions/${saleId}/give-back`, body);

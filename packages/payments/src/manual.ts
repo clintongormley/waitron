@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Decimal, NodeId } from "@waitron/shared";
 import type { Transaction } from "@waitron/db";
-import { insertCapturedPayment, recordRefund } from "./store.js";
+import { insertCapturedPayment, storeRefund } from "./store.js";
 import type { CapturedOrigin, PaymentRow } from "./store.js";
 import type { OtherCardMachineDestination } from "./settings.js";
 
@@ -70,13 +70,23 @@ export async function recordManualCardPayment(
  */
 export async function recordManualRefund(
   tx: Transaction,
-  params: { paymentRef: string; amount: Decimal; authorizedBy?: string; at: Date },
+  params: {
+    paymentRef: string;
+    amount: Decimal;
+    authorizedBy?: string;
+    at: Date;
+    alreadyPaid?: boolean;
+  },
 ): Promise<PaymentRow> {
-  return recordRefund(tx, {
-    provider: MANUAL_PROVIDER,
-    paymentRef: params.paymentRef,
-    amount: params.amount,
-    authorizedBy: params.authorizedBy,
-    at: params.at,
-  });
+  return storeRefund(
+    tx,
+    {
+      provider: MANUAL_PROVIDER,
+      paymentRef: params.paymentRef,
+      amount: params.amount,
+      authorizedBy: params.authorizedBy,
+      at: params.at,
+    },
+    params.alreadyPaid === true,
+  );
 }

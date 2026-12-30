@@ -1,7 +1,13 @@
+import { createHash } from "node:crypto";
+import { MANUAL_PROVIDER } from "@waitron/payments";
+import { assertTakesTender } from "./device-session.js";
+import { emergencyRefundTenders, refundsOfPayments } from "./closed-bill-money.js";
+import { receiptThenTip } from "./found-refunds.js";
+import { refusePlainRefundOfAdvance } from "./advance-taken-off.js";
 import { profileAllows } from "@waitron/layouts";
-import { and, ne, inArray, sql } from "drizzle-orm";
+import { and, eq, ne, inArray, sql } from "drizzle-orm";
 import { findAdjustmentReason, listAdjustmentReasons } from "@waitron/adjustments";
-import { saleLines, tenders, type Transaction } from "@waitron/db";
+import { billPayments, saleLines, tenders, type Transaction } from "@waitron/db";
 import type { TrustedReading } from "@waitron/fiscal";
 import {
   authorize,
@@ -15,7 +21,7 @@ import { AppError, centsToDecimal, hasCode, type SaleId } from "@waitron/shared"
 import { refundApprovedCorrection, refundApprovesCorrection } from "./advance-reopening.js";
 import { invalid } from "./bill-allocation.js";
 import { checkCollectionCancellation } from "./collection-cancel.js";
-import { correctionPaymentSales } from "./correction-payments.js";
+import { correctionPaymentSales, refundIdsOn } from "./correction-payments.js";
 import { sameCorrectiveDelivery } from "./corrective-delivery.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import { refuseReopenedBills } from "./reopened-party-guard.js";
@@ -50,7 +56,7 @@ import {
   type RefundRow,
   type StoredGiveBack,
 } from "./give-back-press.js";
-import { isCardWay, OUTSIDE_WAITRON } from "./give-back-read.js";
+import { isCardWay, readFacts, OUTSIDE_WAITRON } from "./give-back-read.js";
 import { giveBackOnReader, type PartAuthority } from "./give-back-reader.js";
 import { giveCorrectionCash } from "./invoice-correction-cash.js";
 import { deviceDrawer, enqueueRefundDrawer } from "./receipt-print.js";
@@ -62,9 +68,14 @@ import {
 } from "./refund-permission.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
-import { refundPrint, reserveTenderRefund } from "./tender-refund-reservation.js";
+import {
+  insertRefundReservation,
+  isPartPayment,
+  refundPrint,
+  reserveTenderRefund,
+} from "./tender-refund-reservation.js";
 import type { TenderRefundReservationRequest } from "./tender-refund-types.js";
-import { captureFor, type TenderRefundDeps } from "./tender-refunds.js";
+import { captureFor, capturesFor, type TenderRefundDeps } from "./tender-refunds.js";
 import type { TenderRefundRequest } from "./tender-refund-types.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { requireEconomicWrite } from "./trading-admission.js";
@@ -370,18 +381,114 @@ async function resendRights(
   });
 }
 
-/**
- * In cash the correction is filed here once all its money is back, and a refused filing undoes every
- * part; the drawer opens once, on the last cash write. On a separate terminal every refund is
- * recorded completed and the correction is left for the caller to file after commit. A first press
- * asks the rights the preview works out (5.4, D9), and is refused `give_back.changed` when its parts
- * differ from `body.expected` or, except when recording a hand-keyed card's refund, the receipt has a
- * refund or payout-free correction missing from `body.refundsSeen`. A resend of the same ids asks the rights worked out from the rows
- * the first press wrote, its refund's permission judged as of that press; the person who wrote every
- * one of those rows is let through while they hold that permission or `payment.take`. A resend writes
- * nothing here and answers what those rows say now, marked `replayed`; on a separate terminal a
- * correction still open is handed back for the caller to file again after commit.
- */
+function terminalPrint(ask: GiveBackWrite) {
+  const { purpose, lineIds, portionCounts, allocation, way, amount, extra } = ask.request;
+  const details = [
+    purpose,
+    lineIds?.slice().sort(),
+    portionCounts && orderedEntries(portionCounts),
+    allocation,
+    way,
+    cents(amount),
+    cents(extra),
+    ask.expected,
+    ask.returned,
+    ask.leftUnderWay,
+    ask.reasonId,
+    ask.note,
+  ];
+  return "terminal:" + createHash("sha256").update(JSON.stringify(details)).digest("hex");
+}
+
+function terminalResult(row: RefundRow, replayed: boolean): GiveBackResult {
+  return {
+    fileAfter: null,
+    outcome: {
+      paymentOnly: true,
+      parts: [
+        {
+          kind: "refund",
+          state: "completed",
+          refundId: row.id,
+          amount: centsToDecimal(row.appliedAmount + row.tipAmount),
+        },
+      ],
+      rest: null,
+      refusal: null,
+      underWay: null,
+      replayed,
+    },
+  };
+}
+
+async function recordTerminalPayout(
+  tx: Transaction,
+  deps: GiveBackWriteDeps,
+  cfg: DeviceRequestConfig,
+  reading: TrustedReading,
+  saleId: SaleId,
+  who: GiveBackActor,
+  ask: GiveBackWrite,
+  failure: AppError,
+): Promise<GiveBackResult> {
+  const { way: tenderId, amount, extra } = ask.request;
+  const paying = await correctionPaymentSales(tx, saleId);
+  const { refundIds } = await refundIdsOn(tx, paying);
+  if (!refundIds.some((id) => !ask.refundsSeen.includes(id))) throw failure;
+  const capture = (await capturesFor(tx, saleId, [tenderId])).get(tenderId);
+  if (capture?.provider !== MANUAL_PROVIDER || !capture.billPaymentId) throw failure;
+  assertTakesTender(who.device, "hand-keyed-card");
+  if (await isPartPayment(tx, saleId)) await refusePlainRefundOfAdvance(tx, saleId, { tenderId });
+  if (emergencyRefundTenders(tx, [saleId]).has(tenderId))
+    throw new AppError("tender.refunded_on_another_box", { tenderId });
+  const facts = await readFacts(tx, deps, cfg, reading, saleId, who.device);
+  if (facts.fullInvoice && (await facts.recordsUnchecked()))
+    throw new AppError("invoice_correction.chain_unsound", { saleId });
+  if ((await refundsOfPayments(tx, [capture.billPaymentId])).some((row) => row.state === "pending"))
+    throw new AppError("tender.refund_in_progress", { tenderId });
+  if (ask.leftUnderWay === undefined) throw invalid("leftUnderWay");
+  const total = ask.expected.reduce((sum, part) => sum + part.amount, 0);
+  const paid = total - cents(ask.leftUnderWay);
+  if (
+    total !== cents(amount) + cents(extra) ||
+    paid <= 0 ||
+    paid > capture.amount ||
+    ask.expected.some(
+      (part) => part.way !== tenderId || !["refund", "extra", "correction"].includes(part.kind),
+    )
+  )
+    throw invalid("expected");
+  const [bill] = await tx
+    .select()
+    .from(billPayments)
+    .where(eq(billPayments.id, capture.billPaymentId));
+  if (bill?.state !== "received") throw failure;
+  const requestedTip = ask.request.purpose === "extra" ? paid : cents(extra);
+  const { appliedAmount, tipAmount } = await receiptThenTip(tx, bill, paid, requestedTip);
+  const reason = await reasonTextOf(tx, ask);
+  const of = await giveBackRefundOf(tx, ask.request, true, tipAmount > 0, [], reading.instant);
+  const granted = await authorizeRefund(tx, who, who.override, of);
+  const row = await insertRefundReservation(tx, cfg, {
+    saleId,
+    tenderId,
+    submissionId: ask.ids.refund,
+    fingerprint: terminalPrint(ask),
+    appliedAmount,
+    tipAmount,
+    reason,
+    requestedBy: who.personId,
+    authorizedBy: granted.authorizedBy,
+    method: "card",
+    manual: true,
+    createdAt: reading.instant.toISOString(),
+  });
+  const completed = await carryNewTenderRefund(tx, deps, cfg.nodeId, reading, row, {
+    alreadyPaid: true,
+    manualPaymentRef: async () => capture.paymentRef,
+  });
+  return terminalResult(completed, false);
+}
+
 export async function giveBack(
   tx: Transaction,
   deps: GiveBackWriteDeps,
@@ -401,6 +508,30 @@ export async function giveBack(
   const { cashInstead } = ask.request;
   const earlier = await readStoredGiveBack(tx, saleId, ask.ids);
   if (earlier !== undefined) {
+    const terminal = earlier.refund.find((row) => row.fingerprint?.startsWith("terminal:"));
+    if (terminal) {
+      if (
+        !ask.manualConfirmed ||
+        terminal.submissionId !== ask.ids.refund ||
+        terminal.fingerprint !== terminalPrint(ask)
+      )
+        throw new AppError("submission.id_reused", { submissionId: ask.ids.refund });
+      if (terminal.requestedBy !== who.personId || !ownRepeatAdmitted(who.authority, "sale.refund"))
+        await authorizeRefund(
+          tx,
+          who,
+          who.override,
+          await giveBackRefundOf(
+            tx,
+            ask.request,
+            true,
+            terminal.tipAmount > 0,
+            [],
+            reading.instant,
+          ),
+        );
+      return terminalResult(terminal, true);
+    }
     const pressLegs = await legsOf(tx, earlier, ask);
     const legs = pressLegs.own;
     const rows = [...earlier.refund, ...earlier.extra, ...legs];
@@ -463,19 +594,33 @@ export async function giveBack(
       cents(ask.request.amount),
       cents(ask.request.extra),
     );
-  // A hand-keyed card's money has already gone back on its terminal, so its record is not refused for
-  // a refund its window had not read; what it gives must still fit the receipt.
-  if (!ask.manualConfirmed || !isCardWay(ask.request.way))
-    await refuseUnseenRefunds(tx, saleId, ask.refundsSeen);
-  const { plan, rights, refundOf, paidOn, combinedPayments } = await planWithRights(
-    tx,
-    deps,
-    cfg,
-    reading,
-    saleId,
-    who.device,
-    ask.request,
-  ).catch((error: unknown) => {
+  const terminal = ask.manualConfirmed && isCardWay(ask.request.way);
+  if (terminal && ask.leftUnderWay === undefined) throw invalid("leftUnderWay");
+  if (!terminal) await refuseUnseenRefunds(tx, saleId, ask.refundsSeen);
+  let current;
+  try {
+    current = await planWithRights(tx, deps, cfg, reading, saleId, who.device, ask.request);
+    const { plan } = current;
+    if (
+      plan.returned !== ask.returned ||
+      partsKey(comparablePartsOf(plan.parts)) !== partsKey(ask.expected) ||
+      (terminal &&
+        ask.leftUnderWay !== undefined &&
+        cents(ask.leftUnderWay) !== cents(plan.leftUnderWay) + cents(plan.returned ?? "0.00"))
+    )
+      throw new AppError("give_back.changed", { saleId });
+  } catch (error) {
+    if (
+      terminal &&
+      error instanceof AppError &&
+      (hasCode(error, "give_back.changed") ||
+        hasCode(error, "invoice_correction.refund_pending") ||
+        hasCode(error, "invoice_correction.already_open") ||
+        hasCode(error, "tender.refund_exceeds_payment") ||
+        (hasCode(error, "management.request_invalid") &&
+          ["amount", "way", "lineIds", "portionCounts"].includes(String(error.params.field))))
+    )
+      return recordTerminalPayout(tx, deps, cfg, reading, saleId, who, ask, error);
     if (
       ask.request.portionCounts !== undefined &&
       error instanceof AppError &&
@@ -484,12 +629,9 @@ export async function giveBack(
     )
       throw new AppError("give_back.changed", { saleId });
     throw error;
-  });
-  if (
-    plan.returned !== ask.returned ||
-    partsKey(comparablePartsOf(plan.parts)) !== partsKey(ask.expected)
-  )
-    throw new AppError("give_back.changed", { saleId });
+  }
+  const { plan, rights, refundOf, paidOn, combinedPayments } = current;
+  if (terminal && !plan.manual) throw invalid("manualConfirmed");
   const canChoose =
     ask.request.way !== OUTSIDE_WAITRON &&
     who.device !== null &&

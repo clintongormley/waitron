@@ -25,7 +25,7 @@ export interface GiveBackSent extends GiveBackAsk {
   submissionIds: GiveBackSubmissionIds;
   /** The rights the preview said an approver must hold, asked for again on a resend. */
   needs: GiveBackRight[];
-  /** Every send so far was a first send refused for a right or a PIN, so nothing was written. */
+  /** No write is possible yet under these ids. A confirmed terminal payout still needs recording. */
   firstSendRefused: boolean;
   /** The server's last refusal of this press, when it answered with one. */
   refusal: { code: string; params: Record<string, unknown> } | null;
@@ -141,6 +141,7 @@ function fingerprint(ask: GiveBackAsk): string {
         : part,
     ),
     ask.manualConfirmed === true,
+    ask.manualConfirmed && ask.leftUnderWay,
     ask.outsideNote,
   ]);
 }
@@ -149,6 +150,14 @@ const freshIds = (): GiveBackSubmissionIds => ({
   extra: crypto.randomUUID(),
   correction: crypto.randomUUID(),
   leg: crypto.randomUUID(),
+});
+const confirmedPress = (ask: GiveBackAsk, needs: GiveBackRight[]): GiveBackSent => ({
+  ...ask,
+  needs,
+  manualConfirmed: true,
+  submissionIds: freshIds(),
+  firstSendRefused: true,
+  refusal: null,
 });
 const refusalOf = (error: unknown) => {
   if (error === null || typeof error !== "object" || !("code" in error)) return null;
@@ -237,6 +246,7 @@ export class GiveBackSession {
         expected,
         ...(sent.returned && { returned: sent.returned }),
         refundsSeen,
+        ...(manualConfirmed && { leftUnderWay: sent.leftUnderWay }),
         ...(manualConfirmed === undefined ? {} : { manualConfirmed }),
         submissionIds,
         ...(override === undefined ? {} : { override }),
@@ -248,6 +258,13 @@ export class GiveBackSession {
         provesNothing(code, refusal?.params.field) ||
         (firstSend && FIRST_SEND_PROVES_NOTHING.has(code));
       const firstSendRefused = firstSend && FIRST_SEND_REFUSALS.has(code);
+      if (proves && sent.manualConfirmed) {
+        this.#settle(saleId, submissionIds.refund, {
+          ...saved,
+          sent: confirmedPress(sent, sent.needs),
+        });
+        throw error;
+      }
       const left = { ...saved, sent: proves ? null : { ...sent, firstSendRefused, refusal } };
       this.#settle(saleId, submissionIds.refund, proves && saved.rest === null ? null : left);
       if (proves) this.#settled.set(saleId, { ids: submissionIds, error });
@@ -336,7 +353,7 @@ export class GiveBackSession {
       if (saved?.sent) {
         if (fingerprint(saved.sent) === fingerprint(ask))
           return this.#send(saleId, saved, override, false);
-        if (!saved.sent.firstSendRefused) return fail("locked");
+        if (saved.sent.manualConfirmed || !saved.sent.firstSendRefused) return fail("locked");
       }
       const next: SavedGiveBack = {
         saleId,
@@ -369,11 +386,35 @@ export class GiveBackSession {
     });
   }
 
+  keepTerminal(
+    saleId: string,
+    { ask, needs }: { ask: GiveBackAsk; needs: GiveBackRight[] },
+    confirmed = true,
+  ): void {
+    try {
+      const saved = this.read(saleId);
+      if (!confirmed) {
+        if (
+          saved?.sent?.firstSendRefused &&
+          saved.sent.manualConfirmed &&
+          fingerprint(saved.sent) === fingerprint({ ...ask, manualConfirmed: true })
+        )
+          this.#write(saved.rest === null ? null : { ...saved, sent: null }, saleId);
+      } else if (!saved?.sent)
+        this.#write(
+          { saleId, rest: saved?.rest ?? null, sent: confirmedPress(ask, needs) },
+          saleId,
+        );
+    } catch {
+      // The window still holds the confirmed request if storage is unavailable.
+    }
+  }
+
   /** Forgets a press only a first send's refusal for a right or a PIN answered, which wrote
    * nothing; any other saved press is kept. */
   abandon(saleId: string): void {
     const saved = this.read(saleId);
-    if (saved?.sent?.firstSendRefused)
+    if (saved?.sent?.firstSendRefused && !saved.sent.manualConfirmed)
       this.#write(saved.rest === null ? null : { ...saved, sent: null }, saleId);
   }
 
