@@ -135,9 +135,7 @@ describe("A765 visible order table names", () => {
     expect(el.shadowRoot!.querySelector("[data-notification=transfer]")!.textContent).toContain(
       tableLabel,
     );
-    expect(el.shadowRoot!.querySelector("[data-incoming=transfer]")!.textContent).toContain(
-      tableLabel,
-    );
+    expect(el.shadowRoot!.querySelector("wt-answer-row")!.label).toContain(tableLabel);
     await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-view]")!);
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[data-current-tab]")?.textContent).toContain(tableLabel),
@@ -249,7 +247,9 @@ describe.each(["en-GB", "es-ES"])("A765 native table names %s", (locale) => {
           "[data-sent=sent]",
         ]) {
           const row = moved.el.shadowRoot!.querySelector<HTMLElement>(selector)!;
-          expect(row.textContent).toContain(tableLabel);
+          expect(row.querySelector("wt-answer-row")?.label ?? row.textContent).toContain(
+            tableLabel,
+          );
           expect(row.getBoundingClientRect().right).toBeLessThanOrEqual(width);
         }
         await expectNoA11yViolations(moved.host);

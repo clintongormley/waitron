@@ -1668,7 +1668,7 @@ still has food for you to serve. The bill stays paid. If you leave the table bla
 goes to the receiving department’s Counter. If it has no counter, choose a table.
 
 To review a request from Bar, tap **Move request from Bar** on **Tables** or in the **Counter** queue. You can
-also open **Department transfers** and choose **View current tab** beside the incoming request. Check
+also open **Department transfers** and tap the request under **To answer**. Check
 **Ordered items** and **Outstanding station work**, then choose **Accept transfer**. Confirm or
 choose the **Destination zone** and, if needed, a **Destination table**, then tap **Save**.
 If you choose a table, confirm any allergies when asked. The order becomes a bill there

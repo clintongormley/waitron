@@ -15,7 +15,7 @@ import {
   DepartmentTransferMonitor,
   type TransferSnapshot,
 } from "../state/department-transfer-monitor.js";
-import type { TransferEntry } from "../widgets/department-transfer-list.js";
+import { REMINDER_MS, type TransferEntry } from "../widgets/department-transfer-list.js";
 import { transferLocalCopy } from "../widgets/department-transfers.js";
 
 // Only basket recovery needs answers from before this business day.
@@ -24,8 +24,6 @@ function sourceRequests(snapshot?: TransferSnapshot) {
     [...(snapshot?.sent ?? []), ...(snapshot?.selected ?? [])].map((row) => [row.id, row]),
   );
 }
-
-const REMINDER_MS = 3 * 60_000;
 
 interface Options {
   host: { api: TillApi; isConnected: boolean; requestUpdate(): void };

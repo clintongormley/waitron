@@ -1784,8 +1784,7 @@ e aínda quedan pratos de cociña por servir. A conta segue pagada. Se deixas a 
 o pedido pasa ao Mostrador do departamento de destino. Se non ten mostrador, escolle unha mesa.
 
 Para revisar unha solicitude de Bar, toca **Solicitude de traspaso de Bar** en **Mesas** ou na cola do
-**Mostrador**. Tamén podes abrir **Traspasos entre departamentos** e escoller **Mostra a conta
-actual** a carón da solicitude entrante. Revisa **Produtos do pedido** e **Traballo pendente na
+**Mostrador**. Tamén podes abrir **Traspasos entre departamentos** e tocar a solicitude en **Por responder**. Revisa **Produtos do pedido** e **Traballo pendente na
 estación**. Escolle **Acepta o traspaso**. Confirma ou escolle a **Zona de destino** e, se cómpre,
 unha **Mesa de destino**. Toca **Garda**. Se escolles unha mesa, confirma as alerxias
 cando cho pidan. O pedido pasa a ser unha conta nesa mesa e conserva os pagamentos. Se a mesa

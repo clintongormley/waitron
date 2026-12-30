@@ -1672,7 +1672,7 @@ i encara queden plats de cuina per servir. El compte continua pagat. Si deixes l
 la comanda passa al Taulell del departament de destinació. Si no té taulell, tria una taula.
 
 Per revisar una sol·licitud de Bar, toca **Sol·licitud de traspàs de Bar** a **Taules** o a la cua del **Taulell**. També pots
-obrir **Traspassos entre departaments** i triar **Mostra el compte actual** al costat de la sol·licitud rebuda. Comprova
+obrir **Traspassos entre departaments** i tocar la sol·licitud a **Per respondre**. Comprova
 **Productes demanats** i **Feina pendent a l’estació**, i tria **Accepta el traspàs**. Confirma o
 tria la **Zona de destinació** i, si cal, una **Taula de destinació**. Després toca **Desa**.
 Si tries una taula, confirma les al·lèrgies quan se’t demani. La comanda es converteix en un compte a la taula

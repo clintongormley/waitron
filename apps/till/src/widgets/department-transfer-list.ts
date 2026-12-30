@@ -14,12 +14,39 @@ import { FOOT_PRESS_GUARD_MS, holdPressesWhileBusy } from "@waitron/ui/src/busy-
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { transferOrderName } from "../screens/counter-transfer-menu.js";
 import { orderAge } from "./fired-ago.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import "@waitron/ui/src/components/wt-answer-row.js";
+import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { html, nothing, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { TransferSnapshot } from "../state/department-transfer-monitor.js";
+
+export const REMINDER_MS = 3 * 60_000;
+
+function pendingRow(
+  row: DepartmentTransfer,
+  incoming: boolean,
+  open: () => void,
+  disabled = false,
+) {
+  const { summary, counts } = row;
+  const direction =
+    summary &&
+    fill(t(incoming ? "department_transfer.from_short" : "department_transfer.to_short"), {
+      department: incoming ? summary.sourceDepartmentName : summary.destinationDepartmentName,
+    });
+  const items = counts && countText(counts.ordered, "order_counts.items", "order_counts.items_one");
+  return html`<wt-answer-row
+    chevron
+    ?data-view=${incoming}
+    ?data-review=${!incoming}
+    .label=${transferOrderName(summary) ?? t(incoming ? "department_transfer.incoming_notice" : "department_transfer.pending")}
+    description=${[direction, items, orderAge(row.createdAt, Date.now())].filter(Boolean).join(" · ")}
+    ?disabled=${disabled}
+    @click=${open}
+  ></wt-answer-row>`;
+}
 
 export interface TransferEntry {
   requestId: string;
@@ -50,7 +77,7 @@ export function departmentTransferList(
         ? nothing
         : html`<h3>${t("department_transfer.to_answer")}</h3>
             <ul>
-              ${incoming.map((row) => html`<li data-incoming=${row.id}>${transferSummary(row, true)}<wt-button data-view variant="secondary" @click=${() => actions.view(row.id)}>${t("department_transfer.view")}</wt-button></li>`)}
+              ${incoming.map((row) => html`<li data-incoming=${row.id}>${pendingRow(row, true, () => actions.view(row.id))}</li>`)}
             </ul>`
     }
     ${
@@ -58,7 +85,7 @@ export function departmentTransferList(
         ? nothing
         : html`<h3>${t("department_transfer.waiting_answer")}</h3>
             <ul>
-              ${pending.map((row) => html`<li data-sent=${row.id}>${transferSummary(row, false)}<wt-button data-withdraw-transfer variant="secondary" ?disabled=${actions.disabled} @click=${() => actions.withdraw(row)}>${t("department_transfer.withdraw")}</wt-button></li>`)}
+              ${pending.map((row) => html`<li data-sent=${row.id}>${pendingRow(row, false, () => actions.withdraw(row), actions.disabled)}</li>`)}
             </ul>`
     }
     ${
@@ -179,7 +206,7 @@ export function withdrawalSheet(
   const title = department
     ? fill(
         t(
-          insets && !entry.overdue
+          !entry.overdue && (insets || !entry.reminder)
             ? "department_transfer.waiting_for"
             : "department_transfer.unanswered",
         ),
@@ -201,7 +228,7 @@ export function withdrawalSheet(
     @wt-step-sheet-dismiss=${close}
   >
     <div slot="heading">
-      ${insets ? headingBack(t("action.back"), busy, close) : nothing}
+      ${insets || !entry.reminder ? headingBack(t("action.back"), busy, close) : nothing}
       <div>
         <h2>${title}</h2>
         ${order ? html`<small>${fill(t("department_transfer.sent_ago"), { order, ago: orderAge(row.createdAt, Date.now()) })}</small>` : nothing}

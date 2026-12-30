@@ -1,6 +1,7 @@
 import {
   askSheet,
   departmentTransferList,
+  REMINDER_MS,
   transferSummary,
   withdrawalSheet,
   type TransferEntry,
@@ -121,6 +122,7 @@ export class TillDepartmentTransfers extends LitElement {
   orderInsets?: () => import("../screens/table-action-panel-placement.js").OrderSheetInsets;
   @property() currentTabLabel = "";
   @state() private selected?: string;
+  @state() private reviewing?: string;
   @state() private detail?: DepartmentTransferDetail;
   @state() private loading = false;
   readonly #detailRead = new FirstListRead(this, () => this.open && this.loading && !this.failure, {
@@ -524,6 +526,14 @@ export class TillDepartmentTransfers extends LitElement {
       this.#clearDetail();
       this.actionError = codeMessage("department_transfer.not_pending");
     }
+    if (
+      this.reviewing &&
+      !this.#saving &&
+      !this.#senderRows().some((row) => row.id === this.reviewing && row.status === "pending")
+    ) {
+      this.reviewing = undefined;
+      this.actionError = "";
+    }
     if (this.open && this.snapshot && !this.action && this.#canRequest()) this.#begin("request");
     const entry = this.entry;
     if (
@@ -586,6 +596,7 @@ export class TillDepartmentTransfers extends LitElement {
     this.#resetAction();
     this.#read?.abort();
     this.#read = undefined;
+    this.reviewing = undefined;
     this.selected = undefined;
     this.detail = undefined;
     this.loading = false;
@@ -649,6 +660,7 @@ export class TillDepartmentTransfers extends LitElement {
       if (this.#write === identity) {
         if (this.requested?.id === row.id) this.requested = result;
         this.#emit("transfer-changed", { requestId: row.id, withdrawn: result });
+        this.reviewing = undefined;
         if (this.entry?.reminder) this.#emit("close-transfers");
       }
     } catch (error) {
@@ -844,15 +856,26 @@ export class TillDepartmentTransfers extends LitElement {
           if (!this.#saving) this.#emit("close-transfers");
         },
       );
-    if (this.open && this.entry?.reminder)
+    if (this.open && (this.entry?.reminder || this.reviewing)) {
+      const row = this.#senderRows().find(
+        (row) => row.id === (this.reviewing ?? this.entry?.requestId) && row.status === "pending",
+      );
       return withdrawalSheet(
-        this.entry,
-        snapshot.sent.find((row) => row.id === this.entry?.requestId && row.status === "pending"),
+        this.reviewing && row
+          ? { requestId: row.id, overdue: Date.parse(row.createdAt) + REMINDER_MS <= Date.now() }
+          : this.entry!,
+        row,
         this.busy,
         this.actionError,
         (row) => void this.#withdraw(row),
-        () => this.#emit("close-transfers"),
+        () => {
+          if (this.busy) return;
+          if (!this.reviewing) this.#emit("close-transfers");
+          this.reviewing = undefined;
+          this.actionError = "";
+        },
       );
+    }
     const notices = snapshot.notifications.filter((row) => row.status !== "withdrawn");
     const dialog = this.allergy;
     const fromJob = this.entry !== undefined && this.entry.requestId === this.selected;
@@ -926,7 +949,10 @@ export class TillDepartmentTransfers extends LitElement {
               ${fromJob ? this.#currentTab() : nothing}
               ${departmentTransferList(snapshot, this.#senderRows(), {
                 view: (id) => void this.#view(id),
-                withdraw: (row) => void this.#withdraw(row),
+                withdraw: (row) => {
+                  this.actionError = "";
+                  this.reviewing = row.id;
+                },
                 disabled: this.busy || this.action !== undefined,
               })}
               ${fromJob ? nothing : this.#currentTab()}

@@ -50,6 +50,11 @@ export const departmentTransferStyles = css`
     gap: var(--wt-space-3);
     padding: var(--wt-space-3) 0;
   }
+  li:has(> wt-answer-row) {
+    display: block;
+    padding: 0;
+    --wt-menu-row-padding-start: 0px;
+  }
   wt-disclosure li {
     align-items: flex-start;
     padding-block: var(--wt-space-2);

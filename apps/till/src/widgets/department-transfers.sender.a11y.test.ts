@@ -1,3 +1,4 @@
+import { slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget, expectNoA11yViolations } from "./test-helpers.js";
@@ -24,9 +25,15 @@ for (const locale of ["en-GB", "es-ES", "gl-ES"])
             destinationZoneId: null,
             status: "pending",
             reason: null,
-            createdAt: "2026-10-07T09:00:00Z",
+            createdAt: new Date(Date.now() - 240_000).toISOString(),
             resolvedAt: null,
             revision: 0,
+            summary: {
+              orderNumber: 11,
+              tabLabel: "Marta",
+              sourceDepartmentName: "Bar",
+              destinationDepartmentName: "Restaurant",
+            },
           };
           const json = (value: unknown, status = 200) =>
             new Response(JSON.stringify(value), {
@@ -100,9 +107,21 @@ for (const locale of ["en-GB", "es-ES", "gl-ES"])
           el.currentTabId = undefined;
           el.snapshot = { ...el.snapshot, sent: [request] };
           await el.updateComplete;
-          expect(
-            el.shadowRoot!.querySelector("[data-withdraw-transfer]")!.textContent?.trim(),
-          ).toBe(t("department_transfer.withdraw"));
+          await slidIn(slideOf(el).sheet);
+          await expectNoA11yViolations(host);
+          await page.screenshot({
+            path: `../../__screenshots__/w101-transfer-sender/${locale}-${theme}-${width}-list.png`,
+          });
+          const pending = el.shadowRoot!.querySelector("wt-answer-row")!;
+          expect(pending.label).toContain("Marta");
+          expect(pending.description).toContain("Restaurant");
+          pending.shadowRoot!.querySelector("button")!.click();
+          await el.updateComplete;
+          await el.shadowRoot!.querySelector("wt-step-sheet")!.updateComplete;
+          await slidIn(slideOf(el).sheet);
+          expect(el.shadowRoot!.querySelector("wt-menu-row")?.label).toBe(
+            t("department_transfer.withdraw"),
+          );
           await expectNoA11yViolations(host);
           await page.screenshot({
             path: `../../__screenshots__/w101-transfer-sender/${locale}-${theme}-${width}-pending.png`,

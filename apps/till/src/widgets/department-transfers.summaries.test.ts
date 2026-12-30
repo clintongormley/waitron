@@ -114,7 +114,10 @@ for (const locale of ["en-GB", "es-ES"]) {
           });
           el.open = true;
           await el.updateComplete;
-          check("[data-incoming=incoming-1]", 12, incoming.summary.tabLabel);
+          const row = el.shadowRoot!.querySelector("wt-answer-row")!;
+          expect(row.label).toContain(locale === "es-ES" ? "N.º\u00a012" : "No.\u00a012");
+          expect(row.label).toContain(incoming.summary.tabLabel);
+          expect(row.description).toContain(incoming.summary.sourceDepartmentName);
           const answer = el.shadowRoot!.querySelector("[data-sent=sent-1]")!.textContent!;
           expect(answer).toContain(locale === "es-ES" ? "N.º\u00a034" : "No.\u00a034");
           expect(answer).toContain(sent.summary.tabLabel);
@@ -189,7 +192,7 @@ for (const locale of ["en-GB", "es-ES"]) {
       expect(el.shadowRoot!.querySelector("[data-notification=sent-1] .counts")).toBeNull();
       el.open = true;
       await el.updateComplete;
-      expect(chips("[data-incoming=incoming-1]")).toEqual(expected);
+      expect(el.shadowRoot!.querySelector("wt-answer-row")?.description).toContain(expected[0]![1]);
       expect(el.shadowRoot!.querySelector("[data-sent=sent-1] .counts")).toBeNull();
     } finally {
       setLocale(previous);
@@ -198,13 +201,13 @@ for (const locale of ["en-GB", "es-ES"]) {
 }
 
 it.each([
-  ["en-GB", "Today 21:00"],
-  ["es-ES", "Hoy 21:00"],
-])("shows a transfer from today on the 24-hour clock in %s", async (locale, label) => {
+  ["en-GB", "From Deli counter / Mostrador · 2 min ago"],
+  ["es-ES", "Origen: Deli counter / Mostrador · hace 2 min"],
+])("shows the source and age of a pending transfer in %s", async (locale, label) => {
   const previous = currentLocale();
   const todayAtNine = new Date(2026, 11, 2, 21);
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date(2026, 11, 2, 22));
+  vi.setSystemTime(new Date(2026, 11, 2, 21, 2));
   try {
     setLocale(locale);
     const api = new TillApi("", async () => new Response("{}"));
@@ -220,7 +223,7 @@ it.each([
     });
     el.open = true;
     await el.updateComplete;
-    const shown = el.shadowRoot!.querySelector("[data-incoming=incoming-1] time")!.textContent!;
+    const shown = el.shadowRoot!.querySelector("wt-answer-row")?.description;
     expect(shown).toBe(label);
   } finally {
     setLocale(previous);
@@ -323,7 +326,9 @@ it("folds both directions of history by answer time and leaves pending requests 
   expect(headings()).toEqual(["To answer", "Sent, not answered yet"]);
   const earlier = () => root.querySelector("wt-disclosure");
   expect(earlier()?.open).toBe(false);
-  expect(root.querySelector("[data-sent=waiting] [data-withdraw-transfer]")).not.toBeNull();
+  expect(root.querySelector("wt-answer-row[data-review]")?.getAttribute("description")).toContain(
+    "To Restaurant desk / Restaurante",
+  );
   expect(root.querySelector("[data-incoming] [data-view]")).not.toBeNull();
   earlier()!.shadowRoot!.querySelector("button")!.click();
   await expect.poll(() => earlier()?.open).toBe(true);

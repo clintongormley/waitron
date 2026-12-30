@@ -1,3 +1,4 @@
+import { slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { TillApi } from "../api/client.js";
@@ -69,7 +70,16 @@ async function mount(rows: DepartmentTransfer[] = [], refused = false) {
 function click(el: TillDepartmentTransfers, selector: string) {
   const target = el.shadowRoot!.querySelector<HTMLElement>(selector);
   expect(target, selector).not.toBeNull();
-  (selector === ask ? target!.shadowRoot!.querySelector("button")! : target!).click();
+  (target!.matches("wt-menu-row,wt-answer-row")
+    ? target!.shadowRoot!.querySelector("button")!
+    : target!
+  ).click();
+}
+async function openWithdrawal(el: TillDepartmentTransfers) {
+  await slidIn(slideOf(el).sheet);
+  click(el, "[data-sent=sent-one] wt-answer-row");
+  await el.updateComplete;
+  await new Promise((resolve) => setTimeout(resolve, 410));
 }
 const ask = "[data-ask=restaurant]";
 async function begin(el: TillDepartmentTransfers) {
@@ -140,14 +150,10 @@ it("explains when a transfer request disappears before withdrawal", async () => 
     code: "department_transfer.not_found",
     requestId: sent.id,
   });
+  await openWithdrawal(el);
   click(el, "[data-withdraw-transfer]");
   await expect
-    .poll(() =>
-      el
-        .shadowRoot!.querySelector("wt-dialog")
-        ?.shadowRoot?.querySelector(".footer > .form-message[role=alert]")
-        ?.textContent?.trim(),
-    )
+    .poll(() => el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim())
     .toBe("This transfer request no longer exists.");
 });
 
@@ -165,8 +171,13 @@ it("a refused request keeps the destination available to retry", async () => {
 it("pending sender history allows withdrawal and prevents another request for that tab", async () => {
   const { el, calls } = await mount([sent]);
   expect(el.shadowRoot!.querySelector(ask)).toBeNull();
+  await openWithdrawal(el);
+  click(el, ".heading-back");
+  await el.updateComplete;
+  expect(calls).toEqual([]);
   let changed = 0;
   el.addEventListener("transfer-changed", () => changed++);
+  await openWithdrawal(el);
   click(el, "[data-withdraw-transfer]");
   await vi.waitFor(() => expect(changed).toBe(1));
   expect(calls).toEqual([
@@ -197,9 +208,7 @@ it("a successful request stays pending locally while its durable queue refresh i
   await begin(el);
   click(el, ask);
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector(ask)).toBeNull());
-  expect(el.shadowRoot!.querySelector("[data-sent=sent-one]")?.textContent).toContain(
-    "Transfer pending",
-  );
+  expect(el.shadowRoot!.querySelector("wt-answer-row")?.label).toContain("Transfer pending");
   expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
 });
 
@@ -267,23 +276,20 @@ it("a destination read can be cancelled and a late reply cannot repopulate a reo
 });
 it("a refused withdrawal keeps the pending request actionable and displays its refusal", async () => {
   const { el, calls } = await mount([sent], true);
+  await openWithdrawal(el);
   click(el, "[data-withdraw-transfer]");
   await vi.waitFor(() => expect(calls).toHaveLength(1));
   await expect
-    .poll(() =>
-      el
-        .shadowRoot!.querySelector("wt-dialog")
-        ?.shadowRoot?.querySelector(".footer > .form-message[role=alert]")
-        ?.textContent?.trim(),
-    )
+    .poll(() => el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim())
     .toBe("This transfer request is no longer pending.");
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-withdraw-transfer]")!
       .disabled,
   ).toBe(false);
-  expect(el.shadowRoot!.querySelector("[data-sent=sent-one]")?.textContent).toContain(
-    "Transfer pending",
-  );
+  click(el, ".heading-back");
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-answer-row")?.label).toContain("Transfer pending");
 });
 
 const transferCodeMessages = CODE_TABLES.CODE_MESSAGES as Record<string, Record<string, string>>;
@@ -345,10 +351,11 @@ it("withdraws a just-sent request before polling and immediately permits a new d
   await begin(el);
   click(el, ask);
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-withdraw-transfer]")).not.toBeNull(),
+    expect(el.shadowRoot!.querySelector("[data-sent=sent-one]")).not.toBeNull(),
   );
   expect(el.snapshot.sent).toEqual([]);
   expect(el.shadowRoot!.querySelector(ask)).toBeNull();
+  await openWithdrawal(el);
   click(el, "[data-withdraw-transfer]");
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector(ask)).not.toBeNull());
   expect(el.shadowRoot!.querySelector("[data-withdraw-transfer]")).toBeNull();
