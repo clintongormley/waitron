@@ -174,3 +174,50 @@ it("leaves an open clocking unmatched when the next shift is another day away", 
   expect(days[date]?.shifts.at(-1)).toMatchObject({ plannedMinutes: 0, differences: [] });
   expect(days["2026-12-30"]?.plannedMinutes).toBe(270);
 });
+
+const afternoon = planned("12:00", "16:00");
+const evening = planned("16:00", "20:00");
+
+it.each([
+  ["20:00", 480, []],
+  ["17:00", 300, [{ kind: "early", minutes: 180 }]],
+] as const)(
+  "compares one continuous clocking until %s against both adjoining shifts",
+  (end, clockedMinutes, differences) => {
+    const day = hoursDifferences({
+      rota: [afternoon, evening],
+      sessions: [session("12:00", end)],
+      now,
+    })[date];
+    expect(day).toMatchObject({
+      plannedMinutes: 480,
+      clockedMinutes,
+      shifts: [{ rota: afternoon, adjoining: [evening], differences }],
+    });
+  },
+);
+
+it("keeps a half-hour rota gap even when worked through", () => {
+  const later = planned("16:30", "20:00");
+  const day = hoursDifferences({
+    rota: [afternoon, later],
+    sessions: [session("12:00", "20:00")],
+    now,
+  })[date];
+  expect(day?.shifts).toMatchObject([
+    { rota: afternoon, differences: [{ kind: "longer", minutes: 240 }] },
+    { rota: later, differences: [] },
+  ]);
+});
+
+it("keeps separate clockings at the exact join separate", () => {
+  const day = hoursDifferences({
+    rota: [afternoon, evening],
+    sessions: [session("12:00", "16:00"), session("16:00", "17:00")],
+    now,
+  })[date];
+  expect(day?.shifts).toMatchObject([
+    { rota: afternoon, differences: [] },
+    { rota: evening, differences: [{ kind: "early", minutes: 180 }] },
+  ]);
+});

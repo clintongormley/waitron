@@ -29,6 +29,7 @@ export interface HoursComparison {
   clockedMinutes: number;
   shifts: {
     rota?: RotaShift;
+    adjoining?: RotaShift[];
     startedAt: string | null;
     endedAt: string | null;
     plannedMinutes: number;
@@ -63,8 +64,8 @@ function match(rota: readonly RotaShift[], span: Span) {
 }
 
 export function hoursDifferences(input: ComparisonInput): Record<string, HoursComparison> {
-  const { rota, sessions, open = [], now, waiting, leave } = input;
-  const months = new Set(rota.map((r) => rotaDate(r).slice(0, 7)));
+  const { rota: published, sessions, open = [], now, waiting, leave } = input;
+  const months = new Set(published.map((r) => rotaDate(r).slice(0, 7)));
   const spans: Span[] = [
     ...sessions.map((s) => ({
       date: s.workDate,
@@ -73,6 +74,27 @@ export function hoursDifferences(input: ComparisonInput): Record<string, HoursCo
     })),
     ...open.map((e) => ({ date: entryDate(e), start: Date.parse(e.eventAt), end: null })),
   ].sort((a, b) => a.start - b.start);
+  const rota: RotaShift[] = [];
+  const parts = new Map<RotaShift, RotaShift[]>();
+  for (const shift of [...published].sort(
+    (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt),
+  )) {
+    const previous = rota.at(-1);
+    const join = Date.parse(shift.startsAt);
+    if (
+      previous &&
+      Date.parse(previous.endsAt) === join &&
+      spans.some((s) => s.start < join && (s.end ?? now) > join)
+    ) {
+      parts.get(previous)!.push(shift);
+      previous.endsAt = shift.endsAt;
+      previous.endsOffsetMinutes = shift.endsOffsetMinutes;
+    } else {
+      const window = { ...shift };
+      parts.set(window, [shift]);
+      rota.push(window);
+    }
+  }
   const matched = new Map<RotaShift, Span>();
   const rows: Span[] = [];
   for (const original of spans) {
@@ -121,8 +143,10 @@ export function hoursDifferences(input: ComparisonInput): Record<string, HoursCo
     }
     day.plannedMinutes += plannedMinutes;
     day.clockedMinutes += clockedMinutes;
+    const [first, ...adjoining] = r ? parts.get(r)! : [];
     day.shifts.push({
-      ...(r && { rota: r }),
+      ...(first && { rota: first }),
+      ...(adjoining.length && { adjoining }),
       startedAt: absent ? null : new Date(start).toISOString(),
       endedAt: end === null ? null : new Date(end).toISOString(),
       plannedMinutes,
