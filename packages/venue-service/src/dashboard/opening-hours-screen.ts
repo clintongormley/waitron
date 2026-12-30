@@ -54,7 +54,6 @@ import {
   dateFromWeek,
   dateInSpan,
   pickedInSpan,
-  yearScrollMonth,
   type CalendarSpan as View,
 } from "./calendar-navigation.js";
 import { openingHoursScreenStyles } from "./opening-hours-screen-styles.js";
@@ -667,16 +666,17 @@ export class OpeningHoursScreen extends LitElement {
     if (this.view !== "year" || !this.model) return 0;
     return this.requestedYear || Number((this.civilToday() || browserToday()).slice(0, 4));
   }
-  private jumpToToday(event: Event) {
+  private async jumpToToday(event: Event) {
     event.stopPropagation();
-    const today = this.civilToday();
-    const date = today || browserToday();
-    if (this.view === "year" && this.shownYear() === Number(date.slice(0, 4))) {
-      this.requestUpdate();
-      this.shadowRoot?.querySelector("opening-hours-year")?.scrollToToday();
-      if (!this.pickedDate) return;
-    }
-    void this.openSpan(this.view, date, false);
+    const date = this.civilToday() || browserToday();
+    const view = this.view;
+    if (view !== "year" || this.shownYear() !== Number(date.slice(0, 4)) || this.pickedDate)
+      await this.openSpan(view, date, false);
+    else this.requestUpdate();
+    await this.updateComplete;
+    if (view === "year") this.shadowRoot?.querySelector("opening-hours-year")?.scrollToToday(date);
+    if (view === "month")
+      this.shadowRoot?.querySelector("opening-hours-month")?.scrollToToday(date);
   }
   private watchYear() {
     const year = this.shownYear();
@@ -1620,6 +1620,7 @@ export class OpeningHoursScreen extends LitElement {
   private month() {
     return html`${this.stationChangePolicy()}
       <opening-hours-month
+        .readFailed=${!!(this.monthReadError || this.stationReadError)}
         .model=${this.monthModel}
         .civilToday=${this.overlaid() ? this.civilToday() : this.now.civilToday}
         .mark=${this.now.mark}
@@ -1706,8 +1707,6 @@ export class OpeningHoursScreen extends LitElement {
                 .today=${this.civilToday()}
                 .readFailed=${this.yearReadError !== null}
                 .areaApi=${this.areaWrites}
-                .scrollOnEntry=${true}
-                .scrollMonth=${yearScrollMonth(this.shownYear(), this.pickedDate, this.requestedMonth)}
                 .readOnly=${this.readOnly}
                 .selection=${this.readOnly ? undefined : this.selection.ticks}
                 @calendar-day-open=${this.openDayBox}

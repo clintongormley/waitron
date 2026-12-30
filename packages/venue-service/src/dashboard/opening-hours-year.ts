@@ -313,41 +313,25 @@ export class OpeningHoursYearView extends LitElement {
   @state() private areaError = "";
   @state() private areaBusy = false;
 
-  @property({ type: Boolean }) scrollOnEntry = false;
-  @property() scrollMonth = "";
   @property() today: LocalDate = "";
-  #firstRead = true;
-  #scrollToday = false;
-
   get #today(): LocalDate | null {
     return this.today || this.model?.today || null;
   }
 
-  scrollToToday(): void {
-    this.#scrollToday = true;
+  #scrollMonth = "";
+  scrollToToday(date: LocalDate): void {
+    this.#scrollMonth = date.slice(0, 7);
     this.requestUpdate();
   }
 
   protected override updated(): void {
-    if (!this.model || (this.year && this.year !== this.model.year)) return;
-    const shouldScroll = this.#scrollToday || (this.#firstRead && this.scrollOnEntry);
-    if (this.#scrollToday && this.#today && !this.#today.startsWith(`${yearKey(this.model.year)}-`))
-      return;
-    const goToToday = this.#scrollToday;
-    this.#firstRead = false;
-    this.#scrollToday = false;
-    if (shouldScroll) {
-      const month = this.#today?.slice(0, 7);
-      const target =
-        !goToToday &&
-        this.scrollMonth &&
-        this.scrollMonth.startsWith(`${yearKey(this.model.year)}-`)
-          ? this.scrollMonth
-          : month;
-      this.renderRoot
-        .querySelector(`[data-month="${target}"]`)
-        ?.scrollIntoView({ block: "nearest" });
+    const key = this.#scrollMonth;
+    if (!key) return;
+    if (key.startsWith(`${yearKey(this.year)}-`)) {
+      if (!this.readFailed && this.model?.year !== this.year) return;
+      this.renderRoot.querySelector(`[data-month="${key}"]`)?.scrollIntoView({ block: "nearest" });
     }
+    this.#scrollMonth = "";
   }
 
   #connection = {};

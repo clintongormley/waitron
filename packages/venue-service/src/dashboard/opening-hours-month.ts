@@ -376,6 +376,7 @@ export class OpeningHoursMonthView extends LitElement {
    *  so presses during the wait add up, and only the heading and ‹ › are drawn until `model` is of
    *  this month. "" steps from `model`. */
   @property() month = "";
+  @property({ type: Boolean }) readFailed = false;
   /** The chosen department; "" draws every department. */
   @property() departmentId = "";
   /** The departments' names, zones' names and periods' colours. */
@@ -448,6 +449,26 @@ export class OpeningHoursMonthView extends LitElement {
     if (!changes.has("model")) return;
     const before = changes.get("model") as OpeningHoursMonth | undefined;
     if (before?.month !== this.model?.month) this.#dayPicker.clear();
+  }
+
+  #scrollDate?: LocalDate;
+  scrollToToday(date: LocalDate): void {
+    this.#scrollDate = date;
+    this.requestUpdate();
+  }
+
+  protected override updated(): void {
+    const date = this.#scrollDate;
+    if (!date) return;
+    if (date.slice(0, 7) === this.month) {
+      if (this.station?.state === "loading" && !this.readFailed) return;
+      const row =
+        this.model?.month === this.month &&
+        this.renderRoot.querySelector(`td[data-date="${date}"]`);
+      if (row) row.scrollIntoView({ block: "nearest" });
+      else if (!this.readFailed) return;
+    }
+    this.#scrollDate = undefined;
   }
 
   #yearTitles?: { year: number; titles: readonly string[] };
