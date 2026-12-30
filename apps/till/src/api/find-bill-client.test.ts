@@ -317,6 +317,36 @@ it("reads, changes and cancels a booking, naming an approver only when there is 
   ]);
 });
 
+it("cancels against only the confirmed balance after an earlier card refund", async () => {
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockImplementation(async () => new Response(null, { status: 204 }));
+  const api = new TillApi("", fetcher);
+  const payments = [
+    { saleId: "used", invoiceNumber: "S/1", waiting: false, left: null },
+    { saleId: "card", invoiceNumber: "S/2", waiting: true, left: "30.00" },
+  ];
+  const override = { personId: "manager", pin: "1234" };
+  await api.cancelBooking("b", undefined, { payments, deposit: "keep" });
+  await api.cancelBooking("b", override, {
+    payments,
+    deposit: "give_back",
+    place: "outside_waitron",
+    note: "Transfer",
+  });
+  const confirmed = [{ saleId: "card", invoiceNumber: "S/2", amount: "30.00" }];
+  expect(fetcher.mock.calls.map(([, init]) => JSON.parse(String(init!.body)))).toEqual([
+    { payments: confirmed, deposit: "keep" },
+    {
+      payments: confirmed,
+      deposit: "give_back",
+      place: "outside_waitron",
+      note: "Transfer",
+      override,
+    },
+  ]);
+});
+
 it("sends a booking advance to the selected reader and checks the pending attempt on its bill", async () => {
   const pendingReaderPayment = { billId: "bill", submissionId: "attempt", amount: "40.00" };
   const fetchStub = vi
