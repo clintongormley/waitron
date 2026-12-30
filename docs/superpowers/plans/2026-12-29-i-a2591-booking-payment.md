@@ -8,6 +8,7 @@
 | --- | --- | ---: | ---: |
 | I1 · Pay the balance | Seat Mia from her booking and her €10.00 counts as Paid. Her phone shows €7.50 for a €17.50 first round and the server reserves that amount before the kitchen gets the order. Staff can finish an empty table. | 580–660 | 940–1,100 |
 | I2a · From the booking | Put the whole amount on a seated table’s open bill. Find a bill and Counter follow separately. | 777–777 | 864–864 |
+| I2a · Find a bill | Choose an open bill, including a saved Counter order, from Bills or Seat. | 271–271 | 245–245 |
 | I3 · If L agrees to omit automatic release | Move unused money through the same picker. Staff use Reopen bill after a duplicate. | 280–380 | 340–480 |
 | I3 · Otherwise | Same move, plus the spare releasing its unused duplicate when the old receipt returns. | 360–490 | 450–630 |
 | I2b · From the table | Choose, replace or clear the booking. Retire the separate list in Pay. | 300–410 | 360–530 |
@@ -185,6 +186,39 @@ files:
 ```
 
 </details>
+
+## I2a · Find a bill and Counter (38–38b)
+
+Separate pull request for the Find a bill choice above, as directed by the watcher on 30 December at 03:24. The till test checks that choosing a saved €60 Counter bill from Bills or Seat opens that order with €20 left to pay after a €40 payment. The server test checks the assignment and retry. Closed bills stay with I2c.
+
+```
+Land-check:
+product: 271-271
+tests: 245-245
+files:
+- apps/server/src/booking-choice.ts
+- apps/server/src/find-bill-bills.ts
+- apps/server/src/find-bill-page.ts
+- apps/server/src/guide/ca-ES-valencia/table-service.md
+- apps/server/src/guide/ca/table-service.md
+- apps/server/src/guide/en/table-service.md
+- apps/server/src/guide/es/table-service.md
+- apps/server/src/guide/gl/table-service.md
+- apps/server/src/till-booking-api.test.ts
+- apps/till/src/api/find-bill-types.ts
+- apps/till/src/screens/find-bill-booking-choice.ts
+- apps/till/src/screens/find-bill-filters.ts
+- apps/till/src/screens/floor-seating.ts
+- apps/till/src/screens/till-find-bill-screen.test.ts
+- apps/till/src/screens/till-find-bill-screen.ts
+- apps/till/src/till-app-parties.test.ts
+- apps/till/src/widgets/booking-payment-choice.ts
+- apps/till/src/widgets/found-booking-dialog.test.ts
+- apps/till/src/widgets/seat-dialog.test.ts
+- apps/till/src/widgets/seat-dialog.ts
+- docs/developers/design-system.md
+- docs/developers/shared-pieces.md
+```
 
 ## I3 · Move unused payments (41–41b)
 
