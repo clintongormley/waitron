@@ -1014,6 +1014,8 @@ describe("manager's day", () => {
       (mark) => mark.textContent,
     );
     expect(marks).toEqual(["15 min late", "Left 20 min early", "No-show"]);
+    const ranges = el.shadowRoot!.querySelectorAll('[slot="breakdown"] bdi');
+    expect([...ranges].map((r) => getComputedStyle(r).whiteSpace)).toEqual(["nowrap", "nowrap"]);
   });
   it("keeps both disputed breaks with their reasons and drops settled versions", async () => {
     const view = managerDay();

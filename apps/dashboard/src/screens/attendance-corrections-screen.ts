@@ -86,8 +86,7 @@ import {
   attendanceStatus as statusLabel,
   managerDayHistory,
 } from "../widgets/attendance-history.js";
-import "@waitron/dashboard-modules/hours-ui";
-import { firstName, personName } from "@waitron/dashboard-modules/hours-ui";
+import { firstName, personName, hoursText } from "@waitron/dashboard-modules/hours-ui";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-button.js";
 
@@ -794,7 +793,12 @@ export class AttendanceCorrectionsScreen extends LitElement {
         leave: !pendingLeave && leaveName,
         pendingLeave: pendingLeave
           ? html`<article class="waiting manager" data-waiting>
-              ${leave.kind === "holiday" || leave.kind === "sick_leave" ? t(`hours.pending_${leave.kind}`) : leaveName}
+              ${
+                leave.kind === "holiday" || leave.kind === "sick_leave"
+                  ? t(`hours.pending_${leave.kind}`)
+                  : html`<h3>${hoursText(currentLocale(), "hours.pending_request")}</h3>
+                      ${leaveName}`
+              }
             </article>`
           : undefined,
         dateLabel: hoursDate(view.date, this.#openedDay?.periodStart),

@@ -329,6 +329,7 @@ describe("dashboard attendance corrections", () => {
     expect(text).toContain("Clock out · Original time: Wed 14 Oct, 18:00");
     expect(text).toContain("Clock out · Proposed time: Wed 14 Oct, 18:30");
     expect(text).toContain("Recorded: 15 Oct 06:00");
+    expect(getComputedStyle(history.querySelector("time")!).whiteSpace).toBe("nowrap");
     expect(text).not.toMatch(/\+02:00|T\d\d:/);
     expect(history.textContent?.match(/Closed the shop late/g)).toHaveLength(1);
     expect(history.textContent).toContain("already counts");

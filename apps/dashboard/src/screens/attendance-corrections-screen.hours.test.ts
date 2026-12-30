@@ -875,11 +875,16 @@ it.each(["saved", "changed", "export failed", "refresh failed"])(
   },
 );
 
-it("links a leave request to Approvals only on the day awaiting a decision", async () => {
+const leaveCases = [
+  ["sick_leave", "Sick leave waiting for approval"],
+  ["leave", "Waiting for approval Leave"],
+  ["unpaid", "Waiting for approval Unpaid leave"],
+] as const;
+it.each(leaveCases)("links a leave request (%s) only while pending", async (kind, label) => {
   const hours = managerHours();
   const worker = hours.people[0]!.hours;
   worker.pending.items = [];
-  worker.days[0]!.leave = { kind: "sick_leave", status: "requested" };
+  worker.days[0]!.leave = { kind, status: "requested" };
   worker.days[1]!.leave = { kind: "holiday", status: "approved" };
   const m = await mountManagerHours({ held: Promise.resolve(hours) });
   m.data.hours = hours;
@@ -888,7 +893,7 @@ it("links a leave request to Approvals only on the day awaiting a decision", asy
   const dialog = () => m.root.querySelector("workforce-hours-day-dialog")?.shadowRoot;
   await expect.poll(() => dialog()?.querySelector("wt-dialog")?.open).toBe(true);
   expectDecisionFooter(dialog()!, "/approvals");
-  expect(dialog()?.textContent).toContain("Sick leave waiting for approval");
+  expect(dialog()?.textContent?.replace(/\s+/g, " ")).toContain(label);
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => dialog()).toBeUndefined();
   worker.record.entries = [];

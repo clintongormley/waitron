@@ -219,6 +219,7 @@ export class HoursDayDialog extends LitElement {
         font-size: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);
       }
+      .day-history time,
       .hours-value {
         white-space: nowrap;
       }
@@ -751,7 +752,7 @@ export class HoursDayDialog extends LitElement {
                   : rota?.length
                     ? html`<span slot="breakdown"
                         >${this.#t("hours.rota_day")}
-                        ${rota.map((shift, index) => html`${index ? " · " : nothing}${shortAttendanceTime(shift.startsAt, shift.startsOffsetMinutes, this.date)}${TIME_RANGE_SEPARATOR}${shortAttendanceTime(shift.endsAt, shift.endsOffsetMinutes, this.date)}`)}
+                        ${rota.map((shift, index) => html`${index ? " · " : nothing}<bdi class="hours-value">${shortAttendanceTime(shift.startsAt, shift.startsOffsetMinutes, this.date)}${TIME_RANGE_SEPARATOR}${shortAttendanceTime(shift.endsAt, shift.endsOffsetMinutes, this.date)}</bdi>`)}
                       </span>`
                     : nothing
               }
