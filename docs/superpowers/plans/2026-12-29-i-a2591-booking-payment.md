@@ -9,12 +9,11 @@
 | I1 · Pay the balance | Seat Mia from her booking and her €10.00 counts as Paid. Her phone shows €7.50 for a €17.50 first round and the server reserves that amount before the kitchen gets the order. Staff can finish an empty table. | 580–660 | 940–1,100 |
 | I2a · From the booking | Put the whole amount on a seated table’s open bill. Find a bill and Counter follow separately. | 805–805 | 927–927 |
 | I2a · Find a bill | Choose an open bill, including a parked or sent Counter order, from Bills or Seat. | 352–352 | 322–322 |
-| I3 · If L agrees to omit automatic release | Move unused money through the same picker. Staff use Reopen bill after a duplicate. | 280–380 | 340–480 |
-| I3 · Otherwise | Same move, plus the spare releasing its unused duplicate when the old receipt returns. | 360–490 | 450–630 |
-| I2b · From the table | Choose, replace or clear the booking. Retire the separate list in Pay. | 300–410 | 360–530 |
+| I3 · Move | Move unused money through the same picker. Staff use Reopen bill after a duplicate. | 280–455 | 340–700 |
+| I2b · From the table | Choose, replace or clear the booking. Retire the separate list in Pay. | 300–600 | 360–550 |
 | I2c · Closed bills | Reopen and apply together, then refund or keep the excess. | 290–420 | 410–580 |
 
-**Build order.** Keep #7776, lane F’s open-bill refund (3b) and A2395 PR 1 as prerequisites. Stack I2a on I1 and I3 on I2a for immediate undo, then I2b and I2c. Nothing in A2591 lands before #7871 (A2395 1b, watcher 01:43). Show the owner all of part 2 together once. Allow three hours per PR. Estimates include generated changes. Count only one I3 row. At the watcher’s direction on 30 December at 03:24, split **Find a bill** (38–38b, including Counter) into its own PR within this set. See `questions.md` at 14:16, 14:24 and 30 Dec 00:33 for later I1 decisions.
+**Build order.** Keep #7776, lane F’s open-bill refund (3b) and A2395 PR 1 as prerequisites. Stack I2a on I1 and I3 on I2a for immediate undo, then I2b and I2c. Nothing in A2591 lands before #7871 (A2395 1b, watcher 01:43). Show the owner all of part 2 together once. Allow three hours per PR. Estimates include generated changes. At the watcher’s direction on 30 December at 03:24, split **Find a bill** (38–38b, including Counter) into its own PR within this set. See `questions.md` at 14:16, 14:24 and 30 Dec 00:33 for later I1 decisions.
 
 <details><summary>Current design, evidence, dependencies and shared checks</summary>
 
@@ -242,17 +241,26 @@ Keep one database release for **Move**, replacement and **No booking** (watcher,
 - [ ] `booking-payment-line`, `found-booking-dialog`. Show place and paid time from the box. Offer **Move** through I2a only while unused, otherwise show `found_booking.closed`.
 - [ ] `till-booking-api`, `guest-table-bill`. In `booking-release.ts`, have Bookings verify the whole group belongs to one booking inside the transfer transaction. Test second-payment rollback, replay after undo and €17.50 restored without filing, numbering or printing. After a move only closing the destination completes the paying booking.
 - [ ] DB `order-events`, `bill-advances`, `bill-payments`, `migrate`. Write only the permanent `booking.released` event. Before deleting, copy each payment’s chooser and time (`requestedBy`, `source`, `deviceId`, `receivedAt` at `2b9382eb02:apps/server/src/booking-advance-take-off.ts:125–143`), booking, bill, payment and advance IDs and amounts. Record who released them and when separately. Test different staff and times, including a Dashboard choice. No extra write at selection or change to I1. Exclude the release from `everOrdered`. Only the release trigger deletes links then payments. Retain uniqueness, references and move guards. Test direct deletes, link updates and missing/altered triggers.
-- [ ] Core triggers enforce L’s checks on open bills. Block staff release after issue, printing to pay, reopening, other pending/received money, deduction, refund or tip, during refunds/corrections and before answering the switch question. Allow a €10 invoice corrected to €6 before choosing the €6, reject later changes. Scope `receivedAfterRow` by bill.
-- [ ] **If L agrees to drop automatic release**, leave the spare’s copy alone. Check the returned receipt case against #7855 and A2632. Staff use **Reopen bill**, collect the missing €10 and close. Check two €15 meals file €30 in total and the payment never appears as waiting again.
-- [ ] **Otherwise keep L’s 09:43 exception** in `return-records.real`. Only a returned receipt using that advance elsewhere lets the spare use the same release despite cash, cards or an unanswered switch question. Preserve pending cards and the other checks. Record system and receipt. With €2 cash, €3 due becomes €13 and two €15 meals file €30. In both cases leave the already-taken-off check to C.
+- [ ] Core triggers enforce L’s checks on open bills. Block staff release after issue, printing to pay, reopening, pending or received money from other payment methods, deduction, refund or tip, during refunds/corrections and before answering the switch question. Allow a €10 invoice corrected to €6 before choosing the €6, reject later changes. Scope `receivedAfterRow` by bill.
+- [ ] Once #7855 and #7867 land, leave the spare’s copy alone. Check the returned receipt case against #7855 and A2632. Staff use **Reopen bill**, collect the missing €10 and close. Check two €15 meals file €30 in total and the payment never appears as waiting again.
+- [ ] With two bookings on one bill, move only the chosen booking’s payments. Check the other payment stays linked and still reduces the original balance. Keep every other refusal, including an unanswered switch question on either bill.
 
 <details><summary>Files and estimates</summary>
 
 ```
 Land-check:
-product: 360-490
-tests: 450-630
+product: 280-455
+tests: 340-700
 files:
+- docs/developers/conventions-data.md
+- packages/composition/src/modules.ts
+- apps/server/src/booking-advance.ts
+- apps/server/src/booking-payment-used-elsewhere.test.ts
+- apps/server/src/boot.ts
+- apps/server/src/boot.failed-start.test.ts
+- apps/server/src/day-close-alert.test.ts
+- apps/till/src/widgets/booking-payment-choice.ts
+- apps/till/src/widgets/seat-dialog.test.ts
 - packages/db/src/classification.ts
 - packages/db/src/migrate.test.ts
 - packages/db/src/schema/order-events*.ts
@@ -310,7 +318,7 @@ files:
 - apps/till/src/screens/find-bill-booking-choice.ts
 ```
 
-The range above retains the exception pending L’s answer. With L’s agreement use **280–380 product and 340–480 test lines** instead. The estimated saving of 80–110 product and 110–150 test lines comes from dropping the special trigger exception and the automatic release work in `copied-bill-return.ts`, `copied-bill-answer.test.ts`, `return-records-api.ts` and `return-records.ts`. Keep the combined check in `return-records.real.test.ts`. Both estimates omit the extra choice event and all I1 changes.
+Lane L agreed to omit automatic release on 30 December at 04:26, subject to #7855 and #7867 landing. The watcher confirmed at 04:31 and cleared moving one of two bookings and the revised estimates at 10:04 in Lane I’s `questions.md`.
 
 </details>
 
@@ -326,9 +334,15 @@ When deciding when a booking finishes, include lane N’s 30 December 08:56 case
 
 ```
 Land-check:
-product: 300-410
-tests: 360-530
+product: 300-600
+tests: 360-550
 files:
+- apps/server/src/bill-reopen-close.ts
+- apps/till/src/api/client.test.ts
+- apps/till/src/state/floor-job-actions.ts
+- apps/till/src/till-app-parties.test.ts
+- packages/bookings/src/customer-bookings.ts
+- packages/module/src/index.ts
 - docs/developers/shared-pieces.md
 - docs/developers/design-system.md
 - packages/module/src/booking-seats.ts
