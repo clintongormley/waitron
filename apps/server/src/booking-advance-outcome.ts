@@ -31,10 +31,17 @@ import { advancesLeftWaiting, currentDocuments } from "./booking-advance-left.js
 import { creditToZero } from "./cancel-credit.js";
 import { readInvoiceDeliveriesFor } from "./invoice-delivery-status.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
-import { linkRefundToCorrection, refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
+import {
+  linkRefundToCorrection,
+  refuseWhileCorrectionOpen,
+  openCorrectionOf,
+  readCorrectionLegs,
+  correctionOpenRefusal,
+} from "./invoice-correction-legs.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { ActingConfig } from "./acting-person.js";
 import {
+  closeInvoiceCorrection,
   checkCorrectionOpenable,
   insertCorrection,
   fileCorrectionIn,
@@ -144,14 +151,6 @@ export async function bookingBalance(tx: Transaction, saleIds: readonly string[]
   return { left, found, uncorrected };
 }
 
-async function checkedAdvance(tx: Transaction, saleId: string) {
-  const advance = brandSaleId(saleId);
-  await refuseWhileCorrectionOpen(tx, advance);
-  const target = await correctionTargetFor(tx, advance);
-  if (target !== advance) await refuseWhileCorrectionOpen(tx, target);
-  return advance;
-}
-
 export async function creditBookingAdvances(
   tx: Transaction,
   deps: InvoiceCorrectionEndDeps,
@@ -163,6 +162,30 @@ export async function creditBookingAdvances(
         authorizedBy: string;
       }),
 ): Promise<CreditedAdvance[]> {
+  async function checkedAdvance(saleId: string) {
+    const advance = brandSaleId(saleId);
+    const open = await openCorrectionOf(tx, advance);
+    if (open !== undefined) {
+      // The receipt can still retry this correction until staff settle the booking.
+      const { refunds: legs, money } = await readCorrectionLegs(tx, open);
+      const [leg] = legs;
+      if (
+        legs.length !== 1 ||
+        leg?.saleId !== advance ||
+        leg.method !== "card" ||
+        leg.manual ||
+        leg.state !== "failed" ||
+        leg.providerStatus === "completed" ||
+        money.completed !== 0
+      )
+        throw correctionOpenRefusal(advance, open);
+      await closeInvoiceCorrection(tx, deps, cfg, open, { personId: req.personId });
+    }
+    const target = await correctionTargetFor(tx, advance);
+    if (target !== advance) await refuseWhileCorrectionOpen(tx, target);
+    return advance;
+  }
+
   const authorizedBy = "authorizedBy" in req ? req.authorizedBy : req.personId;
   const viaOverride = "override" in req.authz && req.authz.override !== undefined;
   const { left, found } = await bookingBalance(tx, req.saleIds);
@@ -179,7 +202,7 @@ export async function creditBookingAdvances(
     const saleId = row.saleId!;
     const available = (await advancesLeftWaiting(tx, [saleId])).get(saleId);
     if (available === undefined || decimalToCents(available) < row.amount) continue;
-    const advance = await checkedAdvance(tx, saleId);
+    const advance = await checkedAdvance(saleId);
     const preview = await checkCorrectionOpenable(
       tx,
       deps.backend,
@@ -224,7 +247,7 @@ export async function creditBookingAdvances(
   for (const saleId of req.saleIds) {
     const amount = left.get(saleId);
     if (amount === undefined) continue;
-    const advance = await checkedAdvance(tx, saleId);
+    const advance = await checkedAdvance(saleId);
     const correctiveSaleId = await creditToZero(
       tx,
       deps,
