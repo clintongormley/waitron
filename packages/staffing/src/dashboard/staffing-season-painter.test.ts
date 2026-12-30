@@ -1306,9 +1306,14 @@ it("the block window stages a move and saves both areas together", async () => {
   const from = modal!.querySelector("[name=from]")!.getBoundingClientRect();
   const to = modal!.querySelector("[name=to]")!.getBoundingClientRect();
   expect(to.left).toBeGreaterThan(from.right);
-  modal!
-    .querySelector("[name=area]")!
-    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "station:st-kitchen" } }));
+  const area = modal!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=area]")!;
+  expect(area.getBoundingClientRect().height).toBeGreaterThan(0);
+  expect(area.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    modal!.querySelector("[name=staff-role]")!.getBoundingClientRect().top,
+  );
+  await userEvent.click(area);
+  const options = [...area.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')];
+  await userEvent.click(options.find((row) => row.textContent!.trim() === "Kitchen")!);
   await settle(painter);
   byTest(painter, "apply-hours")!.click();
   await settle(painter);

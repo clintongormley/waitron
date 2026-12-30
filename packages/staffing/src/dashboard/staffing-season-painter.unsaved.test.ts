@@ -266,3 +266,107 @@ it("Enter opens a block and saves a changed count back to the focused block", as
   expect(editor(painter)).toBeNull();
   expect(root.activeElement).toBe(block);
 });
+
+it("Delete on an editor button removes the block, while editing fields leaves it alone", async () => {
+  const painter = await mount();
+  await openEditor(painter);
+  const modal = editor(painter);
+  const role = modal.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=staff-role]")!;
+  role.focus();
+  await userEvent.keyboard("{Backspace}");
+  modal.querySelector("wt-number-stepper")!.shadowRoot!.querySelector("input")!.focus();
+  await userEvent.keyboard("{Delete}");
+  await userEvent.click(role);
+  await userEvent.keyboard("{Backspace}{Escape}");
+  await settle(painter);
+  expect(role.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+  expect(editor(painter)).toBe(modal);
+  expect(grid(painter).days.get("2")).toEqual([headChef]);
+  modal.querySelector<HTMLElement>("[data-test=delete-hours]")!.focus();
+  await userEvent.keyboard("{Delete}");
+  await settle(painter);
+  expect(grid(painter).days.get("2")).toEqual([]);
+  expect(editor(painter)).toBeNull();
+});
+
+it("filters roles, stages both changes and restores focus on Escape", async () => {
+  const painter = await mount();
+  await openEditor(painter);
+  const modal = editor(painter);
+  const role = modal.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=staff-role]")!;
+  const save = modal.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=apply-hours]")!;
+  const state = () => [save.disabled, save.variant];
+  expect(state()).toEqual([true, "secondary"]);
+  save.click();
+  await settle(painter);
+  expect(editor(painter)).toBe(modal);
+  await userEvent.click(role);
+  await userEvent.keyboard("sous");
+  await role.updateComplete;
+  const rows = [...role.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')];
+  expect(rows.map((row) => row.textContent!.trim())).toContain("Sous chef");
+  expect(rows.map((row) => row.textContent!.trim())).not.toContain("Head chef");
+  await userEvent.click(rows.find((row) => row.textContent!.trim() === "Sous chef")!);
+  await settle(painter);
+  expect(state()).toEqual([false, "primary"]);
+  await addOne(painter);
+  expect(grid(painter).days.get("2")).toEqual([headChef]);
+  save.click();
+  await settle(painter);
+  expect(grid(painter).days.get("2")).toEqual([{ ...headChef, staffRoleId: "sc", headcount: 2 }]);
+  await openEditor(painter);
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => editor(painter)).toBeNull();
+  const root = grid(painter).shadowRoot!;
+  expect(root.activeElement).toBe(root.querySelector("button.block"));
+});
+
+it("keeps How many within 1 to 50 and restores the last count for other text", async () => {
+  const painter = await mount();
+  await openEditor(painter);
+  const modal = editor(painter);
+  const count = modal.querySelector("wt-number-stepper")!;
+  const save = modal.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=apply-hours]")!;
+  for (const [value, expected] of [
+    ["0", 1],
+    ["51", 50],
+    ["2.5", 50],
+    ["", 50],
+    ["1", 1],
+  ] as const) {
+    const input = count.shadowRoot!.querySelector("input")!;
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await settle(painter);
+    if (value === "") {
+      input.dispatchEvent(
+        new FocusEvent("focusout", { bubbles: true, composed: true, relatedTarget: modal }),
+      );
+      await count.updateComplete;
+    }
+    expect(input.value, value).toBe(String(expected));
+    expect(save.disabled).toBe(expected === 1);
+  }
+  expect(grid(painter).days.get("2")).toEqual([headChef]);
+});
+
+it("shows Spanish role search, count and actions with space between Delete and Save", async () => {
+  setLocale("es");
+  const painter = await mount();
+  await openEditor(painter);
+  const modal = editor(painter);
+  const role = modal.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=staff-role]")!;
+  expect(role.label).toBe("Rol de personal");
+  expect(modal.querySelector("wt-number-stepper")!.label).toBe("Cuántas personas");
+  const buttons = [...modal.querySelectorAll("wt-form-actions wt-button")];
+  expect(buttons.map((b) => b.textContent!.trim())).toEqual(["Cancelar", "Eliminar", "Guardar"]);
+  expect(
+    buttons[2]!.getBoundingClientRect().left - buttons[1]!.getBoundingClientRect().right,
+  ).toBeGreaterThanOrEqual(12);
+  await userEvent.click(role);
+  const search = role.shadowRoot!.querySelector<HTMLInputElement>("input.search")!;
+  expect(search.placeholder).toBe("Buscar");
+  await userEvent.keyboard("zzz");
+  await role.updateComplete;
+  expect(role.shadowRoot!.textContent).toContain("Sin resultados");
+});

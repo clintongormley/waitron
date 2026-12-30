@@ -1,6 +1,6 @@
 import { html } from "lit";
 import { areaKey, blockFitsDay, roleWorksIn, type AreaRef, type StaffingBlock } from "../slots.js";
-import { sameBlock, STEP_TIME } from "../block-model.js";
+import { STEP_TIME } from "../block-model.js";
 import type { StaffRole } from "../staffing-types.js";
 import { hoursActions, hoursFields } from "@waitron/venue-service/painter";
 import { areaPicker, headcountField } from "./painter-parts.js";
@@ -10,7 +10,7 @@ type BlockDraft = StaffingBlock & { area: string };
 
 export function blockFields(
   draft: BlockDraft,
-  original: BlockDraft | undefined,
+  mode: "add" | "changed" | "unchanged",
   areas: readonly { area: AreaRef; name: string }[],
   roles: readonly StaffRole[],
   addRole: () => void,
@@ -18,8 +18,7 @@ export function blockFields(
   cutover: string,
   submit: (remove: boolean) => void,
 ) {
-  const adding = !original;
-  const unchanged = original?.area === draft.area && sameBlock(original, draft);
+  const adding = mode === "add";
   const startError = STEP_TIME.test(draft.startsAt) ? "" : t("staffing.shift.invalid_startsAt");
   const endError =
     !STEP_TIME.test(draft.endsAt) || (!startError && !blockFitsDay(draft, cutover))
@@ -33,38 +32,44 @@ export function blockFields(
   const current = areas.find(({ area }) => areaKey(area) === draft.area)!;
   const eligible = roles.filter((r) => roleWorksIn(r.worksIn, current.area));
   const selected = eligible.find((r) => r.id === draft.staffRoleId);
+  const disabled = Boolean(mode === "unchanged" || startError || endError || !selected);
   const label = t("staffing.painter.new_staff_role") + "…";
   return html`
-    ${areaPicker(choices, draft.area, false, (value) => {
-      draft.area = value;
-      if (!accepts(areas.find(({ area }) => areaKey(area) === value)!.area)) draft.staffRoleId = "";
-      update();
-    })}
-    ${
-      eligible.length
-        ? html`<wt-combobox
-            name="staff-role"
-            label=${t("staffing.grid.staff_role")}
-            .options=${[...eligible.map((r) => ({ value: r.id, label: r.name })), { value: "add", label, action: true }]}
-            .value=${selected?.id ?? ""}
-            required
-            preserve-order
-            @wt-combobox-action=${() => addRole()}
-            @wt-change=${(event: CustomEvent<{ value: string }>) => {
-              draft.staffRoleId = event.detail.value;
-              update();
-            }}
-          ></wt-combobox>`
-        : html`<p>${t("staffing.painter.no_eligible_roles")}</p>
-            <wt-button variant="secondary" @click=${() => addRole()}>${label}</wt-button>`
-    }
-    ${headcountField({
-      headcount: () => draft.headcount,
-      setHeadcount: (value) => {
-        draft.headcount = value;
+    <div class="block-fields">
+      ${areaPicker(choices, draft.area, false, (value) => {
+        draft.area = value;
+        if (!accepts(areas.find(({ area }) => areaKey(area) === value)!.area))
+          draft.staffRoleId = "";
         update();
-      },
-    })}
+      })}
+      ${
+        eligible.length
+          ? html`<wt-combobox
+              name="staff-role"
+              label=${t("staffing.grid.staff_role")}
+              searchPlaceholder=${t("staffing.role.search")}
+              noResultsLabel=${t("staffing.role.no_results")}
+              .options=${[...eligible.map((r) => ({ value: r.id, label: r.name })), { value: "add", label, action: true }]}
+              .value=${selected?.id ?? ""}
+              required
+              preserve-order
+              @wt-combobox-action=${() => addRole()}
+              @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                draft.staffRoleId = event.detail.value;
+                update();
+              }}
+            ></wt-combobox>`
+          : html`<p>${t("staffing.painter.no_eligible_roles")}</p>
+              <wt-button variant="secondary" @click=${() => addRole()}>${label}</wt-button>`
+      }
+      ${headcountField({
+        headcount: () => draft.headcount,
+        setHeadcount: (value) => {
+          draft.headcount = value;
+          update();
+        },
+      })}
+    </div>
     ${hoursFields(
       draft,
       cutover,
@@ -75,6 +80,8 @@ export function blockFields(
       },
       { quartersOnly: true, startError },
     )}
-    ${hoursActions(adding, Boolean(unchanged || startError || endError || !selected), submit)}
+    ${hoursActions(adding, disabled, (remove) => {
+      if (remove || !disabled) submit(remove);
+    })}
   `;
 }

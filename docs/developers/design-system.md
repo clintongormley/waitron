@@ -2866,8 +2866,8 @@ it across screens.
 
 How the primary action of a form that saves looks and works until something changes is in
 [Buttons](../../DESIGN.md#buttons), "Waiting for a change" (A331). "Changed" is the draft scope's `isDirty()`, never a second comparison
-written per screen (three stated exceptions: the till's profile dialog, the staffing grid's block
-editor and Fix my hours, below):
+written per screen (two stated exceptions: the till's profile dialog
+and Fix my hours, below):
 
 - take the scope with `draftScopeFor(this, owner)` from `@waitron/ui`. It hands back the
   application's `coordinator` (`undefined` where no `LeaveController` is above the form, as in a
@@ -2929,9 +2929,6 @@ The forms that follow the rule are listed in the A331
 entry and [plan](../superpowers/plans/2026-10-07-a331-save-follows-changes.md), and nothing guards it
 across screens. Its stated exceptions:
 
-- the staffing grid's block editor (`packages/staffing/src/dashboard/staffing-grid.ts`, A761) writes
-  its own comparison (`sameBlock`) and takes no draft scope: a click outside throws the change away
-  (owner, 2026-10-16), and so do closing the tab, reloading or going Back with it open;
 - the till's profile dialog writes its own comparison (`chosen !== activeProfileId`,
   `apps/till/src/widgets/profile-dialog.ts`): a scope
   registered with the till's coordinator would make the switch itself ask every time;
@@ -3113,8 +3110,8 @@ itself carries `data-own-click` to keep it, and a link with `aria-disabled="true
 there and goes nowhere.
 
 Each form owns its comparison and successful-write boundary. Compare membership for selected
-ID sets and preserve order for submitted positions. Read-only views, immediately saved controls,
-safety acknowledgements and the staffing grid's block editor (A761) remain exempt.
+ID sets and preserve order for submitted positions. Read-only views, immediately saved controls
+and safety acknowledgements remain exempt.
 
 The dirty-only unload listener requests the browser's own warning. The
 [design](../superpowers/specs/2026-10-05-unsaved-changes-warning-design.md) records activation and

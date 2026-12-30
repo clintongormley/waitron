@@ -289,7 +289,6 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
       .days=${this.draft.get(shown) ?? NOTHING_BY_KEY}
       .guides=${this.guides(read.guides[shown], columns)}
       .guideKind=${area.kind}
-      .area=${area}
       .guideDepartmentIds=${read.areas.filter(({ area }) => area.kind === "department").map(({ area }) => area.id)}
       .staffRoles=${this.staffRoles}
       .chosen=${chosen}

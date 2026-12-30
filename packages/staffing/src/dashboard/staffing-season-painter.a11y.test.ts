@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "vitest";
+import { userEvent } from "vitest/browser";
 import { setLocale } from "@waitron/dashboard-kit";
 import { registerIcons } from "@waitron/ui";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
@@ -86,6 +87,24 @@ const states: Record<string, () => Promise<void>> = {
         }),
       );
     await el.updateComplete;
+  },
+  "block window": async () => {
+    const el = await painter();
+    shadow(el)
+      .querySelector("staffing-grid")!
+      .shadowRoot!.querySelector<HTMLElement>("button.block")!
+      .click();
+    await el.updateComplete;
+    const modal = shadow(el).querySelector("wt-modal")!;
+    await modal.updateComplete;
+    expect(modal.querySelector("wt-number-stepper")).not.toBeNull();
+    expect(modal.querySelector("wt-form-actions")).not.toBeNull();
+    await expectNoA11yViolations(host);
+    const roles = modal.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=staff-role]")!;
+    await userEvent.click(roles);
+    await roles.updateComplete;
+    expect(roles.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+    expect(modal.open).toBe(true);
   },
   "staff role dialog": async () => {
     const el = await painter();

@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { sameBlock } from "../block-model.js";
 import { render } from "lit";
 import { setLocale } from "@waitron/dashboard-kit";
 import { headChef, seasonApi, STAFF_ROLES } from "../testing/season-staffing-fixture.js";
@@ -21,7 +22,11 @@ function open(adding: boolean, staffRoleId = headChef.staffRoleId) {
     render(
       blockFields(
         draft,
-        adding ? undefined : original,
+        adding
+          ? "add"
+          : draft.area === original.area && sameBlock(draft, original)
+            ? "unchanged"
+            : "changed",
         AREAS,
         roles,
         addRole,

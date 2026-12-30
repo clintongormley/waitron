@@ -113,16 +113,10 @@ export const staffingGridStyles = css`
   button.block {
     cursor: pointer;
   }
-  button.block:focus-visible,
-  button.block[data-picked],
-  button.block[aria-expanded="true"] {
+  button.block:focus-visible {
     outline: var(--wt-focus-ring);
     outline-offset: var(--wt-focus-offset);
     z-index: 2;
-  }
-  button.block[data-picked],
-  button.block[aria-expanded="true"] {
-    outline: var(--wt-state-outline);
   }
   .block .name {
     font-weight: var(--wt-font-weight-bold);
@@ -185,24 +179,5 @@ export const staffingGridStyles = css`
     font-weight: var(--wt-font-weight-normal);
     color: var(--wt-color-text-muted);
     white-space: normal;
-  }
-  .menu .fields {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--wt-space-2);
-  }
-  .menu .fields wt-combobox {
-    flex: 1;
-    min-inline-size: calc(var(--wt-space-6) * 5);
-  }
-  .menu wt-form-actions {
-    margin-block-start: var(--wt-space-2);
-  }
-  .menu wt-form-actions wt-button {
-    width: auto;
-  }
-  /* The editor is only as wide as its content, so Save keeps its distance from Delete here. */
-  [data-test="delete-block"] {
-    margin-inline-end: var(--wt-space-4);
   }
 `;

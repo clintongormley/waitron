@@ -9,7 +9,7 @@ import {
   listReadShapes,
 } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import { LitElement, html, nothing } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 import {
   QueryController,
@@ -30,6 +30,7 @@ import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { staffingActions, serviceTimes, staffingDay } from "./staffing-day.js";
 import {
   guideHref,
+  isDeleteKey,
   watchPainterPhone,
   paintPopupStyles,
   addHoursStyles,
@@ -72,6 +73,12 @@ export abstract class StaffingPainterBase<
     emptyReadMessageStyles,
     paintPopupStyles,
     addHoursStyles,
+    css`
+      .block-fields {
+        display: grid;
+        gap: var(--wt-space-2);
+      }
+    `,
   ];
 
   constructor() {
@@ -588,7 +595,16 @@ export abstract class StaffingPainterBase<
             heading=${tf(edit.index === undefined ? "staffing.grid.add_day" : "staffing.grid.change_day", { day: edit.column.label })}
             .beforeClose=${this.beforeBlockClose}
             @keydown=${(event: KeyboardEvent) => {
-              if (event.target instanceof HTMLElement && event.target.matches("wt-number-stepper"))
+              if (!(event.target instanceof HTMLElement)) return;
+              if (
+                edit.index !== undefined &&
+                event.target.matches("wt-form-actions wt-button") &&
+                isDeleteKey(event)
+              ) {
+                event.preventDefault();
+                void this.applyBlock(true);
+              }
+              if (event.target.matches("wt-number-stepper"))
                 submitOnEnter(event, this.renderRoot.querySelector("[data-test=apply-hours]"));
             }}
             @wt-close=${(e: Event) => {
@@ -598,7 +614,11 @@ export abstract class StaffingPainterBase<
           >
             ${blockFields(
               edit.draft,
-              edit.index === undefined ? undefined : edit.original,
+              edit.index === undefined
+                ? "add"
+                : edit.leave.scope.isDirty()
+                  ? "changed"
+                  : "unchanged",
               this.read!.areas,
               this.staffRoles,
               () => {

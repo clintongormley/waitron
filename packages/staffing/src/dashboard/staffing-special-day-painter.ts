@@ -236,7 +236,6 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
       .seasonBlocks=${new Map(area.dates.map(({ dateId, seasonBlocks }) => [dateId, seasonBlocks]))}
       .guides=${this.guides(read.guides[shown], columns)}
       .guideKind=${area.area.kind}
-      .area=${area.area}
       .guideDepartmentIds=${read.areas.filter(({ area }) => area.kind === "department").map(({ area }) => area.id)}
       .staffRoles=${this.staffRoles}
       .chosen=${chosen}

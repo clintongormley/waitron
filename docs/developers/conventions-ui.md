@@ -2105,8 +2105,8 @@ message functions build inline, nor the dashboard's or another module's strings.
 
 Use the shared registry for staged modal, page and credential input, including the supervisor's
 keypad PIN. Sign-in screens register nothing (design-system.md, "Protect an edited dialog
-before closing it"), and neither does the staffing grid's block editor, whose change a click outside
-throws away (A761, design-system.md → Forms). The application shells share one confirmation and accepted-history adapter. Use `beforeClose`
+before closing it"). The Staffing block window has its own draft inside the season or special day
+(see `staffing-season-painter.unsaved.test.ts`). The application shells share one confirmation and accepted-history adapter. Use `beforeClose`
 with a scoped ui-core coordinator request and `requestClose(reason)`
 for voluntary dismissal. An explicit Cancel uses `"cancel"` and restores its selected drafts
 without asking. Close, Back, Skip and switching actions use `"navigation"`; Escape and an existing
