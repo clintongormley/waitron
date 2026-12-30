@@ -246,6 +246,22 @@ it("keeps only the balance the approver saw", async () => {
   expect(box.writes.map((w) => w.body)).toEqual([body, { ...body, override }]);
 });
 
+it("warns only about a possible refund when the box loses the answer", async () => {
+  const lost = () => Promise.reject(new TypeError("disconnected"));
+  const { el, closed } = await opened(
+    { payments: [waitingDeposit({ place: "outside_waitron" })] },
+    [lost, lost],
+  );
+  await press(el, "cancel");
+  await press(el, "keep");
+  await vi.waitFor(() => expect(refusal(el)).toBe(t("deferred_close.unanswered")));
+  await press(el, "refund");
+  await vi.waitFor(() => expect(button(el, "confirm")).not.toBeNull());
+  await press(el, "confirm");
+  await vi.waitFor(() => expect(refusal(el)).toBe(t("bill_refund.unconfirmed")));
+  expect(closed).toEqual([]);
+});
+
 it.each(["cash", "outside_waitron"])(
   "refunds the remaining advance via %s and returns to Bills",
   async (place) => {
@@ -262,7 +278,15 @@ it.each(["cash", "outside_waitron"])(
     await press(el, "confirm");
     await vi.waitFor(() => expect(heading(el)).toBe("Refunded"));
     expect(words(el.shadowRoot!.querySelector("[data-outcome]"))).toContain(
-      "€30.00 Booking cancelled",
+      place === "cash"
+        ? "€30.00 refunded in cash Give the customer €30.00 in cash. Booking cancelled"
+        : "€30.00 refunded outside Waitron Booking cancelled",
+    );
+    expect(button(el, "results").variant).toBe("secondary");
+    expect(button(el, "results").slot).toBe("cancel");
+    expect(el.shadowRoot!.querySelector("[data-outcome]")!.closest(".body")).not.toBeNull();
+    expect(words(el.shadowRoot!.querySelector("[data-outcome] p:not(.now)"))).toBe(
+      "Booking cancelled",
     );
     expect(box.writes.map((w) => w.body)).toEqual([
       {
@@ -276,6 +300,21 @@ it.each(["cash", "outside_waitron"])(
     expect(closed).toEqual([true]);
   },
 );
+
+it("focuses the refund result and gives Bills a full row on a Basque phone", async () => {
+  await page.viewport(390, 844);
+  setLocale("eu-ES");
+  const { el } = await opened({ payments: [waitingDeposit({ place: "outside_waitron" })] });
+  await press(el, "cancel");
+  await press(el, "refund");
+  await vi.waitFor(() => expect(button(el, "confirm")).not.toBeNull());
+  await press(el, "confirm");
+  const result = () => el.shadowRoot!.querySelector("[data-outcome]");
+  await vi.waitFor(() => expect(result()).not.toBeNull());
+  expect(button(el, "results").closest("wt-form-actions")!.stacked).toBe(true);
+  expect(words(result())).toContain(t("found_booking.cancelled"));
+  expect(el.shadowRoot!.activeElement === result()).toBe(true);
+});
 
 it("cancels a fully returned advance without a payout choice and shows a filing refusal", async () => {
   const payment = waitingDeposit({ waiting: false, left: null, place: "card" });

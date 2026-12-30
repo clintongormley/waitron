@@ -1,3 +1,4 @@
+import { wayLinesStyles } from "@waitron/ui/src/bill-money/way-lines.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
 import { html, nothing } from "lit";
 import {
@@ -10,7 +11,14 @@ import { rememberRefundDrawer } from "@waitron/ui/src/bill-money/cash-from.js";
 import type { TillApi } from "../api/client.js";
 import type { FoundBooking } from "../api/find-bill-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { money, sumOf, refundResult } from "./give-back-result.js";
+import {
+  money,
+  sumOf,
+  refundResult,
+  refundResultStyles,
+  refundedHeading,
+  cashToHandOver,
+} from "./give-back-result.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
 import type { OverrideConfirmDetail } from "./supervisor-override-dialog.js";
 
@@ -19,6 +27,7 @@ export function correctionOnly({ payments }: FoundBooking) {
 }
 
 export class BookingCancel {
+  static readonly styles = [refundResultStyles, wayLinesStyles];
   private step: "ask" | "refund" | "done" = "ask";
   private drawers: { id: string; name: string }[] = [];
   private draft?: BookingRefundDraft;
@@ -29,6 +38,9 @@ export class BookingCancel {
   ) {}
   get done() {
     return this.step === "done";
+  }
+  get lostReply(): "bill_refund.unconfirmed" | undefined {
+    return this.step === "refund" ? "bill_refund.unconfirmed" : undefined;
   }
   get heading() {
     return t(
@@ -73,16 +85,34 @@ export class BookingCancel {
     this.step = "done";
     this.update();
   };
-  render(busy: boolean, error: string, back: () => void, refund: () => void, send: () => void) {
-    const amount = money(sumOf(namedPayments(this.booking).map((p) => p.amount)));
+  render(
+    busy: boolean,
+    phone: boolean,
+    error: string,
+    back: () => void,
+    refund: () => void,
+    send: () => void,
+  ) {
+    const balance = sumOf(namedPayments(this.booking).map((p) => p.amount));
+    const amount = money(balance);
     const draft = this.draft;
-    if (this.done)
-      return html`${refundResult({ title: "give_back.refunded", heading: amount, mark: true, now: [t("found_booking.cancelled")], details: [] })}
-        <wt-form-actions slot="footer"
-          ><wt-button variant="primary" data-booking-results @click=${back}
+    if (this.done) {
+      const way = draft!.method === "cash" ? "cash" : "outside_waitron";
+      return html`<div class="body">
+          ${refundResult({
+            title: "give_back.refunded",
+            heading: refundedHeading([{ amount: balance, way }]),
+            mark: true,
+            now: way === "cash" ? [cashToHandOver(balance)] : [],
+            details: [t("found_booking.cancelled")],
+          })}
+        </div>
+        <wt-form-actions slot="footer" ?stacked=${phone}
+          ><wt-button slot="cancel" variant="secondary" data-booking-results @click=${back}
             >${t("floor.bills")}</wt-button
           ></wt-form-actions
         >`;
+    }
     const asking = this.step === "ask";
     return html`<div class="body">
         <p>${fill(t("found_booking.has_advance"), { amount })}</p>
