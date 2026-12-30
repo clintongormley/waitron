@@ -24,6 +24,7 @@ export const catalanFloorPlanEditor = {
   "floor_plan_editor.size": "{width} per {height}",
   "floor_plan_editor.name_missing": "Cal un nom.",
   "floor_plan_editor.parts_too_few": "Calen almenys 2 taules.",
+  "floor_plan_editor.place": "Col·loca",
   "floor_plan_editor.add_tables": "Afegeix taules",
   "floor_plan_editor.add_joined_table": "Afegeix una taula unida",
   "floor_plan_editor.made_of": "Formada per",
@@ -64,6 +65,7 @@ export const valencianFloorPlanEditor = {
   "floor_plan_editor.shared_tables":
     "Tots els conjunts compartixen les taules. Si ací n’afiges una, l’edites o l’elimines, el canvi s’aplica a tots.",
   "floor_plan_editor.delete_on_save": "Esta taula s’eliminarà quan premes «Guarda».",
+  "floor_plan_editor.place": "Col·loca",
   "floor_plan_editor.add_tables": "Afig taules",
   "floor_plan_editor.add_joined_table": "Afig una taula unida",
 } satisfies Partial<typeof catalanFloorPlanEditor>;

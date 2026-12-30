@@ -24,6 +24,7 @@ export const galicianFloorPlanEditor = {
   "floor_plan_editor.size": "{width} por {height}",
   "floor_plan_editor.name_missing": "Falta o nome.",
   "floor_plan_editor.parts_too_few": "Cómpre seleccionar polo menos 2 mesas.",
+  "floor_plan_editor.place": "Coloca",
   "floor_plan_editor.add_tables": "Engade mesas",
   "floor_plan_editor.add_joined_table": "Engade unha mesa xunta",
   "floor_plan_editor.made_of": "Formada por",

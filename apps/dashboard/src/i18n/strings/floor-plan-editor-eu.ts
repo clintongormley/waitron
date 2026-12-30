@@ -25,6 +25,7 @@ export const basqueFloorPlanEditor = {
   "floor_plan_editor.size": "{width} bider {height}",
   "floor_plan_editor.name_missing": "Izena falta da.",
   "floor_plan_editor.parts_too_few": "Gutxienez 2 mahai hautatu behar dira.",
+  "floor_plan_editor.place": "Kokatu",
   "floor_plan_editor.add_tables": "Gehitu mahaiak",
   "floor_plan_editor.add_joined_table": "Gehitu mahai elkartua",
   "floor_plan_editor.made_of": "Osagaiak",

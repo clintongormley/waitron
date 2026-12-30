@@ -4,7 +4,7 @@ import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import "./floor-plan-tables-panel.js";
 import type { FloorPlanTablesPanel } from "./floor-plan-tables-panel.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { DraftTable, FloorPlanDraft } from "./floor-plan-draft.js";
 
 let originalLocale = currentLocale();
@@ -108,7 +108,7 @@ it("shows each row's marker, name, seats and a bin, under Name and Seats heads",
   const [placed, spare] = rows(el);
   expect(placed!.querySelector("[data-marker]")!.getAttribute("data-marker")).toBe("placed");
   expect(spare!.querySelector("[data-marker]")!.getAttribute("data-marker")).toBe("spare");
-  await expect.element(toggle(spare!)).toHaveAccessibleName("Terrace 2 Floor plan");
+  await expect.element(toggle(spare!)).toHaveAccessibleName("Terrace 2 Floor plan Place");
   expect(placed!.querySelector("[data-seats]")!.textContent!.trim()).toBe("4");
   expect(spare!.querySelector("[data-seats]")!.textContent!.trim()).toBe("—");
   expect(
@@ -550,3 +550,35 @@ it.each([
   el.style.setProperty("--wt-font-family", "monospace");
   expect(text.getClientRects().length).toBeLessThanOrEqual(lines);
 });
+
+it("only spare tables offer Place", async () => {
+  const el = await open({ draft: joined });
+  expect(toggle(row(el, "Counter 4")).innerText).toBe("");
+  el.draft = apart;
+  await el.updateComplete;
+  expect(toggle(row(el, "Counter 4")).innerText).toBe("Place");
+  expect(toggle(row(el, "Counter 3")).innerText).toBe("");
+});
+
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"] as const)(
+  "keeps Place clear of the table name in %s",
+  async (locale) => {
+    setLocale(locale);
+    const el = await open();
+    el.style.setProperty("--wt-font-family", "Verdana");
+    const spare = row(el, "Terrace 2");
+    const button = toggle(spare);
+    const label = t("floor_plan_editor.place");
+    expect(button.innerText).toBe(label);
+    expect(button.getAttribute("aria-label")).toContain(label);
+    for (const width of [288, 390]) {
+      el.style.width = width + "px";
+      const text = document.createRange();
+      text.selectNodeContents(button.querySelector(".place")!);
+      expect(text.getClientRects()).toHaveLength(1);
+      expect(text.getBoundingClientRect().right).toBeLessThan(
+        spare.querySelector("[data-name]")!.getBoundingClientRect().left,
+      );
+    }
+  },
+);
