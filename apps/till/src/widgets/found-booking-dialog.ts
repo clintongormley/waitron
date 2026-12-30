@@ -279,6 +279,10 @@ export class TillFoundBookingDialog extends LitElement {
     }
   }
 
+  #canAssign(booking: FoundBooking, amount: string) {
+    return amount !== "" && ["booked", "seated", "completed"].includes(booking.status);
+  }
+
   #facts(booking: FoundBooking) {
     const amount = waitingAmount(booking);
     const row = (label: string, value: string | number | null) =>
@@ -293,7 +297,7 @@ export class TillFoundBookingDialog extends LitElement {
         ${row(t("found_booking.notes"), booking.notes)}
       </dl>
       ${bookingText.paymentLines(booking.payments, currentLocale())}
-      ${amount && ["booked", "seated", "completed"].includes(booking.status) ? html`<till-booking-payment-choice .api=${this.api} .booking=${booking} .floor=${this.floor} .bookingId=${booking.id} .amount=${amount} .disabled=${this.busy}></till-booking-payment-choice>` : nothing}`;
+      ${this.#canAssign(booking, amount) ? html`<till-booking-payment-choice .api=${this.api} .booking=${booking} .floor=${this.floor} .bookingId=${booking.id} .amount=${amount} .disabled=${this.busy}></till-booking-payment-choice>` : nothing}`;
   }
 
   #fields(draft: Draft) {
@@ -391,7 +395,7 @@ export class TillFoundBookingDialog extends LitElement {
     return html`<wt-form-actions
       slot="footer"
       ?stacked=${this.#phone.matches}
-      .error=${this.closed ? t("found_booking.closed") : this.refusal}
+      .error=${this.closed && booking && !this.#canAssign(booking, amount) ? t("found_booking.closed") : this.refusal}
     >
       <wt-button
         slot="cancel"

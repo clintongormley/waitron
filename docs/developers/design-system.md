@@ -3881,6 +3881,9 @@ from the same file and use the table warning styles above.
 Pass the live floor, API, booking ID and formatted waiting amount to
 `till-booking-payment-choice` in `apps/till/src/widgets/booking-payment-choice.ts`.
 Bills also passes the booking. Seat lets the picker read it when you choose the table.
+While the picker sends the payment, it ignores requests to dismiss the sheet.
+If the connection fails, choosing the same table and party again (and the same bill when
+asked) resends the original request with its submission id and revisions.
 Listen for `open-table` to open the returned bill by its `billId`.
 
 ### The table picker (till)
