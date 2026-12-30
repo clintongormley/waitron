@@ -216,7 +216,7 @@ it("puts a new refusal from the box under the switch and clears it on editing", 
     ...failed,
     error: {
       code: "go_live.refused",
-      params: { reason: "letters_taken", name: null, letters: "" },
+      params: { reason: "letters_taken", displayName: null, letters: "" },
     },
   };
   await vi.waitFor(() => expect(m.shared()?.invalid).toBe(true), { timeout: 4000 });
@@ -244,7 +244,7 @@ const duplicate: GoLiveView = {
   ...failed,
   error: {
     code: "go_live.refused",
-    params: { reason: "letters_taken", name: "Bar A", letters: "B2" },
+    params: { reason: "letters_taken", displayName: "Bar A", letters: "B2" },
   },
 };
 

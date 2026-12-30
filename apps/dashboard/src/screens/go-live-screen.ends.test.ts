@@ -836,7 +836,8 @@ it.each([
   [{ ...goLivePage, legalName: pressed.legalName, taxId: "11111111H" }, "11111111H"],
   [{ refusal: refused("another_box") }, "This restaurant has another box."],
 ] as const)("reopens a refused switch with current details %s", async (page, line) => {
-  const m = await mount(failed(refused("letters_taken", { name: "Bar A", letters: "" })), {}, page);
+  const clash = refused("letters_taken", { displayName: "Bar A", letters: "" });
+  const m = await mount(failed(clash), {}, page);
   await vi.waitFor(() =>
     expect("taxId" in page ? m.el.shadowRoot!.textContent : m.line()).toContain(line),
   );

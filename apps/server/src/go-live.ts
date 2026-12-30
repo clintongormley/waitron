@@ -83,7 +83,7 @@ export function createGoLive(deps: GoLiveDeps) {
       );
       closing.signal.throwIfAborted();
       const taken = others?.find((other) => other.letters === letters);
-      if (taken) refuseGoLive({ reason: "letters_taken", name: taken.name, letters });
+      if (taken) refuseGoLive({ reason: "letters_taken", displayName: taken.name, letters });
     }
     let prepared: PreparedLive | undefined;
     let stop: GoLiveStop | undefined;

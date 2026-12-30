@@ -27,10 +27,7 @@ export class GoLiveLetters {
     .switch-with-hint:has(wt-switch[invalid]) {
       margin-block-end: 0;
     }
-    .settings-card .error {
-      margin-block: var(--wt-space-1) var(--wt-space-4);
-    }
-    wt-input.field {
+    .switch-with-hint + .field {
       margin-block-end: var(--wt-space-4);
     }
   `;
@@ -122,7 +119,10 @@ export class GoLiveLetters {
   remember(error: unknown): TaxIdMatch {
     const params = paramsOf(error);
     const venue = {
-      name: typeof params?.name === "string" ? params.name : null,
+      name:
+        params && "displayName" in params && typeof params.displayName === "string"
+          ? params.displayName
+          : null,
       letters:
         params && "letters" in params && typeof params.letters === "string"
           ? params.letters

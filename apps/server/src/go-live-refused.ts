@@ -27,7 +27,7 @@ declare module "@waitron/shared" {
      * can name the taxpayer. */
     "go_live.refused":
       | { reason: GoLiveRefusal }
-      | { reason: "letters_taken"; name: string | null; letters: string }
+      | { reason: "letters_taken"; displayName: string | null; letters: string }
       | { reason: "details_changed"; field: "address" | "legal_name" | "tax_id" | null }
       | {
           reason: "money_open";

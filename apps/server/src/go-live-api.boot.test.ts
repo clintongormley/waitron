@@ -434,7 +434,7 @@ it(
       const staff = () => held.venue!.select().from(persons);
       const before = await staff();
       expect(before.length).toBeGreaterThan(0);
-      for (const [letters, name] of [
+      for (const [letters, displayName] of [
         ["B2", "Bar A"],
         ["", null],
       ] as const) {
@@ -442,12 +442,8 @@ it(
         const result = await ended("failed");
         expect(duringLookup).toBe(404);
         expect(startGoLive).not.toHaveBeenCalled();
-        expect(result).toEqual(
-          failed(
-            { phase: "idle" },
-            refusal("go_live.refused", { reason: "letters_taken", name, letters }),
-          ),
-        );
+        const params = { reason: "letters_taken", displayName, letters };
+        expect(result).toEqual(failed({ phase: "idle" }, refusal("go_live.refused", params)));
         expect(sameTaxId).toHaveBeenLastCalledWith(venue.taxId, letters, expect.any(AbortSignal));
         expect(await staff()).toEqual(before);
         expect(await taken()).toBe(404);

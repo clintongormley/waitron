@@ -138,7 +138,7 @@ export class GoLiveScreen extends LitElement {
         font-weight: var(--wt-font-weight-bold);
         line-height: 1.3;
       }
-      .settings-card p:not(:where(.switch-hint)) {
+      .settings-card p:not(:where(.switch-hint, .field)) {
         margin: 0;
       }
       .settings-card h2 + p {
