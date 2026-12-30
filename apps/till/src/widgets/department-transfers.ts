@@ -1,5 +1,6 @@
 import {
   departmentTransferList,
+  transferSummary,
   withdrawalSheet,
   type TransferEntry,
 } from "./department-transfer-list.js";
@@ -16,7 +17,7 @@ import { dishQuantityText, draftDishText, orderExtraLabel } from "./dish-format.
 import { lineProductName } from "./product-name.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { orderLabel } from "./order-label.js";
-import { formatRecentMinute, staffPresentationName } from "@waitron/shared";
+import { staffPresentationName } from "@waitron/shared";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -47,19 +48,12 @@ import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { trackDialog } from "./track-dialog.js";
 import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
-import { orderCountStyles, orderCounts } from "./order-counts.js";
+import { orderCountStyles } from "./order-counts.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-textarea.js";
-
-const statusKeys = {
-  pending: "department_transfer.pending",
-  accepted: "department_transfer.accepted",
-  declined: "department_transfer.declined",
-  withdrawn: "department_transfer.withdrawn",
-} as const;
 
 export function transferLocalCopy(
   copy: { label: string; lines: OrderLine[] },
@@ -370,7 +364,9 @@ export class TillDepartmentTransfers extends LitElement {
     this.#saving = true;
     try {
       let requestId: string;
+      let sentTo: string | undefined;
       if (this.action === "request") {
+        sentTo = this.destinations.find((row) => row.id === this.destinationDepartmentId)!.name;
         const request = await this.api.requestDepartmentTransfer(
           tabId!,
           this.destinationDepartmentId,
@@ -452,7 +448,7 @@ export class TillDepartmentTransfers extends LitElement {
       if (this.#write !== identity) return;
       this.#scope?.commit(this.#draft());
       this.#clearDetail();
-      this.#emit("transfer-changed", { requestId });
+      this.#emit("transfer-changed", { requestId, sentTo });
     } catch (error) {
       if (this.#write !== identity) return;
       const message = this.#message(error);
@@ -520,7 +516,8 @@ export class TillDepartmentTransfers extends LitElement {
     if (changed.has("api")) this.requested = undefined;
     if (
       changed.has("api") ||
-      (this.action === "request" && (changed.has("currentTabId") || !this.#canRequest())) ||
+      (this.action === "request" &&
+        (changed.has("currentTabId") || (!this.#saving && !this.#canRequest()))) ||
       (changed.has("open") && !this.open) ||
       (this.selected !== undefined && this.snapshot.receivingAllowed !== true)
     ) {
@@ -583,7 +580,10 @@ export class TillDepartmentTransfers extends LitElement {
     return reads.length === 0 ? undefined : Promise.all(reads);
   }
 
-  #emit(type: string, detail?: { requestId: string; withdrawn?: DepartmentTransfer }): void {
+  #emit(
+    type: string,
+    detail?: { requestId: string; sentTo?: string; withdrawn?: DepartmentTransfer },
+  ): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
@@ -664,32 +664,6 @@ export class TillDepartmentTransfers extends LitElement {
         this.#saving = false;
       }
     }
-  }
-
-  #summary(row: DepartmentTransfer, incoming: boolean) {
-    const time = row.resolvedAt ?? row.createdAt;
-    const label =
-      row.summary === undefined
-        ? null
-        : orderLabel({
-            label: row.summary.tabLabel,
-            tableLabel: row.summary.tableLabel,
-            counter: row.summary.counter,
-          });
-    return html`<div class="description">
-      <p>${incoming ? t("department_transfer.incoming_notice") : t(statusKeys[row.status])}</p>
-      ${
-        row.summary === undefined
-          ? nothing
-          : html`<p>
-                ${t("department_transfer.tab").replace("{number}", String(row.summary.orderNumber))}${label === null ? "" : ` — ${label}`}
-              </p>
-              ${row.counts === undefined ? nothing : orderCounts(row.counts)}
-              <p>${row.summary.sourceDepartmentName} → ${row.summary.destinationDepartmentName}</p>`
-      }
-      <time datetime=${time}>${formatRecentMinute(time, currentLocale())}</time>
-      ${row.reason === null ? nothing : html`<p>${row.reason}</p>`}
-    </div>`;
   }
 
   #currentTab() {
@@ -918,7 +892,7 @@ export class TillDepartmentTransfers extends LitElement {
                 ${notices.map(
                   (row) =>
                     html`<li data-notification=${row.id}>
-                      ${this.#summary(
+                      ${transferSummary(
                         row,
                         snapshot.incoming.some((incoming) => incoming.id === row.id),
                       )}<wt-button
@@ -956,7 +930,6 @@ export class TillDepartmentTransfers extends LitElement {
               }
               ${fromJob ? this.#currentTab() : nothing}
               ${departmentTransferList(snapshot, this.#senderRows(), {
-                summary: (row, incoming) => this.#summary(row, incoming),
                 view: (id) => void this.#view(id),
                 withdraw: (row) => void this.#withdraw(row),
                 disabled: this.busy || this.action !== undefined,

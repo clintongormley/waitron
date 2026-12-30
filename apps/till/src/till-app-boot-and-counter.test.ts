@@ -6036,8 +6036,12 @@ describe("department transfers across operator lifetimes", () => {
       summary: transferSummary,
       createdAt: new Date(Date.now() - 180_000).toISOString(),
     };
+    let reply!: () => void;
+    const saved = new Promise<void>((resolve) => (reply = resolve));
     const send = vi.fn(async () => {
       sent.mockResolvedValue({ requests: [row] });
+      desk.refresh();
+      await saved;
       return row;
     });
     const { el } = await mountApp({
@@ -6051,6 +6055,10 @@ describe("department transfers across operator lifetimes", () => {
       requestDepartmentTransfer: send,
     });
     await signIn(el);
+    const previousLocale = currentLocale();
+    onTestFinished(() => setLocale(previousLocale));
+    setLocale("en-GB");
+    await flush(el);
     const c = counter(el)!;
     await vi.waitFor(() => expect(c.counterWaiting).toHaveLength(1));
     emit(c, "open-paid-order", { id: paid.id });
@@ -6077,6 +6085,15 @@ describe("department transfers across operator lifetimes", () => {
         t("department_transfer.unanswered").replace("{department}", "Restaurant"),
       ),
     );
+    const confirmation = () =>
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
+        "wt-toast[data-transfer-confirmation]",
+      );
+    expect(confirmation()?.open).toBe(false);
+    reply();
+    await vi.waitFor(() => expect(confirmation()?.open).toBe(true));
+    expect(confirmation()?.message).toBe("Request sent to Restaurant: No. 11 · Ana's lunch");
+    expect(transferPanel(el)).toHaveProperty("open", false);
     waiting.mockResolvedValue([]);
     sent.mockResolvedValue({
       requests: [{ ...row, status: "accepted", currentDepartmentId: "restaurant" }],
@@ -6130,6 +6147,8 @@ describe("department transfers across operator lifetimes", () => {
     await flush(el);
     transferRoot(el)!.querySelector<HTMLElement>("[data-save-transfer]")!.click();
     await vi.waitFor(() => expect(send).toHaveBeenCalledWith("selected-tab", "restaurant"));
+    await vi.waitFor(() => expect(transferPanel(el)).toHaveProperty("open", false));
+    await openTransfers(el);
     await vi.waitFor(() =>
       expect(transferRoot(el)?.querySelector("[data-sent=request-1]")).not.toBeNull(),
     );

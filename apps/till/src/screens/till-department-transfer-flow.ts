@@ -242,7 +242,20 @@ export class TillDepartmentTransferFlow {
             .currentTabId=${order?.tabId ?? this.currentTabId}
             .currentTabLabel=${order?.label ?? this.#options.counterBillName() ?? ""}
             .serviceZones=${this.#options.serviceZones()}
-            @transfer-changed=${(event: CustomEvent<{ withdrawn?: DepartmentTransfer }>) => this.#monitor?.refresh(event.detail.withdrawn)}
+            @transfer-changed=${(
+              event: CustomEvent<{ withdrawn?: DepartmentTransfer; sentTo?: string }>,
+            ) => {
+              const { sentTo, withdrawn } = event.detail;
+              if (sentTo !== undefined && order) {
+                this.#confirmation = fill(t("department_transfer.sent_to"), {
+                  department: sentTo,
+                  order: order.label,
+                });
+                this.#queue = false;
+                this.#options.host.requestUpdate();
+              }
+              this.#monitor?.refresh(withdrawn);
+            }}
             @refresh-transfers=${() => this.#monitor?.refresh()}
             .api=${this.#options.host.api}
             .snapshot=${this.snapshot}

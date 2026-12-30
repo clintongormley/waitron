@@ -1,3 +1,6 @@
+import { orderLabel } from "./order-label.js";
+import { formatRecentMinute } from "@waitron/shared";
+import { orderCounts } from "./order-counts.js";
 import { headingBack } from "@waitron/ui/src/components/dialog-heading-back.js";
 import { styleMap } from "lit/directives/style-map.js";
 import {
@@ -11,8 +14,8 @@ import { FOOT_PRESS_GUARD_MS, holdPressesWhileBusy } from "@waitron/ui/src/busy-
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { transferOrderName } from "../screens/counter-transfer-menu.js";
 import { orderAge } from "./fired-ago.js";
-import { fill, t } from "../i18n/t.js";
-import { html, nothing, type TemplateResult } from "lit";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import { html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
@@ -30,7 +33,6 @@ export function departmentTransferList(
   snapshot: TransferSnapshot,
   sent: DepartmentTransfer[],
   actions: {
-    summary(row: DepartmentTransfer, incoming: boolean): TemplateResult;
     view(id: string): void;
     withdraw(row: DepartmentTransfer): void;
     disabled: boolean;
@@ -48,7 +50,7 @@ export function departmentTransferList(
         ? nothing
         : html`<h3>${t("department_transfer.to_answer")}</h3>
             <ul>
-              ${incoming.map((row) => html`<li data-incoming=${row.id}>${actions.summary(row, true)}<wt-button data-view variant="secondary" @click=${() => actions.view(row.id)}>${t("department_transfer.view")}</wt-button></li>`)}
+              ${incoming.map((row) => html`<li data-incoming=${row.id}>${transferSummary(row, true)}<wt-button data-view variant="secondary" @click=${() => actions.view(row.id)}>${t("department_transfer.view")}</wt-button></li>`)}
             </ul>`
     }
     ${
@@ -56,7 +58,7 @@ export function departmentTransferList(
         ? nothing
         : html`<h3>${t("department_transfer.waiting_answer")}</h3>
             <ul>
-              ${pending.map((row) => html`<li data-sent=${row.id}>${actions.summary(row, false)}<wt-button data-withdraw-transfer variant="secondary" ?disabled=${actions.disabled} @click=${() => actions.withdraw(row)}>${t("department_transfer.withdraw")}</wt-button></li>`)}
+              ${pending.map((row) => html`<li data-sent=${row.id}>${transferSummary(row, false)}<wt-button data-withdraw-transfer variant="secondary" ?disabled=${actions.disabled} @click=${() => actions.withdraw(row)}>${t("department_transfer.withdraw")}</wt-button></li>`)}
             </ul>`
     }
     ${
@@ -73,8 +75,8 @@ export function departmentTransferList(
             <ul>
               ${history.map((row) =>
                 received.has(row)
-                  ? html`<li data-received=${row.id}>${actions.summary(row, false)}</li>`
-                  : html`<li data-sent=${row.id}>${actions.summary(row, false)}</li>`,
+                  ? html`<li data-received=${row.id}>${transferSummary(row, false)}</li>`
+                  : html`<li data-sent=${row.id}>${transferSummary(row, false)}</li>`,
               )}
             </ul>
           </wt-disclosure>`
@@ -143,4 +145,37 @@ export function withdrawalSheet(
     </wt-menu-row>
     ${formMessage(error)}
   </wt-step-sheet>`;
+}
+
+const statusKeys = {
+  pending: "department_transfer.pending",
+  accepted: "department_transfer.accepted",
+  declined: "department_transfer.declined",
+  withdrawn: "department_transfer.withdrawn",
+} as const;
+
+export function transferSummary(row: DepartmentTransfer, incoming: boolean) {
+  const time = row.resolvedAt ?? row.createdAt;
+  const label =
+    row.summary === undefined
+      ? null
+      : orderLabel({
+          label: row.summary.tabLabel,
+          tableLabel: row.summary.tableLabel,
+          counter: row.summary.counter,
+        });
+  return html`<div class="description">
+    <p>${incoming ? t("department_transfer.incoming_notice") : t(statusKeys[row.status])}</p>
+    ${
+      row.summary === undefined
+        ? nothing
+        : html`<p>
+              ${t("department_transfer.tab").replace("{number}", String(row.summary.orderNumber))}${label === null ? "" : ` — ${label}`}
+            </p>
+            ${row.counts === undefined ? nothing : orderCounts(row.counts)}
+            <p>${row.summary.sourceDepartmentName} → ${row.summary.destinationDepartmentName}</p>`
+    }
+    <time datetime=${time}>${formatRecentMinute(time, currentLocale())}</time>
+    ${row.reason === null ? nothing : html`<p>${row.reason}</p>`}
+  </div>`;
 }
