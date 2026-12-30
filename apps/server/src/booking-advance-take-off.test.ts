@@ -40,6 +40,7 @@ import {
   type AdvanceVenue,
 } from "./testing/advance-bills.js";
 import {
+  cashPayment,
   startTwoShares,
   withTablePayFirst,
   inTx,
@@ -862,6 +863,9 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
 
     expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
 
+    expect(await bookingStatus(bookingId)).toBe("booked");
+    expect((await cashPayment(venue, venue.cookie, billId, "100.00")).status).toBe(200);
+    expect(await statusOf(billId)).toBe("settled");
     expect(await bookingStatus(bookingId)).toBe("booked");
   });
 

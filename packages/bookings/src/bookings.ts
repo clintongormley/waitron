@@ -476,7 +476,7 @@ function outcomeOf(by: BookingCloser): "kept" | "given_back" {
 /** Every status Cancel closes from, which includes No-show's. */
 const CANCELLABLE: readonly (typeof bookings.$inferSelect)["status"][] = ["booked", "seated"];
 
-function linkedPayment(tx: Transaction, currentBillId?: string) {
+function linkedPayment(tx: Transaction) {
   return exists(
     tx
       .select({ id: bookingAdvances.id })
@@ -488,17 +488,28 @@ function linkedPayment(tx: Transaction, currentBillId?: string) {
           eq(bookingAdvances.bookingId, bookings.id),
           // Reopening moves the payment but leaves the booking and advance on the printed bill.
           eq(billAdvances.workingOrderId, bookings.tabId),
-          currentBillId === undefined ? undefined : eq(billPayments.workingOrderId, currentBillId),
         ),
       ),
   );
 }
 
-export async function completeSeatedBill(tx: Transaction, billId: string): Promise<void> {
-  await tx
-    .update(bookings)
-    .set({ status: "completed" })
-    .where(and(eq(bookings.status, "seated"), linkedPayment(tx, billId)));
+export async function completeSeatedBill(
+  tx: Transaction,
+  billId: string,
+  stillWaiting: (saleIds: readonly string[]) => Promise<boolean>,
+): Promise<void> {
+  const paying = await tx
+    .selectDistinct({ id: bookingAdvances.bookingId })
+    .from(billPayments)
+    .innerJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
+    .innerJoin(bookingAdvances, eq(bookingAdvances.advanceSaleId, billAdvances.advanceSaleId))
+    .innerJoin(bookings, eq(bookings.id, bookingAdvances.bookingId))
+    .where(
+      and(eq(billPayments.workingOrderId, billId), inArray(bookings.status, ["booked", "seated"])),
+    );
+  for (const { id } of paying) {
+    if (!(await stillWaiting(await bookingSaleIds(tx, id)))) await completeAfterUse(tx, id);
+  }
 }
 
 export async function cancelBooking(
