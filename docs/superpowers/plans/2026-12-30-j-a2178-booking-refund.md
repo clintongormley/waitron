@@ -21,12 +21,12 @@
 
 - [ ] **Till** · `found-booking-dialog.test.ts` “Cancel asks about €60 left”. Open `booking-cancel.ts` from `found-booking-dialog.ts`. Stack Keep and Refund… above Back. Back changes nothing. Reuse `supervisor-override-dialog.ts` and `find-bill-api.ts`. Unanswered charges still block Cancel.
 - [ ] **Dashboard** · `booking-payment-actions.refund.test.ts` “Two cards ending 1234”. Both screens preselect an eligible original card. Display last four digits when known. Match by provider and charge reference. Refund cards separately. Combined totals allow only Cash or Outside Waitron. Refund… preserves status and in-place sign-in.
-- [ ] **Box** · `till-booking-api.test.ts` “Paid Cancel checks rights and zone”. Share `bookings.ts` checks through `customer-bookings.ts` and `routes.ts`. Require Manage bookings, Issue corrective receipts and invoices and the refund method’s permission. Keep profile, drawer and clock checks. Reuse `creditBookingAdvances` for Keep, Cash and Outside.
-- [ ] **Card** · `booking-advance-give-back.test.ts` “€4 returned leaves €6”. In `booking-card-refund.ts` recheck status, payments, document, balance and charge. Reject omissions on close and stale, unrelated or combined card requests. Save the correction and refund reservation together (`reserveTenderRefund`) before sending. Retry with the same ID. Immediate refusal keeps booking and window open. On success record the refund and queue delivery once before closing.
-- [ ] **Recovery** · `tender-refund-recovery.test.ts` “Two checks, one payout”. Without an answer, Cancel and No-show free the table immediately. Show **No answer yet** and **Check again** via `recoverCardRefund` without resending (`tender-refund-sends.ts:685–701,727–731`). Block Keep, bill use and repeat payouts while pending. Retry filing alone under the original till or Dashboard. Late refusal discards only an empty correction and restores Keep and Refund… without reopening. Alert immediately on late refusal or failed filing and after an hour unanswered.
-- [ ] **Only this check waits for A2396 1b** · `look-before-refund.test.ts` “Already returned at provider, zero sends”.
+- [ ] **Box** · `till-booking-api.test.ts` “Paid Cancel checks rights and zone”. Share `bookings.ts` checks through `customer-bookings.ts` and `routes.ts`. Check Manage bookings and, for refunds, corrective document and method rights when listing and accepting approvers. Keep profile, drawer and clock checks. Pass the real origin, requester and PIN approver through `booking-seats.ts` and `creditBookingAdvances`. Assert all three for Keep, Cash and Outside.
+- [ ] **Card** · Extend the receipt’s `giveBackOnReader` (`give-back-reader.ts:91–257`) to Dashboard. Reuse its reservation, send, filing and replay. Carry one submission ID per action through both clients. Replay before checking status. In the reservation transaction check booking, payments, document, balance and charge. Reject omitted, stale, unrelated or combined card requests. In `booking-advance-give-back.test.ts` cover “€4 returned leaves €6”, “lost reply after close” and “Seat and take-off refused during refund”. Check the advance’s open correction even on plain take-off. Block Keep and further payouts too.
+- [ ] **Close** · Immediate decline leaves booking and window open. Success records and queues delivery once before closing. With multiple cards let staff refund each in turn in Cancel, closing only after the last is settled or pending. No separate till No-show or Refund action. If unanswered, free the table on Cancel or No-show. **Check again** uses `recoverCardRefund`, then `fileAfterRefund` on success under the filing hold (`order-money-api.ts:163–173`). In `tender-refund-recovery.test.ts` cover “Two checks, one payout”, filing retry under the original origin and late decline. Discard only this request’s empty correction on decline (`tender-refund-sends.ts:342–354`). Restore Keep and Refund… without reopening. Reuse the hour alert.
+- [ ] **Already returned** · In `booking-advance-give-back.test.ts` prove “Cash after provider return pays nothing”. Check `returnedElsewhere` before Cash, Outside or Keep, including combined totals. Leave the booking unchanged until the existing provider-return process records and corrects the payment, then close against the remaining balance. Zero sends already has coverage (`tender-refunds.test.ts:969`). Only the integrated check of the return found on pressing Refund in `look-before-refund.test.ts` waits for A2396 1b (watcher 29 Dec 18:36).
 
-Translate screens and guides in all languages. Get L’s plan review and watcher clearance before building. Before push get L’s fiscal review and P’s phone and wide review in both themes including Galician. Owner lands with 1a and 1b. Flag 1a’s venue reset.
+Include screen translations in product counts. Update all guide languages. Ask P to update the two Cancel and card rules in `DESIGN.md` via the PR. Get L’s plan review and watcher clearance before building, L’s fiscal review and P’s phone and wide review in both themes including Galician before push. Owner lands with 1a and 1b. Flag 1a’s venue reset.
 
 <details><summary>Estimated additions · 480–680 product lines and 360–540 test lines</summary>
 
@@ -38,10 +38,9 @@ files:
 - apps/server/src/boot.ts
 - apps/server/src/till-booking-api*.ts
 - apps/server/src/booking-advance*.ts
-- apps/server/src/booking-card-refund*.ts
+- apps/server/src/give-back-*.ts
 - apps/server/src/tender-refund-sends.ts
 - apps/server/src/tender-refund-recovery.test.ts
-- apps/server/src/overpaid-bill-alert*.ts
 - apps/server/src/look-before-refund.test.ts
 - packages/module/src/booking-seats.ts
 - packages/dashboard-kit/src/contract.ts
