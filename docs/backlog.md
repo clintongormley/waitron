@@ -702,7 +702,7 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 
 **Team section (critique of 30 December)**
 
-- **[A2676. Approvals](superpowers/plans/2026-12-30-a2676-approvals.md).** Show the pending count in Team. Let managers give a reason for declining and see who decided first. Flag days with zero hours or at least an hour off the rota for individual review, and let managers keep disputed hours as clocked.
+- **[A2676. Approvals](superpowers/plans/2026-12-30-a2676-approvals.md).** Let managers give a reason for declining and see who decided first. Flag days with zero hours or at least an hour off the rota for individual review, and let managers keep disputed hours as clocked.
 - **[A2677. Hours](superpowers/plans/2026-12-30-a2677-hours.md).** Show planned and worked hours together in Everyone. Let managers filter by differences and open a day to review it. Link reminders to the right month and retire Planned vs actual.
 
 **Contracts and rota rules** (owner approved the [design](superpowers/specs/2026-12-30-contracts-and-rota-rules-design.md) and its drawings, 30 December 2026). In this order; the first plan has the table of what each one needs. They replace A586, A587 and SP16 below, which A2697 deletes.
