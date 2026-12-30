@@ -1,4 +1,4 @@
-import { typeText } from "./floor-plan-type-field.js";
+import { typeText, typeDialog } from "./floor-plan-type-field.js";
 import {
   SERVER_FIELDS,
   FIELD_SELECTORS,
@@ -9,13 +9,7 @@ import {
 import { invalidFieldsMessage, isUnreachableReadError } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import {
-  SHORT_NAME_MAX,
-  isDashboardPath,
-  refusesShortNamePlus,
-  shortNameKey,
-  shortNameLength,
-} from "@waitron/shared";
+import { isDashboardPath, shortNameKey } from "@waitron/shared";
 import {
   EMPTY_REQUIRED,
   focusFirstInvalid,
@@ -71,6 +65,7 @@ import type {
 import {
   changePlacement,
   checkDraft,
+  tableProblem,
   type DraftCheck,
   deleteTable,
   draftFromPlan,
@@ -167,28 +162,6 @@ export interface FloorPlanPanelError {
 function fieldValue(table: DraftTable, field: FloorPlanField): unknown {
   if (field === "shape") return table.placement?.shape ?? null;
   return table[field];
-}
-
-/** The marked table keeps its mark while it fails at all, even when `checkDraft` blames another. */
-function tableProblem(draft: FloorPlanDraft, key: string): DraftCheck | null {
-  const table = draft.tables.find((t) => t.key === key);
-  if (table === undefined) return null;
-  const label = table.label.trim();
-  if (label === "") return { key, problem: "label_missing" };
-  if (draft.tables.some((t) => t.key !== key && t.label.trim() === label))
-    return { key, problem: "label_repeated" };
-  const shortName = table.shortName.trim();
-  if (shortName === "") return { key, problem: "short_name_missing" };
-  if (shortNameLength(shortName) > SHORT_NAME_MAX) return { key, problem: "short_name_too_long" };
-  if (refusesShortNamePlus(shortName, table.savedShortName))
-    return { key, problem: "short_name_plus" };
-  const holder = draft.tables.find(
-    (t) => t.key !== key && shortNameKey(t.shortName.trim()) === shortNameKey(shortName),
-  );
-  if (holder !== undefined)
-    return { key, problem: "short_name_repeated", takenBy: tableName(holder), shortName };
-  if (table.parts === null && !table.typeId) return { key, problem: "table_type_required" };
-  return table.parts !== null && table.parts.length < 2 ? { key, problem: "parts_too_few" } : null;
 }
 
 /** A table a save could not delete, put back; the mark lasts while the draft holds this object. */
@@ -389,6 +362,7 @@ export class FloorPlanEditor extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
 
   @state() private zoneName: string | null = null;
+  @state() private addingType = false;
   @state() private layout?: FloorPlan;
   @state() private setName: string | null = null;
   @state() private draft: FloorPlanDraft | null = null;
@@ -1319,9 +1293,9 @@ export class FloorPlanEditor extends LitElement {
       this.selected !== null && draft.tables.some((table) => table.key === this.selected)
         ? html`<floor-plan-table-panel
             .types=${this.layout?.tableTypes ?? []}
-            .departmentId=${this.layout?.departmentId ?? ""}
-            .request=${this.api.floorPlanRequest}
-            .draftParent=${this.#scopeId}
+            .addType=${() => {
+              this.addingType = true;
+            }}
             .draft=${draft}
             .tableKey=${this.selected}
             .fieldErrors=${this.#panelErrors(this.selected)}
@@ -1338,6 +1312,23 @@ export class FloorPlanEditor extends LitElement {
     return html`<div class="layout ${this.narrow ? "narrow" : ""}">
         ${canvas}${this.narrow ? this.#sheet(draft, panels) : html`<div class="side">${panels}</div>`}
       </div>
+      ${
+        this.addingType
+          ? typeDialog(
+              this.api.floorPlanRequest,
+              this.layout!.departmentId!,
+              this.#scopeId,
+              (row) => {
+                this.addingType = false;
+                const panel = this.renderRoot.querySelector("floor-plan-table-panel");
+                if (row) panel?.chooseType(row);
+                void this.updateComplete.then(() =>
+                  panel?.shadowRoot?.querySelector<HTMLElement>("[name=typeId]")?.focus(),
+                );
+              },
+            )
+          : nothing
+      }
       <floor-plan-add-tables
         .types=${this.layout?.tableTypes ?? []}
         .departmentId=${this.layout?.departmentId ?? ""}

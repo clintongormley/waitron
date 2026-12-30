@@ -266,18 +266,16 @@ it("a short name of five characters reaches the draft whole, however many code u
   expect(tableOf(changes.at(-1), "m1")!.shortName).toBe(decomposed);
 });
 
-it("changes the type and displayed capacity together and explains Moveable", async () => {
+it("changes the type and displayed capacity together without promising automatic joining", async () => {
   const el = await open();
   const { changes } = listen(el);
-  expect(el.shadowRoot!.textContent).toContain(
-    "Waitron can join this table to others in this zone.",
-  );
+  expect(el.shadowRoot!.textContent).not.toContain("bigger booking");
   await set(el, "typeId", "two");
   expect(changes).toHaveLength(1);
   expect(tableOf(changes[0], "m1")).toMatchObject({ typeId: "two", seats: 2 });
   field(el, "moveable")!.shadowRoot!.querySelector("input")!.click();
   await el.updateComplete;
-  expect(el.shadowRoot!.textContent).toContain("Waitron can join moveable tables to it.");
+  expect(el.shadowRoot!.textContent).not.toContain("bigger booking");
 });
 
 interface Invalid {

@@ -5,7 +5,7 @@ export const basqueFloorPlanEditor = {
   "floor_plan_editor.booking_warning":
     "«{guestName}» erreserba {time} orduan hasiko da mahai honetan: {tableLabel}.",
   "floor_plan_editor.shared_tables":
-    "Multzo guztiek mahai berak dituzte. Hemen mahai bat gehitzen baduzu, izena aldatzen badiozu edo ezabatzen baduzu, aldaketa multzo guztietan egingo da.",
+    "Multzo guztiek mahai berak dituzte. Hemen mahai bat gehitzen baduzu, editatzen baduzu edo ezabatzen baduzu, aldaketa multzo guztietan egingo da.",
   "floor_plan_editor.undo": "Desegin",
   "floor_plan_editor.redo": "Berregin",
   "floor_plan_editor.tables": "Mahaiak",
@@ -48,10 +48,6 @@ export const basqueFloorPlanEditor = {
   "floor_plan_editor.short_name_range": "{first} – {last}",
   "floor_plan_editor.type": "Mota",
   "floor_plan_editor.moveable": "Mugikorra",
-  "floor_plan_editor.moveable_hint":
-    "Erreserba handiago baterako, Waitronek mahai hau eremu bereko beste batzuekin elkartu dezake.",
-  "floor_plan_editor.fixed_hint":
-    "Mahai hau bere lekuan geratzen da. Erreserba handiago baterako, Waitronek mahai mugikorrak elkartu diezazkioke.",
   "floor_plan_editor.count_invalid": "Mahai kopuruak 1 eta 100 artekoa izan behar du.",
   "floor_plan_editor.name": "Izena",
   "floor_plan_editor.short_name": "Izen laburra",

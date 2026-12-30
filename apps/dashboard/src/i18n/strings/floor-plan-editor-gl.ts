@@ -5,7 +5,7 @@ export const galicianFloorPlanEditor = {
   "floor_plan_editor.booking_warning":
     "A reserva de «{guestName}» comeza en {tableLabel} ás {time}.",
   "floor_plan_editor.shared_tables":
-    "Todos os conxuntos comparten as mesas. Se engades unha mesa, lle cambias o nome ou a eliminas aquí, o cambio aplícase a todos os conxuntos.",
+    "Todos os conxuntos comparten as mesas. Se engades unha mesa, a editas ou a eliminas aquí, o cambio aplícase a todos os conxuntos.",
   "floor_plan_editor.undo": "Desfai",
   "floor_plan_editor.redo": "Refai",
   "floor_plan_editor.tables": "Mesas",
@@ -46,10 +46,6 @@ export const galicianFloorPlanEditor = {
   "floor_plan_editor.short_name_range": "De {first} a {last}",
   "floor_plan_editor.type": "Tipo",
   "floor_plan_editor.moveable": "Móbil",
-  "floor_plan_editor.moveable_hint":
-    "Para unha reserva máis grande, Waitron pode xuntar esta mesa con outras da zona.",
-  "floor_plan_editor.fixed_hint":
-    "Esta mesa queda no seu sitio. Para unha reserva máis grande, Waitron pode xuntar mesas móbiles con ela.",
   "floor_plan_editor.count_invalid": "O número de mesas debe estar entre 1 e 100.",
   "floor_plan_editor.name": "Nome",
   "floor_plan_editor.short_name": "Nome curto",

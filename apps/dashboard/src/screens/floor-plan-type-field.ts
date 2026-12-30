@@ -1,4 +1,5 @@
-import { html, nothing, type LitElement } from "lit";
+import { html } from "lit";
+import { seatCount } from "./floor-plan-draft.js";
 import { live } from "lit/directives/live.js";
 import { makeT, type DashboardRequest } from "@waitron/dashboard-kit";
 import "@waitron/venue-service/dashboard/table-type-dialog";
@@ -8,55 +9,44 @@ import type { PlanType } from "../api/venue-api.js";
 
 export const typeText = makeT<"types.gone" | "types.add">();
 
-export class TypeField {
-  private adding = false;
-  constructor(
-    private host: LitElement & {
-      types: readonly PlanType[];
-      departmentId: string;
-      request?: DashboardRequest;
-    },
-  ) {}
+export function typeField(
+  types: readonly PlanType[],
+  id: string,
+  error: string,
+  choose: (row: PlanType) => void,
+  add: () => void,
+) {
+  return html`<wt-combobox
+    name="typeId"
+    search="never"
+    required
+    label=${t("floor_plan_editor.type")}
+    .value=${live(id)}
+    .error=${error}
+    .options=${[...types.map((row) => ({ value: row.id, label: row.name, description: seatCount(row.seats) })), { value: "add", label: typeText("types.add") + "…", action: true }]}
+    @wt-combobox-action=${add}
+    @wt-change=${(event: CustomEvent<{ value: string }>) => {
+      event.stopPropagation();
+      const row = types.find((type) => type.id === event.detail.value);
+      if (row) choose(row);
+    }}
+  ></wt-combobox>`;
+}
 
-  render(id: string, error: string, parent: object | undefined, choose: (type: PlanType) => void) {
-    const host = this.host;
-    const toggle = (open: boolean) => {
-      this.adding = open;
-      host.requestUpdate();
-    };
-    return html`<wt-combobox
-        name="typeId"
-        search="never"
-        required
-        label=${t("floor_plan_editor.type")}
-        .value=${live(id)}
-        .error=${error}
-        .options=${[...host.types.map((row) => ({ value: row.id, label: row.name })), { value: "add", label: typeText("types.add") + "…" }]}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          event.stopPropagation();
-          const value = event.detail.value;
-          if (value === "add") return toggle(true);
-          const row = host.types.find((type) => type.id === value);
-          if (row) choose(row);
-        }}
-      ></wt-combobox>
-      ${
-        !this.adding
-          ? nothing
-          : html`<wt-table-type-dialog
-              .request=${host.request}
-              .departmentId=${host.departmentId}
-              .draftParent=${parent}
-              @wt-close=${(event: Event) => {
-                event.stopPropagation();
-                toggle(false);
-              }}
-              @wt-table-type-saved=${(event: CustomEvent<PlanType>) => {
-                host.types = [...host.types, event.detail];
-                toggle(false);
-                choose(event.detail);
-              }}
-            ></wt-table-type-dialog>`
-      }`;
-  }
+export function typeDialog(
+  request: DashboardRequest | undefined,
+  departmentId: string,
+  parent: object | undefined,
+  close: (row?: PlanType) => void,
+) {
+  return html`<wt-table-type-dialog
+    .request=${request}
+    .departmentId=${departmentId}
+    .draftParent=${parent}
+    @wt-close=${(event: Event) => {
+      event.stopPropagation();
+      close();
+    }}
+    @wt-table-type-saved=${(event: CustomEvent<PlanType>) => close(event.detail)}
+  ></wt-table-type-dialog>`;
 }

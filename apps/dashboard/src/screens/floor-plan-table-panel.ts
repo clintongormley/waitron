@@ -1,5 +1,4 @@
-import { TypeField } from "./floor-plan-type-field.js";
-import type { DashboardRequest } from "@waitron/dashboard-kit";
+import { typeField } from "./floor-plan-type-field.js";
 import type { PlanType } from "../api/venue-api.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
@@ -114,10 +113,6 @@ export class FloorPlanTablePanel extends LitElement {
         border-radius: 0;
         background: transparent;
       }
-      .hint {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
       .pair wt-combobox,
       .pair wt-number-stepper {
         min-width: 0;
@@ -130,10 +125,10 @@ export class FloorPlanTablePanel extends LitElement {
 
   @property({ attribute: false }) draft!: FloorPlanDraft;
   @property({ attribute: false }) types: readonly PlanType[] = [];
-  @property({ attribute: false }) request?: DashboardRequest;
-  @property({ attribute: false }) draftParent?: object;
-  @property() departmentId = "";
-  #typeField = new TypeField(this);
+  @property({ attribute: false }) addType!: () => void;
+  chooseType(row: PlanType) {
+    this.#patch({ typeId: row.id, seats: row.seats });
+  }
   @property() tableKey = "";
   /** The page's marks for this table; a `text` is a typed value it refused, shown in place of the
    *  draft's while the mark stands. The first mark of a field is the one shown. */
@@ -279,11 +274,12 @@ export class FloorPlanTablePanel extends LitElement {
                 .error=${this.#error("seats")}
                 @wt-change=${(e: CustomEvent<{ value: string }>) => this.#seats(value(e))}
               ></wt-number-stepper>`
-            : this.#typeField.render(
+            : typeField(
+                this.types,
                 table.typeId ?? "",
                 this.#error("typeId"),
-                this.draftParent,
-                (row) => this.#patch({ typeId: row.id, seats: row.seats }),
+                (row) => this.chooseType(row),
+                this.addType,
               )
         }
         ${table.placement === null ? nothing : this.#shape(table)}
@@ -300,7 +296,7 @@ export class FloorPlanTablePanel extends LitElement {
           ></wt-switch>
         </div>
       </div>
-      ${joined ? this.#madeOf(table) : html`<div class="hint">${t(table.fixed ? "floor_plan_editor.fixed_hint" : "floor_plan_editor.moveable_hint")}</div>`}
+      ${joined ? this.#madeOf(table) : nothing}
       ${fixedError === "" ? nothing : html`<p class="error" data-error="fixed">${fixedError}</p>`}
     </div>`;
   }

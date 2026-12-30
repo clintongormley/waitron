@@ -154,11 +154,11 @@ it("opens the zone the URL names, headed with its name", async () => {
 it.each([
   [
     "en-GB",
-    "Tables are shared by every set. Adding, renaming or deleting one here does it in every set.",
+    "Tables are shared by every set. Adding, editing or deleting one here does it in every set.",
   ],
   [
     "es-ES",
-    "Las mesas son comunes a todos los conjuntos. Añadir, renombrar o eliminar una aquí lo hace en todos.",
+    "Las mesas son comunes a todos los conjuntos. Añadir, editar o eliminar una aquí lo hace en todos.",
   ],
 ])(
   "opens the set's layout the address names, titled zone · set, with the shared-tables line (%s)",
@@ -1775,22 +1775,34 @@ it("leaves focus the person moved when the retried layout opens", async () => {
 });
 
 it("selects a newly saved type and keeps it available in Add tables after Undo", async () => {
+  await viewport(390, 844);
   const el = await open();
+  await expect.poll(() => sheet(el)).not.toBeNull();
   await fromCanvas(el, "wt-table-select", { key: "m1" });
-  const panel = el.shadowRoot!.querySelector("floor-plan-table-panel")!;
-  const field = panel.shadowRoot!.querySelector("wt-combobox[name=typeId]")!;
-  expect(field).not.toBeNull();
-  await chooseOption(field, "add");
-  await panel.updateComplete;
-  const dialog = panel.shadowRoot!.querySelector("wt-table-type-dialog")!;
-  expect(dialog.departmentId).toBe("dept");
+  const panel = () => el.shadowRoot!.querySelector("floor-plan-table-panel")!;
+  const field = () => panel().shadowRoot!.querySelector("wt-combobox[name=typeId]")!;
+  field().shadowRoot!.querySelector<HTMLElement>(".trigger")!.click();
+  await flush(el);
+  [...field().shadowRoot!.querySelectorAll<HTMLElement>("li[role=option]")]
+    .find((row) => row.textContent.includes("Add table type"))!
+    .click();
+  await flush(el);
+  const dialog = () =>
+    el.shadowRoot!.querySelector("wt-table-type-dialog") ??
+    panel().shadowRoot!.querySelector("wt-table-type-dialog")!;
+  const first = dialog();
+  expect(first.departmentId).toBe("dept");
+  await page.viewport(844, 390);
+  await expect.poll(() => sheet(el)).toBeNull();
+  expect(dialog()).toBe(first);
   const detail = { id: "oval", name: "Oval", seats: 8, lostPerSide: 1, tables: 0 };
-  dialog.dispatchEvent(
+  first.dispatchEvent(
     new CustomEvent("wt-table-type-saved", { detail, bubbles: true, composed: true }),
   );
   await flush(el);
-  expect(panel.draft.tables[0]).toMatchObject({ typeId: "oval", seats: 8 });
+  expect(panel().draft.tables[0]).toMatchObject({ typeId: "oval", seats: 8 });
+  expect(panel().shadowRoot!.activeElement).toBe(field());
   await press(el, "undo");
-  expect(panel.draft.tables[0]).toMatchObject({ typeId: "standard", seats: 4 });
+  expect(panel().draft.tables[0]).toMatchObject({ typeId: "standard", seats: 4 });
   expect(el.shadowRoot!.querySelector("floor-plan-add-tables")!.types).toContainEqual(detail);
 });

@@ -306,7 +306,7 @@ it("requires a type when the department has none", async () => {
   const el = await openAdd({ types: [] });
   const { changes } = listen(el);
   await pressAdd(el);
-  expect(addField(el, "typeId").error).toBe("The table has no type.");
+  expect(addField(el, "typeId").error).toBe(EMPTY_REQUIRED);
   expect(changes).toEqual([]);
 });
 
@@ -536,7 +536,13 @@ it("offers Add table type last and selects the type saved in the dialog", async 
     HTMLElement & { options: { label: string; value: string }[]; value: string }
   >(el, "typeId");
   expect(field.options.map((o) => o.label)).toEqual(["Small", "Square", "Add table type…"]);
-  await set(el, field, field.options.at(-1)!.value);
+  field.shadowRoot!.querySelector<HTMLElement>(".trigger")!.click();
+  await el.updateComplete;
+  const rows = [...field.shadowRoot!.querySelectorAll<HTMLElement>("li[role=option]")];
+  expect(rows.at(-1)!.textContent).toContain("Add table type…");
+  expect(rows[0]!.textContent).toContain("2 seats");
+  rows.at(-1)!.click();
+  await el.updateComplete;
   const dialog = addDialog(el).querySelector("wt-table-type-dialog")!;
   expect(dialog.departmentId).toBe("d1");
   dialog.dispatchEvent(

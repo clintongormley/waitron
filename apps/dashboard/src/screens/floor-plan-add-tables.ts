@@ -1,4 +1,4 @@
-import { TypeField } from "./floor-plan-type-field.js";
+import { typeField, typeDialog } from "./floor-plan-type-field.js";
 import type { PlanType } from "../api/venue-api.js";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { EMPTY_REQUIRED } from "@waitron/ui";
@@ -123,7 +123,7 @@ export class FloorPlanAddTables extends LitElement {
   @property({ attribute: false }) types: readonly PlanType[] = [];
   @property() departmentId = "";
   @property({ attribute: false }) request?: DashboardRequest;
-  readonly #typeField = new TypeField(this);
+  @state() private addingType = false;
   @property() zoneName = "";
   @property({ attribute: false }) takenElsewhere: ReadonlySet<string> = new Set();
   @property({ attribute: false }) nextKey!: () => string;
@@ -230,9 +230,7 @@ export class FloorPlanAddTables extends LitElement {
           : count === null
             ? t("floor_plan_editor.count_invalid")
             : "",
-      typeId: this.types.some((row) => row.id === form.typeId)
-        ? ""
-        : codeMessage("floor_plan.table_type_required"),
+      typeId: this.types.some((row) => row.id === form.typeId) ? "" : EMPTY_REQUIRED,
       prefix: "",
       names: form.names.map(() => ""),
       shortNames: form.names.map(() => ""),
@@ -374,7 +372,29 @@ export class FloorPlanAddTables extends LitElement {
                 .error=${shown?.count ?? ""}
                 @wt-change=${(e: CustomEvent<{ value: string }>) => this.#edit({ count: value(e) })}
               ></wt-number-stepper>
-              ${this.#typeField.render(form.typeId, shown?.typeId ?? "", this.#addId, (row) => this.#edit({ typeId: row.id }))}
+              ${typeField(
+                this.types,
+                form.typeId,
+                shown?.typeId ?? "",
+                (row) => this.#edit({ typeId: row.id }),
+                () => {
+                  this.addingType = true;
+                },
+              )}
+              ${
+                this.addingType
+                  ? typeDialog(this.request, this.departmentId, this.#addId, (row) => {
+                      this.addingType = false;
+                      if (row) {
+                        this.types = [...this.types, row];
+                        this.#edit({ typeId: row.id });
+                      }
+                      void this.updateComplete.then(() =>
+                        this.renderRoot.querySelector<HTMLElement>("[name=typeId]")?.focus(),
+                      );
+                    })
+                  : nothing
+              }
               <wt-combobox
                 name="naming"
                 search="never"

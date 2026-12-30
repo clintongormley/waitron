@@ -2459,7 +2459,7 @@ export const en = {
   "floor_plan_editor.booking_warnings": "Booking warnings",
   "floor_plan_editor.booking_warning": "Booking “{guestName}” starts on {tableLabel} at {time}.",
   "floor_plan_editor.shared_tables":
-    "Tables are shared by every set. Adding, renaming or deleting one here does it in every set.",
+    "Tables are shared by every set. Adding, editing or deleting one here does it in every set.",
   "floor_plan_editor.undo": "Undo",
   "floor_plan_editor.redo": "Redo",
   "floor_plan_editor.tables": "Tables",
@@ -2500,10 +2500,6 @@ export const en = {
   "floor_plan_editor.short_name_range": "{first} to {last}",
   "floor_plan_editor.type": "Type",
   "floor_plan_editor.moveable": "Moveable",
-  "floor_plan_editor.moveable_hint":
-    "For a bigger booking, Waitron can join this table to others in this zone.",
-  "floor_plan_editor.fixed_hint":
-    "This table stays where it is. For a bigger booking, Waitron can join moveable tables to it.",
   "floor_plan_editor.count_invalid": "Enter 1 to 100.",
   "floor_plan_editor.name": "Name",
   "floor_plan_editor.short_name": "Short name",
@@ -8116,7 +8112,7 @@ export const es: Record<StringKey, string> = {
   "floor_plan_editor.booking_warning":
     "La reserva de «{guestName}» empieza en {tableLabel} a las {time}.",
   "floor_plan_editor.shared_tables":
-    "Las mesas son comunes a todos los conjuntos. Añadir, renombrar o eliminar una aquí lo hace en todos.",
+    "Las mesas son comunes a todos los conjuntos. Añadir, editar o eliminar una aquí lo hace en todos.",
   "floor_plan_editor.undo": "Deshacer",
   "floor_plan_editor.redo": "Rehacer",
   "floor_plan_editor.tables": "Mesas",
@@ -8157,10 +8153,6 @@ export const es: Record<StringKey, string> = {
   "floor_plan_editor.short_name_range": "{first} a {last}",
   "floor_plan_editor.type": "Tipo",
   "floor_plan_editor.moveable": "Movible",
-  "floor_plan_editor.moveable_hint":
-    "Para una reserva más grande, Waitron puede juntar esta mesa con otras de la zona.",
-  "floor_plan_editor.fixed_hint":
-    "Esta mesa se queda en su sitio. Para una reserva más grande, Waitron puede juntar mesas movibles con ella.",
   "floor_plan_editor.count_invalid": "Escribe de 1 a 100.",
   "floor_plan_editor.name": "Nombre",
   "floor_plan_editor.short_name": "Nombre corto",

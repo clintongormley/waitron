@@ -452,3 +452,25 @@ export function freeTables(draft: FloorPlanDraft, joinedKey?: string): DraftTabl
 export function madeOfText(names: readonly string[]): string {
   return [...names].sort(createLabelComparator(currentLocale())).join(", ");
 }
+
+/** The marked table keeps its mark while it fails at all, even when `checkDraft` blames another. */
+export function tableProblem(draft: FloorPlanDraft, key: string): DraftCheck | null {
+  const table = draft.tables.find((t) => t.key === key);
+  if (table === undefined) return null;
+  const label = table.label.trim();
+  if (label === "") return { key, problem: "label_missing" };
+  if (draft.tables.some((t) => t.key !== key && t.label.trim() === label))
+    return { key, problem: "label_repeated" };
+  const shortName = table.shortName.trim();
+  if (shortName === "") return { key, problem: "short_name_missing" };
+  if (shortNameLength(shortName) > SHORT_NAME_MAX) return { key, problem: "short_name_too_long" };
+  if (refusesShortNamePlus(shortName, table.savedShortName))
+    return { key, problem: "short_name_plus" };
+  const holder = draft.tables.find(
+    (t) => t.key !== key && shortNameKey(t.shortName.trim()) === shortNameKey(shortName),
+  );
+  if (holder !== undefined)
+    return { key, problem: "short_name_repeated", takenBy: tableName(holder), shortName };
+  if (table.parts === null && !table.typeId) return { key, problem: "table_type_required" };
+  return table.parts !== null && table.parts.length < 2 ? { key, problem: "parts_too_few" } : null;
+}
