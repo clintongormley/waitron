@@ -2980,6 +2980,12 @@ it("names the booking advance still unused after the bill was issued", () => {
   );
 });
 
+it("distinguishes a failed booking refund from an unused payment on a bill", () => {
+  expect(
+    alertMessage("bill.booking_refund_owed", { amount: "40.00", refundFailed: true }, "en"),
+  ).toBe("The card refund of €40.00 for a booking did not go through.");
+});
+
 it("names the unanswered booking charge and amount", () => {
   expect(alertMessage("payment.booking_unresolved", { amount: "10.00" }, "en")).toBe(
     "The card payment of €10.00 for a booking is still unconfirmed.",

@@ -3,6 +3,7 @@ import { readVenueClock } from "@waitron/db";
 import type { AlertSource, OngoingAlert } from "@waitron/module";
 import { businessDayAt, businessDayBounds, centsToDecimal } from "@waitron/shared";
 import { collectionRefundsOwed } from "./closed-bill-money.js";
+import { bookingBalance } from "./booking-advance-outcome.js";
 import { advancesLeftWaiting } from "./booking-advance-left.js";
 import { staffBill } from "./sale-originals.js";
 import { STUCK_AFTER_MS } from "./close-of-day.js";
@@ -52,6 +53,18 @@ export function overpaidBillAlertSource(
       }
       // The bookings tables need not exist on a box that has never taken a booking payment.
       if (tx.get(sql`select 1 from working_orders where advance_booking_id is not null limit 1`)) {
+        const failed = tx.all<{ id: string; since: string }>(sql`
+          select r.sale_id as id, r.failed_at as since
+          from refunds r join booking_advances a on a.advance_sale_id = r.sale_id
+          join bookings b on b.id = a.booking_id
+          where b.status in ('cancelled', 'no_show') and r.method = 'card' and not r.manual
+            and r.state = 'failed' and r.failed_at is not null
+            and not exists (select 1 from refunds newer
+              where newer.sale_id = r.sale_id and newer.rowid > r.rowid)`);
+        const { left: owed } = await bookingBalance(
+          tx,
+          failed.map(({ id }) => id),
+        );
         const late = tx.all<{ id: string; since: string }>(sql`
           with recursive guests(tab, party) as (
             select o.id, o.party_id from working_orders charge
@@ -83,8 +96,8 @@ export function overpaidBillAlertSource(
           tx,
           late.map(({ id }) => id),
         );
-        for (const { id, since } of late) {
-          const amount = left.get(id);
+        for (const { id, since } of [...late, ...failed]) {
+          const amount = owed.get(id) ?? left.get(id);
           if (amount === undefined) continue;
           alerts.push({
             key: `bill.booking_refund_owed:${id}`,
@@ -92,7 +105,7 @@ export function overpaidBillAlertSource(
             code: "bill.booking_refund_owed",
             screen: "orders",
             since,
-            params: { orderId: id, amount },
+            params: { orderId: id, amount, ...(owed.has(id) && { refundFailed: true }) },
           });
         }
       }

@@ -1777,6 +1777,18 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "bill.booking_refund_owed": {
+    variants: {
+      refundFailed: {
+        mode: "replace",
+        en: "The card refund of {amount:money} for a booking did not go through.",
+        es: "No se pudo devolver el pago de {amount:money} de una reserva a la tarjeta.",
+        "ca-ES": "No s’ha pogut retornar el pagament de {amount:money} d’una reserva a la targeta.",
+        "ca-ES-valencia":
+          "No s’ha pogut tornar el pagament de {amount:money} d’una reserva a la targeta.",
+        "gl-ES": "Non se puido devolver o pagamento de {amount:money} dunha reserva á tarxeta.",
+        "eu-ES": "Ezin izan da erreserba baten {amount:money} ordainketa txartelera itzuli.",
+      },
+    },
     en: "A booking's advance payment was not deducted from the bill. {amount:money} of it is unused.",
     es: "No se descontó el pago a cuenta de una reserva. Queda sin usar un importe de {amount:money}.",
     "ca-ES":
