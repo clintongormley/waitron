@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readPendingDiscounts } from "@waitron/adjustments";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { decimalToCents } from "@waitron/shared";
 import { readBillAdvances } from "./bill-advances.js";
 import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
@@ -10,6 +12,7 @@ import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { bookedParty } from "./testing/booked-party.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
@@ -179,5 +182,98 @@ describe("what is left to refund of a booking's payment on a reopened bill", () 
     await close(billId, "print", 13);
     expect((await refundable())[0]!.slice(0, 2)).toEqual(["booking", left]);
     expect(onAdvance.filedByRate(billId)).toEqual({ "10.00": 1000 });
+  });
+});
+
+describe("a booking's 20.00 on a reopened 12.00 bill, 8.00 of it kept as a tip", () => {
+  type Ask = [applied: string, tip: string, how?: { keptTip?: true; overpaid?: true }];
+  const REFUSED = "advance.taken_off_final_invoice";
+  const NOT_OVER = "bill.overpaid_changed";
+  const KEPT: Ask = ["0.00", "8.00", { keptTip: true }];
+  const cases: [string, { cutAgain?: true; asks: [Ask, string][]; back: number; filed: number }][] =
+    [
+      [
+        "20.00, then the tip",
+        {
+          asks: [
+            [["20.00", "0.00"], REFUSED],
+            [["20.00", "0.00", { overpaid: true }], NOT_OVER],
+            [KEPT, "ok"],
+          ],
+          back: 800,
+          filed: 1200,
+        },
+      ],
+      [
+        "the tip, then 20.00",
+        {
+          asks: [
+            [KEPT, "ok"],
+            [["20.00", "0.00"], REFUSED],
+            [["20.00", "0.00", { overpaid: true }], NOT_OVER],
+          ],
+          back: 800,
+          filed: 1200,
+        },
+      ],
+      ["28.00 at once", { asks: [[["20.00", "8.00"], REFUSED]], back: 0, filed: 1200 }],
+      [
+        "20.00, 8.00 twice and the tip, once the bill falls to 4.00",
+        {
+          cutAgain: true,
+          asks: [
+            [["20.00", "0.00", { overpaid: true }], NOT_OVER],
+            [["8.00", "0.00", { overpaid: true }], "ok"],
+            [["8.00", "0.00", { overpaid: true }], NOT_OVER],
+            [KEPT, "ok"],
+          ],
+          back: 1600,
+          filed: 400,
+        },
+      ],
+    ];
+
+  describe.each(["cash", "outside"] as const)("given back by %s", (way) => {
+    it.each(cases)(
+      "never offers or gives back more than was paid: %s",
+      async (_, { cutAgain, asks, back, filed }) => {
+        const { billId, advanceSaleId } = await bookedParty(
+          { ...advanceVenue, offerFor: () => advanceVenue.offerFor("Small plate") },
+          "Set dinner",
+          { quantity: "4", amount: "20.00" },
+        );
+        await post(`/api/working-orders/${billId}/booking-payments`, { advanceSaleId });
+        ok(await pressClose(venue(), venue().cookie, billId));
+        await reopen(billId);
+        ok(await settled.billDiscount(billId, "8.00"));
+        await post(`/api/working-orders/${billId}/overpaid/keep-as-tip`, { overpaid: "8.00" });
+        if (cutAgain) ok(await settled.billDiscount(billId, "8.00"));
+        const booking = async () => (await onAdvance.balance(billId)).payments[0]!;
+        const givenBack = (id: string) =>
+          venue().db.get<{ cents: number }>(
+            sql`select coalesce(sum(applied_amount + tip_amount), 0) as cents from refunds
+              where state = 'completed' and (sale_id = ${advanceSaleId} or bill_payment_id = ${id})`,
+          )!.cents;
+        const { id, refundable } = await booking();
+        expect(refundable).toEqual({ applied: "12.00", tip: "8.00" });
+
+        for (const [[applied, tip, how], answer] of asks) {
+          const { status, json } = await settled.refund(billId, id, applied, {
+            tip,
+            ...how,
+            ...(way === "outside" && { outside: true, outsideNote: "By bank" }),
+          });
+          expect(status === 200 ? "ok" : json.code).toBe(answer);
+          const left = (await booking()).refundable;
+          expect(decimalToCents(left.applied) + decimalToCents(left.tip)).toBe(
+            2000 - givenBack(id),
+          );
+        }
+        expect(givenBack(id)).toBe(back);
+
+        await settled.closeReopenedByPrint(billId);
+        expect(onAdvance.filedByRate(billId)).toEqual({ "10.00": filed });
+      },
+    );
   });
 });
