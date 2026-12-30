@@ -36,7 +36,7 @@ Marca **Entenc que no es pot desfer**, tria **Passa a En servei** i confirma que
 
 Deixa el servidor encès i la pàgina oberta. Si la tanques, el servidor continua igualment: tria **Passant a En servei** a la barra superior del Tauler per veure on és.
 
-Si el servidor no pot comprovar l’hora per internet, la pàgina mostra la seva hora al costat de la del teu dispositiu. Si totes dues són correctes, tria **Confirma l’hora**.
+Si el servidor no pot comprovar l’hora per internet, la pàgina mostra la seva hora al costat de la del teu dispositiu. Si totes dues són correctes, tria **Confirma l’hora**. Llavors els dos minuts i mig comencen en aquell moment.
 
 Quan la pàgina diu que el teu restaurant ja està En servei, totes les vendes són reals i s’envien a l’AEAT.
 

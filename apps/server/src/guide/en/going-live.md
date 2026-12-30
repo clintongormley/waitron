@@ -36,7 +36,7 @@ Tick **I understand this cannot be undone**, choose **Go live** and confirm it i
 
 Keep the box on and the page open. If you do close it, the box carries on: choose **Going live** in the bar at the top of the Dashboard to see how far it is.
 
-If the box cannot check its time over the internet, the page shows its time beside your device’s. If both are right, choose **Confirm the time**.
+If the box cannot check its time over the internet, the page shows its time beside your device’s. If both are right, choose **Confirm the time**. The two and a half minutes then start from that moment.
 
 When the page says that your restaurant is live, every sale is real and is sent to the tax agency.
 

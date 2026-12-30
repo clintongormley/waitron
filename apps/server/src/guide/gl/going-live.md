@@ -36,7 +36,7 @@ Marca **Entendo que non se pode desfacer**, escolle **Pasa a En servizo** e conf
 
 Deixa o servidor aceso e a páxina aberta. Se a pechas, o servidor segue igualmente: escolle **Pasando a En servizo** na barra superior do Panel para ver por onde vai.
 
-Se o servidor non pode comprobar a súa hora por internet, a páxina amosa a súa hora a carón da do teu dispositivo. Se as dúas son correctas, escolle **Confirma a hora**.
+Se o servidor non pode comprobar a súa hora por internet, a páxina amosa a súa hora a carón da do teu dispositivo. Se as dúas son correctas, escolle **Confirma a hora**. Entón os dous minutos e medio empezan nese momento.
 
 Cando a páxina di que o teu restaurante xa está En servizo, todas as vendas son reais e envíanse á AEAT.
 

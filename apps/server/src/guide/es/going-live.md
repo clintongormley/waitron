@@ -36,7 +36,7 @@ Marca **Entiendo que no se puede deshacer**, elige **Pasar a En vivo** y confirm
 
 Deja el servidor encendido y la página abierta. Si la cierras, el servidor sigue igualmente: elige **Pasando a En vivo** en la barra superior del Panel para ver por dónde va.
 
-Si el servidor no puede comprobar su hora por internet, la página muestra su hora junto a la de tu dispositivo. Si las dos son correctas, elige **Confirmar la hora**.
+Si el servidor no puede comprobar su hora por internet, la página muestra su hora junto a la de tu dispositivo. Si las dos son correctas, elige **Confirmar la hora**. Los dos minutos y medio empiezan entonces en ese momento.
 
 Cuando la página dice que tu restaurante ya está En vivo, todas las ventas son reales y se envían a la AEAT.
 
