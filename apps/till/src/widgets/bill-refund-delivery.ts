@@ -119,6 +119,9 @@ export class BillRefundDelivery {
     },
     private readonly applied: () => string | null,
     private readonly changed: () => void,
+    /** Asks also where a printer is assigned, without the document's heading, and starts on Print
+     * unless a new invoice was saved to go by email. */
+    private readonly always = false,
   ) {}
 
   get #mode() {
@@ -129,7 +132,7 @@ export class BillRefundDelivery {
     const needed = needsReceiptChoice(offer.mayPrint, offer.equipment);
     if (!offer.emailAvailable) return needed ? "none" : "hidden";
     if (!offer.mayPrint) return "email";
-    return needed || offer.correctionDue.emailedTo ? "both" : "hidden";
+    return this.always || needed || offer.correctionDue.emailedTo ? "both" : "hidden";
   }
 
   #address({ email }: RefundDeliveryDraft) {
@@ -138,7 +141,9 @@ export class BillRefundDelivery {
 
   #byEmail({ byEmail }: RefundDeliveryDraft) {
     const offer = this.host.receiptOffer;
-    return offer?.mayPrint === false || (byEmail ?? !!offer?.correctionDue.emailedTo);
+    const due = offer?.correctionDue;
+    const starts = !!due?.emailedTo && (!this.always || due.files === "new");
+    return offer?.mayPrint === false || (byEmail ?? starts);
   }
 
   /** The address `draft` sends to; blank for Print, and while none is typed. */
@@ -209,7 +214,7 @@ export class BillRefundDelivery {
       ?inert=${this.host.busy}
       ${ref(byEmail ? this.#reveal : undefined)}
     >
-      ${full ? html`<p class="receipt-heading">${sendHeading}</p>` : nothing}
+      ${full && !this.always ? html`<p class="receipt-heading">${sendHeading}</p>` : nothing}
       ${deliveryChoice({
         labels: {
           sendHeading,
