@@ -600,6 +600,7 @@ export function excessRefunds(tx: Transaction) {
     number: number;
     excess: number;
   }>(sql`
+    select * from (
     select coalesce(p.id,t.id) as paymentId, s.id as filed, i.code, s.invoice_number as number,
       case when ${listedWithoutOrder(sql`s`)} then s.id else s.working_order_id end as orderId,
       s.counterparty_tax_id is null as receipt,
@@ -622,9 +623,19 @@ export function excessRefunds(tx: Transaction) {
     left join bill_advances a on a.advance_sale_id = s.id and p.id is null
     left join bill_payments advance on advance.id = a.bill_payment_id
     where r.state = 'completed'
-    group by t.id having excess > 0 and not exists (select 1 from incidents a
-      where a.code = 'bill.excess_refund' and a.sale_id = s.id
-        and a.params ->> 'paymentId' = coalesce(p.id, t.id) and round(a.params ->> 'amount' * 100) >= excess)
+    group by t.id
+    union all
+    select p.id, s.id, i.code, s.invoice_number, s.working_order_id, s.counterparty_tax_id is null,
+      sum(r.applied_amount + r.tip_amount) - ${receivedBeforeTip(sql`p`)} - p.tip
+    from refunds r join bill_payments p on p.id = r.bill_payment_id
+    join sales s on s.working_order_id = p.working_order_id join invoice_series i on i.id = s.series_id
+    where r.state = 'completed' and p.held = 0
+      and not exists (select 1 from tenders t where t.bill_payment_id = p.id)
+      and not exists (select 1 from bill_advances a where a.bill_payment_id = p.id)
+    group by p.id
+    ) totals where excess > 0 and not exists (select 1 from incidents a
+      where a.code = 'bill.excess_refund' and a.sale_id = totals.filed
+        and a.params ->> 'paymentId' = totals.paymentId and round(a.params ->> 'amount' * 100) >= totals.excess)
     order by excess desc`);
 }
 

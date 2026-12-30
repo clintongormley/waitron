@@ -52,9 +52,11 @@ END
 
 The watcher cleared four fixes at 16:44 on 30 December. Check a stale cash refund after a replacement payment, a terminal return already made and repeated, the invoice number on the slip and a completed card refund repeated after reopening. Lane N reads those changes.
 
+The watcher cleared the existing excess refund alert at 17:01 on 30 December. When another till has already returned €1 of a later €3.85 payment and the terminal returns €3.85, the alert must report €1. Lane N reads the final changes.
+
 Land-check:
-product: 280-540
-tests: 210-720
+product: 280-560
+tests: 210-730
 files:
 - docs/superpowers/plans/2026-12-28-a2588-reopened-refund.md
 - apps/server/src/reopened-discount-item-card.test.ts

@@ -1,3 +1,4 @@
+import { excessRefunds } from "./closed-bill-money.js";
 import { listAccountantExport } from "./accountant-export.js";
 import { giveBackRefundOf } from "./give-back-plan.js";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
@@ -279,6 +280,7 @@ it("records a confirmed terminal return once when another till refunded part fir
     });
     expect(ledger().kept).toBe("33.65");
   }
+  expect(excessRefunds(venue().db).find((r) => r.paymentId === way)?.excess).toBe(100);
 });
 
 it("refuses a stale press after another till refunds the later payment", async () => {
