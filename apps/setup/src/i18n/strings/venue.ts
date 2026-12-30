@@ -807,6 +807,7 @@ export const venueValencia = {
   "venue.help.day_cutover":
     "Les vendes fetes abans d’esta hora compten per al dia comercial anterior. Tria una hora en què el local estiga tancat. Quan arriba esta hora, Waitron emet el tiquet dels comptes de taula que encara estan oberts sense imprimir-lo.",
   "venue.error.postal_code": "Indica un codi postal vàlid que corresponga a la província.",
+  "review.error_reports_no_example": "No hi ha cap exemple d’informe per a esta versió de Waitron.",
   "review.provision": "Activa este servidor",
   "cert.refusal.too_large": "El fitxer és massa gran per a ser un certificat.",
   "cert.refusal.setup_stopped": "La configuració s’ha parat. No s’ha emés cap factura.",
