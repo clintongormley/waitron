@@ -141,7 +141,14 @@ itself during these hours, but only when nobody has sold or paid for ten minutes
 open. If backups outside the box are set up, it first makes sure that one is up to date. If it
 cannot, it normally keeps its version and tries again the next night. If Waitron does not
 start and the box shows the recovery page, it still waits for these hours, but normally
-for neither open bills nor the backup. A box with a spare does not install new versions by itself yet.
+for neither open bills nor the backup.
+
+With a spare box, the spare installs the new version first. The main box keeps selling and follows
+at night, once the spare runs that version. If the spare box fails in the few minutes in which the
+main box changes version, the main box may still be waiting for it in the morning and sells nothing.
+It starts selling by itself as soon as the spare answers. If the spare is switched off, the page on
+the main box lets an administrator choose
+[**Take over as the main box**](servers.md#carry-on).
 
 The bell warns managers and administrators when an upgrade did not finish and the box went
 back to the previous version, when an automatic upgrade installed a new version that did not start

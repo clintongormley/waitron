@@ -154,8 +154,14 @@ ni pagado en los últimos diez minutos y no hay ninguna cuenta abierta. Si hay c
 configuradas fuera del servidor, primero comprueba que haya una al día. Si no puede confirmarlo,
 normalmente mantiene su versión y vuelve a intentarlo la noche siguiente. Si Waitron no
 arranca y el servidor muestra la página de recuperación, sigue esperando a ese horario,
-pero normalmente no espera a que se cierren las cuentas ni a que haya una copia de seguridad al día. Un servidor que tiene otro de
-reserva todavía no instala versiones nuevas por sí solo.
+pero normalmente no espera a que se cierren las cuentas ni a que haya una copia de seguridad al día.
+
+Si hay un servidor de reserva, este instala primero la versión nueva. El principal sigue vendiendo y
+la instala por la noche, cuando el de reserva ya la tiene. Si el servidor de reserva falla en los pocos
+minutos en que el principal cambia de versión, puede que por la mañana el principal siga esperándolo y no
+venda. Vuelve a vender por sí solo en cuanto el de reserva responde. Si el de reserva está apagado, la
+página del principal permite a un administrador elegir
+[**Tomar el relevo como servidor principal**](servers.md#carry-on).
 
 La campana avisa a los encargados y administradores cuando una actualización no ha
 terminado y el servidor ha vuelto a la versión anterior, cuando una actualización automática ha

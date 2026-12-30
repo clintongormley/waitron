@@ -96,14 +96,16 @@ installation to keep up with security updates."
   [next session at the real box](printers.md#bundle-one-session-at-the-real-box-printers-paper-tax-qr-the-drawer)),
   which also needs the installer for real machines (B3-REAL).
 - **Before the first restaurant with two boxes, in this order** (watcher, 2026-12-30):
-  1. **Install a new Waitron version on two boxes** (A950, step 6). By hand the upgrade tool still
-     refuses a venue with a spare (`assertSingleBox`, `scripts/box/upgrades/host.mjs`), and the day a box's
-     system updates to comes inside a Waitron version.
+  1. **Install a new Waitron version on two boxes** (A950, step 6). The day a box's system updates to
+     comes inside a Waitron version.
      [Plan](../superpowers/plans/2026-12-30-a-a950-two-boxes.md), in six parts. The first three are
      built: a newer spare can take over from an older main box, the two boxes can tell each other how
      an upgrade stands, and a spare installs the version its main box names. Of
-     the fourth, two of three pieces are built: a main box whose new version waits for a silent
-     spare goes back by itself, and at night it installs a version once its spare runs it.
+     the fourth, only the managers' email is open, for a main box that still waits for its spare: at
+     night the main box installs a version once its spare runs it, and goes back by itself if the new
+     version waits for a silent spare; by hand, each box can be upgraded. A main box installs a build
+     without a release number by hand only while its spare is silent. The rehearsal and the words for a
+     version that went back are open too, and two real boxes have not been tried.
   2. **Update a spare box's system too.** Only the main box offers an update.
 - **Do that by itself at night**, the spare box first, in the hours and with the switch that automatic
   upgrades already have.

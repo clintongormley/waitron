@@ -154,7 +154,13 @@ configurades fora del servidor, primer comprova que n’hi haja una al dia. Si n
 normalment manté la versió i ho torna a intentar la nit següent. Si Waitron no arranca
 i el servidor mostra la pàgina de recuperació, continua esperant este horari,
 però normalment no espera que es tanquen els comptes ni que hi haja una còpia de seguretat al dia.
-Un servidor que en té un altre de reserva encara no instal·la versions noves a soles.
+
+Si hi ha un servidor de reserva, este instal·la primer la versió nova. El principal continua venent i
+la instal·la a la nit, quan el de reserva ja la té. Si el servidor de reserva falla en els pocs
+minuts en què el principal canvia de versió, pot ser que al matí el principal encara l’espere i no
+venga. Torna a vendre a soles quan el de reserva respon. Si el de reserva està apagat, la
+pàgina del principal permet a un administrador triar
+[**Pren el relleu com a servidor principal**](servers.md#carry-on).
 
 La campana avisa els responsables i administradors quan una actualització no s’ha
 completat i el servidor ha tornat a la versió anterior, quan una actualització automàtica ha
