@@ -175,6 +175,7 @@ export const shellEn = {
   "shell.configuration.failed": "Request unsuccessful, please try again.",
   "shell.configuration.request_invalid": "The box rejected the configuration import request.",
   "shell.configuration.department_deleted": "This export refers to a deleted department.",
+  "shell.configuration.contract_overlaps": "These dates overlap another contract.",
   "shell.configuration.zone_deleted": "This export contains a deleted service zone.",
   "shell.configuration.file_rejected": "The box could not accept this configuration file.",
   "shell.configuration.language_invalid":
@@ -383,6 +384,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "El servidor ha rechazado la solicitud para importar la configuración.",
   "shell.configuration.department_deleted":
     "Esta exportación hace referencia a un departamento eliminado.",
+  "shell.configuration.contract_overlaps": "Estas fechas coinciden con las de otro contrato.",
   "shell.configuration.zone_deleted": "Esta exportación contiene una zona de servicio eliminada.",
   "shell.configuration.file_rejected": "El servidor no pudo aceptar este archivo de configuración.",
   "shell.configuration.language_invalid":
@@ -591,6 +593,8 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "El servidor ha rebutjat la sol·licitud per importar la configuració.",
   "shell.configuration.department_deleted":
     "El fitxer exportat fa referència a un departament eliminat.",
+  "shell.configuration.contract_overlaps":
+    "Aquestes dates coincideixen amb les d’un altre contracte.",
   "shell.configuration.zone_deleted": "El fitxer exportat conté una zona de servei eliminada.",
   "shell.configuration.file_rejected":
     "El servidor no ha pogut acceptar aquest fitxer de configuració.",
@@ -620,6 +624,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
 };
 
 export const shellValencia = {
+  "shell.configuration.contract_overlaps": "Estes dates coincideixen amb les d’un altre contracte.",
   "shell.restore.space":
     "El servidor no té prou espai lliure per a restaurar la còpia, o no ha pogut mesurar l'espai lliure.",
   "shell.restore.successor_unconfirmed":

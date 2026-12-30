@@ -164,6 +164,7 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
     "O servidor rexeitou a solicitude para importar a configuración.",
   "shell.configuration.department_deleted":
     "Esta exportación fai referencia a un departamento eliminado.",
+  "shell.configuration.contract_overlaps": "Estas datas coinciden coas doutro contrato.",
   "shell.configuration.zone_deleted": "Esta exportación contén unha zona de servizo eliminada.",
   "shell.configuration.file_rejected":
     "O servidor non puido aceptar este ficheiro de configuración.",

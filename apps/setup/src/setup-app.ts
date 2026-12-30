@@ -459,6 +459,7 @@ const CONFIGURATION_REFUSAL_MESSAGES: Record<string, StringKey> = {
   "backup.artifact_invalid": "shell.configuration.unreadable",
   "content.language_invalid": "shell.configuration.language_invalid",
   "content.languages_invalid": "shell.configuration.language_invalid",
+  "contract.overlaps": "shell.configuration.contract_overlaps",
   "image.invalid_metadata": "shell.configuration.image_invalid",
   "restore.archive_resource_limit": "shell.configuration.import_limit",
   "service_zone.not_found": "shell.configuration.department_deleted",
