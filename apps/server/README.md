@@ -289,8 +289,9 @@ first page.
 
 After another box or Cloud takes over, the old main box may start fenced, which means it can
 no longer sell. If it can receive a reset order, use **Servers** to check whether its records have
-arrived before you reset it. If the main box lists it as evicted, that route is closed. Keep the old
-box's data if you still need its records.
+arrived before you reset it. Once you remove the old box, the main box refuses any further
+records from it, even on the last attempt before a wipe. The old box can still collect a wipe
+you already ordered. Keep the old box's data if you still need its records.
 
 To re-adopt a fenced old box from a terminal, run `waitron-rejoin rejoin --accept-loss` once you
 are ready to permanently delete any records still held only on that box. The command logs your

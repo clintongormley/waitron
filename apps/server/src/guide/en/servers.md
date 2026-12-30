@@ -255,7 +255,7 @@ one on this box. If it was already wiped by hand, choose **Remove from venue**. 
 itself replaced before the old one has wiped itself, the old one never receives the wipe: choose
 **Remove from venue** on the new main box and wipe it from a terminal.
 
-**Remove from venue** and **Clear from list** do not cancel a wipe you already requested. If the removed box missed confirmation that its records arrived and the wipe required that confirmation, reset it from a terminal. If a **Removed** row remains, choose **Clear from list**.
+**Remove from venue** and **Clear from list** do not cancel a wipe you already requested. Once you remove the old box, the main box no longer accepts records from it, even on the last attempt before a wipe. If the removed box missed confirmation that its records arrived and the wipe required that confirmation, reset it from a terminal. If a **Removed** row remains, choose **Clear from list**.
 
 If you have not requested a wipe, you can remove the old main box without wiping it. Choose **Remove from venue** in its row menu. If it has
 not returned its invoice records and working hours, tick that it has been wiped or will never be switched on again. If
