@@ -1,6 +1,5 @@
-import { AppError } from "@waitron/shared";
+import { AppError, DEFAULT_SERIES_CODES } from "@waitron/shared";
 import type { InitialSetupContext } from "@waitron/module";
-import { DEFAULT_SERIES_CODES } from "./default-series-codes.js";
 import type { FirstSetupState } from "./first-setup-state.js";
 import "./errors.js";
 function refuse(): never {

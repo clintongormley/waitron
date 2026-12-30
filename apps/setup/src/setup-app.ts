@@ -113,7 +113,7 @@ import type { CloudField, CloudRestoreRetry } from "./screens/cloud-restore-scre
 import type { BucketField } from "./screens/restore-bucket-screen.js";
 import type { RestoreField } from "./screens/restore-screen.js";
 import type { ResetScreenOutcome } from "./screens/reset-screen.js";
-import { DEFAULT_SERIES_CODES } from "./default-series-codes.js";
+import { DEFAULT_SERIES_CODES } from "@waitron/shared";
 import { venueRefusal } from "./server-fields.js";
 import { LocaleChangeController } from "./i18n/locale-controller.js";
 import type { StringKey } from "./i18n/strings.js";

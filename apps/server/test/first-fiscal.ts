@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import {
   createFirstSetupCoordinator,
   createFirstSetupStore,
-  DEFAULT_SERIES_CODES,
   type FirstSetupFrozen,
 } from "@waitron/provisioning";
 import type { InitialSetupContext } from "@waitron/module";
@@ -17,6 +16,7 @@ import {
   signPaperBlock,
   signPaperConsumptionForBlock,
 } from "@waitron/fiscal-verifactu/src/paper-evidence.js";
+import { DEFAULT_SERIES_CODES } from "@waitron/shared";
 import { createFirstSetupOwner } from "../src/first-setup-owner.js";
 
 export const PASSWORD = "SYNTHETIC-owner-password";

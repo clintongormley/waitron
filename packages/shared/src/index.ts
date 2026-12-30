@@ -5,6 +5,12 @@ export { isDashboardAssetPath, isDashboardPath } from "./app-surfaces.js";
 // uncovered entries for this barrel on some runs and not others, and an in-file `v8 ignore file`
 // did not reliably suppress them.
 export { AppError, hasCode, isAppError } from "./errors.js";
+export {
+  DEFAULT_SERIES_CODES,
+  prefixOf,
+  seriesCodesFor,
+  type SeriesCodes,
+} from "./series-codes.js";
 export { shortNodeId } from "./short-node-id.js";
 export { decodeMasterKeyCode, encodeMasterKeyCode, keySymbols } from "./master-key-code.js";
 export type { ErrorCode, ErrorParams } from "./errors.js";

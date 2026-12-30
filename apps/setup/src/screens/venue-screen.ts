@@ -39,6 +39,7 @@ import {
   resolveInstalledStarterLanguages,
 } from "@waitron/country-packs";
 import {
+  DEFAULT_SERIES_CODES,
   DEMO_STARTER_STAFF_LANGUAGES,
   STARTER_STAFF_LANGUAGES,
   formatZoneName,
@@ -47,7 +48,6 @@ import {
   resolveContentText,
   type StarterStaffLanguage,
 } from "@waitron/shared";
-import { DEFAULT_SERIES_CODES } from "../default-series-codes.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
