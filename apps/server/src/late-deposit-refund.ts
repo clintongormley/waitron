@@ -81,6 +81,7 @@ export async function storeLateDepositRefund(
       completedAt: now,
       failedAt: null,
       attestedBy: null,
+      counted: false,
       attestationNote: null,
       sentAt: null,
       sendCount: 0,

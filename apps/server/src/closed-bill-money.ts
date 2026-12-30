@@ -129,7 +129,7 @@ export function deductedBySql(sale: SQL): SQL {
  * The applied money, in cents, the bill `bill` has kept on its sale `sale`: the sale's tenders
  * less their tips; less what the sale's filed corrections gave back, from its own tenders or from
  * an advance's it took off; less each completed refund of its own tenders made for no correction;
- * less plain refunds of advances after the bill’s give-back, and those found at the provider;
+ * less plain refunds of advances after give-back, found at the provider or confirmed late;
  * plus each received bill payment no tender names and that paid no advance, net of its completed
  * refunds. A refund made for a correction that has not filed is still counted as kept, as the
  * sale's total still holds it. An advance's money sits on the advance's own sale, which the sale's

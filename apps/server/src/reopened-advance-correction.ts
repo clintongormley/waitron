@@ -40,7 +40,6 @@ export async function openReopenedAdvanceCorrection(
   },
   actor: { personId: string; authorization: Authorization },
 ): Promise<CorrectionRead> {
-  // Keeping a tip moves no money, so another box's refund does not stop it.
   const [tenderId] = ask.kept ? [] : emergencyRefundTenders(tx, [saleId]);
   if (tenderId !== undefined) throw new AppError("tender.refunded_on_another_box", { tenderId });
   const reading = deps.clock.now();

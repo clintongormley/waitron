@@ -1053,3 +1053,50 @@ it.each(["cash", "tip"])("alerts when the other payment covered the excess by %s
   expect((await s.balance()).outstanding).toBe("5.00");
   expect(alerts()).toEqual(["bill.refund_found"]);
 });
+
+it("accounts for both equal refunds when the replacement card refund is still waiting", async () => {
+  const s = await lateAdvance();
+  const on = dayCloseReopenedSteps(() => at);
+  await on.onAdvance.refundAdvance(s.id, s.sale, "5.00");
+  expect(s.posts).toHaveLength(2);
+  s.show();
+  s.events.push({ ...s.events[0]!, id: "replacement" });
+  await s.recover();
+  await s.recover(240000);
+  expect(s.totals()).toEqual([1000, -500, -500]);
+  expect((await s.balance()).outstanding).toBe("5.00");
+  expect(alerts()).toEqual(["bill.refund_found"]);
+});
+
+it("leaves a different equal refund to the daily check after a late one is accounted for", async () => {
+  const s = await lateAdvance();
+  s.show();
+  await s.recover();
+  s.reads.length = 0;
+  await s.recover(2 * 86400000);
+  expect(s.reads).toEqual([]);
+  const payment = (await s.balance()).payments.find((p) => p.saleId === s.sale)!;
+  const v = at.venue;
+  const stored = await inTx(v, (tx) => {
+    const row = tx.select().from(payments).where(eq(payments.billPaymentId, payment.id)).get()!;
+    return storeFoundRefunds(
+      tx,
+      { nodeId: v.cfg.nodeId, now: v.clock.now().instant },
+      row.id,
+      ["late", "another"].map((providerRefundRef) => ({
+        providerRefundRef,
+        amount: decimal("5.00"),
+        at: new Date(s.events[0]!.timestamp!),
+      })),
+    );
+  });
+  expect(stored).toHaveLength(1);
+  expect(
+    v.db
+      .select()
+      .from(paymentRefunds)
+      .all()
+      .map((r) => r.providerRefundRef)
+      .sort(),
+  ).toEqual(["another", "late"]);
+});
