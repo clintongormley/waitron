@@ -89,7 +89,7 @@ export const catalanUsersAndAccessRoles = {
     "Revisa les incidències d’assistència, proposa canvis o respon-hi i aprova les jornades acabades. Per aprovar les teves hores també et cal el permís «Aprova el teu registre horari».",
   "permission.staff_pay.manage": "Consulta i canvia els salaris i el cost de personal",
   "permission.staff_pay.manage.help":
-    "Consulta i canvia els salaris als contractes i consulta el cost dels torns.",
+    "Consulta i canvia els salaris als contractes. També et cal el permís «Gestiona els torns».",
   "permission.workforce.self_approve": "Aprova el teu registre horari",
   "permission.workforce.self_approve.help":
     "Aprova les teves jornades acabades i els canvis a les teves hores. També et cal el permís «Corregeix el registre horari».",
@@ -258,6 +258,8 @@ export const valencianUsersAndAccessRoles = {
   "permission.workforce.correct": "Corregix el registre horari",
   "permission.workforce.correct.help":
     "Revisa les incidències d’assistència, proposa canvis o respon-hi i aprova les jornades acabades. Per a aprovar les teues hores també et cal el permís «Aprova el teu registre horari».",
+  "permission.staff_pay.manage.help":
+    "Consulta i canvia els salaris en els contractes. També et cal el permís «Gestiona els torns».",
   "permission.workforce.self_approve.help":
     "Aprova les teues jornades acabades i els canvis a les teues hores. També et cal el permís «Corregix el registre horari».",
   "permission.venue.view.help":

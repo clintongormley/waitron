@@ -59,6 +59,7 @@ it("refreshes contracts when a person, a contract, its terms or a profile change
       "employments",
       "employment_terms",
       "contract_revisions",
+      "settings.workforce",
       "rule_profiles",
       "rule_profile_versions",
       "settings.business_day",

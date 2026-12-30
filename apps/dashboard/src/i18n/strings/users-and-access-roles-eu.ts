@@ -124,7 +124,7 @@ export const basqueUsersAndAccessRoles = {
   "permission.workforce.correct": "Zuzendu lanorduak",
   "permission.staff_pay.manage": "Ikusi eta aldatu soldatak eta langileen kostua",
   "permission.staff_pay.manage.help":
-    "Ikusi eta aldatu soldatak kontratuetan eta ikusi txanden kostua.",
+    "Ikusi eta aldatu soldatak kontratuetan. «Kudeatu txanden egutegia» baimena ere behar duzu.",
   "permission.workforce.self_approve": "Onartu zure lanorduak",
   "permission.menu.manage": "Kudeatu kartak",
   "permission.venue.view": "Ikusi lokalaren ezarpenak",

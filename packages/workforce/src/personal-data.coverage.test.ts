@@ -32,7 +32,16 @@ const CLASSIFIED: Record<string, Classification> = {
       "created_by_person_id",
       "created_at",
     ],
-    out: ["id", "employment_id"],
+    out: [
+      "id",
+      "employment_id",
+      "pay_unit",
+      "pay_amount",
+      "payments_per_year",
+      "extra_hour_pay",
+      "social_security_rate",
+      "pay_to_check",
+    ],
   },
   // Only the copy of whoever recorded a version lists it, in the server’s workforce-decisions.json.
   rule_profile_versions: {

@@ -746,11 +746,75 @@ it("keeps a different later salary marked and confirms matching pay without addi
     });
   expect((await edit(2, 1, { pay: salary })).status).toBe(200);
   await check(3, [false, true, true, true]);
+  const authors = () =>
+    suite.db
+      .select({ by: employmentTerms.createdByPersonId, at: employmentTerms.createdAt })
+      .from(employmentTerms)
+      .orderBy(employmentTerms.startsOn);
+  const before = await authors();
   expect((await edit(3, 1, { keepPay: true })).status).toBe(200);
   await check(4, [false, false, false, true]);
+  expect(await authors()).toEqual(before);
   expect((await edit(4, 3, { pay: salary })).status).toBe(200);
   expect(await read()).toMatchObject({
     revision: 5,
     contracts: [{ terms: Array(4).fill({ pay: { ...salary, toCheck: false } }) }],
   });
+});
+
+it("rejects a malformed pay confirmation", async () => {
+  const { save, initial, first } = await payAccess();
+  expect((await save(0, { ...initial, terms: [{ ...first, keepPay: "yes" }] })).status).toBe(400);
+});
+
+it("copies the revised pay to new terms in the same save", async () => {
+  const { limited, read, save, initial, first } = await payAccess();
+  expect((await save(0, { ...initial, terms: [{ ...first, pay: salary }] })).status).toBe(200);
+  const [stored] = (await limited.read()).contracts;
+  const pay = { ...salary, amountCents: 170000 };
+  expect(
+    (await save(1, { ...stored, terms: [{ ...stored!.terms[0], pay }, terms("2026-03-01")] }))
+      .status,
+  ).toBe(200);
+  expect(await read()).toMatchObject({ contracts: [{ terms: [{ pay }, { pay }] }] });
+});
+
+it.each([150000, 170000])(
+  "removes planned terms without pay access only if pay is unchanged (%i)",
+  async (amountCents) => {
+    const { limited, read, save, initial, first } = await payAccess();
+    const next = { ...first, startsOn: "2027-03-01", pay: { ...salary, amountCents } };
+    expect((await save(0, { ...initial, terms: [{ ...first, pay: salary }, next] })).status).toBe(
+      200,
+    );
+    const [stored] = (await limited.read()).contracts;
+    const result = await limited.save(1, [{ ...stored, terms: stored!.terms.slice(0, 1) }]);
+    if (amountCents === 150000) {
+      expect(result.status).toBe(200);
+      expect(await read()).toMatchObject({
+        revision: 2,
+        contracts: [{ terms: [{ pay: salary }] }],
+      });
+    } else {
+      expect(result.status).toBe(409);
+      const body = await result.text();
+      expect(body).not.toMatch(/150000|170000|amountCents/);
+      expect(JSON.parse(body)).toMatchObject({
+        error: { code: "contract.pay_change", params: {} },
+      });
+      expect(await read()).toMatchObject({
+        revision: 1,
+        contracts: [{ terms: [{ pay: salary }, { pay: next.pay }] }],
+      });
+    }
+  },
+);
+
+it("does not lose pay when a future contract is sent back as new without pay access", async () => {
+  const { limited, save, read } = await payAccess();
+  const first = terms("2027-01-01");
+  const draft = contract(first.startsOn, null, [first]);
+  expect((await save(0, { ...draft, terms: [{ ...first, pay: salary }] })).status).toBe(200);
+  expect((await limited.save(1, [draft])).status).toBe(409);
+  expect(await read()).toMatchObject({ revision: 1, contracts: [{ terms: [{ pay: salary }] }] });
 });

@@ -335,6 +335,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Estas datas coinciden coas doutro contrato.",
     "eu-ES": "Data hauek beste kontratu batekoekin gainjartzen dira.",
   },
+  "contract.pay_change": {
+    en: "This change also changes pay.",
+    es: "Este cambio también modifica el salario.",
+    "ca-ES": "Aquest canvi també modifica el salari.",
+    "ca-ES-valencia": "Este canvi també modifica el salari.",
+    "gl-ES": "Este cambio tamén modifica o salario.",
+    "eu-ES": "Aldaketa honek soldata ere aldatzen du.",
+  },
   "contract.started": {
     en: "Contract terms that have started cannot be removed.",
     es: "No se pueden quitar condiciones de un contrato que ya han empezado.",

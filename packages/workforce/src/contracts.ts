@@ -34,7 +34,10 @@ export interface ContractDraft {
   endDate: string | null;
   terms: DraftTerms[];
 }
-type StoredContract = ContractDraft & { id: string; terms: (DraftTerms & { id: string })[] };
+type StoredContract = Omit<ContractDraft, "terms"> & {
+  id: string;
+  terms: (DraftTerms & { id: string })[];
+};
 
 function invalid(field: string): never {
   throw new AppError("contract.invalid", { field });
@@ -153,6 +156,7 @@ function parseTerms(
   if (!Array.isArray(input) || !input.length) invalid("terms");
   const unclaimed = byId(stored);
   const confirmed: ContractPay[] = [];
+  let precedingPay: ContractPay | null = null;
   let previous = "";
   return input.map((item: unknown, i) => {
     const fields = record(item, "terms");
@@ -177,7 +181,7 @@ function parseTerms(
     const pay = savedPay(
       fields,
       canManagePay,
-      source?.pay ?? null,
+      !existing && i > 0 && canManagePay ? precedingPay : (source?.pay ?? null),
       source?.minutesPerWeek !== minutesPerWeek,
     );
     if (fields.keepPay === true && pay) confirmed.push({ ...pay, toCheck: false });
@@ -186,6 +190,7 @@ function parseTerms(
       confirmed.some((value) => isDeepStrictEqual(value, { ...pay, toCheck: false }))
     )
       pay.toCheck = false;
+    precedingPay = pay;
     return {
       id: existing?.id ?? null,
       startsOn,
@@ -286,8 +291,19 @@ export async function savePersonContracts(
   // Rows left out go first: a new row may take the unique day of one that is removed.
   const keptTerms = new Set(drafts.flatMap(({ terms }) => terms.map(({ id }) => id)));
   for (const contract of stored) {
-    for (const { id } of contract.terms)
-      if (!keptTerms.has(id)) await tx.delete(employmentTerms).where(eq(employmentTerms.id, id));
+    for (const [index, { id, pay }] of contract.terms.entries()) {
+      if (keptTerms.has(id)) continue;
+      const before = contract.terms[index - 1]?.pay;
+      if (
+        !canManagePay &&
+        !isDeepStrictEqual(
+          pay ? { ...pay, toCheck: false } : null,
+          before ? { ...before, toCheck: false } : null,
+        )
+      )
+        throw new AppError("contract.pay_change", {});
+      await tx.delete(employmentTerms).where(eq(employmentTerms.id, id));
+    }
     if (!drafts.some(({ id }) => id === contract.id))
       await tx.delete(employments).where(eq(employments.id, contract.id));
   }
@@ -312,8 +328,22 @@ export async function savePersonContracts(
         createdAt: nowIso(),
       };
       if (!termsId) await tx.insert(employmentTerms).values({ ...recorded, employmentId });
-      else if (!isDeepStrictEqual({ id: termsId, pay, ...row }, storedTerms.get(termsId)))
-        await tx.update(employmentTerms).set(recorded).where(eq(employmentTerms.id, termsId));
+      else {
+        const previous = storedTerms.get(termsId)!;
+        const next = { id: termsId, pay, ...row };
+        if (isDeepStrictEqual(next, previous)) continue;
+        // Confirming pay does not change who recorded the terms.
+        const onlyConfirmed =
+          previous.pay?.toCheck &&
+          isDeepStrictEqual(next, {
+            ...previous,
+            pay: { ...previous.pay, toCheck: false },
+          });
+        await tx
+          .update(employmentTerms)
+          .set(onlyConfirmed ? { payToCheck: false } : recorded)
+          .where(eq(employmentTerms.id, termsId));
+      }
     }
   }
   const revision = current + 1;

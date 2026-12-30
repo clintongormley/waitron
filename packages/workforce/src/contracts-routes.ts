@@ -1,10 +1,10 @@
-import { readSettings, saveSettings, withTransaction, type Transaction } from "@waitron/db";
+import { readSettings, withTransaction, type Transaction } from "@waitron/db";
 import { authorizeManager, holds, withManagementRead } from "@waitron/identity";
 import type { ModuleRoutes } from "@waitron/module";
 import { createErrorBoundary, readJsonBody, requireManagementSession } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { readContracts, readPersonContracts, savePersonContracts } from "./contracts.js";
-import { WORKFORCE_SETTINGS } from "./pay-periods.js";
+import { setBreakRule, WORKFORCE_SETTINGS } from "./pay-periods.js";
 import {
   createRuleProfile,
   deleteRuleProfile,
@@ -26,6 +26,7 @@ const run = createErrorBoundary(
     "person.not_found": 404,
     "contract.changed": 409,
     "contract.overlaps": 409,
+    "contract.pay_change": 409,
     "contract.started": 409,
     "contract.start_closed": 409,
     "rule_profile.changed": 409,
@@ -119,11 +120,12 @@ export const WORKFORCE_ROUTES: ModuleRoutes = {
             });
             if (!parsed.ok) throw new AppError("work_rules.invalid", { field: parsed.field });
             if (body.break === null) throw new AppError("work_rules.invalid", { field: "break" });
-            await saveSettings(tx, WORKFORCE_SETTINGS, {
-              doc: parsed.doc,
-              expectedRevision: revision,
+            await setBreakRule(
+              tx,
+              parsed.doc.break,
               personId,
-            });
+              parsed.doc.socialSecurityBasisPoints,
+            );
             return { revision: revision + 1 };
           }),
         );
@@ -142,7 +144,7 @@ export const WORKFORCE_ROUTES: ModuleRoutes = {
     );
     app.delete(profilePath, (c) =>
       run(c, log, async () => {
-        await read(requireManagementSession(c), (tx) => deleteRuleProfile(tx, c.req.param("id")));
+        await manage(requireManagementSession(c), (tx) => deleteRuleProfile(tx, c.req.param("id")));
         return c.json({ ok: true });
       }),
     );

@@ -161,14 +161,21 @@ export async function setBreakRule(
   tx: Transaction,
   rule: BreakRule | null,
   personId: string | null = null,
+  socialSecurityBasisPoints?: number | null,
 ) {
   if (rule !== null && !validBreak(rule)) invalidPeriod("break");
-  await updateWorkforceSettings(tx, { break: rule }, personId);
+  await updateWorkforceSettings(
+    tx,
+    { break: rule, ...(socialSecurityBasisPoints !== undefined && { socialSecurityBasisPoints }) },
+    personId,
+  );
 }
 
 async function updateWorkforceSettings(
   tx: Transaction,
-  change: { closeGraceDays: number } | { break: BreakRule | null },
+  change:
+    | { closeGraceDays: number }
+    | { break: BreakRule | null; socialSecurityBasisPoints?: number | null },
   personId: string | null,
 ) {
   const { revision, doc } = await readSettings(tx, WORKFORCE_SETTINGS);

@@ -32,6 +32,7 @@ it("refuses incomplete pay, invalid amounts, payment counts and contribution rat
   const terms = await contract();
   const monthly = { payUnit: "month", payAmount: 150000 } as const;
   for (const pay of [
+    { ...hourly, payUnit: "week" as "hour" },
     { payUnit: "year" },
     { payAmount: 1200 },
     { ...hourly, payAmount: 0 },
