@@ -74,7 +74,14 @@ it("shows one waiting notice as individual Venue panels answer", async () => {
     const el = await mount(
       CORE_SETTINGS_PANELS.map((p) => ({
         ...p,
-        render: () => p.render(api, true, () => () => {}, false),
+        render: () =>
+          p.render(
+            api,
+            true,
+            () => () => {},
+            false,
+            () => new Promise(() => {}),
+          ),
       })),
     );
     const panels = el.shadowRoot!.querySelector('[slot="venue"]')!.children;

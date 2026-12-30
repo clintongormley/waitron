@@ -34,6 +34,18 @@ describe.each(["light", "dark"] as const)("manager Hours accessibility in %s", (
         const m = await mountManagerHours({
           theme,
           live: true,
+          ...(state === "open" || state === "frozen"
+            ? {
+                monthClose: {
+                  graceDays: 0,
+                  canEdit: true,
+                  scheduledCloseAt: "2026-02-01T04:00:00Z",
+                  closedAt: state === "frozen" ? "2026-02-01T04:00:00Z" : null,
+                  holidayCoverageComplete: state === "frozen",
+                  timeZone: "Europe/Madrid",
+                },
+              }
+            : {}),
           fail: state === "refused",
           ...(state === "loading" ? { held: waiting.promise } : {}),
         });
@@ -42,6 +54,12 @@ describe.each(["light", "dark"] as const)("manager Hours accessibility in %s", (
             await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeTruthy();
           else if (state !== "loading") {
             await record(m.root);
+            if (state === "open")
+              expect(m.root.querySelector("[data-month-close] wt-button[href]")).toBeTruthy();
+            if (state === "frozen")
+              expect(
+                m.root.querySelector('[data-month-close] wt-icon[name="padlock"]'),
+              ).toBeTruthy();
             const hours = m.data.hours.people[0]!.hours;
             if (state === "empty") m.data.hours.people = [];
             if (state === "open")

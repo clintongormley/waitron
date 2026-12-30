@@ -518,7 +518,7 @@ If your account has an email address and [email is set up](email.md#set-up), you
 the day before close when the month has missing times to check or requests waiting for review.
 Open **Hours** from the email and choose the month it names.
 
-If you have **Manage backups, updates and certificates**, use − or + to change **Working days before close**, or type the number, then choose **Save**. The default
+If you have **Manage backups, updates and certificates**, choose **Change** beside the closing date. In **Venue settings**, under **Venue**, choose **Edit** on **Staff hours**. Use − or + to change **Working days before the month closes**, or type the number, then choose **Save**. The default
 gives you three working days to check the hours. Weekends and public holidays on the venue's calendar
 do not use up that time. Set it to zero to close when the venue’s day changes on the first of the next month.
 

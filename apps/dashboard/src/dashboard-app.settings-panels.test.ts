@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { DashboardContribution } from "@waitron/dashboard-kit";
 import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
-import { setLocale } from "./i18n/t.js";
+import { setLocale, t } from "./i18n/t.js";
 import type { DashboardApi } from "./api/client.js";
 import "./dashboard-app.js";
 import { venueDetailsFixture } from "./testing/venue-details-fixture.js";
@@ -89,7 +89,11 @@ afterEach(() => {
   setLocale("es-ES");
 });
 
-function stubApi(role = "manager", permissions = ["test.use", "venue.view"]): DashboardApi {
+function stubApi(
+  role = "manager",
+  permissions = ["test.use", "venue.view"],
+  modules = ["widgets"],
+): DashboardApi {
   const pending = () => vi.fn(() => new Promise(() => undefined));
   return {
     getMe: vi.fn().mockResolvedValue({
@@ -101,7 +105,7 @@ function stubApi(role = "manager", permissions = ["test.use", "venue.view"]): Da
       sessionDefault: "es-ES",
       venueName: "Deli Test SL",
       permissions,
-      modules: ["widgets"],
+      modules,
     }),
     getGoogleConfig: vi.fn().mockResolvedValue({ configured: false }),
     getMenuSettings: vi.fn().mockResolvedValue({
@@ -135,13 +139,15 @@ async function mount(
   path: string,
   role = "manager",
   permissions = ["test.use", "venue.view"],
+  modules = ["widgets"],
+  request: DashboardApp["request"] = async () => [] as never,
 ): Promise<DashboardApp> {
   const url = new URL(location.href);
   url.pathname = path;
   history.replaceState(null, "", url);
   const { el } = await mountWidget<DashboardApp>("dashboard-app", {
-    api: stubApi(role, permissions),
-    request: async () => [] as never,
+    api: stubApi(role, permissions, modules),
+    request,
   });
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("dashboard-venue-settings-screen")).not.toBeNull(),
@@ -388,4 +394,32 @@ it("shows tip sharing in Payments with both permissions", async () => {
   ]);
   const panel = page(el).shadowRoot!.querySelector("dashboard-venue-payments-panel")!;
   await expect.poll(() => panel.shadowRoot?.querySelector(".sharing")).toBeTruthy();
+});
+
+it("opens only Staff hours for a system manager without venue view", async () => {
+  const request = vi.fn(async () => ({ graceDays: 0, holidayCoverageComplete: false }) as never);
+  const el = await mount(
+    "/venue-settings/view/venue",
+    "manager",
+    ["system.manage"],
+    ["workforce"],
+    request,
+  );
+  expect(page(el).panels.map((panel) => panel.key)).toEqual(["staff-hours"]);
+  const card = page(el).shadowRoot!.querySelector("dashboard-venue-staff-hours-panel")!;
+  await expect
+    .poll(() => card.shadowRoot!.querySelector("dd")?.textContent?.trim())
+    .toBe(`0 ${t("hours.close_grace_unit")}`);
+  expect(card.shadowRoot!.querySelector(".settings-note")).toBeTruthy();
+  expect(request).toHaveBeenCalledWith("/management-api/attendance/month-close", "GET", undefined, {
+    passive: true,
+  });
+});
+
+it.each([
+  { permissions: ["venue.view", "venue.configure"], modules: ["workforce"] },
+  { permissions: ["venue.view", "system.manage"], modules: [] },
+])("omits Staff hours with $permissions and $modules", async ({ permissions, modules }) => {
+  const el = await mount("/venue-settings/view/venue", "manager", permissions, modules);
+  expect(page(el).panels.map((panel) => panel.key)).not.toContain("staff-hours");
 });

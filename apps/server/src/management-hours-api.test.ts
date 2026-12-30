@@ -1,9 +1,13 @@
 import { seedAttendanceDay } from "@waitron/workforce/test/fixtures.js";
-import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
+import {
+  removeBuiltInPermissionForTest,
+  seedPersons,
+  setBuiltInRoleForTest,
+} from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
 import { beforeEach, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
-import { withTransaction, withFoldedPersonChanges } from "@waitron/db";
+import { saveVenueFields, withTransaction, withFoldedPersonChanges } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
@@ -18,6 +22,7 @@ import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import {
   WorkforceBackend,
   readAttendanceInbox,
+  setPayPeriodSettings,
   timeEntries,
   upsertAttendanceQuestion,
 } from "@waitron/workforce";
@@ -124,6 +129,7 @@ function routes() {
     own + "day?date=2026-01-05",
     own + `commands/${crypto.randomUUID()}`,
     own + "commands",
+    "/management-api/attendance/month-close",
     "/management-api/attendance/" + path("pay-period"),
   ];
 }
@@ -163,6 +169,34 @@ it("manager hours refuses staff and permits a supervisor with minimal people dat
     value.people.every((p) => Object.keys(p).sort().join() === "displayName,hours,personId"),
   ).toBe(true);
 });
+it("keeps month settings separate from permission to see staff hours", async () => {
+  const settings = "/management-api/attendance/month-close";
+  await setBuiltInRoleForTest(suite.db, venue.personId, "supervisor");
+  const denied = await ask(settings);
+  expect(denied.status).toBe(403);
+  expect(await denied.json()).toMatchObject({ error: { code: "authorization.not_permitted" } });
+  await setBuiltInRoleForTest(suite.db, venue.personId, "manager");
+  await withTransaction(suite.db, (tx) =>
+    removeBuiltInPermissionForTest(tx, "manager", "workforce.correct"),
+  );
+  expect((await ask("/management-api/attendance/" + path("pay-period"))).status).toBe(403);
+  const read = () => ask(settings);
+  expect(await (await read()).json()).toEqual({ graceDays: 3, holidayCoverageComplete: true });
+  await withTransaction(suite.db, (tx) => saveVenueFields(tx, { province: null }, null));
+  expect(await (await read()).json()).toEqual({ graceDays: 3, holidayCoverageComplete: false });
+  expect((await ask(settings, { graceDays: 0 }, ownerCookie)).status).toBe(204);
+  expect(await (await read()).json()).toEqual({ graceDays: 0, holidayCoverageComplete: true });
+});
+
+it("has no month setting for a weekly venue", async () => {
+  await withTransaction(suite.db, (tx) =>
+    setPayPeriodSettings(tx, { frequency: "weekly", anchorDate: null }),
+  );
+  const response = await ask("/management-api/attendance/month-close", undefined, ownerCookie);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toBeNull();
+});
+
 it("lets only a system manager change the working days before monthly close", async () => {
   const settings = "/management-api/attendance/month-close";
   const hours = "/management-api/attendance/" + path("pay-period");

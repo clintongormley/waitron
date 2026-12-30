@@ -199,6 +199,28 @@ export function mountManagementAttendanceApi(
       );
     }),
   );
+  app.get("/management-api/attendance/month-close", (c) =>
+    run(c, log, async () => {
+      const managementSessionId = requireManagementSession(c);
+      return c.json(
+        await withTransaction(deps.db, async (tx) => {
+          await authorizeManager(tx, { managementSessionId, permission: "system.manage" });
+          noQuery(c);
+          if ((await readPayPeriodSettings(tx)).frequency !== "monthly") return null;
+          const graceDays = await readPayPeriodCloseGraceDays(tx);
+          const next = await readNextMonthlyPayPeriod(tx);
+          if (!next) return { graceDays, holidayCoverageComplete: true };
+          const { holidayCoverageComplete } = await monthlyHoursCloseSchedule(
+            tx,
+            await readVenueClock(tx),
+            next.end,
+            graceDays,
+          );
+          return { graceDays, holidayCoverageComplete };
+        }),
+      );
+    }),
+  );
   app.post("/management-api/attendance/month-close", (c) =>
     run(c, log, async () => {
       const managementSessionId = requireManagementSession(c);

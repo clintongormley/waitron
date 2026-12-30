@@ -689,7 +689,7 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 **Team section (critique of 30 December)**
 
 - **A2676.** Combine Approvals and To approve, with a count for each kind of request.
-- **A2677.** Move month closing to Venue settings and show planned and worked hours together, with Everyone and a day view. Retire Planned vs actual once Hours covers it.
+- **A2677.** Show planned and worked hours together, with Everyone and a day view. Retire Planned vs actual once Hours covers it.
 - **A2678.** Warn about rota clashes and leave, show gaps and keep Add shift in reach.
 - **A2680.** Address the Staff roles and Access roles findings from the Team review.
 - **A2681.** In Users, save details and roles together, choose staff roles when adding someone and show them in the list.
