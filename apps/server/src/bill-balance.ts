@@ -55,6 +55,7 @@ import {
   paymentMove,
   paymentReturned,
   refundsOfPayments,
+  stoppedCounting,
   tenderedPayments,
   undecidedPayments,
 } from "./closed-bill-money.js";
@@ -131,6 +132,8 @@ export interface BillPaymentView extends OutsideCardDetails {
   entry: "manual" | "reader" | "online" | null;
   applied: Decimal;
   held?: Decimal;
+  /** What refunds leave of `applied` when another box used or kept it and `received` leaves it out. */
+  notCounted?: Decimal;
   tip: Decimal;
   tendered: Decimal | null;
   /** Cash only: handed back when the payment was taken. */
@@ -445,6 +448,7 @@ function toView(
           "saleId" | "keptPart" | "fullInvoiceSaleId" | "ticket" | "givenBack"
         > & {
           takenOffBy: TakenOffBy | undefined;
+          counted: boolean;
         })
     | undefined,
   receivedOnEarlierDay: boolean | undefined,
@@ -464,6 +468,9 @@ function toView(
     advance?.keptPart || own.some((r) => r.emergencySource)
       ? { applied: ZERO, tip: ZERO }
       : refundableOf(payment, own, advance);
+  const back = own.map((refund) => (refund.state === "completed" ? refund.appliedAmount : 0));
+  const notCounted =
+    advance?.counted === false ? back.reduce((left, cents) => left - cents, payment.applied) : 0;
   const manual = card?.provider === MANUAL_PROVIDER ? card : undefined;
   const cardLast4 = manual === undefined && payment.state === "received" ? card?.cardLast4 : null;
   return {
@@ -505,6 +512,7 @@ function toView(
       payment.method !== "card" ? null : payment.phoneId ? "online" : manual ? "manual" : "reader",
     applied: centsToDecimal(payment.applied),
     ...(payment.held > 0 ? { held: centsToDecimal(payment.held) } : {}),
+    ...(notCounted > 0 && { notCounted: centsToDecimal(notCounted) }),
     tip: centsToDecimal(payment.tip),
     tendered: payment.tendered === null ? null : centsToDecimal(payment.tendered),
     change:
@@ -685,6 +693,11 @@ export async function readBillBalance(
     tx,
     [...advances.payments.values()].map((advance) => advance.saleId),
   );
+  // A bill that owes by its receipts counts an advance by its credit, any other by what is left of it.
+  const countedOf = ({ saleId, left }: AdvancePaymentMoney) =>
+    owed === undefined
+      ? left
+      : advances.credits.get(workingOrderId)!.find((credit) => credit.saleId === saleId)!.gross;
   const advanceOf = (payment: PaymentMoney) => {
     const advance = advances.payments.get(payment.row.id);
     return advance === undefined
@@ -697,6 +710,10 @@ export async function readBillBalance(
           ticket: advance.ticket,
           givenBack: advance.givenBack,
           takenOffBy: takenOff.get(advance.saleId),
+          counted:
+            decimalToCents(countedOf(advance)) !== 0 ||
+            !issued ||
+            !stoppedCounting(tx, issued.saleId, advance.saleId, reopened !== undefined),
         };
   };
   const [reissue] =

@@ -6,8 +6,10 @@ import { listOpenIncidents } from "@waitron/core";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { readBillBalance } from "./bill-balance.js";
 import { raiseAdvancesElsewhere } from "./bill-refund-alerts.js";
 import { readFindBill, readFindBills } from "./find-bill-bills.js";
+import { guestHistory } from "./guest-order-money.js";
 import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { addDish } from "./testing/added-dish.js";
@@ -475,6 +477,68 @@ it.each(OLD_BOX.filter(([, , , before]) => !before))(
     expect([one?.stillOwed, listed?.stillOwed]).toEqual([outstanding, outstanding]);
   },
 );
+
+/** What the box says of each payment of the bill it no longer counts there, to staff and to guests. */
+async function notCounted(box: AdvanceVenue, billId: string) {
+  return inTx(box.venue, async (tx) => {
+    const balance = await readBillBalance(tx, billId, { now: null });
+    const { history } = await guestHistory(tx, balance, {});
+    const [staff, guests] = [balance.payments, history.payments].map((payments) =>
+      payments.map((payment) => payment.notCounted),
+    );
+    expect(guests).toEqual(staff);
+    return staff;
+  });
+}
+
+it.each(OLD_BOX.filter(([, , , before]) => !before))(
+  "names, only once reopened, what of the 10.00 no longer counts here when the old box %s",
+  async (how, act) => {
+    const { now, billId } = await closedTooSoon(act);
+    const { reopen, onAdvance, settled } = on(now);
+    expect(await notCounted(now, billId)).toEqual([undefined, undefined]);
+    await reopen(billId);
+    const away = /^(gave it back|did nothing|used it, then gave)/.test(how)
+      ? undefined
+      : how.includes("4.00")
+        ? "6.00"
+        : "10.00";
+    expect(await notCounted(now, billId)).toEqual([away, undefined]);
+    const { outstanding } = await onAdvance.balance(billId);
+    if (!away) return;
+    expect(outstanding).toBe("10.00");
+    await settled.pay(billId, "cash", outstanding);
+    expect(await notCounted(now, billId)).toEqual([away, undefined, undefined]);
+  },
+);
+
+it("counts all that is left of a payment once this box's give-back took its receipt to nothing", async () => {
+  const old = await provisionOldBox(main.db);
+  const { advances, settled } = on(old);
+  const billId = await advances.seated("Small plate", "Small plate", "Small plate");
+  await advances.advance(billId, "10.00");
+  await settled.pay(billId, "cash", "5.00");
+  await advances.giveBack(await on(old).receipts.ownSale(billId), "9.00");
+  expect(await notCounted(old, billId)).toEqual([undefined, undefined]);
+  await on(old).reopen(billId);
+  expect(await on(old).onAdvance.balance(billId)).toMatchObject({
+    alreadyRefunded: "9.00",
+    outstanding: "0.00",
+  });
+  expect(await notCounted(old, billId)).toEqual([undefined, undefined]);
+});
+
+it("counts a payment the old box kept on a bill printed and not paid, until it is reopened", async () => {
+  const { now, billId } = await backWhileOpen(inBookings("kept"));
+  const { onAdvance, reopen, ok } = on(now);
+  await onAdvance.print(billId);
+  expect(await onAdvance.balance(billId)).toMatchObject({ received: "10.00", outstanding: "5.00" });
+  expect(await notCounted(now, billId)).toEqual([undefined]);
+  await reopen(billId);
+  expect(await onAdvance.balance(billId)).toMatchObject({ received: "0.00", outstanding: "15.00" });
+  expect(await notCounted(now, billId)).toEqual(["10.00"]);
+  ok(await onAdvance.close(billId));
+});
 
 it("says the same in Bills as in Pay after Reopen bill when the bill took less than was booked", async () => {
   const box = await provisionOldBox(main.db);

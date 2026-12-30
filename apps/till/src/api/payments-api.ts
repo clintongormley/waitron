@@ -444,6 +444,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   entry: "manual" | "reader" | "online" | null;
   applied: string;
   held?: string;
+  notCounted?: string;
   tip: string;
   tendered: string | null;
   /** Cash only: handed back when the payment was taken. */

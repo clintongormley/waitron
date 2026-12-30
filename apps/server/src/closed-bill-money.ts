@@ -8,6 +8,7 @@ import {
   givenUpAdvanceSql,
   invoiceCorrections,
   refunds as refundRows,
+  standingDeduction,
   tenders,
   type Transaction,
 } from "@waitron/db";
@@ -247,6 +248,21 @@ export function goodwillCents(tx: Transaction, billId: string): number {
     select ${handedBackCentsSql(sql`s.id`)} as goodwill
     from sales s where s.working_order_id = ${billId}`);
   return row?.goodwill ?? 0;
+}
+
+/** Whether the receipt `saleId`, or its bill once `reopened`, takes nothing off for `advance`, and no
+ * give-back is why: {@link givenBackCentsSql} counts the advance's money when one is. */
+export function stoppedCounting(
+  tx: Transaction,
+  saleId: string,
+  advance: string,
+  reopened: boolean,
+): boolean {
+  return !!tx.get(sql`select 1 where (${reopened ? 1 : 0}
+      or ${standingDeduction(sql`${saleId}`, sql`${advance}`)} = 0)
+    and not exists (select 1 from sales gc join sale_lines gl on gl.sale_id = gc.id
+      where gl.deducts_sale_id = ${advance} and ${correctivesOf(sql`gc`, sql`${saleId}`)}
+        and ${givenBackSql(sql`gc`)})`);
 }
 
 function giveBacksSql(sale: SQL, each: SQL): SQL {
