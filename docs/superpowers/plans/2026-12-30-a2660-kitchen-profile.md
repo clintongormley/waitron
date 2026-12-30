@@ -9,7 +9,7 @@
 ## Current design
 
 - `DESIGN.md:4785` — A1851 parts 1–4, d1–d5 and m3–m6, owner approved 4 Dec 2026, number wording 6 Dec.
-- `DESIGN.md:4708–4734` — chooser p2 (10 Dec), A2010 §1–4 s1 and A2008 §3 k1, k7–k9 (11 Dec 2026), owner approved. Keep layouts, formats and controls.
+- `DESIGN.md:4708–4734` — chooser p2 (10 Dec), A2010 §1–4 s1 and A2008 §3 k1, k7–k9 (11 Dec 2026), owner approved. Keep layouts, formats and controls. The development hint awaits watcher clearance.
 
 ## Pieces used
 
@@ -18,14 +18,14 @@
 
 ## Failing tests first, then fixes
 
-- [ ] **“Grill opens Station on a devices change”** in `till-app-live-connection.test.ts`. Use `liveReadFixture` from the staff list. Send the subscribed change instead of synthesising `kitchen-screen-changed`. Expect Pat’s dish without login or reload. Keep the subscription and reverse-switch assertions. An empty Counter stays at sign-in.
-- [ ] **“Equipment reports the assigned form factor”** in `device-api.test.ts`. See both failures, then include the authenticated device’s `formFactor` on equipment GET. In `till-device-equipment.ts` and `till-app.ts`, only a current reply for this signed-out device on lock, outside sign-in, with `kds` triggers existing `boot()`. Keep board selection and permissions intact.
-- [ ] **“Only dev advertises automatic pairing”** in `device-api.test.ts` and **“Automatic pairing skips number directions”** in `till-device-chooser.test.ts`. First see the missing flag and misleading instructions. Pass `autoPair` from the same dev check through the chooser response into enrolment. Before submit, explain that a new device pairs automatically with the Counter starter profile and **Hardware → Devices → Edit → Device profile** for Kitchen. While awaiting approval show progress without a number. Keep the existing success screen. Keep status checks, navigation and manual pairing. Translate across all five staff languages. Leave the normal pairing flow and its guides alone.
-- [ ] Rerun changed suites individually with `pnpm --filter @waitron/<package> exec vitest run <file> --maxWorkers=2`, plus `till-enrol-screen.test.ts` and `join-e2e.test.ts`. Repeat the two-device walk headlessly in both themes at phone and tablet widths. Lane P reads before push. Request landing after its pass.
+- [ ] **“Grill opens Station on a devices change”** in `till-app-live-connection.test.ts`. Start at the staff list with `liveReadFixture` and supply `getDeviceEquipment` in the test. Send the subscribed change instead of synthesising `kitchen-screen-changed`. Expect Pat’s dish without login or reload. Keep the subscription and reverse-switch assertions. An empty Counter stays at sign-in. Cover a signed-in device after the session ends and a failed first `getTill` followed by a successful poll.
+- [ ] **“Equipment reports the assigned form factor”** in `device-api.test.ts`. See both failures, then include the authenticated device’s `formFactor` on equipment GET. In `till-device-equipment.ts` and `till-app.ts`, use optional `DeviceEquipmentRead.formFactor` on GET only. A current reply for this device with `kds` on lock, empty operator name and no login pending calls `boot()` even if setup already says Kitchen. This replaces any working-hours visit. Restart the PIN poll if still connected and signed out on lock after failure.
+- [ ] **“Only dev advertises automatic pairing”** in `device-api.test.ts` and **“Automatic pairing skips number directions”** in `till-device-chooser.test.ts`. First see the missing flag and misleading instructions. Pass `autoPair` from the same dev check through the chooser response into enrolment. Before submit, explain that a new device pairs automatically with the Counter starter profile and **Hardware → Devices → Edit → Device profile** for Kitchen. On automatic acceptance call `#confirmPairing(joinId)` directly. Keep number matching and status checks for manual pairing. Translate across all six till languages including Basque. Leave the normal pairing flow and its guides alone.
+- [ ] Rerun changed suites individually with `pnpm --filter @waitron/<package> exec vitest run <file> --maxWorkers=2`, plus `till-enrol-screen.test.ts` and `join-e2e.test.ts`. Repeat the two-device walk headlessly in both themes at phone and desktop widths in English, Spanish and Galician. Lane P reads before push. Request landing after its pass.
 
 Land-check:
 product: 40-85
-tests: 45-100
+tests: 60-125
 files:
 - apps/server/src/device-api.ts
 - apps/server/src/device-api.test.ts
