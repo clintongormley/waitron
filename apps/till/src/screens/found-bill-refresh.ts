@@ -160,7 +160,8 @@ export function openBillPay(
   });
 }
 
-function takesMoney(h: FoundBillOpeningHost): boolean {
+export function canPayFoundBill(h: FoundBillOpeningHost): boolean {
+  if (!h.permissions().includes("payment.take")) return false;
   return (
     h.takesCash() ||
     h.capabilities().includes("integrated-card-payment") ||
@@ -171,12 +172,7 @@ function takesMoney(h: FoundBillOpeningHost): boolean {
 /** Leaves a finished bill's receipt for Pay over Bills; undefined where this person or till takes no
  * payment, or the receipt was not opened from Bills. */
 export function payAgainFrom(h: FoundBillOpeningHost, opening: FoundBillOpening) {
-  if (
-    h.historicalReceipt?.returnTo !== "find-bill" ||
-    !h.permissions().includes("payment.take") ||
-    !takesMoney(h)
-  )
-    return;
+  if (h.historicalReceipt?.returnTo !== "find-bill" || !canPayFoundBill(h)) return;
   return ({ workingOrderId, payAgain }: BillBalance) => {
     const label = h.result()?.invoiceNumber;
     opening.backToFindBill(true);
@@ -209,8 +205,7 @@ async function readPayInvoice(
     row.stillOwed === "0.00" ||
     !h.placement.fullInvoices() ||
     !actions.includes("take-orders") ||
-    !h.permissions().includes("payment.take") ||
-    !takesMoney(h)
+    !canPayFoundBill(h)
   )
     return;
   const stop = signal ?? opening.startRead().signal;

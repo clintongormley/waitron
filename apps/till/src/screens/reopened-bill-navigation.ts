@@ -286,6 +286,7 @@ export class ReopenedBillNavigation {
         .stage=${session.stage}
         .timeZone=${session.timeZone}
         .closes=${this.#foot(session)}
+        .pay=${app.opening().payReopened(session)}
         .moneyMoves=${session.bill !== undefined && moneyMoves(session.bill.balance)}
         .retry=${() => session.read()}
         .discount=${(detail: AdjustDetail) => void app.tillAdjustments().onAdjust(new CustomEvent("adjust", { detail }))}

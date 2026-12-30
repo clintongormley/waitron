@@ -150,6 +150,7 @@ export class TillReopenedBillScreen extends LitElement {
   @property({ type: Boolean }) moneyMoves = false;
   @property({ attribute: false }) retry!: () => unknown;
   @property({ attribute: false }) back!: () => void;
+  @property({ attribute: false }) pay?: () => void;
   @property({ attribute: false }) viewPayments!: () => void;
   /** Opens the discount of a dish or of the bill; without it neither is offered. */
   @property({ attribute: false }) discount?: (on: AdjustDetail) => void;
@@ -340,6 +341,13 @@ export class TillReopenedBillScreen extends LitElement {
     };
     if (this.moneyMoves) return undefined;
     if (closes) return renderOrderFoot({ ...nobody, closes });
+    if (this.pay && Number(bill.balance.outstanding) > 0)
+      return renderOrderFoot({
+        ...nobody,
+        payAmount: bill.balance.outstanding,
+        payPrimary: true,
+        onPay: this.pay,
+      });
     const excess = refundableOverpaid(bill.balance);
     if (excess === null || !refund) return undefined;
     return renderOrderFoot({

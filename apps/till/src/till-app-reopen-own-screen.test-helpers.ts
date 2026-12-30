@@ -113,11 +113,20 @@ export function resetBox() {
   };
 }
 
+const edit = {
+  billId: ID,
+  editorId: null,
+  editorName: null,
+  editorVersion: 2,
+  draftId: null,
+  draftRevision: null,
+};
+
 export const boxApi = (over: Record<string, unknown> = {}): Record<string, Mock> => ({
   findBillOptions: vi.fn().mockResolvedValue({ ...billOptions, timeZone: "Europe/Madrid" }),
   listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
   listTransactions: vi.fn(async () => openPage([box.listed])),
-  getFindBill: vi.fn(async () => ({ ...box.listed, edit: null, close: null })),
+  getFindBill: vi.fn(async () => ({ ...box.listed, edit, close: null })),
   getBillReopening: vi.fn(async () =>
     box.reopened
       ? {
@@ -133,14 +142,7 @@ export const boxApi = (over: Record<string, unknown> = {}): Record<string, Mock>
           atTable: box.atTable,
           receipt: box.receipt,
           dishes: billOrderRows(ID, box.lines),
-          edit: {
-            billId: ID,
-            editorId: null,
-            editorName: null,
-            editorVersion: 2,
-            draftId: null,
-            draftRevision: null,
-          },
+          edit,
           removable: box.removable,
         }
       : { reopened: false, revision: 7, mayReopen: box.mayReopen, receipt: box.receipt },
@@ -188,7 +190,7 @@ export const line = (el: TillApp) =>
 export const said = (el: TillApp) => line(el)?.textContent.trim();
 export const foot = (el: TillApp) =>
   [...own(el)!.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-button"]>("[data-foot]")].map(
-    (button) => [button.textContent.trim(), button.variant],
+    (button) => [button.textContent.trim().replace(/\s+/g, " "), button.variant],
   );
 export const press = (el: TillApp, selector: string) => inOwn(el, selector)!.click();
 export const back = (el: TillApp) =>

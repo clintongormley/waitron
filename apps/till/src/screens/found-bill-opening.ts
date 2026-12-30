@@ -1,3 +1,4 @@
+import type { ReopenedBillSession } from "../state/reopened-bill-session.js";
 import * as bills from "./find-bill-open.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { ReceiptReopen } from "./receipt-reopen.js";
@@ -679,6 +680,26 @@ export class FoundBillOpening {
       if (session === h.operatorSession() && visit === this.visit) h.setFindBillBusy(false);
     }
   }
+
+  payReopened(reopened: ReopenedBillSession) {
+    const { billId } = reopened;
+    const h = this.host;
+    if (!collection.canPayFoundBill(h)) return undefined;
+    return async () => {
+      const session = h.operatorSession();
+      const stop = this.startRead().signal;
+      const row = await withinLimit(
+        (signal) => collection.readFoundBill(h, billId, signal),
+        TABLE_REQUEST_LIMIT_MS,
+        stop,
+      ).catch(() => undefined);
+      if (stop.aborted || reopened.ended || session !== h.operatorSession()) return;
+      if (!row || row.workingOrderId !== billId) return h.setErrorKey("held.open_failed");
+      if (!row.offTable || Number(row.stillOwed) <= 0) return reopened.read();
+      await collection.openBillPay(h, row, session, true);
+    };
+  }
+
   async rereadFoundInvoice(billId: string): Promise<void> {
     const before = this.observation;
     if (before?.billId !== billId) return;
