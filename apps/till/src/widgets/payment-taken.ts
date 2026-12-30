@@ -184,18 +184,18 @@ export function pendingCheck(
   check: PayTaken["check"],
   busy = false,
   buttonClass?: string,
-  action: "check" | "count-paid" = "check",
+  action: "check" | "count-paid" | "refund-check" = "check",
 ) {
   if (!check) return nothing;
   return html`<wt-button
     variant=${buttonClass ? "primary" : "secondary"}
     class=${buttonClass ?? nothing}
-    ?data-check-pending=${action === "check"}
+    ?data-check-pending=${action !== "count-paid"}
     ?data-count-paid=${action === "count-paid"}
-    ${action === "count-paid" ? ignoreEarlyPress() : nothing}
+    ${action !== "check" ? ignoreEarlyPress() : nothing}
     .disabled=${busy}
     @click=${runPendingCheck(check)}
-    >${t(action === "check" ? "bill_pay.recheck" : "bill_pay.count_paid")}</wt-button
+    >${t(action === "count-paid" ? "bill_pay.count_paid" : "bill_pay.recheck")}</wt-button
   >`;
 }
 

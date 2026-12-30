@@ -156,6 +156,21 @@ export const catalanPay = {
   "bill_pay.sending_title": "Esperant el servidor",
   "bill_pay.share_back": "Divideix a parts iguals",
   "bill_pay.last_checked": "Última comprovació: {time}.",
+  "refund_waiting.missing": "{provider} encara no mostra la devolució.",
+  "refund_waiting.still": "{provider} continua sense mostrar la devolució.",
+  "refund_waiting.late": "Potser només s’endarrereix.",
+  "refund_waiting.offline": "No es pot connectar amb {provider}.",
+  "refund_waiting.possible": "Pot ser que la devolució s’hagi fet.",
+  "refund_waiting.tried": "Últim intent: {time}.",
+  "refund_waiting.unclear": "{provider} no ha dit si la devolució s’ha fet.",
+  "refund_waiting.making": "{provider} encara està fent la devolució.",
+  "refund_waiting.count": "Dona per no feta",
+  "refund_waiting.title": "Donar per no feta la devolució de {amount}?",
+  "refund_waiting.again":
+    "Després pots tornar a retornar els {amount} o conservar-los com a propina.",
+  "refund_waiting.twice":
+    "Si els retornes una altra vegada i la primera devolució també es fa, el client rebrà {amount} dues vegades.",
+  "refund_waiting.approval": "Devolució de {amount} · Dona per no feta",
   "bill_pay.count_paid": "Dona per pagat",
   "bill_pay.restored": "Compte restaurat",
   "bill_pay.confirm_note": "Nota sobre la confirmació del proveïdor",
@@ -500,6 +515,10 @@ export const catalanPay = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianPay = {
+  "refund_waiting.late": "Potser només s’endarrerix.",
+  "refund_waiting.possible": "Pot ser que la devolució s’haja fet.",
+  "refund_waiting.twice":
+    "Si els retornes una altra vegada i la primera devolució també es fa, el client rebrà {amount} dos vegades.",
   "bill_pay.booking_payments": "Posa el pagament d’una reserva en este compte",
   "bill_pay.online_held": "Este compte s’està pagant en línia.",
   "payment.print_invoice": "Imprimix la factura",

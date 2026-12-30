@@ -1,0 +1,209 @@
+import { css, LitElement, html, nothing, type PropertyValues } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import { formatMoney } from "@waitron/shared";
+import { baseStyles, moneyPlus, refundFooter, formMessage, formMessageStyles } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-step-sheet.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
+import type { BillRefundView } from "../api/payments-api.js";
+import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
+import { approvalStep, approvalStepStyles, type ApprovalAsked } from "./approval-step.js";
+import {
+  approverRefusal,
+  type ApproverRefusal,
+  type OverrideConfirmDetail,
+} from "./supervisor-override-dialog.js";
+import { pendingPaymentStyles } from "./bill-pay-dialog-styles.js";
+import { pendingCheck } from "./payment-taken.js";
+import { ignoreEarlyPress } from "./reason-steps.js";
+import { billRefundSheetTitleStyles } from "./bill-refund-dialog.js";
+import { trackDialog } from "./track-dialog.js";
+
+type WaitingRefund = Pick<
+  BillRefundView,
+  "id" | "appliedAmount" | "tipAmount" | "provider" | "lastLookupAnswer" | "lastLookupAt"
+>;
+
+@customElement("till-refund-waiting")
+export class TillRefundWaiting extends LitElement {
+  static override styles = [
+    baseStyles,
+    billRefundSheetTitleStyles,
+    pendingPaymentStyles,
+    approvalStepStyles,
+    formMessageStyles,
+    css`
+      :host {
+        display: block;
+      }
+      p {
+        margin: 0;
+      }
+      p + p {
+        margin-block-start: var(--wt-space-3);
+      }
+    `,
+  ];
+  @property({ attribute: false }) refund!: WaitingRefund;
+  @property({ attribute: false }) approval: ApprovalAsked | null = null;
+  @property({ attribute: false }) check!: (id: string) => Promise<void>;
+  @property({ attribute: false }) count!: (
+    id: string,
+    proof?: OverrideConfirmDetail,
+  ) => Promise<void>;
+  @state() private busy = false;
+  @state() private step: "confirm" | "approval" | null = null;
+  @state() private checked = false;
+  @state() private error = "";
+
+  @state() private refused: ApproverRefusal | null = null;
+  private get canCount() {
+    const answer = this.refund.lastLookupAnswer;
+    return answer !== "pending" && answer !== "ambiguous";
+  }
+  override willUpdate(changed: PropertyValues<this>) {
+    const prior = changed.get("refund");
+    if (prior && prior.id !== this.refund.id) {
+      this.step = null;
+      this.checked = false;
+      this.error = "";
+      this.refused = null;
+    }
+    if (!this.canCount) this.step = null;
+  }
+  private close() {
+    if (this.busy) return;
+    this.step = null;
+    this.refused = null;
+    this.error = "";
+  }
+  private async submit(action: "check" | "count", proof?: OverrideConfirmDetail) {
+    if (this.busy) return;
+    if (action === "count" && this.approval && !proof) {
+      this.step = "approval";
+      return;
+    }
+    const { id } = this.refund;
+    this.busy = true;
+    this.error = "";
+    try {
+      if (action === "check") {
+        await this.check(id);
+        this.checked = id === this.refund.id;
+      } else {
+        await this.count(id, proof);
+        this.step = null;
+      }
+    } catch (error) {
+      if (id !== this.refund.id) return;
+      if (proof) this.refused = approverRefusal(error, proof.personId);
+      else this.error = t("adjust.unconfirmed_unread");
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  override render() {
+    const { provider, lastLookupAnswer: answer = "unreachable", lastLookupAt } = this.refund;
+    const title =
+      answer === "pending"
+        ? "refund_waiting.making"
+        : answer === "unreachable"
+          ? "refund_waiting.offline"
+          : answer === "none"
+            ? this.checked
+              ? "refund_waiting.still"
+              : "refund_waiting.missing"
+            : "refund_waiting.unclear";
+    const time = lastLookupAt ? clockTime(Date.parse(lastLookupAt)) : "";
+    const canCount = this.canCount;
+    return html`<div class="tone" role="status">
+        <div class="tone-title">
+          ${fill(t(title), { provider: provider === "sumup" ? "SumUp" : (provider ?? "") })}
+        </div>
+        <div class="tone-body">
+          ${answer === "none" ? t("refund_waiting.late") : nothing}
+          ${answer === "unreachable" ? t("refund_waiting.possible") : nothing}
+          ${time ? fill(t(answer === "unreachable" ? "refund_waiting.tried" : "bill_pay.last_checked"), { time }) : nothing}
+        </div>
+        ${this.step === null ? formMessage(this.error) : nothing}
+        <div class="ask-actions">
+          ${pendingCheck(() => this.submit("check"), this.busy, undefined, "refund-check")}
+          ${
+            canCount
+              ? html`<wt-button
+                  variant="secondary"
+                  ${ignoreEarlyPress()}
+                  .disabled=${this.busy}
+                  @click=${() => {
+                    if (!this.busy) {
+                      this.step = "confirm";
+                      this.error = "";
+                      this.refused = null;
+                    }
+                  }}
+                  >${t("refund_waiting.count")}</wt-button
+                >`
+              : nothing
+          }
+        </div>
+      </div>
+      ${canCount && this.step ? this.window() : nothing}`;
+  }
+
+  private window() {
+    const amount = formatMoney(
+      moneyPlus(this.refund.appliedAmount, this.refund.tipAmount),
+      currentLocale(),
+    );
+    const approval = this.step === "approval" ? this.approval : null;
+    const heading = approval
+      ? t("give_back.approval_title")
+      : fill(t("refund_waiting.title"), { amount });
+    return html`<wt-step-sheet
+      ${trackDialog()}
+      modal
+      form-layout
+      open
+      ?focus-sheet=${!approval}
+      .busy=${this.busy}
+      .ariaLabel=${heading}
+      .closeLabel=${t("bill_refund.close")}
+      @wt-step-sheet-dismiss=${this.close}
+      @override-cancel=${this.close}
+      @override-confirm=${(e: CustomEvent<OverrideConfirmDetail>) => {
+        e.stopPropagation();
+        void this.submit("count", e.detail);
+      }}
+    >
+      <h2 class="sheet-title" slot="heading">${heading}</h2>
+      ${
+        approval
+          ? approvalStep({
+              approval: { ...approval, error: this.refused },
+              what: fill(t("refund_waiting.approval"), { amount }),
+              busy: this.busy,
+            })
+          : html` <p>${fill(t("refund_waiting.again"), { amount })}</p>
+              <p>${fill(t("refund_waiting.twice"), { amount })}</p>
+              ${refundFooter(
+                html`<wt-form-actions .error=${this.error}>
+                  <wt-button
+                    slot="cancel"
+                    variant="secondary"
+                    .disabled=${this.busy}
+                    @click=${this.close}
+                    >${t("action.cancel")}</wt-button
+                  >
+                  <wt-button
+                    variant="primary"
+                    ${ignoreEarlyPress()}
+                    .loading=${this.busy}
+                    @click=${() => this.submit("count")}
+                    >${t("refund_waiting.count")}</wt-button
+                  >
+                </wt-form-actions>`,
+              )}`
+      }
+    </wt-step-sheet>`;
+  }
+}
