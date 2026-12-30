@@ -1,7 +1,8 @@
 import "./errors.js";
+import { returnedElsewhere } from "./closed-bill-money.js";
 import type { AuthzInput } from "@waitron/identity";
 import { correctionTargetFor } from "@waitron/core";
-import { and, eq, inArray, isNull, gt } from "drizzle-orm";
+import { and, eq, inArray, isNull, gt, sql } from "drizzle-orm";
 import {
   invoiceCorrectionRefunds,
   refunds,
@@ -258,6 +259,8 @@ export async function creditBookingAdvances(
     );
     let refundId: string | null = null;
     if (req.outcome === "given_back") {
+      const money = returnedElsewhere(tx, sql`paid.sale_id = ${saleId}`);
+      if (money) throw new AppError("tender.refunded_elsewhere", { money });
       const [tender] = await tx
         .select({ id: tenders.id })
         .from(tenders)

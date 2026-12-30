@@ -45,7 +45,7 @@ export function bookingCardRequest(id: string, body: Record<string, unknown>) {
     core: BookingAdvanceServices,
   ) {
     const [row] = await seat.withPayments(tx, [booking], core);
-    const waiting = row!.payments.filter((p) => p.waiting || p.correctionDue);
+    const waiting = row!.payments.filter((p) => p.waiting);
     const [current] = waiting;
     if (
       booking.status !== "booked" ||

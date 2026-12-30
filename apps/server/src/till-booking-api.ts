@@ -220,8 +220,20 @@ export function mountTillBookingApi(
           session,
           id,
           body,
-          async (tx, { seat, booking }) => {
-            if (booking.status === "booked") await seat.cancel(tx, id, core);
+          async (tx, { seat, booking }, current, approver, override) => {
+            if (booking.status !== "booked") return;
+            await seat.cancel(tx, id, core, async (ids) => {
+              await core.refuseWaitingAdvances(tx, [saleId]);
+              await creditBookingAdvances(tx, refundDeps, cfg, {
+                saleIds: ids.filter((other) => other !== saleId),
+                payments: [],
+                outcome: "given_back",
+                place: "already_returned",
+                personId: current.personId,
+                authorizedBy: approver,
+                authz: { sessionId: current.sessionId, override },
+              });
+            });
           },
           "give_back",
         );

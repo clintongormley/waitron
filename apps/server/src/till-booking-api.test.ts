@@ -1148,8 +1148,33 @@ async function cardCancellation() {
     tenderId: await tenderOf(sale!.id),
     payments: await shownFor([sale!.id]),
   };
-  return { id, body };
+  return { id, body, take };
 }
+
+it("Cancel refunds the only waiting card and corrects the advance already returned", async () => {
+  const { id, body, take } = await cardCancellation();
+  expect(
+    (await take({ ...approve(), submissionId: randomUUID(), amount: "15.00" })).json.outcome,
+  ).toBe("received");
+  expect(await cancel(id, body)).toEqual(refused(409, "booking.payments_changed"));
+  expect(venue.card.refundCalls).toEqual([]);
+  const other = (await suite.db.select().from(payments)).find(
+    (p) => p.saleId !== body.payments[0]!.saleId,
+  )!;
+  const now = new Date();
+  await inTx(venue, (tx) =>
+    storeFoundRefunds(tx, { nodeId: venue.cfg.nodeId, now }, other.id, [
+      { providerRefundRef: "app", amount: centsToDecimal(1500), at: now },
+    ]),
+  );
+  const result = await cancel(id, body);
+  expect(result.json).toMatchObject({ refusal: null });
+  expect((await stored(id)).status).toBe("cancelled");
+  expect(venue.card.refundCalls).toMatchObject([{ amount: "40.00" }]);
+  expect(
+    (await suite.db.select().from(advanceOutcomes)).map((r) => r.amount).sort((a, b) => a - b),
+  ).toEqual([1500, 4000]);
+});
 
 it("refuses a different card without cancelling or refunding the booking", async () => {
   const { id, body } = await cardCancellation();
@@ -1774,8 +1799,7 @@ it.each(["part", "all"])(
 );
 
 it("sends no second refund for a booking already returned in full by the provider", async () => {
-  const { take } = await readerBooking();
-  expect((await take()).json.outcome).toBe("received");
+  const { id, body } = await cardCancellation();
   const [capture] = await suite.db.select().from(payments);
   const saleId = capture!.saleId!;
   const { pressBody, press, tenderOf } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
@@ -1793,6 +1817,16 @@ it("sends no second refund for a booking already returned in full by the provide
     { state: "failed", providerStatus: "completed", sentAt: null },
   ]);
   expect(venue.card.refundCalls).toEqual([]);
+  expect(
+    await cancel(id, {
+      ...approve(),
+      deposit: "give_back",
+      place: "outside_waitron",
+      payments: body.payments,
+    }),
+  ).toEqual(refused(409, "tender.refunded_elsewhere", { money: "40.00" }));
+  expect((await stored(id)).status).toBe("booked");
+  expect(await suite.db.select().from(advanceOutcomes)).toEqual([]);
 });
 
 async function countedBookingRefund(
