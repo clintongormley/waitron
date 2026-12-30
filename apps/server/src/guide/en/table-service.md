@@ -1910,6 +1910,10 @@ To arrange the same tables for different services,
 choose your department in **Departments** and open **Floor plans**. You could
 keep the terrace clear in your Standard set and open it in a Summer terrace set. Choose a zone
 under a set to place its tables. On a phone, tap the set’s zone count to show its zones first.
+
+Press **Place** beside each table you want on the plan, then **Save**.
+On the till, choose [Update layout](table-service.md#zone-reset) when offered.
+
 A table you leave off the plan is spare. To remove a table from both the list and the plan,
 confirm **Delete**, then press **Save**.
 After saving, choose **Close** to leave the editor. **Cancel** discards unsaved changes.

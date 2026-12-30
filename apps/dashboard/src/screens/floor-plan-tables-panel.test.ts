@@ -1,10 +1,10 @@
 import { proposeShortName } from "@waitron/shared";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import "./floor-plan-tables-panel.js";
 import type { FloorPlanTablesPanel } from "./floor-plan-tables-panel.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { DraftTable, FloorPlanDraft } from "./floor-plan-draft.js";
 
 let originalLocale = currentLocale();
@@ -108,7 +108,7 @@ it("shows each row's marker, name, seats and a bin, under Name and Seats heads",
   const [placed, spare] = rows(el);
   expect(placed!.querySelector("[data-marker]")!.getAttribute("data-marker")).toBe("placed");
   expect(spare!.querySelector("[data-marker]")!.getAttribute("data-marker")).toBe("spare");
-  await expect.element(toggle(spare!)).toHaveAccessibleName("Terrace 2 Floor plan");
+  await expect.element(toggle(spare!)).toHaveAccessibleName("Terrace 2 Floor plan Place");
   expect(placed!.querySelector("[data-seats]")!.textContent!.trim()).toBe("4");
   expect(spare!.querySelector("[data-seats]")!.textContent!.trim()).toBe("—");
   expect(
@@ -550,3 +550,53 @@ it.each([
   el.style.setProperty("--wt-font-family", "monospace");
   expect(text.getClientRects().length).toBeLessThanOrEqual(lines);
 });
+
+it("only spare tables offer Place", async () => {
+  const el = await open({ draft: joined });
+  expect(toggle(row(el, "Counter 4")).innerText).toBe("");
+  el.draft = apart;
+  await el.updateComplete;
+  expect(toggle(row(el, "Counter 4")).innerText).toBe("Place");
+  expect(getComputedStyle(row(el, "Counter 4").querySelector(".place")!).textDecorationLine).toBe(
+    "underline",
+  );
+  expect(toggle(row(el, "Counter 3")).innerText).toBe("");
+});
+
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"] as const)(
+  "keeps Place clear of the table name in %s",
+  async (locale) => {
+    setLocale(locale);
+    const el = await open({ marks: new Map([["m3", "No room"]]) });
+    const root = document.documentElement.style;
+    const original = root.fontSize;
+    onTestFinished(() => {
+      root.fontSize = original;
+    });
+    el.style.setProperty("--wt-font-family", "Verdana");
+    const spare = row(el, "Terrace 2");
+    const button = toggle(spare);
+    const label = t("floor_plan_editor.place");
+    expect(button.innerText).toBe(label);
+    expect(button.getAttribute("aria-label")).toContain(label);
+    for (const [width, size] of [
+      [288, 16],
+      [390, 16],
+      [390, 32],
+    ] as const) {
+      root.fontSize = size + "px";
+      el.style.width = width + "px";
+      const text = document.createRange();
+      text.selectNodeContents(button.querySelector(".place")!);
+      expect(text.getClientRects()).toHaveLength(1);
+      const word = text.getBoundingClientRect();
+      const bounds = button.getBoundingClientRect();
+      const name = spare.querySelector("[data-name]")!.getBoundingClientRect();
+      expect(word.left).toBeGreaterThanOrEqual(bounds.left);
+      expect(word.right).toBeLessThanOrEqual(bounds.right);
+      expect(word.right).toBeLessThan(name.left);
+      text.selectNodeContents(spare.querySelector("[data-mark]")!);
+      expect(text.getBoundingClientRect().left).toBeCloseTo(name.left, 0);
+    }
+  },
+);

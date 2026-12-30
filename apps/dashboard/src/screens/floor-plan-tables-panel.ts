@@ -30,6 +30,7 @@ export class FloorPlanTablesPanel extends LitElement {
         gap: var(--wt-space-2);
         container-type: inline-size;
         --column-gap: var(--wt-space-2);
+        --toggle-width: max(var(--wt-tap-min), 3.5 * var(--wt-font-size-sm));
         --seat-width: calc(var(--wt-space-6) + var(--wt-space-2));
       }
       @container (width >= 320px) {
@@ -41,8 +42,23 @@ export class FloorPlanTablesPanel extends LitElement {
           --parts-share: 1.4fr;
         }
       }
+      .heads:not(:lang(en)),
+      li:not(:lang(en)) {
+        --toggle-width: max(var(--wt-tap-min), 4.5 * var(--wt-font-size-sm));
+      }
+      @container (width >= 308px) {
+        .heads:lang(gl),
+        li:lang(gl) {
+          --column-gap: var(--wt-space-1);
+          --seat-width: calc(var(--wt-tap-min) + var(--wt-space-1));
+          --name-share: 1fr;
+          --parts-share: 1.7fr;
+          --toggle-width: max(var(--wt-tap-min), 3.75 * var(--wt-font-size-sm));
+        }
+      }
       .heads:lang(eu),
       li:lang(eu) {
+        --toggle-width: max(var(--wt-tap-min), 3.75 * var(--wt-font-size-sm));
         --seat-width: calc(2 * var(--wt-space-6));
         --column-gap: var(--wt-space-1);
         --name-share: 1fr;
@@ -79,12 +95,18 @@ export class FloorPlanTablesPanel extends LitElement {
       .row {
         display: grid;
         grid-template-columns:
-          var(--wt-tap-min) minmax(0, var(--name-share, 2.5fr)) var(--seat-width)
+          var(--toggle-width) minmax(0, var(--name-share, 2.5fr)) var(--seat-width)
           minmax(0, var(--parts-share, 1fr));
         align-items: center;
         column-gap: var(--column-gap);
       }
+      .place {
+        text-decoration: underline;
+        font-size: var(--wt-font-size-sm);
+        color: var(--wt-color-primary-text);
+      }
       .row .toggle {
+        flex-direction: column;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -160,7 +182,7 @@ export class FloorPlanTablesPanel extends LitElement {
       .mark {
         grid-column: 1;
         margin: 0;
-        padding: 0 var(--wt-space-2) var(--wt-space-2) calc(var(--wt-tap-min) + var(--column-gap));
+        padding: 0 var(--wt-space-2) var(--wt-space-2) calc(var(--toggle-width) + var(--column-gap));
         color: var(--wt-color-danger);
         font-size: var(--wt-font-size-sm);
       }
@@ -233,6 +255,7 @@ export class FloorPlanTablesPanel extends LitElement {
     const joined = joinedTableOf(this.draft, table.key);
     const held = joined?.placement != null;
     const marker = held ? "joined" : placed ? "placed" : "spare";
+    const place = marker === "spare" ? t("floor_plan_editor.place") : null;
     return html`<li
       data-table=${table.key}
       aria-current=${this.selected === table.key ? "true" : nothing}
@@ -242,13 +265,14 @@ export class FloorPlanTablesPanel extends LitElement {
           type="button"
           class="toggle"
           data-action="toggle"
-          aria-label=${[name, t("floor_plan_editor.title"), ...(joined ? [this.#madeOf(table, joined)] : [])].join(" ")}
+          aria-label=${[name, t("floor_plan_editor.title"), ...(joined ? [this.#madeOf(table, joined)] : []), ...(place ? [place] : [])].join(" ")}
           aria-pressed=${placed ? "true" : "false"}
           aria-disabled=${held ? "true" : nothing}
           aria-describedby=${mark === undefined ? nothing : markId}
           @click=${() => this.#press(table)}
         >
           <span class="marker ${marker}" data-marker=${marker}></span>
+          ${place ? html`<span class="place">${place}</span>` : nothing}
         </button>
         <button
           type="button"

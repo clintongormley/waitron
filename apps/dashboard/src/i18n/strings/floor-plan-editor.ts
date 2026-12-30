@@ -24,6 +24,7 @@ export const catalanFloorPlanEditor = {
   "floor_plan_editor.size": "{width} per {height}",
   "floor_plan_editor.name_missing": "Cal un nom.",
   "floor_plan_editor.parts_too_few": "Calen almenys 2 taules.",
+  "floor_plan_editor.place": "Col·loca",
   "floor_plan_editor.add_tables": "Afegeix taules",
   "floor_plan_editor.add_joined_table": "Afegeix una taula unida",
   "floor_plan_editor.made_of": "Formada per",

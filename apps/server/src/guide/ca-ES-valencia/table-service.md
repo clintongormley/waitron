@@ -2015,7 +2015,12 @@ conserva el seu compte, i un tiquet que ja has emés conserva el nom original de
 A **Departaments**, tria el teu departament i obri **Plànols de sala** per a distribuir les mateixes taules de manera diferent
 segons el servei. Per exemple, pots deixar la terrassa buida en el conjunt Estàndard i obrir-la en
 un conjunt Terrassa d’estiu. Tria una zona dins d’un conjunt per a col·locar-ne les taules. En un
-mòbil, toca el nombre de zones del conjunt per a mostrar primer les zones. Una taula que deixes fora
+mòbil, toca el nombre de zones del conjunt per a mostrar primer les zones.
+
+Prem **Col·loca** al costat de cada taula que vulgues en el plànol i després **Guarda**.
+En la caixa, tria [Actualitza el plànol](table-service.md#zone-reset) quan veges l’opció.
+
+Una taula que deixes fora
 del plànol queda de reserva. Per a llevar una taula de la llista i del plànol alhora, confirma
 **Elimina** i després prem **Guarda**.
 Després de guardar, prem **Tanca** per a eixir de l’editor. **Cancel·la** descarta els canvis sense guardar.
