@@ -92,6 +92,8 @@ export function savedPay(
 ): ContractPay | null {
   if (!allowed && ("pay" in input || "keepPay" in input))
     throw new AppError("authorization.not_permitted", { permission: "staff_pay.manage" });
+  if ("keepPay" in input && input.keepPay !== true)
+    throw new AppError("contract.invalid", { field: "keepPay" });
   if ("pay" in input) {
     const pay = parsePay(input.pay);
     if (!pay) return null;
