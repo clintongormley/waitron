@@ -141,6 +141,8 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 
 ### Fiscal records, invoices and the asesor
 
+- **After a switch, check that a linked bill closes when the old box kept the booking payment as a charge.** A2614-OWN covers a full refund only.
+
 - **Reopening a bill with goodwill after a VAT change.**
   [Detail](backlog/fiscal.md#reopening-a-bill-after-a-vat-change)
 

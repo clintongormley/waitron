@@ -7,6 +7,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
+import { printBill } from "./testing/split-after-print-fixture.js";
 import { bookedParty, issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
@@ -211,5 +212,51 @@ it.each(["kept", "given_back", "used"] as const)(
     else expect(before.outcome?.kind).toBe(action);
     await returnedTo(now, old);
     expect(await describe()).toMatchObject({ outcome: before.outcome, usedOn: before.usedOn });
+  },
+);
+
+it.each(["before linking", "after linking", "after linking then printing"])(
+  "charges and files the full meal when news of a full refund arrives %s",
+  async (when) => {
+    const { old, billId, mia } = await tables();
+    const now = await takeOverOnCopy(old);
+    const { ok, onAdvance, billOf, advances, partyOf } = on(now);
+    await answerNotPaid(now, billId);
+    expect(await offered(now, billId)).toEqual(["10.00"]);
+    if (when !== "before linking") {
+      ok(await take(now, billId, mia));
+      expect((await onAdvance.balance(billId)).outstanding).toBe("5.00");
+    }
+    const session = await adminSession(old);
+    await bookingPaymentCredit(
+      () => old.venue,
+      () => session,
+    ).credit([mia], { outcome: "given_back" });
+    const batches = await returnedTo(now, old);
+    expect(batches).toContain(true);
+    expect(batches).not.toContain(false);
+    expect(await offered(now, billId)).toEqual([]);
+    if (when === "before linking") {
+      expect(await take(now, billId, mia)).toMatchObject({
+        status: 409,
+        json: { code: "advance.not_waiting" },
+      });
+      expect((await onAdvance.balance(billId)).payments).toEqual([]);
+    } else {
+      expect(await onAdvance.balance(billId)).toMatchObject({
+        status: "open",
+        payments: [{ left: "0.00" }],
+      });
+    }
+    expect((await onAdvance.balance(billId)).outstanding).toBe("15.00");
+    if (when === "after linking then printing") {
+      ok(await printBill(now.venue, { partyId: partyOf(billId) }, billId, true));
+      expect((await onAdvance.balance(billId)).outstanding).toBe("15.00");
+    }
+    await cash(now, billId, "15.00");
+    expect(billOf(billId).status).toBe("settled");
+    expect((await onAdvance.balance(billId)).outstanding).toBe("0.00");
+    expect((await advances.filedAs(await advances.restId(billId))).total).toBe("15.00");
+    expect(await filed(now)).toBe("15.00");
   },
 );
