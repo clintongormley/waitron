@@ -223,7 +223,9 @@ function undeliveredDocument(
         send: (printerId?: string) =>
           correction
             ? api.reprintTransaction(correction.saleId, undefined, printerId)
-            : api.printReceipt(billId),
+            : said.correction
+              ? api.reprint(billId)
+              : api.printReceipt(billId),
       },
     },
   };
@@ -269,6 +271,21 @@ function correctionDelivered(
     : undelivered("unsent", reason);
 }
 
+/** What to say, after `closed`, of the copy asked for of a reopened bill that filed nothing. The box
+ * leaves it to the till to know that no printer took it. */
+function copyPrinted(
+  till: PaidBillCloseTill,
+  api: TillApi,
+  billId: string,
+  ticket: ZeroCloseResult,
+  closed: string,
+): { ticket: ZeroCloseResult; undelivered?: Undelivered } {
+  if (hasPrinter(till, undefined)) return { ticket };
+  const reason = noPrinterReason(till, deliversAsFullInvoice(ticket));
+  const said = { refunded: closed, why: t(reason), reason, correction: true as const };
+  return undeliveredDocument(api, billId, ticket, "unassigned", said);
+}
+
 /** Closes a reopened bill with money left to pay or give back: printed, emailed, or as it was. Sent
  * once: a second send would find the bill closed. */
 async function closeUnsettledBill(
@@ -279,6 +296,7 @@ async function closeUnsettledBill(
 ): Promise<PaidBillClosing | undefined> {
   const [api, session] = [till.api(), till.operatorSession()];
   const { billId } = view;
+  const said = t("bill.issued");
   const issued = (lost?: CounterError) => close.how !== "unchanged" && { issued: { lost } };
   const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
   let answer: PaidBillClosing;
@@ -286,15 +304,17 @@ async function closeUnsettledBill(
     if (till.unsaved?.()) throw { code: "draft.out_of_date" };
     const sent = { ...close, expectedRevision };
     const { invoice, correction } = await api.closeReopenedBill(billId, sent, { signal });
-    // A till that may not print has nothing to offer for a document listed under Alerts.
-    const says = close.how === "print" && invoice && correction && till.mayPrint();
-    const ticket = says ? { ...invoice, correction } : undefined;
-    answer = {
-      ...(ticket
-        ? correctionDelivered(till, api, billId, ticket, "print", "", t("bill.issued"))
-        : { ticket }),
-      ...issued(),
-    };
+    const ticket = close.how === "print" ? invoice : undefined;
+    if (ticket && till.mayPrint())
+      answer = {
+        ...(correction
+          ? correctionDelivered(till, api, billId, { ...ticket, correction }, "print", "", said)
+          : copyPrinted(till, api, billId, ticket, said)),
+        ...issued(),
+      };
+    // A till that may not print has nothing to offer for a document listed under Alerts, and where
+    // nothing was filed, nothing was issued either.
+    else answer = { ticket: undefined, ...((!ticket || correction) && issued()) };
   } catch (cause) {
     const { code } = invoiceDeliveryRefusalOf(cause);
     // The shared words for this code speak of a payment, and none is taken here.

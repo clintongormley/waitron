@@ -84,7 +84,8 @@ export type SettlementDocument = {
     why: string;
     print?: { on?: string; send(printerId?: string): Promise<void> };
     closed?: "unassigned" | "unsent";
-    /** Set when a close's document is the correction of the receipt or invoice the window shows. */
+    /** Set when a close's document is the correction of the receipt or invoice the window shows, or
+     * another copy of it: how the first one went does not count. */
     correction?: true;
   };
   /** Set when the document follows a payment from Find a bill's window. */

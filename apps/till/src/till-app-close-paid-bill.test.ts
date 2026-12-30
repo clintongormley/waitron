@@ -559,18 +559,17 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
   async function openOwing(
     { bill, balance, api: over, ...setup }: Setup = {},
     answers: unknown[] = [],
-    way: "printed" | "listed" = "printed",
+    way: "printed" | "listed" | "nothing filed" = "printed",
   ) {
     const held: { box?: Awaited<ReturnType<typeof openPaid>>["box"] } = {};
-    const closeReopenedBill = vi.fn(async () => {
+    const closeReopenedBill = vi.fn(async (_id: string, { how }: { how: string }) => {
       const refusal = answers.shift();
       if (refusal !== undefined) throw refusal;
-      const correction = { saleId: "sale-2", fullInvoice: false, way };
-      return {
-        ...Object.assign(held.box!, closedRow),
-        invoice: invoiceOf("120.00"),
-        correction,
-      };
+      const bill = Object.assign(held.box!, closedRow);
+      if (how !== "print") return bill;
+      const invoice = invoiceOf("120.00");
+      if (way === "nothing filed") return { ...bill, invoice };
+      return { ...bill, invoice, correction: { saleId: "sale-2", fullInvoice: false, way } };
     });
     const opened = await openPaid({
       ...setup,
@@ -967,6 +966,59 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
     await expect.poll(() => documentWindow(el)).toBeUndefined();
     await expect.poll(() => issued(el)).toBe("Bill issued");
     expect(foot(el).map((button) => button.dataset.foot)).toEqual(["pay", "send"]);
+  });
+
+  it("opens Customer document where no printer is assigned and nothing was filed, to print a copy", async () => {
+    const [reprint, reprintTransaction] = [vi.fn().mockResolvedValue(undefined), vi.fn()];
+    const setDeviceEquipment = vi.fn().mockResolvedValue(receiptPrinterEquipment());
+    const alreadyPrinted: InvoiceDeliveryStatus = { ...NOT_DELIVERED, originalCompleted: true };
+    const { el, api } = await openOwing(
+      {
+        equipment: noPrinter,
+        api: {
+          reprint,
+          reprintTransaction,
+          setDeviceEquipment,
+          getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "done" }),
+          getReceiptEmailDeliveries: vi.fn().mockResolvedValue(alreadyPrinted),
+        },
+      },
+      [],
+      "nothing filed",
+    );
+    await openStep(el);
+    stepButton(el).click();
+    await expect
+      .poll(() => text(documentWindow(el)?.querySelector("[data-undelivered]")))
+      .toBe("No receipt printer is assigned to this device.");
+    const shown = documentWindow(el)!;
+    expect(text(shown.querySelector("wt-dialog"))).toContain("Bill issued");
+    const picker = () => shown.querySelector<HTMLElement>("[data-test=invoice-printer-toggle]");
+    await expect.poll(() => text(picker())).toBe("Receipt printer: None");
+    picker()!.click();
+    await expect.poll(() => shown.querySelector("wt-combobox")).not.toBeNull();
+    await chooseOption(shown.querySelector("wt-combobox")!, BAR_PRINTER.id);
+    const print = () => shown.querySelector<HTMLElement>("[data-print-undelivered]");
+    await expect.poll(() => text(print())).toBe(`Print on ${BAR_PRINTER.name}`);
+    print()!.click();
+    await expect.poll(() => reprint.mock.calls).toEqual([["wo-4"]]);
+    expect(reprintTransaction).not.toHaveBeenCalled();
+    expect(api.printReceipt).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["with a printer, saying Bill issued", true, "Bill issued"],
+    ["that may not print, saying nothing, as nothing was issued or printed", false, ""],
+  ])("closes with nothing filed on a till %s", async (_, prints, says) => {
+    const api = corrects({ emailAvailable: true, correctionDue: { fullInvoice: false } });
+    const { el, closeReopenedBill } = await openOwing({ prints, api }, [], "nothing filed");
+    await openStep(el);
+    stepButton(el).click();
+    await expect.poll(() => step(el)).toBeNull();
+    expect(closeReopenedBill.mock.calls).toEqual([printed()]);
+    await expect.poll(() => tableOrder(el).bills[0]!.status).toBe("placed");
+    await flush(el, 6);
+    expect([issued(el), redLine(el), documentWindow(el)]).toEqual([says, "", undefined]);
   });
 
   it.each([

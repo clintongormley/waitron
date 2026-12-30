@@ -1508,6 +1508,32 @@ describe("Print on a reopened bill, answering what it did", () => {
     expect(await undeliveredSaleIds(venue)).toContain(correction);
   });
 
+  it("closes the bill and lists its one correction when its print cannot be queued", async () => {
+    const { tabId } = await changedBill();
+    const receiptId = await ownSale(tabId);
+    const was = { filed: filed(), jobs: await jobs() };
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    onTestFinished(() => warned.mockRestore());
+    venue.db.run(sql`create temp trigger refuse_queueing before insert on print_jobs
+      begin select raise(abort, 'queueing refused'); end`);
+    onTestFinished(() => void venue.db.run(sql`drop trigger if exists temp.refuse_queueing`));
+
+    const answer = await close(tabId, "print");
+
+    ok(answer);
+    const [correction, ...more] = await correctivesOf(receiptId);
+    expect(more).toEqual([]);
+    expect(filed()).toEqual({ sales: was.filed.sales + 1, records: was.filed.records + 1 });
+    expect(await jobs()).toEqual(was.jobs);
+    expect(await statusOf(venue, tabId)).toBe("placed");
+    expect(answer.json.correction).toEqual({
+      saleId: correction!.id,
+      fullInvoice: false,
+      way: "listed",
+    });
+    expect(await undeliveredSaleIds(venue)).toContain(correction!.id);
+  });
+
   it("closes an unchanged bill on a till with no printer, filing, printing and listing nothing", async () => {
     const { tabId } = await printedBill(TORTE);
     printedAll();

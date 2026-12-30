@@ -320,6 +320,7 @@ export const tableOrderScreenStyles = css`
     display: flex;
     flex-direction: column;
     padding-inline: var(--order-row-inset);
+    padding-block-end: var(--wt-space-2);
   }
 
   .bill-printed,

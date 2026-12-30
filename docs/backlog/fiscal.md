@@ -24,7 +24,9 @@ The owner lands this fiscal change. Not yet true on every path. A receipt's corr
 receipt or credit that a till cannot print (it may not print receipts, has no receipt printer, or the
 print could not be queued) is emailed to the address its receipt was emailed to, else listed as not delivered
 (`deliverPartialCorrective`, `apps/server/src/partial-corrective.ts`; "where the correction a person's card leg
-files goes", `apps/server/src/invoice-correction-alerts.test.ts`). In a venue with neither a receipt printer
+files goes", `apps/server/src/invoice-correction-alerts.test.ts`). **Close** on a reopened bill with print chosen, or on a
+till that may not print with no address typed, never emails its receipt's correction: one it cannot print is listed
+(`closeAndPrintReopenedBill`, `apps/server/src/bill-reopen-close.ts`). In a venue with neither a receipt printer
 nor email set up that alert never clears, as it has no "handled" button. On a till with no receipt printer, staff choose print or email at Close for the bill’s first receipt or
 correction after a refund. Before you first close the bill, **Refund** offers the booking's own delivery
 choice when you refund one booking payment. When you refund several at once, each correction uses its
