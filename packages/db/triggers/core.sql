@@ -616,7 +616,8 @@ BEGIN
         AND (old.provider_refund_ref IS NULL OR new.provider_refund_ref IS old.provider_refund_ref)
         AND ((new.state = 'failed' AND new.provider_status IS old.provider_status
              AND new.provider_refund_ref IS old.provider_refund_ref)
-          OR (new.provider_status IS new.state AND new.state IN ('failed', 'completed')
+          OR (((new.provider_status IS new.state AND new.state IN ('failed', 'completed'))
+               OR (new.state = 'failed' AND new.provider_status IS 'pending'))
              AND coalesce(length(trim(new.provider_refund_ref)), 0) > 0)))
       OR (old.state = 'pending'
         AND (old.sent_at IS NULL OR new.sent_at IS old.sent_at)

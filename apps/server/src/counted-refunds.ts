@@ -52,8 +52,9 @@ export async function checkBeforeRefund(
     const found = checked?.lookup;
     if (checked?.refund.state === "completed" && sale)
       throw new AppError("give_back.changed", { saleId: sale });
-    if (checked?.refund.state === "completed" || checked?.refund.providerStatus === "failed")
-      continue;
+    if (checked?.refund.state === "completed")
+      throw new AppError("bill.changed", { workingOrderId: bill! });
+    if (checked?.refund.providerStatus === "failed") continue;
     if (found?.kind === "none" && row.providerStatus !== "pending") continue;
     if (
       card ||

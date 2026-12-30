@@ -180,10 +180,11 @@ function alerts() {
     .map((r) => r.code);
 }
 
-async function counted() {
+async function counted(full = false) {
   const v = at.venue;
   const { tabId: id } = await seatedWith(v, "Octopus", "Croquettes");
-  const payment = await takeContribution(v, id, "30.00", { method: "card" });
+  if (full) await takeContribution(v, id, "20.00");
+  const payment = await takeContribution(v, id, full ? "10.00" : "30.00", { method: "card" });
   expect((await reopenInPlace(v, id)).status).toBe(200);
   expect((await cancelItemHttp(v.db, v.app, v.cookie, id, 2)).status).toBe(200);
   const s = provider();
@@ -211,6 +212,7 @@ async function counted() {
   return {
     ...s,
     id,
+    payment,
     show,
     refund,
     daily,
@@ -376,3 +378,60 @@ it.each(["receipt", "give back", "correction"])(
     expect(s.posts).toHaveLength(1);
   },
 );
+
+it("does not revisit a refusal from SumUp", async () => {
+  const s = await counted();
+  s.show("no", "FAILED");
+  await s.recover();
+  expect(s.rows()[0]?.providerStatus).toBe("failed");
+  s.reads.length = 0;
+  await s.recover(3600000);
+  expect(s.reads).toEqual([]);
+});
+
+it("requires a provider number and preserves the person's decision", async () => {
+  const s = await counted();
+  const db = at.venue.db;
+  const change = (fields: Partial<typeof refunds.$inferInsert>) =>
+    db.update(refunds).set(fields).where(eq(refunds.id, s.first.id)).run();
+  const finished = {
+    state: "completed",
+    providerStatus: "completed",
+    completedAt: s.first.sentAt,
+  } as const;
+  expect(() => change(finished)).toThrow();
+  expect(() => change({ ...finished, providerRefundRef: "x", failedAt: null })).toThrow();
+  expect(() =>
+    change({ ...finished, providerRefundRef: "x", attestationNote: "changed" }),
+  ).toThrow();
+  s.show();
+  await s.recover();
+  expect(s.rows()[0]?.state).toBe("completed");
+  expect(() => change({ state: "failed", completedAt: null })).toThrow();
+});
+
+it("raises one alert even when the whole card payment went back twice", async () => {
+  const s = await counted(true);
+  expect((await s.refund(true)).status).toBe(200);
+  s.show();
+  await s.recover();
+  await s.recover(240000);
+  expect(alerts()).toEqual(["bill.refund_found"]);
+});
+
+it("stops a fresh refund of part of the payment even when the payment still has money", async () => {
+  const s = await counted();
+  s.show();
+  const result = await refundAsManager(at.venue, s.id, s.payment, "10.00");
+  expect(s.posts).toHaveLength(1);
+  expect(result.status).toBe(409);
+});
+
+it("does not forget an in-progress event when a later list is empty", async () => {
+  const s = await counted();
+  s.show("first", "PENDING");
+  await s.recover();
+  s.events.length = 0;
+  expect((await s.refund()).status).toBe(409);
+  expect(s.posts).toHaveLength(1);
+});
