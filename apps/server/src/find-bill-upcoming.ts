@@ -63,6 +63,7 @@ export async function readUpcoming(
     .filter((row) => (!past && upcoming(row)) || paid.has(row.id))
     .map(({ id, bookingDate, bookingTime, partySize, contactName, tableName }) => ({
       id,
+      ...(paid.has(id) && { past: true as const }),
       bookingDate,
       bookingTime,
       partySize,

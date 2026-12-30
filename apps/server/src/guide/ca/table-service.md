@@ -404,9 +404,9 @@ factura que no s’hagi enviat per correu i tria **Envia per correu electrònic*
 
 ## Cerca, canvia o cancel·la una reserva {#find-booking}
 
-Quan un client truqui per una reserva, obre **Comptes** i escriu el seu nom o el telèfon. Les
-reserves d’avui endavant surten les primeres, sota **Properes** si la cerca també troba visites
-anteriors. Prem la reserva per veure’n les dades.
+Quan un client truqui per una reserva, obre **Comptes** i escriu el seu nom o el telèfon.
+Si també trobes visites anteriors, a **Properes** veuràs les reserves d’avui endavant dels clients que encara no s’han assegut.
+Prem la reserva per veure’n les dades.
 També pots cercar les reserves d’ahir amb un pagament pendent o ja afegit a un compte.
 
 Tria **Canvia la reserva** per canviar els comensals, la data, l’hora o la taula i després **Desa**.
@@ -2389,7 +2389,7 @@ En tancar-lo, tria com lliurar el tiquet o la factura.
 
 Abans d’asseure el grup des de la reserva, comprova quant ha pagat. Waitron afegeix el pagament al compte automàticament. Si els comensals fan una comanda de 17,50 € des del mòbil i ja han pagat 10,00 €, el mòbil els demana 7,50 € ([Registra el pagament d’una reserva](modules.md#booking-payment-record)).
 
-Si els clients ja estan asseguts, obre la reserva a **Comptes**. També pots fer servir la fitxa de la reserva en asseure el grup. Tria **Posa 10,00 € en un compte** → **Una taula**. Comprova la taula abans de prémer-la. Si hi ha diversos comptes, tria el compte obert amb els seus plats. Waitron afegeix tots els pagaments pendents alhora i obre el compte.
+Si els clients ja estan asseguts, obre la reserva a **Comptes**. També pots fer servir la fitxa de la reserva en asseure el grup. Tria **Posa 10,00 € en un compte** → **Una taula**. Només veus taules amb clients asseguts. Només hi apareixen els comptes oberts. Tria el que té els seus plats. Waitron afegeix tots els pagaments pendents alhora i obre el compte.
 
 Si el pagament es va facturar a un altre client, tria un compte al seu nom o fes servir **Retornar…** a **Reserves** del tauler i cobra l’àpat a part. Si el tiquet no duu nom i el client vol el pagament al seu nom, obre el tiquet a **Comptes** i tria **Passa a factura completa** si tens l’opció abans de tancar el compte.
 

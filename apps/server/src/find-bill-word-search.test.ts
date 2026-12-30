@@ -1420,11 +1420,12 @@ describe("the bookings still to come", () => {
     const previous = [late, completed].sort();
     expect.soft(upcoming(await search("marta", { preset: "yesterday" }))).toEqual(previous);
     expect.soft(upcoming(await search("marta", { preset: "today" }))).toEqual([seated, future]);
-    expect(upcoming(await search("marta", { preset: "any" }))).toEqual([
+    const all = await search("marta", { preset: "any" });
+    expect(all.upcoming?.filter((row) => row.past).map(({ id }) => id)).toEqual([
       ...previous,
       seated,
-      future,
     ]);
+    expect(upcoming(all)).toEqual([...previous, seated, future]);
 
     await seedBusinessDay(suite.db, { dayCutover: "15:00" });
     const day = addDay(today, -2);
