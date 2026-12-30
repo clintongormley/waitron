@@ -212,9 +212,8 @@ export async function issueBillAtClose(
     .map(({ row }) => row);
   const mealEndedAt =
     counter || paidByBooking
-      ? ((await (counter
-          ? latestAcceptance(tx, received)
-          : bookedMealEnd(tx, billId, received))) ?? dayEndedAt(rule.venueClock, bill.openedAt))
+      ? ((await (counter ? latestAcceptance(tx, received) : bookedMealEnd(tx, billId, received))) ??
+        dayEndedAt(rule.venueClock, bill.openedAt))
       : undefined;
   const invoice = await priceForIssuance(
     tx,
