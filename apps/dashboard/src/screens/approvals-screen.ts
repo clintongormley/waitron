@@ -1,3 +1,4 @@
+import { ApprovalCards } from "./approval-cards.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import { formatScheduledShift } from "@waitron/dashboard-modules";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -150,7 +151,12 @@ export class ApprovalsScreen extends LitElement {
   readonly #listRefusals = new ListRefusalActions(this, ".queues", () => {
     this.errorKey = null;
   });
-  @state() private busy = false;
+  readonly #cards = new ApprovalCards();
+  @property({ type: Boolean }) hoursBusy = false;
+  @state() deciding?: { id: string; decision: "approved" | "rejected" };
+  get busy() {
+    return this.hoursBusy || !!this.deciding;
+  }
   readonly #reads: Record<QueueRead, () => Promise<void>> = {
     listPendingSwaps: () =>
       this.#queries.watch("listPendingSwaps", [], (value) => {
@@ -190,7 +196,7 @@ export class ApprovalsScreen extends LitElement {
 
   async #decideSwap(swapId: string, decision: "approved" | "rejected"): Promise<void> {
     if (this.busy) return;
-    this.busy = true;
+    this.deciding = { decision, id: "swap-" + swapId };
     this.errorKey = null;
     try {
       await this.api.decideSwap(swapId, decision);
@@ -199,13 +205,13 @@ export class ApprovalsScreen extends LitElement {
       this.#refusedQueue = "listPendingSwaps";
       this.errorKey = codeOf(error);
     } finally {
-      this.busy = false;
+      this.deciding = undefined;
     }
   }
 
   async #decideAbsence(a: PendingAbsence, decision: "approved" | "rejected"): Promise<void> {
     if (this.busy) return;
-    this.busy = true;
+    this.deciding = { decision, id: "absence-" + a.id };
     this.errorKey = null;
     try {
       if (decision === "approved") await this.api.decideAbsence(a.id, decision, a.preview);
@@ -216,11 +222,13 @@ export class ApprovalsScreen extends LitElement {
       this.errorKey = codeOf(error);
       if (this.errorKey === "absence.shifts_changed") await this.#read(["listPendingAbsences"]);
     } finally {
-      this.busy = false;
+      this.deciding = undefined;
     }
   }
 
   override updated() {
+    if (!this.embedded)
+      this.#cards.sync(this.shadowRoot!, this.shadowRoot, null, this.deciding?.id);
     if (this.embedded) this.dispatchEvent(new Event("schedule-read", { bubbles: true }));
   }
 
@@ -274,7 +282,7 @@ export class ApprovalsScreen extends LitElement {
 
   override render(): TemplateResult {
     return html`
-      ${this.embedded ? nothing : html`<h1>${t("approvals.title")}</h1>`}
+      ${this.embedded ? nothing : html`<h1 tabindex="-1">${t("approvals.title")}</h1>`}
       ${
         this.#waiting
           ? this.#firstRead.render("approvals-loading")
@@ -294,6 +302,7 @@ export class ApprovalsScreen extends LitElement {
         data-test=${"approve-" + id}
         aria-label=${t("approvals.approve") + ": " + label}
         ?disabled=${this.busy}
+        .loading=${this.deciding?.id === id && this.deciding.decision === "approved"}
         @click=${() => void decide("approved")}
         >${t("approvals.approve")}</wt-button
       >
@@ -302,6 +311,7 @@ export class ApprovalsScreen extends LitElement {
         data-test=${"reject-" + id}
         aria-label=${t("approvals.reject") + ": " + label}
         ?disabled=${this.busy}
+        .loading=${this.deciding?.id === id && this.deciding.decision === "rejected"}
         @click=${() => void decide("rejected")}
         >${t("approvals.reject")}</wt-button
       >
@@ -314,12 +324,14 @@ export class ApprovalsScreen extends LitElement {
     const part = (title: string, shift: typeof first) =>
       html`<div class="part">
         <header>
-          <h3 tabindex=${shift === first ? "-1" : nothing}>${title}</h3>
+          <h3 ?data-approval-name=${shift === first} tabindex=${shift === first ? "-1" : nothing}>
+            ${title}
+          </h3>
           <time class="shift-part">${shift.date}</time>
         </header>
         <p class="when shift-part">${shift.timeRange}</p>
       </div>`;
-    return html`<li data-test=${"swap-" + s.id}>
+    return html`<li data-test=${"swap-" + s.id} data-approval=${"swap-" + s.id}>
       <article>
         <div>
           ${part(name, first)}
@@ -339,10 +351,10 @@ export class ApprovalsScreen extends LitElement {
   #absence(a: PendingAbsence) {
     const range = formatDateRange(a.startsOn, a.endsOn, currentLocale());
     const kind = absenceKindName(a.kind);
-    return html`<li data-test=${"absence-" + a.id}>
+    return html`<li data-test=${"absence-" + a.id} data-approval=${"absence-" + a.id}>
       <article>
         <header>
-          <h3 tabindex="-1">${a.displayName}</h3>
+          <h3 data-approval-name tabindex="-1">${a.displayName}</h3>
           <time>${range}</time>
         </header>
         <p>${kind}</p>

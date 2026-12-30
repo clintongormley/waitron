@@ -345,6 +345,58 @@ it("keeps Approve all available when only absences cannot reach the box", async 
   expect(requests.filter((path) => path.endsWith("/queue"))).toHaveLength(1);
 });
 
+it("locks all decisions while approving leave and protects the finished day that moves up", async () => {
+  const { el } = await mount(
+    ["workforce"],
+    ["schedule.manage", "workforce.correct"],
+    "staff",
+    "/approvals",
+    [finishedDay],
+    undefined,
+    undefined,
+    {
+      listPendingAbsences: vi
+        .fn()
+        .mockResolvedValueOnce([
+          {
+            id: "ab1",
+            displayName: "Ana",
+            kind: "holiday",
+            startsOn: "2026-03-02",
+            endsOn: "2026-03-04",
+            preview: { remove: [], keep: [] },
+          },
+        ])
+        .mockResolvedValue([]),
+    },
+  );
+  const schedule = el.shadowRoot!.querySelector("dashboard-approvals-screen")!;
+  const queue = approvalScreen(el).querySelector("workforce-hours-approval-queue")!.shadowRoot!;
+  const pending = deferred<void>();
+  schedule.api.decideAbsence = vi.fn().mockReturnValue(pending.promise);
+  const approve = () =>
+    schedule.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      "[data-test=approve-absence-ab1]",
+    );
+  await expect.poll(approve).not.toBeNull();
+  await expect.poll(() => queue.querySelector("[data-approve-all]")).not.toBeNull();
+  approve()!.click();
+  await schedule.updateComplete;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(approve()!.loading).toBe(true);
+  expect(queue.querySelector("wt-button")!.disabled).toBe(true);
+  pending.resolve();
+  await expect.poll(approve).toBeNull();
+  expect(queue.activeElement).toBe(queue.querySelector(".day-facts strong"));
+  const edit = vi.fn();
+  queue.host.addEventListener("hours-approval-edit", edit, { capture: true });
+  queue.querySelector<HTMLElement>("[data-edit-day]")!.click();
+  expect(edit).not.toHaveBeenCalled();
+  await new Promise((resolve) => setTimeout(resolve, 850));
+  queue.querySelector<HTMLElement>("[data-edit-day]")!.click();
+  expect(edit).toHaveBeenCalledOnce();
+});
+
 it("keeps the hours empty message off the page when an absence is waiting", async () => {
   const { el } = await mount(
     ["workforce"],

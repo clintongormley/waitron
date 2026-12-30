@@ -476,6 +476,7 @@ The dashboard supplies `finishedDayHref` so eligible Finished days rows
 open the worker’s day over **Approvals**, with the shared `rowLinkChevron`. The dashboard’s
 `row-refusal` slot floats a saved-link refusal below the first list heading. Close returns focus
 to **Approvals**. Use the dashboard’s `schedule` slot for shift swaps and absences before **Finished days**.
+Use the dashboard’s [ApprovalCards](../../apps/dashboard/src/screens/approval-cards.ts) across both lists and the schedule slot to hold presses on moving cards and focus the next name.
 Pass the translated **Nothing to approve.** in `dashboardEmpty` once the schedule lists have
 loaded with no requests, or when the viewer has no schedule permission. The queue checks the
 hours and finished days before it shows the card.

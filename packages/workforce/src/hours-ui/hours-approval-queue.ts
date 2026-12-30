@@ -525,6 +525,7 @@ export class HoursApprovalQueue extends LitElement {
   @property() dashboardHours = "";
   @property() dashboardEmpty = "";
   @property({ type: Boolean }) reading = false;
+  @property({ attribute: false }) decision?: { id: string; action: ApprovalDecision | "all" };
   @property({ type: Boolean }) busy = false;
   /**
    * A sent command's answer is unknown: "uncertain" until its receipt is read, "retry" once it
@@ -643,10 +644,11 @@ export class HoursApprovalQueue extends LitElement {
     const settle = (action: ApprovalDecision) =>
       canSettle(this.personId, this.lookups, item, action);
     const editHref = this.requestEditHref?.(item, date);
-    return html`<article ?data-disputed=${disputed}>
+    return html`<article data-approval=${"hours-" + item.id} ?data-disputed=${disputed}>
       ${this.dashboard && disputed ? html`<div><wt-lozenge tone="warning" wrap>${this.#t("hours.disputed")}</wt-lozenge></div>` : nothing}
       <header>
-        <strong>${name}</strong><time datetime=${date}>${this.#shortDate(date)}</time>
+        <strong data-approval-name tabindex=${this.dashboard ? "-1" : nothing}>${name}</strong
+        ><time datetime=${date}>${this.#shortDate(date)}</time>
       </header>
       ${disputed && this.dashboard ? html`<wt-lozenge tone="warning" wrap>${this.#t("hours.disputed")}</wt-lozenge>` : nothing}
       <dl class="details">
@@ -658,7 +660,7 @@ export class HoursApprovalQueue extends LitElement {
       </dl>
       ${disputed ? nothing : quoted(item.reason)}
       <div class="actions">
-        ${settle("approve") ? html`<wt-button data-approve-request variant=${blocked || disputed ? "secondary" : "primary"} .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "approve" })}>${disputed ? this.#t("hours.take_worker_time", { name: worker }) : this.#t("hours.approve")}</wt-button>` : nothing}
+        ${settle("approve") ? html`<wt-button .loading=${this.decision?.action === "approve" && this.decision.id === "hours-" + item.id} data-approve-request variant=${blocked || disputed ? "secondary" : "primary"} .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "approve" })}>${disputed ? this.#t("hours.take_worker_time", { name: worker }) : this.#t("hours.approve")}</wt-button>` : nothing}
         ${
           canEdit(this.personId, item)
             ? html`<wt-button
@@ -679,7 +681,7 @@ export class HoursApprovalQueue extends LitElement {
               >`
             : nothing
         }
-        ${settle("decline") ? html`<wt-button variant="secondary" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "decline" })}>${this.#t("hours.decline")}</wt-button>` : nothing}
+        ${settle("decline") ? html`<wt-button .loading=${this.decision?.action === "decline" && this.decision.id === "hours-" + item.id} variant="secondary" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "decline" })}>${this.#t("hours.decline")}</wt-button>` : nothing}
       </div>
     </article>`;
   }
@@ -697,7 +699,9 @@ export class HoursApprovalQueue extends LitElement {
       .join(" · ");
     const minutes = day.workedMinutes;
     const facts = html`
-      <strong>${this.#name(day.personId)}</strong>
+      <strong data-approval-name tabindex=${this.dashboard ? "-1" : nothing}
+        >${this.#name(day.personId)}</strong
+      >
       <span>
         <time datetime=${day.date}>${this.#shortDate(day.date)}</time>${starts.map(
           (start, i) =>
@@ -718,7 +722,7 @@ export class HoursApprovalQueue extends LitElement {
       }
     `;
     const href = this.finishedDayHref?.(day);
-    return html`<li>
+    return html`<li data-approval=${"day-" + day.personId + "-" + day.date}>
       ${
         day.personId === this.personId
           ? html`<div class="day-facts">${facts}</div>`
@@ -868,7 +872,7 @@ export class HoursApprovalQueue extends LitElement {
               <header>
                 ${this.dashboard ? approvalHeading("finished", this.#t("hours.finished"), eligible.length) : html`<h2 id="finished">${this.#t("hours.finished")} · ${finishedDays.length}</h2>`}
                 ${!asked.length && !disputed.length ? rowRefusal : nothing}
-                ${eligible.length ? html`<wt-button data-approve-all variant="ghost" .disabled=${blocked || this.readError !== ""} @click=${(event: Event) => this.#emit(event, "hours-approval-approve-days", { days: eligible })}>${this.#t("hours.approve_all", { count: String(eligible.length) })}</wt-button>` : nothing}
+                ${eligible.length ? html`<wt-button .loading=${this.decision?.action === "all"} data-approve-all variant="ghost" .disabled=${blocked || this.readError !== ""} @click=${(event: Event) => this.#emit(event, "hours-approval-approve-days", { days: eligible })}>${this.#t("hours.approve_all", { count: String(eligible.length) })}</wt-button>` : nothing}
               </header>
               ${empty ? emptyReadMessage(this.#t("hours.no_approvals")) : nothing}
               <ul class="finished" role="list">

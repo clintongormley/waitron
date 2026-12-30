@@ -1,3 +1,4 @@
+import { ApprovalCards } from "./approval-cards.js";
 import {
   dashboardReadError,
   dashboardReadNotice,
@@ -68,10 +69,14 @@ export class HoursApprovalScreen extends LitElement {
     onApprovalEvents(this, {
       retryRead: () => void this.#retryEditor(),
       retryCommand: () => this.#commands.retryCommand(),
-      settle: (item, action) => void this.#settle(item, action),
+      settle: (item, action) =>
+        void this.#decide("hours-" + item.id, action, () => this.#settle(item, action)),
       edit: ({ personId, date, item }) =>
         void this.#edit(personId, date, item ? "request" : "finished", item),
-      approveDays: (days) => void this.#approveDays(days),
+      approveDays: (days) =>
+        void this.#decide("day-" + days.at(-1)!.personId + "-" + days.at(-1)!.date, "all", () =>
+          this.#approveDays(days),
+        ),
     });
   }
   static override styles = [
@@ -232,6 +237,24 @@ export class HoursApprovalScreen extends LitElement {
     this.#listRefusals.clear();
     return this.#editor.retryRead();
   }
+  readonly #cards = new ApprovalCards();
+  @state() private deciding?: { id: string; action: ApprovalDecision | "all" };
+
+  override updated() {
+    const schedule = this.#schedule;
+    if (schedule) schedule.hoursBusy = this.#commands.busy || this.#editor.open;
+    const queue = this.renderRoot.querySelector("workforce-hours-approval-queue")!;
+    void queue.updateComplete.then(() => {
+      if (this.isConnected)
+        this.#cards.sync(
+          this.shadowRoot!,
+          schedule?.shadowRoot ?? null,
+          queue.shadowRoot,
+          schedule?.deciding?.id ?? this.deciding?.id,
+        );
+    });
+  }
+
   get #schedule() {
     return this.querySelector("dashboard-approvals-screen");
   }
@@ -254,7 +277,7 @@ export class HoursApprovalScreen extends LitElement {
     });
   }
   get #blocked(): boolean {
-    return this.#commands.blocked;
+    return this.#commands.blocked || !!this.#schedule?.deciding;
   }
   #opener(): HTMLElement | undefined {
     const active = this.shadowRoot?.activeElement as HTMLElement | null | undefined;
@@ -400,6 +423,16 @@ export class HoursApprovalScreen extends LitElement {
       if (this.#linkedDay === day && !this.#atDay(day)) this.#linkedDay = undefined;
     }
   }
+  async #decide(id: string, action: ApprovalDecision | "all", send: () => Promise<void>) {
+    if (this.#blocked) return;
+    this.deciding = { id, action };
+    try {
+      await send();
+    } finally {
+      this.deciding = undefined;
+    }
+  }
+
   async #settle(item: CorrectionItem, action: ApprovalDecision): Promise<void> {
     if (!this.isConnected || this.#blocked || this.#editor.open || !this.lookups) return;
     const generation = this.#generation;
@@ -479,7 +512,7 @@ export class HoursApprovalScreen extends LitElement {
       hoursFailure,
     );
     const screen = html`<div class="screen" ?hidden=${editor.open}>
-      <h1>${t("nav.approvals")}</h1>
+      <h1 tabindex="-1">${t("nav.approvals")}</h1>
       ${editor.staleNotice()}
       ${failed || !this.failedEdit ? nothing : dashboardReadNotice(this.failedEdit.error, this.failedEdit.retry, t("attendance.corrections_load_failed"), disabled)}
       ${outage && !hoursFailure ? dashboardReadNotice(outage.error, () => this.#retryFailed(), t("approvals.load_failed"), commands.busy) : nothing}
@@ -495,7 +528,8 @@ export class HoursApprovalScreen extends LitElement {
         .dashboardHours=${t("hours.tab")}
         .dashboardEmpty=${!failed && !this.failedEdit && (!schedule || schedule.empty) ? t("approvals.empty") : ""}
         .reading=${(!this.lookups || !this.queue) && !hoursFailure}
-        .busy=${commands.busy || editor.open}
+        .busy=${commands.busy || editor.open || !!schedule?.deciding}
+        .decision=${this.deciding}
         .recovery=${commands.recovery}
         .retryRead=${() => this.#retryFailed()}
         .readError=${hoursFailure ? failed!.message : ""}

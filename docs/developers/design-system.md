@@ -639,6 +639,10 @@ count badge on each schedule list. Wrap each request in an `article` with a `hea
 name and date and an `.actions` row for the decision buttons. Give each button an accessible
 name that includes its action, the person and the date.
 
+Set `busy` across the page while saving. Pass `decision` with the card’s `data-approval` id and
+action (`approve`, `decline` or `all`) for the spinner. Mark the name with `data-approval-name`
+and `tabindex="-1"` so it can take focus when the previous card leaves.
+
 Set `dashboardEmpty` to an empty string while a schedule list is loading, has requests or has
 failed. Otherwise pass the translated empty message. The till supplies its own message.
 

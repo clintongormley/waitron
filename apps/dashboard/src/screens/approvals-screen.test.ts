@@ -249,6 +249,30 @@ describe("approvals-screen", () => {
     expect(row.textContent).not.toContain(codeMessage("swap.shift_unavailable"));
   });
 
+  it("holds the absence that moves under a swap, then focuses the title after the last decision", async () => {
+    const api = stubApi({
+      listPendingSwaps: vi.fn().mockResolvedValueOnce([swap]).mockResolvedValue([]),
+      listPendingAbsences: vi
+        .fn()
+        .mockResolvedValueOnce([absence])
+        .mockResolvedValueOnce([absence])
+        .mockResolvedValue([]),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    find(el, "[data-test=approve-swap-sw1]")!.click();
+    await flush(el);
+    const next = find(el, "[data-test=approve-absence-ab1]")!;
+    next.click();
+    expect(api.decideAbsence).not.toHaveBeenCalled();
+    expect(el.shadowRoot!.activeElement).toBe(find(el, "h3"));
+    await new Promise((resolve) => setTimeout(resolve, 850));
+    next.click();
+    await flush(el);
+    expect(api.decideAbsence).toHaveBeenCalledOnce();
+    expect(el.shadowRoot!.activeElement).toBe(find(el, "h1"));
+  });
+
   it("approves a swap → calls decideSwap and reloads both queues", async () => {
     const api = stubApi();
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });

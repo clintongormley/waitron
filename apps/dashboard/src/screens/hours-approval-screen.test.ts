@@ -1163,10 +1163,13 @@ it("with live data, an approved request or approved days read the queue once mor
   await settled();
   expect(queueReads(m)).toBe(before + 1);
   await expect.poll(() => approveAll(m).disabled).toBe(false);
+  expect(m.view.activeElement).toBe(m.view.querySelector(".day-facts strong"));
+  await new Promise((resolve) => setTimeout(resolve, 850));
   await userEvent.click(approveAll(m));
   await expect.poll(() => m.approvals.length).toBe(1);
   await expect.poll(() => m.view.querySelector("[data-approve-all]")).toBeNull();
   await settled();
+  expect(m.root.activeElement).toBe(m.root.querySelector("h1"));
   expect(queueReads(m)).toBe(before + 2);
 });
 
@@ -1196,6 +1199,7 @@ it("with live data, approved days hold Approve all until the queue read again ar
   await userEvent.click(approveAll(m));
   await expect.poll(() => m.approvals.length).toBe(1);
   await settled();
+  expect(approveAll(m).hasAttribute("loading")).toBe(true);
   expect(approveAll(m).disabled).toBe(true);
   queueRead.resolve({ finishedDays: [], items: [] });
   await expect.poll(() => m.view.querySelector("[data-approve-all]")).toBeNull();
