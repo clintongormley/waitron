@@ -73,3 +73,41 @@ export function splitRefunds(rows: ReturnRow[]) {
     });
   return { counted, refunds, unfiled };
 }
+
+export function normalized(table: string, row: ReturnRow, pendingRefund = false): ReturnRow {
+  if (pendingRefund) {
+    // Recovery may advance the receiver's outcome before a lost return answer is retried.
+    const progress = [
+      "state",
+      "completed_at",
+      "failed_at",
+      "last_lookup_at",
+      "next_retry_at",
+      "provider_refund_ref",
+      "provider_status",
+      "attested_by",
+      "attestation_note",
+    ];
+    return Object.fromEntries(Object.entries(row).filter(([key]) => !progress.includes(key)));
+  }
+  if (table === "refunds" && row.state === "completed")
+    return {
+      ...row,
+      completed_at: null,
+      last_lookup_at: null,
+      ...(row.late_refund_of ? { created_at: null, provider_refund_ref: null } : {}),
+    };
+  if (table === "sales") return { ...row, working_order_id: null, paper: null, lines: null };
+  if (table === "tenders") return { ...row, bill_payment_id: null };
+  if (table === "payments")
+    return {
+      ...row,
+      bill_payment_id: null,
+      reader_id: null,
+      updated_at: null,
+      state: ["captured", "partially_refunded", "refunded"].includes(String(row.state))
+        ? "captured"
+        : row.state!,
+    };
+  return row;
+}

@@ -257,7 +257,8 @@ function matchesReturn(tx: Transaction, table: string, row: ReturnRow) {
   if (!own) return table === "refunds" && found.heldAnotherWay(tx, row);
   const pending = table === "refunds" && row.state === "pending";
   return (
-    canonicalize(normalized(table, own, pending)) === canonicalize(normalized(table, row, pending))
+    canonicalize(found.normalized(table, own, pending)) ===
+    canonicalize(found.normalized(table, row, pending))
   );
 }
 
@@ -273,14 +274,14 @@ function paymentComparison(
       .filter((row) => row.sale_id === sale.id)
       .sort((a, b) => (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0));
   const incoming = {
-    tenders: forSale(returned.tenders).map((row) => normalized("tenders", row)),
+    tenders: forSale(returned.tenders).map((row) => found.normalized("tenders", row)),
     settlements: forSale(returned.settlements),
     refunds: forSale(returned.refunds),
   };
   const own = {
     tenders: tx
       .all<ReturnRow>(sql`select * from tenders where sale_id = ${sale.id} order by id`)
-      .map((row) => normalized("tenders", row)),
+      .map((row) => found.normalized("tenders", row)),
     settlements: tx.all<ReturnRow>(
       sql`select * from sale_settlements where sale_id = ${sale.id} order by id`,
     ),
@@ -869,44 +870,6 @@ function salesInFilingOrder(sales: ReturnRow[], records: ReturnRow[]): ReturnRow
   }
   for (const record of records) visit(record.sale_id);
   return ordered;
-}
-
-function normalized(table: string, row: ReturnRow, pendingRefund = false): ReturnRow {
-  if (pendingRefund) {
-    // Recovery may advance the receiver's outcome before a lost return answer is retried.
-    const progress = [
-      "state",
-      "completed_at",
-      "failed_at",
-      "last_lookup_at",
-      "next_retry_at",
-      "provider_refund_ref",
-      "provider_status",
-      "attested_by",
-      "attestation_note",
-    ];
-    return Object.fromEntries(Object.entries(row).filter(([key]) => !progress.includes(key)));
-  }
-  if (table === "refunds" && row.state === "completed")
-    return {
-      ...row,
-      completed_at: null,
-      last_lookup_at: null,
-      ...(row.late_refund_of ? { created_at: null, provider_refund_ref: null } : {}),
-    };
-  if (table === "sales") return { ...row, working_order_id: null, paper: null, lines: null };
-  if (table === "tenders") return { ...row, bill_payment_id: null };
-  if (table === "payments")
-    return {
-      ...row,
-      bill_payment_id: null,
-      reader_id: null,
-      updated_at: null,
-      state: ["captured", "partially_refunded", "refunded"].includes(String(row.state))
-        ? "captured"
-        : row.state!,
-    };
-  return row;
 }
 
 export function makeReturnedBatches(snapshot: ReturnedOriginals): ReturnedOriginals[] {
