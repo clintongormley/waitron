@@ -154,7 +154,8 @@ export function keptCentsSql(sale: SQL, bill: SQL, advancesOf = bill, counted = 
     - (select coalesce(sum(tr.applied_amount), 0) from invoice_corrections ic
       join invoice_correction_refunds icr on icr.invoice_correction_id = ic.id
       join refunds tr on tr.id = icr.tender_refund_id
-      where ic.original_sale_id = ${sale} and ic.state = 'filed' and +tr.state = 'completed')
+      where ic.original_sale_id = ${sale} and +tr.state = 'completed'
+        and (ic.state = 'filed' or (ic.state = 'discarded' and tr.failed_at is not null)))
     - (select coalesce(sum(kr.applied_amount), 0) from refunds kr
       indexed by refunds_sale_submission_key
       where kr.sale_id = ${sale} and +kr.state = 'completed'
