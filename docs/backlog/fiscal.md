@@ -30,20 +30,17 @@ correction after a refund. On a bill with a booking payment, Refund still offers
 it issues (#6981, #7012) and lets staff pick a receipt printer (#7077). Left for part 3e: the same choice on
 Close without paying; and an email choice for a receipt
 (`apps/server/src/give-back-plan.ts` refuses it). The
-first print of a receipt or correction listed as not delivered is its original (#7077; owner, 2026-12-24 10:26). So is the next print of a receipt or its correction whose print gave up, from **Print again**,
-the bill's own Reprint or the dashboard's Orders, and the first print of a listed receipt from the last two (A2011, 29 December 2026;
-[limits](#uncertain-receipt-delivery)). A full invoice's correction whose email has an unknown outcome prints as an original, so a guest whose email did
-arrive can hold two. Neither an email nor **Print again** at another printer can replace a print being printed, one with a
-try that may have printed, on that print or on one it was sent again for, or, at a printer that is switched on, one queued
-under a minute ago (`originalsEmailMayEnd`, `apps/server/src/owed-receipts.ts`):
-**Print again** then gives a copy, marked DUPLICADO, of a guest's own receipt, or of a bill's receipt with a failed
-delivery before; on any other bill's receipt, and on a guest's own with no failed delivery before that was opened on the
-till while its print was stuck, it says that the receipt is already waiting. So while its printer stays off, a receipt that stopped
-halfway cannot be emailed. A print that never connects gives up after its
+first print of a receipt or correction listed as not delivered is its original (#7077; owner, 2026-12-24 10:26). So is the next print of a receipt or its correction whose print gave up,
+a print that stopped halfway included, from **Print again**, the bill's own Reprint or the dashboard's Orders, and the first
+print of a listed receipt from the last two (A2011, 30 December 2026; [limits](#uncertain-receipt-delivery)).
+A full invoice's correction whose email has an unknown outcome prints as an original, so a guest whose email did
+arrive can hold two. Neither an email nor **Print again** at another printer can replace a print a printer has taken and not
+reported on or, at a printer that is switched on, one queued under a minute ago (`originalsEmailMayEnd`,
+`apps/server/src/owed-receipts.ts`):
+**Print again** then gives a copy, marked DUPLICADO, of a guest's own receipt, of a bill's receipt whose email failed before, or
+of one listed as not delivered while it is being printed; on any other bill's receipt, and on a guest's own with no failed delivery before that was opened on the
+till while its print was stuck, it says that the receipt is already waiting. A print that never connects gives up after its
 fifth try, about two minutes after the first, or a full invoice's after its first; from then on it no longer counts as waiting.
-Limit: a print that gave up, or whose printer was deleted, after stopping halfway can still be emailed as an original,
-so a guest whose paper did come out can hold two. **Print on another printer** in Print queue moves one that stopped
-halfway as an original too. A full invoice, or its corrective, printed again after stopping halfway comes out as an original.
 A receipt nobody printed or emailed is listed only after a day, and never once it is 31 days old (`missedReceipts`,
 `apps/server/src/owed-receipts.ts`), except one an old box returns, which is listed as soon as its records are back,
 whatever its age. After a restore, a receipt printed since the backup is listed too, and printing it
@@ -1002,42 +999,6 @@ stands at._
     `invoiceNotCredited: false` with no pointer to the drop; and #1034 did not write its planned
     test that a cancelled bill with an invoice shows its credit note.
 
-## Uncertain receipt delivery
-
-Automatic receipt transport retries and manual retries of exhausted original jobs on their own
-printer retain their payload. If a printer printed before its reply was lost, sending those bytes again can produce
-another unmarked sheet. Moving an original still waiting on a disabled or unseen
-printer ends it there and queues it on another printer, laid out again and still unmarked; a waiting job
-whose earlier attempt failed may have printed before its reply was lost, so the move carries the
-same uncertainty. A991 contains repeated original requests and refuses resending a job recorded as
-completed; it does not establish that an uncertain transport attempt printed nothing.
-
-The server’s Print action on an unchanged reopened bill (`close-reopened`, A2548) can also
-produce a second unmarked full invoice or correction. The printer may have printed before its
-reply was lost, or the old box may have printed after the last copy before an emergency switch.
-Lane L reproduced both with a full invoice on 28 December 2026.
-
-Next action: design recovery for uncertain physical delivery across automatic retries and explicit
-retry actions, retaining the customer's route to a legible invoice. Do not describe the outbox's
-job count as a physical exactly-once printing guarantee.
-
-Limits of which paper is the original (A2011):
-
-- While a print is still waiting or being tried, **Reprint** and **Orders** give a DUPLICADO and the original can still
-  come out later; **Print again** in Bills moves it once it counts as stuck.
-- For a paid receipt that nothing has tried to print or email, and that is not yet listed as not delivered, **Reprint** and
-  **Orders** give a DUPLICADO, and its original can still print by itself.
-- For an unpaid bill, **Reprint** and **Orders** print the original only once a print of it gave up, and
-  all three buttons give a DUPLICADO once staff recorded it as left without paying and its print gave up.
-- The receipt routes behind **Print again**, **Reprint** and **Orders** refuse a full invoice whose print gave up;
-  **Retry original**, **Invoice printer** and **Print queue** print its original.
-- When the old box printed a receipt's original after the last copy before an emergency
-  switch, **Reprint**, **Print again**, **Orders** and **Retry original** on the new box can print a second unmarked
-  original. Lane L ran it on 29 December 2026 by deleting the print's record, not with a real switch.
-- After an emergency switch, two cases give only a DUPLICADO: a receipt with a DUPLICADO already printed on the old box,
-  whose first print was waiting or then gave up; and **Reprint** and **Orders** on an unpaid bill whose print gave up on
-  the old box (**Print again** still prints the original).
-
 ## A1571. What AEAT's answers to real certificates change
 
 Left open by A888's session with the owner on 2026-11-25 (A795's design
@@ -1198,6 +1159,42 @@ review of #5763):
 - **Pay for items on a bill not yet printed** passes no meal end (read, not run).
 
 ## Decisions and deliberate limits
+
+### Uncertain receipt delivery
+
+The owner decided on 30 December 2026, "No, stay with the original", as on 7 October 2026: "a retry after a failed or
+uncertain send is still the original". So a guest can hold two originals, one of them perhaps cut short:
+
+- after a print that stopped halfway, whether the next original is a retry, a move to another printer, a new print or an
+  email;
+- after a print whose "printed" report was lost or came too late;
+- when a printer is deleted while it is printing;
+- when the server's Print action on an unchanged reopened bill (`close-reopened`, A2548) prints a full invoice or its
+  correction again after such a print. Lane L reproduced it with a full invoice on 28 December 2026;
+- when the old box printed the original after the last copy before an emergency switch: **Reprint**, **Print again**,
+  **Orders**, **Retry original** and `close-reopened` on the new box can print a second one. Lane L ran it on 28 and 29
+  December 2026, the second time by deleting the print's record, not with a real switch.
+
+The outbox's job count does not say how many papers came out.
+
+Limits of which paper is the original (A2011):
+
+- While a print is still waiting or being tried, **Reprint** and **Orders** give a DUPLICADO and the original can still
+  come out later; **Print again** in Bills moves it to another printer once it counts as stuck.
+- A print a printer took and never reported on stays "already waiting" until the box can hand it out again, when its
+  printer is back.
+- For a paid receipt that nothing has tried to print or email, and that is not yet listed as not delivered, **Reprint** and
+  **Orders** give a DUPLICADO, and its original can still print by itself.
+- For an unpaid bill, **Reprint** and **Orders** print the original only once a print of it gave up, and
+  all three buttons give a DUPLICADO once staff recorded it as left without paying and its print gave up.
+- Once a DUPLICADO has printed, all three buttons give a DUPLICADO, even if the original's own print then gives up;
+  **Retry original** still prints the original.
+- An email that may have arrived makes a receipt's next paper a DUPLICADO; a full invoice still prints its original.
+- The receipt routes behind **Print again**, **Reprint** and **Orders** refuse a full invoice whose print gave up;
+  **Retry original**, **Invoice printer** and **Print queue** print its original.
+- After an emergency switch, two cases give only a DUPLICADO: a receipt whose first print was still waiting on the old
+  box when a DUPLICADO of it had printed there; and **Reprint** and **Orders** on an unpaid bill whose print gave up on
+  the old box (**Print again** still prints the original).
 
 **Collection after a correction (C50).** The watcher ruled out a corrected-total line on 26 December
 2026. After a €2.42 credit, the original and copy showed €18 total and €15.58 cash or €20 cash with
@@ -1968,7 +1965,7 @@ whoever files it, where it can be sent (the CORRECT-FULL-INVOICE line above), an
 receipt keeps the rule above._
 _2026-12-24 (A2011): except a corrective receipt recorded as not delivered: its first print from
 Find a bill or after the refund is its original, unless an email of it has gone or may still arrive,
-and later ones are copies. The bill's own Reprint follows the same rule since 29 December 2026._
+and later ones are copies. The bill's own Reprint follows the same rule since 30 December 2026._
 _2026-11-29 (CORRECT-FULL-INVOICE PR 5): Find a bill now gives a corrective invoice (R1) the full
 invoice's delivery block and print choices, email included, in place of the Reprint above._
 

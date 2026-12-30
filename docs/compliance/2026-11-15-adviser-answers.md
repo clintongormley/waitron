@@ -94,8 +94,8 @@ and line behind each claim are in the [evidence table](#evidence) at the end.
   _2026-12-25 (A2392): the same holds for one whose email failed. If an email of a
   receipt may have arrived, the queue refuses to resend its original, and the next print from **Find
   a bill** is a copy._
-  _2026-12-29 (A2011): the bill's own **Reprint** and the dashboard's **Orders** follow the same rule once
-  the box has given up on the print: the next paper is the original, unless an email of it may have arrived._
+  _2026-12-30 (A2011): once the box has given up on a receipt's print, even one that stopped halfway, the next paper is the
+  original from **Find a bill**, the bill's own **Reprint** and the dashboard's **Orders** alike, unless a copy has printed since or an email of it may have arrived (owner, 30 December 2026, on a second try after such a print: "No, stay with the original")._
 - **The card payment slip (answer 2.2).** The slip the card machine prints is not an invoice. As we
   have it.
 - **"No tax (0%)" (answer 2.3).** The 0% VAT rate exists only for goods donated to non-profits. An
@@ -198,7 +198,6 @@ address is sufficient", as a product decision, while the legal question stayed o
 A448. A reprint made later from the list of past receipts is always marked «DUPLICADO», even when
 the customer never got an original.
 _2026-12-24 (A2011): not one recorded as not delivered; see answer 2.1 in Part A._
-_2026-12-29 (A2011): nor one whose print gave up without leaving paper; see the same answer._
 
 - *Example: None.* A couple pay €42 by card and the waiter taps None. No paper ticket exists and
   nothing was emailed. By the adviser's answer, the ticket was never delivered.
@@ -585,7 +584,7 @@ Each is explained in full in its section.
 | Decision | About | Section | Recommendation |
 | --- | --- | --- | --- |
 | D1 | Issue the ticket when the meal ends, paid or not | B1 | Decided 16 November: yes; advance tickets after question 15 |
-| D2 | Print every ticket; consent wording for email | B2 | Decided 16 November: keep None. Consent wording: recommended, not decided. Reprint-as-original: decided 24 December for a ticket or correction recorded as not delivered; otherwise not decided. Built also for one whose email failed (A2392, 25 December) and one whose print gave up without leaving paper (A2011, 29 December) |
+| D2 | Print every ticket; consent wording for email | B2 | Decided 16 November: keep None. Consent wording: recommended, not decided. Reprint-as-original: decided 24 December for a ticket or correction recorded as not delivered; otherwise not decided. Built also for one whose email failed (A2392, 25 December) and one whose print gave up (A2011, 30 December) |
 | D3 | Cancellation record instead of a corrective when nothing was served or paid | B3 | Yes |
 | D4 | A free item takes its share of the price | B4 | Build A445 now |
 | D5 | A whole table free: self-supply at cost, or outside VAT | B5 | Per discount reason, after question 17 |

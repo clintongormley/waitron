@@ -2413,10 +2413,10 @@ tries, or of the print it was sent again for, failed for a reason other than not
 paper staff ask for meanwhile says **DUPLICADO** and the receipt cannot be emailed while that print waits. The dashboard's Print queue can still move it to another printer, unmarked. Once such a print has given up, or its printer was deleted,
 an email of it is still an original. A full invoice, or its corrective, printed again after stopping halfway comes out as an original too.
 
-**Also on 2026-12-29 (A2011).** For (d), the bill's own Reprint and the dashboard's Orders now print a receipt's
-original once the box has given up on its print and no email of it may have arrived (`reprintsAsOriginal`, `apps/server/src/owed-receipts.ts`).
-While its print waits, for a receipt nothing has yet tried to print or email and that is not listed as not delivered,
-for one that has already printed, even as a **DUPLICADO**, for a bill still unpaid whose print never gave up, and for one left without paying, they print **DUPLICADO**.
+**Source update, 2026-12-30 (A2011).** For (d), the owner kept answer (e) of Q44 for a print that may have come out ("No, stay with
+the original"), so the 29 December rule for a try that may have left paper is gone: the waiting original can be emailed or moved to another printer, unmarked, and once the
+box has given up on the print, the next paper from **Find a bill**, the bill's own Reprint or the dashboard's Orders is the original (`owesFirstPaper`,
+`reprintsAsOriginal`, `apps/server/src/owed-receipts.ts`), unless a **DUPLICADO** has printed since, an email of it may have arrived, or staff recorded the bill as left without paying. While it is still being tried, Reprint and Orders print **DUPLICADO**.
 
 > **(a)** En un establecimiento de hostelería que expide **facturas simplificadas**, cuando varios
 > clientes comparten mesa y desean cada uno su propio justificante, ¿es conforme a derecho expedir una
