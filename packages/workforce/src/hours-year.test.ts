@@ -103,8 +103,7 @@ const HOLIDAYS = holidayYear({
   holidays: dates("2026-07-01", 25),
   publicHolidays: [],
   before: null,
-  carriedIn: 0,
-  carriedOut: 0,
+  earlier: [],
   payroll: 0,
   corrected: 0,
   country,
@@ -305,6 +304,26 @@ describe("yearHours", () => {
     });
   });
 
+  it("counts days from earlier years in the holiday still to take", () => {
+    const holidays = holidayYear({
+      year: 2027,
+      today: "2027-01-04",
+      parts: [part("2027-01-01", "2027-12-31")],
+      holidays: dates("2027-07-01", 28),
+      publicHolidays: [],
+      before: null,
+      earlier: [{ year: 2026, days: 5 }],
+      payroll: 0,
+      corrected: 0,
+      country,
+    });
+    const months = [month("2027-01", monthPart(mins(177, 9)))];
+    expect(year({ year: 2027, until: "2027-01", months, holidays })).toMatchObject({
+      holidayDays: 7,
+      holidayLeftMinutes: mins(40),
+    });
+  });
+
   it("prices holidays left at the hours a week in force, or those still to start", () => {
     const twenty = monthPart(0, { minutesPerWeek: mins(20) });
     const thirty = monthPart(0, { minutesPerWeek: mins(30) });
@@ -332,8 +351,7 @@ describe("holidayYear", () => {
       holidays: [],
       publicHolidays: PUBLIC_HOLIDAYS,
       before: null,
-      carriedIn: 0,
-      carriedOut: 0,
+      earlier: [],
       payroll: 0,
       corrected: 0,
       country,
@@ -378,10 +396,94 @@ describe("holidayYear", () => {
     expect(result).toMatchObject({ taken: 2, booked: 3, left: 25 });
   });
 
-  it("takes carried days from one year and gives them to the next, once", () => {
-    expect(holidays({ carriedOut: 5 }).left).toBe(25);
-    const next = [part("2027-01-01", "2027-12-31")];
-    expect(holidays({ year: 2027, today: "2027-01-04", parts: next, carriedIn: 5 }).left).toBe(35);
+  describe("days left of earlier years", () => {
+    type Input = Partial<Parameters<typeof holidayYear>[0]>;
+    const in2027 = (input: Input) =>
+      holidays({
+        year: 2027,
+        today: "2027-02-01",
+        parts: [part("2027-01-01", "2027-12-31")],
+        ...input,
+      });
+    /** 2027 after a 2026 with so many days taken. */
+    const after = (takenIn2026: number, input: Input = {}, corrected = 0) => {
+      const { year, left } = holidays({ holidays: dates("2026-07-01", takenIn2026), corrected });
+      return in2027({ earlier: [{ year, days: left }], ...input });
+    };
+    const from2026 = (days: number) => [{ year: 2026, days }];
+
+    it("go into the next year once, and are used first", () => {
+      expect(after(25)).toMatchObject({ forYear: 30, left: 35, earlier: from2026(5) });
+      const three = { holidays: dates("2027-01-11", 3) };
+      expect(after(25, three)).toMatchObject({ taken: 3, left: 32, earlier: from2026(2) });
+      const six = { holidays: dates("2027-01-11", 6) };
+      expect(after(25, six)).toMatchObject({ taken: 6, left: 29, earlier: [] });
+    });
+
+    it("are used by booked days and days on payroll too", () => {
+      const booked = { holidays: dates("2027-03-01", 2) };
+      expect(after(25, booked)).toMatchObject({ booked: 2, left: 33, earlier: from2026(3) });
+      expect(after(25, { payroll: 4 })).toMatchObject({ left: 31, earlier: from2026(1) });
+      expect(after(25, { ...booked, payroll: 3 })).toMatchObject({ left: 30, earlier: [] });
+    });
+
+    it("follow a day of that year approved or withdrawn later", () => {
+      expect(after(26)).toMatchObject({ left: 34, earlier: from2026(4) });
+      expect(after(24)).toMatchObject({ left: 36, earlier: from2026(6) });
+    });
+
+    it("take nothing off the next year when too many were taken", () => {
+      expect(holidays({ holidays: dates("2026-07-01", 32) }).left).toBe(-2);
+      expect(after(32)).toMatchObject({ left: 30, earlier: [] });
+    });
+
+    it("use the oldest of two years first", () => {
+      const earlier = [
+        { year: 2025, days: 2 },
+        { year: 2026, days: 3 },
+      ];
+      const taking = (days: number) =>
+        in2027({ earlier, holidays: dates("2027-01-11", days) }).earlier;
+      expect(taking(0)).toEqual(earlier);
+      expect(taking(1)).toEqual([{ year: 2025, days: 1 }, earlier[1]]);
+      expect(taking(2)).toEqual(from2026(3));
+      expect(taking(4)).toEqual(from2026(1));
+      expect(taking(5)).toEqual([]);
+    });
+
+    it("are corrected in their own year", () => {
+      // 2 of the 3 days left were taken in January, then the last one was taken off.
+      const january = { holidays: dates("2027-01-11", 2) };
+      expect(after(27, january)).toMatchObject({ left: 31, earlier: from2026(1) });
+      expect(after(27, january, -1)).toMatchObject({ corrected: 0, left: 30, earlier: [] });
+    });
+
+    it("are not known when the holiday taken before was left empty and none is recorded", () => {
+      const before = (days: number | null) => ({ until: "2026-10-31", days });
+      const november = dates("2026-11-03", 2);
+      expect(holidays({ before: before(null), holidays: november })).toMatchObject({
+        taken: 2,
+        unknown: 2026,
+      });
+      expect(holidays({ before: before(0), holidays: november })).toMatchObject({
+        taken: 2,
+        left: 28,
+        unknown: null,
+      });
+      expect(
+        holidays({ before: before(null), holidays: ["2026-10-31", ...november] }),
+      ).toMatchObject({ taken: 3, left: 27, unknown: null });
+      expect(holidays({}).unknown).toBe(null);
+    });
+
+    it("say the next year that they are not known, and none go on", () => {
+      expect(in2027({ earlier: [{ year: 2026, days: null }] })).toMatchObject({
+        left: 30,
+        earlier: [],
+        unknown: 2026,
+      });
+      expect(after(25).unknown).toBe(null);
+    });
   });
 
   it("takes off days on payroll and adds corrections", () => {
@@ -403,7 +505,9 @@ describe("holidayYear", () => {
   it.each(["2026-12-21", "2027-01-04", "2027-02-15"])("still has Hugo's 3 days on %s", (today) => {
     const parts = [part("2026-06-01", "2026-12-20")];
     const result = holidays({ today, parts, holidays: dates("2026-07-01", 14) });
-    expect(result).toMatchObject({ year: 2026, taken: 14, left: 3 });
+    expect(result).toMatchObject({ year: 2026, taken: 14, left: 3, earlier: [] });
+    const earlier = [{ year: 2025, days: 2 }];
+    expect(holidays({ today, parts, earlier, holidays: dates("2026-07-01", 14) }).left).toBe(5);
   });
 
   it("counts only days under this contract", () => {

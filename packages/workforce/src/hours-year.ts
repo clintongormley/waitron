@@ -26,14 +26,16 @@ export interface YearHours {
 export interface HolidayYear {
   year: number;
   forYear: number;
-  carriedIn: number;
   taken: number;
   booked: number;
-  carriedOut: number;
   payroll: number;
   corrected: number;
-  /** Below 0 when more was taken than there was. */
+  /** Everything, earlier years included. Below 0 when more was taken than there was. */
   left: number;
+  /** What is still left of them, oldest year first. */
+  earlier: readonly { year: number; days: number }[];
+  /** The year whose days left are not known. When it is this one, `left` may be too high. */
+  unknown: number | null;
   by: string;
 }
 
@@ -130,21 +132,27 @@ export function yearHours(input: {
 export function holidayYear(input: {
   year: number;
   today: string;
-  /** Of the year, each with its rules. */
+  /**
+   * Of the year, each with its rules. Cut them where the profile's rules change as well: a part has
+   * only the rules of its last day, and would give the whole of its time those days of holiday.
+   */
   parts: readonly ContractPart[];
   /** Approved days of holiday. */
   holidays: readonly string[];
   publicHolidays: readonly string[];
-  /** Holiday taken before Waitron; `until` is the day before counting starts. */
-  before: { until: string; days: number } | null;
-  carriedIn: number;
-  carriedOut: number;
+  /**
+   * Holiday taken before Waitron, `null` without an earlier part of this year. `until` is the day
+   * before counting starts, and `days` is `null` when the field was left empty.
+   */
+  before: { until: string; days: number | null } | null;
+  /** Days left at the end of each earlier year, oldest first; `null` when they are not known. */
+  earlier: readonly { year: number; days: number | null }[];
   payroll: number;
   corrected: number;
   country: CountryWorkRules;
 }): HolidayYear {
   const { year, today, parts, publicHolidays, before, country } = input;
-  const { carriedIn, carriedOut, payroll, corrected } = input;
+  const { payroll, corrected } = input;
   const ofYear = sum(
     parts,
     (part) => calendarDays(part) * (part.rules.figures ?? country.noProfile).holidayDays,
@@ -152,26 +160,41 @@ export function holidayYear(input: {
   const daysInYear = calendarDays({ from: `${year}-01-01`, before: `${year + 1}-01-01` });
   const forYear = Math.round(ofYear / daysInYear);
 
-  const recorded = input.holidays.filter((date) => before === null || date > before.until);
-  const count = (dates: readonly string[]) => {
+  const count = (isCounted: (date: string) => boolean) => {
+    const dates = input.holidays.filter(isCounted);
     const leave = dates.map((date): LeaveDay => ({ date, kind: "holiday" }));
     return sum(
       parts,
       (part) => countDays(part, leave, publicHolidays, country).leave.get("holiday") ?? 0,
     );
   };
-  const taken = (before?.days ?? 0) + count(recorded.filter((date) => date <= today));
-  const booked = count(recorded.filter((date) => date > today));
+  const isBefore = (date: string) => before !== null && date <= before.until;
+  const takenBefore = before?.days ?? count(isBefore);
+  const isUnknown = before !== null && before.days === null && takenBefore === 0;
+  const taken = takenBefore + count((date) => !isBefore(date) && date <= today);
+  const booked = count((date) => !isBefore(date) && date > today);
+
+  let used = taken + booked + payroll;
+  const earlier: { year: number; days: number }[] = [];
+  let left = forYear + corrected - used;
+  for (const { year, days } of input.earlier) {
+    const available = Math.max(0, days ?? 0);
+    const usedHere = Math.min(available, used);
+    used -= usedHere;
+    left += available;
+    if (available > usedHere) earlier.push({ year, days: available - usedHere });
+  }
+  const unknown = input.earlier.find(({ days }) => days === null)?.year;
   return {
     year,
     forYear,
-    carriedIn,
     taken,
     booked,
-    carriedOut,
     payroll,
     corrected,
-    left: forYear + carriedIn - taken - booked - carriedOut - payroll + corrected,
+    left,
+    earlier,
+    unknown: unknown ?? (isUnknown ? year : null),
     by: `${year}-12-31`,
   };
 }
