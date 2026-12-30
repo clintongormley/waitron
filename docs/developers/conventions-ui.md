@@ -1160,7 +1160,7 @@ signature check, so the id plus a challenge, which anyone can fetch without sign
 (`POST /management-api/passkey/auth/options`), is enough to ask. A credential row has no status of
 its own (`webauthn_credentials` in `packages/db/src/schema/identity/webauthn.ts`), so a row that
 still belongs to a suspended person answers the generic refusal. Disabling a person (the Disable
-action, `deactivatePerson`, or changing their status to inactive in the edit form,
+action, `deactivatePerson`, or explicitly sending a suspended status to,
 `updatePersonDetails`), an admin's login reset and a reactivation delete the person's passkeys
 (`packages/identity/src/staff.ts`), so afterwards an old passkey answers `passkey.not_registered`
 like one the person removed.

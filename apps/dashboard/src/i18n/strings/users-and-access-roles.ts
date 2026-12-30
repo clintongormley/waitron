@@ -281,6 +281,7 @@ export const valencianUsersAndAccessRoles = {
   "permission.node.manage.help":
     "Prepara un servidor de reserva o una rèplica, traspassa el servei, pren el relleu amb un servidor de reserva, o retira, esborra o restablix un servidor. Confirma o corregix l’hora i canvia el servidor de correu. Per a obrir Estat del servidor et cal «Gestiona el sistema». Per a obrir Correu electrònic et cal «Gestiona les dades del personal». La secció Servidor de correu també requerix «Gestiona el sistema».",
   "staff.add_user": "Afig un usuari",
+  "staff.disabled_email": "Este correu pertany a {name}, que té el compte desactivat.",
   "staff.search": "Busca usuaris",
   "staff.filter_current_help":
     "Inclou tots els usuaris que no s’han desactivat: els actius i els pendents, que han rebut una invitació però encara no han acabat de configurar el compte.",

@@ -52,7 +52,7 @@ Waitron te ayuda con las solicitudes de las personas de estas formas:
   persona o no consta que sean del cliente. Consulta
   [Copiar los datos de un cliente](staff.md#invoice-customer-data).
 - Un encargado puede corregir los nombres y el teléfono de una persona con **Editar** en **Usuarios**,
-  y un administrador también puede cambiar su correo, su rol y su estado. Consulta
+  y un administrador también puede cambiar su correo y su rol. Consulta
   [Nombres y datos de contacto](staff.md#staff-details).
 - Cuando un administrador deshabilita la cuenta de una persona, Waitron borra su PIN, su contraseña,
   sus llaves de acceso, su verificación en dos pasos, sus códigos de recuperación y su vínculo con

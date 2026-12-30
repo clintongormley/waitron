@@ -49,7 +49,7 @@ Waitron t’ajuda a respondre les peticions de les persones.
   persona o no consta que siguen del client. Consulta
   [Copia les dades d’un client](staff.md#invoice-customer-data).
 - A **Usuaris**, un encarregat pot corregir els noms i el telèfon amb **Edita**. Un administrador
-  també pot canviar el correu, el rol i l’estat. Consulta [Noms i dades de
+  també pot canviar el correu i el rol. Consulta [Noms i dades de
   contacte](staff.md#staff-details).
 - Quan un administrador desactiva un compte, Waitron n’esborra el PIN, la contrasenya, les claus
   d’accés, la configuració de dos factors, els codis de recuperació i la vinculació amb Google.

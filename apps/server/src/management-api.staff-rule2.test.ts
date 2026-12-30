@@ -513,6 +513,13 @@ it.each(["reactivate", "invitation"] as const)(
       email: target.email,
       telephone,
     };
+    const before = await send(`/management-api/staff/${target.id}`, "PUT", {
+      ...details,
+      telephone: "+34 600 000 001",
+    });
+    expect(before.status).toBe(204);
+    const [unchanged] = await suite.db.select().from(persons).where(eq(persons.id, target.id));
+    expect(unchanged).toMatchObject({ status: target.status, telephone: "+34 600 000 001" });
     const login = {
       status: "active" as const,
       pinHash: fixturePinHash("4321"),

@@ -2290,7 +2290,7 @@ describe("account email outcome messages", () => {
           await flush(el);
           el.shadowRoot!.querySelector<HTMLElement>("[data-test=add]")!.click();
           await flush(el);
-          const heading = el.shadowRoot!.querySelector("h1")!;
+          const heading = el.shadowRoot!.querySelector(".heading")!;
           const scroll = vi.spyOn(heading, "scrollIntoView");
           await createThroughForm(el);
           if (key === "staff.invitation_sent") {

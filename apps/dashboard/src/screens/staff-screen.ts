@@ -233,7 +233,7 @@ export class StaffScreen extends LitElement {
               : "throttled";
     if (this.invitationStatus !== "sent")
       void this.updateComplete.then(() =>
-        this.renderRoot.querySelector("h1")?.scrollIntoView({ block: "start" }),
+        this.renderRoot.querySelector(".heading")?.scrollIntoView({ block: "start" }),
       );
   }
 

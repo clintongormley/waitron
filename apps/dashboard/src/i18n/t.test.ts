@@ -325,6 +325,7 @@ it("uses Valencian reset wording after a throttled invitation", () => {
 });
 
 it.each([
+  ["staff.disabled_email", "Este correu pertany a {name}, que té el compte desactivat."],
   ["person.reset_pin", "Restablix el PIN"],
   ["person.reset_login", "Restablix l’accés"],
   ["person.set_password", "Definix la contrasenya"],
