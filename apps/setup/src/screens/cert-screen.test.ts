@@ -131,7 +131,7 @@ describe("setup-cert-screen", () => {
     reveal.click();
     await field.updateComplete;
     expect(native.type).toBe("text");
-    expect(reveal.getAttribute("aria-label")).toBe("Hide certificate passphrase");
+    expect(reveal.getAttribute("aria-label")).toBe("Hide certificate password");
   });
 
   it("reads the file to canonical base64 with NO data: prefix, and emits the cert patch", async () => {
