@@ -83,7 +83,7 @@ export interface OldBoxDownloadState {
 }
 
 interface RestrictedView {
-  returnState: ReturnState;
+  returnState: ReturnState | null;
   /** Whether this box handed over in a planned handover, not an emergency switch. */
   planned: boolean;
   download?: OldBoxDownloadState;
@@ -457,7 +457,7 @@ ${passkeyForm}`;
 /** The replaced box's page, its download section included. */
 export function renderRestrictedPage(
   view: RestrictedView,
-  requested: SupportedLocale,
+  requested: WaitingUiLocale,
   secure: boolean,
 ): string {
   const locale = pageLanguage(RESTRICTED_PAGE_WORDS, requested, "en-GB");
@@ -465,7 +465,7 @@ export function renderRestrictedPage(
   const line =
     view.reset !== undefined
       ? RESTRICTED_RESET_WORDS[locale][view.reset]
-      : view.returnState === "confirmed"
+      : view.returnState === null || view.returnState === "confirmed"
         ? undefined
         : RESTRICTED_RETURN_WORDS[locale][view.returnState];
   return renderLogoBoxPage(

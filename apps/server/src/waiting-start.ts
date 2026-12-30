@@ -21,7 +21,7 @@ import type { Logger } from "./logger.js";
 import { mountNodeApi } from "./node-api.js";
 import { oldBoxDataRoute, type OldBoxDataDeps } from "./old-box-data-page.js";
 import { createPasswordThrottle } from "./password-throttle.js";
-import { downloadForm, type OldBoxDownloadState } from "./restricted-page.js";
+import { downloadForm, renderRestrictedPage, type OldBoxDownloadState } from "./restricted-page.js";
 import type { StartPeerCheckOutcome } from "./start-peer-check.js";
 import { escapeHtml } from "./html-page.js";
 import {
@@ -65,6 +65,7 @@ export interface WaitingStartDeps {
    * page offers neither form.
    */
   carryOn?: {
+    successorUrl?: string;
     db: Database;
     credentialKeyRing: KeyRing;
     /** What this box's data download asks for its invoice records. */
@@ -151,18 +152,20 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
   if (deps.carryOn !== undefined) {
     const { carryOn } = deps;
     const throttle = createPasswordThrottle();
-    const carryOnSection = mountCarryOn(app, {
-      ...carryOn,
-      node: deps.node,
-      nodeId: deps.nodeId,
-      peerNodeIds: () => waitingOn,
-      addressesOf: deps.addressesOf,
-      chartTerm: async () => (await deps.readMembership())?.body.term ?? 0,
-      beginCarryOn: () => beginCarryOn(),
-      throttle,
-      log,
-    });
-    // A box that already knows its successor shows that page whole, with no download.
+    const carryOnSection =
+      carryOn.successorUrl !== undefined
+        ? undefined
+        : mountCarryOn(app, {
+            ...carryOn,
+            node: deps.node,
+            nodeId: deps.nodeId,
+            peerNodeIds: () => waitingOn,
+            addressesOf: deps.addressesOf,
+            chartTerm: async () => (await deps.readMembership())?.body.term ?? 0,
+            beginCarryOn: () => beginCarryOn(),
+            throttle,
+            log,
+          });
     const below = async (
       c: Context,
       other: string,
@@ -170,6 +173,15 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
       destination: string,
       download?: OldBoxDownloadState,
     ): Promise<string | { page: string }> => {
+      const secure = (carryOn.secure ?? isSecure)(c);
+      if (carryOnSection === undefined)
+        return {
+          page: renderRestrictedPage(
+            { planned: false, returnState: null, successorUrl: carryOn.successorUrl, download },
+            locale,
+            secure,
+          ),
+        };
       let drawn: string | { page: string };
       let downloadAction: "primary" | "secondary" = "secondary";
       try {
@@ -181,7 +193,6 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
       }
       if (typeof drawn !== "string") return drawn;
       const intro = RESTRICTED_DOWNLOAD_WORDS[locale].waiting;
-      const secure = (carryOn.secure ?? isSecure)(c);
       return (
         drawn +
         downloadForm(

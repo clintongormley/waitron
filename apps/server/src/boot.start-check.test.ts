@@ -741,6 +741,34 @@ describe("the start check on a real start", () => {
         }
       ).acceptingSales;
 
+    it("a saved takeover list shows the replaced page even before the restriction is written", async () => {
+      const url = "https://successor.example";
+      const booted = await boot(suite, {
+        spareUrl: url,
+        joined: true,
+        seams: { waitingStart: { intervalMs: 60_000, secure: () => true } },
+        beforeStart: async (id) => {
+          await writeNodeMembership(
+            suite.db,
+            spareChart(2, [
+              [id, "sell-only", OWN_URL],
+              [SPARE.nodeId, "serving-primary", url],
+            ]),
+          );
+        },
+      });
+      const base = `http://127.0.0.1:${httpPort()}`;
+      const html = await (await fetch(base)).text();
+      expect(html).toContain("This box no longer runs the venue");
+      expect(html).toContain(`href="${url}"`);
+      expect(html).toContain('action="/old-box-data"');
+      expect(html).not.toContain("still sending");
+      expect(html).not.toContain('action="/carry-on"');
+      expect((await fetch(`${base}/carry-on`, { method: "POST" })).status).toBe(404);
+      expect(await acceptingSales()).toBe(false);
+      expect(await readHandoverRestriction(suite.node, booted.nodeId)).toBeNull();
+    }, 60_000);
+
     it("serves the public emergency guide while waiting for a peer", async () => {
       await boot(suite, {
         spareUrl: OWN_URL,

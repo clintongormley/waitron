@@ -9,6 +9,7 @@ import { mountHandoverPage } from "./handover-page-mount.js";
 import { mountHandoverStatusApi } from "./handover-status-api.js";
 import type { HealthState } from "./health.js";
 import type { Logger } from "./logger.js";
+import { isFenced } from "./membership-fence.js";
 import { startMdnsResponder, type MdnsSocket } from "./mdns.js";
 import { mountNodeMembershipApi } from "./node-membership-api.js";
 import { mountPeerStatusApi } from "./peer-status-api.js";
@@ -55,7 +56,7 @@ type Wait =
   | {
       kind: "peer";
       waitingOn: readonly string[];
-      fenced: boolean;
+      held: Awaited<ReturnType<typeof readNodeMembership>>;
       check: () => Promise<StartPeerCheckOutcome>;
     }
   | {
@@ -66,7 +67,11 @@ type Wait =
 
 export function openStartupWait(deps: WaitingDeps, wait: Wait) {
   const { db, node, nodeId, ring, config, log } = deps;
-  const fenced = wait.kind === "peer" && wait.fenced;
+  const held = wait.kind === "peer" ? wait.held : null;
+  const fenced = isFenced(held, nodeId);
+  const successor = held?.body.nodes.find(
+    (row) => row.standing === "serving-primary" && row.nodeId !== nodeId,
+  );
   return startWaiting({
     health: deps.health,
     now: deps.now,
@@ -82,6 +87,7 @@ export function openStartupWait(deps: WaitingDeps, wait: Wait) {
       ? { bucketDeadline: wait.deadline }
       : {
           carryOn: {
+            successorUrl: successor?.contactUrl,
             db,
             ...(wait.kind === "shutdown" ? { shutdown: wait.clear } : {}),
             credentialKeyRing: ring,
