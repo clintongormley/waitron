@@ -112,6 +112,11 @@ it.each([
     expect(root.querySelector<HTMLElement & { value: string }>("[name=destination]")?.value).toBe(
       expectedZone,
     );
+    click(el, "[data-decline]");
+    await el.updateComplete;
+    expect(root.querySelector("wt-step-sheet")!.closeLabel).toBe("");
+    click(el, ".heading-back");
+    await el.updateComplete;
     const closed = new Promise<void>((resolve) =>
       el.addEventListener("close-transfers", () => resolve(), { once: true }),
     );

@@ -507,7 +507,7 @@ export class TillDepartmentTransfers extends LitElement {
   async #dismiss(reason: string) {
     if (this.#saving) return;
     const leaveReason = reason === "escape" ? "escape" : "navigation";
-    if (this.action === "decline" && reason !== "close") {
+    if (this.action === "decline") {
       const destination = this.destination;
       if (this.reason.trim() && !(await this.#beforeClose(leaveReason))) return;
       this.destination = destination;

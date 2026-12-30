@@ -375,6 +375,12 @@ it("folds both directions of history by answer time and leaves pending requests 
     "Restaurant desk / Restaurante declined: " + sent.reason,
   );
   expect(earlier()!.querySelector("wt-button")).toBeNull();
+  root.querySelector<HTMLElement>("[data-review]")!.click();
+  await el.updateComplete;
+  expect(root.querySelector("[data-withdraw-transfer]")).not.toBeNull();
+  expect(root.querySelector("wt-step-sheet")!.closeLabel).toBe("");
+  root.querySelector<HTMLElement>(".heading-back")!.click();
+  await el.updateComplete;
   el.open = false;
   await el.updateComplete;
   el.open = true;

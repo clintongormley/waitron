@@ -117,12 +117,12 @@ function unload() {
   window.dispatchEvent(e);
   return e.defaultPrevented;
 }
-for (const action of ["Escape", "Close"]) {
+for (const action of ["Escape", "Back"]) {
   it(`${action} keeps a decline draft, then discards without writing`, async () => {
     const { app, form, input } = await mount();
     expect(unload()).toBe(true);
     if (action === "Escape") await userEvent.keyboard("{Escape}");
-    else await form.shadowRoot!.querySelector("wt-step-sheet")!.requestClose("close");
+    else await form.shadowRoot!.querySelector("wt-step-sheet")!.requestClose("navigation");
     const q = await question(app);
     await expect.poll(() => q.open).toBe(true);
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
@@ -131,7 +131,7 @@ for (const action of ["Escape", "Close"]) {
     expect(app.closes).toBe(0);
     expect(app.writes).toEqual([]);
     if (action === "Escape") await userEvent.keyboard("{Escape}");
-    else await form.shadowRoot!.querySelector("wt-step-sheet")!.requestClose("close");
+    else await form.shadowRoot!.querySelector("wt-step-sheet")!.requestClose("navigation");
     await expect.poll(() => q.open).toBe(true);
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
     await expect.poll(() => form.shadowRoot!.querySelector("wt-textarea")).toBeNull();
