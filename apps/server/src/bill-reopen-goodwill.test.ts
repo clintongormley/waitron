@@ -873,7 +873,7 @@ async function reopenedAfterDishRefund() {
   );
   const ask = { purpose: "dishes", lineIds: [octopus!.id] };
   const body = await pressBody(saleId, "5.00", (await tenderOf(bill.cardId)).id, ask);
-  ok(await press(saleId, { ...body, manualConfirmed: true }));
+  ok(await press(saleId, body));
   expect(await correctionTotals(saleId)).toEqual(["-5.00"]);
   ok(await reopenInPlace(venue(), bill.tabId));
   return { ...bill, saleId };

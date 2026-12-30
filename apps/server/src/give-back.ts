@@ -433,9 +433,8 @@ async function recordTerminalPayout(
 ): Promise<GiveBackResult> {
   const { way: tenderId, amount, extra } = ask.request;
   const paying = await correctionPaymentSales(tx, saleId);
-  const { refundIds, unpaidIds } = await refundIdsOn(tx, paying);
-  if (!refundIds.some((id) => !ask.refundsSeen.includes(id) && !unpaidIds?.includes(id)))
-    throw failure;
+  const { refundIds } = await refundIdsOn(tx, paying);
+  if (!refundIds.some((id) => !ask.refundsSeen.includes(id))) throw failure;
   const capture = (await capturesFor(tx, saleId, [tenderId])).get(tenderId);
   if (capture?.provider !== MANUAL_PROVIDER || !capture.billPaymentId) throw failure;
   assertTakesTender(who.device, "hand-keyed-card");
@@ -464,7 +463,8 @@ async function recordTerminalPayout(
     .from(billPayments)
     .where(eq(billPayments.id, capture.billPaymentId));
   if (bill?.state !== "received") throw failure;
-  const { appliedAmount, tipAmount } = await receiptThenTip(tx, bill, paid);
+  const requestedTip = ask.request.purpose === "extra" ? paid : cents(extra);
+  const { appliedAmount, tipAmount } = await receiptThenTip(tx, bill, paid, requestedTip);
   const reason = await reasonTextOf(tx, ask);
   const of = await giveBackRefundOf(tx, ask.request, true, tipAmount > 0, [], reading.instant);
   const granted = await authorizeRefund(tx, who, who.override, of);
@@ -489,18 +489,6 @@ async function recordTerminalPayout(
   return terminalResult(completed, false);
 }
 
-/**
- * In cash the correction is filed here once all its money is back, and a refused filing undoes every
- * part; the drawer opens once, on the last cash write. On a separate terminal every refund is
- * recorded completed and the correction is left for the caller to file after commit. A first press
- * asks the rights the preview works out (5.4, D9), and is refused `give_back.changed` when its parts
- * differ from `body.expected` or, except when recording a hand-keyed card's refund, the receipt has a
- * refund or payout-free correction missing from `body.refundsSeen`. A resend of the same ids asks the rights worked out from the rows
- * the first press wrote, its refund's permission judged as of that press; the person who wrote every
- * one of those rows is let through while they hold that permission or `payment.take`. A resend writes
- * nothing here and answers what those rows say now, marked `replayed`; on a separate terminal a
- * correction still open is handed back for the caller to file again after commit.
- */
 export async function giveBack(
   tx: Transaction,
   deps: GiveBackWriteDeps,

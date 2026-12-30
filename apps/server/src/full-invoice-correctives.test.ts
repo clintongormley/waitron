@@ -72,7 +72,7 @@ const goodwill = (amount: string, way = "cash") => ask("goodwill", amount, { way
 async function giveBack(saleId: string, request: GiveBackRequest, app = venue.app) {
   const answer = await send(app, adminCookie, "POST", `/api/transactions/${saleId}/give-back`, {
     ...(await fixture.giveBackBody(venue, adminCookie, saleId, request, reasonId, app)),
-    ...(request.way === "cash" ? {} : { manualConfirmed: true, override: supervisor() }),
+    ...(request.way === "cash" ? {} : { override: supervisor() }),
   });
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
   const parts = (answer.json as { parts: { correctionId?: string }[] }).parts;

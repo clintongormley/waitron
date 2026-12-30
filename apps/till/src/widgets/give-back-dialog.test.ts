@@ -3844,6 +3844,44 @@ describe("sending", () => {
     expect(sent(api).override).toBeUndefined();
   });
 
+  it.each([true, false])(
+    "keeps the confirmed payout for another Record after a refusal (approvers %s)",
+    async (approvers) => {
+      const api = fakeGiveBackApi({ ...VIEW, ways: [CASH, { ...CARD, manual: true }] });
+      answering(api, { manual: true, needs: approvers ? ["sale.refund"] : [] });
+      if (approvers) api.listApprovers.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      else api.giveBack.mockRejectedValueOnce({ code: "clock.unconfirmed", status: 409 });
+      const el = await press(api, "card-1", "10");
+      const record = () => root(el).querySelector<HTMLElement>("[data-record]");
+      await vi.waitFor(() => expect(record()).not.toBeNull());
+      root(el)
+        .querySelector("wt-switch[name=terminal-done]")!
+        .shadowRoot!.querySelector("input")!
+        .click();
+      await el.updateComplete;
+      const reads = api.readGiveBack.mock.calls.length;
+      record()!.click();
+      await vi.waitFor(() =>
+        expect(bottom(el)).toBe(
+          approvers ? t("give_back.not_recorded") : codeMessage("clock.unconfirmed", "en"),
+        ),
+      );
+      expect(record()).not.toBeNull();
+      record()!.click();
+      if (approvers) await approve(el);
+      await vi.waitFor(() =>
+        expect(outcomeText(el)).toContain("€10.00 refunded on the separate card terminal"),
+      );
+      expect(api.readGiveBack).toHaveBeenCalledTimes(reads);
+      if (!approvers) {
+        const first = api.giveBack.mock.calls[0]![1];
+        const retry = api.giveBack.mock.calls[1]![1];
+        expect(retry.submissionIds).not.toEqual(first.submissionIds);
+        expect(retry).toEqual({ ...first, submissionIds: retry.submissionIds });
+      }
+    },
+  );
+
   it("asks for only what the separate terminal's card gives back when its correction leaves money under way", async () => {
     const api = fakeGiveBackApi({ ...VIEW, ways: [CASH, { ...CARD, manual: true }] });
     answering(api, {

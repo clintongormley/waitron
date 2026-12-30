@@ -362,7 +362,7 @@ describe("Find a bill list routes", () => {
     const body = await pressBody(sale, "4.00", await tenderOf(sale), { extra: "1.00" });
     const reading = { ...venue.clock.now(), instant: new Date(Date.now() - 600_000) };
     venue.app = venue.appAt({ ...venue.clock, now: () => reading });
-    const result = await press(sale, { ...body, manualConfirmed: true });
+    const result = await press(sale, body);
     expect(result.status, JSON.stringify(result.json)).toBe(200);
     expect(await openRows()).toMatchObject([
       { bill: { priceAfterRefunds: "14.00", refunded: "-5.00" } },

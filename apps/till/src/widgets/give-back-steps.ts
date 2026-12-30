@@ -186,6 +186,15 @@ export const methodRefusal = (
   );
 /** The receipt read again, or undefined when it cannot be. */
 export type Reread = Promise<GiveBackView | undefined>;
+export async function rereadTerminal(
+  api: Pick<TillApi, "readGiveBack">,
+  saleId: string,
+  refusal: SendRefusal,
+  show: (refusal: SendRefusal) => void,
+) {
+  const view = await api.readGiveBack(saleId, {}).catch(() => undefined);
+  show(changedRefusal(refusal, view));
+}
 /** What a refused press had seen, and whether staff had already refunded it on the separate
  * terminal. */
 export type PressSent = Pick<GiveBackAsk, "refundsSeen" | "manualConfirmed">;
@@ -266,6 +275,7 @@ export const NEEDS_APPROVER = new Set(["authorization.not_permitted"]);
 export type Step =
   | {
       kind: "terminal";
+      refused?: SendRefusal;
       ask: GiveBackAsk;
       needs: GiveBackRight[];
       confirmed: boolean;
@@ -336,13 +346,16 @@ export function terminalStep(
   state: {
     confirmed: boolean;
     attempted: boolean;
+    refused?: SendRefusal;
+    fullInvoice?: boolean;
+    view?: GiveBackView | null;
     sending: boolean;
     needs: readonly GiveBackRight[];
   },
   on: { confirm: (checked: boolean) => void; back: () => void; record: () => void },
   cancelSlot?: "cancel",
 ): { body: TemplateResult; footer: RefundFoot } {
-  return sharedTerminalStep({
+  const form = sharedTerminalStep({
     ...on,
     ...state,
     locale: currentLocale(),
@@ -352,6 +365,9 @@ export function terminalStep(
     pressGuard: ignoreEarlyPress(),
     cancelSlot,
   });
+  if (!state.refused) return form;
+  const error = sendRefusalText(state.refused, !!state.fullInvoice, state.view ?? null, true);
+  return { ...form, footer: { ...form.footer, error, recovery: recoveryLinkOf(state.refused) } };
 }
 
 const cardBack = (amount: string, card: string) =>

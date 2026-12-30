@@ -5074,6 +5074,20 @@ describe("POST …/give-back from two windows on one receipt (A2349)", () => {
         status: 400,
         json: { params: { field: "leftUnderWay" } },
       });
+      const seen = (await read(saleId)).refundIds;
+      expect((await give(saleId, { ...two, refundsSeen: seen })).status).toBeGreaterThanOrEqual(
+        400,
+      );
+      for (const invalid of ["34.01", "0.01"]) {
+        expect(
+          await give(saleId, {
+            ...two,
+            amount: invalid,
+            expected: two.expected.map((part) => ({ ...part, amount: "34.01" })),
+          }),
+        ).toMatchObject({ status: 400, json: { params: { field: "expected" } } });
+      }
+      expect(effects()).toEqual(before);
       const recorded = await give(saleId, two);
       expect(recorded).toMatchObject({
         status: 200,
@@ -5088,7 +5102,15 @@ describe("POST …/give-back from two windows on one receipt (A2349)", () => {
         status: 200,
         json: { replayed: true, rest: null },
       });
+      expect(await give(saleId, two, venue.cookie)).toMatchObject({
+        status: 403,
+        json: { code: "authorization.not_permitted" },
+      });
       for (const change of [
+        { reasonId: randomUUID() },
+        { amount: "1.00" },
+        { way: randomUUID() },
+        ...(dish ? [{ lineIds: [randomUUID()] }] : []),
         { note: "Different" },
         { returned: "1.00" },
         { leftUnderWay: "1.00" },
@@ -5175,25 +5197,78 @@ describe("POST …/give-back from two windows on one receipt (A2349)", () => {
     },
   );
 
-  it("records a terminal payout even when a newly found return now covers the correction", async () => {
-    const saleId = await pay(await tab(FIVE), [{ card: "20.00" }, { reader: "14.00" }]);
-    const cards = await inTx(venue, (tx) => readRefundableTenders(tx, saleId));
-    const way = cards.find((row) => row.manual)!.tenderId;
-    const reader = cards.find((row) => !row.manual)!.tenderId;
-    const body = await giveBody(saleId, ask("goodwill", "10.00", { way }));
-    await inTx(venue, async (tx) => {
-      const payment = (await capturesFor(tx, saleId, [reader])).get(reader)!;
-      const now = new Date();
-      await storeFoundRefunds(tx, { nodeId: venue.cfg.nodeId, now }, payment.id, [
-        { amount: decimal("10.00"), at: now, providerRefundRef: "other" },
-      ]);
-    });
-    expect(await give(saleId, { ...body, manualConfirmed: true })).toMatchObject({
-      status: 200,
-      json: { paymentOnly: true },
-    });
-    expect(await givenOn(saleId)).toEqual([1000, 1000]);
-  });
+  it.each([true, false])(
+    "honours the tip paid back on the terminal (with dish %s)",
+    async (dish) => {
+      const b = await tab(FIVE);
+      const saleId = await pay(b, [{ card: "34.00" }], "4.00");
+      const way = await tenderOf(saleId, "card");
+      const lineIds = [lineOf(await read(saleId), "Fritters").id];
+      const first = await giveBody(
+        saleId,
+        dish ? ask("dishes", "4.00", { way, lineIds }) : ask("extra", "1.00", { way }),
+      );
+      const second = await giveBody(
+        saleId,
+        dish
+          ? ask("dishes", "4.00", { way, lineIds, extra: "4.00" })
+          : ask("extra", "4.00", { way }),
+      );
+      expect(
+        (await give(saleId, { ...first, manualConfirmed: true, override: supervisor() })).status,
+      ).toBe(200);
+      expect(
+        await give(saleId, { ...second, manualConfirmed: true, override: supervisor() }),
+      ).toMatchObject({ status: 200, json: { paymentOnly: true } });
+      expect(await refundRowsOf(saleId)).toContainEqual(
+        expect.objectContaining({ appliedAmount: dish ? 400 : 100, tipAmount: dish ? 400 : 300 }),
+      );
+      expect(await inTx(venue, (tx) => readBillBalance(tx, b.billId, { now: null }))).toMatchObject(
+        { outstanding: dish ? "4.00" : "1.00" },
+      );
+    },
+  );
+
+  it.each([false, true])(
+    "records the terminal payout when a return changes the correction (used %s)",
+    async (used) => {
+      const saleId = await pay(await tab(FIVE), [{ card: "20.00" }, { reader: "14.00" }]);
+      const cards = await inTx(venue, (tx) => readRefundableTenders(tx, saleId));
+      const way = cards.find((row) => row.manual)!.tenderId;
+      const reader = cards.find((row) => !row.manual)!.tenderId;
+      const body = await giveBody(saleId, ask("goodwill", "10.00", { way }));
+      await inTx(venue, async (tx) => {
+        const payment = (await capturesFor(tx, saleId, [reader])).get(reader)!;
+        const now = new Date();
+        await storeFoundRefunds(tx, { nodeId: venue.cfg.nodeId, now }, payment.id, [
+          { amount: decimal("10.00"), at: now, providerRefundRef: "other" },
+        ]);
+      });
+      if (used) {
+        const prepared = await giveBody(saleId, ask("goodwill", "25.00", { way }));
+        expect(await routePreview(saleId, ask("goodwill", "25.00", { way }))).toMatchObject({
+          json: { returned: "10.00", leftUnderWay: "0.00" },
+        });
+        const correction = await giveBody(saleId, ask("goodwill", "10.00", { way }));
+        expect((await give(saleId, { ...correction, returned: "10.00" })).status).toBe(200);
+        expect(
+          await give(saleId, {
+            ...prepared,
+            returned: "10.00",
+            leftUnderWay: "10.00",
+            manualConfirmed: true,
+          }),
+        ).toMatchObject({ status: 200, json: { paymentOnly: true } });
+        expect(await givenOn(saleId)).toEqual([1000, 1500]);
+        return;
+      }
+      expect(await give(saleId, { ...body, manualConfirmed: true })).toMatchObject({
+        status: 200,
+        json: { paymentOnly: true },
+      });
+      expect(await givenOn(saleId)).toEqual([1000, 1000]);
+    },
+  );
 
   it("requires the amount left under way even when the whole terminal payout fits", async () => {
     const saleId = await pay(await tab(FIVE), [{ card: "34.00" }]);
