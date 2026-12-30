@@ -2,6 +2,7 @@ import {
   bookingRefundDefaults,
   bookingRefundMethods,
   namedPayments,
+  needsSettlement as asksBeforeClosing,
   bookingAdvance,
   type BookingRefundDraft,
 } from "@waitron/ui/src/booking-refund.js";
@@ -88,10 +89,7 @@ const FROM: Record<ClosingBooking["action"], readonly Booking["status"][]> = {
   refund: ["booked", "seated", "completed", "no_show", "cancelled"],
 };
 
-/** No-show and Cancel ask first only when they would file a corrective. */
-export function asksBeforeClosing(booking: Booking): boolean {
-  return booking.payments.some((payment) => payment.waiting);
-}
+export { asksBeforeClosing };
 
 function correcting(active: ClosingBooking) {
   return active.action === "refund" && active.payment.correctionDue;
@@ -605,14 +603,17 @@ export class BookingPaymentActions extends LitElement {
       : tf(shown.action === "no_show" ? "payment.no_show_heading" : "payment.cancel_heading", {
           name,
         });
-    const description = due
-      ? tf(due.every((r) => r.on === due[0]!.on) ? "payment.returned_on" : "payment.returned", {
-          amount: formatMoney(sumOf(due.map((r) => r.amount)), currentLocale()),
-          date: formatAbsoluteDate(due[0]!.on, currentLocale()).replaceAll(" ", "\u00a0"),
-        })
-      : this.refunding
-        ? tf("payment.refund_to", { left: amount, name })
-        : paidLine;
+    const pending = waiting.find((p) => p.pendingRefund)?.pendingRefund;
+    const description = pending
+      ? t("payment.no_answer") + " · " + formatMoney(pending.amount, currentLocale())
+      : due
+        ? tf(due.every((r) => r.on === due[0]!.on) ? "payment.returned_on" : "payment.returned", {
+            amount: formatMoney(sumOf(due.map((r) => r.amount)), currentLocale()),
+            date: formatAbsoluteDate(due[0]!.on, currentLocale()).replaceAll(" ", "\u00a0"),
+          })
+        : this.refunding
+          ? tf("payment.refund_to", { left: amount, name })
+          : paidLine;
     return html`<wt-modal
       size="compact"
       .open=${this.#active !== null}
@@ -624,7 +625,7 @@ export class BookingPaymentActions extends LitElement {
       }}
     >
       <p>${description}</p>
-      ${due ? nothing : this.#answers(amount, waiting)}
+      ${pending || due ? nothing : this.#answers(amount, waiting)}
       <wt-form-actions slot="footer" .error=${this.error}>
         <wt-button
           slot="cancel"
@@ -635,7 +636,7 @@ export class BookingPaymentActions extends LitElement {
         >
         ${due ? this.#choice("give_back", heading, "primary") : nothing}
         ${
-          this.refunding && this.drawers
+          !pending && this.refunding && this.drawers
             ? this.#choice(
                 "give_back",
                 tf(

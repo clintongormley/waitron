@@ -285,6 +285,25 @@ describe("closing a booking that holds a waiting payment", () => {
     },
   );
 
+  it.each([
+    ["no-show", "markNoShow"],
+    ["cancel", "cancelBooking"],
+  ] as const)(
+    "%s frees the table without paying again when the whole refund is pending",
+    async (action, call) => {
+      const payment = {
+        ...S4,
+        place: "card" as const,
+        pendingRefund: { id: "r4", amount: "40.00" },
+      };
+      const api = stubApi([{ ...ACME, payments: [payment] }]);
+      const el = await mount(api);
+      await click(el, action + "-bk-acme");
+      expect(api[call]).toHaveBeenCalledWith("bk-acme", { payments: [] });
+      expect(openDialog(el)).toBeNull();
+    },
+  );
+
   it("never offers a single card for a combined refund", async () => {
     const el = await mount(
       stubApi([

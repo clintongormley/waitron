@@ -500,6 +500,10 @@ export class BookingActions {
     return {
       email: (payment) => this.#openEmail(b.id, payment),
       refund: (payment) => {
+        if (payment.pendingRefund) {
+          void this.#lifecycle((id) => this.api.checkRefund(id), payment.pendingRefund.id);
+          return;
+        }
         this.#startAction();
         this.closing = { booking: b, action: "refund", payment };
       },

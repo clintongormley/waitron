@@ -122,6 +122,8 @@ Nese caso, **Non se presentou** e **Cancela** requiren **Emite tíckets e factur
 ademais de **Xestiona reservas**. Se che faltan permisos, a xanela indícao e conserva as opcións.
 Volve escoller unha para iniciar sesión como alguén que os teña. Waitron aplicará esa opción.
 
+Se unha devolución á tarxeta indica **Aínda sen resposta**, escolle **Comproba de novo** nese pagamento. Se as devolucións en curso cobren todo o saldo, **Cancela** ou **Non se presentou** libera a mesa sen repetir a devolución. Se a devolución é parcial, agarda a resposta antes de decidir que facer co saldo.
+
 Cada pagamento pendente ten a opción **Devolver…**, sexa cal sexa o estado da reserva.
 Nun móbil, está no menú da fila da reserva, por exemplo **Devolver o pagamento a conta de 40,00 €…**.
 Ábrese unha xanela que indica canto tes que devolverlle ao cliente. Devolves todo o que queda. Waitron rectifica

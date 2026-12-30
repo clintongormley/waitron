@@ -287,6 +287,38 @@ describe("a completed booking with a stored card return", () => {
 
 describe("the refund dialog", () => {
   const bar = { id: "bar", name: "Bar", opening: "done" as const };
+  it("checks only the pending refund and still offers the declined payment separately", async () => {
+    const pending = { ...S4, place: "card" as const, pendingRefund: { id: "r4", amount: "10.00" } };
+    const declined = {
+      ...F3,
+      place: "card" as const,
+      refundFailed: true,
+      originalCard: { tenderId: "t3", last4: "1234" },
+    };
+    const api = stubApi([{ ...ANA, payments: [pending, declined] }], {
+      checkRefund: vi.fn().mockResolvedValue({ outcome: "completed" }),
+    });
+    const el = await mount(api);
+    const rows = el.shadowRoot!.querySelectorAll(".payment");
+    expect(rows[0]!.textContent).toContain("No answer yet");
+    expect(rows[0]!.textContent).toContain("€10.00");
+    expect(rows[1]!.textContent).toContain("Did not go through");
+    expect(rowButtons(el, "sale-s4")).toEqual(["Check again", "Email"]);
+    expect(rowButtons(el, "sale-f3")).toEqual(["Refund…", "Email"]);
+    el.shadowRoot!.querySelector<HTMLElement>('[data-test="cancel-bk-ana"]')!.click();
+    await flush(el);
+    expect(names(el)).toEqual(["Back"]);
+    expect(text(el)).toContain("No answer yet");
+    await press(el, "Back");
+    vi.mocked(api.listBookings).mockResolvedValue([
+      { ...ANA, payments: [{ ...S4, left: "30.00" }, declined] },
+    ]);
+    await openRefund(el);
+    expect(api.checkRefund).toHaveBeenCalledWith("r4");
+    expect(api.refundBookingPayment).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(rowButtons(el, "sale-s4")).toEqual(["Refund…", "Email"]));
+  });
+
   it("Two cards ending 1234 each refund only the selected payment", async () => {
     const payments = [S4, F3].map((p) => ({
       ...p,

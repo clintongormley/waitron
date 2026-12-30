@@ -120,6 +120,8 @@ factures rectificatius** a més de **Gestiona les reserves**. Sense estos permis
 indica i manté les opcions: torna a triar-ne una perquè inicie la sessió algú que els tingui, i
 Waitron aplica eixa opció.
 
+Si una devolució a la targeta indica **Encara sense resposta**, tria **Comprova-ho de nou** en este pagament. Si les devolucions en curs cobrixen tot el saldo, **Cancel·la** o **No s’ha presentat** allibera la taula sense repetir la devolució. Si la devolució és parcial, espera la resposta abans de decidir què fer amb el saldo.
+
 Un pagament pendent té **Retornar…**, siga quin siga l’estat de la reserva. Al mòbil, és al
 menú de la fila de la reserva, per exemple **Retornar el pagament a compte de 40,00 €…**. Obri un diàleg que diu
 quant retornar al client. Retornes tot el que queda. Waitron rectifica a zero el tiquet o la factura del pagament al

@@ -194,6 +194,13 @@ export class BookingApi {
     );
   }
 
+  checkRefund(id: string): Promise<void> {
+    return this.#request<void>(
+      `/management-api/payments/tender-refunds/${encodeURIComponent(id)}/resolve`,
+      "POST",
+    );
+  }
+
   completeBooking(id: string): Promise<void> {
     return this.#request<void>(`/management-api/bookings/${id}/complete`, "POST");
   }

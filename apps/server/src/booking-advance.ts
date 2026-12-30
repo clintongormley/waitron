@@ -456,6 +456,22 @@ export async function describeAdvances(
       { id, amount: centsToDecimal(amount) },
     ]),
   );
+  const failed = new Set(
+    (
+      await tx
+        .select({ saleId: refunds.saleId })
+        .from(refunds)
+        .where(
+          and(
+            inArray(refunds.saleId, [...waiting.keys()]),
+            eq(refunds.method, "card"),
+            eq(refunds.manual, false),
+            eq(refunds.state, "failed"),
+            sql`not exists (select 1 from refunds newer where newer.sale_id = ${refunds.saleId} and newer.rowid > ${refunds}.rowid)`,
+          ),
+        )
+    ).map((row) => row.saleId),
+  );
   const due = new Map<string, NonNullable<DescribedAdvance["correctionDue"]>>();
   const { outcomes, cardIds, amounts } = await outcomesOf(tx, saleIds, uncorrected);
   const cardReturns = new Map<string, NonNullable<DescribedAdvance["cardReturns"]>>();
@@ -526,6 +542,7 @@ export async function describeAdvances(
         : undefined;
     described.push({
       saleId,
+      ...(failed.has(saleId) && { refundFailed: true }),
       ...(pendingRefund && { pendingRefund }),
       ...(card && { originalCard: { tenderId: card.tenderId, last4: card.last4 } }),
       ...(places.get(saleId) ?? { place: "card" }),

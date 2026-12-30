@@ -114,6 +114,8 @@ On such a booking, **No-show** and **Cancel** need the **Issue corrective receip
 permission as well as **Manage bookings**. Without them, the dialog says so and keeps its choices:
 choose one again to sign in as someone who has them, and Waitron then makes that choice.
 
+If a card refund shows **No answer yet**, choose **Check again** on that payment. If the refunds under way cover the whole balance, **Cancel** or **No-show** frees the table without sending another refund. For a partial refund, wait for the answer before you decide what to do with the balance.
+
 A payment still waiting has **Refund…**, whatever the booking's status. On a phone, it is in the
 booking's row menu, for example **Refund €40.00 advance payment…**. It opens a dialog that says
 how much to refund to the guest. You refund the whole amount left. Waitron corrects the payment's receipt or invoice to zero straight away. **Refund…** needs

@@ -9,6 +9,11 @@ export interface BookingBalance {
   invoiceNumber: string;
   waiting: boolean;
   left: string | null;
+  pendingRefund?: { amount: string };
+}
+
+export function needsSettlement({ payments }: { payments: readonly BookingBalance[] }) {
+  return payments.some((p) => p.waiting && p.pendingRefund?.amount !== p.left);
 }
 
 /** Each waiting payment the confirmation names, as the server checks it. */

@@ -40,6 +40,10 @@ function paymentStateLine(payment: BookingPayment) {
 }
 
 function paymentAction(b: Booking, payment: BookingPayment, menu = false) {
+  if (payment.pendingRefund)
+    return menu
+      ? t("payment.check_again") + " · " + payment.invoiceNumber
+      : t("payment.check_again");
   if (b.status === "completed" && payment.correctionDue)
     return t(`payment.correct_${payment.kind}`);
   if (!payment.waiting) return null;
@@ -56,7 +60,7 @@ export function paymentMenuItems(b: Booking, on: PaymentHandlers): TemplateResul
             ? html`<wt-button
                 icon=${payment.correctionDue ? "menu-bill" : "menu-undo"}
                 @click=${() => on.refund(payment)}
-                >${paymentAction(b, payment, true)}…</wt-button
+                >${paymentAction(b, payment, true)}${payment.pendingRefund ? nothing : "…"}</wt-button
               >`
             : nothing
         }<wt-button icon="menu-resend" @click=${() => on.email(payment)}
@@ -89,7 +93,7 @@ export function paymentPanel(
                     variant="secondary"
                     data-test=${`refund-payment-${payment.saleId}`}
                     @click=${() => on.refund(payment)}
-                    >${paymentAction(b, payment)}…</wt-button
+                    >${paymentAction(b, payment)}${payment.pendingRefund ? nothing : "…"}</wt-button
                   >`
                 : nothing
             }

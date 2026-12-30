@@ -10,6 +10,7 @@ import type { TillFoundBookingDialog } from "./found-booking-dialog.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { html, nothing, type TemplateResult } from "lit";
 import {
+  needsSettlement,
   bookingRefundDefaults,
   bookingRefundMethods,
   bookingAdvance,
@@ -40,9 +41,7 @@ function correctionOnly({ payments }: FoundBooking) {
   return payments.some((p) => p.correctionDue?.length) ? { payments } : undefined;
 }
 
-export function needsSettlement({ payments }: FoundBooking) {
-  return payments.some((p) => p.waiting && p.pendingRefund?.amount !== p.left);
-}
+export { needsSettlement };
 
 export function cancelButton(
   booking: FoundBooking,

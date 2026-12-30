@@ -1081,6 +1081,7 @@ it("allows a different refund after a late refusal on a cancelled booking", asyn
     refundProviderFor: async () => venue.card,
   };
   expect((await resumeTenderRefund(deps, row!.id, "retry")).state).toBe("failed");
+  expect((await read(id)).json.booking).toMatchObject({ payments: [{ refundFailed: true }] });
   expect(await alerts()).toMatchObject([
     {
       code: "bill.booking_refund_owed",

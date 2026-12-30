@@ -407,6 +407,8 @@ export interface DashboardBookingPayment {
   left: string | null;
   /** Stored card returns covering exactly the uncorrected balance, by venue date. */
   correctionDue?: { amount: string; on: string }[];
+  refundFailed?: boolean;
+  pendingRefund?: { id: string; amount: string };
   originalCard?: { tenderId: string; last4: string | null };
   cardReturns?: { amount: string; on: string }[];
   outcomeAmount?: string;

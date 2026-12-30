@@ -19,6 +19,8 @@ export interface BookingPaymentFacts {
   total: string;
   issuedOn: string;
   cardReturns?: { amount: string; on: string }[];
+  pendingRefund?: { amount: string };
+  refundFailed?: boolean;
   correctionDue?: { amount: string; on: string }[];
   outcomeAmount?: string;
   outcome:
@@ -61,6 +63,14 @@ export const paymentLineStyles = css`
     display: block;
     color: var(--wt-color-warning);
     font-size: var(--wt-font-size-sm);
+  }
+  [part="booking-refund-failed"],
+  wt-data-table::part(booking-refund-failed) {
+    color: var(--wt-color-danger);
+  }
+  [part="booking-refund-pending"],
+  wt-data-table::part(booking-refund-pending) {
+    color: var(--wt-color-warning);
   }
   [part="booking-payment-word"] {
     text-wrap: nowrap;
@@ -218,6 +228,19 @@ export function paymentStates(payment: BookingPaymentFacts, locale: string) {
     const state = refundLine("card", on, locale);
     return amount === payment.total ? state : html`${state} · ${formatMoney(amount, locale)}`;
   });
+  if (payment.pendingRefund)
+    returns.push(
+      html`<span part="booking-refund-pending"
+        >${words(locale)["payment.no_answer"]} ·
+        ${formatMoney(payment.pendingRefund.amount, locale)}</span
+      >`,
+    );
+  else if (payment.refundFailed)
+    returns.push(
+      html`<span part="booking-refund-failed"
+        >${billMoneyWords(locale)["bill_pay.refund_failed_row"]}</span
+      >`,
+    );
   const state = paymentState(payment, locale);
   if (state === null) return returns;
   return [

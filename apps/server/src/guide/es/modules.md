@@ -118,6 +118,8 @@ rectificativos** además de **Gestionar reservas**. Sin ellos, el diálogo lo in
 opciones: elige una de nuevo para que inicie sesión alguien que los tenga, y Waitron aplica esa
 opción.
 
+Si una devolución a la tarjeta indica **Sin respuesta aún**, elige **Comprobar de nuevo** en ese pago. Si las devoluciones en curso cubren todo el saldo, **Cancelar** o **No presentada** libera la mesa sin repetir la devolución. Si la devolución es parcial, espera la respuesta antes de decidir qué hacer con el saldo.
+
 Un pago pendiente tiene **Devolver…**, sea cual sea el estado de la reserva. En el móvil, está en
 el menú de la fila de la reserva, por ejemplo **Devolver el pago a cuenta de 40,00 €…**. Abre un diálogo que dice
 cuánto devolver al cliente. Devuelves todo lo que queda. Waitron rectifica a cero el ticket o la factura del pago en ese
