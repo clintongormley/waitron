@@ -3,7 +3,13 @@ import { html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { baseStyles } from "@waitron/ui";
-import { formatDateRuns, paintRowStyles, periodColourStyles } from "@waitron/venue-service/painter";
+import { format, formatShortDate } from "@waitron/venue-service/dashboard/hours-view";
+import {
+  phoneStyles,
+  formatDateRuns,
+  paintRowStyles,
+  periodColourStyles,
+} from "@waitron/venue-service/painter";
 import { copyBlocks, sameBlocks } from "../block-model.js";
 import { areaKey, type StaffingBlock } from "../slots.js";
 import type { SpecialDayStaffing, SpecialDayStaffingEdit } from "../staffing-types.js";
@@ -63,6 +69,7 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
     periodColourStyles,
     paintRowStyles,
     painterStyles,
+    phoneStyles,
   ];
 
   @property() specialDayId = "";
@@ -207,6 +214,19 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
       </div>`;
     const columns = this.columns(read);
     const area = read.areas.find(({ area }) => areaKey(area) === shown)!;
+    if (this.phone.matches)
+      return this.phoneDays(
+        read,
+        shown,
+        chosen,
+        columns,
+        this.guides(read.guides[shown], columns),
+        (_, i) => formatShortDate(read.dates[i]!.date, false),
+        html`<div class="staffing-hours">
+          <h3>${read.name}</h3>
+          ${formatDateRuns(read.dates.map(({ date }) => date))}
+        </div>`,
+      );
     return html`<staffing-grid
       followable
       .target=${`${this.specialDayId}/${shown}`}
@@ -242,10 +262,12 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
     const roles = this.rolesIn(shownArea?.area);
     const chosen = this.chosenRole(roles);
     const paintable = !!read?.areas.length && !!read.dates.length;
+    const phone = this.phone.matches;
     return html`<painter-frame
+        .phoneList=${phone}
         .open=${true}
         .band=${"special"}
-        .heading=${read ? this.heading(read) : t("staffing.painter.day_heading")}
+        .heading=${phone ? format("special.edit") : read ? this.heading(read) : t("staffing.painter.day_heading")}
         .scope=${this.scope}
         .coordinator=${this.coordinator}
         .dirty=${this.scope?.isDirty() ?? false}
@@ -260,13 +282,13 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
           this.open("special-day", { "special-day": this.specialDayId }, { replace: true }),
         )}
         ${
-          paintable
+          !phone && paintable
             ? areaPicker(read.areas, shown, this.saving, (value) => this.pick(value))
             : nothing
         }
         ${this.failurePanel()}
         ${
-          paintable && !this.readOnly
+          !phone && paintable && !this.readOnly
             ? paintRow({
                 guideText: guideText(shownArea!),
                 staffRoles: roles,
@@ -285,7 +307,7 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
               })
             : nothing
         }
-        ${this.readOnly && shownArea ? html`<div slot="row" class="guide-read-only" data-test="guide-hint">${guideText(shownArea)}</div>` : nothing}
+        ${!phone && this.readOnly && shownArea ? html`<div slot="row" class="guide-read-only" data-test="guide-hint">${guideText(shownArea)}</div>` : nothing}
         ${this.content(read, shown, chosen)}
       </painter-frame>
       ${this.roleDialog(shownArea?.area)}`;

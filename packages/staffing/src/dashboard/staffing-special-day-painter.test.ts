@@ -17,8 +17,9 @@ import {
   type SpecialDayApiOptions,
 } from "../testing/special-day-staffing-fixture.js";
 
-import { LUNCH_GUIDE, BAR_GUIDE } from "../testing/season-staffing-fixture.js";
+import { LUNCH_GUIDE, BAR_GUIDE, useStaffingGrid } from "../testing/season-staffing-fixture.js";
 
+useStaffingGrid();
 registerIcons({
   ...DROPDOWN_ICONS,
   close:
@@ -898,7 +899,7 @@ it.each([
   },
 );
 
-const a724LookCases = ([390, 1280] as const).flatMap((width) =>
+const a724LookCases = ([720, 1280] as const).flatMap((width) =>
   (["light", "dark"] as const).flatMap((theme) =>
     (["en", "es"] as const).flatMap((locale) =>
       (["department", "station"] as const).map((kind) => ({ width, theme, locale, kind })),
@@ -982,7 +983,7 @@ it.each(a724LookCases)(
       await page.screenshot({
         path: `__screenshots__/look/a724-special-${kind}-${locale}-${theme}-${width}.png`,
       });
-      if (width === 390) {
+      if (width === 720) {
         const scroll = gridEl.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
         const ruler = gridEl.shadowRoot!.querySelector<HTMLElement>(".times")!;
         const left = ruler.getBoundingClientRect().left;
@@ -1180,11 +1181,11 @@ it("carries the special-day band from the moment it opens, while loading, and to
   ).toBeGreaterThan(0);
 });
 
-it("a day of five scattered dates at 390 px wraps its heading and keeps ✕, Cancel and Save on screen", async () => {
+it("a day of scattered dates at 390 px wraps its heading and keeps ✕, Cancel and Save on screen", async () => {
   const old = [window.innerWidth, window.innerHeight];
   try {
     await page.viewport(390, 844);
-    const scattered = ["2026-12-01", "2026-12-03", "2026-12-05", "2026-12-07", "2026-12-09"];
+    const scattered = [11, 13, 15, 17, 19, 21, 23, 25, 27, 29].map((d) => `2026-12-${d}`);
     const { painter } = await mount({
       read: async () => {
         const read = specialDayStaffing();
@@ -1194,14 +1195,17 @@ it("a day of five scattered dates at 390 px wraps its heading and keeps ✕, Can
             dateId: date,
             date,
             blocks: null,
-            seasonBlocks: [],
+            seasonBlocks: date === scattered[1] ? [sous] : [],
           }));
         read.guides = {};
         return read;
       },
     });
-    const title = titleOf(painter);
-    expect(title.textContent).toBe("Christmas: special day, 1 Dec, 3 Dec, 5 Dec, 7 Dec, 9 Dec");
+    expect(titleOf(painter).textContent).toBe("Edit special day");
+    const title = root(painter).querySelector(".staffing-hours")!;
+    expect(title.textContent?.trim().replace(/\s+/g, " ")).toBe(
+      "Christmas 11 Dec, 13 Dec, 15 Dec, 17 Dec, 19 Dec, 21 Dec, 23 Dec, 25 Dec, 27 Dec, 29 Dec",
+    );
     expect(lines(title).length).toBeGreaterThan(1);
     expect(brokenWords(title)).toEqual([]);
     for (const each of [
@@ -1215,6 +1219,15 @@ it("a day of five scattered dates at 390 px wraps its heading and keeps ✕, Can
       expect(box.left).toBeGreaterThanOrEqual(0);
       expect(box.right).toBeLessThanOrEqual(391);
     }
+    await page.viewport(360, 800);
+    setLocale("es");
+    const strip = root(painter).querySelector("painter-day-strip")!;
+    strip.shadowRoot!.querySelectorAll("wt-choice-tile")[1]!.click();
+    await settle(painter);
+    expect(strip.days[1]!.label).toBe("13 dic");
+    const list = root(painter).querySelector("painter-day-list")!;
+    expect(list.rows).toMatchObject([{ name: "Sous chef ×2", inherited: true }]);
+    expect(list.shadowRoot!.querySelector("button")).not.toBeNull();
   } finally {
     await page.viewport(old[0]!, old[1]!);
   }

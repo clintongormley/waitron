@@ -1,7 +1,7 @@
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { formatMonthDay } from "@waitron/venue-service/dashboard/hours-view";
 import { css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, property } from "lit/decorators.js";
 import { conjunctionList, formatAbsoluteDate, formatWeekday } from "@waitron/shared";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { baseStyles } from "@waitron/ui";
@@ -9,13 +9,12 @@ import "@waitron/ui/src/components/wt-button.js";
 import { seasonTints, seasonTintStyles } from "@waitron/venue-service/dashboard/season-tint";
 import {
   phoneStyles,
-  watchPainterPhone,
   paintRowStyles,
   periodColourStyles,
   seasonLastDay,
 } from "@waitron/venue-service/painter";
 import { seasonStepper, seasonStepperStyles } from "@waitron/venue-service/dashboard/painter-parts";
-import { initialHours, copyBlocks, sameBlocks } from "../block-model.js";
+import { copyBlocks, sameBlocks } from "../block-model.js";
 import { areaKey, blockSpan, type StaffingBlock } from "../slots.js";
 import type { SeasonStaffing, SeasonStaffingEdit } from "../staffing-types.js";
 import { StaffingPainterBase } from "./staffing-painter-base.js";
@@ -32,7 +31,6 @@ import {
 import type { StaffingChange, StaffingColumn } from "./staffing-grid.js";
 import { t, tf } from "./strings.js";
 import "./staffing-grid.js";
-import { serviceTimes, staffingDay } from "./staffing-day.js";
 
 /** Blocks per weekday key ("1" Monday … "0" Sunday). */
 type Week = Map<string, StaffingBlock[]>;
@@ -252,9 +250,6 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
     return errors;
   }
 
-  private readonly phone = watchPainterPhone(this, true);
-  @state() private selectedDay = "1";
-
   private content(read: SeasonStaffing | undefined, shown: string, chosen: string | undefined) {
     if (!read) return this.loadingFeedback();
     if (!read.areas.length)
@@ -264,53 +259,16 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
     const columns = this.columns();
     const area = read.areas.find(({ area }) => areaKey(area) === shown)!.area;
     const invalid = this.invalidColumns(read, shown);
-    if (this.phone.matches) {
-      const editable = !this.readOnly && !this.saving;
-      const week = columns.map((column) =>
-        staffingDay(
-          column,
-          formatWeekday(weekdayDate(Number(column.key)), currentLocale(), "narrow"),
-          this.draft.get(shown)!.get(column.key)!,
-          read.cutover,
-          this.staffRoles,
-          editable ? (index) => this.editBlock(column, index) : undefined,
-        ),
+    if (this.phone.matches)
+      return this.phoneDays(
+        read,
+        shown,
+        chosen,
+        columns,
+        this.guides(read.guides[shown], columns),
+        (column) => formatWeekday(weekdayDate(Number(column.key)), currentLocale(), "narrow"),
+        this.seasonChip(read),
       );
-      const day = week.find((d) => d.key === this.selectedDay)!;
-      const guides = this.guides(read.guides[shown], columns).get(day.key)!;
-      const add = () =>
-        this.editBlock(
-          columns.find((c) => c.key === day.key)!,
-          {
-            staffRoleId: chosen ?? "",
-            headcount: this.headcount,
-            ...initialHours(read.cutover, guides),
-          },
-        );
-      return html`<div class="phone-week">
-        <div class="day-choices">
-          ${this.seasonChip(read)}
-          ${areaPicker(read.areas, shown, this.saving, (value) => this.pick(value))}
-          <painter-day-strip
-            .days=${week}
-            .selected=${day.key}
-            @day-pick=${(event: CustomEvent<string>) => {
-              this.selectedDay = event.detail;
-            }}
-          ></painter-day-strip>
-        </div>
-        <div>
-          <div class="day-heading">
-            <div class="staffing-hours">
-              <h3>${day.title}</h3>
-              ${serviceTimes(guides, read.cutover, area.kind === "station")}
-            </div>
-            ${editable ? html`<wt-button variant="secondary" data-test="add-staffing" @click=${add}>${t("staffing.grid.add")}</wt-button>` : nothing}
-          </div>
-          <painter-day-list .rows=${day.rows}></painter-day-list>
-        </div>
-      </div>`;
-    }
     return html`<staffing-grid
       .target=${`${this.seasonId}/${shown}`}
       .editBlock=${this.editBlock}

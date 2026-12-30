@@ -5,10 +5,11 @@ import { setLocale } from "@waitron/dashboard-kit";
 import type { StaffingBlock } from "../slots.js";
 import type { StaffingGrid } from "./staffing-grid.js";
 import type { StaffingSpecialDayPainter } from "./staffing-special-day-painter.js";
-import { headChef } from "../testing/season-staffing-fixture.js";
+import { headChef, useStaffingGrid } from "../testing/season-staffing-fixture.js";
 import { specialDayApi } from "../testing/special-day-staffing-fixture.js";
 import "./staffing-special-day-painter.js";
 
+useStaffingGrid();
 registerIcons({ close: "M3 3l10 10M13 3L3 13" });
 
 class PainterApp extends LitElement {

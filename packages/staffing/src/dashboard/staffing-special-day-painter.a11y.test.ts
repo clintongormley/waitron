@@ -6,7 +6,7 @@ import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helper
 import type { StaffingBlock } from "../slots.js";
 import type { SpecialDayStaffing } from "../staffing-types.js";
 import type { StaffingSpecialDayPainter } from "./staffing-special-day-painter.js";
-import { headChef } from "../testing/season-staffing-fixture.js";
+import { headChef, useStaffingGrid } from "../testing/season-staffing-fixture.js";
 import {
   specialDayApi,
   specialDayStaffing,
@@ -14,6 +14,7 @@ import {
 } from "../testing/special-day-staffing-fixture.js";
 import "./staffing-special-day-painter.js";
 
+useStaffingGrid();
 registerIcons({ close: "M3 3l10 10M13 3L3 13" });
 
 afterEach(() => {
@@ -102,9 +103,8 @@ const states: Record<string, () => Promise<void>> = {
     const grid = shadow(el).querySelector("staffing-grid")!;
     await grid.updateComplete;
     expect(grid.days.get("eve")).toBeNull();
-    expect(
-      grid.shadowRoot!.querySelector('.day[data-column="eve"] button.inherited'),
-    ).not.toBeNull();
+    const eve = grid.shadowRoot!.querySelector('.day[data-column="eve"]')!;
+    expect(eve.querySelector("button.inherited")).not.toBeNull();
   },
   "staff role dialog": async () => {
     const el = await painter();

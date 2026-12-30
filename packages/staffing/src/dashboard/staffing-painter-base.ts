@@ -24,16 +24,18 @@ import {
   type LeaveCoordinator,
 } from "@waitron/ui";
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import { addHoursStyles } from "@waitron/venue-service/painter";
+import { serviceTimes, staffingDay } from "./staffing-day.js";
+import { watchPainterPhone, addHoursStyles } from "@waitron/venue-service/painter";
 import { RetryFocus, painterViewSwitch } from "@waitron/venue-service/dashboard/painter-parts";
 import { areaKey, roleWorksIn, type AreaRef, type StaffingBlock } from "../slots.js";
 import type { StaffRole } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
-import { columnErrorsKeeper, guidesKeeper, staffRoleDialog } from "./painter-parts.js";
+import { areaPicker, columnErrorsKeeper, guidesKeeper, staffRoleDialog } from "./painter-parts.js";
 import { t, tf } from "./strings.js";
 import { blockFields } from "./staffing-block-dialog.js";
 import type { StaffingColumn } from "./staffing-grid.js";
 import {
+  initialHours,
   addBlock,
   copyBlocks,
   sameBlock,
@@ -342,6 +344,78 @@ export abstract class StaffingPainterBase<
   };
 
   protected inherited?(area: string, key: string): StaffingBlock[];
+
+  protected readonly phone = watchPainterPhone(this, true);
+  @state() private selectedDay?: string;
+
+  protected phoneDays(
+    read: R,
+    shown: string,
+    chosen: string | undefined,
+    columns: readonly StaffingColumn[],
+    hours: ReturnType<typeof this.guides>,
+    label: (column: StaffingColumn, index: number) => string,
+    heading: ReturnType<typeof html>,
+  ) {
+    const editable = !this.readOnly && !this.saving;
+    const days = columns.map((column, i) => {
+      const blocks = this.blocks(shown, column);
+      const day = staffingDay(
+        column,
+        label(column, i),
+        blocks,
+        column.cutover ?? read.cutover,
+        this.staffRoles,
+        editable ? (index) => this.editBlock(column, index) : undefined,
+      );
+      if (this.draft.get(shown)!.get(column.key) === null) {
+        if (!blocks.length) {
+          day.rows[0]!.name = t("staffing.grid.follows_season");
+          day.name = [day.title, day.rows[0]!.name].join(", ");
+        }
+        for (const row of day.rows) row.inherited = true;
+      }
+      return { ...day, column };
+    });
+    const day = days.find((d) => d.key === this.selectedDay) ?? days[0]!;
+    const guides = hours.get(day.key)!;
+    const cutover = day.column.cutover ?? read.cutover;
+    const station = read.areas.find(({ area }) => areaKey(area) === shown)!.area.kind === "station";
+    const add = () =>
+      this.editBlock(day.column, {
+        staffRoleId: chosen ?? "",
+        headcount: this.headcount,
+        ...initialHours(cutover, guides),
+      });
+    const picker = areaPicker(read.areas, shown, this.saving, (value) => this.pick(value));
+    return html`<div class="phone-week">
+      <div class="day-choices">
+        ${heading} ${this.inherited ? nothing : picker}
+        ${
+          days.length > 1
+            ? html`<painter-day-strip
+                .days=${days}
+                .selected=${day.key}
+                @day-pick=${(event: CustomEvent<string>) => {
+                  this.selectedDay = event.detail;
+                }}
+              ></painter-day-strip>`
+            : nothing
+        }
+        ${this.inherited ? picker : nothing}
+      </div>
+      <div>
+        <div class="day-heading">
+          <div class="staffing-hours">
+            <h3>${day.title}</h3>
+            ${serviceTimes(guides, cutover, station)}
+          </div>
+          ${editable ? html`<wt-button variant="secondary" data-test="add-staffing" @click=${add}>${t("staffing.grid.add")}</wt-button>` : nothing}
+        </div>
+        <painter-day-list .rows=${day.rows}></painter-day-list>
+      </div>
+    </div>`;
+  }
 
   private blocks(area: string, column: StaffingColumn) {
     const day = this.draft.get(area)!.get(column.key);
