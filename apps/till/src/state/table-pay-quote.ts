@@ -49,8 +49,6 @@ export interface PayingOrder {
     finished?: true;
     /** Title of the reopened bill behind Pay. */
     reopenedName?: string;
-    /** View payments offers no refund. */
-    readOnly?: true;
     /** A finished table's bill: takes over once a refund has saved, with why its document stayed. */
     refunded?: (
       sent: Promise<{ show?: () => unknown; why?: string }>,

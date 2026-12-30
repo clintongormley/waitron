@@ -696,7 +696,6 @@ export class BillPayEntry {
       countPending: this.pay.countPending,
       balance: this.pay.balance,
       showHeading: !this.pay.paymentsOnly,
-      readOnly: this.pay.readOnly,
       refunded: this.pay.paymentsOnly ? this.pay.refunded : null,
       busy: this.pay.busy,
       emit: (type, detail) => this.opts.emit(type, detail),

@@ -546,7 +546,7 @@ it("View payments opens the bill's payments over its screen", async () => {
   expect(own(el)).not.toBeNull();
 });
 
-it("View payments only shows them: no press there can leave the bill owing", async () => {
+it("View payments dates each refund and opens Refund on the chosen payment", async () => {
   const paid = {
     ...card,
     method: "card",
@@ -554,19 +554,46 @@ it("View payments only shows them: no press there can leave the bill owing", asy
     applied: "30.00",
     amount: "30.00",
   } as const;
+  const refunds = ["10:11", "11:23"].map((time, index) => ({
+    id: "refund-" + index,
+    paymentId: paid.id,
+    submissionId: "submission-" + index,
+    appliedAmount: "5.00",
+    tipAmount: "0.00",
+    reason: "",
+    state: "completed" as const,
+    createdAt: "2026-10-16T09:00:00Z",
+    completedAt: "2026-10-16T" + time + ":00Z",
+  }));
   box.balance = {
-    outstanding: "-20.00",
-    overpaid: "20.00",
+    timeZone: "Europe/Madrid",
+    outstanding: "-10.00",
+    overpaid: "10.00",
+    received: "50.00",
     total: "40.00",
-    payments: [paid, { ...paid, id: "pay-2" }],
+    payments: [
+      { ...paid, refunds },
+      { ...paid, id: "pay-2" },
+    ],
   };
   const { el } = await openFromBills();
   press(el, "[data-view-payments]");
   const shown = () => el.shadowRoot!.querySelector("till-bill-pay-dialog")?.shadowRoot;
   await expect.poll(() => shown()?.querySelectorAll("[data-payment]").length).toBe(2);
-  expect(shown()!.querySelector("[data-payment-refund], [data-refund-limit]")).toBeNull();
-  const buttons = [...shown()!.querySelectorAll("wt-button")];
-  expect(buttons.map((button) => button.textContent.trim())).toEqual([t("bill_pay.close")]);
+  expect(shown()!.querySelector('wt-button[slot="cancel"]')?.textContent.trim()).toBe(
+    t("bill_pay.close"),
+  );
+  const rows = [...shown()!.querySelectorAll('[data-payment-refunded="pay-1"]')];
+  expect(rows.map((row) => row.querySelector("wt-menu-row")!.description)).toEqual([
+    expect.stringContaining("12:11"),
+    expect.stringContaining("13:23"),
+  ]);
+  const buttons = [...shown()!.querySelectorAll<HTMLElement>("[data-payment-refund]")];
+  expect(buttons.map((button) => button.dataset.paymentRefund)).toEqual(["pay-1", "pay-2"]);
+  buttons[1]!.click();
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("till-bill-refund-dialog")?.payment.id)
+    .toBe("pay-2");
 });
 
 it("puts the focus on its title, read out as one line, and back on the dish after its sheet", async () => {

@@ -185,7 +185,7 @@ export class ReopenedBillNavigation {
     }
   }
 
-  #refund(session: ReopenedBillSession, excess: string): void {
+  #refund(session: ReopenedBillSession, excess: string | null): void {
     const { billId, bill, timeZone } = session;
     const refunds = this.app.refunds();
     const label = reopenedBillName(bill!, timeZone);
@@ -209,15 +209,6 @@ export class ReopenedBillNavigation {
     };
     const found = { expectedEdit: null, label, refunded } as const;
     void refunds.openRefund(excess, { surface: "counter", billId, visit, found }, { stillCurrent });
-  }
-
-  #viewPayments(session: ReopenedBillSession): void {
-    const { billId } = session;
-    const visit = this.app.bill.operatorSession;
-    const found = { expectedEdit: null, readOnly: true } as const;
-    const stillCurrent = () => this.session === session;
-    const order = { surface: "counter", billId, visit, found } as const;
-    void this.app.refunds().openRefund(null, order, { stillCurrent });
   }
 
   async #showReceipt(receipt: NewestReceipt | undefined, closed?: string): Promise<void> {
@@ -349,7 +340,7 @@ export class ReopenedBillNavigation {
         .takeOff=${(detail: CancelItemDetail) => void app.itemCancellation().onCancelItem(new CustomEvent("cancel-item", { detail }))}
         .removing=${app.placement.billDiscounts.removing}
         .refund=${(excess: string) => this.#refund(session, excess)}
-        .viewPayments=${() => this.#viewPayments(session)}
+        .viewPayments=${() => this.#refund(session, null)}
         .back=${() => {
           const bills = () => navigation.pushDrill({ kind: "find-bill" }, true);
           navigation.back(false, "find-bill", bills);
