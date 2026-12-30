@@ -1,3 +1,4 @@
+import { endMeal } from "./meal-end.js";
 import { readTillPartyBills } from "./till-party-bills.js";
 import { readBillBalance } from "./bill-balance.js";
 import { issueBookingPayment } from "./testing/booked-party.js";
@@ -12,7 +13,7 @@ import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
 import { overpaidReport } from "./overpaid-bills.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
-import { restoredCardIds } from "./find-bill-bills.js";
+import { readFindBill, restoredCardIds } from "./find-bill-bills.js";
 import { answerCopiedBill } from "./copied-bill-answer.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import {
@@ -92,6 +93,7 @@ import {
   partyTables,
   refunds,
   departments,
+  devices,
   floorZones,
   serviceCommands,
   floorPlans,
@@ -4280,6 +4282,33 @@ it("does not pay for extra dishes with money due back after a phone sell-out", a
     await inTx((tx) => readTillPartyBills(tx, paymentDeps, v.cfg, vi.fn(), partyId)),
   ).toMatchObject([{ workingOrderId: billId, outstanding: "14.00" }]);
   expect(await firedTicketLineIds(partyId)).toHaveLength(1);
+  expect.soft(await inTx((tx) => readFindBill(tx, billId))).toMatchObject({
+    paid: "10.00",
+    stillOwed: "14.00",
+  });
+  const expectedPartyRevision = await revisionOf(partyId);
+  await db
+    .update(devices)
+    .set({ receiptPrinterId: v.printerId })
+    .where(eq(devices.id, v.cfg.origin.deviceId));
+  const issued = await inTx(async (tx) =>
+    endMeal(
+      tx,
+      paymentDeps,
+      v.cfg,
+      partyId,
+      {
+        billId,
+        expectedPartyRevision,
+        expectedEdits: [await readBillEditState(tx, billId)],
+        submissionId: randomUUID(),
+        printAnyway: true,
+      },
+      ALEX,
+      null,
+    ),
+  );
+  expect(issued.owed).toBe("14.00");
 });
 
 it.each(["name", "draft", "unsent"])(

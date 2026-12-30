@@ -485,3 +485,26 @@ it.each([
     );
   },
 );
+
+it.each(["8.00", "10.00"])(
+  "keeps the phone refund apart on a fully covered €%s draft",
+  (draftTotal) => {
+    overpaid({
+      draftTotal,
+      balance: balance({
+        total: "0.00",
+        received: "30.00",
+        outstanding: "-10.00",
+        overpaid: "20.00",
+        payments: [
+          card("10.00"),
+          cardPaymentOf({ id: "phone", entry: "online", applied: "0.00", held: "20.00" }),
+        ],
+      }),
+    });
+    expect.soft(text(host.querySelector("[data-bill-received]"))).toContain("€10.00");
+    expect(text(host.querySelector(".bill-money-notice"))).toContain(
+      "Phone payment for sold-out dishes €20.00",
+    );
+  },
+);

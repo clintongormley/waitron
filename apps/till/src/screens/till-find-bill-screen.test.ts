@@ -5090,6 +5090,7 @@ async function openOverpaidWords(facts: Partial<TransactionRow> = {}) {
         return json({
           status: "placed",
           total: "10.00",
+          outstanding: "-5.00",
           overpaid: "5.00",
           tips: "0.00",
           payments: [
@@ -5189,6 +5190,7 @@ it.each(decisionCases)(
             status: "settled",
             saleId: "sale-1",
             total: "10.00",
+            outstanding: "0.00",
             overpaid: partial ? "3.00" : inAdvances ? "9.00" : "5.00",
             ...(inAdvances && { overpaidInAdvances: inAdvances, keepAsTip: "9.00" }),
             refundDestinations: inAdvances !== "9.00" && {

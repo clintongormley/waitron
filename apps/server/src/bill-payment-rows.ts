@@ -371,7 +371,7 @@ function keptByIssuedBill({ held, advances }: HeldMoney, workingOrderId: string)
         row.state === "received" &&
         !advances.payments.has(row.id),
     )
-    .map(({ netApplied }) => netApplied);
+    .map(appliedToFood);
 }
 /** What an issued bill's own payments have kept so far ({@link keptByIssuedBill}), tips aside. */
 export async function paidOnIssuedBill(tx: Transaction, workingOrderId: string): Promise<Decimal> {

@@ -158,7 +158,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const shownExcess = pending ? null : (full ?? whole ?? excess);
   const savedRefund = balance.status === "open" ? phoneRefundDue(balance) : null;
   const draftRefund =
-    balance.status === "open" && !savedRefund && draftTotal != null && difference > 0
+    balance.status === "open" && !savedRefund && draftTotal != null
       ? draftPhoneRefund(balance)
       : null;
   const phoneRefund = savedRefund ?? draftRefund;
