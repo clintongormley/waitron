@@ -497,3 +497,35 @@ it.each(["send", "withdraw"])(
     }
   },
 );
+
+it.each(["restaurant", "bar"])(
+  "after a lost send reply confirms only the requested destination when %s is waiting",
+  async (destinationDepartmentId) => {
+    const { el } = await mount();
+    await begin(el);
+    const changed = vi.fn();
+    el.addEventListener("transfer-changed", changed);
+    vi.spyOn(el.api, "requestDepartmentTransfer").mockRejectedValue(new TypeError("offline"));
+    click(el, ask);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
+        "The box did not answer.",
+      ),
+    );
+    el.snapshot = { ...el.snapshot, sent: [{ ...sent, tabId: "other" }] };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(ask)).not.toBeNull();
+    el.snapshot = { ...el.snapshot, sent: [{ ...sent, destinationDepartmentId }] };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(ask)).toBeNull();
+    el.snapshot = { ...el.snapshot };
+    await el.updateComplete;
+    if (destinationDepartmentId === "restaurant") {
+      expect(changed).toHaveBeenCalledOnce();
+      expect(changed.mock.calls[0]![0].detail).toMatchObject({
+        requestId: sent.id,
+        sentTo: "Restaurant",
+      });
+    } else expect(changed).not.toHaveBeenCalled();
+  },
+);

@@ -15,10 +15,6 @@ import { READ_LIMIT_MS } from "../api/till-request.js";
 import type { AllergyPatch } from "@waitron/module";
 import { type AllergyConfirmDetail } from "./party-allergy-dialog.js";
 import "./party-allergy-dialog.js";
-import type { OrderLine } from "../state/working-order.js";
-import { draftDishText, orderExtraLabel } from "./dish-format.js";
-import { lineProductName } from "./product-name.js";
-import { optionAnswers } from "./option-snapshot.js";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -56,43 +52,12 @@ import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { trackDialog } from "./track-dialog.js";
 import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
 import { orderCountStyles } from "./order-counts.js";
-import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-textarea.js";
 
-export function transferLocalCopy(
-  copy: { label: string; lines: OrderLine[] },
-  dismiss: () => void,
-) {
-  return html`<wt-dialog
-    ${trackDialog()}
-    data-transfer-local-copy
-    .open=${true}
-    .dismissible=${false}
-    .heading=${t("department_transfer.local_copy")}
-  >
-    <p>${t("department_transfer.local_copy_message")}</p>
-    <p>${copy.label}</p>
-    <ul>
-      ${copy.lines.map(
-        (line) =>
-          html`<li data-local-line>
-            ${draftDishText(lineProductName(line.product), line)}
-            ${optionAnswers(line.optionSnapshots, { reads: "staff" }).map((answer) => html`<div>${answer}</div>`)}
-            ${[...(line.extras ?? []), ...(line.notOfferedExtras ?? [])].map((extra) => html`<div>${orderExtraLabel(line, extra)}</div>`)}
-            ${line.note ? html`<div>${line.note}</div>` : nothing}
-          </li>`,
-      )}
-    </ul>
-    <wt-form-actions slot="footer"
-      ><wt-button data-dismiss-local-copy @click=${dismiss}
-        >${t("department_transfer.dismiss_local_copy")}</wt-button
-      ></wt-form-actions
-    >
-  </wt-dialog>`;
-}
+export { transferLocalCopy } from "./department-transfer-notice.js";
 
 interface AllergyFailure {
   refusal: string;
@@ -313,9 +278,13 @@ export class TillDepartmentTransfers extends LitElement {
     );
   }
 
+  #chosenDepartment() {
+    return this.destinations.find((row) => row.id === this.destinationDepartmentId);
+  }
+
   #invalid(): boolean {
     return this.action === "request"
-      ? !this.destinations.some((row) => row.id === this.destinationDepartmentId)
+      ? !this.#chosenDepartment()
       : this.action === "accept"
         ? !this.#options().some((option) => option.value === this.destination && !option.disabled)
         : false;
@@ -364,7 +333,7 @@ export class TillDepartmentTransfers extends LitElement {
       let sentTo: string | undefined;
       let acceptedAt: string | undefined;
       if (this.action === "request") {
-        sentTo = this.destinations.find((row) => row.id === this.destinationDepartmentId)!.name;
+        sentTo = this.#chosenDepartment()!.name;
         const request = await bounded((signal) =>
           this.api.requestDepartmentTransfer(tabId!, this.destinationDepartmentId, { signal }),
         );
@@ -470,6 +439,7 @@ export class TillDepartmentTransfers extends LitElement {
         void this.#readDetail(detail.request.id);
         return;
       }
+      if (this.action === "request" && definitelyRefused(error)) this.destinationDepartmentId = "";
       const message = this.#writeMessage(error);
       let field = response?.field;
       if (this.action === "accept") {
@@ -541,6 +511,23 @@ export class TillDepartmentTransfers extends LitElement {
           ? "[data-current-tab]"
           : "wt-step-sheet > h3"
       : undefined;
+    if (
+      this.open &&
+      this.action === "request" &&
+      !this.#saving &&
+      this.destinationDepartmentId &&
+      !changed.has("api") &&
+      !changed.has("currentTabId")
+    ) {
+      const row = this.snapshot.sent.find(
+        (row) => row.tabId === this.currentTabId && row.status === "pending",
+      );
+      if (row?.destinationDepartmentId === this.destinationDepartmentId)
+        this.#emit("transfer-changed", {
+          requestId: row.id,
+          sentTo: this.#chosenDepartment()?.name,
+        });
+    }
     const id = this.requested?.id;
     if (changed.has("api") || (id && this.snapshot?.sent.some((row) => row.id === id)))
       this.requested = undefined;

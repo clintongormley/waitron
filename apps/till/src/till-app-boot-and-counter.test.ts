@@ -6143,7 +6143,9 @@ describe("department transfers across operator lifetimes", () => {
     await flush(el);
     expect(transferRoot(el)?.textContent).toContain(paid.label);
     await askRestaurant(el);
-    await vi.waitFor(() => expect(send).toHaveBeenCalledWith(paid.id, "restaurant"));
+    await vi.waitFor(() =>
+      expect(send).toHaveBeenCalledWith(paid.id, "restaurant", { signal: expect.any(AbortSignal) }),
+    );
     await vi.waitFor(() =>
       expect(action()?.querySelector("wt-menu-row")?.label).toBe(
         t("department_transfer.unanswered").replace("{department}", "Restaurant"),
@@ -6203,7 +6205,11 @@ describe("department transfers across operator lifetimes", () => {
     await flush(el);
     asPage(el.parentElement!, el);
     await askRestaurant(el);
-    await vi.waitFor(() => expect(send).toHaveBeenCalledWith("selected-tab", "restaurant"));
+    await vi.waitFor(() =>
+      expect(send).toHaveBeenCalledWith("selected-tab", "restaurant", {
+        signal: expect.any(AbortSignal),
+      }),
+    );
     await vi.waitFor(() => expect(transferPanel(el)).toHaveProperty("open", false));
     await vi.waitFor(() => {
       const toast = el
@@ -6900,7 +6906,11 @@ describe("department transfers across operator lifetimes", () => {
       t("find_page.order_number").replace("{number}", "12") + " · Pablo's lunch",
     );
     await askRestaurant(el);
-    await vi.waitFor(() => expect(send).toHaveBeenCalledWith("counter-tab", "restaurant"));
+    await vi.waitFor(() =>
+      expect(send).toHaveBeenCalledWith("counter-tab", "restaurant", {
+        signal: expect.any(AbortSignal),
+      }),
+    );
     c.store.kitchenNote = "Pack separately";
     expect(c.store.dirty).toBe(false);
     accepted = true;
