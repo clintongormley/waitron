@@ -119,7 +119,7 @@ async function fileAfterPayment(
   await fileCorrectionAutomatically(deps, correctionId, cfg.origin).catch((error: unknown) => {
     deps.log?.("error", "invoice_correction.automatic_filing_failed", {
       correctionId,
-      ...(refundId !== undefined && { refundId }),
+      ...(refundId === undefined ? undefined : { refundId }),
       errorCode: codeOf(error),
     });
   });
