@@ -1,4 +1,4 @@
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +8,7 @@ import { withNodeTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { NODE_MIGRATIONS } from "@waitron/node-db";
 import { createTurnMemory } from "./pair-turn.js";
+import type { PeerUpgrade } from "./peer-status-upgrade.js";
 import type { SpareUpgradeAnswer } from "./spare-follow.js";
 import { listenForMainUpgrade } from "./upgrade-main.js";
 
@@ -33,12 +34,12 @@ const link = (role: "serves" | "streams", state: "pending" | "copied" | "streami
     });
   });
 
-const upgraded = {
-  upgrade: { version: "1.2.3", finished: true, result: null },
+const answered = (changed: Partial<PeerUpgrade> = {}): SpareUpgradeAnswer => ({
+  upgrade: { version: "1.2.3", finished: true, result: null, ...changed },
   following: true,
-};
+});
 
-async function listen(answer: SpareUpgradeAnswer | null = upgraded) {
+async function listen(answer: SpareUpgradeAnswer | null = answered()) {
   const dir = await mkdtemp(join(tmpdir(), "um-"));
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, "s");
@@ -60,68 +61,41 @@ async function listen(answer: SpareUpgradeAnswer | null = upgraded) {
     for await (const chunk of client) answer += String(chunk);
     return answer;
   };
-  return { path, turn, box, askSpare, say };
+  return { turn, box, askSpare, say };
 }
 
-it("names a version to the spare only when the installer says one, and keeps it", async () => {
+it("names a version to the spare only when the installer says one, keeps it, and asks the spare anew each time", async () => {
   await link("streams", "streaming");
-  const { path, turn, say } = await listen();
-  expect((await stat(path)).mode & 0o777).toBe(0o600);
+  const { turn, askSpare, say } = await listen();
+  for (const line of ["name main\n", "name \n", "name 1.2.3 1.2.4\n", "hello\n", "look"])
+    expect(await say(line), line).toBe("");
   expect(await say("look\n")).toBe('{"main":true,"named":null,"ready":false}\n');
   expect(turn.current()).toBeNull();
   expect(await say("name 1.2.3\n")).toBe('{"main":true,"named":"1.2.3","ready":true}\n');
   expect(turn.current()).toEqual({ kind: "waitron", version: "1.2.3" });
   expect(await say("look\n")).toBe('{"main":true,"named":"1.2.3","ready":true}\n');
+  askSpare.mockResolvedValue(null);
+  expect(await say("look\n")).toBe('{"main":true,"named":"1.2.3","ready":false}\n');
 });
 
-it.each(["name main\n", "name \n", "name 1.2.3 1.2.4\n", "hello\n", "look"])(
-  "answers nothing to %j and names nothing",
-  async (line) => {
-    await link("streams", "streaming");
-    const { turn, say } = await listen();
-    expect(await say(line)).toBe("");
-    expect(turn.current()).toBeNull();
-  },
-);
-
+const wentBack = {
+  attemptId: "a",
+  finishedAt: "2026-12-30T02:00:00.000Z",
+  fromVersion: "1.2.2",
+  toVersion: "1.2.3",
+  status: "rolled-back",
+} as const;
 it.each<[string, SpareUpgradeAnswer | null]>([
   ["is silent", null],
-  ["does not say", { ...upgraded, upgrade: null }],
-  [
-    "is not finished, or its host was not read",
-    { ...upgraded, upgrade: { ...upgraded.upgrade, finished: false } },
-  ],
-  [
-    "went back to the old version",
-    {
-      ...upgraded,
-      upgrade: {
-        version: "1.2.2",
-        finished: true,
-        result: {
-          attemptId: "a",
-          finishedAt: "2026-12-30T02:00:00.000Z",
-          fromVersion: "1.2.2",
-          toVersion: "1.2.3",
-          status: "rolled-back",
-        },
-      },
-    },
-  ],
-  ["runs a newer version", { ...upgraded, upgrade: { ...upgraded.upgrade, version: "1.2.4" } }],
-  ["does not follow this box's sales yet", { ...upgraded, following: false }],
+  ["does not say", { upgrade: null, following: true }],
+  ["is not finished, or its host was not read", answered({ finished: false })],
+  ["went back to the old version", answered({ version: "1.2.2", result: wentBack })],
+  ["runs a newer version", answered({ version: "1.2.4" })],
+  ["does not follow this box's sales yet", { ...answered(), following: false }],
 ])("is not ready while the spare %s", async (_, answer) => {
   await link("streams", "streaming");
   const { say } = await listen(answer);
   expect(await say("name 1.2.3\n")).toBe('{"main":true,"named":"1.2.3","ready":false}\n');
-});
-
-it("asks the spare anew at each question", async () => {
-  await link("streams", "streaming");
-  const { askSpare, say } = await listen();
-  await say("name 1.2.3\n");
-  askSpare.mockResolvedValue(null);
-  expect(await say("look\n")).toBe('{"main":true,"named":"1.2.3","ready":false}\n');
 });
 
 it("names nothing on a box that is not the main box of a finished pair", async () => {

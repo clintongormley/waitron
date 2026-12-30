@@ -1074,9 +1074,10 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
     }
   }, 60_000);
 
-  it("a started spare tells the installer the version its main box named, until it closes (control: neither a main box nor a removed spare opens such a line)", async () => {
+  it("a started spare tells the installer the version its main box named, and a main box names one to its spare, until each closes (control: neither opens the other's line, nor a removed spare either)", async () => {
     const dir = await mkdtemp(join(tmpdir(), "us-"));
     const upgradeSpareSocket = join(dir, "s");
+    const upgradeMainSocket = join(dir, "m");
     const start = async (venue: VenueName) =>
       startServer(
         {
@@ -1086,11 +1087,13 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
           WAITRON_MIGRATIONS_DIR: migrationsRoot,
         },
         {},
-        { upgradeSpareSocket },
+        { upgradeSpareSocket, upgradeMainSocket },
       );
-    const ask = async () => {
+    const ask = async (path = upgradeSpareSocket, line = "") => {
+      const client = connectTcp(path);
+      client.write(line);
       let answer = "";
-      for await (const chunk of connectTcp(upgradeSpareSocket)) answer += String(chunk);
+      for await (const chunk of client) answer += String(chunk);
       return answer;
     };
     try {
@@ -1101,6 +1104,7 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
         expect(await ask()).toBe('{"spare":true,"version":null}\n');
         joinWiring.hearTurn!({ kind: "waitron", version: "1.2.3" });
         expect(await ask()).toBe('{"spare":true,"version":"1.2.3"}\n');
+        await expect(ask(upgradeMainSocket, "look\n")).rejects.toThrow();
       } finally {
         await removePair();
         await spare.close();
@@ -1116,56 +1120,24 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
         const other = await start(venue);
         try {
           await expect(ask()).rejects.toThrow();
+          if (venue === "primary") {
+            const removePair = await servePair(venue, { role: "streams", state: "streaming" });
+            try {
+              expect(joinWiring.readTurn!()).toBeNull();
+              const named = '{"main":true,"named":"1.2.3","ready":false}\n';
+              expect(await ask(upgradeMainSocket, "name 1.2.3\n")).toBe(named);
+              expect(joinWiring.readTurn!()).toEqual({ kind: "waitron", version: "1.2.3" });
+            } finally {
+              await removePair();
+            }
+          }
         } finally {
           await other.close();
         }
+        await expect(ask(upgradeMainSocket, "look\n")).rejects.toThrow();
       }
     } finally {
       await db.mirror.execute(sql`delete from node_membership`);
-      await rm(dir, { recursive: true, force: true });
-    }
-  }, 60_000);
-
-  it("a started main box names a version to its spare for the installer, until it closes (control: a spare opens no such line)", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "um-"));
-    const upgradeMainSocket = join(dir, "s");
-    const start = async (venue: VenueName) =>
-      startServer(
-        {
-          ...KEY_ENV,
-          WAITRON_VENUE_DIR: venueDir[venue],
-          WAITRON_HTTP_PORT: String(await freePort()),
-          WAITRON_MIGRATIONS_DIR: migrationsRoot,
-        },
-        {},
-        { upgradeMainSocket },
-      );
-    const say = async (line: string) => {
-      const client = connectTcp(upgradeMainSocket);
-      client.write(line);
-      let answer = "";
-      for await (const chunk of client) answer += String(chunk);
-      return answer;
-    };
-    try {
-      const main = await start("primary");
-      const removePair = await servePair("primary", { role: "streams", state: "streaming" });
-      try {
-        expect(joinWiring.readTurn!()).toBeNull();
-        expect(await say("name 1.2.3\n")).toBe('{"main":true,"named":"1.2.3","ready":false}\n');
-        expect(joinWiring.readTurn!()).toEqual({ kind: "waitron", version: "1.2.3" });
-      } finally {
-        await removePair();
-        await main.close();
-      }
-      await expect(say("look\n")).rejects.toThrow();
-      const spare = await start("mirror");
-      try {
-        await expect(say("look\n")).rejects.toThrow();
-      } finally {
-        await spare.close();
-      }
-    } finally {
       await rm(dir, { recursive: true, force: true });
     }
   }, 60_000);

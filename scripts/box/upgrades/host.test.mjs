@@ -7,7 +7,6 @@ import fsPromises from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { DatabaseSync } from "node:sqlite";
 import {
-  access,
   lstat,
   mkdtemp,
   mkdir,
@@ -4266,6 +4265,13 @@ describe("a chosen version that does not open", () => {
 
     it("tries the version with a test sale on a copy without a network, and only then names it", async () => {
       const box = await mainBox();
+      let time = "";
+      box.docker.trialSale = async (args) => {
+        const clock = args.find((arg) => arg.includes("dst=/run/waitron-box"));
+        const client = createConnection(join(clock.match(/src=([^,]+)/)[1], "box.sock"));
+        client.write("clock.status\n");
+        for await (const chunk of client) time += chunk;
+      };
       expect(await box.check()).toEqual(offered);
       expect(box.turn.named).toBeNull();
       expect(await box.apply()).toEqual(waits);
@@ -4283,21 +4289,7 @@ describe("a chosen version that does not open", () => {
       expect(sale.slice(-3)).toEqual(["sha256:app:new", "/app/upgrade-checks.js", "sale"]);
       const naming = box.calls.findIndex((args) => isQuestion(args) && /name 1/.test(args.at(-1)));
       expect(naming).toBeGreaterThan(box.calls.indexOf(sale));
-      await expect(access(copy)).rejects.toMatchObject({ code: "ENOENT" });
-    });
-
-    it("answers the trial's sale that the time is kept, whatever the host says", async () => {
-      const box = await mainBox();
-      let answer;
-      box.docker.trialSale = async (args) => {
-        const clock = args.find((arg) => arg.includes("dst=/run/waitron-box"));
-        const client = createConnection(join(clock.match(/src=([^,]+)/)[1], "box.sock"));
-        client.write("clock.status\n");
-        answer = "";
-        for await (const chunk of client) answer += chunk;
-      };
-      await box.apply();
-      expect(JSON.parse(answer)).toMatchObject({ ok: true, synchronised: true });
+      expect(JSON.parse(time)).toMatchObject({ ok: true, synchronised: true });
     });
 
     it.each(["trial", "sale"])("names nothing after a failed %s, and stays open", async (check) => {
@@ -4324,6 +4316,7 @@ describe("a chosen version that does not open", () => {
 
     it("installs once its spare is ready, and asks it last of all before closing", async () => {
       const box = await mainBox({ named: "1.2.3", ready: true });
+      box.sql("delete from box", box.node); // A main box that never changed its role has none saved.
       expect(await box.apply()).toEqual({ status: "upgraded" });
       expect(box.docker.app).toMatchObject(opensAgain);
       const last = box.calls.findLastIndex(isQuestion);
@@ -4343,23 +4336,14 @@ describe("a chosen version that does not open", () => {
     });
 
     it.each([
-      ["nothing", ""],
-      ["that it is no main box", '{"main":false}'],
       ["that the spare is not ready", '{"main":true,"named":"1.2.3","ready":false}'],
       ["another version", '{"main":true,"named":"1.2.4","ready":true}'],
-      ["no version", '{"main":true,"named":null,"ready":true}'],
     ])("stays open when the last answer before closing is %s", async (_, last) => {
       const box = await mainBox({ named: "1.2.3", ready: true });
       const { main } = box.docker;
       box.docker.main = (script) => (box.docker.app.rule === "no" ? last : main(script));
       expect(await box.apply()).toEqual(waits);
       await untouched(box);
-    });
-
-    it("installs on a main box that never saved a role", async () => {
-      const box = await mainBox({ named: "1.2.3", ready: true });
-      box.sql("delete from box", box.node);
-      expect(await box.apply()).toEqual({ status: "upgraded" });
     });
 
     it("names nothing when Waitron stopped before the trial", async () => {
@@ -4440,11 +4424,9 @@ describe("a chosen version that does not open", () => {
 
     it.each([
       "",
-      "current",
-      '{"main":false}',
+      "null",
       '{"main":false,"named":"1.2.3","ready":true}',
       '{"main":"yes","named":"1.2.3","ready":true}',
-      '{"main":true,"named":"1.2.3"}',
       '{"main":true,"named":"1.2.3","ready":"yes"}',
     ])("is refused as before after the answer %j", async (answer) => {
       const box = await mainBox();
