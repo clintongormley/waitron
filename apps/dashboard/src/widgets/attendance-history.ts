@@ -57,7 +57,7 @@ export function managerDecision(item: CorrectionItem): string {
       item.noHours ? "attendance.counted_none" : "attendance.kept_by",
       { manager: item.keptByName },
     );
-    return `${kept} · ${label}`;
+    return `${kept} ${label}`;
   }
   return item.status === "kept" && !item.workerAgreed
     ? `${label} · ${hoursText(currentLocale(), "hours.disputed")}`

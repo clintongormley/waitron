@@ -176,7 +176,7 @@ describe("chosen-day attendance detail", () => {
     const { el } = await mount({ view });
     expect(
       el.shadowRoot!.querySelector("[data-item]")?.textContent?.replace(/\s+/g, " "),
-    ).toContain("Marta Ruiz counted no hours. · A newer change replaced this request.");
+    ).toContain("Marta Ruiz counted no hours. A newer change replaced this request.");
     expect(el.shadowRoot!.querySelector('[data-item="next"]')?.textContent).toContain("Approved");
   });
 

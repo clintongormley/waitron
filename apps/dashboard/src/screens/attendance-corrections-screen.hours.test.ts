@@ -1123,6 +1123,6 @@ it("keeps the manager's earlier decision in Hours after an agreement", async () 
   };
   await openDay(m.root);
   expect(m.root.querySelector("[data-day]")?.textContent).toContain(
-    "Hours kept as clocked by Marta Ruiz.",
+    "Hours kept as clocked by Marta Ruiz. A newer change replaced this request.",
   );
 });
