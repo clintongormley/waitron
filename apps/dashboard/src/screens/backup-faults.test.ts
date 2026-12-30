@@ -241,9 +241,11 @@ describe("each block's first line and its button", () => {
     expect(copy!.button?.filled ?? false).toBe(false);
   });
 
-  it("offers a new master key while nobody was given the recovery pack", () => {
-    const found = front({ alerts: [alert("backup.recovery_pack_not_received")] });
-    const says = "No recovery pack was handed out for this restaurant";
+  it.each([...LANGUAGES, "eu-ES"])("offers a new key for an unsaved pack, in %s", (locale) => {
+    setLocale(locale);
+    const code = "backup.recovery_pack_not_received";
+    const found = front({ alerts: [alert(code)] });
+    const says = alertMessage(code, {}, locale).split(". ")[0];
     expect(line(found)).toEqual(["danger", says, "make_master_key"]);
     expect(filled(found)).toEqual(["make_master_key"]);
   });

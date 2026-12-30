@@ -141,9 +141,6 @@ export const handoverEu: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.step_follow":
     "Waitron zerbitzari honek nagusitik jaso dituen aldaketak aplikatzen",
   "handover.emergency.step_check": "Kopia egiaztatzen",
-  "handover.emergency.step_done": "Eginda:",
-  "handover.emergency.step_working": "Abian:",
-  "handover.emergency.step_waiting": "Hasi gabe:",
   "handover.emergency.proceed": "Jarraitu",
   "handover.emergency.use_backup_file": "Erabili segurtasun-kopiaren fitxategi bat horren ordez",
   "handover.emergency.keep_open":

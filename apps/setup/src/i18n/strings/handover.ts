@@ -129,9 +129,6 @@ export const handoverEn = {
   "handover.emergency.step_follow":
     "Applying the changes this box already received from the main box",
   "handover.emergency.step_check": "Checking the copy",
-  "handover.emergency.step_done": "Done:",
-  "handover.emergency.step_working": "In progress:",
-  "handover.emergency.step_waiting": "Not started:",
   "handover.emergency.proceed": "Proceed",
   "handover.emergency.use_backup_file": "Use a backup file instead",
   "handover.emergency.keep_open":
@@ -292,9 +289,6 @@ export const handoverEs: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.step_follow":
     "Aplicando los cambios que este servidor ya recibió del servidor principal",
   "handover.emergency.step_check": "Comprobando la copia",
-  "handover.emergency.step_done": "Hecho:",
-  "handover.emergency.step_working": "En curso:",
-  "handover.emergency.step_waiting": "Pendiente:",
   "handover.emergency.proceed": "Seguir",
   "handover.emergency.use_backup_file": "Usar un archivo de copia de seguridad en su lugar",
   "handover.emergency.keep_open":
@@ -460,9 +454,6 @@ export const handoverCa: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.step_follow":
     "S’estan aplicant els canvis que aquest servidor ja ha rebut del principal",
   "handover.emergency.step_check": "S’està comprovant la còpia",
-  "handover.emergency.step_done": "Fet:",
-  "handover.emergency.step_working": "En curs:",
-  "handover.emergency.step_waiting": "Pendent:",
   "handover.emergency.proceed": "Avança",
   "handover.emergency.use_backup_file": "Fes servir un fitxer de còpia de seguretat",
   "handover.emergency.keep_open":

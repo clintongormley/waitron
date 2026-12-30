@@ -165,3 +165,36 @@ it.each(["en-GB", "es-ES"] as const)(
     expect([...split]).toEqual([]);
   },
 );
+
+it("takes the pop-up away when its alerts have gone, counts those left, and gives the focus back", async () => {
+  history.replaceState(null, "", "/alerts");
+  const { el, api, listAlerts } = await mountShell("en-GB", []);
+  await expect.poll(() => listAlerts.mock.calls.length).toBeGreaterThan(0);
+  const toast = el.shadowRoot!.querySelector<WtToast>("[data-test=alert-toast]")!;
+  const read = (alerts: AlertView[]) => {
+    listAlerts.mockResolvedValue({ visible: true, alerts });
+    api.liveData.invalidate([{ type: "incidents", id: "new" }]);
+  };
+  const before = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-toggle]")!;
+  before.focus();
+  read([station, refusals, clock]);
+  await expect.poll(() => toast.message).toBe("3 new alerts");
+  const focusClose = async () => {
+    await toast.updateComplete;
+    toast.shadowRoot!.querySelector<HTMLElement>(".close")!.focus();
+    expect(el.shadowRoot!.activeElement).toBe(toast);
+  };
+  await focusClose();
+
+  read([station, clock]);
+  await expect.poll(() => toast.message).toBe("2 new alerts");
+  expect(toast.tone).toBe("info");
+  expect(el.shadowRoot!.activeElement).toBe(before);
+  await focusClose();
+  read([station]);
+  await expect.poll(() => toast.message).toContain("Upstairs bar");
+  expect(el.shadowRoot!.activeElement).toBe(toast);
+  read([]);
+  await expect.poll(() => toast.open).toBe(false);
+  expect(el.shadowRoot!.activeElement).toBe(before);
+});

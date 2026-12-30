@@ -222,6 +222,16 @@ describe("readCertificateCard", () => {
     expect(card.installed).toMatchObject({ daysLeft: -2, stage: "expired" });
   });
 
+  it("says that a certificate is not valid yet, by the time it is given", async () => {
+    await seedTaxpayerNodeSif(suite.db);
+    await sealSetup(TAXPAYER_A.nodeId);
+    const at = async (now: Date) =>
+      (await readCertificateCard(depsFor(TAXPAYER_A.nodeId), now)).installed!;
+    const from = new Date((await at(NOW)).validFrom);
+    expect(await at(from)).not.toHaveProperty("notYetValid");
+    expect(await at(new Date(from.getTime() - 1))).toMatchObject({ notYetValid: true });
+  });
+
   it("answers the latest acceptance at or after the install, either accepted state, on any node", async () => {
     await seedTaxpayerNodeSif(suite.db);
     const seeded = await seedPendingEnvios(suite.db, { count: 5 });

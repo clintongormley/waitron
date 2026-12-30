@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { AlertArrivals } from "./alert-arrivals.js";
+import { AlertArrivals, stillOpen } from "./alert-arrivals.js";
 
 const a = (key: string) => ({ key });
 
@@ -57,4 +57,28 @@ it("announces the alert for invoices not checked once, not when its list changes
   expect(arrivals.next([a("one"), listing("incident:3", later)])).toEqual([
     listing("incident:3", later),
   ]);
+});
+
+it("keeps an alert as it was told while it is open, and drops it once it has gone", () => {
+  const one = (minutes: number) => ({ key: "one", params: { minutes } });
+  const told = one(1);
+  expect(stillOpen([told, { key: "two", params: {} }], [one(2)])).toEqual([told]);
+  expect(stillOpen([told], [])).toEqual([]);
+});
+
+it("keeps the list of invoices not checked when it is raised again under another key", () => {
+  const listing = (key: string) => ({ key, since: "s", code: "fiscal.reconcile_not_checked" });
+  expect(stillOpen([listing("incident:1")], [listing("incident:2")])).toEqual([
+    listing("incident:1"),
+  ]);
+});
+
+it("tells of the overpaid bills that are left when some of them are settled", () => {
+  const overpaid = (...billIds: string[]) => ({
+    key: "bill.overpaid",
+    code: "bill.overpaid",
+    params: { billIds, count: billIds.length },
+  });
+  expect(stillOpen([overpaid("A", "B")], [overpaid("A")])).toEqual([overpaid("A")]);
+  expect(stillOpen([overpaid("A")], [overpaid("C")])).toEqual([]);
 });

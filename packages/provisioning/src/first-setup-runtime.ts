@@ -46,6 +46,7 @@ export function createModuleOperationHost(
     testClock?: ModuleOperationHost["testClock"];
     setBoxClock?: ModuleOperationHost["setBoxClock"];
     timeServiceSynchronised?: ModuleOperationHost["timeServiceSynchronised"];
+    goLiveTime?: ModuleOperationHost["goLiveTime"];
     readBoot?: ModuleOperationHost["readBoot"];
     nameWaitedMs?: ModuleOperationHost["nameWaitedMs"];
   },
@@ -57,6 +58,7 @@ export function createModuleOperationHost(
     ...(evidence?.timeServiceSynchronised === undefined
       ? {}
       : { timeServiceSynchronised: evidence.timeServiceSynchronised }),
+    ...(evidence?.goLiveTime === undefined ? {} : { goLiveTime: evidence.goLiveTime }),
     ...(evidence?.readBoot === undefined ? {} : { readBoot: evidence.readBoot }),
     ...(evidence?.nameWaitedMs === undefined ? {} : { nameWaitedMs: evidence.nameWaitedMs }),
     ...(evidence?.readSetupFacts === undefined ? {} : { readSetupFacts: evidence.readSetupFacts }),
@@ -87,6 +89,7 @@ export function createFirstSetupRuntime(options: {
   readPublicEvidence?: ModuleOperationHost["readPublicEvidence"];
   testClock?: ModuleOperationHost["testClock"];
   timeServiceSynchronised?: ModuleOperationHost["timeServiceSynchronised"];
+  goLiveTime?: ModuleOperationHost["goLiveTime"];
   readBoot?: ModuleOperationHost["readBoot"];
   /** Set only by a test: the clock that expires the owner's password grants. */
   grantClock?: () => number;
@@ -136,6 +139,7 @@ export function createFirstSetupRuntime(options: {
             }),
         }),
     timeServiceSynchronised: options.timeServiceSynchronised,
+    goLiveTime: options.goLiveTime,
     // A time agreed at the series step must not outlive this start of the server, as the
     // owner's grants do not, so the box's boot id is paired with this start's.
     ...(readBoot === undefined

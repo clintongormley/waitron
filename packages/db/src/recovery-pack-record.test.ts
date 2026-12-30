@@ -48,6 +48,25 @@ describe("the recovery pack record", () => {
     expect((await saved()).doc).toEqual(record);
   });
 
+  it("keeps the number of a carried key until nothing is pending, and refuses it on its own", async () => {
+    const carried = { pending: true, carriedKey: 2 } as const;
+    const saved = () => readSettings(suite.db, RECOVERY_PACK_SETTINGS);
+    await withTransaction(suite.db, (tx) => savePackRecord(tx, carried));
+    expect((await saved()).doc).toEqual(carried);
+    expect(await readPackRecord(suite.db)).toBeNull();
+    await withTransaction(suite.db, (tx) => savePackRecord(tx, record));
+    expect((await saved()).doc).toEqual({ ...record, ...carried });
+    expect(await readPackRecord(suite.db)).toEqual(record);
+    await withTransaction(suite.db, (tx) => savePackRecord(tx, record, undefined, false));
+    expect((await saved()).doc).toEqual(record);
+    for (const wrong of [
+      { ...record, carriedKey: 2 },
+      { ...carried, carriedKey: 0 },
+      { ...record, ...carried, carriedKey: "2" },
+    ])
+      expect(RECOVERY_PACK_SETTINGS.parse(wrong)).toEqual({ ok: false, field: "carriedKey" });
+  });
+
   it("reads back what was saved, with the maker as the document's saver", async () => {
     const madeBy = await seedPerson(suite.db);
     await withTransaction(suite.db, (tx) => savePackRecord(tx, { ...record, madeBy }));

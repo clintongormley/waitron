@@ -5,10 +5,16 @@ import { setupDiskSlotWriter } from "./disk-master-key.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import { saveNewMasterKey } from "./master-key-record.js";
 import type { Database } from "@waitron/db";
-import { makeNewMasterKey } from "@waitron/provisioning";
+import { makeNewMasterKey, type MadeMasterKey } from "@waitron/provisioning";
 import { FALLBACK_LOCALE } from "@waitron/shared";
 import { codeOf, type Logger } from "@waitron/server-kit";
 import type { WriteDiskMasterKey } from "./disk-master-key.js";
+
+export interface SetupMasterKey {
+  publicKey: Uint8Array;
+  save(): Promise<(MadeMasterKey & { recoveryPackPdf?: string }) | undefined>;
+  retire(): Promise<void>;
+}
 
 export async function prepareSetupRecoveryPack(
   db: Database,

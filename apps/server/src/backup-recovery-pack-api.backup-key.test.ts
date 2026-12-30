@@ -28,6 +28,7 @@ import { keyFingerprint } from "./backup-key-fingerprint.js";
 import { mountBackupRecoveryPackMakeApi } from "./backup-recovery-pack-api.js";
 import { createTurns, type Turns } from "./backup-turns.js";
 import { loadBoxEnv } from "./box-env.js";
+import { currentDiskKeyId } from "./disk-root.js";
 import { formatEnvFile, parseEnvFile } from "./env-file.js";
 import { loadRecoveryPackFonts } from "./invoice-font.js";
 import { ALL_MODULES } from "./modules.js";
@@ -212,6 +213,32 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
       );
     },
   );
+
+  it("saves a new key's disk root before its disk slot, and keeps the current one if that is refused", async () => {
+    const stateDir = await stateFolder();
+    const roots = join(stateDir, "disk-root");
+    const oldId = masterKeyId(sealingPublicKey(OLD_MASTER)).toString("hex");
+    await mkdir(roots, { mode: 0o700 });
+    await writeFile(join(roots, oldId), diskRoot(OLD_MASTER), { mode: 0o600 });
+    const atWrite: string[][] = [];
+    const f = fixture(stateDir, {
+      writeDiskMasterKey: async () => {
+        atWrite.push((await readdir(roots)).sort());
+        if (atWrite.length === 1) throw new AppError("box_host.busy", {});
+      },
+    });
+    const made = await f.make(true);
+    const newId = masterKeyId(sealingPublicKey(shownBytes(made))).toString("hex");
+    expect((await f.confirm(made)).status).toBe(409);
+    expect(atWrite).toEqual([[oldId, newId].sort()]);
+    expect(await currentDiskKeyId(suite.db)).toBe(oldId);
+    expect(await readFile(join(roots, oldId))).toEqual(diskRoot(OLD_MASTER));
+    expect((await f.confirm(made)).status).toBe(204);
+    expect(atWrite).toHaveLength(3);
+    expect(await currentDiskKeyId(suite.db)).toBe(newId);
+    expect(await readdir(roots)).toEqual([newId]);
+    expect(await readFile(join(roots, newId))).toEqual(diskRoot(shownBytes(made)));
+  });
 
   it("tells the prepared download once the venue holds the new key, before the key file changes", async () => {
     const stateDir = await stateFolder(3);

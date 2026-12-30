@@ -1,4 +1,4 @@
-import { isRecoveryAnswer } from "./done-answers.js";
+import { isRecoveryAnswer } from "@waitron/ui/src/recovery-answer.js";
 import { formatDecimalNumber, shortNodeId } from "@waitron/shared";
 import type { SetupApi, SetupStatus } from "../api/client.js";
 import type { FirstSetupResolutionSnapshot, FirstSetupStatus } from "../api/first-setup-types.js";

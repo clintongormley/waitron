@@ -6,6 +6,9 @@ import { expect, it } from "vitest";
 import { tryGetCredential } from "@waitron/credentials";
 import {
   devices,
+  floorPlanSets,
+  floorZones,
+  menus,
   readSettings,
   readStreamId,
   readVenueSettings,
@@ -24,6 +27,14 @@ import {
   resolveManagementSession,
   verifyPersonCredential,
 } from "@waitron/identity";
+import {
+  createMenu,
+  createProduct,
+  addProductToMenu,
+  previewMenu,
+  publishMenu,
+  updateProduct,
+} from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { PAYMENTS_SETTINGS } from "@waitron/payments";
 import { boxBundle } from "@waitron/provisioning";
@@ -35,6 +46,7 @@ import { mountConfigurationExportApi } from "./configuration-export-api.js";
 import { decodeConfigurationBundle } from "./configuration-transfer.js";
 import { readDeviceEquipment } from "./device-equipment.js";
 import { DEVICE_COOKIE, tryReadDevice } from "./device-session.js";
+import { readLayout, saveLayout } from "./floor-plan.js";
 import { GO_LIVE_DOCUMENTS } from "./go-live-settings.js";
 import { openVisit, tableCodes } from "./guest-visit.js";
 import {
@@ -45,6 +57,7 @@ import {
 import { readModuleConfig, writeModuleConfig } from "./module-config.js";
 import { ALL_MODULES } from "./modules.js";
 import { readStreamSettings, writeStreamSettings } from "./stream-host.js";
+import { addTableType, changeTableType, deleteTableType, listTableTypes } from "./table-types.js";
 import { storeArchivePart } from "./testing/backup-settings.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import {
@@ -97,6 +110,44 @@ const deviceOf = async (db: Database, till: string) => {
 };
 const inHand = async (db: Database) =>
   (await readDeviceEquipment(db, TILLS.bar)).roles.map(({ resolved }) => resolved?.id);
+
+it("keeps the printed menu on its published price and carries Cloud choices to the Live box", async () => {
+  const { administrator } = await practiceVenue(source);
+  const cloud = {
+    origin: "https://cloud.example.test",
+    venueId: randomUUID(),
+    installationId: randomUUID(),
+    remoteAccess: true,
+  };
+  const id = await withTransaction(source.db, async (tx) => {
+    await storeArchivePart(tx, { cloud: true, enabled: true, destinations: [] });
+    const { id } = await createMenu(tx, { name: "Lunch" });
+    const soup = await createProduct(tx, {
+      name: "Soup",
+      categoryId: null,
+      unitId: null,
+      unitPrice: "5.00",
+    });
+    await addProductToMenu(tx, { menuId: id, productId: soup.id });
+    await publishMenu(tx, id, (await previewMenu(tx, id)).hash, administrator);
+    await tx
+      .update(menus)
+      .set({ onlineEnabled: true, onlineAddress: "lunch" })
+      .where(sql`${menus.id} = ${id}`);
+    await updateProduct(tx, soup.id, { unitPrice: "7.25" });
+    return id;
+  });
+  const { nodeId } = await copyPractice(source, target, administrator, { ...today, cloud });
+  expect((await readVenueSettings(target.db)).doc.preparation).toMatchObject({
+    ...cloud,
+    nodeId,
+    cloudBackups: true,
+    menus: [{ id, address: "lunch", online: true, published: true }],
+  });
+  expect((await withTransaction(target.db, (tx) => previewMenu(tx, id))).changes).toContainEqual(
+    expect.objectContaining({ kind: "price_changed", from: "5.00", to: "7.25" }),
+  );
+});
 
 it("live's saved settings have Stripe off and a backup schedule without Cloud", async () => {
   const { administrator } = await practiceVenue(source);
@@ -358,6 +409,57 @@ it("only reads practice, and leaves no id naming a row that did not come", async
   expect(everything()).toEqual(before);
   expect(target.db.all(sql`pragma foreign_key_check`)).toEqual([]);
   expect(missingIds(tables, source.db, target.db)).toEqual([]);
+});
+
+it("keeps the venue's table types and the type each table was given", async () => {
+  const { administrator } = await practiceVenue(source);
+  const [zone] = await source.db.select().from(floorZones);
+  const departmentId = zone!.departmentId!;
+  const typesIn = (db: Database) => withTransaction(db, (tx) => listTableTypes(tx, departmentId));
+  const [two, four] = await typesIn(source.db);
+  await source.db.update(floorZones).set({ orderStart: "table" });
+  const [set] = await source.db
+    .insert(floorPlanSets)
+    .values({ departmentId, name: "Everyday", isDefault: true })
+    .returning();
+  const at = { setId: set!.id, zoneId: zone!.id };
+  const planIn = (db: Database) => withTransaction(db, (tx) => readLayout(tx, at));
+  const booth = await withTransaction(source.db, async (tx) => {
+    await changeTableType(tx, two!.id, { name: "Bistro", seats: 3, lostPerSide: 1 }, today.now);
+    await deleteTableType(tx, four!.id);
+    const added = await addTableType(tx, departmentId, { name: "Booth", seats: 5, lostPerSide: 2 });
+    const table = { fixed: false, placement: null, partKeys: [] };
+    await saveLayout(
+      tx,
+      [],
+      at,
+      {
+        revision: (await readLayout(tx, at)).revision,
+        tables: [
+          { ...table, key: "a", label: "Booth 1", seats: 5, typeId: added.id },
+          { ...table, key: "b", label: "Loose 1", seats: 7 },
+        ],
+      },
+      today.now,
+    );
+    return added.id;
+  });
+
+  await goLive(administrator);
+
+  const types = await typesIn(target.db);
+  expect(types.map((type) => [type.name, type.seats, type.lostPerSide, type.tables])).toEqual([
+    ["Bistro", 3, 1, 0],
+    ["Booth", 5, 2, 1],
+    [expect.any(String), 6, 1, 0],
+  ]);
+  expect(types).toEqual(await typesIn(source.db));
+  const plan = await planIn(target.db);
+  expect(plan.tables.map(({ label, seats, typeId }) => [label, seats, typeId])).toEqual([
+    ["Booth 1", 5, booth],
+    ["Loose 1", 7, undefined],
+  ]);
+  expect(plan).toEqual(await planIn(source.db));
 });
 
 it("leaves no venue after a copy cut off half way, and then copies again", async () => {

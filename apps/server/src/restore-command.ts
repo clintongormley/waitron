@@ -739,9 +739,10 @@ async function runBucketRestore(
                 ),
             }
           : {}),
-        confirmVenue: (venue) => {
+        confirmVenue: (venue, environment) => {
+          const mode = environment === "production" ? "Live" : "Preparation, demo or development";
           deps.out(
-            `the copy in the bucket is: ${venue.legalName}, tax id ${venue.taxId}, venue ${venue.venueName}`,
+            `the copy in the bucket is: ${venue.legalName}, tax id ${venue.taxId}, venue ${venue.venueName}${environment === null ? "" : `, mode ${mode}`}`,
           );
           return confirmsVenue(venue, confirmedTaxId);
         },

@@ -4,13 +4,15 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { removePackRecord, savePackRecord, withTransaction } from "@waitron/db";
+import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readGoLiveSwap, writeGoLiveSwap } from "@waitron/provisioning";
 import { AppError } from "@waitron/shared";
 import { createTurns } from "./backup-turns.js";
 import { saveDiskRoot } from "./disk-root.js";
-import { goLiveCleanupJob, type GoLiveCleanupDeps } from "./go-live-cleanup.js";
+import { goLiveCleanupJob, leftDiskKeyJob, type GoLiveCleanupDeps } from "./go-live-cleanup.js";
 import { createJobRunner } from "./job-runner.js";
 import { recoveryPackAlertSource } from "./recovery-pack-alert.js";
 import { confirmMasterKey, diskHost } from "./testing/go-live.js";
@@ -27,7 +29,6 @@ vi.mock("./disk-root.js", async (original) => {
 
 const live = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const [PRACTICE, NEW, SWAP] = ["go-live/practice", "go-live/live", "go-live/swap.json"];
-const NOTE = "go-live/pack-not-received.json";
 const TEN_MINUTES = 600_000;
 const PRACTICE_KEY = "0123456789abcdef";
 const log = vi.fn();
@@ -41,18 +42,19 @@ const at = (path: string) => join(stateDir, path);
 const there = () => [PRACTICE, NEW, SWAP].filter((path) => existsSync(at(path)));
 const keyFiles = () => readdir(at("disk-root"));
 const keyOf = (slot: string) => slot.split("/")[1]!;
-/** Makes live a new master key as the Dashboard does: its slot, its key file, then its row. */
-const newKey = (during?: () => Promise<unknown>) =>
+/** Makes live a new master key as the Dashboard does: its key file, its slot, then its row. */
+const newKey = (during?: () => Promise<unknown>, madeBy?: string) =>
   confirmMasterKey(
     { turns: deps.turns, practice: live.db, practiceNodeId: "live-box" },
     {
       ...host,
       writeDiskMasterKey: async (boxId, key, retire) => {
-        await host.writeDiskMasterKey(boxId, key, retire);
         await saveDiskRoot(stateDir, key);
+        await host.writeDiskMasterKey(boxId, key, retire);
       },
     },
     during,
+    madeBy,
   );
 
 beforeEach(async () => {
@@ -216,22 +218,42 @@ it.each<[string, () => Promise<unknown>, string[], string?]>([
   expect(await keyFiles()).toEqual([keyOf(slot)]);
 });
 
-const alerts = () =>
-  recoveryPackAlertSource(stateDir).read({ tx: live.db as never, now: new Date() });
+const alerts = () => recoveryPackAlertSource.read({ tx: live.db as never, now: new Date() });
 
-it.each<[string, (keyId: string) => string]>([
-  ["names live's key", (masterKeyId) => JSON.stringify({ masterKeyId })],
-  ["names no key", () => "{}"],
-  ["names an empty key", () => JSON.stringify({ masterKeyId: "" })],
-  ["names part of live's key", (keyId) => JSON.stringify({ masterKeyId: keyId.slice(0, 8) })],
-  ["is damaged", () => "not json"],
-])("leaves practice's slot, and says so, while the note of a lost pack %s", async (_, note) => {
+const drawn = { madeAt: "2026-12-29T09:00:00.000Z", madeBy: null, cloudQr: false };
+const pend = (record: Parameters<typeof savePackRecord>[1], pending = true) =>
+  withTransaction(live.db, (tx) => savePackRecord(tx, record, undefined, pending));
+const packSaved = (number: number) => pend({ ...drawn, number, masterKeyPack: number }, false);
+/** Makes a key that a person took from live's Dashboard, whose pack is unused. */
+const takenKey = async (number: number) => {
+  const madeBy = await seedPerson(live.db);
+  const slot = await newKey(undefined, madeBy);
+  await pend({ ...drawn, madeBy, number, masterKeyPack: number });
+  return slot;
+};
+const withRecord = (record: Parameters<typeof savePackRecord>[1]) => async () => {
   const slot = await newKey();
-  await writeFile(at(NOTE), note(keyOf(slot)));
+  await pend(record);
+  return slot;
+};
+
+it.each<[string, string, () => Promise<string>, string[]]>([
+  ["removes", "has practice's own key", withRecord({ pending: true, carriedKey: 1 }), []],
+  ["leaves", "has a key somebody took from it", () => takenKey(1), [PRACTICE_KEY]],
+  ["leaves", "has a key that Go live made", withRecord({ pending: true }), [PRACTICE_KEY]],
+  [
+    "leaves",
+    "has a key that Go live made, with its pack drawn",
+    withRecord({ ...drawn, number: 1, masterKeyPack: 1 }),
+    [PRACTICE_KEY],
+  ],
+])("%s practice's slot while live %s and nobody has saved its pack", async (...row) => {
+  const [, , make, left] = row;
+  const slot = await make();
   await runUntil(2);
   expect(there()).toEqual([]);
-  expect(host.slots).toEqual([`practice-box/${PRACTICE_KEY}`, slot]);
-  expect(await keyFiles()).toHaveLength(2);
+  expect(host.slots).toEqual([...left.map((key) => `practice-box/${key}`), slot]);
+  expect((await keyFiles()).sort()).toEqual([...left, keyOf(slot)].sort());
   expect(log).not.toHaveBeenCalled();
   const code = "backup.recovery_pack_not_received";
   expect(await alerts()).toEqual([
@@ -239,16 +261,42 @@ it.each<[string, (keyId: string) => string]>([
   ]);
 });
 
-it("forgets a lost pack once a new master key is saved, though that comes in the job's turn", async () => {
-  const lost = await newKey();
-  await writeFile(at(NOTE), JSON.stringify({ masterKeyId: keyOf(lost) }));
+it("removes the slots a new key's confirmation could not, once its pack is saved", async () => {
+  await newKey();
+  await pend({ pending: true, carriedKey: 1 });
+  const slot = await takenKey(2);
+  expect(host.slots).toHaveLength(3);
+  await packSaved(2);
+  await runUntil(2);
+  expect(there()).toEqual([]);
+  expect(host.slots).toEqual([slot]);
+  expect(await keyFiles()).toEqual([keyOf(slot)]);
+  expect(await alerts()).toEqual([]);
+});
+
+it("leaves practice's slot while live has none of its own for the key they share", async () => {
+  await newKey();
+  await pend({ pending: true, carriedKey: 1 });
+  const practices = `practice-box/${PRACTICE_KEY}`;
+  host.slots.splice(0, host.slots.length, practices);
+  await runUntil(3);
+  await runUntil(6);
+  expect(there()).toEqual([]);
+  expect(host.slots).toEqual([practices]);
+  expect(await keyFiles()).toHaveLength(2);
+});
+
+it("forgets a lost pack once a new one is saved, though that comes in the job's turn", async () => {
+  await newKey();
+  await withTransaction(live.db, (tx) => savePackRecord(tx, { pending: true }));
   let running!: Promise<void>;
   const slot = await newKey(async () => {
     expect(await alerts()).toHaveLength(1);
     running = runUntil(2);
     await vi.waitFor(() => expect(there()).toEqual([SWAP]));
-    // Long enough for a look at the note that waits for no turn.
+    // Long enough for a look at the record that waits for no turn.
     await sleep(100);
+    await withTransaction(live.db, removePackRecord);
   });
   await running;
   expect(await alerts()).toEqual([]);
@@ -298,4 +346,53 @@ it("still ends after the box handed over", async () => {
   await newKey();
   await runUntil(2, { stepdown: true });
   expect(there()).toEqual([]);
+});
+
+/** A later start's one try, on a box that is in no swap. */
+async function nextStart() {
+  const asked = vi.fn(deps.writeDiskMasterSlot!);
+  const job = leftDiskKeyJob({ ...deps, writeDiskMasterSlot: asked });
+  const context = { now: new Date(), signal: new AbortController().signal };
+  expect(await job.pass(context)).toEqual({ nextDueAt: null, finished: true });
+  return asked.mock.calls.length > 0;
+}
+
+it("removes at a later start the old key that the disk would not give up", async () => {
+  await newKey();
+  await pend({ pending: true, carriedKey: 1 });
+  await runUntil(2);
+  const slot = await takenKey(2);
+  const held = [...host.slots];
+  expect(await nextStart()).toBe(false);
+  expect(host.slots).toEqual(held);
+  expect(await keyFiles()).toHaveLength(2);
+  await packSaved(2);
+  deps.writeDiskMasterSlot = () => Promise.reject(new AppError("box_host.busy", {}));
+  expect(await nextStart()).toBe(true);
+  expect(log).toHaveBeenLastCalledWith("warn", "go_live.disk_slot_retire_failed", {
+    errorCode: "box_host.busy",
+  });
+  expect(host.slots).toHaveLength(2);
+  deps.writeDiskMasterSlot = host.writeDiskMasterSlot;
+  expect(await nextStart()).toBe(true);
+  expect(host.slots).toEqual([slot]);
+  expect(await keyFiles()).toEqual([keyOf(slot)]);
+  log.mockClear();
+  await writeFile(at("disk-root/.DS_Store"), "");
+  expect(await nextStart()).toBe(false);
+  await rm(at("disk-root"), { recursive: true });
+  expect(await nextStart()).toBe(false);
+  expect(log).not.toHaveBeenCalled();
+});
+
+it.each<[string, () => Promise<unknown>]>([
+  ["nobody has saved the current key's pack", withRecord({ pending: true })],
+  ["there is no current key", async () => {}],
+  ["the current key has no slot", () => newKey().then(() => host.slots.pop())],
+])("keeps the old key at a later start while %s", async (_, prepare) => {
+  await prepare();
+  const held = [...host.slots];
+  await nextStart();
+  expect(host.slots).toEqual(held);
+  expect(await keyFiles()).toContain(PRACTICE_KEY);
 });

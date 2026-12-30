@@ -5,7 +5,7 @@ export interface ValidAnswer {
   /** Of the file that was checked, or the vault's revision when it was the installed certificate. */
   certificate: { fingerprint?: string; revision?: string | null };
   taxId: string;
-  /** Only when AEAT's answer holds for this name alone. */
+  /** The name asked about, outside production: the answer then holds for it alone. */
   boundName?: string;
   checkedAt: Date;
   checkedEndpoint: string;

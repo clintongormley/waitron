@@ -5161,7 +5161,8 @@ Built by A798-B slice 9b ([plan](https://github.com/clintongormley/waitron/blob/
 The app's container cannot set the clock, so a small root program on the box's own system, outside
 the container — the **host service** — sets it, switches its time synchronisation back on, or restarts the time service, when the server asks. The box sets its clock
 inside a stop it already has (before 28-10-2024, `clock.unusable`), and, from a till's time or an administrator's own device, while a start waits for its time to be
-confirmed ([below](#every-start-confirms-the-boxs-time-before-it-trades)), from the setup,
+confirmed ([below](#every-start-confirms-the-boxs-time-before-it-trades)), from the Go live
+page in Preparation while the time service is unsynchronised, from the setup,
 restore and handover pages' clock step, and from the done screen or waiting page while a restore's
 start waits for its time. It opens no stop of its own.
 
@@ -5276,6 +5277,9 @@ clients read an empty socket path as the default, `/run/waitron-box/box.sock`.
 **Who may set it** (`apps/server/src/clock-correction.ts`, one correction per server, built in
 `boot.ts`; setup mode builds its own, in the last item):
 
+- an administrator with fresh `node.manage` proof in Preparation, from a different device, sends
+  `POST /api/box/go-live/clock/set` after `POST /api/box/go-live/clock/challenge` when the two
+  clocks disagree and the time service is unsynchronised. See [Go live](#restore-and-promotion-start-a-new-chain-under-a-new-installation-name).
 - a person with `node.manage`, from their own device, while the clock reads before 28-10-2024 or the start
   waits for its time, sends `POST /api/box/clock-set` (`apps/server/src/box-health-api.ts`), after
   `POST /api/box/clock-challenge`;
@@ -5301,7 +5305,8 @@ clients read an empty socket path as the default, `/run/waitron-box/box.sock`.
   restore there is no venue database, so setup mode builds a second correction
   (`createSetupClockSet`, `apps/server/src/setup-clock-set.ts`), source `setup`, naming the
   administrator on first setup and nobody on restore, whose step goes into the note
-  `<state>/setup-clock-step.json` (`reset: "deleted"`), one entry per step. At the first full start
+  `<state>/setup-clock-step.json` (`reset: "deleted"`), one entry per step. Go live adds the steps made
+  on its own page in Preparation to live's note, with source `admin`. At the first full start
   that is neither a mirror nor fenced, `raiseSetupClockSteps` makes each entry a `clock.corrected`
   alert under its id, each later one marking the earlier handled as on a running box, hands each to
   the email duty, then deletes the note; an id already present is not inserted again. A step whose
@@ -5331,7 +5336,7 @@ Inside the turn, each refusal asking nothing further:
 
 1. `pending_step` while an earlier step's row is still waiting to be written;
 2. `stale` (below), then `target_invalid` (the target before 2024-10-28 or from 2100 on);
-3. `not_stopped`: at reason `start` once the start is confirmed by the internet, and at reason
+3. `not_stopped` at reason `start` once the start is confirmed by the internet (except for Go live), and at reason
    `unusable` unless the clock still reads before 28-10-2024; then, for a staff member, the till's
    admission and the window (`not_admitted`, `not_start_up`); until the start is confirmed by the
    internet, a staff member is asked only the till's admission
@@ -7094,11 +7099,32 @@ against the database being written (`packages/fiscal-verifactu/src/allocation.ts
 refuses reuse after the original SIF and every original series are retired").
 
 A Go live names the live restaurant's installation as a first setup does (`chooseNames`,
-`apps/server/src/go-live-build.ts`), with these differences. Only the box's time service confirms
-the time: nobody can confirm it from another machine, and a run is refused while the service is not
-synchronised (`apps/server/src/go-live-refusals.test.ts`, "a time service not synchronised"). Its
-wait counts from the start of the run (`apps/server/src/go-live-build.test.ts`, "two boxes for one
-tax number: the second begins just after the first has its name; the names differ"). The names it
+`apps/server/src/go-live-build.ts`), with these differences. The internet time service takes
+precedence. When it cannot confirm the time, an administrator with fresh `node.manage` proof can
+confirm it from another device (owner, 28 December 2026, 18:18). The server accepts an explicit
+answer within five seconds if the two clocks agree within 30 seconds. Only the sign-in that
+confirmed can use it. It expires after 15 minutes if no run has started.
+Reading the details leaves it in place. Starting the run consumes it. Both choices of the
+installation name and the check before writing it use the original confirmation only while the
+boot id still matches and the clock has moved with uptime to within one second. Restarting the
+server loses it. Live checks again on its first start.
+
+When the clocks disagree, the Go live API accepts a separate request to set the box from the
+administrator’s device. This also applies if the time service confirmed Preparation’s start
+but has since lost synchronisation (watcher, 29 December 2026, 05:51). The administrator must
+confirm the time again. Preparation raises its own alert. The server keeps a copy for Live in
+`go-live/setup-clock-step.json` across restarts and copies it into the live build without
+Preparation’s history id. A failed note write is retried at the next set or press. A restart
+before it is written loses the copy. Pressing Cancel during shutdown removes the copy.
+If the clock moves by over a second and the host cannot verify the change, Preparation’s
+start counts as unconfirmed again. Practice sales continue.
+See “takes this device’s time”
+and the “Go live clock” cases in
+`apps/server/src/go-live-api.boot.test.ts` and the refusal without confirmation in
+`apps/server/src/go-live-refusals.test.ts`. The
+wait counts from the last opening of the Go live page, or from the press when a person confirmed the
+time (`apps/server/src/go-live-build.test.ts`, "two boxes for one tax number: the second's page is
+opened just after the first has its name; the names differ"). The names it
 compares with are those in the new live folder, never practice's (read in `prepareLive`; no test
 checks it): after a clock set back, live could take practice's name, which only pre-production records
 carry.
@@ -7138,8 +7164,8 @@ was opened after the earlier attempt took its name (same file, "a %s whose code 
 %s with the page opened %s, never repeats that code"). Start again ends in a restart of the server,
 which forgets the opening. Any restart does, so a first setup's countdown saved
 before it starts again at the next press. Code that forgets a name without a restart must restart the count itself
-(`createNameWait`, `packages/provisioning/src/name-wait.ts`), as `prepareLive` does; nothing checks
-other code for that. The accepted
+(`createNameWait`, `packages/provisioning/src/name-wait.ts`); nothing checks for that. A failed Go
+live does not: no invoice was given under the code it forgets. The accepted
 limit: if a box and the machine that confirms its clock are both wrong by the same amount, the check
 passes, and that setup can repeat an earlier attempt's name once its clock is more than about 90
 seconds behind the earlier attempt's. A promotion has
@@ -7504,6 +7530,8 @@ These excerpts retain the root instruction receipts from `CLAUDE.md` at
 
 ### Who may confirm or set the clock
 
+**2026-12-29, A2370:** [Who may set the clock](#the-box-sets-its-own-clock) includes the Go live check in Preparation.
+
 **2026-11-21, os13:** the two refund recovery loops named in the excerpt below now run as one.
 See [the current clock gate](#every-start-confirms-the-boxs-time-before-it-trades).
 
@@ -7554,7 +7582,7 @@ a password grant in `packages/provisioning/src/first-setup-command.ts`.
   Setup/Go live/restore/promotion/conflict switch use five symbols for the box's UTC minute, after a second
   clock agrees within 30 seconds. The box's internet time service saying it is synchronised carries
   on by itself, and AEAT's time is not read for it (owner, 2026-11-11: "Instead we rely on NTP";
-  2026-11-13: "b", AEAT no longer counts); Go live accepts nothing else; another machine's clock counts only once the person
+  2026-11-13: "b", AEAT no longer counts). Another machine's clock counts only once the person
   proved on that page (the browser's hold on first setup, `X-Waitron-Setup-Owner`, the backup's master key on restore, a
   `node.manage` sign-in on promotion, the venue's current master key on the conflict switch) confirms
   both times or sets the box's clock from that machine (owner, 2026-11-13: "we should never just
@@ -7563,7 +7591,7 @@ a password grant in `packages/provisioning/src/first-setup-command.ts`.
   09:49 proposal, which the owner agreed to at 09:52: "i agree with the rest", except the conflict
   switch, which it gave as an administrator sign-in and whose page checks the venue's current
   master key: owner, 2026-11-15, "Land with recovery key", and 2026-11-21, "i accept all 5", with the master
-  key in its place); a restore's start uses the restore page's
+  key in its place). For Go live, see [its differences](#restore-and-promotion-start-a-new-chain-under-a-new-installation-name). A restore's start uses the restore page's
   choice while the box's boot id is unchanged and its clock has not been stepped since
   ([detail](#a-restore-names-a-fresh-minute-the-working-time-chain-continues)), and otherwise waits until
   the time service synchronises or the master key confirms again, held by the browser that
@@ -7581,11 +7609,11 @@ a password grant in `packages/provisioning/src/first-setup-command.ts`.
   it (owner, 2026-10-29, A1207), except that an attempt whose own pick is ahead of the box's clock is
   refused until the clock reaches it. Start again keeps no record of the names it deletes (owner,
   2026-10-29, A1206): a box and the machine confirming its clock, wrong by the same amount, can
-  repeat a name. Restore and the conflict switch wait 90–150 seconds, a first setup the same less the time since its page was last opened, Go live the same less the time since the run started; promotion does not wait. [Detail](conventions-data.md).
+  repeat a name. Restore and the conflict switch wait 90–150 seconds, a first setup the same less the time since its page was last opened, Go live the same less the time since the Go live page was last opened, or since the press when a person confirmed the time; promotion does not wait. [Detail](conventions-data.md).
   Only preproduction throwaway skips
   second-clock/history checks; refuse it outside preproduction. On a development box (`WAITRON_ENV=dev`) a preproduction first setup on the setup page takes the box's own clock as its second clock (owner, 2026-11-17); the person still confirms it there. Restore takes one source;
   working-time chain continues from its head. Guards:
-  go-live-refusals/go-live-build/hour-selection/hour-clock/hour-clock-time-service/hour-setup-clock/hour-setup-defaults/hosted-hour-recovery/start-clock-waiting/minute-selection-unknown-name suites (the
+  go-live-refusals/go-live-build/go-live-api.boot/hour-selection/hour-clock/hour-clock-time-service/hour-setup-clock/hour-setup-defaults/hosted-hour-recovery/start-clock-waiting/minute-selection-unknown-name suites (the
   last weaker than its name) and `packages/workforce/src/restore-continuation.test.ts`, weaker
   than the rule: the server checks the `confirmed` flag, not that the page showed both times.
 
@@ -8032,14 +8060,22 @@ only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
 `prepareLive` (`apps/server/src/go-live-build.ts`) makes it. Tests: `go-live-build.test.ts`.
 
 `createGoLive` (`apps/server/src/go-live.ts`) runs the whole of it, started by `POST /api/box/go-live`
-(`go-live-api.ts`); no screen calls that yet. These routes need `node.manage`, and the
-press a proof given after the sign-in, not by it nor by a recovery code. The page and the run also
+(`go-live-api.ts`). The Dashboard's Go live page (`apps/dashboard/src/screens/go-live-screen.ts`)
+calls it, at `/go-live`. These routes need `node.manage`, except that during a run or on live the two
+reads also answer anybody signed in, and `GET /management-api/disk-stop` tells every open Dashboard's
+bar that a run is on (`goingLive`). The
+press also needs a proof given after the sign-in, not by it nor by a recovery code. The page and the run also
 refuse anybody without the built-in Administrator role (`person_not_allowed`). Live is made from
 practice's own business details as they are at the press. The request says which name and tax ID
 the page showed (`shown`), only to be refused `details_changed` when practice's differ; no other
-detail in it is read. `GET /api/box/go-live/page` gives what that page opens with: practice's name
+detail in it is read. The page takes no certificate file: **Change** and **Replace certificate** open the window of Venue settings
+(`openTaxWindow`, `apps/dashboard/src/tax-window.ts`), and once a window that changed something closes, the page asks
+the box again. After the tax agency's own refusal of the certificate, **Validate certificate** opens the Validate
+window of Venue settings, and the page asks again whenever that one closes. `GET /api/box/go-live/page` gives what that page opens with: practice's name
 and tax ID, the certificate card and whether Stripe is on, or the refusal that a run's first look
-or the press's reading and check of the details would give. It leaves out the look's last question,
+or the press's reading and check of the details would give. When the page would be refused
+`time_not_synchronised` and neither the tax agency's test service nor `github.com` takes a connection on port 443,
+it is told `no_internet` instead; a run still says `time_not_synchronised`. It leaves out the look's last question,
 whether files can move between the box's folders (`venue_folder`): asking makes and moves folders, and two at once can collide.
 While a run is on or saved it says only that, and asks neither Cloud nor the time service. A refusal can say more than its reason
 (`go-live-refused.ts`): the one detail that changed, the open payment or refund, who may not go live,
@@ -8047,16 +8083,18 @@ or how many bytes Free up space would free. A run ended by the engine's full-dis
 `ENOSPC` fails as `space_low`, at first without the bytes, which are filled in once counted; the
 engine's codes 10 and 14, which a full disk can also raise, stay unknown errors. The log
 gets no name, amount or table. While a run is on,
-`GET /api/box/go-live` also gives its step: `checking`, `waiting` with the time left, or `saving`.
+`GET /api/box/go-live` also gives its step: `checking`, or `saving` once the tax agency's test is
+over, which covers the wait for a new installation name.
 The shutdown status carries `goLive: true` while the stop is a Go live's. A run checks that practice may go live, has `prepareLive` build and wait while practice sells, stops
 practice, checks again and that its details are unchanged since the press, calls `finish()`, then has the caller
 keep the result (`save`). If any step fails, practice sells again without a restart, unless the
-caller's `clear` fails too (practice then stays stopped until a Cancel on the shutdown page
-succeeds, which also deletes what the run made), somebody's own Shut down is under way, or the server is closing. Tests:
-`go-live.test.ts`, and `go-live-api.boot.test.ts` for the routes. A password sign-in to the Dashboard is refused during its stop until the stop
+caller's `clear` fails too (practice then stays stopped until a Cancel on the shutdown page, or
+**Go back to Preparation** on the Go live page, succeeds, which also deletes what the run made), somebody's own Shut down is under way, or the server is closing. Tests:
+`go-live.test.ts`, and `go-live-api.boot.test.ts` for the routes. A password or passkey sign-in to the Dashboard is refused during its stop until the stop
 fails, because one with a recovery code would leave the code unused in live. A Google sign-in or
 link already begun still finishes, in practice only; no test covers that. Test: "a Dashboard sign-in
-is refused while a Go live is checked and once it is saved" in `admin-shutdown-own-work.test.ts`.
+is refused while a Go live is checked and once it is saved" and "a passkey signs in exactly where a
+password does while the box is stopped, and none is added" in `admin-shutdown-own-work.test.ts`.
 
 `go-live.cuts.test.ts` starts the server on a copy of the folder taken at three moments of a run. It
 does not show a write the disk lost or tore, a cut inside one step, or the real encrypted disk.
@@ -8064,38 +8102,48 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
 - It is made in `scratch/go-live`, which each try empties first. A start empties `scratch/` too,
   clearing a run cut short, unless `scratch` is a link or a delete fails (`scratch.ts`). Test: "the
   folder starts empty and is readable by its owner only".
-- A run only reads practice's database (no test checks all of it), but for one mark: when no
-  certificate was sent and the tax agency's test ends in `fiscal.certificate_not_accepted`, the
+- A run only reads practice's database (no test checks all of it), but for one mark: when
+  the tax agency's test ends in `fiscal.certificate_not_accepted`, the
   installed certificate that was tested is marked with the date, which the page's address gives as
-  `certificate.installed.notAcceptedAt`. The Dashboard's certificate card does not show it in
-  Preparation. A later test with the installed certificate that the agency answers in any other way removes the mark. The agency's
+  `certificate.installed.notAcceptedAt`. The Dashboard's certificate card shows it in
+  Preparation too, with its date. A later test with the installed certificate that the agency answers in any other way removes the mark. The agency's
   reason is not kept. Tests: "the tax agency does not accept practice's
   certificate: its card says since when" and "the installed certificate is not marked when %s".
-- Practice's disk key stays. Test: "the disk host is asked for exactly one slot to be added, and for
-  none to be removed".
-- Each run restarts the count that a new installation name waits for. With an older count, two boxes
-  of one tax number took the same name. Test: "two boxes for one tax number: the second begins just
-  after the first has its name; the names differ".
+- Practice's disk key stays, and live gets a slot of its own. Tests: "sells as live, with practice set
+  aside" in `go-live-swap.boot.test.ts` and, where live gets a new key, "the disk host is asked for
+  exactly one slot to be added, and for none to be removed".
+- The wait for a new installation name counts from the last opening of the Go live page
+  (`GET /api/box/go-live/page`): not from `HEAD`, not from a request during a run or on live, and not
+  from one with `reread`, which the page sends after "details changed", after a press whose answer was lost, and once the certificate window or the Validate window has closed. With no opening known, as
+  after a restart of the server, the whole wait applies. With a time a person confirmed it counts from
+  the press. Tests: "the wait for an invoice code counts from the page's last opening", "nothing but
+  an opening starts the wait for an invoice code again" and "with a time a person confirmed, the wait
+  still counts from the press" in `go-live-api.boot.test.ts`.
+  The limit: once the page has been open for more than about a minute and a half, Go live can take the
+  name that another box of the same tax number got in the same minute. Opening the page again after
+  the other box has its name prevents it. The owner chose no wait counted from the press, and a
+  prefix per venue to keep such boxes apart (30 December 2026: "We should use no wait"; A2627). Test: "two boxes for one tax number: the second's page is
+  opened just after the first has its name; the names differ".
 - Each try's tax agency test files under a random series code, so tries within one minute do not
-  repeat an invoice number. Test: "a run that failed after it had a name, tried again at once, tests
-  under another invoice number, waits and takes another name".
-- The mail login comes from practice unless typed, and so does the certificate if country and tax ID
-  match. A press always uses practice's country and tax ID; only a direct call to `prepareLive`
+  repeat an invoice number. Test: "a failed run is tried again %s, under another test invoice number".
+- The mail login comes from practice unless typed. The certificate is always the one practice has
+  saved, and only if country and tax ID match. Test: "a press that
+  carries another certificate uses the one practice has saved" in `go-live-api.boot.test.ts`. A press always uses practice's country and tax ID; only a direct call to `prepareLive`
   can differ. `finish()` reads both again, since the wait takes minutes: a new mail login goes into live, a
   new certificate is refused, because the tax agency's test was made with the other. Test: "a
   certificate replaced in practice during the wait is refused: the test was made with the other".
   Opening hours move to live's start of day. Tests: "with another tax ID practice's
   certificate is never opened" and "hours that cannot be converted are refused before any wait".
-- Sales, payments, refunds, invoice records, series and the Cloud connection never come; the box id
-  is new after its first four characters. Tests: "practice with sales, invoices and refunds gives a
-  live restaurant with none of them, a new box id and new series" and "nothing of practice's Cloud
-  connection is in live's files".
+- Sales, payments, refunds, invoice records and series stay in practice. The box id changes
+  after the first four characters. On a connected box, the swap moves Live’s new `cloud/`
+  folder into place and sets practice’s folder aside. See [the signed switch](cloud-connection.md#finishing-a-signed-switch-to-live),
+  `go-live-build.test.ts` and the interrupted moves in `go-live-swap-move.test.ts`.
 - `checkLive` is `finish()`'s last check: production, one box, none of those four kinds of row, four
   series, and a certificate login the box's key decrypts; it does not open the certificate file
   again. Test: "a live restaurant %s is refused" in `go-live-check.test.ts`.
 - After a failure `createGoLive` cancels its own stop if one began. Undoing the stop runs the
   caller's `clear`, closes live's database, then `discardLive`, in that order and before practice
-  sells again; a Cancel on the shutdown page after a failed `clear` runs all three. What
+  sells again; Cancel on the shutdown page or **Go back to Preparation** after a failed `clear` runs all three. What
   `discardLive` cannot delete stays, with a line in the log. With no stop, `close()` and
   `discardLive` run by themselves. Nothing more is deleted when `clear` fails, and nothing at all when the closing server leaves
   the stop unfinished. Tests: "a failure at %s leaves practice selling and nothing behind (%s)", "a
@@ -8130,16 +8178,16 @@ write that makes the box live. The next start moves the files, before the server
 - Once it holds the venue folder, the start looks again, and ends if a swap was saved meanwhile, so
   that the next start finishes it.
 - **Go back to Preparation** on the failed-start page (`apps/server/src/recovery-go-live.ts`) asks
-  for a password of practice's administrators and has `goBackToPractice` write `to: "practice"`; the
-  start does the rest. It is refused, and not offered, when the file says `opened`, cannot be read or
+  for the email and password of one of practice's administrators, or the master key, and
+  has `goBackToPractice` write `to: "practice"`; the start does the rest. It is refused, and not offered, when the file says `opened`, cannot be read or
   does not say `live`, when a piece has not come in, or when live holds a sale, payment, refund or
   invoice record or cannot be read. The venue folder is held from the first of those questions to
   the write, and a start reads the file again once it holds that folder, so none opens live in
   between. Unlike **Start in safe mode** and **Reset this box**, it is also offered when the last failed start recorded
   a full disk, but not on the page a start serves at once because the disk is full.
-- After the way back the start deletes live's disk key file, the swap file and `go-live/`; on an
-  encrypted disk live's slot stays until the next Go live removes it, and its recovery pack still
-  opens the disk until then.
+- After the way back the start deletes every disk key file but that of practice's current key, the
+  swap file and `go-live/`; on an encrypted disk live's slot stays until the next Go live, or a
+  new master key in practice, removes it.
 - Just before its first listener that takes a sale, a full start as live adds `opened: true` to the
   file (`openGoLiveSwap`); if it cannot, that start fails. From then on no start moves or checks
   anything, so a spare box or a full disk cannot stop a live restaurant that has sold. With no swap
@@ -8152,20 +8200,36 @@ write that makes the box live. The next start moves the files, before the server
 - While the file says `opened`, a job (`apps/server/src/go-live-cleanup.ts`) looks every 15 seconds
   whether the time is confirmed, and makes its first try once it has been confirmed for two minutes
   with no new wait begun, not even one that ended between two looks. It then deletes `go-live/practice/` and `go-live/live/`, flushes that to the disk, removes
-  every master-key slot and disk key file but those of live's current key, and deletes the swap file
+  every master-key slot and disk key file but those of live's current key (with the exception below), and deletes the swap file
   last. A failure is tried again after ten minutes, or, if a wait began
   meanwhile, once the time has again been confirmed for two minutes. If an
   earlier start had already deleted practice, the slots are tried once more and the swap file goes
-  either way: a slot left behind means that practice's recovery pack still opens the disk.
-- Before the swap file, `save` writes `go-live/pack-not-received.json` with the id of live's master
-  key (`apps/server/src/go-live-pack-note.ts`): nobody has the recovery pack yet. While that is still
-  live's current key, or the note cannot be read or holds no key id, the job leaves the slots and key files alone, so
-  that practice's pack still opens the disk, and the Dashboard shows
-  `backup.recovery_pack_not_received`. A new master key ends both, except for such a damaged note. The box removes the note
-  when the page says that it holds the pack (`POST /api/box/go-live/pack/received`), after an undone
-  `save` and on the way back. If the disk refuses the page's removal, the note and
-  its alert stay, the log says `go_live.pack_note_kept`, and the box still restarts. If the page says nothing, the box restarts 30 seconds after the save and
-  the note stays. Tests: `apps/server/src/go-live-api.boot.test.ts`. No start reads it.
+  either way. Practice's recovery pack opens the disk until somebody makes a new recovery pack on live,
+  and after that only through a slot left behind. Once the clean-up is over, each full start of a box that has an
+  encrypted disk and is neither a spare nor fenced adds a job that tries once more to remove such a slot
+  (`leftDiskKeyJob`), if `disk-root/` holds another key's file and the current key's pack is saved or the key is the one from practice.
+- The box restarts as live as soon as `save` is done, without waiting for the page. Test: "restarts as
+  live as soon as it is saved, where nobody has saved its pack" in `go-live-api.boot.test.ts`.
+- Live starts under practice's master key and backup key, with a disk slot of its own for that key
+  (`apps/server/src/go-live-master-key.ts`), so practice's recovery pack opens live's backups until
+  live has its own. A backup made after that opens only with live's pack; an earlier one only with
+  practice's. Where practice has no master key, or no backup key made from its current one, live gets a new key that nobody has.
+  Tests: `go-live-backup-key.boot.test.ts`, on local backup files and with a simulated disk, and, for
+  the new key, "live gets a new master key when practice's backup key %s" in `go-live-build.test.ts`.
+- `pending` in the pack record (`RECOVERY_PACK_SETTINGS`) says that nobody has downloaded, printed or
+  copied live's own pack. While it is there the Dashboard shows `backup.recovery_pack_not_received`, which a first setup or a restore whose pack nobody
+  saved shows too. `POST /api/backup/recovery-pack/used` removes it, but not for the key named by
+  `carriedKey`, the one from practice: a Preparation page left open can still report that key. Test: "a
+  pack with the key practice brought leaves the pack pending, until a new key's is used" in
+  `backup-recovery-pack-api.make.test.ts`.
+- The clean-up job, and the one try at each later start, leave the slots and key files alone while
+  `pending` is there, unless live runs under `carriedKey`: practice's pack holds that key, and live's
+  own slot opens with it. A key that somebody made on live is left alone too, because the box takes it
+  before the page shows it. A start after its pack is saved tries to remove the older slots. The confirmation
+  of a new key does not wait: it tries at once to remove every other slot. Tests: "%s practice's slot while live %s and nobody has
+  saved its pack" and "removes at a later start the old key that the disk would not give up" in
+  `go-live-cleanup.test.ts`.
+- When practice had Stripe on, live's Still to do says so (`hadStripe`), since the login does not come.
 
 Tests: `apps/server/src/go-live-swap.boot.test.ts` starts the real server as live, as practice again
 and after a process was killed at four points, and compares each restaurant's own files. It does

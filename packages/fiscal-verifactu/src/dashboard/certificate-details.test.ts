@@ -1,12 +1,20 @@
 import { render } from "lit";
 import { userEvent } from "vitest/browser";
 import { setLocale, currentLocale } from "@waitron/dashboard-kit";
-import { expect, it } from "vitest";
-import { certificateDetails, detailFields } from "./certificate-details.js";
+import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
+import { certificateDetails, checkedDetails, detailFields } from "./certificate-details.js";
 
 const saved = { legalName: "Example", taxId: "B12345674" };
 const company = { kind: "company", legalName: "Example SL", taxId: saved.taxId } as const;
+type Holder = Parameters<typeof certificateDetails>[2]["holder"];
 const person = { kind: "person", legalName: "Sample Alex", taxId: "12345678Z" } as const;
+
+let locale = "";
+beforeEach(() => {
+  locale = currentLocale();
+  setLocale("en");
+});
+afterEach(() => setLocale(locale));
 
 it("suggests the company's name only for a meaningful difference and keeps edits through Back", () => {
   const read = { holder: company, nameDiffers: true };
@@ -18,7 +26,7 @@ it("suggests the company's name only for a meaningful difference and keeps edits
   expect(certificateDetails(saved, { legalName: "" }, read).legalName).toBe("");
 });
 
-it("keeps the business details for an adviser or a different company until explicitly chosen", () => {
+it("keeps the business details for an adviser or a different company, under what is typed", () => {
   for (const holder of [person, { ...company, taxId: "B00000000" }]) {
     const read = { holder, nameDiffers: true };
     expect(certificateDetails(saved, {}, read)).toEqual(saved);
@@ -26,11 +34,18 @@ it("keeps the business details for an adviser or a different company until expli
       ...saved,
       legalName: "Typed",
     });
+    const typed = { legalName: "Typed", taxId: "B87654323" };
+    expect(certificateDetails(saved, typed, read)).toEqual(typed);
     expect(certificateDetails({ legalName: "", taxId: "" }, {}, read)).toEqual({
       legalName: holder.legalName,
       taxId: holder.taxId,
     });
   }
+  const typed = { taxId: "B87654323" };
+  expect(certificateDetails(saved, typed, { holder: company, nameDiffers: false })).toEqual({
+    ...saved,
+    ...typed,
+  });
 });
 
 it("a holder without a tax ID never replaces a saved business", () => {
@@ -38,83 +53,88 @@ it("a holder without a tax ID never replaces a saved business", () => {
   expect(certificateDetails(saved, {}, read)).toEqual(saved);
 });
 
-it("Use this name and tax ID replaces even typed details, but absent facts never erase them", () => {
-  const edits = { legalName: "Typed", taxId: "B00000000" };
-  expect(certificateDetails(saved, edits, { holder: person, nameDiffers: true }, true)).toEqual({
-    legalName: person.legalName,
-    taxId: person.taxId,
-  });
-  const unnamed = { ...person, legalName: null };
-  expect(certificateDetails(saved, edits, { holder: unnamed, nameDiffers: false }, true)).toEqual({
+it("the saved tax ID typed another way is no change", () => {
+  const read = { holder: company, nameDiffers: false };
+  for (const taxId of ["b-12345674", " B12345674 "])
+    expect(checkedDetails(saved, certificateDetails(saved, { taxId }, read))).toEqual(saved);
+  expect(checkedDetails(saved, { legalName: " Typed ", taxId: "b87654323" })).toEqual({
     legalName: "Typed",
-    taxId: person.taxId,
+    taxId: "b87654323",
   });
 });
 
-it("keeps the ID locked before and after choosing the other company", async () => {
+const drawn = (mode: "live" | "demo" | "preparation", holder: Holder, unknownCard = false) => {
   const host = document.createElement("div");
-  const locale = currentLocale();
-  setLocale("en");
   document.body.append(host);
-  try {
-    const read = { holder: { ...company, taxId: "B00000000" }, nameDiffers: true };
-    const draw = (details: typeof saved) =>
-      render(
-        detailFields({
-          saved,
-          details,
-          read,
-          mode: "preparation",
-          busy: false,
-          labels: { name: "Legal name", live: "Live", note: "Note" },
-          change: (edit) => draw({ ...details, ...edit }),
-        }),
-        host,
-      );
-    draw(saved);
-    const name = host.querySelector("wt-input")!;
-    await name.updateComplete;
+  onTestFinished(() => host.remove());
+  const draw = (details: typeof saved) =>
+    render(
+      detailFields({
+        saved,
+        details,
+        read: { holder, nameDiffers: true },
+        mode,
+        unknownCard,
+        busy: false,
+        labels: { name: "Legal name", live: "Live", note: "Old records keep the name." },
+        change: (edit) => draw({ ...details, ...edit }),
+      }),
+      host,
+    );
+  draw(saved);
+  const [name, id] = host.querySelectorAll("wt-input");
+  /** The number of elements and the text outside the fields. */
+  const around = () => [host.childElementCount, host.textContent!.replace(/\s+/g, " ").trim()];
+  return { host, name: name!, id: id!, around };
+};
+
+it.each([
+  ["the restaurant's own company", company, ""],
+  ["another company", { ...company, taxId: "B00000000" }, "Issued to Example SL · B00000000"],
+  ["an adviser", person, "Issued to Sample Alex · 12345678Z"],
+])(
+  "the tax ID can be typed with %s, and nothing comes or goes meanwhile",
+  async (_, holder, line) => {
+    const { host, name, id, around } = drawn("preparation", holder);
+    await id.updateComplete;
+    expect([id.value, id.disabled, id.required, id.helpText]).toEqual([
+      saved.taxId,
+      false,
+      true,
+      "",
+    ]);
+    const before = around();
+    expect(before[1]).toBe(line);
+    const input = id.shadowRoot!.querySelector("input")!;
+    for (const typed of ["B", "B00000000", "12345678Z", saved.taxId]) {
+      await userEvent.fill(input, typed);
+      expect(id.value).toBe(typed);
+      expect(around()).toEqual(before);
+    }
     await userEvent.fill(name.shadowRoot!.querySelector("input")!, "Typed");
     expect(name.value).toBe("Typed");
-    expect(name.helpText).toBe("");
-    const id = host.querySelectorAll("wt-input")[1]!;
-    expect(id.value).toBe(saved.taxId);
-    expect(id.disabled).toBe(true);
-    expect(id.required).toBe(false);
-    expect(id.helpText).toBe("");
-    expect(host.textContent).toContain("This certificate is for another tax ID.");
-    await userEvent.click(host.querySelector("wt-button")!);
-    expect(name.value).toBe(company.legalName);
-    expect(id.value).toBe(read.holder.taxId);
-    expect(id.disabled).toBe(true);
-    expect(id.required).toBe(false);
-    expect(id.helpText).toBe("");
-    expect(host.textContent).toContain("The tax ID changes from B12345674 to B00000000.");
     expect(host.querySelector("wt-button")).toBeNull();
-    expect(host.textContent).not.toContain("another tax ID");
-  } finally {
-    host.remove();
-    setLocale(locale);
-  }
+  },
+);
+
+it.each([
+  ["live", false],
+  ["demo", false],
+  ["preparation", true],
+] as const)("keeps the ID locked in %s, card unknown: %s", (mode, unknownCard) => {
+  const { host, id } = drawn(mode, person, unknownCard);
+  expect([id.disabled, id.required]).toEqual([true, false]);
+  expect(host.querySelector("wt-button")).toBeNull();
+  expect(host.textContent!.includes("This certificate is for another tax ID.")).toBe(
+    mode !== "preparation",
+  );
 });
 
-it.each(["live", "demo", "preparation"] as const)("limits the adviser's details in %s", (mode) => {
-  const host = document.createElement("div");
-  render(
-    detailFields({
-      saved,
-      details: { ...saved, legalName: "Edited" },
-      read: { holder: person, nameDiffers: true },
-      mode,
-      busy: false,
-      labels: { name: "Legal name", live: "Live", note: "Old records keep the name." },
-      change: () => {},
-    }),
-    host,
-  );
-  const id = host.querySelectorAll("wt-input")[1]!;
-  expect(id.disabled).toBe(true);
-  expect(id.required).toBe(false);
-  expect(!!host.querySelector("wt-button")).toBe(mode === "preparation");
-  expect(host.textContent!.includes("Old records")).toBe(mode === "live");
+it("says on a live box alone that old records keep the name", async () => {
+  for (const mode of ["live", "demo", "preparation"] as const) {
+    const { host, name } = drawn(mode, person);
+    await name.updateComplete;
+    await userEvent.fill(name.shadowRoot!.querySelector("input")!, "Edited");
+    expect(host.textContent!.includes("Old records")).toBe(mode === "live");
+  }
 });

@@ -224,6 +224,21 @@ it("a certificate changed meanwhile is said in red, read again, and can be valid
   expect(error()).toBe("");
 });
 
+it("a refusal that a Valid answer ended has left the card once the window closes", async () => {
+  const at = "2027-01-11T09:00:00.000Z";
+  const refused = { practice: true, installed: { ...installed, notAcceptedAt: at } } as const;
+  const { onCard, box, answer, press } = await open({ card: refused });
+  const line = () => onCard("[data-test=certificate-status]");
+  await answer({ reason: "valid" });
+  expect(line()!.textContent).toContain("did not accept this certificate");
+  box.card = { ...box.card, installed };
+  await press("validate-close");
+  await vi.waitFor(() => expect(line()).toBeNull());
+  await vi.waitFor(() =>
+    expect(onCard("[data-test=certificate-validate]")!.matches(":focus-within")).toBe(true),
+  );
+});
+
 it("a reader signs in in place, and a permission lost later asks again", async () => {
   const auth = permission(["fiscal.view"]);
   const signIn = vi.spyOn(auth.hook, "signIn");

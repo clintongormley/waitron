@@ -577,7 +577,7 @@ and every sale. PINs and passwords are stored only as hashes, but a short PIN ca
 its hash. The box uses the passwords and keys it keeps for your providers, such as your email
 server's, without anyone typing a key, so treat those as exposed too and change them at each
 provider, your backup location's access keys included. Among them are the certificate the box uses to send
-invoice records to the Tax Agency and its passphrase, so ask your adviser how to replace it. The box
+invoice records to the Tax Agency and its password, so ask your adviser how to replace it. The box
 also keeps the backup encryption key, which opens your scheduled backups in folders and off-box storage. The key that protects two-factor
 secrets is on the box too, so choose **Reset login** for each person who uses two-factor sign-in.
 Waitron refuses **Reset login** for the venue's only active admin who can sign in to the dashboard, who instead opens **Account

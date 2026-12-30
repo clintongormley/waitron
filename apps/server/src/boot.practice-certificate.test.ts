@@ -3,6 +3,8 @@ import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { stampDeployment, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { latestInstall } from "@waitron/fiscal-verifactu/src/certificate-record.js";
+import { markCertificateRefused } from "@waitron/fiscal-verifactu/src/certificate-refusal.js";
 import { FISCAL_SLOT } from "@waitron/fiscal-verifactu/src/slot.js";
 import { startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -228,4 +230,21 @@ it("refuses a certificate on a Demo box, one with no mode, and a Preparation box
   );
   await serving({ set: PREPARATION }, refused);
   expect(network.asked).toEqual([]);
+}, 90_000);
+
+it("a Valid answer on a box that files leaves the refusal that filing recorded", async () => {
+  await serving({ set: SUBMISSIONS }, async () => {
+    expect((await install()).json).toMatchObject({ outcome: "installed" });
+    const at = new Date("2026-12-28T09:00:00.000Z");
+    await withTransaction(suite.db, async (tx) => {
+      const held = (await latestInstall(tx, venue.cfg.nodeId))!;
+      await markCertificateRefused(tx, held.fingerprint, at);
+    });
+    const marked = { filing: true, installed: { notAcceptedAt: at.toISOString() } };
+    const card = (await ask(CARD, manager)).json;
+    expect(card).toMatchObject(marked);
+    const body = { expectedRevision: card.revision };
+    expect((await ask(`${CARD}/validate`, manager, body)).json).toEqual({ reason: "valid" });
+    expect((await ask(CARD, manager)).json).toMatchObject(marked);
+  });
 }, 90_000);

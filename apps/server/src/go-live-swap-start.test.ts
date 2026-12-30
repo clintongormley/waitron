@@ -24,7 +24,6 @@ import { PLANTED_SECRETS } from "./testing/planted-secrets.js";
 
 type Owner = "practice" | "live";
 const NEW = "go-live/live";
-const NOTE = "go-live/pack-not-received.json";
 const ASIDE = "go-live/practice";
 const PIECES = ["venue/venue.db", "venue/node.db", "trading.env", "flows"];
 const ENVIRONMENTS = { practice: "preproduction", live: "production" };
@@ -198,7 +197,6 @@ it("ends a way back that was cut after its last move, once all of practice is in
   for (const owner of ["practice", "live"] as const) await put(slot(owner));
   await writeRecoveryState(stateDir, { ...FRESH, failures: 3 });
   await put(`${ASIDE}/backup.env`);
-  await put(NOTE);
   expect((await start()).started).toEqual([]);
   expect(there("go-live/swap.json")).toBe(true);
   await fs.rm(at(`${ASIDE}/backup.env`));
@@ -388,7 +386,7 @@ it.each<[string, string, (box: Ready) => void, string?]>([
     if (locked !== undefined) await fs.chmod(at(locked), 0o700);
     if (cleared) {
       for (let n = 0; n < 2; n++) await keep.clear();
-      expect([NEW, NOTE, "stop-mark.json"].map(there)).toEqual([false, false, false]);
+      expect([NEW, "stop-mark.json"].map(there)).toEqual([false, false]);
     }
     expect(there("go-live/swap.json")).toBe(false);
     expect((await start()).started).toEqual(["practice"]);
@@ -402,7 +400,6 @@ it("writes the swap file only once all of live and both folders are on the disk"
   hook.before = async (step) => {
     steps.push(step);
     expect(there("go-live/swap.json")).toBe(false);
-    if (step === LAST_SYNC) expect(there(NOTE)).toBe(true);
     // The engine refuses a second connection of this process as it would another process.
     using other = new DatabaseSync(at("venue/venue.lock"));
     expect(() => other.exec("begin immediate")).toThrow("locked");
@@ -421,8 +418,6 @@ it("writes the swap file only once all of live and both folders are on the disk"
     expect(synced.slice(n + 1).filter((later) => later.startsWith(`${step}/`))).toEqual([]);
   expect(sorted(steps.slice(moved + 1))).toEqual(["sync go-live", "sync scratch"]);
   expect(there("stop-mark.json")).toBe(true);
-  const note = { masterKeyId: slot("live").split("/")[1] };
-  expect(JSON.parse(await fs.readFile(at(NOTE), "utf8"))).toEqual(note);
   (await lockVenueDatabase(join(stateDir, "venue"))).release();
   expect((await start()).started).toEqual(["live"]);
 });

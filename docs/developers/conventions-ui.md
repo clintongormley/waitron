@@ -1516,8 +1516,8 @@ in A129; the receipts are in the profile's header.
 
 The title, the lines under it and whether **Try again** stands there are fixed, chosen by the error
 code from one table (`START_FAILURE_CAUSES`, `apps/server/src/start-failure-cause.ts`), in the
-page's language. On a version that does not work, the lines also depend on which of the restaurant's boxes this is and, on a main box, on whether the host installs new versions by itself. Each request for the page asks the host at most once (`apps/server/src/start-failure-install.ts`). The rows and forms for **Recover from backup**, **Set up again**, **Discard this recovery**,
-**Reset this box** and **Go back to Preparation** warn about possible loss. A code the table does not hold gives "Waitron did not start".
+page's language. On a version that does not work, the lines also depend on which of the restaurant's boxes this is and, on a main box, on whether the host installs new versions by itself. Each request for the page asks the host at most once (`apps/server/src/start-failure-install.ts`). The rows and forms for **Recover from backup**, **Set up again**, **Discard this recovery**
+and **Reset this box** warn about possible loss. A code the table does not hold gives "Waitron did not start".
 
 Each way out the box allows is a row that opens a page of its own (`/?safe`, `/?go-back`,
 `/?reset`, `/?discard`, `/?recover`, `/?set-up`, `/?setup`), over HTTPS only. For damaged data or settings, **Open setup**
@@ -1974,7 +1974,8 @@ Each guard below reads named string tables or rendered pages, and each is weaker
 - `packages/fiscal-verifactu/src/dashboard/box-word.test.ts` reads English and Spanish:
   `AEAT_CERTIFICATE_STRINGS` and `AEAT_CERTIFICATE_CODE_MESSAGES` in `strings.ts`,
   `CONFLICT_RECOVERY_STRINGS` in `conflict-recovery-strings.ts`, `EXPORT_GUIDE_STRINGS` in
-  `export-guides.ts` and `AGENCY_TEST_STRINGS` in `agency-test.ts`. In English it allows "time server" (singular or plural, spaced or
+  `export-guides.ts`, `AGENCY_TEST_STRINGS` in `agency-test.ts` and `GO_LIVE_CAUSE_STRINGS` in
+  `go-live-cause.ts`. In English it allows "time server" (singular or plural, spaced or
   hyphenated), "the Servers page" and the `{server}` placeholder; in Spanish it refuses every
   "equipo" or "equipos".
 - `apps/server/src/i18n/box-word.test.ts` reads English and Spanish: every export of every file in

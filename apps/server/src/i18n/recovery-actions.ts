@@ -298,7 +298,6 @@ export const SAFE_MODE_RECOVERY_WORDS = {
 const goBackCa = {
   move: "Torna a Preparació",
   detail: "Preparació torna com estava abans de passar a En servei.",
-  pack: "El paquet de recuperació nou deixa de servir.",
   opened: "Aquest servidor ja ha obert per vendre i no pot tornar a Preparació.",
 };
 export const GO_BACK_WORDS: Readonly<Record<WaitingUiLocale, typeof goBackCa>> = {
@@ -310,25 +309,21 @@ export const GO_BACK_WORDS: Readonly<Record<WaitingUiLocale, typeof goBackCa>> =
   "en-GB": {
     move: "Go back to Preparation",
     detail: "Preparation comes back as it was before going live.",
-    pack: "The new recovery pack stops working.",
     opened: "This box has already opened for sales, so it cannot go back to Preparation.",
   },
   "eu-ES": {
     move: "Itzuli Prestaketara",
     detail: "Prestaketa «Zerbitzuan» modura pasatu aurretik zegoen bezala itzuliko da.",
-    pack: "Berreskuratze-pakete berriak ez du gehiago balioko.",
     opened: "Waitron zerbitzari hau saltzeko ireki da dagoeneko, eta ezin da Prestaketara itzuli.",
   },
   "gl-ES": {
     move: "Volve a Preparación",
     detail: "Preparación volve como estaba antes de pasar a En servizo.",
-    pack: "O novo paquete de recuperación deixa de servir.",
     opened: "Este servidor xa abriu para vender e non pode volver a Preparación.",
   },
   "es-ES": {
     move: "Volver a Preparación",
     detail: "Preparación vuelve como estaba antes de pasar a En vivo.",
-    pack: "El paquete de recuperación nuevo deja de servir.",
     opened: "Este servidor ya ha abierto para vender y no puede volver a Preparación.",
   },
 };

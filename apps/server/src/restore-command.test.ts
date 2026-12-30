@@ -729,13 +729,13 @@ describe("waitron-restore restore --from-bucket", () => {
 
   // It goes ahead only when --confirm-venue names the copy's tax id exactly.
   it.each([
-    [[], false],
-    [["--confirm-venue", "B00000000"], false],
-    [["--confirm-venue", "89890001k"], false],
-    [["--confirm-venue", "89890001K"], true],
+    [[], false, "production", "Live"],
+    [["--confirm-venue", "B00000000"], false, null, ""],
+    [["--confirm-venue", "89890001k"], false, "production", "Live"],
+    [["--confirm-venue", "89890001K"], true, "preproduction", "Preparation, demo or development"],
   ] as const)(
-    "shows the restored venue and, with %j, confirms it: %s",
-    async (flags, confirmed) => {
+    "shows the restored venue and, with %j, confirms it: %s (%s)",
+    async (flags, confirmed, environment, mode) => {
       const out: string[] = [];
       let answer: boolean | undefined;
       await runRestore({
@@ -744,11 +744,12 @@ describe("waitron-restore restore --from-bucket", () => {
         lockVenue: unlockedVenue,
         out: (line) => out.push(line),
         restoreStream: async (d) => {
-          answer = d.confirmVenue(VENUE);
+          answer = d.confirmVenue(VENUE, environment);
         },
       });
       expect(answer).toBe(confirmed);
-      expect(out).toContain("the copy in the bucket is: Waitron SL, tax id 89890001K, venue Local");
+      const shown = "the copy in the bucket is: Waitron SL, tax id 89890001K, venue Local";
+      expect(out).toContain(shown + (mode && `, mode ${mode}`));
     },
   );
 
@@ -760,7 +761,7 @@ describe("waitron-restore restore --from-bucket", () => {
       lockVenue: unlockedVenue,
       out: () => {},
       restoreStream: async (d) => {
-        answer = d.confirmVenue({ legalName: "", taxId: "", venueName: "" });
+        answer = d.confirmVenue({ legalName: "", taxId: "", venueName: "" }, null);
       },
     });
     expect(answer).toBe(false);
@@ -959,7 +960,7 @@ describe("waitron-restore restore --from-bucket", () => {
       out: (line) => out.push(line),
       restoreStream: async (d) => {
         received = d;
-        answer = d.confirmVenue(VENUE);
+        answer = d.confirmVenue(VENUE, null);
       },
     });
     expect(code).toBe(0);

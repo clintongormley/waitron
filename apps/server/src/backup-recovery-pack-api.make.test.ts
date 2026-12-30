@@ -1574,6 +1574,27 @@ it("keeps the pack pending through activation until the signed-out page uses the
   expect(await record()).toEqual(pack);
 });
 
+it("a pack with the key practice brought leaves the pack pending, until a new key's is used", async () => {
+  const f = fixture();
+  const carried = (await mintMasterKey(suite.db)).secret;
+  await withTransaction(suite.db, (tx) => savePackRecord(tx, { pending: true, carriedKey: 1 }));
+  const pending = async () =>
+    (await readSettings(suite.db, RECOVERY_PACK_SETTINGS)).doc.pending === true;
+  const used = async (masterKey: string) =>
+    (await f.post("/api/backup/recovery-pack/used", { masterKey }, { token: null })).status;
+  expect(await used(carried)).toBe(204);
+  expect(await pending()).toBe(true);
+  expect((await f.make(carried)).status).toBe(200);
+  expect(await used(carried)).toBe(204);
+  expect(await pending()).toBe(true);
+  const made = await f.make(true);
+  expect((await f.confirm(made)).status).toBe(204);
+  expect(await pending()).toBe(true);
+  const pack = await record();
+  expect(await used(made.headers.get("x-waitron-master-key")!)).toBe(204);
+  expect((await readSettings(suite.db, RECOVERY_PACK_SETTINGS)).doc).toEqual(pack);
+});
+
 describe("the venue's pack record", () => {
   it("Print on a venue with a key and no record names its own pack as the master key's pack", async () => {
     expect(await readPackRecord(suite.db)).toBeNull();

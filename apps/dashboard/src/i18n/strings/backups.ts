@@ -164,6 +164,8 @@ export const catalanBackups = {
   "backup.fault.pack_copies.reason": "No diu on són ara les teves còpies.",
   "backup.fault.pack_cloud.reason": "No té el codi QR de Waitron Cloud.",
   "backup.fault.pack_unreadable.reason": "El servidor no pot llegir on són ara les teves còpies.",
+  "backup.fault.pack_not_received.first":
+    "El paquet de recuperació no s’ha descarregat, imprès ni copiat",
   "backup.fault.sealed_state.first":
     "El servidor no ha pogut actualitzar la còpia xifrada de les seves claus i ajustos que desa amb les teves dades",
   "backup.fault.old_copies_kept.first":
@@ -360,6 +362,8 @@ export const valencianBackups = {
     "Ha passat tant de temps sense que este servidor hi poguera contactar que ha deixat de copiar per protegir el disc.",
   "backup.fault.pack_copies.reason": "No diu on estan ara les teues còpies.",
   "backup.fault.pack_unreadable.reason": "El servidor no pot llegir on estan ara les teues còpies.",
+  "backup.fault.pack_not_received.first":
+    "El paquet de recuperació no s’ha descarregat, imprés ni copiat",
   "backup.fault.sealed_state.first":
     "El servidor no ha pogut actualitzar la còpia xifrada de les seues claus i ajustos que guarda amb les teues dades",
   "backup.fault.first_start_failed.first":

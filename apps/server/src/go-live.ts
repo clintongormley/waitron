@@ -1,7 +1,11 @@
 import "./errors.js";
+import { join } from "node:path";
+import { GO_LIVE_DIR, SETUP_CLOCK_STEP_FILE } from "@waitron/store";
+import { removeFileDurable } from "./fs-atomic.js";
 import { codeOf } from "@waitron/server-kit";
 import { AppError, isAppError } from "@waitron/shared";
 import type { AdminShutdown, GoLiveStop } from "./admin-shutdown.js";
+import type { CloudConnection } from "./cloud-client.js";
 import { errnoOf } from "./errno.js";
 import {
   prepareLive,
@@ -20,7 +24,17 @@ import {
 import { refuseGoLive } from "./go-live-refused.js";
 
 export type GoLiveDeps = LiveBuildDeps &
-  GoLiveRefusalDeps & { shutdown: Pick<AdminShutdown, "status" | "stopFor"> };
+  GoLiveRefusalDeps & {
+    cloud: Pick<CloudConnection, "startGoLive">;
+    shutdown: Pick<AdminShutdown, "status" | "stopFor">;
+  };
+
+export const NO_CLOUD: GoLiveDeps["cloud"] = {
+  status: async () => ({ state: "not_connected", code: "" }),
+  startGoLive: async () => {
+    throw new AppError("cloud.not_configured", {});
+  },
+};
 
 /** `before` is practice at the press, and the only business details live is made from. */
 export type GoLiveRun = Omit<GoLiveRequest, "venue"> & { before: PracticeDetails };
@@ -50,25 +64,52 @@ export function createGoLive(deps: GoLiveDeps) {
     if (stop === undefined) await discard();
   }
 
-  async function make(request: GoLiveRun, keep: GoLiveKeep): Promise<BuiltLive> {
+  async function make(
+    request: GoLiveRun,
+    keep: GoLiveKeep,
+    confirmedTime?: () => number | undefined,
+  ): Promise<BuiltLive> {
+    const runDeps = { ...deps, confirmedTime };
     if (shutdown.status().phase !== "idle") throw new AppError("box.shutdown_in_progress", {});
-    await assertMayGoLive(deps, request.personId);
+    const registration = await assertMayGoLive(runDeps, request.personId, closing.signal);
     let prepared: PreparedLive | undefined;
     let stop: GoLiveStop | undefined;
     try {
       // The press has refused a practice with an address field missing.
       const venue = request.before.venue as GoLiveRequest["venue"];
-      const live = (prepared = await prepareLive(deps, { ...request, venue }, closing.signal));
+      const live = (prepared = await prepareLive(runDeps, { ...request, venue }, closing.signal));
+      const { country, legalName, taxId } = venue;
+      const connection =
+        registration &&
+        (await deps.cloud.startGoLive(
+          {
+            registration,
+            nodeId: live.nodeId,
+            confirmedBy: request.personId,
+            business: { country, legalName, taxId },
+          },
+          closing.signal,
+        ));
       let built!: BuiltLive;
       stop = shutdown.stopFor({
         async check(signal) {
-          await assertMayGoLive(deps, request.personId);
+          const current = await assertMayGoLive(runDeps, request.personId, signal);
+          if (
+            current?.installationId !== registration?.installationId ||
+            current?.venueId !== registration?.venueId
+          )
+            throw new AppError("cloud.registration_conflict", {});
           await assertDetailsUnchanged(deps, request.before);
           signal.throwIfAborted();
-          built = await live.finish();
+          if (
+            connection &&
+            (!connection.view || Date.parse(connection.view.expiresAt) <= Date.now())
+          )
+            throw new AppError("cloud.unavailable", {});
+          built = await live.finish(connection);
         },
         save: () => keep.save(built),
-        // A Cancel on the shutdown page runs this again after a failure.
+        // Cancelling the stop, on the shutdown page or the Go live page, runs this again after a failure.
         async clear() {
           // First, because what it removes may still name the folder.
           await keep.clear();
@@ -78,7 +119,11 @@ export function createGoLive(deps: GoLiveDeps) {
       });
       const ended = await stop.done;
       if (ended.result === "failed") throw ended.error;
-      if (ended.result === "cancelled") refuseGoLive("cancelled");
+      if (ended.result === "cancelled") {
+        if (!closing.signal.aborted)
+          await removeFileDurable(join(config.stateDir, GO_LIVE_DIR, SETUP_CLOCK_STEP_FILE));
+        refuseGoLive("cancelled");
+      }
       return built;
     } catch (error) {
       await undo(prepared, stop).catch((failure: unknown) =>
@@ -92,9 +137,13 @@ export function createGoLive(deps: GoLiveDeps) {
   }
 
   return {
-    async run(request: GoLiveRun, keep: GoLiveKeep): Promise<BuiltLive> {
+    async run(
+      request: GoLiveRun,
+      keep: GoLiveKeep,
+      confirmedTime?: () => number | undefined,
+    ): Promise<BuiltLive> {
       if (running !== undefined) refuseGoLive("running");
-      running = make(request, keep).finally(() => (running = undefined));
+      running = make(request, keep, confirmedTime).finally(() => (running = undefined));
       return running;
     },
     /** Ends a run that is still waiting, and waits for any run to end. */

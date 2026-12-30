@@ -61,6 +61,7 @@ export class FreshSignInDialog extends LitElement {
   @state() private opened = false;
   @state() private allowRecoveryCode = true;
   @state() private passwordOnly = false;
+  @state() private goLive = false;
   @state() private busy = false;
   @state() private ways: SignInWays | null = null;
   @state() private refusal: string | TemplateResult = "";
@@ -81,6 +82,7 @@ export class FreshSignInDialog extends LitElement {
     this.opened = true;
     this.allowRecoveryCode = context.allowRecoveryCode !== false;
     this.passwordOnly = context.passwordOnly === true;
+    this.goLive = context.goLive === true;
     this.ways = null;
     const { coordinator, scope } = draftScopeFor(this, {
       id: {},
@@ -215,6 +217,7 @@ export class FreshSignInDialog extends LitElement {
                 .api=${this.api}
                 .allowRecoveryCode=${this.allowRecoveryCode}
                 .passwordOnly=${this.passwordOnly}
+                .goLive=${this.goLive}
                 ?disabled=${this.busy}
                 @sign-in-ways=${(event: CustomEvent<SignInWays | null>) => {
                   this.ways = event.detail;

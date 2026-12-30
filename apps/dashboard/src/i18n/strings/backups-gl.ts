@@ -183,6 +183,8 @@ export const galicianBackups = {
   "backup.fault.pack_copies.reason": "Non di onde están agora as túas copias.",
   "backup.fault.pack_cloud.reason": "Fáltalle o código QR de Waitron Cloud.",
   "backup.fault.pack_unreadable.reason": "O servidor non pode ler onde están agora as túas copias.",
+  "backup.fault.pack_not_received.first":
+    "O paquete de recuperación non se descargou, imprimiu nin copiou",
   "backup.fault.sealed_state.first":
     "O servidor non puido actualizar a copia cifrada das súas chaves e dos seus axustes que garda cos teus datos",
   "backup.fault.old_copies_kept.first":

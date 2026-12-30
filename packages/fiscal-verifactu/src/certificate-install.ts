@@ -7,7 +7,7 @@ import {
   type DeploymentEnvironment,
   type Transaction,
 } from "@waitron/db";
-import type { FiscalDutyLog } from "@waitron/fiscal";
+import type { CertificateAccepted, FiscalDutyLog } from "@waitron/fiscal";
 import { AppError } from "@waitron/shared";
 import {
   aeatEndpointFor,
@@ -68,6 +68,7 @@ export interface InstallDeps {
   checkTimeoutMs?: number;
   /** Read after AEAT answers and again in the final write; `now` is only when the request began. */
   clock?: () => Date;
+  accepted?: CertificateAccepted;
 }
 
 interface InstallBody {
@@ -260,7 +261,10 @@ export async function installCertificate(
         nif: local.details.taxId ?? checkedFor,
         taxpayerNif,
       });
-    return writeInstall(tx, { ...deps, clock }, install, personId);
+    const written = await writeInstall(tx, { ...deps, clock }, install, personId);
+    if ("revision" in written)
+      await deps.accepted?.(tx, { revision: written.revision, taxId: read.taxpayer.taxId });
+    return written;
   });
   if ("answer" in result) return refuse(result.answer);
   if (!("revision" in result))

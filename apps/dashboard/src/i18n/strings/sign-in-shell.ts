@@ -90,6 +90,8 @@ export const catalanSignInAndShell = {
   "fresh_sign_in.authenticator_hint": "Codi de sis dígits de l’aplicació",
   "fresh_sign_in.authenticator_required":
     "Introdueix el codi actual de l’autenticador. Els codis de recuperació no permeten iniciar un traspàs.",
+  "fresh_sign_in.go_live_authenticator_required":
+    "Introdueix el codi actual de l’autenticador. Els codis de recuperació no permeten passar a En servei.",
   "fresh_sign_in.code_hint": "6 dígits o codi de recuperació",
   "fresh_sign_in.code_no_longer_needed":
     "El teu compte ja no fa servir cap autenticador i no cal cap codi.",
@@ -245,6 +247,8 @@ export const catalanSignInAndShell = {
   "permission_sign_in.disk": "alliberar espai al disc",
   "permission_sign_in.check_payment": "comprovar aquest pagament",
   "permission_sign_in.record_outcome": "registrar el resultat",
+  "permission_sign_in.go_live": "passar a En servei",
+  "permission_sign_in.go_back": "tornar a Preparació",
   "permission_sign_in.unresolved": "No s’ha confirmat el compte del tauler.",
   "permission_sign_in.read_again": "Torna a comprovar",
   "person.email": "Correu electrònic",
@@ -326,6 +330,8 @@ export const valencianSignInAndShell = {
   "form.password_required": "Introduïx una contrasenya",
   "fresh_sign_in.authenticator_required":
     "Introduïx el codi actual de l’autenticador. Els codis de recuperació no permeten iniciar un traspàs.",
+  "fresh_sign_in.go_live_authenticator_required":
+    "Introduïx el codi actual de l’autenticador. Els codis de recuperació no permeten passar a En servei.",
   "fresh_sign_in.use_passkey": "Fes servir la teua clau d’accés",
   "fresh_sign_in.heading": "Confirma que eres tu",
   "login.factor_heading": "Confirma la teua identitat",
@@ -379,6 +385,8 @@ export const valencianSignInAndShell = {
   "permission_sign_in.disk": "alliberar espai al disc",
   "permission_sign_in.check_payment": "comprovar este pagament",
   "permission_sign_in.record_outcome": "registrar el resultat",
+  "permission_sign_in.go_live": "passar a En servei",
+  "permission_sign_in.go_back": "tornar a Preparació",
   "permission_sign_in.unresolved": "No s’ha confirmat el compte del tauler.",
   "staff.add_passkey": "Afig una clau d’accés",
   "tax_office.notice_restarted":

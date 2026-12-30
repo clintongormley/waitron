@@ -1199,6 +1199,13 @@ keeps that: the password is handed out only to an authenticated admin, and the L
 
 ## 12. Setup, and Prepare to fresh Live on the same box (W60, B3r)
 
+> **2026-12-30 (A2370):** the change from Prepare to Live is built another way. An administrator starts it
+> on the Dashboard's Go live page; the box makes the live restaurant beside the practice one and
+> restarts as live, with no export, reset or second setup. Users keep their passwords and PINs, and
+> tills stay paired. A box connected to Waitron Cloud stays connected.
+> [How it works](../../developers/conventions-data.md#the-live-restaurant-is-made-beside-practice-2026-12-26-a2370),
+> [guide](../../../apps/server/src/guide/en/going-live.md).
+
 **Proposed design, revised 2026-10-26.** The owner's Q2 answer is settled, not a choice to ask again:
 "we shouldn't use the usb for this. We can run it from the box itself."
 (`~/waitron-campaign/archive/questions-to-2026-10-23.md:4514-4519`, Q2 and its two clarifications).

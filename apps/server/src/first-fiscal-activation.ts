@@ -272,16 +272,18 @@ export async function publishCheckedFirstFiscal(
         await deps.initialiseErrorReports?.(state.frozen.environment, payload.errorReportsEnabled);
       },
       persistTrading: async (result, current) => {
-        const pack = await prepareSetupRecoveryPack(
-          deps.db!,
-          host.roots.stateDir,
-          result.nodeId,
-          deps.writeDiskMasterKey,
-          output.language,
-          current.frozen.request.admin.locale,
-          output.log,
-          "live",
-        );
+        const pack =
+          (await deps.takeMasterKey?.(result.nodeId)) ??
+          (await prepareSetupRecoveryPack(
+            deps.db!,
+            host.roots.stateDir,
+            result.nodeId,
+            deps.writeDiskMasterKey,
+            output.language,
+            current.frozen.request.admin.locale,
+            output.log,
+            "live",
+          ));
         await deps.persistTrading!({
           nodeId: result.nodeId,
           environment: current.frozen.environment,

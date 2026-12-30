@@ -176,9 +176,17 @@ export { resolveVenueClock } from "@waitron/reporting";
 
 async function countOpenTables(tx: Transaction): Promise<{ open: number; total: number }> {
   // `cast(x as text)`: this engine has no `::` operator, and text keeps both counts one type for
-  // `Number()`. A table is open while a party holds it (an active membership).
+  // `Number()`. A table is open while a party holds it (an active membership). An imported zone has
+  // no floor until a till first needs one, so its saved tables count until then; a joined table is
+  // counted by its parts, as on the floor.
   const { rows } = await tx.execute<{ total: string; open: string }>(sql`
-    select cast(count(*) as text) as total,
+    select cast(count(*) + (
+             select count(*) from floor_plan_tables saved
+             join floor_zones zone on zone.id = saved.zone_id
+             where zone.active = 1 and zone.today_business_day is null and not exists (
+               select 1 from floor_plan_tables part where part.part_of_table_id = saved.id
+             )
+           ) as text) as total,
            cast(count(*) filter (where exists (
              select 1 from party_tables pt where pt.table_id = dt.id and pt.left_at is null
            )) as text) as open

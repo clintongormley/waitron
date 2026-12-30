@@ -1,9 +1,6 @@
-import { wasSignInCancelled } from "../api/fresh-sign-in.js";
-import "@waitron/ui/src/components/wt-banner.js";
 import { reportEntry } from "../problem-report.js";
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
-import { packDownloadName } from "./recovery-pack-words.js";
-import { confirmedPack } from "@waitron/dashboard-kit";
+import { NewRecoveryPack, packRefusalText } from "./new-recovery-pack.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatAbsoluteTime } from "@waitron/shared";
@@ -24,7 +21,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import { packWarningStyles } from "@waitron/ui/src/components/wt-master-key-box.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
 import { masterKeyFieldWords } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
-import { packCoverLocaleFor, packKeyDate } from "@waitron/recovery-pack/src/i18n/pack-words.js";
+import { packCoverLocaleFor } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
 import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
 import type { DashboardApi } from "../api/client.js";
@@ -44,19 +41,9 @@ export interface RecoveryPackMade {
   reportUse: () => void;
 }
 
-/** A refusal envelope carries the status the box answered with; a lost answer has none. */
-function answeredByBox(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    typeof (error as { status?: unknown }).status === "number"
-  );
-}
-
 /** "not-kept": the box answered that it kept the current key; "not-known": it could not tell. */
 type Step =
   "taken" | "form" | "lost" | "shown" | "not-kept" | "not-known" | "checked" | "check-secrets";
-type NewKeyPack = MadeRecoveryPack & { masterKey: { key: string; name: string } };
 /**
  * A typed master key, and a shown master key whose pack was not yet downloaded or printed, which is
  * lost when the dialog closes.
@@ -94,7 +81,6 @@ export class RecoveryPackDialog extends LitElement {
   @state() private opened = false;
   @state() private status: RecoveryPackStatus | null = null;
   #overview = false;
-  #pendingUse?: Promise<void>;
   downloadPendingPack(): void {
     if (this.opened) return;
     this.show(null, "master-key");
@@ -109,28 +95,31 @@ export class RecoveryPackDialog extends LitElement {
   /** A refusal's sentence that names no field, kept until the next press. */
   @state() private refusal = "";
   @state() private lostMasterKey = false;
-  @state() private shown: { key: string; name: string; url: string; fileName: string } | null =
-    null;
-  @state() private used = false;
-  @state() private backupKeyUnchanged = false;
   /** The master key typed for a copy, as printed; empty while the field holds no whole key. */
   @state() private key = "";
   /** The box's wrong-key refusal, shown on the field until the key changes; null names no key. */
   @state() private keyRefusal: { keyName: string | null } | null = null;
   /** Counts each message that settles a step, so a repeated one is drawn anew and announced again. */
   @state() private settled = 0;
-  @state() private diskRefusal: "unavailable" | "retry" | undefined;
 
   #checkRequest: AbortController | null = null;
   @state() private checkedDate = "";
 
   #generation = 0;
   #sent = false;
-  /** The new master key's pack while the box has not confirmed taking it. */
-  #unconfirmed: NewKeyPack | null = null;
-  /** Drops the confirm still out: the box refuses a confirm whose request is gone before it takes
-   * the key. */
-  #confirming: AbortController | null = null;
+  readonly #pack = new NewRecoveryPack(this, {
+    changed: () => this.#scope?.changed(),
+    status: (detail) =>
+      this.dispatchEvent(
+        new CustomEvent<RecoveryPackStatus>("recovery-pack-status", {
+          detail,
+          bubbles: true,
+          composed: true,
+        }),
+      ),
+    // The card gets the PDF only once the box has taken the key.
+    confirmed: (api, made) => this.#handOver(api, made),
+  });
   #scope?: DraftScope<Draft>;
   #leave?: LeaveCoordinator;
 
@@ -200,8 +189,7 @@ export class RecoveryPackDialog extends LitElement {
   }
 
   #draft(): Draft {
-    const keyOut = this.#confirming !== null || this.step === "shown" || this.step === "not-known";
-    return { key: this.key, unkept: keyOut && !this.used };
+    return { key: this.key, unkept: this.#pack.unkept };
   }
 
   #close(announce = true): void {
@@ -217,15 +205,11 @@ export class RecoveryPackDialog extends LitElement {
     this.refusal = "";
     this.key = "";
     this.keyRefusal = null;
-    this.#unconfirmed = null;
     this.checkedDate = "";
     this.#checkRequest?.abort();
     this.#checkRequest = null;
-    this.#confirming?.abort();
-    this.#confirming = null;
-    this.#forgetShown();
-    const reported = this.#pendingUse;
-    this.#pendingUse = undefined;
+    const { reported } = this.#pack;
+    this.#pack.forget();
     if (announce && wasOpen && this.#sent && this.isConnected)
       this.dispatchEvent(
         new CustomEvent("recovery-pack-closed", {
@@ -234,14 +218,6 @@ export class RecoveryPackDialog extends LitElement {
           composed: true,
         }),
       );
-  }
-
-  /** The shown key and the link to its pack go when the dialog closes: nothing else holds them. */
-  #forgetShown(): void {
-    if (this.shown) URL.revokeObjectURL(this.shown.url);
-    this.shown = null;
-    this.used = false;
-    this.backupKeyUnchanged = false;
   }
 
   #dialog(): WtDialog | null {
@@ -253,79 +229,74 @@ export class RecoveryPackDialog extends LitElement {
     !this.#scope ||
     (await this.#leave.request({ scopes: [this.#scope.id], reason, proceed() {} })) === "proceeded";
 
-  #alreadyTaken(error: unknown): boolean {
-    return (
-      this.#overview &&
-      codeOf(error) === "recovery.pack_invalid" &&
-      (error as { params?: { reason?: unknown } }).params?.reason === "already_taken"
-    );
-  }
-
   async #make(): Promise<void> {
     const newMasterKey = this.kind === "master-key";
     if (!this.opened || this.busy || (!newMasterKey && this.key === "")) return;
     if (this.kind === "check") return this.#checkBackup();
-    const generation = this.#generation;
     const api = this.api;
     const locale = packCoverLocaleFor(currentLocale());
     this.refusal = "";
     this.keyRefusal = null;
     this.busy = true;
-    let made;
     this.#sent = true;
-    try {
-      made = await api.makeRecoveryPack(
-        newMasterKey
-          ? {
-              locale,
-              newMasterKey: true,
-              ...(this.#overview ? { pendingOnly: true as const } : {}),
-            }
-          : { locale, masterKey: this.key },
-      );
-    } catch (error) {
-      if (generation !== this.#generation) return;
-      if (this.#overview && wasSignInCancelled(error)) {
-        this.#close();
-        return;
-      }
-      if (answeredByBox(error)) {
-        this.busy = false;
-        const code = codeOf(error, "server.internal");
-        if (this.#alreadyTaken(error)) this.step = "taken";
-        else if (code === "promotion.break_glass_invalid") {
-          const keyName = (error as { params?: { keyName?: unknown } }).params?.keyName;
-          this.keyRefusal = { keyName: typeof keyName === "string" ? keyName : null };
-        } else
-          this.refusal =
-            code === "recovery.rate_limited"
-              ? t("recovery_pack_dialog.limited")
-              : codeMessage(code);
-        return;
-      }
-      await this.#readStatus(api, generation);
-      if (generation !== this.#generation) return;
-      if (this.#overview) {
-        this.busy = false;
-        this.refusal = t("recovery_pack_dialog.lost_new_key");
-        return;
-      }
-      this.lostMasterKey = newMasterKey;
-      this.step = "lost";
-      this.busy = false;
-      void this.#focusMessage();
+    const made = await this.#pack.make(
+      newMasterKey
+        ? {
+            locale,
+            newMasterKey: true,
+            ...(this.#overview ? { pendingOnly: true as const } : {}),
+          }
+        : { locale, masterKey: this.key },
+    );
+    if (typeof made === "object" && "made" in made) {
+      const generation = this.#generation;
+      if (!this.#handOver(api, made.made) || generation !== this.#generation) return;
+      this.#dialog()?.closeAfter("security");
+      this.#close();
       return;
     }
-    if (generation !== this.#generation) return;
-    if (newMasterKey && made.masterKey) {
-      this.#unconfirmed = { ...made, masterKey: made.masterKey };
-      await this.#confirm(api, generation, this.#unconfirmed);
+    await this.#settle(made);
+  }
+
+  /** Draws what became of a pack; undefined is a pack the dialog has closed on. */
+  async #settle(
+    outcome: Exclude<Awaited<ReturnType<NewRecoveryPack["make"]>>, { made: unknown }>,
+  ): Promise<void> {
+    if (outcome === undefined) return;
+    if (outcome === "cancelled") {
+      this.#close();
       return;
     }
-    if (!this.#handOver(api, made)) return;
-    if (generation !== this.#generation) return;
-    this.#dialog()?.closeAfter("security");
-    this.#close();
+    this.busy = false;
+    if (outcome === "taken") this.step = "taken";
+    else if (typeof outcome === "object") {
+      const { refused } = outcome;
+      if (codeOf(refused, "server.internal") === "promotion.break_glass_invalid") {
+        const keyName = (refused as { params?: { keyName?: unknown } }).params?.keyName;
+        this.keyRefusal = { keyName: typeof keyName === "string" ? keyName : null };
+      } else this.refusal = packRefusalText(refused);
+    } else if (outcome === "lost") {
+      if (this.#overview) this.refusal = t("recovery_pack_dialog.lost_new_key");
+      else {
+        this.lostMasterKey = this.kind === "master-key";
+        this.step = "lost";
+        void this.#focusMessage();
+      }
+    } else {
+      if (outcome === "not-kept") this.lostMasterKey = true;
+      if (outcome === "not-kept" && this.#overview) {
+        this.step = "form";
+        this.refusal = t("recovery_pack_dialog.not_kept");
+      } else this.step = outcome;
+      if (outcome !== "shown") void this.#focusMessage();
+      else if (this.#overview) {
+        const generation = this.#generation;
+        const api = this.api;
+        await this.updateComplete;
+        if (generation === this.#generation && api === this.api)
+          this.renderRoot.querySelector("wt-master-key-box")?.download();
+      }
+    }
   }
 
   async #checkBackup(): Promise<void> {
@@ -372,13 +343,8 @@ export class RecoveryPackDialog extends LitElement {
     this.#scope?.commit({ key: "", unkept: false });
   }
 
-  async #reportUse(key: string): Promise<void> {
-    const api = this.api;
-    if (!(await api.reportSetupPackUse(key))) await api.reportSetupPackUse(key);
-  }
-
   /** A change of API invalidates the result, even if Lit has yet to close the dialog. */
-  #handOver(api: this["api"], made: MadeRecoveryPack): boolean {
+  #handOver(api: object, made: MadeRecoveryPack): boolean {
     if (api !== this.api) return false;
     const key = made.masterKey?.key ?? this.key;
     this.dispatchEvent(
@@ -388,88 +354,13 @@ export class RecoveryPackDialog extends LitElement {
           ...(made.fileName && { fileName: made.fileName }),
           number: made.number,
           madeAt: made.madeAt,
-          reportUse: () => void this.#reportUse(key),
+          reportUse: () => void this.#pack.reportUse(key),
         },
         bubbles: true,
         composed: true,
       }),
     );
     return true;
-  }
-
-  /**
-   * Sends the shown key back, which is when the box takes it. The card gets the PDF only once the
-   * box has taken the key.
-   */
-  async #confirm(api: this["api"], generation: number, made: NewKeyPack): Promise<void> {
-    this.busy = true;
-    const confirming = new AbortController();
-    this.#confirming = confirming;
-    this.#scope?.changed();
-    const answer = await this.#markReceived(
-      api,
-      made.number,
-      made.masterKey.key,
-      confirming.signal,
-    );
-    if (answer === "taken") {
-      if (generation !== this.#generation) return;
-      this.#confirming = null;
-      this.#unconfirmed = null;
-      this.#forgetShown();
-      this.busy = false;
-      this.step = "taken";
-      this.#scope?.changed();
-      return;
-    }
-    const diskRefusal = typeof answer === "string" ? answer : undefined;
-    let confirmed = answer !== null && diskRefusal === undefined;
-    let after: RecoveryPackStatus | null = null;
-    if (!confirmed) {
-      if (generation !== this.#generation) return;
-      after = await this.#readStatus(api, generation);
-      if (generation !== this.#generation) return;
-      confirmed = confirmedPack(after, made.masterKey.name, made.number);
-    }
-    if (confirmed) {
-      this.#unconfirmed = null;
-      this.#handOver(api, made);
-    }
-    if (generation !== this.#generation) return;
-    this.#confirming = null;
-    this.busy = false;
-    this.diskRefusal = confirmed ? undefined : diskRefusal;
-    if (
-      !confirmed &&
-      after &&
-      !after.newKeyWaiting &&
-      after.masterKey?.name !== made.masterKey.name
-    ) {
-      this.#unconfirmed = null;
-      this.#forgetShown();
-      this.lostMasterKey = true;
-      this.step = this.#overview ? "form" : "not-kept";
-      if (this.#overview) this.refusal = t("recovery_pack_dialog.not_kept");
-    } else {
-      this.backupKeyUnchanged =
-        answer === null || typeof answer === "string"
-          ? after?.backupKey?.fromCurrentMasterKey === false || after?.backupsUseOlderKey === true
-          : answer?.backupKeyChanged === false;
-      this.shown ??= {
-        key: made.masterKey.key,
-        name: made.masterKey.name,
-        url: URL.createObjectURL(made.pdf),
-        fileName: packDownloadName(made),
-      };
-      this.step = confirmed ? "shown" : "not-known";
-    }
-    this.#scope?.changed();
-    if (this.step !== "shown") void this.#focusMessage();
-    else if (this.#overview) {
-      await this.updateComplete;
-      if (generation === this.#generation && api === this.api)
-        this.renderRoot.querySelector("wt-master-key-box")?.download();
-    }
   }
 
   /** The press that led here was on a control now gone, so focus goes to the message. */
@@ -483,55 +374,14 @@ export class RecoveryPackDialog extends LitElement {
       ?.focus();
   }
 
-  async #markReceived(
-    api: this["api"],
-    number: number,
-    masterKey: string,
-    signal: AbortSignal,
-  ): Promise<{ backupKeyChanged: false } | undefined | null | "unavailable" | "retry" | "taken"> {
-    let diskRefusal: null | "unavailable" | "retry" = null;
-    for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
-      try {
-        return await api.markRecoveryPackReceived(number, masterKey, signal);
-      } catch (error) {
-        if (this.#alreadyTaken(error)) return "taken";
-        const code = codeOf(error);
-        if (code === "box_host.unavailable") diskRefusal = "unavailable";
-        if (code === "box_host.busy" || code === "box_host.failed") diskRefusal = "retry";
-      }
-    }
-    return diskRefusal;
-  }
-
-  /** Hands the card the status only while this dialog session is still open: the card re-reads on close. */
-  async #readStatus(api: this["api"], generation: number): Promise<RecoveryPackStatus | null> {
-    let status: RecoveryPackStatus;
-    try {
-      status = await api.getRecoveryPackStatus();
-    } catch {
-      return null;
-    }
-    if (api !== this.api || generation !== this.#generation) return null;
-    this.dispatchEvent(
-      new CustomEvent<RecoveryPackStatus>("recovery-pack-status", {
-        detail: status,
-        bubbles: true,
-        composed: true,
-      }),
-    );
-    return status;
-  }
-
   #remake(): void {
     this.step = "form";
     this.refusal = "";
   }
 
-  #keyUsed(event: CustomEvent<MasterKeyUsedDetail>): void {
-    if (this.shown) this.#pendingUse = this.#reportUse(this.shown.key);
-    if (!this.#overview && event.detail.action === "copy") return;
-    this.used = true;
-    this.#scope?.changed();
+  #keyUsed(detail: MasterKeyUsedDetail): void {
+    this.#pack.reportShown();
+    if (this.#overview || detail.action !== "copy") this.#pack.keep();
   }
 
   #retry(): void {
@@ -539,9 +389,10 @@ export class RecoveryPackDialog extends LitElement {
     void this.#make();
   }
 
-  #confirmAgain(): void {
-    if (this.busy || !this.#unconfirmed) return;
-    void this.#confirm(this.api, this.#generation, this.#unconfirmed);
+  async #confirmAgain(): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    await this.#settle(await this.#pack.confirmAgain());
   }
 
   override render(): TemplateResult {
@@ -606,21 +457,15 @@ export class RecoveryPackDialog extends LitElement {
           : nothing
       }
       ${
-        this.step === "not-known" && this.shown
-          ? html`${keyed(
-              this.settled,
-              html`<div data-test="not-known" role="alert" tabindex="-1">
-                <wt-banner tone="warning" role="presentation"
-                  ><span slot="message">
-                    ${t(this.diskRefusal ? `recovery_pack_dialog.disk_host_${this.diskRefusal}` : "recovery_pack_dialog.not_known")}
-                  </span></wt-banner
-                >
-              </div>`,
-            )}
-            ${this.#keyBox(this.shown)}`
+        this.step === "not-known"
+          ? this.#pack.renderNotKnown((detail) => this.#keyUsed(detail))
           : nothing
       }
-      ${this.step === "shown" && this.shown ? this.#shown(this.shown) : nothing}`;
+      ${
+        this.step === "shown"
+          ? this.#pack.renderShown(this.#overview, (detail) => this.#keyUsed(detail))
+          : nothing
+      }`;
   }
 
   /** Kept on the page while a lost answer is shown, so Try again sends the same key. */
@@ -654,50 +499,6 @@ export class RecoveryPackDialog extends LitElement {
     ></wt-master-key-input>`;
   }
 
-  #shown(shown: { key: string; name: string; url: string; fileName: string }): TemplateResult {
-    return html`<p>
-        <span data-test="shown-lead">${t("master_key_shown.lead")}</span
-        >${this.#overview ? " " + t("master_key_shown.earlier") : nothing}
-      </p>
-      <wt-banner tone="warning"
-        ><span slot="message" data-test="shown-warning"
-          >${t("master_key_shown.warning")}</span
-        ></wt-banner
-      >
-      ${
-        this.backupKeyUnchanged
-          ? html`<wt-banner tone="warning" role="alert"
-              ><span slot="message" data-test="backup-key-unchanged">
-                ${t("master_key_shown.backup_key_unchanged")}
-              </span></wt-banner
-            >`
-          : nothing
-      }
-      ${this.#keyBox(shown)}`;
-  }
-
-  #keyBox(shown: { key: string; name: string; url: string; fileName: string }): TemplateResult {
-    return html`<wt-master-key-box
-      data-test="master-key-box"
-      .masterKey=${shown.key}
-      .keyName=${shown.name}
-      .pdfUrl=${shown.url}
-      fileName=${shown.fileName}
-      .copy=${{
-        name: (name: string) =>
-          fill("master_key_shown.key_name", { date: packKeyDate(name, currentLocale()) }),
-        download: t("master_key_shown.download"),
-        print: t("master_key_shown.print"),
-        copy: t("master_key_shown.copy"),
-        copied: t("master_key_shown.copied"),
-        downloaded: t("master_key_shown.downloaded"),
-        copyFailed: t("master_key_shown.copy_failed"),
-        printFailed: t("master_key_shown.print_failed"),
-      }}
-      @wt-master-key-used=${(event: CustomEvent<MasterKeyUsedDetail>) => this.#keyUsed(event)}
-    ></wt-master-key-box>`;
-  }
-
   #lost(): TemplateResult {
     if (!this.lostMasterKey)
       return html`<div data-test="lost" role="alert" tabindex="-1">
@@ -713,7 +514,7 @@ export class RecoveryPackDialog extends LitElement {
       void this.#dialog()?.requestClose(this.step === "form" ? "cancel" : "navigation");
     const master = this.kind === "master-key";
     if (this.step === "shown")
-      return this.used
+      return this.#pack.used
         ? html`<wt-form-actions slot="footer">
             <wt-button
               data-test="key-continue"
@@ -741,7 +542,7 @@ export class RecoveryPackDialog extends LitElement {
           data-test="retry-pack"
           variant="primary"
           ?disabled=${this.busy}
-          @click=${() => this.#confirmAgain()}
+          @click=${() => void this.#confirmAgain()}
           >${t("recovery_pack_dialog.try_again")}</wt-button
         >
       </wt-form-actions>`;

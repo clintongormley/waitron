@@ -151,10 +151,7 @@ export function safeDialog(
   });
 }
 
-export function safeMessage(
-  parts: SafeModePart[],
-  failure?: { parts: string[]; stopped: boolean },
-) {
+function safeMessage(parts: SafeModePart[], failure?: { parts: string[]; stopped: boolean }) {
   const off = partList(
     parts.map((p) => t(`mode.safe.without.${p}`)),
     t("mode.safe.join"),
@@ -175,18 +172,20 @@ export function safeMessage(
 }
 
 export function safeNotice(
-  message: string,
+  off: SafeModePart[],
+  failure: { parts: string[]; stopped: boolean } | undefined,
   done: boolean,
   failed: boolean,
   ask: () => void,
   slot?: string,
 ) {
+  if (!off.length) return nothing;
   failed = done && failed;
   return html`<wt-banner
     data-test="safe-mode"
     tone="warning"
     slot=${slot ?? nothing}
-    message=${done ? t(failed ? "mode.safe.failed" : "box_status.restart.done") : message}
+    message=${done ? t(failed ? "mode.safe.failed" : "box_status.restart.done") : safeMessage(off, failure)}
     action-label=${failed ? t("update.reload") : done ? "" : t("mode.safe.end")}
     action-href=${failed ? "/" : nothing}
     @wt-banner-action=${ask}

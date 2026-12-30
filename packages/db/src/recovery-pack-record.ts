@@ -22,11 +22,17 @@ export interface PackRecord {
   copiesDigest?: string;
 }
 
+/** Nobody has downloaded, printed or copied this restaurant's own pack. `carriedKey` is the number of
+ * the master key that Go live brought from practice: using its pack leaves `pending`, which only a
+ * later key ends. */
+type Pending = { pending: true; carriedKey?: number };
+
 // Setup can save the key even when drawing its PDF fails.
-type PackSettings = (PackRecord & { pending?: true }) | { pending: true };
+type PackSettings = (PackRecord & Partial<Pending>) | Pending;
 
 const FIELDS = new Set([
   "pending",
+  "carriedKey",
   "number",
   "madeAt",
   "madeBy",
@@ -58,8 +64,14 @@ export const RECOVERY_PACK_SETTINGS = defineSettingsDocument<PackSettings>({
     const value = input as Record<string, unknown>;
     for (const field of Object.keys(value)) if (!FIELDS.has(field)) return { ok: false, field };
     if ("pending" in value && value.pending !== true) return { ok: false, field: "pending" };
-    if (value.pending && Object.keys(value).length === 1)
-      return { ok: true, doc: { pending: true } };
+    const { carriedKey } = value;
+    if (carriedKey !== undefined && !(value.pending && isCount(carriedKey)))
+      return { ok: false, field: "carriedKey" };
+    const pending: Pending | undefined = value.pending
+      ? { pending: true, ...(carriedKey === undefined ? {} : { carriedKey }) }
+      : undefined;
+    if (pending && Object.keys(value).every((field) => field in pending))
+      return { ok: true, doc: pending };
     const { number, madeAt, madeBy, cloudQr, masterKeyPack, copiesDigest } = value;
     if (!isCount(number)) return { ok: false, field: "number" };
     if (!isIsoTime(madeAt)) return { ok: false, field: "madeAt" };
@@ -81,7 +93,7 @@ export const RECOVERY_PACK_SETTINGS = defineSettingsDocument<PackSettings>({
       masterKeyPack,
       ...(copiesDigest === undefined ? {} : { copiesDigest }),
     };
-    return { ok: true, doc: value.pending ? { ...record, pending: true } : record };
+    return { ok: true, doc: { ...record, ...pending } };
   },
 });
 
@@ -114,14 +126,15 @@ export async function readPackRecordForSave(
  * `revision`, replaces whatever is saved now. */
 export async function savePackRecord(
   tx: Transaction,
-  record: PackRecord | { pending: true },
+  record: PackRecord | Pending,
   revision?: number,
   pending?: boolean,
 ): Promise<void> {
   const saved = await readSettings(tx, RECOVERY_PACK_SETTINGS);
-  const keepPending = pending ?? saved.doc.pending;
+  const { pending: wasPending, carriedKey } = saved.doc;
+  const kept = { ...(carriedKey === undefined ? {} : { carriedKey }), pending: true as const };
   await saveSettings(tx, RECOVERY_PACK_SETTINGS, {
-    doc: keepPending ? { ...record, pending: true } : record,
+    doc: (pending ?? wasPending) ? { ...kept, ...record } : record,
     expectedRevision: revision ?? saved.revision,
     personId: "madeBy" in record ? record.madeBy : null,
   });

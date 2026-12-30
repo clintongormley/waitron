@@ -63,6 +63,7 @@ export const FISCAL_SLOT: FiscalContribution = {
   id: "verifactu",
   changePreparationTaxId,
   activationReadiness: "accepted-test-submission",
+  testServiceHost: new URL(aeatEndpointFor("preproduction")("representante")).hostname,
   activationReadinessTarget: (secret) =>
     secret === undefined ? null : aeatEndpointFor("preproduction")(parseAeatCert(secret).certKind),
   hasNonproductionRecords: async (db) => {

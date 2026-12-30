@@ -1,4 +1,5 @@
 import { expect, test, afterEach } from "vitest";
+import { page } from "vitest/browser";
 import { contrastRatio } from "../theme/colour.js";
 import { mountTokenRoot, token } from "./token-test-helpers.js";
 
@@ -121,6 +122,42 @@ test("the four text roles double with the browser's root text size", () => {
     probe.style.fontSize = `var(--wt-font-size-${key})`;
     expect(getComputedStyle(probe).fontSize, key).toBe(`${expected}px`);
   }
+});
+
+test("the news is 42px on a phone and 64px on a wide screen, follows the venue's text size, and is at most 16% of the width", async () => {
+  const before = { width: window.innerWidth, height: window.innerHeight };
+  const el = mount();
+  const probe = document.createElement("span");
+  probe.style.fontSize = "var(--wt-font-size-news)";
+  el.append(probe);
+  const sizes: [string, string][] = [];
+  try {
+    for (const [width, height, text] of [
+      [390, 844, ""],
+      [1280, 800, ""],
+      [768, 1024, ""],
+      [844, 390, ""],
+      [390, 844, "20px"],
+      [1280, 800, "21px"],
+      [320, 568, "28px"],
+    ] as const) {
+      await page.viewport(width, height);
+      if (text) el.style.setProperty("--wt-font-size-md", text);
+      else el.style.removeProperty("--wt-font-size-md");
+      sizes.push([`${width}x${height} ${text}`.trim(), getComputedStyle(probe).fontSize]);
+    }
+  } finally {
+    await page.viewport(before.width, before.height);
+  }
+  expect(sizes).toEqual([
+    ["390x844", "42px"],
+    ["1280x800", "64px"],
+    ["768x1024", "42px"],
+    ["844x390", "42px"],
+    ["390x844 20px", "60px"],
+    ["1280x800 21px", "96px"],
+    ["320x568 28px", "51.2px"],
+  ]);
 });
 
 test("the Google button sets Google Sans Medium on 20px lines, with a 20px mark 10px from its label", () => {

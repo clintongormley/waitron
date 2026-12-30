@@ -90,6 +90,8 @@ export const galicianSignInAndShell = {
   "fresh_sign_in.authenticator_hint": "Código de 6 díxitos da aplicación",
   "fresh_sign_in.authenticator_required":
     "Introduce o código actual da aplicación de autenticación. Os códigos de recuperación non permiten iniciar un traspaso.",
+  "fresh_sign_in.go_live_authenticator_required":
+    "Introduce o código actual da aplicación de autenticación. Os códigos de recuperación non permiten pasar a En servizo.",
   "fresh_sign_in.code_hint": "6 díxitos ou código de recuperación",
   "fresh_sign_in.code_no_longer_needed":
     "A túa conta xa non usa unha aplicación de autenticación. Xa non se precisa un código.",
@@ -245,6 +247,8 @@ export const galicianSignInAndShell = {
   "permission_sign_in.disk": "liberar espazo no disco",
   "permission_sign_in.check_payment": "comprobar este pagamento",
   "permission_sign_in.record_outcome": "rexistrar o resultado",
+  "permission_sign_in.go_live": "pasar a En servizo",
+  "permission_sign_in.go_back": "volver a Preparación",
   "permission_sign_in.unresolved": "Non se confirmou a conta do panel.",
   "permission_sign_in.read_again": "Volve comprobar",
   "person.email": "Correo electrónico",

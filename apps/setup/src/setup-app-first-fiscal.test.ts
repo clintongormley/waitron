@@ -139,7 +139,7 @@ it("retries a refused passphrase on the same claimed Live setup from Review", as
   clickStep(await screen(app, "review"), "provision");
   await expect.poll(() => attempts).toBe(1);
   expect(actionRefusal(await screen(app, "review"))?.textContent).toContain(
-    "The certificate passphrase is incorrect.",
+    "The certificate password is incorrect.",
   );
   emit(app, "setup-goto", { screen: "cert" });
   const cert = await screen(app, "cert");

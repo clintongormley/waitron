@@ -2257,10 +2257,18 @@ describe("restoreFromStream (the command line's whole path)", () => {
   });
 
   // #642: the operator sees whose copy this is before anything changes.
-  it("shows the restored venue and changes nothing when the operator does not confirm it", async () => {
+  it.each(["production", "preproduction"])("shows whose %s copy it is", async (stamp) => {
     const venueDir = await fresh("waitron-stream-venue-");
     await writeFile(join(venueDir, "venue.db"), "the box's own database");
-    const deps = await prepareDeps(await bucket());
+    const restoreGeneration = async (args: RestoreGenerationArgs) => {
+      await copyFixture(args);
+      const copy = new DatabaseSync(args.outPath);
+      copy
+        .prepare("insert into deployment (id, environment, stamped_at) values (1, ?, 0)")
+        .run(stamp);
+      copy.close();
+    };
+    const deps = await prepareDeps(await bucket(), { restoreGeneration });
     const seen: unknown[] = [];
     await expect(
       restoreFromStream({
@@ -2269,13 +2277,13 @@ describe("restoreFromStream (the command line's whole path)", () => {
         stagingDir: join(deps.stateDir, "scratch/restore"),
         environment: "preproduction",
         modules: [],
-        confirmVenue: (venue) => {
-          seen.push(venue);
+        confirmVenue: (...shown) => {
+          seen.push(shown);
           return false;
         },
       }),
     ).rejects.toMatchObject({ code: "restore.stream_venue_unconfirmed", params: VENUE });
-    expect(seen).toEqual([VENUE]);
+    expect(seen).toEqual([[VENUE, stamp]]);
     expect(await readFile(join(venueDir, "venue.db"), "utf8")).toBe("the box's own database");
     await expectStateUntouched(deps.stateDir);
   });

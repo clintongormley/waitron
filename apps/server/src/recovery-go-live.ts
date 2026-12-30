@@ -1,14 +1,8 @@
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { checkWayBack, goBackToPractice } from "@waitron/provisioning";
 import { AppError, isAppError } from "@waitron/shared";
-import {
-  GO_LIVE_PACK_NOTE_FILE,
-  GO_LIVE_PRACTICE_DIR,
-  VENUE_DIR_NAME,
-  VENUE_FILE,
-} from "@waitron/store";
+import { GO_LIVE_PRACTICE_DIR, VENUE_DIR_NAME, VENUE_FILE } from "@waitron/store";
 import { soldIn } from "./go-live-check.js";
 import { readStopped } from "./go-live-swap-start.js";
 import { formLine } from "./guide-pages.js";
@@ -41,7 +35,6 @@ export const goBackOffered = (roots: Roots) =>
   );
 
 export async function renderGoBack(
-  { roots }: FailedStartDeps,
   view: AdministratorView,
   offered: () => Promise<boolean>,
 ): Promise<ChoiceDrawn> {
@@ -54,14 +47,11 @@ export async function renderGoBack(
     const said = message.kind === "notOffered" ? text.opened : bottomText(message, locale);
     return { above: formLine(said || WAITING_PAGE_WORDS[locale].carryOn.failed) };
   }
-  // The note says that nobody was given the new pack.
-  const packGiven = !existsSync(join(roots.stateDir, GO_LIVE_PACK_NOTE_FILE));
   const form = renderEnvironmentSection({
     ...view,
     path: PATH,
     fields: (refusal) => recoverySignInFields(view, GO_BACK_QUERY, "go-back-password", refusal),
     text: { ...shared, ...text },
-    ...(packGiven ? { secureDetail: text.pack } : {}),
     focusStop: true,
   });
   return { form, style: SIGN_IN_STYLE };

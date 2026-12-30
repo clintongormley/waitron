@@ -52,13 +52,15 @@ Escolle o ficheiro, introduce o contrasinal e preme **Continúa**. Revisa o nome
 Nun servidor de preparación podes instalalo cando queiras. As vendas de práctica nunca se envían
 á AEAT.
 
+Nun servidor de preparación, **Cambia** e **Substitúe o certificado**, na [páxina Pasa a En servizo](going-live.md#before-you-start), abren a mesma xanela.
+
 Se os datos do certificado non se cargan despois de instalalo, preme **Téntao de novo**
 para ler o certificado gardado sen volver instalalo.
 
 Se ao substituír o certificado a AEAT responde cun erro ou a comprobación falla de xeito
 inesperado, o certificado actual segue instalado. Preme **Valida de novo** para repetir a comprobación ou **Atrás** para escoller outro ficheiro ou saír con **Cancela**.
 
-Se a ficha indica que a AEAT non aceptou o certificado, os rexistros fiscais quedan á espera.
+Unha vez En servizo, se a ficha indica que a AEAT non aceptou o certificado, os rexistros fiscais quedan á espera.
 Instala un certificado novo.
 
 ## Valida o certificado instalado {#validate}

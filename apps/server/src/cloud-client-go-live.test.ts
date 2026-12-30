@@ -1,7 +1,9 @@
+import { startConnected } from "./cloud-pairing.js";
+import { connectedStart } from "./testing/connected-start.js";
 import { jobFailingAlertSource } from "./alert-sources.js";
 import { runTestJob } from "./testing/run-job.js";
 import { cloudConnectionJob } from "./cloud-worker.js";
-import { randomUUID } from "node:crypto";
+import { createPublicKey, randomUUID, verify } from "node:crypto";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -70,8 +72,11 @@ async function pending(automatic = true) {
 
 it("recovers a lost Live reply by signed status and refreshes the new installation", async () => {
   const f = await pending();
+  const key = join(f.options.tunnelDir, "public-key");
+  const before = await readFile(key, "utf8");
   f.loseCompletion();
   await expect(f.tick()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  expect(await readFile(key, "utf8")).toBe(before);
   expect(f.actions()).toEqual(["status", "complete"]);
   expect(f.finish).not.toHaveBeenCalled();
   expect((await f.tick()).installation?.state).toBe("active");
@@ -79,6 +84,7 @@ it("recovers a lost Live reply by signed status and refreshes the new installati
   expect(f.actions()).toEqual(["status", "complete", "status"]);
   expect(f.finish).toHaveBeenCalledExactlyOnceWith(f.venueId, f.confirmedBy);
   expect(f.resume).toHaveBeenCalledTimes(1);
+  expect(await readFile(key, "utf8")).toBe(before);
 });
 
 it("leaves a confirmed import and a foreground refresh out of automatic completion", async () => {
@@ -353,6 +359,20 @@ it("refuses to contact Cloud without the saved confirming person", async () => {
   expect(f.actions()).toEqual([]);
 });
 
+it("keeps trying a saved switch when Cloud refuses it without a reason", async () => {
+  const f = await pending();
+  const client = createCloudConnection(f.options);
+  const spy = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(Response.json({ error: "invalid_proof" }, { status: 401 }));
+  try {
+    await expect(f.tick()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  } finally {
+    spy.mockRestore();
+  }
+  expect((await client.status()).automaticGoLive).toBe("waiting");
+});
+
 it("keeps the bell failure when completion returns no registration", async () => {
   const f = await pending();
   f.patchReply({ state: "awaiting_local", registration: undefined });
@@ -375,4 +395,292 @@ it("reports a changed source on Try again and retires the billing message on a d
   f.loseCompletion();
   await expect(f.tick()).rejects.toMatchObject({ code: "cloud.unavailable" });
   expect((await createCloudConnection(f.options).status()).automaticGoLive).toBe("waiting");
+});
+
+it("signs one start with both installations and checks status with Live alone", async () => {
+  const f = await connectedStart();
+  const live = await f.start();
+  await f.unchanged();
+  expect(live.publicKey).not.toBe(f.practice.publicKey);
+  expect(live.goLive).toEqual({
+    automatic: true,
+    confirmedBy: f.confirmedBy,
+    nodeId: f.nodeId,
+    sourceInstallationId: f.registration.installationId,
+    tunnelPublicKey: f.tunnelPublicKey,
+  });
+  expect(live.view).toEqual({ requestId: live.requestId, ...f.reply });
+  expect(f.sent).toHaveLength(2);
+  for (const [i, body] of f.sent.entries()) {
+    const bytes = Buffer.from(body.payload, "base64url");
+    const valid = (key: string, signature: string) =>
+      verify(
+        null,
+        bytes,
+        createPublicKey({ key: Buffer.from(key, "base64url"), format: "der", type: "spki" }),
+        Buffer.from(signature, "base64url"),
+      );
+    expect(valid(live.publicKey, body.signature)).toBe(true);
+    if (i === 0) expect(valid(f.practice.publicKey, body.sourceSignature!)).toBe(true);
+    else expect(body.sourceSignature).toBeUndefined();
+    expect(JSON.parse(bytes.toString())).toEqual([
+      "waitron-cloud-pair-go-live-v1",
+      live.origin,
+      i === 0 ? "start" : "status",
+      live.requestId,
+      live.publicKey,
+      "production",
+      expect.any(Number),
+      f.reply.venueId,
+      f.registration.installationId,
+      f.nodeId,
+      f.tunnelPublicKey,
+      i === 0
+        ? [
+            live.code,
+            "Bar Pepe",
+            f.reply.organisationId,
+            f.reply.legalBusinessId,
+            "ES",
+            "B12345674",
+            "Oak Ltd",
+          ]
+        : [],
+    ]);
+  }
+});
+
+it.each(["production", "demo", "revoked", "installationId", "venueId"] as const)(
+  "refuses a changed practice connection before sending anything (%s)",
+  async (change) => {
+    const f = await connectedStart();
+    const saved = structuredClone(f.practice);
+    if (change === "production") saved.environment = change;
+    else if (change === "demo") saved.demo = true;
+    else if (change === "revoked") saved.lifecycle.revoked = true;
+    else saved.view.registration[change] = randomUUID();
+    await expect(
+      startConnected(
+        f.options,
+        saved,
+        f.request,
+        () => ({
+          ...f.reply,
+          requestId: randomUUID(),
+          state: "awaiting_local",
+          environment: "production",
+        }),
+        async () => {},
+        new AbortController().signal,
+      ),
+    ).rejects.toMatchObject({ code: "cloud.registration_conflict" });
+    expect(f.sent).toEqual([]);
+  },
+);
+
+it("keeps practice when Cloud already completed the switch", async () => {
+  const f = await connectedStart();
+  Object.assign(f.reply, {
+    state: "complete",
+    registration: { ...f.registration, installationId: randomUUID() },
+  });
+  await expect(f.start()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  expect(f.sent).toHaveLength(1);
+  await f.unchanged();
+});
+
+it.each([
+  { state: "awaiting_cloud" },
+  { expiresAt: new Date(0).toISOString() },
+  { organisationId: randomUUID() },
+  { legalBusinessId: randomUUID() },
+])("keeps practice when Cloud answers %o", async (patch) => {
+  const f = await connectedStart();
+  Object.assign(f.reply, patch);
+  await expect(f.start()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  expect(f.sent).toHaveLength(1);
+  await f.unchanged();
+});
+
+it.each([
+  [400, "pairing_unavailable"],
+  [401, "invalid_proof"],
+  [409, "binding_conflict"],
+])("reports a refusal before shutdown when Cloud answers %s %s", async (status, error) => {
+  const f = await connectedStart();
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ error }, { status }));
+  await expect(f.start()).rejects.toMatchObject({ code: "cloud.binding_conflict", params: {} });
+  await f.unchanged();
+});
+
+it.each<[string, () => Promise<Response>]>([
+  ["nothing", () => Promise.reject(new TypeError("fetch failed"))],
+  ["503", async () => Response.json({ error: "unavailable" }, { status: 503 })],
+  ["408", async () => Response.json({ error: "timeout" }, { status: 408 })],
+  ["429", async () => Response.json({ error: "rate_limited" }, { status: 429 })],
+  ["404 with a page", async () => new Response("<h1>Not found</h1>", { status: 404 })],
+  ["404 without an error", async () => Response.json({}, { status: 404 })],
+])("reports Cloud as unreached before shutdown when it answers %s", async (_, answer) => {
+  const f = await connectedStart();
+  vi.mocked(fetch).mockImplementationOnce(answer);
+  await expect(f.start()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  await f.unchanged();
+});
+
+/** A connected Preparation box whose Cloud refuses `refusedKey` and holds `held` for the venue. */
+async function refusedKeyStart(error: string) {
+  let held: string | undefined;
+  const f = await connectedStart(undefined, undefined, {
+    remoteAccess: () => ({
+      state: held ? "ready" : "unconfigured",
+      configuration: held ? { peerPublicKey: held } : {},
+    }),
+  });
+  const pairing = vi.mocked(fetch).getMockImplementation()!;
+  f.restoreFetch();
+  const real = globalThis.fetch;
+  const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    if (!String(url).includes("/api/pairing/")) return real(url, init);
+    const reply = await pairing(url, init);
+    const { payload } = f.sent.at(-1)!;
+    const key = JSON.parse(Buffer.from(payload, "base64url").toString())[10];
+    return key === f.tunnelPublicKey ? Response.json({ error }, { status: 409 }) : reply;
+  });
+  onTestFinished(() => spy.mockRestore());
+  const path = (name: string) => join(f.tunnelDir, name);
+  return {
+    ...f,
+    hold: (key: string) => void (held = key),
+    /** What the box's own connection file says, changed. */
+    async mark(marks: object) {
+      Object.assign(f.practice.lifecycle, marks);
+      await writeFile(f.file, JSON.stringify(f.practice));
+    },
+    marks: async () => JSON.parse(await readFile(f.file, "utf8")).lifecycle,
+    key: () => readFile(path("public-key"), "utf8"),
+    rotating: () =>
+      readFile(path("rotate-key")).then(
+        () => true,
+        () => false,
+      ),
+    async makeKey(key: string) {
+      await vi.waitFor(() => readFile(path("rotate-key")));
+      await writeFile(path("public-key"), key);
+      await unlink(path("rotate-key"));
+    },
+  };
+}
+const refusedByCloud = { code: "cloud.binding_conflict", params: {} };
+
+it("starts again with a new remote-access key when Cloud refused the box's and holds none", async () => {
+  const f = await refusedKeyStart("placement_conflict");
+  await f.mark({ tunnelConflict: true });
+  const fresh = Buffer.alloc(32, 7).toString("base64");
+  await Promise.all([expect(f.start()).rejects.toMatchObject(refusedByCloud), f.makeKey(fresh)]);
+  // Preparation may offer Cloud the new key too.
+  expect(await f.marks()).not.toHaveProperty("tunnelConflict");
+  const live = await f.start();
+  expect(live.goLive?.tunnelPublicKey).toBe(fresh);
+  expect(live.view?.state).toBe("awaiting_local");
+});
+
+it.each([
+  ["Cloud holds the box's key", "placement_conflict", 3, {}],
+  ["Cloud holds another key", "placement_conflict", 9, {}],
+  // Cloud then shows no service at all, whatever it holds.
+  [
+    "the plan leaves remote access out",
+    "placement_conflict",
+    undefined,
+    { tunnelPlanRequired: true },
+  ],
+  ["the refusal is about something else", "binding_conflict", undefined, {}],
+])("keeps the remote-access key when %s", async (_, error, held, marks) => {
+  const f = await refusedKeyStart(error);
+  // Cloud's answer at the refusal counts, not the one the box saved before.
+  if (held) f.hold(Buffer.alloc(32, held).toString("base64"));
+  await f.mark(marks);
+  await expect(f.start()).rejects.toMatchObject(refusedByCloud);
+  expect(await f.key()).toBe(f.tunnelPublicKey);
+  expect(await f.rotating()).toBe(false);
+});
+
+it.each(["Cloud goes silent", "the run ends"])(
+  "keeps the remote-access key when %s after the refusal",
+  async (then) => {
+    const f = await refusedKeyStart("placement_conflict");
+    const send = vi.mocked(fetch).getMockImplementation()!;
+    const controller = new AbortController();
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      const pairing = String(url).includes("/api/pairing/");
+      if (!pairing && then === "Cloud goes silent") throw new TypeError("fetch failed");
+      const reply = await send(url, init);
+      if (!pairing) controller.abort();
+      return reply;
+    });
+    await expect(f.client.startGoLive(f.request, controller.signal)).rejects.toMatchObject(
+      refusedByCloud,
+    );
+    expect(await f.key()).toBe(f.tunnelPublicKey);
+    expect(await f.rotating()).toBe(false);
+  },
+);
+
+it("waits for other Cloud work before checking and starting Go live", async () => {
+  const f = await connectedStart();
+  const [, status, live] = await Promise.all([
+    f.client.syncTunnel(),
+    f.client.status("go-live"),
+    f.start(),
+  ]);
+  expect(status.installation?.state).toBe("active");
+  expect(live.view?.state).toBe("awaiting_local");
+});
+
+it("cancels the Go live check while another Cloud job has the turn", async () => {
+  const f = await connectedStart();
+  const controller = new AbortController();
+  const busy = f.client.syncTunnel();
+  const check = f.client.status("go-live", controller.signal);
+  controller.abort();
+  await expect(check).rejects.toBe(controller.signal.reason);
+  await busy;
+});
+
+it("reports an outage if refresh fails while preparing Live", async () => {
+  const f = await connectedStart();
+  vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 503 }));
+  await expect(f.client.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  await expect(f.start()).rejects.toMatchObject({ code: "cloud.unavailable" });
+});
+
+it.each([
+  ["billing_business_change", true],
+  ["permission_denied", true],
+  ["backup_settings_missing", false],
+])("passes %s to the Go live page, with the account's address: %s", async (reason, account) => {
+  const f = await connectedStart();
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ error: reason }, { status: 400 }));
+  const refusal: unknown = await f.start().catch((error: unknown) => error);
+  expect(refusal).toMatchObject({ code: "cloud.binding_conflict" });
+  expect((refusal as { params: object }).params).toEqual({
+    reason,
+    ...(account && { accountUrl: `${f.options.origin}/account` }),
+  });
+});
+
+it("refuses a registration still waiting for its first lease", async () => {
+  const f = await connectedStart();
+  delete f.practice.lifecycle;
+  await writeFile(f.file, JSON.stringify(f.practice));
+  await expect(f.start()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  expect(f.sent).toEqual([]);
+});
+
+it("leaves practice connected while the tunnel service replaces its key", async () => {
+  const f = await connectedStart();
+  await writeFile(join(f.tunnelDir, "rotate-key"), "");
+  await expect(f.start()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  expect(f.sent).toEqual([]);
+  await f.unchanged();
 });

@@ -12,11 +12,7 @@ import { createCloudClientSignIn } from "./cloud-client-sign-in.js";
 import { signCloudPayload } from "./cloud-signed-request.js";
 import { mkdirDurable, writeFileDurable } from "@waitron/provisioning";
 import { CLOUD_DIR, CLOUD_CONNECTION_FILE } from "@waitron/store";
-import {
-  isCloudDemo,
-  projectCloudConnection,
-  type CloudConnectionStatus,
-} from "./cloud-connection-status.js";
+import { isCloudDemo, projectCloudConnection } from "./cloud-connection-status.js";
 import {
   finishAutomaticPairing,
   pairingKeyConflict,
@@ -24,11 +20,14 @@ import {
   requestPairing,
   leaveEndedPairing,
   newPairing,
+  startConnected,
+  type ConnectedStart,
   pairingBytes,
   resumeGoLive,
 } from "./cloud-pairing.js";
 import { cloudCaptureMethods } from "./cloud-backup.js";
 import {
+  checkPracticeStop,
   checkedCloudOptions,
   startupReplacement,
   installationClient,
@@ -64,11 +63,9 @@ import { customerMenuAdmitted, projectCustomerMenuCloudStatus } from "./cloud-cu
 export { loadCloudOrigin, loadCloudSignInCallback } from "./cloud-origin.js";
 
 export type { CloudConnectionStatus } from "./cloud-connection-status.js";
-export interface CloudChoice {
-  requestId: string;
-  organisationId: string;
-  legalBusinessId: string;
-}
+export type CloudChoice = Required<
+  Pick<CloudPairingView, "requestId" | "organisationId" | "legalBusinessId">
+>;
 const uuid = (v: unknown): v is string =>
   typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
 const name = (v: unknown): v is string =>
@@ -157,6 +154,14 @@ export async function discardHeldSetupAdmin(stateDir: string): Promise<void> {
   if (!record(state) || state.version !== 4 || !Object.hasOwn(state, "setupAdmin")) return;
   delete state.setupAdmin;
   await writeFileDurable(path, JSON.stringify(state), 0o600);
+}
+
+export async function writeCloudConnection(
+  stateDir: string,
+  state: SavedCloudState | CloudSignInState,
+) {
+  await mkdirDurable(join(stateDir, CLOUD_DIR), 0o700);
+  await writeFileDurable(join(stateDir, CLOUD_CONNECTION_FILE), JSON.stringify(state), 0o600);
 }
 
 const connectionTurns = new Map<string | symbol, Promise<void>>();
@@ -296,8 +301,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
   }
   async function writeState(state: SavedCloudState | CloudSignInState | undefined) {
     if (!state) return removeFileDurable(path);
-    await mkdirDurable(join(options.stateDir, CLOUD_DIR), 0o700);
-    await writeFileDurable(path, JSON.stringify(state), 0o600);
+    await writeCloudConnection(options.stateDir, state);
   }
   async function save(state: SavedCloudState, optionalHints = false) {
     const venueId = state.view?.registration?.venueId;
@@ -738,7 +742,19 @@ export function createCloudConnection(input: CloudConnectionOptions) {
         purpose,
       );
     },
-    async status(): Promise<CloudConnectionStatus> {
+    startGoLive: (request: ConnectedStart, signal: AbortSignal) =>
+      run(
+        async () => startConnected(options, await read(), request, readView, save, signal),
+        true,
+        signal,
+      ),
+    async status(purpose?: "go-live", signal?: AbortSignal) {
+      if (purpose === "go-live")
+        return run(
+          async () => statusOf(await checkPracticeStop(await readState(), save)),
+          true,
+          signal,
+        );
       return statusOf(await readState());
     },
     async syncTunnel() {

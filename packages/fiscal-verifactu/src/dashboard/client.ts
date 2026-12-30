@@ -7,6 +7,8 @@ export interface CertificateCardView {
   /** True where the box may use a certificate; `practice` marks one whose sales are never sent. */
   filing: boolean;
   practice?: true;
+  /** The tax agency's answer when a Go live failed with this certificate. */
+  goLiveRefusal?: { taxId: string; at: string; rejectionCodes: (string | null)[] };
   revision: string | null;
   timeZone: string;
   installed: null | {
@@ -22,6 +24,8 @@ export interface CertificateCardView {
     /** Calendar days from today to the expiry date, both in `timeZone`. */
     daysLeft: number;
     stage: "warning" | "urgent" | "expired" | null;
+    /** By the box's clock; absent once the certificate is valid. */
+    notYetValid?: true;
     installedAt: string;
     source: "setup" | "dashboard";
     installedByName: string | null;

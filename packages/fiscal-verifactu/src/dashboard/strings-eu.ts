@@ -61,12 +61,14 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.practice.none_installed": "Ez dago ziurtagiririk instalatuta.",
   "aeat_certificate.practice.installed_line":
     "Ziurtagiria instalatu da. AEATk ziurtagiri hau onartu du.",
+  "aeat_certificate.practice.not_accepted_on":
+    "AEATk ez zuen ziurtagiri hau onartu ({date}). Ez zuen arrazoirik eman.",
+  "aeat_certificate.practice.refused_for":
+    "AEATk ziurtagiri hau baztertu zuen {taxId} IFZrako ({date}).",
   "aeat_certificate.practice.accepted": "AEATk onartua",
   "aeat_certificate.kind.sello": "Enpresaren zigilu elektronikoa (sello)",
   "aeat_certificate.kind.representante": "Ordezkaria (representante)",
   "aeat_certificate.dialog.title": "Aldatu zerga-datuak",
-  "aeat_certificate.dialog.use_holder": "Erabili izen eta IFZ hauek",
-  "aeat_certificate.dialog.answer_lost": "Waitronek ez du jada AEATren erantzuna.",
   "aeat_certificate.dialog.demo": "IFZ ezin da aldatu Erakustaldian.",
   "aeat_certificate.dialog.changed_id": "IFZ aldatuko da: {a} → {b}.",
   "aeat_certificate.dialog.file_label": "Ziurtagiriaren fitxategia (.pfx edo .p12)",
@@ -87,6 +89,23 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.unreadable": "Waitronek ezin du ziurtagiriaren fitxategi hau irakurri.",
   "aeat_certificate.refused.old_encryption": "Fitxategi honek zifratze zaharra erabiltzen du.",
   "aeat_certificate.refused.no_private_key": "Fitxategi honek ez du gako pribaturik.",
+  "aeat_certificate.go_live.valid_until": "Balioaldiaren amaiera: {date}",
+  "aeat_certificate.go_live.expires_on": "Iraungitze-data: {date} · {days} egun falta dira",
+  "aeat_certificate.go_live.none":
+    "Ez dago ziurtagiririk instalatuta. Waitron zerbitzariak bat behar du zure salmentak Zerga Agentziari bidaltzeko.",
+  "aeat_certificate.go_live.other_name":
+    "Ziurtagiria beste izen batean dago ({holder}), baina IFZ bera du. «Zerbitzuan» modura pasa zaitezke, eta {name} izango da zure fakturetan agertuko den izena.",
+  "aeat_certificate.go_live.other_name_no_tax_id":
+    "Ziurtagiria beste izen batean dago ({holder}), eta ez du IFZrik erakusten. «Zerbitzuan» modura pasa zaitezke, eta {name} izango da zure fakturetan agertuko den izena.",
+  "aeat_certificate.go_live.issued_to": "Titularra: {holder}",
+  "aeat_certificate.go_live.after_expiry":
+    "Hortik aurrera, salmentek jarraituko dute, baina ez dira Zerga Agentziari bidaliko ziurtagiri berri bat instalatu arte.",
+  "aeat_certificate.go_live.not_accepted":
+    "Zerga Agentziak ez zuen onartu ({date}). Ez zuen arrazoirik eman.",
+  "aeat_certificate.go_live.other_taxpayer": "{nif} IFZrena da, ez {taxId} IFZrena",
+  "aeat_certificate.go_live.not_for_tax_id": "Ez du balio {taxId} IFZrako",
+  "aeat_certificate.go_live.unusable": "Ziurtagiri hau ezin da erabili",
+  "aeat_certificate.go_live.valid_from": "Balioaldiaren hasiera: {date}",
   "aeat_certificate.refused.passphrase_wrong": "Pasahitz honek ez du fitxategia irekitzen.",
   "aeat_certificate.refused.expired": "Ziurtagiri hau iraungita dago. Iraungitze-data: {date}.",
   "aeat_certificate.refused.not_yet_valid":

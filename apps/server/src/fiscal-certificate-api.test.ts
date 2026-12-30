@@ -23,7 +23,10 @@ import { AppError } from "@waitron/shared";
 import type { Logger } from "./logger.js";
 import { outsideManagement } from "./cloud-remote-management.js";
 import { ALL_MODULES } from "./modules.js";
-import { mountFiscalCertificateApi } from "./fiscal-certificate-api.js";
+import {
+  mountFiscalCertificateApi,
+  type GoLiveCertificateRefusal,
+} from "./fiscal-certificate-api.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 
 const suite = useVenueDb({
@@ -155,7 +158,12 @@ function fakeSeat(): FakeSeat {
 const path = "/management-api/fiscal-certificate";
 function mount(
   seat: FakeSeat,
-  options: { filing?: boolean; practice?: boolean; log?: Logger } = {},
+  options: {
+    filing?: boolean;
+    practice?: boolean;
+    log?: Logger;
+    goLiveRefusal?: () => GoLiveCertificateRefusal | undefined;
+  } = {},
 ) {
   const app = new Hono();
   mountFiscalCertificateApi(
@@ -168,6 +176,7 @@ function mount(
       environment: "preproduction",
       filing: () => options.filing ?? true,
       practice: () => options.practice ?? false,
+      goLiveRefusal: options.goLiveRefusal ?? (() => undefined),
       now: () => new Date("2026-10-18T10:00:00Z"),
     },
     options.log ?? (() => {}),
@@ -224,6 +233,29 @@ describe("GET /management-api/fiscal-certificate", () => {
     expect(card).toMatchObject({ filing: false });
     expect(card).not.toHaveProperty("practice");
   });
+
+  it.each([
+    ["the refused certificate", "1", true, true],
+    ["another since", "2", true, false],
+    ["none", null, true, false],
+    ["the refused certificate, on a live box", "1", false, false],
+  ])(
+    "answers Go live's refusal only in Preparation, for the certificate held: %s",
+    async (_, revision, practice, told) => {
+      const venue = await setupVenue();
+      const seat = fakeSeat();
+      seat.read = async () => ({ revision });
+      const refusal = { taxId: "B1", at: "2026-10-17T10:00:00.000Z", rejectionCodes: ["4112"] };
+      const goLiveRefusal = () => ({ certificateRevision: "1", ...refusal });
+      const app = mount(seat, { practice, goLiveRefusal });
+      const card = await (await get(app, venue.manager.cookie)).json();
+      expect(card).toEqual({
+        ...{ filing: true, revision },
+        ...(practice && { practice }),
+        ...(told && { goLiveRefusal: refusal }),
+      });
+    },
+  );
 
   it("names a person through persons.displayName", async () => {
     const venue = await setupVenue();

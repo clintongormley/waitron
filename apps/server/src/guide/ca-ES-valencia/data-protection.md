@@ -598,7 +598,7 @@ PIN i les contrasenyes, però es pot endevinar un PIN curt a partir de l’empre
 utilitza les contrasenyes i les claus dels proveïdors, com les del servidor de correu, sense que
 ningú introduïsca cap clau. Considera-les exposades i canvia-les a cada proveïdor, incloses les
 claus d’accés a la ubicació de la còpia de seguretat. També hi ha el certificat per enviar els
-registres de factures a l’Agència Tributària i la seua frase de pas. Consulta amb l’assessor com
+registres de factures a l’Agència Tributària i la seua contrasenya. Consulta amb l’assessor com
 substituir-lo. El servidor conserva la clau de xifratge que obri les còpies programades en
 carpetes i en emmagatzematge fora del servidor i la que
 protegix els secrets del segon factor. Tria **Restablix l’accés** per a cada persona que fa servir

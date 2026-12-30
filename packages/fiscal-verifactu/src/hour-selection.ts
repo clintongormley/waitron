@@ -1,5 +1,6 @@
 import { WAITRON_ID_SISTEMA } from "./software.js";
 import {
+  keptInstantMs,
   readOperationAuthority,
   type OperationAuthority,
   type OperationBinding,
@@ -8,7 +9,7 @@ import {
 } from "@waitron/module";
 import { AppError } from "@waitron/shared";
 import "./errors.js";
-import { canSelectHour, clockRefusal, STEP_MS, type HourClockDecision } from "./hour-clock.js";
+import { canSelectHour, clockRefusal, type HourClockDecision } from "./hour-clock.js";
 import { projectHourHistory, type HourHistorySource, type HourScope } from "./hour-history.js";
 import {
   decodeMinuteIdentity,
@@ -60,22 +61,6 @@ export interface SelectBoot {
   wallMs: number;
   /** The person confirmed the time of the reading `wallMs` came from. */
   confirmed?: true;
-}
-/** The box's time `kept` carries forward to `boot`'s uptime: none after a restart, or once the
- * wall clock has moved against the uptime as a step does. */
-export function keptInstantMs(
-  kept: { bootId: string | null; uptimeMs: number; wallMs: number } | undefined,
-  boot: Omit<SelectBoot, "wallMs">,
-  wallMs: number,
-): number | undefined {
-  if (
-    kept === undefined ||
-    kept.bootId !== boot.bootId ||
-    !(Number.isFinite(kept.uptimeMs) && kept.uptimeMs >= 0)
-  )
-    return undefined;
-  const instantMs = kept.wallMs + boot.uptimeMs - kept.uptimeMs;
-  return Math.abs(wallMs - instantMs) <= STEP_MS ? instantMs : undefined;
 }
 interface Wait extends EntryBase {
   kind: "wait";
@@ -364,8 +349,8 @@ export function createHourSelection(options: {
   monotonicNow(): number;
   /** Read right after the box clock reading this select admitted, which `wallMs` records. */
   readBoot?(): Omit<SelectBoot, "wallMs"> | undefined;
-  /** Time since the setup page was last opened, on `monotonicNow`'s clock; undefined, no opening
-   * is known. */
+  /** Time since the setup page or the Go live page was last opened, or since the press of a Go live
+   * whose time a person confirmed, on `monotonicNow`'s clock; undefined, none is known. */
   setupWaitedMs?(): number | undefined;
   onNewIntent?(selection: ReturnType<typeof material>): void;
 }) {

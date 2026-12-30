@@ -294,6 +294,38 @@ export interface BoxHealth {
 export interface FiscalRetryView {
   waiting: number;
 }
+export interface GoLiveForm {
+  legalName: string;
+  taxId: string;
+  /** The tax module's own; null where the tax agency takes no certificate. */
+  certificate: unknown;
+  /** Whether Preparation has Stripe connected. */
+  stripe: boolean;
+}
+
+/** LOCAL copy of `GET /api/box/go-live/page`'s answer (`apps/server/src/go-live-boot.ts`). */
+export type GoLivePage =
+  GoLiveForm | { refusal: { code: string; params: object } } | { running: true } | { live: true };
+
+/** LOCAL copy of `GET /api/box/go-live`'s answer (`apps/server/src/go-live-boot.ts`), which the
+ * press gets too. */
+export interface GoLiveView {
+  status: "idle" | "running" | "failed" | "saved";
+  /** While it runs. */
+  step?: "checking" | "saving";
+  error?: { code: string; params: object };
+  /** Beside `error`: Preparation at the press. No revision when the box could not read it.
+   * `certificateAccepted`: the tax agency has accepted that certificate for that tax ID since. */
+  pressed?: {
+    legalName: string;
+    taxId: string;
+    certificateRevision?: string | null;
+    certificateAccepted?: true;
+  };
+  /** `goLive`: Go live holds Preparation closed. */
+  shutdown: { phase: string; goLive?: true };
+}
+
 /** LOCAL copy of `POST /api/box/clock-challenge`'s answer (`apps/server/src/box-health-api.ts`). */
 export interface ClockChallengeView {
   challengeId: string;
@@ -322,15 +354,13 @@ export interface AlertsResponse {
 
 export interface DiskStopResponse {
   stopped: boolean;
+  /** Go live is under way. */
+  goingLive?: boolean;
 }
+const FOLLOWED = { passive: true, timeLimitMs: 5_000 };
 function diskStopFrom(body: unknown): DiskStopResponse {
-  return {
-    stopped:
-      typeof body === "object" &&
-      body !== null &&
-      !Array.isArray(body) &&
-      (body as Record<string, unknown>)["stopped"] === true,
-  };
+  const { stopped, goingLive } = (body ?? {}) as Record<string, unknown>;
+  return { stopped: stopped === true, ...(goingLive === true && { goingLive }) };
 }
 // ── Card payments (providers + readers) ──────────────────────────────────────────────────────────
 
@@ -467,6 +497,41 @@ export class ServersApi extends PrintingApi {
   }
   retryFiscalSubmissions(): Promise<FiscalRetryView> {
     return this.#request<FiscalRetryView>("/management-api/fiscal-outbox/retry", "POST", {});
+  }
+  /** Short, for a page that asks again: the box may restart with the question on its way. */
+  getGoLive(): Promise<GoLiveView> {
+    return this.#request("/api/box/go-live", "GET", undefined, FOLLOWED);
+  }
+  /** Only a box whose start failed answers with `isRecoveryAnswer`'s shape. */
+  getRecoveryStatus(): Promise<unknown> {
+    return this.#request("/recovery-api/status", "GET", undefined, FOLLOWED);
+  }
+  /** `reread`: the page was open already, so the box does not restart its wait for an invoice code. */
+  getGoLivePage(passive = false, reread = false): Promise<GoLivePage> {
+    const followed = passive ? FOLLOWED : undefined;
+    const path = `/api/box/go-live/page${reread ? "?reread=1" : ""}`;
+    return this.#request(path, "GET", undefined, followed);
+  }
+  goLiveClockChallenge(): Promise<{ challengeId: string; boxAt: number }> {
+    return this.#request("/api/box/go-live/clock/challenge", "POST", {});
+  }
+  confirmGoLiveClock(challengeId: string, instantMs: number): Promise<{ result: string }> {
+    return this.#request("/api/box/go-live/clock/confirm", "POST", {
+      challengeId,
+      instantMs,
+      confirmed: true,
+    });
+  }
+  setGoLiveClock(challengeId: string, instantMs: number): Promise<{ result: string }> {
+    return this.#request("/api/box/go-live/clock/set", "POST", {
+      challengeId,
+      instantMs,
+      confirmed: true,
+    });
+  }
+  /** Needs a fresh sign-in. */
+  goLive(body: { shown: { legalName: string; taxId: string } }): Promise<GoLiveView> {
+    return this.#request("/api/box/go-live", "POST", body, { refusals: "envelope" });
   }
   getBoxNetwork(): Promise<BoxNetwork> {
     return this.#request<BoxNetwork>("/api/box/network", "GET");

@@ -585,7 +585,7 @@ describe("the Box status read and free-space deletion on a real full disk", () =
       },
       () => {},
     );
-    mountDiskStopApi(app, { db, disk: diskState }, () => {});
+    mountDiskStopApi(app, { db, disk: diskState, goingLive: () => false }, () => {});
     mountPersonalDataExportApi(
       app,
       {

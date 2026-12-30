@@ -239,11 +239,14 @@ describe("saving a new tax ID", () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
+    later = 0;
   });
+  let later = 0;
+  const wall = Date.now.bind(Date);
   /** Puts the box in a later minute, whose installation name is still free. */
   const nextMinute = () => {
-    const wall = Date.now.bind(Date);
-    vi.spyOn(Date, "now").mockImplementation(() => wall() + 60_000);
+    later += 60_000;
+    vi.spyOn(Date, "now").mockImplementation(() => wall() + later);
   };
 
   it("saves name, tax ID and certificate together, under exactly one new installation", async () => {
@@ -267,6 +270,14 @@ describe("saving a new tax ID", () => {
     const again = { legalName: "Santet SL", taxId: "b-12345674", expected };
     expect((await save(send, again)).status).toBe(200);
     expect((await stored()).installations).toEqual(after.installations);
+  });
+
+  it("saves nothing under another name than the one found valid with the new tax ID", async () => {
+    const send = preparing();
+    const before = await stored();
+    await check(send, { legalName: shown.legalName, taxId: NEW_TAX_ID });
+    expect(await save(send, { taxId: NEW_TAX_ID, certificate })).toEqual(NOT_VALIDATED);
+    expect(await stored()).toEqual(before);
   });
 
   it("of two saves sent at the same moment, opens one installation and refuses the other", async () => {
@@ -298,12 +309,51 @@ describe("saving a new tax ID", () => {
     expect(await stored()).toEqual(before);
   });
 
+  it("saves every tax ID found valid with a personal certificate, chosen or installed", async () => {
+    certificate = firstCertificate(null);
+    const send = preparing();
+    const changeTo = async (taxId: string, from: string, file?: typeof certificate) => {
+      const expected = { legalName: shown.legalName, taxId: from };
+      const details = { legalName: shown.legalName, taxId, expected };
+      const body = { ...details, ...(file && { certificate: file }) };
+      expect(await save(send, body)).toEqual(NOT_VALIDATED);
+      const checking = file ?? { pfxBase64: undefined, passphrase: undefined };
+      await check(send, { ...details, ...checking });
+      expect((await save(send, body)).status).toBe(200);
+      expect((await readTaxpayer(suite.db))!.taxId).toBe(taxId);
+      nextMinute();
+    };
+    await changeTo(NEW_TAX_ID, shown.taxId, certificate);
+    await changeTo("11111111H", NEW_TAX_ID);
+    await changeTo("B87654323", "11111111H");
+  });
+
+  it("never finds valid or saves a tax ID that is not the company's own, chosen or installed", async () => {
+    const send = preparing();
+    const other = { legalName: shown.legalName, taxId: "B87654323" };
+    const { pfxBase64, passphrase } = certificate;
+    const asking = (file: object) =>
+      send("POST", "/management-api/fiscal-certificate/check", { ...other, ...file });
+    const refusal = { status: 200, answer: { reason: "other_taxpayer" } };
+    expect(await asking({ pfxBase64, passphrase })).toEqual(refusal);
+    expect(await save(send, { ...other, certificate })).toEqual(NOT_VALIDATED);
+
+    await check(send, { taxId: NEW_TAX_ID });
+    expect((await save(send, { taxId: NEW_TAX_ID, certificate })).status).toBe(200);
+    nextMinute();
+    const before = await stored();
+    expect(await asking({})).toEqual(refusal);
+    const expected = { legalName: NEW_NAME, taxId: NEW_TAX_ID };
+    expect(await save(send, { ...other, expected })).toEqual(NOT_VALIDATED);
+    expect(await stored()).toEqual(before);
+  });
+
   it("a failure after the write undoes all three, and a used minute keeps the valid answer", async () => {
     const send = preparing();
     expect((await save(send, { taxId: "11111111H" })).status).toBe(200);
     const before = await stored();
     const expected = { legalName: NEW_NAME, taxId: "11111111H" };
-    await check(send, { taxId: NEW_TAX_ID });
+    await check(send, { legalName: "Santet SL", taxId: NEW_TAX_ID });
     const change = { legalName: "Santet SL", taxId: NEW_TAX_ID, expected, certificate };
     expect(await save(send, change)).toEqual(
       refused(400, "sif.allocation_invalid", { reason: "series_collision" }),

@@ -36,9 +36,10 @@ import {
   submitOnEnter,
   formMessageStyles,
   TickingClock,
-  visuallyHiddenStyles,
   type MasterKeyChangeDetail,
 } from "@waitron/ui";
+import type { ProgressState } from "@waitron/ui/src/i18n/progress-words.js";
+import { progressSteps, progressStepsStyles } from "@waitron/ui/src/progress-steps.js";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
 import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
 import {
@@ -150,6 +151,7 @@ export class SetupHandoverScreen extends LitElement {
     autofillUsernameStyles,
     pageTitleStyles,
     formMessageStyles,
+    progressStepsStyles,
     css`
       /* Keeps the card's margins inside the page rather than collapsing into the body's. */
       :host {
@@ -220,33 +222,6 @@ export class SetupHandoverScreen extends LitElement {
       }
       h2 {
         font-size: var(--wt-font-size-lg);
-      }
-      .visually-hidden {
-        ${visuallyHiddenStyles}
-      }
-      ol.progress {
-        list-style: none;
-        padding: 0;
-        margin-block: var(--wt-space-4);
-      }
-      ol.progress li {
-        display: flex;
-        align-items: start;
-        gap: var(--wt-space-3);
-        margin-block: var(--wt-space-3);
-      }
-      ol.progress .mark {
-        display: inline-flex;
-        justify-content: center;
-        flex: none;
-        inline-size: var(--wt-space-4);
-      }
-      li[data-state="done"] .mark {
-        color: var(--wt-color-success);
-        font-weight: var(--wt-font-weight-bold);
-      }
-      li[data-state="waiting"] {
-        color: var(--wt-color-text-muted);
       }
       .fact {
         margin-block: var(--wt-space-4);
@@ -1695,19 +1670,15 @@ export class SetupHandoverScreen extends LitElement {
       <div class="choices">${this.#signInSubmit()} ${this.#goBackButton()}</div>
       ${this.#refusalLink()}`;
   }
-  #progressRow(
-    name: "follow" | "check" | "switch" | "clock" | "start",
-    label: StringKey,
-    state: "done" | "working" | "waiting",
-  ) {
-    return html`<li data-test=${`step-${name}`} data-state=${state}>
-      <span class="mark" aria-hidden="true"
-        >${state === "done" ? "✓" : state === "working" ? html`<wt-spinner decorative size="sm"></wt-spinner>` : "–"}</span
-      ><span
-        ><span class="visually-hidden">${t(`handover.emergency.step_${state}`)} </span
-        ><span class="label">${t(label)}</span></span
-      >
-    </li>`;
+  #progress(...steps: readonly (readonly [string, StringKey, ProgressState] | false)[]) {
+    return html`<div role="status">
+      ${progressSteps(
+        steps.flatMap((step) =>
+          step ? [{ name: step[0], label: t(step[1]), state: step[2] }] : [],
+        ),
+        currentLocale(),
+      )}
+    </div>`;
   }
   /** Preparing the venue: brings the copy up to date and checks it; then offers it, or a backup instead. */
   #preparingPage() {
@@ -1728,12 +1699,10 @@ export class SetupHandoverScreen extends LitElement {
     const refused =
       !preview && !working && (this.actionError !== "" || this.backupFileError !== undefined);
     const backupOffered = refused && this.#offersOtherCopy && !this.backupOpen;
-    return html`<div role="status">
-        <ol class="progress">
-          ${followed ? this.#progressRow("follow", "handover.emergency.step_follow", followState) : nothing}
-          ${this.#progressRow("check", "handover.emergency.step_check", checkState)}
-        </ol>
-      </div>
+    return html`${this.#progress(
+        followed && ["follow", "handover.emergency.step_follow", followState],
+        ["check", "handover.emergency.step_check", checkState],
+      )}
       ${
         this.restarting
           ? html`<p role="status">
@@ -2058,13 +2027,11 @@ export class SetupHandoverScreen extends LitElement {
           ? "handover.emergency.step_clock_internet"
           : "handover.emergency.step_clock_confirmed";
     return html`${!restarting && this.#signInShown ? this.#signInFields(true) : nothing}
-      <div role="status">
-        <ol class="progress">
-          ${this.#progressRow("switch", "handover.emergency.step_switch", "done")}
-          ${this.#progressRow("clock", clockLabel, clockState)}
-          ${this.#progressRow("start", "handover.starting", starting ? "working" : "waiting")}
-        </ol>
-      </div>
+      ${this.#progress(
+        ["switch", "handover.emergency.step_switch", "done"],
+        ["clock", clockLabel, clockState],
+        ["start", "handover.starting", starting ? "working" : "waiting"],
+      )}
       ${
         restarting
           ? nothing

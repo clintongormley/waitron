@@ -122,6 +122,7 @@ describe("the user guides", () => {
       "clock-witnesses",
       "emails",
       "card-amount-mismatch",
+      "go-live",
       "shutdown",
     ]);
   });
@@ -246,6 +247,11 @@ describe("the user guides", () => {
     expect(markdown).toBeDefined();
     expect(renderGuide(markdown!, GUIDE_PAGES).sections.map(({ id }) => id)).toEqual([
       "before-you-start",
+      "what-stays",
+      "go-live",
+      "save-pack",
+      "if-it-fails",
+      "another-box",
       "export",
       "set-up",
       "connect-cloud",

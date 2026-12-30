@@ -461,6 +461,7 @@ describe("a spare's network surface", () => {
 
       restarted = (await startOn(stateDir, options)).server;
       await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(3));
+      expect(restarted.health.readJobs!()).not.toHaveProperty("go_live.cleanup");
       expect(write.mock.calls.slice(1)).toEqual([
         [{ ...request, retire: false }],
         [{ ...request, retire: true }],

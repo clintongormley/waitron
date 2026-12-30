@@ -6,6 +6,7 @@ import type { KeyRing } from "@waitron/credentials";
 import {
   openVenueDatabase,
   recordActivity,
+  saveSettings,
   withTransaction,
   type Database,
   type Transaction,
@@ -18,13 +19,15 @@ import type { ModuleConfig, ModuleOperationHost } from "@waitron/module";
 import type { FirstSetupOwnerAttempt, NameWait, VenueRequest } from "@waitron/provisioning";
 import { AppError, calendarDateKey } from "@waitron/shared";
 import { SCRATCH_DIR } from "@waitron/store";
+import { writeCloudConnection } from "./cloud-client.js";
+import type { SavedCloudState } from "./cloud-client-types.js";
+import { remoteAccessEnabledFor } from "./cloud-tunnel.js";
 import type { ServerConfig } from "./config.js";
 import type { WriteDiskMasterKey } from "./disk-master-key.js";
 import {
   activateFirstFiscal,
   firstFiscalPayload,
   firstFiscalProvisionRequest,
-  type FirstSetupOutput,
 } from "./first-fiscal-activation.js";
 import { errnoOf } from "./errno.js";
 import { createFiscalReadinessChecks } from "./fiscal-readiness-checks.js";
@@ -32,7 +35,8 @@ import { carriedSettings } from "./go-live-carried.js";
 import { checkLive } from "./go-live-check.js";
 import { assertHoursMove, copyVenueForGoLive } from "./go-live-copy.js";
 import { keepOnlySlot, WORK_FOLDER, type PracticeSlotDeps } from "./go-live-discard.js";
-import { personGoingLive } from "./go-live-refusals.js";
+import { practiceMasterKey } from "./go-live-master-key.js";
+import { personGoingLive, stripeOn } from "./go-live-refusals.js";
 import { refuseGoLive } from "./go-live-refused.js";
 import type { Logger } from "./logger.js";
 import { seedTermZeroMembership } from "./membership-seed.js";
@@ -43,6 +47,7 @@ import { establishNodeIdentity } from "./node-identity.js";
 import { provisionVenue, recoverProvisionedVenue, venueModuleConfig } from "./provision.js";
 import { deleteScratchEntries } from "./scratch.js";
 import type { SetupDeps } from "./setup-api-deps.js";
+import { STILL_TO_DO } from "./still-to-do.js";
 import { writeTradingEnv } from "./trading-config.js";
 
 export interface LiveBuildDeps {
@@ -52,9 +57,10 @@ export interface LiveBuildDeps {
   config: Pick<ServerConfig, "stateDir" | "migrationsRoot" | "managementOrigin">;
   environment: Readonly<Record<string, string | undefined>>;
   build: string;
-  /** The server's own count. */
+  /** The server's own count, from the Go live page's last opening. */
   nameWait: NameWait;
   timeServiceSynchronised: () => Promise<boolean>;
+  confirmedTime?: (() => number | undefined) | undefined;
   writeDiskMasterKey?: WriteDiskMasterKey;
   turns: PracticeSlotDeps["turns"];
   writeDiskMasterSlot?: PracticeSlotDeps["writeDiskMasterSlot"];
@@ -63,8 +69,8 @@ export interface LiveBuildDeps {
   log: Logger;
   now: () => Date;
   testClock?: ModuleOperationHost["testClock"];
-  /** Told of each wait for a name: how long as it begins, and undefined once it ends. */
-  onWait?: (remainingMs: number | undefined) => void;
+  /** Told once the tax agency's test is over. */
+  onChecked?: () => void;
   /** Set only by a test: waits out the count before a name may be chosen. */
   wait?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
@@ -74,7 +80,6 @@ export interface GoLiveRequest {
   personId: string;
   sessionId: string;
   venue: Omit<VenueRequest, "admin">;
-  aeatCert?: unknown;
   email?: unknown;
 }
 
@@ -82,14 +87,13 @@ export interface BuiltLive {
   folder: string;
   practiceNodeId: string;
   nodeId: string;
-  pack: FirstSetupOutput["pack"];
 }
 
 export interface PreparedLive {
   folder: string;
   practiceNodeId: string;
   nodeId: string;
-  finish(): Promise<BuiltLive>;
+  finish(connection?: SavedCloudState): Promise<BuiltLive>;
   close(): Promise<void>;
 }
 
@@ -136,7 +140,13 @@ function copyOf(deps: LiveBuildDeps, liveNodeId: string, sessionId: string, time
 
 function setupDeps(
   deps: LiveBuildDeps,
-  live: { folder: string; store: VenueDatabase; host: LiveHost; moduleConfig: ModuleConfig },
+  live: {
+    folder: string;
+    store: VenueDatabase;
+    host: LiveHost;
+    moduleConfig: ModuleConfig;
+    connection?: SavedCloudState;
+  },
   { personId, sessionId }: GoLiveRequest,
 ) {
   const { ring, config, practice, writeDiskMasterKey } = deps;
@@ -159,9 +169,26 @@ function setupDeps(
           beforeTransaction,
           async beforeCommit(tx, { nodeId }) {
             const copy = copyOf(deps, nodeId!, sessionId, req.venue.timeZone);
-            await copyVenueForGoLive(practice, tx, copy);
+            const { connection } = live;
+            await copyVenueForGoLive(
+              practice,
+              tx,
+              copy,
+              connection && {
+                origin: connection.origin,
+                venueId: connection.venueId,
+                installationId: connection.goLive!.sourceInstallationId,
+                remoteAccess: remoteAccessEnabledFor(connection),
+              },
+            );
             const line = { kind: "venue.live_started", subjectId: nodeId!, personId } as const;
             await recordActivity(tx, { ...line, data: {} });
+            // Stripe's login is not copied, so live cannot tell by itself.
+            if (await stripeOn(practice.venue))
+              await saveSettings(tx, STILL_TO_DO, {
+                doc: { dismissed: [], hadStripe: true },
+                ...{ expectedRevision: 0, personId },
+              });
           },
         },
         req,
@@ -174,6 +201,7 @@ function setupDeps(
     persistTrading: async (trading) => {
       await writeTradingEnv(folder, trading);
     },
+    takeMasterKey: (nodeId) => practiceMasterKey(deps, { venue: db, stateDir: folder, nodeId }),
     writeDiskMasterKey:
       writeDiskMasterKey &&
       (async (boxId, key, retire, current) => {
@@ -200,7 +228,10 @@ async function chooseNames(
       // A comparison is stale after 30 seconds, so each round takes its own.
       const compare = { action: "compare-clocks", browser: null };
       const compared = await prepare(owner, module, compare, { onBox: false });
-      const proposal = { comparisonId: (compared as { id: string }).id };
+      const proposal = {
+        ...(deps.confirmedTime ? { confirmed: true } : {}),
+        comparisonId: (compared as { id: string }).id,
+      };
       const { state, preparation: waiting } = await select(
         owner,
         module,
@@ -218,8 +249,7 @@ async function chooseNames(
         break;
       }
       const { remainingMs } = waiting as { remainingMs: number };
-      deps.onWait?.(remainingMs);
-      await wait(remainingMs, signal).finally(() => deps.onWait?.(undefined));
+      await wait(remainingMs, signal);
     }
   }
   return owner;
@@ -232,7 +262,8 @@ export async function prepareLive(
   signal: AbortSignal,
 ): Promise<PreparedLive> {
   const { practice, practiceNodeId, config } = deps;
-  deps.nameWait.restart();
+  // A time a person confirmed is less sure, so then the wait counts from the press.
+  if (deps.confirmedTime) deps.nameWait.restart();
   // The disk holds three master-key slots, and a run cut short leaves one.
   await keepOnlySlot(practice.venue, practiceNodeId, deps);
   const folder = await emptyWorkFolder(config.stateDir, deps.log);
@@ -257,8 +288,12 @@ export async function prepareLive(
       nameWait: deps.nameWait,
       testClock: deps.testClock,
       timeServiceSynchronised: deps.timeServiceSynchronised,
+      goLiveTime:
+        deps.confirmedTime &&
+        (() => deps.confirmedTime?.() ?? refuseGoLive("time_not_synchronised")),
     });
-    const setup = setupDeps(deps, { folder, store, host, moduleConfig }, request);
+    const live: Parameters<typeof setupDeps>[1] = { folder, store, host, moduleConfig };
+    const setup = setupDeps(deps, live, request);
     const venue = { ...request.venue, admin };
     const { capability, state: claim } = await host.owner.claimPreparedFirstSetup(
       { environment: "production", request: venue },
@@ -275,7 +310,7 @@ export async function prepareLive(
       mode: "live",
       ...(await carriedSettings(tx, deps.ring, asked)),
     });
-    const refusal = request.aeatCert === undefined ? deps.certificate?.refusal : undefined;
+    const refusal = deps.certificate?.refusal;
     // One read, so the certificate marked below can only be the one the test is made with.
     const { saved, tested } = await practice.venue.withReadTransaction(async (tx) => ({
       saved: await settings(tx),
@@ -302,19 +337,23 @@ export async function prepareLive(
       );
     if (status !== "accepted" && status !== "not-applicable")
       throw new AppError("go_live.refused", { reason: "fiscal_test", status, rejectionCodes });
+    deps.onChecked?.();
     const owner = await chooseNames(deps, host, claimed, venue.fiscalTerritory, signal);
     return {
       ...{ folder, practiceNodeId, nodeId, close },
-      async finish() {
+      async finish(connection) {
+        if (connection) {
+          await writeCloudConnection(folder, connection);
+          live.connection = connection;
+        }
         // Practice may have saved others during the wait.
         const body = await practice.venue.withReadTransaction(settings);
-        const output: FirstSetupOutput = { log: deps.log };
         await host.coordinator.run((hold) =>
-          activateFirstFiscal(host, setup, owner, body, hold, output),
+          activateFirstFiscal(host, setup, owner, body, hold, { log: deps.log }),
         );
         await checkLive(store, { nodeId }, deps.ring);
         await close();
-        return { folder, practiceNodeId, nodeId, pack: output.pack };
+        return { folder, practiceNodeId, nodeId };
       },
     };
   } catch (error) {

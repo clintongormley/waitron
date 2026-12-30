@@ -43,6 +43,7 @@ export const CORE_SCREENS = [
   "check-card-payments",
   "modules",
   "alerts",
+  "go-live",
 ] as const;
 type CoreScreen = (typeof CORE_SCREENS)[number];
 export const REPORT_SCREENS = new Set([

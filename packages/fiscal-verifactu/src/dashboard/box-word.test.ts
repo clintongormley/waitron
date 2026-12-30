@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { AGENCY_TEST_STRINGS } from "./agency-test.js";
 import { CONFLICT_RECOVERY_STRINGS } from "./conflict-recovery-strings.js";
 import { EXPORT_GUIDE_STRINGS } from "./export-guides.js";
+import { GO_LIVE_CAUSE_STRINGS } from "./go-live-cause.js";
 import { AEAT_CERTIFICATE_CODE_MESSAGES, AEAT_CERTIFICATE_STRINGS } from "./strings.js";
 
 // The Waitron machine is "the box" in English and "el servidor" in Spanish (owner, 2026-11-22).
@@ -23,6 +24,10 @@ function texts(locale: "en" | "es"): [string, string][] {
     ]),
     ...Object.entries(AGENCY_TEST_STRINGS).map(([key, words]): [string, string] => [
       `agency_test.${key}`,
+      words[locale],
+    ]),
+    ...Object.entries(GO_LIVE_CAUSE_STRINGS).map(([key, words]): [string, string] => [
+      `go_live_cause.${key}`,
       words[locale],
     ]),
   ];

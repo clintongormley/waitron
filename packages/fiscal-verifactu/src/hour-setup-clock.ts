@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
+  deviceClockSetRequest,
+  keptInstantMs,
   measureDeviceReading,
   type ModuleClockSetAnswer,
   type ModuleClockSetRequest,
@@ -8,7 +10,6 @@ import {
 } from "@waitron/module";
 import { AppError } from "@waitron/shared";
 import {
-  AGREEMENT_MS,
   boxClockSample,
   canSelectHour,
   compareHourClocks,
@@ -18,7 +19,7 @@ import {
 } from "./hour-clock.js";
 import { observeTimeServiceHourClock } from "./hour-clock-time-service.js";
 import { readHourRelease } from "./hour-release.js";
-import { chosenHourBoot, chosenHourIssuedAtMs, keptInstantMs } from "./hour-selection.js";
+import { chosenHourBoot, chosenHourIssuedAtMs } from "./hour-selection.js";
 import "./errors.js";
 
 interface ClockDependencies {
@@ -185,40 +186,35 @@ export function createSetupHourClock(deps: ClockDependencies = {}) {
     ): SetupClockMeasurement {
       const reading = take(session(key), browser, client.onBox);
       if (reading.result === "unavailable") return { status: "refused", reason: reading.reason };
-      // The device read its clock at the round trip's midpoint, give or take half of it.
-      const halfMs = reading.uncertaintyMs;
-      const wallMs = reading.wallFinishedMs - halfMs;
       return {
         status: "measured",
         deviceMs: browser.instantMs,
-        request: {
-          offsetMs: Math.round(browser.instantMs - wallMs),
-          agreesWithinMs: AGREEMENT_MS,
-          measuredAt: { wallMs, monoMs: reading.monotonicFinishedMs - halfMs },
-          reading: {
-            boxAt: new Date(Math.round(wallMs)).toISOString(),
-            witnessAt: new Date(browser.instantMs).toISOString(),
-            uncertaintyMs: Math.ceil(halfMs),
-          },
-        },
+        request: deviceClockSetRequest(reading),
       };
     },
-    /** `carried` stands in for the browser when none was sent, asked only once the time service
-     * has answered, so a step while it is read ends what it carries. */
+    /** Read a kept confirmation only after the time service answers, so a clock step
+     * during that wait counts against the original confirmation. */
     async compare(
       key: string,
       browser: SetupBrowserClockSample | null,
       client: SetupClockClient,
       carried?: () => HourClockObservation | undefined,
       admit: { boxClockAlone?: boolean } = {},
+      goLiveTime?: () => number,
     ) {
       const state = session(key);
       const sent: HourClockObservation | undefined =
         browser === null ? undefined : { ...take(state, browser, client.onBox), source: "browser" };
       const internet = await observeTimeServiceHourClock(timeService, { wall, monotonic });
       if (sessions.get(key) !== state) return refuse("clock_stale");
+      const confirmed = () => {
+        if (!goLiveTime || internet.result === "usable") return undefined;
+        return { ...box(), source: "browser" as const, instantMs: goLiveTime() };
+      };
       const observations: HourClockObservation[] = [
-        sent ?? carried?.() ?? { source: "browser", result: "unavailable", reason: "challenge" },
+        sent ??
+          confirmed() ??
+          carried?.() ?? { source: "browser", result: "unavailable", reason: "challenge" },
         internet,
       ];
       const sample = box();

@@ -4,6 +4,7 @@ import { lockVenueDatabase } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import {
   BACKUP_ENV_FILE,
+  CLOUD_DIR,
   DATABASE_FILES,
   DISK_ROOT_DIR,
   GO_LIVE_DIR,
@@ -16,6 +17,7 @@ import {
   NODE_FILE,
   SCRATCH_DIR,
   SECRETS_ENV_FILE,
+  SETUP_CLOCK_STEP_FILE,
   SHM_SUFFIX,
   STOP_MARK_FILE,
   TLS_DIR,
@@ -69,7 +71,9 @@ const FROM_LIVE = new Set([
     [WAL_SUFFIX, SHM_SUFFIX, JOURNAL_SUFFIX, ""].map((suffix) => `venue/${file}${suffix}`),
   ),
   `venue/${VENUE_LITESTREAM_DIR}`,
-  ...[TRADING_ENV_FILE, BACKUP_ENV_FILE, MODULE_RECORDS_DIR].map((name) => `state/${name}`),
+  ...[TRADING_ENV_FILE, BACKUP_ENV_FILE, CLOUD_DIR, MODULE_RECORDS_DIR, SETUP_CLOCK_STEP_FILE].map(
+    (name) => `state/${name}`,
+  ),
 ]);
 const DISK_KEY = /^disk-root\/[0-9a-f]{16}$/;
 

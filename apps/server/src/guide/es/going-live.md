@@ -1,8 +1,62 @@
 # Pasar a ventas reales
 
-Un servidor en modo Preparación no puede pasar a ventas reales. Para abrir el restaurante de verdad, exporta la configuración con la que has practicado, impórtala en un servidor vacío y empieza a vender allí. Hazlo cuando tengas el local cerrado.
+Cuando termines de practicar, tu servidor de preparación se convierte en el restaurante de verdad desde el Panel. Se quedan tus productos, mesas, cajas y personal, y se borra todo lo que vendiste para practicar. Hazlo con el local cerrado, porque las cajas se paran mientras el servidor se reinicia.
 
-## Antes de empezar {#before-you-start}
+Si el servidor está conectado a Waitron Cloud, sigue conectado. Los códigos QR impresos de tus cartas dejan de funcionar mientras el servidor se reinicia y vuelve a conectarse, y después abren otra vez las mismas cartas.
+
+## Antes de pasar a En vivo {#before-you-start}
+
+Solo puede hacerlo un administrador cuya cuenta tenga correo electrónico. En modo seguro, Waitron no puede pasar a En vivo. Elige **Pasar a En vivo** en la barra superior del Panel.
+
+La página muestra la razón social y el NIF que llevarán tus facturas y el certificado con el que se envían tus ventas a la AEAT. Si la razón social o el NIF no son correctos, elige **Cambiar** y escribe los correctos. Si el servidor tiene un certificado, un NIF nuevo necesita **Validar certificado** antes de guardar. Si el certificado instalado es de una empresa con otro NIF, elige **Sustituir certificado**, abre el tuyo y escribe ahí tu NIF. Para usar otro certificado, elige **Sustituir certificado**, o **Instalar certificado** si el servidor no tiene ninguno. Todos abren [la misma ventana que Ajustes del local](aeat-certificate.md#dashboard-check). Si el servidor no puede usar su certificado, la página dice por qué, y **Pasar a En vivo** aparece cuando instalas uno que funciona.
+
+**Un restaurante cada vez.** Si varios restaurantes comparten NIF, no elijas **Pasar a En vivo** en un servidor mientras otro de los suyos esté pasando a En vivo, se esté configurando o restaurando, esté sustituyendo al principal o esté [recuperando una identidad de facturación en conflicto](box-status.md#invoice-conflict). Abre la página **Pasar a En vivo** solo cuando ese servidor haya terminado. Si para entonces ya la tenías abierta, vuelve a cargarla. Si no, dos servidores pueden usar los mismos números de factura, y la AEAT rechaza las facturas de uno de los restaurantes.
+
+## Qué se borra y qué se queda {#what-stays}
+
+Se borran para siempre todas las ventas, los pedidos abiertos, las reservas, las horas trabajadas y las compras de Preparación, incluidas las reservas futuras. Si crees que querrás volver a verlas, [descarga antes una copia de seguridad](backups.md#download) y guárdala con su [paquete de recuperación](backups.md#recovery-pack). Con ella se restaura un servidor de preparación, no tu restaurante de verdad.
+
+Se quedan:
+
+- Tus productos, cartas, mesas y horarios de apertura.
+- Tus usuarios, con las mismas contraseñas, PIN y llaves de acceso, y los turnos desde hoy. Todos menos tú vuelven a iniciar sesión.
+- Tus cajas e impresoras. No hace falta vincularlas de nuevo.
+- Tus lectores de tarjetas SumUp.
+- Los ajustes de tu servidor de correo y de las copias de seguridad.
+
+**Stripe no se queda.** Si lo usas, tus lectores de tarjetas dejan de funcionar hasta que [configures Stripe de nuevo](modules.md#set-up) y los añadas.
+
+## Pasar a En vivo {#go-live}
+
+Marca **Entiendo que no se puede deshacer**, elige **Pasar a En vivo** y confirma que eres tú si te lo pide. La página muestra entonces tres pasos:
+
+- **Comprobando tu certificado con Hacienda**.
+- **Configurando el restaurante En vivo**. El servidor prepara sus números de factura desde que abres la página **Pasar a En vivo**. Si eliges **Pasar a En vivo** antes de que pasen unos dos minutos y medio, este paso espera el tiempo que falte. Lo que vendan las cajas mientras tanto sigue siendo de práctica y también se borra.
+- **Reiniciando el servidor**. Las cajas vuelven a funcionar cuando vuelve el servidor.
+
+Deja el servidor encendido y la página abierta. Si la cierras, el servidor sigue igualmente: elige **Pasando a En vivo** en la barra superior del Panel para ver por dónde va.
+
+Si el servidor no puede comprobar su hora por internet, la página muestra su hora junto a la de tu dispositivo. Si las dos son correctas, elige **Confirmar la hora**. En ese caso, los dos minutos y medio empiezan a contar cuando eliges **Pasar a En vivo**.
+
+Cuando la página dice que tu restaurante ya está En vivo, todas las ventas son reales y se envían a la AEAT.
+
+## Guardar el paquete de recuperación {#save-pack}
+
+Elige enseguida **Siguiente: paquete de recuperación** y descarga, imprime o copia el paquete. Lo necesitas para abrir tus copias de seguridad, así que guárdalo en un lugar seguro, lejos del servidor. Guarda también el que tenías en Preparación, porque abre tus copias anteriores. Después elige **Ir al Panel**.
+
+Si saliste sin guardarlo, abre **Resumen** y, en **Falta por hacer**, elige **Descargar un nuevo paquete de recuperación**. La misma lista muestra qué más falta, como conectar Stripe.
+
+## Si falla {#if-it-fails}
+
+No se pierde nada de Preparación, y la página dice por qué ha fallado si el servidor lo sabe. Elige el botón que ofrece para esa causa o **Empezar de nuevo**, o elige **Volver a Preparación** para seguir practicando. Si el servidor ya había parado las cajas y no ha podido abrirlas de nuevo, no pueden vender hasta que elijas **Volver a Preparación**.
+
+Si Hacienda ha rechazado tu certificado y crees que ahora lo aceptaría, elige **Validar certificado**, junto al certificado en la página **Pasar a En vivo**, para volver a preguntarle.
+
+Si el servidor se reinicia pero el restaurante En vivo no se abre, el servidor muestra una página propia. Si ofrece **Volver a Preparación**, elígelo e introduce el correo y la contraseña de un administrador o la clave maestra. Si dice que el cambio entre Preparación y En vivo no terminó, elige **Reintentar**. Una vez abierto el restaurante En vivo, no hay vuelta atrás.
+
+## Pasar a En vivo en otro servidor {#another-box}
+
+Hazlo así si el restaurante de verdad va a funcionar en otra máquina. Exportas la configuración con la que has practicado, la importas en un servidor vacío y empiezas a vender allí. Hazlo cuando tengas el local cerrado.
 
 Ten a mano:
 
@@ -26,7 +80,7 @@ La exportación no incluye las ventas, los dispositivos vinculados y la impresor
 
 ## Configurar el servidor nuevo {#set-up}
 
-**Un restaurante cada vez.** Si varios restaurantes comparten NIF, no configures un servidor mientras otro de los suyos se esté configurando o restaurando, esté sustituyendo al principal o esté [recuperando una identidad de facturación en conflicto](box-status.md#invoice-conflict). Abre la página de configuración solo cuando ese servidor haya terminado. Si para entonces ya la tenías abierta, vuelve a cargarla y rellénala otra vez, o espera tres minutos desde que termine el otro servidor antes de elegir **Configurar este servidor**. Si no, dos servidores pueden usar los mismos números de factura, y la AEAT rechaza las facturas de uno de los restaurantes.
+**Un restaurante cada vez.** Si varios restaurantes comparten NIF, no configures un servidor mientras otro de los suyos se esté configurando o restaurando, esté pasando a En vivo, esté sustituyendo al principal o esté [recuperando una identidad de facturación en conflicto](box-status.md#invoice-conflict). Abre la página de configuración solo cuando ese servidor haya terminado. Si para entonces ya la tenías abierta, vuelve a cargarla y rellénala otra vez, o espera tres minutos desde que termine el otro servidor antes de elegir **Configurar este servidor**. Si no, dos servidores pueden usar los mismos números de factura, y la AEAT rechaza las facturas de uno de los restaurantes.
 
 Conecta el servidor nuevo a la red del local y enciéndelo. Mientras el de preparación esté encendido, `waitron.local` puede abrir ese, así que usa la dirección con números que muestra la pantalla del nuevo, como `http://192.168.1.21/setup/trust`. Un servidor que has restablecido se sigue abriendo en `waitron.local`.
 

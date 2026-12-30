@@ -198,7 +198,7 @@ import type { BackupStatus } from "./backup-status.js";
 import { createTtlCache } from "./ttl-cache.js";
 import { mountGoLiveApi } from "./go-live-api.js";
 import { createServerGoLive } from "./go-live-boot.js";
-import { goLiveCleanupJob } from "./go-live-cleanup.js";
+import { goLiveCleanupJob, leftDiskKeyJob } from "./go-live-cleanup.js";
 import { createHealthState, healthApp, type HealthState } from "./health.js";
 import { abandonMailClaims, mailSendJob, type MailSenderDeps } from "./mail-sender.js";
 import { securityChangeMail } from "./security-change-mail.js";
@@ -266,7 +266,7 @@ import { mountDeviceApi } from "./device-api.js";
 import { createClockWitnessStore } from "./clock-witnesses.js";
 import { bootReader } from "./boot-reader.js";
 import { clockDisagreesAlertSource } from "./clock-disagrees-alert.js";
-import type { IdentityChangeNote } from "@waitron/fiscal";
+import type { CertificateAccepted, IdentityChangeNote } from "@waitron/fiscal";
 import { clockUnconfirmedAlertSource, startClockWaiting } from "./clock-unconfirmed-alert.js";
 import { mountJoinApi } from "./join-api.js";
 import { publishState } from "./live-publish.js";
@@ -2559,6 +2559,9 @@ async function bootServer(
   );
   const practiceCertificate = () =>
     isPreparationBox(config) && holders.singletonRole.current === "primary";
+  const accepted: CertificateAccepted = async (tx, held) => {
+    if (practiceCertificate()) await goLive.certificateAccepted(tx, held);
+  };
   mountTaxDetailsApi(
     app,
     {
@@ -2569,6 +2572,7 @@ async function bootServer(
       environment: config.environment,
       mayUseCertificate: () => filesRecords() || practiceCertificate(),
       taxIdChange,
+      accepted,
       now,
     },
     log,
@@ -2584,6 +2588,8 @@ async function bootServer(
         environment: config.environment,
         filing: filesRecords,
         practice: practiceCertificate,
+        goLiveRefusal: () => goLive.certificateRefusal(),
+        accepted,
         now,
       },
       log,
@@ -3317,7 +3323,7 @@ async function bootServer(
     upgradeAlertSource({ status: upgrades.status, release }),
     systemUpdateAlertSource({ updateWaits: system.updateWaits }),
     backupSource,
-    recoveryPackAlertSource(config.stateDir),
+    recoveryPackAlertSource,
     storageAlertSource({ space: freeSpace, disk: diskFull }),
     staffNoticeAlertSource(readModuleNotices),
     sealedStateAlertSource(sealedStateStatus),
@@ -3363,7 +3369,6 @@ async function bootServer(
   }
   const alertRegistry = venueAlertRegistry(running, serverAlertSources, config);
   mountAlertsApi(app, { db, registry: alertRegistry, now }, log);
-  mountDiskStopApi(app, { db, disk: diskFull }, log);
 
   // The app shares the host network, so keep the socket on its private filesystem.
   let closeUpgradeBackup: (() => Promise<void>) | undefined;
@@ -3406,6 +3411,8 @@ async function bootServer(
   shutdownGate = shutdown.middleware;
   health.adminPaused = () => shutdown.status().phase !== "idle";
   const goLive = createServerGoLive({
+    readBoot: boxBoot.readBoot,
+    correction,
     practice: { venue: db, node: store.node },
     practiceNodeId: node.nodeId,
     environment: env,
@@ -3415,6 +3422,8 @@ async function bootServer(
     writeDiskMasterKey: localHost.writeDiskMasterKey,
     writeDiskMasterSlot: localHost.writeDiskMasterSlot,
     cloud: cloudConnection,
+    paused: paused?.read,
+    testServiceHost: enabledFiscal.testServiceHost,
     certificate: enabledFiscal.certificate,
     leftovers: () => surveyLeftovers(leftoverDeps),
     testClock: seams.testClock,
@@ -3422,7 +3431,9 @@ async function bootServer(
   });
   // The shutdown closes first: a run cut short then leaves the stop as it is.
   undoOnFailure.push(goLive.close, shutdown.close);
-  mountGoLiveApi(app, { db, goLive }, log);
+  mountGoLiveApi(app, { db, goLive }, log, seams.requestFromBox);
+  const goingLive = () => goLive.known()?.running === true;
+  mountDiskStopApi(app, { db, disk: diskFull, goingLive }, log);
   mountBoxStatusApi(
     app,
     {
@@ -3953,20 +3964,19 @@ async function bootServer(
     }),
   );
 
+  const cleanup = {
+    stateDir: config.stateDir,
+    live: db,
+    nodeId: node.nodeId,
+    log,
+    turns: backupTurns,
+    writeDiskMasterSlot: localHost.writeDiskMasterSlot,
+    clockUnconfirmed: startClockHolds,
+    clockHoldsBegun,
+  };
   // Ahead of every listener that takes a sale.
-  if (await openGoLiveSwap(config.stateDir, node.nodeId))
-    jobRunner.add(
-      goLiveCleanupJob({
-        stateDir: config.stateDir,
-        live: db,
-        nodeId: node.nodeId,
-        log,
-        turns: backupTurns,
-        writeDiskMasterSlot: localHost.writeDiskMasterSlot,
-        clockUnconfirmed: startClockHolds,
-        clockHoldsBegun,
-      }),
-    );
+  if (await openGoLiveSwap(config.stateDir, node.nodeId)) jobRunner.add(goLiveCleanupJob(cleanup));
+  else if (!fencedOrMirror && cleanup.writeDiskMasterSlot) jobRunner.add(leftDiskKeyJob(cleanup));
 
   const staffConfigured = !isMirror && config.staff !== undefined;
   if (staffConfigured && existsSync(join(config.stateDir, CLOUD_STAFF_CERT_FILE)))

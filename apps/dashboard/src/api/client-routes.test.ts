@@ -2098,6 +2098,43 @@ it.each([
   },
 );
 
+it("reads and presses the box's Go live routes", async () => {
+  const fetchImpl = vi.fn(async () => jsonResponse({}));
+  const api = new DashboardApi("", fetchImpl);
+  const body = { shown: { legalName: "Casa Delgado S.L.", taxId: "B12345674" } };
+  await api.getGoLivePage();
+  await api.getGoLivePage(false, true);
+  await api.goLiveClockChallenge();
+  await api.confirmGoLiveClock("read", 123);
+  await api.setGoLiveClock("new", 456);
+  await api.goLive(body);
+  expect(callsOf(fetchImpl)).toEqual([
+    ["/api/box/go-live/page", "GET", undefined],
+    ["/api/box/go-live/page?reread=1", "GET", undefined],
+    ["/api/box/go-live/clock/challenge", "POST", {}],
+    [
+      "/api/box/go-live/clock/confirm",
+      "POST",
+      { challengeId: "read", instantMs: 123, confirmed: true },
+    ],
+    ["/api/box/go-live/clock/set", "POST", { challengeId: "new", instantMs: 456, confirmed: true }],
+    ["/api/box/go-live", "POST", body],
+  ]);
+});
+
+it("follows a Go live without counting as the person's own activity", async () => {
+  const fetchImpl = vi.fn(async () => jsonResponse({}));
+  const active = vi.fn();
+  const api = new DashboardApi("", fetchImpl, undefined, active);
+  await Promise.all([api.getGoLive(), api.getGoLivePage(true), api.getRecoveryStatus()]);
+  expect(callsOf(fetchImpl)).toEqual([
+    ["/api/box/go-live", "GET", undefined],
+    ["/api/box/go-live/page", "GET", undefined],
+    ["/recovery-api/status", "GET", undefined],
+  ]);
+  expect(active).not.toHaveBeenCalled();
+});
+
 it("asks for a bill's full invoice on the chosen printer under the given request key", async () => {
   const attempt = { id: "delivery-1", medium: "a4", status: "queued", invoiceNumber: "A/12" };
   const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(attempt));
@@ -2826,6 +2863,12 @@ describe("DashboardApi.getDiskStop", () => {
     const api = new DashboardApi("", fetchImpl);
     expect(await api.getDiskStop()).toEqual({ stopped: true });
     expect(callsOf(fetchImpl)).toEqual([["/management-api/disk-stop", "GET", undefined]]);
+  });
+
+  it("reads whether Go live is under way", async () => {
+    const body = { stopped: false, goingLive: true };
+    const api = new DashboardApi("", vi.fn().mockResolvedValue(jsonResponse(body)));
+    expect(await api.getDiskStop()).toEqual(body);
   });
 
   it.each([[[]], [{}], [null], [{ stopped: "yes" }]])("treats %j as no stop", async (body) => {

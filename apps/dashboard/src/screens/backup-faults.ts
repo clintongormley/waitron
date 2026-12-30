@@ -505,17 +505,18 @@ const OTHER_ALERTS: Partial<Record<string, "sealed_state" | "first_start_failed"
   "backup.sealed_state_failed": "sealed_state",
   "restore.first_start_failed": "first_start_failed",
 };
-/** An alert no row on this page is about. Those with words here are the continuous copy's. */
+/** An alert no row on this page is about. Those `name` finds are the continuous copy's. */
 function otherAlert({ code, params, severity }: Told): Fault {
   const name =
     code === "backup.stream_retention_blocked"
       ? (`old_copies_kept${spareOf(params)}` as const)
       : OTHER_ALERTS[code];
-  const line = name ? first(name) : withoutStop(alertMessage(code, params, currentLocale()));
+  const tell = severity === "error" ? red : amber;
   // The alerts screen only leads back here.
-  const action = code === "backup.recovery_pack_not_received" ? "make_master_key" : "open_alerts";
-  const fault = (severity === "error" ? red : amber)(line, action);
-  return name ? ofCopy(fault) : fault;
+  if (code === "backup.recovery_pack_not_received")
+    return tell(first("pack_not_received"), "make_master_key");
+  if (name) return ofCopy(tell(first(name), "open_alerts"));
+  return tell(withoutStop(alertMessage(code, params, currentLocale())), "open_alerts");
 }
 
 type CopyStatus = Pick<StreamSettingsView, "status" | "configured">;

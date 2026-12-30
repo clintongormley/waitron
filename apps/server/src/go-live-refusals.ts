@@ -28,6 +28,7 @@ import {
 } from "@waitron/provisioning";
 import { codeOf } from "@waitron/server-kit";
 import {
+  AppError,
   BOX_FILE_VARIABLES,
   builtRelease,
   businessDayAt,
@@ -67,7 +68,10 @@ export interface GoLiveRefusalDeps {
   /** The host's own environment, without the box's files. */
   baseEnv: NodeJS.ProcessEnv;
   timeServiceSynchronised: () => Promise<boolean>;
+  confirmedTime?: (() => number | undefined) | undefined;
   cloud: Pick<CloudConnection, "status">;
+  /** The parts safe mode still holds off; undefined on a box that started without it. */
+  paused?: ((tx: Transaction) => Promise<string[]>) | undefined;
   now: () => Date;
   leftovers: () => Promise<Pick<LeftoverSurvey, "bytes">>;
   /** Set only by a test. */
@@ -183,34 +187,70 @@ export function assertPreparation(config: GoLiveRefusalDeps["config"]): void {
   if (config.onboardingIntent !== "prepare" || config.devMode) refuseGoLive("not_preparation");
 }
 
-/** Every check of `assertMayGoLive` that only reads. */
-export async function assertMayOpen(deps: GoLiveRefusalDeps, personId: string): Promise<void> {
+export async function beforeClockCheck(deps: GoLiveRefusalDeps, personId: string) {
   const { practice, config } = deps;
   assertPreparation(config);
   refuseUnreleasedBuild("production", deps.release ?? builtRelease());
   // One the host sets would win over live's own `trading.env`.
   if (BOX_FILE_VARIABLES["trading.env"].some((name) => !isUnset(readVariable(deps.baseEnv, name))))
     refuseGoLive("environment_fixed");
-  await personGoingLive(practice.venue, personId);
+  const person = await personGoingLive(practice.venue, personId);
   if (await anotherBox(deps)) refuseGoLive("another_box");
   if (await changeUnfinished(config.stateDir)) refuseGoLive("change_unfinished");
+  const { paused } = deps;
+  // Safe mode can hold Cloud off, and without Cloud nothing says that live sells on another box.
+  if (paused && (await practice.venue.withReadTransaction(paused)).length > 0)
+    refuseGoLive("safe_mode");
   await practice.venue.withReadTransaction((tx) => refuseWaitingBusinessDay(tx, deps.now()));
   const open = await practice.venue.withReadTransaction(moneyOpen);
   if (open !== null) refuseGoLive({ reason: "money_open", ...open });
   if (readerCheckRunning(practice.venue)) refuseGoLive("reader_test");
-  if (!(await deps.timeServiceSynchronised())) refuseGoLive("time_not_synchronised");
-  if (!cloudDisconnected(await deps.cloud.status())) refuseGoLive("cloud_connected");
+  return person;
+}
+
+export async function assertMayOpen(
+  deps: GoLiveRefusalDeps,
+  personId: string,
+  purpose?: "go-live",
+  signal?: AbortSignal,
+) {
+  await beforeClockCheck(deps, personId);
+  if (!(await deps.timeServiceSynchronised()) && deps.confirmedTime?.() === undefined)
+    refuseGoLive("time_not_synchronised");
+  const connection = await deps.cloud.status(purpose, signal);
+  if (
+    connection.installation?.state === "unavailable" ||
+    connection.installation?.state === "pending"
+  )
+    throw new AppError("cloud.unavailable", {});
+  if (connection.installation?.wentLive) refuseGoLive("live_on_another_box");
+  if (connection.state === "awaiting_cloud" || connection.state === "awaiting_local")
+    refuseGoLive("cloud_unfinished");
+  const registration =
+    connection.state === "complete" &&
+    connection.environment === "test" &&
+    connection.installation?.state === "active"
+      ? connection.registration
+      : undefined;
+  if (connection.demo || (!registration && !cloudDisconnected(connection)))
+    throw new AppError("cloud.registration_conflict", {});
   if (await spaceLow(deps)) refuseGoLive(await tooLittleSpace(deps));
+  return registration;
 }
 
 /** Refuses what must not go live. Asked before the wait and again once practice has stopped. */
-export async function assertMayGoLive(deps: GoLiveRefusalDeps, personId: string): Promise<void> {
-  await assertMayOpen(deps, personId);
+export async function assertMayGoLive(
+  deps: GoLiveRefusalDeps,
+  personId: string,
+  signal?: AbortSignal,
+) {
+  const registration = await assertMayOpen(deps, personId, "go-live", signal);
   // The swap cannot move a file between two disks. This moves folders, so two at once can collide.
   await probeEnvironmentMove(deps.config, deps.moveIo).catch((error: unknown) => {
     if (codeOf(error) !== "setup.start_again_set_aside_unavailable") throw error;
     refuseGoLive("venue_folder");
   });
+  return registration;
 }
 
 export type PracticeDetails = Awaited<ReturnType<typeof readDetails>>;

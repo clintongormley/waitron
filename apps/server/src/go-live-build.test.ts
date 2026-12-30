@@ -1,3 +1,4 @@
+import { connectedStart } from "./testing/connected-start.js";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
@@ -20,7 +21,13 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ALL_MODULES } from "@waitron/composition";
-import { loadKeyRing, putCredential, tryGetCredential } from "@waitron/credentials";
+import {
+  backupKey,
+  loadKeyRing,
+  makeMasterKey,
+  putCredential,
+  tryGetCredential,
+} from "@waitron/credentials";
 import {
   nodes,
   openVenueDatabase,
@@ -28,7 +35,10 @@ import {
   persons,
   products,
   readDeploymentEnvironment,
+  readMasterKeyPublicKeys,
+  readSettings,
   readVenueSettings,
+  RECOVERY_PACK_SETTINGS,
   sales,
   tenders,
   venueCredentials,
@@ -46,9 +56,11 @@ import { AppError } from "@waitron/shared";
 import { VENUE_HOLDER_FILE } from "@waitron/store";
 import { absences } from "@waitron/workforce";
 import { request as setupPage } from "../test/first-fiscal.js";
+import { writeBackupKey, type BackupKeyRecord } from "./backup-env-writer.js";
 import { createTurns } from "./backup-turns.js";
 import { startServer, type StartedServer } from "./boot.js";
 import { loadBoxEnv } from "./box-env.js";
+import { diskKeyId, saveDiskRoot } from "./disk-root.js";
 import { readSavedSmtp } from "./email-delivery.js";
 import {
   prepareLive,
@@ -61,9 +73,10 @@ import { saveSmtpSettings } from "./mail-settings.js";
 import { copyMigrationsRoot, httpsVia } from "./testing/boot-harness.js";
 import { freePorts } from "./testing/free-ports.js";
 import { fullPractice, ring, SESSIONS, TILLS } from "./testing/full-practice.js";
-import { agency, CERTIFICATE } from "./testing/go-live-agency.js";
+import { agency, saveCertificate as saveSynthetic } from "./testing/go-live-agency.js";
 import { confirmMasterKey, diskHost, nightHours, sell } from "./testing/go-live.js";
 import { createHourTestClock, type HourTestClock } from "./testing/hour-test-clock.js";
+import { mintMasterKey } from "./testing/master-key.js";
 import { rowsIn } from "./testing/missing-ids.js";
 import { practiceRequest } from "./testing/practice-export.js";
 import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
@@ -133,7 +146,7 @@ async function liveDeps(
 }
 const asked = (personId: string, over: Partial<GoLiveRequest> = {}): GoLiveRequest => ({
   ...{ personId, sessionId: SESSIONS.ann, venue: pageVenue(practiceRequest()) },
-  ...{ aeatCert: CERTIFICATE, email: EMAIL, ...over },
+  ...{ email: EMAIL, ...over },
 });
 const { signal } = new AbortController();
 
@@ -169,13 +182,15 @@ it("a practice box in use builds a live restaurant beside itself, and after a ha
     await server.close();
     server = undefined;
     const practice = await openVenueDatabase(venueDir);
+    const boxRing = loadKeyRing(await loadBoxEnv({}, stateDir));
+    await saveSynthetic(practice.venue, boxRing);
     await sell(practice.venue, "preproduction");
     const [person] = await practice.venue.select({ id: persons.id }).from(persons);
     server = await start();
 
     const during: number[] = [];
     const deps = await liveDeps(practice, stateDir, {
-      ring: loadKeyRing(await loadBoxEnv({}, stateDir)),
+      ring: boxRing,
       environment: await loadBoxEnv(env, stateDir),
       wait: async (ms) => {
         during.push(await health());
@@ -226,6 +241,7 @@ const LEFT = ["sales", "verifactu_records", "payments", "refunds"];
 /** `fullPractice`, and a refund. No server runs, so a test may write to it. */
 async function practiceInUse(over: Partial<LiveBuildDeps> = {}) {
   const practice = await fullPractice(source);
+  await saveSynthetic(source.db, ring);
   const [sale] = await source.db.select({ id: sales.id }).from(sales);
   const cash = { saleId: sale!.id, method: "cash", amount: 1000, settledAt: "2026-12-20" } as const;
   const [tender] = await source.db.insert(tenders).values(cash).returning({ id: tenders.id });
@@ -324,8 +340,54 @@ it("the disk host is asked for exactly one slot to be added, and for none to be 
     },
   });
   const live = await (await practice.prepare()).finish();
-  // Practice's key beside live's box id would make the host remove practice's slot.
+  // Practice's key beside live's box id could make the host remove practice's slot, once it holds two.
   expect(slots).toEqual([{ boxId: live.nodeId, retire: false, current: "fresh-setup" }]);
+});
+
+/** `practiceInUse` with a master key, its disk key file and a `backup.env` for it, changed by
+ * `held`. `slots` is what the disk host is asked to add from the disk key file. */
+async function practiceWithKey(held: Partial<BackupKeyRecord> = {}) {
+  const slots: unknown[] = [];
+  const practice = await practiceInUse({
+    writeDiskMasterSlot: async ({ boxId, masterKeyId, retire, currentMasterKeyId }) => {
+      if (!retire) slots.push({ boxId, masterKeyId, current: currentMasterKeyId });
+    },
+  });
+  const bytes = makeMasterKey();
+  const keyId = diskKeyId(bytes);
+  const stateDir = join(root, "state");
+  await mintMasterKey(source.db, { bytes });
+  await saveDiskRoot(stateDir, bytes);
+  await writeBackupKey(stateDir, {
+    ...{ key: backupKey(bytes, 1).toString("base64url"), keyNumber: 1 },
+    ...{ masterKeyId: keyId, masterKeyDay: "2026-12-20", ...held },
+  });
+  return { ...practice, keyId, slots };
+}
+
+it("with practice's master key, the disk host is asked to add one slot, as a fresh setup asks", async () => {
+  const practice = await practiceWithKey();
+  const live = await (await practice.prepare()).finish();
+  expect(practice.slots).toEqual([
+    { boxId: live.nodeId, masterKeyId: practice.keyId, current: "fresh-setup" },
+  ]);
+});
+
+it.each<[string, Partial<BackupKeyRecord>]>([
+  ["was not made from its current master key", { masterKeyId: "0123456789abcdef" }],
+  ["is too short", { key: "short" }],
+])("live gets a new master key when practice's backup key %s", async (_why, held) => {
+  const practice = await practiceWithKey(held);
+  const live = await (await practice.prepare()).finish();
+  expect(practice.slots).toEqual([]);
+  await inLive(live, async (db) => {
+    const keys = await readMasterKeyPublicKeys(db);
+    expect(keys).toHaveLength(1);
+    expect(await readMasterKeyPublicKeys(source.db)).not.toContainEqual(keys[0]);
+    const { doc } = await readSettings(db, RECOVERY_PACK_SETTINGS);
+    expect(doc.pending).toBe(true);
+    expect(doc).not.toHaveProperty("carriedKey");
+  });
 });
 
 const refused = (reason: string) => ({ code: "go_live.refused", params: { reason } });
@@ -428,7 +490,7 @@ it("a person who is not there is refused", async () => {
   );
 });
 
-const UNTYPED = { aeatCert: undefined, email: undefined };
+const UNTYPED = { email: undefined };
 const ofVenue = (over: Partial<GoLiveRequest["venue"]>) => ({
   venue: { ...pageVenue(practiceRequest()), ...over },
 });
@@ -500,6 +562,21 @@ it("an expired certificate in practice is refused as setup refuses it", async ()
   expect(waits).toEqual([]);
 });
 
+it("a certificate in practice that is not valid yet is refused before any wait", async () => {
+  const practice = await practiceInUse();
+  const { pfx, passphrase } = makeAuthority().issue({
+    organizationIdentifier: "VATES-B12345674",
+    notBefore: new Date("2099-01-01T00:00:00Z"),
+    notAfter: new Date("2100-01-01T00:00:00Z"),
+  });
+  await saveSynthetic(source.db, ring, { pfxBase64: pfx.toString("base64"), passphrase });
+  await expect(practice.prepare()).rejects.toMatchObject({
+    code: "setup.certificate_refused",
+    params: { reason: "not_yet_valid" },
+  });
+  expect(waits).toEqual([]);
+});
+
 const NOT_ACCEPTED = "fiscal.certificate_not_accepted";
 /** Practice with an installed certificate, which the tax agency's test answers with `code`. */
 async function certificateTested(code: string) {
@@ -526,33 +603,31 @@ async function certificateTested(code: string) {
 
 it("the tax agency does not accept practice's certificate: its card says since when", async () => {
   const practice = await certificateTested(NOT_ACCEPTED);
-  await expect(practice.prepare({ aeatCert: undefined })).rejects.toMatchObject({
+  await expect(practice.prepare()).rejects.toMatchObject({
     params: { reason: "fiscal_test", rejectionCodes: [NOT_ACCEPTED] },
   });
   const notAcceptedAt = new Date(clock.wall()).toISOString();
   expect(await practice.card()).toMatchObject({ notAcceptedAt });
   agency.code = "1161";
-  await expect(practice.prepare({ aeatCert: undefined })).rejects.toThrow();
+  await expect(practice.prepare()).rejects.toThrow();
   expect(await practice.card()).not.toHaveProperty("notAcceptedAt");
   agency.code = NOT_ACCEPTED;
-  await expect(practice.prepare({ aeatCert: undefined })).rejects.toThrow();
-  agency.accepts = true;
-  await (await practice.prepare({ aeatCert: CERTIFICATE })).close();
+  await expect(practice.prepare()).rejects.toThrow();
   expect(await practice.card()).toMatchObject({ notAcceptedAt });
-  await (await practice.prepare({ aeatCert: undefined })).close();
+  agency.accepts = true;
+  await (await practice.prepare()).close();
   expect(await practice.card()).not.toHaveProperty("notAcceptedAt");
 });
 
-it.each<[string, string, unknown, ((install: () => Promise<string>) => Promise<unknown>)?]>([
-  ["a file sent with the press is the one not accepted", NOT_ACCEPTED, CERTIFICATE],
-  ["the answer is another code", "4112", undefined],
-  ["the tax agency does not answer", NOT_ACCEPTED, undefined, () => Promise.reject(new Error())],
-  ["another is installed during the test", NOT_ACCEPTED, undefined, (install) => install()],
-])("the installed certificate is not marked when %s", async (_when, code, aeatCert, during) => {
+it.each<[string, string, ((install: () => Promise<string>) => Promise<unknown>)?]>([
+  ["the answer is another code", "4112"],
+  ["the tax agency does not answer", NOT_ACCEPTED, () => Promise.reject(new Error())],
+  ["another is installed during the test", NOT_ACCEPTED, (install) => install()],
+])("the installed certificate is not marked when %s", async (_when, code, during) => {
   const practice = await certificateTested(code);
   let replaced: string | undefined;
   agency.during = async () => (replaced = (await during?.(practice.install)) as string);
-  await expect(practice.prepare({ aeatCert })).rejects.toMatchObject({
+  await expect(practice.prepare()).rejects.toMatchObject({
     params: { reason: "fiscal_test" },
   });
   const [newest] = rowsIn(source.db, "verifactu_certificates").slice(-1);
@@ -589,7 +664,7 @@ it("refuses partial mail settings before waiting even with a saved login", async
 it("a tax agency test that does not apply does not end the run", async () => {
   const practice = await practiceInUse();
   const london = { country: "GB", fiscalTerritory: "GB-vat", timeZone: "Europe/London" };
-  const prepared = await practice.prepare({ ...ofVenue(london), aeatCert: undefined });
+  const prepared = await practice.prepare(ofVenue(london));
   await prepared.close();
   expect(prepared.nodeId).toMatch(/^[0-9a-f-]{36}$/);
 });
@@ -625,23 +700,27 @@ const nameIn = async (folder: string) =>
     await readFile(join(folder, "flows/setup/record.json"), "utf8"),
   )![1];
 
-it("two boxes for one tax number: the second begins just after the first has its name; the names differ", async () => {
+it("two boxes for one tax number: the second's page is opened just after the first has its name; the names differ", async () => {
   const { administrator } = await practiceInUse();
-  /** A box whose page was opened, and its count begun, ten minutes ago. */
-  const box = async (at: number, name: string) => {
+  /** A box whose page was opened ten minutes ago, and perhaps again now. */
+  const box = async (at: number, name: string, openedAgain = false) => {
     clock = createHourTestClock(at - 600_000);
     const deps = await liveDeps({ venue: source.db, node: source.node }, join(root, name));
     deps.nameWait.restart();
     clock.advance(600_000);
+    if (openedAgain) deps.nameWait.restart();
     const prepared = await prepareLive(deps, asked(administrator), signal);
     await prepared.close();
     return nameIn(prepared.folder);
   };
   const first = await box(clock.wall(), "first");
-  expect(await box(clock.wall(), "second")).not.toBe(first);
+  expect(await box(clock.wall(), "second", true)).not.toBe(first);
 });
 
-it("a run that failed after it had a name, tried again at once, tests under another invoice number, waits and takes another name", async () => {
+it.each([
+  ["at once: it does not wait", false],
+  ["with the page asked again: it waits and takes another name", true],
+])("a failed run is tried again %s, under another test invoice number", async (_, openedAgain) => {
   const practice = await practiceInUse();
   practice.slotDeps.nameWait.restart();
   clock.advance(600_000);
@@ -653,10 +732,13 @@ it("a run that failed after it had a name, tried again at once, tests under anot
   await practice.discard();
   agency.saves = true;
   waits = [];
+  if (openedAgain) practice.slotDeps.nameWait.restart();
   const again = await practice.prepare();
   await again.close();
-  expect(waits).not.toEqual([]);
-  expect(await nameIn(again.folder)).not.toBe(first);
+  if (openedAgain) {
+    expect(waits).not.toEqual([]);
+    expect(await nameIn(again.folder)).not.toBe(first);
+  } else expect(waits).toEqual([]);
   expect(agency.series).toHaveLength(2);
   // The part before the dash: what follows it names the minute, which may have turned.
   const [test, next] = agency.series.map((code) => code.split("-")[0]);
@@ -720,4 +802,24 @@ it("nothing of practice's Cloud connection is in live's files", async () => {
   expect(await foundIn(state)).toEqual(words);
   const live = await (await practice.prepare()).finish();
   expect(await foundIn(live.folder)).toEqual([]);
+});
+
+it("keeps the signed Live request beside the restaurant that will complete it", async () => {
+  const practice = await practiceInUse();
+  const prepared = await practice.prepare();
+  const cloud = await connectedStart(prepared.nodeId, practice.administrator);
+  const request = { ...(await cloud.start()), origin: "https://cloud.example.test" };
+  const live = await prepared.finish(request);
+  const saved = await inLive(live, async (db) => (await readVenueSettings(db)).doc.preparation);
+  expect(saved).toMatchObject({
+    nodeId: live.nodeId,
+    installationId: cloud.registration.installationId,
+    venueId: cloud.registration.venueId,
+    origin: request.origin,
+    remoteAccess: request.remoteAccessEnabled,
+  });
+  const file = join(live.folder, "cloud/connection.json");
+  expect(JSON.parse(await readFile(file, "utf8"))).toEqual(request);
+  expect((await stat(file)).mode & 0o777).toBe(0o600);
+  await cloud.unchanged();
 });

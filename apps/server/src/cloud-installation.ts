@@ -1,3 +1,4 @@
+import type { CloudSignInState } from "./cloud-sign-in.js";
 import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
 import {
   encodeEmergencySpareRenewal,
@@ -8,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { AppError } from "@waitron/shared";
 import type {
   CloudConnectionOptions,
+  SavedCloudState,
   CloudRegistration,
   CloudInstallationCredentials,
 } from "./cloud-client-types.js";
@@ -606,6 +608,16 @@ export function installationClient<T extends CloudInstallationCredentials>(
       delete c.tunnelConflict;
       return fresh;
     },
+    /** After Cloud refused the box's key. A key Cloud holds may carry a menu address that works. */
+    async replaceUnheldTunnelKey(directory: string, signal: AbortSignal) {
+      await this.refresh(signal);
+      const remote = c.view?.services.find((s) => s.service === "remote_access");
+      // Without the plan, Cloud shows no key even where it holds one.
+      if (c.revoked || c.tunnelPlanRequired || remote?.configuration.peerPublicKey) return;
+      if (!(await freshHandoverTunnelKey(directory, signal))) return;
+      delete c.tunnelConflict;
+      await save(state);
+    },
     async provisionTunnel(peerPublicKey: string, signal?: AbortSignal) {
       if (c.tunnelConflict) {
         throw new AppError("cloud.tunnel_conflict", {});
@@ -706,6 +718,32 @@ export function checkedCloudOptions(
       await input.onReplacementChart?.(chart, state);
     },
   };
+}
+
+/** The saved refusal may lack its reason. A probe must never install a lease. */
+export async function checkPracticeStop(
+  state: SavedCloudState | CloudSignInState | undefined,
+  save: (state: SavedCloudState) => Promise<void>,
+) {
+  if (
+    state?.version !== 2 ||
+    state.environment !== "test" ||
+    !state.lifecycle?.revoked ||
+    state.lifecycle.wentLive
+  )
+    return state;
+  if (!state.view?.registration) unavailable();
+  const reply = await postCloudInstallation(state, "renew", pendingRequest("renew")).catch(
+    unavailable,
+  );
+  const value = await readInstallationReply(reply).catch(unavailable);
+  if (reply.status !== 403 || !object(value) || value.error !== "revoked") unavailable();
+  if (value.wentLive !== undefined) {
+    if (value.wentLive !== true) unavailable();
+    state.lifecycle.wentLive = true;
+    await save(state);
+  }
+  return state;
 }
 
 // The regular worker owns the saved lease and pending operation. A startup probe writes neither.

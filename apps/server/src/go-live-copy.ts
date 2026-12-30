@@ -13,6 +13,7 @@ import { normalisePrefix } from "@waitron/shared";
 import { schemaVersionsByModule } from "./backup-manifest.js";
 import { BACKUP_SETTINGS } from "./backup-settings-document.js";
 import { withImportedHours } from "./configuration-transfer.js";
+import { readPreparation, type PracticeCloud } from "./go-live-preparation.js";
 import { GO_LIVE_DOCUMENTS } from "./go-live-settings.js";
 import { readModuleConfig } from "./module-config.js";
 import { ALL_MODULES } from "./modules.js";
@@ -41,9 +42,13 @@ export async function copyVenueForGoLive(
   source: Practice,
   target: Transaction,
   copy: GoLiveCopy,
+  cloud?: PracticeCloud,
 ): Promise<void> {
   const { dayCutover } = await readVenue(target);
-  await copyVenue(source.venue, target, copy, await partsOf(source, dayCutover));
+  await copyVenue(source.venue, target, copy, {
+    ...(await partsOf(source, dayCutover)),
+    preparation: cloud && ((tx) => readPreparation(tx, cloud, "live")),
+  });
   const { doc, revision } = await readSettings(target, BACKUP_SETTINGS);
   if (doc.stream === null) return;
   // One folder holds one venue's continuous copy, and practice's is in the folder it brings. Saving a

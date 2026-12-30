@@ -96,10 +96,8 @@ import {
   type PartRow,
 } from "./box-status-rows.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
+import { LEAST_TO_FREE } from "../least-to-free.js";
 import { boxStatusStyles } from "./box-status-styles.js";
-
-/** The least `formatBytes` writes in megabytes. */
-const LEAST_TO_FREE = 500_000;
 
 type ReadName = "getBoxHealth" | "listAlerts" | "getBackupStatus";
 

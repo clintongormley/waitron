@@ -514,7 +514,7 @@ export function recoveryApp(given: RecoveryDeps) {
   );
   const drawGoBack = choicePage(
     (locale) => GO_BACK_WORDS[locale].move,
-    (view) => renderGoBack(failedStart!, view, view.offers.goBack),
+    (view) => renderGoBack(view, view.offers.goBack),
   );
   const drawReset = choicePage(resetName, async ({ locale, offers }) => {
     const entry = await offers.reset();

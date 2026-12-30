@@ -298,18 +298,21 @@ export function mountBackupRecoveryPackMakeApi(
       await receiptAdmission.withAdmission(() =>
         deps.turns(() =>
           withTransaction(deps.db, async (tx) => {
+            let keyNumber: number;
             try {
-              await checkTypedMasterKey(tx, typed);
+              keyNumber = (await checkTypedMasterKey(tx, typed)).current.number;
             } catch (error) {
               if (isAppError(error) && error.code === "promotion.break_glass_invalid")
                 throw new AppError("promotion.break_glass_invalid", {});
               throw error;
             }
             const { doc, revision } = await readSettings(tx, RECOVERY_PACK_SETTINGS);
-            if (!doc.pending) return;
+            // A Preparation page left open through a Go live reports practice's pack here.
+            if (!doc.pending || doc.carriedKey === keyNumber) return;
             if (!("number" in doc)) return removePackRecord(tx);
             const record = { ...doc };
             delete record.pending;
+            delete record.carriedKey;
             await saveSettings(tx, RECOVERY_PACK_SETTINGS, {
               doc: record,
               expectedRevision: revision,
@@ -602,13 +605,14 @@ export function mountBackupRecoveryPackMakeApi(
       // The backup turns serialize key changes. Disk work must leave the venue write lock free.
       await authorizeWaiting(deps.db, false);
       const current = await readCurrentMasterKey(deps.db);
+      // A start looks for these files, not for slots: a slot with no file would never be removed.
+      await saveDiskRoot(deps.stateDir, bytes);
       await deps.writeDiskMasterKey(
         nodeId,
         bytes,
         false,
         current === null ? null : masterKeyId(current.publicKey).toString("hex"),
       );
-      await saveDiskRoot(deps.stateDir, bytes);
     }
     await withTransaction(deps.db, async (tx) => {
       await authorizeWaiting(tx, true);

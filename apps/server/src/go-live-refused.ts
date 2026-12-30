@@ -6,15 +6,17 @@ export type GoLiveRefusal =
   | "not_preparation"
   | "another_box"
   | "change_unfinished"
+  | "safe_mode"
   | "business_day_waiting"
   | "time_not_synchronised"
+  | "no_internet"
   | "venue_folder"
   | "environment_fixed"
-  | "cloud_connected"
   | "reader_test"
+  | "live_on_another_box"
+  | "cloud_unfinished"
   | "cancelled"
-  | "running"
-  | "no_pack";
+  | "running";
 
 declare module "@waitron/shared" {
   interface ErrorParams {

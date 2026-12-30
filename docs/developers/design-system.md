@@ -303,6 +303,8 @@ Spanish written inline in `codes.ts`'s message functions or in components.
 `--wt-font-family-mono` (text read or copied character by character, such as a key or a log line),
 `--wt-font-family-google` (the Google sign-in button only), `--wt-font-size-sm|md|lg|xl`,
 `--wt-font-size-payment-amount` (used by `wt-amount-block`),
+`--wt-font-size-news` (the live page of Go live only: three times the text size, or 64/14 of it on a
+screen over 48rem wide and 30rem high, and at most 16% of the width),
 `--wt-font-weight-normal|medium|bold`, `--wt-google-mark-size`, `--wt-google-mark-gap`,
 `--wt-google-button-line-height`, `--wt-google-button-font-size` and
 `--wt-google-button-font-weight` (Google's sign-in button, which no theme writes),
@@ -1260,10 +1262,11 @@ What each element sends, and what its code does not show at a glance:
   sending; a dialog with no visible `heading` draws no back arrow. `wt-modal` adds
   `size` (unset is `wide`) and `height`. Both send `wt-close`.
 - `largeSuccessMark` and `largeSuccessMarkStyles` draw a check on a solid green disc above
-  a confirmation: pairing, Paid, a refund whose money all went back and is recorded, and the drawer
-  close's done screen. Give the confirmation its own text because the
+  a confirmation: pairing, Paid, a refund whose money all went back and is recorded, the drawer
+  close's done screen, and the live page of Go live. Give the confirmation its own text because the
   mark is decorative. A screen that needs another size or margin sets it on `.large-success-mark`
-  in its own styles, after the shared ones.
+  in its own styles, after the shared ones. The live page of Go live makes the disc one and a half times
+  `--wt-font-size-news`, with the check at 60% of it.
 - `wt-report-dialog`: give it a stable `beforeClose`. Closing, changing `cloud` or removing the dialog
   cancels its preview, save or send request. Dashboard sets `hideDownload` on the box’s own screen. It hides Download and the sentence about keeping a file. For local saving, supply `copy.local`, the
   controller’s `reportId` and `saveProblemReport` on the client. While the report is open, the controller listens for connection changes and hides saving and Cloud delivery offline. Before saving, **Technical details** contains the file
@@ -2506,7 +2509,8 @@ The till uses `till-guide-sheet` to track the open dialog and follow language ch
 `@waitron/ui/src/open-on-phone.js` with a function that supplies the translated heading,
 network line, Close label, `noAddress` for a null host, `error` for a failed request and `readHost`. Call the returned function on disconnect.
 Give local guides first choice of clicks, then pass the rest to `capturePhoneLink` for file
-inputs, download links and links that open a new tab. Mark links to other boxes with `data-box-address` to show the same network line without changing the address.
+inputs, download links and links that open a new tab. The Dashboard passes them to
+`captureBoxScreenLink` (`apps/dashboard/src/go-live-way-in.ts`), which also catches its Go live link. Mark links to other boxes with `data-box-address` to show the same network line without changing the address.
 
 For a button, call `divertToPhone(destination)` from `@waitron/ui/src/phone-action.js`
 before doing any work. It dispatches `wt-open-on-phone` on the document and returns true
@@ -3496,7 +3500,8 @@ and put it after `baseStyles` in the screen's static styles. Keep local margins 
 leave the title's size to the shared rule. Modal headings, and setup's `<h2>` section headings,
 are sized `--wt-font-size-lg` by the component that draws them; no guard checks them.
 `scripts/page-title-styles.test.ts` checks literal H1 templates and local CSS in dashboard, module
-and setup screens, excluding the floor-plan editor modal. Its text scan reads inline CSS and one
+and setup screens, excluding the floor-plan editor modal and Go live's live page, whose larger title
+the owner approved. Its text scan reads inline CSS and one
 level of named CSS exports adopted from relative imports. It assumes one heading-owning component
 per screen and covers literal headings and simple selectors.
 
@@ -3596,6 +3601,24 @@ Include `detailListStyles` with your screen styles and draw each fact with
 and is muted (`--wt-color-text-muted`); the value takes the rest and wraps anywhere, so a long
 value never pushes the page sideways. The value can be text or markup. Name a stored country with
 `countryNameFor(code, locale)` from `@waitron/country-packs`.
+
+### A row with its own button
+
+Include `actionRowStyles` from `@waitron/dashboard-kit` on a Dashboard card. A `.action-row` holds a `.fact` (a
+muted `.caption`, then a `.value`), the button, then any `.under` lines, which take the full width.
+With large text the button goes under the fact. Add `.next` for the hairline above a following row,
+and `.long` where a phone should give the value the full width under its caption. Rows in separate
+components line up in one card, as on **Go live**.
+
+### Steps of a long job
+
+Import `progressSteps(steps, locale)` and `progressStepsStyles` from
+`@waitron/ui/src/progress-steps.js`. Each step has a `name`, a `label` and a `state`: `done`,
+`working` or `waiting`. The caller words the label for the state, such as "Certificate checked" for
+a step that is done. The list itself says "Done:", "In progress:" or "Not started:" before each
+label, for a screen reader; `progressWord(locale, state)` from
+`@waitron/ui/src/i18n/progress-words.js` gives the same words for an announcement. The row carries `data-test="step-<name>"`. The list is not a live region: put it in one, or
+announce each change yourself, as **Going live** does.
 
 ### A booking's payments
 

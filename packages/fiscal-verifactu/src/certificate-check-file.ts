@@ -1,4 +1,3 @@
-import { getCountryPack } from "@waitron/country-packs";
 import { credentialRevision } from "@waitron/credentials";
 import { readTaxpayer } from "@waitron/db";
 import type { FiscalCertificateSeat } from "@waitron/fiscal";
@@ -55,7 +54,7 @@ async function openInstalled(
 }
 
 /** Asks AEAT about a file, or the installed certificate, for a name and tax ID that need not be the
- * saved ones. It writes nothing; a valid answer is remembered for the person. */
+ * saved ones. It writes nothing itself; a valid answer is remembered for the person. */
 export async function checkCertificate(
   deps: CheckDeps,
   rawBody: unknown,
@@ -105,8 +104,7 @@ export async function checkCertificate(
   const tooLate = dateFault(opened.details, timeZone, checkedAt);
   if (tooLate !== null) return tooLate;
 
-  const id = getCountryPack("ES")?.taxIdentifier?.validate(taxId);
-  const nameBound = environment !== "production" && id?.valid === true && id.kind !== "entity";
+  const nameBound = environment !== "production";
   rememberValidAnswer(read.kept, {
     certificate: opened.certificate,
     taxId,
@@ -116,5 +114,12 @@ export async function checkCertificate(
     validFrom: opened.details.validFrom,
     validUntil: opened.details.validUntil,
   });
+  if (file === null && deps.accepted)
+    await db.withWriteLock(async () => {
+      const revision = await credentialRevision(db, { purpose: "fiscal.aeat" });
+      const saved = (await readTaxpayer(db))?.taxId ?? "";
+      if (revision === read.revision && normaliseTaxId(saved) === taxId)
+        await deps.accepted!(db, { revision, taxId: saved });
+    });
   return { reason: "valid", ...(nameBound ? { nameBound } : {}) };
 }

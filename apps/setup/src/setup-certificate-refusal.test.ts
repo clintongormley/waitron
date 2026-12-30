@@ -186,7 +186,7 @@ it("returns a local certificate refusal to the passphrase and sends the correcti
   const passphrase = refused.shadowRoot!.querySelector<
     HTMLElement & { error: string; value: string }
   >("[data-test=passphrase]")!;
-  expect(passphrase.error).toBe("The certificate passphrase is incorrect.");
+  expect(passphrase.error).toBe("The certificate password is incorrect.");
   expect(passphrase.value).toBe("SYNTHETIC-wrong");
   expect(pfxError(refused.shadowRoot!)).toBeNull();
   const next = refused.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(

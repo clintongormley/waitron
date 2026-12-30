@@ -118,6 +118,9 @@ import { catalanLanguageSettings, valencianLanguageSettings } from "./strings/la
 import { galicianVenueSettings } from "./strings/venue-settings-gl.js";
 import { catalanVenueSettings, valencianVenueSettings } from "./strings/venue-settings.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
+import { catalanGoLive, englishGoLive, spanishGoLive, valencianGoLive } from "./strings/go-live.js";
+import { galicianGoLive } from "./strings/go-live-gl.js";
+import { basqueGoLive } from "./strings/go-live-eu.js";
 import {
   RESET_BOX,
   DASHBOARD_NAMES,
@@ -419,6 +422,8 @@ export const en = {
   "permission_sign_in.disk": "free disk space",
   "permission_sign_in.check_payment": "check this payment",
   "permission_sign_in.record_outcome": "record the outcome",
+  "permission_sign_in.go_live": "go live",
+  "permission_sign_in.go_back": "go back to Preparation",
   "permission_sign_in.unresolved": "The dashboard account has not been confirmed.",
   "permission_sign_in.read_again": "Read again",
   "zone_repair.ready": "Trading is ready. Reload the dashboard.",
@@ -1580,6 +1585,7 @@ export const en = {
   "menu_settings.takeaway_invalid": "Choose the VAT when taken away for new products.",
   "action.save": "Save",
   ...TABLE_CUSTOMISATION_STRINGS.en,
+  ...englishGoLive,
   "action.edit": "Edit",
   "action.edit_dialog": "Edit…",
   "action.remove": "Remove",
@@ -2181,6 +2187,8 @@ export const en = {
   "fresh_sign_in.authenticator_hint": "6-digit code from your app",
   "fresh_sign_in.authenticator_required":
     "Enter a current code from your authenticator app; recovery codes cannot start a handover.",
+  "fresh_sign_in.go_live_authenticator_required":
+    "Enter a current code from your authenticator app; recovery codes cannot be used to go live.",
   "fresh_sign_in.code_hint": "6-digit code or recovery code",
   "fresh_sign_in.code_no_longer_needed":
     "Your account no longer uses an authenticator app, so no code is needed.",
@@ -3339,6 +3347,8 @@ export const en = {
   "backup.fault.pack_copies.reason": "It does not say where your copies are now.",
   "backup.fault.pack_cloud.reason": "It has no Waitron Cloud QR code.",
   "backup.fault.pack_unreadable.reason": "The box cannot read where your copies are now.",
+  "backup.fault.pack_not_received.first":
+    "The recovery pack has not been downloaded, printed or copied",
   "backup.fault.sealed_state.first":
     "The box could not update the locked copy of its own keys and settings that it keeps with your data",
   "backup.fault.old_copies_kept.first": "Your backup location is not being tidied",
@@ -6071,6 +6081,8 @@ export const es: Record<StringKey, string> = {
   "permission_sign_in.disk": "liberar espacio en disco",
   "permission_sign_in.check_payment": "comprobar este pago",
   "permission_sign_in.record_outcome": "registrar el resultado",
+  "permission_sign_in.go_live": "pasar a En vivo",
+  "permission_sign_in.go_back": "volver a Preparación",
   "permission_sign_in.unresolved": "No se ha confirmado la cuenta del panel.",
   "permission_sign_in.read_again": "Volver a consultar",
   "zone_repair.ready": "Las ventas están disponibles. Vuelve a cargar el panel.",
@@ -7261,6 +7273,7 @@ export const es: Record<StringKey, string> = {
   "menu_settings.takeaway_invalid": "Elige el IVA para llevar de los productos nuevos.",
   "action.save": "Guardar",
   ...TABLE_CUSTOMISATION_STRINGS.es,
+  ...spanishGoLive,
   "action.edit": "Editar",
   "action.edit_dialog": "Editar…",
   "action.remove": "Eliminar",
@@ -7866,6 +7879,8 @@ export const es: Record<StringKey, string> = {
   "fresh_sign_in.authenticator_hint": "Código de 6 cifras de tu app",
   "fresh_sign_in.authenticator_required":
     "Introduce un código actual de tu app de autenticación; un código de recuperación no permite iniciar el traspaso.",
+  "fresh_sign_in.go_live_authenticator_required":
+    "Introduce un código actual de tu app de autenticación; un código de recuperación no permite pasar a En vivo.",
   "fresh_sign_in.code_hint": "6 cifras o código de recuperación",
   "fresh_sign_in.code_no_longer_needed":
     "Tu cuenta ya no usa una app de autenticación, así que no hace falta ningún código.",
@@ -9062,6 +9077,8 @@ export const es: Record<StringKey, string> = {
   "backup.fault.pack_copies.reason": "No dice dónde están ahora tus copias.",
   "backup.fault.pack_cloud.reason": "Le falta el código QR de Waitron Cloud.",
   "backup.fault.pack_unreadable.reason": "El servidor no puede leer dónde están ahora tus copias.",
+  "backup.fault.pack_not_received.first":
+    "El paquete de recuperación no se ha descargado, impreso ni copiado",
   "backup.fault.sealed_state.first":
     "El servidor no ha podido actualizar la copia cifrada de sus propias claves y ajustes que guarda junto con tus datos",
   "backup.fault.old_copies_kept.first":
@@ -11597,6 +11614,7 @@ export const regionalDashboardCatalogues = {
     ...basqueBackups,
     ...basqueBoxStatus,
     ...basqueCloudServices,
+    ...basqueGoLive,
     ...basqueAlerts,
     ...basqueServers,
     ...basqueEmail,
@@ -11635,6 +11653,7 @@ export const regionalDashboardCatalogues = {
     ...galicianBackups,
     ...galicianBackupRecovery,
     ...galicianCloudServices,
+    ...galicianGoLive,
     ...galicianEmail,
     ...galicianVenueSettings,
     ...galicianLanguageSettings,
@@ -11649,6 +11668,7 @@ export const regionalDashboardCatalogues = {
     ...catalanUsersAndAccessRoles,
     ...catalanServers,
     ...catalanCloudAndEmail,
+    ...catalanGoLive,
     ...catalanBackups,
     ...catalanBackupRecovery,
     ...catalanDevices,
@@ -11685,6 +11705,7 @@ export const regionalDashboardCatalogues = {
     ...valencianUsersAndAccessRoles,
     ...valencianServers,
     ...valencianCloudAndEmail,
+    ...valencianGoLive,
     ...valencianBackups,
     ...valencianBackupRecovery,
     ...valencianDevices,

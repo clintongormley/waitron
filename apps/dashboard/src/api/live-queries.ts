@@ -532,6 +532,7 @@ export const QUERY_DEPENDENCIES = {
     ...OVERPAID_READS,
     "incidents",
     "backup_status",
+    "settings.recovery_pack",
     "content_suggestion_jobs",
     "content_suggestions",
     ...TRANSLATION_READS,

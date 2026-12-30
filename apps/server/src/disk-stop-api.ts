@@ -8,6 +8,8 @@ import "./errors.js";
 export interface DiskStopApiDeps {
   db: Database;
   disk: Pick<DiskFullState, "since">;
+  /** Whether Go live is under way, for the bar on every Dashboard page. */
+  goingLive: () => boolean;
 }
 
 const STATUS = {
@@ -24,7 +26,8 @@ export function mountDiskStopApi(app: Hono, deps: DiskStopApiDeps, log: Logger):
       // A full disk refuses the session stamp and change-log drain.
       const body = await deps.db.withWriteLock(async () => {
         await resolveManagementSession(deps.db, token, { touch: false });
-        return { stopped: deps.disk.since() !== null };
+        const stopped = deps.disk.since() !== null;
+        return deps.goingLive() ? { stopped, goingLive: true } : { stopped };
       });
       return c.json(body, 200);
     }),

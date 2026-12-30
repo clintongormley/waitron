@@ -45,7 +45,7 @@ const PRACTICE = [
 ];
 const LIVE = [
   ...["venue/venue.db", "venue/venue.db-wal", "venue/node.db", "venue/node.db-shm"],
-  ...["trading.env", "backup.env", "module-records/y.json"],
+  ...["trading.env", "backup.env", "module-records/y.json", "cloud/connection.json"],
 ];
 const LEFT = files(
   "live",
@@ -209,12 +209,12 @@ it("moves every entry of the state folder but those that stay", async () => {
     ...["recovery.lock", "stop-mark.json", "logs", "records", "scratch", "venue", "go-live"],
     ...["environment-recovery-move.json", "replaced-reset.json", "start-reports.json"],
   ];
-  const cameIn = ["trading.env", "backup.env", "module-records"];
+  const cameIn = ["trading.env", "backup.env", "module-records", "cloud"];
   expect((await fs.readdir(stateDir)).sort()).toEqual([...stay, ...cameIn].sort());
   // A new entry goes out: list it here only once live is known to do without it.
   const wentOut = [
     "backup-confirmation.json",
-    ...["admin-shutdown.json", "backup-download.json", "backup-room-start-deleted.json", "cloud"],
+    ...["admin-shutdown.json", "backup-download.json", "backup-room-start-deleted.json"],
     ...["checked-addresses.json", "fiscal-readiness-db-1", "fiscal-readiness-db-2", "flows"],
     ...["handover", "identity-change.json", "pair-copy", "pair-store", "pending-adoption.json"],
     ...["problem-reports", "replaced.json", "reset-request.json", "setup-box-name", "stream"],

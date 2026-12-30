@@ -265,7 +265,7 @@ function staleDestinationAlert(d: DestinationStatus): OngoingAlert {
       ...(cloudEnded ? { cloudEnded } : d.readErrorCode !== null ? { unchecked: true } : {}),
       ...(noneYet ? { noneYet } : {}),
     },
-    severity: noneYet && d.awaitingFirst ? "warning" : "error",
+    severity: "error",
     since: cloudEnded ? null : d.lastBackupAt,
     screen: cloudEnded && !d.cloudElsewhere ? "cloud" : BACKUP_SCREEN,
   };
@@ -340,7 +340,7 @@ export function backupAlertSource(deps: {
       }
       for (const d of status.destinations) {
         if (deps.safeMode && d.id === "cloud") continue;
-        if (d.stale) alerts.push(staleDestinationAlert(d));
+        if (d.stale && !d.awaitingFirst) alerts.push(staleDestinationAlert(d));
         const failed = deps.outcomes.failed.get(d.id);
         if (failed) {
           alerts.push({

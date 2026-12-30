@@ -1,3 +1,4 @@
+import { boxTimeWord } from "@waitron/ui/src/i18n/box-time.js";
 import { formatAbsoluteTime, formatZoneName } from "@waitron/shared";
 import { html, nothing, type ReactiveControllerHost } from "lit";
 import type { HourClockDecision } from "../hour-clock.js";
@@ -103,7 +104,7 @@ export const clockWaitStrings = {
     continuesIn: "Continues in",
     whySecondClock:
       "So no invoice series is ever repeated, the box checks its time over the internet, or you confirm it against this device's time.",
-    onBox: "This screen is on the box itself, so it cannot confirm the time.",
+    onBox: boxTimeWord("en-GB", "box_time.on_box"),
     whichCorrect:
       "It is very important that the box's time is set correctly. Which time is correct:",
     theServer: "The box",
@@ -136,7 +137,7 @@ export const clockWaitStrings = {
     continuesIn: "Sigue en",
     whySecondClock:
       "Para que ninguna serie de facturas se repita, el servidor comprueba su hora por internet, o tú la confirmas con la hora de este dispositivo.",
-    onBox: "Esta pantalla está en el propio servidor y no sirve para confirmar la hora.",
+    onBox: boxTimeWord("es-ES", "box_time.on_box"),
     whichCorrect: "Es muy importante que la hora del servidor sea correcta. ¿Cuál es la correcta?",
     theServer: "El servidor",
     bothWrong: "Las dos horas están mal",
@@ -170,7 +171,7 @@ export const clockWaitCa: Record<keyof typeof clockWaitStrings.en, string> = {
   continuesIn: "Continua d’aquí a",
   whySecondClock:
     "Per no repetir cap sèrie de factures, el servidor comprova l’hora per internet o tu la confirmes amb l’hora d’aquest dispositiu.",
-  onBox: "Aquesta pantalla és del mateix servidor i no serveix per confirmar l’hora.",
+  onBox: boxTimeWord("ca-ES", "box_time.on_box"),
   whichCorrect:
     "És molt important que l’hora del servidor sigui correcta. Quina hora és la correcta?",
   theServer: "El servidor",
@@ -207,7 +208,7 @@ export const clockWaitEu: typeof clockWaitCa = {
   continuesIn: "Jarraitzeko falta den denbora",
   whySecondClock:
     "Faktura-serierik ez errepikatzeko, Waitron zerbitzariak Internet bidez egiaztatzen du ordua edo zuk berresten duzu gailu honen orduarekin.",
-  onBox: "Pantaila hau Waitron zerbitzariarena da eta ezin da erabili ordua berresteko.",
+  onBox: boxTimeWord("eu-ES", "box_time.on_box"),
   whichCorrect:
     "Oso garrantzitsua da Waitron zerbitzariaren ordua zuzena izatea. Zein da ordu zuzena?",
   theServer: "Waitron zerbitzaria",
@@ -241,7 +242,7 @@ export const clockWaitGl: typeof clockWaitCa = {
   continuesIn: "Continúa dentro de",
   whySecondClock:
     "Para non repetir ningunha serie de facturas, o servidor comproba a hora por internet ou confírmala ti coa hora deste dispositivo.",
-  onBox: "Esta pantalla é do propio servidor e non serve para confirmar a hora.",
+  onBox: boxTimeWord("gl-ES", "box_time.on_box"),
   whichCorrect: "É moi importante que a hora do servidor sexa correcta. Cal é a hora correcta?",
   theServer: "O servidor",
   bothWrong: "Ningunha das dúas horas é correcta",
@@ -270,7 +271,7 @@ export const clockWaitValencia = {
   continuesIn: "Continua d’ací a",
   whySecondClock:
     "Per a no repetir cap sèrie de factures, el servidor comprova l’hora per internet o tu la confirmes amb l’hora d’este dispositiu.",
-  onBox: "Esta pantalla és del mateix servidor i no servix per a confirmar l’hora.",
+  onBox: boxTimeWord("ca-ES-valencia", "box_time.on_box"),
   whichCorrect:
     "És molt important que l’hora del servidor siga correcta. Quina hora és la correcta?",
   correctDevice: "Corregix l’hora d’este dispositiu i torna’t a connectar al servidor.",

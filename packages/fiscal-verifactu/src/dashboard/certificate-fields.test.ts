@@ -19,6 +19,7 @@ beforeEach(() => {
   document.body.append(host);
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   host.remove();
   setLocale(locale);
 });
@@ -42,7 +43,7 @@ async function fill(bytes: number, passphrase = "secret"): Promise<void> {
   await userEvent.fill(native("wt-input"), passphrase);
 }
 
-it("gives the file and its passphrase once both are filled", async () => {
+it("gives the file and its password once both are filled", async () => {
   const fields = new CertificateFields();
   draw(fields);
   expect(await fields.value()).toBeUndefined();
@@ -76,7 +77,16 @@ it.each(["secret", ""])("starts empty and hidden once cleared, after '%s'", asyn
   expect(await fields.value()).toBeUndefined();
 });
 
-it("never sends the first file's passphrase with a replacement", async () => {
+it.each([
+  [true, ""],
+  [false, "Drag the certificate file here, or"],
+])("offers dropping a file only where one can be dragged: touch %s", (touch, words) => {
+  vi.spyOn(window, "matchMedia").mockReturnValue({ matches: touch } as MediaQueryList);
+  draw(new CertificateFields());
+  expect(host.querySelector("wt-file-input")!.copy.drop).toBe(words);
+});
+
+it("never sends the first file's password with a replacement", async () => {
   const fields = new CertificateFields();
   draw(fields);
   await fill(3);
@@ -156,7 +166,7 @@ async function openedFields(installed = false) {
   return { fields, request, client, signal };
 }
 
-it("keeps Valid for a company name edit but never another tax ID or file", async () => {
+it("keeps Valid for a name edit when the answer is not bound to the name, but never for another tax ID or file", async () => {
   const { fields, request, client, signal } = await openedFields();
   request.mockResolvedValue({ reason: "valid" });
   expect(await fields.check(client, details, signal)).toEqual({ reason: "valid" });
@@ -218,7 +228,7 @@ it("does not resend an already installed file or keep a check across an account 
   expect(fields.validFor(details)).toBe(false);
 });
 
-it("requires the file to open again after editing the passphrase even after Valid", async () => {
+it("requires the file to open again after editing the password even after Valid", async () => {
   const { fields, request, client, signal } = await openedFields();
   request
     .mockResolvedValueOnce({ reason: "valid" })

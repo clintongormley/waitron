@@ -61,12 +61,14 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.practice.none_installed": "Non hai ningún certificado instalado.",
   "aeat_certificate.practice.installed_line":
     "Certificado instalado. A AEAT aceptou este certificado.",
+  "aeat_certificate.practice.not_accepted_on":
+    "A AEAT non aceptou este certificado o {date}. Non deu o motivo.",
+  "aeat_certificate.practice.refused_for":
+    "A AEAT rexeitou este certificado para o NIF {taxId} o {date}.",
   "aeat_certificate.practice.accepted": "Aceptado pola AEAT",
   "aeat_certificate.kind.sello": "Selo electrónico",
   "aeat_certificate.kind.representante": "Representante",
   "aeat_certificate.dialog.title": "Cambia os datos fiscais",
-  "aeat_certificate.dialog.use_holder": "Usa este nome e este NIF",
-  "aeat_certificate.dialog.answer_lost": "Waitron xa non ten a resposta da AEAT.",
   "aeat_certificate.dialog.demo": "O NIF non se pode cambiar en Demostración.",
   "aeat_certificate.dialog.changed_id": "O NIF cambia de {a} a {b}.",
   "aeat_certificate.dialog.file_label": "Ficheiro do certificado (.pfx ou .p12)",
@@ -87,6 +89,23 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.unreadable": "Waitron non pode ler este ficheiro de certificado.",
   "aeat_certificate.refused.old_encryption": "Este ficheiro usa un cifrado antigo.",
   "aeat_certificate.refused.no_private_key": "Este ficheiro non ten chave privada.",
+  "aeat_certificate.go_live.valid_until": "Válido ata o {date}",
+  "aeat_certificate.go_live.expires_on": "Caduca o {date} · quedan {days} días",
+  "aeat_certificate.go_live.none":
+    "Non hai ningún certificado instalado. O servidor necesita un para enviar as túas vendas á Axencia Tributaria.",
+  "aeat_certificate.go_live.other_name":
+    "O certificado está a outro nome, {holder}, pero ten o mesmo NIF. Podes pasar a En servizo, e {name} será o nome que saia nas túas facturas.",
+  "aeat_certificate.go_live.other_name_no_tax_id":
+    "O certificado está a outro nome, {holder}, e non mostra ningún NIF. Podes pasar a En servizo, e {name} será o nome que saia nas túas facturas.",
+  "aeat_certificate.go_live.issued_to": "Emitido a nome de {holder}",
+  "aeat_certificate.go_live.after_expiry":
+    "Despois, as vendas continúan, pero non se envían á Axencia Tributaria ata que se instale un novo.",
+  "aeat_certificate.go_live.not_accepted":
+    "A Axencia Tributaria non o aceptou o {date}. Non deu o motivo.",
+  "aeat_certificate.go_live.other_taxpayer": "É do NIF {nif}, non do {taxId}",
+  "aeat_certificate.go_live.not_for_tax_id": "Non serve para o NIF {taxId}",
+  "aeat_certificate.go_live.unusable": "Este certificado non se pode usar",
+  "aeat_certificate.go_live.valid_from": "Válido só a partir do {date}",
   "aeat_certificate.refused.passphrase_wrong": "Este contrasinal non abre o ficheiro.",
   "aeat_certificate.refused.expired": "Este certificado caducou o {date}.",
   "aeat_certificate.refused.not_yet_valid": "Este certificado só é válido a partir do {date}.",

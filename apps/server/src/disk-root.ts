@@ -17,11 +17,8 @@ export async function currentDiskKeyId(db: Database | Transaction): Promise<stri
   return current === null ? undefined : masterKeyId(current.publicKey).toString("hex");
 }
 
-export async function diskKeyIdInCopy(
-  databasePath: string,
-  options?: { immutable: boolean },
-): Promise<string | undefined> {
-  const opened = await openBackupQuery(databasePath, options);
+export async function diskKeyIdInCopy(databasePath: string): Promise<string | undefined> {
+  const opened = await openBackupQuery(databasePath);
   try {
     for await (const row of opened.query.rows(
       "select public_key from master_keys order by number desc limit 1",
@@ -60,12 +57,19 @@ export async function saveDiskRoot(stateDir: string, masterKey: Uint8Array): Pro
   }
 }
 
+/** The files that `pruneDiskRoots` deletes: none where the folder is missing. */
+export async function oldDiskRoots(stateDir: string, currentKeyId?: string): Promise<string[]> {
+  const names = await readdir(join(stateDir, DISK_ROOT_DIR)).catch((error: unknown) => {
+    if (errnoOf(error) !== "ENOENT") throw error;
+    return [];
+  });
+  return names.filter((name) => /^[0-9a-f]{16}(?:\.tmp)?$/.test(name) && name !== currentKeyId);
+}
+
 export async function pruneDiskRoots(stateDir: string, currentKeyId: string): Promise<void> {
   const folder = join(stateDir, DISK_ROOT_DIR);
-  const names = await readdir(folder);
-  for (const name of names)
-    if (/^[0-9a-f]{16}(?:\.tmp)?$/.test(name) && name !== currentKeyId)
-      await rm(join(folder, name), { force: true });
+  for (const name of await oldDiskRoots(stateDir, currentKeyId))
+    await rm(join(folder, name), { force: true });
   await syncFolderHolding(join(folder, currentKeyId));
 }
 

@@ -354,6 +354,7 @@ it("refreshes the open alerts passively and when incidents change", async () => 
     { type: "bill_reopenings" },
     { type: "incidents" },
     { type: "backup_status" },
+    { type: "settings.recovery_pack" },
     { type: "content_suggestion_jobs" },
     { type: "content_suggestions" },
     ...[

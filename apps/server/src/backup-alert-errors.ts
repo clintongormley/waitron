@@ -3,12 +3,13 @@ import "@waitron/shared";
 declare module "@waitron/shared" {
   interface ErrorParams {
     /** A backup destination's newest good backup is overdue (`isOverdue` in `backup-status.ts`; the
-     * Waitron Cloud copy by the two-day limit alone), none of this box's is known there, it could not
-     * be read, or this box has no Cloud connection left. `destination` is the backend id (never a
-     * secret). At most one of the others is set: `unchecked` when it could not be read, `noneYet`
-     * when it was and no backup of this box's is known there (for Waitron Cloud, by this box's own
-     * record), `cloudEnded` when this box has no Cloud connection left. Built as data by the backups
-     * alert source, never thrown. */
+     * Waitron Cloud copy by the two-day limit alone), none of this box's is known there (raised
+     * only without `awaitingFirst`, see `backup-status.ts`), it could not be read, or this box has
+     * no Cloud connection left. `destination` is the backend id (never a secret). At most one of
+     * the others is set: `unchecked` when it could not be read, `noneYet` when it was and no
+     * backup of this box's is known there (for Waitron Cloud, by this box's own record),
+     * `cloudEnded` when this box has no Cloud connection left. Built as data by the backups alert
+     * source, never thrown. */
     "backup.destination_overdue": {
       destination: string;
       unchecked?: true;
@@ -82,9 +83,8 @@ declare module "@waitron/shared" {
      * is out of date or missing. `errorCode` is the failure's cause, `unknown` when unnamed. Built
      * as data by the sealed-state alert source, never thrown. */
     "backup.sealed_state_failed": { errorCode: string };
-    /** Nobody received the recovery pack made when this box went live, and its master key is still the
-     * current one, or the note of it cannot be read. Built as data by the recovery-pack alert source,
-     * never thrown. */
+    /** Nobody has downloaded, printed or copied this restaurant's own recovery pack: `pending` in the
+     * pack record. Built as data by the recovery-pack alert source, never thrown. */
     "backup.recovery_pack_not_received": Record<string, never>;
   }
 }

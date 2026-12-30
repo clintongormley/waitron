@@ -10,7 +10,6 @@ import { switchHintStyles } from "./widgets/switch-hint.js";
 import type { SafeModePart } from "@waitron/shared";
 import * as restart from "./restart-dialog.js";
 import {
-  capturePhoneLink,
   closePhoneWindow,
   openOnPhone,
   registerPhoneActions,
@@ -86,6 +85,7 @@ import {
 } from "@waitron/shared";
 import { navMatches, destinationMatches, type NavSearchDestination } from "./nav-search.js";
 import { accountMenu, accountMenuStyles } from "./account-menu.js";
+import { captureBoxScreenLink, goLiveLinks, goLivePage } from "./go-live-way-in.js";
 import { sidebarHeadingStyles } from "./sidebar-heading-styles.js";
 import { dashboardAppStyles } from "./dashboard-app.styles.js";
 import { DRAWER_BREAKPOINT, FOLDED_BY_DEFAULT, readStoredFold, storeFold } from "./sidebar-fold.js";
@@ -104,9 +104,8 @@ import "@waitron/ui/src/components/wt-powered-by.js";
 import "@waitron/ui/src/components/wt-venue-logo.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { currentLocale, pickLocale, setLocale, t, fill } from "./i18n/t.js";
-import { taxRefusal } from "./screens/venue-tax-refusal.js";
-import { wasSignInCancelled } from "./api/fresh-sign-in.js";
-import { codeOf, codeMessage, paramsOf } from "./i18n/codes.js";
+import { openTaxWindow } from "./tax-window.js";
+import { codeOf, codeMessage } from "./i18n/codes.js";
 import { applyVenueTheme, readVenueTheme, setContentLanguages } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-waitron-lockup.js";
 import { DashboardQueries } from "./api/query-controller.js";
@@ -130,7 +129,6 @@ import {
   type DashboardFurtherScreen,
   type DashboardRequest,
   type DashboardModuleContext,
-  type TaxWindow,
   type TableCodesProvider,
   type MenuPeriodUsageProvider,
   type DashboardSettingSearchDestination,
@@ -216,7 +214,7 @@ import { MonthDownloadNotice } from "./widgets/month-download-notice.js";
 import {
   alertToastStyles,
   alertToastView,
-  makeAlertToastNotice,
+  nextAlertToast,
   type AlertToastNotice,
 } from "./widgets/alert-toast.js";
 import type { DashboardApi } from "./api/client.js";
@@ -1129,7 +1127,7 @@ export class DashboardApp extends LitElement {
 
   readonly #openBoxLink = (event: Event): void => {
     const guide = captureGuideLink(event);
-    if (!guide) return capturePhoneLink(event, this.#phoneOptions());
+    if (!guide) return captureBoxScreenLink(event, this.#phoneOptions());
     this.#guideOpener = guide.opener;
     this.guideUrl = guide.href;
   };
@@ -1498,10 +1496,12 @@ export class DashboardApp extends LitElement {
       this.#alertQueries.release("listAlerts");
       return;
     }
-    const arrived = this.#alertArrivals.next(response.alerts);
-    this.alerts = response.alerts;
-    if (arrived.length === 0) return;
-    this.alertToast = makeAlertToastNotice(arrived, response.alerts, this.#canOpenScreen);
+    const alerts = (this.alerts = response.alerts);
+    const next = nextAlertToast(this.alertToast, this.#alertArrivals, alerts, this.#canOpenScreen);
+    // Another tone draws the pop-up anew, which drops the focus as its closing does.
+    const redrawn = next?.tone !== this.alertToast?.tone;
+    const toast = redrawn ? this.renderRoot.querySelector("[data-test=alert-toast]") : null;
+    this.#closeToast(toast, () => (this.alertToast = next));
   }
 
   #clearAlerts(): void {
@@ -1550,6 +1550,10 @@ export class DashboardApp extends LitElement {
   override willUpdate(changed: PropertyValues): void {
     if (changed.has("screen") || changed.has("calendarNavView")) this.#openGroupOf(this.screen);
     if (changed.has("screen")) this.localLogin = false;
+    if (changed.get("screen") === "go-live" && this.sessionPersonId !== undefined) {
+      this.#diskStopQueries.release("getDiskStop");
+      this.#watchDiskStop();
+    }
     if (this.stripPanel !== null && (changed.has("screen") || !this.#folded()))
       this.stripPanel = null;
   }
@@ -1592,9 +1596,9 @@ export class DashboardApp extends LitElement {
       .flatMap(({ pages }) => pages)
       .find((entry) => this.#isCurrentNavPage(entry));
     document.title =
-      page === undefined
+      page === undefined && this.screen !== "go-live"
         ? t("nav.document_title_none")
-        : fill("nav.document_title", { page: page.label });
+        : fill("nav.document_title", { page: page?.label ?? t("go_live.title") });
     if (
       (changed.has("contentLanguagesReady") || changed.has("contentLanguageError")) &&
       this.sessionPersonId !== undefined
@@ -1662,12 +1666,12 @@ export class DashboardApp extends LitElement {
     this.screen = "login";
     diag.record("info", "nav", { screen: "login" });
     this.#broadcastSessionDeadline(0);
-    const keepReport =
+    const keepAddress =
       next === null &&
       (code === "management_session.required" || code === "management_session.expired") &&
-      this.#requestedSalesReportDay() !== null;
+      (this.#requestedSalesReportDay() !== null || this.#url.read("dashboard") === "go-live");
     const initialExpiry = this.checkingSession && code === "management_session.expired";
-    if (!initialExpiry && !keepReport) this.#url.write({ dashboard: next }, true);
+    if (!initialExpiry && !keepAddress) this.#url.write({ dashboard: next }, true);
     this.#permissionContinuation.notify();
     if (code === "node.reset") this.venueName = "";
     if (this.isConnected) {
@@ -1794,48 +1798,7 @@ export class DashboardApp extends LitElement {
         renderPanel: this.#renderPanel,
         calendarViews,
         calendarPainter,
-        taxWindow: async (): Promise<TaxWindow> => {
-          const api = this.api;
-          const {
-            issuer: { legalName, taxId },
-          } = await this.api.getVenueDetails();
-          const window: TaxWindow = {
-            saved: { legalName, taxId },
-            mode:
-              this.onboardingIntent === "prepare"
-                ? "preparation"
-                : (this.onboardingIntent ?? "live"),
-            get labels() {
-              return {
-                name: t("venue_details.legal_name"),
-                live: t("venue_details.tax_id_live"),
-                note: t("venue_details.legal_name_note"),
-                continue: t("action.continue"),
-              };
-            },
-            taxRefusal,
-            wasSignInCancelled,
-            async save(body, signal, installed) {
-              try {
-                return await api.saveTaxDetails(body, signal, installed);
-              } catch (error) {
-                if (
-                  codeOf(error) === "venue.detail_changed" ||
-                  (codeOf(error) === "sif.identity_change_waiting" &&
-                    paramsOf(error)?.reason === "head_moved")
-                ) {
-                  const fresh = await api.getVenueDetails().catch(() => undefined);
-                  if (fresh)
-                    window.saved = { legalName: fresh.issuer.legalName, taxId: fresh.issuer.taxId };
-                }
-                throw error;
-              } finally {
-                api.liveData.invalidate([{ type: "taxpayer" }]);
-              }
-            },
-          };
-          return window;
-        },
+        taxWindow: () => openTaxWindow(this.api, () => this.onboardingIntent),
         invoicePreviewHref: invoicePreviewHref(this.#canOpenScreen("invoices")),
       };
       if (enabled.includes(c.module)) this.#moduleContexts.set(c.module, ctx);
@@ -2213,6 +2176,21 @@ export class DashboardApp extends LitElement {
           </main>
         </div>`;
     }
+    if (this.screen === "go-live")
+      return goLivePage({
+        banner: html`${this.#banner(false, false)} ${this.#safeNotice()}`,
+        safeMode: this.offParts.length > 0,
+        api: this.api,
+        moduleContexts: this.#moduleContexts,
+        sessionKey: `${this.myPersonId}:${this.sessionGeneration}`,
+        personId: this.myPersonId,
+        venueName: this.venueName,
+        permissionContinuation: this.#permissionContinuation,
+        localeSelected: (event) => void this.#onLocaleSelected(event),
+        cancelled: () => void this.#leaveGoLive(false),
+        identityChanged: () => void this.#rereadVenueName(),
+        done: (event) => void this.#leaveGoLive(true, event.detail),
+      });
     return html`
       <div
         class="shell"
@@ -2419,10 +2397,15 @@ export class DashboardApp extends LitElement {
     this.#afterSafeRestart();
   };
 
+  #safeNotice(slot?: string) {
+    const done = this.safeEnd === "done";
+    const { offParts, safeFailure } = this;
+    const failed = this.#safeRestart?.failed;
+    return restart.safeNotice(offParts, safeFailure, done, failed, this.#askEndSafeMode, slot);
+  }
+
   #notices(slot?: string): TemplateResult {
-    return html`${this.#diskStopScreen(slot)}
-      ${this.offParts.length ? restart.safeNotice(restart.safeMessage(this.offParts, this.safeFailure), this.safeEnd === "done", this.#safeRestart?.failed, this.#askEndSafeMode, slot) : nothing}
-      ${this.#updateBar(slot)}
+    return html`${this.#diskStopScreen(slot)} ${this.#safeNotice(slot)} ${this.#updateBar(slot)}
       <div class="toast-stack" slot=${slot ?? nothing}>
         ${
           this.saveRefusal === null
@@ -2438,7 +2421,7 @@ export class DashboardApp extends LitElement {
         }
         ${alertToastView({
           notice: this.alertToast,
-          held: this.accountMenuOpen,
+          held: this.accountMenuOpen || this.#alertArrivals.held,
           alerts: this.alerts,
           canOpen: this.#canOpenScreen,
           activate: (event) => this.#onToastActivate(event),
@@ -2513,9 +2496,24 @@ export class DashboardApp extends LitElement {
     ></wt-banner>`;
   }
 
+  /** Out of Go live, for the live Dashboard once the restaurant is live. */
+  async #leaveGoLive(live: boolean, reported?: Promise<void>): Promise<void> {
+    if (live) await this.#probeSession();
+    if (this.screen !== "go-live") return;
+    this.#selectScreen("overview", () => void this.#focusMain());
+    await this.#alertArrivals.holdUntil(reported, () => {
+      this.#alertQueries.release("listAlerts");
+      this.#watchAlerts();
+    });
+    void this.renderRoot.querySelector("dashboard-still-to-do")?.refresh();
+  }
+
   #demoBar(authenticated: boolean): TemplateResult | typeof nothing {
     if (this.onboardingIntent !== "demo" && this.onboardingIntent !== "prepare") return nothing;
+    const prepare = authenticated && this.onboardingIntent === "prepare";
+    const running = prepare && this.diskStop?.goingLive === true;
     const links = [
+      ...(prepare ? goLiveLinks(running, this.#sessionPermissions.includes("node.manage")) : []),
       { label: t("demo_bar.dashboard"), href: "/", current: true },
       { label: t("demo_bar.device"), href: "/app/" },
       ...(this.onboardingIntent === "demo" &&
@@ -2528,7 +2526,7 @@ export class DashboardApp extends LitElement {
     ];
     return html`<wt-demo-bar
       data-test="demo-bar"
-      .modeLabel=${t(`mode.${this.onboardingIntent}`)}
+      .modeLabel=${running ? "" : t(`mode.${this.onboardingIntent}`)}
       .navigationLabel=${t("demo_bar.navigation")}
       .links=${links}
     ></wt-demo-bar>`;
@@ -2859,6 +2857,8 @@ export class DashboardApp extends LitElement {
   #permittedScreen(requested: string | null): ScreenId {
     if (this.#confinedToInvoices()) return "invoices";
     if (requested === "my-schedule") return requested;
+    if (requested === "go-live" && ["prepare", "live"].includes(this.onboardingIntent ?? ""))
+      return requested;
     if (requested === "my-hours" && this.#enabledModules.includes("workforce")) return requested;
     const item = [...CORE_NAV_ITEMS, ...UNLISTED_SCREENS].find(
       (entry) => entry.screen === requested,

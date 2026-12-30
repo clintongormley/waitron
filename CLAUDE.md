@@ -518,8 +518,8 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
 - **Restore, promotion and Go live start a new chain under a new installation name.**
   Setup/Go live/restore/promotion/conflict switch use five symbols for the box's UTC minute, after a second
   clock agrees within 30 seconds. The box's internet time service saying it is synchronised carries
-  on by itself, and AEAT's time is not read for it (owner, 2026-11-11; 2026-11-13); Go live accepts nothing else;
-  another machine's clock counts only once the person proved on that page (the browser's hold on first setup,
+  on by itself, and AEAT's time is not read for it (owner, 2026-11-11; 2026-11-13).
+  Another machine's clock counts only once the person proved on that page (the browser's hold on first setup,
   `X-Waitron-Setup-Owner`, the backup's master key on restore, a `node.manage` sign-in on promotion, the venue's
   current master key on the conflict switch) confirms both times or sets the box's clock from that
   machine (owner, 2026-11-13; the conflict switch's proof, 2026-11-15 and 2026-11-21). A restore's start uses the restore page's choice while the box's boot id
@@ -528,6 +528,10 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
   backup or typed on the waiting page. The setup page's Provision likewise uses a device time the
   person confirmed on that page, while the box has not rebooted, the server has not restarted and
   its clock has not been stepped (the owner landed #3600 with this choice named, 2026-11-17); on a development box, for a preproduction setup, Provision takes the box's own clock instead, also after a restart or a clock step (owner, 2026-11-17, #3695).
+  Go live accepts a confirmation from another device with a fresh `node.manage` proof
+  for one run only, while the box stays on the same
+  boot and its clock stays within one second of the time carried forward from confirmation. Live's
+  first start checks again (owner, 2026-12-28, "Yes, as in first setup (Recommended)").
   A producer change takes the box's current minute once the time service says it is synchronised, or
   on a weaker confirmation: any person the till or Box status lets confirm the time (owner,
   2026-11-22), even with no second clock (A993 decision 3, the plan's).
@@ -535,7 +539,7 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
   [conventions-data.md](docs/developers/conventions-data.md#root-receipts-moved-on-2026-11-06). Only
   preproduction throwaway skips second-clock/history checks; refuse it outside preproduction. On a development box (`WAITRON_ENV=dev`) a preproduction first setup on the setup page takes the box's own clock as its second clock (owner, 2026-11-17); the person still confirms it there.
   Restore takes one source; working-time chain continues from its head. Guards:
-  go-live-refusals/go-live-build/hour-selection/hour-clock/hour-clock-time-service/hour-setup-clock/hour-setup-defaults/hosted-hour-recovery/start-clock-waiting/minute-selection-unknown-name
+  go-live-refusals/go-live-build/go-live-api.boot/hour-selection/hour-clock/hour-clock-time-service/hour-setup-clock/hour-setup-defaults/hosted-hour-recovery/start-clock-waiting/minute-selection-unknown-name
   suites (the last weaker than its name) and `packages/workforce/src/restore-continuation.test.ts`,
   weaker than the rule.
 - **A box holding a `node_handover_restriction` row starts restricted, before every worker; a

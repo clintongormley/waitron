@@ -1,8 +1,62 @@
 # Pasa a vendas reais
 
-Un servidor en modo Preparación non pode pasar a vendas reais. Para abrir o restaurante de verdade, exporta a configuración coa que practicaches, impórtaa nun servidor baleiro e comeza a vender alí. Faino cando teñas o local pechado.
+Cando remates de practicar, o teu servidor de preparación convértese no restaurante de verdade desde o Panel. Quedan os teus produtos, mesas, puntos de venda e persoal, e bórrase todo o que vendiches para practicar. Faino co local pechado, porque os puntos de venda paran mentres o servidor se reinicia.
 
-## Antes de comezar {#before-you-start}
+Se o servidor está conectado a Waitron Cloud, segue conectado. Os códigos QR impresos das túas cartas deixan de funcionar mentres o servidor se reinicia e volve conectarse, e despois abren outra vez as mesmas cartas.
+
+## Antes de pasar a En servizo {#before-you-start}
+
+Só o pode facer un administrador que teña un enderezo electrónico na súa conta. En modo seguro, Waitron non pode pasar a En servizo. Escolle **Pasa a En servizo** na barra superior do Panel.
+
+A páxina amosa o nome ou razón social e o NIF que levarán as túas facturas e o certificado co que se envían as túas vendas á AEAT. Se o nome ou o NIF non son correctos, escolle **Cambia** e escribe os correctos. Se o servidor ten un certificado, un NIF novo necesita **Valida o certificado** antes de gardar. Se o certificado instalado é dunha empresa con outro NIF, escolle **Substitúe o certificado**, abre o teu e escribe aí o teu NIF. Para usar outro certificado, escolle **Substitúe o certificado**, ou **Instala o certificado** se o servidor non ten ningún. Todos abren [a mesma xanela que Axustes do local](aeat-certificate.md#dashboard-check). Se o servidor non pode usar o seu certificado, a páxina di por que, e **Pasa a En servizo** aparece cando instalas un que funciona.
+
+**Un restaurante de cada vez.** Se varios restaurantes comparten NIF, non escollas **Pasa a En servizo** nun servidor mentres outro dos seus estea pasando a En servizo, se estea configurando ou restaurando, estea substituíndo o principal ou estea [recuperando unha identidade de facturación en conflito](box-status.md#invoice-conflict). Abre a páxina **Pasa a En servizo** só cando ese servidor remate. Se daquela xa a tiñas aberta, volve cargala. Se non, dous servidores poden usar os mesmos números de factura, e a AEAT rexeita as facturas dun dos restaurantes.
+
+## Que se borra e que queda {#what-stays}
+
+Bórranse para sempre todas as vendas, os pedidos abertos, as reservas, as horas traballadas e as compras de Preparación, incluídas as reservas futuras. Se cres que quererás volver velas, [descarga antes unha copia de seguridade](backups.md#download) e gárdaa co seu [paquete de recuperación](backups.md#recovery-pack). Con ela restáurase un servidor de preparación, non o teu restaurante de verdade.
+
+Quedan:
+
+- Os teus produtos, cartas, mesas e horarios de apertura.
+- Os teus usuarios, cos mesmos contrasinais, PIN e claves de acceso, e as quendas desde hoxe. Todos menos ti volven iniciar sesión.
+- Os teus puntos de venda e impresoras. Non fai falta vinculalos de novo.
+- Os teus lectores de tarxetas SumUp.
+- Os axustes do teu servidor de correo e das copias de seguridade.
+
+**Stripe non queda.** Se o usas, os teus lectores de tarxetas deixan de funcionar ata que [configures Stripe de novo](modules.md#set-up) e os engadas.
+
+## Pasa a En servizo {#go-live}
+
+Marca **Entendo que non se pode desfacer**, escolle **Pasa a En servizo** e confirma que es ti se cho pide. Entón a páxina amosa tres pasos:
+
+- **Comprobando o teu certificado coa Axencia Tributaria**.
+- **Configurando o restaurante En servizo**. O servidor prepara os seus números de factura desde que abres a páxina **Pasa a En servizo**. Se escolles **Pasa a En servizo** antes de que pasen uns dous minutos e medio, este paso agarda o tempo que falte. O que vendan os puntos de venda mentres tanto segue sendo de práctica e tamén se borra.
+- **Reiniciando o servidor**. Os puntos de venda volven funcionar cando volve o servidor.
+
+Deixa o servidor aceso e a páxina aberta. Se a pechas, o servidor segue igualmente: escolle **Pasando a En servizo** na barra superior do Panel para ver por onde vai.
+
+Se o servidor non pode comprobar a súa hora por internet, a páxina amosa a súa hora a carón da do teu dispositivo. Se as dúas son correctas, escolle **Confirma a hora**. Nese caso, os dous minutos e medio empezan a contar cando escolles **Pasa a En servizo**.
+
+Cando a páxina di que o teu restaurante xa está En servizo, todas as vendas son reais e envíanse á AEAT.
+
+## Garda o paquete de recuperación {#save-pack}
+
+Escolle de seguida **Seguinte: paquete de recuperación** e descarga, imprime ou copia o paquete. Necesítalo para abrir as túas copias de seguridade, así que gárdao nun lugar seguro, lonxe do servidor. Garda tamén o que tiñas en Preparación, porque abre as túas copias anteriores. Despois escolle **Vai ao Panel**.
+
+Se saíches sen gardalo, abre **Resumo** e, en **Pendente de facer**, escolle **Descarga un novo paquete de recuperación**. A mesma lista amosa que máis falta, como conectar Stripe.
+
+## Se falla {#if-it-fails}
+
+Non se perde nada de Preparación, e a páxina di por que fallou se o servidor o sabe. Escolle o botón que ofrece para esa causa ou **Comeza de novo**, ou escolle **Volve a Preparación** para seguir practicando. Se o servidor xa parara os puntos de venda e non puido abrilos de novo, non poden vender ata que escollas **Volve a Preparación**.
+
+Se a Axencia Tributaria rexeitou o teu certificado e cres que agora o aceptaría, escolle **Valida o certificado**, a carón do certificado na páxina **Pasa a En servizo**, para preguntarlle de novo.
+
+Se o servidor se reinicia pero o restaurante En servizo non se abre, o servidor amosa unha páxina propia. Se ofrece **Volve a Preparación**, escólleo e introduce o correo e o contrasinal dun administrador ou a chave mestra. Se di que o cambio entre Preparación e En servizo non rematou, escolle **Téntao de novo**. Unha vez aberto o restaurante En servizo, non hai volta atrás.
+
+## Pasa a En servizo noutro servidor {#another-box}
+
+Faino así se o restaurante de verdade vai funcionar noutra máquina. Exportas a configuración coa que practicaches, impórtala nun servidor baleiro e comezas a vender alí. Faino cando teñas o local pechado.
 
 Ten a man:
 
@@ -26,7 +80,7 @@ A exportación non inclúe as vendas, os dispositivos vinculados e a impresora q
 
 ## Configura o servidor novo {#set-up}
 
-**Un restaurante de cada vez.** Se varios restaurantes comparten NIF, non configures un servidor mentres outro dos seus se estea configurando ou restaurando, estea substituíndo o principal ou estea [recuperando unha identidade de facturación en conflito](box-status.md#invoice-conflict). Abre a páxina de configuración só cando ese servidor remate. Se daquela xa a tiñas aberta, volve cargala e énchea outra vez, ou agarda tres minutos desde que remate o outro servidor antes de escoller **Configura este servidor**. Se non, dous servidores poden usar os mesmos números de factura, e a AEAT rexeita as facturas dun dos restaurantes.
+**Un restaurante de cada vez.** Se varios restaurantes comparten NIF, non configures un servidor mentres outro dos seus se estea configurando ou restaurando, estea pasando a En servizo, estea substituíndo o principal ou estea [recuperando unha identidade de facturación en conflito](box-status.md#invoice-conflict). Abre a páxina de configuración só cando ese servidor remate. Se daquela xa a tiñas aberta, volve cargala e énchea outra vez, ou agarda tres minutos desde que remate o outro servidor antes de escoller **Configura este servidor**. Se non, dous servidores poden usar os mesmos números de factura, e a AEAT rexeita as facturas dun dos restaurantes.
 
 Conecta o servidor novo á rede do local e acéndeo. Mentres o de preparación estea aceso, `waitron.local` pode abrir ese, así que usa o enderezo con números que amosa a pantalla do novo, como `http://192.168.1.21/setup/trust`. Un servidor que restableciches séguese abrindo en `waitron.local`.
 

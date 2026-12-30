@@ -45,7 +45,7 @@ it("reads back the swap file it wrote, which only the server may read", async ()
 
 it("answers null where there is no folder, no swap file, or only empty folders", async () => {
   expect(await readGoLiveSwap(stateDir)).toBeNull();
-  await put("go-live/live/venue/venue.db", "go-live/pack-not-received.json");
+  await put("go-live/live/venue/venue.db");
   expect(await readGoLiveSwap(stateDir)).toBeNull();
   await fs.mkdir(join(stateDir, "go-live/practice/venue"), { recursive: true });
   expect(await readGoLiveSwap(stateDir)).toBeNull();

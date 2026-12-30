@@ -1,6 +1,7 @@
 import { staffCatalogueText } from "@waitron/shared";
 
 export const enBoxTimeWords = {
+  "box_time.on_box": "This screen is on the box itself, so it cannot confirm the time.",
   "box_time.title": "Check the time",
   "box_time.loading": "Reading the box's time…",
   "box_time.important": "It is very important that the time on the box is correct.",
@@ -25,6 +26,7 @@ export const enBoxTimeWords = {
 export type BoxTimeWord = keyof typeof enBoxTimeWords;
 
 export const esBoxTimeWords = {
+  "box_time.on_box": "Esta pantalla está en el propio servidor y no sirve para confirmar la hora.",
   "box_time.title": "Comprobar la hora",
   "box_time.loading": "Leyendo la hora del servidor…",
   "box_time.important": "Es muy importante que la hora del servidor sea correcta.",
@@ -47,6 +49,7 @@ export const esBoxTimeWords = {
 } satisfies Record<BoxTimeWord, string>;
 
 export const catalanBoxTimeWords = {
+  "box_time.on_box": "Aquesta pantalla és del mateix servidor i no serveix per confirmar l’hora.",
   "box_time.title": "Comprova l’hora",
   "box_time.loading": "S’està llegint l’hora del servidor…",
   "box_time.important": "És molt important que l’hora del servidor sigui correcta.",
@@ -69,6 +72,8 @@ export const catalanBoxTimeWords = {
 } satisfies Record<BoxTimeWord, string>;
 
 export const valencianBoxTimeWords = {
+  "box_time.both_wrong": "Cap de les dos hores és correcta",
+  "box_time.on_box": "Esta pantalla és del mateix servidor i no servix per a confirmar l’hora.",
   "box_time.important": "És molt important que l’hora del servidor siga correcta.",
   "box_time.device_says": "Data i hora d’este dispositiu:",
   "box_time.device": "Este dispositiu",
@@ -77,6 +82,7 @@ export const valencianBoxTimeWords = {
 };
 
 export const galicianBoxTimeWords = {
+  "box_time.on_box": "Esta pantalla é do propio servidor e non serve para confirmar a hora.",
   "box_time.title": "Comproba a hora",
   "box_time.loading": "Lendo a hora do servidor…",
   "box_time.important": "É moi importante que a hora do servidor sexa correcta.",
@@ -98,6 +104,8 @@ export const galicianBoxTimeWords = {
 } satisfies Record<BoxTimeWord, string>;
 
 export const basqueBoxTimeWords = {
+  "box_time.on_box":
+    "Pantaila hau Waitron zerbitzariarena da eta ezin da erabili ordua berresteko.",
   "box_time.title": "Egiaztatu ordua",
   "box_time.loading": "Waitron zerbitzariaren ordua irakurtzen…",
   "box_time.important": "Oso garrantzitsua da Waitron zerbitzariaren ordua zuzena izatea.",

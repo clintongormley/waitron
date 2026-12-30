@@ -361,12 +361,11 @@ na lapela **Tíckets** do departamento.
 Abre **Axustes do local → Negocio**. Para actualizar o nome ou razón social, rexistra primeiro
 o novo nome na Axencia Tributaria. Logo escolle **Cambia** xunto a **Nome ou razón social e NIF**.
 
-En Preparación, comproba o NIF antes de instalar o certificado do teu asesor. Se non tes
-un certificado instalado, escolle **Cambia** e escribe o NIF correcto. Ao instalar o certificado
+En Preparación, se o NIF non é correcto, escolle **Cambia** e escribe o correcto. Se hai un
+certificado instalado, escolle **Valida o certificado** antes de gardar. Ao instalar o certificado
 do teu asesor, conserva o teu NIF e escolle **Valida o certificado**.
-Se xa tes un certificado instalado e o NIF é incorrecto, escolle **Substitúe o certificado**
-e abre o certificado do NIF correcto.
-Escolle **Usa este nome e este NIF** só se os datos son os do teu negocio.
+Se o certificado instalado é dunha empresa con outro NIF, escolle **Substitúe o certificado**,
+abre o teu e escribe aí o teu NIF.
 As facturas anteriores conservan o NIF antigo.
 
 Todas as facturas completas levan impreso o domicilio fiscal da empresa. Se é incorrecto ou está

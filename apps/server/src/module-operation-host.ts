@@ -32,6 +32,7 @@ export function createFirstSetupModuleHost(options: {
   assertClaimAllowed?: (hold: import("@waitron/provisioning").FirstSetupHold) => Promise<void>;
   testClock?: ModuleOperationHost["testClock"];
   timeServiceSynchronised?: ModuleOperationHost["timeServiceSynchronised"];
+  goLiveTime?: ModuleOperationHost["goLiveTime"];
   readBoot?: ModuleOperationHost["readBoot"];
   grantClock?: () => number;
   nameWait?: import("@waitron/provisioning").NameWait;

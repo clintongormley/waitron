@@ -57,7 +57,12 @@ const REASONS = new Map<string | null, Reason>([
   ["4116", { words: "id_format", corrects: "taxId" }],
   ["4115", { words: "incorrect_id", corrects: "taxId" }],
   ["4112", { words: "certificate", corrects: "certificate" }],
+  ["fiscal.certificate_not_accepted", { words: "not_accepted" }],
 ]);
+
+/** What the agency's code for a refused test means. */
+export const agencyAnswer = (code: string | null): Reason =>
+  REASONS.get(code) ?? { words: "refused" };
 
 /** The sentence for a refused test, and what corrects it. Without a tax ID the sentence names
  * none, and nothing is said to correct it. */
@@ -67,10 +72,9 @@ export function agencyTestRefusal(refusal: {
   taxId: string;
 }): { text: string; corrects?: "taxId" | "certificate" } {
   const { locale, code, taxId } = refusal;
+  const answer = agencyAnswer(code);
   const { words, corrects }: Reason =
-    code === "fiscal.certificate_not_accepted"
-      ? { words: "not_accepted" }
-      : (taxId && REASONS.get(code)) || { words: "refused" };
+    taxId || answer.words === "not_accepted" ? answer : { words: "refused" };
   const text = pickStaffText(AGENCY_TEST_STRINGS[words], locale).replace("{taxId}", () => taxId);
   return { text, ...(corrects && { corrects }) };
 }

@@ -1,5 +1,6 @@
 import type { LiveData } from "./live-data.js";
 import type { LitElement, TemplateResult, nothing } from "lit";
+import type { Ref } from "lit/directives/ref.js";
 import type { DashboardRequest } from "./request.js";
 
 // The contract a dashboard module UI fills to contribute to the dashboard. A module hands the app
@@ -30,7 +31,9 @@ export type PermissionSignInTitle =
   | "permission_sign_in.keep"
   | "permission_sign_in.disk"
   | "permission_sign_in.check_payment"
-  | "permission_sign_in.record_outcome";
+  | "permission_sign_in.record_outcome"
+  | "permission_sign_in.go_live"
+  | "permission_sign_in.go_back";
 
 export interface DashboardPermissionContinuation {
   snapshot(): { accountGeneration: number; authenticated: boolean; permissions: readonly string[] };
@@ -484,12 +487,56 @@ export interface CustomerBookingsView {
 
 export type PublicPageLocale = "eu-ES" | "en" | "es" | "gl-ES" | "ca-ES" | "ca-ES-valencia";
 
+/** What the certificate's row on the Go live page is drawn from. */
+export interface GoLiveCertificateRowState {
+  /** As the box's answer carries it: the tax module's own. */
+  certificate: unknown;
+  legalName: string;
+  taxId: string;
+  /** Why the last run failed, with the tax ID and the certificate of its press. */
+  failure?: {
+    error: { code: string; params: object };
+    pressed?: {
+      taxId: string;
+      certificateRevision?: string | null;
+      /** The tax agency has accepted that certificate for that tax ID since. */
+      certificateAccepted?: true;
+    };
+  };
+  busy: boolean;
+  /** What `readAgain` was last given, until the page is next pressed. */
+  installed: boolean;
+  /** The window closed and the saved details may have changed; `installed` says whether a Save put
+   * in a certificate. Settles once the answer is drawn, with the focus on the heading if it was
+   * lost: a button that is still there then takes it. */
+  readAgain(installed: boolean): Promise<void>;
+  /** The window could not be opened. */
+  openFailed(error: unknown): void;
+  /** The window is open. */
+  opened(): void;
+}
+
+/** The certificate's row and the window for the tax details and the certificate. Keep it in one
+ * place on the page, with a null certificate too: its window closes when it goes. */
+export interface GoLiveCertificateRow extends HTMLElement {
+  /** `button` gets the focus back. Settles once the window is open, or cannot be. */
+  open(step: "details" | "file", button: HTMLElement): Promise<void>;
+}
+
+/** The tax module's part of the Go live page. */
+export interface GoLiveCertificate {
+  /** The main button's word while there is no certificate Go live can use. */
+  needed(state: GoLiveCertificateRowState): string | undefined;
+  render(state: GoLiveCertificateRowState, part: Ref<GoLiveCertificateRow>): TemplateResult;
+}
+
 interface DashboardContributionBase {
   module: string; // == the server descriptor name
   strings: { en: Record<string, string>; es: Record<string, string> };
   /** Mounted, listed, searched and permission-gated exactly as `screen` is. */
   moreScreens?: readonly DashboardFurtherScreen[];
   settingsPanels?: readonly DashboardSettingsPanel[];
+  goLiveCertificate?: { create(ctx: DashboardModuleContext): GoLiveCertificate };
   calendarViews?: readonly DashboardCalendarView[];
   calendarPainter?: DashboardCalendarPainter;
   collection?: {
@@ -503,6 +550,18 @@ interface DashboardContributionBase {
     requiresPermission: string;
     create(ctx: DashboardModuleContext): TableCodesProvider;
   };
+  /** What stopped Go live, where the cause is the module's own. `clause` starts in lower case and may
+   * hold `{taxId}`, `{legalName}`, a name in `values`, and `[alone|after "because"]`. */
+  goLiveCause?(
+    error: { code: string; params: object },
+    when: "before" | "failed",
+  ):
+    | {
+        clause: string;
+        values?: Readonly<Record<string, string>>;
+        action?: "start_again" | "change_details";
+      }
+    | undefined;
   menuPeriodUsage?: {
     readPermission: string;
     editPermission: string;

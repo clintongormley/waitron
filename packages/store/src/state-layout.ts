@@ -66,7 +66,6 @@ export const GO_LIVE_BUILD_DIR = `${SCRATCH_DIR}/go-live`;
 export const GO_LIVE_GONE_DIR = `${SCRATCH_DIR}/gone-live`;
 export const GO_LIVE_DIR = "go-live";
 export const GO_LIVE_SWAP_FILE = "go-live/swap.json";
-export const GO_LIVE_PACK_NOTE_FILE = "go-live/pack-not-received.json";
 export const GO_LIVE_NEW_DIR = "go-live/live";
 export const GO_LIVE_PRACTICE_DIR = "go-live/practice";
 export const RESTORE_STAGING_DIR = "scratch/restore";
@@ -264,9 +263,7 @@ export const STATE_LAYOUT: readonly StateEntry[] = [
   },
   {
     name: GO_LIVE_DIR,
-    backup: {
-      exclude: "Practice's data, a live restaurant that has not opened, and a note about its pack.",
-    },
+    backup: { exclude: "Practice's data, the live build and the notes about its clock changes." },
     kind: "folder",
     reset: "deleted",
     why: "A swap between practice and live must be finished by the next start.",
@@ -276,7 +273,7 @@ export const STATE_LAYOUT: readonly StateEntry[] = [
     backup: { exclude: "Local setup clock-step evidence." },
     kind: "file",
     reset: "deleted",
-    why: "Clock steps made before the venue existed, alerted at its first full start that is neither a mirror nor fenced.",
+    why: "Clock steps made before the venue existed, or in Preparation for the live venue, alerted at its first full start that is neither a mirror nor fenced.",
   },
   {
     name: SETUP_BOX_NAME_FILE,

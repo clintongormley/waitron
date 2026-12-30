@@ -7,6 +7,8 @@ import { AeatCertificateClient } from "./client.js";
 import { FiscalFilingClient } from "./fiscal-filing-client.js";
 import "./certificate-card.js";
 import "./conflict-recovery.js";
+import { certificateNeeded } from "./go-live-certificate-row.js";
+import { goLiveCause } from "./go-live-cause.js";
 import { filingScreenId } from "./filing-case-address.js";
 import "./fiscal-filing-screen.js";
 import type { FiscalFilingScreen } from "./fiscal-filing-screen.js";
@@ -19,6 +21,7 @@ const caseMounts = new WeakMap<
 export const VERIFACTU_DASHBOARD: DashboardContribution = {
   module: "fiscal-verifactu",
   strings: AEAT_CERTIFICATE_STRINGS,
+  goLiveCause,
   moreScreens: [
     {
       screen: {
@@ -60,6 +63,22 @@ export const VERIFACTU_DASHBOARD: DashboardContribution = {
       }),
     },
   ],
+  goLiveCertificate: {
+    create: (ctx) => {
+      const client = new AeatCertificateClient(ctx.request);
+      return {
+        needed: certificateNeeded,
+        render: (state, part) =>
+          html`<vf-go-live-certificate-row
+            ${ref(part)}
+            .view=${state}
+            .client=${client}
+            .taxWindow=${ctx.taxWindow}
+            .permissionContinuation=${ctx.permissionContinuation}
+          ></vf-go-live-certificate-row>`,
+      };
+    },
+  },
   settingsPanels: [
     {
       id: "aeat-certificate",

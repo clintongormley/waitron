@@ -9,7 +9,7 @@ Open **Selling** to check sales, filing, printers and card readers. Choose **Box
 
 ## Open the page {#open}
 
-On the box’s own screen, the dashboard shows **Open on your phone** when you save or choose a file or print from the browser. Connect your phone to the same network, scan the code, sign in and repeat the action on your phone. For an outside link, just scan the code. Waitron printers still print as usual.
+On the box’s own screen, the dashboard shows **Open on your phone** when you save or choose a file or print from the browser. Connect your phone to the same network, scan the code, sign in and repeat the action on your phone. For an outside link, just scan the code. If you choose **Go live**, the window is called **Go live from your phone or computer**: scan the code and sign in, and the page opens there. Waitron printers still print as usual.
 
 On the box’s own screen you can preview and save a new problem report only when signed in, online and able to save reports. You cannot download it there.
 
@@ -500,6 +500,10 @@ early it cannot check the mail server's certificate.
 
 If a card amount differs, read the alert's two figures before taking any more money: what Waitron
 requested and what the card provider reported. Check the charge in the provider's dashboard.
+
+## Going live from Preparation {#go-live}
+
+A Preparation box goes live from the **Go live** page, not from Box status. Follow [Going live](going-live.md). If the box has no internet connection or too little free space, the button on that page opens Box status, where you can [check the network](box-status.md#network) or [free some space](box-status.md#free-space).
 
 ## Shut down this box {#shutdown}
 

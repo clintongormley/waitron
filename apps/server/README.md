@@ -470,7 +470,7 @@ is refused as `other_taxpayer`. The next filing pass reads the new certificate,
 so no restart is needed.
 
 `POST /management-api/fiscal-certificate/read` says whose certificate a file holds
-(`readCertificateFile`, `packages/fiscal-verifactu/src/certificate-read.ts`). No screen calls it yet.
+(`readCertificateFile`, `packages/fiscal-verifactu/src/certificate-read.ts`).
 The body carries `pfxBase64` and `passphrase`. It needs `system.manage` and a sign-in from the last
 15 minutes, as an install does, and checks both before it opens the file. It does not count as use of
 the session. A box that may not use a certificate refuses it with `fiscal.certificate_not_used`
@@ -490,7 +490,7 @@ another company's file is read. A refused file that could be opened still answer
 `POST /management-api/fiscal-certificate/check` sends AEAT a read-only question with a certificate,
 for a name and tax ID that need not be the saved ones (`checkCertificate`,
 `packages/fiscal-verifactu/src/certificate-check-file.ts`). It sends no invoice; a sample invoice in
-Preparation comes later. No screen calls it yet. The body carries
+Preparation comes later. The body carries
 `legalName` and `taxId`, and `pfxBase64` and `passphrase`; without those two it checks the installed
 certificate. It has the same permission, sign-in and box rules as `read`. It saves nothing.
 
@@ -498,8 +498,8 @@ A bad name or tax ID is refused with `venue.detail_invalid`, naming the field. I
 ID other than the saved one is refused with `sif.identity_change_waiting`, reason `live`. Both come
 before the file is opened. Otherwise the answer is a `reason`, with a `date` when it is `expired` or
 `not_yet_valid`. `tax_id_unknown`, with `field: "taxId"`, means AEAT answered with error 4104, 4107
-or 1109. `nameBound: true` comes with `valid` for a personal tax ID outside production: the answer
-then holds for that name only.
+or 1109. `nameBound: true` comes with every `valid` outside production: the answer then holds
+for that name only.
 
 The server remembers a `valid` answer in memory for that person for 15 minutes, on a clock that a
 change of the box's time does not move (`certificate-valid-answer.ts`). It keeps the certificate's
@@ -510,8 +510,8 @@ two checks that overlap, only the one that began last is remembered.
 
 `PUT /management-api/venue-details/tax-details` saves the legal name, the tax ID and a certificate
 together, or none of them, and asks AEAT nothing (`tax-details-api.ts`; the certificate's part is
-`prepareCertificateSave`, `packages/fiscal-verifactu/src/certificate-save.ts`). No screen calls it
-yet. The body carries `legalName`, `taxId`, `expected` with the two saved values the page showed
+`prepareCertificateSave`, `packages/fiscal-verifactu/src/certificate-save.ts`). The
+body carries `legalName`, `taxId`, `expected` with the two saved values the page showed
 and, for a new file only, `certificate` with `pfxBase64`, `passphrase` and `expectedRevision`. It
 needs `venue.configure` and a sign-in from the last 15 minutes, and with a certificate also
 `system.manage` and a box that may use one. It answers `{ model }`, as the other venue details
@@ -542,8 +542,11 @@ rewriting an old one, so a file that filing cannot open is answered `unreadable`
 
 The answer is a `reason`, with a `date` for `expired` and `not_yet_valid`, and `unrecorded: true` when
 the newest install record names another certificate than the one checked. It never carries a tax ID,
-AEAT's own text or an HTTP status. The check writes nothing, holds no database lock while AEAT answers
-and stops when the browser goes away. Permission and revision are checked before and after it: a
+AEAT's own text or an HTTP status. The check itself writes nothing, holds no database lock while AEAT
+answers and stops when the browser goes away. In Preparation, a `valid` answer for the installed
+certificate and the saved tax ID ends an earlier Go live's refusal of it, as does an install or a save
+that AEAT's answer allowed (`certificateAccepted`, `src/go-live-boot.ts`); the next Go live still makes
+its own test. Permission and revision are checked before and after it: a
 certificate replaced meanwhile is refused with `fiscal.certificate_changed`, and a box with none stored
 answers `credentials.missing` (both 409). The check does not extend the session.
 

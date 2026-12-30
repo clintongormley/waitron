@@ -17,6 +17,7 @@ import {
   GO_LIVE_NEW_DIR,
   GO_LIVE_PRACTICE_DIR,
   GO_LIVE_SWAP_FILE,
+  SETUP_CLOCK_STEP_FILE,
   NODE_FILE,
   TRADING_ENV_FILE,
   VENUE_DIR_NAME,
@@ -133,6 +134,12 @@ export async function resumeGoLiveSwap(deps: EntryDeps): Promise<GoLiveSwap | nu
     await moveGoLivePieces(deps, swap);
     await checkSwapped(deps, swap);
     if (swap.to === "practice") await endWayBack(deps);
+    else if (
+      swap.incoming.some((piece) => piece.root === "state" && piece.path === SETUP_CLOCK_STEP_FILE)
+    )
+      await removeFileDurable(join(deps.stateDir, GO_LIVE_DIR, SETUP_CLOCK_STEP_FILE)).catch(
+        warned(deps, "go_live.clock_note_not_deleted"),
+      );
     return swap;
   } catch (error) {
     if (isAppError(error) && error.code === "go_live.swap_unfinished") throw error;

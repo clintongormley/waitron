@@ -175,6 +175,29 @@ describe("validateCertificate", () => {
     }
   });
 
+  const otherTaxId = () => void suite.db.run(sql`update taxpayer set tax_id = 'B12345674'`);
+  const refusedFor = { body: fault(`Codigo[4112].${TAX_ID} no es el obligado.`) };
+  it.each<[string, Partial<Answer>, object, boolean]>([
+    ["a Valid answer", {}, { reason: "valid" }, true],
+    ["a refusal", refusedFor, { reason: "aeat_refused" }, false],
+    ["no usable answer", { status: 403, body: "" }, { reason: "aeat_http" }, false],
+    ["a tax ID changed meanwhile", { onRequest: otherTaxId }, { reason: "valid" }, false],
+    ["an unrecorded certificate", {}, { reason: "valid", unrecorded: true }, false],
+  ])("tells its caller only of the installed one accepted: %s", async (_, answer, said, told) => {
+    const accepted = vi.fn(async () => {});
+    const f = await fixture(good, answer);
+    const revision = await withTransaction(suite.db, (tx) =>
+      credentialRevision(tx, { purpose: "fiscal.aeat" }),
+    );
+    if ("unrecorded" in said)
+      suite.db.run(
+        sql`insert into verifactu_certificates (id,node_id,installed_at,source,kind,fingerprint,valid_from,valid_until) values ('i-1',${TAXPAYER_A.nodeId},'2026-10-01T09:00:00.000Z','setup','sello','AA:01','2026-10-01T09:00:00.000Z','2026-10-01T09:00:00.000Z')`,
+      );
+    await expect(f.run({ accepted })).resolves.toEqual(said);
+    const call = [suite.db, { revision, taxId: TAX_ID }];
+    expect(accepted.mock.calls).toEqual(told ? [call] : []);
+  });
+
   it("answers closed when AEAT drops the connection over the certificate", async () => {
     const f = await fixture(authority.issue({ signedBy: "stranger" }));
     await expect(f.run()).resolves.toEqual({ reason: "closed" });

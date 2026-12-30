@@ -265,7 +265,7 @@ export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate
   recovery_pack: all(
     "stays",
     "a pack describes the venue that printed it",
-    "number madeAt madeBy cloudQr masterKeyPack copiesDigest pending",
+    "number madeAt madeBy cloudQr masterKeyPack copiesDigest pending carriedKey",
   ),
   modules: { modules: ["box", "setup switches modules on for the new venue"] },
 };

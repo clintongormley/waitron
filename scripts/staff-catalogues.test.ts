@@ -65,6 +65,7 @@ import {
 } from "../apps/server/src/i18n/waiting-page.js";
 import { RESET_BOX, RECOVERY_RESET } from "../packages/shared/src/i18n/reset-box.js";
 import { AGENCY_TEST_STRINGS } from "../packages/fiscal-verifactu/src/dashboard/agency-test.js";
+import { GO_LIVE_CAUSE_STRINGS } from "../packages/fiscal-verifactu/src/dashboard/go-live-cause.js";
 import { EXPORT_GUIDE_STRINGS } from "../packages/fiscal-verifactu/src/dashboard/export-guides.js";
 import {
   SETTINGS_OUT_OF_DATE,
@@ -1264,6 +1265,12 @@ const topics: {
   },
   {
     sameAsEnglish: [],
+    name: "Basque tax module Go live causes",
+    english: localizedCodeText(GO_LIVE_CAUSE_STRINGS, "en"),
+    base: localizedCodeText(GO_LIVE_CAUSE_STRINGS, "eu-ES"),
+  },
+  {
+    sameAsEnglish: [],
     name: "Basque device invoices",
     english: deviceInvoicesWords.en,
     base: deviceInvoicesWords[fiscalSetupLocale("eu-ES")],
@@ -1315,6 +1322,12 @@ const topics: {
     name: "Galician agency test refusals",
     english: localizedCodeText(AGENCY_TEST_STRINGS, "en"),
     base: localizedCodeText(AGENCY_TEST_STRINGS, "gl-ES"),
+  },
+  {
+    sameAsEnglish: [],
+    name: "Galician tax module Go live causes",
+    english: localizedCodeText(GO_LIVE_CAUSE_STRINGS, "en"),
+    base: localizedCodeText(GO_LIVE_CAUSE_STRINGS, "gl-ES"),
   },
   {
     sameAsEnglish: [],
@@ -1419,6 +1432,12 @@ const topics: {
     english: localizedCodeText(AGENCY_TEST_STRINGS, "en"),
     base: localizedCodeText(AGENCY_TEST_STRINGS, "ca-ES"),
     overrides: {},
+  },
+  {
+    name: "Catalan and Valencian tax module Go live causes",
+    english: localizedCodeText(GO_LIVE_CAUSE_STRINGS, "en"),
+    base: localizedCodeText(GO_LIVE_CAUSE_STRINGS, "ca-ES"),
+    overrides: localizedCodeText(GO_LIVE_CAUSE_STRINGS, "ca-ES-valencia"),
   },
   {
     name: "Catalan and Valencian invoices seen on this device",

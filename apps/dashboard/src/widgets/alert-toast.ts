@@ -6,6 +6,7 @@ import { alertWords } from "@waitron/dashboard-kit";
 import { MISSING } from "../i18n/alert-messages.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { fill, t } from "../i18n/t.js";
+import { stillOpen, type AlertArrivals } from "../state/alert-arrivals.js";
 import {
   filingCaseLink,
   openFilingCaseIds,
@@ -14,8 +15,8 @@ import {
 } from "./alert-format.js";
 
 export type AlertToastNotice = {
+  arrivals: readonly AlertView[];
   messageAlert: AlertView | undefined;
-  count: number;
   tone: "info" | "error";
 };
 
@@ -42,7 +43,7 @@ function openFilingCaseHref(
   return filingCaseLink(alert, openIds, canOpen, { requireListedSummary: true })?.href;
 }
 
-export function makeAlertToastNotice(
+function makeAlertToastNotice(
   arrivals: readonly AlertView[],
   alerts: readonly AlertView[],
   canOpen: (screen: string) => boolean,
@@ -63,10 +64,29 @@ export function makeAlertToastNotice(
     }
   }
   return {
+    arrivals,
     messageAlert,
-    count: arrivals.length,
     tone: arrivals.some((alert) => alert.severity === "error") ? "error" : "info",
   };
+}
+
+/** The pop-up after a read of the alerts: of what has arrived, or else of those it told that are still
+ * open; the same notice while none has gone. */
+export function nextAlertToast(
+  notice: AlertToastNotice | null,
+  arrivals: AlertArrivals,
+  alerts: readonly AlertView[],
+  canOpen: (screen: string) => boolean,
+): AlertToastNotice | null {
+  const arrived = arrivals.next(alerts);
+  if (arrived.length > 0) return makeAlertToastNotice(arrived, alerts, canOpen);
+  if (notice === null) return null;
+  const left = stillOpen(notice.arrivals, alerts);
+  if (left.length === 0) return null;
+  return left.length === notice.arrivals.length &&
+    left.every((alert, index) => alert === notice.arrivals[index])
+    ? notice
+    : makeAlertToastNotice(left, alerts, canOpen);
 }
 
 export function alertToastView({
@@ -94,7 +114,7 @@ export function alertToastView({
       : wholeTimesText(alertMessage(messageAlert.code, messageAlert.params))
     : notice === null
       ? ""
-      : fill("alerts.toast_many", { count: String(notice.count) });
+      : fill("alerts.toast_many", { count: String(notice.arrivals.length) });
   const href = messageAlert && openFilingCaseHref(messageAlert, openFilingCaseIds(alerts), canOpen);
   return html`<wt-toast
     data-test="alert-toast"

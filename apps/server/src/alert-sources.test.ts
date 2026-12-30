@@ -474,14 +474,26 @@ describe("backupAlertSource", () => {
       });
     });
 
-    it("says there is no backup yet, as a warning before the first planned one and as an error after it", async () => {
+    it("raises nothing while the first backup is running or not yet due, and an error after that", async () => {
+      const waiting = place({ awaitingFirst: true });
+      expect(await src(waiting, { failed: new Map() }).read(ctx)).toEqual([]);
       const params = { destination: "cloud", noneYet: true };
-      expect(await alertFor({ awaitingFirst: true })).toEqual({
-        params,
-        severity: "warning",
-        screen: "backup",
-      });
       expect(await alertFor({})).toEqual({ params, severity: "error", screen: "backup" });
+    });
+
+    it("raises only destination_failed when a first backup failed and the next is not yet due", async () => {
+      const outcomes: BackupOutcomeHolder = { failed: new Map() };
+      recordBackupOutcome(outcomes, "cloud", false, "2026-09-15T11:59:00Z");
+      expect(await src(place({ awaitingFirst: true }), outcomes).read(ctx)).toEqual([
+        {
+          key: "backup.destination_failed:cloud",
+          code: "backup.destination_failed",
+          params: { destination: "cloud" },
+          severity: "warning",
+          since: "2026-09-15T11:59:00Z",
+          screen: "backup",
+        },
+      ]);
     });
 
     it("in safe mode only warns about backups outside Cloud", async () => {

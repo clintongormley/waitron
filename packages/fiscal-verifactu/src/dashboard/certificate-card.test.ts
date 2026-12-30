@@ -646,6 +646,59 @@ describe("the certificate card on a Preparation box", () => {
       expect(words(card)).not.toContain("iscal records");
     },
   );
+
+  const at = "2027-01-11T09:00:00.000Z";
+  const refusedFor = (...rejectionCodes: (string | null)[]) => ({
+    ...practice({}),
+    goLiveRefusal: { taxId: "B00000000", at, rejectionCodes },
+  });
+  const unexplained = practice({ notAcceptedAt: at });
+
+  it.each([
+    ["en", unexplained, "AEAT did not accept this certificate on 11 Jan 2027. It gave no reason."],
+    ["es", unexplained, "La AEAT no aceptó este certificado el 11 ene 2027. No dio el motivo."],
+    [
+      "ca-ES",
+      unexplained,
+      "L’AEAT no va acceptar aquest certificat el 11 de gen. 2027. No en va donar el motiu.",
+    ],
+    [
+      "ca-ES-valencia",
+      unexplained,
+      "L’AEAT no va acceptar este certificat el 11 de gen. 2027. No en va donar el motiu.",
+    ],
+    ["gl-ES", unexplained, "A AEAT non aceptou este certificado o 11 xan. 2027. Non deu o motivo."],
+    [
+      "eu-ES",
+      unexplained,
+      "AEATk ez zuen ziurtagiri hau onartu (2027 urt. 11(a)). Ez zuen arrazoirik eman.",
+    ],
+    ["en", refusedFor("4112"), "AEAT refused this certificate for B00000000 on 11 Jan 2027."],
+    [
+      "es",
+      refusedFor("4112"),
+      "La AEAT rechazó este certificado para el NIF B00000000 el 11 ene 2027.",
+    ],
+    [
+      "ca-ES",
+      refusedFor("4112"),
+      "L’AEAT va rebutjar aquest certificat per al NIF B00000000 el 11 de gen. 2027.",
+    ],
+  ])("says in %s that AEAT refused the certificate at Go live", async (locale, answer, line) => {
+    setLocale(locale);
+    const { card } = await mount(async () => answer);
+    expect(text(card, "[data-test=certificate-status]")).toBe(line);
+    expect(button(card)?.getAttribute("variant")).toBe("primary");
+  });
+
+  it.each([["4104"], [null]])(
+    "says nothing when the refusal was not the certificate's (%s)",
+    async (code) => {
+      const { card } = await mount(async () => refusedFor(code));
+      expect(card.shadowRoot!.querySelector("[data-test=certificate-status]")).toBeNull();
+      expect(button(card)?.getAttribute("variant")).toBe("secondary");
+    },
+  );
 });
 
 it("draws no Accepted by AEAT row on a live box, though its answer carries the time", async () => {

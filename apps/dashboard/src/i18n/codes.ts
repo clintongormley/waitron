@@ -445,8 +445,8 @@ export const CODE_MESSAGES: Readonly<
     "eu-ES": "Ezin da gordetako Cloud konexioa irakurri.",
     en: "The saved Cloud connection cannot be read.",
     es: "No se puede leer la conexión Cloud guardada.",
-    "ca-ES": "No s’ha pogut llegir la connexió desada a Waitron Cloud.",
-    "ca-ES-valencia": "No s’ha pogut llegir la connexió guardada a Waitron Cloud.",
+    "ca-ES": "No es pot llegir la connexió desada amb Waitron Cloud.",
+    "ca-ES-valencia": "No es pot llegir la connexió guardada amb Waitron Cloud.",
     "gl-ES": "Non se pode ler a conexión gardada con Cloud.",
   },
   "cloud.menu_changed": {

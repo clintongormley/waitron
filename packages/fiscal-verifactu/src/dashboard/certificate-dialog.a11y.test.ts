@@ -132,7 +132,7 @@ describe.each(["light", "dark"] as const)("AEAT certificate dialog accessibility
     await save(dialog);
     await vi.waitFor(() =>
       expect(q<HTMLElementTagNameMap["wt-input"]>(dialog, "wt-input").error).toBe(
-        "This passphrase does not open the file.",
+        "This password does not open the file.",
       ),
     );
     await dialog.updateComplete;

@@ -76,8 +76,10 @@ export interface ModuleOperationHost {
   readonly testClock?: { wall(): number; monotonic(): number };
   /** Whether the box's internet time service says its clock is synchronised; absent answers no. */
   timeServiceSynchronised?(): Promise<boolean>;
-  /** Time since the setup page was last opened, or going live was last tried; absent or undefined,
-   * neither is known. */
+  /** Time carried from the administrator’s confirmation for this Go live run only. */
+  goLiveTime?(): number;
+  /** Time since the setup page or the Go live page was last opened, or since a Go live whose time a
+   * person confirmed was pressed; absent or undefined, none is known. */
   nameWaitedMs?(): number | undefined;
   /**
    * `/proc/uptime` in milliseconds and the boot id, null when the uptime was not read there; on

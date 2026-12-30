@@ -87,6 +87,22 @@ export function cloudSignup(s: CloudConnectionStatus) {
     : nothing;
 }
 
+/** Opens the Cloud account in a new tab. */
+export const openCloudButton = (
+  accountUrl: string,
+  variant: "primary" | "secondary",
+  pressed?: () => void,
+) =>
+  html`<wt-button
+    id="cloud-account"
+    variant=${variant}
+    href=${accountUrl}
+    target="_blank"
+    @click=${pressed}
+    @auxclick=${(event: MouseEvent) => event.button === 1 && pressed?.()}
+    >${t("suggestions.open_cloud")}</wt-button
+  >`;
+
 export function automaticSwitch(
   s: CloudConnectionStatus,
   button: (id: string, label: string, request: Press) => TemplateResult,
@@ -105,13 +121,7 @@ export function automaticSwitch(
             ${
               reason === "backup_settings_missing"
                 ? nothing
-                : html`<wt-button
-                    id="cloud-account"
-                    variant="secondary"
-                    href=${s.accountUrl!}
-                    target="_blank"
-                    >${t("suggestions.open_cloud")}</wt-button
-                  >`
+                : openCloudButton(s.accountUrl!, "secondary")
             }`
       }
     </div>

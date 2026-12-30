@@ -61,12 +61,14 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.practice.none_installed": "No hi ha cap certificat instal·lat.",
   "aeat_certificate.practice.installed_line":
     "Certificat instal·lat. L’AEAT ha acceptat aquest certificat.",
+  "aeat_certificate.practice.not_accepted_on":
+    "L’AEAT no va acceptar aquest certificat el {date}. No en va donar el motiu.",
+  "aeat_certificate.practice.refused_for":
+    "L’AEAT va rebutjar aquest certificat per al NIF {taxId} el {date}.",
   "aeat_certificate.practice.accepted": "Acceptat per l’AEAT",
   "aeat_certificate.kind.sello": "Segell electrònic",
   "aeat_certificate.kind.representante": "Representant",
   "aeat_certificate.dialog.title": "Canvia les dades fiscals",
-  "aeat_certificate.dialog.use_holder": "Fes servir aquest nom i aquest NIF",
-  "aeat_certificate.dialog.answer_lost": "Waitron ja no té la resposta de l’AEAT.",
   "aeat_certificate.dialog.demo": "El NIF no es pot canviar en Demostració.",
   "aeat_certificate.dialog.changed_id": "El NIF canvia de {a} a {b}.",
   "aeat_certificate.dialog.file_label": "Fitxer del certificat (.pfx o .p12)",
@@ -87,6 +89,23 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.unreadable": "Waitron no pot llegir aquest fitxer de certificat.",
   "aeat_certificate.refused.old_encryption": "El fitxer fa servir un xifratge antic.",
   "aeat_certificate.refused.no_private_key": "El fitxer no conté la clau privada.",
+  "aeat_certificate.go_live.valid_until": "Vàlid fins al {date}",
+  "aeat_certificate.go_live.expires_on": "Caduca el {date} · queden {days} dies",
+  "aeat_certificate.go_live.none":
+    "No hi ha cap certificat instal·lat. El servidor en necessita un per enviar les teves vendes a l’Agència Tributària.",
+  "aeat_certificate.go_live.other_name":
+    "El certificat està a un altre nom, {holder}, però té el mateix NIF. Pots passar a En servei, i {name} serà el nom que surti a les teves factures.",
+  "aeat_certificate.go_live.other_name_no_tax_id":
+    "El certificat està a un altre nom, {holder}, i no mostra cap NIF. Pots passar a En servei, i {name} serà el nom que surti a les teves factures.",
+  "aeat_certificate.go_live.issued_to": "Titular: {holder}",
+  "aeat_certificate.go_live.after_expiry":
+    "Després, les vendes continuen, però no s’envien a l’Agència Tributària fins que se n’instal·li un de nou.",
+  "aeat_certificate.go_live.not_accepted":
+    "L’Agència Tributària no el va acceptar el {date}. No en va donar el motiu.",
+  "aeat_certificate.go_live.other_taxpayer": "És del NIF {nif}, no del {taxId}",
+  "aeat_certificate.go_live.not_for_tax_id": "No serveix per al NIF {taxId}",
+  "aeat_certificate.go_live.unusable": "Aquest certificat no es pot fer servir",
+  "aeat_certificate.go_live.valid_from": "Vàlid només a partir del {date}",
   "aeat_certificate.refused.passphrase_wrong": "La contrasenya no obre el fitxer.",
   "aeat_certificate.refused.expired": "Aquest certificat ha caducat el {date}.",
   "aeat_certificate.refused.not_yet_valid": "Aquest certificat només és vàlid a partir del {date}.",
@@ -419,13 +438,26 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
     "Este certificat ha caducat el {date}. Les vendes continuen, però els registres fiscals queden pendents fins que instal·les un certificat nou.",
   "aeat_certificate.installed_line":
     "Certificat instal·lat. L’AEAT ha respost a una comprovació amb este certificat a les {time}. El proper enviament el farà servir.",
+  "aeat_certificate.practice.not_accepted_on":
+    "L’AEAT no va acceptar este certificat el {date}. No en va donar el motiu.",
+  "aeat_certificate.practice.refused_for":
+    "L’AEAT va rebutjar este certificat per al NIF {taxId} el {date}.",
   "aeat_certificate.practice.installed_line":
     "Certificat instal·lat. L’AEAT ha acceptat este certificat.",
   "aeat_certificate.dialog.title": "Canvia les dades fiscals",
-  "aeat_certificate.dialog.use_holder": "Usa este nom i este NIF",
   "aeat_certificate.dialog.file_drop": "Arrossega ací el fitxer del certificat o",
   "aeat_certificate.dialog.save": "Guarda",
   "aeat_certificate.refused.unreadable": "Waitron no pot llegir este fitxer de certificat.",
+  "aeat_certificate.go_live.none":
+    "No hi ha cap certificat instal·lat. El servidor en necessita un per a enviar les teues vendes a l’Agència Tributària.",
+  "aeat_certificate.go_live.other_name":
+    "El certificat està a un altre nom, {holder}, però té el mateix NIF. Pots passar a En servei, i {name} serà el nom que isca en les teues factures.",
+  "aeat_certificate.go_live.other_name_no_tax_id":
+    "El certificat està a un altre nom, {holder}, i no mostra cap NIF. Pots passar a En servei, i {name} serà el nom que isca en les teues factures.",
+  "aeat_certificate.go_live.after_expiry":
+    "Després, les vendes continuen, però no s’envien a l’Agència Tributària fins que se n’instal·le un de nou.",
+  "aeat_certificate.go_live.not_for_tax_id": "No servix per al NIF {taxId}",
+  "aeat_certificate.go_live.unusable": "Este certificat no es pot usar",
   "aeat_certificate.refused.passphrase_wrong": "La contrasenya no obri el fitxer.",
   "aeat_certificate.refused.expired": "Este certificat ha caducat el {date}.",
   "aeat_certificate.refused.not_yet_valid": "Este certificat només és vàlid a partir del {date}.",

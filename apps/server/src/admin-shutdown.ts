@@ -6,9 +6,13 @@ import { SAFE_METHODS } from "./read-only-gate.js";
 import "./errors.js";
 
 export const SHUTDOWN_PATH = "/api/box/shutdown";
-export const GO_LIVE_PACK_RECEIVED_PATH = "/api/box/go-live/pack/received";
 const FREE_SPACE_PATH = "/api/box/free-space";
-const OPEN_WHILE_STOPPED = new Set([SHUTDOWN_PATH, GO_LIVE_PACK_RECEIVED_PATH]);
+/** A password or recovery code, and the two requests of a passkey. */
+const SIGN_IN_PATHS = new Set([
+  "/management-api/session",
+  "/management-api/passkey/auth/options",
+  "/management-api/passkey/auth/verify",
+]);
 
 export type ShutdownMode = { paired?: true; downloadOnly?: true; directBucket?: true };
 
@@ -115,14 +119,14 @@ export function createAdminShutdown(deps: {
   let closing = false;
 
   const middleware: MiddlewareHandler = async (c, next) => {
-    if (SAFE_METHODS.has(c.req.method) || OPEN_WHILE_STOPPED.has(c.req.path)) return next();
+    if (SAFE_METHODS.has(c.req.method) || c.req.path === SHUTDOWN_PATH) return next();
     if (attempt !== undefined) {
       const post = c.req.method === "POST";
       const goLiveFailed = attempt.work !== undefined && attempt.state.phase === "paused";
       // A recovery code used while live is made would stay unused there. Once a Go live has failed,
       // pressing Cancel may need a sign-in.
       const signInAllowed = attempt.work === undefined || goLiveFailed;
-      const signIn = post && c.req.path === "/management-api/session";
+      const signIn = post && SIGN_IN_PATHS.has(c.req.path);
       if (signIn && signInAllowed) return next();
       // A full disk can be what failed it.
       if (post && c.req.path === FREE_SPACE_PATH && goLiveFailed) return next();

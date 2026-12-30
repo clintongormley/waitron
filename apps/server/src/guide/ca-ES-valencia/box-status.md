@@ -9,7 +9,7 @@ Obri **Vendre** per a comprovar les vendes, els enviaments a Hisenda, les impres
 
 ## Com obrir la pàgina {#open}
 
-En la pantalla del servidor, el tauler mostra **Obri-ho en el telèfon** quan guardes o tries un fitxer o imprimixes des del navegador. Connecta el telèfon a la mateixa xarxa, escaneja el codi, inicia la sessió i repetix l’acció en el telèfon. Per a obrir un enllaç extern, només cal escanejar el codi. Les impressores de Waitron imprimixen com sempre.
+En la pantalla del servidor, el tauler mostra **Obri-ho en el telèfon** quan guardes o tries un fitxer o imprimixes des del navegador. Connecta el telèfon a la mateixa xarxa, escaneja el codi, inicia la sessió i repetix l’acció en el telèfon. Per a obrir un enllaç extern, només cal escanejar el codi. Si tries **Passa a En servei**, la finestra es diu **Passa a En servei des del mòbil o l’ordinador**: escaneja el codi i inicia la sessió, i la pàgina s’hi obri. Les impressores de Waitron imprimixen com sempre.
 
 En la pantalla del servidor només pots previsualitzar i guardar un informe de problema nou si has iniciat la sessió, tens connexió i pots guardar informes. No el pots baixar des d’allí.
 
@@ -539,6 +539,10 @@ perquè no pot comprovar el certificat del servidor de correu.
 
 Abans de cobrar res més, compara els dos imports de l’avís, el que ha demanat Waitron i el que
 ha comunicat el proveïdor de la targeta. Comprova el càrrec al tauler del proveïdor.
+
+## Passa a En servei des de Preparació {#go-live}
+
+Un servidor de preparació passa a En servei des de la pàgina **Passa a En servei**, no des d’Estat del servidor. Seguix [Passa a vendes reals](going-live.md). Si el servidor no té connexió a internet o li falta espai, el botó d’eixa pàgina obri Estat del servidor, on pots [comprovar la xarxa](box-status.md#network) o [alliberar espai](box-status.md#free-space).
 
 ## Com apagar este servidor {#shutdown}
 

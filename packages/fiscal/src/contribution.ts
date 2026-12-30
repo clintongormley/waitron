@@ -66,9 +66,17 @@ export interface FiscalCertificateReminder {
   };
 }
 
+/** Told in the caller's lock or transaction that the authority has accepted the installed certificate
+ * for the saved tax ID; never of any other answer. */
+export type CertificateAccepted = (
+  tx: Transaction,
+  held: { revision: string | null; taxId: string },
+) => Promise<void>;
+
 export interface FiscalCertificateSeat {
-  /** The card, as JSON the host passes on unread. One transaction; `authorize` runs first in it.
-   * When it is null, for a caller that has already let the person in, nothing is locked or written.
+  /** The card, as JSON of which the host reads only `revision`: it tells one certificate from another,
+   * and is null when none is held. One transaction; `authorize` runs first in it.
+   * When `authorize` is null, for a caller that let the person in, nothing is locked or written.
    * A stored file is opened only once the transaction has ended. */
   read(
     deps: {
@@ -79,7 +87,7 @@ export interface FiscalCertificateSeat {
       nameOf(tx: Transaction, personId: string): Promise<string | null>;
     },
     now: Date,
-  ): Promise<Readonly<Record<string, unknown>>>;
+  ): Promise<Readonly<Record<string, unknown>> & { readonly revision?: string | null }>;
   /** Says whose certificate a file holds, as JSON the host passes on unread. It asks the authority
    * nothing and writes nothing. `authorize` runs before the file is opened. Aborting `signal`
    * rejects. */
@@ -106,11 +114,12 @@ export interface FiscalCertificateSeat {
       log?: FiscalDutyLog;
       /** Read after AEAT answers and again in the write; `now` is when the request began. */
       clock?: () => Date;
+      accepted?: CertificateAccepted;
     },
     body: unknown,
     now: Date,
   ): Promise<FiscalCertificateAnswer>;
-  /** Checks the stored certificate and writes nothing. `authorize` runs before the check and after
+  /** Checks the stored certificate and itself writes nothing. `authorize` runs before the check and after
    * it, `clock` once the authority accepts. Aborting `signal` before the second `authorize` rejects. */
   validate?(
     deps: {
@@ -121,12 +130,13 @@ export interface FiscalCertificateSeat {
       signal: AbortSignal;
       authorize(tx: Transaction): Promise<unknown>;
       clock(): Date;
+      accepted?: CertificateAccepted;
     },
     body: unknown,
     now: Date,
   ): Promise<{ readonly reason: string; readonly date?: string; readonly unrecorded?: true }>;
   /** Asks the authority whether a file, or the installed certificate when the body carries none, may
-   * file for a name and tax ID that need not be the saved ones. It writes nothing; an accepted
+   * file for a name and tax ID that need not be the saved ones. It writes nothing itself; an accepted
    * answer is kept in memory for that person, for 15 minutes. `authorize` runs before the file is
    * opened, and answers the tidied, checked name and tax ID. Aborting `signal` rejects. */
   check?(
@@ -138,6 +148,7 @@ export interface FiscalCertificateSeat {
       signal: AbortSignal;
       authorize(tx: Transaction): Promise<{ personId: string; legalName: string; taxId: string }>;
       clock(): Date;
+      accepted?: CertificateAccepted;
     },
     body: unknown,
     now: Date,
@@ -148,7 +159,14 @@ export interface FiscalCertificateSeat {
    * undefined `certificate` is a new tax ID saved without a file: `write` then only throws, unless
    * no certificate is installed or the installed one was accepted for it. */
   prepareSave?(
-    deps: { db: Database; ring: KeyRing; nodeId: string; clock(): Date; log?: FiscalDutyLog },
+    deps: {
+      db: Database;
+      ring: KeyRing;
+      nodeId: string;
+      clock(): Date;
+      log?: FiscalDutyLog;
+      accepted?: CertificateAccepted;
+    },
     asked: { personId: string; legalName: string; taxId: string },
     certificate: unknown | undefined,
   ): Promise<{ write(tx: Transaction, personId: string): Promise<void>; committed(): void }>;
@@ -240,6 +258,8 @@ export interface FiscalContribution {
   readonly id: string;
   /** The server-controlled evidence required before first production activation. */
   readonly activationReadiness: "accepted-test-submission" | "not-applicable";
+  /** Test service reachable before anyone has supplied a certificate. */
+  readonly testServiceHost?: string;
   /** The exact preproduction authority endpoint bound into activation evidence. */
   activationReadinessTarget?(secret: unknown): string | null;
   /** Regimes with stored fiscal records probe their environment before boot migrates anything.

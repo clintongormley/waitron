@@ -19,9 +19,11 @@ import {
 import type { AeatCertificateClient, CertificateCardView } from "./client.js";
 import { t, type AeatCertificateKey } from "./strings.js";
 import { day, time } from "./dates.js";
+import { agencyAnswer } from "./agency-test.js";
 import { certificateAccess, TAX_WINDOW } from "./certificate-dialog.js";
 import { VALIDATE_WINDOW } from "./certificate-validate.js";
 import { guideHref } from "./help-guide.js";
+import { installedStrip, statusStripStyles } from "./status-strip.js";
 
 type Installed = NonNullable<CertificateCardView["installed"]>;
 
@@ -29,7 +31,7 @@ function moment(iso: string, timeZone: string): string {
   return `${day(iso, timeZone)}, ${time(iso, timeZone)}`;
 }
 
-function remaining(c: Installed, timeZone: string): string {
+export function remaining(c: Installed, timeZone: string): string {
   if (c.stage === "expired")
     return t("aeat_certificate.expired_on", { date: day(c.validUntil, timeZone) });
   if (c.daysLeft === 0)
@@ -64,13 +66,19 @@ function statusLine(c: Installed, timeZone: string, practice: boolean): string {
 
 function cardStatus(
   c: Installed,
-  { timeZone, practice }: CertificateCardView,
+  { timeZone, practice, goLiveRefusal: refusal }: CertificateCardView,
 ): { stage: string; text: string } | null {
+  const stage = "not-accepted";
   if (c.notAcceptedAt !== undefined) {
+    const line = practice ? "practice.not_accepted_on" : "not_accepted_on";
     return {
-      stage: "not-accepted",
-      text: t("aeat_certificate.not_accepted_on", { date: day(c.notAcceptedAt, timeZone) }),
+      stage,
+      text: t(`aeat_certificate.${line}`, { date: day(c.notAcceptedAt, timeZone) }),
     };
+  }
+  if (refusal && agencyAnswer(refusal.rejectionCodes[0] ?? null).words === "certificate") {
+    const details = { taxId: refusal.taxId, date: day(refusal.at, timeZone) };
+    return { stage, text: t("aeat_certificate.practice.refused_for", details) };
   }
   return c.stage === null
     ? null
@@ -83,6 +91,7 @@ export class AeatCertificateCard extends LitElement {
     baseStyles,
     firstReadNoticeStyles,
     FirstListRead.insideCardStyles,
+    statusStripStyles,
     css`
       :host {
         display: block;
@@ -122,36 +131,15 @@ export class AeatCertificateCard extends LitElement {
       p {
         margin: 0;
       }
-      .status {
-        display: flex;
-        align-items: baseline;
-        gap: var(--wt-space-2);
-        padding: var(--wt-space-3);
-        border: 1px solid var(--wt-color-warning);
-        border-radius: var(--wt-radius-md);
-      }
       .status[data-stage="urgent"],
       .status[data-stage="expired"],
       .status[data-stage="not-accepted"] {
         border-color: var(--wt-color-danger);
       }
-      .status[data-stage="installed"] {
-        border-color: var(--wt-color-success);
-      }
-      .dot {
-        flex: none;
-        width: var(--wt-space-3);
-        height: var(--wt-space-3);
-        border-radius: var(--wt-radius-full);
-        background: var(--wt-color-warning);
-      }
       .status[data-stage="urgent"] .dot,
       .status[data-stage="expired"] .dot,
       .status[data-stage="not-accepted"] .dot {
         background: var(--wt-color-danger);
-      }
-      .status[data-stage="installed"] .dot {
-        background: var(--wt-color-success);
       }
       dl {
         display: grid;
@@ -364,22 +352,21 @@ export class AeatCertificateCard extends LitElement {
       </dl>`;
     }
     const zone = card.timeZone;
+    const status = cardStatus(c, card);
     const until =
       c.stage === "expired"
         ? remaining(c, zone)
-        : c.notAcceptedAt !== undefined
+        : status?.stage === "not-accepted"
           ? day(c.validUntil, zone)
           : `${day(c.validUntil, zone)} · ${remaining(c, zone)}`;
-    const status = cardStatus(c, card);
     return html`${
         !this.justInstalled || !c.checkedAt
           ? nothing
-          : html`<p class="status" data-test="certificate-installed" data-stage="installed">
-              <span class="dot" aria-hidden="true"></span
-              ><span
-                >${card.practice ? t("aeat_certificate.practice.installed_line") : t("aeat_certificate.installed_line", { time: time(c.checkedAt, zone) })}</span
-              >
-            </p>`
+          : installedStrip(
+              card.practice
+                ? t("aeat_certificate.practice.installed_line")
+                : t("aeat_certificate.installed_line", { time: time(c.checkedAt, zone) }),
+            )
       }${
         status === null
           ? nothing
@@ -448,6 +435,9 @@ export class AeatCertificateCard extends LitElement {
             @aeat-certificate-replace=${async () => (await this.#back("certificate-action"))?.click()}
             @wt-close=${(event: Event) => {
               event.stopPropagation();
+              // A Valid answer ends a refusal.
+              if (card.installed && cardStatus(card.installed, card)?.stage === "not-accepted")
+                void this.#load(this.justInstalled);
               void this.#back("certificate-validate");
             }}
           ></dashboard-aeat-certificate-validate>`

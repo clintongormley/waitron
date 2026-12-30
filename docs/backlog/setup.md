@@ -115,16 +115,17 @@ follows what depends on what: a newly approved device takes its printers from it
 | 11  | Receipts: what the receipt says                                   | Tour     | —                                                |
 | 12  | A first sale on the till                                          | Required | a sale from a device (sample sales do not count) |
 | 13  | Backups: a copy off the box                                       | Tour     | backups are set up (ticks, never blocks)         |
-| 14  | Going Live: export the setup, start the Live box (Prepare only)   | Tour     | —                                                |
+| 14  | Going Live: **Go live** in the Dashboard (Prepare only)           | Tour     | —                                                |
 
 In Demo, lessons 1 and 3 tick themselves at once (the sample restaurant has products and a published
 menu) and stay open as tours; lesson 14 is not shown, because Demo reaches Prepare by a wipe, not a
 copy. The owner account made at setup already has a till PIN, which is why staff is not required.
 
 Facts found while designing: going Live never happens on the same database — Prepare to Live is a
-fresh database plus the configuration copy (`apps/server/src/configuration-export-api.ts`,
+fresh database plus a copy, made on the same box by `apps/server/src/go-live-copy.ts` or carried to
+another in a configuration file (`apps/server/src/configuration-export-api.ts`,
 `apps/server/src/configuration-import.ts`) and Demo to Prepare is a wipe — so progress stored in the
-venue database ends at Live unless the configuration copy is made to carry it. The sample restaurant
+venue database ends at Live unless that copy is made to carry it. The sample restaurant
 is seeded in Demo only (`seedDemo`, called for `mode === "demo"` in `apps/server/src/setup-operation-routes.ts`);
 both modes get the three default device profiles (`DEFAULT_DEVICE_PROFILES`,
 `packages/layouts/src/device-profile.ts`).

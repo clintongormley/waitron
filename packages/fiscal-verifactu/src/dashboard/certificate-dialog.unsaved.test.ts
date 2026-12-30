@@ -232,8 +232,8 @@ it.each(["en", "es"])(
     install.mockResolvedValueOnce({ outcome: "refused", reason: "check_failed" });
     const { card, dialog } = await open();
     await choose(dialog);
-    const passphrase = dialog.shadowRoot!.querySelector("wt-input")!;
-    passphrase.dispatchEvent(
+    const password = dialog.shadowRoot!.querySelector("wt-input")!;
+    password.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "secret" }, bubbles: true, composed: true }),
     );
     await dialog.updateComplete;
@@ -255,7 +255,7 @@ it.each(["en", "es"])(
     expect(dialog.shadowRoot!.querySelector("wt-file-input")!.files[0]?.name).toBe(
       "bar-lucia-2026.p12",
     );
-    expect(passphrase.shadowRoot!.querySelector<HTMLInputElement>("input")!.value).toBe("secret");
+    expect(password.shadowRoot!.querySelector<HTMLInputElement>("input")!.value).toBe("secret");
     expect(install).toHaveBeenCalledTimes(1);
     expect(unload()).toBe(true);
 
@@ -271,12 +271,17 @@ it.each(["en", "es"])(
   },
 );
 
-it("protects the name draft when Change opens directly on Details", async () => {
+it.each([
+  ["legalName", "Different", "Bar"],
+  ["taxId", "B87654323", openedFile.holder.taxId],
+])("protects the %s draft when Change opens directly on Details", async (field, typed, saved) => {
   const { dialog } = await open(true);
-  const input = dialog.shadowRoot!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
-  await userEvent.fill(input, "Different");
+  const input = dialog
+    .shadowRoot!.querySelector(`wt-input[name=${field}]`)!
+    .shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, typed);
   expect(unload()).toBe(true);
-  await userEvent.fill(input, "Bar");
+  await userEvent.fill(input, saved);
   expect(unload()).toBe(false);
 });
 

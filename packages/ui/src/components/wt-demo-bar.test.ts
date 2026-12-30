@@ -22,6 +22,20 @@ test("marks the current page and keeps the other destinations as links", async (
   expect(el.shadowRoot!.querySelector('a[href="/till/"]')?.textContent).toBe("Device");
 });
 
+test("draws no mode without a word for it, and a destination without an address as plain text", async () => {
+  const el = (await mount("<wt-demo-bar></wt-demo-bar>")) as WtDemoBar;
+  el.links = [{ label: "Going live" }, { label: "Device", href: "/till/" }];
+  await el.updateComplete;
+  const parts = [...el.shadowRoot!.querySelectorAll("nav > *")];
+  expect(parts.map((part) => [part.localName, part.textContent])).toEqual([
+    ["span", "Going live"],
+    ["a", "Device"],
+  ]);
+  expect(parts[0]!.hasAttribute("aria-current")).toBe(false);
+  // As tall as a link, so the bar keeps its height.
+  expect(parts[0]!.getBoundingClientRect().height).toBe(parts[1]!.getBoundingClientRect().height);
+});
+
 test("paints the raised surface, border and text from tokens", async () => {
   const el = (await mount("<wt-demo-bar></wt-demo-bar>")) as WtDemoBar;
   host.style.setProperty("--wt-color-surface-raised", "rgb(1, 2, 3)");

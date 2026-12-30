@@ -8,14 +8,20 @@ import {
 } from "@waitron/contract";
 import { AppError } from "@waitron/shared";
 import { cloudArchiveAvailable } from "./cloud-archive-target.js";
-import { installationClient } from "./cloud-installation.js";
+import { installationClient, projectCloudInstallation } from "./cloud-installation.js";
 import type { CloudChoice, CloudConnectionStatus } from "./cloud-client.js";
 import type {
   CloudConnectionOptions,
   CloudPairingView,
+  CloudRegistration,
   SavedCloudState,
 } from "./cloud-client-types.js";
-import { freshHandoverTunnelKey, readTunnelPublicKey } from "./cloud-tunnel.js";
+import { isCloudDemo } from "./cloud-connection-status.js";
+import {
+  freshHandoverTunnelKey,
+  readTunnelPublicKey,
+  remoteAccessEnabledFor,
+} from "./cloud-tunnel.js";
 
 async function preparation(options: CloudConnectionOptions, checkMenus = true) {
   const source = await options.preparation?.read(checkMenus);
@@ -86,23 +92,140 @@ export async function newPairing(
       tunnelPublicKey,
     };
   }
-  const key = generateKeyPairSync("ed25519");
   return {
-    version: 2,
-    origin: options.origin,
-    venueId: source?.venueId ?? venueId ?? "",
+    ...freshPairing(options.origin, options.environment, source?.venueId ?? venueId ?? ""),
     ...(goLive && { goLive }),
-    environment: options.environment,
-    requestId: randomUUID(),
-    code: randomInt(0, 100000000).toString().padStart(8, "0"),
-    privateKey: key.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url"),
-    publicKey: key.publicKey.export({ format: "der", type: "spki" }).toString("base64url"),
     ...(source
       ? { remoteAccessEnabled: source.remoteAccess }
       : remoteAccessOff
         ? { remoteAccessEnabled: false }
         : {}),
   };
+}
+
+function freshPairing(
+  origin: string,
+  environment: SavedCloudState["environment"],
+  venueId: string,
+): SavedCloudState {
+  const key = generateKeyPairSync("ed25519");
+  return {
+    version: 2,
+    origin,
+    environment,
+    venueId,
+    requestId: randomUUID(),
+    code: randomInt(0, 100000000).toString().padStart(8, "0"),
+    privateKey: key.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url"),
+    publicKey: key.publicKey.export({ format: "der", type: "spki" }).toString("base64url"),
+  };
+}
+
+export interface ConnectedStart {
+  registration: CloudRegistration;
+  nodeId: string;
+  confirmedBy: string;
+  business: { country: string; taxId: string; legalName: string };
+}
+
+export async function startConnected(
+  options: CloudConnectionOptions,
+  practice: SavedCloudState | undefined,
+  { registration, nodeId, confirmedBy, business }: ConnectedStart,
+  readView: (value: unknown, state: SavedCloudState) => CloudPairingView,
+  save: Save,
+  signal: AbortSignal,
+) {
+  const source = practice?.view?.registration;
+  const installation = practice && projectCloudInstallation(practice);
+  if (installation?.state === "unavailable" || installation?.state === "pending")
+    throw new AppError("cloud.unavailable", {});
+  if (
+    !practice ||
+    !source ||
+    practice.environment !== "test" ||
+    isCloudDemo(practice) ||
+    installation?.state !== "active" ||
+    source.installationId !== registration.installationId ||
+    source.venueId !== registration.venueId
+  )
+    throw new AppError("cloud.registration_conflict", {});
+  const tunnelPublicKey = options.tunnelDir && (await readTunnelPublicKey(options.tunnelDir));
+  if (!tunnelPublicKey) throw new AppError("cloud.unavailable", {});
+  const live = freshPairing(options.origin, "production", source.venueId);
+  live.goLive = {
+    sourceInstallationId: source.installationId,
+    nodeId,
+    confirmedBy,
+    automatic: true,
+    tunnelPublicKey,
+  };
+  live.remoteAccessEnabled = remoteAccessEnabledFor(practice);
+  const name = pairingVenueName(await options.readVenueName());
+  for (const action of ["start", "status"] as const) {
+    const start = action === "start";
+    const bytes = pairingGoLivePayload(
+      {
+        ...source,
+        action,
+        environment: "production",
+        origin: options.origin,
+        publicKey: live.publicKey,
+        requestId: live.requestId,
+        issuedAt: Date.now(),
+        venueName: start ? name : "",
+        code: start ? live.code : "",
+      },
+      live.goLive,
+      business,
+    );
+    const view = await requestPairing(
+      options.origin,
+      action,
+      bytes,
+      live.privateKey,
+      (value) => readView(value, live),
+      true,
+      true,
+      signal,
+      start ? signCloudPayload(bytes, practice.privateKey) : undefined,
+    ).catch(async (error: unknown) => {
+      if (error instanceof AppError && error.reason === "placement_conflict")
+        await installationClient(practice, save, options)
+          .replaceUnheldTunnelKey(options.tunnelDir!, signal)
+          .catch(() => undefined);
+      if (
+        error instanceof AppError &&
+        error.code === "cloud.binding_conflict" &&
+        retryableRefusal(error.reason)
+      )
+        throw new AppError(
+          "cloud.binding_conflict",
+          {
+            reason: error.reason,
+            ...(error.reason === "backup_settings_missing"
+              ? {}
+              : { accountUrl: `${options.origin}/account` }),
+          },
+          { reason: error.reason },
+        );
+      if (
+        error instanceof AppError &&
+        (error.code === "cloud.request_unavailable" || error.reason === ANSWERED_NO)
+      )
+        throw new AppError("cloud.binding_conflict", {});
+      throw error;
+    });
+    if (
+      view.state !== "awaiting_local" ||
+      Date.parse(view.expiresAt) <= Date.now() ||
+      view.organisationId !== source.organisationId ||
+      view.legalBusinessId !== source.legalBusinessId
+    )
+      throw new AppError("cloud.unavailable", {});
+    live.view = view;
+  }
+  return live;
 }
 
 export async function pairingBytes(
@@ -173,6 +296,9 @@ export async function resumeGoLive(
   await write(state);
 }
 
+/** The log's reason when Cloud answered and refused without a reason this box knows. */
+const ANSWERED_NO = "refused";
+
 export async function requestPairing<T>(
   origin: string,
   action: string,
@@ -182,13 +308,14 @@ export async function requestPairing<T>(
   reportBindingConflict = false,
   byCode = false,
   signal?: AbortSignal,
+  sourceSignature?: string,
 ): Promise<T> {
   const signature = signCloudPayload(bytes, privateKey);
   try {
     const response = await fetch(`${origin}/api/pairing/${action}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ payload: bytes.toString("base64url"), signature }),
+      body: JSON.stringify({ payload: bytes.toString("base64url"), signature, sourceSignature }),
       redirect: "error",
       signal: signal
         ? AbortSignal.any([signal, AbortSignal.timeout(8000)])
@@ -210,6 +337,9 @@ export async function requestPairing<T>(
             value.error === "placement_conflict")
         )
           throw new AppError("cloud.binding_conflict", {}, { reason: value.error });
+        const { status } = response;
+        if (typeof value.error === "string" && status < 500 && status !== 408 && status !== 429)
+          throw new AppError("cloud.unavailable", {}, { reason: ANSWERED_NO });
       }
       throw new Error();
     }

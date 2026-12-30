@@ -35,6 +35,7 @@ export const prepareCertificateSave: PrepareSave = async (deps, asked, certifica
         const revision = await credentialRevision(tx, { purpose: "fiscal.aeat" });
         if (revision !== null && !(valid?.certificate.revision === revision && holds()))
           throw notValidated();
+        if (revision !== null) await deps.accepted?.(tx, { revision, taxId });
       },
       committed: () => void forget(),
     };
@@ -58,6 +59,7 @@ export const prepareCertificateSave: PrepareSave = async (deps, asked, certifica
       const written = await writeInstall(tx, deps, install, writer);
       if (!("revision" in written) || !holds()) throw notValidated();
       revision = written.revision;
+      await deps.accepted?.(tx, { revision, taxId });
     },
     committed() {
       finishInstall(deps, install, revision);

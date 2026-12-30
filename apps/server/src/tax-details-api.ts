@@ -8,7 +8,7 @@ import {
   type DeploymentEnvironment,
   type Transaction,
 } from "@waitron/db";
-import type { FiscalContribution } from "@waitron/fiscal";
+import type { CertificateAccepted, FiscalContribution } from "@waitron/fiscal";
 import { authorizeManager, requireFreshManagementSignIn } from "@waitron/identity";
 import { renameTaxpayer, setPreparationTaxId } from "@waitron/provisioning";
 import { AppError } from "@waitron/shared";
@@ -32,6 +32,7 @@ export interface TaxDetailsApiDeps {
   /** Whether this box files, or may use a certificate though its sales are never sent. */
   mayUseCertificate(): boolean;
   taxIdChange?: TaxIdChangeAccess;
+  accepted?: CertificateAccepted;
   now(): Date;
 }
 

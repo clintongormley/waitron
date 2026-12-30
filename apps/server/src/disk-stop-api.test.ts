@@ -56,7 +56,11 @@ beforeEach(async () => {
 
 function appFor(db: Database = suite.db): Hono {
   const app = new Hono();
-  mountDiskStopApi(app, { db, disk: { since: () => stoppedSince } }, () => {});
+  mountDiskStopApi(
+    app,
+    { db, disk: { since: () => stoppedSince }, goingLive: () => false },
+    () => {},
+  );
   return app;
 }
 

@@ -136,9 +136,6 @@ export const handoverGl: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.step_follow":
     "Aplicando os cambios que este servidor xa recibiu do servidor principal",
   "handover.emergency.step_check": "Comprobando a copia",
-  "handover.emergency.step_done": "Feito:",
-  "handover.emergency.step_working": "En curso:",
-  "handover.emergency.step_waiting": "Pendente:",
   "handover.emergency.proceed": "Continúa",
   "handover.emergency.use_backup_file": "Usa un ficheiro de copia de seguridade en seu lugar",
   "handover.emergency.keep_open":

@@ -1,4 +1,7 @@
-import { makeAuthority } from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
+import {
+  makeAuthority,
+  personalSubject,
+} from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
 import { createFakeAeat, type FakeAeat } from "@waitron/verifactu/testing";
 import { expect, vi } from "vitest";
 import type { StartedServer } from "../boot.js";
@@ -51,11 +54,12 @@ export function expectOnlyTheCertificateCheck(): void {
   expect(aeatNetwork.asked[0]!.body).not.toContain("RegFactuSistemaFacturacion");
 }
 
-/** What the card posts to install a first certificate, issued to `taxId`. */
-export function firstCertificate(taxId: string) {
+/** What the card posts to install a first certificate, issued to `taxId`, or to a person when null. */
+export function firstCertificate(taxId: string | null) {
   const file = makeAuthority().issue({
-    organizationIdentifier: `VATES-${taxId}`,
-    organisation: "Cards SL",
+    ...(taxId === null
+      ? personalSubject
+      : { organizationIdentifier: `VATES-${taxId}`, organisation: "Cards SL" }),
     policies: ["0.4.0.194112.1.1"],
     notBefore: new Date(Date.now() - 30 * DAY_MS),
     notAfter: new Date(Date.now() + 300 * DAY_MS),

@@ -25,14 +25,14 @@ import { currentDiskKeyId, writeDiskRoot } from "../disk-root.js";
 import { createGoLiveKeep } from "../go-live-keep.js";
 import type { BuiltLive } from "../go-live-build.js";
 import { readDetails } from "../go-live-refusals.js";
-import { createGoLive, type GoLiveDeps, type GoLiveKeep } from "../go-live.js";
+import { NO_CLOUD, createGoLive, type GoLiveDeps, type GoLiveKeep } from "../go-live.js";
 import type { EntryDeps } from "../node-entry-deps.js";
 import { runEntry } from "../node-entry.js";
 import { readRecoveryState, writeRecoveryState } from "../recovery-state.js";
 import { checkUpgradeSale } from "../upgrade-sale.js";
 import { copyMigrationsRoot, httpsVia } from "./boot-harness.js";
 import { freePorts } from "./free-ports.js";
-import { CERTIFICATE } from "./go-live-agency.js";
+import { saveCertificate } from "./go-live-agency.js";
 import { diskHost, sell } from "./go-live.js";
 import { createHourTestClock } from "./hour-test-clock.js";
 import { clockServiceAnswer, synchronisedBoxHost } from "./synchronised-box-host.js";
@@ -124,6 +124,7 @@ beforeAll(async () => {
   personId = (await practice.venue.select().from(persons))[0]!.id;
   const keyId = (await currentDiskKeyId(practice.venue))!;
   slot = `${nodeId}/${keyId}`;
+  await saveCertificate(practice.venue, loadKeyRing(await boxEnv()));
   await practice.close();
   // Setup writes it only where the disk is encrypted.
   await writeDiskRoot(stateDir, keyId, Buffer.alloc(32, 7));
@@ -146,6 +147,7 @@ export async function goLive(
     keep,
     built,
   ) => keep.save(built),
+  cloud: GoLiveDeps["cloud"] = NO_CLOUD,
 ) {
   const practice = await openBox();
   // Both looks must pass a box as setup leaves it.
@@ -169,16 +171,18 @@ export async function goLive(
     ...{ nameWait: createNameWait(clock.monotonic), testClock: clock },
     ...{ release: { bundled: true, version: "1.2.3" }, now: () => new Date(clock.wall()) },
     shutdown: createAdminShutdown({ check: nothing, save: nothing, clear: nothing }),
-    cloud: { status: async () => ({ state: "not_connected" }) as never },
     leftovers: async () => ({ bytes: 0 }),
-    ...{ timeServiceSynchronised: async () => true, writeDiskMasterSlot: host.writeDiskMasterSlot },
-    writeDiskMasterKey: (...asked) =>
-      host.writeDiskMasterKey(...asked).then(() => at("after the disk slot")),
+    cloud,
+    ...{ timeServiceSynchronised: async () => true, writeDiskMasterKey: host.writeDiskMasterKey },
+    writeDiskMasterSlot: async (slot) => {
+      await host.writeDiskMasterSlot(slot);
+      if (!slot.retire) at("after the disk slot");
+    },
     wait: async (ms) => (clock.advance(ms), at("during the wait")),
   };
   const before = await readDetails(deps);
   const run = createGoLive(deps).run(
-    { before, personId, sessionId: randomUUID(), aeatCert: CERTIFICATE },
+    { before, personId, sessionId: randomUUID() },
     { ...keep, save: async (built) => (at("after the check"), save(keep, built, practice)) },
   );
   const live = await run

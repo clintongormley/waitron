@@ -144,10 +144,10 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 - **Reopening a bill with goodwill after a VAT change.**
   [Detail](backlog/fiscal.md#reopening-a-bill-after-a-vat-change)
 
-- **A setup page left open can take the invoice code another box of the company just took** (fiscal,
-  left open by A2371): in the minute after that box is set up, restored, promoted, switched or given a
-  new producer's installation, over two with clocks wrong. The tax agency then refuses one restaurant's invoices. Only the guide warns.
-  Asked of the owner, 2026-12-25: may new restaurants' codes get their own first letter? It would not cover two setups.
+- **A setup page or a Go live page left open can take the invoice code another box of the company just
+  took** (fiscal, left open by A2371 and A2370): in the minute after that box is set up, restored,
+  promoted, switched, gone live or given a new producer's installation, over two with clocks wrong. The tax agency then refuses one restaurant's invoices. Only the guide warns.
+  The owner wants a prefix per venue where several share a tax ID (30 December 2026, A2627).
 - **A2369. A change by staff never closes a bill; a button does** (fiscal, the owner lands each). Left:
   the button and the customer box for a reopened Counter order, once a till can reopen one.
   At the Counter, an order list asked for before a save and arriving after it can briefly show the older amount
@@ -867,10 +867,10 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 
 ### Replication, failover and the cloud
 
-- **A2581. Keep the Cloud connection when you go live.** The primary can finish a saved
-  switch in server tests. Go live still refuses a connected practice box. Prepare the switch
-  before closing practice, carry it into Live and check the printed menu address, email,
-  snapshot upload and restore with the test Cloud before enabling it.
+- **A2581. Keep the Cloud connection when you go live.** Built on the box. Before Waitron Cloud
+  switches it on for restaurants, settle billing when another business already has a Live venue. Run
+  the box against the test Cloud and check the printed menu address, email, snapshot upload and
+  restore across the switch.
 
 - **A1438. Code Waitron and Cloud share, published like ui-core (owner, 2026-11-08).** Remaining: the sign-in
   rules (with A1437 and Cloud's D608), then the message list and texts (with Cloud's D610 and the
