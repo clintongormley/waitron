@@ -217,15 +217,26 @@ describe("Refund on a finished table's reopened bill", () => {
     expect(own(el)).toBeNull();
   });
 
-  it("only reads the bill again after a smaller refund, and offers the rest", async () => {
+  it("offers the rest after a smaller refund and stays open after Keep until staff print", async () => {
     overpaid();
     const { el, api } = await openFromBills({
+      keepOverpaidAsTip: vi.fn(async () => {
+        box.bill = { ...box.bill, outstanding: "0.00", overpaid: "0.00" };
+        box.balance = { ...box.balance, outstanding: "0.00", overpaid: "0.00", tips: "8.00" };
+        return { ...balance, ...box.balance };
+      }),
       refundBillPayment: vi.fn(async () => {
         overpaid("8.00", [refundOf({ appliedAmount: "12.00" })]);
         return answer(refundOf({ appliedAmount: "12.00" }));
       }),
     });
     await openRefund(el);
+    const input = inWindow(el, 'wt-price-input[name="amount"]')!.shadowRoot!.querySelector(
+      "input",
+    )!;
+    input.value = "12.00";
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await window(el)!.updateComplete;
     await sendRefund(el);
 
     await expect.poll(() => foot(el)).toEqual([["Refund €8.00", "primary"]]);
@@ -233,6 +244,50 @@ describe("Refund on a finished table's reopened bill", () => {
     expect(receipt(el)).toBeNull();
     expect(api.getTransactionReceipt!).not.toHaveBeenCalled();
     expect(banner(el)).toBeNull();
+    expect(api.refundBillPayment!.mock.lastCall).toMatchObject([
+      ID,
+      "pay-1",
+      { appliedAmount: "12.00" },
+      expect.anything(),
+    ]);
+    expect(inOwn(el, "[data-give-back]")).toBeNull();
+    expect(inOwn(el, "[data-keep-as-tip]")?.textContent?.trim()).toBe("Keep €8.00 as tip");
+    pastEarlyPress();
+    press(el, "[data-keep-as-tip]");
+    await expect.poll(() => foot(el)).toEqual(TO_CLOSE);
+    expect(api.keepOverpaidAsTip!).toHaveBeenCalledExactlyOnceWith(
+      ID,
+      expect.any(String),
+      { overpaid: "8.00" },
+      expect.anything(),
+    );
+    expect(api.closeZeroBill!).not.toHaveBeenCalled();
+    press(el, '[data-foot="close-print"]');
+    await expect.poll(() => said(el)).toBe("Bill closed. The corrected receipt is printing.");
+  });
+
+  it("prints what is owed when Keep closes a bill with a booking payment", async () => {
+    overpaidWithBooking();
+    box.balance.keepAsTip = "20.00";
+    const { el, api } = await openFromBills({
+      printReceipt: vi.fn().mockResolvedValue(undefined),
+      keepOverpaidAsTip: vi.fn(async () => {
+        closedByRefund();
+        return { ...balance, ...box.balance, tips: "20.00" };
+      }),
+    });
+    pastEarlyPress();
+    expect(inOwn(el, "[data-keep-as-tip]")).toBeTruthy();
+    press(el, "[data-keep-as-tip]");
+    await expect.poll(() => receiptsRead(api)).toEqual(["sale-r"]);
+    expect(api.printReceipt!).toHaveBeenCalledWith(ID, expect.objectContaining({ ifOwed: true }));
+  });
+
+  it("offers Refund alone without Take payments", async () => {
+    overpaid();
+    const { el } = await openFromBills({}, ["sale.refund"]);
+    expect(inOwn(el, "[data-keep-as-tip]")).toBeNull();
+    await openRefund(el);
   });
 
   it("names what the window can give back, not all the bill is overpaid", async () => {
@@ -892,6 +947,7 @@ describe("a card refund still waiting on a finished table's reopened bill", () =
     box.balance = { ...box.balance, payments: [paidCard([refundOf({ state: "pending" })])] };
     const { el } = await openFromBills();
     expect(offered(el)).toEqual(NOTHING);
+    expect(inOwn(el, "[data-keep-as-tip]")).toBeNull();
   });
 });
 

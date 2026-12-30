@@ -10,6 +10,8 @@ import { PaidBillClose, type CloseWay, type PaidBillCloseTill } from "../state/c
 import { heldInvoiceOf, shownInvoiceOf } from "../state/held-invoice.js";
 import { ReopenedBillSession, type OwnScreenBill } from "../state/reopened-bill-session.js";
 import { counterZeroTender, type PayingOrder } from "../state/table-pay-quote.js";
+import { SIGN_IN_ENDED } from "../state/tender-refund.js";
+import { keepBillTip } from "./find-tip-sheet.js";
 import { receiptSubtitle } from "./find-bill-row.js";
 import type { CancelItemDetail } from "./item-cancellation.js";
 import type { AdjustDetail } from "./till-table-order-screen.js";
@@ -153,6 +155,34 @@ export class ReopenedBillNavigation {
     const { receipt } = this.#found;
     this.#found = undefined;
     void this.#showReceipt(receipt, this.#closed);
+  }
+
+  #keeping?: ReopenedBillSession | undefined;
+
+  async #keep(session: ReopenedBillSession, amount: string) {
+    const { app } = this;
+    if (
+      session.ended ||
+      this.#keeping === session ||
+      !app.bill.permissions.includes("payment.take")
+    )
+      return;
+    this.#keeping = session;
+    app.app.requestUpdate();
+    try {
+      const result = await keepBillTip(app.app, session.api, session.billId, amount);
+      if ("message" in result) {
+        if (session.ended) return;
+        if (SIGN_IN_ENDED.has(result.code)) return void app.onLogout();
+        app.refunds().app.say(result.message);
+      } else if (result.status === "settled") {
+        void app.documentDelivery().printOwedReceipt(session.billId);
+      }
+      await session.read();
+    } finally {
+      if (this.#keeping === session) this.#keeping = undefined;
+      app.app.requestUpdate();
+    }
   }
 
   #refund(session: ReopenedBillSession, excess: string): void {
@@ -312,7 +342,8 @@ export class ReopenedBillNavigation {
             : undefined
         }
         .pay=${session.bill && app.opening().payReopened(session, reopenedBillName(session.bill, session.timeZone))}
-        .moneyMoves=${session.bill !== undefined && moneyMoves(session.bill.balance)}
+        .moneyMoves=${this.#keeping === session || (session.bill !== undefined && moneyMoves(session.bill.balance))}
+        .keep=${app.bill.permissions.includes("payment.take") ? (amount: string) => void this.#keep(session, amount) : undefined}
         .retry=${() => session.read()}
         .discount=${(detail: AdjustDetail) => void app.tillAdjustments().onAdjust(new CustomEvent("adjust", { detail }))}
         .takeOff=${(detail: CancelItemDetail) => void app.itemCancellation().onCancelItem(new CustomEvent("cancel-item", { detail }))}

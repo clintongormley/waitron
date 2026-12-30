@@ -5718,6 +5718,7 @@ export class TillApp extends TillStartup {
       allowsDestination: this.#allowsDestination.bind(this),
       basketFlow: this.#basketFlow.bind(this),
       basketPaidInPart: this.#basketPaidInPart.bind(this),
+      onLogout: () => this.#onLogout(),
       keepCounter: this.#onCounterKeepAsTip.bind(this),
       refundCounter: (excess: string | null) =>
         void this.#refunds.openRefund(excess, {

@@ -160,7 +160,7 @@ export class TillReopenedBillScreen extends LitElement {
   @property({ attribute: false }) takeOff?: (on: CancelItemDetail) => void;
   /** The discount being removed, or what is being put back. */
   @property({ attribute: false }) removing: string | null = null;
-  /** Opens the refund of what is overpaid; without it the foot offers none. */
+  @property({ attribute: false }) keep?: (excess: string) => void;
   @property({ attribute: false }) refund?: (excess: string) => void;
   @state() private opened: string | null = null;
 
@@ -399,11 +399,11 @@ export class TillReopenedBillScreen extends LitElement {
         ? html`${this.#follow.render()} ${this.#dishes(bill, discount, takeOff)}
           ${billOrderTotals({
             balance: bill.balance,
-            takesPayment: false,
+            takesPayment: !!this.keep && !this.moneyMoves,
             busy: false,
-            settledElsewhere: true,
+            refundInFoot: true,
             onGiveBack: () => this.viewPayments(),
-            onKeepAsTip() {},
+            onKeepAsTip: (amount) => this.keep?.(amount),
           })}`
         : firstReadFailed(this.stage)
           ? firstReadNotice(this.stage, this.retry, true)

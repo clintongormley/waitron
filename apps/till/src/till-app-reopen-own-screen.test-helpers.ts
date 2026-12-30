@@ -196,8 +196,8 @@ export const press = (el: TillApp, selector: string) => inOwn(el, selector)!.cli
 export const back = (el: TillApp) =>
   inOwn(el, "wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back", { bubbles: true }));
 
-export async function openBills(el: TillApp) {
-  await toFloor(el);
+export async function openBills(el: TillApp, permissions?: string[]) {
+  await toFloor(el, permissions);
   emit(shell(el), "find-bill");
   await expect.poll(() => billRowOf(el)).not.toBeNull();
 }
@@ -205,10 +205,10 @@ export const billRowOf = (el: TillApp) =>
   bills(el)?.shadowRoot!.querySelector<HTMLElement>(`[data-bill="${ID}"]`) ?? null;
 
 /** The bill on its own screen, opened from its row in Bills. */
-export async function openFromBills(over: Record<string, unknown> = {}) {
+export async function openFromBills(over: Record<string, unknown> = {}, permissions?: string[]) {
   const api = boxApi(over);
   const { el } = await mountApp(api);
-  await openBills(el);
+  await openBills(el, permissions);
   billRowOf(el)!.click();
   await expect.poll(() => own(el) && inOwn(el, "[data-title-reopened]")).toBeTruthy();
   await flush(el);
