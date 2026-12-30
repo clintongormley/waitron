@@ -124,7 +124,19 @@ it.each([2, 20, 999])("bounds a large room with one step for %i guests", (party)
     until: Math.floor(i / 50) * 10 + 10,
   }));
   const answer = ask(tables, [...bookings, booking("new", party)], { steps: 1 });
-  expect(answer.found).toBe(party === 2);
+  expect(answer.found).toBe(party !== 999);
+  if (party === 20)
+    expect(answer.changes.get("new")).toEqual([
+      "50",
+      "51",
+      "52",
+      "53",
+      "54",
+      "55",
+      "56",
+      "57",
+      "58",
+    ]);
   if (party === 2) expect(answer.changes.get("new")).toEqual(["50"]);
   expect(answer.complete).toBe(false);
 });
@@ -167,4 +179,113 @@ it("gives a walk-in's displaced booking the earliest choice of the free tables",
   expect(ask([big, small, table(3)], [second, couple], { wanted: null, busy }).changes).toEqual(
     new Map([["old", ["3"]]]),
   );
+});
+it("reserves a person's table even inside a new unit and keeps the remaining part of a choice", () => {
+  const layouts = new Map([
+    [
+      "day",
+      { tables: [table(3)], units: [{ order: 1, seats: 6, tableIds: ["1", "2"], zoneId: "hall" }] },
+    ],
+  ]);
+  const locked = { ...couple, mayMove: false };
+  expect(ask([], [locked, booking("new", 6)], { layouts })).toEqual({
+    found: false,
+    complete: true,
+    changes: new Map(),
+  });
+  expect(ask([], [locked], { wanted: null, layouts }).changes.size).toBe(0);
+  expect(ask([big], [{ ...locked, held: ["1", "2"] }, two]).found).toBe(false);
+});
+it("keeps a missing staff table from opening an excluded area", () => {
+  const missing = { ...couple, mayMove: false, zoneIds: ["hall"] };
+  const garden = { ...small, zoneId: "garden" };
+  for (const wanted of [null, "old"]) {
+    expect(ask([garden], [missing], { wanted }).changes.get("old")).toEqual([]);
+  }
+});
+it("does not clear a locked choice on a clash or when it is too small", () => {
+  const locked = { ...two, mayMove: false, held: ["1"] };
+  for (const bookings of [[locked, couple], [{ ...locked, party: 9 }]]) {
+    expect(ask([big, small], bookings)).toEqual({
+      changes: new Map(),
+      found: false,
+      complete: true,
+    });
+  }
+});
+it("reaches dinner after lunch couples are already on twos", () => {
+  const tables = [big, ...Array.from({ length: 14 }, (_, i) => table(i + 2, 2))];
+  const lunch = Array.from({ length: 8 }, (_, i) => booking("l" + i, 2, String(i + 2)));
+  const dinner = { ...couple, from: 20, until: 30 };
+  expect(
+    ask(tables, [...lunch, dinner], { wanted: null, steps: 10000 }).changes.get("old"),
+  ).toEqual(["2"]);
+});
+it("seats twenty in an empty room without enumerating every smaller size", () => {
+  const tables = Array.from({ length: 60 }, (_, i) => table(i));
+  expect(ask(tables, [booking("new", 20)], { steps: 10000 }).changes.get("new")).toHaveLength(9);
+});
+it("can move a displaced couple again to make room for a larger party", () => {
+  const busy = [{ from: 9, until: 15, tableIds: ["1"] }];
+  const six = table(2, 6),
+    spare = table(3, 8);
+  const newParty = { ...booking("new", 6), zoneIds: ["hall"] };
+  const answer = ask([big, six, { ...spare, zoneId: "garden" }], [couple, newParty], { busy });
+  expect(answer.changes).toEqual(
+    new Map([
+      ["new", ["2"]],
+      ["old", ["3"]],
+    ]),
+  );
+});
+it("leaves two clashing couples together even when another table frees", () => {
+  expect(
+    ask([big, small], [couple, booking("second", 2, "1")], { wanted: null }).changes.size,
+  ).toBe(0);
+});
+it("finds a hall table by moving one couple despite other garden bookings", () => {
+  const garden = Array.from({ length: 9 }, (_, i) => ({ ...table(2 + i, 2), zoneId: "garden" }));
+  const others = garden.slice(0, 8).map((t) => booking("garden" + t.id, 2, t.id));
+  const request = { ...two, from: 11, zoneIds: ["hall"] };
+  expect(
+    ask([table(1, 2), ...garden], [{ ...couple, from: 9 }, ...others, request], { steps: 20000 })
+      .found,
+  ).toBe(true);
+});
+it("finds the larger party's only place first on a short search", () => {
+  const early = { ...couple, from: 8 };
+  const answer = ask(
+    [big, { ...table(2, 9), zoneId: "garden" }, { ...table(3, 10), zoneId: "garden" }],
+    [early, { ...eight, zoneIds: ["hall"] }],
+    { steps: 3 },
+  );
+  expect(answer.found).toBe(true);
+  expect(answer.changes).toEqual(
+    new Map([
+      ["old", ["2"]],
+      ["new", ["1"]],
+    ]),
+  );
+  expect(answer.complete).toBe(false);
+});
+it("keeps only the locked tables that remain in the layout", () => {
+  const locked = { ...couple, mayMove: false, held: ["1", "2"] };
+  expect(ask([big], [locked], { wanted: null }).changes.get("old")).toEqual(["1"]);
+  expect(ask([table(3)], [locked], { wanted: null }).changes.get("old")).toEqual(["3"]);
+});
+it("keeps a locked choice inside two hours even if the party grows", () => {
+  const locked = { ...booking("new", 6, "2"), mayMove: false };
+  expect(ask([big, table(2)], [locked])).toEqual({
+    changes: new Map(),
+    found: false,
+    complete: true,
+  });
+});
+it("reports a clash when staff choose a table already held", () => {
+  const fixed = { ...two, mayMove: false, held: ["1"] };
+  expect(ask([big, small], [fixed, couple])).toEqual({
+    changes: new Map(),
+    found: false,
+    complete: true,
+  });
 });

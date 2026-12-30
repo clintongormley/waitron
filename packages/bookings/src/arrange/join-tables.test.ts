@@ -62,3 +62,13 @@ it("does not spend steps on a zone that cannot possibly fit", () => {
   ]).toEqual([]);
   expect(count).toBe(0);
 });
+it("takes the tighter join before one earlier on the plan", () => {
+  const larger = { ...a, seats: 5 };
+  expect(choices([larger, b, c], 6)[0]).toEqual(["2", "3"]);
+});
+it("counts a short combination when better tables make that size possible", () => {
+  const small = { ...a, seats: 2, lostPerSide: 0 };
+  let steps = 1;
+  expect([...joins([small, b, c], 6, () => steps-- > 0)]).toEqual([]);
+  expect(choices([small, b, c], 6)).toEqual([["2", "3"]]);
+});

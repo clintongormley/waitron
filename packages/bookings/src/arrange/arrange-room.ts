@@ -66,15 +66,26 @@ function arrival(a: RoomBooking, b: RoomBooking) {
   return a.from - b.from || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 function options(layout: RoomLayout, b: RoomBooking) {
-  const open = (t: { zoneId: string }) =>
-    (!b.mayMove && b.held.length > 0) || !b.zoneIds || b.zoneIds.includes(t.zoneId);
-  const tables = layout.tables.filter(
-    (t) => open(t) && !layout.units.some((u) => u.tableIds.includes(t.id)),
+  const open = (t: { zoneId: string }) => !b.zoneIds || b.zoneIds.includes(t.zoneId);
+  const separate = layout.tables.filter(
+    (t) => !layout.units.some((u) => u.tableIds.includes(t.id)),
   );
+  const tables = separate.filter(open);
   const singles: Place[] = [
     ...tables.map((t) => line([t])),
     ...layout.units.filter(open).map((u) => ({ ...u, count: 1, carried: 0 })),
   ];
+  if (!b.mayMove && b.held.length) {
+    const held = separate.filter((t) => b.held.includes(t.id));
+    const units = layout.units.filter((u) => u.tableIds.some((id) => b.held.includes(id)));
+    if (held.length || units.length) {
+      const current = held.length ? line(held) : { ...units[0]!, count: 1, carried: 0 };
+      const tableIds = b.held.filter(
+        (id) => held.some((t) => t.id === id) || units.some((u) => u.tableIds.includes(id)),
+      );
+      return { tables, singles, current: { ...current, tableIds } };
+    }
+  }
   const held = tables.filter((t) => b.held.includes(t.id));
   const current =
     singles.find((p) => same(p.tableIds, b.held)) ??
@@ -100,9 +111,10 @@ export function arrangeRoom(q: RoomQuestion): RoomAnswer {
   const ordered = [...q.bookings].sort(arrival);
   const wanted = ordered.find((b) => b.id === q.wanted);
   const available = new Map(ordered.map((b) => [b, options(q.layouts.get(b.layout)!, b)]));
+  const locked = wanted && !wanted.mayMove ? available.get(wanted)!.current : undefined;
   const assigned: Assignment = new Map();
   for (const [b, { current }] of available) {
-    if (current && b !== wanted) assigned.set(b, current);
+    if (current && (b !== wanted || locked)) assigned.set(b, current);
   }
   const busy = (b: RoomBooking, p: Place) =>
     q.busy.some((other) => clash({ ...b, tableIds: p.tableIds }, other));
@@ -117,17 +129,13 @@ export function arrangeRoom(q: RoomQuestion): RoomAnswer {
     const { tables, singles, current } = available.get(b)!;
     const fits = (p: Place) => !busy(b, p) && (!freeOnly || !taken(b, p));
     const keep = current && (b !== wanted || current.seats >= b.party) && fits(current);
-    if (b === wanted && !b.mayMove && current) {
-      if (keep && step()) yield current;
-      return;
-    }
     const usable = singles.filter((p) => p.seats >= b.party && fits(p));
     if (current && keep && !usable.includes(current)) usable.push(current);
     for (const p of usable.sort((a, c) => compare(cost(b, a), cost(b, c)))) {
       if (!step()) return;
       yield p;
     }
-    const pool = tables.filter((t) => fits(line([t])));
+    const pool = tables.filter((_, i) => fits(singles[i]!));
     for (const p of joins(pool, b.party, step)) {
       if (current && keep && same(current.tableIds, p.tableIds)) continue;
       yield p;
@@ -145,11 +153,11 @@ export function arrangeRoom(q: RoomQuestion): RoomAnswer {
     const p = assigned.get(b);
     if (p && b !== wanted && !frozen.has(b) && busy(b, p)) {
       giveFree(b);
-      frozen.add(b);
+      if (assigned.get(b) === p) frozen.add(b);
     }
   }
   if (wanted) {
-    giveFree(wanted);
+    if (!locked) giveFree(wanted);
   } else {
     for (const b of ordered) if (!assigned.has(b) && left >= 0) giveFree(b);
   }
@@ -171,12 +179,27 @@ export function arrangeRoom(q: RoomQuestion): RoomAnswer {
     if (original.size === group.length) best = total;
     const trial: Assignment = new Map();
     let answer = original;
+    const targets = wanted && available.get(wanted)!.singles;
+    const only = targets?.length === 1 ? targets[0] : undefined;
     function search(index: number, spent: number[]) {
       const b = group[index]!;
       for (const p of choices(b, false)) {
         if (taken(b, p)) continue;
+        // A zone with one place cannot offer an alternative join.
+        if (
+          only &&
+          wanted &&
+          b !== wanted &&
+          !assigned.has(wanted) &&
+          overlap(b, wanted) &&
+          only.tableIds.some((id) => p.tableIds.includes(id))
+        )
+          continue;
         const next = add(spent, cost(b, p));
-        if (best && compare(next, best) >= 0) continue;
+        // Every booking left needs at least one place.
+        const lower = [...next];
+        lower[0] = next[0]! + group.length - index - 1;
+        if (best && compare(lower, best) >= 0) continue;
         assigned.set(b, p);
         trial.set(b, p);
         if (index + 1 === group.length) {
@@ -193,7 +216,7 @@ export function arrangeRoom(q: RoomQuestion): RoomAnswer {
   for (const group of components(
     ordered.filter((b) => b === wanted || (assigned.has(b) && b.mayMove && !frozen.has(b))),
   )) {
-    if (left < 0) break;
+    if (locked || left < 0) break;
     if (!wanted || group.includes(wanted)) improve(group);
   }
   const changes = new Map<string, readonly string[]>();
@@ -201,5 +224,10 @@ export function arrangeRoom(q: RoomQuestion): RoomAnswer {
     const ids = assigned.get(b)?.tableIds ?? [];
     if (!same(ids, b.held)) changes.set(b.id, ids);
   }
-  return { changes, found: !wanted || assigned.has(wanted), complete: left >= 0 };
+  const found =
+    !wanted ||
+    (locked
+      ? locked.seats >= wanted.party && !taken(wanted, locked) && !busy(wanted, locked)
+      : assigned.has(wanted));
+  return { changes, found, complete: left >= 0 };
 }

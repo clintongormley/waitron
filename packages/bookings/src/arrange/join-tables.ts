@@ -64,7 +64,16 @@ export function* joins(
       if (lineSeats([...mobile, ...anchor]) >= party) groups.push({ mobile, anchor });
     }
   }
+  // No line can beat two best ends and the best middle at every other position.
+  let end = 0;
+  let middle = 0;
+  for (const { seats, lostPerSide } of tables) {
+    if (seats >= party) continue;
+    end = Math.max(end, seats - lostPerSide);
+    middle = Math.max(middle, seats - 2 * lostPerSide);
+  }
   for (let size = 2; size <= tables.length && groups.length; size++) {
+    if (2 * end + (size - 2) * middle < party) continue;
     const places: Place[] = [];
     let stopped = false;
     outer: for (const { mobile, anchor } of groups) {
