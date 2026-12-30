@@ -51,14 +51,13 @@ export async function checkBeforeRefund(
         money: refundAmountOf(checked.refund),
       });
     if (checked?.refund.providerStatus === "failed") continue;
-    if (found?.kind === "none" && row.providerStatus !== "pending") continue;
+    if (found?.kind === "none" && (!card || row.providerStatus !== "pending")) continue;
     if (card && (!found || found.kind === "unreachable"))
       throw new AppError("bill.refund_not_sent", { provider: row.provider! });
     if (
       card ||
       !checked ||
-      row.providerStatus === "pending" ||
-      found?.kind === "match" ||
+      (found?.kind === "match" && found.outcome !== "pending") ||
       found?.kind === "ambiguous"
     )
       throw bill

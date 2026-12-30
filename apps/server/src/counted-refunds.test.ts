@@ -659,6 +659,19 @@ it("stops a fresh refund of part of the payment even when the payment still has 
   expect(result.status).toBe(409);
 });
 
+it("keeps cash available after a count and alerts if the numbered refund later succeeds", async () => {
+  const s = await counted();
+  s.show("first", "PENDING");
+  await s.recover();
+  const cash = await s.refund(true);
+  expect(cash.status, JSON.stringify(cash.json)).toBe(200);
+  s.events.length = 0;
+  s.show();
+  await s.recover(240000);
+  expect(alerts()).toEqual(["bill.refund_found"]);
+  expect((await balanceOf(at.venue, s.id)).json.outstanding).toBe("10.00");
+});
+
 it("does not forget an in-progress event when a later list is empty", async () => {
   const s = await counted();
   s.show("first", "PENDING");
