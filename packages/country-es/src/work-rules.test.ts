@@ -35,6 +35,7 @@ it("starts a Spanish profile with a zero extra-hour limit and gives time off, un
       holidayDays: 30,
       publicHolidaysUseLeave: true,
     },
+    socialSecurityBasisPoints: 3223,
     breakRule: { minutes: 15, overMinutes: 360, counts: false },
     fullTimeWeekMinutes: 2400,
     leave: {

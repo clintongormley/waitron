@@ -35,6 +35,7 @@ export interface CountryWorkRules {
     | "holidayDays"
     | "publicHolidaysUseLeave"
   >;
+  readonly socialSecurityBasisPoints: number;
   readonly breakRule: { minutes: number; overMinutes: number; counts: boolean };
   readonly fullTimeWeekMinutes: number;
   readonly leave: {
@@ -80,6 +81,7 @@ export const NEUTRAL_WORK_RULES: CountryWorkRules = {
     holidayExtraBasisPoints: null,
     noticeDays: null,
   },
+  socialSecurityBasisPoints: 0,
   breakRule: { minutes: 0, overMinutes: 0, counts: false },
   fullTimeWeekMinutes: 0,
   leave: {

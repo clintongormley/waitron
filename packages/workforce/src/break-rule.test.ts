@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
-import { CORE_MIGRATIONS, taxpayer, withTransaction } from "@waitron/db";
+import {
+  CORE_MIGRATIONS,
+  readSettings,
+  saveSettings,
+  taxpayer,
+  withTransaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import * as api from "./index.js";
 
@@ -56,6 +62,37 @@ it.each([
 });
 
 it("imports a counted break alongside the closing days", () => {
-  const doc = { closeGraceDays: 2, break: { ...standard, counts: true } };
+  const doc = {
+    socialSecurityBasisPoints: null,
+    closeGraceDays: 2,
+    break: { ...standard, counts: true },
+  };
   expect(api.WORKFORCE_SETTINGS.parse(doc)).toEqual({ ok: true, doc });
+});
+
+it("keeps the venue contribution when the break and closing days change", async () => {
+  await withTransaction(suite.db, (tx) =>
+    saveSettings(tx, api.WORKFORCE_SETTINGS, {
+      expectedRevision: 0,
+      personId: null,
+      doc: { closeGraceDays: 3, break: null, socialSecurityBasisPoints: 3150 },
+    }),
+  );
+  await save(standard);
+  await withTransaction(suite.db, (tx) => api.setPayPeriodCloseGraceDays(tx, 5));
+  expect((await readSettings(suite.db, api.WORKFORCE_SETTINGS)).doc).toEqual({
+    closeGraceDays: 5,
+    break: standard,
+    socialSecurityBasisPoints: 3150,
+  });
+});
+
+it.each([-1, 10001, 1.5, "0"])("rejects an invalid venue contribution %j", (value) => {
+  expect(
+    api.WORKFORCE_SETTINGS.parse({
+      closeGraceDays: 3,
+      break: null,
+      socialSecurityBasisPoints: value,
+    }),
+  ).toEqual({ ok: false, field: "socialSecurityBasisPoints" });
 });
