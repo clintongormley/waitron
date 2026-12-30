@@ -496,6 +496,28 @@ it.each(changes)("refreshes displayed absences on %s changes", async (type) => {
 });
 
 describe("approvals-screen — remaining decisions", () => {
+  it("keeps Cancel available when someone else decides the last swap during Decline", async () => {
+    const liveData = new LiveData();
+    const api = Object.assign(stubApi({ listPendingAbsences: vi.fn().mockResolvedValue([]) }), {
+      liveData,
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", {
+      api,
+      embedded: true,
+    });
+    await flush(el);
+    await userEvent.click(find(el, "[data-test=reject-swap-sw1]")!);
+    const cancel = find(el, "[data-cancel-decline]")!;
+    vi.mocked(api.listPendingSwaps).mockResolvedValue([]);
+    liveData.refresh();
+    await expect.poll(() => find(el, "[data-test=swap-sw1]")).toBeNull();
+    await expect.element(cancel).toBeVisible();
+    await userEvent.click(cancel);
+    await expect.poll(() => find(el, "wt-modal")).toBeNull();
+    expect(el.hidden).toBe(true);
+    expect(api.decideSwap).not.toHaveBeenCalled();
+  });
+
   it("rejects a swap → calls decideSwap with 'rejected' and reloads the queues", async () => {
     const api = stubApi();
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });

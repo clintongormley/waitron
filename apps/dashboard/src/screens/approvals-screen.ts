@@ -258,7 +258,7 @@ export class ApprovalsScreen extends LitElement {
     syncPageToast(this.renderRoot.querySelector("wt-toast.page-toast"));
     if (!this.embedded)
       this.#cards.sync(this.shadowRoot!, this.shadowRoot, null, this.deciding?.id);
-    this.hidden = this.embedded && this.empty;
+    this.hidden = this.embedded && this.empty && !this.renderRoot.querySelector("wt-modal");
     if (this.embedded) this.dispatchEvent(new Event("schedule-read", { bubbles: true }));
   }
 
