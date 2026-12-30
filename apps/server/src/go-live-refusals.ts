@@ -23,6 +23,7 @@ import { readNodeModeRow } from "@waitron/node-db";
 import { IN_PROGRESS_PAYMENT_STATES, payments, readPaymentsSettings } from "@waitron/payments";
 import {
   buildConfigurationBundle,
+  restrictedPermissions,
   probeEnvironmentMove,
   type SetAsideIo,
 } from "@waitron/provisioning";
@@ -264,7 +265,14 @@ export async function readDetails({ practice, practiceNodeId: nodeId, now }: Det
   return practice.venue.withReadTransaction(async (tx) => {
     // The bundle answers this with a refusal that names a field.
     await refuseWaitingBusinessDay(tx, at);
-    const { venue } = await buildConfigurationBundle(tx, { nodeId }, FILING_MODULES, at, {});
+    const { venue } = await buildConfigurationBundle(
+      tx,
+      { nodeId },
+      FILING_MODULES,
+      at,
+      {},
+      restrictedPermissions(FILING_MODULES),
+    );
     const modules = enabledModules(ALL_MODULES, await readModuleConfig(tx));
     return { venue, modules: modules.map(({ name }) => name) };
   });

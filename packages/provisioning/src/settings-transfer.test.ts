@@ -44,13 +44,17 @@ it("transfers the monthly close grace in the workforce document", async () => {
   const value = {
     workforce: {
       version: 1,
-      doc: { closeGraceDays: 0, break: { minutes: 0, overMinutes: 360, counts: false } },
+      doc: {
+        closeGraceDays: 0,
+        break: { minutes: 0, overMinutes: 360, counts: false },
+        socialSecurityBasisPoints: 3150,
+      },
     },
   };
   const workforce = ALL_MODULES.find((m) => m.name === "workforce")!.settings![0]!;
   await withTransaction(suite.db, (tx) =>
     saveSettings(tx, workforce, {
-      doc: { closeGraceDays: 3, break: null, socialSecurityBasisPoints: 3150 },
+      doc: { closeGraceDays: 3, break: null, socialSecurityBasisPoints: 0 },
       personId: null,
       expectedRevision: 0,
     }),
@@ -60,7 +64,12 @@ it("transfers the monthly close grace in the workforce document", async () => {
     ...value.workforce.doc,
     socialSecurityBasisPoints: 3150,
   });
-  expect(await exportSettingsDocuments(suite.db, ALL_MODULES, () => true)).toEqual(value);
+  expect(await exportSettingsDocuments(suite.db, ALL_MODULES, () => true)).toEqual({
+    workforce: { version: 1, doc: { ...value.workforce.doc, socialSecurityBasisPoints: null } },
+  });
+  expect(
+    await exportSettingsDocuments(suite.db, ALL_MODULES, () => true, new Set(["staff_pay.manage"])),
+  ).toEqual(value);
 });
 
 it("exports nothing for a document never saved", async () => {

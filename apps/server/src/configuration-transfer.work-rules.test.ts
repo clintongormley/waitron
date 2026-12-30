@@ -136,20 +136,31 @@ async function venueWithContracts() {
 const byDay = (a: { startsOn: string }, b: { startsOn: string }) =>
   a.startsOn.localeCompare(b.startsOn);
 
-it("leaves all dated pay fields out of the file", async () => {
-  const { bundle } = await venueWithContracts();
-  const rows = bundle.tables.employment_terms!;
-  expect(rows.length).toBeGreaterThan(0);
-  for (const row of rows)
-    for (const field of [
-      "pay_unit",
-      "pay_amount",
-      "payments_per_year",
-      "extra_hour_pay",
-      "social_security_rate",
-      "pay_to_check",
-    ])
-      expect(row).not.toHaveProperty(field);
+it("keeps the hours but clears all dated pay by default, including the check flag", async () => {
+  const { terms, exported, importInto } = await venueWithContracts();
+  await source.db.update(employmentTerms).set({
+    payUnit: "month",
+    payAmount: 150000,
+    paymentsPerYear: 14,
+    extraHourPay: 1800,
+    socialSecurityRate: 3150,
+    payToCheck: true,
+  });
+  const bundle = await exported();
+  expect(bundle.tables.employment_terms).toHaveLength(terms.length);
+  for (const row of bundle.tables.employment_terms!)
+    expect(row).toMatchObject({
+      pay_unit: null,
+      pay_amount: null,
+      payments_per_year: null,
+      extra_hour_pay: null,
+      social_security_rate: null,
+      pay_to_check: 0,
+    });
+  await setUpImporting(target, importInto(bundle));
+  expect((await target.db.select().from(employmentTerms)).sort(byDay)).toEqual(
+    terms.slice(0, 2).map((row) => ({ ...row, createdByPersonId: null })),
+  );
 });
 
 it("brings profiles, their versions, contracts, their terms and limits, and not who typed them", async () => {

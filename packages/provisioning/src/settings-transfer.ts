@@ -53,12 +53,18 @@ export async function exportSettingsDocuments(
   db: Database | Transaction,
   modules: readonly WaitronModule[],
   held: HeldRow,
+  include?: ReadonlySet<string>,
 ): Promise<Record<string, TransferredSettings>> {
   const entries: Record<string, TransferredSettings> = {};
   for (const definition of transferredDocuments(modules)) {
     const { doc: saved, revision } = await readSettings(db, definition);
     if (revision > 0) {
-      const doc = definition.clearMissing?.(saved, held) ?? saved;
+      const cleared = definition.clearMissing?.(saved, held) ?? saved;
+      const { restricted } = definition;
+      const doc =
+        restricted && !include?.has(restricted.permission)
+          ? { ...cleared, ...restricted.values }
+          : cleared;
       const fields = definition.transfers;
       entries[definition.module] = {
         version: definition.version,

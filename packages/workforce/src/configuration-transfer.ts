@@ -157,15 +157,18 @@ export const WORKFORCE_CONFIGURATION_TRANSFER = {
     { name: "rule_profile_versions", omit: ["created_by_person_id"] },
     {
       name: "employment_terms",
-      omit: [
-        "created_by_person_id",
-        "pay_unit",
-        "pay_amount",
-        "payments_per_year",
-        "extra_hour_pay",
-        "social_security_rate",
-        "pay_to_check",
-      ],
+      omit: ["created_by_person_id"],
+      restricted: {
+        permission: "staff_pay.manage",
+        values: {
+          pay_unit: null,
+          pay_amount: null,
+          payments_per_year: null,
+          extra_hour_pay: null,
+          social_security_rate: null,
+          pay_to_check: 0,
+        },
+      },
     },
     { name: "before_waitron", omit: ["created_by_person_id"] },
     { name: "person_limits", omit: ["created_by_person_id"] },

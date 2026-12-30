@@ -1,5 +1,8 @@
 import { withInvoiceSeriesGuardDropped } from "@waitron/db/testing/seed.js";
-import { openManagementSession } from "@waitron/identity/test/fixtures.js";
+import {
+  openFreshManagementSession,
+  openManagementSession,
+} from "@waitron/identity/test/fixtures.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
@@ -17,7 +20,8 @@ import {
   publishMenu,
 } from "@waitron/menu";
 import { persons } from "@waitron/identity";
-import { menus, withTransaction } from "@waitron/db";
+import { employmentTerms, employments, WORKFORCE_SETTINGS } from "@waitron/workforce";
+import { menus, withTransaction, saveSettings, readSettings } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -632,4 +636,56 @@ describe("configuration export API", () => {
       expect.objectContaining({ code: "setup.configuration_unreadable" }),
     );
   });
+});
+
+it("includes pay and the venue rate only for an exporter who holds pay access", async () => {
+  const { personId, token } = await openFreshManagementSession(suite.db, "manager");
+  await withTransaction(suite.db, async (tx) => {
+    const startDate = "2026-01-01";
+    const [job] = await tx
+      .insert(employments)
+      .values({
+        personId,
+        startDate,
+        contractedMinutesPerWeek: 2400,
+        contractType: "full_time",
+        payRate: 0,
+      })
+      .returning();
+    await tx.insert(employmentTerms).values({
+      employmentId: job!.id,
+      startsOn: startDate,
+      fullTime: true,
+      minutesPerWeek: 2400,
+      payUnit: "month",
+      payAmount: 150000,
+      paymentsPerYear: 14,
+    });
+    const { doc, revision } = await readSettings(tx, WORKFORCE_SETTINGS);
+    await saveSettings(tx, WORKFORCE_SETTINGS, {
+      doc: { ...doc, socialSecurityBasisPoints: 3150 },
+      expectedRevision: revision,
+      personId,
+    });
+  });
+  const download = async (session: string) => {
+    const passphrase = "a strong passphrase";
+    const response = await app().request("/management-api/configuration-export", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: session },
+      body: JSON.stringify({ passphrase }),
+    });
+    expect(response.status).toBe(200);
+    return decodeConfigurationBundle(new Uint8Array(await response.arrayBuffer()), passphrase);
+  };
+  const full = await download(cookie);
+  expect(full.tables.employment_terms).toMatchObject([
+    { pay_amount: 150000, payments_per_year: 14 },
+  ]);
+  expect(full.settings.workforce!.doc).toMatchObject({ socialSecurityBasisPoints: 3150 });
+  const limited = await download(`${MANAGEMENT_COOKIE}=${token}`);
+  expect(limited.tables.employment_terms).toMatchObject([
+    { pay_amount: null, minutes_per_week: 2400 },
+  ]);
+  expect(limited.settings.workforce!.doc).toMatchObject({ socialSecurityBasisPoints: null });
 });

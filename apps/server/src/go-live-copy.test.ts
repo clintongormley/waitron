@@ -46,6 +46,7 @@ import {
   beforeWaitron,
   contractRevisions,
   employmentTerms,
+  WORKFORCE_SETTINGS,
   employments,
   personLimits,
   ruleProfiles,
@@ -507,11 +508,20 @@ it("contracts and rules still name who recorded them, and a person's save count 
     await tx
       .insert(personLimits)
       .values({ ...limit, personId: administrator, createdByPersonId: luke!.id });
+    const { doc, revision } = await readSettings(tx, WORKFORCE_SETTINGS);
+    await saveSettings(tx, WORKFORCE_SETTINGS, {
+      doc: { ...doc, socialSecurityBasisPoints: 3150 },
+      expectedRevision: revision,
+      personId: administrator,
+    });
     await tx.insert(contractRevisions).values({ personId: administrator, revision: 3 });
   });
 
   await goLive(administrator);
 
+  expect((await readSettings(target.db, WORKFORCE_SETTINGS)).doc.socialSecurityBasisPoints).toBe(
+    3150,
+  );
   for (const table of [
     "rule_profile_versions",
     "employment_terms",
@@ -524,12 +534,12 @@ it("contracts and rules still name who recorded them, and a person's save count 
   ]);
   expect(rowsIn(target.db, "employment_terms")).toEqual([
     expect.objectContaining({
-      pay_unit: null,
-      pay_amount: null,
-      payments_per_year: null,
-      extra_hour_pay: null,
-      social_security_rate: null,
-      pay_to_check: 0,
+      pay_unit: "month",
+      pay_amount: 150000,
+      payments_per_year: 14,
+      extra_hour_pay: 1800,
+      social_security_rate: 3150,
+      pay_to_check: 1,
     }),
   ]);
 });
