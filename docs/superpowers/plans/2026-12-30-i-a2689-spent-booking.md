@@ -16,10 +16,21 @@ Start from #7964 and rebase when it lands. Check overlap with L on A2652 (asked 
 - [ ] In core’s `record-correction.ts`, allow a reopened bill to reverse this deduction without replacing it only for a linked booking payment proved spent elsewhere by the same check. Test that exception and the refusal without that evidence in `record-correction.reopening.test.ts`. Preserve existing exceptions. Stop for the watcher if this needs wider permission.
 - [ ] Run both suites, `overpaid-bills`, `find-bill-bills` and unchanged fiscal `write-path.e2e` and `inmutabilidad` with two workers. Repeat with A2591’s Move assertion unchanged (line 101 at `1e10df8c21`, 102 joined). Clarify A2632 in the developer notes and check the backlog. L or O reads the money once. The owner lands through the watcher before A2591.
 
+## Second bill and limits after a switch · 31 December 2026
+
+The watcher cleared Lane L’s follow-up at 00:13. Follow `reopened_from` in
+`advanceUsedElsewhereSql` for both Pay and reopening. Test the €5 payment applied
+on both boxes, on the old box alone and without a switch. Time Find a bill before and after.
+
+Two limits remain. If the old box split €10 of dishes onto a new bill after the copy,
+this box lacks the link and can ask for €10 too much. If the other meal used only €5
+of a €10 payment, this box can omit the whole payment and ask for €5 too much.
+
 Land-check:
 product: 10-65
 tests: 20-100
 files:
+- packages/db/src/correctives-of.ts
 - apps/server/src/bill-advances.ts
 - apps/server/src/closed-bill-money.ts
 - apps/server/src/booking-payment-used-elsewhere.test.ts

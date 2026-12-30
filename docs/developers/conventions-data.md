@@ -1380,6 +1380,10 @@ fails the guard.
 
 _2026-12-30 (A2632):_ Once the old box's records are back, Pay and the request to apply a
 booking payment check whether another bill’s receipt still deducts that payment. A bill can still use its own payment.
+If you move a printed meal onto a new bill here, Pay follows `working_orders.reopened_from`
+back to the earlier bill. Its receipt belongs to the same meal. In the A2689 second-bill
+test, Pay offers €5.00 if only the old box applied it. If both boxes applied it, paying
+the remaining €10.00 on the €15.00 meal and reopening leaves nothing due.
 Bookings shows **Used on a bill** and offers neither Refund nor Keep. If staff already kept
 or refunded it here, the booking still shows that decision.
 A payment already applied here stays on the bill for its first close. If the records arrive
@@ -1397,7 +1401,7 @@ If the old box sent back receipts for both bills, Pay can still offer the paymen
 refunded the whole of this bill. In a separate two-box trial (A2632, 30 December), using €10.00 again
 then left €20.00 filed for two €15.00 meals.
 
-Two tested cases where Pay asks for too much (server tests in
+Two limits after a switch remain even with A2689 (server tests in
 `booking-payment-used-elsewhere.test.ts`, with a stand-in tax agency):
 
 - If the old box moved €10.00 of dishes onto a new bill, used the payment there and left
