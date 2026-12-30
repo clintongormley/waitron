@@ -20,7 +20,8 @@ import { TableOrderServiceDialogs, type ServePending } from "./till-table-order-
 import { TableOrderSentDishes, type SentLinePending } from "./till-table-order-sent-dishes.js";
 import type { OrderingCopy, OwnSetMenuOffers } from "../state/set-menus.js";
 import type { TillMenuOffers } from "../state/till-menu-offers.js";
-import { billDiscountsViews, discountFoot, NO_DISCOUNTS } from "../widgets/bill-discount-row.js";
+import { discountFoot, NO_DISCOUNTS } from "../widgets/bill-discount-row.js";
+import { tableDiscounts } from "./table-discounts.js";
 import type { PaidBillButtons } from "../state/close-paid-bill.js";
 import type { FirstReadView } from "../state/first-read.js";
 import { TableOrderRead, tableOrderLoading } from "./table-order-loading.js";
@@ -1460,13 +1461,12 @@ export class TillTableOrderScreen extends LitElement {
     `;
   }
 
-  readonly #discountsView = billDiscountsViews();
+  readonly #discountsView = tableDiscounts();
   #discounts() {
     return this.#discountsView(
-      this.#shownBill?.discounts,
-      this.lines,
-      this.discountRemoving,
-      false,
+      this.#shownBill,
+      this.#pay.balanceShown(),
+      this,
       this.#pay.payQuoteOut(this.#draftStore) ? null : this.#setMenu.quotedDiscounts,
     );
   }

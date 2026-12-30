@@ -6,14 +6,14 @@ import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { Gestures, preventTouchContextMenu, type WtRowActions } from "@waitron/ui";
 import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
-import { decimal, formatMoney, type BillSetMenuState } from "@waitron/shared";
+import type { BillSetMenuState } from "@waitron/shared";
 import type {
   CurrentOrderRow,
   CurrentOrders,
   ReleaseReminder,
   TabLine,
 } from "../api/kitchen-api.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { type SentSlice, byFiringOrder } from "../state/sent-panel.js";
 import { sentSliceNotPrinted } from "../state/portion-groups.js";
@@ -24,6 +24,7 @@ import {
   selectableIds,
   sentPortionId,
 } from "../state/sent-sections.js";
+import { money } from "../state/discount-check-words.js";
 import { sentMenuDishes } from "../state/set-menus.js";
 import type { Picks } from "../state/portion-selection.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
@@ -53,6 +54,7 @@ import { type HeldOrder, sentHeldActions } from "./sent-held-actions.js";
 import { HeldHeadingDrag } from "./sent-heading-drag.js";
 import { buildSentModel, type SentModel, sliceId } from "./sent-orders-model.js";
 import { sentOrdersStyles } from "./sent-orders-styles.js";
+import { rowsWithTakenOff, takenOffRow } from "./taken-off-rows.js";
 import { sentPortionPrices, sentRowPrice } from "./sent-row-prices.js";
 import {
   CourseCompletion,
@@ -736,9 +738,6 @@ export class TillSentOrders extends LitElement {
   #heldNow(): number | undefined {
     return this.#pressedNow ?? this.now;
   }
-  #money(value: string): string {
-    return formatMoney(decimal(value), currentLocale());
-  }
   #marks(row: CurrentOrderRow): TemplateResult {
     return html`${nutritionIcons(row.nutrition?.allergens, nutritionDietLabels(undefined, row.nutrition?.dietaryDeclarations))}${this.coursePrices === undefined ? setMenuTag(this.#setMenuDishes.get(row.lineId)?.price) : nothing}${allergyMark(this.allergy, { kind: "working", id: row.lineId })}`;
   }
@@ -826,7 +825,7 @@ export class TillSentOrders extends LitElement {
                 )
               : nothing
           }
-          ${expanded && (released.length > 0 || (!held && !this.#waitingForPayment(section))) ? serveAll(this.busy, (lines, id) => this.#serve(lines, id), section, released) : nothing}
+          ${expanded && (released.length > 0 || (section.rows.length > 0 && !held && !this.#waitingForPayment(section))) ? serveAll(this.busy, (lines, id) => this.#serve(lines, id), section, released) : nothing}
           ${expanded === false ? html`<span slot="end" class="course-count">${courseDishCount([section])}</span>` : nothing}
         </wt-course-heading>
       </div>
@@ -836,12 +835,14 @@ export class TillSentOrders extends LitElement {
         @pointerleave=${() => this.#releasePointer()}
       >
         ${repeat(
-          section.rows,
-          (row) => row.id,
+          rowsWithTakenOff(section),
+          (row) => ("recordId" in row ? row.recordId : row.id),
           (row) => {
+            if ("recordId" in row)
+              return takenOffRow(row, this.discounts!, linesById.get(row.lineIds[0]!));
             const unfolded = unfoldedRows.some((each) => each.id === row.id);
             return html`${this.#row(section, linesById, row, opening, now, {
-              ...sentRowPrice(row, this.coursePrices, (value) => this.#money(value)),
+              ...sentRowPrice(row, this.coursePrices, money),
               unfolded,
               end: this.sentPicks?.size
                 ? nothing
@@ -872,9 +873,7 @@ export class TillSentOrders extends LitElement {
     now: number,
   ): TemplateResult[] {
     const portions = this.#portionsOf(row);
-    const prices = sentPortionPrices(row, portions, this.coursePrices, (value) =>
-      this.#money(value),
-    );
+    const prices = sentPortionPrices(row, portions, this.coursePrices, money);
     return portions.map((portion) =>
       this.#row(section, linesById, portion, opening, now, {
         portion: portion.id,

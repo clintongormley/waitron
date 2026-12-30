@@ -3,7 +3,7 @@ import type { TabLine } from "../api/kitchen-api.js";
 import type { TakenOff, TakenOffDish } from "../api/take-offs-api.js";
 import { t } from "../i18n/t.js";
 import { money } from "../state/discount-check-words.js";
-import { toRow } from "../state/sent-sections.js";
+import { toRow, type SentRow, type SentSection } from "../state/sent-sections.js";
 import { discountsUnder, type BillDiscountsView } from "./bill-discount-row.js";
 import { optionNames } from "./option-snapshot.js";
 import { sentRow } from "./sent-row.js";
@@ -28,6 +28,21 @@ export function takenOffViews(): (
 
 export const takenOffDishes = (view: BillDiscountsView | null): TakenOffDish[] =>
   (view?.takenOff ?? []).filter((each) => each.kind === "dish");
+
+/** A section's rows with its taken-off dishes among the served ones, by line number: what is still
+ * to serve stays first. */
+export function rowsWithTakenOff({ rows, takenOff = [] }: SentSection): (SentRow | TakenOffDish)[] {
+  const listed: (SentRow | TakenOffDish)[] = [...rows];
+  for (const dish of takenOff) {
+    const at = listed.findIndex((row) =>
+      "recordId" in row
+        ? row.lineNo > dish.lineNo
+        : row.left.length === 0 && row.slices[0]!.row.lineNo > dish.lineNo,
+    );
+    listed.splice(at < 0 ? listed.length : at, 0, dish);
+  }
+  return listed;
+}
 
 /** A dish taken off a reopened bill: crossed out, with why, what it took off the bill and its ×.
  * `line` is its bill line, for its options. */
