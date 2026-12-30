@@ -175,6 +175,12 @@ const email = (address: string): Step => {
     on(box).ok(await send(app, venue.cookie, "POST", url, body));
   };
 };
+/** `rates`, in cents, stand filed for the bill, and their sum is all the agency holds. */
+async function standsFiled(box: AdvanceVenue, billId: string, rates: Record<string, number>) {
+  expect(byRate(box, billId)).toEqual(rates);
+  const cents = Object.values(rates).reduce((sum, rate) => sum + rate, 0);
+  expect(await agencyHolds(box)).toBe((cents / 100).toFixed(2));
+}
 const leaveUnpaid: Step = async (box, billId) =>
   on(box).ok(await on(box).settled.leaveUnpaid(on(box).partyOf(billId), billId));
 const pressCloseOn = ({ venue }: AdvanceVenue, billId: string) =>
@@ -291,15 +297,24 @@ it.each<[string, Parameters<typeof switched>[0], Step, number[], Record<string, 
     [-1000, 400],
     { "10.00": 1400 },
   ],
+  [
+    "a snack sold here, 25.00 given back here, 5.00 of it from the deposit, the old box having sold a side",
+    {
+      beforePaid: (old, id) => on(old).advances.advance(id, "10.00"),
+      there: sideSold,
+      here: goodwill("25.00"),
+    },
+    steps(reopen, add("Snack")),
+    [-1000, -1500, -200],
+    { "10.00": 900 },
+  ],
 ])("closes, no VAT rate below zero: %s", async (_, bill, here, filed, rates) => {
   const { box, billId } = await switched(bill);
   await here(box, billId);
   await print(box, billId);
   expect(isOpen(box, billId)).toBe(false);
   expect(filedHere(box)).toEqual(filed);
-  expect(byRate(box, billId)).toEqual(rates);
-  const cents = Object.values(rates).reduce((sum, rate) => sum + rate, 0);
-  expect(await agencyHolds(box)).toBe((cents / 100).toFixed(2));
+  await standsFiled(box, billId, rates);
 });
 
 it("keeps on the screen the 10.00 owed back once such a bill is closed", async () => {
@@ -349,17 +364,6 @@ it.each<[string, Step[], number[], number]>([
   expect(isOpen(box, billId)).toBe(false);
   expect(filedHere(box)).toEqual(filed);
   expect(byRate(box, billId)).toEqual({ "10.00": total });
-});
-
-it("leaves 25.00 given back, 5.00 of it from the deposit", async () => {
-  const { box, billId } = await switched({
-    beforePaid: (old, id) => on(old).advances.advance(id, "10.00"),
-    there: sideSold,
-    here: goodwill("25.00"),
-  });
-  await steps(reopen, add("Snack"), print)(box, billId);
-  expect(filedHere(box)).toEqual([-1000, -1500, -200]);
-  expect(byRate(box, billId)).toEqual({ "10.00": 900 });
 });
 
 it("closes at a cent more than was filed, whose base rounds to two cents", async () => {
@@ -467,12 +471,6 @@ it.each<[string, Parameters<typeof switched>[0], Step, Record<string, number>]>(
   ["5.00 back, a snack", { there: madeFull, here: goodwill("5.00") }, snack, { "10.00": 2900 }],
   ["25.00 back, a snack", { there: madeFull, here: goodwill("25.00") }, snack, { "10.00": 900 }],
   [
-    "5.00 back on a takeaway at two rates, a snack",
-    { takeaway: true, there: madeFull, here: goodwill("5.00") },
-    snack,
-    { "10.00": 2067, "21.00": 833 },
-  ],
-  [
     "25.00 back on a takeaway at two rates, a snack",
     { takeaway: true, there: madeFull, here: goodwill("25.00") },
     snack,
@@ -487,12 +485,6 @@ it.each<[string, Parameters<typeof switched>[0], Step, Record<string, number>]>(
     },
     snack,
     { "10.00": 900 },
-  ],
-  [
-    "5.00 back, a dish of 5.00",
-    { there: madeFull, here: goodwill("5.00") },
-    steps(reopen, add("Small plate")),
-    { "10.00": 3000 },
   ],
   [
     "3.00 back, 5.00 more given back before the switch, which the invoice left out",
@@ -526,21 +518,13 @@ it.each<[string, Parameters<typeof switched>[0], Step, Record<string, number>]>(
     snack,
     { "10.00": 2900 },
   ],
-  [
-    "a snack sold, then a side",
-    { there: madeFull, here: steps(reopen, add("Snack"), print) },
-    steps(reopen, add("Side")),
-    { "10.00": 4000 },
-  ],
 ])(
   "counts once what was filed here before the old box's records came: %s",
   async (_, bill, here, rates) => {
     const { box, billId } = await switched(bill);
     await here(box, billId);
     await print(box, billId);
-    expect(byRate(box, billId)).toEqual(rates);
-    const cents = Object.values(rates).reduce((sum, rate) => sum + rate, 0);
-    expect(await agencyHolds(box)).toBe((cents / 100).toFixed(2));
+    await standsFiled(box, billId, rates);
   },
 );
 

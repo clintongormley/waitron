@@ -206,8 +206,15 @@ async function booked() {
   return { old, box, billId, advanceSaleId };
 }
 
-/** The old box gives the 10.00 back, or keeps it as a charge for not coming. */
-async function credited(old: AdvanceVenue, saleId: string, outcome: "given_back" | "kept") {
+/** What the old box files on the 10.00 payment it gives back, keeps as a charge for not coming, or
+ * gives 8.00 of back and keeps 2.00 of as a tip. */
+const TAKEN_BACK = { given_back: [-1000], kept: [-1000], tip: [-800, -200] };
+type Outcome = keyof typeof TAKEN_BACK;
+const OUTCOMES: Outcome[] = ["given_back", "kept", "tip"];
+type Booked = Pick<Awaited<ReturnType<typeof booked>>, "old" | "billId" | "advanceSaleId">;
+
+async function credited({ old, billId, advanceSaleId }: Booked, outcome: Outcome) {
+  if (outcome === "tip") return restKeptAsTip(old, billId, advanceSaleId);
   registerModulePermissions(BOOKINGS_PERMISSIONS);
   const who = { method: "password", personId: old.venue.adminId } as const;
   const { token } = await inTx(old.venue, (tx) => startManagementSession(tx, who));
@@ -215,7 +222,7 @@ async function credited(old: AdvanceVenue, saleId: string, outcome: "given_back"
     () => old.venue,
     () => token,
   );
-  expect(await dashboard.credit([saleId], { outcome })).toHaveLength(1);
+  expect(await dashboard.credit([advanceSaleId], { outcome })).toHaveLength(1);
 }
 
 /** Takes `plates` off the bill and gives `amount` of its payment back. */
@@ -233,7 +240,6 @@ async function halfBack(old: AdvanceVenue, billId: string, advanceSaleId: string
   await giveBack(old, billId, 2, "5.00");
 }
 
-/** The old box takes the payment on its copy of the bill, gives 8.00 back and keeps 2.00 as a tip. */
 async function restKeptAsTip(old: AdvanceVenue, billId: string, advanceSaleId: string) {
   await takePayment(old, billId, advanceSaleId);
   await giveBack(old, billId, 3, "8.00");
@@ -250,17 +256,17 @@ async function paidAndFiled(box: AdvanceVenue, billId: string, due: string) {
   expect(on(box).onAdvance.filedByRate(billId)).toEqual({ "10.00": 1500 });
 }
 
-for (const outcome of ["given_back", "kept"] as const)
+for (const outcome of OUTCOMES)
   it.each<Receipt>(["printed", "filed by the day close"])(
     `corrects the 5.00 receipt %s here once the old box's records say the payment was ${outcome}`,
     async (how) => {
       const { old, box, billId, advanceSaleId } = await booked();
       await receiptHere(box, billId, how);
       expect(documents(box)).toEqual([1000, 500]);
-      await credited(old, advanceSaleId, outcome);
+      await credited({ old, billId, advanceSaleId }, outcome);
       await news(old, box, true);
       expect(await money(box, billId)).toBe("placed 15.00, 15.00 owed, 0.00 over");
-      expect(documents(box)).toEqual([1000, 500, -1000, 1000]);
+      expect(documents(box)).toEqual([1000, 500, ...TAKEN_BACK[outcome], 1000]);
       expect(on(box).reopeningOf(billId)).toMatchObject({ how: "day_close", closedBy: null });
       expect(box.venue.db.all(sql`select id from bill_reopenings`)).toHaveLength(1);
       const sources = await on(box).correctionsOf(billId);
@@ -282,15 +288,15 @@ it.each<Receipt>(["printed", "filed by the day close"])(
   },
 );
 
-it.each(["given_back", "kept"] as const)(
+it.each(OUTCOMES)(
   "charges the whole meal when the payment was %s before anything was printed here",
   async (outcome) => {
     const { old, box, billId, advanceSaleId } = await booked();
-    await credited(old, advanceSaleId, outcome);
+    await credited({ old, billId, advanceSaleId }, outcome);
     await news(old, box);
     expect(await money(box, billId)).toBe("open 15.00, 15.00 owed, 0.00 over");
     await paidAndFiled(box, billId, "15.00");
-    expect(documents(box)).toEqual([1000, -1000, 1500]);
+    expect(documents(box)).toEqual([1000, ...TAKEN_BACK[outcome], 1500]);
   },
 );
 
@@ -302,7 +308,7 @@ it.each([
   await receiptHere(box, billId, "printed");
   const { db, cfg, backend, clock } = box.venue;
   const card = await strandedPending(box.venue, billId, 500);
-  await credited(old, advanceSaleId, "given_back");
+  await credited({ old, billId, advanceSaleId }, "given_back");
   await news(old, box);
   expect(documents(box)).toEqual([1000, 500, -1000]);
   const deps = { admission: testTradingAdmission(), db, backend, clock };
@@ -327,7 +333,7 @@ it.each([
   async (_, back, filed, shown) => {
     const { old, box, billId, advanceSaleId } = await booked();
     await receiptHere(box, billId, "printed");
-    await credited(old, advanceSaleId, "given_back");
+    await credited({ old, billId, advanceSaleId }, "given_back");
     const waiting = vi
       .spyOn(box.venue.backend, "refuseUntilRecordable")
       .mockRejectedValue(new AppError("clock.unconfirmed", {}));
@@ -342,54 +348,34 @@ it.each([
   },
 );
 
-it.each(["given_back", "kept"] as const)(
+it.each(OUTCOMES)(
   "leaves a bill paid before the payment was %s at 5.00, and asks 10.00 once reopened",
   async (outcome) => {
     const { old, box, billId, advanceSaleId } = await booked();
     await receiptHere(box, billId, "printed");
     await cash(box, billId, "5.00");
     papersOut(box);
-    await credited(old, advanceSaleId, outcome);
+    await credited({ old, billId, advanceSaleId }, outcome);
     await news(old, box);
     expect(await money(box, billId)).toBe("settled 5.00, 0.00 owed, 0.00 over");
-    expect(documents(box)).toEqual([1000, 500, -1000]);
+    expect(documents(box)).toEqual([1000, 500, ...TAKEN_BACK[outcome]]);
     await on(box).reopen(billId);
     expect(await money(box, billId)).toBe("open 15.00, 10.00 owed, 0.00 over");
     await paidAndFiled(box, billId, "10.00");
   },
 );
 
-it.each<[string, Receipt | null, number[]]>([
-  ["a receipt printed", "printed", [1000, 500, -800, -200, 1000]],
-  ["nothing printed", null, [1000, -800, -200, 1500]],
-])(
-  "charges the whole meal, %s here, once 8.00 went back and 2.00 was kept as a tip",
-  async (_, how, filed) => {
-    const { old, box, billId, advanceSaleId } = await booked();
-    if (how) await receiptHere(box, billId, how);
-    await restKeptAsTip(old, billId, advanceSaleId);
-    await news(old, box);
-    const status = how ? "placed" : "open";
-    expect(await money(box, billId)).toBe(`${status} 15.00, 15.00 owed, 0.00 over`);
-    await paidAndFiled(box, billId, "15.00");
-    expect(documents(box)).toEqual(filed);
-  },
-);
-
-it.each<[string, (old: AdvanceVenue, billId: string, saleId: string) => Promise<void>, number[]]>([
-  ["kept it all", (old, _, saleId) => credited(old, saleId, "kept"), [-1000]],
-  ["gave 8.00 back and kept 2.00 as a tip", restKeptAsTip, [-800, -200]],
-])(
-  "asks again for the 5.00 this box gave back of a payment of which the old box %s",
-  async (_, there, filed) => {
+it.each(["kept", "tip"] as const)(
+  "asks again for the 5.00 this box gave back of a payment the old box kept (%s)",
+  async (outcome) => {
     const { old, box, billId, advanceSaleId } = await booked();
     await giveBack(box, billId, 2, "5.00");
-    await there(old, billId, advanceSaleId);
+    await credited({ old, billId, advanceSaleId }, outcome);
     await news(old, box);
     expect(await money(box, billId)).toBe("open 5.00, 10.00 owed, 0.00 over");
     await cash(box, billId, "10.00");
     expect(await money(box, billId)).toBe("settled 5.00, 0.00 owed, 0.00 over");
-    expect(documents(box)).toEqual([1000, -500, ...filed, 1000]);
+    expect(documents(box)).toEqual([1000, -500, ...TAKEN_BACK[outcome], 1000]);
     expect(byRate(box)).toEqual({ "10.00": 500 });
   },
 );
