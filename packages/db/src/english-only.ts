@@ -532,7 +532,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "apps/server/src/attendance-export-pdf.test.ts": {
     reason: "checks translated headings, pagination and accented characters in exported PDFs",
-    findings: 18,
+    findings: 17,
   },
   "apps/server/src/attendance-export-xlsx.test.ts": {
     reason: "checks that the workbook preserves accented names and text",
