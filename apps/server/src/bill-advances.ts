@@ -394,11 +394,10 @@ export async function readBillAdvances(
     });
     credits.set(advance.workingOrderId, list);
     const givenBack = refundsBack.find((row) => row.saleId === advance.saleId);
-    const refundedElsewhere =
-      advance.method === "booking_advance" &&
-      compareDecimal(gross, ZERO) === 0 &&
-      !advance.deducted &&
-      (givenBack?.returned ?? 0) >= advance.applied;
+    const returnedBack =
+      advance.method === "booking_advance" && compareDecimal(gross, ZERO) === 0 && !advance.deducted
+        ? (givenBack?.returned ?? 0)
+        : 0;
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
       ...(advance.method === "booking_advance" && {
@@ -416,13 +415,12 @@ export async function readBillAdvances(
       },
       // A backed-out advance stands at zero, yet what is left on its payment pays the invoice that
       // took it off.
-      left: refundedElsewhere
-        ? ZERO
-        : compareDecimal(gross, ZERO) === 0
-          ? centsToDecimal(advance.applied - (givenBack?.filed ?? 0))
+      left:
+        compareDecimal(gross, ZERO) === 0
+          ? centsToDecimal(Math.max(0, advance.applied - (givenBack?.filed ?? 0) - returnedBack))
           : gross,
       tipGivenBack: givenBack?.tips ?? 0,
-      givenBack: refundedElsewhere ? 0 : (givenBack?.plain ?? 0),
+      givenBack: (givenBack?.plain ?? 0) - returnedBack,
     });
   }
   return { credits, payments };

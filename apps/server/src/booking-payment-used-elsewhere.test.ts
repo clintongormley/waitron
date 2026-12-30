@@ -28,9 +28,9 @@ const main = useVenueDb({
   timeoutMs: 120_000,
 });
 const on = (b: AdvanceVenue) => dayCloseReopenedSteps(() => b);
-async function tables() {
+async function tables(plates = 3) {
   const old = await provisionOldBox(main.db);
-  const dishes = Array<string>(3).fill("Small plate");
+  const dishes = Array<string>(plates).fill("Small plate");
   const b = await bookedParty(old, "Set dinner", { dishes, amount: "10.00", invoice: "ticket" });
   return { old, ...b, mia: b.advanceSaleId, other: await on(old).advances.seated(...dishes) };
 }
@@ -260,3 +260,25 @@ it.each(["before linking", "after linking", "after linking then printing"])(
     expect(await filed(now)).toBe("15.00");
   },
 );
+
+it("charges and files the meal when each box refunded half the booking payment", async () => {
+  const { old, billId, mia } = await tables(2);
+  const now = await takeOverOnCopy(old);
+  await answerNotPaid(now, billId);
+  for (const box of [now, old]) {
+    const { ok, onAdvance, settled } = on(box);
+    ok(await take(box, billId, mia));
+    await onAdvance.cancel(billId, "Small plate");
+    const payment = (await onAdvance.balance(billId)).payments[0]!;
+    ok(await settled.refund(billId, payment.id, "5.00", { overpaid: true, outside: true }));
+  }
+  const batches = await returnedTo(now, old);
+  expect(batches).toContain(true);
+  expect(batches).not.toContain(false);
+  const { onAdvance, billOf, advances } = on(now);
+  expect((await onAdvance.balance(billId)).outstanding).toBe("5.00");
+  await cash(now, billId, "5.00");
+  expect(billOf(billId).status).toBe("settled");
+  expect((await advances.filedAs(await advances.restId(billId))).total).toBe("5.00");
+  expect(await filed(now)).toBe("5.00");
+});
