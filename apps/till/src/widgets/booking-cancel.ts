@@ -1,10 +1,11 @@
+import { bookingWords } from "@waitron/ui/src/i18n/booking-payment-strings.js";
 import { wayLinesStyles } from "@waitron/ui/src/bill-money/way-lines.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
 import { html, nothing } from "lit";
 import {
   bookingRefundDefaults,
   bookingRefundMethods,
-  namedPayments,
+  bookingAdvance,
   type BookingRefundDraft,
 } from "@waitron/ui/src/booking-refund.js";
 import { rememberRefundDrawer } from "@waitron/ui/src/bill-money/cash-from.js";
@@ -12,8 +13,6 @@ import type { TillApi } from "../api/client.js";
 import type { FoundBooking } from "../api/find-bill-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import {
-  money,
-  sumOf,
   refundResult,
   refundResultStyles,
   refundedHeading,
@@ -43,13 +42,11 @@ export class BookingCancel {
     return this.step === "refund" ? "bill_refund.unconfirmed" : undefined;
   }
   get heading() {
-    return t(
-      this.done
-        ? "give_back.refunded"
-        : this.step === "refund"
-          ? "bill_pay.refund"
-          : "found_booking.cancel",
-    );
+    return this.done
+      ? t("give_back.refunded")
+      : fill(bookingWords(currentLocale())["payment.cancel_heading"], {
+          name: this.booking.contactName,
+        });
   }
   back() {
     if (this.step !== "refund") return false;
@@ -93,8 +90,13 @@ export class BookingCancel {
     refund: () => void,
     send: () => void,
   ) {
-    const balance = sumOf(namedPayments(this.booking).map((p) => p.amount));
-    const amount = money(balance);
+    const name = this.booking.contactName;
+    const words = bookingWords(currentLocale());
+    const { amount, balance, paidLine } = bookingAdvance(
+      this.booking.payments.filter((p) => p.waiting),
+      name,
+      currentLocale(),
+    );
     const draft = this.draft;
     if (this.done) {
       const way = draft!.method === "cash" ? "cash" : "outside_waitron";
@@ -115,34 +117,44 @@ export class BookingCancel {
     }
     const asking = this.step === "ask";
     return html`<div class="body">
-        <p>${fill(t("found_booking.has_advance"), { amount })}</p>
+        <p>${asking ? paidLine : fill(words["payment.refund_to"], { name, left: amount })}</p>
         ${
           asking
-            ? nothing
-            : bookingRefundMethods(currentLocale(), this.drawers, draft!, busy, (patch) => {
-                Object.assign(draft!, patch);
-                this.update();
-              })
-        }
-      </div>
-      <wt-form-actions slot="footer" stacked .error=${error}>
-        ${
-          asking
-            ? html` <wt-button
+            ? html`<div class="answers">
+                <wt-button
                   data-booking-keep
                   variant="secondary"
                   ?disabled=${busy}
                   ${ignoreEarlyPress()}
                   @click=${send}
-                  >${fill(t("found_booking.keep"), { amount })}</wt-button
+                  >${fill(words["payment.keep"], { amount })}</wt-button
                 >
                 <wt-button
                   data-booking-refund
                   variant="secondary"
                   ?disabled=${busy}
                   @click=${refund}
-                  >${t("bill_pay.refund")}…</wt-button
-                >`
+                  >${fill(words["payment.refund_choice"], { amount })}</wt-button
+                >
+              </div>`
+            : bookingRefundMethods(currentLocale(), this.drawers, draft!, busy, (patch) => {
+                Object.assign(draft!, patch);
+                this.update();
+              })
+        }
+      </div>
+      <wt-form-actions slot="footer" ?stacked=${phone && !asking} .error=${error}>
+        <wt-button
+          slot="cancel"
+          data-booking-back
+          variant="secondary"
+          ?disabled=${busy}
+          @click=${back}
+          >${t("action.back")}</wt-button
+        >
+        ${
+          asking
+            ? nothing
             : html`<wt-button
                 data-booking-confirm
                 variant="primary"
@@ -156,12 +168,9 @@ export class BookingCancel {
                   }
                   send();
                 }}
-                >${t("bill_pay.refund")} ${amount}</wt-button
+                >${fill(words[draft!.method === "outside_waitron" ? "payment.cancel_outside" : "payment.cancel_drawer"], { amount })}</wt-button
               >`
         }
-        <wt-button data-booking-back variant="secondary" ?disabled=${busy} @click=${back}
-          >${t("action.back")}</wt-button
-        >
       </wt-form-actions>`;
   }
 }

@@ -415,6 +415,8 @@ anteriors. Prem la reserva per veure’n les dades.
 Tria **Canvia la reserva** per canviar els comensals, la data, l’hora o la taula i després **Desa**.
 Tria **Cancel·la la reserva** per cancel·lar-la. Si no tens **Gestiona les reserves**, la
 caixa demana el PIN d’algú que tingui aquest permís.
+Per conservar o retornar un pagament a compte, també necessites **Emet rebuts i factures rectificatius**.
+Per retornar-lo, necessites a més **Fes devolucions en efectiu**.
 Abans de desar, revisa les altres reserves del dia que apareixen sota la taula.
 
 Per cobrar un pagament a compte amb el datàfon, obre la reserva i prem **Cobra amb targeta**.
@@ -425,8 +427,8 @@ Si un pagament amb targeta indica **Encara sense resposta**, prem **Comprova-ho 
 de cancel·lar la reserva. Així consultes el pagament original sense tornar-lo a cobrar.
 
 Si el client ha pagat per avançat, **Cancel·la la reserva** mostra quant queda després de les devolucions.
-Tria **Quedar-se** per conservar aquest import o **Fes una devolució…** per tornar-lo en efectiu
-o registrar una devolució feta fora de Waitron. Si tornes enrere, la reserva no canvia
+Tria **Quedar-se** per conservar aquest import o **Retornar…** per tornar-lo en efectiu
+o registrar una devolució feta fora de Waitron. Amb **Enrere**, la reserva no canvia
 ([Registra el pagament d’una reserva](modules.md#booking-payment-record)).
 
 ## Tria un document i una impressora {#invoice-printer}
