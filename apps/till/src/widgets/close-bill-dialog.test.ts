@@ -33,6 +33,7 @@ async function open(over: Partial<CloseBillStep> = {}) {
     waiting: false,
     offer: offerOf(),
     invoice: null,
+    customer: null,
     invoiceOffered: true,
     readOnly: false,
     send: vi.fn(),

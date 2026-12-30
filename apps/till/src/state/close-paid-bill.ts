@@ -14,7 +14,11 @@ import type { StringKey } from "../i18n/strings.js";
 import { t } from "../i18n/t.js";
 import { readInvoiceDeliveryOptions } from "../screens/invoice-details-view.js";
 import { receiptPrinterFault } from "../screens/receipt-printer-note.js";
-import { deliversAsFullInvoice, invoiceDeliveryRefusalOf } from "../screens/ticket-delivery.js";
+import {
+  deliversAsFullInvoice,
+  invoiceDeliveryRefusalOf,
+  originalMayHaveArrived,
+} from "../screens/ticket-delivery.js";
 import type { TillDocumentDelivery } from "../screens/till-document-delivery.js";
 import { errorText } from "../widgets/counter-error-message.js";
 import type { RefundReceiptOffer } from "../widgets/bill-refund-delivery.js";
@@ -23,7 +27,7 @@ import type { InvoiceEmailRefusal } from "../widgets/invoice-email-dialog.js";
 import { needsReceiptChoice } from "../widgets/pay-delivery.js";
 import type { CounterError } from "./counter-error.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-request.js";
-import type { HeldInvoice } from "./held-invoice.js";
+import { shownInvoiceOf, type HeldInvoice } from "./held-invoice.js";
 import { payInvoiceDeliveryOf, payInvoiceOf, type PaidSoFar } from "./pay-invoice-choice.js";
 import { payWholeAfterAnswer } from "./payment-allergy.js";
 import { counterError } from "./refusal-errors.js";
@@ -271,18 +275,39 @@ function correctionDelivered(
     : undelivered("unsent", reason);
 }
 
-/** What to say, after `closed`, of the copy asked for of a reopened bill that filed nothing. The box
+/** Whether the original of a closed bill's document never went out, which the box prints only when
+ * asked for the original. False when that cannot be read. */
+async function originalOwed(api: TillApi, billId: string, ticket: ZeroCloseResult) {
+  const read = <T>(work: () => Promise<T>) =>
+    withinLimit(work, READ_LIMIT_MS).catch(() => undefined);
+  if (deliversAsFullInvoice(ticket))
+    return (await read(() => api.getInvoiceDeliveries(billId)))?.originalCompleted === false;
+  // Asked for a copy of a corrected receipt that never went out, the box prints its original.
+  if (ticket.corrects) return false;
+  const [print, emails] = await Promise.all([
+    read(() => api.getReceiptPrintStatus(billId)),
+    read(() => api.getReceiptEmailDeliveries(billId)),
+  ]);
+  return print?.status === "not_queued" && emails !== undefined && !originalMayHaveArrived(emails);
+}
+
+/** What to say, after `closed`, of the paper asked for of a reopened bill that filed nothing. The box
  * leaves it to the till to know that no printer took it. */
-function copyPrinted(
+async function alreadyIssued(
   till: PaidBillCloseTill,
   api: TillApi,
   billId: string,
   ticket: ZeroCloseResult,
   closed: string,
-): { ticket: ZeroCloseResult; undelivered?: Undelivered } {
+): Promise<{ ticket: ZeroCloseResult; undelivered?: Undelivered }> {
   if (hasPrinter(till, undefined)) return { ticket };
   const reason = noPrinterReason(till, deliversAsFullInvoice(ticket));
-  const said = { refunded: closed, why: t(reason), reason, correction: true as const };
+  const said = {
+    refunded: closed,
+    why: t(reason),
+    reason,
+    ...(!(await originalOwed(api, billId, ticket)) && { correction: true as const }),
+  };
   return undeliveredDocument(api, billId, ticket, "unassigned", said);
 }
 
@@ -309,7 +334,7 @@ async function closeUnsettledBill(
       answer = {
         ...(correction
           ? correctionDelivered(till, api, billId, { ...ticket, correction }, "print", "", said)
-          : copyPrinted(till, api, billId, ticket, said)),
+          : await alreadyIssued(till, api, billId, ticket, said)),
         ...issued(),
       };
     // A till that may not print has nothing to offer for a document listed under Alerts, and where
@@ -665,12 +690,13 @@ export class PaidBillClose {
     const { options } = this.#open(billId);
     const nothing = options?.nothingToCorrect === true;
     const offer = options === undefined || nothing ? null : this.#offer(billId, options);
-    const goes = !offer || offer.mayPrint || offer.emailAvailable || !!options?.printers.length;
+    const goes = !offer || offer.mayPrint || offer.emailAvailable;
     return {
       busy: view.busy && !view.changing,
       waiting: view.changing === true || options === undefined,
       refusal: view.refusal?.text,
       offer,
+      customer: shownInvoiceOf(this.till.invoice(billId)),
       invoiceOffered: this.till.fullInvoices() && this.till.takesOrders() && goes,
       send: (recipient: string) =>
         void this.#close(view, nothing ? "close" : recipient ? "email" : "print", recipient),
@@ -685,7 +711,7 @@ export class PaidBillClose {
     const office = documentDue(correctionDue) !== "receipt" && !!options?.printers.length;
     return {
       extra: "0.00",
-      mayPrint: office || this.till.mayPrint(),
+      mayPrint: this.till.mayPrint(),
       equipment: office ? null : this.till.equipment(),
       emailAvailable: options?.emailAvailable ?? true,
       correctionDue,

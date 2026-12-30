@@ -25,7 +25,6 @@ import {
 import { payFullRecipient } from "../state/pay-invoice-printer.js";
 import { counterZeroTender } from "../state/table-pay-quote.js";
 import type { TillApp } from "../till-app.js";
-import "../widgets/close-bill-dialog.js";
 import { focusIn } from "../widgets/focus-in.js";
 
 /** Closes the bill on the table order screen once nothing is left to pay on it. */

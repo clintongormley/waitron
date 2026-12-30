@@ -151,6 +151,13 @@ export class BillRefundDelivery {
     return this.#byEmail(draft) ? this.#address(draft).trim() : "";
   }
 
+  /** The address staff typed in place of the one filled in; undefined for none, or for Print. */
+  typed(draft = this.draft): string | undefined {
+    const email = draft.byEmail === false ? undefined : draft.email?.trim();
+    const filledIn = this.host.receiptOffer?.correctionDue.emailedTo ?? "";
+    return email === filledIn ? undefined : email;
+  }
+
   /** What staff chose, or `none` when the sheet said it can go no way; undefined when nothing is
    * drawn, which leaves the way to the box. */
   get choice(): RefundReceiptAnswer | undefined {

@@ -1,14 +1,25 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { decimal, formatMoney } from "@waitron/shared";
-import { baseStyles, type WtDialog } from "@waitron/ui";
+import {
+  baseStyles,
+  draftScopeFor,
+  type DraftScope,
+  type LeaveReason,
+  type WtDialog,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
+import type { InvoiceIdentity } from "../api/floor-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 import { documentDue } from "../state/close-paid-bill.js";
-import { BillRefundDelivery, type RefundReceiptOffer } from "./bill-refund-delivery.js";
+import {
+  BillRefundDelivery,
+  type RefundDeliveryDraft,
+  type RefundReceiptOffer,
+} from "./bill-refund-delivery.js";
 import { renderPayInvoiceLine, type PayInvoice } from "./pay-invoice-line.js";
 import { quietPay, quietPayStyles } from "./quiet-pay.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
@@ -28,6 +39,8 @@ export interface CloseBillStep {
   /** Null while it is read, and while closing files nothing. */
   offer: RefundReceiptOffer | null;
   invoice: PayInvoice | null;
+  /** Whom the full invoice names; null for a receipt. An address typed for one never goes to another. */
+  customer: InvoiceIdentity | null;
   invoiceOffered: boolean;
   readOnly: boolean;
   /** Closes the bill, emailing to `recipient` unless it is blank. */
@@ -58,10 +71,12 @@ export class TillCloseBillDialog extends LitElement {
   readonly #delivery = new BillRefundDelivery(
     this,
     () => this.receiptOffer?.extra ?? null,
-    () => {},
+    () => this.#scope?.changed(),
     true,
   );
   #document?: string;
+  #scope?: DraftScope<RefundDeliveryDraft>;
+  #beforeClose?: (reason: LeaveReason) => Promise<boolean>;
 
   get receiptOffer(): RefundReceiptOffer | null {
     return this.step.offer;
@@ -79,12 +94,42 @@ export class TillCloseBillDialog extends LitElement {
     line?.focus();
   }
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    const { coordinator, scope } = draftScopeFor<RefundDeliveryDraft>(this, {
+      id: this,
+      current: () => this.#delivery.draft,
+      snapshot: (draft) => ({ ...draft }),
+      equal: (a, b) => this.#delivery.typed(a) === this.#delivery.typed(b),
+      restore: (draft) => {
+        this.#delivery.clear();
+        this.#delivery.draft = draft;
+        this.requestUpdate();
+      },
+    });
+    this.#scope = scope;
+    scope.commit({});
+    this.#beforeClose =
+      coordinator &&
+      (async (reason) =>
+        (await coordinator.request({ scopes: [scope.id], reason, proceed() {} })) === "proceeded");
+  }
+
+  override disconnectedCallback(): void {
+    this.#scope?.dispose();
+    this.#scope = this.#beforeClose = undefined;
+    super.disconnectedCallback();
+  }
+
   override willUpdate(changed: PropertyValues<this>): void {
-    const { offer, invoice } = this.step;
+    const { offer, customer } = this.step;
     if (!changed.has("step") || offer === null) return;
     const { correctionDue } = offer;
-    const document = [documentDue(correctionDue), correctionDue.emailedTo, invoice?.name].join();
-    if (this.#document !== undefined && this.#document !== document) this.#delivery.clear();
+    const document = JSON.stringify([documentDue(correctionDue), correctionDue.emailedTo, customer]);
+    if (this.#document !== undefined && this.#document !== document) {
+      this.#delivery.clear();
+      this.#scope?.changed();
+    }
     this.#document = document;
   }
 
@@ -105,7 +150,8 @@ export class TillCloseBillDialog extends LitElement {
       false,
       invoice,
       null,
-      step.readOnly,
+      // A full invoice that can go no way is still named, with why, but nothing about it can change.
+      step.readOnly || !step.invoiceOffered,
       invoice === null ? nothing : delivery,
       off,
     );
@@ -117,6 +163,7 @@ export class TillCloseBillDialog extends LitElement {
       ?data-pay-docked=${docked}
       .ariaLabel=${t("bill_pay.close")}
       .dismissible=${!this.busy}
+      .beforeClose=${this.#beforeClose}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         if (event.target === event.currentTarget) step.cancel();
