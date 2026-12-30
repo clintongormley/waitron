@@ -40,6 +40,7 @@ import { bookingAdvanceServices } from "./booking-advance.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import {
   cashPayment,
+  refundAsManager,
   inTx,
   partyRevisionOf,
   refundAsManager,
@@ -50,7 +51,13 @@ import {
 } from "./testing/bill-venue.js";
 import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
-import { billRevisionOf, printed, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
+import {
+  billRevisionOf,
+  printed,
+  payInCash,
+  reopenInPlace,
+} from "./testing/split-after-print-fixture.js";
 import { createTable } from "./testing/live-table.js";
 import {
   onlyCounter,
@@ -1216,4 +1223,31 @@ it("moves the same booking to the displayed bill and replaces it from the first 
   expect(await rows()).toEqual([]);
   expect(await stored(first)).toMatchObject({ tabId: null, status: "booked" });
   expect(await stored(second)).toMatchObject({ tabId, status: "seated" });
+});
+
+it("completes the booking when a reopened bill closes after giving back the extra cash", async () => {
+  const { partyId, tabId: workingOrderId } = await seatedWith(venue, TORTE);
+  const cash = await payInCash(venue, workingOrderId, "18.00");
+  expect((await reopenInPlace(venue, workingOrderId)).status).toBe(200);
+  const bookingId = await book({ bookingDate: venueToday() });
+  const saleId = await issueBookingPayment(
+    { venue },
+    { bookingId, tableId: terrace, day: venueToday() },
+    { invoice: "ticket", amount: "10.00" },
+  );
+  const choice = await send(venue.app, venue.cookie, "POST", `/api/bookings/${bookingId}/assign`, {
+    submissionId: randomUUID(),
+    workingOrderId,
+    partyId,
+    expectedPartyRevision: await partyRevisionOf(venue, workingOrderId),
+    revision: await billRevisionOf(venue, workingOrderId),
+    payments: [{ saleId, left: "10.00" }],
+  });
+  expect(choice.status).toBe(200);
+  expect(
+    (await refundAsManager(venue, workingOrderId, cash, "10.00", { overpaid: true })).status,
+  ).toBe(200);
+  expect((await stored(bookingId)).status).toBe("seated");
+  expect((await pressClose(venue, venue.cookie, workingOrderId)).status).toBe(200);
+  expect((await stored(bookingId)).status).toBe("completed");
 });
