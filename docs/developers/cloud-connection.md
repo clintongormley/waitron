@@ -38,6 +38,12 @@ can still sell. It checks the signed status before it stops practice. You need t
 Administrator role when you press Go live and again at shutdown. The box also
 checks the registration and expiry again at shutdown.
 
+If Cloud refuses the start, Go live fails and practice carries on. Silence, a 5xx, 408 or 429
+answer, or one the box cannot read counts as not reaching Cloud. If Cloud refuses the tunnel key
+with `placement_conflict`, the box reads the connection again. If Cloud then shows no tunnel key
+for it and the box has not recorded that the plan lacks remote access, it asks the tunnel service
+for a new key, which **Start again** sends. It keeps its key in every other case.
+
 Live gets a new signing key. Its `cloud/connection.json` holds the pending request
 and the existing tunnel public key. If Live fails to open and you go back to
 Preparation, the box restores the original connection. The server tests

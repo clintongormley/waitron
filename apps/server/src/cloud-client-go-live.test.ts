@@ -470,6 +470,7 @@ it.each(["production", "demo", "revoked", "installationId", "venueId"] as const)
           state: "awaiting_local",
           environment: "production",
         }),
+        async () => {},
         new AbortController().signal,
       ),
     ).rejects.toMatchObject({ code: "cloud.registration_conflict" });
@@ -525,6 +526,105 @@ it.each<[string, () => Promise<Response>]>([
   await expect(f.start()).rejects.toMatchObject({ code: "cloud.unavailable" });
   await f.unchanged();
 });
+
+/** A connected Preparation box whose Cloud refuses `refusedKey` and holds `held` for the venue. */
+async function refusedKeyStart(error: string) {
+  let held: string | undefined;
+  const f = await connectedStart(undefined, undefined, {
+    remoteAccess: () => ({
+      state: held ? "ready" : "unconfigured",
+      configuration: held ? { peerPublicKey: held } : {},
+    }),
+  });
+  const pairing = vi.mocked(fetch).getMockImplementation()!;
+  f.restoreFetch();
+  const real = globalThis.fetch;
+  const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    if (!String(url).includes("/api/pairing/")) return real(url, init);
+    const reply = await pairing(url, init);
+    const { payload } = f.sent.at(-1)!;
+    const key = JSON.parse(Buffer.from(payload, "base64url").toString())[10];
+    return key === f.tunnelPublicKey ? Response.json({ error }, { status: 409 }) : reply;
+  });
+  onTestFinished(() => spy.mockRestore());
+  const path = (name: string) => join(f.tunnelDir, name);
+  return {
+    ...f,
+    hold: (key: string) => void (held = key),
+    /** What the box's own connection file says, changed. */
+    async mark(marks: object) {
+      Object.assign(f.practice.lifecycle, marks);
+      await writeFile(f.file, JSON.stringify(f.practice));
+    },
+    marks: async () => JSON.parse(await readFile(f.file, "utf8")).lifecycle,
+    key: () => readFile(path("public-key"), "utf8"),
+    rotating: () =>
+      readFile(path("rotate-key")).then(
+        () => true,
+        () => false,
+      ),
+    async makeKey(key: string) {
+      await vi.waitFor(() => readFile(path("rotate-key")));
+      await writeFile(path("public-key"), key);
+      await unlink(path("rotate-key"));
+    },
+  };
+}
+const refusedByCloud = { code: "cloud.binding_conflict", params: {} };
+
+it("starts again with a new remote-access key when Cloud refused the box's and holds none", async () => {
+  const f = await refusedKeyStart("placement_conflict");
+  await f.mark({ tunnelConflict: true });
+  const fresh = Buffer.alloc(32, 7).toString("base64");
+  await Promise.all([expect(f.start()).rejects.toMatchObject(refusedByCloud), f.makeKey(fresh)]);
+  // Preparation may offer Cloud the new key too.
+  expect(await f.marks()).not.toHaveProperty("tunnelConflict");
+  const live = await f.start();
+  expect(live.goLive?.tunnelPublicKey).toBe(fresh);
+  expect(live.view?.state).toBe("awaiting_local");
+});
+
+it.each([
+  ["Cloud holds the box's key", "placement_conflict", 3, {}],
+  ["Cloud holds another key", "placement_conflict", 9, {}],
+  // Cloud then shows no service at all, whatever it holds.
+  [
+    "the plan leaves remote access out",
+    "placement_conflict",
+    undefined,
+    { tunnelPlanRequired: true },
+  ],
+  ["the refusal is about something else", "binding_conflict", undefined, {}],
+])("keeps the remote-access key when %s", async (_, error, held, marks) => {
+  const f = await refusedKeyStart(error);
+  // Cloud's answer at the refusal counts, not the one the box saved before.
+  if (held) f.hold(Buffer.alloc(32, held).toString("base64"));
+  await f.mark(marks);
+  await expect(f.start()).rejects.toMatchObject(refusedByCloud);
+  expect(await f.key()).toBe(f.tunnelPublicKey);
+  expect(await f.rotating()).toBe(false);
+});
+
+it.each(["Cloud goes silent", "the run ends"])(
+  "keeps the remote-access key when %s after the refusal",
+  async (then) => {
+    const f = await refusedKeyStart("placement_conflict");
+    const send = vi.mocked(fetch).getMockImplementation()!;
+    const controller = new AbortController();
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      const pairing = String(url).includes("/api/pairing/");
+      if (!pairing && then === "Cloud goes silent") throw new TypeError("fetch failed");
+      const reply = await send(url, init);
+      if (!pairing) controller.abort();
+      return reply;
+    });
+    await expect(f.client.startGoLive(f.request, controller.signal)).rejects.toMatchObject(
+      refusedByCloud,
+    );
+    expect(await f.key()).toBe(f.tunnelPublicKey);
+    expect(await f.rotating()).toBe(false);
+  },
+);
 
 it("waits for other Cloud work before checking and starting Go live", async () => {
   const f = await connectedStart();

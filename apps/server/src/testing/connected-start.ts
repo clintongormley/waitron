@@ -8,8 +8,9 @@ import { createCloudConnection } from "../cloud-client.js";
 export async function connectedStart(
   nodeId: string = randomUUID(),
   confirmedBy: string = randomUUID(),
+  fixture?: Parameters<typeof installationFixture>[1],
 ) {
-  const f = await installationFixture();
+  const f = await installationFixture(undefined, fixture);
   onTestFinished(() => f.close());
   await f.client.refresh();
   const file = join(f.stateDir, "cloud/connection.json");

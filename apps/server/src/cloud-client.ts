@@ -743,7 +743,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
     },
     startGoLive: (request: ConnectedStart, signal: AbortSignal) =>
       run(
-        async () => startConnected(options, await read(), request, readView, signal),
+        async () => startConnected(options, await read(), request, readView, save, signal),
         true,
         signal,
       ),

@@ -608,6 +608,16 @@ export function installationClient<T extends CloudInstallationCredentials>(
       delete c.tunnelConflict;
       return fresh;
     },
+    /** After Cloud refused the box's key. A key Cloud holds may carry a menu address that works. */
+    async replaceUnheldTunnelKey(directory: string, signal: AbortSignal) {
+      await this.refresh(signal);
+      const remote = c.view?.services.find((s) => s.service === "remote_access");
+      // Without the plan, Cloud shows no key even where it holds one.
+      if (c.revoked || c.tunnelPlanRequired || remote?.configuration.peerPublicKey) return;
+      if (!(await freshHandoverTunnelKey(directory, signal))) return;
+      delete c.tunnelConflict;
+      await save(state);
+    },
     async provisionTunnel(peerPublicKey: string, signal?: AbortSignal) {
       if (c.tunnelConflict) {
         throw new AppError("cloud.tunnel_conflict", {});

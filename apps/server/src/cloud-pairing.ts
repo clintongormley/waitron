@@ -133,6 +133,7 @@ export async function startConnected(
   practice: SavedCloudState | undefined,
   { registration, nodeId, confirmedBy, business }: ConnectedStart,
   readView: (value: unknown, state: SavedCloudState) => CloudPairingView,
+  save: Save,
   signal: AbortSignal,
 ) {
   const source = practice?.view?.registration;
@@ -188,7 +189,11 @@ export async function startConnected(
       true,
       signal,
       start ? signCloudPayload(bytes, practice.privateKey) : undefined,
-    ).catch((error: unknown) => {
+    ).catch(async (error: unknown) => {
+      if (error instanceof AppError && error.reason === "placement_conflict")
+        await installationClient(practice, save, options)
+          .replaceUnheldTunnelKey(options.tunnelDir!, signal)
+          .catch(() => undefined);
       if (
         error instanceof AppError &&
         error.code === "cloud.binding_conflict" &&
