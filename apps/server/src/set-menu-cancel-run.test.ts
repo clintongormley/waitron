@@ -372,6 +372,40 @@ async function removeDiscount(bill: Bill, menu: { menuId: string }) {
   });
 }
 
+function ordersOf<T>(items: readonly T[]): T[][] {
+  if (items.length < 2) return [[...items]];
+  return items.flatMap((item) =>
+    ordersOf(items.filter((other) => other !== item)).map((rest) => [item, ...rest]),
+  );
+}
+
+/** The dishes sent at a table of their own, and the set menus they were sorted into. */
+async function sendToTable(ordered: readonly SpecDish[]) {
+  const seated = await seatWithNoAllergies(spec.venue, await spec.venue.table(crypto.randomUUID()));
+  const lines = ordered.map((name) => ({
+    menuItemId: onFullMenu[name],
+    menuVersionId: spec.daily.versionId,
+    quantity: "1",
+  }));
+  const draft = await saveSetMenuDraft(spec.venue, seated, ...lines);
+  await sendSpecDraft(spec, seated.partyId, draft.id, "fire");
+  const rows = await specRows(spec, seated.tabId);
+  return {
+    bill: { id: seated.tabId },
+    dishes: rows.filter(({ setMenuRole }) => setMenuRole !== "set_menu"),
+    menus: rows.filter(({ setMenuRole }) => setMenuRole === "set_menu"),
+  };
+}
+/** `pair` is the dish made one row of two, of which one is cancelled; `money` is off each set menu
+ * in turn. */
+interface RowOfTwoCase {
+  ordered: SpecDish[];
+  pair: number;
+  money: Partial<NewPendingDiscount>[];
+  cancelled: number[];
+  end: string;
+}
+
 const WHERE = ["table", "counter"] as const;
 const ORDERS = [
   { dishes: ["dailySoup", "sirloin"], after: "14.00" },
@@ -466,55 +500,60 @@ it("records a dish of one press at its price in the menu the dishes before it le
 });
 
 describe("what comes between two ×", () => {
-  const EITHER_FIRST = [
-    ["dailySoup", "sirloin"],
-    ["sirloin", "dailySoup"],
-    ["specialSoup", "sirloin"],
-    ["sirloin", "specialSoup"],
-  ] as const;
-
-  it.each(EITHER_FIRST)("ends the same with part of a line cancelled, %s then %s", async (a, b) => {
+  it.each(ORDERS.slice(0, 2))("ends the same with part of a line cancelled, $dishes", async (o) => {
     const bill = await sentBill("table");
     await makeSpecRowOfTwo(spec, bill.tonic, 400);
-    await cancel(bill, bill[a]);
+    await cancel(bill, bill[o.dishes[0]]);
     await cancel(bill, bill.tonic, "1");
-    expect(await cancel(bill, bill[b])).toBe("7.00");
+    expect(await cancel(bill, bill[o.dishes[1]])).toBe("7.00");
     expect(await rowOf(bill.id, bill.tonic)).toMatchObject({ quantity: 1000, lineTotal: 200 });
   });
 
-  it.each(EITHER_FIRST)(
-    "ends the same with one of two more Soups cancelled, %s then %s",
-    async (a, b) => {
-      const bill = await sentBill("table");
-      await makeSpecRowOfTwo(spec, bill.tonic, 400);
-      await sendSpecDishes(spec, bill.seated!, [{ dish: "Soup", from: spec.daily }], "fire");
-      const soup = (await specRows(spec, bill.id)).at(-1)!.id;
-      await makeSpecRowOfTwo(spec, soup, 1200);
-      await cancel(bill, bill[a]);
-      await cancel(bill, soup, "1");
-      expect(await cancel(bill, bill[b])).toBe("15.00");
-    },
-  );
-
-  it.each(EITHER_FIRST)("ends the same with money off the drink, %s then %s", async (a, b) => {
-    const bill = await sentBill("table");
-    await cancel(bill, bill[a]);
-    await give(bill.id, { workingOrderId: null, lineId: bill.tonic });
-    expect(await cancel(bill, bill[b])).toBe("6.80");
+  it.each([
+    [
+      "one of two Soups in no set menu, which then joins one",
+      {
+        ordered: ["Soup", "Soup", "Soup", "Sirloin", "Hake"],
+        pair: 2,
+        money: [{ action: "discount_percent", percentBp: 1000, amount: null }],
+        cancelled: [1, 2, 4],
+        end: "23.10",
+      },
+    ],
+    [
+      "dishes of two equal set menus with different money off",
+      {
+        ordered: ["Soup", "Soup", "Sea bass", "Sea bass", "Sea bass"],
+        pair: 4,
+        money: [{ amount: 500 }, { amount: 1500 }],
+        cancelled: [2, 3, 4],
+        end: "21.00",
+      },
+    ],
+  ] as [string, RowOfTwoCase][])("ends the same in all six orders for %s", async (_, c) => {
+    const ends: Record<string, string> = {};
+    for (const order of ordersOf(c.cancelled)) {
+      const { bill, dishes, menus } = await sendToTable(c.ordered);
+      const pair = dishes[c.pair]!;
+      expect(pair.setMenuRole).toBeNull();
+      await makeSpecRowOfTwo(spec, pair.id, 2 * pair.unitPriceGross);
+      for (const [index, money] of c.money.entries()) {
+        const { id, setMenuId } = menus[index]!;
+        await give(bill.id, { ...off(setMenuId!, id, 0), ...money });
+      }
+      for (const index of order)
+        await cancel(bill, dishes[index]!.id, index === c.pair ? "1" : undefined);
+      ends[order.join()] = await total(bill.id);
+    }
+    expect(ends).toEqual(Object.fromEntries(Object.keys(ends).map((order) => [order, c.end])));
+    expect(Object.keys(ends)).toHaveLength(6);
   });
 
   it("puts back a set menu whose line number a drink ordered since has taken", async () => {
     const bill = await sentBill("table");
     const { lineNo } = await rowOf(bill.id, bill.special);
     await cancel(bill, bill.specialSoup);
-    const draft = await saveSetMenuDraft(spec.venue, bill.seated!, {
-      menuItemId: tonic,
-      menuVersionId: spec.daily.versionId,
-      quantity: "1",
-    });
-    await sendSpecDraft(spec, bill.seated!.partyId, draft.id, "fire");
-    const added = (await specRows(spec, bill.id)).filter(({ name }) => name === "Tonic").at(-1)!;
-    expect(added.lineNo).toBe(lineNo);
+    expect((await rowOf(bill.id, await orderDrink(bill))).lineNo).toBe(lineNo);
     expect(await cancel(bill, bill.sirloin)).toBe("9.00");
     expect((await runsOf(bill.id)).map(startsAfresh)).toEqual([true, false]);
   });
@@ -705,6 +744,16 @@ describe("a change after which the bill is sorted as before", () => {
 });
 
 describe("what the box keeps of a ×", () => {
+  const giveShare = (bill: Bill) =>
+    give(bill.id, {
+      workingOrderId: null,
+      lineId: bill.tonic,
+      origin: "bill_share",
+      action: "discount_amount",
+      percentBp: null,
+      amount: 100,
+      sharedFromBillName: "Table 9",
+    });
   it("keeps the set menus once, with no note and no person", async () => {
     const bill = await sentBill("counter");
     await cancel(bill, bill.dailySoup);
@@ -738,15 +787,7 @@ describe("what the box keeps of a ×", () => {
 
   it("starts no run on a bill holding a share of another bill's discount", async () => {
     const bill = await sentBill("table");
-    await give(bill.id, {
-      workingOrderId: null,
-      lineId: bill.tonic,
-      origin: "bill_share",
-      action: "discount_amount",
-      percentBp: null,
-      amount: 100,
-      sharedFromBillName: "Table 9",
-    });
+    await giveShare(bill);
     expect(await cancel(bill, bill.dailySoup)).toBe("27.00");
     expect(await cancel(bill, bill.sirloin)).toBe("21.00");
     expect(await runsOf(bill.id)).toEqual([undefined, undefined]);
@@ -755,15 +796,7 @@ describe("what the box keeps of a ×", () => {
   it("ends the run once the bill takes a share of another bill's discount", async () => {
     const bill = await sentBill("table");
     await cancel(bill, bill.dailySoup);
-    await give(bill.id, {
-      workingOrderId: null,
-      lineId: bill.tonic,
-      origin: "bill_share",
-      action: "discount_amount",
-      percentBp: null,
-      amount: 100,
-      sharedFromBillName: "Table 9",
-    });
+    await giveShare(bill);
     await cancel(bill, bill.sirloin);
     expect((await runsOf(bill.id)).map((run) => run === undefined)).toEqual([false, true]);
   });
@@ -908,12 +941,6 @@ function randomFrom(seed: number) {
     return Math.floor((state / 2 ** 32) * below);
   };
 }
-function ordersOf<T>(items: readonly T[]): T[][] {
-  if (items.length < 2) return [[...items]];
-  return items.flatMap((item) =>
-    ordersOf(items.filter((other) => other !== item)).map((rest) => [item, ...rest]),
-  );
-}
 
 describe("a random bill", () => {
   it.each(Array.from({ length: 20 }, (_, seed) => seed))(
@@ -933,24 +960,10 @@ describe("a random bill", () => {
 
       const totals: string[] = [];
       for (const order of [...ordersOf(picked), null]) {
-        const seated = await seatWithNoAllergies(
-          spec.venue,
-          await spec.venue.table(crypto.randomUUID()),
-        );
-        const bill = { id: seated.tabId };
-        const lines = ordered.map((name) => ({
-          menuItemId: onFullMenu[name],
-          menuVersionId: spec.daily.versionId,
-          quantity: "1",
-        }));
-        const draft = await saveSetMenuDraft(spec.venue, seated, ...lines);
-        await sendSpecDraft(spec, seated.partyId, draft.id, "fire");
-        const rows = await specRows(spec, bill.id);
-        const menus = rows.filter(({ setMenuRole }) => setMenuRole === "set_menu");
+        const { bill, dishes, menus } = await sendToTable(ordered);
         for (const [index, { id, setMenuId, lineTotal }] of menus.entries())
           if (amounts[index]! > 0)
             await give(bill.id, off(setMenuId!, id, Math.min(amounts[index]!, lineTotal)));
-        const dishes = rows.filter(({ setMenuRole }) => setMenuRole !== "set_menu");
         const start = await linesTotal(bill.id);
         if (order === null)
           await cancelTogether(

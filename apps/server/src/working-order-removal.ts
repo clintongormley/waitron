@@ -483,6 +483,7 @@ export async function cancellationShares(
   const deleted = new Set<string>();
   const resized = new Map<string, ResizedLine>();
   const drops: number[] = [];
+  const run = await runOfCancel(tx, billId);
   for (const group of groups) {
     for (const { id, quantity } of group) {
       const row = rows.find((r) => r.id === id)!;
@@ -496,7 +497,7 @@ export async function cancellationShares(
       if (deleted.has(row.parentLineId ?? row.id)) removed += row.lineTotal;
       else removed += row.lineTotal - (resized.get(row.id)?.lineTotal ?? row.lineTotal);
     }
-    drops.push(removed + (await regroupDropAfter(tx, billId, { deleted, resized })));
+    drops.push(removed + (await regroupDropAfter(tx, billId, { deleted, resized }, run)));
   }
   const last = groups.length - 1;
   return runningShares(drops).map((share, i) => ({ share, first: i === 0, last: i === last }));

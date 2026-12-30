@@ -509,6 +509,7 @@ export async function regroupDropAfter(
   tx: Transaction,
   billId: string,
   removal: BillRowRemoval,
+  run?: CancelRun | null,
 ): Promise<number> {
   const bill = await readOpenBill(tx, billId);
   if (bill === null) return 0;
@@ -520,7 +521,7 @@ export async function regroupDropAfter(
       gone(line) ? [] : [{ ...line, ...removal.resized.get(line.id) }],
     );
   const lines = await linesLeft();
-  const run = await runOfCancel(tx, billId);
+  if (run === undefined) run = await runOfCancel(tx, billId);
   if (run === null) return planDrop(tx, lines, bill.copies);
   return withWriteUndone(tx, async () => {
     const alone = await restoreRun(tx, billId, run, lines);

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, getTableColumns, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { billReopenings, orderEvents, workingOrderLines, type Transaction } from "@waitron/db";
 import { placeSetMenuDiscount, readPendingDiscounts } from "@waitron/adjustments";
 import { readInvoiceLocales } from "@waitron/menu";
@@ -62,7 +62,7 @@ function menuDishes({ lines, copies }: BillMenus): GroupingLine[] {
 /**
  * Changes when a set menu, or a dish one can hold, comes, goes, moves, is priced again or is held
  * as it is; when the bill records another set menu, takes a share of another bill's discount or is
- * reopened once paid; and when a saved set-menu row could no longer be written back as it was.
+ * reopened once paid; and when the venue's invoice languages change.
  */
 async function standing(tx: Transaction, billId: string, menus: BillMenus): Promise<string> {
   const reopened = await tx
@@ -76,7 +76,6 @@ async function standing(tx: Transaction, billId: string, menus: BillMenus): Prom
     // An extra added to a dish gives it a new line number, and changes nothing a menu is made of.
   ].map((line) => JSON.stringify([{ ...line, lineNo: 0 }, menus.held.has(line.id)]));
   const facts = [
-    Object.keys(getTableColumns(l)),
     await readInvoiceLocales(tx),
     menus.copies.map(({ copy, versionId }) => `${copy.menuId} ${versionId}`).sort(),
     reopened,
@@ -120,8 +119,8 @@ export async function readKeptRun(
     : null;
 }
 
-/** The run a cancel on the bill now belongs to: its last one, or one starting here. Null when no
- * discount is on a set menu: the order of the cancels then changes nothing. */
+/** The run a cancel on the bill now belongs to: its last one, or one starting here. Null when
+ * neither: no discount is on a set menu, or the bill holds a share of another bill's. */
 export async function openCancelRun(
   tx: Transaction,
   billId: string,
