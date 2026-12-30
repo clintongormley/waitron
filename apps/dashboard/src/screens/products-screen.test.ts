@@ -425,17 +425,34 @@ describe("unpublished menu changes", () => {
     [2, "Carta and Dishes have changes that have not yet been published."],
     [3, "3 menus have changes that have not yet been published."],
   ] as const)("links to Menus for %i changed menus", async (count, message) => {
-    const api = stubApi({
+    const background = stubApi({
       listMenus: vi.fn().mockResolvedValue([carta, ...menus].slice(0, count)),
       getMenuStatuses: vi
         .fn()
         .mockResolvedValue({ carta: changed, "cat-a": changed, "cat-b": changed }),
     });
+    const api = { ...stubApi(), background } as DashboardApi;
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);
     const strip = el.shadowRoot!.querySelector("wt-banner");
     expect(strip?.textContent?.trim()).toBe(message);
     expect(strip).toMatchObject({ actionLabel: "Go to Menus", actionHref: "/menus" });
+    const link = strip!.shadowRoot!.querySelector("wt-button")!.shadowRoot!.querySelector("a")!;
+    const follow = vi.fn((event: Event) => event.preventDefault());
+    link.addEventListener("click", follow);
+    link.focus();
+    await userEvent.keyboard(" ");
+    expect(follow).toHaveBeenCalledOnce();
+  });
+
+  it("hides changed menus when the product list fails to load", async () => {
+    const api = stubApi({
+      listProducts: vi.fn().mockRejectedValue(new Error("offline")),
+      getMenuStatuses: vi.fn().mockResolvedValue({ "cat-a": changed }),
+    });
+    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+    await flush(el);
+    expect(el.shadowRoot!.querySelector('wt-banner[tone="warning"]')).toBeNull();
   });
 
   it.each(["listMenus", "getMenuStatuses"] as const)(

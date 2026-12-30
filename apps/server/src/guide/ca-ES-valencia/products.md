@@ -7,7 +7,7 @@ cartes sense copiar-ne el nom per a l’estació de preparació, les declaracion
 Pots afegir productes abans de crear cap carta. Obri **Productes** al tauler i tria
 **Afig un producte** a la part superior de la pàgina. Posa un nom al producte i introduïx-ne el preu.
 
-Quan guardes un canvi de preu, la caixa manté el preu publicat fins que publiques la carta.
+Quan guardes un canvi de preu, el punt de venda manté el preu publicat fins que publiques la carta.
 Si **Productes** mostra una sola carta amb canvis, tria **Revisa i publica** per a vore’ls.
 Si n’hi ha diverses, obri **Cartes** i revisa-les una per una.
 
