@@ -982,7 +982,12 @@ async function lateAdvance() {
 it("does not give cash on a second press after the first finds the card refund of an advance", async () => {
   const s = await lateAdvance();
   s.show();
-  expect((await s.cash()).status).toBe(409);
+  const first = await s.cash();
+  expect(first.status).toBe(409);
+  expect(first.json).toMatchObject({
+    code: "bill.refund_confirmed",
+    params: { provider: "fake", money: "5.00" },
+  });
   expect((await s.cash()).status).toBe(409);
   await s.recover();
   expect((await s.balance()).overpaid).toBe("0.00");

@@ -21,7 +21,7 @@ export async function storeLateDepositRefund(
   providerRefundRef: string,
   at: Date,
   returnedAt: Date | undefined,
-): Promise<"stored" | "waiting" | "ordinary"> {
+): Promise<typeof refunds.$inferSelect | "ordinary"> {
   const { saleId: sale, requestedBy, authorizedBy } = row;
   const ended = await correctionOfLeg(tx, row.id);
   if (!ended || !sale || !requestedBy || !authorizedBy) return "ordinary";
@@ -33,7 +33,7 @@ export async function storeLateDepositRefund(
   )
     return "ordinary";
   const pending = and(eq(refunds.saleId, sale), eq(refunds.state, "pending"));
-  if ((await tx.select().from(refunds).where(pending)).length > 0) return "waiting";
+  if ((await tx.select().from(refunds).where(pending)).length > 0) return row;
   const replaced = tx.get(sql`select 1 from invoice_corrections c where c.original_sale_id = ${sale}
     and c.state <> 'discarded' and c.created_at >= ${row.failedAt}`);
   const now = at.toISOString();
@@ -106,5 +106,5 @@ export async function storeLateDepositRefund(
     createdAt: now,
   });
   if (replaced) await raiseRefundFound(tx, arrived!, bill, at);
-  return "stored";
+  return arrived!;
 }

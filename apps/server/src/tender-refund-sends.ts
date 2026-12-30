@@ -341,7 +341,7 @@ async function recordOutcomeIn(
       reading.instant,
       evidence.lookup.at,
     );
-    if (answer !== "ordinary") return refund;
+    if (answer !== "ordinary") return answer;
   }
   const [saved] = await tx
     .update(refunds)
