@@ -78,6 +78,8 @@ export const galicianUsersAndAccessRoles = {
   "access_roles.sales": "Vendas",
   "access_roles.reports": "Informes e impostos",
   "access_roles.people_area": "Persoas e quendas",
+  "access_roles.needs": "Necesita {permissions}",
+  "access_roles.on_count": "{count} de {total} activados",
   "access_roles.venue": "Local e sistema",
   "access_roles.admin_fixed": "O rol de administración sempre ten todos os permisos.",
   "access_roles.copy": "Copia o rol",

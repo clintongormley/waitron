@@ -114,6 +114,9 @@ permisos se sumen: algú amb els rols d’accés Cambrer i Comptable pot fer el 
 dels dos. Els rols de personal són independents; posen les persones al quadrant i a les pantalles
 d’inici de sessió dels dispositius, i no donen cap permís.
 
+En el mòbil, obri una secció per a vore’n els permisos. **Necessita** indica quins permisos
+falten en este rol. Activa’ls per separat si la persona no els té ja en un altre rol.
+
 Obri **Rols d’accés** a **Equip** per a crear un rol per a una faena, com ara Comptable. Tria
 **Afig un rol d’accés**, escriu un nom, marca’n els permisos i prem **Guarda**. Obri un rol
 existent per a canviar-ne les marques. Usa **Copia el rol** per a partir dels seus permisos amb

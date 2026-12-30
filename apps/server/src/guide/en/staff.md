@@ -111,6 +111,9 @@ permissions combine: someone with both Waiter and Accountant access roles can do
 role allows. Staff roles are separate; they put people on the rota and device sign-in screens
 and grant no permissions.
 
+On a phone, open a section to see its permissions. **Needs** lists the permissions missing
+from this role. Turn them on separately unless another role already gives them to the person.
+
 Open **Access roles** under **Team** to create a role for a job such as Accountant. Choose
 **Add access role**, enter a name, tick its permissions and press **Save**. Open an existing role
 to change its ticks. Use **Copy role** to start from its permissions with a new name. To remove

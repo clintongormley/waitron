@@ -12,6 +12,8 @@ export const catalanUsersAndAccessRoles = {
   "access_roles.sales": "Vendes",
   "access_roles.reports": "Informes i impostos",
   "access_roles.people_area": "Personal i torns",
+  "access_roles.needs": "Necessita {permissions}",
+  "access_roles.on_count": "{count} de {total} activats",
   "access_roles.venue": "Local i sistema",
   "access_roles.admin_fixed": "El rol Administrador sempre té tots els permisos.",
   "access_roles.copy": "Copia el rol",

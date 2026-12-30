@@ -15,7 +15,7 @@ import {
 import { PERMISSION_TEXT } from "../i18n/permissions.js";
 import { deferred } from "../testing/backup-settings-evidence-fixture.js";
 import { customPersonalRole } from "../testing/access-role-fixture.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, expectHintUnderLabel, mountWidget } from "../widgets/test-helpers.js";
 import type { AccessRolesScreen } from "./access-roles-screen.js";
 import "./access-roles-screen.js";
 
@@ -118,6 +118,7 @@ it.each([
   ["en-GB", "Reports and tax", "See invoices for the tax office"],
   ["es-ES", es["access_roles.reports"], es["permission.invoice.inspect"]],
 ])("lists invoice.inspect under reports with its label (%s)", async (locale, area, label) => {
+  await atWidth(1280);
   const { el } = await mount(
     {
       listAccessRoles: vi
@@ -329,6 +330,7 @@ it("lists View reports before Export reports even when the box sends Export firs
   ).toEqual(["View reports", "Export reports"]);
 });
 it("shows labelled areas, disables unheld permissions and falls back to the module ID", async () => {
+  await atWidth(1280);
   const { el } = await mount({}, ["payment.take", "person.admin"]);
   q(el, "create").click();
   await el.updateComplete;
@@ -1076,4 +1078,97 @@ it("shows No people alone in the phone list and on an empty role", async () => {
     .toBe("No people");
   await edit(el, "accounts");
   expect(el.shadowRoot!.querySelector(".note")?.textContent?.trim()).toBe("No people");
+});
+
+async function newRoleWithAllChoices() {
+  const permissions = Object.keys(PERMISSION_TEXT);
+  const create = vi.fn().mockResolvedValue({ id: "extra" });
+  const { el } = await mount(
+    {
+      listAccessRoles: vi
+        .fn()
+        .mockResolvedValue([roles[0], { ...roles[1], permissions }, roles[2]]),
+      createAccessRole: create,
+    },
+    permissions,
+  );
+  q(el, "create").click();
+  await el.updateComplete;
+  const control = (key: string) => q(el, `permission-${key}`) as HTMLElementTagNameMap["wt-switch"];
+  return { el, create, control };
+}
+
+it("names only the missing permissions and saves the inset switch alone", async () => {
+  await atWidth(1280);
+  const { el, create, control } = await newRoleWithAllChoices();
+  const switches = [...el.shadowRoot!.querySelectorAll("wt-switch")];
+  for (const [key, preceding, description] of [
+    ["person.email", "person.admin", "Needs Manage staff details and Manage staff permissions"],
+    ["workforce.self_approve", "workforce.correct", "Needs Correct working time"],
+    ["payments.providers.manage", "hardware.manage", "Needs Manage devices and printers"],
+  ]) {
+    const sw = control(key);
+    expect(sw.description).toBe(description);
+    expect(sw.parentElement!.querySelector(".switch-hint")?.textContent).toBe(description);
+    expect(switches[switches.indexOf(sw) - 1]).toBe(control(preceding));
+    expect(sw.getBoundingClientRect().left).toBe(
+      control(preceding).shadowRoot!.querySelector("label")!.getBoundingClientRect().left,
+    );
+  }
+  change(el, "permission-person.email", true);
+  change(el, "permission-person.manage", true);
+  await el.updateComplete;
+  const email = control("person.email");
+  expect(email.description).toBe("Needs Manage staff permissions");
+  change(el, "permission-person.admin", true);
+  await el.updateComplete;
+  expect(control("person.email")).toBe(email);
+  expect(email.description).toBe("");
+  expect(email.parentElement!.querySelector(".switch-hint")).toBeNull();
+  change(el, "permission-person.manage", false);
+  change(el, "permission-person.admin", false);
+  change(el, "role-name", "Extra");
+  await el.updateComplete;
+  expect(email.checked).toBe(true);
+  q(el, "save").click();
+  await expect
+    .poll(() => create.mock.calls)
+    .toEqual([[{ name: "Extra", permissions: ["person.email"] }]]);
+});
+
+it("folds four independent groups on phones and counts the draft when closed", async () => {
+  await atWidth(390);
+  const { el, control } = await newRoleWithAllChoices();
+  const parts = [...el.shadowRoot!.querySelectorAll("wt-disclosure")];
+  expect(parts.map((part) => part.open)).toEqual([false, false, false, false]);
+  expect(parts.map((part) => part.heading)).toEqual([
+    "Sales",
+    "Reports and tax",
+    "People and rota",
+    "Venue and system",
+  ]);
+  expect(control("invoice.inspect").closest("wt-disclosure")).toBe(parts[1]);
+  const people = parts[2];
+  expect(people.summary).toBe("0 of 6 on");
+  const press = async (part: typeof people) => {
+    part.shadowRoot!.querySelector("button")!.click();
+    await part.updateComplete;
+    await part.whenSettled();
+  };
+  await press(people);
+  await press(parts[0]);
+  expect(people.open).toBe(true);
+  const email = control("person.email");
+  expectHintUnderLabel(
+    email.parentElement!,
+    "Needs Manage staff details and Manage staff permissions",
+  );
+  email.shadowRoot!.querySelector("input")!.click();
+  await el.updateComplete;
+  await press(people);
+  expect(people.shadowRoot!.textContent).toContain("1 of 6 on");
+  expect(parts[0].open).toBe(true);
+  await page.viewport(1280, 844);
+  await expect.poll(() => el.shadowRoot!.querySelectorAll("section h2").length).toBe(4);
+  expect(control("person.email").checked).toBe(true);
 });

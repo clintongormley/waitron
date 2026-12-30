@@ -24,6 +24,8 @@ export const basqueUsersAndAccessRoles = {
   "access_roles.sales": "Salmentak",
   "access_roles.reports": "Txostenak eta zergak",
   "access_roles.people_area": "Langileak eta txandak",
+  "access_roles.needs": "{permissions} behar du",
+  "access_roles.on_count": "{count}/{total} aktibatuta",
   "access_roles.venue": "Lokala eta sistema",
   "access_roles.admin_fixed": "Administratzailearen rolak beti ditu baimen guztiak.",
   "access_roles.copy": "Kopiatu rola",

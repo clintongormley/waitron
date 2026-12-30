@@ -6,6 +6,9 @@ export const switchHintStyles = css`
   .switch-with-hint {
     display: grid;
   }
+  .switch-with-hint wt-switch::part(label) {
+    margin-block: var(--wt-space-3);
+  }
   .switch-hint {
     margin: calc(-1 * var(--wt-space-3)) 0 0;
     padding-inline-start: calc(var(--wt-tap-min) + var(--wt-space-3));
@@ -18,11 +21,11 @@ export const switchHintStyles = css`
  * assistive technology, so the drawn copy is hidden from it. */
 export function switchWithHint(
   control: TemplateResult,
-  hint: string,
+  hint: string | null,
   dataTest?: string,
 ): TemplateResult {
   return html`<div class="switch-with-hint">
     ${control}
-    <p class="switch-hint" data-test=${dataTest ?? nothing} aria-hidden="true">${hint}</p>
+    ${hint === null ? nothing : html`<p class="switch-hint" data-test=${dataTest ?? nothing} aria-hidden="true">${hint}</p>`}
   </div>`;
 }
