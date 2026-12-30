@@ -141,6 +141,7 @@ export interface PendingAbsenceRow {
   preview: { remove: ShiftTiming[]; keep: ShiftTiming[] };
   id: string;
   personId: string;
+  displayName: string;
   kind: AbsenceKind;
   /** `YYYY-MM-DD`, inclusive. */
   startsOn: string;
@@ -154,6 +155,7 @@ export async function listPendingAbsences(tx: Transaction): Promise<PendingAbsen
   const { rows } = await tx.execute<{
     id: string;
     person_id: string;
+    display_name: string;
     absence_kind: AbsenceKind;
     starts_on: string;
     ends_on: string;
@@ -161,16 +163,17 @@ export async function listPendingAbsences(tx: Transaction): Promise<PendingAbsen
     note: string | null;
     created_at: string;
   }>(sql`
-    select id, person_id, absence_kind, starts_on, ends_on, status, note, created_at
-    from absences
-    where status = 'requested'
-    order by absences.created_at`);
+    select a.id, a.person_id, p.display_name, a.absence_kind, a.starts_on, a.ends_on, a.status, a.note, a.created_at
+    from absences a join persons p on p.id = a.person_id
+    where a.status = 'requested'
+    order by a.created_at`);
   const pending: PendingAbsenceRow[] = [];
   for (const r of rows) {
     pending.push({
       preview: (await affected(tx, r.id)).preview,
       id: r.id,
       personId: r.person_id,
+      displayName: r.display_name,
       kind: r.absence_kind,
       startsOn: r.starts_on,
       endsOn: r.ends_on,

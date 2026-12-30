@@ -2,6 +2,7 @@ import { shiftLocalDate } from "./shift-local-date.js";
 import { eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { newId, nowIso, type Transaction } from "@waitron/db";
+import { persons } from "@waitron/identity";
 import { AppError } from "@waitron/shared";
 import { assertPersonExists } from "./body-ids.js";
 import { rosterVersions } from "./schema/roster-versions.js";
@@ -185,6 +186,8 @@ export type ShiftTiming = Pick<
 >;
 
 export interface PendingSwapRow {
+  requester: string;
+  offeredTo: string;
   id: string;
   requestedByPersonId: string;
   fromShiftId: string;
@@ -198,10 +201,14 @@ export interface PendingSwapRow {
 }
 
 export function selectSwapShifts(tx: Transaction, viewerId?: string) {
+  const requester = alias(persons, "requester");
+  const offeredTo = alias(persons, "offered_to");
   const returnShift = alias(shifts, "return_shift");
   const returnRoster = alias(rosterVersions, "return_roster");
   return tx
     .select({
+      requester: requester.displayName,
+      offeredTo: offeredTo.displayName,
       swap: {
         id: shiftSwaps.id,
         requestedByPersonId: shiftSwaps.requestedByPersonId,
@@ -249,6 +256,8 @@ export function selectSwapShifts(tx: Transaction, viewerId?: string) {
       ),
     })
     .from(shiftSwaps)
+    .innerJoin(requester, eq(requester.id, shiftSwaps.requestedByPersonId))
+    .innerJoin(offeredTo, eq(offeredTo.id, shiftSwaps.toPersonId))
     .innerJoin(shifts, eq(shifts.id, shiftSwaps.fromShiftId))
     .leftJoin(returnShift, eq(returnShift.id, shiftSwaps.toShiftId))
     .innerJoin(rosterVersions, eq(rosterVersions.id, shifts.rosterVersionId))
@@ -261,6 +270,8 @@ export async function listPendingSwaps(tx: Transaction): Promise<PendingSwapRow[
     .orderBy(shiftSwaps.createdAt);
   return visibleSwaps(rows).map((row) => ({
     ...row.swap,
+    requester: row.requester,
+    offeredTo: row.offeredTo,
     fromShift: row.fromShift,
     toShift: row.toShift,
     paused: swapIsPaused(row),
