@@ -4,6 +4,7 @@ import type { StaffMember } from "../api/device-session-api.js";
 import type { FinishTableResolution, UnservedDish } from "../api/finish-table-types.js";
 import type { BillRevisions } from "../api/floor-api.js";
 import type { CancellationRead } from "../api/line-cancel-types.js";
+import type { TabLine } from "../api/kitchen-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import type { AdjustKind, AdjustmentChoice, AdjustTarget } from "./adjust-target.js";
@@ -103,6 +104,8 @@ export interface FinishingTable {
 }
 
 export interface Adjusting {
+  /** Live news can replace the reopened bill before the box refuses the edit. */
+  reopenedLine?: TabLine;
   id: number;
   bill?: BillComposition;
   /** The table's open bill, or the stored order in the counter's basket. */

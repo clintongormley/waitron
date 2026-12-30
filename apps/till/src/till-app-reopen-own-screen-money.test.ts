@@ -27,7 +27,6 @@ import {
   wine,
 } from "./till-app-reopen-own-screen.test-helpers.js";
 import { codeMessage } from "./i18n/codes.js";
-import { t } from "./i18n/t.js";
 import { menuGone, sheet as checkSheet } from "./till-app-discounts.test-helpers.js";
 import { discountSheet, tapDiscountKind } from "./widgets/test-helpers.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
@@ -625,11 +624,16 @@ describe("a discount on a finished table's reopened bill, step by step", () => {
     await expect.poll(() => removable(el)).toEqual([]);
   });
 
-  it("counts what this bill was paid, and says the bill changed when it did meanwhile", async () => {
+  it.each([
+    [[steak, glass], "Changed on another device."],
+    [[steak, { ...glass, quantity: "2" }], "Red wine was changed on another device."],
+    [[steak], "Red wine was taken off on another device."],
+  ] as const)("counts what this bill was paid and reports the change #%#", async (lines, words) => {
     const { el, api } = await openFromBills({
       ...discounts(),
       applyAdjustment: vi.fn(async () => {
         box.bill = { revision: 9 };
+        box.lines = [...lines];
         throw { code: "working_order.out_of_date", status: 409 };
       }),
     });
@@ -639,10 +643,28 @@ describe("a discount on a finished table's reopened bill, step by step", () => {
     await expect.poll(() => sheet(el)).toBeNull();
 
     await giveFree(el, "Red wine");
+    await expect.poll(() => banner(el)?.textContent).toBe(words);
+    expect(api.applyAdjustment!).toHaveBeenCalledOnce();
+  });
+
+  it("compares the dish with the one opened even when live news beats the refusal", async () => {
+    const stream = liveReadFixture();
+    const sent = deferred<never>();
+    const { el, api } = await openFromBills({
+      ...discounts(),
+      readLiveEvents: stream.read,
+      applyAdjustment: vi.fn(() => sent.promise),
+    });
+    await askFree(el, "Red wine");
+    await expect.poll(() => api.applyAdjustment!).toHaveBeenCalledOnce();
+    box.bill = { revision: 9 };
+    box.lines = [steak, { ...glass, quantity: "2" }];
+    news(stream);
+    await expect.poll(() => own(el)?.bill?.bill.revision).toBe(9);
+    sent.reject({ code: "working_order.out_of_date", status: 409 });
     await expect
       .poll(() => banner(el)?.textContent)
-      .toContain(t("adjust.changed_bill").replace("{line}", "Red wine"));
-    expect(api.applyAdjustment!).toHaveBeenCalledOnce();
+      .toBe("Red wine was changed on another device.");
   });
 
   it("asks for a PIN where giving it needs one", async () => {

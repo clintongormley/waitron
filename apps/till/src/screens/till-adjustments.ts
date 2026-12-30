@@ -59,6 +59,7 @@ function nothingFocused(): boolean {
 }
 
 interface TillAdjustmentsHost {
+  readonly reopenedBillId: string | undefined;
   readonly api: TillApi;
   readonly operatorSession: number;
   readonly orderVisit: number;
@@ -259,7 +260,12 @@ export class TillAdjustments {
     const bill = partyBill ? this.host.billComposition([orderId]) : null;
     if (partyBill && bill === null) return;
     const session = this.host.operatorSession;
+    const reopenedLine =
+      this.host.reopenedBillId === orderId
+        ? this.host.tabLines.find((line) => line.id === target.lineId)
+        : undefined;
     const opened = {
+      ...(reopenedLine && { reopenedLine }),
       ...(bill === null ? {} : { bill }),
       surface,
       orderId,
@@ -686,7 +692,8 @@ export class TillAdjustments {
    */
   async #onAdjustOutOfDate(open: Adjusting): Promise<void> {
     const lineId = open.target.lineId;
-    const before = this.#adjustedLines(open).find((line) => line.id === lineId);
+    const before =
+      open.reopenedLine ?? this.#adjustedLines(open).find((line) => line.id === lineId);
     this.closeAdjust();
     const read = await this.#rereadAdjusted(open);
     if (this.hasLeftAdjusted(open) || read !== "read") return;
@@ -697,15 +704,16 @@ export class TillAdjustments {
       (before.quantity !== after.quantity ||
         before.unitPriceGross !== after.unitPriceGross ||
         before.listUnitPriceGross !== after.listUnitPriceGross);
-    const key =
+    const change =
       lineId === null
-        ? "adjust.changed_bill"
+        ? "changed_bill"
         : after === undefined
-          ? "adjust.changed_line_gone"
+          ? "changed_line_gone"
           : changed
-            ? "adjust.changed_line"
-            : "adjust.changed_bill";
-    this.host.errorKey = { billChanged: { key, line: open.target.name } };
+            ? "changed_line"
+            : "changed_bill";
+    const screen = this.host.reopenedBillId === open.orderId ? "reopened" : "adjust";
+    this.host.errorKey = { billChanged: { key: `${screen}.${change}`, line: open.target.name } };
   }
 
   #closeApprovers(): void {

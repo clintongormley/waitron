@@ -4925,6 +4925,9 @@ export class TillApp extends TillStartup {
 
   #createTillAdjustments(app: TillApp): TillAdjustments {
     return new TillAdjustments({
+      get reopenedBillId() {
+        return app.#ownBill?.billId;
+      },
       get root() {
         return app.renderRoot;
       },

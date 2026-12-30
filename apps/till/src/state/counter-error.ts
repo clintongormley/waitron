@@ -85,7 +85,7 @@ export type CounterError =
 /** What a refusal as out of date found changed when the bill was read again: the dish the
  * adjustment named, gone or changed, or something else on the bill. */
 interface BillChange {
-  key: "adjust.changed_bill" | "adjust.changed_line" | "adjust.changed_line_gone";
+  key: `${"adjust" | "reopened"}.${"changed_bill" | "changed_line" | "changed_line_gone"}`;
   line: string;
 }
 
