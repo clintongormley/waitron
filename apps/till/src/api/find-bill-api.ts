@@ -203,7 +203,9 @@ export class FindBillApi extends DrawerApi {
         }
     ),
   ): Promise<
-    (GiveBackOutcome & { receiptFailed?: never }) | { receiptFailed: true; parts?: never } | void
+    | GiveBackOutcome
+    | (({ receiptFailed: true } | { invoiceFailed: true }) & { parts?: never })
+    | void
   > {
     return this.#request(`/api/bookings/${encodeURIComponent(id)}/cancel`, "POST", {
       override,

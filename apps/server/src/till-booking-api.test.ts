@@ -1,3 +1,4 @@
+import { readDeviceProfileId } from "./document-printer-offers.js";
 import * as filing from "./invoice-correction-alerts.js";
 import { mountPaymentsApi } from "./payments-api.js";
 import { ring } from "./testing/full-practice.js";
@@ -38,6 +39,7 @@ import {
   refunds,
   billPayments,
   invoiceDeliveries,
+  deviceProfiles,
   printers,
   printJobs,
   readVenueClock,
@@ -429,9 +431,14 @@ it("paid Cancel checks rights and zone before refunding outside Waitron", async 
   expect(await suite.db.select().from(advanceOutcomes)).toEqual([]);
 });
 
-it("reports a missing corrected receipt without undoing a paid cancellation", async () => {
+it.each(["ticket", "full"] as const)("reports missing %s on Cancel", async (invoice) => {
   const id = await book();
-  const saleId = await deposit(id);
+  await suite.db.update(taxpayer).set({ taxpayerDomicile: "8 High Street, Madrid" });
+  const saleId = await issueBookingPayment(
+    { venue },
+    { bookingId: id, tableId: terrace, day: venueToday() },
+    { invoice, amount: "40.00" },
+  );
   const { shownFor } = bookingPaymentCredit(
     () => venue,
     () => venue.adminDashboard.split("=")[1]!,
@@ -447,8 +454,27 @@ it("reports a missing corrected receipt without undoing a paid cancellation", as
       place: "outside_waitron",
       ...approve(),
     }),
-  ).toEqual({ status: 200, json: { receiptFailed: true } });
+  ).toEqual({
+    status: 200,
+    json: invoice === "ticket" ? { receiptFailed: true } : { invoiceFailed: true },
+  });
   expect((await stored(id)).status).toBe("cancelled");
+});
+
+it("refuses a cash refund on a till that can open the drawer but cannot take cash", async () => {
+  const { id, body } = await cardCancellation();
+  const profile = eq(
+    deviceProfiles.id,
+    (await inTx(venue, (tx) => readDeviceProfileId(tx, venue.deviceId)))!,
+  );
+  const [row] = await suite.db.select().from(deviceProfiles).where(profile);
+  await suite.db
+    .update(deviceProfiles)
+    .set({ capabilities: (row!.capabilities as string[]).filter((c) => c !== "take-cash") })
+    .where(profile);
+  const place = (await inTx(venue, readRefundDrawers))[0]!.id;
+  expect(await cancel(id, { ...body, place })).toEqual(refused(403, "device.cash_not_allowed"));
+  expect(await suite.db.select().from(refunds)).toEqual([]);
 });
 
 it.each(["keep", "outside_waitron", "cash"])(
@@ -761,6 +787,8 @@ it.each([
   ["ticket", 4000, "cancel"],
   ["full", 4000, "no-show"],
   ["ticket", 4000, "completed"],
+  ["ticket", 4000, "cancelled"],
+  ["ticket", 4000, "no_show"],
 ] as const)(
   "settles a stored card return once on a %s, %i before %s",
   async (kind, amount, action) => {
@@ -818,9 +846,9 @@ it.each([
       waiting = false;
       expect((await close()).status).toBe(204);
       expect((await stored(id)).status).toBe("cancelled");
-    } else if (action === "cancel" || action === "no-show" || action === "completed") {
+    } else if (action !== "given_back" && action !== "kept") {
       const app = bookingDashboard(services());
-      if (action === "completed") {
+      if (action !== "cancel" && action !== "no-show") {
         const confirm = (value = "40.00", cookie = venue.adminDashboard) =>
           send(
             app,
@@ -837,7 +865,7 @@ it.each([
           status: 409,
           json: { code: "booking.invalid_transition" },
         });
-        await suite.db.update(bookings).set({ status: "completed" }).where(eq(bookings.id, id));
+        await suite.db.update(bookings).set({ status: action }).where(eq(bookings.id, id));
         expect(await confirm("30.00")).toMatchObject({
           status: 409,
           json: { code: "booking.payments_changed" },
@@ -857,7 +885,7 @@ it.each([
           status: 409,
           json: { code: "advance.not_waiting" },
         });
-        expect((await stored(id)).status).toBe("completed");
+        expect((await stored(id)).status).toBe(action);
       } else {
         const close = (cookie: string) =>
           send(app, cookie, "POST", "/management-api/bookings/" + id + "/" + action, {
@@ -930,6 +958,11 @@ it.each([
       ],
     });
   },
+);
+
+const { services, shownFor } = bookingPaymentCredit(
+  () => venue,
+  () => venue.adminDashboard.split("=")[1]!,
 );
 
 function bookingDashboard(services: import("@waitron/module").BookingAdvanceServices) {
@@ -1094,10 +1127,6 @@ it("allows a different refund after a late refusal on a cancelled booking", asyn
       params: { orderId: saleId, amount: "40.00", refundFailed: true },
     },
   ]);
-  const { services, shownFor } = bookingPaymentCredit(
-    () => venue,
-    () => venue.adminDashboard.split("=")[1]!,
-  );
   const [payment] = await shownFor([saleId]);
   expect(payment!.amount).toBe("40.00");
   const result = await send(
@@ -1166,9 +1195,14 @@ async function cardCancellation() {
   return { id, body, take };
 }
 
-it.each([false, true])(
-  "Cancel files the stored ten before sending thirty, declined %s",
-  async (declined) => {
+it.each([
+  [false, false],
+  [true, false],
+  [false, true],
+  [true, true],
+])(
+  "Cancel files the stored ten before sending thirty, declined %s Dashboard %s",
+  async (declined, dashboard) => {
     const { id, body } = await cardCancellation();
     const [paid] = await suite.db.select().from(payments);
     const now = new Date();
@@ -1179,10 +1213,24 @@ it.each([false, true])(
     );
     if (declined) venue.card.scriptNextRefund({ made: "failed", answer: "made" });
     const payment = body.payments[0]!;
-    const result = await cancel(id, { ...body, payments: [{ ...payment, amount: "30.00" }] });
-    expect(result.json).toMatchObject({
-      refusal: declined ? { code: "give_back.refund_failed" } : null,
-    });
+    const ask = { ...body, payments: [{ ...payment, amount: "30.00" }] };
+    const result = dashboard
+      ? await send(
+          bookingDashboard(services()),
+          venue.adminDashboard,
+          "POST",
+          `/management-api/bookings/${id}/cancel`,
+          ask,
+        )
+      : await cancel(id, ask);
+    if (dashboard)
+      expect(declined ? result.json.code : result.status).toBe(
+        declined ? "give_back.refund_failed" : 200,
+      );
+    else
+      expect(result.json).toMatchObject({
+        refusal: declined ? { code: "give_back.refund_failed" } : null,
+      });
     expect(venue.card.refundCalls).toMatchObject([{ amount: "30.00" }]);
     expect((await stored(id)).status).toBe(declined ? "booked" : "cancelled");
     const docs = await suite.db
@@ -1207,6 +1255,33 @@ it("requires both a card device and refund rights before sending", async () => {
     refused(403, "authorization.not_permitted", { permission: "sale.refund" }),
   );
   expect(venue.card.refundCalls).toEqual([]);
+});
+
+it("rechecks Dashboard rights after the card lookup before sending", async () => {
+  const { id, saleId, tenderId } = await countedBookingRefund();
+  const rights = ["booking.manage", "sale.rectify"];
+  const { personId, cookie } = await sessionHolding(venue.db, [...rights, "sale.refund"]);
+  vi.spyOn(venue.card, "lookupRefund").mockImplementationOnce(async () => {
+    await confineTo(venue.db, personId, rights);
+    return { kind: "none" };
+  });
+  const result = await send(
+    bookingDashboard(services()),
+    cookie,
+    "POST",
+    `/management-api/bookings/${id}/cancel`,
+    {
+      deposit: "give_back",
+      place: "card",
+      tenderId,
+      submissionId: randomUUID(),
+      payments: await shownFor([saleId]),
+    },
+  );
+  expect(result).toEqual(
+    refused(403, "authorization.not_permitted", { permission: "sale.refund" }),
+  );
+  expect(venue.card.refundCalls).toHaveLength(1);
 });
 
 it("checks a silent receipt refund before retrying it on the card", async () => {
@@ -1941,6 +2016,7 @@ it("sends no second refund for a booking already returned in full by the provide
     { state: "failed", providerStatus: "completed", sentAt: null },
   ]);
   expect(venue.card.refundCalls).toEqual([]);
+  expect((await read(id)).json.booking).not.toMatchObject({ payments: [{ refundFailed: true }] });
   expect(
     await cancel(id, {
       ...approve(),
@@ -2043,13 +2119,9 @@ it("allows Keep for the full advance only after staff mark a silent partial refu
   expect(venue.card.refundCalls).toHaveLength(1);
 });
 
-it("checks for a late card return before paying outside on till Cancel", async () => {
+it.each(["till", "cancel", "refund"])("late card return on %s", async (action) => {
   const { id, saleId } = await countedBookingRefund();
   expect((await read(id)).json.booking).not.toMatchObject({ payments: [{ refundFailed: true }] });
-  const { shownFor } = bookingPaymentCredit(
-    () => venue,
-    () => venue.adminDashboard.split("=")[1]!,
-  );
   const body = {
     deposit: "give_back",
     place: "outside_waitron",
@@ -2063,7 +2135,26 @@ it("checks for a late card return before paying outside on till Cancel", async (
   });
   expect((await cancel(id, { ...body, ...approve("9999") })).status).toBe(401);
   expect(lookup).not.toHaveBeenCalled();
-  const result = await cancel(id, { ...body, ...approve() });
+  const app = bookingDashboard(services());
+  const single = action === "refund";
+  const suffix = single ? `payments/${saleId}/give-back` : "cancel";
+  const drawer = (await inTx(venue, readRefundDrawers))[0]!.id;
+  const submit = (booking: string, cookie = venue.adminDashboard) =>
+    send(
+      app,
+      cookie,
+      "POST",
+      `/management-api/bookings/${booking}/${suffix}`,
+      single ? { ...body.payments[0], place: drawer } : body,
+    );
+  if (action !== "till") {
+    expect((await submit(randomUUID())).status).toBe(400);
+    expect(
+      (await submit(id, (await sessionHolding(venue.db, ["booking.manage"])).cookie)).status,
+    ).toBe(403);
+    expect(lookup).not.toHaveBeenCalled();
+  }
+  const result = action === "till" ? await cancel(id, { ...body, ...approve() }) : await submit(id);
   expect(await suite.db.select().from(refunds)).toMatchObject([
     { state: "completed", providerRefundRef: "late" },
   ]);
@@ -2146,10 +2237,6 @@ it("a seated booking cannot be cancelled by card on the till", async () => {
 async function dashboardCard() {
   const { id, take } = await readerBooking();
   expect((await take()).json.outcome).toBe("received");
-  const { services, shownFor } = bookingPaymentCredit(
-    () => venue,
-    () => venue.adminDashboard.split("=")[1]!,
-  );
   const app = bookingDashboard(services());
   const { tenderOf } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
   async function request(except?: string) {
@@ -2228,6 +2315,15 @@ it("Dashboard carries the provider balance refusal on the first reply", async ()
 it("Dashboard leaves the booking open on a decline, and a fresh press can refund", async () => {
   const { id, post, request } = await dashboardCard();
   expect((await post("refund", "")).status).toBe(401);
+  for (const permission of ["booking.manage", "sale.rectify"]) {
+    const { cookie } = await sessionHolding(
+      venue.db,
+      ["booking.manage", "sale.rectify", "sale.refund"].filter((p) => p !== permission),
+    );
+    expect(await post("refund", cookie)).toEqual(
+      refused(403, "authorization.not_permitted", { permission }),
+    );
+  }
   const { cookie } = await sessionHolding(venue.db, ["booking.manage", "sale.rectify"]);
   expect(await post("refund", cookie)).toEqual(
     refused(403, "authorization.not_permitted", { permission: "sale.refund" }),
@@ -2275,6 +2371,7 @@ it.each(["cancel", "no-show"])(
         {},
       ),
     ).toMatchObject({ status: 200, json: { outcome: "completed" } });
+    expect(await suite.db.select().from(advanceOutcomes)).toMatchObject([{ amount: 4000 }]);
     await sweepInvoiceCorrections(
       { ...venue, admission: testTradingAdmission(), refundProviderFor: async () => venue.card },
       venue.clock.now().instant,

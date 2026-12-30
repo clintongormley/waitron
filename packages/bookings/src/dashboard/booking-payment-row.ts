@@ -44,7 +44,7 @@ function paymentAction(b: Booking, payment: BookingPayment, menu = false) {
     return menu
       ? t("payment.check_again") + " · " + payment.invoiceNumber
       : t("payment.check_again");
-  if (b.status === "completed" && payment.correctionDue)
+  if (payment.correctionDue && ["completed", "cancelled", "no_show"].includes(b.status))
     return t(`payment.correct_${payment.kind}`);
   if (!payment.waiting) return null;
   return menu

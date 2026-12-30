@@ -39,7 +39,7 @@ For both PRs, make each named test fail first, then pass.
 
 - [ ] **Till** · `found-booking-dialog.test.ts` “Cancel asks about €60 left”. Open `booking-cancel.ts` from `found-booking-dialog.ts`. Stack Keep and Refund… above Back. Back changes nothing. Reuse `supervisor-override-dialog.ts` and `find-bill-api.ts`. With several cards offer only Cash or Outside Waitron in Cancel. No separate till No-show or Refund action. Reuse `give-back-result.ts` for **Refunded**, **Booking cancelled** under the amount and **Bills** as the only button, or **Refund waiting** with **Booking cancelled**, **Check again** and **Bills**.
 - [ ] **Box** · `till-booking-api.test.ts` “Paid Cancel checks rights and zone”. Share `bookings.ts` checks through `customer-bookings.ts` and `routes.ts`. Check Manage bookings and, for refunds, corrective document and method rights when listing and accepting approvers. Keep profile, drawer and clock checks. Pass the real origin, requester and PIN approver through `booking-seats.ts` and `creditBookingAdvances`. Assert all three for Keep, Cash and Outside.
-- [ ] **Already returned** · Card, Cash and Outside Waitron use F’s shared “ask first” step. Cash still goes if SumUp gives no answer. In `booking-advance-give-back.test.ts` prove “Cash after provider return pays nothing” before and after `storeFoundRefunds`. For a mark alone, follow the [03:15 decision](2026-12-30-a2633-booking-refund.md). Use A2633 to file against stored refunds. For €40 of €40, send nothing, file once and close. For €10 back, file −€10 and leave only €30 to refund or keep. Test the till’s remaining amount against the stored returns, including combined totals. Reuse the A2633 checks for Keep and existing bill checks. Keep the zero-send check (`tender-refunds.test.ts:969`). Discovery on pressing Refund (`look-before-refund.test.ts`) waits for A2396 1b.
+- [ ] **Already returned** · Card, Cash and Outside Waitron use F’s shared “ask first” step. If SumUp gives no answer about an earlier refund, Cash can proceed only after staff marked it **Not refunded** or the provider confirmed failure. In `booking-advance-give-back.test.ts` prove “Cash after provider return pays nothing” before and after `storeFoundRefunds`. For a mark alone, follow the [03:15 decision](2026-12-30-a2633-booking-refund.md). Use A2633 to file against stored refunds. For €40 of €40, send nothing, file once and close. For €10 back, file −€10 and leave only €30 to refund or keep. Test the till’s remaining amount against the stored returns, including combined totals. Reuse the A2633 checks for Keep and existing bill checks. Keep the zero-send check (`tender-refunds.test.ts:969`). Discovery on pressing Refund (`look-before-refund.test.ts`) waits for A2396 1b.
 - [ ] **Card** · Share the receipt’s `giveBackOnReader` (`give-back-reader.ts:91–257`) reservation, send, filing and replay with both clients. Replay before checking status. In the reservation transaction check booking, payments, document, balance and charge. Reject omitted, stale, unrelated or combined card requests. In `booking-advance-give-back.test.ts` cover “€4 returned leaves €6”, “lost reply after close” and “Seat refused during refund”. Refuse Seat only during the live call (`tenderRefundIsLive`). Check against #7871, which removes Take off. Block Keep and further payouts on that payment until answered. Restart between payout and close, then replay to finish closing without a second send.
 - [ ] **Filing** · Reuse `checkCorrectionOpenable` and `insertCorrection`. The advance’s invoice number is only a note (`booking-advance-outcome.ts:116`). Share one submission ID per action between correction and refund only for bookings, from either client. Keep the receipt’s two IDs. For Cash and card assert one −€40 correction naming the advance (receipt R5 by differences, full invoice R1), one €40 “given back” entry and nothing waiting (L, 02:33, R1–R4 on `d7888bd720`, test reader).
 - [ ] **Close** · In `till-booking-api.test.ts` and the screen tests, an unanswered charge blocks closing. Immediate refund refusal leaves booking and window open. Success records the refund and queues delivery once before closing. When every waiting payment has a refund under way, Cancel on either screen and No-show on Dashboard free the table immediately without another payout. Test both a new and an existing pending refund. Let success arrive after Cancel and assert one correction against that payment’s receipt.
@@ -97,11 +97,23 @@ files:
 
 ### 2a-2 · Original card and Check again
 
+On 30 December the watcher cleared 570 product and 490 test lines for 2a-2 at 07:56 and 635 and 590 for 2b at 08:26. Lane J’s questions record another 60 and 120 across both at 09:39, 60 and 100 for the till findings at 09:45 and 40 and 100 across both at 10:04. The two estimates below divide that allowance of 1,365 product and 1,400 test lines, including test support.
+
+Check earlier refunds in parallel on both screens. Correct a known partial return before sending the rest, even if the second refund fails. Check the device can take cash and show a print failure for a corrected full invoice as well as a receipt.
+
 ```
 Land-check:
-product: 200-545
-tests: 150-470
+product: 200-630
+tests: 150-670
 files:
+- apps/dashboard/src/i18n/alert-messages.ts
+- apps/dashboard/src/i18n/alerts.test.ts
+- apps/server/src/counted-refunds*.ts
+- apps/server/src/overpaid-bill-alert.ts
+- apps/server/src/testing/advance-bills.ts
+- packages/bookings/src/index.ts
+- packages/bookings/src/routes.ts
+- packages/module/src/booking-seats.ts
 - apps/server/src/till-booking-api*.ts
 - apps/server/src/booking-advance*.ts
 - apps/server/src/give-back-*.ts
@@ -123,6 +135,8 @@ files:
 
 ## PR 2b · Dashboard
 
+Check only this booking’s receipts before Cash or Outside Waitron. Check rights again before sending money. **Check again** attempts the correction immediately on a confirmed return. A return confirmed by the provider must not show as failed. Offer the same correction after Cancel and No-show as after completion.
+
 - [x] **Completed bookings** · For a full stored return, offer the correction in the wide row and the phone menu. Show the dates and amount, ask for sign-in when needed, and refresh after another person issues it. The watcher added 145 product and 80 test lines for this action at 04:40. No part lands without it.
 
 - [ ] **Cancel, No-show and Refund…** · In `booking-payment-actions.refund.test.ts` “Two cards ending 1234”, check the original card choice and one independent receipt and correction per payment. Refund… preserves booking status and in-place sign-in. If one refund waits and the other fails, show amber **No answer yet** with **Check again** on the first and red **Did not go through** with **Refund…** on the second. Block combined payouts while either waits.
@@ -134,9 +148,12 @@ On 30 December at 08:06 the watcher cleared 620 product and 575 test lines for 2
 
 ```
 Land-check:
-product: 140-620
-tests: 100-575
+product: 140-735
+tests: 100-730
 files:
+- packages/bookings/src/bookings.ts
+- apps/till/src/api/find-bill-api.ts
+- apps/till/src/widgets/found-booking-dialog.ts
 - apps/server/src/errors.ts
 - apps/server/src/payments-refunds-routes.ts
 - apps/server/src/tender-refund-management.test.ts

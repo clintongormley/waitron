@@ -560,7 +560,10 @@ export async function refundBookingPayment(
   if (!(await isBookingAdvance(tx, id, saleId))) {
     throw new AppError("management.request_invalid", { field: "saleId" });
   }
-  if (by.place === "already_returned" && (await getBooking(tx, id))?.status !== "completed")
+  if (
+    by.place === "already_returned" &&
+    !["completed", "cancelled", "no_show"].includes((await getBooking(tx, id))?.status ?? "")
+  )
     throw new AppError("booking.invalid_transition", { bookingId: id });
   const credited = await by.core.giveBackBookingAdvance(tx, {
     saleId,

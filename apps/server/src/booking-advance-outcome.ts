@@ -195,7 +195,9 @@ export async function creditBookingAdvances(
   deps: InvoiceCorrectionEndDeps,
   cfg: ActingConfig,
   req:
-    | CreditBookingAdvancesRequest
+    | (Omit<CreditBookingAdvancesRequest, "outcome"> & {
+        outcome: CreditBookingAdvancesRequest["outcome"] | "prepare_card";
+      })
     | (Omit<CreditBookingAdvancesRequest, "authz" | "outcome"> & {
         outcome: CreditBookingAdvancesRequest["outcome"] | "prepare_card";
         authz: AuthzInput;

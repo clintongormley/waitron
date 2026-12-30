@@ -475,6 +475,7 @@ export async function describeAdvances(
             eq(refunds.method, "card"),
             eq(refunds.manual, false),
             eq(refunds.state, "failed"),
+            sql`coalesce(${refunds.providerStatus}, '') <> 'completed'`,
             isNull(refunds.attestedBy),
             sql`not exists (select 1 from refunds newer where newer.sale_id = ${refunds.saleId} and newer.rowid > ${refunds}.rowid)`,
           ),
@@ -608,6 +609,10 @@ export function bookingAdvanceServices(
 ): BookingAdvanceServices {
   const fromDashboard = () => ({ ...cfg, origin: jobOrigin("dashboard") });
   return {
+    async checkBookingRefunds(saleIds) {
+      const { checkBookingRefunds } = await import("./counted-refunds.js");
+      await checkBookingRefunds({ ...deps, cfg, clockUnconfirmed: cfg.clockUnconfirmed }, saleIds);
+    },
     async refundCard(id, body, action, managementSessionId) {
       const { bookingCardRequest, refundBookingCard } = await import("./booking-advance-card.js");
       const request = bookingCardRequest(id, body, action);
@@ -626,10 +631,18 @@ export function bookingAdvanceServices(
           const booking = (await seat.find(tx, [id])).found.find((row) => row.id === id);
           if (!booking) throw new AppError("booking.not_found", { bookingId: id });
           await check(tx, seat, booking, this);
+          if (initial)
+            await creditBookingAdvances(tx, deps, fromDashboard(), {
+              saleIds: [saleId],
+              payments: [request.payment],
+              outcome: "prepare_card",
+              personId: authorizedBy,
+              authz: { managementSessionId },
+            });
         }
         return { replay: !!stored, authorizedBy };
       };
-      const { replay, authorizedBy } = await withTransaction(deps.db, (tx) => verify(tx, true));
+      const { replay, authorizedBy } = await this.withIssuance(deps.db, (tx) => verify(tx, true));
       const result = await refundBookingCard(
         { ...deps, cfg, clockUnconfirmed: cfg.clockUnconfirmed },
         fromDashboard(),

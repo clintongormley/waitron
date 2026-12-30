@@ -153,6 +153,7 @@ export interface CreditedAdvance {
 
 /** Core's verbs for a payment a booking receives before its day. */
 export interface BookingAdvanceServices {
+  checkBookingRefunds(saleIds: readonly string[]): Promise<void>;
   refundCard(
     id: string,
     body: Record<string, unknown>,

@@ -353,8 +353,8 @@ it.each(["keep", "confirm"])("shows progress on %s until the box answers", async
   await vi.waitFor(() => expect(button(el, action).loading).toBe(false));
 });
 
-it.each(["refund", "correct"])(
-  "shows a missing receipt after %s without offering another cancellation",
+it.each(["refund", "correct", "invoice"])(
+  "shows a missing document after %s without offering another cancellation",
   async (action) => {
     const payment =
       action === "refund"
@@ -364,7 +364,7 @@ it.each(["refund", "correct"])(
             correctionDue: [{ amount: "40.00", on: "2026-06-02" }],
           };
     const { el, box, closed } = await opened({ payments: [payment] }, [
-      () => json({ receiptFailed: true }),
+      () => json(action === "invoice" ? { invoiceFailed: true } : { receiptFailed: true }),
     ]);
     await press(el, "cancel");
     if (action === "refund") {
@@ -372,7 +372,11 @@ it.each(["refund", "correct"])(
       await vi.waitFor(() => expect(button(el, "confirm")).toBeTruthy());
       await press(el, "confirm");
     }
-    await vi.waitFor(() => expect(refusal(el)).toBe("Receipt could not print"));
+    await vi.waitFor(() =>
+      expect(refusal(el)).toBe(
+        action === "invoice" ? "Printing failed." : "Receipt could not print",
+      ),
+    );
     expect(heading(el)).toBe(action === "refund" ? "Refunded" : "Booking cancelled");
     await press(el, "results");
     await vi.waitFor(() => expect(closed).toEqual([true]));

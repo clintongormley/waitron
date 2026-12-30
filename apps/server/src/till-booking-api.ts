@@ -23,7 +23,7 @@ import { readCorrectionReceiptPrint } from "./partial-corrective.js";
 import { requestCfg } from "./request-config.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { Transaction } from "@waitron/db";
-import { workingOrders, withTransaction } from "@waitron/db";
+import { invoiceDeliveries, workingOrders, withTransaction } from "@waitron/db";
 import {
   authorize,
   authorizeApproval,
@@ -232,7 +232,7 @@ export function mountTillBookingApi(
           .filter((id) => settlement.payments.some((p) => p.saleId === id)),
       );
     }
-    let receiptFailed = false;
+    let failure: { receiptFailed: true } | { invoiceFailed: true } | undefined;
     await authorized(
       session,
       id,
@@ -257,7 +257,16 @@ export function mountTillBookingApi(
             for (const credit of credits) {
               const print = await readCorrectionReceiptPrint(tx, cfg, credit);
               if (print?.status === "not_queued" || print?.status === "failed") {
-                receiptFailed = true;
+                failure = { receiptFailed: true };
+                break;
+              }
+              if (!print && !credit.emailed) {
+                const [attempt] = await tx
+                  .select()
+                  .from(invoiceDeliveries)
+                  .where(eq(invoiceDeliveries.saleId, credit.correctiveSaleId));
+                if (attempt?.status !== "failed" || attempt.medium === "email") continue;
+                failure = { invoiceFailed: true };
                 break;
               }
             }
@@ -268,7 +277,7 @@ export function mountTillBookingApi(
       },
       settlement && (settlement.deposit ?? "correct"),
     );
-    return receiptFailed ? c.json({ receiptFailed }) : c.body(null, 204);
+    return failure ? c.json(failure) : c.body(null, 204);
   }
   async function authorized<T>(
     session: Session,

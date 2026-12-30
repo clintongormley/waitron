@@ -212,6 +212,11 @@ describe("a completed booking with a stored card return", () => {
   };
   const booking: Booking = { ...ANA, status: "completed", payments: [payment] };
 
+  it.each(["cancelled", "no_show"] as const)("offers the correction after %s", async (status) => {
+    const el = await mount(stubApi([{ ...booking, status }]));
+    expect(rowButtons(el, S4.saleId)).toContain("Issue corrected receipt…");
+  });
+
   it("issues only the correction for the amount already returned, without reading drawers", async () => {
     const api = stubApi([booking], { readPaymentDelivery: vi.fn() });
     const el = await mount(api);

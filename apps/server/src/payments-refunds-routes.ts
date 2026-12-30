@@ -1,3 +1,7 @@
+import { correctionOfLeg } from "./tender-refund-reservation.js";
+import { fileAfterRefund } from "./invoice-correction-alerts.js";
+import { jobOrigin } from "@waitron/shared";
+import { bookingAdvances } from "@waitron/bookings";
 import { bookingAdvanceOrder } from "./sale-originals.js";
 import "./errors.js";
 import {
@@ -212,12 +216,23 @@ export function mountPaymentsRefundRoutes(
       const id = requireUuidParam(c.req.param("id"), "TenderRefundId").toLowerCase();
       let release: (() => void) | undefined;
       try {
-        await gated(
+        const correction = await gated(
           sessionId,
           async (tx) => {
             await refuseUntilRecordable(tx);
-            await readStuckTenderRefund(tx, deps.db, id);
+            const row = await readStuckTenderRefund(tx, deps.db, id);
             release = claimTenderRefund(deps.db, id);
+            if (
+              row.saleId &&
+              (
+                await tx
+                  .select({ id: bookingAdvances.id })
+                  .from(bookingAdvances)
+                  .where(eq(bookingAdvances.advanceSaleId, row.saleId))
+              ).length
+            )
+              return correctionOfLeg(tx, id);
+            return undefined;
           },
           REFUND_DECIDE,
         );
@@ -226,6 +241,13 @@ export function mountPaymentsRefundRoutes(
         const refund = await resolveClaimedTenderRefund(refundDeps, id, "manager", held);
         if (refund.state === "pending")
           throw new AppError("tender.refund_outcome_unconfirmed", { refundId: id });
+        if (refund.state === "completed" && correction)
+          await fileAfterRefund(
+            { ...refundDeps, log },
+            { ...deps.cfg, origin: jobOrigin("dashboard") },
+            correction,
+            id,
+          );
         return c.json({ outcome: refund.state, returned: refund.returned });
       } catch (error) {
         release?.();

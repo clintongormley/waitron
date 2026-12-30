@@ -4,6 +4,7 @@ import type { BookingAdvanceServices } from "../booking-seats.js";
 export function unusedBookingAdvances(): BookingAdvanceServices {
   const unused = () => Promise.reject(new Error("unused booking payments"));
   return {
+    checkBookingRefunds: unused,
     refundCard: unused,
     withIssuance: () => unused(),
     readBookingPaymentDelivery: unused,

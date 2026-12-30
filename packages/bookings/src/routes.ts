@@ -58,6 +58,9 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "booking.invalid": 400,
   "booking.invalid_transition": 409,
   "booking.payments_changed": 409,
+  "bill.refund_confirmed": 409,
+  "bill.refund_in_progress": 409,
+  "tender.refunded_elsewhere": 409,
   "tender.refund_in_progress": 409,
   "advance.not_waiting": 409,
   "drawer.assignment_changed": 409,
@@ -300,6 +303,25 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         return fn(tx, auth);
       });
 
+    async function checkRefunds(
+      sessionId: string,
+      id: string,
+      payments: readonly ConfirmedAdvance[],
+    ) {
+      const ids = new Set(payments.map((p) => p.saleId));
+      await gated(
+        sessionId,
+        async (tx) => {
+          for (const saleId of ids)
+            if (!(await isBookingAdvance(tx, id, saleId)))
+              throw new AppError("management.request_invalid", { field: "saleId" });
+        },
+        undefined,
+        "sale.refund",
+      );
+      await core.bookingAdvances.checkBookingRefunds([...ids]);
+    }
+
     const mountBookingLifecycleVerb = (
       suffix: string,
       verb: (tx: Transaction, id: string) => Promise<void>,
@@ -462,6 +484,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
           });
         const refund =
           body.place === "already_returned" ? { place: body.place } : paymentPlace(body);
+        if (refund.place !== "already_returned") await checkRefunds(sessionId, id, [payment]);
         const correctives = await gated(
           sessionId,
           (tx, { authorizedBy }) =>
@@ -514,6 +537,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
             return c.json({ correctives });
           }
           const { payments, deposit, ...refund } = readBookingSettlement(body);
+          if (deposit === "give_back") await checkRefunds(sessionId, id, payments);
           const correctives = await gated(
             sessionId,
             (tx, { authorizedBy }) =>
