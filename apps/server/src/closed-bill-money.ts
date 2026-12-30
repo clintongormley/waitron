@@ -455,6 +455,17 @@ export const returnedElsewhere = (tx: Transaction, which: SQL) => returnedOf(tx,
 export const paymentReturned = (tx: Transaction, provider: string | null, ref: string | null) =>
   returnedOf(tx, sql`(seen.provider, seen.provider_payment_ref) = (${provider}, ${ref})`);
 export function failedRefundReturned(tx: Transaction, r: RefundRow) {
+  // An unsent attempt remembers only the new events that stopped it. A full-return mark
+  // would also block cash for the balance.
+  if (r.state === "failed" && r.sentAt === null && r.refsBeforeSend?.length) {
+    const found = tx.get<{
+      amount: number | null;
+    }>(sql`select sum(applied_amount + tip_amount) as amount from refunds
+      where provider = ${r.provider} and provider_payment_ref = ${r.providerPaymentRef}
+        and source = 'payment_check' and provider_refund_ref in
+        (select value from json_each(${JSON.stringify(r.refsBeforeSend)}))`);
+    if (found?.amount) return { returned: centsToDecimal(found.amount) };
+  }
   const returned = r.state === "failed" && paymentReturned(tx, r.provider, r.providerPaymentRef);
   return returned ? { returned } : {};
 }

@@ -325,20 +325,25 @@ export class SumUpCloudProvider implements PaymentProvider {
     try {
       const transaction = await this.opts.client.findTransaction({ id: processorRef });
       if (transaction?.refundEvents === undefined) return { kind: "unknown" };
-      const outcome = SumUpCloudProvider.classify(transaction, this.now());
-      if (outcome.kind !== "captured") return { kind: "unknown" };
-      return {
-        kind: "known",
-        processorRef: outcome.transactionId,
-        captured: outcome.amount,
-        refunds: outcome.refunds.map((refund) => ({
-          providerRefundRef: refund.id,
-          amount: refund.amount,
-        })),
-      };
+      return this.completedRefunds(transaction, false);
     } catch {
       return { kind: "unknown" };
     }
+  }
+
+  private completedRefunds(transaction: SumUpTransaction, withTimes: boolean): CompletedRefunds {
+    const outcome = SumUpCloudProvider.classify(transaction, this.now());
+    if (outcome.kind !== "captured") return { kind: "unknown" };
+    return {
+      kind: "known",
+      processorRef: outcome.transactionId,
+      captured: outcome.amount,
+      refunds: outcome.refunds.map((refund) => ({
+        providerRefundRef: refund.id,
+        amount: refund.amount,
+        ...(withTimes && { at: new Date(refund.timestamp) }),
+      })),
+    };
   }
 
   static classify(t: SumUpTransaction | null, now: Date): PollOutcome {
@@ -761,23 +766,7 @@ export class SumUpCloudProvider implements PaymentProvider {
       (t.status === "REFUNDED" && t.refundEvents.length === 0)
     )
       throw new Error("SumUp listed no readable events of the transaction");
-    if (report) {
-      const outcome = SumUpCloudProvider.classify(t, this.now());
-      report(
-        outcome.kind !== "captured"
-          ? { kind: "unknown" }
-          : {
-              kind: "known",
-              processorRef: outcome.transactionId,
-              captured: outcome.amount,
-              refunds: outcome.refunds.map(({ id, amount, timestamp }) => ({
-                providerRefundRef: id,
-                amount,
-                at: new Date(timestamp),
-              })),
-            },
-      );
-    }
+    report?.(this.completedRefunds(t, true));
     return t.refundEvents.map((event) => event.id);
   }
 

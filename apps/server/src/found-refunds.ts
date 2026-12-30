@@ -31,7 +31,7 @@ export function listedRefundsById<T extends Pick<ListedRefund, "providerRefundRe
 }
 
 /** Those of `listed` this box did not send and has not recorded; none while a card refund of its
- * own waits for its answer, as one of them could be that one. A refund of ours confirmed by hand
+ * own waits for its answer, except the attempt we know has not been sent. A refund confirmed by hand
  * has no provider id, so ours is told from an equal one by when it was sent. So is one staff made in
  * the provider's app and recorded as Outside Waitron. */
 export async function newProviderRefunds(

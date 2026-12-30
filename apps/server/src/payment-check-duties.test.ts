@@ -385,14 +385,8 @@ it.each(["before", "after"])(
     const get = await send(v.app, cookie, "GET", url);
     const line = (get.json.lines as GiveBackLine[]).find((l) => l.gross === "5.00")!;
     const request = ask("dishes", "5.00", { way: tender.id, lineIds: [line.id] });
-    const press = async () =>
-      send(
-        v.app,
-        cookie,
-        "POST",
-        url,
-        await giveBackBody(v, cookie, tender.saleId, request, reason),
-      );
+    const body = await giveBackBody(v, cookie, tender.saleId, request, reason);
+    const press = () => send(v.app, cookie, "POST", url, body);
     const filed = fiscalRecordCount(v);
     const reply = await press();
     if (timing === "before") {
@@ -400,14 +394,18 @@ it.each(["before", "after"])(
       expect(client.sendRefundCalls).toEqual([]);
       expect(reads).toHaveBeenCalledTimes(1);
       expect(fiscalRecordCount(v)).toBe(filed);
-      expect(
-        v.db
-          .select()
-          .from(paymentRefunds)
-          .where(eq(paymentRefunds.providerRefundRef, event.id))
-          .get(),
-      ).toMatchObject({ createdAt: event.timestamp });
+      const ref = eq(paymentRefunds.providerRefundRef, event.id);
+      expect(v.db.select().from(paymentRefunds).where(ref).get()?.createdAt).toBe(event.timestamp);
       expect(amounts(paid)).toEqual([500]);
+      const leg = eq(refunds.submissionId, body.submissionIds.leg);
+      const failed = v.db.select().from(refunds).where(leg).get()!;
+      expect(await send(v.app, cookie, "GET", "/api/tender-refunds/" + failed.id)).toMatchObject({
+        json: { state: "failed", returned: "5.00" },
+      });
+      expect(await press()).toMatchObject({
+        json: { refusal: { code: "tender.refunded_elsewhere", params: { money: "5.00" } } },
+      });
+      expect(client.sendRefundCalls).toEqual([]);
       return;
     }
     expect(reply.json.parts).toMatchObject([{ state: "pending" }]);
@@ -424,13 +422,8 @@ it.each(["before", "after"])(
     expect(amounts(paid)).toEqual([]);
     const hourLater = clockAt(Date.parse(pending.createdAt) + 3600001);
     expect(await recoverTenderRefunds({ ...deps, clock: hourLater })).toMatchObject({ pending: 1 });
-    expect(
-      v.db
-        .select()
-        .from(incidents)
-        .where(eq(incidents.code, "payment.tender_refund_unresolved"))
-        .all(),
-    ).toContainEqual(
+    const unresolved = eq(incidents.code, "payment.tender_refund_unresolved");
+    expect(v.db.select().from(incidents).where(unresolved).all()).toContainEqual(
       expect.objectContaining({ params: expect.objectContaining({ refundId: pending.id }) }),
     );
     await attestTenderRefund(deps, pending.id, "completed", {

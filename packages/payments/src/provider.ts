@@ -309,7 +309,7 @@ export interface PaymentProvider {
   /** The ids of every refund the processor holds against the payment, for the caller to read just
    * before a refund's first send; rejects when the processor cannot say. Present where a refund
    * cannot carry `RefundSend.refundId`, so `lookupRefund` needs it to tell an earlier refund from
-   * the one sent. */
+   * the one sent. `report` lets the caller check amounts from the same reading. */
   existingRefundRefs?(
     processorRef: string,
     report?: (completed: CompletedRefunds) => void,

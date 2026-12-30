@@ -319,9 +319,11 @@ account that holds the money was the one returned; the Dashboard, which refuses 
 saying why; and Bills, which still says the money is left to refund. Fix Bills before
 opening online ordering to restaurants (words in the
 [plan](../superpowers/plans/2026-12-25-a1342-refund-already-returned.md#what-stays-open)).
-Before sending a card refund, the box checks SumUp. On a bill, a newly listed partial refund
-stops that send and raises a warning. The refund window reloads. Selecting the same dish again
-can still send the money twice (A2406). A return missing from SumUp’s answer can also go out twice.
+Before sending a card refund, the box checks SumUp. When the payment and captured amount
+match, a newly listed partial refund on a bill stops that send and raises a warning.
+On the first part of a paid receipt’s refund, the window reloads unless staff cancelled an
+order. Selecting the same dish again can still pay twice by card or in cash (A2406).
+A return missing from SumUp’s answer can also go out twice.
 
 If both returns appear together and the box cannot tell them apart, the daily check waits.
 After more than an hour, a recovery pass warns staff with refund rights in **Check card payments**.

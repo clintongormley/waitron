@@ -90,7 +90,7 @@ export async function refundRefused(tx: Transaction, deps: TenderRefundDeps): Pr
 /** What is known of a card refund, from which design §6b's table decides its outcome. `returned`:
  * this one made nothing, and the provider lists refunds adding up to the whole payment. */
 export type RefundEvidence = { returned?: true } & (
-  | { kind: "never_sent" }
+  | { kind: "never_sent"; foundRefs?: string[] }
   | { kind: "answer"; answer: RefundAnswer; sendCount: number }
   | { kind: "lookup"; lookup: RefundLookup }
   | { kind: "attested"; outcome: "completed" | "failed" }
@@ -331,6 +331,9 @@ async function recordOutcomeIn(
       ...attestationColumns(attestation),
       ...(outcome === "pending" ? {} : { nextRetryAt: null }),
       ...(providerRef === null ? {} : { providerRefundRef: providerRef, providerStatus: outcome }),
+      ...(evidence.kind === "never_sent" && evidence.foundRefs
+        ? { refsBeforeSend: evidence.foundRefs }
+        : {}),
       ...(evidence.returned ? { providerStatus: "completed" } : {}),
       ...(outcome === "completed" ? { completedAt: now } : {}),
       ...(outcome === "failed" ? { failedAt: now } : {}),
@@ -612,12 +615,15 @@ async function send(
     const reading = deps.clock.now();
     if (await clockStopsRefund(tx, deps, null, reading)) return null;
     if (await refundRefused(tx, deps)) return null;
-    if (returned.length && (await newProviderRefunds(tx, payment, returned, current.id)).length) {
+    const fresh = returned.length
+      ? await newProviderRefunds(tx, payment, returned, current.id)
+      : [];
+    if (fresh.length) {
       const failed = await recordOutcomeIn(
         tx,
         deps,
         current.id,
-        { kind: "never_sent" },
+        { kind: "never_sent", foundRefs: fresh.map((r) => r.providerRefundRef) },
         signal,
         resolution.raisedBy,
       );
