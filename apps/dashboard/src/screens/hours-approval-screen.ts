@@ -76,13 +76,14 @@ export class HoursApprovalScreen extends LitElement {
       retryCommand: () => this.#commands.retryCommand(),
       settle: (item, action) => {
         if (this.#blocked || !this.lookups) return;
-        const send = () =>
-          void this.#decide("hours-" + item.id, action, () => this.#settle(item, action));
+        const send = (reason?: string) =>
+          void this.#decide("hours-" + item.id, action, () => this.#settle(item, action, reason));
         if (action !== "decline") return send();
         const name = personName(item.personId, this.lookups.people);
         this.#decline.ask(
           fill("approvals.decline_request", { name }),
           declineTime(formatBusinessDate(workerDate(item), currentLocale()), requestedTimes(item)),
+          fill("approvals.reason", { name: firstName(name) }),
           send,
         );
       },
@@ -477,7 +478,7 @@ export class HoursApprovalScreen extends LitElement {
     }
   }
 
-  async #settle(item: CorrectionItem, action: ApprovalDecision): Promise<void> {
+  async #settle(item: CorrectionItem, action: ApprovalDecision, reason?: string): Promise<void> {
     if (!this.isConnected || this.#blocked || this.#editor.open || !this.lookups) return;
     const generation = this.#generation;
     this.#listRefusals.clear();
@@ -511,7 +512,9 @@ export class HoursApprovalScreen extends LitElement {
           : "approvals.hours_declined",
       this.#dayWords(item.personId, workerDate(item)),
     );
-    await this.#commands.send(settleCommand(view, current, action));
+    const command = settleCommand(view, current, action);
+    if (command.action === "decline" && reason) command.reason = reason;
+    await this.#commands.send(command);
   }
   async #refresh(): Promise<void> {
     await this.#watchQueue().catch(() => undefined);

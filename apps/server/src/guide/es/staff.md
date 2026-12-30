@@ -420,7 +420,7 @@ gestionas el cuadrante y guardas un cambio de persona u horario en cualquiera de
 eliminas uno, la solicitud desaparece del horario de ambas personas. Esto también retira las
 solicitudes pendientes de aprobación.
 
-Para rechazar una solicitud, pulsa **Rechazar…**, comprueba los datos y pulsa **Rechazar solicitud**.
+Para rechazar una solicitud, pulsa **Rechazar…**, comprueba los datos y pulsa **Rechazar solicitud**. Puedes indicar el motivo. Lo verá quien hizo la solicitud. Si es un cambio de turno, lo verán las dos personas.
 
 En **Aprobaciones**, comprueba qué turnos tendrás que cubrir antes de aprobar una ausencia. Al aprobarla, se quitan los turnos futuros del borrador y del cuadrante publicado. Los que ya han empezado se mantienen. No puedes aprobar un cambio que asigne a alguien un turno que empiece en un día de ausencia aprobado.
 

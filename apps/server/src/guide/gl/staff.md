@@ -250,7 +250,7 @@ Antes de aprobar un cambio de quenda, abre **Equipo → Aprobacións** e revisa 
 
 Mentres se edita calquera das dúas semanas, **O meu horario** avisa baixo a data e as horas publicadas de que se está a modificar o cadro desa quenda. **Acepta** en **O meu horario** e **Aproba** e **Rexeita…** en **Aprobacións** volven aparecer cando as dúas quendas se publican sen cambios. Se xestionas o cadro e gardas un cambio de persoa ou de horas nunha das quendas, ou eliminas unha delas, a proposta desaparece dos horarios das dúas persoas. Tamén se retiran as ofertas pendentes da decisión dun responsable.
 
-Para rexeitar unha solicitude, escolle **Rexeita…**, comproba os datos e escolle **Rexeita a solicitude**.
+Para rexeitar unha solicitude, escolle **Rexeita…**, comproba os datos e escolle **Rexeita a solicitude**. Podes indicar o motivo. Verao quen fixo a solicitude. Se é un cambio de quenda, verano as dúas persoas.
 
 En **Aprobacións**, comproba que quendas terás que cubrir antes de aprobar unha ausencia. Ao aprobala, quítanse as quendas futuras do borrador e do cadro publicado. As que xa comezaron mantéñense. Non podes aprobar un cambio que lle asigne a alguén unha quenda que comece nun día de ausencia aprobado.
 

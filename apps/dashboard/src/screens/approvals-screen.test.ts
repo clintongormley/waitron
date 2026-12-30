@@ -350,6 +350,39 @@ describe("approvals-screen", () => {
     expect(el.shadowRoot!.querySelector("wt-toast")?.open).toBe(false);
   });
 
+  it.each(["swap", "absence"] as const)(
+    "names the readers and sends the %s decline reason",
+    async (kind) => {
+      const api = stubApi();
+      const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+      await flush(el);
+      const isSwap = kind === "swap";
+      find(el, isSwap ? "[data-test=reject-swap-sw1]" : "[data-test=reject-absence-ab1]")!.click();
+      await flush(el);
+      const field = el.shadowRoot!.querySelector("wt-textarea");
+      expect(field?.label).toBe(
+        isSwap
+          ? fill("approvals.swap_reason", { a: "Ana", b: "Ben" })
+          : fill("approvals.reason", { name: "Ana" }),
+      );
+      await userEvent.fill(
+        page.elementLocator(field!.shadowRoot!.querySelector("textarea")!),
+        " No cover ",
+      );
+      find(el, "[data-confirm-decline]")!.click();
+      await flush(el);
+      if (isSwap)
+        expect(api.decideSwap).toHaveBeenCalledExactlyOnceWith("sw1", "rejected", "No cover");
+      else
+        expect(api.decideAbsence).toHaveBeenCalledExactlyOnceWith(
+          "ab1",
+          "rejected",
+          undefined,
+          "No cover",
+        );
+    },
+  );
+
   it("rejects an absence → calls decideAbsence with 'rejected'", async () => {
     const api = stubApi();
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });

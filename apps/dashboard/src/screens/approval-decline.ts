@@ -1,7 +1,9 @@
+import { draftScopeFor, type DraftScope, type LeaveReason } from "@waitron/ui";
 import { TIME_RANGE_SEPARATOR } from "@waitron/shared";
 import { html, nothing, type ReactiveControllerHost } from "lit";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-textarea.js";
 import { t } from "../i18n/t.js";
 
 export function declineTime(date: string, times: string) {
@@ -15,18 +17,52 @@ export function declineTime(date: string, times: string) {
 }
 
 export class ApprovalDecline {
-  #request?: { heading: string; description: string; send: () => void };
+  #request?: {
+    change: (text: string) => void;
+    scope: DraftScope<string>;
+    beforeClose: (reason: LeaveReason) => Promise<boolean>;
+    heading: string;
+    description: string;
+    label: string;
+    send: (reason?: string) => void;
+  };
 
-  constructor(private readonly host: ReactiveControllerHost) {
+  constructor(private readonly host: ReactiveControllerHost & HTMLElement) {
     host.addController(this);
   }
 
   hostDisconnected() {
+    this.#request?.scope.dispose();
     this.#request = undefined;
   }
 
-  ask(heading: string, description: string, send: () => void) {
-    this.#request = { heading, description, send };
+  ask(heading: string, description: string, label: string, send: (reason?: string) => void) {
+    let value = "";
+    const { coordinator, scope } = draftScopeFor<string>(this.host, {
+      id: {},
+      current: () => value.trim(),
+      snapshot: (text) => text,
+      equal: (a, b) => a === b,
+      restore: (text) => {
+        value = text;
+      },
+    });
+    scope.commit("");
+    const beforeClose = async (reason: LeaveReason) =>
+      !coordinator ||
+      (await coordinator.request({ scopes: [scope.id], reason, proceed() {} })) === "proceeded";
+    this.#request = {
+      heading,
+      description,
+      label,
+      send,
+      scope,
+      beforeClose,
+      change: (text) => {
+        value = text;
+        scope.changed();
+      },
+    };
     this.host.requestUpdate();
   }
 
@@ -34,6 +70,7 @@ export class ApprovalDecline {
     const request = this.#request;
     if (!request) return nothing;
     const close = () => {
+      request.scope.dispose();
       this.#request = undefined;
       this.host.requestUpdate();
     };
@@ -43,8 +80,15 @@ export class ApprovalDecline {
       heading=${request.heading}
       description=${request.description}
       description-subtitle
+      .beforeClose=${request.beforeClose}
       @wt-close=${close}
     >
+      <wt-textarea
+        name="declineReason"
+        @wt-change=${(event: CustomEvent<{ value: string }>) => request.change(event.detail.value)}
+        .label=${request.label}
+        maxlength="500"
+      ></wt-textarea>
       <wt-form-actions slot="footer">
         <wt-button
           slot="cancel"
@@ -58,7 +102,9 @@ export class ApprovalDecline {
           variant="danger"
           @click=${async (event: Event) => {
             const modal = (event.currentTarget as HTMLElement).closest("wt-modal")!;
-            if (this.#request === request && (await modal.requestClose("cancel"))) request.send();
+            const reason = modal.querySelector("wt-textarea")!.value.trim();
+            if (this.#request === request && (await modal.requestClose("cancel")))
+              request.send(reason || undefined);
           }}
           >${t("approvals.confirm_decline")}</wt-button
         >

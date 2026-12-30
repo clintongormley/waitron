@@ -1189,6 +1189,17 @@ describe("DashboardApi — approvals", () => {
     });
   });
 
+  it("posts the reason with each scheduling decline", async () => {
+    const fetchImpl = vi.fn().mockImplementation(() => Promise.resolve(emptyResponse()));
+    const api = new DashboardApi("", fetchImpl);
+    await api.decideSwap("sw1", "rejected", "No cover");
+    await api.decideAbsence("ab1", "rejected", undefined, "Fully booked");
+    expect(fetchImpl.mock.calls.map(([, options]) => JSON.parse(options.body))).toEqual([
+      { decision: "rejected", reason: "No cover" },
+      { decision: "rejected", reason: "Fully booked" },
+    ]);
+  });
+
   it("decideSwap POSTs the decision and resolves undefined on an empty 204", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(emptyResponse());
     const api = new DashboardApi("", fetchImpl);

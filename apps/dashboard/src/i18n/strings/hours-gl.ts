@@ -108,6 +108,8 @@ export const galicianHours = {
   "approvals.approve": "Aproba",
   "approvals.decline": "Rexeita…",
   "approvals.decline_request": "Rexeitar a solicitude de {name}?",
+  "approvals.reason": "Motivo que verá {name} (opcional)",
+  "approvals.swap_reason": "Motivo que verán {a} e {b} (opcional)",
   "approvals.decline_swap": "Rexeitar este cambio de quenda?",
   "approvals.confirm_decline": "Rexeita a solicitude",
   "approvals.hours_approved": "Horas aprobadas: {name}, {day}.",

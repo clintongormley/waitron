@@ -269,11 +269,18 @@ it.each(["approve", "decline"] as const)(
         "Wed 14 Oct · 18:30",
       );
       expect(m.commands).toHaveLength(0);
+      const field = m.root.querySelector("wt-textarea");
+      expect(field?.label).toBe("Reason Ana will see (optional)");
+      await userEvent.fill(
+        page.elementLocator(field!.shadowRoot!.querySelector("textarea")!),
+        "No cover",
+      );
       await press(m.root, "Decline request");
     }
     await expect.poll(() => m.commands.length).toBe(1);
     expect(m.commands[0]).toEqual({
       action,
+      ...(action === "decline" && { reason: "No cover" }),
       itemId: "request-1",
       expectedRevision: "revision-1",
       commandId: expect.any(String),

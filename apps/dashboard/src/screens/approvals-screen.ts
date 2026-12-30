@@ -13,7 +13,12 @@ import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { formatDateRange } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
-import { approvalHeading, approvalStyles, hoursText } from "@waitron/dashboard-modules/hours-ui";
+import {
+  approvalHeading,
+  approvalStyles,
+  firstName,
+  hoursText,
+} from "@waitron/dashboard-modules/hours-ui";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -208,13 +213,18 @@ export class ApprovalsScreen extends LitElement {
     else this.message = message;
   }
 
-  async #decideSwap(s: PendingSwap, decision: "approved" | "rejected"): Promise<void> {
+  async #decideSwap(
+    s: PendingSwap,
+    decision: "approved" | "rejected",
+    reason?: string,
+  ): Promise<void> {
     if (this.busy) return;
     this.#announce("");
     this.deciding = { decision, id: "swap-" + s.id };
     this.errorKey = null;
     try {
-      await this.api.decideSwap(s.id, decision);
+      if (reason) await this.api.decideSwap(s.id, decision, reason);
+      else await this.api.decideSwap(s.id, decision);
       this.#announce(
         fill(decision === "approved" ? "approvals.swap_approved" : "approvals.swap_declined", {
           swap: fill("approvals.instead", { a: s.offeredTo, b: s.requester }),
@@ -229,13 +239,18 @@ export class ApprovalsScreen extends LitElement {
     }
   }
 
-  async #decideAbsence(a: PendingAbsence, decision: "approved" | "rejected"): Promise<void> {
+  async #decideAbsence(
+    a: PendingAbsence,
+    decision: "approved" | "rejected",
+    reason?: string,
+  ): Promise<void> {
     if (this.busy) return;
     this.#announce("");
     this.deciding = { decision, id: "absence-" + a.id };
     this.errorKey = null;
     try {
       if (decision === "approved") await this.api.decideAbsence(a.id, decision, a.preview);
+      else if (reason) await this.api.decideAbsence(a.id, decision, undefined, reason);
       else await this.api.decideAbsence(a.id, decision);
       this.#announce(
         fill(
@@ -338,7 +353,8 @@ export class ApprovalsScreen extends LitElement {
     label: string,
     heading: string,
     description: string,
-    decide: (decision: "approved" | "rejected") => Promise<void>,
+    reasonLabel: string,
+    decide: (decision: "approved" | "rejected", reason?: string) => Promise<void>,
   ) {
     return html`<div class="actions">
       <wt-button
@@ -355,7 +371,13 @@ export class ApprovalsScreen extends LitElement {
         aria-label=${t("approvals.decline").replace(/…$/, "") + ": " + label}
         .loading=${this.deciding?.id === id && this.deciding.decision === "rejected"}
         @click=${() => {
-          if (!this.busy) this.#decline.ask(heading, description, () => void decide("rejected"));
+          if (!this.busy)
+            this.#decline.ask(
+              heading,
+              description,
+              reasonLabel,
+              (reason) => void decide("rejected", reason),
+            );
         }}
         >${t("approvals.decline")}</wt-button
       >
@@ -391,7 +413,11 @@ export class ApprovalsScreen extends LitElement {
                   " · " +
                   declineTime(first.date, first.timeRange) +
                   (back ? "\n" + returning + " · " + declineTime(back.date, back.timeRange) : ""),
-                (decision) => this.#decideSwap(s, decision),
+                fill("approvals.swap_reason", {
+                  a: firstName(s.requester),
+                  b: firstName(s.offeredTo),
+                }),
+                (decision, reason) => this.#decideSwap(s, decision, reason),
               )
         }
       </article>
@@ -410,7 +436,7 @@ export class ApprovalsScreen extends LitElement {
         <p>${kind}</p>
         ${a.note ? html`<p class="quote">${hoursText(currentLocale(), "hours.quoted_reason", { reason: a.note })}</p>` : nothing}
         ${absenceShifts(a.preview, "remove")}${absenceShifts(a.preview, "keep")}
-        ${this.#actions("absence-" + a.id, [a.displayName, kind, range].join(", "), fill("approvals.decline_request", { name: a.displayName }), kind + " · " + range, (decision) => this.#decideAbsence(a, decision))}
+        ${this.#actions("absence-" + a.id, [a.displayName, kind, range].join(", "), fill("approvals.decline_request", { name: a.displayName }), kind + " · " + range, fill("approvals.reason", { name: firstName(a.displayName) }), (decision, reason) => this.#decideAbsence(a, decision, reason))}
       </article>
     </li>`;
   }

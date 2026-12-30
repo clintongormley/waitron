@@ -100,6 +100,8 @@ export const catalanHours = {
   "approvals.approve": "Aprova",
   "approvals.decline": "Rebutja…",
   "approvals.decline_request": "Vols rebutjar la sol·licitud de {name}?",
+  "approvals.reason": "Motiu que veurà {name} (opcional)",
+  "approvals.swap_reason": "Motiu que veuran {a} i {b} (opcional)",
   "approvals.decline_swap": "Vols rebutjar aquest canvi de torn?",
   "approvals.confirm_decline": "Rebutja la sol·licitud",
   "approvals.hours_approved": "Hores aprovades: {name}, {day}.",
@@ -146,6 +148,8 @@ export const catalanHours = {
 export const valencianHours = {
   "hours.open_mine": "Obri Les meues hores",
   "attendance_export.invalid_date": hoursText("ca-ES-valencia", "attendance.date_required"),
+  "approvals.reason": "Motiu que veurà {name} (opcional)",
+  "approvals.swap_reason": "Motiu que veuran {a} i {b} (opcional)",
   "approvals.decline_swap": "Vols rebutjar este canvi de torn?",
   "approvals.remove_one": "Torn que es llevarà:",
   "approvals.remove_many": "Torns que es llevaran:",

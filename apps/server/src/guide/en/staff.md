@@ -398,7 +398,7 @@ shifts are published unchanged. If you manage the rota and save a change to eith
 or hours, or delete either shift, the open swap disappears from both people’s schedules. This
 also withdraws offers waiting for a manager’s decision.
 
-To decline a request, choose **Decline…**, check the details and choose **Decline request**.
+To decline a request, choose **Decline…**, check the details and choose **Decline request**. You can give a reason. The person who asked will see it. For a shift swap, both people will see it.
 
 In **Approvals**, check which shifts you’ll need to cover before you approve time off. Approval removes future shifts from the draft and published rota. Shifts that have started stay. You can’t approve a swap that gives someone a shift starting on an approved day off.
 

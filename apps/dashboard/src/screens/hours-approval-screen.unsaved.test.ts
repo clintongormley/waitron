@@ -1,4 +1,5 @@
-import { LitElement, html } from "lit";
+import { ApprovalDecline } from "./approval-decline.js";
+import { LitElement, html, render } from "lit";
 import { afterEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LeaveController } from "@waitron/ui";
@@ -101,4 +102,31 @@ it("navigation and Escape use the app's leave choice for the manager's edited pr
   await expect.poll(() => form.open).toBe(true);
   await form.updateComplete;
   expect(form.shadowRoot!.querySelector("wt-textarea")!.value).toBe("");
+});
+
+it("Escape asks before losing a decline reason and Keep retains it", async () => {
+  const { el: app } = await mountWidget<AttendanceManagerLeaveApp>(
+    "attendance-manager-leave-test-app",
+    {},
+  );
+  const screen = app.shadowRoot!.querySelector("dashboard-hours-approval-screen")!;
+  const decline = new ApprovalDecline(screen);
+  const host = document.createElement("div");
+  screen.shadowRoot!.append(host);
+  decline.ask("Decline?", "Monday", "Reason", () => {});
+  render(decline.render(), host);
+  const field = host.querySelector("wt-textarea")!;
+  await field.updateComplete;
+  await userEvent.fill(
+    page.elementLocator(field.shadowRoot!.querySelector("textarea")!),
+    "No cover",
+  );
+  await userEvent.keyboard("{Escape}");
+  await app.updateComplete;
+  const choice = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  await choice.updateComplete;
+  expect(choice.open).toBe(true);
+  await userEvent.click(choice.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!);
+  expect(field.value).toBe("No cover");
+  expect(host.querySelector("wt-modal")?.open).toBe(true);
 });
