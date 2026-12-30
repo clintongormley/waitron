@@ -701,7 +701,13 @@ export class HoursDayDialog extends LitElement {
       </small>`;
     }
     return html`<small data-item=${item.id}
-      >${this.#t(attendanceStatusKey(item.status))}
+      >${
+        item.status === "kept" && item.keptByName
+          ? this.#t(item.noHours ? "attendance.counted_none" : "attendance.kept_by", {
+              manager: item.keptByName,
+            })
+          : this.#t(attendanceStatusKey(item.status))
+      }
       ${item.selfApproved ? html` · ${this.#t("attendance.self_approved")}` : nothing}
       ${item.reason ? html` · ${item.reason}` : nothing}
     </small>`;

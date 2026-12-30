@@ -2013,6 +2013,7 @@ it("keeps the clocked finish instead of either proposal and exports the disagree
   expect(day.items.find((item) => item.id === itemId)).toMatchObject({
     status: "kept",
     keptByPersonId: manager,
+    keptByName: "Manager",
   });
   expect(result.entryIds).toEqual(refusal.entryIds);
   expect(await send(keep, manager)).toEqual({ ...result, replayed: true });

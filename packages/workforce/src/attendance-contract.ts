@@ -91,6 +91,7 @@ export interface CorrectionItem {
     | "settled"
     | "overtaken";
   keptByPersonId?: string;
+  keptByName?: string;
   workerAgreed?: boolean;
   noHours?: boolean;
   readyToApply: boolean;
