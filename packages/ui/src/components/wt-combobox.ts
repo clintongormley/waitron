@@ -136,11 +136,15 @@ export class WtCombobox extends LitElement {
         max-width: var(--wt-field-max-width);
       }
 
-      /* As wide as its text, not the box, so the trigger under the rest of the box takes the
-         pointer; and stopped short of the chevron. */
       .field-label {
         inset-inline-end: auto;
         max-width: calc(100% - 2 * var(--wt-space-3) - var(--wt-font-size-lg) - var(--wt-space-2));
+      }
+
+      :host([wrap-label]) .field[data-label]:not([data-compact]) .field-label {
+        max-width: none;
+        margin: 0;
+        padding: var(--wt-space-2) var(--wt-space-3) 0;
       }
 
       /* The search box marks focus for an open searchable list; the trigger marks it when no search

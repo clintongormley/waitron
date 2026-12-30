@@ -414,7 +414,8 @@ for `wt-slider`; the `.trigger` button for `wt-combobox`; the `.trigger` button 
 overflow their container" below). A field's control (`.field-control` in `fieldStyles`) takes
 `min-width: var(--wt-tap-min)` and `min-height: var(--wt-field-height)`, or `--wt-tap-min` in a
 compact field; `wt-textarea` never lets the textarea itself fall below `--wt-tap-min`, growing the
-box instead.
+box instead. With `wrap-label`, the label and the control share the field’s height, and a press on
+either reaches the control.
 
 The exceptions:
 

@@ -1335,7 +1335,7 @@ it("the block window stages a move and saves both areas together", async () => {
   const role = modal!.querySelector("[name=staff-role]")!.getBoundingClientRect();
   expect(area.getBoundingClientRect().height).toBe(role.height);
   expect(area.getBoundingClientRect().bottom).toBeLessThanOrEqual(role.top);
-  await userEvent.click(area);
+  await userEvent.click(area, { position: { x: area.clientWidth - 20, y: 6 } });
   const options = [...area.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')];
   await userEvent.click(options.find((row) => row.textContent!.trim() === "Kitchen")!);
   await settle(painter);
