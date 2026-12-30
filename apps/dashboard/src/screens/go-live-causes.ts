@@ -116,6 +116,7 @@ const CAUSES = new Map<string, [StringKey, (GoLiveAction | ByWhen)?]>([
   ["person_no_email", ["go_live.no_email", "users"]],
   ["server.unreleased_build", ["go_live.test_version", "open_box_status"]],
   ["cloud.unavailable", ["go_live.cloud_unreached", AGAIN]],
+  ["safe_mode", ["go_live.safe_mode"]],
   ["live_on_another_box", ["go_live.live_elsewhere"]],
   ["cloud_unfinished", ["go_live.cloud_unfinished", "cloud_services"]],
   ["permission_denied", ["go_live.cloud_no_owner", ACCOUNT]],

@@ -478,11 +478,13 @@ describe("stopped when the page opens", () => {
     [{ code: "cloud.registration_conflict", params: {} }, "/cloud"],
     [refused("cloud_unfinished"), "/cloud"],
     [refused("live_on_another_box"), undefined],
+    [refused("safe_mode"), undefined],
     [refused("person_not_allowed", { person: null }), undefined],
   ])("leads from %o to %s", async (refusal, href) => {
     const m = await stopped(refusal, { personId: "p/1" });
     expect(choice(m)?.href).toBe(href);
     if (!href) expect(choice(m)).toBeNull();
+    expect(m.find("[slot=cancel]").textContent!.trim()).toBe("Cancel");
   });
 
   it("offers the Box tab for Network instead of time confirmation when both services are unreachable", async () => {

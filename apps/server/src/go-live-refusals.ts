@@ -70,6 +70,8 @@ export interface GoLiveRefusalDeps {
   timeServiceSynchronised: () => Promise<boolean>;
   confirmedTime?: (() => number | undefined) | undefined;
   cloud: Pick<CloudConnection, "status">;
+  /** The parts safe mode still holds off; undefined on a box that started without it. */
+  paused?: ((tx: Transaction) => Promise<string[]>) | undefined;
   now: () => Date;
   leftovers: () => Promise<Pick<LeftoverSurvey, "bytes">>;
   /** Set only by a test. */
@@ -195,6 +197,10 @@ export async function beforeClockCheck(deps: GoLiveRefusalDeps, personId: string
   const person = await personGoingLive(practice.venue, personId);
   if (await anotherBox(deps)) refuseGoLive("another_box");
   if (await changeUnfinished(config.stateDir)) refuseGoLive("change_unfinished");
+  const { paused } = deps;
+  // Safe mode can hold Cloud off, and without Cloud nothing says that live sells on another box.
+  if (paused && (await practice.venue.withReadTransaction(paused)).length > 0)
+    refuseGoLive("safe_mode");
   await practice.venue.withReadTransaction((tx) => refuseWaitingBusinessDay(tx, deps.now()));
   const open = await practice.venue.withReadTransaction(moneyOpen);
   if (open !== null) refuseGoLive({ reason: "money_open", ...open });

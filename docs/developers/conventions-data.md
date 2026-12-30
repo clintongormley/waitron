@@ -8137,8 +8137,8 @@ write that makes the box live. The next start moves the files, before the server
 - Once it holds the venue folder, the start looks again, and ends if a swap was saved meanwhile, so
   that the next start finishes it.
 - **Go back to Preparation** on the failed-start page (`apps/server/src/recovery-go-live.ts`) asks
-  for a password of practice's administrators and has `goBackToPractice` write `to: "practice"`; the
-  start does the rest. It is refused, and not offered, when the file says `opened`, cannot be read or
+  for the email and password of one of practice's administrators, or the master key, and
+  has `goBackToPractice` write `to: "practice"`; the start does the rest. It is refused, and not offered, when the file says `opened`, cannot be read or
   does not say `live`, when a piece has not come in, or when live holds a sale, payment, refund or
   invoice record or cannot be read. The venue folder is held from the first of those questions to
   the write, and a start reads the file again once it holds that folder, so none opens live in

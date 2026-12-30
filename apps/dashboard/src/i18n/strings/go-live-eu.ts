@@ -56,6 +56,7 @@ export const basqueGoLive = {
     "Waitron zerbitzariak ezin izan [du|duelako] Waitron Cloudekin harremanetan jarri.",
   "go_live.cloud_refused": "Waitron Cloudek aldaketa baztertu [du|duelako].",
   "go_live.cloud_unreadable": "gordetako Cloud konexioa ezin [da|delako] irakurri.",
+  "go_live.safe_mode": "Waitron modu seguruan [dago|dagoelako].",
   "go_live.live_elsewhere":
     "jatetxe honek dagoeneko beste Waitron zerbitzari batean saltzen [du|duelako].",
   "go_live.cloud_unfinished": "Waitron Cloudekiko konexioa ez [dago|dagoelako] amaituta.",

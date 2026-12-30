@@ -50,6 +50,7 @@ export const galicianGoLive = {
   "go_live.cloud_unreached": "o servidor non puido conectar con Waitron Cloud.",
   "go_live.cloud_refused": "Waitron Cloud rexeitou o cambio.",
   "go_live.cloud_unreadable": "non se pode ler a conexión gardada con Cloud.",
+  "go_live.safe_mode": "Waitron está en modo seguro.",
   "go_live.live_elsewhere": "este restaurante xa vende noutro servidor.",
   "go_live.cloud_unfinished": "a conexión con Waitron Cloud non está rematada.",
   "go_live.cloud_no_owner": "esta conta de Waitron Cloud non ten ningún propietario activo.",

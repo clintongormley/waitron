@@ -3414,6 +3414,7 @@ async function bootServer(
     writeDiskMasterKey: localHost.writeDiskMasterKey,
     writeDiskMasterSlot: localHost.writeDiskMasterSlot,
     cloud: cloudConnection,
+    paused: paused?.read,
     testServiceHost: enabledFiscal.testServiceHost,
     certificate: enabledFiscal.certificate,
     leftovers: () => surveyLeftovers(leftoverDeps),

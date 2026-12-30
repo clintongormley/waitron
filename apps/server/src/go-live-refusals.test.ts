@@ -51,6 +51,7 @@ import {
 import { writeModuleConfig } from "./module-config.js";
 import type { PaymentsApiDeps } from "./payments-api-deps.js";
 import { mountPaymentsReaderCheckRoutes } from "./payments-reader-check-routes.js";
+import { pausedParts } from "./safe-mode.js";
 import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 import { writeRelinquishmentMark } from "./stop-mark.js";
 import { freshFiscalIds, insertFiscalSale } from "./testing/fiscal-fixtures.js";
@@ -459,6 +460,20 @@ it("with no payments table, a pending bill payment still counts", async () => {
 
 const switchBookings = (on: boolean) =>
   writeModuleConfig(suite.db, { overrides: new Map([["bookings", on]]) }, null);
+it.each(["payments", "bookings", "orders", "cloud"] as const)(
+  "refuses while safe mode holds %s off",
+  async (part) => {
+    await preparationBox();
+    expect(await answer({ paused: pausedParts([part], root, suite.db).read })).toBe("safe_mode");
+  },
+);
+it("may go live once the only part safe mode held off is switched off in Modules", async () => {
+  await preparationBox();
+  const paused = pausedParts(["bookings"], root, suite.db).read;
+  expect(await answer({ paused })).toBe("safe_mode");
+  await switchBookings(false);
+  expect(await answer({ paused })).toBe("may go live");
+});
 const inVenue = (fields: Parameters<typeof saveVenueFields>[1]) =>
   withTransaction(suite.db, (tx) => saveVenueFields(tx, fields, null));
 const newDayStart = { effectiveBusinessDay: "2026-12-01", dayCutover: "05:00:00" };

@@ -176,6 +176,20 @@ describe("a run that failed", () => {
     },
   );
 
+  const safeMode = refused("safe_mode");
+  it.each([
+    ["ended", { refusal: safeMode }, []],
+    ["opened again", { refusal: safeMode }, []],
+    ["opened again", goLivePage, [`primary ${AGAIN}`]],
+  ])("offers only the way back until safe mode has ended: %s, %o", async (how, page, start) => {
+    const m = await mount(how === "ended" ? goLiveChecking : failed(safeMode), {}, page);
+    if (how === "ended") await m.end({ failed: safeMode, stopped: false, pressed });
+    await vi.waitFor(() =>
+      expect(m.line()).toBe("Going live failed because Waitron is in safe mode."),
+    );
+    expect(m.buttons()).toEqual(["secondary Go back to Preparation", ...start]);
+  });
+
   it("no longer blames a certificate that the agency has accepted since", async () => {
     const m = await mount(failed(agency));
     await vi.waitFor(() => expect(m.line()).toBe(TAX_ID));

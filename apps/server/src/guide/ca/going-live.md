@@ -6,7 +6,7 @@ Si el servidor està connectat a Waitron Cloud, continua connectat. Els codis QR
 
 ## Abans de passar a En servei {#before-you-start}
 
-Només ho pot fer un administrador que tingui una adreça electrònica al seu compte. Tria **Passa a En servei** a la barra superior del Tauler.
+Només ho pot fer un administrador que tingui una adreça electrònica al seu compte. En mode segur, Waitron no pot passar a En servei. Tria **Passa a En servei** a la barra superior del Tauler.
 
 La pàgina mostra el nom o raó social i el NIF que portaran les teves factures i el certificat amb què s’envien les vendes a l’AEAT. Si el nom o el NIF no són correctes, tria **Canvia** i escriu els correctes. Si el servidor té un certificat, un NIF nou necessita **Valida el certificat** abans de desar. Si el certificat instal·lat és d’una empresa amb un altre NIF, tria **Substitueix el certificat**, obre el teu i escriu-hi el teu NIF. Per fer servir un altre certificat, tria **Substitueix el certificat**, o **Instal·la el certificat** si el servidor no en té cap. Tots obren [la mateixa finestra que Ajustos del local](aeat-certificate.md#dashboard-check). Si el servidor no pot fer servir el certificat, la pàgina diu per què, i **Passa a En servei** apareix quan n’instal·les un que funciona.
 
@@ -52,7 +52,7 @@ No es perd res de Preparació, i la pàgina diu per què ha fallat si el servido
 
 Si l’Agència Tributària ha rebutjat el teu certificat i creus que ara l’acceptaria, tria **Valida el certificat**, al costat del certificat a la pàgina **Passa a En servei**, per tornar-li-ho a preguntar.
 
-Si el servidor es reinicia però el restaurant En servei no s’obre, el servidor mostra una pàgina pròpia. Si ofereix **Torna a Preparació**, tria-ho i introdueix la contrasenya d’un administrador. Si diu que el canvi entre Preparació i En servei no ha acabat, tria **Torna-ho a provar**. Un cop obert el restaurant En servei, no hi ha marxa enrere.
+Si el servidor es reinicia però el restaurant En servei no s’obre, el servidor mostra una pàgina pròpia. Si ofereix **Torna a Preparació**, tria-ho i introdueix el correu i la contrasenya d’un administrador o la clau mestra. Si diu que el canvi entre Preparació i En servei no ha acabat, tria **Torna-ho a provar**. Un cop obert el restaurant En servei, no hi ha marxa enrere.
 
 ## Passa a En servei en un altre servidor {#another-box}
 

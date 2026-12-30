@@ -6,7 +6,7 @@ Si el servidor está conectado a Waitron Cloud, sigue conectado. Los códigos QR
 
 ## Antes de pasar a En vivo {#before-you-start}
 
-Solo puede hacerlo un administrador cuya cuenta tenga correo electrónico. Elige **Pasar a En vivo** en la barra superior del Panel.
+Solo puede hacerlo un administrador cuya cuenta tenga correo electrónico. En modo seguro, Waitron no puede pasar a En vivo. Elige **Pasar a En vivo** en la barra superior del Panel.
 
 La página muestra la razón social y el NIF que llevarán tus facturas y el certificado con el que se envían tus ventas a la AEAT. Si la razón social o el NIF no son correctos, elige **Cambiar** y escribe los correctos. Si el servidor tiene un certificado, un NIF nuevo necesita **Validar certificado** antes de guardar. Si el certificado instalado es de una empresa con otro NIF, elige **Sustituir certificado**, abre el tuyo y escribe ahí tu NIF. Para usar otro certificado, elige **Sustituir certificado**, o **Instalar certificado** si el servidor no tiene ninguno. Todos abren [la misma ventana que Ajustes del local](aeat-certificate.md#dashboard-check). Si el servidor no puede usar su certificado, la página dice por qué, y **Pasar a En vivo** aparece cuando instalas uno que funciona.
 
@@ -52,7 +52,7 @@ No se pierde nada de Preparación, y la página dice por qué ha fallado si el s
 
 Si Hacienda ha rechazado tu certificado y crees que ahora lo aceptaría, elige **Validar certificado**, junto al certificado en la página **Pasar a En vivo**, para volver a preguntarle.
 
-Si el servidor se reinicia pero el restaurante En vivo no se abre, el servidor muestra una página propia. Si ofrece **Volver a Preparación**, elígelo e introduce la contraseña de un administrador. Si dice que el cambio entre Preparación y En vivo no terminó, elige **Reintentar**. Una vez abierto el restaurante En vivo, no hay vuelta atrás.
+Si el servidor se reinicia pero el restaurante En vivo no se abre, el servidor muestra una página propia. Si ofrece **Volver a Preparación**, elígelo e introduce el correo y la contraseña de un administrador o la clave maestra. Si dice que el cambio entre Preparación y En vivo no terminó, elige **Reintentar**. Una vez abierto el restaurante En vivo, no hay vuelta atrás.
 
 ## Pasar a En vivo en otro servidor {#another-box}
 

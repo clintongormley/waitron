@@ -32,7 +32,7 @@ import { readGoLiveSwap } from "@waitron/provisioning";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { AppError, PERSON_HEADER, VENUE_MODE_HEADER } from "@waitron/shared";
-import { GO_LIVE_DIR, SETUP_CLOCK_STEP_FILE } from "@waitron/store";
+import { GO_LIVE_DIR, SAFE_MODE_FILE, SETUP_CLOCK_STEP_FILE } from "@waitron/store";
 import { request as venue } from "../test/first-fiscal.js";
 import { startServer } from "./boot.js";
 import { writeCloudConnection } from "./cloud-client.js";
@@ -617,6 +617,18 @@ it("refuses the press while a new start of the day waits", LONG, async () => {
     expect(await box.answer(PATH, pressed(owner, {}))).toEqual(waiting);
     expect(await page(owner)).toEqual(pageSays(refusedPage("business_day_waiting")));
     expect(await read(owner)).toEqual(IDLE);
+  });
+});
+
+it("refuses the page and the press in safe mode, and makes nothing", LONG, async () => {
+  const choice = JSON.stringify({ nodeId: box.nodeId, off: ["cloud"] });
+  await writeFile(join(box.stateDir, SAFE_MODE_FILE), choice);
+  await served(async () => {
+    expect.soft(await page(owner)).toEqual(pageSays(refusedPage("safe_mode")));
+    const reason = refusal("go_live.refused", { reason: "safe_mode" });
+    expect(await press("failed")).toEqual(failed({ phase: "idle" }, reason));
+    expect(existsSync(join(box.stateDir, GO_LIVE_DIR))).toBe(false);
+    expect(await taken()).toBe(404);
   });
 });
 

@@ -6,7 +6,7 @@ Se o servidor está conectado a Waitron Cloud, segue conectado. Os códigos QR i
 
 ## Antes de pasar a En servizo {#before-you-start}
 
-Só o pode facer un administrador que teña un enderezo electrónico na súa conta. Escolle **Pasa a En servizo** na barra superior do Panel.
+Só o pode facer un administrador que teña un enderezo electrónico na súa conta. En modo seguro, Waitron non pode pasar a En servizo. Escolle **Pasa a En servizo** na barra superior do Panel.
 
 A páxina amosa o nome ou razón social e o NIF que levarán as túas facturas e o certificado co que se envían as túas vendas á AEAT. Se o nome ou o NIF non son correctos, escolle **Cambia** e escribe os correctos. Se o servidor ten un certificado, un NIF novo necesita **Valida o certificado** antes de gardar. Se o certificado instalado é dunha empresa con outro NIF, escolle **Substitúe o certificado**, abre o teu e escribe aí o teu NIF. Para usar outro certificado, escolle **Substitúe o certificado**, ou **Instala o certificado** se o servidor non ten ningún. Todos abren [a mesma xanela que Axustes do local](aeat-certificate.md#dashboard-check). Se o servidor non pode usar o seu certificado, a páxina di por que, e **Pasa a En servizo** aparece cando instalas un que funciona.
 
@@ -52,7 +52,7 @@ Non se perde nada de Preparación, e a páxina di por que fallou se o servidor o
 
 Se a Axencia Tributaria rexeitou o teu certificado e cres que agora o aceptaría, escolle **Valida o certificado**, a carón do certificado na páxina **Pasa a En servizo**, para preguntarlle de novo.
 
-Se o servidor se reinicia pero o restaurante En servizo non se abre, o servidor amosa unha páxina propia. Se ofrece **Volve a Preparación**, escólleo e introduce o contrasinal dun administrador. Se di que o cambio entre Preparación e En servizo non rematou, escolle **Téntao de novo**. Unha vez aberto o restaurante En servizo, non hai volta atrás.
+Se o servidor se reinicia pero o restaurante En servizo non se abre, o servidor amosa unha páxina propia. Se ofrece **Volve a Preparación**, escólleo e introduce o correo e o contrasinal dun administrador ou a chave mestra. Se di que o cambio entre Preparación e En servizo non rematou, escolle **Téntao de novo**. Unha vez aberto o restaurante En servizo, non hai volta atrás.
 
 ## Pasa a En servizo noutro servidor {#another-box}
 

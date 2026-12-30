@@ -71,6 +71,7 @@ cloud.binding_conflict {"reason":"billing_business_change","accountUrl":"https:/
 cloud.binding_conflict {"reason":"permission_denied","accountUrl":"https://cloud.test/account"} | this Waitron Cloud account has no active owner. | esta cuenta de Waitron Cloud no tiene ningún propietario activo. | cloud_services open_cloud
 cloud.binding_conflict {"reason":"backup_settings_missing"} | Waitron Cloud cannot store this restaurant’s backups. | Waitron Cloud no puede guardar las copias de seguridad de este restaurante. | try_again start_again
 go_live.refused {"reason":"live_on_another_box"} | this restaurant now sells on another box. | este restaurante ya vende en otro servidor. | - -
+go_live.refused {"reason":"safe_mode"} | Waitron is in safe mode. | Waitron está en modo seguro. | - -
 go_live.refused {"reason":"cloud_unfinished"} | the connection to Waitron Cloud is not finished. | la conexión con Waitron Cloud no está terminada. | cloud_services cloud_services
 cloud.state_invalid | the saved Cloud connection cannot be read. | no se puede leer la conexión Cloud guardada. | cloud_services cloud_services
 go_live.refused {"reason":"fiscal_test","status":"rejected","rejectionCodes":["4102","fiscal.certificate_not_accepted"]} | the tax agency did not accept the certificate, and gave no reason. | Hacienda no ha aceptado el certificado y no ha dado el motivo. | - start_again
@@ -126,23 +127,27 @@ it.each(rows(BEFORE_ONLY))("words $name before the start", ({ error, en, es, act
 // The language and the sentence before the start; in Basque, how a failure's sentence ends too.
 const CLOUD_WORDS = `
 go_live.refused {"reason":"live_on_another_box"} | ca-ES | Aquest restaurant ja ven en un altre servidor.
+go_live.refused {"reason":"safe_mode"} | ca-ES | Waitron està en mode segur.
 go_live.refused {"reason":"cloud_unfinished"} | ca-ES | La connexió amb Waitron Cloud no està acabada.
 cloud.binding_conflict {"reason":"permission_denied"} | ca-ES | Aquest compte de Waitron Cloud no té cap propietari actiu.
 cloud.binding_conflict {"reason":"billing_business_change"} | ca-ES | El pla d’aquest restaurant a Waitron Cloud encara pertany a una altra empresa.
 cloud.binding_conflict {"reason":"backup_settings_missing"} | ca-ES | Waitron Cloud no pot desar les còpies de seguretat d’aquest restaurant.
 cloud.state_invalid | ca-ES | No es pot llegir la connexió desada amb Waitron Cloud.
 go_live.refused {"reason":"live_on_another_box"} | ca-ES-valencia | Este restaurant ja ven en un altre servidor.
+go_live.refused {"reason":"safe_mode"} | ca-ES-valencia | Waitron està en mode segur.
 go_live.refused {"reason":"cloud_unfinished"} | ca-ES-valencia | La connexió amb Waitron Cloud no està acabada.
 cloud.binding_conflict {"reason":"permission_denied"} | ca-ES-valencia | Este compte de Waitron Cloud no té cap propietari actiu.
 cloud.binding_conflict {"reason":"billing_business_change"} | ca-ES-valencia | El pla d’este restaurant a Waitron Cloud encara pertany a una altra empresa.
 cloud.binding_conflict {"reason":"backup_settings_missing"} | ca-ES-valencia | Waitron Cloud no pot guardar les còpies de seguretat d’este restaurant.
 cloud.state_invalid | ca-ES-valencia | No es pot llegir la connexió guardada amb Waitron Cloud.
 go_live.refused {"reason":"live_on_another_box"} | gl-ES | Este restaurante xa vende noutro servidor.
+go_live.refused {"reason":"safe_mode"} | gl-ES | Waitron está en modo seguro.
 go_live.refused {"reason":"cloud_unfinished"} | gl-ES | A conexión con Waitron Cloud non está rematada.
 cloud.binding_conflict {"reason":"permission_denied"} | gl-ES | Esta conta de Waitron Cloud non ten ningún propietario activo.
 cloud.binding_conflict {"reason":"billing_business_change"} | gl-ES | O plan deste restaurante en Waitron Cloud aínda pertence a outra empresa.
 cloud.binding_conflict {"reason":"backup_settings_missing"} | gl-ES | Waitron Cloud non pode gardar as copias de seguridade deste restaurante.
 go_live.refused {"reason":"live_on_another_box"} | eu-ES | Jatetxe honek dagoeneko beste Waitron zerbitzari batean saltzen du. | saltzen duelako.
+go_live.refused {"reason":"safe_mode"} | eu-ES | Waitron modu seguruan dago. | modu seguruan dagoelako.
 go_live.refused {"reason":"cloud_unfinished"} | eu-ES | Waitron Cloudekiko konexioa ez dago amaituta. | dagoelako amaituta.
 cloud.binding_conflict {"reason":"permission_denied"} | eu-ES | Waitron Cloudeko kontu honek ez du jabe aktiborik. | duelako jabe aktiborik.
 cloud.binding_conflict {"reason":"billing_business_change"} | eu-ES | Jatetxe honen Waitron Cloudeko plana oraindik beste enpresa batena da. | batena delako.

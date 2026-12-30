@@ -6,6 +6,7 @@ export type GoLiveRefusal =
   | "not_preparation"
   | "another_box"
   | "change_unfinished"
+  | "safe_mode"
   | "business_day_waiting"
   | "time_not_synchronised"
   | "no_internet"

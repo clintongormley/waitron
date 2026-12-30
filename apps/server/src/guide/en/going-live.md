@@ -6,7 +6,7 @@ If the box is connected to Waitron Cloud, it stays connected. Your menus’ prin
 
 ## Before you go live {#before-you-start}
 
-Only an administrator whose account has an email address can go live. Choose **Go live** in the bar at the top of the Dashboard.
+Only an administrator whose account has an email address can go live. Waitron cannot go live in safe mode. Choose **Go live** in the bar at the top of the Dashboard.
 
 The page shows the legal name and tax ID that your invoices will carry, and the certificate that sends your sales to the tax agency. If the name or the tax ID is wrong, choose **Change** and type the correct one. If the box has a certificate, a new tax ID needs **Validate certificate** before you save. If the installed certificate belongs to a company with another tax ID, choose **Replace certificate**, open your own and type your tax ID there. To use another certificate, choose **Replace certificate**, or **Install certificate** if the box has none. They all open [the window you know from Venue settings](aeat-certificate.md#dashboard-check). If the box cannot use its certificate, the page says why, and **Go live** appears once you have installed one that works.
 
@@ -52,7 +52,7 @@ Nothing from Preparation is lost, and the page says why if the box knows. Choose
 
 If the tax agency refused your certificate and you think it would accept it now, choose **Validate certificate**, beside it on the **Go live** page, to ask again.
 
-If the box restarts but the live restaurant does not open, the box shows a page of its own. If it offers **Go back to Preparation**, choose it and enter an administrator’s password. If it says that the change between Preparation and Live did not finish, choose **Try again**. Once the live restaurant has opened, there is no way back.
+If the box restarts but the live restaurant does not open, the box shows a page of its own. If it offers **Go back to Preparation**, choose it and enter an administrator’s email and password or the master key. If it says that the change between Preparation and Live did not finish, choose **Try again**. Once the live restaurant has opened, there is no way back.
 
 ## Go live on another box {#another-box}
 
