@@ -5590,6 +5590,37 @@ describe("the main-server strip", () => {
     expect(`${opened.origin}${opened.pathname}`).toBe(`${SPARE}/handover/emergency`);
   });
 
+  it.each(["online", "silent recovery", "manual check"])(
+    "a kitchen display rereads its station as soon as the box answers after %s",
+    async (recovery) => {
+      const read = vi.fn().mockResolvedValue({ stations: [] });
+      const { el, router, fetchImpl } = await mount([], {
+        getTill: vi
+          .fn()
+          .mockResolvedValue({ ...till, servers: [], formFactor: kdsFormFactor, capabilities: [] }),
+        getDeviceIdentity: vi.fn().mockResolvedValue({
+          deviceId: "dev-1",
+          formFactor: "kds",
+          kitchenScreens: [stationScreen],
+        }),
+        getDeviceStationScreen: read,
+      });
+      expect(read).toHaveBeenCalled();
+      router.start();
+      onTestFinished(() => router.stop());
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(router.refusesNewRequests).toBe(true);
+      read.mockClear();
+      vi.mocked(fetchImpl).mockImplementation(async () => Response.json({ acceptingSales: true }));
+      if (recovery === "online") window.dispatchEvent(new Event("online"));
+      else if (recovery === "silent recovery") await vi.advanceTimersByTimeAsync(5000);
+      else await router.checkNow();
+      await settle(el);
+      expect(router.refusesNewRequests).toBe(false);
+      expect(read).toHaveBeenCalledOnce();
+    },
+  );
+
   it("a kitchen display shows the strip without the switch", async () => {
     const { el, router } = await mount(bothServers, {
       getTill: vi.fn().mockResolvedValue({

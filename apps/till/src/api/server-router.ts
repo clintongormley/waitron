@@ -273,12 +273,20 @@ export class ServerRouter extends EventTarget {
     if (this.#chart === null || chart.body.term > this.#chart.body.term) this.#chart = chart;
   }
 
+  kitchenDisplay = false;
+
+  readonly #online = () => {
+    if (this.kitchenDisplay) void this.checkNow();
+  };
+
   start(): void {
+    window.addEventListener("online", this.#online);
     this.#started = true;
     this.#syncTimer();
   }
 
   stop(): void {
+    window.removeEventListener("online", this.#online);
     this.#started = false;
     this.#syncTimer();
   }
@@ -318,8 +326,10 @@ export class ServerRouter extends EventTarget {
       this.#round = this.#runRound().finally(() => {
         this.#round = undefined;
         if (this.#shouldPoll()) {
+          // A lost route to the box need not cause a browser online event.
+          const step = this.kitchenDisplay && this.#noBoxAnswering ? 0 : this.#retryStep;
           const delay = this.#waiting
-            ? this.#intervalMs * Math.min(2 ** this.#retryStep, 6)
+            ? this.#intervalMs * Math.min(2 ** step, 6)
             : Math.max(0, this.#intervalMs - (Date.now() - startedAt));
           this.#nextCheckAt = performance.now() + delay;
           this.#timer = setTimeout(() => void this.probeNow(), delay);
