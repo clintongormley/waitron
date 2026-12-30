@@ -1,7 +1,7 @@
 import type { Place } from "./find-bill-places.js";
 import { inArray, eq } from "drizzle-orm";
 import { floorZones, diningTables, readVenueClock, type Transaction } from "@waitron/db";
-import { addDay } from "@waitron/shared";
+import { addDay, businessDayAt } from "@waitron/shared";
 import type { BookingAdvanceServices, CustomerBookings } from "@waitron/module";
 import { civilDateOf } from "@waitron/reporting";
 import type { CustomerSearchHits } from "./customer-search-list.js";
@@ -18,11 +18,12 @@ export async function readUpcoming(
   dates: DateWindow,
   core: Pick<BookingAdvanceServices, "describeAdvances">,
 ): Promise<UpcomingBooking[] | undefined> {
-  const { timeZone } = await readVenueClock(tx);
-  const today = civilDateOf(now, timeZone);
-  if (dates && dates.to < addDay(today, -1)) return undefined;
+  const clock = await readVenueClock(tx);
+  const today = civilDateOf(now, clock.timeZone);
+  const businessDay = businessDayAt(clock, now);
+  if (dates && dates.to < addDay(businessDay, -1)) return undefined;
   const past = dates !== null && Date.parse(dates.endAt) <= now.getTime();
-  const coming = await seat.upcoming(tx, withoutAmount, today);
+  const coming = await seat.upcoming(tx, withoutAmount, businessDay);
   const scope = await readZoneScope(tx, profileId);
   const tableIds = coming.flatMap(({ tableId }) => tableId ?? []);
   const tables =
