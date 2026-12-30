@@ -73,7 +73,8 @@ export function focusAbove(field: HTMLElement, foot?: Element | null) {
 }
 
 export function tablePayment(payFirst?: boolean, quote?: BasketCheck) {
-  if (!payFirst || quote?.owed === "0.00") return {};
+  if (!payFirst) return {};
+  if (quote?.owed === "0.00") return { paid: quote.paid };
   return { paid: quote?.paid, owed: quote?.owed, needsWaiter: quote?.needsWaiter !== false };
 }
 

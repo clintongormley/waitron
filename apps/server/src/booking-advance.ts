@@ -296,7 +296,7 @@ async function billTablesOf(tx: Transaction, saleIds: readonly string[]) {
       row.saleId,
       {
         table: row.issued ? row.label || null : (labels.get(row.id) ?? null),
-        open: row.status === "open",
+        open: row.status === "open" || row.status === "placed",
       },
     ]),
   );
