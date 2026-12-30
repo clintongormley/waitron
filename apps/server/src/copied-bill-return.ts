@@ -39,9 +39,9 @@ type SoldBill = {
   partyId: string | null;
 };
 
-/** Whether the box `nodeId` filed a receipt, full invoice or correction for the bill of the query. */
+/** Whether the box `nodeId` filed a receipt or full invoice for the bill of the query. */
 const filedBy = (nodeId: string) => sql`exists (select 1 from sales own join sales mine
-  on mine.id = own.id or ${correctivesOf(sql`mine`, sql`own.id`)}
+  on mine.id = own.id
     or mine.id in (select ri.invoice_sale_id from sale_reissues ri where ri.original_sale_id = own.id)
   where own.working_order_id = ${workingOrders.id} and mine.node_id = ${nodeId})`;
 
