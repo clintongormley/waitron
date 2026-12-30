@@ -2710,6 +2710,31 @@ describe("Products browser history", () => {
     expect(editor().currentValue.name).toBe(value);
   }
 
+  it.each([{ code: "connection.failed" }, { code: "server.internal", status: 404 }])(
+    "keeps an edited product when returning to the tab during $code",
+    async (failure) => {
+      const liveData = new LiveData();
+      const m = await onProducts("/products", { liveData });
+      await editBurger(m);
+      const editor = m.editor();
+      const address = location.pathname;
+      vi.spyOn(m.app.api, "getMe").mockRejectedValueOnce(failure);
+      const units = vi.spyOn(m.app.api, "listUnits").mockRejectedValueOnce(failure);
+      document.dispatchEvent(new Event("visibilitychange"));
+      const alert = () => m.products()?.shadowRoot?.querySelector("[role=alert]");
+      await expect
+        .poll(() => alert()?.textContent?.trim())
+        .toBe(failure.status ? "Units could not be loaded." : "Can't reach the box.");
+      expect(location.pathname).toBe(address);
+      expect(m.editor()).toBe(editor);
+      expect(editor.currentValue.name).toBe("Edited Burger");
+      liveData.refresh();
+      await expect.poll(() => alert()).toBeNull();
+      expect(units).toHaveBeenCalledTimes(2);
+      await changeProductName(m.editor, "Burger after reconnect");
+    },
+  );
+
   it("opens and revisits a variant Edit link over an unsaved Products editor", async () => {
     const product = { ...menuProduct, variants: [menuProductVariant] };
     const m = await onProducts("/products", {

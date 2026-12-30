@@ -1347,13 +1347,14 @@ export class DashboardApp extends LitElement {
         return;
       const code = codeOf(error);
       if (
-        wasAuthenticated ||
         code === "management_session.expired" ||
-        code === "person.suspended"
+        code === "person.suspended" ||
+        code === "node.reset"
       ) {
-        this.#returnToLogin(
-          code === "management_session.expired" || code === "person.suspended" ? code : null,
-        );
+        this.#returnToLogin(code);
+      } else if (wasAuthenticated) {
+        if (code === "management_session.required") this.#returnToLogin(null);
+        else this.api.liveData?.refresh();
       } else {
         // Boot starts on login. A later refusal leaves the recorded sign-in screen in place.
         if (this.checkingSession) diag.record("info", "nav", { screen: "login" });

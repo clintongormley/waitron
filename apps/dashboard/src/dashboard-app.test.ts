@@ -10652,7 +10652,7 @@ describe("dashboard-app: session signals", () => {
   });
 
   it.each([
-    ["no notice when the re-check cannot reach the server", "connection.failed", null],
+    ["no notice when the box requires sign-in", "management_session.required", null],
     [
       "the suspension notice when the re-check finds a suspension",
       "person.suspended",
