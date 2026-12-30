@@ -540,22 +540,48 @@ it.each(EARLY)("frees the table after Reopen and Print when the old box %s", asy
   expect(await filed()).toBe("15.00");
 });
 
+const CLOSED = { deposit: "10.00", by: "cash", cash: "5.00" };
 it.each([
-  ["2.00", { payments: ["3.00", "10.00"], paid: "13.00", unpaid: "2.00" }],
-  ["5.00", { payments: ["10.00"], paid: "10.00", unpaid: "5.00" }],
+  ["2.00 went back", CLOSED, "2.00", null, ["cash 3.00", "cash 10.00"], "13.00", "2.00"],
+  ["5.00 went back", CLOSED, "5.00", null, ["cash 10.00"], "10.00", "5.00"],
+  [
+    "Give money back took the deposit's receipt to nothing",
+    { deposit: "4.00", by: "cash", cash: "11.00" },
+    "3.00",
+    "10.00",
+    ["cash 2.00"],
+    "2.00",
+    "3.00",
+  ],
+  [
+    "4.00 of a 5.00 give-back went back, its correction not filed",
+    { deposit: "4.00", by: "card", cash: "6.00" },
+    "2.00",
+    "5.00",
+    ["cash 4.00", "card 4.00"],
+    "8.00",
+    "2.00",
+  ],
 ])(
-  "adds up what a closed bill's payments still count for once %s went back",
-  async (back, money) => {
+  "adds up what a closed bill's payments still count for once %s",
+  async (_, { deposit, by, cash }, refunded, givenBack, rows, paid, unpaid) => {
     const box = await provisionOldBox(main.db);
     const { app, cookie, cfg } = box.venue;
-    const { advances, settled, ok } = on(box);
-    const billId = await advances.seated("Small plate", "Small plate", "Small plate");
-    await advances.advance(billId, "10.00");
-    const cashId = await settled.pay(billId, "cash", "5.00");
-    for (const no of [1, 2, 3]) await inTx(box.venue, (tx) => serveLine(tx, cfg, billId, no));
-    ok(await settled.refund(billId, cashId, back));
+    const { advances, settled, receipts, ok } = on(box);
+    const plates = (cents(deposit) + cents(cash)) / 500;
+    const billId = await advances.seated(...Array<string>(plates).fill("Small plate"));
+    if (by === "card") await advances.cardDeposit(billId, deposit, "reader");
+    else await advances.advance(billId, deposit);
+    const cashId = await settled.pay(billId, "cash", cash);
+    for (let no = 1; no <= plates; no++)
+      await inTx(box.venue, (tx) => serveLine(tx, cfg, billId, no));
+    ok(await settled.refund(billId, cashId, refunded));
+    if (givenBack !== null) await advances.giveBack(await receipts.ownSale(billId), givenBack);
     const { json } = await send(app, cookie, "GET", closeWithoutPayingPath(billId));
-    const payments = money.payments.map((amount) => ({ method: "cash", amount }));
-    expect(json).toMatchObject({ ...money, payments });
+    const payments = rows.map((row) => {
+      const [method, amount] = row.split(" ");
+      return { method, amount };
+    });
+    expect(json).toMatchObject({ payments, paid, unpaid });
   },
 );

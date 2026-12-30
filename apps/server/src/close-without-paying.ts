@@ -258,7 +258,7 @@ export interface CloseWithoutPayingView {
   sent: CloseGroup & { cancelSlip: boolean };
   /** `cancelSlip`: some of it is on HOLD paper, so the close sends a Hold Cancelled slip. */
   held: CloseGroup & { cancelSlip: boolean };
-  /** What each payment has kept, tips aside; on a closed bill, its part of `paid`. */
+  /** What each payment has kept, tips aside; on a closed bill, its part of `paid` (a deferred payment has no row). */
   payments: { method: string; amount: Decimal }[];
   paid: Decimal;
   /** The tips the received payments still hold. */

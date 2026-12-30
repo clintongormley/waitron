@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { correctionTargetFor, latestVersionOf } from "@waitron/core";
 import { parties, sales, type Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
@@ -12,7 +12,6 @@ import {
   sumDecimals,
   type Decimal,
 } from "@waitron/shared";
-import { readBillAdvances } from "./bill-advances.js";
 import { ZERO } from "./bill-allocation.js";
 import { readBillBalance } from "./bill-balance.js";
 import type { BillPaymentMethod } from "./bill-payment-method.js";
@@ -109,8 +108,9 @@ export async function leaveSettledUnpaid(
 }
 
 /** What a settled bill still owes and what Pay says it received, in cents, and the payments that make
- * that up. Undefined when it owes nothing, was left unpaid, or has no dish served or charged. Refuses
- * `bill.unserved_dishes` when it owes and has a dish not served: taking it off would file. */
+ * that up, except a deferred payment, which Pay counts as received. Undefined when it owes nothing,
+ * was left unpaid, or has no dish served or charged. Refuses `bill.unserved_dishes` when it owes and
+ * has a dish not served: taking it off would file. */
 export async function settledCloseMoney(
   tx: Transaction,
   { workingOrderId: billId, status, leftUnpaid }: ClosingBill,
@@ -127,16 +127,22 @@ export async function settledCloseMoney(
   if ((await servedOrCharged(tx, billId)).length === 0) return undefined;
   const { received, payments } = await readBillBalance(tx, billId, { now: null });
   const paid = decimalToCents(received);
-  const credits = (await readBillAdvances(tx, [billId])).credits.get(billId) ?? [];
-  // Advances last: each counts for what it still takes off, within what the others leave of `paid`.
+  // As in keptCentsSql, a refund counts once its correction is filed.
+  const unfiled = tx.all<{ id: string }>(sql`select l.tender_refund_id as id
+    from invoice_correction_refunds l join invoice_corrections c on c.id = l.invoice_correction_id
+    join sales s on s.id = c.original_sale_id
+    where s.working_order_id = ${billId} and c.state <> 'filed'`);
+  // Advances last: each counts for what is left of it, within what the others leave of `paid`.
   let rest = paid;
   const kept = payments
     .filter(({ state }) => state === "received")
     .sort((a, b) => Number(a.saleId !== undefined) - Number(b.saleId !== undefined))
-    .flatMap(({ method, saleId, applied, held, refunds }) => {
-      const back = refunds.filter(({ state }) => state === "completed");
+    .flatMap(({ method, left, applied, held, refunds }) => {
+      const back = refunds.filter(
+        ({ id, state }) => state === "completed" && !unfiled.some((refund) => refund.id === id),
+      );
       const holds =
-        credits.find((credit) => credit.saleId === saleId)?.gross ??
+        left ??
         subtractDecimal(
           addDecimal(applied, held ?? ZERO),
           sumDecimals(back.map((refund) => refund.appliedAmount)),
