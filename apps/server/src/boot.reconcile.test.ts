@@ -136,8 +136,8 @@ async function linkedBoxes(
 
   mountTillSessionRoutes(app, tillDeps(original.db), log, createPinThrottle());
 
-  const chart = (term: number, serving: string) => {
-    const removed = serving === ORIGINAL && peerState.startsWith("removed");
+  const chart = (term: number, serving: string, remove = peerState.startsWith("removed")) => {
+    const removed = serving === ORIGINAL && remove;
     const standing = (id: string): NodeStanding => {
       if (id === RETURNING && removed) return "evicted";
       if (id === ORIGINAL && removed && peerState === "removed-without-successor")
@@ -186,6 +186,7 @@ async function linkedBoxes(
     stateDir,
     closePeer: listener.close,
     takeOver: () => writeNodeMembership(original.db, chart(2, ORIGINAL)),
+    remove: () => writeNodeMembership(original.db, chart(2, ORIGINAL, true)),
   };
 }
 
@@ -237,6 +238,30 @@ it("a selling box checks again and stands down when the other box takes over", a
     successorNodeId: ORIGINAL,
     membershipTerm: 2,
   });
+}, 60_000);
+
+it("a selling box pauses on removal without recording a handover or logging each poll as a start", async () => {
+  const { stateDir, remove } = await linkedBoxes(true);
+  const restart = vi.fn();
+  const output = vi.spyOn(process.stdout, "write");
+  onTestFinished(() => {
+    output.mockRestore();
+  });
+  await withReturningBox(
+    stateDir,
+    async () => {
+      const response = await fetch(`http://127.0.0.1:${httpPort()}/api/node`);
+      expect(await response.json()).toMatchObject({ acceptingSales: true });
+      await remove();
+      await vi.waitFor(() => expect(restart).toHaveBeenCalledOnce(), { timeout: 25_000 });
+    },
+    restart,
+  );
+  expect(await readHandoverRestriction(returning.node, RETURNING)).toBeNull();
+  expect((await readNodeMembership(returning.db))?.body.term).toBe(1);
+  expect(
+    output.mock.calls.filter(([line]) => String(line).includes("handover.start_check")),
+  ).toHaveLength(1);
 }, 60_000);
 
 it("a box with a saved link and no chart refuses to start", async () => {

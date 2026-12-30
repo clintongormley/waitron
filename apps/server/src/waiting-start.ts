@@ -126,10 +126,6 @@ export interface WaitingStart {
   beginCarryOn: () => Promise<CarryOnTurn>;
 }
 
-/**
- * A box whose check found no joined peer answering serves only its status and the peer routes, from
- * its own app and listeners, and asks again until a peer answers. Nothing here sells or files.
- */
 export function startWaiting(deps: WaitingStartDeps): WaitingStart {
   const { log } = deps;
   const app = healthApp(deps.health, deps.now, {

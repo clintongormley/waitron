@@ -167,6 +167,7 @@ export interface StartPeerCheckDeps {
   /** Used for this box's own address only when the held chart has no entry for it. */
   advertisedOrigin: string;
   publishAddress?: boolean;
+  watching?: boolean;
   log: Logger;
   timeoutMs?: number;
   fetch?: typeof fetch;
@@ -345,7 +346,7 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
     timeoutMs,
     onAnswers: (a) => (answers = a),
   });
-  deps.log("info", "handover.start_check", {
+  deps.log(deps.watching ? "debug" : "info", "handover.start_check", {
     result,
     peers: answers.map(({ nodeId: id, answer, counted, why }) => ({
       nodeId: id,

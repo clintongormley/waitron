@@ -1299,7 +1299,7 @@ async function bootServer(
   let carriedOnWithoutPeer = false;
   // One read keeps a concurrent promotion from producing a torn `(mirror, primary)` pair.
   const initialAxes = await readNodeMode(store.node, config.node.nodeId);
-  const checkPeers = (publishAddress = false) =>
+  const checkPeers = (watching: boolean) =>
     runStartPeerCheck({
       db,
       node: store.node,
@@ -1307,14 +1307,14 @@ async function bootServer(
       nodeId: node.nodeId,
       stateDir: config.stateDir,
       advertisedOrigin: config.managementOrigin,
-      publishAddress,
+      publishAddress: !watching && initialAxes.singletonRole === "primary",
+      watching,
       log,
       lookup: seams.boxLookup,
     });
   if (initialAxes.mode !== "mirror") {
     await repairAtStart({ db, node: store.node, nodeId: config.node.nodeId });
-    const checkAtStart =
-      seams.peerCheck ?? (() => checkPeers(initialAxes.singletonRole === "primary"));
+    const checkAtStart = seams.peerCheck ?? (() => checkPeers(false));
     let outcome = await checkAtStart();
     canCheckBucket = outcome.result === "proceed" && outcome.hasCountedPeer !== true;
     if (outcome.result === "wait") {
@@ -4362,7 +4362,7 @@ async function bootServer(
       maxSleepMs: intervalMs,
       backoff: { firstMs: intervalMs, maxMs: intervalMs },
       async pass({ signal }) {
-        const outcome = await checkPeers();
+        const outcome = await checkPeers(true);
         if (!signal.aborted && (outcome.result === "superseded" || outcome.pauseSales)) {
           await stepDownHere({
             kind: "superseded",
