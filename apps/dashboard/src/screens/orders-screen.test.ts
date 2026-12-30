@@ -1692,8 +1692,7 @@ describe("dashboard Orders", () => {
       choose("printerId", "page-1");
       await picker.updateComplete;
       picker.shadowRoot!.querySelector<HTMLElement>("[data-test=print]")!.click();
-      const modal = picker.shadowRoot!.querySelector("wt-dialog")!;
-      await expect.poll(() => modal.shadowRoot!.querySelector("dialog")!.open).toBe(false);
+      await expect.poll(() => windowOpen(picker)).toBe(false);
       const notice = el.shadowRoot!.querySelector("wt-toast")!;
       await expect
         .poll(() => notice.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim())
@@ -1710,14 +1709,7 @@ describe("dashboard Orders", () => {
         );
         await userEvent.keyboard("{Escape}");
         await closed;
-        await expect
-          .poll(() => {
-            const pageNotice = el.shadowRoot!.querySelector("wt-toast");
-            return pageNotice?.parentNode === el.shadowRoot
-              ? pageNotice.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()
-              : null;
-          })
-          .toBe(message);
+        await expect.poll(() => shownNotice(el.shadowRoot!)).toBe(message);
         await guard.write(`/orders/order/${next.id}`);
       } else
         table
