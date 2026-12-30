@@ -242,6 +242,18 @@ describe("FISCAL_SLOT.resetInFlight", () => {
   });
 });
 
+describe("FISCAL_SLOT.activationReadinessTarget", () => {
+  it("names AEAT's preproduction seal host for a seal, and no address without a certificate", () => {
+    const seal = {
+      pfxBase64: randomBytes(48).toString("base64"),
+      passphrase: "p",
+      certKind: "sello",
+    };
+    expect(new URL(FISCAL_SLOT.activationReadinessTarget!(seal)!).host).toBe("prewww10.aeat.es");
+    expect(FISCAL_SLOT.activationReadinessTarget!(undefined)).toBeNull();
+  });
+});
+
 // The seat WIRING only; the validator and seal have their own suite in provisioning-secret.test.ts.
 describe("FISCAL_SLOT.provisioningSecret", () => {
   const secret = FISCAL_SLOT.provisioningSecret!;

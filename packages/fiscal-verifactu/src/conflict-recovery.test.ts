@@ -485,6 +485,25 @@ it("rolls back a failed activation and refuses to reuse its consumed process adm
   });
 });
 
+it.each([{ lookupId: "never-seen" }, { registroId: "never-held" }])(
+  "refuses a conflict naming %o, which this box does not hold",
+  async (missing) => {
+    const ref = { ...missing, sifId: conflict.sifId } as RecoveryConflictRef;
+    const a = await attempt("missing-conflict", ref);
+    const before = await snapshot();
+    await withOperationAuthority(a.binding, a.operator, async (authority) => {
+      await expect(
+        recovery.recoverActiveConflict(liveScope(authority, a.preparation, a.binding), {
+          binding: a.binding,
+          conflict: ref,
+          input: a.input,
+        }),
+      ).rejects.toMatchObject(refusal("event_mismatch"));
+    });
+    expect(await snapshot()).toEqual(before);
+  },
+);
+
 it.each(["pendiente", "aceptado", "aceptado_con_errores"] as const)(
   "recovers a retained lookup conflict without replacing its %s submission result",
   async (estado) => {

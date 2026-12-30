@@ -3818,12 +3818,13 @@ it("keeps issued lines together across omissions, invalid returns and retries", 
   expect(receiver.db.all(read)).toEqual([extra, main]);
 });
 
-it("returns the lines of the correction that closed a reopened bill, with its bill, and of no other", async () => {
+async function reopenedBill(receiverHoldsIt = true) {
   const node = await seedNode(suite.db, "Source");
   await copyBase();
   const bill = { status: "settled" as const, settledAt: receiveAt.toISOString() };
   const { id: workingOrderId } = await seedWorkingOrder(suite.db, { nodeId: node.nodeId, ...bill });
-  await seedWorkingOrder(receiver.db, { id: workingOrderId, nodeId: node.nodeId, ...bill });
+  if (receiverHoldsIt)
+    await seedWorkingOrder(receiver.db, { id: workingOrderId, nodeId: node.nodeId, ...bill });
   const dish = { name: "Lunch", descriptions: { en: "Lunch" }, unitPrice: 100, vatRate: 1000 };
   const sell = async (invoice: number, corrects: Partial<Parameters<typeof seedSale>[3]>) => {
     const id = await seedSale(suite.db, node, invoice, corrects);
@@ -3848,6 +3849,11 @@ it("returns the lines of the correction that closed a reopened bill, with its bi
   await sell(3, correction); // A give-back's, which goes without its lines.
 
   const batch = await withTransaction(suite.db, (tx) => readReturnedOriginals(tx, node.nodeId));
+  return { batch, receipt, closing };
+}
+
+it("returns the lines of the correction that closed a reopened bill, with its bill, and of no other", async () => {
+  const { batch, receipt, closing } = await reopenedBill();
   expect(await receive(batch)).toEqual({ complete: true });
 
   const withLines = [receipt, closing].sort();
@@ -3855,4 +3861,22 @@ it("returns the lines of the correction that closed a reopened bill, with its bi
   const kept = receiver.db.all<{ id: string }>(sql`select sale_id as id from sale_lines`);
   expect(kept.map(({ id }) => id).sort()).toEqual(withLines);
   expect((await returnedLinks()).map(({ saleId }) => saleId).sort()).toEqual(withLines);
+});
+
+it("keeps a correction without its lines when this box never held the bill it closed", async () => {
+  const { batch, receipt, closing } = await reopenedBill(false);
+  const skipped: string[][] = [];
+  expect(
+    await withTransaction(receiver.db, (tx) =>
+      receiveReturnedOriginals(tx, String(batch.records[0]!.node_id), batch, receiveAt, {
+        own: {},
+        skippedLines: (...line) => skipped.push(line),
+      }),
+    ),
+  ).toEqual({ complete: true });
+  expect(skipped).toEqual([[closing, "missing bill"]]);
+  expect(receiver.db.all(sql`select distinct sale_id as id from sale_lines`)).toEqual([
+    { id: receipt },
+  ]);
+  expect(receiver.db.all(sql`select id from sales where id = ${closing}`)).toHaveLength(1);
 });
