@@ -155,8 +155,10 @@ it.each(["gl-ES", "eu-ES"] as const)("renders the waiting page for %s", async (l
   expect(response.status).toBe(200);
   const html = await response.text();
   expect(html).toContain(`<html lang="${locale}">`);
-  const [before, after] = WAITING_PAGE_WORDS[locale].title;
-  expect(html).toContain("<h1>" + escapeHtml(before + "North" + after) + "</h1>");
+  const { title, body } = WAITING_PAGE_WORDS[locale];
+  expect(html).toContain(`<h1>${escapeHtml(title)}</h1>`);
+  const peer = '<span class="box-name">(<strong>North</strong>)</span>';
+  expect(html).toContain(`<p>${escapeHtml(body).replace("({a})", peer)}</p>`);
 });
 
 it("keeps the key date and outage duration in Basque preview messages", () => {
