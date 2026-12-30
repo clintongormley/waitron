@@ -1298,16 +1298,16 @@ stays open:
 - A bill closed at the switch, which the old box corrected and then made a full invoice or moved to another
   customer, closes with nothing filed while nobody has changed it here since reopening it (A2635). Paid 30.00,
   with a 6.00 side sold there: Pay asks 6.00 and the agency keeps 36.00. If this box had sold a 4.00 snack before
-  that invoice came back, 34.00 stays 34.00. One case is still refused: the old box took a 10.00 wine off and
-  gave back a 10.00 payment that has its own receipt. Pay first asks for that 10.00 again.
+  that invoice came back, 34.00 stays 34.00. The same holds, with a full invoice or without, when the old box
+  took a 10.00 wine off and gave back a 10.00 payment on account: Pay asks nothing and 20.00 stays 20.00 (A2638).
 - Changed here after that, such a bill refuses to close and files nothing (`sale.correction_unsupported`): a
   dish sold, cancelled or moved, even if undone, or a receipt's discount changed. A 4.00 snack leaves 36.00 filed
   where 40.00 is right. Ringing up again a side the old box had sold is refused too. It still closes when the
   same dish the old box took off is taken off here.
-- A bill with no full invoice, 10.00 of it paid on account with its own receipt and 20.00 at the end, can still be
-  filed wrong after an emergency switch. The old box took a 10.00 wine off and gave that first payment back. Here
-  **Reopen**, then **Leave unpaid**, files 10.00 more: the agency holds 30.00 where 20.00 is right, with no alert
-  (run, 30 December 2026; the cause was not looked for).
+- Once changed here, such a bill can be neither paid on the till nor closed until the one rule for these bills
+  (A2629) comes: cash, a typed-in card and the card reader are refused before any money moves
+  (`sale.correction_history_unusable`), also for a part. After the 10.00 payment on account was given back, a 4.00
+  snack sold here makes Pay ask 14.00, which counts the 10.00 again; nothing is taken and 20.00 stays filed.
 - When both boxes took the same 12.00 salad off a 37.00 bill, 12.00 is filed twice (A2469). The bill then
   closes at 13.00 with 25.00 of food on it. Alerts says more than one box corrected the sale on the receipt.
 - Money given back on such a bill is counted once only when both boxes took the same line off whole, or when the

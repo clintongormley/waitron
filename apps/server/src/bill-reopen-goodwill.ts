@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { correctivesOf, sales, type Transaction } from "@waitron/db";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
-import { isAppError } from "@waitron/shared";
+import { AppError, isAppError } from "@waitron/shared";
 import { changeSinceLastClose } from "./bill-reopen-change.js";
 import { givenBackSql } from "./closed-bill-money.js";
 import { pinnedAt } from "./issue-moment.js";
@@ -42,4 +42,20 @@ export async function refuseGoodwillGivenAway(
     ),
   );
   if (isAppError(refused) && refused.code === "bill.dish_holds_goodwill") throw refused;
+}
+
+/** Refuses a payment of the reopened bill `billId` when its close would refuse what
+ * changed here beside another box's corrections, writing nothing. Any other refusal is left to the
+ * close. */
+export async function refusePayingUnclosable(
+  tx: Transaction,
+  deps: { clock: TrustedClock; backend: FiscalBackend },
+  cfg: TradingContext,
+  billId: string,
+): Promise<void> {
+  const refused = await withWriteUndone(tx, () =>
+    changeSinceLastClose(tx, deps, cfg, billId, { asked: false }).catch((error: unknown) => error),
+  );
+  if (isAppError(refused) && refused.reason === "changed_after_return")
+    throw new AppError("sale.correction_history_unusable", {});
 }

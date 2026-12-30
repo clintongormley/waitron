@@ -309,13 +309,10 @@ describe("a full invoice the old box made, back after an emergency switch (A2635
   });
 
   it.each<[string, Edit, string, Edit?]>([
-    ["a snack is sold here", sellSnack, "36.00"],
+    ["a snack is sold here", (box, billId) => add(box, billId, "Snack"), "36.00"],
     [
       "the receipt's 5.00 discount is taken off here",
-      async (box, billId) => {
-        await removeDiscount(box, billId);
-        await payInCash(box.venue, billId, "5.00");
-      },
+      removeDiscount,
       "31.00",
       (box, billId) => on(box).onAdvance.discount(billId, "Wine", "5.00"),
     ],
@@ -326,12 +323,134 @@ describe("a full invoice the old box made, back after an emergency switch (A2635
       there: invoiced(sellSide),
     });
     await reopened(now, billId, edit);
-    expect(await close(now, billId)).toMatchObject({
+    expect(await printReopened(now.venue, billId)).toMatchObject({
       status: 409,
       json: { code: "sale.correction_unsupported" },
     });
     expect(own()).toEqual([]);
     expect(await holds()).toBe(agencyHolds);
+  });
+
+  const onAccount: Edit = (box, billId) => on(box).advances.advance(billId, "10.00");
+  /** `edit`, then `amount` of the payment on account given back, which closes the bill. */
+  const givenBack =
+    (edit: Edit, amount: string): Edit =>
+    async (box, billId) => {
+      await reopened(box, billId, edit);
+      const [advance] = await on(box).advances.advancesOf(billId);
+      on(box).ok(await on(box).onAdvance.refundAdvance(billId, advance!, amount));
+      on(box).ok(await close(box, billId));
+    };
+  const wineBack = givenBack(takeOff("Wine"), "10.00");
+
+  it.each<[string, Edit, string]>([
+    ["whole", wineBack, "20.00"],
+    [
+      "in part",
+      givenBack((box, billId) => on(box).onAdvance.discount(billId, "Wine", "4.00"), "4.00"),
+      "26.00",
+    ],
+    [
+      "whole, before a full invoice",
+      async (box, billId) => {
+        await wineBack(box, billId);
+        await madeFull(box, billId);
+      },
+      "20.00",
+    ],
+  ])(
+    "asks and files nothing when the old box gave a payment on account back, %s (A2638)",
+    async (_what, there, agencyHolds) => {
+      const { now, billId, own, holds } = await back(["Salad bowl", "Wine"], {
+        unpaid: onAccount,
+        there,
+      });
+      await on(now).reopen(billId);
+      expect(await outstanding(now, billId)).toBe("0.00");
+      on(now).ok(await close(now, billId));
+      expect(own()).toEqual([]);
+      expect(await holds()).toBe(agencyHolds);
+    },
+  );
+
+  it("refuses to leave unpaid a snack sold here after the old box gave a payment on account back", async () => {
+    const { now, billId, own, holds } = await back(["Salad bowl", "Wine"], {
+      unpaid: onAccount,
+      there: wineBack,
+    });
+    await reopened(now, billId, (box, id) => add(box, id, "Snack"));
+    expect(await on(now).settled.leaveUnpaid(on(now).partyOf(billId), billId)).toMatchObject({
+      status: 409,
+      json: { code: "sale.correction_unsupported" },
+    });
+    expect(own()).toEqual([]);
+    expect(await holds()).toBe("20.00");
+  });
+
+  const WAYS: [string, (amount: string) => object][] = [
+    ["cash", (tendered) => ({ method: "cash", tendered })],
+    ["a typed-in card", () => ({ method: "card", entry: "manual" })],
+    ["the card reader", () => ({ method: "card", entry: "reader" })],
+  ];
+  const TOOK_MORE: [string, string, { unpaid?: Edit; there: Edit }, string][] = [
+    [
+      "a payment on account the old box gave back",
+      "14.00",
+      { unpaid: onAccount, there: wineBack },
+      "20.00",
+    ],
+    ["the old box's full invoice", "4.00", { there: invoiced(sellSide) }, "36.00"],
+  ];
+  const payments = ({ venue }: AdvanceVenue) => venue.db.all(sql`select id from bill_payments`);
+
+  it.each(
+    TOOK_MORE.flatMap(([what, owed, did, agencyHolds]) =>
+      WAYS.map(([how, by]) => [how, what, owed, did, agencyHolds, by] as const),
+    ),
+  )(
+    "takes nothing by %s for a snack sold here after %s (A2638)",
+    async (_how, _what, owed, did, agencyHolds, by) => {
+      const { now, billId, own, holds } = await back(["Salad bowl", "Wine"], did);
+      await reopened(now, billId, (box, id) => add(box, id, "Snack"));
+      expect(await outstanding(now, billId)).toBe(owed);
+      const asked = vi.spyOn(now.venue.card, "collect");
+      const before = payments(now);
+      const refused = { status: 409, json: { code: "sale.correction_history_unusable" } };
+      const { app, cookie } = now.venue;
+      const url = `/api/working-orders/${billId}/payments`;
+      for (const amount of ["1.00", owed]) {
+        const ask = { kind: "contribution", amount, ...by(amount) };
+        const paid = { ...ask, applied: amount, tip: "0.00", submissionId: randomUUID() };
+        expect(await send(app, cookie, "POST", `${url}/preview`, ask)).toMatchObject(refused);
+        expect(await send(app, cookie, "POST", url, paid)).toMatchObject(refused);
+      }
+      expect(asked).not.toHaveBeenCalled();
+      expect(payments(now)).toEqual(before);
+      expect(own()).toEqual([]);
+      expect(await holds()).toBe(agencyHolds);
+    },
+  );
+
+  it("takes 4.00 at the card reader for a snack on a reopened bill of a box that never switched", async () => {
+    const box = await provisionOldBox(main.db);
+    const billId = await on(box).advances.seated("Salad bowl", "Wine");
+    await on(box).advances.payRest(billId, "30.00");
+    await reopened(box, billId, (_, id) => add(box, id, "Snack"));
+    expect(await outstanding(box, billId)).toBe("4.00");
+    await payByCard(box.venue, billId, "4.00");
+    expect(on(box).reopeningOf(billId).how).not.toBeNull();
+    expect(on(box).onAdvance.filedByRate(billId)).toEqual({ "10.00": 3400 });
+  });
+
+  it("files a snack sold here when the payment on account was given back before the copy", async () => {
+    const { now, billId, own, holds } = await back(["Salad bowl", "Wine"], {
+      unpaid: onAccount,
+      before: wineBack,
+    });
+    await reopened(now, billId, sellSnack);
+    expect(on(now).reopeningOf(billId).how).not.toBeNull();
+    expect(own()).toEqual([400]);
+    expect(await holds()).toBe("24.00");
   });
 
   it.each<[string, { before?: Edit; there?: Edit }, Edit, number[], string]>([
