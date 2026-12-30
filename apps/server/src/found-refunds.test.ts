@@ -183,6 +183,7 @@ function correctedTotals(saleId: string) {
 it.each([
   { purpose: "dishes", amount: "5.00", returned: "5.00", sent: [], corrected: -500 },
   { purpose: "goodwill", amount: "7.00", returned: "5.00", sent: ["2.00"], corrected: -700 },
+  { purpose: "goodwill", amount: "10.00", returned: "5.00", sent: ["5.00"], corrected: -1000 },
   { purpose: "goodwill", amount: "20.00", returned: "20.00", sent: [], corrected: -2000 },
 ] as const)(
   "corrects $amount for $purpose and sends only the excess after a $returned return",

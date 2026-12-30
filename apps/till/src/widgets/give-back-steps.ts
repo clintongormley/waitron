@@ -172,8 +172,6 @@ export const refusalText = (
   refusal.code === "network"
     ? t("give_back.preview_failed")
     : refusalWords(refusal, fullInvoice, view);
-/** The red lines under Refund method: `message`, or the amount's own error in its place, or under it
- * once the receipt `changed`; `amount` is whether the amount is what is wrong. */
 export const methodRefusal = (
   message: string,
   ownAmountError: string | undefined,
@@ -287,6 +285,7 @@ export type Step =
       /** What the press sends now, when this device saved it. */
       amount?: string;
       press?: PressSent;
+      terminal?: GiveBackSent;
     }
   | {
       kind: "done";
@@ -295,6 +294,8 @@ export type Step =
       way: string;
       /** Staff refunded on the separate terminal a press that then ended refused. */
       manualConfirmed?: boolean;
+      retry?: GiveBackSent;
+      terminal?: boolean;
       /** Why the last Check again, or the rest it sent, failed, with the refusal when it was one. */
       notice: string | null;
       refused?: { code: string };
@@ -306,6 +307,10 @@ export type Step =
       /** The first receipt printer read once drawn; a later read leaves what was said. */
       printer?: RoleEquipment;
     };
+
+export function terminalRequest(ask: GiveBackAsk, needs: GiveBackRight[], confirmed = false): Step {
+  return { kind: "terminal", ask, needs, confirmed, attempted: false };
+}
 
 export type Done = Extract<Step, { kind: "done" }>;
 
@@ -558,7 +563,6 @@ const filedCorrections = ({ outcome }: Done) =>
 const filedAsInvoice = (corrected: ReturnType<typeof filedCorrections>, fullInvoice: boolean) =>
   fullInvoice || corrected.some((part) => part.corrective !== undefined);
 
-/** What the red line says of the receipts the press's filings printed. */
 const printerRefusal = (step: Done): string =>
   filedCorrections(step)
     .map((part) => filingReceiptNote(part.receiptPrint, step.printer))
@@ -677,7 +681,6 @@ export function lostStep(
   };
 }
 
-/** A rest no card refund waits for any more: it goes when staff press for it. */
 const restReady = (outcome: GiveBackOutcome) =>
   outcome.rest !== null &&
   !outcome.parts.some((part) => part.state === "pending" && part.kind !== "correction");
@@ -687,13 +690,16 @@ export const waitsForCard = (outcome: GiveBackOutcome) =>
   (outcome.rest !== null ||
     outcome.parts.some((part) => part.state === "pending" && part.kind !== "correction"));
 
-/** How the press ended, or the under-way view, told what else the press did. That view brings its
- * own steps and, once its correction has ended, how the whole refund did. */
 export function doneStep(
   step: Done,
   way: GiveBackWay | undefined,
   sending: boolean,
-  on: { close: () => void; findBill: () => void; checkAgain: () => void },
+  on: {
+    close: () => void;
+    findBill: () => void;
+    retry: (sent: GiveBackSent) => void;
+    checkAgain: () => void;
+  },
   underWay: ((earlier: EarlierPress) => TemplateResult) | undefined,
   fullInvoice = false,
   receiptPrinter?: RoleEquipment,
@@ -729,6 +735,16 @@ export function doneStep(
     ...refused,
     error: refusalLines(refused.error, printerRefusal(step)).filter((l) => l !== ending.heading),
   };
+  const retry = step.retry;
+  if (retry)
+    return {
+      body,
+      footer: {
+        ...said,
+        main: sendAgain(sending, () => on.retry(retry)),
+        others: [backToReceipt(on.close, "secondary", { disabled: sending })],
+      },
+    };
   if (!waitsForCard(outcome)) return { body, footer: endedFoot(on, said, sending) };
   return {
     body,
@@ -751,8 +767,6 @@ export function doneStep(
 const balanceReason = (reason: TenderRefundView["refusalReason"]) =>
   reason === undefined ? [] : [t(`refund.${reason}`)];
 
-/** The outcome once Check again asked about the card refund it waits for: still waiting, failed (the
- * rest is dropped), or through. */
 export function afterCheck(asked: Done, check: RestCheck): Done {
   const { outcome } = asked;
   const { state } = check;
@@ -834,7 +848,6 @@ export async function checkReceipt(
   return { view, status: said.join(" ") };
 }
 
-/** The lost step for a press saved earlier, with what the server answered it last. */
 const lostFor = (sent: GiveBackSent): Extract<Step, { kind: "lost" }> => ({
   kind: "lost",
   way: sent.request.cashInstead ? "cash" : sent.request.way,
@@ -843,6 +856,7 @@ const lostFor = (sent: GiveBackSent): Extract<Step, { kind: "lost" }> => ({
   refusal: sent.refusal,
   ids: sent.submissionIds,
   amount: sentNow(sent),
+  terminal: sent.manualConfirmed ? sent : undefined,
   press: { refundsSeen: sent.refundsSeen, manualConfirmed: sent.manualConfirmed },
 });
 
@@ -850,8 +864,6 @@ const lostFor = (sent: GiveBackSent): Extract<Step, { kind: "lost" }> => ({
 const ownPress = (saved: GiveBackSent | null | undefined, ids: GiveBackSubmissionIds | null) =>
   saved && (ids === null || sameIds(saved.submissionIds, ids)) ? saved : null;
 
-/** A press whose answer is not known: `saved`, the press this device holds, else the one `lost`
- * shows. */
 export const lostAfter = (
   sending: Pick<Sending, "way" | "needs" | "before">,
   saved: GiveBackSent | null | undefined,
@@ -870,14 +882,13 @@ export const lostAfter = (
           ids,
           ...(lost?.amount !== undefined && { amount: lost.amount }),
           press: lost?.press,
+          terminal: lost?.terminal,
         }
       : lostFor(own)),
     before: sending.before,
   };
 };
 
-/** Whether a refused Send again is answered by `resendRefused`, not back on the form. A confirmed
- * refund's change goes back, to say if there is another, unless the receipt is unread. */
 export const resendEnds = (
   step: Extract<Step, { kind: "lost" }>,
   refusal: { code: string; field?: unknown },
@@ -888,9 +899,6 @@ export const resendEnds = (
   (!(refusal.code === "give_back.changed" && step.press?.manualConfirmed) &&
     (view.underWay !== null || step.before !== undefined));
 
-/** While the refused press may be written (it is still saved, or the refusal does not prove that
- * nothing went back) it stays the only thing to send, under its ids. Otherwise the rest it sent
- * waits to be sent again while this device keeps it, `notice` saying why, and any other press ends. */
 export function resendRefused(
   step: Extract<Step, { kind: "lost" }>,
   refusal: ReturnType<typeof refusalOf>,
@@ -907,6 +915,7 @@ export function resendRefused(
     way,
     before,
     manualConfirmed: step.press?.manualConfirmed,
+    retry: step.terminal,
     ...(rest === null ? { notice: null } : { notice, refused: refusal }),
     outcome: {
       parts: [],
@@ -918,8 +927,6 @@ export function resendRefused(
   };
 }
 
-/** A send's refusal: this device's own when its saved attempt stopped it (storage that cannot be
- * used, or a send already out on the receipt), otherwise the server's. */
 export const sendRefusalOf = (error: unknown) =>
   error instanceof TenderRefundAttemptError
     ? { code: error.kind === "storage" || error.kind === "busy" ? error.kind : "network" }
@@ -930,8 +937,6 @@ export const readRefusalOf = (error: unknown): ReturnType<typeof refusalOf> =>
     ? { code: "network" }
     : refusalOf(error, false);
 
-/** What the window opens on for what this device saved: the press whose answer is not known, or the
- * card refund a rest waits for, if any, and the rest; null when nothing is saved. */
 export function savedStep(saved: SavedGiveBack | null): Step | null {
   if (saved?.sent) return { ...lostFor(saved.sent), before: givenBefore(saved) };
   if (!saved?.rest) return null;

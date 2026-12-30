@@ -124,6 +124,7 @@ import {
   signInEnded,
   stillStarting,
   terminalStep,
+  terminalRequest,
   waitReasonText,
   waitsForCard,
   type Override,
@@ -439,13 +440,7 @@ export class TillGiveBackDialog extends LitElement {
       this.confirming = false;
       if (!this.#asPressed(pressed)) return;
       if (changed) return this.#refused({ code: "give_back.changed" });
-      this.step = {
-        kind: "terminal",
-        ask,
-        needs: answer.needs,
-        confirmed: false,
-        attempted: false,
-      };
+      this.step = terminalRequest(ask, answer.needs);
       return;
     }
     await this.#authorized(this.#submitting(ask, answer.needs));
@@ -464,13 +459,16 @@ export class TillGiveBackDialog extends LitElement {
   ): Sending {
     return {
       send: async (override) => {
+        const step = this.step;
+        const terminal =
+          step?.kind === "terminal" || !!(step?.kind === "lost" ? step.terminal : step?.retry);
         const outcome = await send(override);
         const withApprover = override !== undefined;
         this.#scope?.commit(this.draft);
         return {
           step: stillStarting(outcome)
             ? lostAfter({ way, needs, before }, this.#saved()?.sent, this.#lost())
-            : { kind: "done", outcome, way, notice: null, before, withApprover },
+            : { kind: "done", outcome, way, notice: null, before, withApprover, terminal },
         };
       },
       rights,
@@ -580,7 +578,9 @@ export class TillGiveBackDialog extends LitElement {
       this.step = resendRefused(step, refusal, this.#saved(), notice);
       return;
     }
-    if (step?.kind !== "terminal" || !step.confirmed) this.step = null;
+    if (step?.kind === "lost" && step.terminal)
+      this.step = terminalRequest(step.terminal, step.needs, true);
+    else if (step?.kind !== "terminal" || !step.confirmed) this.step = null;
     if (refusal.code === "drawer.assignment_changed") return void this.#drawer.load(this.api, true);
     this.sendRefusal = read ? { ...refusal, reading: true } : refusal;
     if (read) void this.#showChanged(refusal, read);
@@ -841,6 +841,7 @@ export class TillGiveBackDialog extends LitElement {
       {
         close: this.#close,
         findBill: this.#findBill,
+        retry: (sent) => void this.#authorized(this.#submitting(sent, sent.needs)),
         checkAgain: () => void this.#checkAgain(step),
       },
       underWay === null ? undefined : (earlier) => this.#underWay(underWay, earlier),

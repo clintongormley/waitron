@@ -5031,6 +5031,32 @@ describe("sending", () => {
         },
       );
 
+      it.each(["read", "unread", "under way"])(
+        "keeps a confirmed payout after Send again meets a clock refusal (%s)",
+        async (mode) => {
+          const api = terminalApi();
+          api.giveBack.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+          const first = await record(api);
+          await vi.waitFor(() => expect(bottom(first)).toBe(t("give_back.lost")));
+          cleanupWidgets();
+          api.readGiveBack.mockImplementation(
+            mode === "unread" ? unread : mode === "read" ? async () => LATER : underWayRead,
+          );
+          const { el } = await mount(api);
+          api.giveBack.mockRejectedValueOnce({ code: "clock.unconfirmed", status: 409 });
+          root(el).querySelector<HTMLElement>("[data-send-again]")!.click();
+          await vi.waitFor(() => expect(bottom(el)).toBe(UNCONFIRMED));
+          const retry = root(el).querySelector<HTMLElement>("[data-record],[data-send-again]");
+          expect(retry).not.toBeNull();
+          retry!.click();
+          await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledTimes(3));
+          expect(sent(api, 2)).toEqual({ ...sent(api), submissionIds: sent(api, 2).submissionIds });
+          await vi.waitFor(() =>
+            expect(outcomeText(el)).toContain("€5.00 refunded on the separate card terminal"),
+          );
+        },
+      );
+
       const unread = () => Promise.reject({ code: "server.internal", status: 500 });
       const underWayRead = async () => ({ ...LATER, underWay: UNDER_WAY });
       it.each([
