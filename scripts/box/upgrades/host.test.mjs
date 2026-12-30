@@ -2691,9 +2691,11 @@ describe("a chosen version that does not open", () => {
     const run = async (file, args, ...rest) => {
       if (file === "prepare-fixture")
         return { stdout: JSON.stringify({ compose: JSON.stringify(box.candidate) }) };
-      if (file === "curl") return { stdout: offer(1, "1.2.3") };
+      if (file === "curl") return { stdout: docker.offer?.() ?? offer(1, "1.2.3") };
       if (file === "systemctl") return { stdout: "inactive\ninactive\n" };
       calls.push(args);
+      if (args.at(-1).includes("/tmp/waitron-upgrade-spare.sock"))
+        return { stdout: docker.spare?.() ?? "" };
       if (args.at(-1).includes("/recovery-api/status")) return { stdout: docker.page?.() ?? "" };
       if (args.includes("exec") && args.includes("app") && args.includes("node"))
         return { stdout: (await docker.backup?.(rest[1].timeout)) ?? "current" };
@@ -2781,9 +2783,10 @@ describe("a chosen version that does not open", () => {
           confirmBackupRisk,
         }),
       waiting: () => saved(`${root}.upgrade-waiting.json`),
-      check: async () => {
+      hours: () => runUpgradeCli(["check-upgrade-window", root], { run }),
+      check: async (installed = "1.2.2") => {
         await writeFile(join(root, "offer"), offer(1, "1.2.3"));
-        const args = ["check-offered-upgrade", root, "1.2.2", link, join(root, "offer")];
+        const args = ["check-offered-upgrade", root, installed, link, join(root, "offer")];
         return runUpgradeCli(args, { run });
       },
       recover: (verb = "recover") => runUpgradeCli([verb, root], { run }),
@@ -3752,6 +3755,188 @@ describe("a chosen version that does not open", () => {
     await expect(box.recover()).rejects.toThrow("not healthy");
     expect(box.docker.app.image).toBe("sha256:app:new");
     expect(await box.marker()).toEqual(older);
+  });
+
+  describe("on the spare of a pair", () => {
+    const names = (version) => JSON.stringify({ spare: true, version }) + "\n";
+    const paired = "paired upgrades are not available";
+    const isQuestion = (args) => args.at(-1).includes("/tmp/waitron-upgrade-spare.sock");
+    const changed = { status: "deferred", reason: "offer-changed" };
+
+    /** By day, beside an open bill, and with everything on disk that says it is not alone. */
+    async function spareBox(answer) {
+      const box = await night();
+      vi.setSystemTime(new Date("2026-11-21T13:00:00Z"));
+      await mkdir(join(box.root, "state/tls"));
+      await writeFile(join(box.root, "state/tls/joined.json"), "{}");
+      box.sql(`create table nodes (id); insert into nodes values ('main'), ('one');
+        insert into working_orders values ('open', '2026-11-21T12:59:00.000Z', null)`);
+      const node = join(box.root, "state/venue/node.db");
+      box.sql("insert into box values ('one', 'mirror', 'secondary')", node);
+      box.docker.spare = () => answer;
+      box.docker.backup = () => "failed";
+      box.docker.offer = () => {
+        throw new Error("no download");
+      };
+      return { ...box, questions: () => box.calls.filter(isQuestion).length };
+    }
+    const untouched = async (box) => {
+      expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 0 });
+      expect(box.calls.some((args) => args.includes("stop"))).toBe(false);
+      expect(await box.attempts()).toEqual([]);
+    };
+
+    it.each([
+      [
+        "another version than its group's",
+        "1.2.4",
+        "1.2.2",
+        { status: "offered", version: "1.2.4" },
+      ],
+      ["the version it runs", "1.2.3", "1.2.3", { status: "none" }],
+      ["an older version", "1.2.3", "1.3.0", { status: "none" }],
+      ["nothing", null, "1.2.2", { status: "none" }],
+    ])("takes only what its main box names (%s)", async (_, named, installed, answer) => {
+      const box = await spareBox(names(named));
+      expect(await box.check(installed)).toEqual(answer);
+    });
+
+    it("reports no waiting version once its main box names none", async () => {
+      const box = await spareBox(names("1.2.3"));
+      await box.check();
+      expect(await box.waiting()).toMatchObject({ version: "1.2.3" });
+      box.docker.spare = () => names(null);
+      await box.check();
+      await expect(box.waiting()).rejects.toThrow("ENOENT");
+    });
+
+    it("looks by day only for a version its main box names", async () => {
+      const box = await spareBox(names("1.2.3"));
+      await expect(box.hours()).resolves.toBeUndefined();
+      box.docker.spare = () => names(null);
+      await expect(box.hours()).rejects.toThrow("outside");
+    });
+
+    it("does not try again a version that went back, or one Cloud has paused", async () => {
+      const box = await spareBox(names("1.2.3"));
+      const last = { status: "rolled-back", toVersion: "1.2.3" };
+      await writeFile(`${box.root}.upgrade-result.json`, JSON.stringify(last));
+      expect(await box.check()).toEqual({ status: "deferred", reason: "version-returned" });
+      expect(await box.apply()).toEqual({ status: "deferred", reason: "version-returned" });
+      await rm(`${box.root}.upgrade-result.json`);
+      box.docker.held = true;
+      expect(await box.check()).toEqual({ status: "deferred", reason: "release-unavailable" });
+      expect((await box.apply()).status).toBe("deferred");
+      await untouched(box);
+    });
+
+    it.each([names(null), names("1.2.4")])("downloads nothing after %s", async (answer) => {
+      const box = await spareBox(answer);
+      expect(await box.apply()).toEqual(changed);
+      expect(box.calls.every(isQuestion)).toBe(true);
+      await untouched(box);
+    });
+
+    it.each([
+      "",
+      "current",
+      '{"spare":false}',
+      '{"spare":false,"version":"1.2.3"}',
+      '{"spare":"yes","version":"1.2.3"}',
+      '{"spare":true}',
+      names("v1.2.3"),
+      names("1.2.3-rc.1"),
+      names("1.2.3\n"),
+    ])("is refused as before after the answer %j", async (answer) => {
+      const box = await spareBox(answer);
+      vi.setSystemTime(start);
+      box.docker.offer = undefined;
+      expect(await box.check()).toEqual({ status: "deferred", reason: paired });
+      box.sql("delete from working_orders");
+      await expect(box.apply()).rejects.toThrow(paired);
+      await untouched(box);
+    });
+
+    it("is refused by hand, and is not asked", async () => {
+      const box = await spareBox(names("1.2.3"));
+      await expect(box.applyByHand(() => true)).rejects.toThrow(paired);
+      expect(box.questions()).toBe(0);
+      await untouched(box);
+    });
+
+    it("installs by day without a backup, a quiet hour or a test sale", async () => {
+      const box = await spareBox(names("1.2.3"));
+      expect(await box.apply()).toEqual({ status: "upgraded" });
+      expect(box.docker.app).toMatchObject(opensAgain);
+      const asked = box.calls.filter((args) => args[0] === "compose" && args.includes("exec"));
+      expect(asked.every(isQuestion)).toBe(true);
+      expect(box.calls.some((args) => args.at(-1) === "readiness")).toBe(true);
+      expect(box.calls.some((args) => args.at(-1) === "sale")).toBe(false);
+      const boot = new URL("../../../apps/server/src/boot.ts", import.meta.url);
+      const socket = readFileSync(boot, "utf8").match(/"([^"]+upgrade-spare\.sock)"/)?.[1];
+      expect(asked[0].at(-1)).toContain(JSON.stringify(socket));
+    });
+
+    it("still goes back by itself when the new version does not open", async () => {
+      const box = await spareBox(names("1.2.3"));
+      box.docker.opening = crashes;
+      expect((await box.apply()).status).toBe("rolled-back");
+      expect(box.docker.app).toMatchObject(oldAgain);
+    });
+
+    it("keeps the service's own time limit", async () => {
+      const box = await spareBox(names("1.2.3"));
+      expect(await box.apply("--elapsed=1900")).toEqual({
+        status: "deferred",
+        reason: "upgrade-service-time-limit",
+      });
+      await untouched(box);
+    });
+
+    it.each(["", '{"spare":false}', names(null), names("1.2.4")])(
+      "stays open when the last answer before closing is %j",
+      async (last) => {
+        const box = await spareBox();
+        box.docker.spare = () => (box.docker.app.rule === "no" ? last : names("1.2.3"));
+        expect(await box.apply()).toEqual(changed);
+        await untouched(box);
+      },
+    );
+
+    async function cutAt(moment) {
+      const box = await spareBox(names("1.2.3"));
+      const silent = () => (box.docker.down = () => true);
+      if (moment === "opening") box.docker.opening = silent;
+      else box.docker.stopping = silent;
+      await expect(box.apply()).rejects.toThrow("Cannot connect to the Docker daemon");
+      for (const name of ["app", "print-agent"]) box.docker[name].running = false;
+      Object.assign(box.docker, { down: () => false, opening: () => {}, stopping: () => {} });
+      // The process a real cut ends lets go of these; this one still holds them.
+      for (const lock of ["recovery.lock", "venue/venue.lock"])
+        await rm(join(box.root, "state", lock), { force: true });
+      return { ...box, asked: box.questions() };
+    }
+
+    it.each([
+      ["closing", "sha256:app:old"],
+      ["opening", "sha256:app:new"],
+    ])("recovers without asking after a power cut while %s", async (moment, image) => {
+      const box = await cutAt(moment);
+      box.docker.spare = () => "";
+      await box.recover("offline-recovery");
+      await box.recover();
+      expect(box.questions()).toBe(box.asked);
+      expect(box.docker.app).toMatchObject({ image, running: true, rule: "unless-stopped" });
+      expect(await box.attempts()).toEqual([]);
+    });
+
+    it("recovers an attempt saved without the permission as before", async () => {
+      const box = await cutAt("closing");
+      const { spare, ...older } = await box.marker();
+      expect(spare).toBe(true);
+      await writeFile(join(await box.attempt(), "attempt.json"), JSON.stringify(older));
+      await expect(box.recover()).rejects.toThrow(paired);
+    });
   });
 
   describe("on a box that shows the failure page", () => {

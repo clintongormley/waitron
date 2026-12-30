@@ -184,12 +184,14 @@ export async function checkUpgradeCandidate({ boxDirectory, directory, run = com
     const status = `const r=await fetch("http://127.0.0.1:9110/status.json");if(!r.ok)throw Error("upgrade agent status unavailable");await r.json()`;
     await run("docker", ["exec", app, "node", "--input-type=module", "-e", status]);
     await run("docker", ["stop", "--time", "10", agent]);
-    reports.push(
-      ...result(
-        "sale",
-        (await run("docker", ["exec", app, "node", "/app/upgrade-checks.js", "sale"])).stdout,
-      ),
-    );
+    // A spare is read-only, so it cannot make the test sale.
+    if (!marker.spare)
+      reports.push(
+        ...result(
+          "sale",
+          (await run("docker", ["exec", app, "node", "/app/upgrade-checks.js", "sale"])).stdout,
+        ),
+      );
   } catch (error) {
     failure = error;
   } finally {

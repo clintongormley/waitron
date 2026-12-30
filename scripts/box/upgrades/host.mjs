@@ -271,6 +271,28 @@ export async function showsFailurePage(compose, run) {
   }
 }
 
+/**
+ * What a started spare's main box names for it to install, or `null` for nothing. `undefined` for
+ * any other answer or none: then nothing shows that this box is a spare.
+ */
+export async function spareVersion(boxDirectory, run = command) {
+  // Ending `docker exec` may leave the script running, so it also ends itself.
+  const script =
+    'setTimeout(()=>process.exit(),8000).unref();require("node:net").connect("/tmp/waitron-upgrade-spare.sock").pipe(process.stdout)';
+  const args = [...composeFor(boxDirectory), "exec", "-T", "app", "node", "-e", script];
+  try {
+    const { stdout } = await run("docker", args, undefined, { timeout: 10_000 });
+    const { spare, version } = JSON.parse(stdout);
+    if (spare !== true) return undefined;
+    // Only a stable release: an offered install refuses any other.
+    if (version === null || (!version.includes("-") && RELEASE_REF.test(`v${version}`)))
+      return version;
+  } catch {
+    // An older, joining or stopped Waitron has no such line.
+  }
+  return undefined;
+}
+
 const changeDuringBackup =
   "A receipt, invoice or tax agency record was made or cancelled during the upgrade, so the backup outside this box may not include that change.";
 
@@ -429,9 +451,11 @@ export async function createUpgradeHost({
   onBackupBypassed,
   backupPermission,
   confirmBackupRisk,
+  spareInstalls,
   run = command,
 }) {
   const compose = composeFor(boxDirectory);
+  const spare = spareInstalls !== undefined;
   const config = await composeConfig(boxDirectory, run);
   let rawCandidate = typeof candidate === "string" ? candidate : JSON.stringify(candidate);
   const volumePaths = new Map();
@@ -572,7 +596,8 @@ export async function createUpgradeHost({
             .filter(Boolean);
           const budget = await beforeAutomaticStop?.();
           await beforeManualStop?.();
-          if (beforeAutomaticStop) {
+          // A spare's data is a copy: its main box's backup, hours and trading are the ones that count.
+          if (beforeAutomaticStop && !spare) {
             quietAt = Date.now();
             page = await showsFailurePage(compose, run);
             if (page) backedUpCount = recordCount(paths[0]);
@@ -580,8 +605,8 @@ export async function createUpgradeHost({
           }
           let hasVenue;
           if (confirmBackupRisk || beforeAutomaticStop) {
-            ({ hasVenue } = await assertSingleBox(paths[0]));
-            if (hasVenue && !page) {
+            ({ hasVenue } = await assertSingleBox(paths[0], spare));
+            if (hasVenue && !page && !spare) {
               const allowed = await backupPermission?.();
               const copy = await upgradeBackup(
                 paths[0],
@@ -608,7 +633,7 @@ export async function createUpgradeHost({
             if (!(await confirmBackupRisk(changeDuringBackup))) throw new Error(changeDuringBackup);
             backedUpCount = undefined;
           }
-          if (beforeAutomaticStop) {
+          if (beforeAutomaticStop && !spare) {
             await beforeAutomaticStop();
             if (page && !(await showsFailurePage(compose, run)))
               throw new OfferedUpgradeDeferred(busyVenue);
@@ -618,13 +643,15 @@ export async function createUpgradeHost({
           if (bypass && unhealthyBefore.includes("stopped"))
             throw new OfferedUpgradeDeferred("backup");
           if (ids.length > 0) await run("docker", ["update", "--restart=no", ...ids]);
-          return { old, candidate: next, unhealthyBefore, hasVenue };
+          return { old, candidate: next, unhealthyBefore, hasVenue, spare: spare || undefined };
         } catch (error) {
           await Promise.allSettled(tags.splice(0).map((tag) => removeImageTag(tag, run)));
           throw error;
         }
       },
       async checkBackupPermission() {
+        if (spare && (await spareVersion(boxDirectory, run)) !== spareInstalls)
+          throw new OfferedUpgradeDeferred("offer-changed");
         if (bypass && (await backupPermission()) !== bypass)
           throw new OfferedUpgradeDeferred("backup");
       },
@@ -649,11 +676,11 @@ export async function createUpgradeHost({
           }
         }
         if (!releaseState) {
-          releaseState = await holdUpgradeState(paths[0]);
+          releaseState = await holdUpgradeState(paths[0], paths[0], spare);
           await assertNoGoLive(paths[0]); // One may have begun during the download.
           if (backedUpCount !== undefined && backedUpCount !== recordCount(paths[0]))
             throw new Error(beforeAutomaticStop ? busyVenue : changeDuringBackup);
-          if (beforeAutomaticStop) assertUpgradeQuiet(paths[0], quietAt, page);
+          if (beforeAutomaticStop && !spare) assertUpgradeQuiet(paths[0], quietAt, page);
         }
       },
       async installCandidate(images) {
@@ -662,7 +689,7 @@ export async function createUpgradeHost({
       checkCandidate,
       ...openingSteps(boxDirectory, run, {
         release,
-        hold: async () => (releaseState = await holdUpgradeState(paths[0])),
+        hold: async () => (releaseState = await holdUpgradeState(paths[0], paths[0], spare)),
       }),
       async cleanup() {
         for (const tag of tags) await removeImageTag(tag, run);
@@ -724,6 +751,7 @@ export async function recoverInstalledUpgrade({
       recorded.phase === "restoring" && recorded.copied
         ? join(directory, "copies", "0")
         : undefined,
+      recorded.spare, // Asking again could leave the box closed.
     ));
   let marker;
   try {
@@ -786,7 +814,11 @@ async function discardAttempt(directory) {
 }
 
 // The host has no workspace runtime; these paths match the store's default-layout locks.
-export async function holdUpgradeState(stateDirectory, membershipDirectory = stateDirectory) {
+export async function holdUpgradeState(
+  stateDirectory,
+  membershipDirectory = stateDirectory,
+  spare = false,
+) {
   const locks = [];
   const release = () => {
     for (const lock of locks.splice(0).reverse()) lock.close();
@@ -814,7 +846,7 @@ export async function holdUpgradeState(stateDirectory, membershipDirectory = sta
       locks.push(lock);
       lock.exec("pragma busy_timeout = 0; begin immediate");
     }
-    await assertSingleBox(membershipDirectory);
+    await assertSingleBox(membershipDirectory, spare);
     return release;
   } catch (error) {
     release();
@@ -834,8 +866,10 @@ async function readBoxId(stateDirectory) {
   }
 }
 
-async function assertSingleBox(stateDirectory) {
+/** `spare` is for a spare whose main box named the version, before it closed, and for nothing else. */
+async function assertSingleBox(stateDirectory, spare = false) {
   const nodeId = await readBoxId(stateDirectory);
+  if (spare === true) return { hasVenue: nodeId !== undefined };
   let sole = false;
   try {
     await fs.access(join(stateDirectory, "venue", "venue.db"));
