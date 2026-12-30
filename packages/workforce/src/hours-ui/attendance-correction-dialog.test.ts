@@ -1382,10 +1382,10 @@ it.each(["waiting-worker", "disputed"] as const)(
       direction: "manager_proposal",
       status: state,
       changes: [finish],
-      workerVersion:
-        state === "waiting-worker"
-          ? undefined
-          : { itemId: "request", changes: [{ ...finish, at: "2026-01-05T18:00:00.000Z" }] },
+      workerVersion: {
+        itemId: "request",
+        changes: [{ ...finish, at: "2026-01-05T18:00:00.000Z" }],
+      },
     });
     const { el } = await mount({ managerDay: { name: "Javier", view: dayWithShifts(), item } });
     const sent = watch(el);
@@ -1470,4 +1470,23 @@ it("keeps the later department visible after removing lunch", async () => {
   await fill(el, "attendanceTime0", "19:10");
   await userEvent.click(save(el));
   expect(sent[0]?.detail.tipEdits?.[0]?.changes[0]?.departments).toEqual(["deli"]);
+});
+
+it("drops a manager’s reverted finish and sends only the revised start", async () => {
+  const item = dayRequest({
+    direction: "manager_proposal",
+    status: "waiting-worker",
+    reason: "Late finish",
+    changes: [{ target: { entryId: "time-3" }, at: "2026-01-05T18:00:00.000Z", offsetMinutes: 60 }],
+  });
+  const { el } = await mount({ managerDay: { name: "Javier", view: dayWithShifts(), item } });
+  const sent = watch(el);
+  await fill(el, "attendanceTime3", "18:00");
+  expect.soft(save(el).disabled).toBe(true);
+  await fill(el, "attendanceTime2", "13:50");
+  await fill(el, "attendanceReason", "Earlier start");
+  await userEvent.click(save(el));
+  expect(sent[0]?.detail.changes).toEqual([
+    { target: { entryId: "time-2" }, at: "2026-01-05T12:50:00.000Z", offsetMinutes: 60 },
+  ]);
 });

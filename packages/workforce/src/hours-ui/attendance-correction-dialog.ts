@@ -97,6 +97,7 @@ import {
   draftChanges,
   rowErrors,
   invalidTips,
+  removableRow,
   tipEdits,
   departmentFields,
   workerDepartments,
@@ -403,24 +404,12 @@ export class AttendanceCorrectionDialog extends LitElement {
       rows[1]!.time = this.#t("attendance.time_order");
     }
     const reason = this.draft.reason.trim();
-    const edits = tipEdits(this.draft, this.#baseline, this.#zone);
-    const onlyTips = !!(
-      edits.length &&
-      this.managerDay &&
-      changes &&
-      (!managerDayEdits(this.managerDay, changes).length ||
-        (this.managerDay.item?.status === "waiting-worker" &&
-          edits.every(({ entryId, changes }) => {
-            const recorded = this.managerDay?.view.tipShifts?.find(
-              (shift) => shift.entryId === entryId,
-            );
-            return (
-              recorded &&
-              changes.slice(1).every(({ at }) => at > recorded.start && at < recorded.end)
-            );
-          }) &&
-          this.#baseline &&
-          equalDrafts(this.draft, { ...this.draft, rows: this.#baseline.rows })))
+    const { edits, onlyTips } = tipEdits(
+      this.draft,
+      this.#baseline,
+      this.#zone,
+      this.managerDay,
+      changes,
     );
     return {
       rows,
@@ -543,24 +532,6 @@ export class AttendanceCorrectionDialog extends LitElement {
         ? changedTimes(this.draft.rows, all)
         : all;
     const { edits, onlyTips } = this.#errors();
-    const item = this.managerDay?.item;
-    if (!onlyTips && item?.status === "waiting-worker" && item.proposedTips) {
-      const starts = this.#baseline!.rows.filter(
-        (r) => r.kind === "in" && "missingKind" in r.target,
-      );
-      starts.forEach((start, i) => {
-        const row = this.draft.rows.find((r) => r.shift === start.shift && r.kind === "in");
-        const at = row && draftChanges([row], this.#zone)?.[0]?.at;
-        const prior = item.proposedTips?.[i];
-        if (
-          at &&
-          at !== start.original.at &&
-          prior?.length &&
-          !edits.some((e) => e.entryId === Date.parse(at))
-        )
-          edits.push({ entryId: Date.parse(at), changes: prior });
-      });
-    }
     if ((this.managerDay || fixDay) && !changes.length && !onlyTips) return;
     const reason = this.draft.reason.trim();
     this.dispatchEvent(
@@ -748,17 +719,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       managerSentence === undefined
         ? nothing
         : html` <span aria-hidden="true">${managerSentence}</span>`;
-    const removable = (index: number) => {
-      const row = this.draft.rows[index]!;
-      if (!row.original.at) return true;
-      return (
-        manager?.item?.status === "waiting-worker" &&
-        "missingKind" in row.target &&
-        !manager.item.workerVersion?.changes.some(
-          ({ target }) => "missingKind" in target && target.missingKind === row.kind,
-        )
-      );
-    };
+    const removable = (index: number) => removableRow(this.draft.rows[index]!, manager);
     const timeRows = this.draft.rows.map((row, index) => {
       const field = dayFields?.[index];
       const dateSuffix = manager ? dayOffsetSuffix(row.date, referenceDate(row)) : "";

@@ -213,3 +213,14 @@ it("shows a missing lunch finish and both dinner edits beside the recorded times
     expect.stringContaining("22:30 instead of 22:00"),
   ]);
 });
+
+it("labels a finish kept as recorded without comparing it to itself", () => {
+  const host = document.createElement("ul");
+  const at = "2026-10-13T16:00:00.000Z";
+  const item = attendanceItem({
+    changes: [{ target: { entryId: "end" }, at, offsetMinutes: 120 }],
+    history: [attendanceEntry({ entryId: "end", entryKind: "out", eventAt: at })],
+  });
+  render(questionAttendanceProposal("en-GB", item, "Europe/Madrid"), host);
+  expect(host.textContent!.replace(/\s+/g, " ")).toContain("Proposed time: 18:00 · Manager");
+});

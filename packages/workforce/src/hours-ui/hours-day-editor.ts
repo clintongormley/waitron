@@ -149,15 +149,19 @@ export function managerDayRows(day: ManagerDay) {
 
 export function managerDayEdits(day: ManagerDay, changes: AttendanceChange[]) {
   const view = managerDayView(day);
+  const { item } = day;
+  const required =
+    item?.direction === "worker_request"
+      ? item.changes
+      : item?.workerVersion?.itemId
+        ? item.workerVersion.changes
+        : [];
   return changes.filter((change) => {
     const previous = recorded(view, change.target);
     return (
       change.at !== previous?.eventAt ||
       change.offsetMinutes !== previous.offsetMinutes ||
-      ((day.item?.direction === "worker_request" ||
-        day.item?.status === "waiting-worker" ||
-        day.item?.workerVersion?.itemId) &&
-        requested(day).some(({ target }) => key(target) === key(change.target)))
+      required.some(({ target }) => key(target) === key(change.target))
     );
   });
 }

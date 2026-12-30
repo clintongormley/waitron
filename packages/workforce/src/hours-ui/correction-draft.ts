@@ -6,7 +6,12 @@ import { repeat } from "lit/directives/repeat.js";
 import { originalEntry } from "../effective-entries.js";
 import type { AttendanceDayView, AttendanceChange } from "../attendance-contract.js";
 import { countedRows, isSkipped, type FixRow } from "./fix-my-hours-rows.js";
-import { dayOffsetSuffix, managerDayRows, type ManagerDay } from "./hours-day-editor.js";
+import {
+  dayOffsetSuffix,
+  managerDayEdits,
+  managerDayRows,
+  type ManagerDay,
+} from "./hours-day-editor.js";
 import { validTime, validDate, offsetChoices, timeDraft, wallTime } from "./time.js";
 import { hoursText } from "./strings.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -82,8 +87,14 @@ export function draftChanges(rows: TimeDraft[], zone: string): AttendanceChange[
   }
   return result;
 }
-export function tipEdits(draft: Draft, baseline: Draft | undefined, zone: string) {
-  return (draft.tips ?? []).flatMap<{ entryId: string | number; changes: Shift["changes"] }>(
+export function tipEdits(
+  draft: Draft,
+  baseline: Draft | undefined,
+  zone: string,
+  day: ManagerDay | undefined,
+  times: AttendanceChange[] | null,
+) {
+  const edits = (draft.tips ?? []).flatMap<{ entryId: string | number; changes: Shift["changes"] }>(
     ({ entryId, changes }, i) => {
       if (compared(changes) === compared(baseline?.tips?.[i]?.changes)) return [];
       if (!entryId.startsWith("added-")) return [{ entryId, changes }];
@@ -92,6 +103,32 @@ export function tipEdits(draft: Draft, baseline: Draft | undefined, zone: string
       return start ? [{ entryId: Date.parse(start.at), changes }] : [];
     },
   );
+  const waiting = day?.item?.status === "waiting-worker" && day.item;
+  const onlyTips = !!(
+    edits.length &&
+    day &&
+    times &&
+    (!managerDayEdits(day, times).length ||
+      (waiting &&
+        baseline &&
+        equalDrafts(draft, { ...draft, rows: baseline.rows }) &&
+        edits.every(({ entryId, changes }) => {
+          const shift = day.view.tipShifts?.find((s) => s.entryId === entryId);
+          return shift && changes.slice(1).every(({ at }) => at > shift.start && at < shift.end);
+        })))
+  );
+  if (!onlyTips && waiting && baseline && waiting.proposedTips) {
+    const starts = baseline.rows.filter((r) => r.kind === "in" && "missingKind" in r.target);
+    starts.forEach((start, i) => {
+      const row = draft.rows.find((r) => r.shift === start.shift && r.kind === "in");
+      const at = row && draftChanges([row], zone)?.[0]?.at;
+      const changes = waiting.proposedTips?.[i];
+      if (!at || at === start.original.at || !changes?.length) return;
+      const entryId = Date.parse(at);
+      if (!edits.some((e) => e.entryId === entryId)) edits.push({ entryId, changes });
+    });
+  }
+  return { edits, onlyTips };
 }
 
 const addedId = (row: TimeDraft) => "added-" + row.shift;
@@ -319,4 +356,15 @@ export function withManagerRows(
     return shift;
   });
   return next;
+}
+
+export function removableRow(row: TimeDraft, manager?: ManagerDay) {
+  if (!row.original.at) return true;
+  return (
+    manager?.item?.status === "waiting-worker" &&
+    "missingKind" in row.target &&
+    !manager.item.workerVersion?.changes.some(
+      ({ target }) => "missingKind" in target && target.missingKind === row.kind,
+    )
+  );
 }
