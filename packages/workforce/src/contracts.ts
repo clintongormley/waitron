@@ -97,7 +97,7 @@ const limitColumns = {
   untilDate: personLimits.untilDate,
 };
 
-/** Every limit of these people, those over too, in the order recorded. */
+/** Every limit of these people, those over too, the last added or changed last. */
 async function readLimits(tx: Transaction, personIds: string[]) {
   const rows: PersonLimit[] = await tx
     .select(limitColumns)
@@ -369,9 +369,14 @@ async function saveLimits(
   for (const { id } of stored)
     if (!drafts.some((draft) => draft.id === id))
       await tx.delete(personLimits).where(eq(personLimits.id, id));
+  const storedLimits = byId(stored);
   for (const { id, ...values } of drafts)
-    if (id) await tx.update(personLimits).set(values).where(eq(personLimits.id, id));
-    else await insertLimit(tx, managerId, personId, values);
+    if (!id) await insertLimit(tx, managerId, personId, values);
+    else if (!isDeepStrictEqual({ personId, id, ...values }, storedLimits.get(id)))
+      await tx
+        .update(personLimits)
+        .set({ ...values, createdByPersonId: managerId, createdAt: nowIso() })
+        .where(eq(personLimits.id, id));
 }
 
 async function raiseRevision(tx: Transaction, personId: string, current: number) {
@@ -390,7 +395,6 @@ export async function addPersonLimit(
   body: Record<string, unknown>,
 ) {
   const { revision: current } = await requirePerson(tx, personId);
-  if (body.revision !== current) throw new AppError("contract.changed", {});
   const values = parseLimit(body, await changeoverInForce(tx));
   const limit = await insertLimit(tx, managerId, personId, values);
   return { revision: await raiseRevision(tx, personId, current), limit };

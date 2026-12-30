@@ -934,6 +934,36 @@ describe("limits", () => {
     expect((await read()).limits).toEqual([]);
   });
 
+  it("names whoever changed one, and keeps who typed those sent back with the same values", async () => {
+    await seedFixtureVenue(suite.db);
+    const [ana, bob, carol] = [await worker("Ana"), await worker("Bob"), await worker("Carol")];
+    const save = (by: string, revision: number, limits: unknown[]) =>
+      withTransaction(suite.db, (tx) =>
+        savePersonContracts(tx, by, carol, { revision, contracts: [], limits }),
+      );
+    await save(ana, 0, [limit({ weekdays: [1, 5] }), limit({ kind: "prefers" })]);
+    const { limits } = await withTransaction(suite.db, (tx) => readPersonContracts(tx, carol));
+    const same = limits.find(({ kind }) => kind === "cannot")!;
+    const changed = limits.find(({ kind }) => kind === "prefers")!;
+
+    vi.setSystemTime(new Date(`${TODAY}T14:01:00Z`));
+    await save(bob, 1, [
+      reversed({ ...same, weekdays: [5, 1] }),
+      { ...changed, untilDate: "2027-01-31" },
+    ]);
+    const rows = await suite.db
+      .select({ id: personLimits.id, by: persons.displayName, at: personLimits.createdAt })
+      .from(personLimits)
+      .innerJoin(persons, eq(personLimits.createdByPersonId, persons.id));
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        { id: same.id, ...byAna },
+        { id: changed.id, ...byBob },
+      ]),
+    );
+  });
+
   it.each<[string, unknown]>([
     ["limits", null],
     ["limits", [null]],
@@ -973,7 +1003,7 @@ describe("limits", () => {
     await request("PUT", "/" + ana, { revision: 0, contracts: [], limits: [limit()] });
     const open = await read();
     const evening = limit({ startsAt: "19:00", endsAt: "00:00", fromDate: "2027-01-04" });
-    const added = await request("POST", `/${ana}/limits`, { ...evening, revision: 1 });
+    const added = await request("POST", `/${ana}/limits`, evening);
     const answer = (await added.json()) as { limit: PersonLimit };
     expect([added.status, answer]).toEqual([
       200,
@@ -989,21 +1019,17 @@ describe("limits", () => {
     expect(after.limits).toEqual(expect.arrayContaining([...open.limits, answer.limit]));
   });
 
-  it("refuses to add one from an older reading, a wrong one, or one for nobody", async () => {
+  it("refuses to add a wrong one, or one for nobody", async () => {
     const { ana, request, read, save, refusal } = await manager();
     await save(0, []);
     const add = async (body: unknown, personId = ana) =>
       refusal(await request("POST", `/${personId}/limits`, body));
-    expect(await add({ ...limit(), revision: 0 })).toMatchObject({
-      status: 409,
-      code: "contract.changed",
-    });
-    expect(await add({ ...limit({ weekdays: [] }), revision: 1 })).toEqual({
+    expect(await add(limit({ weekdays: [] }))).toEqual({
       status: 400,
       code: "person_limit.invalid",
       params: { field: "weekdays" },
     });
-    expect(await add({ ...limit(), revision: 0 }, newId())).toMatchObject({
+    expect(await add(limit(), newId())).toMatchObject({
       status: 404,
       code: "person.not_found",
     });
