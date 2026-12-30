@@ -925,6 +925,12 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
         );
         expect(seat.status, JSON.stringify(seat.json)).toBe(200);
         const id = seat.json.tabId as string;
+        if (seated) {
+          const empty = await inTx(venue, (tx) =>
+            guestBillBalance(tx, { billId: id, number: 1, name: null }, new Date(), venue.zoneId),
+          );
+          expect(empty).toMatchObject({ total: "0.00", paid: "10.00", overpaid: "0.00" });
+        }
         const addRound = () =>
           inTx(venue, async (tx) => {
             const round = await priceTabRound(tx, venue.cfg, id, [

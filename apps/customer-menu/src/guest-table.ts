@@ -38,6 +38,7 @@ export interface OrderMoney {
   paid?: string;
   waiting?: string;
   owed?: string;
+  overpaid?: string;
   history?: {
     total?: string;
     reduction?: string;
@@ -556,9 +557,13 @@ export function orderPayments(bill: OrderMoney, language: string, toReturn: stri
     alreadyRefunded: history?.reduction,
     payments: history?.payments ?? [],
   };
-  const overpaid = centsToDecimal(
-    stringToCents(paidOnBill(balance)) - stringToCents(balance.total) - stringToCents(balance.tips),
-  );
+  const overpaid =
+    bill.overpaid ??
+    centsToDecimal(
+      stringToCents(paidOnBill(balance)) -
+        stringToCents(balance.total) -
+        stringToCents(balance.tips),
+    );
   return html`<section class="payments" role="status" lang=${language}>
     ${billPayBalance({ ...balance, overpaid }, language, toReturn)}
     ${paymentHistory(balance, language, history?.timeZone, undefined, false)}
