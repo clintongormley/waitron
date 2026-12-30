@@ -648,6 +648,10 @@ If you lower an open bill, a guest who paid earlier may have paid too much.
 Choose **Refund** on the bill or keep the extra as a tip. If that payment has its own
 receipt or invoice, Waitron corrects it.
 
+If SumUp hasn’t confirmed a refund, choose **Check again** on the bill. If you’re still
+unsure, wait. **Count as not refunded** lets you refund the money again without cancelling
+the first request. If both go through, the guest gets the money twice.
+
 If the card provider cannot refund the payment yet, this attempt refunded no money.
 You can close the window and start a new refund later.
 

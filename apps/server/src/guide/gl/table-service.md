@@ -718,6 +718,10 @@ Se reduces o importe dunha conta aberta, pode que un cliente que xa pagou pagase
 Escolle **Devolve** na conta ou deixa a diferenza de propina. Se ese pagamento ten tícket
 ou factura de seu, Waitron corríxeo.
 
+Se SumUp non confirmou a devolución, escolle **Comproba de novo** na conta. Se aínda tes
+dúbidas, agarda. **Dar por non feita** permíteche devolver os cartos outra vez sen cancelar
+a primeira solicitude. Se se completan as dúas devolucións, o cliente cobra dúas veces.
+
 Se o provedor da tarxeta aínda non pode devolver o pagamento, neste intento non se devolveu
 diñeiro. Podes pechar a xanela e iniciar outra devolución máis tarde.
 
