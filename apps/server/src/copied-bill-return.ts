@@ -172,7 +172,7 @@ export function billsTakingOffTooMuch(db: Database | Transaction, billId?: strin
     cross join bill_payments p on p.working_order_id = w.id
     cross join bill_advances a on a.bill_payment_id = p.id
     cross join sales advance on advance.id = a.advance_sale_id
-    where w.status = 'placed' and w.before_restore = 0
+    where w.status = 'placed'
       ${billId === undefined ? sql`` : sql`and w.id = ${billId}`}
       and exists (select 1 from sales c join returned_rows b on b.row_id = c.id where ${correction})
       and advance.total + (select coalesce(sum(c.total), 0) from sales c where ${correction})

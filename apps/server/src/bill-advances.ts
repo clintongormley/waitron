@@ -301,11 +301,10 @@ export async function readBillAdvances(
         then ${spentOnReopeningSql(sql`${sales.id}`, sql`${billPayments.workingOrderId}`)}
         else 0 end`,
       deducted: deductedHereSql(sql`${sales.id}`, sql`${billPayments.workingOrderId}`),
-      // Another box took the receipt back and gave no money back: a charge for not coming.
-      keptAsCharge:
-        sql<number>`not exists (select 1 from refunds r where r.sale_id = ${sales.id} and r.state <> 'failed')
-        and exists (select 1 from sales c join returned_rows b on b.row_id = c.id
-          where ${correctivesOf(sql`c`, sql`${sales.id}`)})`.mapWith(Boolean),
+      // The money can have stayed with that box, as a charge for not coming.
+      takenBackThere: sql<number>`${sales.total} + (select coalesce(sum(c.total), 0) from sales c
+        join returned_rows b on b.row_id = c.id
+        where ${correctivesOf(sql`c`, sql`${sales.id}`)}) = 0`.mapWith(Boolean),
       waitingTip: sql<number>`(select coalesce(sum(k.amount), 0) from bill_kept_tips k
         join invoice_corrections c on c.id = k.invoice_correction_id
         where k.bill_payment_id = ${billPayments}.id and c.state = 'open')`.mapWith(Number),
@@ -417,11 +416,6 @@ export async function readBillAdvances(
       advance.method === "booking_advance" && compareDecimal(gross, ZERO) === 0 && !advance.deducted
         ? (givenBack?.returned ?? 0)
         : 0;
-    const keptAsCharge =
-      advance.keptAsCharge &&
-      advance.method === "booking_advance" &&
-      compareDecimal(gross, ZERO) === 0 &&
-      !advance.deducted;
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
       ...(advance.method === "booking_advance" && {
@@ -438,7 +432,7 @@ export async function readBillAdvances(
       },
       // A backed-out advance can still pay the invoice that took it off, even at zero credit.
       left:
-        advance.spentElsewhere || keptAsCharge
+        advance.spentElsewhere || advance.takenBackThere
           ? ZERO
           : compareDecimal(gross, ZERO) === 0
           ? centsToDecimal(Math.max(0, advance.applied - (givenBack?.filed ?? 0) - returnedBack))
