@@ -26,9 +26,9 @@ const profile = async (name: string) => {
 };
 
 it("refuses two profiles whose names differ only in case, an accented capital included", async () => {
-  expect(await profile("Épica")).toMatchObject({ name: "Épica", revision: 1 });
-  expect(isRefusal(await captureError(() => profile("épica")), UNIQUE_VIOLATION)).toBe(true);
-  await profile("Epica");
+  expect(await profile("Élite")).toMatchObject({ name: "Élite", revision: 1 });
+  expect(isRefusal(await captureError(() => profile("élite")), UNIQUE_VIOLATION)).toBe(true);
+  await profile("Elite");
 });
 
 it("refuses two versions of one profile from the same day", async () => {

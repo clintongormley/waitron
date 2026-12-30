@@ -37,7 +37,7 @@ async function venueWithContracts() {
     .returning();
   const [profile] = await source.db
     .insert(ruleProfiles)
-    .values({ name: "Épica", nameFolded: "épica", revision: 4 })
+    .values({ name: "Kitchen", nameFolded: "kitchen", revision: 4 })
     .returning();
   const versions = await source.db
     .insert(ruleProfileVersions)
@@ -169,7 +169,7 @@ it("refuses a file whose profiles or terms the box could not have written, namin
     [edit("employment_terms", { minutes_per_week: "1200.5" }), "employment_terms.minutes_per_week"],
     [edit("rule_profiles", { name_folded: "other" }), "rule_profiles.name_folded"],
     [
-      edit("rule_profiles", { name: "ÉPICA", name_folded: "épica" }, true),
+      edit("rule_profiles", { name: "KITCHEN", name_folded: "kitchen" }, true),
       "rule_profiles.name_folded",
     ],
   ];
