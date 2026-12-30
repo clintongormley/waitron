@@ -310,6 +310,10 @@ export class TillStationScreen extends LitElement {
     } else {
       void this.#load();
     }
+    // A live read lost with the network may still be waiting for its deadline.
+    this.live?.addEventListener("kitchen-recovered", () => void this.#refresh(), {
+      signal: this.#refreshLifetime.signal,
+    });
     this.#liveRefresh = queuedLiveRefresh(this.live, {
       types: TILL_LIVE_TYPES.station!,
       run: () => this.#refresh(),

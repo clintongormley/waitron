@@ -5590,6 +5590,70 @@ describe("the main-server strip", () => {
     expect(`${opened.origin}${opened.pathname}`).toBe(`${SPARE}/handover/emergency`);
   });
 
+  it.each(["online", "silent recovery", "Pass box error", "short outage"])(
+    "a kitchen display rereads its board as soon as the box answers after %s",
+    async (recovery) => {
+      const pass = recovery === "Pass box error";
+      const read = vi.fn().mockResolvedValue(
+        pass
+          ? {
+              board: passBoard(),
+              stations: [],
+              zones: null,
+              display: { showNonPassStations: true },
+            }
+          : { stations: [] },
+      );
+      const servers = recovery === "silent recovery" ? [bothServers[1]!] : [];
+      const { el, router, fetchImpl } = await mount(servers, {
+        getTill: vi
+          .fn()
+          .mockResolvedValue({ ...till, servers, formFactor: kdsFormFactor, capabilities: [] }),
+        getDeviceIdentity: vi.fn().mockResolvedValue({
+          deviceId: "dev-1",
+          formFactor: "kds",
+          kitchenScreens: pass
+            ? [{ kind: "pass", available: true, stations: [], zones: null }]
+            : [stationScreen],
+        }),
+        [pass ? "getDevicePassBoard" : "getDeviceStationScreen"]: read,
+      });
+      expect(read).toHaveBeenCalled();
+      if (recovery === "online") {
+        read.mockReturnValueOnce(new Promise(() => undefined));
+        station(el)!.live!.dispatchEvent(new Event("down"));
+        await settle(el);
+      }
+      if (recovery === "short outage")
+        vi.mocked(fetchImpl).mockImplementation(async () =>
+          Response.json({ acceptingSales: true }),
+        );
+      router.start();
+      onTestFinished(() => router.stop());
+      await vi.advanceTimersByTimeAsync(recovery === "silent recovery" ? 16000 : 5000);
+      if (recovery === "silent recovery") expect(router.noBoxAnswering).toBe(false);
+      expect(router.refusesNewRequests).toBe(recovery !== "short outage");
+      read.mockClear();
+      if (pass) {
+        vi.mocked(fetchImpl).mockResolvedValueOnce(new Response(null, { status: 503 }));
+        await router.checkNow();
+        await settle(el);
+        expect(read).not.toHaveBeenCalled();
+      }
+      vi.mocked(fetchImpl).mockImplementation(async () => Response.json({ acceptingSales: true }));
+      if (recovery === "online" || recovery === "short outage") {
+        const fail = recovery === "online" ? holdNextFetch(fetchImpl) : undefined;
+        if (fail) void router.probeNow();
+        window.dispatchEvent(new Event("online"));
+        fail?.();
+      } else if (recovery === "silent recovery") await vi.advanceTimersByTimeAsync(5000);
+      else await router.checkNow();
+      await settle(el);
+      expect(router.refusesNewRequests).toBe(false);
+      expect(read).toHaveBeenCalledOnce();
+    },
+  );
+
   it("a kitchen display shows the strip without the switch", async () => {
     const { el, router } = await mount(bothServers, {
       getTill: vi.fn().mockResolvedValue({
