@@ -1662,7 +1662,7 @@ aberta. Por iso, antes de cobrar, imprimir, reabrir ou pechar unha desas contas 
 pratos a ela ou desde ela, o punto de venda pregúntache **Pagou esta mesa?** Para un pedido de Mostrador pregunta **Pagouse este pedido?** Pregúntalles aos
 comensais e escolle unha resposta. Se tocas **Volve á conta**, arrastras a asa cara abaixo ou
 tocas fóra do panel, a pregunta queda sen responder. Volverás vela a próxima vez que traballes
-con esa conta.
+con esa conta. Se reabriches a conta, responde antes de iniciar unha devolución, tamén se usas un datáfono independente.
 
 - **Sen pagar: conta normal** volve deixar a conta coma calquera outra. Cobra con **Cobra** como
   de costume. Se a conta é dun día anterior e o seu tícket non se emitiu antes do cambio ou da restauración,

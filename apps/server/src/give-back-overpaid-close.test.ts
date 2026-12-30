@@ -1338,6 +1338,17 @@ it.each(["Dashboard", "till"])(
     await inTx(venue, (tx) =>
       tx.update(workingOrders).set({ beforeRestore: true }).where(eq(workingOrders.id, tabId)),
     );
+    if (source === "Dashboard")
+      expect(
+        (
+          await send(
+            venue.orders,
+            venue.adminDashboard,
+            "GET",
+            `/management-api/orders/${tabId}/money`,
+          )
+        ).json,
+      ).toMatchObject({ unansweredCopy: true });
     const answer =
       source === "till"
         ? await refundAsManager(venue, tabId, cardId, "9.50", { overpaid: true })
@@ -1416,12 +1427,18 @@ it("checks an uncertain Dashboard card refund on a reopened bill without balance
       )
     ).json.code,
   ).toBe("bill.refund_not_found");
+  await inTx(venue, (tx) =>
+    tx.update(workingOrders).set({ beforeRestore: true }).where(eq(workingOrders.id, tabId)),
+  );
   expect((await post(resolve, {})).json.outcome).toBe("completed");
   expect((await post(route, body)).json.refund).toMatchObject({ id, state: "completed" });
   expect(await refundsOn(cardId)).toEqual([{ applied: 950, tip: 0 }]);
   expect(
     (await send(venue.orders, venue.adminDashboard, "GET", base + "/money")).json,
   ).toMatchObject({ status: "open", overpaid: "0.00" });
+  await inTx(venue, (tx) =>
+    tx.update(workingOrders).set({ beforeRestore: false }).where(eq(workingOrders.id, tabId)),
+  );
   ok(await pressClose(venue, venue.cookie, tabId));
 });
 

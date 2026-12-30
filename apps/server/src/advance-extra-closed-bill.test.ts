@@ -410,6 +410,7 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
     expect(await moneyOf(made.bill)).toMatchObject({ status: "open", overpaid: "0.00" });
     await recover();
     expect(billOf(made.bill).status).toBe("open");
+    expect(corrected(made.acme)).toEqual([]);
     ok(await onAdvance.close(made.bill));
     expect(corrected(made.acme)).toEqual([-800]);
     expect(await figures(made)).toEqual(settledAt(700, 700, 200));

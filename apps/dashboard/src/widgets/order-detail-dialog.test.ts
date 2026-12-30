@@ -1556,7 +1556,7 @@ it("says who closed a party when the closer was not recorded", async () => {
   expect(el.shadowRoot!.textContent).toContain(`14:00 by ${t("orders.staff_unknown")}`);
 });
 
-it.each(["ready", "pending refund", "failed read"])(
+it.each(["ready", "copied", "pending refund", "failed read"])(
   "shows a reopened bill's payments once and only the applicable refund control: %s",
   async (mode) => {
     setLocale("en-GB");
@@ -1607,6 +1607,7 @@ it.each(["ready", "pending refund", "failed read"])(
     };
     resolve({
       ...balance,
+      unansweredCopy: mode === "copied",
       total: "2.50",
       refundDestinations: {
         overpaid: [{ method: "cash", paymentId: cash.id, maximum: "1.80", available: true }],
@@ -1614,7 +1615,7 @@ it.each(["ready", "pending refund", "failed read"])(
       received: "4.30",
       overpaid: "1.80",
       payments:
-        mode === "ready"
+        mode !== "pending refund"
           ? payments
           : [{ ...balance.payments[0], applied: "4.30", refunds: [pending] }],
     });
@@ -1622,7 +1623,7 @@ it.each(["ready", "pending refund", "failed read"])(
       .poll(() => root.querySelector("[data-pay-overpaid]")?.textContent)
       .toContain("1.80");
     expect(root.querySelector("wt-dialog")!.description).toContain(" · Reopened · ");
-    if (mode === "ready") {
+    if (mode !== "pending refund") {
       const rows = root.querySelectorAll("wt-menu-row[data-history]");
       expect(rows).toHaveLength(1);
       expect(rows[0]!.shadowRoot!.textContent).toContain("4.30");
@@ -1632,7 +1633,8 @@ it.each(["ready", "pending refund", "failed read"])(
       expect(root.querySelector("[data-refund-card]")?.textContent).toContain("Refund €1.80");
     else {
       expect(root.querySelector("[data-refund-card]")).toBeNull();
-      expect(root.querySelector("wt-form-actions")?.textContent).toContain("Check again");
+      if (mode === "pending refund")
+        expect(root.querySelector("wt-form-actions")?.textContent).toContain("Check again");
     }
   },
 );

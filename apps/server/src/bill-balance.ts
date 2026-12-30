@@ -1,3 +1,4 @@
+import { isUnansweredCopy } from "./copied-bill-mark.js";
 import {
   receivedBeforeTip,
   type Transaction,
@@ -598,6 +599,7 @@ export async function readBillBalance(
     .select({
       billNumber: workingOrders.billNumber,
       billName: workingOrders.billName,
+      beforeRestore: workingOrders.beforeRestore,
       status: workingOrders.status,
       revision: workingOrders.revision,
       partyId: workingOrders.partyId,
@@ -771,6 +773,7 @@ export async function readBillBalance(
       ),
     }),
     tips: money(sumDecimals(tipsHeld(current))),
+    ...(dashboard && isUnansweredCopy(order) && { unansweredCopy: true as const }),
     ...(dashboard && { billNumber: order.billNumber, billName: order.billName }),
     ...(showTimeZone && clock && { timeZone: clock.timeZone }),
     ...(keeps.size && { keeps: [...keeps.values()] }),

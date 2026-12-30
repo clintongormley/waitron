@@ -509,7 +509,8 @@ export async function refundPayment(
             ),
           };
         }
-        await refuseUnansweredCopiedBill(tx, [workingOrderId]);
+        const reopened = await isReopenedIn(tx, null, workingOrderId);
+        if (reopened) await refuseUnansweredCopiedBill(tx, [workingOrderId]);
         if (dashboard) await requireDashboardRefundBill(tx, workingOrderId, !!req.overpaid);
         else if (req.drawer !== undefined && !req.requireDrawer)
           throw new AppError("drawer.assignment_changed", {});
@@ -538,8 +539,7 @@ export async function refundPayment(
         } else {
           await refusePaymentInFlight(tx, [workingOrderId]);
           // Its close could not file the money once it has gone.
-          if (await isReopenedIn(tx, null, workingOrderId))
-            await refuseGoodwillGivenAway(tx, deps, cfg, workingOrderId);
+          if (reopened) await refuseGoodwillGivenAway(tx, deps, cfg, workingOrderId);
         }
 
         if (backedOutExcess) await refuseWhileCorrectionOpen(tx, finalSale);
@@ -568,7 +568,7 @@ export async function refundPayment(
         if (req.overpaid) {
           const excess = balance
             ? overpaidOf(balance, closedExcess)
-            : status === "open" && (await isReopenedIn(tx, null, workingOrderId))
+            : status === "open" && reopened
               ? await reopenedOverpaid(tx, workingOrderId)
               : ((await excessOnIssuedSale(
                   tx,

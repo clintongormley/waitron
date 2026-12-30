@@ -14,6 +14,7 @@ import type {
 import { ReportingApi } from "./reporting-api.js";
 
 export interface OrderMoney extends BillMoneyBalance {
+  unansweredCopy?: boolean;
   overpaid: string;
   billNumber?: number | null;
   billName?: string | null;

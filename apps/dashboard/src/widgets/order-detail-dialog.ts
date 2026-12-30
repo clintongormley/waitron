@@ -563,6 +563,7 @@ export class OrderDetailDialog extends LitElement {
     if (
       !this.permissionContinuation ||
       this.changedBalance ||
+      balance.unansweredCopy ||
       this.unanswered ||
       this.#pendingRefund()
     )
@@ -618,7 +619,8 @@ export class OrderDetailDialog extends LitElement {
                 orderMoney.stale(retry, balance))
             )
               this.#unanswered.delete(detail.row.id);
-            if (this.card && this.#pendingRefund(balance)) this.#closeCard();
+            if (this.card && (balance.unansweredCopy || this.#pendingRefund(balance)))
+              this.#closeCard();
             else if (
               this.card &&
               !this.settling &&
