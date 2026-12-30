@@ -977,7 +977,11 @@ it("a failed Hours reread can be retried before choosing a date, and passive loo
   expect(dayWindow(m.root)!.querySelector("wt-disclosure")!.textContent).toBe(view);
 });
 
-it("keeps an incompatible request on Approvals without a refusal in Hours", async () => {
+it.each([
+  ["en-GB", "These times cannot be applied to the current record."],
+  ["es-ES", "Estas horas no se pueden aplicar al registro actual."],
+] as const)("keeps incompatible times off Hours in %s", async (language, message) => {
+  setLocale(language);
   const m = await mount({ live: true });
   await details(m.root);
   expect(dayRefusal(m.root)).toBe("");
@@ -991,6 +995,7 @@ it("keeps an incompatible request on Approvals without a refusal in Hours", asyn
     .poll(() => m.root.querySelector("workforce-hours-day-dialog")?.view?.revision)
     .toBe("incompatible");
   expect(dayRefusal(m.root)).toBe("");
+  expect(dayWindow(m.root)!.textContent).not.toContain(message);
   expect(dayWindow(m.root)!.querySelector('[href="/approvals"]')).toBeTruthy();
   expect(m.commands).toEqual([]);
 });

@@ -333,7 +333,7 @@ it("an admin can self-approve, a non-admin cannot, and nobody can self-decline o
 
 it.each([
   ["en-GB", "These times cannot be applied to the current record."],
-  ["es-ES", "Estas horas no se pueden aplicar al registro actual."],
+  ["es-ES", es["attendance.sequence_blocked"]],
 ] as const)("shows incompatible times on a live request in %s", async (language, message) => {
   setLocale(language);
   const m = await mount({ live: true });

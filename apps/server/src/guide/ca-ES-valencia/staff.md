@@ -525,8 +525,8 @@ que acaba l’endemà, mira el mes en què va començar.
 **Tot el personal** s’obre amb **Només diferències** activat. Desactiva’l per a vore també els torns que coincideixen amb el quadrant.
 Tria una persona per a comparar les hores treballades amb les previstes i vore cada dia fins hui, fins i tot els dies sense torn.
 
-Si els fitxatges d’una jornada acabada són correctes, tria **Aprova** a **Hores**.
-Obri una jornada per a revisar els fitxatges o tria **Edita** per a proposar un canvi. Fes Ctrl-clic (Cmd-clic en un Mac) a la jornada o a **Edita** per a obrir-ho en una altra pestanya.
+A **Hores**, obri una jornada per a revisar els fitxatges.
+Si la jornada ha acabat i els fitxatges són correctes, tria **Aprova**. Tria **Edita** per a proposar un canvi. Fes Ctrl-clic (Cmd-clic en un Mac) a la jornada o a **Edita** per a obrir-ho en una altra pestanya.
 
 Si el teu compte té una adreça electrònica i [el correu està configurat](email.md#set-up), reps un recordatori
 el dia abans del tancament quan el mes té hores que falten per a comprovar o sol·licituds pendents de revisió.

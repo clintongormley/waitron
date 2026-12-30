@@ -545,8 +545,8 @@ termina al día siguiente, búscalo en el mes en que empezó.
 **Todo el personal** se abre con **Solo diferencias** activado. Desactívalo para ver también los turnos que coinciden con el cuadrante.
 Elige a una persona para comparar las horas trabajadas con las previstas y ver cada día hasta hoy, incluso los días sin turno.
 
-Si los fichajes de una jornada terminada son correctos, pulsa **Aprobar** en **Horas**.
-Abre una jornada para revisar los fichajes o pulsa **Editar** para proponer un cambio. Para abrir la jornada o **Editar** en otra pestaña, haz clic con Ctrl (Cmd en Mac).
+En **Horas**, abre una jornada para revisar los fichajes.
+Si la jornada ha terminado y los fichajes son correctos, pulsa **Aprobar**. Pulsa **Editar** para proponer un cambio. Para abrir la jornada o **Editar** en otra pestaña, haz clic con Ctrl (Cmd en Mac).
 
 Si tu cuenta tiene una dirección de correo y [el correo está configurado](email.md#set-up), recibirás
 un recordatorio el día anterior al cierre si faltan fichajes por revisar o hay solicitudes

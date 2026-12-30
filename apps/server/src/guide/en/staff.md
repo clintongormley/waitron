@@ -517,8 +517,8 @@ shift, look in the month when the shift started.
 **Everyone** opens with **Only differences** on. Turn it off to see shifts that match the rota too.
 Choose a person to compare worked and planned hours and see every day through today, even days without a shift.
 
-If the times are right on a finished day, choose **Approve** in **Hours**.
-Open a day to check the times or choose **Edit** to propose a change. Ctrl-click the day or **Edit**
+Open a day in **Hours** to check the times.
+If the day has finished and the times are right, choose **Approve**. Choose **Edit** to propose a change. Ctrl-click the day or **Edit**
 (Cmd-click on a Mac) to open it in another tab.
 
 If your account has an email address and [email is set up](email.md#set-up), you receive a reminder

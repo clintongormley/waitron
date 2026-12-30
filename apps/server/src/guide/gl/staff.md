@@ -322,8 +322,8 @@ Abre **Horas** no panel. Usa as frechas a carón do mes para cambiar de mes e **
 **Todo o persoal** ábrese con **Só diferenzas** activado. Desactívao para ver tamén as quendas que coinciden co cadrante.
 Escolle unha persoa para comparar as horas traballadas coas previstas e ver cada día ata hoxe, mesmo os días sen quenda.
 
-Se as fichaxes dunha xornada rematada son correctas, preme **Aproba** en **Horas**.
-Abre un día para revisar as fichaxes ou preme **Edita** para propoñer un cambio. Para abrir o día ou **Edita** noutra lapela, fai clic con Ctrl (Cmd nun Mac).
+En **Horas**, abre unha xornada para revisar as fichaxes.
+Se a xornada rematou e as fichaxes son correctas, preme **Aproba**. Preme **Edita** para propoñer un cambio. Para abrir o día ou **Edita** noutra lapela, fai clic con Ctrl (Cmd nun Mac).
 
 Se a túa conta ten enderezo de correo e [o correo está configurado](email.md#set-up), recibirás un aviso a véspera do peche se faltan horas por comprobar ou hai solicitudes pendentes de revisión. Abre **Horas** desde o correo e comproba que o mes coincide co do aviso.
 
