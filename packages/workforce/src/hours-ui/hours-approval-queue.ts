@@ -1,4 +1,3 @@
-import type { ApprovalHours } from "../attendance-contract.js";
 import { detailListStyles, detailRow } from "@waitron/ui/src/detail-list.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import { repeat } from "lit/directives/repeat.js";
