@@ -138,7 +138,7 @@ export async function storeFoundRefunds(
 
 /** What came back counts for the receipt first and the rest for the tip; more than both still held,
  * when cash had already given some back, counts for the receipt. */
-async function receiptThenTip(
+export async function receiptThenTip(
   tx: Transaction,
   bill: typeof billPayments.$inferSelect,
   cents: number,

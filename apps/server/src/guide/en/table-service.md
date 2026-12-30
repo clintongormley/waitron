@@ -895,6 +895,11 @@ PIN.
 If a refund gets no answer, check the bill's payments before trying again. The first request may
 already have succeeded.
 
+If a colleague refunds the same receipt while you’re at the terminal, you may see “Refund
+recorded. The receipt hasn’t changed.” Waitron has counted the money you gave back and left the
+receipt as it was, even if a further reduction would fit. Check what the bill now shows as owing.
+Record each payout only once.
+
 ## Take the order {#service-steps}
 
 Look for **Take the order** on **Tables** when a seated table is still waiting for its first order.

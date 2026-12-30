@@ -168,14 +168,14 @@ export interface GiveBackAsk {
    * made, until a refusal has the receipt read again; the write refuses `give_back.changed` on
    * another, except when recording a hand-keyed card's refund. */
   refundsSeen: string[];
-  /** What the preview left under way, which the press does not send now. */
+  /** The amount excluded from this payout, including known returns. */
   leftUnderWay?: string;
   /** Staff have already given the money back on the separate terminal. */
   manualConfirmed?: boolean;
 }
 
 /** `POST /api/transactions/:saleId/give-back`, which takes `request`'s fields at the top level. */
-export interface GiveBackWrite extends Omit<GiveBackAsk, "leftUnderWay"> {
+export interface GiveBackWrite extends GiveBackAsk {
   submissionIds: GiveBackSubmissionIds;
   override?: { personId: string; pin: string };
 }
@@ -206,6 +206,7 @@ export type CorrectionReceiptPrint = {
 };
 
 export interface GiveBackOutcome {
+  paymentOnly?: true;
   /** One entry per part, except a refund or extra whose card refunds differ in state, or an extra a
    * reader stopped after its tip: one entry per refund. */
   parts: {

@@ -72,6 +72,7 @@ export interface GiveBackSubmissionIds {
 export type GiveBackPartState = "completed" | "pending" | "failed" | "not_started";
 
 export interface GiveBackOutcome {
+  paymentOnly?: true;
   /** One entry per part, except a refund or extra whose card refunds differ in state, or an extra a
    * reader stopped after its tip: one entry per refund. */
   parts: {
@@ -174,6 +175,7 @@ export interface GiveBackWrite {
   refundsSeen: string[];
   /** Staff have already refunded the money on the separate terminal. */
   manualConfirmed: boolean;
+  leftUnderWay?: string;
 }
 
 export function parseGiveBackWrite(body: Record<string, unknown>): GiveBackWrite {
@@ -202,6 +204,9 @@ export function parseGiveBackWrite(body: Record<string, unknown>): GiveBackWrite
   return {
     ...(body.drawer === undefined ? {} : { drawer: body.drawer }),
     manualConfirmed: body.manualConfirmed === true,
+    ...(body.manualConfirmed === true && body.leftUnderWay !== undefined
+      ? { leftUnderWay: centsToDecimal(moneyCents(body.leftUnderWay, "leftUnderWay")) }
+      : {}),
     request,
     reasonId,
     note: note === null || note.trim() === "" ? null : note.trim(),

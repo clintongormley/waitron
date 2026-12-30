@@ -141,6 +141,7 @@ function fingerprint(ask: GiveBackAsk): string {
         : part,
     ),
     ask.manualConfirmed === true,
+    ask.manualConfirmed && ask.leftUnderWay,
     ask.outsideNote,
   ]);
 }
@@ -237,6 +238,7 @@ export class GiveBackSession {
         expected,
         ...(sent.returned && { returned: sent.returned }),
         refundsSeen,
+        ...(manualConfirmed && { leftUnderWay: sent.leftUnderWay }),
         ...(manualConfirmed === undefined ? {} : { manualConfirmed }),
         submissionIds,
         ...(override === undefined ? {} : { override }),

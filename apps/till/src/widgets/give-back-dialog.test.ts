@@ -3862,6 +3862,22 @@ describe("sending", () => {
       root(el).querySelector<HTMLElementTagNameMap["wt-switch"]>("wt-switch[name=terminal-done]")!
         .label,
     ).toBe("I have refunded €30.00 on the separate card terminal");
+    api.giveBack.mockImplementationOnce(async (_saleId: string, body: GiveBackWrite) => ({
+      ...completedFor(body),
+      paymentOnly: true,
+      parts: [{ kind: "refund", amount: "30.00", state: "completed", refundId: "refund-1" }],
+    }));
+    root(el)
+      .querySelector("wt-switch[name=terminal-done]")!
+      .shadowRoot!.querySelector("input")!
+      .click();
+    await el.updateComplete;
+    root(el).querySelector<HTMLElement>("[data-record]")!.click();
+    await vi.waitFor(() =>
+      expect(outcomeText(el)).toContain("Refund recorded. The receipt hasn’t changed."),
+    );
+    expect(sent(api)).toMatchObject({ manualConfirmed: true, leftUnderWay: "15.00" });
+    expect(outcomeText(el)).toContain("€30.00");
   });
 
   it("shows a saved card refund and its Check again when the receipt cannot be read", async () => {

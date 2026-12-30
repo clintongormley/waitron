@@ -894,6 +894,11 @@ PIN que la registris a Waitron.
 Si no hi ha resposta a una devolució, comprova els pagaments del compte abans de tornar-ho a provar. Pot ser que la primera sol·licitud
 ja s’hagi completat.
 
+Si algú altre fa una devolució del mateix tiquet mentre fas servir el datàfon, pot aparèixer
+«Devolució registrada. El tiquet no ha canviat». Waitron ha comptat els diners que has tornat i ha
+deixat el tiquet com estava, encara que se’n pogués reduir l’import. Comprova quant queda per
+pagar al compte. Registra cada devolució una sola vegada.
+
 ## Pren la comanda {#service-steps}
 
 Cerca **Pren nota** a **Taules** quan els clients d’una taula ja estan asseguts i encara no han fet la primera comanda.

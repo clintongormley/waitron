@@ -983,6 +983,11 @@ rexistro en Waitron co seu PIN.
 Se non recibes resposta a unha devolución, comproba os pagamentos da conta antes de volver
 tentalo. Pode que a primeira solicitude xa dese resultado.
 
+Se outra persoa fai unha devolución do mesmo tícket mentres usas o datáfono, pode aparecer
+«Devolución rexistrada. O tícket non cambiou». Waitron contou os cartos que devolviches e deixou o
+tícket como estaba, aínda que se puidese reducir o importe. Comproba canto queda por pagar na
+conta. Rexistra cada devolución unha soa vez.
+
 ## Tomar nota {#service-steps}
 
 En **Mesas**, busca **Toma nota** cando un grupo xa estea sentado e aínda agarde para facer o

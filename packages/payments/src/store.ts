@@ -255,14 +255,28 @@ export async function recordVoid(tx: Transaction, params: Key): Promise<PaymentR
   return { ...row, state: "voided" };
 }
 
-/** Refundable from `captured` or `partially_refunded`, else `payment.not_refundable`; throws
- * `payment.refund_exceeds_capture` if the running total of refunds would exceed the capture. */
-export async function recordRefund(
+type RefundParams = Key & {
+  amount: Decimal;
+  authorizedBy?: string;
+  providerRefundRef?: string;
+  at?: Date;
+};
+
+export function recordRefund(tx: Transaction, params: RefundParams): Promise<PaymentRow> {
+  return storeRefund(tx, params, false);
+}
+
+export async function storeRefund(
   tx: Transaction,
-  params: Key & { amount: Decimal; authorizedBy?: string; providerRefundRef?: string; at?: Date },
+  params: RefundParams,
+  alreadyPaidOnTerminal: boolean,
 ): Promise<PaymentRow> {
   const row = await requireRow(tx, params);
-  if (row.state !== "captured" && row.state !== "partially_refunded") {
+  if (
+    row.state !== "captured" &&
+    row.state !== "partially_refunded" &&
+    !(alreadyPaidOnTerminal && row.state === "refunded")
+  ) {
     throw new AppError("payment.not_refundable", {
       paymentRef: params.paymentRef,
       state: row.state,
@@ -275,7 +289,8 @@ export async function recordRefund(
   const alreadyRefunded = sumDecimals(prior.map((r) => centsToDecimal(r.amount)));
   const afterThis = addDecimal(alreadyRefunded, params.amount);
   const captured = decimal(row.amount);
-  if (compareDecimal(afterThis, captured) > 0) {
+  // Two staff can each pay against the same balance before either records it.
+  if (compareDecimal(alreadyPaidOnTerminal ? params.amount : afterThis, captured) > 0) {
     throw new AppError("payment.refund_exceeds_capture", {
       paymentRef: params.paymentRef,
       captured,
@@ -292,7 +307,7 @@ export async function recordRefund(
     ...(params.at === undefined ? {} : { createdAt: params.at.toISOString() }),
   });
   const state: PaymentState =
-    compareDecimal(afterThis, captured) === 0 ? "refunded" : "partially_refunded";
+    compareDecimal(afterThis, captured) >= 0 ? "refunded" : "partially_refunded";
   await tx.update(payments).set({ state, updatedAt: nowIso() }).where(keyWhere(params));
   return { ...row, state };
 }

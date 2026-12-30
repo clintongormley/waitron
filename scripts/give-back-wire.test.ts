@@ -67,6 +67,7 @@ it("a press the till sends parses on the server as the same request, ids and ove
     ],
     refundsSeen: [LINE_2, LINE_1],
     manualConfirmed: true,
+    leftUnderWay: "3.00",
   };
   await session.submit(SALE, ask, { personId: BOSS, pin: "1234" });
 
@@ -100,6 +101,7 @@ it("a press the till sends parses on the server as the same request, ids and ove
     ],
     refundsSeen: [LINE_1, LINE_2],
     manualConfirmed: true,
+    leftUnderWay: "3.00",
   });
   expect(new Set(Object.values(sentIds)).size).toBe(4);
   expect(overrideOf(body)).toEqual({ personId: BOSS, pin: "1234" });

@@ -928,6 +928,11 @@ registro en Waitron con su PIN.
 Si una devolución no recibe respuesta, revisa los pagos de la cuenta antes de intentarla otra vez.
 La primera petición puede haberse completado.
 
+Si otra persona hace una devolución del mismo ticket mientras usas el datáfono, puede aparecer
+«Devolución registrada. El ticket no ha cambiado». Waitron ha contado el dinero que has devuelto y
+ha dejado el ticket como estaba, aunque aún se pudiera reducir el importe. Comprueba cuánto queda
+por pagar en la cuenta. Registra cada devolución una sola vez.
+
 ## Tomar nota {#service-steps}
 
 Busca **Tomar nota** en **Mesas** cuando una mesa ocupada aún espera su primer pedido. Abre la mesa

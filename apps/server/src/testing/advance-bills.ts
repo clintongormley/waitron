@@ -235,14 +235,16 @@ export function advanceBills(current: () => AdvanceVenue) {
   }
 
   /** Gives `amount` of `saleId` back as goodwill on `way` through Give money back, as its preview
-   * answers, a card's refund confirmed as hand-keyed, pressed under `cookie`; the press's answer,
+   * answers, pressed under `cookie`; the press's answer,
    * once it is checked to have succeeded. */
   async function giveBack(saleId: string, amount: string, way = "cash", cookie?: string) {
     const given = await press(
       saleId,
       {
         ...(await pressBody(saleId, amount, way)),
-        ...(way === "cash" ? {} : { manualConfirmed: true }),
+        ...((await viewOf(saleId)).ways.find((row) => row.way === way)?.manual
+          ? { manualConfirmed: true }
+          : {}),
       },
       cookie,
     );
@@ -335,6 +337,7 @@ export function advanceBills(current: () => AdvanceVenue) {
       ...request,
       reasonId: reason!.id,
       note: "Money given back",
+      leftUnderWay: shown.json.leftUnderWay,
       expected: shown.json.parts,
       refundsSeen: (await viewOf(saleId)).refundIds,
       submissionIds: {

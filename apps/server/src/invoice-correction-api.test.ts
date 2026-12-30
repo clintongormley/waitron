@@ -1551,6 +1551,7 @@ describe("a refund's last part sent again once its correction is filed", () => {
         correction: randomUUID(),
         leg: randomUUID(),
       },
+      leftUnderWay: "5.00",
       expected: parts,
       refundsSeen: await refundsSeenOn(venue.app, venue.cookie, saleId),
       ...(last === "cash" && { manualConfirmed: true }),
