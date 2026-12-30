@@ -732,7 +732,7 @@ export class BillPayCharge {
       record: () => void this.continue(),
       choose: (id) => {
         this.opts.setOtherCardMachineId(id);
-        this.opts.feedback().dismiss("refusal");
+        if (refused) this.opts.feedback().dismiss("refusal");
         this.opts.changedDraft();
       },
       type: (reference) => {

@@ -3889,6 +3889,12 @@ there are none, through `counterTarget(closed, pick)`, which a list drawing its 
 no word in front; a table held by another party with no name of its own reads "Seated". Tests:
 `table-picker.test.ts`.
 
+### Payment buttons (till)
+
+Pass `checking: "cash"` or `checking: "manual"` to `quietTenderActions` in
+`apps/till/src/widgets/quiet-pay.ts` while the box checks that choice. The button you pressed
+shows the spinner and the payment buttons stay disabled. Back remains available.
+
 ### Other card machine (till)
 
 `otherCardPay(view)` (`apps/till/src/widgets/other-card-pay.ts`) returns the whole screen, drawn
@@ -3897,7 +3903,8 @@ and passes it in: `machines`, `machineId`, `reference`, `refused`, `feedback`, `
 refusal's recovery link, or `nothing`), `notice` (what a
 sticker's tap or scan did while the screen is open, drawn under the fields), `busy`, `checks` and `ready`.
 Set `ready` only after the check passes. Reset the form's `checks.attempted` when you open it.
-Once you submit a charge, the steps and **It was declined** stay hidden until you go back. The screen sends no events; it calls
+The steps and **It was declined** wait for `ready`. Once you submit a charge, they stay hidden
+until you go back. The screen calls
 `choose(id)`, `type(reference)`, `record()` (It went through, and Enter in the operation number
 while It went through is enabled), `decline()` (It was declined) and `back()`. The same file's
 `openingMachine(machines, venue)` gives the machine the screen opens on, and

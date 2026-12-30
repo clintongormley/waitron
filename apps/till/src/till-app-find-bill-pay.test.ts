@@ -3279,7 +3279,7 @@ it("at 1280 px every step of Pay over the window, and Paid, takes the order colu
 
   inPay("[data-quiet-pay-manual]").click();
   await flush(el);
-  expect(inPay("[data-other-card-declined]")).not.toBeNull();
+  await expect.poll(() => inPay("[data-other-card-declined]")).not.toBeNull();
   expect(edges(shown), "Other card machine").toEqual(column);
   inPay("[data-other-card-declined]").click();
   await flush(el);

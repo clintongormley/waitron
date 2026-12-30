@@ -258,7 +258,7 @@ export function otherCardPay(view: {
           }}
           >${amount === "" ? t("bill_pay.method_other_terminal") : fill(t("other_card.record"), { amount })}</wt-button
         >`,
-        recording
+        recording || !view.ready
           ? nothing
           : html`<wt-button
               data-other-card-declined

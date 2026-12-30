@@ -21,7 +21,7 @@ import type { PresentedPayDetail } from "../widgets/presented-pay-dialog.js";
 import { CHANGED, PresentedTender } from "./presented-tender.js";
 import * as payInvoice from "./pay-invoice-choice.js";
 import { isInvoiceChanged } from "./held-invoice.js";
-import type { PayRefusal } from "../widgets/pay-refusal.js";
+import { refusalText, type PayRefusal } from "../widgets/pay-refusal.js";
 import { previewPayment } from "./pay-for-items.js";
 import {
   refusalOf,
@@ -328,19 +328,12 @@ export class WholeBillPay {
     try {
       const expected = this.host.expectedEditFor(open.billId);
       if (expected == null) throw { code: "draft.out_of_date" };
-      const preview = await previewPayment(
-        this.actions.api,
-        open.billId,
-        {
-          choice: { kind: "whole" },
-          pay: { method: "card" },
-        },
-        expected,
-      );
+      const ask = { choice: { kind: "whole" }, pay: { method: "card" } } as const;
+      const preview = await previewPayment(this.actions.api, open.billId, ask, expected);
       if (!this.presentedNow(id)) return false;
       const bill = this.actions.partyBills.find((row) => row.workingOrderId === open.billId);
       if (!bill || compareDecimal(decimal(preview.applied), decimal(bill.outstanding)) !== 0) {
-        this.showPresentedRefusal(id, CHANGED);
+        this.showPresentedRefusal(id, { ...CHANGED, manualCard: open.refusal?.manualCard });
         await this.presentedTender.rereadChanged(open, "tender.owed_changed");
         return false;
       }
@@ -351,7 +344,11 @@ export class WholeBillPay {
       if (this.actions.copiedBills.refused(error, open.billId)) this.closePresented(id);
       else {
         const refusal = refusalOf(error, false);
-        if (open.refusal?.manualCard && open.refusal.code === refusal.code) return false;
+        if (open.refusal?.manualCard) {
+          refusal.manualCard = true;
+          if (refusal.code !== "fiscal.taxpayer_domicile_missing")
+            refusal.text = `${refusalText({ ...refusal, manualCard: undefined })} ${t("recovery.manual_card")}`;
+        }
         this.showPresentedRefusal(id, refusal);
       }
       return false;
@@ -381,7 +378,11 @@ export class WholeBillPay {
     payOnReader: (...args) => this.#payPresentedOnReader(...args),
     payWhole: (...args) => this.#payWholeTab(...args),
     copiedRefusal: (...args) => this.actions.copiedBills.refused(...args),
-    refuse: (id, error) => this.showPresentedRefusal(id, this.host.counterRefusal(error)),
+    refuse: (id, error, manualCard) => {
+      const refusal = this.host.counterRefusal(error);
+      if (manualCard) refusal.manualCard = true;
+      this.showPresentedRefusal(id, refusal);
+    },
     unanswered: (billId) => this.shared.unanswered.get(billId)?.tender,
     close: (id) => this.closePresented(id),
     showRefusal: (id, refusal) => this.showPresentedRefusal(id, refusal),

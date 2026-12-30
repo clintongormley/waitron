@@ -553,6 +553,19 @@ it("shows charge steps for a new attempt after Back from a refused manual card",
   expect(root(el).querySelector("[data-other-card-declined]")).not.toBeNull();
 });
 
+it("keeps a failed check visible after Back from Other card machine", async () => {
+  const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
+  await showCardQuote(el, "120.00");
+  await click(el, "[data-quiet-pay-manual]");
+  const code = "fiscal.taxpayer_domicile_missing";
+  el.checkedQuote = { ...el.checkedQuote!, preview: null, refusal: { code } };
+  await el.updateComplete;
+  expect(actions(el).error).toContain(codeMessage(code));
+  el.leavePayChild("other-card");
+  await el.updateComplete;
+  expect(actions(el).error).toContain(codeMessage(code));
+});
+
 it("rechecks an unread Other card amount without recording a payment", async () => {
   const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
   await showCardQuote(el, "120.00");
@@ -572,7 +585,7 @@ it("rechecks an unread Other card amount without recording a payment", async () 
   await el.updateComplete;
   expect(root(el).querySelector("[data-first-read-retry]")).not.toBeNull();
   expect(button(el, "[data-pay-continue]").disabled).toBe(true);
-  expect(button(el, "[data-other-card-declined]").disabled).toBe(false);
+  expect(root(el).querySelector("[data-other-card-declined]")).toBeNull();
   el.retryQuote = vi.fn(async () => {});
   await click(el, "[data-first-read-retry]");
   expect(el.retryQuote).toHaveBeenCalledExactlyOnceWith(request);
@@ -6089,7 +6102,13 @@ it.each([
     await showCardQuote(el, "120.00");
     el.checkedQuote = { ...el.checkedQuote!, cash: el.checkedQuote!.preview };
     await el.updateComplete;
+    const requests = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
     await click(el, `[data-quiet-pay-${method}]`);
+    if (method === "manual") {
+      await expect.poll(() => requests.length).toBeGreaterThan(0);
+      el.checkedQuote = { ...el.checkedQuote!, request: requests.at(-1)! };
+      await el.updateComplete;
+    }
     const child = method === "cash" ? "[data-cash-pay]" : "[data-other-card-declined]";
     expect(root(el).querySelector(child)).not.toBeNull();
     if (fresh) el.equipment = equipmentWith(null);

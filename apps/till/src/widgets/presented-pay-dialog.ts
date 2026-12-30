@@ -205,7 +205,7 @@ export class TillPresentedPayDialog extends LitElement {
   @property({ type: Boolean }) canPayInParts = false;
   @property({ attribute: false }) deferredOffered: DeferredOffer = { state: "hidden" };
 
-  @state() private checkingPayment = false;
+  @state() private checkingPayment?: "manual" | "cash";
   @state() private manualOpen = false;
   @state() private externalRef = "";
   readonly #machineChecks = new FormFeedback(this);
@@ -296,19 +296,21 @@ export class TillPresentedPayDialog extends LitElement {
 
   /** A tap on greyed-out Cash or Other card machine starts nothing and says that the payment could
    * not be confirmed: in place of `card_timeout` or `sale.unconfirmed`, after any other refusal. */
-  async #unlessBarred(open: () => void): Promise<void> {
+  async #unlessBarred(method: "manual" | "cash"): Promise<void> {
     if (!this.readerOnly) {
       if (this.busy || this.checkingPayment) return;
       if (this.checkPayment) {
-        this.checkingPayment = true;
+        this.checkingPayment = method;
         try {
           if (!(await this.checkPayment())) return;
           await this.updateComplete;
         } finally {
-          this.checkingPayment = false;
+          this.checkingPayment = undefined;
         }
       }
-      if (this.isConnected) open();
+      if (!this.isConnected) return;
+      if (method === "cash") this.#openCash();
+      else this.#openManual();
     } else if (UNANSWERED_REFUSALS.has(this.shownRefusal?.code ?? "")) this.shownRefusal = null;
     else this.tappedOver = this.shownRefusal;
   }
@@ -649,7 +651,6 @@ export class TillPresentedPayDialog extends LitElement {
       payNeedsReader(this)
         ? readerNotShown(this.cardUnanswered)
         : undefined;
-    const busy = this.busy || this.checkingPayment;
     const barred = this.readerOnly ? { unavailable: t(UNCONFIRMED) } : {};
     const noMethod = offered
       ? null
@@ -690,7 +691,8 @@ export class TillPresentedPayDialog extends LitElement {
           ${this.#deferred()}
         </div>
         ${noMethod === null ? nothing : html`<p data-pay-no-method>${noMethod}</p>`}`,
-      actions: quietTenderActions(amount, busy, this.#landscape.matches, {
+      actions: quietTenderActions(amount, this.busy, this.#landscape.matches, {
+        checking: this.checkingPayment,
         offline: this.boxOffline,
         message: html`${payRefusal(this.notice, "message")}${footLine(
           orManagerFinalises(
@@ -714,14 +716,14 @@ export class TillPresentedPayDialog extends LitElement {
         cash: this.takesCash
           ? {
               primary: !this.takesReaderCard && !this.takesManualCard,
-              run: () => this.#unlessBarred(() => this.#openCash()),
+              run: () => this.#unlessBarred("cash"),
               ...barred,
             }
           : undefined,
         manual: this.takesManualCard
           ? {
               primary: !this.takesReaderCard,
-              run: () => this.#unlessBarred(() => this.#openManual()),
+              run: () => this.#unlessBarred("manual"),
               ...barred,
             }
           : undefined,

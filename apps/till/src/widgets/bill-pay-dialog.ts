@@ -1380,7 +1380,7 @@ export class TillBillPayDialog extends LitElement {
       this.#manual = undefined;
       this.#restore(this.#beforeManual);
       this.#beforeManual = undefined;
-      if (!this.refusal?.manualCard) this.#feedback.dismiss("refusal");
+      if (this.refusal?.field === "otherCardMachineId") this.#feedback.dismiss("refusal");
       void this.#focusButton("[data-quiet-pay-manual]");
     }
     this.quietEntry = false;

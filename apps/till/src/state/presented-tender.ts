@@ -33,7 +33,7 @@ interface PresentedTenderHost {
     refused: (error: unknown, earlierUnanswered: boolean) => boolean,
   ): Promise<boolean>;
   copiedRefusal(error: unknown, billId: string): boolean;
-  refuse(id: number, error: CounterError): void;
+  refuse(id: number, error: CounterError, manualCard: boolean): void;
   unanswered(billId: string): ConfirmPaymentDetail | undefined;
   close(id: number): void;
   showRefusal(id: number, refusal: PayRefusal | null): void;
@@ -130,6 +130,7 @@ export class PresentedTender {
       this.host.refuse(
         open.id,
         wholeTabErrorOf(error, { manualCard: tender.method === "card" }, earlierUnanswered),
+        tender.method === "card",
       );
       return true;
     });
@@ -183,7 +184,7 @@ export class PresentedTender {
     await this.#send(open, tender, (error, earlierUnanswered) => {
       if (machineRefused(error, open.id, this.host)) return true;
       if (!isNetworkFailure(error) && !unknownAfterRefusalBeforeRoute(error, earlierUnanswered))
-        this.host.refuse(open.id, wholeTabErrorOf(error, { manualCard }));
+        this.host.refuse(open.id, wholeTabErrorOf(error, { manualCard }), manualCard);
       return true;
     });
   }

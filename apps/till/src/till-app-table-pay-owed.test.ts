@@ -17,6 +17,7 @@ import {
   showBillFooter,
   stubApi,
   till,
+  wholeCard,
 } from "../test/bill-pay-app.js";
 import {
   deepActive,
@@ -303,6 +304,9 @@ it("Other card machine pressed for an amount the bill no longer owes returns to 
     billOf({ status: "placed", outstanding: "80.00", hasPayments: true }),
   ]);
 
+  vi.mocked(el.api.previewBillPayment)
+    .mockResolvedValueOnce(wholeCard)
+    .mockResolvedValueOnce({ ...wholeCard, applied: "80.00", charged: "80.00" });
   await recordOtherCard(shown, "op-7");
 
   await vi.waitFor(() => expect(amountOn(shown)).toBe(money("80.00")));

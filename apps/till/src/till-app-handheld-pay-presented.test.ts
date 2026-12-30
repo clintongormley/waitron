@@ -613,21 +613,27 @@ describe("a presented bill on a handheld", () => {
     expect(await sheetMessage(el)).toBe(codeMessage("bill.allocation_changed"));
   });
 
-  it("leaves Pay while the preview is waiting and ignores its answer", async () => {
-    const check = deferred<typeof wholeCard>();
-    const previewBillPayment = vi.fn().mockReturnValue(check.promise);
-    const { el } = await openPresented({ previewBillPayment });
-    await userEvent.click(inPresented(el, "[data-quiet-pay-manual]")!);
-    expect(previewBillPayment).toHaveBeenCalledOnce();
-    history.back();
-    try {
-      await expect.poll(() => presented(el)).toBeNull();
-    } finally {
-      check.resolve(wholeCard);
-      await flush(el);
-    }
-    expect(presented(el)).toBeNull();
-  });
+  it.each(["manual", "cash"])(
+    "leaves Pay while %s checks and ignores its answer",
+    async (method) => {
+      const check = deferred<typeof wholeCard>();
+      const previewBillPayment = vi.fn().mockReturnValue(check.promise);
+      const { el } = await openPresented({ previewBillPayment });
+      const way = (name: string) => inPresented(el, `[data-quiet-pay-${name}]`)!;
+      await userEvent.click(way(method));
+      expect(previewBillPayment).toHaveBeenCalledOnce();
+      expect.soft(way(method)).toHaveProperty("loading", true);
+      expect.soft(way("card")).toHaveProperty("loading", false);
+      history.back();
+      try {
+        await expect.poll(() => presented(el)).toBeNull();
+      } finally {
+        check.resolve(wholeCard);
+        await flush(el);
+      }
+      expect(presented(el)).toBeNull();
+    },
+  );
 
   it("returns a copied bill to the copied bill question on preview refusal", async () => {
     const { el } = await openPresented({
@@ -641,30 +647,37 @@ describe("a presented bill on a handheld", () => {
     expect(el.shadowRoot!.querySelector("till-copied-bill-dialog")).not.toBeNull();
   });
 
-  it("keeps the charge warning on Back and through a failed and successful recheck", async () => {
-    const refusal = { code: "fiscal.taxpayer_domicile_missing", status: 409 };
-    const previewBillPayment = vi.fn().mockResolvedValue(wholeCard);
-    const { el } = await openPresented({
-      previewBillPayment,
-      collectOrder: vi.fn().mockRejectedValue(refusal),
-    });
-    const manual = () => userEvent.click(inPresented(el, "[data-quiet-pay-manual]")!);
-    await manual();
-    pastEarlyPress();
-    await userEvent.click(inPresented(el, "[data-pay-continue]")!);
-    await flush(el);
-    emit(inPresented(el, "wt-top-bar")!, "wt-back");
-    await expect.poll(() => inPresented(el, "[data-quiet-pay-manual]")).not.toBeNull();
-    expect(await sheetMessage(el)).toContain(t("recovery.manual_card"));
-    previewBillPayment.mockRejectedValueOnce(refusal);
-    await manual();
-    await flush(el);
-    expect(await sheetMessage(el)).toContain(t("recovery.manual_card"));
-    await manual();
-    await flush(el);
-    expect(inPresented(el, ".other-card-steps")).not.toBeNull();
-    expect(await sheetMessage(el)).toContain(t("recovery.manual_card"));
-  });
+  it.each(["fiscal.taxpayer_domicile_missing", "invoice.choice_changed"])(
+    "keeps the charge warning for %s on Back and recheck",
+    async (code) => {
+      const refusal = { code, status: 409 };
+      const previewBillPayment = vi.fn().mockResolvedValue(wholeCard);
+      const { el } = await openPresented({
+        previewBillPayment,
+        collectOrder: vi.fn().mockRejectedValue(refusal),
+      });
+      const manual = () => userEvent.click(inPresented(el, "[data-quiet-pay-manual]")!);
+      await manual();
+      pastEarlyPress();
+      await userEvent.click(inPresented(el, "[data-pay-continue]")!);
+      await flush(el);
+      emit(inPresented(el, "wt-top-bar")!, "wt-back");
+      await expect.poll(() => inPresented(el, "[data-quiet-pay-manual]")).not.toBeNull();
+      expect(await sheetMessage(el)).toContain(t("recovery.manual_card"));
+      previewBillPayment.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      await manual();
+      await flush(el);
+      expect.soft(await sheetMessage(el)).toContain(t("recovery.manual_card"));
+      previewBillPayment.mockRejectedValueOnce(refusal);
+      await manual();
+      await flush(el);
+      expect(await sheetMessage(el)).toContain(t("recovery.manual_card"));
+      await manual();
+      await flush(el);
+      expect(inPresented(el, ".other-card-steps")).not.toBeNull();
+      expect(await sheetMessage(el)).toContain(t("recovery.manual_card"));
+    },
+  );
 
   it("another card machine with no operation number sends none", async () => {
     const { el } = await openPresented();

@@ -201,6 +201,7 @@ export const operationField = (pay: LitElement) =>
 export async function openOtherCard(pay: LitElement): Promise<void> {
   root(pay).querySelector<HTMLElement>("[data-quiet-pay-manual]")!.click();
   await settle(pay);
+  await expect.poll(() => operationField(pay)).not.toBeNull();
 }
 
 /** Presses Other card machine, types the operation number and presses It went through. */

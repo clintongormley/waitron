@@ -495,6 +495,7 @@ export function quietTenderActions(
   busy: boolean,
   row: boolean,
   {
+    checking,
     offline,
     card,
     cash,
@@ -502,6 +503,7 @@ export function quietTenderActions(
     defer,
     message,
   }: {
+    checking?: "cash" | "manual";
     offline?: boolean;
     /** `checkAgain`: the card already sent has no known outcome. */
     card?: QuietTenderAction & { retry: boolean; checkAgain?: boolean };
@@ -512,6 +514,7 @@ export function quietTenderActions(
     message?: TemplateResult;
   },
 ): TemplateResult {
+  const locked = busy || !!checking;
   const cardIcon = busy ? nothing : html`<wt-icon name="pay-card"></wt-icon>`;
   const manualButton =
     manual === undefined
@@ -520,8 +523,8 @@ export function quietTenderActions(
           data-quiet-pay-manual
           slot=${manual.primary ? nothing : "link"}
           variant=${manual.primary ? "primary" : "ghost"}
-          .loading=${busy && manual.primary === true}
-          .disabled=${busy || offline || manual.disabled === true}
+          .loading=${checking === "manual" || (busy && manual.primary === true)}
+          .disabled=${locked || offline || manual.disabled === true}
           .unavailable=${manual.unavailable !== undefined}
           aria-description=${manual.unavailable ?? nothing}
           @click=${manual.run}
@@ -539,7 +542,7 @@ export function quietTenderActions(
             variant="primary"
             ${ignoreEarlyPress()}
             .loading=${busy}
-            .disabled=${busy || (offline && !card.checkAgain) || card.disabled === true}
+            .disabled=${locked || (offline && !card.checkAgain) || card.disabled === true}
             .unavailable=${card.unavailable !== undefined}
             aria-description=${card.unavailable ?? nothing}
             @click=${card.run}
@@ -559,7 +562,8 @@ export function quietTenderActions(
       : html`<wt-button
           data-quiet-pay-cash
           variant=${cash.primary ? "primary" : "secondary"}
-          .disabled=${busy || offline || cash.disabled === true}
+          .loading=${checking === "cash"}
+          .disabled=${locked || offline || cash.disabled === true}
           .unavailable=${cash.unavailable !== undefined}
           aria-description=${cash.unavailable ?? nothing}
           @click=${cash.run}
