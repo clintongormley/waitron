@@ -4,6 +4,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { FALLBACK_LOCALE, guideLanguage, isAppError, isDashboardPath } from "@waitron/shared";
 import {
   BUCKET_WAIT_WORDS,
+  LIVE_BOX_WORDS,
   REPLACED_PAGE_WORDS,
   SHUTDOWN_WAIT_WORDS,
   WAITING_PAGE_WORDS,
@@ -14,7 +15,7 @@ import { errnoOf } from "./errno.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import type { Logger } from "./logger.js";
 import { escapeHtml } from "./html-page.js";
-import { BOX_FORM_STYLE, pageLanguage, renderLogoBoxPage } from "./guide-pages.js";
+import { formLine, BOX_FORM_STYLE, pageLanguage, renderLogoBoxPage } from "./guide-pages.js";
 
 /** A failure's log fields: an app error's log-only `reason` when it carries one, else its errno. */
 export function failureFields(error: unknown): Record<string, string | null> {
@@ -50,15 +51,18 @@ export function pageReturnPath(value: unknown): string {
   return url.pathname + url.search;
 }
 
-export function leaveWhenDone(destination: string): string {
+export function leaveWhenDone(destination: string, live = false): string {
   return `<script>
 (() => {
   const destination = ${JSON.stringify(destination).replaceAll("<", "\\u003c")};
   const ask = async () => {
     try {
       const response = await fetch(destination, { cache: "no-store", headers: { accept: "text/html" }, signal: AbortSignal.timeout(5000) });
-      const waiting = response.headers.has("${WAITING_HEADER.toLowerCase()}");
-      if (response.ok && !waiting) {
+      const waiting = response.headers.get("${WAITING_HEADER.toLowerCase()}");
+      const changed = waiting && (waiting === "live") !== ${live};
+      const editing = changed && [...document.querySelectorAll('form input:not([type="hidden"])')].some(input =>
+        input.type === "checkbox" ? input.checked : input.value !== "");
+      if (response.ok && (!waiting || (changed && !editing))) {
         if (destination === "/" && location.pathname === "/" && location.hash === "#box-guides")
           return location.reload();
         return location.replace(destination);
@@ -101,6 +105,10 @@ ${form}${leaveWhenDone(pageReturnPath(destination))}`,
   );
 }
 
+export function openBoxButton(url: string, label: string): string {
+  return `<p><a class="box-button" href="${escapeHtml(url)}">${escapeHtml(label)}</a></p>`;
+}
+
 export function foldedDownload(heading: string, content: string, open: boolean): string {
   return `<details class="others"${open ? " open" : ""}><summary>${escapeHtml(heading)}</summary>
 ${content}</details>\n`;
@@ -112,17 +120,41 @@ export function renderWaitingPage(
   locale: WaitingUiLocale,
   section = "",
   destination = "/",
+  live?: { urls: readonly string[]; lastSale: string; refused: boolean; secure: boolean },
 ): string {
   const text = WAITING_PAGE_WORDS[locale];
-  const title = `${text.title[0]}${other}${text.title[1]}`;
+  const words = LIVE_BOX_WORDS[locale];
+  const title = live ? words.onTitle : `${text.title[0]}${other}${text.title[1]}`;
+  let body = `<p>${escapeHtml(text.body[0])}<strong>${escapeHtml(other)}</strong>${escapeHtml(text.body[1])}</p>`;
+  if (live) {
+    const names = new Intl.ListFormat(locale).format(live.urls.map((url) => new URL(url).host));
+    const message = escapeHtml(words.onBody)
+      .replace(
+        /\[(.*?)\]/,
+        `<a href="/help/${guideLanguage(locale)}/servers#remove-a-spare">$1</a>`,
+      )
+      .replace(
+        "({a})",
+        () => `<span class="box-name">(<strong>${escapeHtml(names)}</strong>)</span>`,
+      );
+    body = `<p>${message}</p>
+${live.lastSale}${live.refused ? formLine(words.refused) : ""}`;
+    section = `<h2>${escapeHtml(words.there)}</h2>
+${live.urls.map((url) => openBoxButton(url, text.carryOn.openMain)).join("\n")}
+<h2>${escapeHtml(words.here)}</h2>
+<p>${escapeHtml(live.secure ? words.how : text.carryOn.insecure)}</p>
+${section}`;
+  }
   return renderLogoBoxPage(
     locale,
     title,
     `<h1>${escapeHtml(title)}</h1>
-<p>${escapeHtml(text.body[0])}<strong>${escapeHtml(other)}</strong>${escapeHtml(text.body[1])}</p>
-${section === "" ? "" : `<section>\n${section}</section>\n`}${leaveWhenDone(pageReturnPath(destination))}`,
+${body}
+${section === "" ? "" : `<section>\n${section}</section>\n`}${leaveWhenDone(pageReturnPath(destination), !!live)}`,
     `${WAITING_FORM_STYLE}
 ${BOX_PAGE_DISCLOSURE_STYLE}
+.box-name { display: inline-block; max-width: 100%; }
+section > p:has(> .box-button) { margin: var(--wt-space-3) 0 0; }
 details.others { margin-top: var(--wt-space-6); }
 details.others > form:last-of-type { margin-block-end: var(--wt-space-4); }
 summary:focus-visible { outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }

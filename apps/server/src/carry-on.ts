@@ -41,11 +41,12 @@ import { createPasswordThrottle, type PasswordThrottle } from "./password-thrott
 import { isSecure } from "./encrypted-connection.js";
 import { escapeHtml } from "./html-page.js";
 import { formLine, pageLanguage, renderLogoBoxPage } from "./guide-pages.js";
-import { readSuccessor, successorText } from "./restricted-page.js";
+import { readSuccessor, successorText, type OldBoxDownloadState } from "./restricted-page.js";
 import { knownHandoverSuccessor, type StartPeerCheckOutcome } from "./start-peer-check.js";
 import {
   failureFields,
   otherBoxPhrase,
+  openBoxButton,
   renderShutdownWaitingPage,
   renderWaitingPage,
   pageReturnPath,
@@ -90,6 +91,14 @@ export interface CarryOnDeps {
   credentialKeyRing: KeyRing;
   /** Whether a request reached the box over HTTPS from this page; tests replace it. */
   secure?: (c: Context) => boolean;
+  livePage: (
+    c: Context,
+    locale: WaitingUiLocale,
+    destination: string,
+    lastSale: string,
+    download?: OldBoxDownloadState,
+    refused?: boolean,
+  ) => string | undefined;
   /** The boxes the latest check waited on. */
   peerNodeIds: () => readonly string[];
   addressesOf: (ids: readonly string[]) => Promise<readonly (string | null)[]>;
@@ -245,7 +254,12 @@ const refresh = (destination: string) =>
 const flowPage = (locale: WaitingUiLocale, title: string, body: string, head = "") =>
   renderLogoBoxPage(locale, title, `<h1>${escapeHtml(title)}</h1>\n${body}`, "", head);
 
-export function mountCarryOn(app: Hono, deps: CarryOnDeps): WaitingPageSection {
+export function mountCarryOn(
+  app: Hono,
+  deps: CarryOnDeps,
+): (
+  ...args: [...Parameters<WaitingPageSection>, OldBoxDownloadState?]
+) => ReturnType<WaitingPageSection> {
   const passwordThrottle = deps.throttle ?? createPasswordThrottle();
   const lastSale = async (locale: WaitingUiLocale) => {
     if (deps.shutdown) return "";
@@ -430,8 +444,12 @@ export function mountCarryOn(app: Hono, deps: CarryOnDeps): WaitingPageSection {
           formSection({ ...view, message: words.failed }, other, words, destination, shutdown),
           500,
         );
-      case "live":
-        return page(formLine(words.peerAnsweredTitle), 409);
+      case "live": {
+        const live = deps.livePage(c, locale, destination, await lastSale(locale), undefined, true);
+        return live === undefined
+          ? page(formLine(words.peerAnsweredTitle), 409)
+          : c.html(live, 409);
+      }
       case "stopped":
         return restarting();
       case "carried-on":
@@ -453,7 +471,7 @@ export function mountCarryOn(app: Hono, deps: CarryOnDeps): WaitingPageSection {
       if (newer != null) {
         turn.abandon();
         return page(
-          `<p role="alert">${escapeHtml(words.bucketMain)}</p>\n${newer.contactUrl === "" ? "" : `<p><a href="${escapeHtml(newer.contactUrl)}">${escapeHtml(words.openMain)}</a></p>\n`}`,
+          `<p role="alert">${escapeHtml(words.bucketMain)}</p>\n${newer.contactUrl === "" ? "" : openBoxButton(newer.contactUrl, words.openMain)}`,
           409,
         );
       }
@@ -496,7 +514,7 @@ export function mountCarryOn(app: Hono, deps: CarryOnDeps): WaitingPageSection {
     return carriedOn();
   });
 
-  return async (c, other, locale, destination) => {
+  return async (c, other, locale, destination, download) => {
     const words = WAITING_PAGE_WORDS[locale].carryOn;
     const shutdown = deps.shutdown === undefined ? undefined : SHUTDOWN_WAIT_WORDS[locale];
     const successor = await knownHandoverSuccessor(deps.node, deps.nodeId);
@@ -508,11 +526,12 @@ export function mountCarryOn(app: Hono, deps: CarryOnDeps): WaitingPageSection {
           knownBody(await successorName(successor, locale), words, false),
         ),
       };
+    const sale = await lastSale(locale);
+    const live = deps.livePage(c, locale, destination, sale, download);
+    if (live !== undefined) return { page: live };
     const section = (deps.secure ?? isSecure)(c)
       ? formSection(BLANK, other, words, destination, shutdown)
       : `<p>${escapeHtml(words.insecure)}</p>\n`;
-    return shutdown
-      ? { page: renderPage(other, locale, section, destination) }
-      : (await lastSale(locale)) + section;
+    return shutdown ? { page: renderPage(other, locale, section, destination) } : sale + section;
   };
 }

@@ -205,6 +205,7 @@ export function createMainBoxAsk(
 export interface StartPeerCheckOutcome {
   result: StartCheckResult;
   pauseSales?: true;
+  refusingUrls?: readonly string[];
   peerAnswered?: true;
   hasCountedPeer?: true;
   /** For `superseded`, the box the restriction names, or `null` (see `successorAfterCheck`). */
@@ -353,7 +354,10 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
       ...(why === undefined ? {} : { why: why === "no_answer" ? (askWhy.get(id) ?? why) : why }),
     })),
   });
+  const refusingUrls =
+    held?.body.nodes.filter((n) => unknownTo.has(n.nodeId)).map((n) => n.contactUrl) ?? [];
   const outcome: StartPeerCheckOutcome = {
+    ...(result === "wait" && refusingUrls.length ? { refusingUrls } : {}),
     result,
     ...(result === "wait" && (signedReply || answers.some((a) => a.answer === "pause"))
       ? { peerAnswered: true as const }

@@ -27,6 +27,8 @@ import { escapeHtml } from "./html-page.js";
 import {
   failureFields,
   renderBucketWaitingPage,
+  renderWaitingPage,
+  WAITING_HEADER,
   waitingPageAnswer,
   waitingPageRoute,
   type WaitingPageSection,
@@ -58,6 +60,7 @@ export interface WaitingStartDeps {
   pageCheck: MiddlewareHandler;
   /** The boxes this one waits for, as the check that began the wait named them. */
   waitingOn: readonly string[];
+  refusingUrls?: readonly string[];
   /** The page's name for each box (`readBoxAddresses`: its address, never its venue name). */
   addressesOf: (ids: readonly string[]) => Promise<readonly (string | null)[]>;
   /**
@@ -148,10 +151,38 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
     log,
   );
   let waitingOn = deps.waitingOn;
+  let refusingUrls = deps.refusingUrls;
   let section: WaitingPageSection | undefined;
   if (deps.carryOn !== undefined) {
     const { carryOn } = deps;
     const throttle = createPasswordThrottle();
+    const livePage = (
+      c: Context,
+      locale: WaitingUiLocale,
+      destination: string,
+      lastSale: string,
+      download?: OldBoxDownloadState,
+      refused = false,
+    ) => {
+      if (!refusingUrls?.length) return undefined;
+      const secure = (carryOn.secure ?? isSecure)(c);
+      c.header(WAITING_HEADER, "live");
+      const form = downloadForm(
+        RESTRICTED_DOWNLOAD_WORDS[locale].waiting,
+        locale,
+        secure,
+        download,
+        destination,
+        carryOn.passkey !== undefined,
+        "secondary",
+      );
+      return renderWaitingPage("", locale, form, destination, {
+        urls: refusingUrls,
+        lastSale,
+        secure,
+        refused,
+      });
+    };
     const carryOnSection =
       carryOn.successorUrl !== undefined
         ? undefined
@@ -159,6 +190,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
             ...carryOn,
             node: deps.node,
             nodeId: deps.nodeId,
+            livePage,
             peerNodeIds: () => waitingOn,
             addressesOf: deps.addressesOf,
             chartTerm: async () => (await deps.readMembership())?.body.term ?? 0,
@@ -185,7 +217,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
       let drawn: string | { page: string };
       let downloadAction: "primary" | "secondary" = "secondary";
       try {
-        drawn = await carryOnSection(c, other, locale, destination);
+        drawn = await carryOnSection(c, other, locale, destination, download);
       } catch (error) {
         log("warn", "waiting_page.section_failed", failureFields(error));
         downloadAction = "primary";
@@ -379,6 +411,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
       void leave({ kind: "checked", outcome });
       return;
     }
+    if (outcome) refusingUrls = outcome.refusingUrls;
     if (outcome?.waitingOn !== undefined) waitingOn = outcome.waitingOn;
     if (!carrying) schedule();
   };

@@ -1321,6 +1321,7 @@ async function bootServer(
       const waitingStart = openStartupWait(startupWait, {
         kind: "peer",
         waitingOn: outcome.waitingOn ?? [],
+        refusingUrls: outcome.refusingUrls,
         held: await readNodeMembership(db),
         check: checkAtStart,
       });

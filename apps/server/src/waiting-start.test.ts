@@ -907,14 +907,27 @@ describe("the waiting start", () => {
     it("checks again after sign-in and permits takeover only once the other box falls silent", async () => {
       await h.waiting.server.close();
       let live = true;
-      h = harness(async () => (live ? { ...WAIT, peerAnswered: true } : WAIT), {
+      const refusingUrls = ["https://spare.example:9443"];
+      h = harness(async () => (live ? { ...WAIT, peerAnswered: true, refusingUrls } : WAIT), {
         node: suite.node,
         intervalMs: 60_000,
         carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
       });
       const refused = await post({ ...ADMIN, ...BOTH });
       expect(refused.status).toBe(409);
-      expect(await refused.text()).not.toContain('action="/carry-on"');
+      const html = await refused.text();
+      expect(html).not.toContain('action="/carry-on"');
+      const message = "This box did not take over, because the other box is still live.";
+      expect(html).toContain(message);
+      const refreshed = await page();
+      expect(refreshed).not.toContain(message);
+      for (const shown of [html, refreshed]) {
+        expect(shown).toContain("<h1>Another main box is still live</h1>");
+        expect(shown).toContain('class="box-button" href="https://spare.example:9443"');
+        expect(shown).toContain("/help/en/servers#remove-a-spare");
+        expect(shown).toContain('action="/old-box-data"');
+        expect(shown).not.toContain('action="/carry-on"');
+      }
       expect(await events()).toEqual([]);
       await stillWaiting();
       live = false;
@@ -960,6 +973,7 @@ describe("the waiting start", () => {
       expect(response.status).toBe(409);
       const body = await response.text();
       expect(body).toContain("https://m2.test");
+      expect(body).toContain('class="box-button" href="https://m2.test"');
       expect(body).toContain("backup");
       expect(await events()).toEqual([]);
       expect(await readHandoverRestriction(suite.node, NODE_ID)).toBeNull();

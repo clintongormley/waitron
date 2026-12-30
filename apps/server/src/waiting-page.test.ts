@@ -30,6 +30,7 @@ async function page(names: readonly (string | null)[], language: string): Promis
 function openPage(
   answer: (url: string, init: RequestInit) => Promise<Response>,
   destination = "/",
+  editing = () => false,
 ) {
   const script = [
     ...renderWaitingPage("Spare", "en-GB", "", destination).matchAll(
@@ -50,6 +51,7 @@ function openPage(
   vm.runInNewContext(script, {
     fetch,
     location: { replace },
+    document: { querySelectorAll: () => [{ type: "email", value: editing() ? "a" : "" }] },
     setTimeout: add,
     AbortSignal: {
       timeout: (ms: number) => {
@@ -216,6 +218,20 @@ describe("the waiting page", () => {
     const response = await app.request("/app/assets/app.js", { headers: { accept: "*/*" } });
     expect(response.status).toBe(404);
     expect(response.headers.get("content-type")).not.toContain("text/html");
+  });
+
+  it("opens the live box page once the form is empty, without posting it", async () => {
+    let typing = true;
+    const page = openPage(
+      async () => new Response(null, { headers: { "X-Waitron-Waiting": "live" } }),
+      "/app/",
+      () => typing,
+    );
+    await page.advance(5000);
+    expect(page.replace).not.toHaveBeenCalled();
+    typing = false;
+    await page.advance(5000);
+    expect(page.replace).toHaveBeenCalledExactlyOnceWith("/app/");
   });
 
   it("stays on the waiting page's own answer, a refusal or a failed fetch, and leaves at the next turn that answers otherwise", async () => {
