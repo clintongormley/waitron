@@ -73,18 +73,30 @@ export class AddHours {
     return this.host.renderRoot.querySelector<HTMLElement>(".add-hours");
   }
 
-  async open(column: PaintColumn, cutover: string, trigger: HTMLElement): Promise<void> {
+  async open(
+    column: PaintColumn,
+    cutover: string,
+    trigger: HTMLElement,
+    minute = 0,
+  ): Promise<void> {
     const brushes = this.brushes();
     if (brushes.length === 0) return;
     const chosen = this.host.chosen;
+    const steps = quarterSteps(cutover);
+    const end = steps.findIndex((step) => step > minute);
+    const index = end < 0 ? steps.length - 1 : end;
     const draft = {
       column,
       cutover,
       trigger,
       brush: chosen !== undefined && brushes.includes(chosen) ? chosen : brushes[0]!,
-      startsAt: cutover,
-      endsAt: clockAt(quarterSteps(cutover)[1]!, cutover),
+      startsAt: clockAt(steps[index - 1]!, cutover),
+      endsAt: clockAt(steps[index]!, cutover),
     };
+    if (this.host.changeHours) {
+      const { startsAt, endsAt, brush: periodId } = draft;
+      return this.host.changeHours(column.key, startsAt, { startsAt, endsAt, periodId });
+    }
     this.#draft = draft;
     this.host.requestUpdate();
     await this.host.updateComplete;

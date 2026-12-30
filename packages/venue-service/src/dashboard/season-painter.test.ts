@@ -1741,3 +1741,84 @@ it("copies Monday to a ticked phone day and clears Monday alone", async () => {
     await page.viewport(1280, 900);
   }
 });
+
+it("opens the quarter clicked on an empty day with the selected period", async () => {
+  const { painter } = await mount({ initialPeriodId: "p2" });
+  const day = grid(painter).shadowRoot!.querySelector('.day[data-column="3"]')!;
+  const box = day.getBoundingClientRect();
+  day
+    .querySelector(".all-closed")!
+    .dispatchEvent(
+      new MouseEvent("click", { bubbles: true, clientY: box.top + box.height * (430 / 1440) }),
+    );
+  await painter.updateComplete;
+  const dialog = painter.shadowRoot!.querySelector("wt-modal");
+  expect(dialog?.heading).toBe("Add hours on Wednesday");
+  expect([...dialog!.querySelectorAll("wt-combobox")].map((c) => c.value)).toEqual([
+    "p2",
+    "13:00",
+    "13:15",
+  ]);
+  chip(painter, "apply-hours")!.click();
+  await settle(painter);
+  expect(grid(painter).days.get("3")).toEqual([slot("p2", "13:00", "13:15")]);
+});
+
+it("lets a tablet swipe scroll and paints only after holding", async () => {
+  const { painter } = await mount();
+  const day = grid(painter).shadowRoot!.querySelector<HTMLElement>('.day[data-column="3"]')!;
+  const box = day.getBoundingClientRect();
+  const point = (type: string, hour: number) =>
+    day.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        composed: true,
+        pointerType: "touch",
+        pointerId: 7,
+        clientY: box.top + (box.height * hour) / 24,
+      }),
+    );
+  const scrollAllowed = () => day.dispatchEvent(new Event("touchmove", { cancelable: true }));
+  point("pointerdown", 7);
+  point("pointermove", 9);
+  expect(scrollAllowed()).toBe(true);
+  point("pointerup", 9);
+  await settle(painter);
+  expect(painter.edited().departments).toEqual([]);
+  expect(getComputedStyle(day).touchAction).not.toBe("none");
+  point("pointerdown", 7);
+  await new Promise((resolve) => setTimeout(resolve, 550));
+  point("pointermove", 9);
+  expect(scrollAllowed()).toBe(false);
+  point("pointerup", 9);
+  await settle(painter);
+  expect(scrollAllowed()).toBe(true);
+  expect(grid(painter).days.get("3")).toEqual([slot("p1", "13:00", "15:00")]);
+});
+
+it("resizes both ends of Lunch without painting the selected Dinner", async () => {
+  const { painter } = await mount({ model: openOn(3), initialPeriodId: "p2" });
+  const day = grid(painter).shadowRoot!.querySelector<HTMLElement>('.day[data-column="3"]')!;
+  for (const [edge, hours] of [
+    ["start", 1],
+    ["end", -2],
+  ] as const) {
+    const block = day.querySelector("button")!;
+    await userEvent.hover(block);
+    const handle = block.querySelector<HTMLElement>(`[data-edge="${edge}"]`);
+    expect(handle?.checkVisibility({ checkOpacity: true })).toBe(true);
+    const y = handle!.getBoundingClientRect().top;
+    const height = day.getBoundingClientRect().height;
+    const point = (type: string, clientY: number) =>
+      handle!.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, composed: true, pointerId: 7, clientY }),
+      );
+    point("pointerdown", y);
+    point("pointermove", y + (hours * height) / 24);
+    await grid(painter).updateComplete;
+    expect(day.querySelector(".preview")?.textContent).toContain("Lunch");
+    point("pointerup", y + (hours * height) / 24);
+    await settle(painter);
+  }
+  expect(grid(painter).days.get("3")).toEqual([slot("p1", "07:00", "10:00")]);
+});

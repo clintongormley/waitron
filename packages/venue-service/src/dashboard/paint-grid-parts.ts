@@ -5,6 +5,8 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import {
   formMessage,
+  reachedDragThreshold,
+  startHoldTimer,
   formMessageStyles,
   popoverVisibilityStyles,
   popupSurfaceStyles,
@@ -152,6 +154,7 @@ export class OverflowFade implements ReactiveController {
 
 export interface ColumnStrokeOptions {
   includeChangeover?: boolean;
+  holdOnTouch?: () => boolean;
   cutover: (key: string) => string;
   /** Whether a primary-button press on this column begins a stroke. */
   canStart: (key: string) => boolean;
@@ -183,6 +186,10 @@ export class ColumnStroke implements ReactiveController {
   #gesture: Gesture | null = null;
   #dragged = false;
   #pointerY = 0;
+  #waiting?: { x: number; y: number; cancel: () => void };
+  #stopScroll = (event: TouchEvent) => {
+    if (!this.#waiting) event.preventDefault();
+  };
   #frame: number | null = null;
   /** The edge band the pointer is in (-1 top, 1 bottom, 0 neither), where it last moved to and the
    *  frame time it has rested there since; `-Infinity` once it has scrolled or been past that edge,
@@ -248,6 +255,16 @@ export class ColumnStroke implements ReactiveController {
       origin,
       shift,
     };
+    if (event.pointerType === "touch" && this.#options.holdOnTouch?.()) {
+      this.#waiting = {
+        x: event.clientX,
+        y: event.clientY,
+        cancel: startHoldTimer(() => {
+          this.#waiting = undefined;
+        }),
+      };
+      column.addEventListener("touchmove", this.#stopScroll, { passive: false });
+    }
     window.addEventListener("pointermove", this.#move);
     window.addEventListener("pointerup", this.#release);
     window.addEventListener("pointercancel", this.abort);
@@ -256,6 +273,11 @@ export class ColumnStroke implements ReactiveController {
   #move = (event: PointerEvent): void => {
     const gesture = this.#gesture;
     if (gesture === null || event.pointerId !== gesture.pointerId) return;
+    if (this.#waiting) {
+      if (reachedDragThreshold(event.clientX - this.#waiting.x, event.clientY - this.#waiting.y))
+        this.stop();
+      return;
+    }
     this.#pointerY = event.clientY;
     this.#stretchTo(event.clientY);
     const side = Math.sign(this.#edgeDepth().depth);
@@ -336,6 +358,9 @@ export class ColumnStroke implements ReactiveController {
     this.#frame = null;
     this.#edge = { side: 0, since: null, y: 0 };
     const gesture = this.#gesture;
+    this.#waiting?.cancel();
+    this.#waiting = undefined;
+    gesture?.column.removeEventListener("touchmove", this.#stopScroll);
     this.#gesture = null;
     this.#setPreview(null);
     if (gesture !== null) releasePointer(gesture.column, gesture.pointerId);

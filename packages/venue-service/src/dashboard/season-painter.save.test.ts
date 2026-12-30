@@ -92,9 +92,10 @@ it("shows the keyboard hint and saves hours added on an empty weekday", async ()
   const root = grid(painter).shadowRoot!;
   root.querySelector<HTMLElement>('.day[data-column="3"]')!.focus();
   await userEvent.keyboard("{Enter}");
-  const add = [...root.querySelectorAll(".add-hours:popover-open wt-button")].find(
-    (button) => button.textContent?.trim() === "Add",
-  )!;
+  await painter.updateComplete;
+  const dialog = painter.shadowRoot!.querySelector("wt-modal");
+  expect(dialog?.heading).toBe("Add hours on Wednesday");
+  const add = dialog!.querySelector("wt-button[data-test=apply-hours]")!;
   await userEvent.click(add);
   await settle(painter);
   expect(saveButton(painter).disabled).toBe(false);
