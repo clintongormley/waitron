@@ -17,7 +17,7 @@ export const QUERY_DEPENDENCIES = {
   queue: day,
   day,
   hours,
-  managerHours: [...hours, "shifts", "roster_versions"],
+  managerHours: [...hours, "shifts", "roster_versions", "absences"],
   ownInbox: [...record, "pay_period_settings"],
   ownDay: [...record, "pay_period_settings", "shifts", "roster_versions"],
 } as const;

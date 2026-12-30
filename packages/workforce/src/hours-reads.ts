@@ -47,7 +47,15 @@ import {
 } from "./pay-period-reads.js";
 import type { PayPeriodClosure } from "./record-types.js";
 import { readPayPeriodSettings, resolvePayPeriod } from "./pay-periods.js";
-import { projectWorkSessions, type TimeEntryRecord, type Period } from "./projection.js";
+import { hoursDifferences } from "./hours-differences.js";
+import { entryDate } from "./record-period.js";
+import { absences } from "./schema/absences.js";
+import {
+  groupByPerson,
+  projectWorkSessions,
+  type TimeEntryRecord,
+  type Period,
+} from "./projection.js";
 import { isRecordDate, nextDate } from "./record-dates.js";
 import { entriesFromOpenShift, openShiftsFor } from "./open-shift-context.js";
 import { monthlyIssues } from "./hours-monthly-issues.js";
@@ -288,7 +296,7 @@ export async function readPersonHours(
 }
 export async function readManagerHours(
   tx: Transaction,
-  input: HoursInput,
+  input: HoursInput & { canManageLeave?: boolean },
   policy: PaidBreakPolicy | null = null,
 ): Promise<ManagerHours> {
   const window = await windowFor(tx, input);
@@ -297,6 +305,25 @@ export async function readManagerHours(
     .from(persons)
     .orderBy(asc(persons.displayName), asc(persons.id));
   const saved = await readClosures(tx, { period: window.period });
+  const { period } = window;
+  // A shift can cross the boundary in either direction. Only its clock-in day owns the comparison.
+  const around = { start: addDay(period.start, -1), end: addDay(period.end, 1) };
+  const rota = groupByPerson(
+    await publishedShifts(tx, { from: around.start, to: around.end }, null),
+  );
+  const entries = groupByPerson(await readPeriodEntries(tx, { period: around }));
+  const leave = groupByPerson(
+    await tx
+      .select({
+        personId: absences.personId,
+        startsOn: absences.startsOn,
+        endsOn: absences.endsOn,
+        kind: absences.kind,
+        status: absences.status,
+      })
+      .from(absences)
+      .where(and(lt(absences.startsOn, period.end), gte(absences.endsOn, period.start))),
+  );
   const people: ManagerHours["people"] = [];
   for (const row of rows)
     people.push({
@@ -310,6 +337,46 @@ export async function readManagerHours(
         true,
       ),
     });
+  for (const { personId, hours } of people) {
+    const waiting = new Set<string>();
+    for (const prompt of hours.pending.prompts) {
+      const date = prompt.workDate ?? prompt.businessDay;
+      if (date) waiting.add(date);
+    }
+    for (const item of hours.pending.items) {
+      const first = item.changes[0]!;
+      waiting.add(
+        item.date ?? entryDate({ eventAt: first.at, offsetMinutes: first.offsetMinutes }),
+      );
+    }
+    const away = new Set<string>();
+    for (const absence of leave.get(personId) ?? []) {
+      if (absence.status === "rejected") continue;
+      for (const day of hours.days) {
+        if (day.date < absence.startsOn || day.date > absence.endsOn) continue;
+        away.add(day.date);
+        if (input.canManageLeave) day.leave = { kind: absence.kind, status: absence.status };
+      }
+    }
+    const times = entries.get(personId) ?? [];
+    const comparisons = hoursDifferences({
+      rota: (rota.get(personId) ?? []).map(({ shift }) => ({
+        startsAt: shift.startsAt,
+        endsAt: shift.endsAt,
+        startsOffsetMinutes: shift.startsOffsetMinutes,
+        endsOffsetMinutes: shift.endsOffsetMinutes,
+      })),
+      sessions: projectWorkSessions(times),
+      open: openShiftsFor(effectiveClockEntries(times).sort(compareEvents)).map((s) => s.start),
+      now: input.now.getTime(),
+      waiting,
+      leave: away,
+    });
+    for (const day of hours.days) {
+      const comparison = comparisons[day.date];
+      if (comparison) day.comparison = comparison;
+    }
+  }
   return {
     selection: { ...input.selection },
     ...window,
