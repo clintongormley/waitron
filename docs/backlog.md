@@ -151,9 +151,11 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   [Detail](backlog/fiscal.md#reopening-a-bill-after-a-vat-change)
 
 - **A setup page or a Go live page left open can take the invoice code another box of the company just
-  took** (fiscal, left open by A2371 and A2370): in the minute after that box is set up, restored,
-  promoted, switched, gone live or given a new producer's installation, over two with clocks wrong. The tax agency then refuses one restaurant's invoices. Only the guide warns.
-  The owner wants a prefix per venue where several share a tax ID (30 December 2026, A2627).
+  took** (fiscal, left open by A2371 and A2370), when both boxes' invoice numbers start the same way: in
+  the minute after that box is set up, restored, promoted, switched, gone live or given a new producer's
+  installation, over two with clocks wrong. The tax agency then refuses one restaurant's invoices. First
+  setup and Go live ask a venue that shares its tax ID for its own letters (A2627). Only the guide warns
+  two venues that leave them out or type the same ones.
 - **A2369. A change by staff never closes a bill; a button does** (fiscal, the owner lands each). Left:
   the button and the customer box for a reopened Counter order, once a till can reopen one.
   At the Counter, an order list asked for before a save and arriving after it can briefly show the older amount
@@ -346,8 +348,7 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   [Detail](backlog/setup.md#a-running-business-changes-its-tax-id)
 - **A prefix per venue in invoice numbers (A2627, owner, 2026-12-30).** Records already file and show
   the box number with the prefix. Still open: Waitron Cloud's backup checker, which fails a prefixed
-  venue's copies until it is switched; the question in first setup; and the question on Go live, with
-  Cloud's check of the letters.
+  venue's copies until it is switched; and Cloud's check of the letters on Go live.
 - **Loose ends left by A496 (moving to a new tax ID).**
   [Detail](backlog/setup.md#loose-ends-left-by-a496-moving-to-a-new-tax-id)
 

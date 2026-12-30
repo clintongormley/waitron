@@ -21,6 +21,7 @@ import {
   firstCodeInCauseChain,
   hasCode,
   isAppError,
+  prefixOf,
   steadyNow,
 } from "@waitron/shared";
 import type { AdminShutdown } from "./admin-shutdown.js";
@@ -144,6 +145,9 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
   };
   let setting = false;
   let run: Run = { status: "idle" };
+  /** The letters of the last press, which the page starts with after a failure. Kept in this process
+   * only. */
+  let pressedLetters: string | undefined;
   /** When the last run failed. */
   let failedAt = "";
   let closing = false;
@@ -247,7 +251,9 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
         checkedForLive(details);
         const { legalName, taxId } = details.venue;
         const certificate = await readCertificate();
-        return { legalName, taxId, certificate, stripe: await stripeOn(deps.practice.venue) };
+        const letters = pressedLetters ?? prefixOf(details.venue);
+        const stripe = await stripeOn(deps.practice.venue);
+        return { legalName, taxId, certificate, stripe, letters };
       } catch (error) {
         if (!isAppError(error)) throw error;
         if (
@@ -279,6 +285,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
       // Two presses at once can both have looked.
       refuseWhileRunning();
       run = { status: "running" };
+      pressedLetters = request.letters;
       // Live can be saved before the page that pressed first asks.
       askedAt = steadyNow();
       checked = false;

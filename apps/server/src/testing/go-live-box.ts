@@ -182,7 +182,7 @@ export async function goLive(
   };
   const before = await readDetails(deps);
   const run = createGoLive(deps).run(
-    { before, personId, sessionId: randomUUID() },
+    { before, letters: "", personId, sessionId: randomUUID() },
     { ...keep, save: async (built) => (at("after the check"), save(keep, built, practice)) },
   );
   const live = await run

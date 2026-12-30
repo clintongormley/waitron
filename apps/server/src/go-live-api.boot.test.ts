@@ -20,6 +20,7 @@ import {
   dashboardSessions,
   dayCutoverChanges,
   incidents,
+  invoiceSeries,
   openVenueDatabase,
   persons,
   stampDeployment,
@@ -36,7 +37,7 @@ import { payments } from "@waitron/payments";
 import { readGoLiveSwap, setPreparationTaxId } from "@waitron/provisioning";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { AppError, PERSON_HEADER, VENUE_MODE_HEADER } from "@waitron/shared";
+import { AppError, PERSON_HEADER, VENUE_MODE_HEADER, seriesCodesFor } from "@waitron/shared";
 import { GO_LIVE_DIR, SAFE_MODE_FILE, SETUP_CLOCK_STEP_FILE } from "@waitron/store";
 import { request as venue } from "../test/first-fiscal.js";
 import { startServer } from "./boot.js";
@@ -188,7 +189,7 @@ const EMAIL = {
   ...{ user: "till", password: "mail-SECRET-word", from: "owner@example.test" },
 };
 const SHOWN = { legalName: venue.legalName, taxId: venue.taxId };
-const DETAILS = { shown: SHOWN, email: EMAIL };
+const DETAILS = { shown: SHOWN, email: EMAIL, letters: "" };
 const IDLE = { status: 200, body: { status: "idle", shutdown: { phase: "idle" } } };
 const refusal = (code: string, params: object = {}) => ({ error: { code, params } });
 const refused = (status: number, code: string, of = {}) => ({ status, body: refusal(code, of) });
@@ -227,6 +228,7 @@ const restart = vi.fn();
 beforeEach(async () => {
   Object.assign(held, { beforeWrite: undefined, timeAsked: undefined, keep: undefined });
   held.beforeSave = undefined;
+  agency.accepts = true;
   Object.assign(held, { survey: undefined, unreadable: false, cloud: undefined });
   Object.assign(held, { offline: false, onBox: false, bootId: "boot", step: 0 });
   held.reachable = undefined;
@@ -564,14 +566,61 @@ it("opens the page with practice's own details, and asks what a press would", LO
     const got = await box.fetched(`${PATH}/page`, { headers }, async (answer) => ({
       ...{ cache: answer.headers.get("cache-control"), body: (await answer.json()) as object },
     }));
-    expect(got).toMatchObject({ cache: "no-store", body: { ...SHOWN, stripe: true } });
-    expect(Object.keys(got.body).sort()).toEqual(["certificate", "legalName", "stripe", "taxId"]);
+    expect(got).toMatchObject({ cache: "no-store", body: { ...SHOWN, stripe: true, letters: "" } });
+    expect(Object.keys(got.body)).toHaveLength(5); // Those four, and the certificate below.
     // The host adds `filing` to the card and, on a practice box, `practice`.
     const { certificate } = got.body as { certificate: object };
     expect(certificate).not.toHaveProperty("practice");
     expect({ ...certificate, filing: card.filing, practice: true }).toEqual(card);
     expect(held.asks).toEqual(["time", "cloud"]);
   });
+});
+
+const pressWith = (letters: unknown) => box.answer(PATH, pressed(owner, { ...DETAILS, letters }));
+
+it("a bad prefix is refused before anything is built", LONG, async () => {
+  await served(async () => {
+    const field = refused(400, "setup.request_invalid", { field: "letters" });
+    for (const letters of [undefined, "b2", "B-2", "BAR2000", " ", "\u00d1", 7, null, ["B2"]])
+      expect(await pressWith(letters), `${letters}`).toEqual(field);
+    expect(await read(owner)).toEqual(IDLE);
+    expect(held.asks).not.toContain("move");
+    expect(existsSync(join(box.stateDir, "scratch/go-live"))).toBe(false);
+  });
+});
+
+const codesIn = async (folder: string) => {
+  const { venue: db, close } = await openVenueDatabase(join(box.stateDir, folder));
+  const codes = rowsIn(db, "invoice_series").map(({ code }) => String(code));
+  return close().then(() => codes.map((code) => code.replace(/-[^-]{5}$/, "")).sort());
+};
+
+it("after a failed Go live the page gives what was pressed", LONG, async () => {
+  const practice = await box.openBox();
+  const old = await practice.venue.select().from(invoiceSeries);
+  await practice.venue.update(invoiceSeries).set({ retiredAt: new Date(clock.wall()) });
+  const ends = { standard: "S", full: "F", corrective: "SR", full_corrective: "FR" };
+  for (const { nodeId, purpose } of old)
+    await practice.venue
+      .insert(invoiceSeries)
+      .values({ nodeId, purpose, code: `B2-${ends[purpose as keyof typeof ends]}` });
+  await practice.close();
+  const own = await codesIn("venue");
+  const letters = async () => ((await page(owner)).body as { letters?: string }).letters;
+  await served(async () => {
+    expect(await letters()).toBe("B2");
+    agency.accepts = false;
+    for (const sent of ["C3", "", "C3"]) {
+      expect((await pressWith(sent)).status).toBe(202);
+      await ended("failed");
+      expect(await letters()).toBe(sent);
+    }
+    agency.accepts = true;
+    await pressWith(await letters());
+    await ended("saved");
+  });
+  expect(await codesIn("go-live/live/venue")).toEqual(Object.values(seriesCodesFor("C3")).sort());
+  expect(await codesIn("venue")).toEqual(own);
 });
 
 /** Saves a real file for `taxId` in practice, with no server running. */
@@ -684,6 +733,7 @@ it(
       const details = {
         ...{ ...other, venue: { ...venue, ...other } },
         shown: SHOWN,
+        letters: "",
       };
       expect((await box.answer(PATH, pressed(owner, details))).status).toBe(202);
       await ended("saved");
@@ -769,7 +819,7 @@ it(
         const card = () =>
           box.read("/management-api/fiscal-certificate", { headers: { cookie: owner } });
         expect(await card()).not.toHaveProperty("goLiveRefusal");
-        const first = pressed(owner, { shown: SHOWN, email: EMAIL });
+        const first = pressed(owner);
         expect((await box.answer(PATH, first)).status).toBe(202);
         await ended("failed");
         const { taxId } = SHOWN;

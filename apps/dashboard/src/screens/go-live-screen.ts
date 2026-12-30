@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { createRef, ref } from "lit/directives/ref.js";
 import {
   actionRowStyles,
+  invalidFieldsMessage,
   signInInPlace,
   type DashboardPermissionContinuation,
   type GoLiveCertificate,
@@ -11,15 +12,14 @@ import {
 } from "@waitron/dashboard-kit";
 import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import {
-  EMPTY_REQUIRED,
   FormFeedback,
   TickingClock,
   baseStyles,
+  bottomMessage,
   draftScopeFor,
   formMessage,
   formMessageStyles,
   pageTitleStyles,
-  tickGroup,
   tickListStyles,
   type DraftScope,
 } from "@waitron/ui";
@@ -66,6 +66,8 @@ import {
   type GoLiveError,
 } from "./go-live-causes.js";
 import { beforeAskingAgain, focusMainButton, mustStack, onceBack } from "./go-live-buttons.js";
+import { goLiveDeleted } from "./go-live-deleted.js";
+import { GoLiveLetters } from "./go-live-letters.js";
 import "./go-live-pack.js";
 import { progressStepsStyles } from "@waitron/ui/src/progress-steps.js";
 import {
@@ -99,6 +101,7 @@ export class GoLiveScreen extends LitElement {
     refusalActionStyles,
     settingsCardStyles,
     actionRowStyles,
+    GoLiveLetters.styles,
     css`
       :host {
         display: block;
@@ -135,7 +138,7 @@ export class GoLiveScreen extends LitElement {
         font-weight: var(--wt-font-weight-bold);
         line-height: 1.3;
       }
-      .settings-card p {
+      .settings-card p:not(:where(.switch-hint)) {
         margin: 0;
       }
       .settings-card h2 + p {
@@ -224,6 +227,7 @@ export class GoLiveScreen extends LitElement {
   );
   /** Watches the heading: as wide as the buttons' row, and stacking never changes its size. */
   readonly #width = new ResizeObserver(() => void this.#fitButtons());
+  readonly #letters = new GoLiveLetters(this, () => this.#scope?.changed());
   #scope?: DraftScope<boolean>;
   #generation = 0;
   /** The failed run this page has told of, until it follows another or opens again. */
@@ -241,11 +245,12 @@ export class GoLiveScreen extends LitElement {
     super.connectedCallback();
     this.#scope = draftScopeFor(this, {
       id: this,
-      current: () => this.understood,
+      current: () => this.understood || (!!this.form && this.#letters.edited),
       snapshot: (understood: boolean) => understood,
       equal: (a, b) => a === b,
       restore: () => {
         this.understood = false;
+        this.#letters.restore();
       },
     }).scope;
     // The first update starts the first read.
@@ -257,6 +262,7 @@ export class GoLiveScreen extends LitElement {
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#failure = undefined;
+    this.#letters.forget();
     super.disconnectedCallback();
   }
 
@@ -350,10 +356,11 @@ export class GoLiveScreen extends LitElement {
         this.#scope?.changed();
       }
       this.form = "legalName" in page ? page : undefined;
+      if (this.form) this.#letters.open(this.form.letters, run.status === "failed");
       if (this.form && this.certificate?.needed(this.#certificateState(this.form))) {
         this.understood = false;
-        this.#scope?.changed();
       }
+      this.#scope?.changed();
       if ("refusal" in page) this.refused = page.refusal;
       else if (!this.form) this.failedRead = { error: page };
     } catch (error) {
@@ -432,6 +439,7 @@ export class GoLiveScreen extends LitElement {
       this.mayStart = opened && !!page && (now ? this.#cause(now).action !== own : !same);
     }
     this.#failure = { error: ended.failed, pressed: ended.pressed };
+    this.#letters.failed = true;
     this.ended = ended;
   }
 
@@ -485,18 +493,20 @@ export class GoLiveScreen extends LitElement {
   async #press(): Promise<void> {
     if (this.busy || !this.form) return;
     this.#feedback.press();
+    this.#letters.tidy();
     this.clockError = undefined;
     this.refused = undefined;
     this.installed = false;
-    if (!this.understood) {
+    if (!this.understood || this.#letters.error) {
       await this.#feedback.focus(this.renderRoot);
       return;
     }
     const generation = this.#generation;
     const { legalName, taxId } = this.form;
+    const letters = this.#letters.sent;
     this.busy = true;
     try {
-      const run = await this.api.goLive({ shown: { legalName, taxId } });
+      const run = await this.api.goLive({ shown: { legalName, taxId }, letters });
       if (generation !== this.#generation) return;
       // An answer cut off before its first letter reads as no body.
       if (!run) throw UNKNOWN;
@@ -552,6 +562,7 @@ export class GoLiveScreen extends LitElement {
 
   #cancel(): void {
     this.understood = false;
+    this.#letters.restore();
     this.#scope?.changed();
     this.#emit("go-live-cancelled");
   }
@@ -852,7 +863,7 @@ export class GoLiveScreen extends LitElement {
     };
   }
 
-  #business(form: GoLiveForm) {
+  #business(form: GoLiveForm, needed: boolean) {
     return html`<section class="settings-card" aria-label=${t("venue_settings.card.business")}>
       <div class="action-row">
         <div class="fact">
@@ -873,40 +884,22 @@ export class GoLiveScreen extends LitElement {
             : html`<a href=${DETAILS}>${t("go_live.change")}</a>`
         }
       </div>
+      ${needed ? nothing : this.#letters.render(this.#feedback.attempted, !!this.busy)}
       ${this.certificate?.render(this.#certificateState(form), this.#row)}
     </section>`;
   }
 
   #deleted({ stripe }: GoLiveForm) {
-    const missing = this.#feedback.attempted && !this.understood;
-    return html`<section class="settings-card" aria-labelledby="deleted">
-      <h2 id="deleted">${t("go_live.deleted_title")}</h2>
-      <p>${t("go_live.deleted")}</p>
-      <div class="kept">
-        <div class="caption">${t("go_live.stays_title")}</div>
-        <p>${t("go_live.stays")}</p>
-      </div>
-      ${stripe ? html`<p class="apart">${t("go_live.stripe")}</p>` : nothing}
-      <div class="agree">
-        ${tickGroup({
-          name: "understand",
-          rows: [
-            {
-              id: "understand",
-              label: t("go_live.understand"),
-              required: true,
-              error: missing ? EMPTY_REQUIRED : undefined,
-            },
-          ],
-          disabled: !!this.busy,
-          getSelected: () => new Set(this.understood ? ["understand"] : []),
-          change: (selected) => {
-            this.understood = selected.has("understand");
-            this.#scope?.changed();
-          },
-        })}
-      </div>
-    </section>`;
+    return goLiveDeleted({
+      stripe,
+      understood: this.understood,
+      attempted: this.#feedback.attempted,
+      disabled: !!this.busy,
+      change: (understood) => {
+        this.understood = understood;
+        this.#scope?.changed();
+      },
+    });
   }
 
   #form(form: GoLiveForm) {
@@ -917,14 +910,21 @@ export class GoLiveScreen extends LitElement {
     const text = this.unreachable
       ? readStateCopy(currentLocale()).unreachable
       : this.clockError?.() || (cause?.text ?? "");
-    return html`${this.#business(form)}${needed ? nothing : this.#deleted(form)}
+    const { attempted } = this.#feedback;
+    const wrong = !needed && attempted && this.#letters.error !== "";
+    // The tick alone has no line.
+    const count = wrong ? invalidFieldsMessage(this.understood ? 1 : 2) : "";
+    return html`${this.#business(form, !!needed)}${needed ? nothing : this.#deleted(form)}
       ${
         way === nothing
           ? nothing
           : html`${this.#notice ?? formMessage(text)}
               <div class="refusal-action">${way}</div>`
       }
-      <wt-form-actions .error=${way === nothing ? text : ""} .stacked=${this.stacked}>
+      <wt-form-actions
+        .error=${bottomMessage(way === nothing ? text : "", count)}
+        .stacked=${this.stacked}
+      >
         ${this.#cancelButton()}
         ${
           needed
@@ -940,7 +940,7 @@ export class GoLiveScreen extends LitElement {
                 data-test="go-live"
                 variant="primary"
                 ?loading=${this.busy === true}
-                ?disabled=${this.busy === "check" || (this.#feedback.attempted && !this.understood)}
+                ?disabled=${this.busy === "check" || (attempted && (!this.understood || wrong))}
                 @click=${() => void this.#press()}
                 >${t("go_live.title")}</wt-button
               >`

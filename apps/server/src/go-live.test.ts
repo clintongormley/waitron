@@ -24,7 +24,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createMenu, previewMenu, publishMenu } from "@waitron/menu";
 import { payments } from "@waitron/payments";
 import { createNameWait } from "@waitron/provisioning";
-import { AppError } from "@waitron/shared";
+import { AppError, seriesCodesFor, type SeriesCodes } from "@waitron/shared";
 import { VENUE_FILE, VENUE_HOLDER_FILE } from "@waitron/store";
 import { adminShutdownDuties } from "./admin-shutdown-duties.js";
 import type { BackupRuntimeStatus, BackupSupervisor } from "./backup-supervisor.js";
@@ -66,7 +66,7 @@ beforeEach(() => {
 
 /** Practice in use, selling behind the real stop beside a real job. A test replaces what happens
  * `at` a moment of the run; `look` is the second one. */
-async function practiceBox() {
+async function practiceBox(codes?: Partial<SeriesCodes>) {
   const root = await mkdtemp(join(tmpdir(), "go-live-"));
   onTestFinished(() => rm(root, { recursive: true, force: true }));
   await copyMigrationsRoot(join(root, "migrations"));
@@ -75,7 +75,7 @@ async function practiceBox() {
   await mkdir(venueDir, { recursive: true });
   await writeFile(join(venueDir, VENUE_FILE), "practice");
   const folder = join(stateDir, "scratch/go-live");
-  const { administrator } = await fullPractice(source);
+  const { administrator } = await fullPractice(source, codes);
   await saveCertificate(source.db, ring);
   const [{ id: nodeId }] = (await source.db.select({ id: nodes.id }).from(nodes)) as [
     { id: string },
@@ -152,6 +152,7 @@ async function practiceBox() {
     ...{ personId: administrator, sessionId: SESSIONS.ann },
     before: await readDetails(deps),
     email: EMAIL,
+    letters: "",
   };
   const saved: BuiltLive[] = [];
   /** Whether the folder was still there at each `clear`. */
@@ -528,4 +529,27 @@ it("keeps the clock note when the server closes during the final check", async (
   };
   expect(await box.ending()).toBe("cancelled");
   expect(existsSync(note)).toBe(true);
+});
+
+const codesIn = (db: Database) => rowsIn(db, "invoice_series").map(({ code }) => String(code));
+const OWN = ["F", "FF", "R", "FR"]; // As `practiceRequest` has them.
+
+it.each<[string, string | undefined, string, string | undefined]>([
+  ["practice without a prefix, pressed with B2, makes a live box with B2-S", undefined, "B2", "B2"],
+  ["practice with B2, pressed with it, keeps it", "B2", "B2", "B2"],
+  ["practice with B2, pressed with C3, makes a live box with C3-S", "B2", "C3", "C3"],
+  ["off at the press makes a live box without a prefix although Preparation has B2", "B2", "", ""],
+  ["off at the press keeps practice's own codes that have no prefix", undefined, "", undefined],
+])("%s", async (_name, had, letters, gets) => {
+  const box = await practiceBox(had === undefined ? {} : seriesCodesFor(had));
+  const before = codesIn(source.db);
+  box.request.letters = letters;
+  const live = await box.run();
+  const made = await openVenueDatabase(join(live.folder, "venue"));
+  const codes = codesIn(made.venue);
+  await made.close();
+  const minute = codes[0]!.slice(-5);
+  const wanted = gets === undefined ? OWN : Object.values(seriesCodesFor(gets));
+  expect(codes.sort()).toEqual(wanted.map((code) => `${code}-${minute}`).sort());
+  expect(codesIn(source.db)).toEqual(before);
 });

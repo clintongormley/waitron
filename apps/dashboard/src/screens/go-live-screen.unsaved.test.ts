@@ -1,7 +1,7 @@
 import { LitElement, html } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { LeaveController } from "@waitron/ui";
+import { LeaveController, type WtSwitch } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { GoLivePack } from "./go-live-pack.js";
@@ -44,15 +44,17 @@ async function open() {
   return { app, coordinator: app.leave.coordinator, screen, root, tick };
 }
 
-async function discard(app: GoLiveLeaveApp) {
+async function answer(app: GoLiveLeaveApp, choice: "keep" | "discard") {
   const { coordinator } = app.leave;
   const leaving = coordinator.request({ scopes: "all", reason: "navigation", proceed() {} });
-  await vi.waitFor(() => expect(coordinator.isAsking()).toBe(true));
-  await app.updateComplete;
+  await new Promise((done) => setTimeout(done, 100)); // Its opening takes the focus.
+  expect(coordinator.isAsking()).toBe(true);
   const question = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
-  await userEvent.click(question.shadowRoot!.querySelector("[data-choice=discard]")!);
-  expect(await leaving).toBe("proceeded");
+  await userEvent.click(question.shadowRoot!.querySelector(`[data-choice=${choice}]`)!);
+  return leaving;
 }
+const discard = async (app: GoLiveLeaveApp) =>
+  expect(await answer(app, "discard")).toBe("proceeded");
 
 it("asks before leaving once something is filled in, and empties the form on Discard", async () => {
   const { app, coordinator, tick } = await open();
@@ -72,6 +74,27 @@ it("empties the form on Cancel without a question, and then says so", async () =
   expect(cancelled).toHaveBeenCalledTimes(1);
   expect(coordinator.isAsking()).toBe(false);
   await vi.waitFor(() => expect(tick.checked).toBe(false));
+});
+
+it("asks before letters are lost, though the cursor is in them; Discard and Cancel put the box's back", async () => {
+  const { app, coordinator, screen, root } = await open();
+  const shared = () => root.querySelector<WtSwitch>("[name=sharedTaxId]")!;
+  const turnOn = async () => {
+    await userEvent.click(shared().shadowRoot!.querySelector("input")!);
+    await screen.updateComplete;
+    expect([shared().checked, coordinator.isDirty()]).toEqual([true, true]);
+  };
+  await turnOn();
+  const letters = root.querySelector("[name=invoiceNumberPrefix]")!.shadowRoot!;
+  await userEvent.fill(letters.querySelector("input")!, "b2");
+  expect(await answer(app, "keep")).toBe("kept");
+  expect(letters.querySelector("input")!.value).toBe("B2");
+  await discard(app);
+  await vi.waitFor(() => expect(shared().checked).toBe(false));
+  await turnOn();
+  await userEvent.click(root.querySelector("[slot=cancel]")!);
+  await vi.waitFor(() => expect(shared().checked).toBe(false));
+  expect([coordinator.isAsking(), coordinator.isDirty()]).toEqual([false, false]);
 });
 
 it("forgets the tick when Check the time replaces the form with a refusal", async () => {

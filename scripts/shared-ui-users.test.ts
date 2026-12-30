@@ -25,6 +25,7 @@ const HELPERS = {
   rowActivate: "row-activate",
   saveFile: "save-file",
   saveFileUrl: "save-file",
+  sharedTaxIdFields: "shared-tax-id-fields",
   startHoldTimer: "gestures",
   supportsPasskeyAutofill: "passkey-sign-in",
   TickingClock: "ticking-clock",

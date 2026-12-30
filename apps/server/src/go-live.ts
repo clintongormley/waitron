@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { GO_LIVE_DIR, SETUP_CLOCK_STEP_FILE } from "@waitron/store";
 import { removeFileDurable } from "./fs-atomic.js";
 import { codeOf } from "@waitron/server-kit";
-import { AppError, isAppError } from "@waitron/shared";
+import { AppError, isAppError, seriesCodesWith } from "@waitron/shared";
 import type { AdminShutdown, GoLiveStop } from "./admin-shutdown.js";
 import type { CloudConnection } from "./cloud-client.js";
 import { errnoOf } from "./errno.js";
@@ -36,8 +36,9 @@ export const NO_CLOUD: GoLiveDeps["cloud"] = {
   },
 };
 
-/** `before` is practice at the press, and the only business details live is made from. */
-export type GoLiveRun = Omit<GoLiveRequest, "venue"> & { before: PracticeDetails };
+/** `before` is practice at the press, and with `letters` the only business details live is made
+ * from. `letters` is what the page showed live's invoice numbers to start with, `""` for none. */
+export type GoLiveRun = Omit<GoLiveRequest, "venue"> & { before: PracticeDetails; letters: string };
 
 export interface GoLiveKeep {
   /** Practice stays stopped once this is done. */
@@ -76,7 +77,8 @@ export function createGoLive(deps: GoLiveDeps) {
     let stop: GoLiveStop | undefined;
     try {
       // The press has refused a practice with an address field missing.
-      const venue = request.before.venue as GoLiveRequest["venue"];
+      const practiceVenue = request.before.venue as GoLiveRequest["venue"];
+      const venue = { ...practiceVenue, ...seriesCodesWith(practiceVenue, request.letters) };
       const live = (prepared = await prepareLive(runDeps, { ...request, venue }, closing.signal));
       const { country, legalName, taxId } = venue;
       const connection =

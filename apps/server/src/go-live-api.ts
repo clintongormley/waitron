@@ -7,7 +7,7 @@ import {
   requireFreshManagementSignIn,
   resolveManagementSession,
 } from "@waitron/identity";
-import { hasCode, isAppError } from "@waitron/shared";
+import { hasCode, isAppError, lettersFault } from "@waitron/shared";
 import { createErrorBoundary, requireManagementSession } from "@waitron/server-kit";
 import { parseEmailSettings } from "./email-settings-api.js";
 import type { ServerGoLive } from "./go-live-boot.js";
@@ -17,7 +17,7 @@ import type { Logger } from "./logger.js";
 import { requireNodeOperationHttps } from "./node-operation-https.js";
 import { outgoingOf } from "./restart-after-response.js";
 import { readFirstFiscalBody } from "./setup-first-fiscal-api.js";
-import { asObject, asString } from "./setup-request-fields.js";
+import { asObject, asString, invalidRequest } from "./setup-request-fields.js";
 
 const GO_LIVE_PATH = "/api/box/go-live";
 
@@ -37,12 +37,13 @@ const run = createErrorBoundary(
 );
 
 /** `shown` is the name and tax ID the page showed; practice's own are the ones used, with
- * its saved certificate, and its saved mail server where none is sent. */
+ * its saved certificate, and its saved mail server where none is sent. A press without `letters` is
+ * refused: they cannot be changed once live, so none is a choice that has to be said. */
 async function parseDetails(
   raw: unknown,
   look: ServerGoLive["look"],
 ): Promise<Omit<GoLiveRun, "personId" | "sessionId">> {
-  const { email, shown } = asObject(raw, "body");
+  const { email, shown, letters } = asObject(raw, "body");
   const before = await look();
   const page = asObject(shown, "shown");
   const legalName = asString(page.legalName, "legalName");
@@ -50,7 +51,9 @@ async function parseDetails(
   refuseChanged(before, { ...before, venue: { ...before.venue, legalName, taxId } });
   checkedForLive(before);
   if (email !== undefined) parseEmailSettings(asObject(email, "email"));
-  return { before, email };
+  if (typeof letters !== "string" || (letters !== "" && lettersFault(letters) !== undefined))
+    invalidRequest("letters");
+  return { before, email, letters };
 }
 
 export function mountGoLiveApi(

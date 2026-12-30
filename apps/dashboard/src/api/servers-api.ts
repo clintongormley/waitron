@@ -301,6 +301,9 @@ export interface GoLiveForm {
   certificate: unknown;
   /** Whether Preparation has Stripe connected. */
   stripe: boolean;
+  /** What invoice numbers start with, `""` for nothing: as pressed if Go live has failed since the
+   * box started, else as Preparation has it. */
+  letters: string;
 }
 
 /** LOCAL copy of `GET /api/box/go-live/page`'s answer (`apps/server/src/go-live-boot.ts`). */
@@ -529,8 +532,11 @@ export class ServersApi extends PrintingApi {
       confirmed: true,
     });
   }
-  /** Needs a fresh sign-in. */
-  goLive(body: { shown: { legalName: string; taxId: string } }): Promise<GoLiveView> {
+  /** Needs a fresh sign-in. `letters` as the page showed them, `""` for none. */
+  goLive(body: {
+    shown: { legalName: string; taxId: string };
+    letters: string;
+  }): Promise<GoLiveView> {
     return this.#request("/api/box/go-live", "POST", body, { refusals: "envelope" });
   }
   getBoxNetwork(): Promise<BoxNetwork> {

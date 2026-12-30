@@ -8071,12 +8071,13 @@ bar that a run is on (`goingLive`). The
 press also needs a proof given after the sign-in, not by it nor by a recovery code. The page and the run also
 refuse anybody without the built-in Administrator role (`person_not_allowed`). Live is made from
 practice's own business details as they are at the press. The request says which name and tax ID
-the page showed (`shown`), only to be refused `details_changed` when practice's differ; no other
-detail in it is read. The page takes no certificate file: **Change** and **Replace certificate** open the window of Venue settings
+the page showed (`shown`), only to be refused `details_changed` when practice's differ, and the letters
+live's invoice numbers start with (`letters`, `""` for none; a request without it is refused); no other
+business detail in it is read. The page takes no certificate file: **Change** and **Replace certificate** open the window of Venue settings
 (`openTaxWindow`, `apps/dashboard/src/tax-window.ts`), and once a window that changed something closes, the page asks
 the box again. After the tax agency's own refusal of the certificate, **Validate certificate** opens the Validate
 window of Venue settings, and the page asks again whenever that one closes. `GET /api/box/go-live/page` gives what that page opens with: practice's name
-and tax ID, the certificate card and whether Stripe is on, or the refusal that a run's first look
+and tax ID, the letters its invoice numbers start with, the certificate card and whether Stripe is on, or the refusal that a run's first look
 or the press's reading and check of the details would give. When the page would be refused
 `time_not_synchronised` and neither the tax agency's test service nor `github.com` takes a connection on port 443,
 it is told `no_internet` instead; a run still says `time_not_synchronised`. It leaves out the look's last question,
@@ -8130,6 +8131,12 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
   opened just after the first has its name; the names differ".
 - Each try's tax agency test files under a random series code, so tries within one minute do not
   repeat an invoice number. Test: "a failed run is tried again %s, under another test invoice number".
+- Live's invoice numbers start with the letters the page showed at the press, never with Preparation's
+  own where the two differ; a press with the switch off makes a live restaurant without them. Codes of
+  another shape, such as an import's `bar-S`, stay while the switch is off. After a failure the page starts
+  with the letters pressed, until the server restarts. Tests: "practice with B2, pressed with C3, makes
+  a live box with C3-S" and its neighbours in `go-live.test.ts`; "after a failed Go live the page gives
+  what was pressed" in `go-live-api.boot.test.ts`.
 - The mail login comes from practice unless typed. The certificate is always the one practice has
   saved, and only if country and tax ID match. Test: "a press that
   carries another certificate uses the one practice has saved" in `go-live-api.boot.test.ts`. A press always uses practice's country and tax ID; only a direct call to `prepareLive`

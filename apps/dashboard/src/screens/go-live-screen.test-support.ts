@@ -33,6 +33,7 @@ export const goLivePage = {
   legalName: "Casa Delgado S.L.",
   taxId: "B12345674",
   stripe: false,
+  letters: "",
   certificate: {
     revision: "1",
     timeZone: "Europe/Madrid",
