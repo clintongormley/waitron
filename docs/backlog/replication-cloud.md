@@ -386,7 +386,8 @@ even if it failed. There are four exceptions.
 The first three (A2668, A2683) do not cover a cancelled collection order, and count whichever box recorded the answer,
 before or after the last copy. First, the old box had sent the refund before the switch and the card company's own record
 says it failed. Second, a manager recorded that the refund was not made, whether or not the copy shows it as sent. Third,
-the refund failed with no send recorded, unless the card company had listed the whole payment as returned.
+the refund failed with no send recorded, unless the old box had recorded that the card company listed the whole payment
+as returned. The new box does not check for that when it asks about the refund.
 The new box never sends a refund the copy shows as unsent. Its background check, **Check with provider** and the same
 refund pressed again ask the card company: a refund it does not list fails; one it lists takes the outcome shown there.
 With no answer, or a list that cannot be read, the refund waits, and a manager can record that it was made or not made. With SumUp, a refund

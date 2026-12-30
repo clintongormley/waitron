@@ -201,8 +201,8 @@ export interface RefundLookupQuery {
   /** The `RefundSend.refundId` the refund was asked for with. */
   refundId: string;
   amount: Decimal;
-  /** When the caller first sent the request, by its own clock, or recorded it when no send is
-   * known. */
+  /** When the request was first sent, or when the refund was recorded if no send is known, by the
+   * clock of the box that did it. */
   sentAt: Date;
   /** Processor refund ids the caller has already recorded against other refunds of this payment. */
   excludeRefs: readonly string[];
