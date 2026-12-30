@@ -225,6 +225,7 @@ product: 380-800
 tests: 350-760
 files:
 - packages/workforce/src/dashboard/**
+- packages/workforce/test/contract-window.ts
 - packages/workforce/src/*.ts
 - packages/workforce/package.json
 - packages/db/src/english-only*.ts

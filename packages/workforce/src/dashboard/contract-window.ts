@@ -86,6 +86,13 @@ function draftFor(contracts: ContractDraft[], index: number, today: string): Dra
 function dates(start: string, end: string | null) {
   return end ? formatDateRange(start, end, currentLocale()) : changeLabel(start);
 }
+function sameFields(a: Fields, b: Fields) {
+  return (
+    a.full === b.full &&
+    a.profile === b.profile &&
+    (a.hours === b.hours || values(a).minutesPerWeek === values(b).minutesPerWeek)
+  );
+}
 function normalized(d: Draft) {
   return JSON.stringify({
     ...d,
@@ -145,6 +152,24 @@ export class ContractWindow extends LitElement {
   @state() private conflict = false;
   @state() private refusal = "";
   private baseline!: Draft;
+  private loaded!: ContractData;
+  private correctionScope?: DraftScope<Fields>;
+  private readonly correctionId = {};
+  private trackCorrection() {
+    if (!this.correcting || this.correctionScope) return;
+    const scope = draftScopeFor<Fields>(this, {
+      id: this.correctionId,
+      parent: this,
+      current: () => this.correcting!.fields,
+      snapshot: (v) => v,
+      equal: sameFields,
+      restore: (fields) => {
+        this.correcting = { ...this.correcting!, fields };
+      },
+    }).scope;
+    scope.commit(fields(this.correcting.row));
+    this.correctionScope = scope;
+  }
   private scope?: DraftScope<Draft>;
   private leave?: LeaveCoordinator;
   private readonly feedback = new FormFeedback(this);
@@ -153,6 +178,8 @@ export class ContractWindow extends LitElement {
     this.requestUpdate();
   }
   override disconnectedCallback() {
+    this.correctionScope?.dispose();
+    this.correctionScope = undefined;
     this.scope?.dispose();
     this.scope = undefined;
     super.disconnectedCallback();
@@ -172,9 +199,10 @@ export class ContractWindow extends LitElement {
     this.scope = scope;
     this.leave = coordinator;
     scope.commit(this.baseline);
+    this.trackCorrection();
   }
   private load(data: ContractData) {
-    this.data = data;
+    this.loaded = data;
     this.baseline = this.draft = draftFor(
       data.contracts,
       Math.max(0, contractFor(data.contracts, data.today).index),
@@ -196,14 +224,17 @@ export class ContractWindow extends LitElement {
   }
   private get active() {
     const { contracts, index, starts, ends } = this.draft;
-    return contracts[index] && datedContract(contracts[index], starts, ends || null);
+    return (
+      contracts[index] &&
+      datedContract(contracts[index], starts || contracts[index].startDate, ends || null)
+    );
   }
   private changedTerms() {
     const active = this.active;
     return (
       !!active &&
       JSON.stringify(values(this.draft.fields)) !==
-        JSON.stringify(values(fields(displayed(active, this.data.today))))
+        JSON.stringify(values(fields(displayed(active, this.loaded.today))))
     );
   }
   private changeDate(key: "starts" | "ends", value: string) {
@@ -212,7 +243,7 @@ export class ContractWindow extends LitElement {
     const source = draft.contracts[draft.index];
     if (source && !keep)
       draft.fields = fields(
-        displayed(datedContract(source, draft.starts, draft.ends || null), this.data.today),
+        displayed(datedContract(source, draft.starts, draft.ends || null), this.loaded.today),
       );
     this.edit(draft);
   }
@@ -231,7 +262,7 @@ export class ContractWindow extends LitElement {
     const { starts, ends, fields } = this.draft;
     return {
       ...fieldErrors(fields),
-      starts: !starts ? EMPTY_REQUIRED : this.overlap,
+      starts: !starts ? EMPTY_REQUIRED : "",
       ends: ends && ends < starts ? t("order") : "",
     };
   }
@@ -240,8 +271,9 @@ export class ContractWindow extends LitElement {
     if (
       !add &&
       !this.draft.contracts.length &&
-      this.data.contracts.length &&
-      normalized(this.draft) === normalized(draftFor([], 0, this.data.today))
+      this.loaded.contracts.length &&
+      sameFields(this.draft.fields, fields()) &&
+      !this.draft.ends
     ) {
       await this.submit([]);
       return;
@@ -253,13 +285,13 @@ export class ContractWindow extends LitElement {
     }
     const { index, contracts } = this.draft;
     const active = this.active;
-    if (active && this.changedTerms() && contracts[index]!.startDate <= this.data.today) {
+    if (active && this.changedTerms() && contracts[index]!.startDate <= this.loaded.today) {
       this.day =
-        active.endDate && active.endDate < this.data.today
+        active.endDate && active.endDate < this.loaded.today
           ? active.terms.at(-1)!.startsOn
-          : active.startDate > this.data.today
+          : active.startDate > this.loaded.today
             ? active.startDate
-            : this.data.today;
+            : this.loaded.today;
       this.addAfterChange = add;
       return;
     }
@@ -280,7 +312,7 @@ export class ContractWindow extends LitElement {
     if (this.busy) return;
     this.busy = contracts ? "save" : "reload";
     this.refusal = "";
-    const url = "/management-api/contracts/" + encodeURIComponent(this.data.person.personId);
+    const url = "/management-api/contracts/" + encodeURIComponent(this.loaded.person.personId);
     try {
       if (!contracts) {
         const data = await this.request<ContractData>(url, "GET");
@@ -288,7 +320,7 @@ export class ContractWindow extends LitElement {
         return;
       }
       const detail = await this.request<{ revision: number }>(url, "PUT", {
-        revision: this.data.revision,
+        revision: this.loaded.revision,
         contracts,
       });
       if (!this.isConnected) return;
@@ -304,7 +336,14 @@ export class ContractWindow extends LitElement {
         const { startDate, endDate } = (
           error as { params: { startDate: string; endDate: string | null } }
         ).params;
-        this.overlap = t("overlap").replace("{dates}", dates(startDate, endDate));
+        this.overlap = t("overlap").replace(
+          "{dates}",
+          endDate
+            ? dates(startDate, endDate)
+            : changeLabel(startDate).replace(/^./u, (letter) =>
+                letter.toLocaleLowerCase(currentLocale()),
+              ),
+        );
         this.busy = undefined;
         await this.feedback.focus(this.shadowRoot!);
       } else this.refusal = codeMessage(code);
@@ -313,7 +352,7 @@ export class ContractWindow extends LitElement {
     }
   }
   private describe(row: Terms) {
-    const profile = this.data.profiles.find((p) => p.id === row.profileId);
+    const profile = this.loaded.profiles.find((p) => p.id === row.profileId);
     return (
       [row.minutesPerWeek ? formatDayLength(row.minutesPerWeek) : t("noHours"), profile?.name]
         .filter(Boolean)
@@ -348,8 +387,10 @@ export class ContractWindow extends LitElement {
     const change = (key: keyof Fields) => (e: CustomEvent<{ value: string }>) => {
       e.stopPropagation();
       const fields = { ...input, [key]: e.detail.value };
-      if (correction) this.correcting = { ...this.correcting!, fields };
-      else this.edit({ ...this.draft, fields });
+      if (correction) {
+        this.correcting = { ...this.correcting!, fields };
+        this.correctionScope!.changed();
+      } else this.edit({ ...this.draft, fields });
     };
     const date = (key: "starts" | "ends") =>
       html`<wt-input
@@ -358,7 +399,7 @@ export class ContractWindow extends LitElement {
         label=${t(key)}
         ?required=${key === "starts"}
         .value=${this.draft[key]}
-        .error=${check ? this.errors[key] : ""}
+        .error=${key === "starts" && this.overlap ? this.overlap : check ? this.errors[key] : ""}
         @wt-change=${(e: CustomEvent<{ value: string }>) => {
           e.stopPropagation();
           this.changeDate(key, e.detail.value);
@@ -400,11 +441,12 @@ export class ContractWindow extends LitElement {
         </div>
         <wt-combobox
           preserve-order
+          show-empty-option
           name="profile"
           search="auto"
           label=${t("profile")}
           .value=${input.profile}
-          .options=${[{ value: "", label: shared("none") }, ...this.data.profiles.map((p) => ({ value: p.id, label: p.name }))]}
+          .options=${[{ value: "", label: shared("none") }, ...this.loaded.profiles.map((p) => ({ value: p.id, label: p.name }))]}
           @wt-change=${change("profile")}
         ></wt-combobox>
         ${!correction && this.draft.ends ? html`<wt-button variant="secondary" data-add @click=${() => this.save(true)}>${t("add")}</wt-button>` : nothing}
@@ -417,28 +459,42 @@ export class ContractWindow extends LitElement {
     const next = nextAfter(contract.terms, c.row.startsOn);
     const end = next ? addDay(next.startsOn, -1) : contract.endDate;
     const close = () => {
+      this.correctionScope?.dispose();
+      this.correctionScope = undefined;
       this.correcting = undefined;
     };
     const finish = (remove: boolean) => {
+      const original = rows[c.index]!;
+      const source = inForce(original.terms, c.row.startsOn) ?? original.terms[0]!;
       const keep = this.changedTerms();
       const draft = { ...this.draft, contracts: rows };
-      if (remove && contract.terms.length === 1) {
+      if (remove && original.terms.length === 1) {
         rows.splice(c.index, 1);
         if (c.index === draft.index)
           Object.assign(
             draft,
-            draftFor(rows, Math.max(0, contractFor(rows, this.data.today).index), this.data.today),
+            draftFor(
+              rows,
+              Math.max(0, contractFor(rows, this.loaded.today).index),
+              this.loaded.today,
+            ),
           );
         else if (c.index < draft.index) draft.index--;
       } else {
-        const terms = contract.terms.filter((row) => row.startsOn !== c.row.startsOn);
-        const changed = remove
-          ? { ...contract, startDate: terms[0]!.startsOn, terms }
-          : withTerms(contract, c.row.startsOn, values(c.fields));
+        const terms = remove
+          ? original.terms.filter((row) => row !== source)
+          : original.terms.map((row) => (row === source ? { ...row, ...values(c.fields) } : row));
+        const changed = { ...original, terms, startDate: terms[0]!.startsOn };
         rows[c.index] = changed;
         if (c.index === draft.index) {
-          draft.starts = changed.startDate;
-          if (!keep) draft.fields = fields(displayed(changed, this.data.today));
+          if (remove && source === original.terms[0]) draft.starts = changed.startDate;
+          if (!keep)
+            draft.fields = fields(
+              displayed(
+                datedContract(changed, draft.starts, draft.ends || null),
+                this.loaded.today,
+              ),
+            );
         }
       }
       this.edit(draft);
@@ -451,18 +507,20 @@ export class ContractWindow extends LitElement {
       heading=${title}
       description-subtitle
       .description=${dates(c.row.startsOn, end)}
+      .beforeClose=${async (reason: LeaveReason) => !this.leave || (await this.leave.request({ scopes: [this.correctionId], reason, proceed() {} })) === "proceeded"}
+      @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector("[data-done]"))}
       @wt-close=${close}
     >
       ${this.card(c.fields, true)}
       <wt-form-actions slot="footer">
-        ${c.row.startsOn > this.data.today && (c.row.startsOn !== contract.startDate || !this.data.contracts.some((saved) => saved.id === contract.id && saved.startDate <= this.data.today)) ? html`<wt-button slot="secondary" data-remove variant="danger" @click=${() => finish(true)}>${t("remove")}</wt-button>` : nothing}
+        ${c.row.startsOn > this.loaded.today && (c.row.startsOn !== contract.startDate || !this.loaded.contracts.some((saved) => saved.id === contract.id && saved.startDate <= this.loaded.today)) ? html`<wt-button slot="secondary" data-remove variant="danger" @click=${() => finish(true)}>${t("remove")}</wt-button>` : nothing}
         <wt-button slot="cancel" variant="secondary" @click=${close}
           >${hoursText(currentLocale(), "action.cancel")}</wt-button
         >
         <wt-button
           data-done
-          variant="primary"
-          ?disabled=${Object.values(fieldErrors(c.fields)).some(Boolean)}
+          variant=${saveActionState(this.correctionScope).variant}
+          ?disabled=${!this.correctionScope?.isDirty() || Object.values(fieldErrors(c.fields)).some(Boolean)}
           @click=${() => finish(false)}
           >${t("done")}</wt-button
         >
@@ -472,9 +530,9 @@ export class ContractWindow extends LitElement {
   override render() {
     if (!this.draft) return nothing;
     const s = saveActionState(this.scope);
-    const title = t("title").replace("{name}", () => this.data.person.name);
+    const title = t("title").replace("{name}", () => this.loaded.person.name);
     const count = this.feedback.attempted ? Object.values(this.errors).filter(Boolean).length : 0;
-    const { today } = this.data;
+    const { today } = this.loaded;
     const contracts = this.active ? this.contracts() : this.draft.contracts;
     const rows = contracts
       .flatMap((c) => c.terms)
@@ -495,7 +553,9 @@ export class ContractWindow extends LitElement {
             rows.length
               ? changesCard(
                   rows,
-                  contractFor(contracts, today).current ? today : undefined,
+                  contracts.some((c) => c.startDate <= today && (!c.endDate || c.endDate >= today))
+                    ? today
+                    : undefined,
                   (row) => this.describe(row),
                   (row) => {
                     this.correcting = {
@@ -503,6 +563,7 @@ export class ContractWindow extends LitElement {
                       row,
                       fields: fields(row),
                     };
+                    this.trackCorrection();
                   },
                 )
               : nothing

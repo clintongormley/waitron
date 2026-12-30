@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { show } from "./contract-window.fixture.js";
+import { show } from "../../test/contract-window.js";
 it("quietens Save when the same hours are typed again", async () => {
   const { button, type } = await show();
   expect(button.disabled).toBe(true);

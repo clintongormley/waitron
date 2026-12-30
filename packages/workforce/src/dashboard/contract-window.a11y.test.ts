@@ -1,7 +1,7 @@
 import { it } from "vitest";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
 import { host } from "@waitron/ui/src/test-helpers.js";
-import { show } from "./contract-window.fixture.js";
+import { show } from "../../test/contract-window.js";
 it.each(["light", "dark"] as const)(
   "checks the %s contract and its date question",
   async (theme) => {

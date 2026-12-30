@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { first, original, planned, show } from "./contract-window.fixture.js";
+import { first, original, planned, show } from "../../test/contract-window.js";
 
 const url = "/management-api/contracts/ana";
 it("changes Ana's hours from the chosen date without rewriting January or losing her rules", async () => {
@@ -218,4 +218,171 @@ it("uses the standard contract window and shows split shift differences for the 
   await ready();
   expect(root.textContent).toMatch(/Split shifts.*Not allowed/);
   expect(root.querySelector("wt-modal")!.size).toBe("standard");
+});
+it("shows None as the selected profile on an empty contract", async () => {
+  const { root } = await show([]);
+  expect(
+    root.querySelector("wt-combobox")!.shadowRoot!.querySelector(".value")?.textContent?.trim(),
+  ).toBe("None");
+});
+it("keeps dated rows visible while a start date is incomplete", async () => {
+  const { type, root, save, request } = await show();
+  await type("starts", "");
+  await save();
+  expect(root.querySelector("wt-input")!.error).toBeTruthy();
+  expect(root.querySelector("wt-menu-row")!.label).toMatch(/1\sJan/);
+  expect(request).not.toHaveBeenCalled();
+});
+it("restores February after correcting January inside a temporary end date", async () => {
+  const { type, request, press, ready, save } = await show([
+    { ...original, terms: [first, planned] },
+  ]);
+  await type("ends", "2026-01-31");
+  await press("wt-menu-row");
+  await ready();
+  await type("hours", "38");
+  await press("[data-done]");
+  await type("ends", "");
+  await save();
+  expect(request).toHaveBeenCalledWith(url, "PUT", {
+    revision: 1,
+    contracts: [{ ...original, terms: [{ ...first, minutesPerWeek: 2280 }, planned] }],
+  });
+});
+it("uses the loaded person's revision until an explicit reload", async () => {
+  const { type, request, el, data, save, apply, ready } = await show();
+  await type("hours", "30");
+  el.data = { ...data, revision: 7 };
+  await save();
+  await ready();
+  await apply();
+  expect(request).toHaveBeenCalledWith(url, "PUT", expect.objectContaining({ revision: 1 }));
+});
+it("leaves a refused overlap retryable and names an open-ended contract", async () => {
+  const { type, request, save, button, root } = await show();
+  request.mockRejectedValueOnce({
+    code: "contract.overlaps",
+    params: { startDate: "2025-11-01", endDate: null },
+  });
+  await type("starts", "2025-12-01");
+  await save();
+  expect(button.disabled).toBe(false);
+  expect(root.querySelector("wt-input")!.error).toMatch(/from 1\sNov/);
+  await save();
+  expect(request).toHaveBeenCalledTimes(2);
+});
+it("keeps Done quiet until hours change, and accepts a correction with Enter", async () => {
+  const { root, press, type, ready, el, request, save } = await show();
+  await press("wt-menu-row");
+  await ready();
+  expect(root.querySelector("[data-remove]")).toBeNull();
+  expect(root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-done]")!.disabled).toBe(
+    true,
+  );
+  await type("hours", "25");
+  const input = [...root.querySelectorAll("wt-number-stepper")]
+    .at(-1)!
+    .shadowRoot!.querySelector("input")!;
+  input.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
+  );
+  await el.updateComplete;
+  expect(root.querySelectorAll("wt-modal")).toHaveLength(1);
+  await save();
+  expect(request).toHaveBeenCalledWith(url, "PUT", {
+    revision: 1,
+    contracts: [{ ...original, terms: [{ ...first, minutesPerWeek: 1500 }] }],
+  });
+});
+it("lets removal stand when an empty Add card is all that remains", async () => {
+  const { press, ready, request, save } = await show([
+    { ...original, startDate: planned.startsOn, endDate: "2026-02-28", terms: [planned] },
+  ]);
+  await press("[data-add]");
+  await press("wt-menu-row");
+  await ready();
+  await press("[data-remove]");
+  await save();
+  expect(request).toHaveBeenCalledWith(url, "PUT", { revision: 1, contracts: [] });
+});
+it("starts a change to an ended contract on its last terms and labels zero hours", async () => {
+  const last = { ...planned, startsOn: "2026-01-05", minutesPerWeek: 0 };
+  const { root, ready, type, save } = await show([
+    { ...original, endDate: "2026-01-08", terms: [first, last] },
+  ]);
+  expect(root.querySelector("wt-menu-row")!.description).toContain("No fixed hours");
+  await type("hours", "22");
+  await save();
+  await ready();
+  expect([...root.querySelectorAll("wt-input")].at(-1)!.value).toBe(last.startsOn);
+});
+it("marks reversed dates and excessive hours, then keeps the typed hours when dates change", async () => {
+  const { root, type, save, request } = await show();
+  await type("ends", "2025-12-31");
+  await type("hours", "169");
+  await save();
+  expect(root.querySelector("wt-number-stepper")!.error).toContain("168");
+  expect(root.querySelectorAll("wt-input")[1]!.error).toContain("before");
+  expect(request).not.toHaveBeenCalled();
+  await type("hours", "30");
+  await type("ends", "2026-01-31");
+  expect(root.querySelector("wt-number-stepper")!.value).toBe("30");
+});
+it("does not offer removal when a started contract moves into the future", async () => {
+  const { root, type, press, ready } = await show();
+  await type("starts", "2026-03-01");
+  await press("wt-menu-row");
+  await ready();
+  expect(root.querySelector("[data-remove]")).toBeNull();
+});
+it("keeps the staged hours after correcting another row and asks for their date before Add", async () => {
+  const { root, press, type, apply, ready, request } = await show([
+    { ...original, endDate: "2026-03-01", terms: [first, planned] },
+  ]);
+  await type("hours", "22");
+  await press("wt-menu-row");
+  await ready();
+  await type("hours", "29");
+  await press("[data-done]");
+  expect(root.querySelector("wt-number-stepper")!.value).toBe("22");
+  await press("[data-add]");
+  await ready();
+  await apply();
+  expect(request).not.toHaveBeenCalled();
+  expect(root.querySelector("wt-input")!.value).toBe("2026-03-02");
+  expect([...root.querySelectorAll("wt-menu-row")].map((r) => r.description)).toEqual([
+    "29 h · Floor",
+    "22 h · Floor",
+    "40 h · Floor",
+  ]);
+});
+it("Enter saves, stays open during the request, and announces the accepted revision", async () => {
+  const { root, el, type, request } = await show();
+  let finish!: (value: { revision: number }) => void;
+  const pending = new Promise<{ revision: number }>((resolve) => {
+    finish = resolve;
+  });
+  request.mockReturnValueOnce(pending);
+  const events: unknown[] = [];
+  el.addEventListener("contract-saved", (e) => events.push((e as CustomEvent).detail));
+  await type("ends", "2026-03-01");
+  root
+    .querySelector("wt-number-stepper")!
+    .shadowRoot!.querySelector("input")!
+    .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect(root.querySelector("wt-modal")!.dismissible).toBe(false);
+  expect(events).toHaveLength(0);
+  finish({ revision: 2 });
+  await pending;
+  await el.updateComplete;
+  expect(events).toEqual([{ revision: 2 }]);
+});
+it("keeps a failed save open and retryable", async () => {
+  const { root, request, type, save, button } = await show();
+  request.mockRejectedValueOnce({ code: "server.internal" });
+  await type("ends", "2026-03-01");
+  await save();
+  expect(root.querySelector("wt-form-actions")!.error).toBeTruthy();
+  expect(button.disabled).toBe(false);
 });

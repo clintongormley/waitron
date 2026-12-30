@@ -1,9 +1,9 @@
-import "./contract-window.js";
+import "../src/dashboard/contract-window.js";
 import { expect, onTestFinished, vi } from "vitest";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { mountThemed } from "@waitron/ui/src/a11y-helpers.js";
 import { cleanup, slidIn } from "@waitron/ui/src/test-helpers.js";
-import type { ContractDraft } from "../contracts.js";
+import type { ContractDraft } from "../src/contracts.js";
 
 export const first = {
   id: "first",
