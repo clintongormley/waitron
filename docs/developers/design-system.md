@@ -2987,6 +2987,12 @@ Pass `days` with a key, a short label, a spoken name including the hours and a l
 blocks. Count each block’s start and end in minutes from the business day’s start.
 Set `selected` to the current key. When you receive `day-pick`, use `event.detail` as the new key.
 
+Import `hoursFields` from the same package for From and To. Pass the draft times, the business day’s
+start, the error for To and a callback that receives `startsAt` or `endsAt` and the chosen time.
+By default you can choose the business day’s boundary even at 06:10. Pass `{ quartersOnly: true }`
+as the fifth argument to offer only quarter hours. For a day starting at 06:10, the earliest start
+is 06:15 and the latest end is 06:00 the following morning. Check the chosen pair before saving.
+
 Import `PainterDayList` from the same package and pass `rows` in business-day order.
 Give each row a `name` and, for part of a day, `times`. Use `colour` for a period,
 `striped` for a closure and `muted` for background hours. Set `inherited` to show

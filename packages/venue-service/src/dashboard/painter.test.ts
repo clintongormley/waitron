@@ -1,3 +1,5 @@
+import { render } from "lit";
+import { hoursFields } from "./paint-grid-add-hours.js";
 import { PainterDayStrip } from "./painter-day-strip.js";
 import { describe, expect, it } from "vitest";
 import * as painter from "@waitron/venue-service/painter";
@@ -28,6 +30,7 @@ describe("@waitron/venue-service/painter", () => {
       PainterFrame,
       PainterDayStrip,
       PainterDayList: expect.any(Function),
+      hoursFields,
       stepAt,
       stepMinuteAt,
       clockAt,
@@ -52,4 +55,25 @@ describe("@waitron/venue-service/painter", () => {
   it("registers the frame's element", () => {
     expect(customElements.get("painter-frame")).toBe(painter.PainterFrame);
   });
+});
+
+it("offers only whole quarters for staffing when the day starts at 06:10", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  try {
+    render(
+      hoursFields({ startsAt: "06:15", endsAt: "06:30" }, "06:10", "", () => {}, {
+        quartersOnly: true,
+      }),
+      host,
+    );
+    const fields = [...host.querySelectorAll("wt-combobox")];
+    await Promise.all(fields.map((field) => field.updateComplete));
+    expect(fields.map(({ options }) => [options[0]?.value, options.at(-1)?.value])).toEqual([
+      ["06:15", "05:45"],
+      ["06:30", "06:00"],
+    ]);
+  } finally {
+    host.remove();
+  }
 });

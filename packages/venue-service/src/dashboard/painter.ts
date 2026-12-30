@@ -25,3 +25,4 @@ export {
 export { formatDateRuns } from "./date-runs.js";
 export { PainterDayStrip, type PainterDay } from "./painter-day-strip.js";
 export { PainterDayList, type PainterDayRow } from "./painter-day-list.js";
+export { hoursFields } from "./paint-grid-add-hours.js";
