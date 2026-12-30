@@ -1796,7 +1796,7 @@ file alone is in `docs/superpowers/specs/`.
   it, outlined. Either one closes the bill; Finish table closes such a bill too (Overpaid bills
   entry). When the bill will close as a full invoice they say "Print invoice" («Imprimir factura»)
   and "Email invoice" («Enviar factura»), Pay's words. On a pay-first counter they also send the
-  dishes, with the same words. The buttons do not show while a card payment or a refund is under way or on a reopened Counter order. A bill with no dish that still holds a tip, or whose payments were all refunded, shows "Close bill" («Cerrar cuenta») alone, teal, full width, at a table and at the Counter; it issues no document, and its row in Finish table says "Close bill". An empty bill that never took money keeps Discard. With a free dish left it shows the two buttons. A change staff make (a discount, Free, a cancel, an edit, a move, a save or a send) never closes a bill, first or reopened, even when it leaves nothing to pay: the bill stays open with its closing buttons, and a reopened Counter order keeps Pay. Changing a reopened bill's customer, or making its receipt a full invoice, does not close it either and files nothing: the new customer waits until the bill closes.
+  dishes, with the same words. The buttons do not show while a card payment or a refund is under way or on a reopened Counter order. A bill with no dish that still holds a tip, or whose payments were all refunded, shows "Close bill" («Cerrar cuenta») alone, teal, full width, at a table and at the Counter; it issues no document, and its row in Finish table says "Close bill". With a free dish left it shows the two buttons. A change staff make (a discount, Free, a cancel, an edit, a move, a save or a send) never closes a bill, first or reopened, even when it leaves nothing to pay: the bill stays open with its closing buttons, and a reopened Counter order keeps Pay. Changing a reopened bill's customer, or making its receipt a full invoice, does not close it either and files nothing: the new customer waits until the bill closes.
   - **Allergies not answered:** when closing would send a dish to the kitchen and the table has no
     answer, either button, and Finish table, asks the allergy question first, as Pay does. The answer
     carries on with the close; Cancel leaves the bill open.
@@ -2320,6 +2320,7 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
 ### The kitchen ticket (paper)
 
 - **The first line:** a kitchen ticket or slip starts, under its marks, with one line: table, order, party's name and station, joined by `·`, with the time at the right edge. It breaks only between them, and a table's name is never split from its number. On a shared printer the sections name the stations and the first line does not. Each dish, extra, note and allergy line keeps its own line. An online collection order has its department in the table's place, by the same rule as the kitchen card: "Deli · Order 431 · Kitchen". Correction slips do the same. (Lane P's read, not an owner decision; A2593, #7780.)
+- **A ticket printed again:** from the till, or from Print queue once the queue has recorded that the ticket or a resend of it printed, it has `*** REPRINT 15:31 ***` above the first line, in the ticket's language, with the time of the copy. An allergy warning stays above it. The time at the right edge stays the time the dishes were first sent. A ticket sent again after a failed or uncertain print has no such line. Correction slips have none. (When Print queue marks a ticket: the watcher, 30 Dec 2026 01:34, not an owner decision; A2621.)
 - **Owner decision:** 27 Dec 2026 16:11, "Yes, as drawn (Recommended)" (A2515, #7562).
 
 ### Drag, and the box's plain pages
@@ -3520,7 +3521,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     money (as built; not an owner decision). The muted dishes are one line, `Croqueta × 2, Caña`, cut with `…`;
     an order closed with payment left for later opens on its row to its full dish list, which
     replaces the line (owner, 11 Dec 2026; `counterFloorRow`, `apps/till/src/widgets/counter-floor-row.ts`); a paid order opens as below. No ⋮ on a row: a parked row
-    opens its order, whose ⋮ holds Move to a table and Discard (A1988-2 6b, #6510). New order is the main button at the foot, where Pay
+    opens its order, whose ⋮ holds Move to a table and Cancel order (A1988-2 6b, #6510). New order is the main button at the foot, where Pay
     sits on the order screen. The till's bar stays along the bottom of the list and the order at every width.
     **Later** (`mockups/2026-12-22-online-ordering/` `c3` frame 1; spec
     `2026-12-22-online-ordering-design.md` §5; owner, 22 Dec 2026): paid online orders the kitchen
@@ -3662,12 +3663,17 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     amount ("No. 43 · Lucía · €26.60"); a long name wraps, and the number and amount are never
     cut. Its rows are Full invoice; Name this order, only on an unsent order that already has a
     collection name, to correct it (A2043); Kitchen note; Discount the bill, in the table's words,
-    never "Comp"; Move to a table («Mover a una mesa»), only on a numbered order with dishes;
+    never "Comp"; Move to a table («Mover a una mesa»), on any order with dishes, numbered or not;
     Defer payment («Aplazar el pago»), only for staff allowed to defer; then
     Transfers («Traspasos»), only when the bill can be transferred, opening the Transfers window;
     incoming transfers stay on the list (owner, 14 Dec 2026, "Transfer in the order's ⋮
-    (Recommended)"); then Discard («Descartar»), last and in red, only on a numbered order with
-    dishes that can still be changed (c1 and c3 frame 5; A1988-2 plan, cleared by the watcher
+    (Recommended)"); then Cancel order («Cancelar el pedido»), last and in red, with
+    the circled cross of an online order's Cancel order, on any unsent Counter order with dishes,
+    numbered or not: one press, with no question and no Undo. Once a dish has been sent the row is
+    gone, and it is also left out while a saved order's dishes cannot be read; Close without paying
+    is the way to end a sent order unpaid, where it is offered. The word "Discard" is never used for
+    an order; it stays for unsaved changes and for the original discounts (owner, 30 Dec 2026 00:16;
+    numbered or not: the watcher, 00:44, not an owner decision; A2626) (c1 and c3 frame 5; A1988-2 plan, cleared by the watcher
     13 Dec 2026 15:53 and 19:23; built in #6510). Defer payment is in
     this sheet, not on the Counter's Pay; a table's Pay keeps it. Cancel in Defer payment leaves
     the order open, nothing sent. While a payment on the order has no answer, Defer payment is
