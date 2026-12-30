@@ -1,4 +1,3 @@
-import { persons } from "@waitron/identity";
 import { approvalTimes, comparisonsForPerson, requestDay } from "./attendance-comparison.js";
 import { approvalsForPerson } from "./day-approvals.js";
 import type { PaidBreakPolicy } from "./ruleset.js";
