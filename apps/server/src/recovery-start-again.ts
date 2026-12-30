@@ -1,3 +1,4 @@
+import { verifyPassword } from "@waitron/identity";
 import { basename } from "node:path";
 import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import { OPERATOR_WORDS } from "./i18n/recovery-page.js";
@@ -61,8 +62,12 @@ export function bottomText(message: StartAgainMessage, locale: SupportedLocale):
   }
 }
 
-export function passwordInput(passwordInvalid: string, id = "start-again-password"): string {
-  return `<input type="password" id="${escapeHtml(id)}" name="password" autocomplete="current-password" required${passwordInvalid}>`;
+export function passwordInput(
+  passwordInvalid: string,
+  id = "start-again-password",
+  field: "password" | "masterKey" = "password",
+): string {
+  return `<input type="password" id="${escapeHtml(id)}" name="${field}" autocomplete="${field === "masterKey" ? "off" : "current-password"}" required${passwordInvalid}>`;
 }
 
 export interface StartAgainView {
@@ -75,6 +80,7 @@ export interface StartAgainView {
   message?: StartAgainMessage;
   recover?: boolean;
   confirmation?: boolean;
+  email?: string;
 }
 
 /** Draws the whole recovery page for `view`; the route sets the status and headers. */
@@ -83,7 +89,7 @@ export type StartAgainRender = (view: StartAgainView) => string | Promise<string
 type StartAgainDeps = NonNullable<RecoveryDeps["startAgain"]>;
 
 const MAX_FORM_BYTES = 4096;
-const FORM_FIELDS = ["password", "choice", "listed"] as const;
+const FORM_FIELDS = ["email", "password", "choice", "listed"] as const;
 
 class Refusal {
   constructor(
@@ -122,6 +128,7 @@ export async function formBody(c: Context, maxBytes = MAX_FORM_BYTES): Promise<s
 }
 
 interface Form {
+  email: string;
   password: string | undefined;
   choice: "keep" | "move" | "stop" | undefined;
   listed: string | undefined;
@@ -138,6 +145,7 @@ function parseForm(body: string): Form {
   };
   const choice = value("choice");
   return {
+    email: value("email")?.trim().toLowerCase() ?? "",
     password: value("password"),
     choice: choice === "keep" || choice === "move" || choice === "stop" ? choice : undefined,
     listed: value("listed"),
@@ -245,18 +253,23 @@ export function mountStartAgainChoice(
       return page(409, { code: "setup.start_again_move_unfinished", secure: isSecure(c) });
     if (moved !== undefined) return page(409, { code, secure: isSecure(c), message: moved });
 
+    let email: string | undefined;
     let result: Awaited<ReturnType<typeof choose>>;
     try {
       if (!isSecure(c)) throw new Refusal(403, { kind: "insecure" }, false);
       if (!sentFromThisOrigin(c)) throw new Refusal(403, { kind: "otherPage" });
       const form = parseForm(await formBody(c));
       if (form.choice === "stop") return page(200, { code, secure: true });
+      email = form.email;
       if (form.password === undefined) invalid("password");
       if (form.choice === undefined) invalid("choice");
+      if (!form.email) invalid("email");
       if (form.listed === undefined) invalid("listed");
       result = await choose({
         roots: deps.roots,
         password: form.password,
+        verify: async (password, stored, email) =>
+          (await verifyPassword(password, stored)) && email.trim().toLowerCase() === form.email,
         choice: form.choice,
         listed: form.listed,
         now,
@@ -281,6 +294,10 @@ export function mountStartAgainChoice(
         code,
         secure: refusal.secure,
         message: refusal.message,
+        ...(email &&
+        (refusal.message.kind === "wrongPassword" || refusal.message.kind === "throttled")
+          ? { email }
+          : {}),
         ...(c.req.query("recover") !== undefined ? { recover: true } : {}),
       });
     }

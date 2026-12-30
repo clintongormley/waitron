@@ -1,3 +1,5 @@
+import { readNodeModeRow } from "@waitron/node-db";
+import { failedTradingPage, reportAndPage } from "./testing/start-failure-report.js";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -338,6 +340,7 @@ describe("startServer, against a migrated venue directory", () => {
     const venue = await freshVenue();
     const db = venue.store.venue;
     await seedTradingVenue(db);
+    await stampDeployment(db, "preproduction");
     const ring = loadKeyRing(KEY_ENV);
     await establishNodeIdentity(
       { ownerDb: db, node: venue.store.node, ring },
@@ -398,6 +401,10 @@ describe("startServer, against a migrated venue directory", () => {
           standing: "serving-primary",
         },
       ]);
+      expect(await readNodeModeRow(venue.store.node, TILL_ENV.WAITRON_NODE_ID)).toBeNull();
+      await server.close();
+      const app = await failedTradingPage({ stateDir, venueDir: venue.directory }, TILL_ENV);
+      expect((await reportAndPage(app)).page.body).toContain("&amp;safe=");
     } finally {
       await server.close();
       await venue.store.close();

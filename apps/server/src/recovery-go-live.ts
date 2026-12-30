@@ -15,9 +15,9 @@ import {
   type AdministratorView,
   type ChoiceDrawn,
 } from "./recovery-administrator.js";
-import type { FailedStartDeps } from "./recovery-bookings.js";
+import { authorizeInCopy, type FailedStartDeps } from "./recovery-safe-mode.js";
 import { bottomText } from "./recovery-start-again.js";
-import { readRestoreAdminVerifiers } from "./restore-request.js";
+import { recoverySignInFields, SIGN_IN_STYLE } from "./recovery-sign-in.js";
 import "./errors.js";
 
 type Roots = FailedStartDeps["roots"];
@@ -50,11 +50,11 @@ export async function renderGoBack(
   const form = renderEnvironmentSection({
     ...view,
     path: PATH,
-    passwordId: "go-back-password",
+    fields: (refusal) => recoverySignInFields(view, GO_BACK_QUERY, "go-back-password", refusal),
     text: { ...shared, ...text },
     focusStop: true,
   });
-  return { form };
+  return { form, style: SIGN_IN_STYLE };
 }
 
 export function mountGoBack(
@@ -68,14 +68,15 @@ export function mountGoBack(
     app,
     {
       path: PATH,
+      namedOrMasterKey: true,
       stateDir: roots.stateDir,
       throttleId: "15a0a473-e290-43e6-9843-cac294634e8d",
       eventPrefix: "recovery.go_live_back",
       unexpectedFailure: "failed",
       onFinished,
       choose: async (authorize) => {
-        await goBackToPractice(roots, hasSold(roots), async () =>
-          authorize(await readRestoreAdminVerifiers(practice).catch(() => [])),
+        await goBackToPractice(roots, hasSold(roots), () =>
+          authorizeInCopy(practice, authorize),
         ).catch((error: unknown) => {
           if (isAppError(error) && error.reason === "opened")
             throw new AppError("setup.not_ready", {});

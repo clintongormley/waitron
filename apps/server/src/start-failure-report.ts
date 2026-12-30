@@ -6,6 +6,7 @@ import { errnoOf } from "./errno.js";
 import { maskEmail } from "./log-personal-data.js";
 import type { RecoveryDeps } from "./recovery-surface.js";
 import { redactSecrets } from "./redact-secrets.js";
+import { UnreadableKeys } from "./box-env.js";
 import { secretMask } from "./recovery-secrets.js";
 
 const HOLDER_NAMES: Record<VenueHolderKind, string> = {
@@ -23,8 +24,9 @@ const EMAIL =
   /(?<![\p{L}\p{M}\p{N}._%+&'-])[\p{L}\p{M}\p{N}._%+&'-]+@(?!\d+\.\d)[\p{L}\p{M}\p{N}.-]+\.\p{L}+/gu;
 
 interface LogView {
+  shown: (text: string) => string;
   /** The log exists, but its secrets cannot all be masked, so none of it is shown. */
-  hidden: boolean;
+  hidden: boolean | "keys";
   tail: string[];
   /** The detail `node-entry.ts` recorded for the latest start, when that start failed. */
   lastFailure: { at: string; detail: string } | null;
@@ -70,7 +72,7 @@ function tailLine(line: string): string {
  * the log when the secrets cannot be read, or one is too short to mask (`recovery-secrets.ts`).
  */
 async function readLog(deps: Pick<RecoveryDeps, "logDir" | "knownSecrets">): Promise<LogView> {
-  const none = { hidden: false, tail: [], lastFailure: null };
+  const none = { shown: () => "", hidden: false, tail: [], lastFailure: null };
   const hidden = { ...none, hidden: true };
   let text: string;
   try {
@@ -81,8 +83,8 @@ async function readLog(deps: Pick<RecoveryDeps, "logDir" | "knownSecrets">): Pro
   let mask: ((text: string) => string) | null;
   try {
     mask = secretMask(await deps.knownSecrets());
-  } catch {
-    return hidden;
+  } catch (error) {
+    return error instanceof UnreadableKeys ? { ...none, hidden: "keys" } : hidden;
   }
   if (mask === null) return hidden;
   // The whole text first, for a secret written across lines; each shown line again, for a detail
@@ -94,10 +96,13 @@ async function readLog(deps: Pick<RecoveryDeps, "logDir" | "knownSecrets">): Pro
   // Read from the whole file, so the tail's line cap cannot cut the failure off.
   const lastFailure = lastFailureIn(lines);
   return {
+    shown,
     hidden: false,
     tail: lines.slice(-MAX_LOG_LINES).map((line) => shown(tailLine(line))),
     lastFailure:
-      lastFailure === null ? null : { ...lastFailure, detail: shown(lastFailure.detail) },
+      lastFailure === null
+        ? null
+        : { at: shown(lastFailure.at), detail: shown(lastFailure.detail) },
   };
 }
 
@@ -128,21 +133,46 @@ function levelLine({ state, uncounted, refusedAtStart }: RecoveryDeps): string {
   return `Failed ${state.failures} times.`;
 }
 
-function* detailLines(deps: RecoveryDeps, freeBytes: FreeSpaceReading): Generator<string> {
-  const { level, lastErrorCode, lastFailureAt, holderKind, refused, refusedTriggers } = deps.state;
+export async function startFailureDetails(deps: RecoveryDeps) {
+  const { lastErrorCode, lastFailureAt, holderKind, refused, refusedTriggers } = deps.state;
+  const [log, freeBytes, fault, sent] = await Promise.all([
+    readLog(deps),
+    readFreeSpace(deps),
+    deps.reports?.detailsFor?.(lastErrorCode),
+    deps.reports?.acceptedFor(lastErrorCode),
+  ]);
+  const release = builtRelease();
+  const { missing, altered } = (refused && refusedTriggers) || { missing: [], altered: [] };
+  return {
+    log,
+    freeBytes,
+    code: fault?.code ?? lastErrorCode,
+    lastFailureAt,
+    sent,
+    unsent: fault?.unsent,
+    version: (release.bundled && release.version) || null,
+    holder: holderKind && HOLDER_NAMES[holderKind],
+    missing: missing.map(redactSecrets).join(", "),
+    altered: altered.map(redactSecrets).join(", "),
+  };
+}
+function* detailLines(
+  deps: RecoveryDeps,
+  details: Awaited<ReturnType<typeof startFailureDetails>>,
+): Generator<string> {
+  const { freeBytes, code, lastFailureAt, missing, altered, holder, version } = details;
+  const { level } = deps.state;
   yield `Level: ${level}. ${levelLine(deps)}`;
   if (freeBytes !== undefined) {
     const amount = freeBytes === null ? "unknown" : formatBytes(freeBytes, "en-GB");
     yield `Free space on the box's disk: ${amount}.`;
   }
-  const { missing, altered } = (refused && refusedTriggers) || { missing: [], altered: [] };
-  if (missing.length > 0) yield `Missing triggers: ${missing.map(redactSecrets).join(", ")}`;
-  if (altered.length > 0) yield `Changed triggers: ${altered.map(redactSecrets).join(", ")}`;
-  if (holderKind !== undefined) yield `Stuck program: ${HOLDER_NAMES[holderKind]}`;
+  if (missing) yield `Missing triggers: ${missing}`;
+  if (altered) yield `Changed triggers: ${altered}`;
+  if (holder) yield `Stuck program: ${holder}`;
   const at = lastFailureAt === null ? "never" : shownTime(lastFailureAt);
-  yield `Last error: ${lastErrorCode ?? "none"} at ${at}`;
-  const release = builtRelease();
-  yield `Version: ${(release.bundled && release.version) || "not a release"}`;
+  yield `Last error: ${code ?? "none"} at ${at}`;
+  yield `Version: ${version || "not a release"}`;
 }
 
 /** What Waitron needs to find the fault, in English whatever the page's language. */
@@ -150,13 +180,16 @@ export async function renderStartFailureReport(
   deps: RecoveryDeps,
   movedFolder?: string,
 ): Promise<string> {
-  const [log, freeBytes] = await Promise.all([readLog(deps), readFreeSpace(deps)]);
-  const lines = ["Waitron problem report", "", ...detailLines(deps, freeBytes)];
+  const details = await startFailureDetails(deps);
+  const { log } = details;
+  const lines = ["Waitron problem report", "", ...detailLines(deps, details)];
   if (movedFolder) lines.push(`Files moved to: ${movedFolder}`);
   lines.push("");
   if (log.hidden)
     lines.push(
-      "The log, and why the last start failed, are hidden: a settings file on the box could not be read, or a secret value has fewer than 8 characters and cannot be hidden safely.",
+      log.hidden === "keys"
+        ? "The log, and why the last start failed, are hidden: the box could not read its keys."
+        : "The log, and why the last start failed, are hidden: a settings file on the box could not be read, or a secret value has fewer than 8 characters and cannot be hidden safely.",
     );
   else {
     if (log.lastFailure !== null) {

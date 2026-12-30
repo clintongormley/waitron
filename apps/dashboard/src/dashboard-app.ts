@@ -1,3 +1,14 @@
+import * as safeMode from "./dashboard-app-safe-mode.js";
+import {
+  CORE_SCREENS,
+  REPORT_SCREENS,
+  UNLISTED_SCREENS,
+  DEFAULT_CORE_SCREENS,
+  type ScreenId,
+} from "./core-screens.js";
+import { switchHintStyles } from "./widgets/switch-hint.js";
+import type { SafeModePart } from "@waitron/shared";
+import * as restart from "./restart-dialog.js";
 import {
   closePhoneWindow,
   openOnPhone,
@@ -218,65 +229,6 @@ import {
   type PendingLoginPreference,
 } from "./login-preference.js";
 
-/**
- * "Your profile" is not a `CoreScreen`: it is a modal ({@link profileOpen}) over whichever face is
- * current, reached from the banner's account menu.
- */
-const CORE_SCREENS = [
-  "login",
-  "my-schedule",
-  "my-hours",
-  "overview",
-  "sales",
-  "vat-return",
-  "handover-intervals",
-  "invoices",
-  "orders",
-  "find",
-  "staff",
-  "access-roles",
-  "products",
-  "extras",
-  "options",
-  "menus",
-  "set-menus",
-  "courses",
-  "units",
-  "appearance",
-  "translations",
-  "venue-settings",
-  "approvals",
-  "planned-actual",
-  "purchases",
-  "devices",
-  "printers",
-  "floor-plan",
-  "device-profiles",
-  "box-status",
-  "diagnostics",
-  "backup",
-  "servers",
-  "cloud",
-  "email",
-  "demo-printer",
-  "payments",
-  "check-card-payments",
-  "modules",
-  "alerts",
-  "go-live",
-] as const;
-type CoreScreen = (typeof CORE_SCREENS)[number];
-const REPORT_SCREENS = new Set([
-  ...CORE_SCREENS,
-  "zone-repair",
-  ...DASHBOARD_MODULES.flatMap((contribution) =>
-    contributedScreens(contribution).map(({ screen }) => screen.id),
-  ),
-]);
-
-/** The `& {}` keeps the `CoreScreen` literal autocomplete while admitting any module id. */
-type ScreenId = CoreScreen | (string & {});
-
 /** When this tab last reloaded because its box no longer runs the venue. Such a box serves its own
  * page at every dashboard address, so a reload that comes back to the dashboard within the window
  * means something else serves these files, and reloading again would loop. */
@@ -453,27 +405,6 @@ const NAV_GROUPS: NavGroup[] = [
 ];
 const CORE_NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
 
-// Landing without a page in the address depends on permissions, independent of sidebar order.
-const DEFAULT_CORE_SCREENS: readonly ScreenId[] = [
-  "overview",
-  "check-card-payments",
-  "vat-return",
-  "handover-intervals",
-  "invoices",
-  "menus",
-  "access-roles",
-  "email",
-  "box-status",
-  "servers",
-];
-
-/** Core screens with no sidebar entry whose access rule #permittedScreen reads from here. */
-const UNLISTED_SCREENS: ScreenRule[] = [
-  { screen: "my-schedule" },
-  { screen: "demo-printer", requiresPermission: "hardware.manage" },
-  { screen: "floor-plan", requiresPermission: "venue.configure" },
-];
-
 /**
  * Owns session discovery, permitted URL navigation and language preferences.
  * A locale change recreates the screen subtree so translated text updates. Disconnect guards
@@ -484,6 +415,7 @@ const UNLISTED_SCREENS: ScreenRule[] = [
 @customElement("dashboard-app")
 export class DashboardApp extends LitElement {
   static override styles = [
+    switchHintStyles,
     alertToastStyles,
     dashboardReadNoticeStyles,
     baseStyles,
@@ -864,7 +796,6 @@ export class DashboardApp extends LitElement {
   /** Ignored on a phone, whose drawer always holds the full sidebar. */
   @state() private sidebarFolded = false;
 
-  /** The section whose panel is open beside its strip icon. */
   @state() private stripPanel: NavGroupId | null = null;
   #stopWatchingStripAnchor?: () => void;
 
@@ -956,6 +887,11 @@ export class DashboardApp extends LitElement {
     (toast, close, options) => this.#closeToast(toast, close, options),
     (close) => this.#spaceStep(close),
   );
+  readonly #pausedQueries = new DashboardQueries(
+    this,
+    () => this.api,
+    (error) => diag.record("warn", "safe_mode.load_failed", { code: codeOf(error) }),
+  );
   readonly #venueThemeQueries = new DashboardQueries(
     this,
     () => this.api,
@@ -1020,7 +956,6 @@ export class DashboardApp extends LitElement {
   #retrySession = false;
   @state() private tradingAdmission: TradingAdmissionView = { state: "ready" };
 
-  /** Set once this page is navigating away, to the handover page or onto the box's own page. */
   #leaving = false;
   @state() private reloadingForReplacedBox = false;
 
@@ -1224,7 +1159,10 @@ export class DashboardApp extends LitElement {
       for (const type of ["click", "auxclick"])
         this.addEventListener(type, this.#openBoxLink, true);
     }
-    this.#releaseAppLinks = captureAppLinks(this, isDashboardPath);
+    this.#releaseAppLinks = captureAppLinks(
+      this,
+      (path) => !(path === "/" && this.safeEnd === "done") && isDashboardPath(path),
+    );
     window.addEventListener("waitron-session-invalid", this.#onSessionInvalid);
     window.addEventListener("waitron-session-active", this.#onSessionActive);
     window.addEventListener(BUILD_CHANGED_EVENT, this.#onBuildChanged);
@@ -1330,7 +1268,8 @@ export class DashboardApp extends LitElement {
 
   #historyNavigationCount = 0;
 
-  async #probeSession(preference?: PendingLoginPreference, retry = false): Promise<void> {
+  async #probeSession(preference?: PendingLoginPreference, purpose?: "retry" | "parts") {
+    const retry = purpose === "retry";
     const generation = this.sessionGeneration;
     const localeChoice = this.#sessionLocaleChoice;
     const wasAuthenticated = this.sessionPersonId !== undefined;
@@ -1345,43 +1284,35 @@ export class DashboardApp extends LitElement {
       // A same-address sign-in and a direct zone repair can resolve without a history event.
       if (!wasAuthenticated && historyNavigationCount === this.#historyNavigationCount)
         diag.record("info", "nav", { screen: this.screen });
+      return "";
     } catch (error) {
       if (!this.isConnected || generation !== this.sessionGeneration || read !== this.#sessionRead)
         return;
       const code = codeOf(error);
-      if (code === "management_session.expired" || code === "person.suspended") {
+      const ended = code === "management_session.expired" || code === "person.suspended";
+      if (purpose === "parts" && safeMode.partsUnavailable(code, this.#roleCut, ended))
+        return codeMessage("connection.failed");
+      if (!this.#roleCut && this.safeEnd === "done" && this.#safeRestart.away(error)) {
+        this.#afterSafeRestart();
+        if (code === "server.internal") await this.#safeRestart.checkRecovery(this.request);
+        this.requestUpdate();
+        return;
+      }
+      if (ended) {
         this.#returnToLogin(code);
       } else if (wasAuthenticated) {
         if (this.#roleCut || code === "management_session.required") this.#returnToLogin(null);
         else this.#retrySession = !retry;
       } else {
-        // Boot starts on login. A later refusal leaves the recorded sign-in screen in place.
         if (this.checkingSession) diag.record("info", "nav", { screen: "login" });
         this.screen = "login";
       }
+      return;
     }
   }
 
   #applyMe(
-    me: {
-      personId: string;
-      displayName: string;
-      roleIds: string[];
-      email: string | null;
-      locale: string | null;
-      venueLocale: string;
-      sessionDefault: string;
-      permissions: string[];
-      modules: string[];
-      venueName: string;
-      venueCountry?: string;
-      onboardingIntent?: "demo" | "prepare" | "live";
-      simulatedCardPayments?: boolean;
-      changePosition?: string;
-      sessionExpiresInSeconds?: number;
-      sessionIdleTimeoutSeconds?: number;
-      tradingAdmission?: TradingAdmissionView;
-    },
+    me: Awaited<ReturnType<DashboardApi["getMe"]>>,
     preference: PendingLoginPreference | undefined,
     mayApplyLocale: boolean,
   ): void {
@@ -1420,9 +1351,16 @@ export class DashboardApp extends LitElement {
     this.#sessionPermissions = me.permissions;
     this.#sessionRoleIds = me.roleIds;
     this.#permissionContinuation.notify();
-    // A plain field: redraw so the screens given a permission see the change.
     this.requestUpdate();
     this.onboardingIntent = me.onboardingIntent;
+    const sameParts = restart.sameChoice(this.offParts, this.safeFailure, me);
+    if (this.safeEnd === "done" && me.safeMode && sameParts && !this.#safeRestart.back)
+      this.#afterSafeRestart();
+    else if (this.safeEnd === "done" || !me.safeMode || !me.permissions.includes("node.manage"))
+      this.safeEnd = "idle";
+    this.offParts = restart.pausedParts(me.safeModeParts);
+    this.safeFailure = me.safeModeFailure;
+    this.turnOn = this.turnOn.filter((part) => this.offParts.includes(part));
     this.simulatedCardPayments = me.simulatedCardPayments;
     this.#venueLocale = me.venueLocale;
     this.#venueCountry = me.venueCountry;
@@ -1437,6 +1375,7 @@ export class DashboardApp extends LitElement {
     if (admission.state !== "ready") {
       this.liveUpdates?.stop();
       this.#languageQueries.release("getContentLanguages");
+      this.#pausedQueries.release("getMe");
       this.#venueThemeQueries.release("getVenueTheme");
       this.#clearAlerts();
       this.screen = "zone-repair";
@@ -1445,6 +1384,21 @@ export class DashboardApp extends LitElement {
     // Only a position taken before the first watched read covers every one of them.
     if (this.api.liveData?.interestKeys.length === 0) this.#changePosition = me.changePosition;
     this.#startLiveUpdates();
+    if (this.liveUpdates)
+      restart.watchPausedParts(
+        this.#pausedQueries,
+        me,
+        () => [this.sessionGeneration, this.#sessionRead],
+        (value) => {
+          if (
+            this.safeEnd !== "done" &&
+            !restart.sameChoice(this.offParts, this.safeFailure, value)
+          )
+            this.#applyMe(value, undefined, false);
+        },
+      );
+    else this.#pausedQueries.release("getMe");
+    this.stoppedModules = me.stoppedModules ?? [];
     this.#activate(me.modules);
     this.#applyRequestedScreen(this.#url.read("dashboard"));
     this.#writeCurrentUrl(true);
@@ -1509,7 +1463,7 @@ export class DashboardApp extends LitElement {
     this.contentLanguageError = null;
     void this.#languageQueries
       .watch("getContentLanguages", [], (config) => {
-        if (this.#retrySession) void this.#probeSession(undefined, true);
+        if (this.#retrySession) void this.#probeSession(undefined, "retry");
         setContentLanguages(config);
         this.contentLanguagesReady = true;
         this.contentLanguageError = null;
@@ -1742,6 +1696,7 @@ export class DashboardApp extends LitElement {
     this.leave.forceReset();
     navigationGuardFor(window)?.reset();
     this.#languageQueries.release("getContentLanguages");
+    this.#pausedQueries.release("getMe");
     this.#venueThemeQueries.release("getVenueTheme");
     this.#diskStopQueries.release("getDiskStop");
     this.diskStop = null;
@@ -1756,6 +1711,8 @@ export class DashboardApp extends LitElement {
     clearTimeout(this.sessionExpiryTimer);
     this.sessionExpiryTimer = undefined;
     this.#roleCut = this.#retrySession = false;
+    this.offParts = [];
+    this.safeEnd = "idle";
     this.sessionPersonId = undefined;
     this.#sessionDisplayName = undefined;
     this.#sessionEmail = undefined;
@@ -1775,12 +1732,6 @@ export class DashboardApp extends LitElement {
     this.#beneathProfile = null;
   }
 
-  /**
-   * Runs on every probe/login and rebuilds the maps from scratch, so a module disabled server-side
-   * since the last session stops showing. Unknown nav groups or settings tabs, repeated screen,
-   * panel or calendar view ids, and a calendar view id that is one of the Calendar's own words
-   * throw rather than silently dropping or replacing a contribution.
-   */
   #activate(enabled: readonly string[]): void {
     this.#moduleContexts.clear();
     const previousUsage = this.#menuPeriodUsage;
@@ -1815,7 +1766,7 @@ export class DashboardApp extends LitElement {
         ...deviceProfileSettingSearchDestinations(this.api),
       ];
     for (const c of DASHBOARD_MODULES) {
-      if (!enabled.includes(c.module)) continue;
+      if (!enabled.includes(c.module) && !this.stoppedModules.includes(c.module)) continue;
       const screens: readonly DashboardFurtherScreen[] = contributedScreens(c);
       const groups = [
         ...screens.map(({ screen }) => screen.group),
@@ -1850,7 +1801,7 @@ export class DashboardApp extends LitElement {
         taxWindow: () => openTaxWindow(this.api, () => this.onboardingIntent),
         invoicePreviewHref: invoicePreviewHref(this.#canOpenScreen("invoices")),
       };
-      this.#moduleContexts.set(c.module, ctx);
+      if (enabled.includes(c.module)) this.#moduleContexts.set(c.module, ctx);
       if (
         c.tableCodes?.available &&
         this.#sessionPermissions.includes(c.tableCodes.requiresPermission)
@@ -1935,10 +1886,6 @@ export class DashboardApp extends LitElement {
     return mayOpenRule(this.#sessionPermissions, { requiresPermission, orPermission });
   }
 
-  /**
-   * The login route returns who signed in and whether to offer them a passkey — no role and no
-   * permissions — so the shell re-probes `getMe()`.
-   */
   async #onLoggedIn(event: Event): Promise<void> {
     event.stopPropagation();
     this.sessionEpoch.advance();
@@ -2092,7 +2039,13 @@ export class DashboardApp extends LitElement {
   override render(): TemplateResult {
     // Nothing while the reload runs: a screen would show the refusal the box's own page explains.
     if (this.reloadingForReplacedBox) return html``;
+    const stop = () => (this.safeEnd = "closed");
+    const change = (parts: SafeModePart[]) => {
+      this.safeError = "";
+      this.turnOn = parts;
+    };
     return html`${this.leaveConfirmation()} ${this.#permissionDialog()}
+      ${restart.safeDialog({ off: this.offParts, selected: this.turnOn, change }, this.offParts.length > 0 && this.safeEnd, this.safeError, stop, this.#endSafeMode)}
       <dashboard-recovery-pack-dialog
         .api=${this.api}
         @recovery-pack-closed=${async (event: CustomEvent<Promise<void> | undefined>) => {
@@ -2406,8 +2359,47 @@ export class DashboardApp extends LitElement {
     );
   }
 
+  @state() private stoppedModules: string[] = [];
+  @state() private offParts: SafeModePart[] = [];
+  @state() private turnOn: SafeModePart[] = [];
+  private safeFailure?: { parts: string[]; stopped: boolean };
+  @state() private safeEnd: "idle" | "closed" | "confirm" | "busy" | "done" = "idle";
+  private safeError = "";
+
+  async #askEndSafeMode(): Promise<void> {
+    if (!(await safeMode.allowed(this.#sessionPermissions, this.#permissionContinuation))) return;
+    const error = await this.#probeSession(undefined, "parts");
+    if (error === undefined) return;
+    if (!this.offParts.length || !this.#sessionPermissions.includes("node.manage")) return;
+    this.turnOn = [];
+    this.safeError = error;
+    this.safeEnd = "confirm";
+  }
+
+  #safeRestart!: restart.RestartWait;
+  #afterSafeRestart(): void {
+    setTimeout(() => {
+      if (this.isConnected && this.safeEnd === "done") void this.#probeSession();
+    }, 2000);
+  }
+
+  #endSafeMode = async (): Promise<void> => {
+    this.safeEnd = "busy";
+    const result = await safeMode.turnOn(this.api, this.turnOn);
+    if (typeof result === "string") {
+      this.safeError = result;
+      this.safeEnd = "confirm";
+      return;
+    }
+    this.#safeRestart = result;
+    this.safeEnd = "done";
+    this.#afterSafeRestart();
+  };
+
   #notices(slot?: string): TemplateResult {
-    return html`${this.#diskStopScreen(slot)} ${this.#updateBar(slot)}
+    return html`${this.#diskStopScreen(slot)}
+      ${this.offParts.length ? restart.safeNotice(restart.safeMessage(this.offParts, this.safeFailure), this.safeEnd === "done", this.#safeRestart?.failed, this.#askEndSafeMode, slot) : nothing}
+      ${this.#updateBar(slot)}
       <div class="toast-stack" slot=${slot ?? nothing}>
         ${
           this.saveRefusal === null
@@ -3066,13 +3058,10 @@ export class DashboardApp extends LitElement {
     diag.record("info", "nav", { screen: this.screen });
   };
 
-  /** A no-op when the drawer is closed, so it never swallows Escape from anything else. */
   #onLayoutKeydown(e: KeyboardEvent): void {
     if (e.key === "Escape" && !belongsToComposition(e) && this.drawerOpen) this.drawerOpen = false;
   }
 
-  /** The pages this person may open, group by group in nav order, each labelled in the current
-   * language. */
   #permittedNav(): { group: NavGroup; pages: NavPage[] }[] {
     const shown = (items: NavItem[]): (NavPage & { order: number })[] =>
       items
@@ -3114,7 +3103,6 @@ export class DashboardApp extends LitElement {
     });
   }
 
-  /** `#permittedNav` narrowed by the search; `pages` is undefined when none is left. */
   #shownNav(): { group: NavGroup; current: boolean; pages?: NavPage[] }[] {
     const searchHidden = this.#searchHidden();
     return this.#permittedNav().map(({ group, pages }) => {
@@ -3675,8 +3663,16 @@ export class DashboardApp extends LitElement {
     `;
   }
 
-  /** The shell handles sign-in before selecting a dashboard screen. */
   #renderScreen(): TemplateResult {
+    if (
+      this.offParts.some((part) => (part === "orders" ? "ways-to-order" : part) === this.screen)
+    ) {
+      const page = this.#permittedNav()
+        .flatMap(({ pages }) => pages)
+        .find((p) => p.screen === this.screen);
+      return html`<h1>${page?.label}</h1>
+        <p>${t("mode.safe.off")}</p>`;
+    }
     const mod = this.#activeScreens.get(this.screen);
     if (mod)
       return html`${keyed(this.#moduleAccountEpoch, mod.handle.render(!this.#sessionPermissions.includes(mod.screen.requiresPermission)))}`;
@@ -3867,6 +3863,7 @@ export class DashboardApp extends LitElement {
         ></dashboard-device-profiles-screen>`;
       case "box-status":
         return html`<dashboard-box-status-screen
+          .safeMode=${this.offParts.includes("cloud")}
           .onboardingIntent=${this.onboardingIntent}
           .api=${this.api}
           .canOpen=${this.#canOpenScreen}
@@ -3892,6 +3889,7 @@ export class DashboardApp extends LitElement {
         ></dashboard-cloud-services-screen>`;
       case "backup":
         return html`<dashboard-backup-screen
+          .safeMode=${this.offParts.includes("cloud")}
           .behind=${this.alerts.find((a) => a.kind === "ongoing" && a.area === "backup" && a.code === "backup.stream_behind")}
           .canManageMenus=${this.#sessionPermissions.includes("menu.manage")}
           .api=${this.api}
@@ -3918,6 +3916,7 @@ export class DashboardApp extends LitElement {
         ></dashboard-servers-screen>`;
       case "email":
         return html`<dashboard-email-screen
+          .safeMode=${this.offParts.includes("cloud")}
           .api=${this.api}
           .canManage=${this.#sessionPermissions.includes("system.manage")}
           .canReadCaptured=${this.#sessionPermissions.includes("person.admin")}
@@ -3931,6 +3930,8 @@ export class DashboardApp extends LitElement {
         ></dashboard-demo-printer-screen>`;
       case "modules":
         return html`<dashboard-modules-screen
+          .stoppedModules=${this.stoppedModules}
+          @paused-module-changed=${() => void this.#probeSession()}
           .canManageModules=${this.#sessionPermissions.includes("person.admin")}
           .canManageProviders=${this.#sessionPermissions.includes("payments.providers.manage")}
           .api=${this.api}

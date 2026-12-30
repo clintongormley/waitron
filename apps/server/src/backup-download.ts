@@ -53,7 +53,7 @@ export interface BackupDownload {
   /** False when `id` is not being made. The part written goes as the job unwinds. */
   cancel(id: string): boolean;
   /** False when `id` is not the ready file. */
-  remove(id: string): Promise<boolean>;
+  remove(id: string, reason?: "sent"): Promise<boolean>;
   /** The ready file, already open, so a save finishes whatever deletes it. The caller closes it. */
   open(id: string): Promise<{ name: string; bytes: number; handle: FileHandle } | null>;
   /** Called once the venue holds a new master key: the ready file opens only with the old one. */
@@ -72,6 +72,7 @@ export interface BackupDownloadDeps {
   changed: () => void;
   wake: () => void;
   log: Logger;
+  onFailure?: (error: unknown) => void;
   /** DI for tests; defaults to `MAX_ARCHIVE_UPLOAD_BYTES`. */
   maxBytes?: number;
 }
@@ -221,6 +222,7 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
     }
     if (["ENOSPC", "EDQUOT"].includes(errnoOf(error) ?? "")) return "no_room";
     if (fullDiskFailure(error, await freeBytes(stateDir))) return "no_room";
+    deps.onFailure?.(error);
     log("error", "backup.download_failed", {
       errorCode: codeOf(error),
       errno: errnoOf(error) ?? null,
@@ -301,8 +303,9 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
       stopMaking(undefined);
       return true;
     },
-    async remove(id) {
-      const record = live();
+    async remove(id, reason) {
+      // A transfer can finish after the hour for opening the file has passed.
+      const record = reason === "sent" ? current : live();
       if (record?.status !== "ready" || record.id !== id) return false;
       await removeReady();
       return true;

@@ -50,7 +50,7 @@ Si ves **Waitron Cloud · semanal**, Waitron elige el día de la copia en Cloud.
 
 Con las copias activadas, cambia lo que necesites en la página **Copia programada** y elige **Guardar cambios**, o elige **Cancelar** para volver a los ajustes guardados. La parte superior de la página muestra cuándo se guardó la última copia en cada destino y, debajo, cualquier fallo y su motivo. En **Copias de seguridad**, revisa la primera línea de cada parte y la hora de cada fila, y atiende los fallos que se muestren.
 
-Si Cloud deja de estar disponible, abre la página **Copia programada** en **Copias de seguridad** y elige **Quitar Waitron Cloud**. Mantén una carpeta o almacenamiento fuera del servidor seleccionado y guarda los cambios.
+Si Cloud deja de estar disponible y no está desactivado en modo seguro, abre la página **Copia programada** en **Copias de seguridad** y elige **Quitar Waitron Cloud**. Mantén una carpeta o almacenamiento fuera del servidor seleccionado y guarda los cambios.
 
 ## Descargar una copia de seguridad {#download}
 

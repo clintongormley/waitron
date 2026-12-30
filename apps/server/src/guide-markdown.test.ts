@@ -61,6 +61,12 @@ describe("renderGuide", () => {
     );
   });
 
+  it("renders numbered steps with formatting and a continuation", () => {
+    expect(render("# T\n\n1. **Open**\n  the file.\n2. Save.").html).toBe(
+      "<h1>T</h1>\n<ol><li><strong>Open</strong> the file.</li><li>Save.</li></ol>",
+    );
+  });
+
   it("renders a bullet list whose items continue on indented lines", () => {
     const guide = render(
       [
@@ -205,7 +211,7 @@ describe("renderGuide", () => {
     ["a table row", "# T\n\n| a | b |\n", 3, "outside the guide subset"],
     ["a code fence", "# T\n\n```\ncode\n```\n", 3, "outside the guide subset"],
     ["a quotation", "# T\n\n> quoted\n", 3, "outside the guide subset"],
-    ["a numbered list", "# T\n\n1. first\n", 3, "outside the guide subset"],
+    ["a nested numbered list", "# T\n\n1. first\n  1. nested\n", 4, "outside the guide subset"],
     ["a star bullet", "# T\n\n* item\n", 3, "outside the guide subset"],
     ["a plus bullet", "# T\n\n+ item\n", 3, "outside the guide subset"],
     ["an indented code block", "# T\n\n    code\n", 3, "outside the guide subset"],

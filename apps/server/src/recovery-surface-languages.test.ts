@@ -1,3 +1,4 @@
+import { RECOVERY_SIGN_IN } from "./i18n/recovery-sign-in.js";
 import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
@@ -86,6 +87,7 @@ it("switches the Move refusal and restarts in the chosen language without replay
     await page.locator("#start-again-password").fill("pw");
     await move.click();
   };
+  await page.locator("#recovery-email").fill("admin@example.test");
   await submit();
   let initial = true;
   for (const tag of [
@@ -112,7 +114,7 @@ it("switches the Move refusal and restarts in the chosen language without replay
     expect(await page.title()).toBe(heading);
     expect(await page.locator("h1").innerText()).toBe(heading);
     expect(
-      await page.getByText(ENVIRONMENT_RECOVERY_WORDS[language].wrong, { exact: true }).isVisible(),
+      await page.getByText(RECOVERY_SIGN_IN[language].wrongEmail, { exact: true }).isVisible(),
     ).toBe(true);
     expect(await move.innerText()).toBe(heading);
   }

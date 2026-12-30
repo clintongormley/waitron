@@ -1,3 +1,4 @@
+import { BACKUP_FAILURES } from "@waitron/shared/src/i18n/backup-failures.js";
 import { galicianSignInAndShell } from "./sign-in-shell-gl.js";
 
 export const galicianBackups = {
@@ -46,20 +47,12 @@ export const galicianBackups = {
   "backup.download.leave":
     "O ficheiro descargarase automaticamente cando estea listo se o panel segue aberto.",
   "backup.download.notice_ready": "O ficheiro da copia de seguridade aínda non se descargou.",
-  "backup.download.notice_failed": "Non se puido preparar o ficheiro da copia de seguridade.",
+  ...BACKUP_FAILURES["gl-ES"],
   "backup.download.ready": "O servidor conserva o ficheiro ata as {time}.",
   "backup.download.delete": "Elimina o ficheiro",
   "backup.download.delete_question": "Queres eliminar o ficheiro?",
-  "backup.download.refused.over_limit":
-    "A copia supera os 4\u00a0GB, o máximo que se pode descargar.",
-  "backup.download.refused.no_room":
-    "O servidor non ten espazo libre suficiente para preparar o ficheiro da copia.",
   "backup.download.refused.no_room_figures":
     "O servidor non ten espazo libre suficiente para preparar o ficheiro da copia: precisa {needed} e ten {free} libres.",
-  "backup.download.refused.no_key":
-    "O ficheiro non se preparou porque este servidor non ten chave das copias.",
-  "backup.download.refused.older_key":
-    "O ficheiro non se preparou porque as copias do servidor seguen usando a chave anterior.",
   "backup.download.refused.settings_changed":
     "O ficheiro non se preparou porque cambiaron os axustes das copias.",
   "backup.download.refused.box_restarted":

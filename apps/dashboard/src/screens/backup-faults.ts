@@ -16,6 +16,7 @@ import { canRetryStream, streamFailureAlert } from "./stream-status-guidance.js"
 
 /** The page's four reads, each `undefined` until it has answered. */
 export interface BackupAnswers {
+  safeMode?: boolean;
   status?: BackupStatusView;
   stream?: StreamSettingsView;
   pack?: RecoveryPackStatus;
@@ -25,7 +26,7 @@ export interface BackupAnswers {
 
 export type BackupTone = "success" | "warning" | "danger" | "muted";
 export type BackupBadge = "failed" | "overdue" | "unchecked" | "not_connected";
-export type BackupWord = "not_configured" | "off" | "not_yet" | "starting";
+export type BackupWord = "safe" | "not_configured" | "off" | "not_yet" | "starting";
 export type BackupAction =
   | "turn_on"
   | "run_now"
@@ -306,9 +307,14 @@ function splitSchedule(status: BackupStatusView) {
   return status.enabled && status.cloud && status.cloudWeekly;
 }
 
-export function placeRows(status: BackupStatusView, places = placesOf(status)): PlaceRow[] {
+export function placeRows(
+  status: BackupStatusView,
+  places = placesOf(status),
+  safe = false,
+): PlaceRow[] {
   const mode = splitSchedule(status);
   return places.map((place) => {
+    if (safe && place.id === "cloud") return { ...NO_OFF_BOX, id: "cloud", word: "safe" };
     const row = placeRow(place);
     if (!mode) return row;
     if (place.id === "cloud" && mode === "now") row.weekly = true;
@@ -412,8 +418,10 @@ function scheduledRow(
   places: BackupDestinationStatus[],
   onlyOnBox: boolean,
   run: { reason: string | null } | undefined,
+  paused: boolean,
 ): ScheduledRow {
   const stopped = { badge: run ? ("failed" as const) : null, reason: run?.reason ?? null };
+  if (paused) return { ...NOTHING, ...stopped, places: placeRows(status, undefined, true) };
   if (places.length === 0)
     return {
       ...stopped,
@@ -522,13 +530,16 @@ export function boxBackupSummary(
   copy: StreamSettingsView["status"],
   alerts: readonly AlertView[],
   demo: boolean,
+  safeMode = false,
 ) {
   const stream: CopyStatus = { status: copy, configured: "stateSince" in copy };
-  const { faults, places, continuous, stopped, streamFaults } = orderedFaults(
+  const { faults, places, continuous, stopped, streamFaults, paused } = orderedFaults(
     status,
     stream,
     alerts.filter(({ code }) => copyOrRun(code)),
     demo,
+    undefined,
+    safeMode,
   );
   const times = [...places.map((place) => place.lastBackupAt), continuous.time].filter(
     (time): time is string => time !== null,
@@ -546,7 +557,8 @@ export function boxBackupSummary(
     }),
   );
   if (fault) details.delete(fault);
-  return { last, fault, details: [...details] };
+  const offInSafeMode = paused && places.length === 0 && noContinuousCopy(stream);
+  return { last, fault, details: [...details], offInSafeMode };
 }
 
 function orderedFaults(
@@ -555,6 +567,7 @@ function orderedFaults(
   alerts: readonly AlertView[],
   demo: boolean,
   pack?: RecoveryPackStatus,
+  safeMode = false,
 ) {
   const own = ownFaults(status, stream);
   const bell: Told[] = alerts.filter(
@@ -565,7 +578,9 @@ function orderedFaults(
   // The bell's answer can be older, so it tells of the copy only where the page's own does not.
   const ofStream = own.some(isOfStream) ? own : bell;
   const canRetry = canRetryStream(stream.status);
-  const places = placesOf(status);
+  const all = placesOf(status);
+  const places = safeMode ? all.filter((p) => p.id !== "cloud") : all;
+  const paused = places.length !== all.length;
   const cloud = places.find(cloudEnded);
   const ended = !demo && disconnectedCopy(stream, cloud);
   const streamFaults = ended
@@ -606,6 +621,7 @@ function orderedFaults(
   const nothingYet = noContinuous && places.length > 0 && places.every(noneYet);
   const onlyOnBox =
     !demo &&
+    !paused &&
     noContinuous &&
     !nothingYet &&
     places.length > 0 &&
@@ -655,7 +671,7 @@ function orderedFaults(
     ...atPlace((place) => unread(place) && !cloudEnded(place), "danger", "not_checked"),
     ...others.filter(({ tone }) => tone === "danger"),
     ...when(
-      status.loadErrorCode === null && places.length === 0 && noContinuous,
+      !paused && status.loadErrorCode === null && places.length === 0 && noContinuous,
       noCopies(status, stream, waiting),
     ),
     ...none("warning", awaitingFirst),
@@ -669,7 +685,7 @@ function orderedFaults(
       ofCopy(amber(first(`stream_starting${spareOf(stream.status)}`), null)),
     ),
   ];
-  return { faults, continuous, places, onlyOnBox, stopped, ongoing, streamFaults };
+  return { faults, continuous, places, onlyOnBox, stopped, ongoing, streamFaults, paused };
 }
 
 /**
@@ -691,12 +707,13 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
       canDownload: false,
     };
 
-  const { faults, continuous, places, onlyOnBox, stopped, ongoing } = orderedFaults(
+  const { faults, continuous, places, onlyOnBox, stopped, ongoing, paused } = orderedFaults(
     status,
     stream,
     alerts.alerts,
     demo,
     pack,
+    answers.safeMode,
   );
   const inCopy = (fault: Fault) =>
     fault.ofCopy === true && !demo && continuous.word !== "not_configured";
@@ -715,11 +732,14 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
   const says = (fault: Fault | undefined, quiet: BlockSays): BlockSays =>
     fault ? { line: fault.line, tone: fault.tone, button: buttonOf(fault) } : quiet;
 
+  const quiet: BlockSays = paused
+    ? { tone: "muted", line: t("backup.title"), button: null }
+    : quietBackups(places.length === 0);
   return {
-    ...says(backupFault, quietBackups(places.length === 0)),
+    ...says(backupFault, quiet),
     ...(demo ? {} : { copy: says(copyFault, quietCopy(stream, continuous)), continuous }),
     packButton: buttonOf(packFault),
-    scheduled: scheduledRow(status, places, onlyOnBox, stopped),
+    scheduled: scheduledRow(status, places, onlyOnBox, stopped, paused),
     pack: packed,
     canDownload:
       !pack.backupsUseOlderKey &&

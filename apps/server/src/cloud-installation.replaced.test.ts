@@ -220,3 +220,14 @@ it("skips an unreadable registration at startup", async () => {
   await writeFile(f.file, "{");
   await expect(f.client.startupReplacement(new AbortController().signal)).resolves.toBeUndefined();
 });
+
+it("reads only the emergency chart for a practice box in safe mode without changing its lease", async () => {
+  const f = await fixture({ environment: "test", startupRenewal: true });
+  onTestFinished(() => f.close());
+  const before = await f.saved();
+  f.revoke("practice chart");
+  await expect(f.client.startupReplacement(new AbortController().signal)).resolves.toBe(
+    "practice chart",
+  );
+  expect(await f.saved()).toEqual(before);
+});

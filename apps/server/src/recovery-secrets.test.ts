@@ -21,6 +21,8 @@ import {
 import { reportAndPage, waitingRecovery } from "./testing/start-failure-report.js";
 
 const state = afterFailure(FRESH, "unknown", new Date());
+const KEYS_HIDDEN =
+  "The log, and why the last start failed, are hidden: the box could not read its keys.";
 const NO_LOG = "(no log yet)";
 const LOG_HIDDEN =
   "The log, and why the last start failed, are hidden: a settings file on the box could not be read, or a secret value has fewer than 8 characters and cannot be hidden safely.";
@@ -31,19 +33,23 @@ async function page(
   logDir: string,
   knownSecrets: RecoveryDeps["knownSecrets"],
   acceptLanguage = "en-GB",
-): Promise<{ status: number; body: string; both: string }> {
+): Promise<{ status: number; body: string; details: string; both: string }> {
   const restore = await waitingRecovery(await tempDir("wt-secrets-recovery-"));
   const app = recoveryApp({ state, logDir, onRetry: vi.fn(), knownSecrets, restore });
-  const { page, report, both } = await reportAndPage(app, acceptLanguage);
+  const { page, report, details, both } = await reportAndPage(app, acceptLanguage);
   expect(both).toContain('action="/recovery-api/restore/discard?');
-  return { status: page.status, body: report, both };
+  return { status: page.status, body: report, details, both };
 }
 
 /** The page rendered, with its fixed heading, and the report says the log is hidden in its place. */
-function expectLogHidden({ status, body, both }: Awaited<ReturnType<typeof page>>) {
+function expectLogHidden(
+  { status, body, details, both }: Awaited<ReturnType<typeof page>>,
+  reason = LOG_HIDDEN,
+) {
   expect(status).toBe(200);
   expect(both).toContain("Waitron did not start");
-  expect(body).toContain(LOG_HIDDEN);
+  expect(body).toContain(reason);
+  expect(details).toContain("The log is not shown");
   expect(both).not.toContain(NO_LOG);
   expect(both).not.toContain("Why the last start failed");
   expect(both).not.toContain(VISIBLE_NODE_ID);
@@ -78,13 +84,55 @@ describe("neither the page nor the report ever shows a value the box knows is se
       log("warn", "probe.secret", { note: `${name} ${value} end` });
     log("info", "probe.node", { note: `node ${VISIBLE_NODE_ID} end` });
 
-    const { body, both } = await page(logDir, await boxSecrets(env, stateDir));
+    log("error", "server.boot_failed", {
+      detail: "alice@example.com " + PLANTED_SECRETS.adminPassword,
+    });
+    const { body, details, both } = await page(logDir, await boxSecrets(env, stateDir));
+    for (const spelling of [...plantedSpellings(), "alice@example.com"])
+      expect(both).not.toContain(spelling);
+    for (const output of [body, details]) {
+      for (const words of MASKED_NOTES) expect(output).toContain(words);
+      expect(output).toContain("a***e@e***e.com ***");
+      expect(output).toContain(`node ${VISIBLE_NODE_ID} end`);
+    }
+  });
 
-    for (const spelling of plantedSpellings()) expect(both).not.toContain(spelling);
-    // The control, in the other direction: each line IS in the report, masked.
-    for (const words of MASKED_NOTES) expect(body).toContain(words);
-    // Not wrongly refused: a variable the inventory does not mark secret stays readable.
-    expect(body).toContain(`node ${VISIBLE_NODE_ID} end`);
+  it("hides both outputs when a configured box loses its keys before startup or between reads", async () => {
+    const dir = await tempDir("wt-keys-");
+    const env = await plantSecrets(dir);
+    await writeSecretLog(dir);
+    await appendFile(join(dir, LOG_FILE_NAME), failedStart(JSON.stringify("private reason")));
+    const running = await boxSecrets(env, dir);
+    await rename(join(dir, "secrets.env"), join(dir, "aside"));
+    const restarted = await boxSecrets(env, dir);
+    for (const read of [restarted, running]) {
+      const view = await page(dir, read);
+      expect(view.both).not.toContain(PLANTED_SECRETS.credentialsKey);
+      expect(view.both).not.toContain("private reason");
+      expectLogHidden(view, KEYS_HIDDEN);
+      expect(view.details).toContain(
+        "The log is not shown because the box could not read its keys.",
+      );
+      for (const output of [view.details, view.body]) expect(output).toContain("unknown");
+    }
+    await mkdir(join(dir, "secrets.env"));
+    const unreadable = await page(dir, await boxSecrets(env, dir));
+    expectLogHidden(unreadable, KEYS_HIDDEN);
+    expect(unreadable.details).toContain(
+      "The log is not shown because the box could not read its keys.",
+    );
+    await rm(join(dir, "secrets.env"), { recursive: true });
+    const supplied = await boxSecrets(
+      { ...env, WAITRON_CREDENTIALS_KEY: PLANTED_SECRETS.credentialsKey },
+      dir,
+    );
+    const visible = await page(dir, supplied);
+    for (const output of [visible.details, visible.body])
+      expect(output).toContain("credentialsKey *** end");
+    await rename(join(dir, "aside"), join(dir, "secrets.env"));
+    expectLogHidden(await page(dir, restarted), KEYS_HIDDEN);
+    await writeFile(join(dir, "secrets.env"), "WAITRON_CREDENTIALS_KEY=damaged-key");
+    expectLogHidden(await page(dir, running), KEYS_HIDDEN);
   });
 
   it("hides the log, rather than showing it unmasked, when the secrets cannot be read", async () => {
@@ -240,12 +288,13 @@ describe("neither the page nor the report ever shows a value the box knows is se
     // `q` is "q": JSON.parse reads the key whole, though no spelling of it is in the file.
     await writeFile(
       join(logDir, LOG_FILE_NAME),
-      failedStart(`"Error: ring \\u0071${key.slice(1)} end"`),
+      failedStart(`"Error: ring \\u0071${key.slice(1)} end"`) +
+        `{"event":"probe","note":"decoded \\u0071${key.slice(1)} alice\\u0040example.com"}`,
     );
-
-    const { body, both } = await page(logDir, await boxSecrets(env, stateDir));
-
-    for (const spelling of [key, escapeHtml(key)]) expect(both).not.toContain(spelling);
+    const { body, both, details } = await page(logDir, await boxSecrets(env, stateDir));
+    for (const spelling of [key, escapeHtml(key), "alice@example.com"])
+      expect(both).not.toContain(spelling);
+    expect(details).toContain("decoded *** a***e@e***e.com");
     expect(body).toContain("Why the last start failed");
     expect(body.split("Error: ring *** end")).toHaveLength(3);
   });
@@ -282,13 +331,18 @@ describe("boxSecrets", () => {
       {
         WAITRON_MASTER_KEY: "master-key-1",
         WAITRON_ADMIN_PIN: "1234",
-        WAITRON_CREDENTIALS_KEY: "",
+        WAITRON_ADMIN_PASSWORD: "",
+        WAITRON_CREDENTIALS_KEY: PLANTED_SECRETS.credentialsKey,
         WAITRON_NODE_ID: "node",
         WAITRON_NOT_A_THING: "other",
       },
       stateDir,
     );
-    expect([...(await read())].sort()).toEqual(["1234", "master-key-1"]);
+    expect([...(await read())].sort()).toEqual([
+      "1234",
+      "master-key-1",
+      PLANTED_SECRETS.credentialsKey,
+    ]);
   });
 });
 

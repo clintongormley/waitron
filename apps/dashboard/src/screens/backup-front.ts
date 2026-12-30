@@ -109,6 +109,7 @@ export class BackupFrontPage extends LitElement {
     backupFrontStyles,
   ];
 
+  @property({ type: Boolean }) safeMode = false;
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canManage = false;
   @property({ type: Boolean }) canDownload = false;
@@ -179,7 +180,8 @@ export class BackupFrontPage extends LitElement {
   }
 
   #front(): BackupFront | undefined {
-    return backupFaults({ ...this.answers, demo: this.onboardingIntent === "demo" });
+    const demo = this.onboardingIntent === "demo";
+    return backupFaults({ ...this.answers, safeMode: this.safeMode, demo });
   }
 
   #retry(): Promise<unknown> {
@@ -340,8 +342,10 @@ export class BackupFrontPage extends LitElement {
     if (!status?.isPrimary) return nothing;
     const since = status.activeRun?.startedAt;
     const running = since !== undefined || this.pressed === "run";
+    const places = front.scheduled?.places ?? [];
+    const paused = places.length === 1 && places[0]?.word === "safe";
     const buttons = html`${this.#mend(front.button, { block: "backups", alone: !status.enabled })}${
-      status.enabled
+      status.enabled && !paused
         ? html`<wt-button
             data-test="run-now"
             variant=${front.button?.action === "run_now" && front.button.filled ? "primary" : "secondary"}
@@ -365,7 +369,7 @@ export class BackupFrontPage extends LitElement {
       return html`<dashboard-backup-download class="act" .api=${this.api}
         >${buttons}${started}</dashboard-backup-download
       >`;
-    if (!status.enabled && front.button === null) return nothing;
+    if ((!status.enabled || paused) && front.button === null && started === nothing) return nothing;
     return html`<div class="act">
       <div class="buttons">${buttons}</div>
       ${started}

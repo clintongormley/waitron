@@ -1,3 +1,4 @@
+import { authorizeInCopy } from "./recovery-safe-mode.js";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { Context, Hono } from "hono";
@@ -51,6 +52,7 @@ export function mountSetupChoice(
     app,
     {
       path: "/recovery-api/setup",
+      namedOrMasterKey: true,
       stateDir: files.roots.stateDir,
       throttleId: "cbb18594-6a29-4a73-a4fd-f9968577e439",
       eventPrefix: "recovery.setup",
@@ -59,7 +61,7 @@ export function mountSetupChoice(
       choose: async (authorize) => {
         const hashes = await setupPasswords(files);
         if (!hashes || moving) throw new AppError("setup.not_ready", {});
-        if (hashes.length) await authorize(hashes);
+        if (hashes.length) await authorizeInCopy(join(files.roots.venueDir, VENUE_FILE), authorize);
         if (!(await setup.canMove()))
           throw new AppError("setup.start_again_set_aside_unavailable", {});
         return "";

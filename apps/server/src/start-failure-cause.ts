@@ -7,9 +7,11 @@ import {
   OPERATOR_WORDS,
   RECOVERY_PAGE_WORDS,
 } from "./i18n/recovery-page.js";
+import { RECOVERY_BACKUP_WORDS } from "./i18n/recovery-backup.js";
 import { START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
 import { runningVersion, type RecoveryState } from "./recovery-state.js";
 import { sellsElsewhere, type StartFailureBox } from "./start-failure-box.js";
+import type { InstallsItself } from "./start-failure-install.js";
 
 const wordsIn = (locale: SupportedLocale) => {
   const { title: kept, action: keptLine } = OPERATOR_WORDS["setup.start_again_kept"]![locale];
@@ -36,8 +38,8 @@ type Cause = Layout | ((state: RecoveryState, box?: DeploymentEnvironment) => La
 const UNKNOWN: Layout = { title: "heading", retry: true, other: "spare" };
 const DATA: Layout = { title: "dataClosed", retry: true, other: "spare" };
 const SETTINGS: Layout = { title: "heading", red: "settingsFault", retry: true, other: "spare" };
-const VERSION: Layout = { title: "version", unusable: true, other: "steps" };
-const UPDATE: Layout = { title: "version", line: "dataStill", other: "spare" };
+const VERSION: Layout = { title: "version", other: "spare" };
+const INSTALL: Layout = { title: "badInstall", unusable: true, other: "steps" };
 const RECOVERY: Layout = { title: "recovery", unusable: true, other: "steps" };
 const MOVE: Layout = { title: "move", unusable: true, other: "steps", takingOver: true };
 const AGAIN: Layout = { title: "again", retry: true };
@@ -73,13 +75,13 @@ export const START_FAILURE_CAUSES: Partial<
   "provisioning.database_ahead": VERSION,
   "provisioning.schema_mismatch": VERSION,
   "migrations.set_missing": VERSION,
-  "sif.producer_unset": VERSION,
-  "sif.producer_invalid": VERSION,
-  "sif.producer_changed": VERSION,
-  "software_producer.invalid": VERSION,
-  "server.unreleased_build": VERSION,
-  "migrations.apply_failed": UPDATE,
-  "migrations.incomplete": UPDATE,
+  "sif.producer_unset": INSTALL,
+  "sif.producer_invalid": INSTALL,
+  "sif.producer_changed": INSTALL,
+  "software_producer.invalid": INSTALL,
+  "server.unreleased_build": INSTALL,
+  "migrations.apply_failed": VERSION,
+  "migrations.incomplete": VERSION,
   // A start puts back protections that are missing, but not ones that were altered.
   "append_only.triggers_changed": ({ refusedTriggers: names }) =>
     names?.missing.length && !names.altered.length
@@ -117,37 +119,112 @@ function layoutOf(state: RecoveryState, box?: DeploymentEnvironment): Layout {
   return typeof cause === "function" ? cause(state, box) : cause;
 }
 
-/** Whether the page names no cause, so that a start without bookings may help. */
 export const causeUnknown = (state: RecoveryState) => layoutOf(state) === UNKNOWN;
+
+export const isBrokenVersion = (state: RecoveryState) => layoutOf(state) === VERSION;
 
 /** Whether the running version is the one that failed, and starting it again cannot cure that. */
 export const waitsForAnotherVersion = (state: RecoveryState) =>
   state.version !== undefined &&
   state.version === runningVersion() &&
-  (layoutOf(state) === VERSION || state.lastErrorCode === "migrations.incomplete");
+  [VERSION, INSTALL].includes(layoutOf(state)) &&
+  state.lastErrorCode !== "migrations.apply_failed";
 
 export function setupAfterFailure(state: RecoveryState): boolean {
   const cause = layoutOf(state);
   return cause === DATA || cause === SETTINGS;
 }
 
+export function alteredProtection(state: RecoveryState) {
+  return (
+    state.lastErrorCode === "append_only.triggers_changed" &&
+    !!state.refusedTriggers?.altered.length
+  );
+}
+
+export function backupOffered(state: RecoveryState) {
+  const layout = layoutOf(state);
+  if (alteredProtection(state)) return true;
+  if (state.lastErrorCode === "append_only.triggers_changed")
+    return !!state.triedAgain && !!state.refusedTriggers?.missing.length;
+  if (state.refused) return false;
+  return layout === VERSION || layout === INSTALL || (layout === UNKNOWN && !!state.triedAgain);
+}
+
 export const isStuck = (state: RecoveryState) => state.lastErrorCode === HOLDER_STALLED;
 
 /** One way to open the restaurant on another box; `join` is the name `{join}` stands for. */
-export type OtherBoxWay = { title: string; line?: string; steps: string[]; join: string };
+export type OtherBoxWay = {
+  fact?: [string, string];
+  refusal?: string;
+  hint?: string;
+  howTo?: string;
+  title: string;
+  line?: string;
+  steps: string[];
+  join: string;
+  link?: { address: URL; label: string; spoken: string; fallback: string };
+};
+
+export function beforeAlteration(locale: SupportedLocale): OtherBoxWay {
+  const { recoverElsewhere, salesLost } = START_FAILURE_CAUSE_WORDS[locale];
+  const { needKey, setup, off, chooseBefore, join } = RECOVERY_BACKUP_WORDS[locale];
+  return {
+    title: recoverElsewhere,
+    line: salesLost,
+    hint: needKey,
+    howTo: RECOVERY_BACKUP_WORDS[locale].howTo,
+    steps: [setup, off, chooseBefore],
+    join,
+  };
+}
+
+function brokenVersionLines(
+  is: StartFailureBox["is"] | undefined,
+  words: ReturnType<typeof wordsIn>,
+  installs: InstallsItself,
+): string[] {
+  if (is === undefined || is === "unknown") return [words.dataStill];
+  if (is !== "main" && is !== "paired") return [];
+  const closed = `${words.noSelling} ${words.dataStill}`;
+  if (is === "paired") return [closed, words.repairSpare];
+  if (installs === "off") return [closed, words.repairOff];
+  return installs ? [closed, `${words.repairNight} ${words.stayOn}`] : [closed];
+}
 
 function otherBoxWays(
-  { other, takingOver }: Layout,
-  { is, practice }: StartFailureBox,
+  layout: Layout,
+  { is, practice, spare: address }: StartFailureBox,
   words: ReturnType<typeof wordsIn>,
   wayOut: boolean,
+  locale: SupportedLocale,
 ): OtherBoxWay[] {
+  const { other, takingOver } = layout;
   if (!other) return [];
-  const { join, shutDown, scanSpare, openSetup, chooseJoin, scanOther, salesLost: line } = words;
-  const spare = { steps: [shutDown, scanSpare], join };
-  const another = { line, steps: [shutDown, openSetup, chooseJoin], join };
+  const { join, shutDown, scanSpare, scanOther, salesLost: line } = words;
+  const spare = address
+    ? {
+        steps: [shutDown, words.spareIs],
+        join,
+        link: {
+          address,
+          label: words.openSpare,
+          spoken: words.newTab.replace("{label}", words.openSpare),
+          fallback: words.noOpen,
+        },
+      }
+    : { steps: [shutDown, scanSpare], join };
+  const backup = RECOVERY_BACKUP_WORDS[locale];
+  const another = {
+    line,
+    hint: backup.needKey,
+    howTo: backup.howTo,
+    steps: [backup.setup, backup.off, backup.chooseAny],
+    join: backup.join,
+  };
   const steps = other === "steps" && !wayOut && !practice;
-  if (is === "paired") return [{ title: words.switchToSpare, ...spare }];
+  const warning = layout === VERSION && { line: words.spareSame };
+  if (is === "paired") return [{ title: words.switchToSpare, ...warning, ...spare }];
   if (is === "unknown")
     return [
       { title: words.ifOther, steps: [shutDown, scanOther], join },
@@ -170,6 +247,7 @@ export function startFailureText(
     wayOut: boolean;
     box?: DeploymentEnvironment | undefined;
     place?: StartFailureBox | undefined;
+    installs?: InstallsItself;
   },
 ): { title: string; red?: string; lines: string[]; retry: boolean; ways: OtherBoxWay[] } {
   const layout = layoutOf(state, given.box);
@@ -180,13 +258,23 @@ export function startFailureText(
   const retry = layout.retry ?? barred;
   const heading = barred && place?.is !== "moving" ? "notMain" : title;
   const words = wordsIn(locale);
-  const own = line ? [words[line]] : [];
+  const named = line ? [words[line]] : [];
+  const own = layout === VERSION ? brokenVersionLines(place?.is, words, given.installs) : named;
   const sent = given.sent === undefined ? [] : [given.sent ? words.reportSent : REPORT_TO_COME];
+  if (alteredProtection(state) && (place?.is === "main" || place?.is === "paired")) {
+    return {
+      title: words.invoices,
+      lines: [...sent, RECOVERY_BACKUP_WORDS[locale].invoicesWhat, words.unusable],
+      retry: false,
+      ways: place.practice ? [] : [beforeAlteration(locale)],
+    };
+  }
   const stop = unusable && !given.wayOut ? [words.unusable] : [];
   let lines = retry ? [...own, ...sent] : [...sent, ...own, ...stop];
   if (stop.length > 0 && !line) lines = [[...stop, ...sent].join(" ")];
-  if (place?.is === "replaced") lines.unshift(words.sellsElsewhere);
-  if (place?.is === "spare" && !layout.takingOver) lines.unshift(words.isSpare);
-  const ways = place ? otherBoxWays(layout, place, words, given.wayOut) : [];
+  if (place?.is === "replaced") lines.unshift(words.sellsElsewhere, words.notSelling);
+  if (place?.is === "spare" && !layout.takingOver)
+    lines.unshift(place.spare ? words.isSpareNamed : words.isSpare);
+  const ways = place ? otherBoxWays(layout, place, words, given.wayOut, locale) : [];
   return { title: words[heading], ...(red && { red: words[red] }), lines, retry, ways };
 }

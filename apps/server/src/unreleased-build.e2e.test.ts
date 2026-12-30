@@ -91,7 +91,7 @@ describe("a bundle stamped as no release", () => {
           },
           { timeout: 45_000 },
         )
-        .toContain("This version of Waitron does not work on this box");
+        .toContain("Waitron is not installed correctly on this box");
       expect(text).toContain("This box cannot be used.");
     } finally {
       await recovering.stop();

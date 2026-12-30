@@ -1,3 +1,5 @@
+import { authorityKey, makeMasterKey } from "@waitron/credentials";
+import { encodeMasterKeyCode } from "@waitron/shared";
 import { chromium } from "playwright";
 import { dirname, join } from "node:path";
 import { BOX_LEAF_HOSTNAMES } from "./box-name.js";
@@ -355,13 +357,42 @@ it("keeps the recovery page usable when the restore folder cannot be read", asyn
   expect(body).not.toContain("<form");
 });
 
+it("Discard accepts only the staged master key as an alternative to a backup administrator password", async () => {
+  const f = await fixture("staged");
+  const post = (key: Uint8Array, extra = "") =>
+    f.request(
+      "/recovery-api/restore/discard",
+      new URLSearchParams({ choice: "move", masterKey: encodeMasterKeyCode(key) }).toString() +
+        extra,
+    );
+  const key = makeMasterKey();
+  const form = async (suffix = "") => (await f.request("/?discard" + suffix)).text();
+  expect(await form()).not.toContain("Use the master key");
+  expect((await post(key)).status).toBe(403);
+  const file = join(f.stateDir, "flows/restore/node-key");
+  await writeFile(file, authorityKey(key).toString("hex"));
+  expect(await form()).toContain("Administrator password from the backup");
+  expect(await form()).toContain("Use the master key");
+  expect(await form("&key")).toContain('name="masterKey"');
+  expect(await form("&key")).toContain("Use an administrator password from the backup");
+  expect(await form("&key")).not.toContain('name="password"');
+  expect((await post(key, "&password=other")).status).toBe(400);
+  const wrong = await post(makeMasterKey());
+  expect(wrong.status).toBe(403);
+  expect(await wrong.text()).toContain('name="masterKey"');
+  expect(await readFile(file, "utf8")).toBe(authorityKey(key).toString("hex"));
+  expect((await post(key)).status).toBe(200);
+  await expect(stat(file)).rejects.toMatchObject({ code: "ENOENT" });
+});
 it("refuses to discard with a wrong password and keeps the database and request", async () => {
   const f = await fixture("placing");
   const record = await readFile(join(f.stateDir, "flows/restore/record.json"));
   const answer = await f.request("/recovery-api/restore/discard", "choice=move&password=wrong");
   expect(answer.status).toBe(403);
   const html = await answer.text();
-  expect(html).toContain('id="environment-password-error"');
+  expect(html).toContain(
+    'id="environment-password-error">This is not an administrator password from the backup.</p>',
+  );
   expect(html).toContain('value="keep" formnovalidate');
   expect(html).not.toContain("Some fields are not valid.");
   expect(await readFile(join(f.venueDir, "venue.db"), "utf8")).toBe("destination database");
@@ -451,5 +482,5 @@ it("refreshes disk sizes after a partial discard removes the database", async ()
   expect(await sizes()).toMatch(/^<dd>25 kB/);
   expect((await f.discard()).status).toBe(409);
   await expect(stat(db)).rejects.toMatchObject({ code: "ENOENT" });
-  expect(await sizes()).toMatch(/^<dd>0 MB/);
+  expect(await sizes()).toBeUndefined();
 });

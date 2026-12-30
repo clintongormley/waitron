@@ -101,3 +101,7 @@ export function restartWindow(asked: {
     </wt-form-actions>
   </wt-dialog>`;
 }
+
+/** After a restart, a read this long after it was accepted counts as the box being back, even
+ * when no read caught the box away: the whole outage can fall between two health reads. */
+export const RESTART_AWAY_MS = 30_000;

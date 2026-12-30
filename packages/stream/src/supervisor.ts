@@ -100,6 +100,7 @@ export interface SupervisorDeps {
   /** Give each replication process a private socket to confirm its uploaded position for shutdown. */
   prepareShutdownSync?: boolean;
   onStateChange?: () => void;
+  onLiveCopy?: (at: string) => Promise<void>;
   onConfirmedUpload?: (at: string) => Promise<void>;
   venueDbPath: string;
   /** A directory the supervisor may write Litestream's configuration into. */
@@ -767,8 +768,7 @@ export class StreamSupervisor {
       );
       if (read.aborted) return;
       if (this.#deps.prepareShutdownSync) {
-        // A repack or a partial upload can be newer than a sale it omits.
-        // A sale during sync must wait for the next check.
+        // Repacking can hide a missing sale. Sales during sync wait for the next check.
         if (this.#commits.pending().length) {
           const before = this.#instant();
           const result = await this.#position(read);
@@ -781,6 +781,7 @@ export class StreamSupervisor {
             if (covered && uploaded >= covered.local) {
               this.#commits.settle(covered.steady);
               this.#newestUploadAt = new Date(covered.wall);
+              await this.#deps.onLiveCopy?.(this.#newestUploadAt.toISOString());
             }
             replica.previous = uploaded >= local ? undefined : current;
           }

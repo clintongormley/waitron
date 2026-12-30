@@ -50,7 +50,7 @@ Si veus **Waitron Cloud · setmanal**, Waitron tria el dia de la còpia a Cloud.
 
 Un cop activades les còpies, canvia el que et calgui a la pàgina **Còpia programada** i tria **Desa els canvis**, o tria **Cancel·la** per tornar als ajustos desats. La part superior de la pàgina mostra quan es va desar l’última còpia a cada destinació i, a sota, qualsevol error i el motiu. A **Còpies de seguretat**, comprova la primera línia de cada part i l’hora de cada fila, i resol els errors que hi apareguin.
 
-Si Cloud deixa d’estar disponible, obre la pàgina **Còpia programada** a **Còpies de seguretat** i tria **Treu Waitron Cloud**. Mantén seleccionada una carpeta o l’opció d’emmagatzematge fora del servidor i desa els canvis.
+Si Cloud deixa d’estar disponible i no està desactivat en mode segur, obre la pàgina **Còpia programada** a **Còpies de seguretat** i tria **Treu Waitron Cloud**. Mantén seleccionada una carpeta o l’opció d’emmagatzematge fora del servidor i desa els canvis.
 
 ## Descarrega una còpia de seguretat {#download}
 

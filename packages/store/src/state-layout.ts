@@ -79,6 +79,7 @@ export const TRADING_ENV_FILE = "trading.env";
 export const BACKUP_ENV_FILE = "backup.env";
 export const CHECKED_ADDRESSES_FILE = "checked-addresses.json";
 export const RECOVERY_STATE_FILE = "recovery.json";
+export const SAFE_MODE_FILE = "safe-mode.json";
 export const START_REPORTS_FILE = "start-reports.json";
 export const MODULE_RECORDS_DIR = "module-records";
 export const FIRST_FISCAL_DOCUMENTS_DIR = "flows/setup/documents";
@@ -322,6 +323,13 @@ export const STATE_LAYOUT: readonly StateEntry[] = [
     kind: "file",
     reset: "deleted",
     why: "Recovery state outlives replacement of the venue database.",
+  },
+  {
+    name: SAFE_MODE_FILE,
+    backup: { exclude: "Safe mode belongs to the box that failed to start." },
+    kind: "file",
+    reset: "deleted",
+    why: "A new restaurant starts with its own modules.",
   },
   {
     name: START_REPORTS_FILE,

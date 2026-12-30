@@ -110,8 +110,8 @@ describe("interrupted setup confirmation", () => {
         [{ kind: "moveUnavailable" }, ENVIRONMENT_RECOVERY_WORDS[locale].unavailable],
         [{ kind: "notSaved" }, text.notSaved],
         [{ kind: "notFinished" }, failed],
-        [{ kind: "throttled", minutes: 1 }, `${text.throttled(1)}`],
-        [{ kind: "throttled", minutes: 4 }, `${text.throttled(4)}`],
+        [{ kind: "throttled", minutes: 1 }, WAITING_PAGE_WORDS[locale].carryOn.throttled(1)],
+        [{ kind: "throttled", minutes: 4 }, WAITING_PAGE_WORDS[locale].carryOn.throttled(4)],
       ];
       for (const [message, expected] of bottomOnly) {
         const html = renderEnvironmentSection({ locale, secure: true, listed: "digest", message });
@@ -123,17 +123,17 @@ describe("interrupted setup confirmation", () => {
   });
 
   it("shows how long to wait for one minute and several minutes", () => {
-    expect(START_AGAIN_PAGE_WORDS["en-GB"].throttled(1)).toBe(
-      "Too many wrong passwords. You can try again in 1 minute.",
+    expect(bottomText({ kind: "throttled", minutes: 1 }, "en-GB")).toBe(
+      "Too many incorrect attempts. The lockout ends in a minute. Nothing was changed.",
     );
-    expect(START_AGAIN_PAGE_WORDS["en-GB"].throttled(4)).toBe(
-      "Too many wrong passwords. You can try again in 4 minutes.",
+    expect(bottomText({ kind: "throttled", minutes: 4 }, "en-GB")).toBe(
+      "Too many incorrect attempts. The lockout ends in 4 minutes. Nothing was changed.",
     );
-    expect(START_AGAIN_PAGE_WORDS["es-ES"].throttled(1)).toBe(
-      "Demasiadas contraseñas incorrectas. Puedes volver a intentarlo en 1 minuto.",
+    expect(bottomText({ kind: "throttled", minutes: 1 }, "es-ES")).toBe(
+      "Demasiados intentos incorrectos. El bloqueo termina en un minuto. No se ha cambiado nada.",
     );
-    expect(START_AGAIN_PAGE_WORDS["es-ES"].throttled(4)).toBe(
-      "Demasiadas contraseñas incorrectas. Puedes volver a intentarlo en 4 minutos.",
+    expect(bottomText({ kind: "throttled", minutes: 4 }, "es-ES")).toBe(
+      "Demasiados intentos incorrectos. El bloqueo termina en 4 minutos. No se ha cambiado nada.",
     );
   });
 
@@ -141,12 +141,12 @@ describe("interrupted setup confirmation", () => {
     const english = START_AGAIN_PAGE_WORDS["en-GB"];
     const spanish = START_AGAIN_PAGE_WORDS["es-ES"];
     expect(Object.keys(spanish).sort()).toEqual(Object.keys(english).sort());
-    const sample = (text: typeof english) => ({
-      ...text,
-      throttled: text.throttled(4),
+    const sample = (locale: "en-GB" | "es-ES") => ({
+      ...START_AGAIN_PAGE_WORDS[locale],
+      throttled: bottomText({ kind: "throttled", minutes: 4 }, locale),
     });
-    const en = sample(english);
-    const es = sample(spanish);
+    const en = sample("en-GB");
+    const es = sample("es-ES");
     for (const key of Object.keys(en) as Array<keyof typeof en>) {
       expect(es[key], key).not.toBe(en[key]);
     }
@@ -157,7 +157,7 @@ describe("interrupted setup confirmation", () => {
       const text = START_AGAIN_PAGE_WORDS[locale];
       const sampled = {
         ...text,
-        throttled: text.throttled(4),
+        throttled: bottomText({ kind: "throttled", minutes: 4 }, locale),
       };
       for (const [key, value] of Object.entries(sampled)) {
         expect(value, `${locale} ${key}`).not.toMatch(
@@ -184,7 +184,12 @@ function tls(extra: Record<string, unknown> = {}) {
 type StartAgainDeps = NonNullable<RecoveryDeps["startAgain"]>;
 const ROOTS = { stateDir: "/box/state", venueDir: "/box/venue" };
 const ROUTE_SURVEY = survey([fileUnit("venue", "venue.db"), folderUnit("state", "extra")]);
-const FORM = { password: "the-password", choice: "keep", listed: ROUTE_SURVEY.digest };
+const FORM = {
+  email: "admin@example.test",
+  password: "the-password",
+  choice: "keep",
+  listed: ROUTE_SURVEY.digest,
+};
 const ENVIRONMENT_KEYS = { WAITRON_CREDENTIALS_KEY: "ZW52aXJvbm1lbnQ=" };
 
 function mounted(overrides: Partial<StartAgainDeps> = {}) {
@@ -446,6 +451,7 @@ describe("mountStartAgainChoice", () => {
       locale: "en-GB",
       secure: true,
       message: row.message,
+      ...(row.status === 429 || row.message.kind === "wrongPassword" ? { email: FORM.email } : {}),
     });
     expect(response.headers.get("Retry-After")).toBe(
       row.message.kind === "throttled" ? "61" : null,
@@ -542,6 +548,7 @@ describe("mountStartAgainChoice", () => {
     expect(response.status).toBe(200);
     expect(choose).toHaveBeenCalledWith({
       roots: ROOTS,
+      verify: expect.any(Function),
       password: FORM.password,
       choice: "keep",
       listed: FORM.listed,
@@ -744,14 +751,15 @@ describe("mountStartAgainChoice", () => {
         environmentKeys: {},
         onFinished: () => Promise.resolve(),
       },
-      (view) => OPERATOR_WORDS[view.code]![view.locale].title,
+      (view) => view.message?.kind ?? OPERATOR_WORDS[view.code]![view.locale].title,
       log,
     );
-    const response = await post(app, {
-      password: START_AGAIN_ADMIN_PASSWORD,
-      choice: "keep",
-      listed: found.digest,
-    });
+    const password = START_AGAIN_ADMIN_PASSWORD;
+    const move = { password, choice: "move", listed: found.digest };
+    expect((await post(app, move)).status).toBe(400);
+    expect((await post(app, { ...move, email: "other@example.test" })).status).toBe(403);
+    const email = START_AGAIN_ADMIN.email.toUpperCase();
+    const response = await post(app, { ...move, email, choice: "keep" });
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(OPERATOR_WORDS["setup.start_again_kept"]!["en-GB"].title);
     const logged = JSON.stringify(log.mock.calls);

@@ -1,7 +1,7 @@
 import { SetupDatabaseReadFailed } from "./setup-database-read-failed.js";
 import type { Logger } from "./logger.js";
 import type { Hono } from "hono";
-import { readRestoreAdminVerifiers } from "./restore-request.js";
+import { authorizeInCopy } from "./recovery-safe-mode.js";
 import { withBackupReadScratch } from "./admin-shutdown-backup.js";
 import { copyVenueFiles } from "./venue-private-copy.js";
 import { DatabaseSync } from "node:sqlite";
@@ -205,10 +205,7 @@ async function chooseEnvironmentMove(
   try {
     if ((await mismatch(roots, deps.baseEnv)) === undefined)
       throw new AppError("setup.not_ready", {});
-    const hashes = await readRestoreAdminVerifiers(join(roots.venueDir, VENUE_FILE)).catch(
-      () => [],
-    );
-    await authorize(hashes);
+    await authorizeInCopy(join(roots.venueDir, VENUE_FILE), authorize);
     // The move takes the evidence away, and a later restore must still ask about the other box.
     const id = readVariable(await loadBoxEnv(deps.baseEnv, roots.stateDir), "WAITRON_NODE_ID");
     if (id)
@@ -241,6 +238,7 @@ export function mountEnvironmentChoice(
       path: "/recovery-api/environment/start-again",
       stateDir: deps.roots.stateDir,
       throttleId: "cbb18594-6a29-4a73-a4fd-f9968577e439",
+      namedOrMasterKey: true,
       unexpectedFailure: "failed",
       choose: (authorize) => chooseEnvironmentMove(deps, authorize),
       onFinished: deps.onFinished,

@@ -9,7 +9,7 @@ import { TLSSocket } from "node:tls";
 import { Hono } from "hono";
 import { chromium, type BrowserContextOptions, type Locator } from "playwright";
 import { expect, it, onTestFinished, vi } from "vitest";
-import { AppError } from "@waitron/shared";
+import { formatAbsoluteTime, AppError } from "@waitron/shared";
 import { BOX_LANGUAGES } from "./guide-pages.js";
 import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
@@ -134,15 +134,93 @@ it("keeps the open address when a language is chosen, and through the report", a
   expect(asked()).toEqual(["box-language", "go-back"]);
 });
 
+it.each([
+  ["gl-ES", "America/New_York", "2026-10-10T02:30:00Z"],
+  ["ca-ES", "America/New_York", "2026-10-10T02:30:00Z"],
+  ["ca-ES-valencia", "America/New_York", "2026-10-10T02:30:00Z"],
+  ["es-ES", "Europe/Madrid", "2026-01-10T23:30:00Z"],
+])(
+  "uses the shared date in %s even across midnight in %s",
+  async (locale, timeZone, lastFailureAt) => {
+    const { page } = await open(
+      "/?report&box-language=" + locale,
+      { state: { ...FRESH, lastFailureAt } },
+      { timezoneId: timeZone },
+    );
+    expect(await page.locator("time").innerText()).toBe(
+      formatAbsoluteTime(lastFailureAt, locale, { timeZone }),
+    );
+  },
+);
+it("dates log lines by local day and lets long codes wrap at separators", async () => {
+  const logDir = await mkdtemp(join(tmpdir(), "wt-report-"));
+  onTestFinished(() => rm(logDir, { recursive: true, force: true }));
+  const lines = ["2025-12-27", "2026-03-26", "2026-03-29", "2026-03-30"].map((day) =>
+    JSON.stringify({ at: day + "T21:10:05Z", event: "server.boot_started" }),
+  );
+  await writeFile(join(logDir, "waitron.log"), lines.join("\n"));
+  const code = "server.start_failed.enter_write_ahead_mode";
+  const { page } = await open(
+    "/?report",
+    { logDir, state: { ...FRESH, lastErrorCode: code } },
+    { timezoneId: "Europe/Madrid" },
+  );
+  await page.clock.setFixedTime(new Date("2026-03-29T22:30:00Z"));
+  await page.reload();
+  expect(await page.locator(".facts code").textContent()).toBe(code);
+  expect.soft(await page.locator(".facts code wbr").count()).toBe(6);
+  expect(await page.locator(".log time").allTextContents()).toEqual([
+    "23:10:05",
+    "Yesterday 23:10:05",
+    "26 Mar 22:10:05",
+    "27 Dec 2025 22:10:05",
+  ]);
+});
+
+it("replaces the unsent line on acceptance and reopens details only on a failed restart", async () => {
+  let sent = false;
+  const state = { ...FRESH, lastErrorCode: "unknown", lastFailureAt: "2026-01-10T09:30:00Z" };
+  const { page, serve } = await open(
+    "/?report",
+    {
+      state,
+      reports: {
+        acceptedFor: async () => sent,
+        detailsFor: async () => ({ code: "server.start_failed", unsent: true }),
+      },
+    },
+    { timezoneId: "America/New_York" },
+  );
+  expect(await page.locator("time").innerText()).toContain("04:30");
+  const line = page.getByRole("status");
+  expect(await line.innerText()).toContain("Nothing about");
+  sent = true;
+  await line.filter({ hasText: "but not the log" }).waitFor();
+  expect(await line.innerText()).not.toContain("Nothing about");
+  serve(startOf({ state: { ...state, lastErrorCode: "storage.disk_full" } }));
+  await page.getByText("storage.disk_full", { exact: true }).waitFor();
+  serve(waitingForClock);
+  await page.waitForURL((url) => !url.searchParams.has("report"));
+});
 it("saves the report from its own page, in the language of the page it was opened from", async () => {
   const words = START_FAILURE_FRAME_WORDS["es-ES"];
   const phone = { viewport: { width: 390, height: 844 } };
-  const { page, root } = await open("/?box-language=es-ES", {}, phone);
+  const logDir = await mkdtemp(join(tmpdir(), "wt-report-"));
+  onTestFinished(() => rm(logDir, { recursive: true, force: true }));
+  await writeFile(join(logDir, "waitron.log"), "a long line of text\n".repeat(200));
+  const { page, root } = await open("/?box-language=es-ES", { logDir }, phone);
   await page.getByRole("link", { name: words.report }).click();
   expect(await page.getByRole("heading", { level: 1 }).innerText()).toBe(words.report);
   expect(await root.getAttribute("lang")).toBe("es-ES");
   expect(await page.locator("form").count()).toBe(0);
   expect(await root.evaluate((el) => el.scrollWidth)).toBe(390);
+  const download = page.getByRole("link", { name: words.download });
+  const top = async () => (await download.boundingBox())!.y;
+  const before = await top();
+  expect(before).toBeLessThan(844);
+  await page.evaluate(() => window.scrollBy(0, 200));
+  expect(await page.evaluate(() => scrollY)).toBe(200);
+  expect(await top()).toBe(before);
   const saved = page.waitForEvent("download");
   await page.getByRole("link", { name: words.download }).click();
   expect((await saved).suggestedFilename()).toBe("waitron-report.txt");
@@ -197,6 +275,29 @@ const waitingForClock = new Hono().all("*", (c) =>
   c.html("<h1>OK</h1>", 503, c.req.header("accept") === "*/*" ? {} : { "X-Waitron-Waiting": "1" }),
 );
 const RESETTING = "<setup-recovery-reset><p role=status>";
+
+it("keeps the setup guide on the device while the box is off or starts again", async () => {
+  const { page, serve } = await open("/", {
+    box: { roots, baseEnv: { WAITRON_NODE_ID: "main" } },
+    state: { ...FRESH, lastErrorCode: "sif.producer_changed" },
+  });
+  const how = page.getByRole("button", { name: "How to set up Waitron" });
+  expect(await how.count()).toBe(1);
+  await page.context().setOffline(true);
+  await how.click();
+  const back = page.getByRole("button", { name: "Back", exact: true });
+  expect(await page.locator("ol:visible > li").count()).toBe(12);
+  await back.click();
+  expect(await how.isVisible()).toBe(true);
+  await how.click();
+  serve(waitingForClock);
+  await page.context().setOffline(false);
+  await page.waitForRequest("**/report-sent*");
+  await page.waitForRequest("**/report-sent*");
+  expect(await back.isVisible()).toBe(true);
+  await back.click();
+  await page.getByRole("heading", { name: "OK" }).waitFor();
+}, 30000);
 
 it("goes on by itself after Try again, but not while somebody types", async () => {
   const { page, serve } = await open("/", {}, { locale: "es-ES", reducedMotion: "reduce" });
@@ -279,6 +380,8 @@ it("keeps the chosen language without scripts, and offers no menu that needs the
     expect([await root.getAttribute("lang"), choose.mock.calls.length]).toEqual(["gl-ES", sent]);
     expect([await language().isVisible(), await theme().isVisible()]).toEqual([sent === 0, false]);
     if (!sent) await page.locator('a.row[href*="set-up"]').click();
+    if (!sent) await page.locator("#recovery-email").fill("admin@example.test");
+    expect(await page.locator("#recovery-email").inputValue()).toBe("admin@example.test");
     await page.getByLabel(words.password).fill("pw");
     await page.getByRole("button", { name: ENVIRONMENT_RECOVERY_WORDS["gl-ES"].move }).click();
   }
@@ -385,7 +488,7 @@ it("shows the largest disk uses first on full-disk starts and resets only", asyn
   });
   serve(startOf(deps));
   await page.reload();
-  expect(await page.locator("dl dd").last().textContent()).toBe("0 MB");
+  expect(await page.locator("dl dd").allTextContents()).toEqual(["50 kB", "30 kB", "20 kB"]);
   serve(startOf({ ...deps, box: { roots, baseEnv: {} } }));
   await page.reload();
   expect(await page.locator("dl").count()).toBe(0);

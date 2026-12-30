@@ -2838,6 +2838,15 @@ export const ALERT_WORDS: Readonly<
         "eu-ES": "Waitron Clouderekiko konexioa",
         "gl-ES": "a conexión con Waitron Cloud",
       },
+      "cloud.takeover": {
+        en: "checking with Waitron Cloud whether another box has taken over",
+        es: "la consulta a Waitron Cloud para saber si otro servidor ha tomado el relevo",
+        "ca-ES": "consulta a Waitron Cloud per saber si un altre servidor ha pres el relleu",
+        "ca-ES-valencia":
+          "consulta a Waitron Cloud per a saber si un altre servidor ha pres el relleu",
+        "eu-ES": "Waitron Cloudi galdetzea ea beste Waitron zerbitzari batek lekukoa hartu duen",
+        "gl-ES": "a consulta a Waitron Cloud para saber se outro servidor tomou o relevo",
+      },
       housekeeping: {
         en: "the daily tidy-up",
         es: "la limpieza diaria",

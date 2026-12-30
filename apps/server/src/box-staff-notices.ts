@@ -107,11 +107,33 @@ export function clockCheckNoticeSource(
   };
 }
 
+function safeModeNotice(paused: (tx: Transaction) => Promise<string[]>): OwnedStaffNoticeSource {
+  return {
+    owner: "box-mode",
+    source: {
+      async read({ tx }) {
+        const parts = await paused(tx);
+        return parts.length
+          ? [
+              {
+                key: "box.safe_mode",
+                code: "box.safe_mode",
+                severity: "warning",
+                params: { parts: parts.join(",") },
+              },
+            ]
+          : [];
+      },
+    },
+  };
+}
+
 /** Call the returned function once per read, before the read's write-lock turns. It answers the
  * box's source, the clock check's when given, then the modules', so the box's notices come first
  * among equal severities. Give it the enabled modules. */
 export function deviceNoticeSources(
   box: Parameters<typeof boxStaffNoticeSource>[0] & {
+    paused?: (tx: Transaction) => Promise<string[]>;
     clockCheck?: ClockCheck;
     startClockWaits?: StartClockWaits;
   },
@@ -126,6 +148,7 @@ export function deviceNoticeSources(
             source: clockCheckNoticeSource(box.clockCheck, box.startClockWaits),
           },
         ]),
+    ...(box.paused ? [safeModeNotice(box.paused)] : []),
     ...enabledStaffNoticeSources(modules),
   ];
   return async () => [
@@ -192,7 +215,7 @@ const SELLS_ELSEWHERE: StaffNotice = {
 
 type CloudStatusRead = () => Promise<{ installation?: { wentLive?: true } }>;
 
-/** `venue.sells_elsewhere` while the box's saved Cloud connection says that the venue went live on
+/** `venue.sells_elsewhere` while Cloud says that the venue went live on
  * another box. The connection is read here, before the read's write-lock turns. */
 export async function sellsElsewhereNoticeSource(
   status: CloudStatusRead | undefined,

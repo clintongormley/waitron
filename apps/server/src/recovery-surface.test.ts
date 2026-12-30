@@ -1,4 +1,4 @@
-import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
+import { RECOVERY_SIGN_IN } from "./i18n/recovery-sign-in.js";
 import { EventEmitter, once } from "node:events";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { Socket } from "node:net";
@@ -562,6 +562,42 @@ async function logWith(lines: readonly string[]): Promise<string> {
 const bodyFor = async (logDir: string, acceptLanguage?: string, shown: RecoveryState = state) =>
   (await reportAndPageOf(shown, logDir, acceptLanguage)).report;
 
+it("shows only the last 200 lines, newest first, with literal markup and each failure once", async () => {
+  const logDir = await logWith([
+    "cut here",
+    ...Array.from({ length: 196 }, (_, i) => line("probe", { i })),
+    line("server.boot_failed", { detail: "<same>" }),
+    "<raw>",
+    line("server.boot_failed", { detail: "<same>" }),
+    line("<event>", { requestId: "<id>", note: "<script>bad" }),
+  ]);
+  const { details, report } = await reportAndPageOf(state, logDir);
+  for (const output of [details, report]) expect(output).not.toContain("cut here");
+  expect(details.match(/&lt;same&gt;/g)).toHaveLength(2);
+  expect(details).toContain("Request &lt;id&gt;");
+  expect(details).toContain("note=&lt;script&gt;bad");
+  expect(details).not.toContain("<event>");
+  expect(details).toContain("&lt;event&gt;");
+  expect(details).toContain("i=0");
+  expect(details).toContain("i=195");
+  expect(details.indexOf("&lt;event&gt;")).toBeLessThan(details.indexOf("&lt;raw&gt;"));
+  expect(report.indexOf("<event>")).toBeGreaterThan(report.indexOf("<raw>"));
+});
+it("repeats the settings fault below the title in Technical details", async () => {
+  const { details } = await reportAndPageOf(
+    { ...state, lastErrorCode: "server.config_invalid" },
+    "/nonexistent",
+  );
+  expect(details).toContain(escapeHtml("This box's settings are damaged or missing."));
+});
+it("explains an incomplete start even without log lines", async () => {
+  const { details } = await reportAndPageOf(
+    { ...state, lastErrorCode: "server.boot_incomplete" },
+    "/nonexistent",
+  );
+  expect(details).toContain("The start stopped before the box could write why.");
+  expect(details).toContain("No log lines yet.");
+});
 const DETAIL = [
   "DrizzleError: Failed to run the query 'ALTER TABLE `devices` DROP COLUMN `has_cash_drawer`;'",
   "    at runMigrations (file:///app/server.js:1:1)",
@@ -585,7 +621,8 @@ it.each([
   const names = fail === refusedWhileRunning ? [...triggers.missing, ...triggers.altered] : [];
   const kept = ["append_only.triggers_changed", "2031", "2026", "4 kB", "probe why", "boot_failed"];
   for (const [, language] of LOCALES) {
-    const { page, report } = await reportAndPage(app, language);
+    const { page, report, details } = await reportAndPage(app, language);
+    if (language === "en-GB") expect(details.includes("Failed starts")).toBe(fail === afterFailure);
     for (const text of [...kept, ...names]) {
       expect(report).toContain(text);
       expect(page.body).not.toContain(text);
@@ -1060,13 +1097,14 @@ describe("recoveryApp's Start again choice", () => {
   const throwingOnChoice: RecoveryDeps["log"] = (_level, event) => {
     if (event === "recovery.start_again_choice") throw new Error("log sink failed");
   };
+  const login = { email: "a@b.test", password: "pw" };
   const choose = (target: ReturnType<typeof app>["app"], choice: "keep" | "move" | "stop") =>
     target.request(
       "/recovery-api/start-again",
       {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ password: "pw", choice, listed: SURVEY.digest }).toString(),
+        body: new URLSearchParams({ ...login, choice, listed: SURVEY.digest }).toString(),
       },
       tls(),
     );
@@ -1107,6 +1145,7 @@ describe("recoveryApp's Start again choice", () => {
     expect(chooser).not.toHaveBeenCalled();
     await page.locator('a.row[href*="recover"]').click();
     const proceed = page.locator('button[value="move"]');
+    await page.locator("#recovery-email").fill(login.email);
     await proceed.click();
     const marked = page.locator("input[required][aria-invalid=true]");
     expect(await marked.count()).toBe(1);
@@ -1118,8 +1157,10 @@ describe("recoveryApp's Start again choice", () => {
     await proceed.click();
     expect(await page.locator("html").getAttribute("lang")).toBe("es-ES");
     expect(
-      await page.getByText(ENVIRONMENT_RECOVERY_WORDS["es-ES"].wrong, { exact: true }).isVisible(),
+      await page.getByText(RECOVERY_SIGN_IN["es-ES"].wrongEmail, { exact: true }).isVisible(),
     ).toBe(true);
+    expect(await page.locator("#recovery-email").inputValue()).toBe(login.email);
+    expect(await page.locator("#start-again-password").inputValue()).toBe("");
     const language = page.locator(".box-languages summary");
     const theme = page.locator(".theme-menu summary");
     await theme.click();
@@ -1132,12 +1173,13 @@ describe("recoveryApp's Start again choice", () => {
     expect(await language.innerText()).toBe("English");
     expect(await language.evaluate((el) => el === document.activeElement)).toBe(true);
     expect(await theme.getAttribute("aria-label")).toBe("Theme: Dark");
-    expect(await page.getByRole("link", { name: "Report a problem" }).count()).toBe(1);
+    expect(await page.getByRole("link", { name: "Technical details" }).count()).toBe(0);
     expect(
-      await page.getByText(ENVIRONMENT_RECOVERY_WORDS["en-GB"].wrong, { exact: true }).isVisible(),
+      await page.getByText(RECOVERY_SIGN_IN["en-GB"].wrongEmail, { exact: true }).isVisible(),
     ).toBe(true);
     expect(await page.locator("h1").innerText()).toBe("Recover from backup");
     expect(new URL(page.url()).pathname).toBe("/recovery-api/start-again");
+    await page.locator("#recovery-email").fill(login.email);
     await page.getByLabel(WORDS.password).fill("pw");
     await page.getByRole("button", { name: "Recover", exact: true }).click();
     expect(await page.locator("html").getAttribute("lang")).toBe("en-GB");
@@ -1171,9 +1213,11 @@ describe("recoveryApp's Start again choice", () => {
       const confirmation = await (await surface.request("/?" + query, {}, tls())).text();
       expect(confirmation).toContain(`<h1>${title}</h1>`);
       expect(confirmation).toContain(
-        "Use the administrator password from the setup that did not finish.",
+        "Use the administrator&#39;s email and password from the setup that did not finish.",
       );
       expect(confirmation).toContain(FORM_ACTION);
+      expect(confirmation).toContain('name="email"');
+      expect(confirmation).not.toContain(RECOVERY_SIGN_IN["en-GB"].useKey);
       expect(confirmation).toContain('name="password" autocomplete="current-password" required');
       expect(confirmation).not.toContain("venue.db");
       expect(confirmation).toContain(`name="listed" value="${SURVEY.digest}"`);
@@ -1243,6 +1287,8 @@ describe("recoveryApp's Start again choice", () => {
     const { app: surface, onFinished } = app();
     const answer = await choose(surface, "keep");
     expect(answer.status).toBe(200);
+    const details = await (await surface.request("/?report", {}, tls())).text();
+    expect(details).toContain(escapeHtml(KEPT.title));
     for (const page of [
       await answer.text(),
       await (await surface.request("/", {}, tls())).text(),
@@ -1289,7 +1335,7 @@ describe("recoveryApp's Start again choice", () => {
             "Accept-Language": locale,
           },
           body: new URLSearchParams({
-            password: "pw",
+            ...login,
             choice: "move",
             listed: SURVEY.digest,
           }).toString(),
@@ -1386,7 +1432,7 @@ describe("recoveryApp's Start again choice", () => {
             "Accept-Language": locale,
           },
           body: new URLSearchParams({
-            password: "pw",
+            ...login,
             choice: "move",
             listed: SURVEY.digest,
           }).toString(),

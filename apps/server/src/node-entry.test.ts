@@ -1,3 +1,4 @@
+import { endSafeMode, heldParts } from "./safe-mode.js";
 import { clearBeforeCount } from "./restore-file-placement.js";
 import { runBreakGlassReset } from "./break-glass-command.js";
 import { DatabaseSync } from "node:sqlite";
@@ -732,6 +733,192 @@ describe("runEntry", () => {
     );
     expect(d.scheduleStayedUp).toHaveBeenCalled();
   });
+
+  it.each([true, false])("keeps a trial on a requested stop (fully started: %s)", async (ready) => {
+    const stateDir = await mkdtemp(join(tmpdir(), "wt-choice-"));
+    onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
+    const file = join(stateDir, "safe-mode.json");
+    await writeFile(
+      file,
+      JSON.stringify({ nodeId: "box", off: ["payments", "bookings"], next: ["bookings"] }),
+    );
+    let finish!: () => void;
+    const fullyStarted = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    let target: ShutdownTarget | undefined;
+    const d = deps({
+      stateDir,
+      baseEnv: { WAITRON_NODE_ID: "box" },
+      readRecoveryState,
+      writeRecoveryState,
+      startServer: async () => ({ close: async () => {}, fullyStarted }),
+      installShutdownHandlers: (server) => {
+        target = server;
+      },
+    });
+    const boot = runEntry(d);
+    await vi.waitFor(() => expect(target).toBeDefined());
+    if (ready) {
+      finish();
+      await boot;
+    } else await target!.beforeRestart!();
+    await target!.close();
+    finish();
+    await boot;
+    await runEntry(d);
+    expect(await heldParts(stateDir, "box")).toEqual({ off: ["bookings"] });
+  });
+
+  it("keeps serving if marking a successful trial fails", async () => {
+    const stateDir = await mkdtemp(join(tmpdir(), "wt-choice-"));
+    onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
+    const file = join(stateDir, "safe-mode.json");
+    await writeFile(file, JSON.stringify({ nodeId: "box", off: ["bookings"], next: [] }));
+    const log = vi.fn();
+    const scheduleStayedUp = vi.fn<(ms: number, done: () => void) => void>();
+    let starting = "";
+    let counted: unknown;
+    const d = deps({
+      stateDir,
+      baseEnv: { WAITRON_NODE_ID: "box" },
+      readRecoveryState,
+      writeRecoveryState,
+      log,
+      scheduleStayedUp,
+      startServer: async () => {
+        counted = await readRecoveryState(stateDir);
+        starting = await readFile(file, "utf8");
+        await rm(file);
+        await mkdir(file);
+        return { close: async () => {} };
+      },
+    });
+    await runEntry(d);
+    expect(log).toHaveBeenCalledWith("warn", "recovery.state_write_failed", expect.anything());
+    expect(d.scheduleStayedUp).toHaveBeenCalledOnce();
+    expect(await readRecoveryState(stateDir)).toEqual(counted);
+    await rm(file, { recursive: true });
+    await writeFile(file, starting);
+    scheduleStayedUp.mock.calls[0]![1]();
+    await vi.waitFor(() => expect(existsSync(file)).toBe(false));
+  });
+
+  it("opens recovery when readers are requested after a filing stop", async () => {
+    const stateDir = await mkdtemp(join(tmpdir(), "wt-choice-"));
+    onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
+    await writeFile(join(stateDir, "safe-mode.json"), JSON.stringify({ nodeId: "box" }));
+    await writeRecoveryState(
+      stateDir,
+      refusedWhileRunning(FRESH, "append_only.triggers_changed", new Date(), {
+        missing: ["sales"],
+        altered: [],
+      }),
+    );
+    await endSafeMode(stateDir, ["payments"]);
+    const d = deps({
+      stateDir,
+      baseEnv: { WAITRON_NODE_ID: "box" },
+      readRecoveryState,
+      writeRecoveryState,
+    });
+    await runEntry(d);
+    expect(d.serveRecovery).toHaveBeenCalledOnce();
+    expect(d.startServer).not.toHaveBeenCalled();
+  });
+
+  it("keeps the selected readers pending while the venue folder is busy", async () => {
+    const stateDir = await mkdtemp(join(tmpdir(), "wt-choice-"));
+    onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
+    const file = join(stateDir, "safe-mode.json");
+    await writeFile(file, JSON.stringify({ nodeId: "box" }));
+    await endSafeMode(stateDir, ["payments"]);
+    const busy = new AppError("provisioning.database_in_use", { database: "/venue" });
+    const d = deps({
+      stateDir,
+      baseEnv: { WAITRON_NODE_ID: "box" },
+      readRecoveryState,
+      writeRecoveryState,
+      lockVenue: async () => {
+        throw busy;
+      },
+    });
+    await expect(runEntry(d)).rejects.toBe(busy);
+    expect(JSON.parse(await readFile(file, "utf8"))).toEqual({
+      nodeId: "box",
+      off: ["payments", "bookings", "orders", "cloud"],
+      next: ["bookings", "orders", "cloud"],
+    });
+  });
+
+  it.each(["failed", "early stop", "restart", "stayed up", "refused"])(
+    "tries the new safe mode choice once (%s)",
+    async (outcome) => {
+      const stateDir = await mkdtemp(join(tmpdir(), "wt-choice-"));
+      onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
+      const nodeId = "box";
+      const file = join(stateDir, "safe-mode.json");
+      const off = outcome === "failed" ? ["payments", "bookings", "orders", "cloud"] : ["bookings"];
+      await writeFile(file, JSON.stringify(outcome === "failed" ? { nodeId } : { nodeId, off }));
+      await endSafeMode(stateDir, off);
+      const safe = async () => (await heldParts(stateDir, nodeId)).off.length > 0;
+      const scheduleStayedUp = vi.fn<(ms: number, done: () => void) => void>();
+      let restart: (() => Promise<void>) | undefined;
+      const startServer = vi.fn<StartServer>(async () => ({ close: async () => {} }));
+      const d = deps({
+        startServer,
+        stateDir,
+        baseEnv: { WAITRON_NODE_ID: nodeId },
+        readRecoveryState,
+        writeRecoveryState,
+        scheduleStayedUp,
+        installShutdownHandlers: (server) => {
+          restart = server.beforeRestart;
+        },
+      });
+      const failure = new Error("bookings");
+      if (outcome === "failed") {
+        startServer.mockRejectedValueOnce(failure);
+        await expect(runEntry(d)).rejects.toBe(failure);
+      } else await runEntry(d);
+      expect(await safe()).toBe(false);
+      if (outcome === "restart" || outcome === "stayed up") {
+        if (outcome === "restart") await restart!();
+        else scheduleStayedUp.mock.calls[0]![1]();
+        await vi.waitFor(() => expect(existsSync(file)).toBe(false));
+        await runEntry(d);
+        expect(await safe()).toBe(false);
+        return;
+      }
+      if (outcome === "refused") {
+        await writeRecoveryState(
+          stateDir,
+          refusedWhileRunning(
+            await readRecoveryState(stateDir),
+            "append_only.triggers_changed",
+            new Date(),
+            { missing: ["sales"], altered: [] },
+          ),
+        );
+      } else {
+        startServer.mockRejectedValueOnce(failure);
+        await expect(runEntry(d)).rejects.toBe(failure);
+        expect(await safe()).toBe(true);
+        expect(JSON.parse(await readFile(file, "utf8"))).toEqual({
+          nodeId,
+          off,
+          failed: off,
+          stopped: outcome === "early stop",
+        });
+        expect((await readRecoveryState(stateDir)).triedSafeMode).toBe(
+          outcome === "failed" ? true : undefined,
+        );
+      }
+      await runEntry(d);
+      expect(d.serveRecovery).toHaveBeenCalledOnce();
+      expect(startServer).toHaveBeenCalledTimes(outcome === "refused" ? 1 : 2);
+    },
+  );
 
   it("clears the counter only from the stayed-up callback", async () => {
     const scheduleStayedUp = vi.fn<(ms: number, onStayedUp: () => void) => void>(() => {});

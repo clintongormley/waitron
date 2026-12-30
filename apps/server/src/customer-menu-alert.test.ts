@@ -16,6 +16,7 @@ const HOUR = 60 * 60_000;
 let menuId: string;
 let box: Pick<ServerConfig, "environment"> & {
   main: boolean;
+  safeMode?: boolean;
   answer: string;
   ended: boolean;
   replaced?: true;
@@ -187,6 +188,7 @@ describe("the alert that customers may be unable to open the online menu", () =>
     ["a menu was never online", () => markOnline(false)],
     ["the venue never joined Cloud", () => withTransaction(suite.db, forgetCloudVenueId)],
     ["it is a practice box", () => (box.environment = "preproduction")],
+    ["safe mode is on", () => (box.safeMode = true)],
     ["it is a spare", () => (box.main = false)],
   ])("stays silent when %s", async (_name, arrange) => {
     await arrange();

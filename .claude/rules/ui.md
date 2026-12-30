@@ -24,7 +24,7 @@ paths:
   - "apps/server/src/html-page*.ts"
   - "apps/server/src/page-theme*.ts"
   - "apps/server/src/recovery-administrator*.ts"
-  - "apps/server/src/recovery-bookings*.ts"
+  - "apps/server/src/recovery-safe-mode*.ts"
   - "apps/server/src/recovery-go-live*.ts"
   - "apps/server/src/recovery-restore*.ts"
   - "apps/server/src/recovery-start-again*.ts"

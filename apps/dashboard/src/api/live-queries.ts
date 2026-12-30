@@ -176,6 +176,7 @@ export const QUERY_DEPENDENCIES = {
   getOtherCardMachines: ["settings.payments"],
   // Scheduled runs have no live resource; the query polls passively.
   getBackupAudit: [],
+  getMe: ["settings.modules", "settings.venue", "menus"],
   listModules: ["settings.payments", "settings.modules"],
   listStuckTenderRefunds: ["refunds", "sales", "invoice_series"],
   listStuckBillPayments: [

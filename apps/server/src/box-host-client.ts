@@ -57,6 +57,7 @@ export interface WaitingUpgrade {
 }
 
 export interface UpgradeStatus {
+  unread?: true;
   installing?: boolean;
   result: LastOfferedUpgrade | null;
   waiting: WaitingUpgrade | null;
@@ -358,7 +359,7 @@ export function boxHostClient(
         "upgrade.status",
         deps.statusMs ?? DEFAULT_STATUS_MS,
       );
-      if (!response.ok) return { result: null, waiting: null };
+      if (!response.ok) return { result: null, waiting: null, unread: true };
       const waiting = waitingUpgrade(response.reply.waiting, response.reply.permission);
       const progress = response.reply.installing === true ? { installing: true } : {};
       const value = response.reply.result;

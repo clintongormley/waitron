@@ -389,6 +389,7 @@ export class WtMasterKeyInput extends LitElement {
         }}
         ><slot name="help" slot="help"></slot
       ></wt-input>
+      <slot name="hint"></slot>
       <div class="controls">
         ${
           canFilm()

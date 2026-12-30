@@ -73,6 +73,7 @@ import {
 import { guideHref } from "../help-guide.js";
 import "./upgrade-settings-dialog.js";
 import {
+  RESTART_AWAY_MS,
   restartAction,
   restartWindow,
   renderShutdownPauseActions,
@@ -98,10 +99,6 @@ import { FirstListRead } from "../widgets/first-list-read.js";
 import { LEAST_TO_FREE } from "../least-to-free.js";
 import { boxStatusStyles } from "./box-status-styles.js";
 
-/** After a restart, a read this long after it was accepted counts as the box being back, even
- * when no read caught the box away: the whole outage can fall between two health reads. */
-const RESTART_AWAY_MS = 30_000;
-
 type ReadName = "getBoxHealth" | "listAlerts" | "getBackupStatus";
 
 @customElement("dashboard-box-status-screen")
@@ -119,6 +116,7 @@ export class BoxStatusScreen extends LitElement {
 
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) canOpen: (screen: string) => boolean = () => false;
+  @property({ type: Boolean }) safeMode = false;
   @property({ attribute: false }) onboardingIntent?: "demo" | "prepare" | "live";
   get practice() {
     return this.onboardingIntent === "demo" || this.onboardingIntent === "prepare";
@@ -980,6 +978,7 @@ export class BoxStatusScreen extends LitElement {
       alerts ?? [],
       this.onboardingIntent,
       this.scheduled,
+      this.safeMode,
     );
     const kept = this.#keptUnderPanel();
     const phase = this.#stopping?.phase;

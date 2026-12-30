@@ -2,15 +2,20 @@ import type { WaitingUiLocale } from "./waiting-page.js";
 const environmentCa = {
   move: "Torna a configurar",
   stop: "Atura",
-  detail: "Només si no hi ha cap còpia de seguretat. Es perdran totes les dades.",
+  detail: "Només si no hi ha cap còpia de seguretat. El restaurant comença sense les seves dades.",
   recoverTitle: "Recupera una còpia de seguretat",
   recover: "Recupera",
   unsentOne:
     "En aquest servidor hi ha 1 registre de facturació que no s’ha enviat a l’Agència Tributària.",
   unsentMany:
     "En aquest servidor hi ha {count} registres de facturació que no s’han enviat a l’Agència Tributària.",
-  unsentUnknown:
-    "El servidor no envia a l’Agència Tributària registres de facturació de les dades apartades.",
+  dataStays:
+    "Aquestes dades es queden al servidor, però només es podran enviar els registres de la còpia que recuperis.",
+  staysRecover:
+    "Aquestes dades es queden al servidor, però ja no es fan servir. Només es podran enviar els registres que siguin a la còpia.",
+  staysAgain: "Aquestes dades es queden al servidor, però ja no es fan servir ni s’envien.",
+  unknown:
+    "Aquestes dades es queden al servidor, però només es podran enviar a l’Agència Tributària els registres de facturació de la còpia que recuperis.",
   wrong: "No és la contrasenya de cap administrador.",
   unavailable: "No es poden apartar els fitxers en aquest servidor. No s’ha canviat res.",
 };
@@ -22,7 +27,11 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
       stop: string;
       recoverTitle: string;
       recover: string;
-      unsentUnknown: string;
+      dataStays: string;
+      staysRecover: string;
+      staysAgain: string;
+      unknown: string;
+
       unsentOne: string;
       unsentMany: string;
       detail: string;
@@ -34,6 +43,16 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
   "ca-ES": environmentCa,
   "ca-ES-valencia": {
     ...environmentCa,
+    detail:
+      "Només si no hi ha cap còpia de seguretat. El restaurant comença sense les seues dades.",
+    dataStays:
+      "Estes dades es queden en el servidor, però només es podran enviar els registres de la còpia que recuperes.",
+    staysRecover:
+      "Estes dades es queden en el servidor, però ja no s’usen. Només es podran enviar els registres que estiguen en la còpia.",
+    staysAgain: "Estes dades es queden en el servidor, però ja no s’usen ni s’envien.",
+    unknown:
+      "Estes dades es queden en el servidor, però només es podran enviar a l’Agència Tributària els registres de facturació de la còpia que recuperes.",
+
     unsentOne:
       "En este servidor hi ha 1 registre de facturació que no s’ha enviat a l’Agència Tributària.",
     unsentMany:
@@ -45,64 +64,88 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
     unavailable: "These files cannot be moved aside on this box. Nothing was changed.",
     move: "Set up again",
     stop: "Stop",
-    detail: "Only if there is no backup. All data will be lost.",
+    detail: "Only if there is no backup. The restaurant starts without its data.",
     recoverTitle: "Recover from backup",
     recover: "Recover",
     unsentOne: "1 invoice record on this box has not been sent to the tax agency.",
     unsentMany: "{count} invoice records on this box have not been sent to the tax agency.",
-    unsentUnknown:
-      "The box does not send invoice records to the tax agency from the data it sets aside.",
+    dataStays:
+      "This data stays on the box, but only records in the backup you recover can still be sent.",
+    staysRecover:
+      "This data stays on the box but is no longer used. Only records in the backup can still be sent.",
+    staysAgain: "This data stays on the box but is no longer used or sent.",
+    unknown:
+      "This data stays on the box, but only invoice records in the backup you recover can still be sent to the tax agency.",
     wrong: "This is not an administrator's password.",
   },
   "eu-ES": {
     unavailable: "Ezin dira fitxategi hauek bereizi Waitron zerbitzari honetan. Ez da ezer aldatu.",
     move: "Konfiguratu berriro",
     stop: "Gelditu",
-    detail: "Babeskopiarik ez badago soilik. Datu guztiak galduko dira.",
+    detail: "Segurtasun-kopiarik ez badago bakarrik. Jatetxea bere daturik gabe hasten da.",
     recoverTitle: "Berreskuratu babeskopia batetik",
     recover: "Berreskuratu",
     unsentOne:
       "Waitron zerbitzari honetan, fakturazio-erregistro bat ez zaio bidali Zerga Agentziari.",
     unsentMany:
       "Waitron zerbitzari honetan, {count} fakturazio-erregistro ez zaizkio bidali Zerga Agentziari.",
-    unsentUnknown:
-      "Zerbitzariak ez dio Zerga Agentziari bereizitako datuen fakturazio-erregistrorik bidaltzen.",
+    dataStays:
+      "Datu hauek zerbitzarian geratzen dira, baina berreskuratzen duzun kopiako erregistroak bakarrik bidali ahal izango dira.",
+    staysRecover:
+      "Datu hauek zerbitzarian geratzen dira, baina ez dira gehiago erabiltzen. Kopian dauden erregistroak bakarrik bidali ahal izango dira.",
+    staysAgain:
+      "Datu hauek zerbitzarian geratzen dira, baina ez dira gehiago erabiltzen edo bidaltzen.",
+    unknown:
+      "Datu hauek zerbitzarian geratzen dira, baina berreskuratzen duzun kopiako fakturazio-erregistroak bakarrik bidali ahal izango zaizkio Zerga Agentziari.",
     wrong: "Ez da administratzaile baten pasahitza.",
   },
   "gl-ES": {
     unavailable: "Non se poden apartar estes ficheiros neste servidor. Non se cambiou nada.",
     move: "Configurar de novo",
     stop: "Detén",
-    detail: "Só se non hai copia de seguridade. Perderanse todos os datos.",
+    detail: "Só se non hai copia de seguridade. O restaurante empeza sen os seus datos.",
     recoverTitle: "Recupera unha copia de seguridade",
     recover: "Recuperar",
     unsentOne:
       "Neste servidor hai 1 rexistro de facturación que non se enviou á Axencia Tributaria.",
     unsentMany:
       "Neste servidor hai {count} rexistros de facturación que non se enviaron á Axencia Tributaria.",
-    unsentUnknown:
-      "O servidor non envía á Axencia Tributaria rexistros de facturación dos datos apartados.",
+    dataStays:
+      "Estes datos quedan no servidor, pero só se poderán enviar os rexistros da copia que recuperes.",
+    staysRecover:
+      "Estes datos quedan no servidor, pero xa non se usan. Só se poderán enviar os rexistros que estean na copia.",
+    staysAgain: "Estes datos quedan no servidor, pero xa non se usan nin se envían.",
+    unknown:
+      "Estes datos quedan no servidor, pero só se poderán enviar á Axencia Tributaria os rexistros de facturación da copia que recuperes.",
     wrong: "Non é o contrasinal de ningún administrador.",
   },
   "es-ES": {
     unavailable: "Estos archivos no se pueden apartar en este servidor. No se ha cambiado nada.",
     move: "Configurar de nuevo",
     stop: "Parar",
-    detail: "Solo si no hay copia de seguridad. Se perderán todos los datos.",
+    detail: "Solo si no hay copia de seguridad. El restaurante empieza sin sus datos.",
     recoverTitle: "Recuperar desde una copia de seguridad",
     recover: "Recuperar",
     unsentOne:
       "En este servidor hay 1 registro de facturación que no se ha enviado a la Agencia Tributaria.",
     unsentMany:
       "En este servidor hay {count} registros de facturación que no se han enviado a la Agencia Tributaria.",
-    unsentUnknown:
-      "El servidor no envía a la Agencia Tributaria registros de facturación de los datos apartados.",
+    dataStays:
+      "Estos datos se quedan en el servidor, pero solo se podrán enviar los registros de la copia que recuperes.",
+    staysRecover:
+      "Estos datos se quedan en el servidor, pero ya no se usan. Solo se podrán enviar los registros que estén en la copia.",
+    staysAgain: "Estos datos se quedan en el servidor, pero ya no se usan ni se envían.",
+    unknown:
+      "Estos datos se quedan en el servidor, pero solo se podrán enviar a la Agencia Tributaria los registros de facturación de la copia que recuperes.",
     wrong: "No es la contraseña de ningún administrador.",
   },
 };
 
 const restoreCa = {
   move: "Descarta aquesta recuperació",
+  password: "Contrasenya d’administrador de la còpia",
+  usePassword: "Fes servir una contrasenya d’administrador de la còpia",
+  wrongPassword: "No és una contrasenya d’administrador de la còpia.",
   stop: "Atura",
   after:
     "Es perdran totes les dades d’aquest servidor. Després s’obre la configuració, on pots tornar a recuperar des d’una còpia de seguretat.",
@@ -113,6 +156,7 @@ export const RESTORE_DISCARD_WORDS = {
   "ca-ES": restoreCa,
   "ca-ES-valencia": {
     ...restoreCa,
+    usePassword: "Usa una contrasenya d’administrador de la còpia",
     stop: "Para",
     move: "Descarta esta recuperació",
     after:
@@ -122,6 +166,9 @@ export const RESTORE_DISCARD_WORDS = {
   },
   "en-GB": {
     move: "Discard this recovery",
+    password: "Administrator password from the backup",
+    usePassword: "Use an administrator password from the backup",
+    wrongPassword: "This is not an administrator password from the backup.",
     stop: "Stop",
     after:
       "All data on this box will be lost. The box then opens setup, where you can recover from backup again.",
@@ -130,6 +177,9 @@ export const RESTORE_DISCARD_WORDS = {
   },
   "eu-ES": {
     move: "Baztertu berreskuratze hau",
+    password: "Babeskopiako administratzailearen pasahitza",
+    usePassword: "Erabili babeskopiako administratzaile baten pasahitza",
+    wrongPassword: "Ez da babeskopiako administratzaile baten pasahitza.",
     stop: "Gelditu",
     after:
       "Waitron zerbitzari honetako datu guztiak galduko dira. Ondoren, konfigurazioa irekiko da, eta bertan berriro berreskuratu ahal izango duzu segurtasun-kopia batetik.",
@@ -139,6 +189,9 @@ export const RESTORE_DISCARD_WORDS = {
   },
   "gl-ES": {
     move: "Descarta esta recuperación",
+    password: "Contrasinal de administrador da copia",
+    usePassword: "Usa un contrasinal de administrador da copia",
+    wrongPassword: "Non é un contrasinal de administrador da copia.",
     stop: "Detén",
     after:
       "Perderanse todos os datos deste servidor. Despois ábrese a configuración, onde podes volver recuperar desde unha copia de seguridade.",
@@ -147,6 +200,9 @@ export const RESTORE_DISCARD_WORDS = {
   },
   "es-ES": {
     move: "Descartar esta recuperación",
+    password: "Contraseña de administrador de la copia",
+    usePassword: "Usar una contraseña de administrador de la copia",
+    wrongPassword: "No es una contraseña de administrador de la copia.",
     stop: "Parar",
     after:
       "Se perderán todos los datos de este servidor. Después se abre la configuración, donde puedes volver a recuperar desde una copia de seguridad.",
@@ -156,66 +212,86 @@ export const RESTORE_DISCARD_WORDS = {
   },
 } as const;
 
-const bookingsCa = {
-  detail:
-    "Pots desactivar Reserves i tornar a provar d’iniciar Waitron. Les reserves desades es conserven al servidor.",
-  secureDetail:
-    "Cal la contrasenya d’un administrador actiu. Un administrador sense contrasenya no pot fer servir aquesta acció.",
-  move: "Desactiva Reserves i torna a iniciar",
-  stop: "Atura",
-  unavailable: "Aquesta acció de recuperació no està disponible. Waitron no s’ha reiniciat.",
-  notFinished: "La recuperació de Reserves no ha acabat. Waitron no s’ha reiniciat.",
+const safeCa = {
+  move: "Inicia en mode segur",
+  failed: "Waitron tampoc no s’ha iniciat en mode segur.",
+  row: "Ven sense lectors de targetes, reserves ni comandes en línia.",
+  works: "Funciona",
+  worksList: "Comandes, cuina, impressió, efectiu i factures",
+  worksLive: "Comandes, cuina, impressió, efectiu, factures i la còpia en directe",
+  off: "Desactivat",
+  offList:
+    "Lectors de targetes, reserves, comandes en línia i Waitron Cloud amb les còpies de seguretat i els correus",
+  cards: "Per cobrar amb targeta necessites un datàfon que no estigui connectat a Waitron.",
+  bookings: "Les reserves es conserven, però ningú no les pot veure.",
+  ends: "El que està desactivat continua així fins que un administrador ho torni a activar al Tauler, tot alhora o per parts.",
+  cancel: "Cancel·la",
 };
-export const BOOKINGS_RECOVERY_WORDS = {
-  "ca-ES": bookingsCa,
+export const SAFE_MODE_RECOVERY_WORDS = {
+  "ca-ES": safeCa,
   "ca-ES-valencia": {
-    ...bookingsCa,
-    detail:
-      "Pots desactivar Reserves i tornar a provar d’iniciar Waitron. Les reserves guardades es conserven al servidor.",
-    stop: "Para",
-    secureDetail:
-      "Cal la contrasenya d’un administrador actiu. Un administrador sense contrasenya no pot fer servir esta acció.",
-    unavailable: "Esta acció de recuperació no està disponible. Waitron no s’ha reiniciat.",
+    ...safeCa,
+    ends: "El que està desactivat continua així fins que un administrador ho torne a activar al Tauler, tot alhora o per parts.",
+    cards: "Per cobrar amb targeta necessites un datàfon que no estiga connectat a Waitron.",
   },
   "en-GB": {
-    detail:
-      "You can switch Bookings off and try starting Waitron again. Saved bookings stay on this box.",
-    secureDetail:
-      "Use an active administrator's password; an administrator without a password cannot use this action.",
-    move: "Switch Bookings off and start again",
-    stop: "Stop",
-    unavailable: "This recovery action is not available. Waitron has not restarted.",
-    notFinished: "Bookings recovery did not finish. Waitron has not restarted.",
-  },
-  "eu-ES": {
-    detail:
-      "Erreserbak desaktibatu eta Waitron berriro abiarazten saia zaitezke. Gordetako erreserbek Waitron zerbitzari honetan jarraituko dute.",
-    secureDetail:
-      "Erabili administratzaile aktibo baten pasahitza. Pasahitzik gabeko administratzaile batek ezin du ekintza hau egin.",
-    move: "Desaktibatu Erreserbak eta berrabiarazi",
-    stop: "Gelditu",
-    unavailable: "Berreskuratzeko ekintza hau ez dago erabilgarri. Waitron ez da berrabiarazi.",
-    notFinished: "Erreserbak berreskuratzeko prozesua ez da amaitu. Waitron ez da berrabiarazi.",
-  },
-  "gl-ES": {
-    detail:
-      "Podes desactivar Reservas e tentar iniciar Waitron de novo. As reservas gardadas consérvanse neste servidor.",
-    secureDetail:
-      "Cómpre o contrasinal dun administrador activo. Un administrador sen contrasinal non pode usar esta acción.",
-    move: "Desactiva Reservas e volve iniciar",
-    stop: "Detén",
-    unavailable: "Esta acción de recuperación non está dispoñible. Waitron non se reiniciou.",
-    notFinished: "A recuperación de Reservas non rematou. Waitron non se reiniciou.",
+    move: "Start in safe mode",
+    failed: "Waitron did not start in safe mode either.",
+    row: "Sell without card readers, bookings or online orders.",
+    works: "Works",
+    worksList: "Orders, kitchen, printing, cash and invoices",
+    worksLive: "Orders, kitchen, printing, cash, invoices and the live backup",
+    off: "Off",
+    offList: "Card readers, bookings, online orders, and Waitron Cloud with its backups and emails",
+    cards: "To take cards, you need a card machine that is not connected to Waitron.",
+    bookings: "Bookings are kept, but nobody can see them.",
+    ends: "What is off stays off until an administrator turns it back on in the Dashboard, all at once or part by part.",
+    cancel: "Cancel",
   },
   "es-ES": {
-    detail:
-      "Puedes desactivar Reservas e intentar arrancar Waitron de nuevo. Las reservas guardadas permanecen en este servidor.",
-    secureDetail:
-      "Usa la contraseña de un administrador activo; un administrador sin contraseña no puede usar esta acción.",
-    move: "Desactivar Reservas y volver a arrancar",
-    stop: "Parar",
-    unavailable: "Esta acción de recuperación no está disponible. Waitron no se ha reiniciado.",
-    notFinished: "La recuperación de Reservas no ha terminado. Waitron no se ha reiniciado.",
+    move: "Arrancar en modo seguro",
+    failed: "Waitron tampoco ha arrancado en modo seguro.",
+    row: "Vende sin lectores de tarjetas, reservas ni pedidos en línea.",
+    works: "Funciona",
+    worksList: "Pedidos, cocina, impresión, efectivo y facturas",
+    worksLive: "Pedidos, cocina, impresión, efectivo, facturas y la copia en directo",
+    off: "Desactivado",
+    offList:
+      "Lectores de tarjetas, reservas, pedidos en línea y Waitron Cloud con sus copias de seguridad y correos",
+    cards: "Para cobrar con tarjeta necesitas un datáfono que no esté conectado a Waitron.",
+    bookings: "Las reservas se conservan, pero nadie puede verlas.",
+    ends: "Lo desactivado sigue así hasta que un administrador lo vuelva a activar en el Panel, todo a la vez o por partes.",
+    cancel: "Cancelar",
+  },
+  "gl-ES": {
+    move: "Inicia en modo seguro",
+    failed: "Waitron tampouco se iniciou en modo seguro.",
+    row: "Vende sen lectores de tarxetas, reservas nin pedidos en liña.",
+    works: "Funciona",
+    worksList: "Pedidos, cociña, impresión, efectivo e facturas",
+    worksLive: "Pedidos, cociña, impresión, efectivo, facturas e a copia en directo",
+    off: "Desactivado",
+    offList:
+      "Lectores de tarxetas, reservas, pedidos en liña e Waitron Cloud coas súas copias de seguridade e correos",
+    cards: "Para cobrar con tarxeta necesitas un datáfono que non estea conectado a Waitron.",
+    bookings: "As reservas consérvanse, pero ninguén pode velas.",
+    ends: "O que está desactivado segue así ata que un administrador o volva activar no Panel, todo á vez ou por partes.",
+    cancel: "Cancelar",
+  },
+  "eu-ES": {
+    move: "Abiarazi modu seguruan",
+    failed: "Waitron ez da modu seguruan ere abiarazi.",
+    row: "Saldu txartel-irakurgailurik, erreserbarik eta lineako eskaerarik gabe.",
+    works: "Martxan",
+    worksList: "Eskaerak, sukaldea, inprimaketa, eskudirua eta fakturak",
+    worksLive: "Eskaerak, sukaldea, inprimaketa, eskudirua, fakturak eta zuzeneko kopia",
+    off: "Desaktibatuta",
+    offList:
+      "Txartel-irakurgailuak, erreserbak, lineako eskaerak eta Waitron Cloud, haren babeskopiak eta mezu elektronikoak barne",
+    cards: "Txartelarekin kobratzeko, Waitronera konektatuta ez dagoen datafono bat behar duzu.",
+    bookings: "Erreserbak gordetzen dira, baina inork ezin ditu ikusi.",
+    ends: "Desaktibatuta dagoenak hala jarraituko du administratzaile batek Aginte-panelean berriro aktibatu arte, dena batera edo zatika.",
+    cancel: "Utzi",
   },
 } as const;
 

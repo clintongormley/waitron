@@ -1,3 +1,4 @@
+import { BACKUP_FAILURES } from "@waitron/shared/src/i18n/backup-failures.js";
 import type { StringKey } from "../strings.js";
 
 export const catalanBackups = {
@@ -23,20 +24,12 @@ export const catalanBackups = {
   "backup.download.leave":
     "El fitxer es descarregarà automàticament quan estigui a punt si el tauler continua obert.",
   "backup.download.notice_ready": "Encara no s’ha descarregat el fitxer de la còpia de seguretat.",
-  "backup.download.notice_failed": "No s’ha pogut preparar el fitxer de la còpia de seguretat.",
+  ...BACKUP_FAILURES["ca-ES"],
   "backup.download.ready": "El servidor conserva el fitxer fins a les {time}.",
   "backup.download.delete": "Elimina el fitxer",
   "backup.download.delete_question": "Vols eliminar el fitxer?",
-  "backup.download.refused.over_limit":
-    "La còpia supera els 4\u00a0GB, el màxim que es pot descarregar.",
-  "backup.download.refused.no_room":
-    "El servidor no té prou espai lliure per preparar el fitxer de la còpia.",
   "backup.download.refused.no_room_figures":
     "El servidor no té prou espai lliure per preparar el fitxer de la còpia: necessita {needed} i en té {free} lliures.",
-  "backup.download.refused.no_key":
-    "El fitxer no s’ha preparat perquè el servidor no té cap clau de les còpies.",
-  "backup.download.refused.older_key":
-    "El fitxer no s’ha preparat perquè les còpies del servidor encara fan servir la clau anterior.",
   "backup.download.refused.settings_changed":
     "El fitxer no s’ha preparat perquè han canviat els ajustos de les còpies.",
   "backup.download.refused.box_restarted":
@@ -314,8 +307,7 @@ export const catalanBackups = {
 export const valencianBackups = {
   "backup.download.leave":
     "El fitxer es descarregarà automàticament quan estiga a punt si el tauler continua obert.",
-  "backup.download.refused.no_room":
-    "El servidor no té prou espai lliure per a preparar el fitxer de la còpia.",
+  ...BACKUP_FAILURES["ca-ES-valencia"],
   "backup.download.refused.no_room_figures":
     "El servidor no té prou espai lliure per a preparar el fitxer de la còpia: necessita {needed} i en té {free} lliures.",
   "backup.download.refused.box_restarted":

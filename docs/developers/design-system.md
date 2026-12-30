@@ -1162,7 +1162,7 @@ What each element sends, and what its code does not show at a glance:
   key, PDF and a `signOut` function. Pass the key, its name and a URL for the PDF to the same box.
   The screen owns the URL. Call `signOut` after rendering the key, even if the screen closed before
   it could render. If sign-out fails, keep the key visible and retry only `signOut`.
-- `wt-master-key-input`: set `readPack` to `loadRecoveryPackReader` and `maxPdfBytes` to
+- `wt-master-key-input`: put a hint in `slot="hint"` to show it between the field and the buttons. Set `readPack` to `loadRecoveryPackReader` and `maxPdfBytes` to
   `MAX_PACK_PDF`: until it is set every PDF is refused. Nothing is drawn until `copy` is set
   (`MASTER_KEY_FIELD_WORDS`). The field calls `wrongKey(null)` for a mistyped 28-symbol key. A server's refusal of the key goes in `error`, worded by the host and
   cleared on `wt-change`. A test awaits `pdfRead` rather than polling. It stops its scanner's

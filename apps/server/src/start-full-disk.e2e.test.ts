@@ -1,4 +1,4 @@
-import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
+import { RECOVERY_SIGN_IN } from "./i18n/recovery-sign-in.js";
 import { setMailLogo } from "./testing/mail-logo.js";
 import { runBoxEmailDuty } from "./testing/box-email-duty.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -66,6 +66,7 @@ import {
   SPARE_SPACE_RELEASED_FILE,
 } from "@waitron/provisioning";
 import {
+  START_AGAIN_ADMIN,
   START_AGAIN_ADMIN_PASSWORD,
   startAgainAttempt,
 } from "@waitron/provisioning/testing/start-again-attempt";
@@ -2336,13 +2337,14 @@ describe("a Start again choice on a real full disk", () => {
       // A wrong password is answered diskFull, not wrongPassword.
       for (const password of ["not-the-password", START_AGAIN_ADMIN_PASSWORD]) {
         const answer = await postFormOver(port!, ca, "/recovery-api/start-again", {
+          email: START_AGAIN_ADMIN.email,
           password,
           choice: "move",
           listed: listed!,
         });
         expect(answer.status).toBe(409);
         expect(answer.body).toContain(TITLE);
-        expect(answer.body).not.toContain(escapeHtml(ENVIRONMENT_RECOVERY_WORDS["en-GB"].wrong));
+        expect(answer.body).not.toContain(escapeHtml(RECOVERY_SIGN_IN["en-GB"].wrongEmail));
         expect(answer.body).not.toContain('type="password"');
       }
 

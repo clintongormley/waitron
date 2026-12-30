@@ -1,3 +1,4 @@
+import { RECOVERY_SIGN_IN } from "./i18n/recovery-sign-in.js";
 import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import { dirname, join } from "node:path";
 import { mkdtemp, mkdir, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
@@ -53,6 +54,7 @@ import { spawnSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { serveRecovery } from "./recovery-listener.js";
 import {
+  START_AGAIN_ADMIN,
   START_AGAIN_ADMIN_PASSWORD,
   startAgainAttempt,
 } from "@waitron/provisioning/testing/start-again-attempt";
@@ -885,6 +887,7 @@ it.each(MODES)(
     const listed = await listedOn(started.port);
     expect(started.restart).not.toHaveBeenCalled();
     const answer = await postFormOverHttps(started.port, "/recovery-api/start-again", {
+      email: START_AGAIN_ADMIN.email,
       password: START_AGAIN_ADMIN_PASSWORD,
       choice: "move",
       listed,
@@ -972,6 +975,7 @@ it.each(MODES)(
     const f = await foundFilesBox();
     const started = await startIn(mode, f);
     const answer = await postFormOverHttps(started.port, "/recovery-api/start-again", {
+      email: START_AGAIN_ADMIN.email,
       password: START_AGAIN_ADMIN_PASSWORD,
       choice: "keep",
       listed: await listedOn(started.port),
@@ -1018,6 +1022,7 @@ it.each(MODES)(
     const started = await startIn(mode, f);
     expect(await reportOver(started.port)).not.toContain("Files moved to:");
     const answer = await postFormOverHttps(started.port, "/recovery-api/start-again", {
+      email: START_AGAIN_ADMIN.email,
       password: START_AGAIN_ADMIN_PASSWORD,
       choice: "move",
       listed: await listedOn(started.port),
@@ -1084,6 +1089,7 @@ it.each(MODES)(
     const before = await filesUnder(baseOf(f));
     for (const choice of ["keep", "move"]) {
       const answer = await postFormOverHttps(started.port, "/recovery-api/start-again", {
+        email: START_AGAIN_ADMIN.email,
         password: START_AGAIN_ADMIN_PASSWORD,
         choice,
         listed,
@@ -1105,12 +1111,13 @@ it.each(MODES)(
     const listed = await listedOn(started.port);
     for (let n = 0; n < 6; n++) {
       const answer = await postFormOverHttps(started.port, "/recovery-api/start-again", {
+        email: START_AGAIN_ADMIN.email,
         password: "not-the-administrator-password",
         choice: "move",
         listed,
       });
       expect(answer.status).toBe(403);
-      expect(answer.body).toContain(escapeHtml(ENVIRONMENT_RECOVERY_WORDS["en-GB"].wrong));
+      expect(answer.body).toContain(escapeHtml(RECOVERY_SIGN_IN["en-GB"].wrongEmail));
     }
     const retry = await overHttps(started.port, "/recovery-api/retry", "en-GB", "POST");
     expect(retry).toEqual({ status: 200, body: JSON.stringify({ ok: true }) });
@@ -1119,6 +1126,7 @@ it.each(MODES)(
     const next = await startIn(mode, f);
     expect(await listedOn(next.port)).toBe(listed);
     const seventh = await postFormOverHttps(next.port, "/recovery-api/start-again", {
+      email: START_AGAIN_ADMIN.email,
       password: START_AGAIN_ADMIN_PASSWORD,
       choice: "move",
       listed,
