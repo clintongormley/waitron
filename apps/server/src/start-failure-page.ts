@@ -1,8 +1,7 @@
 import { guideRoot, readGuide, GUIDE_PAGES, type GUIDE_LANGUAGES } from "./guide-catalogue.js";
 import { renderGuide } from "./guide-markdown.js";
 import { GUIDE_FRAME_WORDS } from "./i18n/guide-pages.js";
-import { startFailureDetails } from "./start-failure-report.js";
-import type { RecoveryDeps } from "./recovery-surface.js";
+import { startFailureDetails, type FailureReportDeps } from "./start-failure-report.js";
 import { BOOT_INCOMPLETE } from "./i18n/recovery-page.js";
 import {
   guideLanguage,
@@ -323,8 +322,9 @@ const look = async () => {
       }
     } else if (answer.status < 500 || answer.headers.has("${WAITING_HEADER}")) {
       // Only the box's own browser finds its screen; the accept keeps setup from sending others on.
-      const screen = !answering && (await ask("/box-screen", "*/*")).ok;
-      const recover = slow && !answering && new URLSearchParams(location.search).has("recover");
+      const setup = !answering || answering.startsWith("setup-");
+      const screen = setup && (await ask("/box-screen", "*/*")).ok;
+      const recover = slow && setup && new URLSearchParams(location.search).has("recover");
       if (!held()) return location.replace(screen ? "/box-screen" : recover ? location.href : "/" + language + (details && answering ? "&report" : ""));
     }
   } catch {}
@@ -453,7 +453,7 @@ export function renderStartFailurePage(
 export async function reportMessage(
   locale: SupportedLocale,
   links: URLSearchParams,
-  deps: RecoveryDeps,
+  deps: FailureReportDeps,
   first: { title: string; red?: string | undefined },
   onBox: boolean,
 ): Promise<BoxMessage> {
@@ -520,7 +520,7 @@ export async function reportMessage(
     return `<li class="${tag}">${typeof at === "string" ? time(log.shown(at), true) : ""} <span class="level">${tag}</span> <b>${show(event)}</b>${extra}${detail && !skip ? "\n" + escapeHtml(detail) : ""}</li>`;
   };
   const reason = why
-    ? `<h2>${w.why}${deps.olderLog ? ` (${time(why.at)})` : ""}</h2><pre class="why">${escapeHtml(why.detail)}</pre>`
+    ? `<h2>${w.why}${deps.olderLog && why.at !== lastFailureAt ? ` (${time(why.at)})` : ""}</h2><pre class="why">${escapeHtml(why.detail)}</pre>`
     : !log.hidden && code === BOOT_INCOMPLETE
       ? `<h2>${w.why}</h2><p class="line">${w.noWhy}</p>`
       : "";

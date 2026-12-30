@@ -122,11 +122,14 @@ describe("neither the page nor the report ever shows a value the box knows is se
       "The log is not shown because the box could not read its keys.",
     );
     await rm(join(dir, "secrets.env"), { recursive: true });
+    const inspectSales = vi.fn(async () => true);
     const supplied = await boxSecrets(
       { ...env, WAITRON_CREDENTIALS_KEY: PLANTED_SECRETS.credentialsKey },
       dir,
+      inspectSales,
     );
     const visible = await page(dir, supplied);
+    expect(inspectSales).not.toHaveBeenCalled();
     for (const output of [visible.details, visible.body])
       expect(output).toContain("credentialsKey *** end");
     await rename(join(dir, "aside"), join(dir, "secrets.env"));

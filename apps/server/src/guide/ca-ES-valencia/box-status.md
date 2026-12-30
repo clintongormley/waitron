@@ -33,7 +33,7 @@ En un altre dispositiu, descriu què ha passat, revisa la previsualització i tr
 l’informe**. El fitxer conté la descripció i l’activitat recent del navegador. Evita incloure-hi
 contrasenyes, dades de pagament o informació personal.
 
-Si Waitron no s’inicia, o es para tot sol, el servidor mostra una pàgina que ho indica. En la pàgina de recuperació, tria **Detalls tècnics** al final de la pàgina per a llegir l’error i el registre. En un altre dispositiu també pots triar **Descarrega els detalls**. El fitxer, en anglés, conté el codi d’error, la versió de Waitron i les últimes línies del registre del servidor, o indica per què s’ha omés el registre.
+Si Waitron no s’inicia, o es para tot sol, el servidor mostra una pàgina que ho indica. En eixa pàgina, tria **Detalls tècnics** al final de la pàgina per a llegir l’error i el registre. En un altre dispositiu també pots triar **Descarrega els detalls**. El fitxer, en anglés, conté el codi d’error, la versió de Waitron i les últimes línies del registre del servidor, o indica per què s’ha omés el registre.
 
 Si el disc és ple, consulta **Què ocupa l’espai** al final de la pàgina. El que ocupa més espai apareix primer.
 

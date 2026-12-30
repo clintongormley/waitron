@@ -27,7 +27,7 @@ On another device, describe what happened, check the download preview and choose
 The download includes your description and this browser’s recent activity. Keep passwords,
 payment details and personal information out of your description.
 
-If Waitron does not start, or stops by itself, the box shows a page that says so. On the recovery page, choose **Technical details** at the bottom to read the error and the log. On another device, you can also choose **Download details**. The file, in English, contains the error code, the Waitron version and the latest lines of the box’s log, or says why the log was left out.
+If Waitron does not start, or stops by itself, the box shows a page that says so. On that page, choose **Technical details** at the bottom to read the error and the log. On another device, you can also choose **Download details**. The file, in English, contains the error code, the Waitron version and the latest lines of the box’s log, or says why the log was left out.
 
 If the disk is full, look under **What is using the space** at the bottom of the page. The largest items come first.
 

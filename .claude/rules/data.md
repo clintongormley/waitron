@@ -92,7 +92,7 @@ are relative to this file.
   marks secret, from the environment and the box files that own them, including a value a file
   held when the page was built or for an earlier report (`apps/server/src/recovery-secrets.ts`). In place of
   the log it says that the log is hidden when a box file exists but cannot be read,
-  when a configured box has missing or invalid credential keys, or
+  when credential keys are missing or invalid and the box has an ID or setup cannot rule out sales, or
   when a set secret is shorter than eight characters.
   A secret outside that inventory, one the box never loaded as a variable or wrote in a file that
   does not own it, a value replaced before the page was built, or a spelling other than raw,

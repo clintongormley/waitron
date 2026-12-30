@@ -8,7 +8,7 @@ const catalan = {
   otherFiles: "Altres fitxers",
   restaurant: "Dades i fotos d’aquest restaurant",
   backups: "Còpies de seguretat en aquest servidor",
-  report: "Detalls tècnics",
+  report: BOX_CANNOT_START["ca-ES"].technicalDetails,
   code: "Codi d’error",
   last: "Última fallada",
   fails: "Arrencades fallides",
@@ -41,7 +41,10 @@ const catalan = {
 };
 
 /** The words around the page `../start-failure-page.ts` draws. */
-export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> = {
+export const START_FAILURE_FRAME_WORDS: Record<
+  WaitingUiLocale,
+  Record<keyof typeof catalan, string>
+> = {
   "en-GB": {
     triedAgain: "Waitron tried again and did not start.",
     uses: "What is using the space",
@@ -49,7 +52,7 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
     otherFiles: "Other files",
     restaurant: "This restaurant's data and photos",
     backups: "Backups on this box",
-    report: "Technical details",
+    report: BOX_CANNOT_START["en-GB"].technicalDetails,
     code: "Error code",
     last: "Last failure",
     fails: "Failed starts",
@@ -87,7 +90,7 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
     otherFiles: "Otros archivos",
     restaurant: "Datos y fotos de este restaurante",
     backups: "Copias de seguridad en este servidor",
-    report: "Detalles técnicos",
+    report: BOX_CANNOT_START["es-ES"].technicalDetails,
     code: "Código de error",
     last: "Último fallo",
     fails: "Arranques fallidos",
@@ -147,7 +150,7 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
     otherFiles: "Outros ficheiros",
     restaurant: "Datos e fotos deste restaurante",
     backups: "Copias de seguridade neste servidor",
-    report: "Detalles técnicos",
+    report: BOX_CANNOT_START["gl-ES"].technicalDetails,
     code: "Código de erro",
     last: "Último fallo",
     fails: "Arranques fallidos",
@@ -186,7 +189,7 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
     otherFiles: "Beste fitxategi batzuk",
     restaurant: "Jatetxe honetako datuak eta argazkiak",
     backups: "Zerbitzari honetako segurtasun-kopiak",
-    report: "Xehetasun teknikoak",
+    report: BOX_CANNOT_START["eu-ES"].technicalDetails,
     code: "Errore-kodea",
     last: "Azken hutsegitea",
     fails: "Huts egindako abioak",
