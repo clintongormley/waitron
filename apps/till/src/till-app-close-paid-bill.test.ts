@@ -800,8 +800,17 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
     expect(closeReopenedBill.mock.calls).toEqual([printed()]);
   });
 
-  it("says a full invoice can go no way on a till that may not print or email, though there is an office printer", async () => {
-    const { el } = await openOwing({ prints: false, ...officeTakes(false) });
+  it("says a full invoice can go no way on a till that may not print or email, though there is an office printer, and still changes its customer", async () => {
+    const { bill, api } = officeTakes(false);
+    const { el } = await openOwing({
+      prints: false,
+      bill,
+      api: {
+        ...api,
+        getFindBill: vi.fn(async () => billRow({ workingOrderId: "wo-4", saleId: "sale-1" })),
+        readCustomerChange: vi.fn(async () => changeView({ reopened: true })),
+      },
+    });
     await openStep(el);
     expect(text(onStep(el, ".receipt-unavailable" as "p"))).toBe(
       t("customer_change.correction_unsendable"),
@@ -809,7 +818,17 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
     expect(text(stepLine(el).querySelector("[data-pay-invoice-text]"))).toBe(
       "Full invoice · Acme SL",
     );
-    expect(stepLine(el).querySelector("wt-button")).toBeNull();
+    expect(stepLine(el).querySelector("[data-receipt-instead]")).toBeNull();
+    const customerPage = () => el.shadowRoot!.querySelector("till-customer-change-screen");
+    stepLine(el).querySelector<HTMLElement>("[data-change-invoice]")!.click();
+    await expect.poll(() => customerPage()).not.toBeNull();
+    await customerPage()!.updateComplete;
+    expect(customerPage()!.backLabel).toBe("Close");
+    history.back();
+    await expect.poll(() => customerPage()).toBeNull();
+    await expect
+      .poll(() => stepLine(el).activeElement?.hasAttribute("data-change-invoice"))
+      .toBe(true);
   });
 
   it.each([
@@ -1489,6 +1508,37 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
       ]);
       await flush(el, 6);
       expect(issued(el)).toBe(prints ? "Bill issued" : "");
+    });
+
+    it("takes the receipt instead where neither can be printed or emailed, then offers no full invoice", async () => {
+      let receipt = false;
+      const { el, makeFullInvoice } = await openWaiting(
+        {
+          prints: false,
+          bill: invoiced,
+          api: {
+            getInvoiceDeliveryOptions: vi.fn(async () => ({
+              printers: [],
+              emailAvailable: false,
+              correctionDue: receipt ? { fullInvoice: false } : NEW,
+            })),
+          },
+        },
+        {},
+      );
+      await openStep(el);
+      expect(text(onStep(el, ".receipt-unavailable" as "p"))).toBe(
+        "The invoice cannot be printed or emailed.",
+      );
+      receipt = true;
+      stepLine(el).querySelector<HTMLElement>("[data-receipt-instead]")!.click();
+      await expect.poll(() => makeFullInvoice.mock.calls.length).toBe(1);
+      await expect.poll(() => step(el)!.step.invoice).toBeNull();
+      await settled(el);
+      expect(text(onStep(el, ".receipt-unavailable" as "p"))).toBe(
+        "The receipt cannot be printed or emailed.",
+      );
+      expect(onStep(el, "till-pay-invoice-line")).toBeNull();
     });
 
     it("offers no receipt over the simplified-invoice limit", async () => {

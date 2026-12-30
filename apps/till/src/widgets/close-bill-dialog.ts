@@ -150,12 +150,11 @@ export class TillCloseBillDialog extends LitElement {
     const docked = this.panelInset > 0;
     const delivery = this.#delivery.render();
     const line = renderPayInvoiceLine(
-      step.invoiceOffered,
+      invoice !== null || step.invoiceOffered,
       false,
       invoice,
       null,
-      // A full invoice that can go no way is still named, with why, but nothing about it can change.
-      step.readOnly || !step.invoiceOffered,
+      step.readOnly,
       invoice === null ? nothing : delivery,
       off,
     );
