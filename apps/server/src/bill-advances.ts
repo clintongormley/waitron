@@ -255,7 +255,7 @@ export interface AdvanceTicket {
 export interface AdvancePaymentMoney {
   /** The advance's own sale. */
   saleId: string;
-  /** Keep the difference took less off the bill than the booking paid: none of it is given back. */
+  /** The bill took off less than the booking paid ({@link tookLessThanPaid}): none of it is given back. */
   keptPart: boolean;
   /** Once the advance's receipt was made a full invoice: that invoice's sale, which `ticket`
    * shows and Refund opens; the money stays on `saleId`. */
@@ -416,7 +416,7 @@ export async function readBillAdvances(
 }
 
 // A tip reduces applied immediately. Its correction reduces the receipt on filing.
-// Only Keep the difference caps the credit below the receipt’s remaining amount.
+// A booking's payment takes off no more than its bill took of it and kept as a tip.
 function keptCredit(
   advance: { method: string; applied: number; kept: number },
   own: { groups: AdvanceGroup[]; gross: Decimal },
@@ -433,7 +433,7 @@ export const keptOfPaymentSql =
     Number,
   );
 
-/** Whether Keep the difference took a booking's payment off its bill for less than it paid. */
+/** Whether a bill took less off for a booking's payment, with the tips it kept, than the booking paid. */
 export function tookLessThanPaid(advance: {
   method: BillPaymentMethod;
   applied: number;

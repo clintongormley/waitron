@@ -77,8 +77,7 @@ export const advancesUsedTwice = (tx: Transaction) =>
 /** Each bill here that takes more off for a booking payment than its receipt still stands at, by money
  * a box replaced before the bill was sold gave back, where {@link advanceUsedElsewhereSql} finds no
  * other bill. The refund is looked up first, as few payments have one. None while a box that refunded
- * the payment may still send a receipt using it, nor for one corrected below zero, whose bill Reopen
- * bill cannot put right. */
+ * the payment may still send a receipt using it, nor for one corrected below zero. */
 export function advancesGivenBack(tx: Transaction) {
   const advance = sql`a.advance_sale_id`;
   const refunded = refundedByReplacedBoxSql(advance, sql`own.issued_at`);

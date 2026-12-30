@@ -373,14 +373,22 @@ it("does not name money this box gave back when the old box kept the payment", a
   expect(await said(third)).toEqual(["bill.corrected_twice A/1"]);
 });
 
-it("names no more than this bill took off when the old box gave the whole payment back", async () => {
+it("names the receipt both boxes corrected when the old box gave the whole payment back, and Reopen bill puts it right", async () => {
   const { old, billId, payments } = await twoTables(1);
   const now = await takeOverOnCopy(old);
   await answerNotPaid(now, billId);
   await takeTooMuch(now, billId, payments, "kept");
   await creditOnOldBox(old, payments, "given_back");
   await returnedTo(now, old);
-  expect(await said(now)).toEqual(["bill.advance_given_back 5.00 NS/1"]);
+  expect(await said(now)).toEqual(["bill.corrected_twice A/1"]);
+
+  const { reopen, onAdvance, settled, billOf } = on(now);
+  await reopen(billId);
+  expect(await onAdvance.balance(billId)).toMatchObject({ outstanding: "10.00" });
+  await settled.pay(billId, "cash", "10.00");
+  expect(billOf(billId).status).toBe("settled");
+  expect(await agencyHolds(now)).toBe("5.00");
+  expect(await said(now)).toEqual(["bill.corrected_twice A/1"]);
 });
 
 it("says nothing of a part payment that is no booking's", async () => {

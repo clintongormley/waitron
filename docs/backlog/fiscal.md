@@ -1319,9 +1319,9 @@ rest, only the first alert speaks. When it used two payments on two bills, the a
 falls keeps the larger figure, and a number stays that of the receipt after a full invoice is made from it. Once a
 person has marked one handled, a later fault on the same bill of the same amount or less is not told. The second says
 nothing of a payment corrected below zero, as when both boxes refunded it, or one refunded it all and the other kept
-part as a tip: Reopen bill cannot put that bill right. `bill.corrected_twice` speaks, and `bill.excess_refund` too
-where more was refunded than was paid. With another refunded payment on that bill it still speaks of the other, and
-closing the reopened bill is refused. Both stay silent while a return is known to be partial, so for good when the old
+part as a tip. `bill.corrected_twice` speaks, without an amount, and `bill.excess_refund` too where more was refunded
+than was paid; both stay after Reopen bill has put the bill right, until a person marks them handled. With another
+refunded payment on that bill it still speaks of the other. Both stay silent while a return is known to be partial, so for good when the old
 box began it on a box since lost and completed it on another.
 
 **The box issues a refused correction again by itself (owner, 2026-12-22, "By itself

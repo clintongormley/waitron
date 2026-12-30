@@ -1414,7 +1414,7 @@ figures are given, they are what AEAT holds before and after Reopen bill, then P
   backup: €20.00 becomes €30.00, where €15.00 is right.
 - The old box used only €5.00 of the €10.00 on another bill and its day close left the rest over:
   €15.00 becomes €25.00, where €20.00 is right. Giving €5.00 back on the spare's receipt puts it
-  right. Where staff there chose Keep the difference, €25.00 is right.
+  right.
 - Part of the booking payment was given back on the spare first. The bill it was used on there took
   €10.00 off where €5.00 still stands, and nobody is asked for the rest. A €5.00 dish came off the
   table and €5.00 went back: €15.00 becomes €20.00, where €25.00 is right.
