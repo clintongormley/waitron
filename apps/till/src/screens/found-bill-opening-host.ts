@@ -45,6 +45,8 @@ export interface FoundBillOpeningHost {
   mayPrintReceipt(): boolean;
   deviceSheet: import("../widgets/pay-device-sheet.js").DeviceSheetSource;
   bookingPayActive(id?: string): void;
+  equipmentBusy(): boolean;
+  withBookingReader<T>(run: () => Promise<T>): Promise<T>;
   deviceEquipment(): DeviceEquipment | null;
   capabilities(): CapabilityFlag[];
   permissions(): string[];

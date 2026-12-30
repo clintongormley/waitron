@@ -1,6 +1,11 @@
 import type { TillApi } from "../api/client.js";
 import { fill, t } from "../i18n/t.js";
-import { deliveryWords } from "../screens/ticket-delivery.js";
+import {
+  deliveryWords,
+  readTicketInvoiceDelivery,
+  readTicketReceiptPrint,
+  shouldRereadDelivery,
+} from "../screens/ticket-delivery.js";
 
 export async function bookingDeliveryStatus(
   api: TillApi,
@@ -10,15 +15,18 @@ export async function bookingDeliveryStatus(
 ) {
   let line: string | undefined;
   let pending = false;
+  let failed = false;
+  const target = { id, transaction: false };
   try {
     if (email) {
-      const attempt = (
-        await (full ? api.getInvoiceDeliveries(id) : api.getReceiptEmailDeliveries(id))
-      )?.current;
+      const delivery = await readTicketInvoiceDelivery(api, target, full);
+      const attempt = delivery?.current;
       if (attempt) line = deliveryWords(attempt, false, true, !full);
-      pending = !attempt || attempt.status === "sending" || attempt.status === "queued";
+      failed = attempt?.status === "failed";
+      pending = !attempt || shouldRereadDelivery(delivery, full, true, false);
     } else {
-      const receipt = await api.getReceiptPrintStatus(id);
+      const receipt = await readTicketReceiptPrint(api, target);
+      failed = receipt.status === "failed";
       if (receipt.status === "done")
         line = receipt.printerName
           ? fill(t(full ? "paid.invoice_printed" : "paid.receipt_printed"), {
@@ -33,7 +41,7 @@ export async function bookingDeliveryStatus(
       }
     }
   } catch {
-    line = t("invoice.delivery_unknown");
+    pending = true;
   }
-  return { line: line ?? t("invoice.delivery_unknown"), pending };
+  return { line: line ?? t("invoice.delivery_unknown"), pending, failed };
 }

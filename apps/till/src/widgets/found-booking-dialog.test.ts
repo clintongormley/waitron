@@ -506,11 +506,42 @@ it("checks an unanswered advance instead of cancelling the booking or charging a
   box.booking = foundBooking();
   await page.getByRole("button", { name: "Check again" }).click();
   await vi.waitFor(() => expect(button(el, "cancel").unavailable).toBe(false));
-  expect(refusal(el)).toBe("");
+  expect(refusal(el)).toBe(t("bill_pay.card_declined"));
   expect(el.shadowRoot!.querySelector("wt-menu-row")).toBeNull();
   expect(box.writes).toEqual([
     { method: "POST", path: "/api/working-orders/bill/payments/attempt/check", body: null },
   ]);
+});
+
+it("releases Check again when the reader check gets no reply", async () => {
+  const { el } = await opened({
+    pendingReaderPayment: {
+      billId: "bill",
+      submissionId: "attempt",
+      amount: "10.00",
+      createdAt: "2026-12-26T23:10:00Z",
+    },
+  });
+  vi.spyOn(el.api, "checkBillReaderPayment").mockImplementation(
+    (_id, _submission, options) =>
+      new Promise((_, reject) =>
+        options?.signal?.addEventListener("abort", () =>
+          reject(new DOMException("", "AbortError")),
+        ),
+      ),
+  );
+  const row = el.shadowRoot!.querySelector("wt-menu-row")!;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    row.shadowRoot!.querySelector("button")!.click();
+    await el.updateComplete;
+    expect(row.disabled).toBe(true);
+    await vi.advanceTimersByTimeAsync(150_001);
+    expect(row.disabled).toBe(false);
+    expect(refusal(el)).toBe(t("deferred_close.unanswered"));
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("keeps Check again available when the refreshed booking cannot be read", async () => {
@@ -600,6 +631,20 @@ async function reviewCard(...answers: (() => Response | Promise<Response>)[]) {
   return { el, box };
 }
 
+it("reports a refused charge even when the box returns 507", async () => {
+  const { el } = await reviewCard(() => refuse("storage.disk_full", 507));
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  await vi.waitFor(() => expect(refusal(el)).toBe(codeMessage("storage.disk_full")));
+});
+
+it("reports an unanswered charge when there is no pending payment", async () => {
+  const { el } = await reviewCard(() => {
+    throw new TypeError("disconnected");
+  });
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  await vi.waitFor(() => expect(refusal(el)).toBe(t("deferred_close.unanswered")));
+});
+
 it("keeps waiting after a refused Stop and retains the booking amount on decline", async () => {
   const reader = deferred<Response>();
   const { el, box } = await reviewCard(
@@ -636,6 +681,8 @@ it("keeps waiting after a refused Stop and retains the booking amount on decline
   );
   expect(root.querySelector("wt-form-actions")?.error).toBe(t("bill_pay.card_declined"));
   expect(words(root.querySelector("[data-quiet-pay-card]"))).toBe(t("bill_pay.retry"));
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(refusal(el)).toBe(""));
 });
 
 it("asks a manager for the same charge and returns to Check again on timeout", async () => {
@@ -682,6 +729,40 @@ it("reads the booking after a lost reply instead of offering a fresh charge", as
   expect(box.writes).toHaveLength(1);
 });
 
+it("shows a failed print on the Paid error line after an unread status", async () => {
+  const { el } = await reviewCard(() =>
+    json({
+      outcome: "received",
+      payment: {
+        id: "p",
+        state: "received",
+        method: "card",
+        entry: "reader",
+        applied: "10.00",
+        tip: "0.00",
+      },
+      invoice: { invoiceNumber: "S/57", invoiceType: "F2" },
+    }),
+  );
+  const first = deferred<never>();
+  vi.spyOn(el.api, "getReceiptPrintStatus")
+    .mockReturnValueOnce(first.promise)
+    .mockResolvedValueOnce({ status: "failed", jobId: "job", canRetry: true });
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  const paid = el.shadowRoot!.querySelector("till-paid-screen")!;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    first.reject(new TypeError("disconnected"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(paid.receiptLine).toBe(t("invoice.delivery_unknown"));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(paid.refusal).toBe(t("paid.receipt_failed"));
+    expect(paid.receiptLine).toBe("");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("shows the card amount actually taken and its receipt before returning to the booking", async () => {
   const payment = {
     state: "received",
@@ -694,7 +775,7 @@ it("shows the card amount actually taken and its receipt before returning to the
   const { el, box } = await reviewCard(() => json({ outcome: "received", payment, invoice }));
   await page.getByRole("button", { name: "Charge €10.00" }).click();
   const paid = el.shadowRoot!.querySelector("till-paid-screen");
-  expect(paid?.extraLine).toBe("Receipt S/57");
+  expect(paid?.extraLine).toBeNull();
   expect(paid?.label).toBe("Advance payment");
   expect(paid?.next).toBe("Back to the booking");
   await vi.waitFor(() => expect(paid?.receiptLine).toBe("Receipt printed on Bar"));
@@ -790,6 +871,7 @@ it("keeps the full invoice and email on retry after a decline", async () => {
   send(root.querySelector("till-numeric-pad")!, "wt-change", { value: "10" });
   await page.getByRole("button", { name: "Pay €10.00" }).click();
   pastEarlyPress();
+  expect(words(root.querySelector("[data-quiet-pay-card]"))).toBe("Charge €10.00");
   await page.getByRole("button", { name: "Charge €10.00" }).click();
   const charges = box.writes.filter((w) => w.path.endsWith("/payments"));
   expect(charges).toHaveLength(3);
