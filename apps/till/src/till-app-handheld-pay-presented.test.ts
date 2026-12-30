@@ -573,13 +573,7 @@ describe("a presented bill on a handheld", () => {
 
   it.each(["cash", "manual"])("checks a presented bill again on each %s press", async (method) => {
     const code = "fiscal.taxpayer_domicile_missing";
-    const previewBillPayment = vi
-      .fn()
-      .mockRejectedValueOnce({ code })
-      .mockResolvedValue({
-        ...cashPreview("120.00", "0.00"),
-        charged: "120.00",
-      });
+    const previewBillPayment = vi.fn().mockRejectedValueOnce({ code }).mockResolvedValue(wholeCard);
     const { el } = await openPresented({
       getPartyBills: vi
         .fn()
@@ -658,10 +652,12 @@ describe("a presented bill on a handheld", () => {
       });
       const manual = () => userEvent.click(inPresented(el, "[data-quiet-pay-manual]")!);
       await manual();
+      emit(inPresented(el, 'wt-input[name="externalRef"]')!, "wt-change", { value: "OP-7" });
       pastEarlyPress();
       await userEvent.click(inPresented(el, "[data-pay-continue]")!);
       await flush(el);
       emit(inPresented(el, "wt-top-bar")!, "wt-back");
+      await discardUnsavedLeave(el);
       await expect.poll(() => inPresented(el, "[data-quiet-pay-manual]")).not.toBeNull();
       expect(await sheetMessage(el)).toContain(t("recovery.manual_card"));
       previewBillPayment.mockRejectedValueOnce(new TypeError("Failed to fetch"));

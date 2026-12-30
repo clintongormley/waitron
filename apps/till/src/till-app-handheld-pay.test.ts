@@ -1043,7 +1043,9 @@ describe("till-app: paying a table from a handheld", () => {
     await press(el, "[data-pay-continue]");
     await expect.poll(() => takeBillPayment.mock.calls.length).toBe(1);
     await expect.poll(() => dialog(el)?.busy).toBe(false);
-    await press(el, "[data-other-card-declined]");
+    expect(inDialog(el, "[data-other-card-declined]")).toBeNull();
+    await pressBack(el);
+    await discardUnsavedLeave(el);
     await expect.poll(() => inDialog(el, '[data-quiet-pay-way="share"]')).not.toBeNull();
     await choosePayWay(el, "share");
     await splitAmong(el, 3);

@@ -1698,6 +1698,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
       expect(text(cakeRow?.querySelector(".amount"))).toBe(money("6.00"));
       await press(el, "[data-quiet-pay-manual]");
       await expect.poll(() => text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("6.00"));
+      await expect.poll(() => inDialog(el, "[data-other-card-declined]")).not.toBeNull();
       await press(el, "[data-other-card-declined]");
       const restored = () =>
         inDialog(el, "[data-items-review] till-set-menu-bill-view")?.shadowRoot;
