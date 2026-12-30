@@ -1,5 +1,5 @@
 import { bookingDialogStyles } from "./found-booking-dialog-styles.js";
-import { BookingCancel } from "./booking-cancel.js";
+import { BookingCancel, correctionOnly } from "./booking-cancel.js";
 import { refundResultStyles } from "./give-back-result.js";
 import { wayLinesStyles } from "@waitron/ui/src/bill-money/way-lines.js";
 import { deliveryChoice } from "@waitron/ui/src/components/wt-delivery-choice.js";
@@ -854,7 +854,7 @@ export class TillFoundBookingDialog extends LitElement {
                     );
                   } else
                     void this.#send(t("found_booking.cancel"), (override) =>
-                      this.api.cancelBooking(booking.id, override),
+                      this.api.cancelBooking(booking.id, override, correctionOnly(booking)),
                     );
                 }}
                 >${t("found_booking.cancel")}</wt-button

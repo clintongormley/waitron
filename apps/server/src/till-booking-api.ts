@@ -125,7 +125,7 @@ export function mountTillBookingApi(
       action === "cancel" && (body.payments !== undefined || body.deposit !== undefined)
         ? readBookingSettlement(body)
         : undefined;
-    if (settlement?.deposit) await assertRequestDevice(deps, c, session);
+    if (settlement) await assertRequestDevice(deps, c, session);
     if (settlement?.deposit === "give_back") {
       // Only check this booking's receipts. The provider wait is outside the write
       // transaction, so recheck access when settling the confirmed amounts.
@@ -155,7 +155,7 @@ export function mountTillBookingApi(
       body,
       async (tx, { seat }, current, authorizedBy, override) => {
         if (!change) {
-          if (!settlement?.deposit) return seat.cancel(tx, id, core);
+          if (!settlement) return seat.cancel(tx, id, core);
           if (settlement.place && settlement.place !== "outside_waitron") {
             assertTakesTender(current.device, "cash");
             assertProfileAction(current.device, "open-cash-drawer");
@@ -164,7 +164,7 @@ export function mountTillBookingApi(
             await creditBookingAdvances(tx, { ...deps, log }, requestCfg(deps.cfg, current), {
               ...settlement,
               saleIds,
-              outcome: settlement.deposit === "keep" ? "kept" : "given_back",
+              outcome: settlement.deposit === "give_back" ? "given_back" : "kept",
               personId: current.personId,
               authorizedBy,
               authz: { sessionId: current.sessionId, override },
@@ -174,7 +174,7 @@ export function mountTillBookingApi(
         if (change.tableId) await checkZones(tx, current, [{ tableId: change.tableId }]);
         return seat.change(tx, id, change, bookingTableOffLayout);
       },
-      settlement?.deposit,
+      settlement && (settlement.deposit ?? "correct"),
     );
     return c.body(null, 204);
   }
@@ -189,7 +189,7 @@ export function mountTillBookingApi(
       authorizedBy: string,
       override: ReturnType<typeof withCheck>,
     ) => Promise<T>,
-    settlement?: "keep" | "give_back",
+    settlement?: "keep" | "give_back" | "correct",
   ) {
     const override = parseOverrideField(body.override);
     const authz = { sessionId: session.sessionId, permission: "booking.manage" };

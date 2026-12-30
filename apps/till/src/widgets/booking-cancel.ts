@@ -14,6 +14,10 @@ import { money, sumOf, refundResult } from "./give-back-result.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
 import type { OverrideConfirmDetail } from "./supervisor-override-dialog.js";
 
+export function correctionOnly({ payments }: FoundBooking) {
+  return payments.some((p) => p.correctionDue?.length) ? { payments } : undefined;
+}
+
 export class BookingCancel {
   private step: "ask" | "refund" | "done" = "ask";
   private drawers: { id: string; name: string }[] = [];

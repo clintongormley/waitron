@@ -727,6 +727,7 @@ it.each([
   ["ticket", 1000, "kept"],
   ["full", 1000, "given_back"],
   ["full", 1000, "kept"],
+  ["ticket", 4000, "till"],
   ["ticket", 4000, "cancel"],
   ["full", 4000, "no-show"],
   ["ticket", 4000, "completed"],
@@ -770,7 +771,20 @@ it.each([
       code: "booking.payments_changed",
     });
     expect(await cancel(id)).toEqual(refused(409, "booking.payments_changed"));
-    if (action === "cancel" || action === "no-show" || action === "completed") {
+    if (action === "till") {
+      expect((await read(id)).json.booking).toMatchObject({
+        payments: [{ correctionDue: [{ amount: "40.00", on: "2026-06-02" }] }],
+      });
+      const close = () => cancel(id, { ...approve(), payments: [] });
+      let waiting = true;
+      venue.app = venue.appWith({ backend: gateSeatOnStartClock(venue.backend, () => waiting) });
+      expect(await close()).toEqual(refused(409, "clock.unconfirmed"));
+      expect((await stored(id)).status).toBe("booked");
+      expect(await suite.db.select().from(invoiceCorrectionRefunds)).toEqual([]);
+      waiting = false;
+      expect((await close()).status).toBe(204);
+      expect((await stored(id)).status).toBe("cancelled");
+    } else if (action === "cancel" || action === "no-show" || action === "completed") {
       const app = bookingDashboard(services());
       if (action === "completed") {
         const confirm = (value = "40.00", cookie = venue.adminDashboard) =>
@@ -859,9 +873,18 @@ it.each([
           ? { correctionKind: "S", total: "30.00" }
           : { correctionKind: "I", total: centsToDecimal(row.total) }),
       });
-      expect(
-        await suite.db.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, row.id)),
-      ).toHaveLength(1);
+      if (action === "till") {
+        expect(
+          await suite.db.select().from(printJobs).where(eq(printJobs.saleId, row.id)),
+        ).toMatchObject([{ kind: "document", receiptCopy: false, printerId: venue.printerId }]);
+      } else {
+        expect(
+          await suite.db
+            .select()
+            .from(invoiceDeliveries)
+            .where(eq(invoiceDeliveries.saleId, row.id)),
+        ).toHaveLength(1);
+      }
     }
     expect((await read(id)).json.booking).toMatchObject({
       payments: [
