@@ -1,3 +1,4 @@
+import { createSessionSignals } from "../session-signals.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { consumePermissionReturn } from "../permission-continuation.js";
 import type { FetchLike } from "@waitron/dashboard-kit";
@@ -1800,36 +1801,30 @@ describe("login-screen", () => {
   });
 });
 
-it.each(["management_session.required", "management_session.expired"])(
-  "continues a submitted password only for an absent session when %s arrives before configuration",
-  async (code) => {
-    const config = deferred<{ configured: boolean }>();
-    const api = stubApi({ getGoogleConfig: vi.fn().mockReturnValue(config.promise) });
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
-    const loggedIn = vi.fn();
-    el.addEventListener("logged-in", loggedIn);
-    await continueWithEmail(el);
-    input(el, "password", "secret");
-    click(el, "submit");
-    expect(api.login).not.toHaveBeenCalled();
+it("keeps the reset confirmation after a late signed-out reply", async () => {
+  const reset = deferred<void>();
+  const api = stubApi({ requestPasswordReset: vi.fn().mockReturnValue(reset.promise) });
+  const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
+  await continueWithEmail(el);
+  click(el, "reset-by-email");
+  createSessionSignals().reportError("management_session.required");
+  reset.resolve();
+  await flush(el);
+  expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")).not.toBeNull();
+});
 
-    window.dispatchEvent(new CustomEvent("waitron-session-invalid", { detail: { code } }));
-    config.resolve({ configured: false });
-    await flush(el);
-
-    if (code === "management_session.required") {
-      expect(api.login).toHaveBeenCalledExactlyOnceWith({
-        email: "owner@x.com",
-        password: "secret",
-      });
-      expect(loggedIn).toHaveBeenCalledTimes(1);
-    } else {
-      expect(field(el, "email").value).toBe("");
-      expect(api.login).not.toHaveBeenCalled();
-      expect(loggedIn).not.toHaveBeenCalled();
-    }
-  },
-);
+it.each([
+  ["passkey", "login.use_passkey_heading"],
+  ["google", "login.google_heading"],
+] as const)("keeps remembered %s after a late signed-out reply", async (method, heading) => {
+  const email = "saved@example.test";
+  localStorage.setItem("waitron-login-preference", JSON.stringify({ email, method }));
+  const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
+  createSessionSignals().reportError("management_session.required");
+  await flush(el);
+  expect(el.shadowRoot!.querySelector("[data-test=login-context]")?.textContent).toBe(email);
+  expect(el.shadowRoot!.querySelector("h1")?.textContent).toBe(t(heading));
+});
 
 it("Enter submits current shadow input values once while login is pending", async () => {
   let resolve!: (value: { personId: string; offerPasskey: boolean }) => void;

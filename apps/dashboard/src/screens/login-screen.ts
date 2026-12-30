@@ -362,11 +362,14 @@ export class LoginScreen extends LitElement {
       code !== "person.suspended"
     )
       return;
-    // An initial session probe may report absence after anonymous typing begins.
+    // The initial session check can report absence after sign-in has started.
     if (
       code === "management_session.required" &&
-      (!this.busy || this.#submitting) &&
-      (this.step === "email" || this.step === "password" || this.#changingCredentials())
+      (this.step === "email" ||
+        this.step === "password" ||
+        this.step === "passkey" ||
+        this.step === "google" ||
+        this.#changingCredentials())
     )
       return;
     this.#resetLoginForm();
