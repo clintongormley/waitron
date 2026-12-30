@@ -571,11 +571,6 @@ async function lookup(
   // Refunds of one pass run side by side, so the stop can arrive while this one's stamp commits.
   deps.stopSignal?.throwIfAborted();
   try {
-    // SumUp's look-up reads a payment it cannot find as "none"; this reading throws instead.
-    if (refund.sentAt === null && provider.existingRefundRefs !== undefined)
-      await providerResult(signal, () =>
-        provider.existingRefundRefs!(payment.externalRef ?? payment.paymentRef),
-      );
     return await providerResult(signal, () =>
       provider.lookupRefund!({
         processorRef: payment.externalRef ?? payment.paymentRef,

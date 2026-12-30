@@ -67,6 +67,11 @@ const CARD_DETAILS_MAX_ATTEMPTS = 3;
  */
 const CLOCK_ALLOWANCE_MS = 2 * 60_000;
 
+const readableRefunds = (t: SumUpTransaction | null) =>
+  t?.refundEvidenceInvalid || (t?.status === "REFUNDED" && !t.refundEvents?.length)
+    ? undefined
+    : t?.refundEvents;
+
 export interface SumUpCloudProviderOptions {
   client: SumUpClient;
   db: Database;
@@ -760,20 +765,16 @@ export class SumUpCloudProvider implements PaymentProvider {
     report?: (completed: CompletedRefunds) => void,
   ): Promise<string[]> {
     const t = await this.opts.client.findTransaction({ id: processorRef });
-    if (
-      t?.refundEvents === undefined ||
-      t.refundEvidenceInvalid ||
-      (t.status === "REFUNDED" && t.refundEvents.length === 0)
-    )
-      throw new Error("SumUp listed no readable events of the transaction");
+    const listed = readableRefunds(t);
+    if (!t || !listed) throw new Error("SumUp listed no readable events of the transaction");
     report?.(this.completedRefunds(t, true));
-    return t.refundEvents.map((event) => event.id);
+    return listed.map((event) => event.id);
   }
 
   /** A `REFUND` event of the transaction for the same amount, not one of `excludeRefs` nor of
    * `refsBeforeSend`, stamped after `sentAt` less {@link CLOCK_ALLOWANCE_MS}. Without
    * `refsBeforeSend`, an event stamped before `sentAt` may be a refund made before the send, so it
-   * is `ambiguous`, never a match. */
+   * is `ambiguous`, never a match. An unknown payment or unclear list without one is `unreachable`. */
   async lookupRefund(query: RefundLookupQuery): Promise<RefundLookup> {
     let t: SumUpTransaction | null;
     try {
@@ -789,6 +790,7 @@ export class SumUpCloudProvider implements PaymentProvider {
         !query.excludeRefs.includes(event.id) &&
         !(query.refsBeforeSend?.includes(event.id) ?? false),
     );
+    if (candidates.length === 0 && !readableRefunds(t)) return { kind: "unreachable" };
     return refundLookupOf(
       candidates,
       (event) => ({

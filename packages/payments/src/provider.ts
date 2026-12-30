@@ -211,7 +211,7 @@ export interface RefundLookupQuery {
 }
 
 /** `ambiguous`: more than one processor refund could be this one, or one could be this one or a
- * refund made before it. `unreachable`: the processor could not be asked. */
+ * refund made before it. `unreachable`: the processor could not be asked, or did not say clearly. */
 export type RefundLookup =
   | { kind: "match"; providerRefundRef: string; outcome: RefundOutcome; providerStatus: string }
   | { kind: "none" }

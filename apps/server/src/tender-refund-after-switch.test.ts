@@ -1,8 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { captureAlerts } from "@waitron/payments/test/capture-alerts.js";
+import { SumUpCloudProvider } from "@waitron/payments-sumup";
+import type { SumUpClient, SumUpTransaction } from "@waitron/payments-sumup";
+import { decimal } from "@waitron/shared";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { refundAsManager, send } from "./testing/bill-venue.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
@@ -56,10 +60,11 @@ async function managerSays({ venue }: AdvanceVenue, outcome: "completed" | "fail
 }
 
 /** {@link owedFive}, its refund to the card unanswered when the old box is replaced. `declined` asks again on the new box, and the card company says no; with
- * `heard` the old box asks again and hears no before its last copy.
+ * `heard` the old box asks again and hears no before its last copy, and with `ahead` its clock runs
+ * ten minutes ahead of the new box's at the switch.
  * `waits`: a new refund waits for staff's answer about the copied bill, which waits for the old one.
  * `confirmed` has a manager there record the outcome, with no answer from the card company. */
-async function waitingAtTheSwitch(kept = false, heard = false) {
+async function waitingAtTheSwitch(kept = false, heard = false, ahead = false) {
   const { old, billId, paymentId } = await owedFive();
   const { app, cookie, card } = old.venue;
   if (kept) {
@@ -86,7 +91,9 @@ async function waitingAtTheSwitch(kept = false, heard = false) {
     });
   };
   if (heard) await askAgain(old);
+  if (ahead) vi.setSystemTime(Date.now() - 600_000);
   const now = await takeOverOnCopy(old);
+  vi.useRealTimers();
   const waits = async (way: Parameters<typeof refundAsManager>[4]) => {
     expect(await refund(now, way)).toMatchObject(UNANSWERED);
     await expect(answerNotPaid(now, billId)).rejects.toThrow('"bill.refund_in_progress"');
@@ -110,11 +117,14 @@ it.each([
   ["card", "a manager denies", {}],
   ["cash", "the old box had heard the card company decline", { cashInstead: true }],
   ["card", "the old box had heard the card company decline", {}],
+  ["cash", "the old box, its clock ahead, had heard a decline of", { cashInstead: true }],
+  ["card", "the old box, its clock ahead, had heard a decline of", {}],
 ] as const)("gives 5.00 back once by %s after %s its refund", async (method, said, way) => {
-  const heard = said === "the old box had heard the card company decline";
+  const heard = said.includes("had heard");
   const { now, billId, refund, waits, declined, confirmed } = await waitingAtTheSwitch(
     false,
     heard,
+    said.includes("clock ahead"),
   );
   if (!heard) await waits(way);
   await (said === "a manager denies" ? confirmed("failed") : declined());
@@ -209,6 +219,23 @@ async function unsentInTheCopy(sent: Sent | "gave up", open = false, scenario?: 
   const seen = { asks, disconnected, id: row!.id, createdAt: row!.at };
   return { old, now, card, billId, refund: refund.bind(null, now), ...seen };
 }
+/** From here on SumUp's real provider looks refunds up: `first` is what its first reading of the
+ * payment adds, and each `later` one (null is a 404). Answers the readings. */
+function sumupReads(
+  { now, card }: Awaited<ReturnType<typeof unsentInTheCopy>>,
+  first: Partial<SumUpTransaction>,
+  later: Partial<SumUpTransaction> | null,
+) {
+  const charge = { id: "charge", status: "SUCCESSFUL", amount: decimal("35.00") };
+  const findTransaction = vi.fn(async () => later && { ...charge, ...later });
+  findTransaction.mockResolvedValueOnce({ ...charge, ...first });
+  const client = { findTransaction } as unknown as SumUpClient;
+  const incidents = () => Promise.resolve(true);
+  const sumup = new SumUpCloudProvider({ captureAlerts, db: now.venue.db, incidents, client });
+  card.existingRefundRefs = (ref) => sumup.existingRefundRefs(ref);
+  card.lookupRefund = (query) => sumup.lookupRefund(query);
+  return findTransaction;
+}
 const cardRefund = (state: string) => ({ state, method: "card", cents: 500 });
 const differencesOn = ({ venue }: AdvanceVenue) =>
   venue.db.all(sql`select old_box, new_box from handover_payment_differences`);
@@ -256,6 +283,20 @@ it.each([
   expect(refundsOn(now)).toEqual(once);
 });
 
+it("reads SumUp once for a refund the old box sent after its last copy", async () => {
+  const story = await unsentInTheCopy(MADE);
+  const { now, billId, refund, asks, createdAt } = story;
+  const made = { id: "old-box", status: "REFUNDED", amount: decimal("5.00"), timestamp: createdAt };
+  const read = sumupReads(story, { refundEvents: [made] }, null);
+  await asks.loop();
+  expect(refundsOn(now)).toEqual([cardRefund("completed")]);
+  expect(read).toHaveBeenCalledTimes(1);
+  await answerNotPaid(now, billId);
+  for (const way of [{ cashInstead: true }, {}] as const)
+    expect(await refund(way)).toMatchObject({ json: { code: "bill.overpaid_changed" } });
+  expect(refundsOn(now)).toEqual([cardRefund("completed")]);
+});
+
 describe.each([
   ["reopened", false],
   ["open", true],
@@ -276,8 +317,10 @@ describe.each([
     ["its list cannot be read", "completed"],
     ["its list cannot be read", "failed"],
   ] as const)("waits while %s, until a manager says %s", async (why, outcome) => {
-    const { now, card, billId, refund, asks } = await unsentInTheCopy(NOT_MADE, open);
-    if (why === "its list cannot be read") card.existingRefundRefs = unreadable;
+    const story = await unsentInTheCopy(NOT_MADE, open);
+    const { now, card, billId, refund, asks } = story;
+    const damaged = { refundEvents: [], refundEvidenceInvalid: true };
+    if (why === "its list cannot be read") sumupReads(story, damaged, damaged);
     else card.scriptLookups({ kind: "unreachable" });
     await asks.loop();
     await asks.manager();

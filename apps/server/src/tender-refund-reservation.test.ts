@@ -851,13 +851,19 @@ describe("a refund the old box recorded before an emergency switch", () => {
     { cashInstead: true },
     { outside: true },
   ];
-  it.each([LATER, IN_COPY].flatMap((failedAt) => ways.map((way) => ({ failedAt, ...way }))))(
+  // The last pair is an old box whose clock ran ahead, or one still sending after the switch.
+  const times = [
+    { failedAt: LATER, sentAt: SENT },
+    { failedAt: IN_COPY, sentAt: SENT },
+    { failedAt: LATER, sentAt: LATER },
+  ];
+  it.each(times.flatMap((time) => ways.map((way) => ({ ...time, ...way }))))(
     "is no obstacle once the card company declines it: %j",
-    async ({ failedAt, ...way }) => {
+    async ({ failedAt, sentAt, ...way }) => {
       const target = await paid("card");
       const source = await seedNode(store.db);
       await switchFrom(source, SWITCHED);
-      await prior(target, { nodeId: source, ...DECLINED, failedAt });
+      await prior(target, { nodeId: source, ...DECLINED, failedAt, sentAt });
       await expect(reserve(target.saleId, request(target.tenderId, way))).resolves.toMatchObject({
         refund: { state: "pending", appliedAmount: 200 },
       });
@@ -894,7 +900,6 @@ describe("a refund the old box recorded before an emergency switch", () => {
     ["still waits", { state: "pending", failedAt: null, providerStatus: null }],
     ["was completed", MADE],
     ["ended with no answer", { providerStatus: null }],
-    ["was unsent in the copy", { sentAt: LATER }],
     ["was never sent, yet is listed as returned", { ...NEVER_SENT, providerStatus: "completed" }],
     ["is listed as returned", { providerStatus: "completed" }],
     ["was made, a manager says", { ...DENIED, ...MADE }],
