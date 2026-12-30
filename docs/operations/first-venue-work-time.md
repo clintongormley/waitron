@@ -42,7 +42,6 @@ Object.assign(rows[0], {
   split_min_segment_minutes: 180,
   split_max_segment_minutes: 300,
   split_min_gap_minutes: 90,
-  continuous_paid_break_minutes: 20,
 });
 const workforce = bundle.settings.workforce ??= {
   version: WORKFORCE_SETTINGS.version,
@@ -71,8 +70,9 @@ and a later week; a one-week rota alone does not get this check. You can still p
 with warnings.
 
 For each completed shift longer than five hours, up to 20 minutes of recorded pauses count
-as work. A shift of exactly five hours gets no credit. The recorded pause stays visible
-beside the worked total.
+as work. A shift of exactly five hours gets no credit. A two-hour gap recorded as a pause
+in an eight-hour shift gives six hours and 20 minutes of work. The full two-hour pause
+stays visible beside the worked total.
 
 For a person with split stretches on the same local start day, the rota warns about stretches
 shorter than 180 or longer than 300 minutes, or gaps shorter than 90 minutes. Touching assignments
@@ -86,7 +86,8 @@ The additive migration was rehearsed on one populated agreement row with `node:s
 original fields survived and the four new fields were null before configuration. No table was
 rebuilt. This rehearsal measures that table, not every venue row.
 
-The boundary and warning cases are exercised by `packages/workforce/src/projection.test.ts`
-and `packages/workforce/src/roster-validation.test.ts`. The configured source row and imported
-values are exercised by the “imports a current-version paid-break policy” cases in
-`apps/server/src/configuration-transfer.test.ts`.
+The agreement import cases in `apps/server/src/configuration-transfer.test.ts` cover the
+agreement row. The workforce case in `packages/provisioning/src/settings-transfer.test.ts`
+checks that a zero-minute break survives transfer. The venue break case in
+`packages/workforce-es/src/record-export.test.ts` checks the same 20-minute credit
+on screen and in the export. These tests do not run the command above.

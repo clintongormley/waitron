@@ -316,7 +316,7 @@ deletion remain refused.
 
 ### Paid breaks and split warnings (A1406-2, owner 2026-11-08)
 
-The first venue configures continuous-break credit separately from the existing split-break flag.
+The first venue sets paid break minutes in the workforce settings. The agreement row sets the split-shift warnings.
 Annual limits and their rota warning remain with A586. Changes to a policy after a saved closure
 remain with the future closure decision above.
 
