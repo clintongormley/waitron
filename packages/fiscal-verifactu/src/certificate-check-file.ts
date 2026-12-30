@@ -55,7 +55,7 @@ async function openInstalled(
 }
 
 /** Asks AEAT about a file, or the installed certificate, for a name and tax ID that need not be the
- * saved ones. It writes nothing; a valid answer is remembered for the person. */
+ * saved ones. It writes nothing itself; a valid answer is remembered for the person. */
 export async function checkCertificate(
   deps: CheckDeps,
   rawBody: unknown,
@@ -116,5 +116,12 @@ export async function checkCertificate(
     validFrom: opened.details.validFrom,
     validUntil: opened.details.validUntil,
   });
+  if (file === null && deps.accepted)
+    await db.withWriteLock(async () => {
+      const revision = await credentialRevision(db, { purpose: "fiscal.aeat" });
+      const saved = (await readTaxpayer(db))?.taxId ?? "";
+      if (revision === read.revision && normaliseTaxId(saved) === taxId)
+        await deps.accepted!(db, { revision, taxId: saved });
+    });
   return { reason: "valid", ...(nameBound ? { nameBound } : {}) };
 }

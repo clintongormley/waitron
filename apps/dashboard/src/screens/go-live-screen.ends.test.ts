@@ -176,6 +176,16 @@ describe("a run that failed", () => {
     },
   );
 
+  it("no longer blames a certificate that the agency has accepted since", async () => {
+    const m = await mount(failed(agency));
+    await vi.waitFor(() => expect(m.line()).toBe(TAX_ID));
+    m.box.run = { ...failed(agency), pressed: { ...pressed, certificateAccepted: true as const } };
+    await userEvent.click(m.main());
+    await vi.waitFor(() => expect(m.find("vf-go-live-certificate-row")).not.toBeNull());
+    expect(m.find("vf-go-live-certificate-row").shadowRoot!.querySelector(".bad")).toBeNull();
+    expect(m.buttons()).toEqual(["secondary Cancel", "primary Go live"]);
+  });
+
   it.each([
     [{ code: "server.internal", status: 500 }, GENERAL],
     [NO_RIGHT, "You don't have permission to do that."],

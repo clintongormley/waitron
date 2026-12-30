@@ -435,6 +435,9 @@ export class AeatCertificateCard extends LitElement {
             @aeat-certificate-replace=${async () => (await this.#back("certificate-action"))?.click()}
             @wt-close=${(event: Event) => {
               event.stopPropagation();
+              // A Valid answer ends a refusal.
+              if (card.installed && cardStatus(card.installed, card)?.stage === "not-accepted")
+                void this.#load(this.justInstalled);
               void this.#back("certificate-validate");
             }}
           ></dashboard-aeat-certificate-validate>`

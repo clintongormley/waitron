@@ -302,8 +302,14 @@ export interface GoLiveView {
   /** While it runs. */
   step?: "checking" | "saving";
   error?: { code: string; params: object };
-  /** Beside `error`: Preparation at the press. No revision when the box could not read it. */
-  pressed?: { legalName: string; taxId: string; certificateRevision?: string | null };
+  /** Beside `error`: Preparation at the press. No revision when the box could not read it.
+   * `certificateAccepted`: the tax agency has accepted that certificate for that tax ID since. */
+  pressed?: {
+    legalName: string;
+    taxId: string;
+    certificateRevision?: string | null;
+    certificateAccepted?: true;
+  };
   /** `goLive`: Go live holds Preparation closed. */
   shutdown: { phase: string; goLive?: true };
 }

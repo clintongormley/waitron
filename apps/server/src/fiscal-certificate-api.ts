@@ -3,7 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { eq } from "drizzle-orm";
 import type { Database, DeploymentEnvironment, Transaction } from "@waitron/db";
 import type { KeyRing } from "@waitron/credentials";
-import type { FiscalCertificateSeat } from "@waitron/fiscal";
+import type { CertificateAccepted, FiscalCertificateSeat } from "@waitron/fiscal";
 import { authorizeManager, persons, requireFreshManagementSignIn } from "@waitron/identity";
 import { AppError } from "@waitron/shared";
 import { createErrorBoundary, readJsonBody, requireManagementSession } from "@waitron/server-kit";
@@ -28,6 +28,7 @@ export interface FiscalCertificateApiDeps {
   /** Whether this box may use a certificate though its sales are never sent. */
   practice(): boolean;
   goLiveRefusal?(): GoLiveCertificateRefusal | undefined;
+  accepted?: CertificateAccepted;
   now(): Date;
 }
 
@@ -112,6 +113,7 @@ export function mountFiscalCertificateApi(
             },
             log,
             clock: deps.now,
+            accepted: deps.accepted,
           },
           body,
           deps.now(),
@@ -178,6 +180,7 @@ export function mountFiscalCertificateApi(
               environment: deps.environment,
               signal,
               clock: deps.now,
+              accepted: deps.accepted,
               authorize: async (tx) => {
                 await authorizeManager(tx, {
                   managementSessionId,

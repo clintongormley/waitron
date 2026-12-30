@@ -514,6 +514,18 @@ describe("installCertificate's write", () => {
     expect(await installRows()).toHaveLength(1);
   });
 
+  it("tells, in its write, that AEAT accepted the certificate it installs", async () => {
+    const v = await venue();
+    const accepted = vi.fn(async () => {});
+    const deps = { accepted };
+    const refusing = await serve({ status: 403, body: "" });
+    await installCertificate(depsFor(v, refusing, deps), bodyFor(v, candidate), NOW);
+    expect(accepted).not.toHaveBeenCalled();
+    await installCertificate(depsFor(v, await serve(), deps), bodyFor(v, candidate), NOW);
+    const held = { revision: await revision(), taxId: "89890001K" };
+    expect(accepted.mock.calls).toEqual([[expect.anything(), held]]);
+  });
+
   it("stamps the new row after the latest one when the clock has stepped back", async () => {
     const v = await venue("2026-10-18T12:00:00.000Z");
     const server = await serve();

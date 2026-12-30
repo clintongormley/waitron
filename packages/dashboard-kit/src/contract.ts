@@ -495,7 +495,12 @@ export interface GoLiveCertificateRowState {
   /** Why the last run failed, with the tax ID and the certificate of its press. */
   failure?: {
     error: { code: string; params: object };
-    pressed?: { taxId: string; certificateRevision?: string | null };
+    pressed?: {
+      taxId: string;
+      certificateRevision?: string | null;
+      /** The tax agency has accepted that certificate for that tax ID since. */
+      certificateAccepted?: true;
+    };
   };
   busy: boolean;
   /** What `readAgain` was last given, until the page is next pressed. */

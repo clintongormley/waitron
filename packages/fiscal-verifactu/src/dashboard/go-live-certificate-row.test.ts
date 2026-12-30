@@ -248,6 +248,10 @@ it.each([
     "about having had no certificate",
     { error: unreadable, pressed: { ...pressed, certificateRevision: null } },
   ],
+  [
+    "about a certificate that the agency has accepted since",
+    { error: fiscalTest("4112"), pressed: { ...pressed, certificateAccepted: true as const } },
+  ],
 ])("forgets a failed run %s", async (_what, failure) => {
   const drawn = await draw({ failure });
   expect(value(drawn)).toBe("Valid until 14 Mar 2028");

@@ -36,6 +36,7 @@ import { GO_LIVE_DIR, SETUP_CLOCK_STEP_FILE } from "@waitron/store";
 import { request as venue } from "../test/first-fiscal.js";
 import { startServer } from "./boot.js";
 import type { GoLiveKeep } from "./go-live.js";
+import { aeatNetwork, firstCertificate, standInForAeat } from "./testing/aeat-stand-in.js";
 import { deviceCookieForTest } from "./testing/enrol.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { sell } from "./testing/go-live.js";
@@ -49,6 +50,9 @@ import { clockServiceAnswer, synchronisedBoxHost } from "./testing/synchronised-
 
 vi.mock("@waitron/composition", async (original) =>
   (await import("./testing/go-live-agency.js")).withAgency(await original()),
+);
+vi.mock("undici", async (original) =>
+  (await import("./testing/aeat-stand-in.js")).undiciWithoutNetwork(original),
 );
 vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
   readHourRelease: () => ({ instantMs: Date.parse("2026-10-15T00:00:00Z") }),
@@ -720,6 +724,62 @@ it(
     } finally {
       later.mockRestore();
       Object.assign(agency, { accepts: true, code: null });
+    }
+  },
+);
+
+it(
+  "a later Valid answer ends the refusal of the certificate, and the next run still tests it",
+  LONG,
+  async () => {
+    const { pfxBase64, passphrase } = firstCertificate(venue.taxId);
+    const practice = await box.openBox();
+    await sealAeatSecret(
+      { db: practice.venue, ring: loadKeyRing(await box.boxEnv()), nodeId: box.nodeId },
+      { pfxBase64, passphrase, certKind: "sello" },
+    );
+    await practice.close();
+    agency.accepts = false;
+    try {
+      await served(async () => {
+        const headers = { cookie: owner, ...JSON_TYPE };
+        const path = "/management-api/fiscal-certificate";
+        const card = async () =>
+          (await box.read(path, { headers })) as {
+            revision: string;
+            goLiveRefusal?: object;
+            installed: { notAcceptedAt?: string };
+          };
+        const validate = async () => {
+          const body = JSON.stringify({ expectedRevision: (await card()).revision });
+          return box.answer(`${path}/validate`, { method: "POST", headers, body });
+        };
+        const blamed = async () => {
+          const { goLiveRefusal, installed } = await card();
+          const { pressed } = (await read(owner)).body as { pressed: object };
+          return {
+            card: goLiveRefusal !== undefined || installed.notAcceptedAt !== undefined,
+            page: !("certificateAccepted" in pressed),
+          };
+        };
+        for (const code of ["4112", "fiscal.certificate_not_accepted"]) {
+          agency.code = code;
+          await press("failed");
+          expect(await blamed()).toEqual({ card: true, page: true });
+          aeatNetwork.aeat = undefined;
+          expect((await validate()).body).toEqual({ reason: "check_failed" });
+          expect(await blamed()).toEqual({ card: true, page: true });
+          standInForAeat();
+          expect((await validate()).body).toEqual({ reason: "valid" });
+          expect(await blamed()).toEqual({ card: false, page: false });
+        }
+        const why = { reason: "fiscal_test", status: "rejected", rejectionCodes: [agency.code] };
+        expect(await press("failed")).toMatchObject(refusal("go_live.refused", why));
+        expect(await blamed()).toEqual({ card: true, page: true });
+      });
+    } finally {
+      Object.assign(agency, { accepts: true, code: null });
+      aeatNetwork.aeat = undefined;
     }
   },
 );

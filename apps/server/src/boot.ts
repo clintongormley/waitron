@@ -262,7 +262,7 @@ import { mountDeviceApi } from "./device-api.js";
 import { createClockWitnessStore } from "./clock-witnesses.js";
 import { bootReader } from "./boot-reader.js";
 import { clockDisagreesAlertSource } from "./clock-disagrees-alert.js";
-import type { IdentityChangeNote } from "@waitron/fiscal";
+import type { CertificateAccepted, IdentityChangeNote } from "@waitron/fiscal";
 import { clockUnconfirmedAlertSource, startClockWaiting } from "./clock-unconfirmed-alert.js";
 import { mountJoinApi } from "./join-api.js";
 import { publishState } from "./live-publish.js";
@@ -2535,6 +2535,9 @@ async function bootServer(
   );
   const practiceCertificate = () =>
     isPreparationBox(config) && holders.singletonRole.current === "primary";
+  const accepted: CertificateAccepted = async (tx, held) => {
+    if (practiceCertificate()) await goLive.certificateAccepted(tx, held);
+  };
   mountTaxDetailsApi(
     app,
     {
@@ -2545,6 +2548,7 @@ async function bootServer(
       environment: config.environment,
       mayUseCertificate: () => filesRecords() || practiceCertificate(),
       taxIdChange,
+      accepted,
       now,
     },
     log,
@@ -2561,6 +2565,7 @@ async function bootServer(
         filing: filesRecords,
         practice: practiceCertificate,
         goLiveRefusal: () => goLive.certificateRefusal(),
+        accepted,
         now,
       },
       log,

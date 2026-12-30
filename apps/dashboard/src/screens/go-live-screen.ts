@@ -334,6 +334,7 @@ export class GoLiveScreen extends LitElement {
       const stopped = run.shutdown.goLive === true;
       const failed = run.error ?? UNKNOWN;
       const told = failureKey(failed) === failureKey(this.#failure?.error);
+      if (told) this.#failure = { error: failed, pressed: run.pressed };
       if (stopped || (run.status === "failed" && !told)) {
         await this.#fail({ failed, stopped, pressed: run.pressed }, !pressed);
         if (stopped && this.permissionContinuation?.takeHandOver(GO_BACK)) await this.#goBack();

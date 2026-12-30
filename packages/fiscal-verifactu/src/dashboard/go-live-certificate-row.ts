@@ -46,7 +46,7 @@ function unusable({ revision, timeZone, installed: c }: Card, state: State): str
     return t("aeat_certificate.go_live.valid_from", { date: keep(day(c.validFrom, timeZone)) });
   const { error, pressed } = state.failure ?? {};
   const fault = error && certificateFault(error);
-  if (!fault) return;
+  if (!fault || pressed?.certificateAccepted) return;
   // Another certificate has not failed, nor this one for another tax ID.
   const { certificateRevision = revision, taxId = state.taxId } = pressed ?? {};
   if (certificateRevision !== revision) return;

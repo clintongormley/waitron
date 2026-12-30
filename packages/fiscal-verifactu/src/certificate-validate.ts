@@ -98,7 +98,7 @@ async function examine(
   return say(dateFault(details, timeZone, deps.clock()) ?? { reason: "valid" });
 }
 
-/** Checks the stored certificate as filing would use it, and changes nothing. */
+/** Checks the stored certificate as filing would use it, and itself changes nothing. */
 export async function validateCertificate(
   deps: ValidateDeps,
   rawBody: unknown,
@@ -118,6 +118,12 @@ export async function validateCertificate(
   });
   const answer = await examine(deps, stored, now);
   deps.signal.throwIfAborted();
-  await deps.db.withWriteLock(authorizeUnchanged);
+  await deps.db.withWriteLock(async () => {
+    await authorizeUnchanged();
+    if (answer.reason !== "valid" || answer.unrecorded) return;
+    const { taxId } = stored.taxpayer;
+    if ((await readTaxpayer(deps.db))?.taxId === taxId)
+      await deps.accepted?.(deps.db, { revision: expectedRevision, taxId });
+  });
   return answer;
 }

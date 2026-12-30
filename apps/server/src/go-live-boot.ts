@@ -13,7 +13,7 @@ import {
 import type { clockCorrection } from "./clock-correction.js";
 import { goLiveClock } from "./go-live-clock.js";
 import type { BootReading } from "./boot-reader.js";
-import type { FiscalCertificateSeat } from "@waitron/fiscal";
+import type { CertificateAccepted, FiscalCertificateSeat } from "@waitron/fiscal";
 import { codeOf } from "@waitron/server-kit";
 import {
   AppError,
@@ -45,7 +45,7 @@ export type ServerGoLiveDeps = Omit<GoLiveDeps, "cloud" | "shutdown" | "onChecke
   /** Undefined on a box with no Cloud address. */
   cloud: Pick<CloudConnection, "status"> | undefined;
   /** Undefined where the tax agency takes no certificate. */
-  certificate: Pick<FiscalCertificateSeat, "read"> | undefined;
+  certificate: Pick<FiscalCertificateSeat, "read" | "refusal"> | undefined;
   shutdown: Pick<AdminShutdown, "status" | "stopFor">;
   readBoot: () => BootReading;
   correction: Pick<ReturnType<typeof clockCorrection>, "set" | "steps">;
@@ -78,6 +78,8 @@ interface Pressed {
   taxId: string;
   /** Null when it held none; undefined when that is not known. */
   certificateRevision: string | null | undefined;
+  /** The tax agency has accepted that certificate for that tax ID since. */
+  certificateAccepted?: true;
 }
 
 /** An open page asks every two seconds, and one that is not told in time never says "Restarting". */
@@ -181,11 +183,18 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     /** Kept in this process only. */
     certificateRefusal(): GoLiveCertificateRefusal | undefined {
       if (run.status !== "failed") return undefined;
-      const { taxId, certificateRevision } = run.pressed;
+      const { taxId, certificateRevision, certificateAccepted } = run.pressed;
       const params = run.error.params as Partial<GoLiveRefused>;
-      if (params.reason !== "fiscal_test") return undefined;
+      if (params.reason !== "fiscal_test" || certificateAccepted) return undefined;
       const { rejectionCodes = [] } = params;
       return { certificateRevision, taxId, at: failedAt, rejectionCodes };
+    },
+    /** Ends practice's refusal of the certificate it holds. The next run still tests it. */
+    async certificateAccepted(...[tx, held]: Parameters<CertificateAccepted>): Promise<void> {
+      await deps.certificate?.refusal?.clear(tx);
+      if (run.status !== "failed" || run.pressed.taxId !== held.taxId) return;
+      const { certificateRevision = held.revision } = run.pressed;
+      if (certificateRevision === held.revision) run.pressed.certificateAccepted = true;
     },
     async setTime(
       personId: string,
@@ -282,7 +291,11 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
           if (!closing) restartAfterResponse(undefined, deps.restart, log);
         },
         async (error: unknown) => {
-          const pressed = { legalName, taxId, certificateRevision: (await card)?.revision };
+          const pressed: Pressed = {
+            legalName,
+            taxId,
+            certificateRevision: (await card)?.revision,
+          };
           const full = diskIsFull(error);
           const noRoom = { reason: "space_low", freeable: null } as const;
           const cause = full ? new AppError("go_live.refused", noRoom) : error;

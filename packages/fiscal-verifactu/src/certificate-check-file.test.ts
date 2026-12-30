@@ -184,6 +184,26 @@ describe("checkCertificate", () => {
     expect(remembered()).toBeNull();
   });
 
+  it("tells only of a Valid answer for the installed certificate and the saved tax ID", async () => {
+    const accepted = vi.fn(async () => {});
+    const f = await fixture();
+    const revision = await store(companyFile);
+    await expect(f.check(null, { accepted })).resolves.toEqual({ reason: "valid" });
+    expect(accepted).not.toHaveBeenCalled(); // The saved tax ID is another.
+    await withTransaction(suite.db, (tx) => tx.update(taxpayer).set({ taxId: COMPANY.taxId }));
+    await expect(f.check(null, { accepted })).resolves.toEqual({ reason: "valid" });
+    const held = { revision, taxId: COMPANY.taxId };
+    expect(accepted.mock.calls).toEqual([[suite.db, held]]);
+
+    accepted.mockClear();
+    await expect(f.check(companyFile, { accepted })).resolves.toEqual({ reason: "valid" });
+    const refusing = await fixture(fault(4112));
+    await refusing.check(null, { accepted });
+    const replacing = await fixture({ onRequest: () => void store(companyFile) });
+    await expect(replacing.check(null, { accepted })).resolves.toEqual({ reason: "valid" });
+    expect(accepted).not.toHaveBeenCalled();
+  });
+
   it("remembers the revision it opened when another certificate is installed meanwhile", async () => {
     const revision = await store(companyFile);
     const { hold, release } = held();

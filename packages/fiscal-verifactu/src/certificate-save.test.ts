@@ -63,7 +63,7 @@ const remember = (over: Partial<ValidAnswer> = {}, minutesAgo = 0) =>
     { ...answer, ...over },
     steadyNow() - minutesAgo * 60_000,
   );
-type Over = Partial<ReturnType<typeof deps>>;
+type Over = Partial<Parameters<typeof prepareCertificateSave>[0]>;
 const prepare = (body: unknown = bodyOf(file), over: Over = {}, who = asked) =>
   prepareCertificateSave({ ...deps(), ...over }, who, body);
 type Prepared = Awaited<ReturnType<typeof prepare>>;
@@ -98,9 +98,9 @@ const install = (which: Candidate) =>
 describe.each(["a new file", "the installed certificate"])("a save with %s", (which) => {
   let now: Date;
   /** Prepared with an answer of 14 minutes and 59 seconds ago. */
-  async function prepared() {
+  async function prepared(accepted?: () => Promise<void>) {
     now = NOW;
-    const over = { clock: () => now };
+    const over = { clock: () => now, ...(accepted && { accepted }) };
     if (which === "a new file") {
       remember({}, 14 + 59 / 60);
       return prepare(bodyOf(file), over);
@@ -124,6 +124,15 @@ describe.each(["a new file", "the installed certificate"])("a save with %s", (wh
     happens();
     await expect(save(saving)).rejects.toMatchObject(NOT_VALIDATED);
     expect(await revision()).toBe(before);
+  });
+
+  it("tells, in its write, that AEAT accepted the installed certificate", async () => {
+    const accepted = vi.fn(async () => {});
+    const saving = await prepared(accepted);
+    expect(accepted).not.toHaveBeenCalled();
+    await save(saving);
+    const held = { revision: await revision(), taxId: asked.taxId };
+    expect(accepted.mock.calls).toEqual([[expect.anything(), held]]);
   });
 
   it("forgets its own answer after the commit, never a newer one", async () => {

@@ -539,8 +539,11 @@ rewriting an old one, so a file that filing cannot open is answered `unreadable`
 
 The answer is a `reason`, with a `date` for `expired` and `not_yet_valid`, and `unrecorded: true` when
 the newest install record names another certificate than the one checked. It never carries a tax ID,
-AEAT's own text or an HTTP status. The check writes nothing, holds no database lock while AEAT answers
-and stops when the browser goes away. Permission and revision are checked before and after it: a
+AEAT's own text or an HTTP status. The check itself writes nothing, holds no database lock while AEAT
+answers and stops when the browser goes away. In Preparation, a `valid` answer for the installed
+certificate and the saved tax ID ends an earlier Go live's refusal of it, as does an install or a save
+that AEAT's answer allowed (`certificateAccepted`, `src/go-live-boot.ts`); the next Go live still makes
+its own test. Permission and revision are checked before and after it: a
 certificate replaced meanwhile is refused with `fiscal.certificate_changed`, and a box with none stored
 answers `credentials.missing` (both 409). The check does not extend the session.
 
