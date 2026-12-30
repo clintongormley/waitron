@@ -209,6 +209,7 @@ describe("Opening hours week", () => {
 
   it("keeps the complete breakfast time visible on a desktop bar", async () => {
     const el = await mount({ date: "2026-12-07", departmentId: "rest" });
+    el.style.width = "1600px";
     await document.fonts.ready;
     const trackElement = track(el, "2026-12-07", "rest");
     const range = "08:00–11:00";
@@ -223,6 +224,9 @@ describe("Opening hours week", () => {
     const clock = document.createRange();
     clock.setStart(node!, start);
     clock.setEnd(node!, start + range.length);
+    expect(clock.getBoundingClientRect().top).toBeLessThan(
+      bar.querySelector(".text")!.getBoundingClientRect().bottom,
+    );
     expect(clock.getBoundingClientRect().right).toBeLessThanOrEqual(
       bar.getBoundingClientRect().right,
     );
@@ -496,7 +500,7 @@ describe("Opening hours week on a phone", () => {
     const el = await mount({ date: "2026-12-08" });
     const underHead = () =>
       root(el).querySelector<HTMLElement>(
-        '.head + slot[name="calendar-header"] + .calendar-key + .day-names:has(+ .card)',
+        '.head + slot[name="calendar-header"] + .day-names:has(+ .card)',
       );
     expect(text(underHead()?.querySelector(".name.holiday"))).toBe("Immaculate Conception");
     el.date = "2026-12-14";
@@ -1199,3 +1203,41 @@ it.each([1280, 390])(
     expect(sent[1]!.anchor).toBe(station);
   },
 );
+
+it.each([870, 1030, 1200, 1600])("shows whole Lunch and Dinner labels at %i px", async (width) => {
+  const el = await mount({ date: "2026-12-07", departmentId: "rest" });
+  el.style.width = width + "px";
+  await document.fonts.ready;
+  await frames();
+  const bars = track(el, "2026-12-07", "rest");
+  for (const name of ["Lunch", "Dinner"]) {
+    const label = [...bars.querySelectorAll<HTMLElement>(".period-name")].find(
+      (node) => text(node) === name,
+    )!;
+    expect(label.checkVisibility({ visibilityProperty: true }), name).toBe(true);
+    expect(label.clientWidth).toBeGreaterThan(0);
+    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+    const time = label.nextElementSibling!;
+    const visible =
+      time.checkVisibility() &&
+      time.getBoundingClientRect().top < label.parentElement!.getBoundingClientRect().bottom;
+    if (width === 1600) expect(visible).toBe(true);
+    if (width <= 1030) expect(visible).toBe(false);
+    if (visible)
+      expect(time.getBoundingClientRect().right).toBeLessThanOrEqual(
+        label.parentElement!.getBoundingClientRect().right + 1,
+      );
+  }
+});
+
+it("puts the key below the phone day and above the desktop week", async () => {
+  await page.viewport(390, 844);
+  const el = await mount();
+  const key = () => testId(el, "calendar-key")!.getBoundingClientRect();
+  expect(key().top).toBeGreaterThanOrEqual(testId(el, "day-card")!.getBoundingClientRect().bottom);
+  await page.viewport(1280, 800);
+  await expect.poll(() => el.narrow).toBe(false);
+  expect(key().bottom).toBeLessThanOrEqual(
+    root(el).querySelector(".ruler")!.getBoundingClientRect().top,
+  );
+});

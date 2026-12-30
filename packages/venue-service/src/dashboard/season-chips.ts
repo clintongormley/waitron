@@ -1,8 +1,11 @@
+import { watchPainterPhone } from "./painter-frame.js";
 import { LitElement, css, html, nothing } from "lit";
+import { ref } from "lit/directives/ref.js";
+import { chipFade, edgeFadeStyles, markOverflow } from "@waitron/ui/src/edge-fade.js";
 import { repeat } from "lit/directives/repeat.js";
 import { customElement, property } from "lit/decorators.js";
 import { followDayLink } from "./opening-hours-day.js";
-import { baseStyles, itemEditLink } from "@waitron/ui";
+import { baseStyles, itemEditLink, visuallyHiddenStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { guideHref } from "./help-guide.js";
@@ -15,8 +18,11 @@ export type SeasonChip = Season & { lastDay: string };
 
 @customElement("season-chips")
 export class SeasonChips extends LitElement {
+  readonly #phoneHeader = watchPainterPhone(this);
+
   static override styles = [
     baseStyles,
+    edgeFadeStyles,
     seasonTintStyles,
     css`
       :host {
@@ -27,6 +33,40 @@ export class SeasonChips extends LitElement {
         flex-wrap: wrap;
         align-items: center;
         gap: var(--wt-space-2);
+      }
+      .items {
+        display: contents;
+      }
+      .phone .items {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-2);
+        inline-size: max-content;
+      }
+      .phone {
+        container-type: inline-size;
+        --fade-width: var(--wt-space-5);
+        margin-inline: calc(-1 * var(--wt-space-3));
+        scroll-padding-inline: var(--fade-width);
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding: var(--wt-space-1) var(--wt-space-3);
+        scrollbar-width: none;
+      }
+      .phone .chip,
+      .phone .add {
+        flex: none;
+        max-inline-size: calc(100cqi - 2 * var(--wt-space-4));
+      }
+      .phone .spoken {
+        ${visuallyHiddenStyles}
+      }
+      .phone .label {
+        position: absolute;
+      }
+      .phone .label:has(wt-help-tooltip[data-help-on]) {
+        position: relative;
       }
       .label {
         position: relative;
@@ -138,6 +178,8 @@ export class SeasonChips extends LitElement {
   @property({ type: Boolean }) readOnly = false;
   @property({ attribute: false }) editHref!: (seasonId: string) => string;
   @property({ attribute: false }) weekHref!: (seasonId: string) => string;
+  readonly #fade = chipFade();
+  @property({ type: Boolean }) year = false;
   @property() currentSeason = "";
   /** Draws the chips as a key to the tints alone, with no week to ask for. */
   @property({ type: Boolean }) keyOnly = false;
@@ -202,12 +244,15 @@ export class SeasonChips extends LitElement {
   override render() {
     const tints = seasonTints(this.seasons);
     const manages = !this.keyOnly && !this.readOnly;
-    return html`<div class="row">
-      <span class="label"
-        >${t("season.seasons")}${
+    const phone = this.#phoneHeader.matches && !this.keyOnly && !this.year;
+    const seasons = byStart(this.seasons);
+    const first = phone ? seasons.findIndex((s) => s.id === this.currentSeason) : -1;
+    const items = html`<span class="label"
+        ><span class="spoken">${t("season.seasons")}</span>${
           manages
             ? html`<wt-help-tooltip
                 mode="help-mode"
+                placement=${phone ? "inline" : nothing}
                 aria-label=${t("season.help_label")}
                 guide-href=${guideHref("seasons")}
                 guide-label=${t("season.guide")}
@@ -217,7 +262,7 @@ export class SeasonChips extends LitElement {
         }</span
       >
       ${repeat(
-        byStart(this.seasons),
+        first > 0 ? [...seasons.slice(first), ...seasons.slice(0, first)] : seasons,
         (season) => season.id,
         (season) => {
           const range = {
@@ -262,7 +307,12 @@ export class SeasonChips extends LitElement {
             </button>`
           : nothing
       }
-      <slot></slot>
+      <slot></slot>`;
+    return html`<div
+      class=${phone ? "row phone edge-fade" : "row"}
+      @scroll=${phone ? (event: Event) => markOverflow(event.currentTarget as HTMLElement) : nothing}
+    >
+      <div class="items" ${phone ? ref(this.#fade) : nothing}>${items}</div>
     </div>`;
   }
 }

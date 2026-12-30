@@ -1402,3 +1402,14 @@ it.each([1280, 390].flatMap((width) => ["light", "dark"].map((theme) => ({ width
     await page.viewport(1280, 800);
   },
 );
+
+it("puts the key below the last day on a phone and above the grid on desktop", async () => {
+  await page.viewport(390, 844);
+  const el = await mount();
+  applyTokens(el);
+  const days = () => root(el).querySelector(".picking")!.getBoundingClientRect();
+  const key = () => testId(el, "calendar-key")!.getBoundingClientRect();
+  await expect.poll(() => key().top >= days().bottom).toBe(true);
+  await page.viewport(1280, 800);
+  await expect.poll(() => key().bottom <= days().top).toBe(true);
+});

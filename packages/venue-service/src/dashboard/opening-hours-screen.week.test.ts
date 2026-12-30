@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { calendarRadios, spanOption } from "../testing/dashboard-choices.js";
 import { html } from "lit";
-import { userEvent } from "vitest/browser";
+import { commands, userEvent } from "vitest/browser";
 import {
   LiveData,
   registerCatalogue,
@@ -75,6 +75,7 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-02T12:00:00Z"));
 });
+afterEach(() => commands.parkTouch());
 afterEach(async () => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -641,7 +642,14 @@ describe("from the Week to the Month, the Year and the day box", () => {
   });
 });
 
-describe("Open this week from the day box", () => {
+describe("Month and Year, including Open this week from the day box", () => {
+  it("keeps the Year season key wrapped on phones", async () => {
+    await toPhone();
+    const el = await mountView("/opening-hours/view/year/year/2026");
+    const row = el.shadowRoot!.querySelector("season-chips")!.shadowRoot!.querySelector(".row")!;
+    expect(getComputedStyle(row).flexWrap).toBe("wrap");
+  });
+
   /** Mounts the Month or the Year; with `holdMonths`, no month read ever answers, and with
    *  `monthGate`, a month read answers once the gate settles. */
   async function mountView(
@@ -1616,4 +1624,20 @@ it.each([
   await expect.poll(() => monthView(el)?.model).toBeDefined();
   expect(monthView(el)!.station).toBeUndefined();
   expect(location.pathname).toBe("/opening-hours/view/month/month/2026-12");
+});
+
+it("swiping the seasons scrolls to Add without changing Week", async () => {
+  await toPhone();
+  const { el } = await mount("/opening-hours/view/week/week/2026-12-02");
+  const chips = el.shadowRoot!.querySelector("season-chips")!;
+  const row = chips.shadowRoot!.querySelector<HTMLElement>(".row")!;
+  await commands.touchGesture({
+    at: 'season-chips [data-season="winter"]',
+    moveBy: { x: -200, y: 0 },
+  });
+  const add = row.querySelector("[data-test=add-season]")!;
+  await expect
+    .poll(() => add.getBoundingClientRect().right)
+    .toBeLessThanOrEqual(row.getBoundingClientRect().right + 1);
+  expect(week(el)!.date).toBe("2026-12-02");
 });

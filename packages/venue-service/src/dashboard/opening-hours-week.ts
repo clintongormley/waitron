@@ -1,3 +1,4 @@
+import { watchPainterPhone } from "./painter-frame.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { formatBusinessDate, formatDateRange, formatTimeRange } from "@waitron/shared";
 import { nowMark, nowMarkStyles, type NowMark } from "./calendar-now.js";
@@ -123,6 +124,8 @@ function dayTitleCandidates(): TemplateResult[] {
  *  `week-station-change`. */
 @customElement("opening-hours-week")
 export class OpeningHoursWeekView extends LitElement {
+  readonly #phoneHeader = watchPainterPhone(this);
+
   static override styles = [
     calendarShowStyles,
     calendarKeyStyles,
@@ -330,11 +333,15 @@ export class OpeningHoursWeekView extends LitElement {
       }
       .text {
         display: flex;
-        gap: var(--wt-space-1);
+        flex-wrap: wrap;
+        block-size: 1lh;
+        overflow: hidden;
+        column-gap: var(--wt-space-1);
         min-inline-size: 0;
         white-space: nowrap;
       }
       .period-name {
+        max-inline-size: 100%;
         overflow: hidden;
         text-overflow: ellipsis;
       }
@@ -343,8 +350,8 @@ export class OpeningHoursWeekView extends LitElement {
         font-variant-numeric: tabular-nums;
       }
       @container (inline-size < 11ch) {
-        .text {
-          visibility: hidden;
+        .period-time {
+          display: none;
         }
       }
       .day-title {
@@ -533,7 +540,9 @@ export class OpeningHoursWeekView extends LitElement {
         <slot name="calendar-selection"></slot>
       </div>
       <slot name="calendar-header"></slot>
-      ${drawn ? html`${calendarKey("week")}${this.#body(drawn, (body) => this.#week(body))}` : nothing}`;
+      ${drawn && !this.#phoneHeader.matches ? calendarKey("week") : nothing}
+      ${drawn ? this.#body(drawn, (body) => this.#week(body)) : nothing}
+      ${drawn && this.#phoneHeader.matches ? calendarKey("week") : nothing}`;
   }
 
   #stepper(
@@ -581,7 +590,9 @@ export class OpeningHoursWeekView extends LitElement {
         <slot name="calendar-selection"></slot>
       </div>
       <slot name="calendar-header"></slot>
-      ${drawn ? html`${calendarKey("week")}${this.#body(drawn, (body) => this.#day(body))}` : nothing}`;
+      ${drawn && !this.#phoneHeader.matches ? calendarKey("week") : nothing}
+      ${drawn ? this.#body(drawn, (body) => this.#day(body)) : nothing}
+      ${drawn && this.#phoneHeader.matches ? calendarKey("week") : nothing}`;
   }
 
   #dayTitle(day: Day | undefined) {

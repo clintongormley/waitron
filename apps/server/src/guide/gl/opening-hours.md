@@ -85,6 +85,8 @@ Revisa os festivos se cambias a cidade do local. Ao escoller outra zona de festi
 
 ## Edita as temporadas {#seasons}
 
+No móbil, en Mes ou Semana, desliza o dedo pola fila de temporadas para ver as demais temporadas ou **+ Engade temporada**.
+
 En **Calendario**, escolle unha temporada e preme **Define o horario** para editar a semana habitual. Preme **Edita nome, cor e datas** para cambiar cando comeza. Antes de gardar, consulta na vista previa que días cambiarán de horario.
 
 No móbil, escolle un departamento e un día. Preme unha hora para cambiala ou escolle **Engade un horario**. Usa **⋮** para copiar o día a outros días. Preme **Garda** na semana para conservar os cambios.

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
-import { applyTokens, captureAppLinks } from "@waitron/ui";
+import { page, userEvent } from "vitest/browser";
+import { applyTokens, captureAppLinks, setHelpMode } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { SeasonChips, SeasonChip } from "./season-chips.js";
 import { SEASON_TINT_TOKENS } from "./season-tint.js";
@@ -370,5 +370,53 @@ it("A702 wraps a season name that is one long word inside a narrow space, as a b
       expect(button!.scrollWidth).toBeLessThanOrEqual(button!.clientWidth);
     }
     box.remove();
+  }
+});
+
+it("keeps every season and Add on one scrolling phone row starting at the current season", async () => {
+  const size = [innerWidth, innerHeight] as const;
+  await page.viewport(390, 844);
+  try {
+    createChips();
+    el.seasons = four;
+    el.currentSeason = summer.id;
+    el.style.width = "360px";
+    applyTokens(el);
+    document.body.append(el);
+    await el.updateComplete;
+    const row = el.shadowRoot!.querySelector<HTMLElement>(".row")!;
+    const add = row.querySelector<HTMLElement>("[data-test=add-season]")!;
+    expect(chips().map((chip) => chip.dataset.season)).toEqual(["su", "a", "w", "sp"]);
+    const current = chips()[0]!.getBoundingClientRect();
+    expect(current.left).toBeCloseTo(el.getBoundingClientRect().left, 0);
+    expect(row.querySelector(".spoken")!.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    await expect.poll(() => row.dataset.overflow).toBe("end");
+    expect(current.right).toBeLessThanOrEqual(row.getBoundingClientRect().right);
+    for (const item of [...chips(), add]) {
+      const rect = item.getBoundingClientRect();
+      expect(rect.top + rect.height / 2).toBe(current.top + current.height / 2);
+    }
+    expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+    row.scrollLeft = row.scrollWidth;
+    await expect.poll(() => row.dataset.overflow).toBe("start");
+    expect(add.getBoundingClientRect().right).toBeLessThanOrEqual(
+      el.getBoundingClientRect().right + 1,
+    );
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(add.getBoundingClientRect().right).toBeLessThanOrEqual(
+      el.getBoundingClientRect().right + 1,
+    );
+    row.scrollLeft = 0;
+    setHelpMode(true);
+    const tip = row.querySelector("wt-help-tooltip")!;
+    await tip.updateComplete;
+    expect(tip.getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(tip.getBoundingClientRect().right).toBeLessThanOrEqual(
+      chips()[0]!.getBoundingClientRect().left,
+    );
+  } finally {
+    setHelpMode(false);
+    await page.viewport(...size);
   }
 });
