@@ -17,10 +17,10 @@ import { SERIES_BASES } from "@waitron/db/testing/series-bases.js";
 export const liveConflictNode = {
   nodeId: TAXPAYER_A.nodeId,
 };
-const bases = SERIES_BASES;
 export async function seedLiveConflict(
   db: Database,
   clock: { wall(): number; monotonic(): number; advance(ms: number): void },
+  bases: readonly { readonly code: string; readonly purpose: string }[] = SERIES_BASES,
 ) {
   const node = liveConflictNode;
   await seedVenueNodes(db);

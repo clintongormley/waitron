@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { invoiceSeries, stampDeployment, taxpayer, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { B2_CODES, expectFirstB2Invoice } from "../test/first-invoice.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedTaxpayers, TAXPAYER_A } from "../test/fixtures.js";
 import * as release from "./hour-release.js";
@@ -37,7 +38,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function preparation() {
+async function preparation(
+  codes: readonly { code: string; purpose: string }[] = [{ code: "F", purpose: "standard" }],
+) {
   await seedTaxpayers(suite.db);
   await stampDeployment(suite.db, "preproduction");
   await suite.db.insert(verifactuIdentities).values({
@@ -46,7 +49,9 @@ async function preparation() {
     idSistemaInformatico: "W1",
     numeroInstalacion: "00010",
   });
-  await suite.db.insert(invoiceSeries).values({ nodeId, code: "F-00010", purpose: "standard" });
+  await suite.db
+    .insert(invoiceSeries)
+    .values(codes.map(({ code, purpose }) => ({ nodeId, code: `${code}-00010`, purpose })));
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-01-02T00:00:20Z"));
   vi.spyOn(release, "readHourRelease").mockReturnValue({
@@ -82,6 +87,11 @@ it("opens the new installation before the first invoice and retires only the old
     { code: "F-00010", retiredAt: expect.any(Date) },
     { code: "F-001D0", retiredAt: null },
   ]);
+});
+
+it("keeps a venue's prefix on the first invoice and in the box number it files", async () => {
+  await changes.changePreparationTaxId(suite.db, await preparation(B2_CODES));
+  await expectFirstB2Invoice(suite.db, nodeId, "001D0");
 });
 
 it("opens no installation for the tax ID it already has", async () => {

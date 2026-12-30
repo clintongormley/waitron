@@ -1,4 +1,5 @@
 import { allocationFixture } from "@waitron/fiscal-verifactu/test/allocation-fixture.js";
+import { B2_CODES, expectFirstB2Invoice } from "@waitron/fiscal-verifactu/test/first-invoice.js";
 import { allocationRows } from "@waitron/fiscal-verifactu/test/allocation-rows.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import {
@@ -8,7 +9,7 @@ import {
   advanceSeriesTo,
 } from "@waitron/db/testing/seed.js";
 import { SERIES_BASES } from "@waitron/db/testing/series-bases.js";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -64,7 +65,7 @@ const ring = loadKeyRing({
   WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
   WAITRON_CREDENTIALS_KEY_VERSION: "1",
 });
-const bases = SERIES_BASES;
+let bases = SERIES_BASES;
 const joinBinding: OperationBinding = {
   module: "fiscal-verifactu",
   action: "reserve",
@@ -313,6 +314,29 @@ it("a signed-in manager selects and activates a promotion after dormant admissio
   expect(
     await readFile(join(root, "state/module-records/fiscal-verifactu.json"), "utf8"),
   ).not.toContain(PASSWORD);
+});
+
+describe("a venue with a prefix", () => {
+  beforeAll(() => {
+    bases = B2_CODES;
+    return () => {
+      bases = SERIES_BASES;
+    };
+  });
+  it("keeps it on the spare's first invoice and in the box number it files", async () => {
+    const s = await service();
+    await admit(s);
+    await compare(s);
+    const selected = (await s.prepareWithDormantSetup(
+      binding,
+      credentials,
+      context,
+      { action: "select", comparisonId },
+      { onBox: true },
+    )) as { input: unknown };
+    await promote(s, selected.input);
+    await expectFirstB2Invoice(suite.db, standby.nodeId, "0CNQR");
+  });
 });
 
 it.each(["isolation", "parallel", "node"])(
