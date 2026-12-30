@@ -1,3 +1,4 @@
+import { insertDraftShift, seedRosterWeek } from "../test/fixtures.js";
 import { expect, it } from "vitest";
 import { newId } from "@waitron/db";
 import { attendanceFixture } from "../test/attendance-fixture.js";
@@ -56,6 +57,93 @@ function wholeDay(
 ): AttendanceCommandPayload {
   return { action: "request", questionId, date, reason: "Fix my hours", changes };
 }
+async function publishedDays(includeTuesday = false) {
+  const versionId = await seedRosterWeek(f.suite.db, "2026-01-05");
+  await insertDraftShift(f.suite.db, { personId: f.personId, rosterVersionId: versionId });
+  if (includeTuesday) {
+    await insertDraftShift(f.suite.db, {
+      personId: f.personId,
+      rosterVersionId: versionId,
+      startsAt: at("09:00", "2026-01-06"),
+      endsAt: at("17:00", "2026-01-06"),
+    });
+  }
+  await f.run((tx) => f.backend.publishRoster(tx, { versionId }));
+  return () =>
+    f.run((tx) =>
+      f.backend.getPlannedVsActual(tx, {
+        period: { start: "2026-01-05", end: includeTuesday ? "2026-01-07" : "2026-01-06" },
+      }),
+    );
+}
+
+it("counts a clock-in after the shift ends without inventing hours", async () => {
+  const report = await publishedDays(true);
+  await f.run((tx) => f.backend.clockIn(tx, f.event(at("09:00", "2026-01-06"))));
+  expect(await report()).toMatchObject([
+    { workDate: "2026-01-05", noShow: true },
+    { workDate: "2026-01-06", noShow: false, workedMinutes: 0 },
+  ]);
+});
+
+it("clears a no-show when leave covering the shift is approved", async () => {
+  const report = await publishedDays(true);
+  const absenceId = await f.run((tx) =>
+    api.createAbsence(tx, {
+      personId: f.personId,
+      kind: "sick_leave",
+      startsOn: "2026-01-06",
+      endsOn: "2026-01-06",
+      note: null,
+    }),
+  );
+  expect(await report()).toMatchObject([{ noShow: true }, { noShow: true }]);
+  const [request] = await f.run(api.listPendingAbsences);
+  await f.run((tx) =>
+    api.setAbsenceStatus(tx, {
+      absenceId,
+      status: "approved",
+      decidedByPersonId: f.manager,
+      preview: request!.preview,
+    }),
+  );
+  expect(await report()).toMatchObject([
+    { workDate: "2026-01-05", noShow: true },
+    { workDate: "2026-01-06", noShow: false, workedMinutes: 0 },
+  ]);
+});
+
+it("does not call a worker absent while their missing times await approval", async () => {
+  const report = await publishedDays();
+  expect(await report()).toMatchObject([{ noShow: true }]);
+  const next = "2026-01-06";
+  await send(wholeDay([missing("in", "09:00", next), missing("out", "17:00", next)], null, next));
+  expect(await report()).toMatchObject([{ noShow: true }]);
+  const [other] = await queue();
+  await send({ action: "decline", itemId: other!.id }, f.manager);
+  const original = wholeDay([missing("in", "09:00"), missing("out", "17:00")]);
+  await send(original);
+  const [declined] = await queue();
+  await send({ action: "decline", itemId: declined!.id }, f.manager);
+  expect(await report()).toMatchObject([{ noShow: true }]);
+  await send(wholeDay([missing("in", "09:00"), missing("out", "17:00")]));
+  expect(await report()).toMatchObject([{ noShow: false, workedMinutes: 0 }]);
+  const [request] = await queue();
+  const proposal = await send(
+    {
+      action: "propose",
+      personId: f.personId,
+      date: "2026-01-05",
+      replaces: request!.id,
+      reason: "Different finish",
+      changes: [missing("in", "09:00"), missing("out", "16:00")],
+    },
+    f.manager,
+  );
+  await send({ action: "disagree", itemId: proposal.commandId, reason: "I stayed until five" });
+  expect(await report()).toMatchObject([{ noShow: false, workedMinutes: 0 }]);
+});
+
 async function recordedDay() {
   await f.run((tx) => f.backend.clockIn(tx, f.event("2026-01-05T09:00:00Z")));
   await f.run((tx) => f.backend.breakStart(tx, f.event("2026-01-05T12:00:00Z")));

@@ -269,6 +269,8 @@ Se xa enviaches unha hora para aprobar, enche só a que falta. Explica o motivo 
 
 Abre **Previsto e real** en **Equipo**. Usa as frechas para avanzar ou retroceder unha semana e **Hoxe** para volver á actual. Selecciona a cabeceira dunha columna para ordenar as filas. Usa **Personaliza as columnas** para cambiar a orde das columnas ou agochar **Avisos**.
 
+Se ves cero minutos traballados, consulta **Avisos** antes de preguntar por unha ausencia. Unha quenda en curso ou unhas horas pendentes de aprobación tamén poden mostrar cero minutos.
+
 ## Aproba as xornadas rematadas {#approve-hours}
 
 No punto de venda, abre **Máis** e escolle **Horas por aprobar** ou **Por aprobar**. O número indica cantas solicitudes, desacordos e xornadas rematadas podes atender desde o punto de venda. En **En desacordo**, compara o cambio do responsable coa resposta da persoa traballadora. Para cambiar as horas, escolle **Edita** nunha solicitude ou nun desacordo ou abre unha fila en **Xornadas rematadas**.

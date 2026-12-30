@@ -75,6 +75,17 @@ describe("comparePlannedVsActual", () => {
     expect(row!.lateMinutes).toBe(0);
   });
 
+  it("waits until the last planned shift ends, including overnight", () => {
+    const shifts = [
+      shift("p1", "2026-01-05T20:00:00Z", "2026-01-06T01:00:00Z"),
+      shift("p1", "2026-01-05T09:00:00Z", "2026-01-05T12:00:00Z"),
+    ];
+    const missed = (at: string) => comparePlannedVsActual(shifts, [], Date.parse(at))[0]!.noShow;
+    expect(missed("2026-01-05T08:00:00Z")).toBe(false);
+    expect(missed("2026-01-06T00:59:59Z")).toBe(false);
+    expect(missed("2026-01-06T01:00:00Z")).toBe(true);
+  });
+
   it("flags a no-show: a planned shift with no session that day", () => {
     const [row] = comparePlannedVsActual(
       [shift("p1", "2026-01-05T09:00:00Z", "2026-01-05T17:00:00Z")],

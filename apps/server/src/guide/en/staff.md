@@ -447,6 +447,8 @@ Open **Planned vs actual** under **Team**. Use the arrows to move one week at a 
 and **Today** to return to this week. Select a column heading to
 sort the rows. Use **Customise columns** to reorder the columns or hide **Flags**.
 
+If you see zero worked minutes, check **Flags** before you follow up. A shift still in progress or times awaiting approval can also show zero minutes.
+
 ## Approve finished days {#approve-hours}
 
 On your till, open **More** and choose **Hours to approve** or **To approve**. The number shows how many requests, disputes

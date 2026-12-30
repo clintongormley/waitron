@@ -306,7 +306,7 @@ describe("planned-actual-screen", () => {
     });
     await flush(el);
     const text = reportRoot(el).textContent ?? "";
-    expect(text).toContain("Ausencia"); // planned.no_show, es
+    expect(text).toContain("No se presentó"); // planned.no_show, es
     expect(text).toContain("No previsto"); // planned.unplanned, es
     expect([...reportRoot(el).querySelectorAll("tbody td")][1]?.textContent?.trim()).toBe("0 min");
     expect(text).toContain("ghost"); // raw id shown when the person is not in the staff list

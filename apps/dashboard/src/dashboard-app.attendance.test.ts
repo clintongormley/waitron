@@ -426,6 +426,27 @@ it("leaves a replaced Hours day closed when its held read returns after Back", a
   expect(root.querySelector("[data-day]")).toBeNull();
 });
 
+it("scrolls to the same Hours day when leaving request details", async () => {
+  const { el } = await mount(
+    ["workforce"],
+    ["workforce.correct"],
+    "supervisor",
+    hoursRequestAddress,
+  );
+  const root = hoursScreen(el);
+  await expect.poll(() => root.querySelector("[data-approve]")).not.toBeNull();
+  const record = root.querySelector("dashboard-hours-record")!;
+  record.style.minHeight = "3000px";
+  const link = page
+    .elementLocator(record.shadowRoot!.querySelector('[data-fix="2026-01-05"]')!)
+    .getByRole("link");
+  await link.click();
+  await expect.poll(() => location.pathname).toBe(hoursDayAddress);
+  await expect
+    .poll(() => root.querySelector("[data-day] h2")!.getBoundingClientRect().bottom)
+    .toBeLessThanOrEqual(innerHeight);
+});
+
 it("retries a saved Hours day and opens correction Details in place", async () => {
   let offline = true;
   const { el } = await mount(

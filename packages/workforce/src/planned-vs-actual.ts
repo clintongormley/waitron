@@ -50,13 +50,19 @@ function foldByPersonDay<T>(
 export function comparePlannedVsActual(
   shifts: readonly PlannedShift[],
   sessions: readonly WorkSession[],
+  now = Date.now(),
 ): PlannedVsActual[] {
-  const planned = foldByPersonDay(shifts, (s) => ({
-    personId: s.personId,
-    workDate: localDate(s.startsAt, s.startsOffsetMinutes),
-    startedAt: s.startsAt,
-    minutes: minutesBetween(s.startsAt, s.endsAt),
-  }));
+  const unfinished = new Set<string>();
+  const planned = foldByPersonDay(shifts, (s) => {
+    const workDate = localDate(s.startsAt, s.startsOffsetMinutes);
+    if (Date.parse(s.endsAt) > now) unfinished.add(`${s.personId}${KEY_SEP}${workDate}`);
+    return {
+      personId: s.personId,
+      workDate,
+      startedAt: s.startsAt,
+      minutes: minutesBetween(s.startsAt, s.endsAt),
+    };
+  });
   const actual = foldByPersonDay(sessions, (w) => ({
     personId: w.personId,
     workDate: w.workDate,
@@ -78,7 +84,7 @@ export function comparePlannedVsActual(
         p !== undefined && a !== undefined
           ? Math.max(0, minutesBetween(p.earliestStart, a.earliestStart))
           : 0,
-      noShow: p !== undefined && a === undefined,
+      noShow: p !== undefined && a === undefined && !unfinished.has(key),
       unplanned: a !== undefined && p === undefined,
     });
   }

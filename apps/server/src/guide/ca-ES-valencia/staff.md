@@ -454,6 +454,8 @@ Obri **Planificat i real** a **Equip**. Usa les fletxes per a avançar o retroce
 i **Hui** per a tornar a esta setmana. Selecciona l’encapçalament d’una columna per a
 ordenar les files. Usa **Personalitza les columnes** per a canviar l’ordre de les columnes o amagar **Avisos**.
 
+Si veus zero minuts treballats, consulta **Avisos** abans de preguntar per una absència. Un torn en curs o unes hores pendents d’aprovació també poden mostrar zero minuts.
+
 ## Aprova les jornades acabades {#approve-hours}
 
 A la caixa, obri **Més** i tria **Hores per aprovar** o **Per aprovar**. El número indica quantes sol·licituds, desacords
