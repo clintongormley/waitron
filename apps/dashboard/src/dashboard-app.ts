@@ -3341,11 +3341,12 @@ export class DashboardApp extends LitElement {
     current?: "page" | "true",
     controls?: { id: string; open: boolean },
   ): TemplateResult {
+    const showCount = test === "team" && !controls?.open;
     return html`<button
       type="button"
       class="icon-button strip-button"
       data-test="strip-${test}"
-      aria-label=${this.#approvals.label(test === "team", label, label)}
+      aria-label=${this.#approvals.label(showCount, label, label)}
       aria-current=${current ?? nothing}
       aria-expanded=${controls ? String(controls.open) : nothing}
       aria-controls=${controls?.open ? controls.id : nothing}
@@ -3358,7 +3359,7 @@ export class DashboardApp extends LitElement {
       @blur=${trackIconTooltip}
     >
       <wt-icon name=${icon}></wt-icon>
-      ${this.#approvals.badge(test === "team")}
+      ${this.#approvals.badge(showCount)}
       <span class="icon-tooltip" aria-hidden="true">${label}</span>
     </button>`;
   }

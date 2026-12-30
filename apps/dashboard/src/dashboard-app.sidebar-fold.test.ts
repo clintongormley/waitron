@@ -1206,6 +1206,8 @@ it("moves the passive approval count between Team, Approvals, search and the fol
     stripButton(el, "team").click();
     await el.updateComplete;
     expect(button("strip-panel-approvals").querySelector("wt-count-badge")?.count).toBe(11);
+    expect(stripButton(el, "team").getAttribute("aria-label")).toBe("Team");
+    expect(stripButton(el, "team").querySelector("wt-count-badge")).toBeNull();
   });
 });
 
