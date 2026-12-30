@@ -3350,6 +3350,8 @@ describe("floor plans", () => {
       zoneId,
       setId: (await layoutAt(zoneId)).setId,
       setName: "Standard",
+      departmentId: testDepartmentId,
+      tableTypes: types.map(({ id }) => expect.objectContaining({ id })),
       revision: 0,
       savedAt: null,
       tables: [],
@@ -3456,10 +3458,12 @@ describe("floor plans", () => {
     expect(res.status).toBe(200);
     const read = (await (await get(zoneId)).json()) as Record<string, unknown>;
     expect(Object.keys(read).sort()).toEqual([
+      "departmentId",
       "revision",
       "savedAt",
       "setId",
       "setName",
+      "tableTypes",
       "tables",
       "zoneId",
     ]);
@@ -3584,6 +3588,8 @@ describe("floor plans", () => {
       zoneId,
       setId: (await layoutAt(zoneId)).setId,
       setName: "Standard",
+      departmentId: testDepartmentId,
+      tableTypes: types.map(({ id }) => expect.objectContaining({ id })),
       revision: 0,
       savedAt: null,
       tables: [],

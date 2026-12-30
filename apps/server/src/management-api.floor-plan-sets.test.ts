@@ -88,7 +88,7 @@ async function provisionVenue(): Promise<TradingContext> {
 /** A department with one zone and one set. */
 async function setAndZone(
   orderStart?: "counter",
-): Promise<{ setId: string; zoneId: string; typeId: string }> {
+): Promise<{ setId: string; zoneId: string; typeId: string; departmentId: string }> {
   return withTransaction(suite.db, async (tx) => {
     const dept = await createDepartment(tx, {
       name: `Dept-${randomUUID().slice(0, 6)}`,
@@ -100,7 +100,12 @@ async function setAndZone(
     });
 
     const set = { id: await addFloorPlanSet(tx, { departmentId: dept.id, name: "Dinner" }) };
-    return { setId: set!.id, zoneId: zone.id, typeId: (await listTableTypes(tx, dept.id))[1]!.id };
+    return {
+      departmentId: dept.id,
+      setId: set!.id,
+      zoneId: zone.id,
+      typeId: (await listTableTypes(tx, dept.id))[1]!.id,
+    };
   });
 }
 
@@ -173,6 +178,8 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
     expect(await got.json()).toMatchObject({
       setId: at.setId,
       setName: "Dinner",
+      departmentId: at.departmentId,
+      tableTypes: expect.arrayContaining([expect.objectContaining({ id: at.typeId, seats: 4 })]),
       zoneId: at.zoneId,
       revision: 1,
       tables: [{ id: ids.a, label, placement: PLACE }],

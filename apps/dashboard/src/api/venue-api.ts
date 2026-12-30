@@ -195,8 +195,16 @@ export interface DashboardTable {
   planTableId: string | null;
   createdAt: string;
 }
+export interface PlanType {
+  id: string;
+  name: string;
+  seats: number;
+}
+
 /** A set's layout of a zone as the server reads it (`ZonePlan`, apps/server/src/floor-plan.ts). */
 export interface FloorPlan {
+  departmentId?: string;
+  tableTypes?: readonly PlanType[];
   zoneId: string;
   setId: string;
   setName: string;
@@ -209,6 +217,7 @@ export interface FloorPlan {
     label: string;
     /** null for a table with none. */
     shortName: string | null;
+    typeId?: string;
     seats: number | null;
     fixed: boolean;
     placement: PlanPlacement | null;
@@ -240,7 +249,8 @@ export interface FloorPlanSave {
     key: string;
     label: string;
     shortName: string;
-    seats: number | null;
+    typeId?: string;
+    seats?: number | null;
     fixed: boolean;
     placement: PlanPlacement | null;
     /** The keys of a joined table's parts; empty for any other table. */

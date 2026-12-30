@@ -46,6 +46,7 @@ export const basqueFloorPlanEditor = {
   "floor_plan_editor.short_name_n": "{n}. izen laburra",
   "floor_plan_editor.short_names_preview": "Izen laburrak: {names}",
   "floor_plan_editor.short_name_range": "{first} – {last}",
+  "floor_plan_editor.type": "Mota",
   "floor_plan_editor.moveable": "Mugikorra",
   "floor_plan_editor.count_invalid": "Mahai kopuruak 1 eta 100 artekoa izan behar du.",
   "floor_plan_editor.seats_invalid": "Eserleku kopuruak 0 eta 999 artekoa izan behar du.",

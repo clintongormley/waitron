@@ -52,6 +52,7 @@ function plan(): FloorPlan {
         seats: 4,
         fixed: false,
         placement,
+        typeId: "standard",
         partIds: [],
         keptSize: null,
       },
@@ -63,6 +64,7 @@ function plan(): FloorPlan {
         seats: 2,
         fixed: true,
         placement: null,
+        typeId: "standard",
         partIds: [],
         keptSize: null,
       },
@@ -74,6 +76,7 @@ function plan(): FloorPlan {
         seats: null,
         fixed: false,
         placement: null,
+        typeId: "standard",
         partIds: [],
         keptSize: null,
       },
@@ -142,7 +145,11 @@ const renamed = (draft: FloorPlanDraft, key: string, label: string) =>
 
 function withT5(): FloorPlanDraft {
   let n = 0;
-  return addTables(opened(), [{ label: "T5", seats: 2, fixed: false }], () => `new:${++n}`);
+  return addTables(
+    opened(),
+    [{ label: "T5", typeId: "standard", seats: 2, fixed: false }],
+    () => `new:${++n}`,
+  );
 }
 
 const taken = { code: "table.label_taken", params: { label: "Patio 1" } };
@@ -259,6 +266,7 @@ it("a stored table with no short name sends its proposal, and a refusal of it la
         seats: 4,
         fixed: false,
         placement: null,
+        typeId: "standard",
         partIds: [],
         keptSize: null,
       },
@@ -702,6 +710,7 @@ function joinedPlan(): FloorPlan {
     seats,
     fixed: false,
     placement: null,
+    typeId: "standard",
     partIds: [],
     keptSize: null,
   });
@@ -1118,13 +1127,36 @@ async function select(el: FloorPlanEditor, key: string): Promise<void> {
   await el.updateComplete;
 }
 
+function twoJoinedTables() {
+  const { tables } = joinedPlan();
+  const long = tables[3]!;
+  return {
+    ...plan(),
+    tables: [
+      { ...long, id: "m1", seats: 8 },
+      {
+        ...long,
+        id: "m2",
+        liveTableId: "l2",
+        label: "Window",
+        placement: null,
+        partIds: ["m1a", "m2a"],
+      },
+      ...tables.slice(0, 3),
+      ...plan()
+        .tables.slice(0, 2)
+        .map((t) => ({ ...t, id: t.id + "a", liveTableId: null, placement: null })),
+    ],
+  };
+}
+
 it("a seat count typed past 999 disables Save and says so until it is fixed", async () => {
   await wide();
-  const api = stubApi();
+  const api = stubApi({ getFloorPlan: vi.fn().mockResolvedValue(twoJoinedTables()) });
   const el = await open(api);
   await select(el, "m1");
   await typeIntoPanel(el, "seats", "1000");
-  expect(panelField(el, "seats").error).toBe("Enter 0 to 999.");
+  expect(panelField(el, "seats").error).toBe("Enter 1 to 999.");
   expect(panelField(el, "seats").value).toBe("1000");
   expect(message(el)).toBe("1 field is not valid.");
   expect(button(el, "save").disabled).toBe(true);
@@ -1180,20 +1212,20 @@ it("a typed refusal stays on its table while another is selected", async () => {
 
 it("a second table's refused seats keep the first's refused text and reason, and Save waits for both", async () => {
   await wide();
-  const api = stubApi();
+  const api = stubApi({ getFloorPlan: vi.fn().mockResolvedValue(twoJoinedTables()) });
   const el = await open(api);
   await select(el, "m1");
   await typeIntoPanel(el, "seats", "1.5");
   await select(el, "m2");
   await typeIntoPanel(el, "seats", "2.5");
   expect(panelField(el, "seats").value).toBe("2.5");
-  expect(panelField(el, "seats").error).toBe("Enter 0 to 999.");
+  expect(panelField(el, "seats").error).toBe("Enter 1 to 999.");
   expect(button(el, "save").disabled).toBe(true);
   await typeIntoPanel(el, "seats", "3");
   expect(panelField(el, "seats").error).toBe("");
   await select(el, "m1");
   expect(panelField(el, "seats").value).toBe("1.5");
-  expect(panelField(el, "seats").error).toBe("Enter 0 to 999.");
+  expect(panelField(el, "seats").error).toBe("Enter 1 to 999.");
   expect(message(el)).toBe("1 field is not valid.");
   expect(button(el, "save").disabled).toBe(true);
   await typeIntoPanel(el, "seats", "12");
@@ -1247,6 +1279,7 @@ it("a table saved new while other edits were made comes back when its delete is 
         seats: null,
         fixed: false,
         placement: null,
+        typeId: "standard",
         partIds: [],
         keptSize: null,
       },
@@ -1258,6 +1291,7 @@ it("a table saved new while other edits were made comes back when its delete is 
         seats: 2,
         fixed: false,
         placement: t5,
+        typeId: "standard",
         partIds: [],
         keptSize: null,
       },

@@ -44,6 +44,7 @@ export const galicianFloorPlanEditor = {
   "floor_plan_editor.short_name_n": "Nome curto {n}",
   "floor_plan_editor.short_names_preview": "Nomes curtos: {names}",
   "floor_plan_editor.short_name_range": "De {first} a {last}",
+  "floor_plan_editor.type": "Tipo",
   "floor_plan_editor.moveable": "Móbil",
   "floor_plan_editor.count_invalid": "O número de mesas debe estar entre 1 e 100.",
   "floor_plan_editor.seats_invalid": "O número de prazas debe estar entre 0 e 999.",

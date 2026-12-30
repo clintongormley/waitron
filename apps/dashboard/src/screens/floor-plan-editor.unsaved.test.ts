@@ -42,6 +42,7 @@ const plan = (zoneId: string, id: string): FloorPlan => ({
       seats: 4,
       fixed: false,
       placement,
+      typeId: "standard",
       partIds: [],
       keptSize: null,
     },

@@ -1279,6 +1279,7 @@ describe("floor plans without adoption", () => {
     await liveTable(z, fresh("Unplanned"));
     const { setId } = await layoutOf(z);
     expect(await readDefault(z)).toEqual({
+      departmentId: expect.any(String),
       zoneId: z,
       setId,
       setName: "Standard",

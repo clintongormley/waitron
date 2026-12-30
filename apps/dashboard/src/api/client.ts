@@ -227,6 +227,10 @@ export class DashboardApi extends StaffApi {
     );
   }
 
+  get floorPlanRequest(): DashboardRequest {
+    return this.#request;
+  }
+
   get imageLibraryRequest(): DashboardRequest {
     return this.#request;
   }

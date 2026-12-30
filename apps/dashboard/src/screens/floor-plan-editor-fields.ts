@@ -7,6 +7,7 @@ export function missingFields(table: DraftTable): FloorPlanField[] {
   const fields: FloorPlanField[] = [];
   if (!table.label.trim()) fields.push("label");
   if (!table.shortName.trim()) fields.push("shortName");
+  if (table.parts === null && !table.typeId) fields.push("typeId");
   if (table.parts?.length === 0) fields.push("parts");
   return fields;
 }
@@ -18,6 +19,7 @@ export const CHECK_FIELDS: Record<DraftCheck["problem"], FloorPlanField> = {
   short_name_too_long: "shortName",
   short_name_plus: "shortName",
   short_name_repeated: "shortName",
+  table_type_required: "typeId",
   parts_too_few: "parts",
 };
 
@@ -38,6 +40,8 @@ export function checkText(check: DraftCheck): string {
         takenBy: check.takenBy!,
         shortName: check.shortName!,
       });
+    case "table_type_required":
+      return codeMessage("floor_plan.table_type_required");
     case "parts_too_few":
       return t("floor_plan_editor.parts_too_few");
   }

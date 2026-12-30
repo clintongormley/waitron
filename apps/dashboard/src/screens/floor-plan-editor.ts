@@ -1,3 +1,4 @@
+import { typeText } from "./floor-plan-type-field.js";
 import { CHECK_FIELDS, checkText, missingFields } from "./floor-plan-editor-fields.js";
 import { invalidFieldsMessage, isUnreachableReadError } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing } from "lit";
@@ -117,7 +118,8 @@ interface EditorMessage {
 }
 
 /** A table field a side panel shows, so a refusal naming it can sit beside it. */
-export type FloorPlanField = "label" | "shortName" | "seats" | "fixed" | "shape" | "parts";
+export type FloorPlanField =
+  "label" | "shortName" | "typeId" | "seats" | "fixed" | "shape" | "parts";
 
 export interface FloorPlanFieldError {
   key: string;
@@ -155,6 +157,7 @@ export interface FloorPlanPanelError {
 const SERVER_FIELDS: Record<string, FloorPlanField> = {
   label: "label",
   shortName: "shortName",
+  typeId: "typeId",
   seats: "seats",
   fixed: "fixed",
   "placement.shape": "shape",
@@ -165,6 +168,7 @@ const SERVER_FIELDS: Record<string, FloorPlanField> = {
 const FIELD_SELECTORS: Record<FloorPlanField, string> = {
   label: "[name=table-name]",
   shortName: "[name=short-name]",
+  typeId: "[name=typeId]",
   seats: "[name=seats]",
   fixed: ".moveable",
   shape: ".shape",
@@ -194,6 +198,7 @@ function tableProblem(draft: FloorPlanDraft, key: string): DraftCheck | null {
   );
   if (holder !== undefined)
     return { key, problem: "short_name_repeated", takenBy: tableName(holder), shortName };
+  if (table.parts === null && !table.typeId) return { key, problem: "table_type_required" };
   return table.parts !== null && table.parts.length < 2 ? { key, problem: "parts_too_few" } : null;
 }
 
@@ -395,6 +400,7 @@ export class FloorPlanEditor extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
 
   @state() private zoneName: string | null = null;
+  @state() private layout?: FloorPlan;
   @state() private setName: string | null = null;
   @state() private draft: FloorPlanDraft | null = null;
   @state() private selected: string | null = null;
@@ -737,6 +743,7 @@ export class FloorPlanEditor extends LitElement {
       if (request !== this.#request) return;
       const draft = draftFromPlan(plan);
 
+      this.layout = plan;
       this.revision = plan.revision;
       this.zoneName = zones.find((zone) => zone.id === zoneId)?.name ?? null;
       this.setName = plan.setName;
@@ -920,7 +927,7 @@ export class FloorPlanEditor extends LitElement {
       typeof takenBy === "string";
     const own = shortNameTaken
       ? () => fill("floor_plan_editor.short_name_taken", { takenBy, shortName })
-      : () => codeMessage(code);
+      : () => (code === "table_type.not_found" ? typeText("types.gone") : codeMessage(code));
     const draft = this.draft!;
     let key: string | undefined;
     let serverField: string | undefined;
@@ -934,7 +941,13 @@ export class FloorPlanEditor extends LitElement {
       const label = params.label;
       key = draft.tables.find((t) => t.label.trim() === label)?.key;
       serverField = "label";
-    } else if (code === "floor_plan.invalid" && typeof params.field === "string") {
+    } else if (code === "table_type.not_found" && typeof params.typeId === "string") {
+      key = draft.tables.find((t) => t.typeId === params.typeId)?.key;
+      serverField = "typeId";
+    } else if (
+      (code === "floor_plan.invalid" || code === "floor_plan.table_type_required") &&
+      typeof params.field === "string"
+    ) {
       const named = /^tables\.(\d+)\.(.+)$/.exec(params.field);
       const sentKey = named === null ? undefined : body.tables[Number(named[1])]?.key;
       key = draft.tables.find((t) => t.key === sentKey)?.key;
@@ -1066,6 +1079,7 @@ export class FloorPlanEditor extends LitElement {
     const draft = draftFromPlan(plan);
     this.#liveFrom = null;
 
+    this.layout = plan;
     this.revision = plan.revision;
     this.#opened = draft;
     this.#commit(draft);
@@ -1325,6 +1339,9 @@ export class FloorPlanEditor extends LitElement {
         ${canvas}${this.narrow ? this.#sheet(draft, panels) : html`<div class="side">${panels}</div>`}
       </div>
       <floor-plan-add-tables
+        .types=${this.layout?.tableTypes ?? []}
+        .departmentId=${this.layout?.departmentId ?? ""}
+        .request=${this.api.floorPlanRequest}
         .draft=${draft}
         .zoneName=${this.zoneName ?? ""}
         .takenElsewhere=${this.#takenElsewhere(draft)}

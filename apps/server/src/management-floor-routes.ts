@@ -1,3 +1,4 @@
+import { listTableTypes } from "./table-types.js";
 import { mountTableTypeRoutes } from "./table-type-routes.js";
 import {
   type Transaction,
@@ -186,7 +187,12 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
         setId: requireSetId(c.req.param("setId")),
         zoneId: requireZoneId(c.req.param("zoneId")),
       };
-      return c.json(await withVenueAuth(deps, sessionId, (tx) => readLayout(tx, at)));
+      return c.json(
+        await withVenueAuth(deps, sessionId, async (tx) => {
+          const plan = await readLayout(tx, at);
+          return { ...plan, tableTypes: await listTableTypes(tx, plan.departmentId) };
+        }),
+      );
     }),
   );
 
