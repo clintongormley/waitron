@@ -56,6 +56,12 @@ const add =
       box.offerFor(dish),
       "fire",
     );
+/** Every dish on the bill at `from` cents is `to` cents instead. */
+const price =
+  (from: number, to: number): Step =>
+  async ({ venue: { db } }, billId) =>
+    db.run(sql`update working_order_lines set unit_price_gross = ${to}, line_total = ${to}
+      where working_order_id = ${billId} and unit_price_gross = ${from}`);
 const takeOff =
   (dish: string): Step =>
   (box, billId) =>
@@ -103,12 +109,14 @@ async function switched(bill: {
   /** By card, with a receipt of its own. */
   deposit?: string;
   before?: Step;
+  beforePaid?: Step;
   there: Step;
   here?: Step;
 }) {
   const old = await provisionOldBox(main.db);
   const { seated, seatedTakeaway, cardDeposit, payRest } = on(old).advances;
   const billId = await (bill.takeaway ? seatedTakeaway : seated)("Salad bowl", "Wine");
+  await bill.beforePaid?.(old, billId);
   if (bill.deposit) await cardDeposit(billId, bill.deposit, "reader");
   await payRest(billId, (await balance(old, billId)).outstanding);
   await bill.before?.(old, billId);
@@ -330,6 +338,27 @@ it.each<[string, Step[], number[], number]>([
   expect(isOpen(box, billId)).toBe(false);
   expect(filedHere(box)).toEqual(filed);
   expect(byRate(box, billId)).toEqual({ "10.00": total });
+});
+
+it("leaves 25.00 given back, 5.00 of it from the deposit", async () => {
+  const { box, billId } = await switched({
+    beforePaid: (old, id) => on(old).advances.advance(id, "10.00"),
+    there: sideSold,
+    here: goodwill("25.00"),
+  });
+  await steps(reopen, add("Snack"), print)(box, billId);
+  expect(filedHere(box)).toEqual([-1000, -1500, -200]);
+  expect(byRate(box, billId)).toEqual({ "10.00": 900 });
+});
+
+it("closes at a cent more than was filed, whose base rounds to two cents", async () => {
+  const { box, billId } = await switched({ there: wineBack });
+  await steps(
+    ...[reopen, takeOff("Wine"), takeOff("Salad bowl"), add("Snack"), add("Side")],
+    ...[price(400, 1006), price(600, 995), print],
+  )(box, billId);
+  expect(filedHere(box)).toEqual([1]);
+  expect(byRate(box, billId)).toEqual({ "10.00": 2001 });
 });
 
 it("files one correction when two people press Print at once, and none on a later press", async () => {
