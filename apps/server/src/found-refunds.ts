@@ -64,9 +64,12 @@ export async function newProviderRefunds(
       )
         fresh.delete(id);
   }
-  const unlisted = ours.filter(
-    (refund) => refund.state === "completed" && !fresh.has(refund.providerRefundRef ?? ""),
-  );
+  const unlisted = ours.filter((refund) => {
+    if (refund.state !== "completed") return false;
+    const ref =
+      refund.providerRefundRef ?? ours.find((r) => r.id === refund.lateRefundOf)?.providerRefundRef;
+    return !ref || !fresh.has(ref);
+  });
   for (const refund of ours) fresh.delete(refund.providerRefundRef ?? "");
   if (payment.billPaymentId === null) return [...fresh.values()];
   for (const ref of await recordedRefundRefs(tx, payment.billPaymentId)) fresh.delete(ref);

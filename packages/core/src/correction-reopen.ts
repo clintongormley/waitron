@@ -158,7 +158,7 @@ export async function authorizeAdvanceRefund(
       kept.length ||
       late.method !== "card" ||
       late.providerStatus !== "completed" ||
-      !late.ref ||
+      !(late.ref ?? original.providerRefundRef) ||
       late.sale !== request.originalSaleId ||
       covered !== request.gross ||
       request.authorizedBy !== late.authorizedBy

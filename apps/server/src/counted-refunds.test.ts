@@ -1,3 +1,4 @@
+import { readPaymentsSince } from "./old-box-data-since.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { takeOver } from "./testing/taken-over.js";
 import { partSubmissionId } from "./give-back-press.js";
@@ -674,6 +675,13 @@ it("keeps cash available after a count and alerts if the numbered refund later s
   await s.recover(240000);
   expect(alerts()).toEqual(["bill.refund_found"]);
   expect((await balanceOf(at.venue, s.id)).json.outstanding).toBe("10.00");
+  expect(
+    at.venue.db
+      .select()
+      .from(refunds)
+      .all()
+      .filter((r) => r.method === "card"),
+  ).toMatchObject([{ state: "completed", providerRefundRef: "first" }]);
 });
 
 it("does not forget an in-progress event when a later list is empty", async () => {
@@ -985,6 +993,70 @@ async function lateAdvance(kind: "single" | "split" | "whole" | "empty" | "six" 
   return { ...s, cash, show, balance, sale, id, print, totals };
 }
 
+it("alerts when a numbered pending advance refund succeeds after cash", async () => {
+  const s = await lateAdvance();
+  s.show();
+  s.events[0]!.status = "PENDING";
+  await s.recover();
+  expect(at.venue.db.select().from(refunds).get()).toMatchObject({
+    providerRefundRef: "late",
+    providerStatus: "pending",
+  });
+  const cash = await s.cash();
+  expect(cash.status, JSON.stringify(cash.json)).toBe(200);
+  s.events[0]!.status = "REFUNDED";
+  await s.recover(240000);
+  await s.recover(360000);
+  expect(alerts()).toEqual(["bill.refund_found"]);
+  expect((await s.balance()).outstanding).toBe("5.00");
+  expect(s.totals()).toEqual([1000, -500, -500]);
+  const cards = at.venue.db
+    .select()
+    .from(refunds)
+    .orderBy(sql`rowid`)
+    .all()
+    .filter((r) => r.method === "card");
+  expect(cards).toMatchObject([
+    { state: "failed", providerRefundRef: "late" },
+    { state: "completed", providerRefundRef: null, lateRefundOf: cards[0]!.id },
+  ]);
+  const history = await readPaymentsSince(at.venue.db, { kind: "all" });
+  expect(history.find((r) => r.kind === "refund" && r.id === cards[1]!.id)).toMatchObject({
+    refundReference: "late",
+  });
+});
+
+it.each([true, false])(
+  "alerts after a failed late insert, numbered pending advance %s",
+  async (numbered) => {
+    const s = await lateAdvance();
+    if (numbered) {
+      s.show();
+      s.events[0]!.status = "PENDING";
+      await s.recover();
+    }
+    expect((await s.cash()).status).toBe(200);
+    if (!numbered) s.show();
+    s.events[0]!.status = "REFUNDED";
+    const db = at.venue.db;
+    db.run(sql`create temp trigger refuse_late before insert on refunds when new.late_refund_of is not null
+    begin select raise(abort, 'refuse late'); end`);
+    try {
+      s.reads.length = 0;
+      await s.recover(numbered ? 240000 : 7 * 86400000 - 60000);
+      expect(s.reads).toHaveLength(1);
+      expect(s.totals()).toEqual([1000, -500]);
+      expect(alerts()).toEqual(["bill.refund_found"]);
+    } finally {
+      db.run(sql`drop trigger refuse_late`);
+    }
+    if (!numbered) return;
+    await s.recover(360000);
+    expect(alerts()).toEqual(["bill.refund_found"]);
+    expect(s.totals()).toEqual([1000, -500, -500]);
+  },
+);
+
 it("does not give cash on a second press after the first finds the card refund of an advance", async () => {
   const s = await lateAdvance();
   s.show();
@@ -1076,38 +1148,46 @@ it("accounts for both equal refunds when the replacement card refund is still wa
   expect(alerts()).toEqual(["bill.refund_found"]);
 });
 
-it("leaves a different equal refund to the daily check after a late one is accounted for", async () => {
-  const s = await lateAdvance();
-  s.show();
-  await s.recover();
-  s.reads.length = 0;
-  await s.recover(2 * 86400000);
-  expect(s.reads).toEqual([]);
-  const payment = (await s.balance()).payments.find((p) => p.saleId === s.sale)!;
-  const v = at.venue;
-  const stored = await inTx(v, (tx) => {
-    const row = tx.select().from(payments).where(eq(payments.billPaymentId, payment.id)).get()!;
-    return storeFoundRefunds(
-      tx,
-      { nodeId: v.cfg.nodeId, now: v.clock.now().instant },
-      row.id,
-      ["late", "another"].map((providerRefundRef) => ({
-        providerRefundRef,
-        amount: decimal("5.00"),
-        at: new Date(s.events[0]!.timestamp!),
-      })),
-    );
-  });
-  expect(stored).toHaveLength(1);
-  expect(
-    v.db
-      .select()
-      .from(paymentRefunds)
-      .all()
-      .map((r) => r.providerRefundRef)
-      .sort(),
-  ).toEqual(["another", "late"]);
-});
+it.each([false, true])(
+  "leaves a different equal refund to the daily check after a late one is accounted for, numbered %s",
+  async (numbered) => {
+    const s = await lateAdvance();
+    s.show();
+    if (numbered) {
+      s.events[0]!.status = "PENDING";
+      await s.recover();
+      s.events[0]!.status = "REFUNDED";
+    }
+    await s.recover(240000);
+    s.reads.length = 0;
+    await s.recover(2 * 86400000);
+    expect(s.reads).toEqual([]);
+    const payment = (await s.balance()).payments.find((p) => p.saleId === s.sale)!;
+    const v = at.venue;
+    const stored = await inTx(v, (tx) => {
+      const row = tx.select().from(payments).where(eq(payments.billPaymentId, payment.id)).get()!;
+      return storeFoundRefunds(
+        tx,
+        { nodeId: v.cfg.nodeId, now: v.clock.now().instant },
+        row.id,
+        ["late", "another"].map((providerRefundRef) => ({
+          providerRefundRef,
+          amount: decimal("5.00"),
+          at: new Date(s.events[0]!.timestamp!),
+        })),
+      );
+    });
+    expect(stored).toHaveLength(1);
+    expect(
+      v.db
+        .select()
+        .from(paymentRefunds)
+        .all()
+        .map((r) => r.providerRefundRef)
+        .sort(),
+    ).toEqual(["another", "late"]);
+  },
+);
 
 it("retries a late refund after the records check recovers without giving cash again", async () => {
   const s = await lateAdvance();

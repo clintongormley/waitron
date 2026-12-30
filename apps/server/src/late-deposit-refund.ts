@@ -19,6 +19,16 @@ import { storedActingConfig } from "./request-config.js";
 import { correctionOfLeg } from "./tender-refund-reservation.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
 
+export class LateRefundInsertFailed extends Error {
+  constructor(
+    readonly refund: typeof refunds.$inferSelect,
+    readonly bill: string,
+    cause: unknown,
+  ) {
+    super("Could not store the late refund", { cause });
+  }
+}
+
 // A refund belongs to one correction. The discarded correction keeps the staff decision.
 export async function storeLateDepositRefund(
   tx: Transaction,
@@ -60,11 +70,14 @@ export async function storeLateDepositRefund(
       providerPaymentRef: row.providerPaymentRef,
       state: "completed",
       providerStatus: "completed",
-      providerRefundRef,
+      providerRefundRef: row.providerRefundRef === providerRefundRef ? null : providerRefundRef,
       createdAt: row.failedAt!,
       completedAt,
     })
-    .returning();
+    .returning()
+    .catch((cause: unknown) => {
+      throw new LateRefundInsertFailed({ ...row, id }, bill, cause);
+    });
 }
 
 export const waitingLate = sql`${refunds.lateRefundOf} is not null and not exists

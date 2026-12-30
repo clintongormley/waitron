@@ -1,4 +1,4 @@
-import { fileLate, storeLateDepositRefund } from "./late-deposit-refund.js";
+import { fileLate, LateRefundInsertFailed, storeLateDepositRefund } from "./late-deposit-refund.js";
 import { countedOpen, shareEqual, alertLateRefund } from "./counted-refunds.js";
 import { and, eq, isNotNull, ne } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
@@ -27,6 +27,7 @@ import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js"
 import { AppError, centsToDecimal, decimalToCents, isAppError, jobOrigin } from "@waitron/shared";
 import {
   raiseCollectionReturned,
+  raiseRefundFound,
   raiseRefundOutcomeConflict,
   raiseTenderRefundConflict,
 } from "./bill-refund-alerts.js";
@@ -293,7 +294,15 @@ async function recordOutcome(
     deps.db,
     (tx) => recordOutcomeIn(tx, deps, id, evidence, signal, raisedBy),
     deps.log,
-  );
+  ).catch(async (error: unknown) => {
+    if (!(error instanceof LateRefundInsertFailed)) throw error;
+    // The failed write must roll back before the alert can survive it.
+    await withTransaction(deps.db, async (tx) => {
+      await requireEconomicWrite(tx, deps.cfg, deps.admission);
+      await raiseRefundFound(tx, error.refund, error.bill, deps.clock.now().instant);
+    });
+    throw error.cause;
+  });
   if (saved.lateRefundOf) await fileLate(deps, saved);
   return saved;
 }
