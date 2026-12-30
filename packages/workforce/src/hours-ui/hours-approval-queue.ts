@@ -41,7 +41,6 @@ import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-icon.js";
 
 import "@waitron/ui/src/components/wt-count-badge.js";
-import "@waitron/ui/src/components/wt-lozenge.js";
 
 export const approvalStyles = css`
   article {
@@ -708,7 +707,6 @@ export class HoursApprovalQueue extends LitElement {
     const decline = this.#t("hours.decline") + (this.dashboard ? "…" : "");
     const editHref = this.requestEditHref?.(item, date);
     return html`<article data-approval=${"hours-" + item.id} ?data-disputed=${disputed}>
-      ${this.dashboard && disputed ? html`<div><wt-lozenge tone="warning" wrap>${this.#t("hours.disputed")}</wt-lozenge></div>` : nothing}
       <header>
         ${this.dashboard ? html`<h3 data-approval-name tabindex="-1">${name}</h3>` : html`<strong data-approval-name>${name}</strong>`}
         <time datetime=${date}>${this.#shortDate(date)}</time>

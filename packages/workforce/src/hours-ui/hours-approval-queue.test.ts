@@ -111,6 +111,7 @@ it("interleaves disputed hours by date on Dashboard and keeps ineligible days ou
     { dashboard: true },
   );
   const cards = root.querySelectorAll("article");
+  expect(cards[0]!.querySelectorAll("wt-lozenge[tone=warning]")).toHaveLength(1);
   expect(cards[0]!.querySelector("wt-lozenge[tone=warning]")?.textContent).toBe("Disputed");
   expect(cards[1]!.textContent).toContain("Javier Torres");
   expect(root.querySelector(".finished li")?.textContent).toContain("Marta Ruiz");
