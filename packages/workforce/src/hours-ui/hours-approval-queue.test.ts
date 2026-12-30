@@ -257,8 +257,8 @@ it("labels each side of a dispute with the person who gave that time", async () 
   expect(unknownCard!.querySelectorAll("dt")[1]?.textContent?.trim()).toBe("A manager proposed");
   const [clock, proposal, worker, rota] = ownCard!.querySelectorAll("dd");
   expect(clock!.textContent).toContain("10:00–17:00 · 7 h");
-  expect(proposal!.querySelector("p")!.innerText).toBe("10:00–18:00");
-  expect(proposal!.querySelector("strong")).toBeNull();
+  expect(proposal!.querySelector("p")!.innerText).toBe("10:00–18:00 · 8 h");
+  expect(ownCard!.querySelector("dd strong")).toBeNull();
   expect(proposal!.textContent).toContain(`“${disputed.reason}”`);
   expect(worker!.textContent).toContain("10:00–01:15 (+1) · 15 h 15 min");
   expect(worker!.textContent).toContain("“I closed the bar.”");
@@ -1110,6 +1110,9 @@ it.each([true, false])(
     const rows = [...ask!.querySelectorAll("dd")].map((row) => row.textContent);
     expect(rows[0]).toContain("10:00–17:00 · 6 h 55 min");
     expect(rows[0]).toContain("Break 12:00–12:15");
+    expect(ask!.querySelector("dd")!.querySelectorAll("strong")[1]?.textContent).toBe(
+      "Break 12:00–12:15",
+    );
     expect(rows[1]).toContain("Break 12:00–12:30");
     expect(rows[1]).toContain("17:00 added by Waitron");
     expect(rows[2]).toContain("10:30–17:15");

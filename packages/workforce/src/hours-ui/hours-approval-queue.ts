@@ -167,11 +167,6 @@ export function currentItem(
 ): CorrectionItem | undefined {
   if (view.personId !== shown.personId || view.date !== workerDate(shown)) return undefined;
   const fresh = view.items.find(({ id }) => id === shown.id);
-  if (
-    shown.comparison &&
-    JSON.stringify(shown.comparison.rota) !== JSON.stringify(view.rotaShifts ?? [])
-  )
-    return undefined;
   return fresh && shownFacts(fresh) === shownFacts(shown) ? fresh : undefined;
 }
 
@@ -527,8 +522,14 @@ export class HoursApprovalQueue extends LitElement {
     return formatBusinessDate(date, this.locale);
   }
 
-  #hours(hours: ApprovalHours | undefined, date: string, total: boolean, clocked = false) {
-    if (!hours?.times.length) return this.#t("hours.nothing");
+  #hours(
+    hours: ApprovalHours | undefined,
+    date: string,
+    row: "asked" | "dispute" | "clocked" | "recorded",
+  ) {
+    if (!hours) return nothing;
+    if (!hours.times.length) return this.#t("hours.nothing");
+    const show = (text: string) => (row === "asked" ? html`<strong>${text}</strong>` : text);
     type Time = ApprovalHours["times"][number];
     const label = (t: Time) =>
       shortAttendanceLabel(storedAttendanceTime(t.at, t.offsetMinutes), date);
@@ -550,14 +551,14 @@ export class HoursApprovalQueue extends LitElement {
         const range = formatTimeRange(label(time), label(end));
         lines.push(
           html`<p>
-            ${total && minutes !== undefined ? html`<strong>${range} · ${formatDayLength(minutes)}</strong>` : range}
-            ${clocked && end.automatic ? html`<span>${this.#t("hours.time_added_by_waitron", { time: label(end) })}</span>` : nothing}
+            ${show(row !== "clocked" && minutes !== undefined ? range + " · " + formatDayLength(minutes) : range)}
+            ${(row === "clocked" || row === "recorded") && end.automatic ? html`<span>${this.#t("hours.time_added_by_waitron", { time: label(end) })}</span>` : nothing}
           </p>`,
         );
       } else if (time.kind === "break_start") {
         lines.push(
           html`<p>
-            ${next?.kind === "break_end" ? this.#t("hours.break_label") + " " + formatTimeRange(label(time), label(next)) : this.#t("hours.entry_break_start") + " " + label(time)}
+            ${show(next?.kind === "break_end" ? this.#t("hours.break_label") + " " + formatTimeRange(label(time), label(next)) : this.#t("hours.entry_break_start") + " " + label(time))}
           </p>`,
         );
       }
@@ -577,11 +578,10 @@ export class HoursApprovalQueue extends LitElement {
       (change) => "entryId" in change.target && !recordedEntry(item, change),
     );
     const reply = disputeReply(item);
-    const quoted = (reason: string) =>
-      html`<p class="muted">${this.#t("hours.quoted_reason", { reason })}</p>`;
+    const quoted = (reason: string) => html`<p>${this.#t("hours.quoted_reason", { reason })}</p>`;
     const clocked = detailRow(
       this.#t("hours.clocked"),
-      this.#hours(facts?.clocked, date, disputed, true),
+      this.#hours(facts?.clocked, date, disputed ? "recorded" : "clocked"),
     );
     const proposed =
       item.requestedByPersonId === this.personId
@@ -596,13 +596,13 @@ export class HoursApprovalQueue extends LitElement {
       <header>
         <strong>${name}</strong><time datetime=${date}>${this.#shortDate(date)}</time>
       </header>
-      ${disputed && this.dashboard ? html`<wt-lozenge tone="warning">${this.#t("hours.disputed")}</wt-lozenge>` : nothing}
+      ${disputed && this.dashboard ? html`<wt-lozenge tone="warning" wrap>${this.#t("hours.disputed")}</wt-lozenge>` : nothing}
       <dl class="details">
         ${disputed ? clocked : nothing}
-        ${detailRow(disputed ? proposed : this.#t("hours.asks_for"), html`${this.#hours(facts?.requested, date, !disputed)}${unlinked.map((change) => html`<p>${this.#t("attendance.time")} ${shortAttendanceLabel(storedAttendanceTime(change.at, change.offsetMinutes), date)}</p>`)}${disputed ? quoted(item.reason) : nothing}`)}
-        ${disputed ? detailRow(this.#t("hours.dispute_worker_says", { name: worker }), html`${facts?.worker ? this.#hours(facts.worker, date, true) : nothing}${reply ? quoted(reply) : nothing}`) : clocked}
-        ${detailRow(this.#t("hours.rota"), facts?.rota.length ? facts.rota.map((shift) => html`<p>${rotaRangeLabel(shift, date)}</p>`) : this.#t("hours.no_shift"))}
+        ${detailRow(disputed ? proposed : this.#t("hours.asks_for"), html`${this.#hours(facts?.requested, date, disputed ? "dispute" : "asked")}${unlinked.map((change) => html`<p>${this.#t("attendance.time")} ${shortAttendanceLabel(storedAttendanceTime(change.at, change.offsetMinutes), date)}</p>`)}${disputed ? quoted(item.reason) : nothing}`)}
         ${item.tipDepartmentNames?.length ? detailRow(this.#t("hours.department"), item.tipDepartmentNames.join(", ")) : nothing}
+        ${disputed ? detailRow(this.#t("hours.dispute_worker_says", { name: worker }), html`${facts?.worker ? this.#hours(facts.worker, date, "dispute") : nothing}${reply ? quoted(reply) : nothing}`) : clocked}
+        ${detailRow(this.#t("hours.rota"), facts?.rota.length ? facts.rota.map((shift) => html`<p>${rotaRangeLabel(shift, date)}</p>`) : this.#t("hours.no_shift"))}
       </dl>
       ${disputed ? nothing : quoted(item.reason)}
       <div class="actions">

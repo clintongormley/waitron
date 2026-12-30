@@ -1,4 +1,4 @@
-import { approvalComparison, requestDay } from "./attendance-comparison.js";
+import { comparisonsForPerson, requestDay } from "./attendance-comparison.js";
 import { dayApprovalsForPerson } from "./day-approvals.js";
 import type { PaidBreakPolicy } from "./ruleset.js";
 import { and, eq, getTableColumns, isNull, sql } from "drizzle-orm";
@@ -220,12 +220,14 @@ export async function readAttendanceDay(
     endsAt,
     endsOffsetMinutes,
   }));
-  for (const item of items) {
-    if (
+  const pending = items.filter(
+    (item) =>
       requestDay(item) === scope.date &&
-      (item.status === "waiting-manager" || item.status === "disputed")
-    )
-      item.comparison = approvalComparison(item, entries, rotaShifts, policy);
+      (item.status === "waiting-manager" || item.status === "disputed"),
+  );
+  if (pending.length) {
+    const compare = comparisonsForPerson(entries, policy);
+    for (const item of pending) item.comparison = compare(item, rotaShifts);
   }
   return {
     personId: scope.personId,

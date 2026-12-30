@@ -730,9 +730,11 @@ it("reads the day's rota shifts, leaving out another day's, and has none on a da
       endsOffsetMinutes: 60,
     },
   ]);
+  await shift(personId, "2026-01-04");
   const { end } = await shift();
   expect((await queue()).finishedDays[0]?.plannedMinutes).toBe(390);
   await request(end);
+  expect((await queue()).items[0]?.comparison?.clocked.minutes).toEqual([480]);
   expect((await queue()).items[0]?.comparison?.rota).toEqual((await day()).rotaShifts);
   expect(await day("2026-01-07")).not.toHaveProperty("rotaShifts");
 });
@@ -1071,4 +1073,39 @@ it("compares a break-only request across split shifts with a paid break and over
     "06T01:00",
   ]);
   expect(facts.clocked.times[4]?.at).toContain("21:30");
+});
+
+it("keeps a disputed proposal when another request changes the same clock-out", async () => {
+  const { end } = await shift();
+  const proposal = await send(
+    {
+      action: "propose",
+      personId,
+      changes: [{ target: { entryId: end }, at: "2026-01-05T16:00:00Z", offsetMinutes: 0 }],
+      reason: "Left early",
+    },
+    manager,
+    manager,
+  );
+  await send({ action: "disagree", itemId: proposal.entryIds[0]!, reason: "I closed" });
+  const later = await request(end, "2026-01-05T17:30:00Z");
+  await send({ action: "approve", itemId: later.entryIds[0]! }, manager, manager);
+  expect((await queue()).items[0]?.comparison).toMatchObject({
+    clocked: { minutes: [510] },
+    requested: { minutes: [420] },
+  });
+});
+
+it("marks only the automatic time, not the approved replacement", async () => {
+  const input = { nodeId, personId, offsetMinutes: 0, origin };
+  await run((tx) => backend.clockIn(tx, { ...input, at: "2026-01-05T09:00:00Z" }));
+  const openEntryId = (await readRecordedEntries(suite.db, { personId }))[0]!.entryId;
+  const out = await run((tx) =>
+    backend.recordAutomaticClose(tx, { ...input, openEntryId, at: "2026-01-05T23:48:00Z" }),
+  );
+  const earlier = await request(out, "2026-01-05T17:00:00Z");
+  expect((await queue()).items[0]?.comparison?.clocked.times[1]?.automatic).toBe(true);
+  await send({ action: "approve", itemId: earlier.entryIds[0]! }, manager, manager);
+  await request(openEntryId, "2026-01-05T08:30:00Z");
+  expect((await queue()).items[0]?.comparison?.clocked.times[1]?.automatic).toBe(false);
 });

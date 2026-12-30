@@ -64,19 +64,23 @@ export function dayEditorRows(view: AttendanceDayView, requested: AttendanceChan
 export function previewDayMinutes(view: AttendanceDayView, changes: AttendanceChange[]): number {
   const entries = view.record.entries.map(({ entry }) => entry);
   return projectWorkSessions(
-    previewEntries(view.personId, entries, changes),
+    previewEntries(view.personId, previewSource(entries), changes),
     view.paidBreakPolicy,
   ).reduce((total, session) => total + session.workedMinutes, 0);
 }
 
-export function previewEntries(
-  personId: string,
-  entries: TimeEntryRecord[],
-  changes: AttendanceChange[],
-) {
+export function previewSource(entries: TimeEntryRecord[]) {
   const byId = new Map(entries.map((entry) => [entry.entryId, entry]));
   const effective = new Map(effectiveClockEntries(entries).map((entry) => [entry.entryId, entry]));
-  return changes.flatMap<(typeof entries)[number]>(({ target, at, offsetMinutes }, sequenceNo) => {
+  return { byId, effective };
+}
+
+export function previewEntries(
+  personId: string,
+  { byId, effective }: ReturnType<typeof previewSource>,
+  changes: AttendanceChange[],
+) {
+  return changes.flatMap<TimeEntryRecord>(({ target, at, offsetMinutes }, sequenceNo) => {
     if ("missingKind" in target)
       return [
         {

@@ -1,4 +1,4 @@
-import { approvalComparison, requestDay } from "./attendance-comparison.js";
+import { comparisonsForPerson, requestDay } from "./attendance-comparison.js";
 import { publishedShifts } from "./schedule-reads.js";
 import { nextDate } from "./record-dates.js";
 import type { RotaShift } from "./attendance-contract.js";
@@ -148,14 +148,13 @@ export async function readAttendanceManagerQueue(
       shifts.push({ startsAt, startsOffsetMinutes, endsAt, endsOffsetMinutes });
       planned.set(key, shifts);
     }
-    for (const item of items) {
-      const rota = planned.get(item.personId + "/" + requestDay(item)) ?? [];
-      item.comparison = approvalComparison(
-        item,
-        entriesByPerson.get(item.personId)!,
-        rota,
+    for (const [personId, requests] of groupByPerson(items)) {
+      const compare = comparisonsForPerson(
+        entriesByPerson.get(personId)!,
         totalsOptions?.paidBreakPolicy ?? null,
       );
+      for (const item of requests)
+        item.comparison = compare(item, planned.get(personId + "/" + requestDay(item)) ?? []);
     }
     for (const day of finishedDays) {
       const rota = planned.get(day.personId + "/" + day.date);
