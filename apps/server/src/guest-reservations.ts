@@ -1,7 +1,3 @@
-import { refuse } from "./collection-send.js";
-import { deleteDishes } from "./working-order-removal.js";
-import { regroupBills } from "./set-menu-regroup.js";
-import { readBillBalance } from "./bill-balance.js";
 import { centsToDecimal, decimal, decimalToCents } from "@waitron/shared";
 import { bodyId, object } from "./menu-request-fields.js";
 import { bumpPartyRevision, survivingParty } from "./party-revision.js";
@@ -91,6 +87,9 @@ export async function releaseGuestReservations(
           .get();
         if (seat) {
           const { portions } = row.pending as typeof row.pending & { portions: string[][] };
+          // Restore also releases reservations, but its standalone tools ship without the email theme.
+          const { deleteDishes } = await import("./working-order-removal.js");
+          const { regroupBills } = await import("./set-menu-regroup.js");
           await deleteDishes(
             tx,
             cancelledBill,
@@ -268,10 +267,14 @@ export async function roundSeat(
     .orderBy(desc(bookingPaid(tx)), workingOrders.billNumber);
   for (const { id, prepaid, ready } of seats) {
     if (!prepaid) return { id, credit: 0 };
+    const { readBillBalance } = await import("./bill-balance.js");
     const { outstanding, total } = await readBillBalance(tx, id, { now: null });
     const credit = -decimalToCents(outstanding);
     if (!ready) {
-      if (credit > 0) refuse(409, "bill.payment_in_progress", {});
+      if (credit > 0) {
+        const { refuse } = await import("./collection-send.js");
+        refuse(409, "bill.payment_in_progress", {});
+      }
       continue;
     }
     if (credit > 0 || !decimalToCents(total)) return { id, credit };
