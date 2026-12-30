@@ -1,4 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { captureError, triggerRaised, orderEvents } from "@waitron/db";
+import { bookingAdvanceServices } from "./booking-advance.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { bookingReleaseDetail } from "./booking-release.js";
@@ -241,3 +244,57 @@ it.each(["kept", "given_back", "used"] as const)(
     expect(await describe()).toMatchObject({ outcome: before.outcome, usedOn: before.usedOn });
   },
 );
+
+it("keeps only the destination payment after the original box returns its receipt", async () => {
+  const { old, billId, other, mia, bookingId } = await tables();
+  on(old).ok(await take(old, billId, mia));
+  const now = await takeOverOnCopy(old);
+  const db = now.venue.db;
+
+  await answerNotPaid(now, other);
+  const detail = await inTx(now.venue, (tx) =>
+    bookingReleaseDetail(tx, BOOKINGS_CUSTOMERS, billId, bookingId),
+  );
+  const original = detail.payments[0]!.billPaymentId;
+  const count = () => db.all(sql`select id from bill_payments where id=${original}`);
+  expect(count()).toHaveLength(1);
+  const event = {
+    kind: "booking.released",
+    actorId: now.venue.operatorId,
+    fromOrderId: billId,
+    detail,
+  } as const;
+  expect(
+    triggerRaised(
+      await captureError(() => db.insert(orderEvents).values(event)),
+      "booking release refused",
+    ),
+  ).toBe(true);
+  await answerNotPaid(now, billId);
+  await cash(old, billId, "5.00");
+  await inTx(now.venue, async (tx) => {
+    await tx.insert(orderEvents).values(event);
+    const services = bookingAdvanceServices(now.venue.cfg, {
+      ...now.venue,
+      admission: testTradingAdmission(),
+    });
+    await services.applySeatedAdvances(tx, other, now.venue.adminId, [mia]);
+  });
+  expect(count()).toEqual([]);
+
+  const links = () =>
+    db.all(
+      sql`select working_order_id, bill_payment_id from bill_advances where advance_sale_id=${mia}`,
+    );
+  const before = links();
+  expect(before).toMatchObject([{ working_order_id: other }]);
+  const returned = await returnedTo(now, old);
+  expect(returned.length).toBeGreaterThan(0);
+  expect(returned.every(Boolean)).toBe(true);
+  expect(count()).toEqual([]);
+  expect(links()).toEqual(before);
+  expect(await offered(now, other)).toEqual([]);
+  await expect(
+    inTx(now.venue, (tx) => bookingReleaseDetail(tx, BOOKINGS_CUSTOMERS, other, bookingId)),
+  ).rejects.toMatchObject({ code: "booking.payments_changed" });
+});

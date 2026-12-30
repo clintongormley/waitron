@@ -188,6 +188,7 @@ export const ALL_MODULES: readonly WaitronModule[] = [
       migrationTriggers: [
         "bill_advances_no_update",
         "bill_advances_no_delete",
+        "booking_release",
         "bill_payments_no_delete",
       ],
     },

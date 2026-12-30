@@ -1,11 +1,22 @@
+import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { bookingReleaseDetail } from "./booking-release.js";
 import { BOOKINGS_CUSTOMERS, bookings } from "@waitron/bookings";
 import { seedBusinessDay } from "@waitron/db/testing/seed.js";
-import { billPayments, parties, sales, workingOrders, type Transaction } from "@waitron/db";
+import {
+  invoiceCorrections,
+  taxpayer,
+  captureError,
+  triggerRaised,
+  billPayments,
+  parties,
+  sales,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   createPinThrottle,
@@ -474,6 +485,85 @@ it("keeps the original Dashboard choices together and refuses a different or mix
   await put([await deposit(other)]);
   await expect(detail(bookingId)).rejects.toMatchObject(changed);
 });
+
+it.each([false, true])(
+  "releases both exact choices only without an open invoice correction (open %s)",
+  async (open) => {
+    const { tabId } = await seatedWith(venue, TORTE);
+    const bookingId = await book();
+    const ids = [await deposit(bookingId), await deposit(bookingId)];
+    await inTx(venue, (tx) =>
+      tx.update(taxpayer).set({ taxpayerDomicile: "8 Fiscal Street, Madrid" }),
+    );
+    const cookie = await inTx(venue, (tx) => adminTillCookie(tx, venue));
+    const { invoiceSaleId } = await makeFullInvoice(venue.app, cookie, ids[0]!);
+    const services = bookingAdvanceServices(venue.cfg, {
+      ...venue,
+      admission: testTradingAdmission(),
+    });
+    const saved = await inTx(venue, async (tx) => {
+      await services.applySeatedAdvances(tx, tabId, venue.adminId, ids);
+      return bookingReleaseDetail(tx, BOOKINGS_CUSTOMERS, tabId, bookingId);
+    });
+    const db = suite.db;
+    const invoices = await db.select().from(sales);
+    const release = (payments: typeof saved.payments) =>
+      db.run(sql`
+    insert into order_events(id, kind, at, actor_id, from_order_id, detail)
+    values (${randomUUID()}, 'booking.released', ${new Date().toISOString()}, ${venue.operatorId},
+            ${tabId}, ${JSON.stringify({ bookingId, payments })})`);
+    if (open) {
+      await inTx(venue, (tx) =>
+        tx.insert(invoiceCorrections).values({
+          originalSaleId: invoiceSaleId,
+          submissionId: randomUUID(),
+          fingerprint: "seeded",
+          gross: 100,
+          reason: "Goodwill",
+          requestedBy: venue.adminId,
+          authorizedBy: venue.adminId,
+          viaOverride: false,
+          source: "device",
+          deviceId: venue.deviceId,
+          nodeId: venue.cfg.nodeId,
+          state: "open",
+        }),
+      );
+      expect(
+        triggerRaised(await captureError(() => release(saved.payments)), "booking release refused"),
+      ).toBe(true);
+      return;
+    }
+    const first = saved.payments[0]!,
+      second = saved.payments[1]!;
+    for (const invalid of [
+      [first],
+      [first, first],
+      [first, { ...second, applied: 3999 }],
+      [first, { ...second, requestedBy: venue.operatorId }],
+    ]) {
+      expect(
+        triggerRaised(await captureError(() => release(invalid)), "booking release refused"),
+      ).toBe(true);
+    }
+    const links = () => db.all(sql`select * from bill_advances where working_order_id=${tabId}`);
+    const rows = () => db.all(sql`select * from bill_payments where working_order_id=${tabId}`);
+    expect(links()).toHaveLength(2);
+    expect(rows()).toHaveLength(2);
+    release(saved.payments);
+    expect(links()).toEqual([]);
+    expect(rows()).toEqual([]);
+    expect(await db.select().from(sales)).toEqual(invoices);
+    expect(
+      db.all(
+        sql`select actor_id,detail from order_events where from_order_id=${tabId} and kind='booking.released'`,
+      ),
+    ).toEqual([{ actor_id: venue.operatorId, detail: JSON.stringify(saved) }]);
+    expect(
+      triggerRaised(await captureError(() => release(saved.payments)), "booking release refused"),
+    ).toBe(true);
+  },
+);
 
 it("puts all waiting payments on a seated table’s bill once, only as seen", async () => {
   const {

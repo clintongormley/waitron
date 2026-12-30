@@ -1527,6 +1527,7 @@ describe("append-only triggers at boot", () => {
     const guards = [
       "bill_advances_no_update",
       "bill_advances_no_delete",
+      "booking_release",
       "bill_payments_no_delete",
     ];
     tamper(venueDir, guards.map((name) => `drop trigger ${name};`).join(" "));

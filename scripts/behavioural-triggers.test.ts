@@ -138,6 +138,7 @@ const EXPECTED_TRIGGERS = [
   "day_cutover_changes_no_update",
   "bill_advances_no_update",
   "bill_advances_no_delete",
+  "booking_release",
   "bill_payments_guard_update",
   "bill_payments_invoice_choice_insert",
   "bill_payments_no_delete",
