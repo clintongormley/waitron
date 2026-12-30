@@ -106,7 +106,12 @@ it("starts from the venue pack and saves the manager's displayed figures", async
   const first = profile.versions[0]!;
   expect(inForce(profile.versions, list.today)).toBe(first);
   WORKFORCE_CONFIGURATION_TRANSFER.validate({
-    rule_profile_versions: [{ starts_on: first.startsOn, figures: JSON.stringify(first.figures) }],
+    rule_profiles: [
+      { id: profile.id, name: profile.name, name_folded: "floor", revision: profile.revision },
+    ],
+    rule_profile_versions: [
+      { profile_id: profile.id, starts_on: first.startsOn, figures: JSON.stringify(first.figures) },
+    ],
   });
   expect(profile).toMatchObject({
     name: "Floor",
