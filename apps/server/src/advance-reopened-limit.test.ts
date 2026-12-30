@@ -141,3 +141,43 @@ describe("a booking's payment on a reopened bill cut below it", () => {
     },
   );
 });
+
+describe("what is left to refund of a booking's payment on a reopened bill", () => {
+  it.each([
+    ["15.00", "0.00"],
+    ["5.00", "10.00"],
+  ])("leaves out %s already given back, before and after the close", async (back, left) => {
+    const { billId, advanceSaleId } = await bookedParty(
+      { ...advanceVenue, offerFor: () => advanceVenue.offerFor("Small plate") },
+      "Set dinner",
+      { quantity: "12", amount: "15.00" },
+    );
+    await post(`/api/working-orders/${billId}/booking-payments`, { advanceSaleId });
+    await settled.pay(billId, "card", "45.00");
+    await reopen(billId);
+    ok(await settled.billDiscount(billId, "50.00"));
+    const refundable = async () => {
+      const { payments } = await onAdvance.balance(billId);
+      return payments.map(({ saleId, refundable: { applied }, refundableWithoutOwing }) => [
+        saleId === advanceSaleId ? "booking" : "card",
+        applied,
+        refundableWithoutOwing,
+      ]);
+    };
+    expect(await refundable()).toEqual([
+      ["booking", "15.00", "15.00"],
+      ["card", "45.00", "45.00"],
+    ]);
+
+    await refund(billId, advanceSaleId, back);
+    expect(await refundable()).toEqual([
+      ["booking", left, left],
+      ["card", "45.00", back === "15.00" ? "35.00" : "45.00"],
+    ]);
+
+    await refund(billId, null, back === "15.00" ? "35.00" : "45.00");
+    await close(billId, "print", 13);
+    expect((await refundable())[0]!.slice(0, 2)).toEqual(["booking", left]);
+    expect(onAdvance.filedByRate(billId)).toEqual({ "10.00": 1000 });
+  });
+});

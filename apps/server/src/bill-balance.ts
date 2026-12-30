@@ -446,10 +446,7 @@ function toView(
     | undefined,
   advance:
     | (PaymentMoney &
-        Pick<
-          AdvancePaymentMoney,
-          "bookingRecord" | "saleId" | "fullInvoiceSaleId" | "ticket" | "givenBack"
-        > & {
+        AdvancePaymentMoney & {
           takenOffBy: TakenOffBy | undefined;
         })
     | undefined,
@@ -567,15 +564,20 @@ function toView(
     }),
   };
 }
-/** What is left to refund of a received payment: for an advance, what is left of it; for any other,
- * its amount and tip less every refund of it that has not failed. */
+/** What is left to refund of a received payment: for an advance, what is left of it less the
+ * refunds whose correction is not filed; for any other, its amount and tip less every refund of it
+ * that has not failed. */
 export function refundableOf(
   payment: PaymentRow,
   own: readonly PaymentRefund[],
-  advance: PaymentMoney | undefined,
+  advance: (PaymentMoney & Pick<AdvancePaymentMoney, "toCorrect">) | undefined,
 ): { applied: Decimal; tip: Decimal } {
   if (payment.state !== "received") return { applied: ZERO, tip: ZERO };
-  if (advance !== undefined) return { applied: advance.netApplied, tip: advance.netTip };
+  if (advance !== undefined)
+    return {
+      applied: subtractDecimal(advance.netApplied, centsToDecimal(advance.toCorrect)),
+      tip: advance.netTip,
+    };
   const held = own.filter((refund) => refund.state !== "failed");
   const less = (amount: number, pick: (refund: PaymentRefund) => number) =>
     centsToDecimal(
@@ -731,11 +733,7 @@ export async function readBillBalance(
       ? undefined
       : {
           ...payment,
-          bookingRecord: advance.bookingRecord,
-          saleId: advance.saleId,
-          fullInvoiceSaleId: advance.fullInvoiceSaleId,
-          ticket: advance.ticket,
-          givenBack: advance.givenBack,
+          ...advance,
           takenOffBy: takenOff.get(advance.saleId),
         };
   };
