@@ -199,6 +199,7 @@ export class HoursDayDialog extends LitElement {
       :host([dashboard]) .waiting.manager {
         margin-inline: 0;
       }
+      [data-waiting] .withdraw,
       [data-waiting] section + section {
         margin-block-start: var(--wt-space-3);
       }
@@ -492,7 +493,7 @@ export class HoursDayDialog extends LitElement {
             this.manager?.withdraw &&
             workerDate(item) === view.date &&
             item.requestedByPersonId === this.manager.viewerId
-              ? html`<p>
+              ? html`<p class="withdraw">
                   <wt-button
                     variant="secondary"
                     data-withdraw

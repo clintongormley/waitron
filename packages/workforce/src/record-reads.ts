@@ -249,6 +249,13 @@ export async function readOutstandingHoursEntries(
     where request.person_id = ${personId} and request.entry_kind = 'correction'
       and request.correction_status = 'requested'
       and request.correction_direction in ('worker_request', 'manager_proposal')
+      and request.id not in (
+        select member.value from attendance_answers edit
+        join attendance_answers prior on prior.id = json_extract(edit.input, '$.replaces')
+          and prior.person_id = edit.person_id and prior.action = 'propose'
+        cross join json_each(prior.entry_ids) member
+        where edit.person_id = ${personId} and edit.action = 'propose'
+      )
       and ${hasNoApprovedReplacement(sql`request.corrects_entry_id`, sql`request.person_id`)}
       and not exists (
         select 1 from time_entries decision indexed by time_entries_person_event_idx

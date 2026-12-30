@@ -2057,3 +2057,33 @@ it.each([false, true])("keeps departments in clock order (remove lunch %s)", asy
   const saved = await f.run((tx) => savedTipAssignments(tx, result.entryIds));
   expect(saved.get(result.entryIds[0]!)?.[0]?.departments).toEqual([remove ? "deli" : "bar"]);
 });
+
+it("reads only the latest boundary after withdrawing a revised finish", async () => {
+  const { end } = await shift();
+  const proposal = {
+    action: "propose" as const,
+    personId: f.personId,
+    date: "2026-01-05",
+    reason: "Later finish",
+    changes: [{ target: { entryId: end }, at: "2026-01-05T18:00:00Z", offsetMinutes: 0 }],
+  };
+  const first = await send(proposal, f.manager);
+  const last = await send({ ...proposal, replaces: first.commandId, reason: "Checked" }, f.manager);
+  const latest = await shift("2026-03-02");
+  const outstanding = () =>
+    f.run((tx) =>
+      recordReads.readOutstandingHoursEntries(tx, {
+        personId: f.personId,
+        questionWindows: [],
+        questionEntryIds: [],
+      }),
+    );
+  expect((await outstanding()).map((e) => e.entryId)).toContain(end);
+  await send(
+    { ...proposal, withdraw: true, replaces: last.commandId, changes: [], reason: "" },
+    f.manager,
+  );
+  expect((await outstanding()).map((e) => e.entryId)).toEqual([latest.end]);
+  const getHours = () => read({ kind: "month", date: "2026-03-02" });
+  await expectFullHistoryResult(await getHours(), getHours);
+});

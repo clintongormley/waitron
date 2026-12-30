@@ -1177,6 +1177,7 @@ it("withdraws only my waiting change from the open day and keeps the reason in H
     { ...mine, id: "other", requestedByPersonId: "other", reason: "Early start" },
     mine,
     { ...mine, id: "also", reason: "Break" },
+    { ...mine, id: "dispute", status: "disputed", reason: "Question" },
     { ...mine, id: "yesterday", date: "2026-01-04", reason: "Overnight" },
   ];
   const day = await openDay(m.root);
@@ -1185,6 +1186,8 @@ it("withdraws only my waiting change from the open day and keeps the reason in H
     "Late finish",
   );
   expect(day.querySelector("[data-withdraw]")?.textContent?.trim()).toBe("Withdraw change");
+  const action = day.querySelector("[data-withdraw]")!.parentElement!;
+  expect(getComputedStyle(action).marginBlockStart).toBe("12px");
   hours.pending.items[1] = { ...mine, status: "withdrawn" };
   const save = deferred<void>();
   m.hold("POST", save.promise);
@@ -1207,6 +1210,11 @@ it("withdraws only my waiting change from the open day and keeps the reason in H
     changes: [],
     reason: "",
   });
+  await expect.poll(() => m.root.querySelector("workforce-hours-day-dialog")).toBeNull();
+  const view = await record(m.root);
+  await expect
+    .poll(() => view.shadowRoot!.activeElement)
+    .toBe(view.shadowRoot!.querySelector('[data-day="2026-01-05"]'));
   const history = (await openDay(m.root)).querySelector(".day-history")?.textContent;
   expect(history).toContain("Late finish");
   expect(history).toContain("Withdrawn");

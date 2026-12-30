@@ -28,6 +28,7 @@ import { WorkforceBackend } from "./clocking.js";
 import * as responses from "./attendance-responses.js";
 import { upsertAttendanceQuestion } from "./attendance-questions.js";
 import { attendanceQuestions } from "./schema/attendance.js";
+import { projectCorrectionItems } from "./attendance-responses.js";
 import { readRecordedEntries } from "./record-reads.js";
 import {
   mergeAttendanceQuestions,
@@ -2352,7 +2353,18 @@ it("only the sender can withdraw a missing finish, with no change to the clock o
   await setBuiltInRoleForTest(suite.db, other, "manager");
   const undo = await withdraw(edit.commandId);
   await refused(() => send(undo, other), "correction.not_pending");
+  if (undo.action !== "propose" || edit.action !== "propose") throw new Error("Expected proposals");
+  await refused(() => send({ ...undo, date: "2026-01-06" }, manager), "correction.not_pending");
+  await refused(() => send({ ...undo, changes: edit.changes }, manager), "correction.invalid");
   const result = await send(undo, manager);
+  const receipts = await suite.db.select().from(attendanceAnswers);
+  const withdrawal = receipts.find((r) => r.id === undo.commandId)!;
+  const unordered = [withdrawal, ...receipts.filter((r) => r !== withdrawal)];
+  expect(
+    projectCorrectionItems(await readRecordedEntries(suite.db, { personId }), unordered).map(
+      (i) => i.id,
+    ),
+  ).toEqual([edit.commandId]);
   expect(await send(undo, manager)).toEqual({ ...result, replayed: true });
   const day = await workDay();
   expect(day.items.map((i) => [i.status, i.reason, i.readyToApply])).toEqual([
