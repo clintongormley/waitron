@@ -449,10 +449,19 @@ describe("a contract that has ended", () => {
       monthEnd: null,
     });
     expect(hugo("-1")).toMatchObject({
+      owed: ["1:30 by null"],
       question: null,
       start: "1:30",
-      most: "2:30",
-      monthEnd: "2026-12 -1:00 leaves 1:30",
+      most: "1:30",
+      monthEnd: null,
+    });
+    expect(hugo("+3")).toMatchObject({
+      total: "5:30",
+      owed: ["2:30 by null", "3:00 by null"],
+      question: null,
+      start: "5:30",
+      most: "5:30",
+      monthEnd: null,
     });
   });
   it("needs the rota only up to its last day", () => {
@@ -465,13 +474,83 @@ describe("a contract that has ended", () => {
       }),
     ).toMatchObject({ owed: ["2:30 by 2027-03-31"], question: "1:30 from 2026-11" });
   });
-  it("owes its last month's extra hours when that month closes", () => {
-    const input = { today: "2027-01-05", ending: "2026-12-20" };
-    expect(owed({ ...input, months: [open("2026-12", part("+2"))] })).toMatchObject({
-      total: "0:00",
+  it("owes its last month's extra hours from the day after its last day, and only once", () => {
+    const on = (today: string, december: OwedMonth) =>
+      owed({ today, ending: "2026-12-20", months: [december] });
+    const running = open("2026-12", part("+2"));
+    expect(on("2026-12-20", running)).toMatchObject({ total: "0:00", lines: [] });
+    const settled = { owed: ["2:00 by null"], lines: ["month 2026-12 2:00"] };
+    expect(on("2026-12-21", running)).toMatchObject(settled);
+    expect(on("2027-01-05", running)).toMatchObject(settled);
+    expect(on("2027-01-05", closed("2026-12", part("+2")))).toMatchObject(settled);
+  });
+  it("settles a month that is still open before the last one", () => {
+    const months = [
+      open("2026-12", part("+2")),
+      open("2027-01", part("-1", TIME_OFF, { before: "2027-01-04" })),
+    ];
+    const on = (today: string) => owed({ today, ending: "2027-01-03", months });
+    expect(on("2027-01-03")).toMatchObject({ total: "0:00", lines: [] });
+    expect(on("2027-01-05")).toMatchObject({
+      owed: ["1:00 by null"],
+      lines: ["month 2026-12 2:00", "month 2027-01 -1:00"],
+      monthEnd: null,
     });
-    expect(owed({ ...input, months: [closed("2026-12", part("+2"))] })).toMatchObject({
-      owed: ["2:00 by null"],
+  });
+  it("keeps the day an earlier month closed", () => {
+    // The hour on payroll on the 10th comes off November, which had closed by then.
+    const input = {
+      today: "2026-12-22",
+      ending: "2026-12-20",
+      months: [closed("2026-11", part("+1")), open("2026-12", part("0"))],
+    };
+    expect(owed({ ...input, payroll: [toPayroll("2026-12-10", "1")] })).toMatchObject({
+      total: "0:00",
+      lines: ["month 2026-11 1:00", "payroll pay 2026-12 -1:00"],
+    });
+  });
+  describe("with 5 h 30 min put on December's payroll on the 22nd", () => {
+    const leaver = (december: string, isClosed: boolean) =>
+      owed({
+        today: isClosed ? "2027-01-05" : "2026-12-28",
+        ending: "2026-12-20",
+        months: [
+          closed("2026-11", part("+2:30", EITHER)),
+          (isClosed ? closed : open)("2026-12", part(december, EITHER)),
+        ],
+        payroll: [toPayroll("2026-12-22", "5:30")],
+      });
+    it.each([
+      ["28 December", false],
+      ["5 January, with December closed", true],
+    ])("follows a clock-in corrected later, on %s", (_name, isClosed) => {
+      expect(leaver("+3", isClosed)).toMatchObject({
+        total: "0:00",
+        owed: [],
+        makeUp: [],
+        paid: ["2026-12 part 0:00 full 5:30"],
+        lines: ["month 2026-11 2:30", "month 2026-12 3:00", "payroll pay 2026-12 -5:30"],
+      });
+      expect(leaver("+3:30", isClosed)).toMatchObject({
+        owed: ["0:30 by null"],
+        paid: ["2026-12 part 0:00 full 5:30"],
+      });
+      expect(leaver("+2:30", isClosed)).toMatchObject({
+        total: "0:00",
+        owed: [],
+        makeUp: [],
+        paid: ["2026-12 part 0:00 full 5:00"],
+        lines: ["month 2026-11 2:30", "month 2026-12 2:30", "payroll pay 2026-12 -5:00"],
+      });
+    });
+  });
+  it("still counts what a row of its last day gave above what there was", () => {
+    const input = { ending: "2026-12-20", payroll: [toPayroll("2026-12-20", "4")] };
+    const months = [closed("2026-11", part("+1")), open("2026-12", part("0"))];
+    expect(owed({ ...input, today: "2026-12-22", months })).toMatchObject({
+      total: "0:00",
+      paid: ["2026-12 part 0:00 full 4:00"],
+      lines: ["month 2026-11 1:00", "payroll pay 2026-12 -4:00", "lapsed 2026-12-20 3:00"],
     });
   });
   it("shares nothing with a contract after a gap", () => {

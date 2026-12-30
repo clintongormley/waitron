@@ -161,12 +161,11 @@ function record(books: Books, source: LineSource, act: () => void): void {
   if (minutes !== 0) books.lines.push({ minutes, ...source });
 }
 
-/** Hours to make up lapse once `day` is over: those due by then, or all if the contract has ended. */
-function lapse(books: Books, day: string, ending: string | null): void {
-  const end = ending !== null && ending <= day ? ending : null;
+/** Hours to make up lapse once `day` is over: those due by then, or all of them on `ending`. */
+function lapse(books: Books, day: string, ending: string | null = null): void {
   const lapsed = new Map<string, number>();
   for (const entry of books.makeUp) {
-    const on = entry.by !== null && entry.by <= (end ?? day) ? entry.by : end;
+    const on = ending ?? (entry.by !== null && entry.by <= day ? entry.by : null);
     if (on === null) continue;
     lapsed.set(on, (lapsed.get(on) ?? 0) + entry.minutes);
     entry.minutes = 0;
@@ -200,13 +199,13 @@ function settleMonth(books: Books, { month, parts }: OwedMonth, ending: string |
       });
     }
   });
-  lapse(books, lastDay(month), ending);
+  lapse(books, lastDay(month), ending?.startsWith(month) ? ending : null);
 }
 
 function addToPayroll(
   books: Books,
   row: HoursOwedInput["payroll"][number],
-  months: readonly OwedMonth[],
+  { months, ending }: HoursOwedInput,
 ): void {
   record(books, { kind: "payroll", id: row.id, month: row.month }, () => {
     let left = row.workedMinutes;
@@ -225,21 +224,20 @@ function addToPayroll(
     dropUsedUp(books.owed);
     if (row.answersQuestion) for (const entry of books.owed) entry.waiting = false;
 
+    const day = row.at.slice(0, 10);
+    // Nobody who has left can make hours up: the row gives payroll that much less.
+    if (ending !== null && day > ending) return;
     const parts = months.flatMap((month) => month.parts);
-    const inForce = parts.filter((part) => part.from <= row.at.slice(0, 10)).at(-1);
+    const inForce = parts.filter((part) => part.from <= day).at(-1);
     pay(books, row.month, inForce?.fullTime ?? false, left);
     const by = makeUpBy(row.month, row.makeUpMonths);
     add(books.makeUp, { minutes: left, month: row.month, by });
   });
 }
 
-function correctBalance(
-  books: Books,
-  row: HoursOwedInput["corrections"][number],
-  ending: string | null,
-): void {
+function correctBalance(books: Books, row: HoursOwedInput["corrections"][number]): void {
   // Otherwise the correction would disappear into hours nobody saw on that day.
-  lapse(books, addDay(row.at.slice(0, 10), -1), ending);
+  lapse(books, addDay(row.at.slice(0, 10), -1));
   record(books, { kind: "correction", id: row.id }, () => {
     const isTimeOff = row.side === "time_off";
     if (row.changeMinutes < 0) {
@@ -257,8 +255,18 @@ function correctBalance(
   });
 }
 
-/** Closed months and people's choices, in the order they happened. */
-function settledBooks({ before, months, payroll, kept, corrections, ending }: HoursOwedInput) {
+const hasEnded = ({ today, ending }: HoursOwedInput) => ending !== null && ending < today;
+
+/** When a month counts: as it closes, or at the latest the day after the contract ends. */
+function settlesAt({ month, closedAt }: OwedMonth, { today, ending }: HoursOwedInput) {
+  if (ending === null || ending >= today || month > ending) return closedAt;
+  const dayAfter = addDay(ending, 1);
+  return closedAt !== null && closedAt < dayAfter ? closedAt : dayAfter;
+}
+
+/** Settled months and people's choices, in the order they happened. */
+function settledBooks(input: HoursOwedInput) {
+  const { before, months, payroll, kept, corrections, ending } = input;
   const books: Books = { owed: [], makeUp: [], lines: [], extraByMonth: new Map() };
   if (before !== null) {
     record(books, { kind: "before" }, () =>
@@ -268,11 +276,12 @@ function settledBooks({ before, months, payroll, kept, corrections, ending }: Ho
   const events: { at: string; act: () => void }[] = [];
   // Months come first: the sort keeps this order at the same instant.
   for (const month of months) {
-    if (month.closedAt === null) continue;
-    events.push({ at: month.closedAt, act: () => settleMonth(books, month, ending) });
+    const at = settlesAt(month, input);
+    if (at === null) continue;
+    events.push({ at, act: () => settleMonth(books, month, ending) });
   }
   for (const row of payroll) {
-    events.push({ at: row.at, act: () => addToPayroll(books, row, months) });
+    events.push({ at: row.at, act: () => addToPayroll(books, row, input) });
   }
   for (const { at, month } of kept) {
     const act = () => {
@@ -281,14 +290,16 @@ function settledBooks({ before, months, payroll, kept, corrections, ending }: Ho
     events.push({ at, act });
   }
   for (const row of corrections) {
-    events.push({ at: row.at, act: () => correctBalance(books, row, ending) });
+    events.push({ at: row.at, act: () => correctBalance(books, row) });
   }
   for (const { act } of events.sort((a, b) => compareText(a.at, b.at))) act();
   return books;
 }
 
-/** The oldest open month, when no more hours can be planned in it. */
-function knownOpenMonth({ months, today, ending, rotaUntil }: HoursOwedInput): OwedMonth | null {
+/** The oldest month still to settle, when no more hours can be planned in it. */
+function knownOpenMonth(input: HoursOwedInput): OwedMonth | null {
+  const { months, today, ending, rotaUntil } = input;
+  if (hasEnded(input)) return null;
   const open = months.find((month) => month.closedAt === null);
   if (open === undefined) return null;
   const monthEnds = lastDay(open.month);
@@ -303,9 +314,9 @@ export function hoursOwed(input: HoursOwedInput): HoursOwed {
   // Copied before today's lapses: a month still open can fill hours that are past their date.
   const next = structuredClone(books);
   if (open !== null) settleMonth(next, open, ending);
-  lapse(books, addDay(today, -1), ending);
+  lapse(books, addDay(today, -1));
 
-  const ended = ending !== null && ending < today;
+  const ended = hasEnded(input);
   const totalMinutes = total(books);
   const differenceMinutes = open === null ? 0 : sum(open.parts, difference);
   const waiting = next.owed.filter((entry) => entry.waiting && entry.month !== open?.month);
