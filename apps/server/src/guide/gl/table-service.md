@@ -854,6 +854,8 @@ desa mesa. Ao cobrar, envíanse os pratos en espera.
 Se o tícket ofrece **Reabre a conta**, escolle esa opción, abre **Ver os pagamentos** e escolle
 **Devolve** a carón do pagamento. Se non, escolle **Devolución** no tícket.
 
+Para devolver só a propina pagada con tarxeta, escolle **Devolve** a carón de **Propina** no tícket. A conta segue pechada.
+
 En **Que se devolve?** tes tres opcións.
 
 - **Pratos**. Marca un prato servido para aplicarlle un desconto. Onde vexas **−** e **+**, úsaos

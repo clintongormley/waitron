@@ -777,6 +777,8 @@ envia els plats pendents.
 Si el tiquet ofereix **Reobre el compte**, tria aquesta opció, obre **Mostra els pagaments** i tria
 **Fes una devolució** al costat del pagament. Si no, tria **Devolució** al tiquet.
 
+Per retornar només la propina pagada amb targeta, tria **Retorna** al costat de **Propina** al tiquet. El compte continua tancat.
+
 **Què es retorna?** ofereix tres opcions.
 
 - **Plats**. Marca un plat servit per fer-hi un descompte. Quan apareguin **−** i **+**, fes-los servir per

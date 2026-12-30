@@ -1,4 +1,10 @@
-import { CARD, VIEW, fakeGiveBackApi } from "./widgets/give-back-dialog.test-helpers.js";
+import {
+  CARD,
+  VIEW,
+  fakeGiveBackApi,
+  refundBackButton,
+  openRefundMethod,
+} from "./widgets/give-back-dialog.test-helpers.js";
 import { page } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
@@ -1038,52 +1044,76 @@ describe("the line above the receipt after this till closed the bill", () => {
   });
 });
 
-it("refunds only a card tip beside Reopen bill without opening the bill", async () => {
-  const tender = { ...cashPaid, method: "card", tipRemaining: "3.00" };
-  const refund = fakeGiveBackApi({
-    ...VIEW,
-    extraPaid: "8.00",
-    refundDestinations: {
-      dishes: [],
-      goodwill: [],
-      extra: [{ way: CARD.way, maximum: "8.00", tipLeft: "3.00", available: true, reason: null }],
-    },
-    ways: [{ ...CARD, extraLeft: "8.00", tipLeft: "3.00" }],
-  });
-  const { el, api } = await openReceipt({
-    ...refund,
-    getTill: vi.fn().mockResolvedValue({
-      ...till,
-      capabilities: ["print-receipt", "take-cash", "integrated-card-payment"],
-    }),
-    getRefundableTenders: vi
-      .fn()
-      .mockResolvedValueOnce([tender])
-      .mockResolvedValue([
-        { ...tender, tipRemaining: "0.00" },
-        { ...cashPaid, tipRemaining: "1.00" },
-      ]),
-  });
-  const action = () =>
-    receipt(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
-      "[data-give-back]",
-    );
-  expect(reopenRow(el)).not.toBeNull();
-  expect(action()?.hint).toBe("Tip");
-  action()!.click();
-  await flush(el, 6);
-  const dialog = el.shadowRoot!.querySelector("till-give-back-dialog")!;
-  const choices = [...dialog.shadowRoot!.querySelectorAll<HTMLElement>("[data-choice]")];
-  expect(choices.map((row) => row.dataset.choice)).toEqual(["extra"]);
-  choices[0]!.click();
-  await flush(el, 4);
-  expect(refund.previewGiveBack.mock.calls[0]?.[1]).toMatchObject({
-    purpose: "extra",
-    amount: "3.00",
-    way: CARD.way,
-  });
-  expect(api.reopenBill!).not.toHaveBeenCalled();
-  emit(dialog, "give-back-close");
-  await expect.poll(action).toBeNull();
-  expect(reopenRow(el)).not.toBeNull();
-});
+it.each([false, true])(
+  "refunds only a card tip beside Reopen bill without opening the bill (card held %s)",
+  async (held) => {
+    const reason = { code: "tender.refund_in_progress" };
+    const tender = { ...cashPaid, method: "card", tipRemaining: "3.00" };
+    const refund = fakeGiveBackApi({
+      ...VIEW,
+      extraPaid: "8.00",
+      refundDestinations: {
+        dishes: [],
+        goodwill: [],
+        extra: [
+          {
+            way: CARD.way,
+            maximum: "8.00",
+            tipLeft: "3.00",
+            available: !held,
+            reason: held ? reason : null,
+          },
+          ...(held
+            ? [{ way: "cash", maximum: "8.00", tipLeft: "3.00", available: true, reason: null }]
+            : []),
+        ],
+      },
+      ways: [{ ...CARD, extraLeft: "8.00", tipLeft: "3.00" }],
+    });
+    const { el, api } = await openReceipt({
+      ...refund,
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        capabilities: ["print-receipt", "take-cash", "integrated-card-payment"],
+      }),
+      getRefundableTenders: vi
+        .fn()
+        .mockResolvedValueOnce([tender])
+        .mockResolvedValue([
+          { ...tender, tipRemaining: "0.00" },
+          { ...cashPaid, tipRemaining: "1.00" },
+        ]),
+    });
+    const action = () =>
+      receipt(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+        "[data-give-back]",
+      );
+    expect(reopenRow(el)).not.toBeNull();
+    expect(action()?.hint).toBe("Tip");
+    expect(action()?.label).toBe("Refund €3.00");
+    action()!.click();
+    await flush(el, 6);
+    const dialog = el.shadowRoot!.querySelector("till-give-back-dialog")!;
+    const root = dialog.shadowRoot!;
+    expect(root.querySelector("wt-top-bar")!.heading).toBe("Tip");
+    expect(root.querySelector("[data-choice]")).toBeNull();
+    expect(root.querySelector("wt-top-bar")!.backAccessibleLabel).toBe(dialog.invoiceNumber);
+    expect(refund.previewGiveBack.mock.calls[0]?.[1]).toMatchObject({
+      purpose: "extra",
+      amount: "3.00",
+      way: held ? "cash" : CARD.way,
+    });
+    if (held) {
+      emit(root.querySelector("wt-combobox[name=reason]")!, "wt-change", { value: "complaint" });
+      await flush(el, 4);
+      await openRefundMethod(dialog);
+      expect(root.querySelector('[data-way-reason="card-1"]')?.textContent?.trim()).toBe(
+        codeMessage(reason.code),
+      );
+      emit(dialog, "give-back-close");
+    } else refundBackButton(dialog).click();
+    expect(api.reopenBill!).not.toHaveBeenCalled();
+    await expect.poll(action).toBeNull();
+    expect(reopenRow(el)).not.toBeNull();
+  },
+);

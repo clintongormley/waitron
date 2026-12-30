@@ -388,6 +388,7 @@ export function refundPanelHeadings(
   underWay: boolean,
   ticket: {
     view?: GiveBackView | null;
+    tipOnly?: boolean;
     collection?: string;
     receipt: string;
     place: string;
@@ -417,11 +418,11 @@ export function refundPanelHeadings(
   if (!choosingWay)
     return {
       heading: details,
-      backLabel: ticket.collection || refund,
-      backName: null,
+      backLabel: ticket.tipOnly ? breakAfterSeries(receipt) : ticket.collection || refund,
+      backName: ticket.tipOnly ? receipt : null,
       subtitle:
         collection !== undefined ? withContext(collection, place) : withContext(refund, receipt),
-      wrapBack: false,
+      wrapBack: !!ticket.tipOnly,
     };
   const amount = typedMoney(ticket.amount);
   return {

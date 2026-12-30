@@ -780,6 +780,8 @@ sends the waiting dishes.
 If the receipt offers **Reopen bill**, choose it, open **View payments** and choose **Refund**
 beside the payment. Otherwise, choose **Refund** on the receipt.
 
+To refund just a card tip, choose **Refund** with **Tip** beside it on the receipt. The bill stays closed.
+
 **What is the refund for?** offers three choices.
 
 - **Dishes**. Tick a served dish to discount it. Where **−** and **+** appear, use them to

@@ -109,9 +109,10 @@ export function refundRow(
       (tender) =>
         tender.method === "card" && compareDecimal(decimal(tender.tipRemaining), decimal("0")) > 0,
     );
-    return cardTip
-      ? actionRow("give-back", "undo", t("give_back.title"), t("bill_pay.tip"), press)
-      : nothing;
+    if (!cardTip) return nothing;
+    const tips = sumDecimals(tenders.map(({ tipRemaining }) => decimal(tipRemaining)));
+    const label = fill(t("table.give_back"), { amount: formatMoney(tips, currentLocale()) });
+    return actionRow("give-back", "undo", label, t("bill_pay.tip"), press);
   }
   const left = refundLeft(tenders);
   return actionRow(

@@ -266,6 +266,12 @@ export class TillGiveBackDialog extends LitElement {
     try {
       this.view = this.#refundView(await readRefundWithLost(this));
       if (this.cancelCollectionId) this.#fillCollection(this.view);
+      else if (
+        this.tipOnly &&
+        this.view.choices.extra.available &&
+        this.#offered("extra").some(usable)
+      )
+        this.#choose("extra");
       return this.view;
     } catch (error) {
       this.loadRefusal = readRefusalOf(error);
@@ -912,6 +918,7 @@ export class TillGiveBackDialog extends LitElement {
       underWay,
       {
         collection: this.cancelCollectionId ? this.collectionNumber : undefined,
+        tipOnly: this.tipOnly,
         receipt: this.invoiceNumber,
         place: this.orderLabel,
         amount: this.draft.amount,
@@ -938,7 +945,7 @@ export class TillGiveBackDialog extends LitElement {
           underWay ? this.underWayNow.foot : form.footer,
           this.#writing() || this.confirming,
           () => {
-            if (this.step !== null || this.purpose === null)
+            if (this.step !== null || this.purpose === null || (this.tipOnly && !this.choosingWay))
               void this.refundDialog?.requestClose("navigation");
             else if (this.choosingWay) this.choosingWay = this.confirming || this.sending;
             else this.#back();

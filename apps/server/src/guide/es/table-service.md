@@ -809,6 +809,8 @@ en la zona de esa mesa. Al cobrarla se envían los platos pendientes.
 Si el ticket ofrece **Reabrir cuenta**, elige esa opción, abre **Ver pagos** y elige **Devolver**
 junto al pago. Si no, elige **Devolución** en el ticket.
 
+Para devolver solo la propina pagada con tarjeta, elige **Devolver** junto a **Propina** en el ticket. La cuenta sigue cerrada.
+
 **¿Qué se devuelve?** ofrece tres opciones.
 
 - **Platos**. Marca un plato servido para aplicarle un descuento. Si aparecen **−** y **+**,
