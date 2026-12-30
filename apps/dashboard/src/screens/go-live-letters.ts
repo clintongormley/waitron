@@ -5,8 +5,12 @@ import {
   sharedTaxIdFields,
   type SharedTaxId,
 } from "@waitron/ui/src/shared-tax-id-fields.js";
-import { currentLocale } from "../i18n/t.js";
 import { switchHintStyles, switchWithHint } from "../widgets/switch-hint.js";
+import { fieldFeedbackStyles } from "@waitron/ui";
+import type { DashboardApi } from "../api/client.js";
+import { paramsOf } from "../i18n/codes.js";
+import { GoLiveMatches, type TaxIdMatch } from "./go-live-matches.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 
 /** Whether another venue shares the tax ID, and what this one's invoice numbers start with, on the
  * Go live page. What is typed is kept while the switch is off. */
@@ -19,6 +23,13 @@ export class GoLiveLetters {
     .switch-with-hint:has(.switch-hint) {
       margin-block-end: var(--wt-space-3);
     }
+    ${fieldFeedbackStyles}
+    .switch-with-hint:has(wt-switch[invalid]) {
+      margin-block-end: 0;
+    }
+    .settings-card .error {
+      margin-block: var(--wt-space-1) var(--wt-space-4);
+    }
     wt-input.field {
       margin-block-end: var(--wt-space-4);
     }
@@ -28,6 +39,8 @@ export class GoLiveLetters {
   readonly #host: ReactiveControllerHost;
   readonly #changed: () => void;
   #given = "";
+  #matches = new GoLiveMatches();
+  clash?: TaxIdMatch;
   #held?: SharedTaxId;
 
   constructor(host: ReactiveControllerHost, changed: () => void) {
@@ -37,7 +50,21 @@ export class GoLiveLetters {
 
   /** `given` is the box's. What the page shows stays, whatever a later reading gives, except after a
    * failure that the box still knows of. */
-  open(given: string, boxKnowsFailure = false): void {
+  open(
+    { letters: given, taxId }: { letters: string; taxId: string },
+    api: DashboardApi,
+    boxKnowsFailure = false,
+  ): void {
+    this.clash = undefined;
+    const matches = this.#matches;
+    void matches
+      .read(taxId, async () => api.getGoLiveMatches())
+      .then(() => {
+        if (matches === this.#matches && this.#held && !matches.touched) {
+          this.#held = { ...this.#held, on: this.#given !== "" || matches.suggested };
+          this.#host.requestUpdate();
+        }
+      });
     if (this.failed && boxKnowsFailure) this.#held = undefined;
     this.failed = false;
     this.#given = given;
@@ -46,12 +73,14 @@ export class GoLiveLetters {
 
   /** Back to the box's. */
   restore(): void {
-    this.#held = undefined;
-    this.open(this.#given);
+    this.clash = undefined;
+    this.#held = { on: this.#given !== "" || this.#matches.suggested, letters: this.#given };
     this.#host.requestUpdate();
   }
 
   forget(): void {
+    this.#matches = new GoLiveMatches();
+    this.clash = undefined;
     this.#held = undefined;
   }
 
@@ -80,13 +109,44 @@ export class GoLiveLetters {
     this.#host.requestUpdate();
   }
 
+  // A second press goes to the box because the other venue may have changed.
+  blocked(): boolean {
+    if (this.error) return true;
+    this.clash = this.clash ? undefined : this.#matches.taken(this.sent);
+    return !!this.clash;
+  }
+
+  refused(error: unknown): boolean {
+    const params = paramsOf(error);
+    if (params?.reason !== "letters_taken") return false;
+    this.clash = { name: typeof params.name === "string" ? params.name : null, letters: this.sent };
+    this.#matches.refused(this.clash);
+    this.#host.requestUpdate();
+    return true;
+  }
+
+  #message(): string {
+    if (!this.clash) return "";
+    const { name: venue, letters } = this.clash;
+    if (letters)
+      return venue
+        ? fill("go_live.prefix_taken", { venue, letters })
+        : fill("go_live.prefix_taken_unnamed", { letters });
+    return venue
+      ? fill("go_live.shared_off_refused", { venue })
+      : t("go_live.shared_off_refused_unnamed");
+  }
+
   render(attempted: boolean, disabled: boolean) {
     return sharedTaxIdFields({
       value: this.#held ?? { on: false, letters: "" },
-      error: attempted ? this.error : "",
+      error: attempted && this.#held?.on ? this.error || this.#message() : "",
+      switchError: attempted && !this.#held?.on ? this.#message() : "",
       locale: currentLocale(),
       disabled,
       change: (next) => {
+        this.#matches.touched = true;
+        this.clash = undefined;
         this.#held = next;
         this.#host.requestUpdate();
         this.#changed();

@@ -22,13 +22,17 @@ beforeEach(() => setLocale("en-GB"));
 afterEach(cleanupWidgets);
 
 /** What the box answers from now on: the page, a press, and where the run is. */
-async function open(page: GoLivePage = goLivePage) {
+async function open(
+  page: GoLivePage = goLivePage,
+  matches: { name: string | null; letters: string }[] = [],
+) {
   const box = {
     page,
     press: vi.fn<(body: object) => Promise<GoLiveView>>(async () => goLiveChecking),
     run: goLiveIdle,
   };
   const api = goLiveApi({
+    getGoLiveMatches: async () => matches,
     getGoLivePage: async () => box.page,
     goLive: (body: object) => box.press(body),
     getGoLive: async () => box.run,
@@ -186,4 +190,41 @@ it.each<[string, GoLivePage, GoLiveView, unknown[]]>([
     await m.row().view.readAgain(false);
     expect(m.held()).toEqual([true, "E5"]);
   }
+});
+
+it("suggests the switch and checks taken letters locally once, then lets the box check again", async () => {
+  const m = await open(goLivePage, [{ name: "Bar A", letters: "B2" }]);
+  await vi.waitFor(() => expect(m.shared().checked).toBe(true));
+  await m.type("b2");
+  expect(m.letters().error).toBe("");
+  await m.send();
+  await vi.waitFor(() => expect(m.letters().error).toBe("Bar A already uses B2."));
+  expect(m.root.activeElement).toBe(m.letters());
+  expect(m.box.press).not.toHaveBeenCalled();
+  expect(m.button().disabled).toBe(false);
+  await m.send();
+  await vi.waitFor(() => expect(m.box.press).toHaveBeenCalledWith({ shown, letters: "B2" }));
+});
+
+it("puts a new refusal from the box under the switch and clears it on editing", async () => {
+  const m = await open();
+  m.box.press.mockRejectedValueOnce({
+    code: "go_live.refused",
+    status: 409,
+    params: { reason: "letters_taken", letters: "", name: null },
+  });
+  await m.send();
+  await vi.waitFor(() => expect(m.shared().invalid).toBe(true));
+  const line = "Another venue in your Waitron Cloud account uses this same tax ID.";
+  expect(m.shared().description).toBe(line);
+  expect(m.find(".error").textContent).toBe(line);
+  expect(m.root.activeElement).toBe(m.shared());
+  expect([m.tick().checked, m.foot(), m.button().disabled]).toEqual([
+    true,
+    "1 field is not valid.",
+    false,
+  ]);
+  await m.toggle();
+  await m.toggle();
+  expect([m.shared().invalid, m.shared().description, m.foot()]).toEqual([false, "", ""]);
 });

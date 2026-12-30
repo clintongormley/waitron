@@ -2568,6 +2568,13 @@ places outside a primitive's `help` slot is checked only by that screen's own te
 
 Import `@waitron/venue-service/dashboard/table-type-dialog`. Mount a fresh `wt-table-type-dialog` with the Dashboard `request`, `departmentId` and the enclosing draft’s `draftParent` identifier. Pass the saved row as `type` to edit it. The dialog saves the name, seats and loss per joined side. Remove it on `wt-close` or `wt-table-type-saved`. The latter carries the row in `detail`. Read the list again for current table counts.
 
+### Shared tax ID
+
+Use `sharedTaxIdFields` from `@waitron/ui/src/shared-tax-id-fields.js` for the switch and invoice letters.
+Keep the typed letters when the switch is off. Pass a refusal in `error` while the field is visible
+or in `switchError` while it is hidden. Include `fieldFeedbackStyles` for the line below the switch.
+The switch reads that line as its description. Clear the refusal when the person edits the field or switch.
+
 ### Forms
 
 How a form, its fields and its buttons look, and what they say, is in DESIGN.md:

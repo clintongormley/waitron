@@ -253,7 +253,6 @@ export class GoLiveScreen extends LitElement {
         this.#letters.restore();
       },
     }).scope;
-    // The first update starts the first read.
     if (this.hasUpdated) void this.#load();
   }
 
@@ -356,7 +355,7 @@ export class GoLiveScreen extends LitElement {
         this.#scope?.changed();
       }
       this.form = "legalName" in page ? page : undefined;
-      if (this.form) this.#letters.open(this.form.letters, run.status === "failed");
+      if (this.form) this.#letters.open(this.form, api, run.status === "failed");
       if (this.form && this.certificate?.needed(this.#certificateState(this.form))) {
         this.understood = false;
       }
@@ -497,7 +496,7 @@ export class GoLiveScreen extends LitElement {
     this.clockError = undefined;
     this.refused = undefined;
     this.installed = false;
-    if (!this.understood || this.#letters.error) {
+    if (this.#letters.blocked() || !this.understood) {
       await this.#feedback.focus(this.renderRoot);
       return;
     }
@@ -528,8 +527,8 @@ export class GoLiveScreen extends LitElement {
         return;
       }
       this.busy = false;
-      // The person closed the sign-in that the press asked for.
       if (cancelled) return;
+      if (this.#letters.refused(error)) return void (await this.#feedback.focus(this.renderRoot));
       this.refused = asRefusal(error);
       if (paramsOf(error)?.reason === "details_changed") await this.#readAgain();
     }
@@ -905,15 +904,14 @@ export class GoLiveScreen extends LitElement {
   #form(form: GoLiveForm) {
     const needed = this.certificate?.needed(this.#certificateState(form));
     const cause = this.refused && this.#cause(this.refused);
-    // Go live itself tries again.
     const way = cause?.action === "try_again" ? nothing : this.#action(cause?.action, "secondary");
     const text = this.unreachable
       ? readStateCopy(currentLocale()).unreachable
       : this.clockError?.() || (cause?.text ?? "");
     const { attempted } = this.#feedback;
     const wrong = !needed && attempted && this.#letters.error !== "";
-    // The tick alone has no line.
-    const count = wrong ? invalidFieldsMessage(this.understood ? 1 : 2) : "";
+    const invalid = wrong || (!needed && attempted && this.#letters.clash);
+    const count = invalid ? invalidFieldsMessage(this.understood ? 1 : 2) : "";
     return html`${this.#business(form, !!needed)}${needed ? nothing : this.#deleted(form)}
       ${
         way === nothing

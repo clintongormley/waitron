@@ -9,6 +9,7 @@ export const goLiveChecking: GoLiveView = { ...goLiveIdle, status: "running", st
 /** A box with no run before the press, whose run stays at its first step. */
 export const goLiveApi = (api: object) =>
   ({
+    getGoLiveMatches: async () => [],
     getGoLive: async () => goLiveIdle,
     goLive: async () => goLiveChecking,
     getRecoveryStatus: async () => undefined,
