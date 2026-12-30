@@ -23,6 +23,7 @@ import { currentLocale, t } from "../i18n/t.js";
 import { invoicePreviewPages, invoicePreviewPageStyles } from "./invoice-preview-pages.js";
 import { pdfFileName } from "./order-detail-dialog.js";
 import { mayPrintInvoice, mayReprint } from "./order-print-actions.js";
+import { OrderPrinting } from "./order-printing.js";
 import "./order-reprint-dialog.js";
 
 @customElement("dashboard-invoice-preview-dialog")
@@ -31,6 +32,7 @@ export class InvoicePreviewDialog extends LitElement {
     baseStyles,
     firstReadNoticeStyles,
     invoicePreviewPageStyles,
+    OrderPrinting.styles,
     css`
       .paper {
         padding: 1px;
