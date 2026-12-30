@@ -82,7 +82,6 @@ export interface ComboboxOption {
 
 export type WtComboboxVariant = "filled" | "boxed";
 
-/** What the closed trigger shows for an option, and the text a search matches first. */
 function closedText(option: ComboboxOption): string {
   return option.valueLabel ?? option.label;
 }
@@ -90,7 +89,6 @@ function closedText(option: ComboboxOption): string {
 /** With `search="auto"`, the search box shows only when there are more options than this. */
 export const SEARCH_THRESHOLD = 7;
 
-/** The icon paths for the combobox. */
 export const DROPDOWN_ICONS: Record<string, string> = {
   "chevron-down": CHEVRON_DOWN_PATH,
   check: CHECK_ICON_PATH,
