@@ -669,7 +669,7 @@ Toca la × al costat d’un plat enviat per obrir la finestra **Cancel·la**.
 La capçalera indica què cancel·laràs. Ofereix les mateixes opcions que en una taula, descrites a
 [Cancel·la un plat enviat en una taula](table-service.md#cancel-sent-dish). A les opcions no hi ha cap botó **Enrere**.
 Prem Esc o toca fora de la finestra per tancar-la i deixar el plat com estava. Després d’una cancel·lació, la cistella s’actualitza
-amb el compte desat.
+amb el compte desat. Si treus l’últim plat del compte i no s’ha pagat res, la comanda s’acaba.
 Si mantens el cobrament d’un plat cancel·lat, cobra el compte.
 
 Si un extra té una × pròpia, toca-la per cancel·lar només aquest extra.

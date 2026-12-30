@@ -255,6 +255,7 @@ export class TillCounterOrderLoading {
         listed,
         this.holdsMoney(order.id),
         order.discounts,
+        order.setMenus,
         mode === "collection" ? this.options.store.lines : undefined,
       ),
       order.label ?? undefined,
@@ -325,11 +326,13 @@ export class TillCounterOrderLoading {
   }
 
   /** A new visit can be to the same order, so compare the load generation even under the edit lock.
-   * Return "gone" only after passing "held.stale" to say. A dropped read is "unread". */
+   * Return "gone" only after passing "held.stale" to say, or after an `onGone` that replaced the
+   * basket. A dropped read is "unread". */
   async reloadCounterOrder(
     orderId: string,
     session: number,
     stationChoiceOwner: object | null = null,
+    onGone?: () => void,
   ): Promise<Reread> {
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     const unlock = this.options.store.lockEdits();
@@ -354,12 +357,13 @@ export class TillCounterOrderLoading {
       unlock();
       this.options.counterPlacement.restorePlaceEditLock();
     }
-    const said = failure !== undefined && !movedOn();
-    if (said) this.options.say(failure);
+    const current = failure !== undefined && !movedOn();
+    if (current && failure === "held.stale") onGone?.();
+    if (current && !movedOn()) this.options.say(failure);
     if (session !== this.options.operatorSession()) return "unread";
     await this.options.refreshHeld();
     if (failure === undefined) return "read";
-    return said && failure === "held.stale" ? "gone" : "unread";
+    return current && failure === "held.stale" ? "gone" : "unread";
   }
 
   /** A refusal for an order the held list no longer holds after the refresh is shown as the order

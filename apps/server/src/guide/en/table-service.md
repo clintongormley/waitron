@@ -669,7 +669,8 @@ Tap × beside a sent dish to open the **Cancel** sheet. The title names the dish
 It offers the same answers as at a table, described in
 [Cancel a sent dish at a table](table-service.md#cancel-sent-dish). Its answers have no **Back**:
 Escape or a tap outside the sheet closes it and leaves the dish as it is. After a cancel, the basket refreshes
-from the saved bill.
+from the saved bill. If you take the last dish off the bill and
+nothing has been paid, the order ends.
 If you keep a cancelled dish's charge, pay the bill.
 
 If an extra has its own ×, tap it to cancel just that extra.

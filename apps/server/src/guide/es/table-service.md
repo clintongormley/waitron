@@ -700,7 +700,8 @@ Toca la × junto a un plato enviado para abrir la hoja **Cancelar**.
 El título de la hoja indica qué vas a cancelar. Ofrece las mismas respuestas que en una
 mesa, descritas en [Cancelar un plato enviado en una mesa](table-service.md#cancel-sent-dish). Sus
 respuestas no tienen **Atrás**: Esc o un toque fuera de la hoja la cierra y deja el plato como estaba. Tras
-cancelar, la cesta se actualiza desde la cuenta guardada.
+cancelar, la cesta se actualiza desde la cuenta guardada. Si quitas de la cuenta el último
+plato y no se ha pagado nada, el pedido termina.
 Si conservas el cobro de un plato cancelado, cobra la cuenta.
 
 Si un extra tiene su propia ×, tócala para cancelar solo ese extra.

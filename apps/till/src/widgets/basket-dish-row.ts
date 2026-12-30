@@ -5,7 +5,7 @@ import type { TabLine } from "../api/kitchen-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { dishGross, extraGross, lineGross, quantityLabel } from "../state/order-line.js";
 import type { OrderLine, SelectedExtra } from "../state/working-order.js";
-import { dishTotal, extraTotal } from "./basket-listed-lines.js";
+import { cancelledWords, dishTotal, extraTotal } from "./basket-listed-lines.js";
 import {
   discountsUnder,
   type BillDiscountsView,
@@ -96,6 +96,9 @@ function menuDishTotal(line: OrderLine, price: CoursePrice) {
   >`;
 }
 
+const quietLine = (words: string) =>
+  html`<div class="option modifier-answer"><span class="name">${words}</span></div>`;
+
 export function renderBasketDishRow(row: DishRow) {
   const {
     line,
@@ -135,6 +138,7 @@ export function renderBasketDishRow(row: DishRow) {
     onRemove,
     onMakeAt,
   } = row;
+  const cancelled = cancelledWords(line, listed, row.coursePrice);
   const fixed =
     readOnly ||
     (row.counterRound && (sent || counterSent)) ||
@@ -195,6 +199,7 @@ export function renderBasketDishRow(row: DishRow) {
               : removeDish(name, onRemove, row.counterRound && rowBlocked))
           }
         </div>
+        ${cancelled === undefined ? nothing : quietLine(cancelled)}
         ${discountsUnder(discounts, discountIds.dish, sent, discountIds.unclaimed)}
         ${
           makeAtLabel !== undefined
@@ -250,7 +255,7 @@ export function renderBasketDishRow(row: DishRow) {
             ${discountsUnder(discounts, discountIds.extras[(line.extras?.length ?? 0) + i] ?? [], sent)}
           `,
         )}
-        ${answers.map((answer) => html`<div class="option modifier-answer"><span class="name">${answer}</span></div>`)}
+        ${answers.map(quietLine)}
         <div class="line-after"><slot name=${`after-${index}`}></slot></div>
       </div>
       <slot class="entry-end" name=${`end-${index}`}></slot>

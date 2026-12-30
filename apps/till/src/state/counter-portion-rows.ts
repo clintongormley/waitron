@@ -1,21 +1,23 @@
 import type { AllergyPatch } from "@waitron/module";
-import type { PendingDiscountView } from "@waitron/shared";
+import type { BillSetMenuState, PendingDiscountView } from "@waitron/shared";
 import type { SaleLine } from "../api/order-types.js";
 import type { StoredLines } from "../widgets/basket.js";
 import { portionGroups, tabLineHeldDiscountIds, tabLinePortionKey } from "./portion-groups.js";
+import { sentMenuDishes } from "./set-menus.js";
 import type { OrderLine } from "./working-order.js";
 
 /**
  * A retrieved counter order's identical portions as one basket row each (A1208, plan D7): lines
  * whose listed dishes share a {@link tabLinePortionKey} become the first member's line at the
  * group's count, naming every member. The lines as given when the listing is unknown or the order
- * holds money: the `table-service` guide says a parked order folds while none of it is paid.
+ * holds money. Sent dishes in different kinds of set menu, or in none, do not share a row.
  */
 export function foldRetrievedPortions(
   lines: readonly OrderLine[],
   listed: StoredLines | null,
   holdsMoney: boolean,
   discounts: readonly PendingDiscountView[],
+  setMenus?: BillSetMenuState,
   source?: readonly OrderLine[],
 ): OrderLine[] {
   if (listed === null || holdsMoney) return [...lines];
@@ -25,6 +27,7 @@ export function foldRetrievedPortions(
       : listed.lines.find(
           (dish) => dish.id === line.workingOrderLineId && (dish.parentLineNo ?? null) === null,
         );
+  const menuDishes = sentMenuDishes(setMenus);
   // Collection preserves source order. Two source rows can match the same dish at different old prices.
   let row = 0;
   let remaining = 0;
@@ -37,14 +40,18 @@ export function foldRetrievedPortions(
         row++;
       }
       if (source) remaining--;
+      const sent = dish !== undefined && (dish.sentAt !== null || dish.firedAt !== null);
       // An unsent dish's station choice lives only on the basket line: the listing reads its
       // station from the kitchen record, which an unsent dish does not have yet.
-      return dish === undefined || line.setMenuId !== undefined
+      return dish === undefined || (line.setMenuId !== undefined && !sent)
         ? null
         : tabLinePortionKey(dish, listed.lines, [
             row,
             line.makeAt ?? null,
             tabLineHeldDiscountIds(dish, listed.lines, discounts),
+            sent && menuDishes.get(dish.id),
+            // The save names the first dish's menu version when the dish was chosen from a set menu.
+            line.setMenuId !== undefined && line.product.menuVersionId,
           ]);
     },
     (line) => dishOf(line)?.lineNo ?? 0,

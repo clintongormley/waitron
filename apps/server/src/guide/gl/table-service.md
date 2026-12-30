@@ -742,7 +742,8 @@ Toca o × ao lado dun prato enviado para abrir a ficha **Cancela**.
 A cabeceira da ficha indica que vas cancelar. Tes as mesmas opcións ca nunha mesa,
 como se explica en [Cancelar un prato enviado nunha mesa](table-service.md#cancel-sent-dish).
 Aquí as opcións non teñen botón **Atrás**. Con Escape ou cun toque fóra da ficha péchala e deixas
-o prato como estaba. Ao cancelar, a cesta actualízase cos datos da conta gardada.
+o prato como estaba. Ao cancelar, a cesta actualízase cos datos da conta gardada. Se retiras da conta
+o último prato e non se pagou nada, o pedido remata.
 Se mantés o cobramento dun prato cancelado, cobra a conta.
 
 Se un extra ten o seu propio ×, tócao para cancelar só ese extra.
