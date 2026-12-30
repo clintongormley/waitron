@@ -37,7 +37,7 @@ export interface HoursComparison {
   }[];
 }
 
-const minutes = (ms: number) => Math.round(ms / 60000);
+const minutes = (ms: number) => Math.floor(ms / 60000);
 const rotaDate = (r: RotaShift) =>
   entryDate({ eventAt: r.startsAt, offsetMinutes: r.startsOffsetMinutes });
 

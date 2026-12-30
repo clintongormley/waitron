@@ -117,3 +117,24 @@ it("shares the shift wording with Approvals", async () => {
   expect(hoursDifferenceText("en-GB", { kind: "late", minutes: 25 })).toBe("25 min late");
   expect(hoursDifferenceText("en-GB", { kind: "no-show" })).toBe("No-show");
 });
+
+it("does not round a difference below ten minutes up to the warning threshold", () => {
+  const justUnder = {
+    workDate: date,
+    startedAt: date + "T12:09:59Z",
+    endedAt: date + "T16:20:01Z",
+  };
+  const slightlyLonger = { ...session("19:00", "22:00"), endedAt: date + "T22:09:59Z" };
+  const day = hoursDifferences({
+    rota: [lunch, dinner],
+    sessions: [justUnder, slightlyLonger],
+    now,
+  })[date]!;
+  expect(day.shifts.map((s) => s.differences)).toEqual([[], []]);
+});
+
+it("shows only shorter for clock-in and clock-out in the same displayed minute", () => {
+  const seconds = { ...session("12:01", "12:01"), endedAt: date + "T12:01:51Z" };
+  const day = hoursDifferences({ rota: [lunch], sessions: [seconds], now })[date]!;
+  expect(day.shifts[0]?.differences).toEqual([{ kind: "shorter", minutes: 270 }]);
+});
