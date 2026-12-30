@@ -1,11 +1,14 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
+import { openVenueDatabase } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { TEST_MIGRATIONS } from "@waitron/fiscal-verifactu/test/migrations.js";
 import { mintMasterKey } from "./testing/master-key.js";
 import { TAXPAYER_A } from "@waitron/fiscal-verifactu/test/fixtures.js";
 import { stagedHourRestore } from "./testing/staged-hour-restore.js";
+// After the line above, whose mocks must be in place before this loads the modules they replace.
+import { B2_CODES, expectFirstB2Invoice } from "@waitron/fiscal-verifactu/test/first-invoice.js";
 import { observeTimeServiceHourClock } from "@waitron/fiscal-verifactu/src/hour-clock-time-service.js";
 import { timeServiceReader } from "./clock-service-reading.js";
 
@@ -65,6 +68,16 @@ it.each(["archive", "stream"] as const)(
     });
   },
 );
+it("keeps a venue's prefix on the first invoice after a restore and in the box number it files", async () => {
+  f = await stagedHourRestore(suite, "archive", "emergency-offline-restore", { bases: B2_CODES });
+  await expect(f.run()).resolves.toBe(true);
+  const restored = await openVenueDatabase(f.venueDir);
+  try {
+    await expectFirstB2Invoice(restored.venue, TAXPAYER_A.nodeId, "0CNQT");
+  } finally {
+    await restored.close();
+  }
+});
 it("rereads the retained selected-hour binding and refuses a changed event before placement", async () => {
   f = await stagedHourRestore(suite, "archive", "emergency-offline-restore");
   const path = join(f.stateDir, "flows/restore/record.json");

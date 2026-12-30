@@ -456,6 +456,31 @@ it("Stop clears the native key and ignores a late status reply", async () => {
   expect(calls).toHaveLength(1);
 });
 
+it("shows the new number with the venue's prefix, as records will file it", async () => {
+  const { screen } = await mount(async (body) => {
+    if (body.command.kind === "status")
+      return { kind: "status", active: [active], event: { kind: "none" } };
+    const answer = structuredClone(prepared(body)) as {
+      value: { input?: { allocation: { series: { code: string; purpose: string }[] } } };
+    };
+    if (answer.value.input !== undefined)
+      answer.value.input.allocation.series = [
+        { code: "B2-S-0CNQR", purpose: "standard" },
+        { code: "B2-F-0CNQR", purpose: "full" },
+        { code: "B2-SR-0CNQR", purpose: "corrective" },
+        { code: "B2-FR-0CNQR", purpose: "full_corrective" },
+      ];
+    return answer;
+  });
+  await inspect(screen);
+  await confirm(screen, "oldMachineOffline");
+  await confirm(screen, "noParallelRecovery");
+  await click(screen, "compare");
+  await vi.waitFor(() =>
+    expect(screen.shadowRoot!.querySelector("[data-identity]")?.textContent).toBe("B2-0CNQR"),
+  );
+});
+
 it("requires both isolation answers, compares clocks and switches only on explicit action", async () => {
   const { screen, calls } = await mount(async (body) =>
     body.command.kind === "status"

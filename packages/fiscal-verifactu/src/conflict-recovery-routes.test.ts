@@ -11,11 +11,14 @@ import {
 } from "@waitron/module";
 import { AppError } from "@waitron/shared";
 import type { Logger } from "@waitron/server-kit";
+import { B2_CODES } from "../test/first-invoice.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedLiveConflict, liveConflictNode } from "../test/live-conflict-fixture.js";
+import { withoutIdentityTriggers } from "../test/sif-fixture.js";
 import { FISCAL_ROUTES } from "./routes.js";
 import type { ConflictRef } from "./conflict-evidence.js";
 import { FISCAL_OPERATIONS } from "./hour-configuration.js";
+import { verifactuIdentities } from "./schema/verifactu-identities.js";
 import { verifactuSeriesConflicts } from "./schema/verifactu-series-conflicts.js";
 import { readHourRecoveryState } from "./hour-recovery-state.js";
 import { parseConflictResult, type ConflictAllocationInput } from "./conflict-recovery-contract.js";
@@ -154,6 +157,19 @@ it("mounts without the drain waker and authenticates status without a management
   });
   expect(JSON.stringify(m.log.mock.calls)).not.toContain("current-paper-key");
 });
+it("names a prefixed box in the status as its records file it", async () => {
+  await withoutIdentityTriggers(suite.db, (tx) =>
+    tx.update(verifactuIdentities).set({
+      numeroInstalacion: "0FY3V",
+      bases: B2_CODES,
+    }),
+  );
+
+  expect(await (await mount().request(status())).json()).toMatchObject({
+    active: [{ ...conflict, installationIdentity: "B2-0FY3V" }],
+  });
+});
+
 it("has no executable operation when the live bridge is absent", async () => {
   expect((await mount({ absent: true }).request(status())).status).toBe(404);
 });

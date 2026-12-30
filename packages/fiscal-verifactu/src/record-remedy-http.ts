@@ -9,6 +9,7 @@ import type { AltaInput, RegistroAlta } from "@waitron/verifactu";
 import { applyRecordCorrection, type RemedyPolicy } from "./record-remedy.js";
 import { readCorrectedRecordFacts, type CorrectedRecordFacts } from "./record-remedy-facts.js";
 import { invalid, object, only, requestCaseRegistroId, text } from "./record-remedy-request.js";
+import { filedInstallation } from "./filed-installation.js";
 import { currentSif } from "./registro-sif.js";
 import { decodeRegistroRow, fromRegistroRow } from "./registro-row.js";
 import {
@@ -226,7 +227,7 @@ export async function applyCorrectedRecordFacts(
       NombreSistemaInformatico: SOFTWARE_IDENTITY.name,
       IdSistemaInformatico: sif.idSistemaInformatico,
       Version: softwareVersion(),
-      NumeroInstalacion: String(sif.numeroInstalacion),
+      NumeroInstalacion: filedInstallation(sif),
       TipoUsoPosibleSoloVerifactu: SOFTWARE_IDENTITY.onlyVerifactu,
       TipoUsoPosibleMultiOT: SOFTWARE_IDENTITY.multipleTaxpayersPossible,
       IndicadorMultiplesOT: SOFTWARE_IDENTITY.multipleTaxpayersNow,

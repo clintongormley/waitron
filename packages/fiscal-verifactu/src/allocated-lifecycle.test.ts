@@ -19,6 +19,7 @@ import {
 } from "@waitron/module";
 import { fakeModule } from "@waitron/module/src/testing/fake-module.js";
 import { AppError } from "@waitron/shared";
+import { B2_CODES } from "../test/first-invoice.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedTaxpayers, TAXPAYER_A } from "../test/fixtures.js";
 import {
@@ -59,6 +60,7 @@ function request(
   action: string,
   identity = action === "setup" ? "S000001" : "P000042",
   target = node,
+  codes: readonly { readonly code: string; readonly purpose: string }[] = bases,
 ) {
   const binding = {
     module: "fiscal-verifactu",
@@ -76,7 +78,7 @@ function request(
     softwareId: "W1",
     environment: "preproduction" as const,
     installationIdentity: identity,
-    series: bases.map(({ code, purpose }) => ({ code: `${code}-${identity}`, purpose })),
+    series: codes.map(({ code, purpose }) => ({ code: `${code}-${identity}`, purpose })),
     source: action === "setup" ? ("initial-paper" as const) : ("paper" as const),
     issuedAt: "2026-10-13T09:00:00.000Z",
   };
@@ -121,7 +123,7 @@ function request(
     allocationId: candidate.allocationId,
     priorActivation: "none",
     incidentEvidence: approval.incidentEvidence,
-    requiredBases: bases,
+    requiredBases: codes,
     authority: {
       kind: "paper",
       trust,
@@ -153,10 +155,11 @@ function attempt<T>(
     source?: AllocationEvidenceSource;
     target?: ProvisionedNode;
     priorActivation?: "none" | "committed";
+    codes?: Parameters<typeof request>[3];
   } = {},
 ) {
   const target = options.target ?? node;
-  const held = request(action, options.identity, target);
+  const held = request(action, options.identity, target, options.codes);
   const source: AllocationEvidenceSource =
     options.source ??
     (async () => ({
@@ -223,6 +226,13 @@ it("the setup seed creates exactly the supplied SIF and every purpose without sc
     { code: "RF-S000001", purpose: "full_corrective", nextNumber: 1 },
   ]);
   expect(await allocationRows(suite.db)).toHaveLength(1);
+});
+
+it("the set-up command prints the box number with its prefix", async () => {
+  const report = await attempt("setup", (tx, operation) => seed.run(tx, node, operation), {
+    codes: B2_CODES,
+  });
+  expect(report).toMatch(/^SIF \S+ \(installation B2-S000001\)$/);
 });
 
 it.each(["restore"])(

@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { WaitronModule } from "@waitron/module";
 import { fakeModule } from "@waitron/module/src/testing/fake-module.js";
 import type { FiscalBackend, FiscalContribution } from "@waitron/fiscal";
-import { AppError } from "@waitron/shared";
-import { DEFAULT_SERIES_CODES } from "./default-series-codes.js";
+import { AppError, DEFAULT_SERIES_CODES } from "@waitron/shared";
 import { validateVenueFields, venueFiscalSelection } from "./venue-fiscal.js";
 
 /** A minimal fiscal contribution for a given slot id — only its `id` matters to the selection. */

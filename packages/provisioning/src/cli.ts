@@ -2,7 +2,13 @@ import { assertNoStartAgainDeletion } from "./first-setup-start-again-deletion.j
 import { assertVenueFirstSetupAllowed } from "./first-setup-state.js";
 import { parseArgs } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
-import { AppError, isAppError, readVariable, type EnvironmentVariableName } from "@waitron/shared";
+import {
+  AppError,
+  isAppError,
+  readVariable,
+  type EnvironmentVariableName,
+  DEFAULT_SERIES_CODES,
+} from "@waitron/shared";
 import {
   findAdministrativeArea,
   postalCodeFitsArea,
@@ -47,7 +53,6 @@ import { applyVenue, type VenueApplyDeps } from "./venue-apply.js";
 import { initialVenueApplyInput } from "./initial-venue-input.js";
 import { readInitialVenueFile } from "./initial-venue-file.js";
 import { describeVenueAction, planVenue, type VenueRequest } from "./venue-plan.js";
-import { DEFAULT_SERIES_CODES } from "./default-series-codes.js";
 import { assertNoForeignTaxpayer, readTaxpayerIdentities } from "./taxpayer-guard.js";
 import "./errors.js";
 

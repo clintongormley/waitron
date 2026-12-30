@@ -6,7 +6,6 @@ import "./errors.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 import { bothHeld } from "./receipt-and-invoice-held.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
-import { verifactuIdentities } from "./schema/verifactu-identities.js";
 import type { FilingCaseCause } from "./filing-states.js";
 import { appendHistory, CASE_NOTE_PREFIX, historyNodeForRecord } from "./history.js";
 import { verifactuHistory } from "./schema/verifactu-history.js";
@@ -338,7 +337,7 @@ function openCaseList(tx: Transaction, limit: number | null) {
         huella: verifactuRecords.huella,
         anteriorHuella: verifactuRecords.anteriorHuella,
         fechaHoraHusoGenRegistro: verifactuRecords.fechaHoraHusoGenRegistro,
-        numeroInstalacion: verifactuIdentities.numeroInstalacion,
+        numeroInstalacion: sql<string>`json_extract(${verifactuRecords.sistemaInformatico}, '$.NumeroInstalacion')`,
       },
       submission: {
         estado: verifactuSubmissions.estado,
@@ -369,7 +368,6 @@ function openCaseList(tx: Transaction, limit: number | null) {
     })
     .from(cases)
     .innerJoin(verifactuRecords, eq(verifactuRecords.id, cases.registroId))
-    .innerJoin(verifactuIdentities, eq(verifactuIdentities.id, verifactuRecords.sifId))
     .leftJoin(
       creditReissue,
       and(
@@ -391,7 +389,7 @@ function openCaseList(tx: Transaction, limit: number | null) {
 
 /**
  * The newest `limit` cases with no resolution yet, newest first (every one when `limit` is null),
- * each with its record, identity and submission, and how many cases are open in all. `recordIds` is the same list as a subquery of
+ * each with its record and submission, and how many cases are open in all. `recordIds` is the same list as a subquery of
  * the cases' record ids, so a caller can restrict a read to them without binding a list that grows.
  */
 export async function openFilingCases(tx: Transaction, limit: number | null) {

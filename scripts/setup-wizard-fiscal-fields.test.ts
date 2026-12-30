@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { VENUE_FISCAL_FIELD_PATHS } from "../packages/fiscal-verifactu/src/venue-fields.js";
-import { DEFAULT_SERIES_CODES } from "../apps/setup/src/default-series-codes.js";
+import { DEFAULT_SERIES_CODES } from "../packages/shared/src/series-codes.js";
 import { SERVER_FIELDS, VENUE_SERVER_FIELDS } from "../apps/setup/src/server-fields.js";
 
 it("the setup wizard covers exactly the venue fields the fiscal regime refuses", () => {

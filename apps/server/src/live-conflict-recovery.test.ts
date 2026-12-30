@@ -1,7 +1,8 @@
 import { allocationRows } from "@waitron/fiscal-verifactu/test/allocation-rows.js";
 import { seriesWithNextNumber } from "@waitron/db/testing/seed.js";
+import { B2_CODES, expectFirstB2Invoice } from "@waitron/fiscal-verifactu/test/first-invoice.js";
 import { seedLiveConflict } from "@waitron/fiscal-verifactu/test/live-conflict-fixture.js";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
@@ -46,6 +47,7 @@ let SECRET: string;
 let root: string | undefined;
 let monotonic = 0;
 let conflict: ConflictRef;
+let codes: Parameters<typeof seedLiveConflict>[2];
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "live-conflict-"));
   await mkdir(join(root, "state"));
@@ -59,14 +61,15 @@ beforeEach(async () => {
     result: "unavailable",
     reason: "tls",
   }));
-  conflict = await seedLiveConflict(suite.db, {
+  const clock = {
     wall: Date.now,
     monotonic: () => monotonic,
-    advance(ms) {
+    advance(ms: number) {
       monotonic += ms;
       vi.setSystemTime(Date.now() + ms);
     },
-  });
+  };
+  conflict = await seedLiveConflict(suite.db, clock, codes);
   ({ secret: SECRET } = await mintMasterKey(suite.db));
   vi.setSystemTime(new Date("2026-10-16T12:40:00Z"));
   monotonic = 0;
@@ -255,6 +258,20 @@ it("runs the sessionless real key/clock/activation route and reconciles its comm
   ).toEqual(activated);
   expect(await allocationRows(suite.db)).toHaveLength(2);
   expect(JSON.stringify([...m.log.mock.calls, ...reopened.log.mock.calls])).not.toContain(SECRET);
+});
+describe("a venue with a prefix", () => {
+  beforeAll(() => {
+    codes = B2_CODES;
+    return () => {
+      codes = undefined;
+    };
+  });
+  it("keeps it on the first invoice after the switch and in the box number it files", async () => {
+    const m = mounted();
+    const input = await selected(m);
+    await publicAnswer(await m.send(request({ command: { kind: "activate", input } })));
+    await expectFirstB2Invoice(suite.db, node.nodeId, "0CNQT");
+  });
 });
 it.each([false, "forged"] as const)(
   "refuses %s TLS despite forwarded https and does not parse",

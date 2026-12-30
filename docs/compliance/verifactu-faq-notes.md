@@ -36,7 +36,8 @@ indexed here are listed at the bottom; add them the same way (verbatim + page) w
 > — **FAQ §4, p.9**
 
 The SIF identity is **NIF + Id.SIF + NºInstalación**. A version change does **not** fork the identity;
-the other three do. **Bears on:** `verifactu_identities` (`nif`, `id_sistema_informatico`, `numero_instalacion`)
+the other three do. **Bears on:** `verifactu_identities` (`nif`, `id_sistema_informatico`, `numero_instalacion`, filed behind the
+venue's prefix when it has one: `filedInstallation`)
 in `packages/fiscal-verifactu/src/schema/verifactu-identities.ts`, whose own doc comment says the same. `Version` rides
 on each record's `SistemaInformatico` block but is not a registration/identity field — so a software
 release must never mint a new installation or a new chain.
@@ -86,7 +87,7 @@ duplicate row.
 > — **FAQ §4, p.10**
 
 **Primary-source confirmation of Waitron's per-node/per-location SIF model.** One OEF (one NIF) can run
-several shops, each treated as an independent SIF with its own `numero_instalacion` and its own chain.
+several shops, each treated as an independent SIF with its own filed installation number and its own chain.
 **Bears on:** the Locations (sub-project 6) design — the unit of SIF is the node/location, and a tenant
 can hold several. (See also §9 below: those shops may even fall under *different regimes*.)
 

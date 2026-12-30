@@ -1,6 +1,7 @@
 import { compareBackupTables } from "@waitron/db";
 import type { BackupQuery, BackupRow, BackupValue } from "@waitron/store";
 import { validate, verifyHuella } from "@waitron/verifactu";
+import { behindPrefix, keptCodes } from "./filed-installation.js";
 import { decodeRegistroRow, fromRegistroRow, type RegistroRow } from "./registro-row.js";
 
 export const FISCAL_CHAIN_TABLES = ["verifactu_records", "verifactu_identities"];
@@ -89,7 +90,10 @@ async function walk(query: BackupQuery): Promise<boolean> {
           (typeof sif.revocado_en !== "string" || !Number.isFinite(Date.parse(sif.revocado_en))))
       )
         return false;
-      identities.set(sif.id, sif);
+      const bases = keptCodes(sif.bases);
+      if (bases === null && sif.bases !== null) return false;
+      const filedNumber = behindPrefix(String(sif.numero_instalacion), bases);
+      identities.set(sif.id, { ...sif, filedNumber });
       if (sif.revocado_en === null) {
         if (current !== null) return false;
         current = sif.id;
@@ -114,7 +118,7 @@ async function walk(query: BackupQuery): Promise<boolean> {
         // The software block may name the producer; the issuer's NIF is what binds a record to its taxpayer.
         row.id_emisor_factura !== sif.nif ||
         row.sistema_informatico.IdSistemaInformatico !== sif.id_sistema_informatico ||
-        row.sistema_informatico.NumeroInstalacion !== sif.numero_instalacion
+        row.sistema_informatico.NumeroInstalacion !== sif.filedNumber
       )
         return false;
 

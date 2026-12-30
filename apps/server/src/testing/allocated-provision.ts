@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { nodeId } from "@waitron/shared";
+import { DEFAULT_SERIES_CODES, nodeId } from "@waitron/shared";
 import { allocationFixture } from "@waitron/fiscal-verifactu/test/allocation-fixture.js";
 import { createHourPreparation } from "@waitron/fiscal-verifactu/src/hour-preparation.js";
 import { compareHourClocks } from "@waitron/fiscal-verifactu/src/hour-clock.js";
 import { withOperationAuthority } from "@waitron/module";
 import { enabledModules } from "@waitron/module";
 import { getVenueSetupCountryPack } from "@waitron/country-packs";
-import { DEFAULT_SERIES_CODES, planVenue } from "@waitron/provisioning";
+import { planVenue } from "@waitron/provisioning";
 import { ALL_MODULES } from "../modules.js";
 import { provisionVenue, type ProvisionDeps, type ProvisionRequest } from "../provision.js";
 import { createHourTestClock, selectPastWaits, type HourTestClock } from "./hour-test-clock.js";

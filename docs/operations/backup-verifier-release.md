@@ -38,8 +38,9 @@ You need the step after a release that changes any of these:
 - the database or the backup format, because the old checker refuses copies from updated boxes;
 - a module's data checks, version, dependencies or check version, because copies can still pass
   while updated boxes are offered none, and no email warns you;
-- the checker's own code, such as its memory use. The command then prints `No module differs.`, and
-  Cloud keeps the old code until you type `yes`.
+- the checker's own code, such as its memory use or what a check accepts. The command then prints
+  `No module differs.`, and Cloud keeps the old code until you type `yes`. A checker built before
+  A2627 fails every copy that holds records of a venue whose invoice codes carry a prefix (`B2-S`).
 
 If you are not sure, run the command: it lists what differs and changes nothing unless you type
 `yes`. Run it from a clean Waitron Cloud checkout, on a machine with Docker and the same processor

@@ -32,6 +32,7 @@ import {
   type ConflictResult,
   type ConflictPreparationResult,
 } from "../conflict-recovery-contract.js";
+import { filedInstallationOfAllocation } from "../filed-installation.js";
 import type { ActivationResult } from "../allocation-types.js";
 import type { HourClockDecision } from "../hour-clock.js";
 import { clockRowStrings, renderClockRows } from "../setup/clock-wait.js";
@@ -499,7 +500,7 @@ export class ConflictRecovery extends LitElement {
                         </dl>
                       </section>`
                 }
-                ${this.selection === null ? nothing : html`<p data-identity>${this.selection.identity}</p>`}
+                ${this.selection === null ? nothing : html`<p data-identity>${filedInstallationOfAllocation(this.selection.input.allocation)}</p>`}
                 ${this.waiting === null ? nothing : html`<p data-wait role="status">${this.t("conflict_recovery.wait").replace("{seconds}", String(this.remainingSeconds))}</p>`}
                 ${this.uncertain ? html`<p role="status">${this.t("conflict_recovery.uncertain")}</p>` : nothing}
                 ${this.restart ? html`<p role="status">${this.t("conflict_recovery.restart")}</p>` : nothing}

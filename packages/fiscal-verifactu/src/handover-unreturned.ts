@@ -1,6 +1,7 @@
 import type { CanonicalValue } from "@waitron/membership";
 import type { UnreturnedChain, UnreturnedRecord } from "@waitron/module";
 import type { BackupQuery } from "@waitron/store";
+import { filedInstallationOfRow } from "./filed-installation.js";
 import {
   chainHeads,
   readHoldings,
@@ -83,7 +84,7 @@ export async function fiscalUnreturned(
         nodeId: head.nodeId,
         sifId: head.sifId,
         idSistemaInformatico: head.idSistemaInformatico,
-        numeroInstalacion: head.numeroInstalacion,
+        numeroInstalacion: filedInstallationOfRow(head.numeroInstalacion, head.bases),
       },
       whole,
       records,

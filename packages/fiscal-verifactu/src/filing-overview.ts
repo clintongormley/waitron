@@ -1,6 +1,6 @@
 import { and, count, eq, exists, isNotNull, or, sql } from "drizzle-orm";
 import { deployment, invoiceSeries, readTaxpayer, type Transaction } from "@waitron/db";
-import { readActiveConflicts } from "./conflict-evidence.js";
+import { readShownConflicts } from "./conflict-evidence.js";
 import type {
   ActiveConflictEvidence,
   ConflictComparison,
@@ -24,6 +24,7 @@ import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
 import { verifactuSeriesConflicts } from "./schema/verifactu-series-conflicts.js";
 import { verifactuIdentities } from "./schema/verifactu-identities.js";
+import { filedInstallationOfRow } from "./filed-installation.js";
 
 /**
  * What the Fiscal filing screen shows, read in the caller's one transaction by a fixed number of
@@ -41,7 +42,7 @@ export async function readFilingOverview(
   const { cases, total, recordIds: listed } = await openFilingCases(tx, scope.limit);
   const conflictRows = await observedConflicts(tx, listed);
   const lookupRows = await lookupConflicts(tx, listed);
-  const active = scope.nodeId === null ? [] : await readActiveConflicts(tx, scope.nodeId);
+  const active = scope.nodeId === null ? [] : await readShownConflicts(tx, scope.nodeId);
   const missingHistory = await readMissingHistory(tx);
 
   const conflictsByRecord = groupBy(conflictRows, (row) => row.registroId);
@@ -159,13 +160,19 @@ async function readIdentityChanges(
   environment: string,
 ): Promise<MissingHistory["identityChanges"]> {
   const rows = await tx.execute<
-    { installation: string; activated_at: string; earlier_installation: string } & (
+    {
+      installation: string;
+      bases: string | null;
+      activated_at: string;
+      earlier_installation: string;
+      earlier_bases: string | null;
+    } & (
       | { num_serie_factura: string; fecha_expedicion_factura: string }
       | { num_serie_factura: null; fecha_expedicion_factura: null }
     )
   >(sql`
     with identities as (
-      select s.rowid as position, s.id, s.node_id, s.numero_instalacion as installation
+      select s.rowid as position, s.id, s.node_id, s.numero_instalacion as installation, s.bases
       from verifactu_identities s
       where s.nif = ${taxId} and (
         s.environment = ${environment}
@@ -173,7 +180,7 @@ async function readIdentityChanges(
       )
     ),
     changes as (
-      select n.rowid as position, n.registrado_en as activated_at, n.numero_instalacion as installation, (
+      select n.rowid as position, n.registrado_en as activated_at, n.numero_instalacion as installation, n.bases, (
         select i.position from identities i
         where i.position < n.rowid
         order by i.position desc limit 1
@@ -185,7 +192,8 @@ async function readIdentityChanges(
           and json_type(n.approval, '$.oldMachineRelinquished') = 'true'
         )
     )
-    select c.installation, c.activated_at, e.installation as earlier_installation,
+    select c.installation, c.bases, c.activated_at,
+      e.installation as earlier_installation, e.bases as earlier_bases,
       r.num_serie_factura, r.fecha_expedicion_factura
     from changes c
     join identities e on e.position = c.earlier
@@ -198,8 +206,8 @@ async function readIdentityChanges(
     order by c.position
   `);
   return rows.rows.map((row) => ({
-    installationName: row.installation,
-    earlierInstallationName: row.earlier_installation,
+    installationName: filedInstallationOfRow(row.installation, row.bases),
+    earlierInstallationName: filedInstallationOfRow(row.earlier_installation, row.earlier_bases),
     lastHeldInvoice:
       row.num_serie_factura === null
         ? null

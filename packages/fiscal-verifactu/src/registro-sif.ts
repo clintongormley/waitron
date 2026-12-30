@@ -1,9 +1,11 @@
 // Side-effect only: registers this package's error codes on the shared `ErrorParams` registry.
 import "./errors.js";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { AppError } from "@waitron/shared";
 import type { NodeId } from "@waitron/shared";
 import type { Transaction } from "@waitron/db";
+import { keptCodes } from "./filed-installation.js";
+import { liveSeriesBases } from "./reserved-series.js";
 import { verifactuIdentities } from "./schema/verifactu-identities.js";
 
 export interface SifRegistration {
@@ -12,6 +14,11 @@ export interface SifRegistration {
   nif: string;
   idSistemaInformatico: string;
   numeroInstalacion: string;
+  /**
+   * The series codes kept with this installation, as JSON, or those of the node's open series when
+   * the stored text cannot be read; null when none were kept.
+   */
+  bases: string | null;
   registradoEn: Date;
   revocadoEn: Date | null;
 }
@@ -33,6 +40,7 @@ export async function currentSif(tx: Transaction, nodeId: NodeId): Promise<SifRe
       nif: verifactuIdentities.nif,
       idSistemaInformatico: verifactuIdentities.idSistemaInformatico,
       numeroInstalacion: verifactuIdentities.numeroInstalacion,
+      bases: sql<string | null>`${verifactuIdentities.bases}`,
       registradoEn: verifactuIdentities.registradoEn,
       revocadoEn: verifactuIdentities.revocadoEn,
     })
@@ -44,5 +52,7 @@ export async function currentSif(tx: Transaction, nodeId: NodeId): Promise<SifRe
     throw new AppError("sif.not_registered", { nodeId });
   }
 
+  if (row.bases !== null && keptCodes(row.bases) === null)
+    row.bases = JSON.stringify(await liveSeriesBases(tx, { nodeId }));
   return { ...row, nodeId };
 }

@@ -1,5 +1,10 @@
 import { requireCountryTimeZone } from "@waitron/country-packs";
-import { AppError, assertSupportedLocale, type StarterStaffLanguage } from "@waitron/shared";
+import {
+  AppError,
+  assertSupportedLocale,
+  type StarterStaffLanguage,
+  DEFAULT_SERIES_CODES,
+} from "@waitron/shared";
 import { resolveInstalledStarterLanguages, starterName } from "@waitron/country-packs";
 import {
   DEFAULT_DEVICE_PROFILES,
@@ -9,7 +14,6 @@ import {
 } from "@waitron/layouts";
 import type { WaitronModule } from "@waitron/module";
 import { resolveFiscalModules } from "./fiscal-modules.js";
-import { DEFAULT_SERIES_CODES } from "./default-series-codes.js";
 import {
   STARTER_PROFILE_NAMES,
   STARTER_STATION_NAMES,

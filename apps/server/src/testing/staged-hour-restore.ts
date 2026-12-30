@@ -67,7 +67,6 @@ vi.mock("@waitron/fiscal-verifactu/src/hour-clock-time-service.js", () => ({
     monotonicFinishedMs: performance.now(),
   })),
 }));
-const bases = SERIES_BASES;
 export async function stagedHourRestore(
   { db, node: nodeDb }: { db: Database; node: NodeDatabase },
   kind: "archive" | "stream",
@@ -77,6 +76,8 @@ export async function stagedHourRestore(
     /** Defaults to a browser on another device. */
     requestFromBox?: () => boolean;
     interactive?: boolean;
+    /** The invoice codes the backed-up box was set up with. */
+    bases?: typeof SERIES_BASES;
     published?: {
       backup: BackupKeyRecord;
       node: ProvisionedNode;
@@ -133,7 +134,7 @@ export async function stagedHourRestore(
       monotonicNow: () => clock.monotonic(),
       read: async () => ({
         scope: { taxpayerNif: "89890001K", environment: "preproduction" },
-        bases,
+        bases: seams.bases ?? SERIES_BASES,
         contextKey: "first",
         history: [{ reference: "empty", complete: true, records: [] }],
         clock: compareHourClocks(

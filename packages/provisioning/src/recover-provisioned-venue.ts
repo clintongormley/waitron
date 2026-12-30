@@ -3,11 +3,10 @@ import { sql } from "drizzle-orm";
 import { readVenue, withTransaction, type Database } from "@waitron/db";
 import { readIssueZone } from "@waitron/fiscal";
 import { enabledModules, type WaitronModule } from "@waitron/module";
-import { AppError, nodeId } from "@waitron/shared";
+import { AppError, nodeId, DEFAULT_SERIES_CODES } from "@waitron/shared";
 import { parseInitialVenueInput, type InitialVenueInput } from "./initial-venue-input.js";
 import { venueFiscalSelection } from "./venue-fiscal.js";
 import type { VenueRequest } from "./venue-plan.js";
-import { DEFAULT_SERIES_CODES } from "./default-series-codes.js";
 import type { VenueResult } from "./venue-apply.js";
 import "./errors.js";
 

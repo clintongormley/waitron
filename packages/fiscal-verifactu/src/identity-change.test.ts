@@ -18,6 +18,7 @@ import { seedDevice } from "@waitron/db/testing/seed.js";
 import type { SecondClock } from "@waitron/fiscal";
 import { AppError, type SeriesId } from "@waitron/shared";
 import { openBackupQuery } from "@waitron/store";
+import { B2_CODES, expectFirstB2Invoice } from "../test/first-invoice.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedTaxpayers, TAXPAYER_A } from "../test/fixtures.js";
 import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
@@ -107,7 +108,15 @@ afterEach(() => {
 });
 
 /** A production box whose open chain's one record was filed under `producer`. */
-async function seedChain(options: { producer?: string | null; environment?: string } = {}) {
+async function seedChain(
+  options: {
+    producer?: string | null;
+    environment?: string;
+    /** The receipt code first; one standard code when left out. */
+    codes?: readonly { code: string; purpose: string }[];
+  } = {},
+) {
+  const codes = options.codes ?? [{ code: "F", purpose: "standard" }];
   await seedTaxpayers(suite.db);
   await stampDeployment(
     suite.db,
@@ -125,7 +134,13 @@ async function seedChain(options: { producer?: string | null; environment?: stri
     .returning({ id: verifactuIdentities.id });
   const [series] = await suite.db
     .insert(invoiceSeries)
-    .values({ nodeId: TAXPAYER_A.nodeId, code: `F-${INSTALLATION}`, purpose: "standard" })
+    .values(
+      codes.map(({ code, purpose }) => ({
+        nodeId: TAXPAYER_A.nodeId,
+        code: `${code}-${INSTALLATION}`,
+        purpose,
+      })),
+    )
     .returning({ id: invoiceSeries.id });
   const producer = options.producer === undefined ? PRODUCER_A : options.producer;
   if (producer !== null) {
@@ -138,10 +153,11 @@ async function seedChain(options: { producer?: string | null; environment?: stri
       IDOtro: undefined,
       NombreRazon: "PRODUCER PERSON",
       NIF: producer,
+      IdSistemaInformatico: "W1",
       NumeroInstalacion: INSTALLATION,
     } as SistemaInformatico;
     pending.input.IDEmisorFactura = "89890001K";
-    pending.input.NumSerieFactura = `F-${INSTALLATION}/1`;
+    pending.input.NumSerieFactura = `${codes[0]!.code}-${INSTALLATION}/1`;
     await suite.db.transaction((tx) => appendToChain(tx, TAXPAYER_A.nodeId, pending));
   }
   return { sifId: sif!.id };
@@ -405,6 +421,12 @@ describe("openIdentityChange", () => {
       .from(verifactuRecords)
       .where(eq(verifactuRecords.id, old!.id));
     expect(kept!.sistemaInformatico).toEqual(old!.sistemaInformatico);
+  });
+
+  it("keeps a venue's prefix on the first invoice and in the box number it files", async () => {
+    await seedChain({ codes: B2_CODES });
+    await expect(open()).resolves.toBe("opened");
+    await expectFirstB2Invoice(suite.db, TAXPAYER_A.nodeId, NEW_NAME, "production");
   });
 
   it("has nothing to open the second time, through the backend's seat", async () => {

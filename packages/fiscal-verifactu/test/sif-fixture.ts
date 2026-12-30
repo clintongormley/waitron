@@ -2,6 +2,8 @@ import { now, withTransaction, type Database, type Transaction } from "@waitron/
 import { AppError, type NodeId } from "@waitron/shared";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import "../src/errors.js";
+import type { FiscalAllocation, RecoveryApproval } from "../src/allocation-envelope.js";
+import type { ActivationResult } from "../src/allocation-types.js";
 import type { SifRegistration } from "../src/registro-sif.js";
 import { verifactuIdentities } from "../src/schema/verifactu-identities.js";
 
@@ -70,6 +72,22 @@ export interface RegisterSifParams {
   nif: string;
   idSistemaInformatico: string;
   numeroInstalacion: string;
+  /** The codes kept with the installation, as an activation keeps them; none when left out. */
+  bases?: readonly { code: string; purpose: string }[];
+}
+
+/** The table takes an activation's seven fields together; only `bases`, the keys and `approval.version` are real here. */
+function activationFields({ bases, numeroInstalacion }: RegisterSifParams) {
+  if (bases === undefined) return {};
+  return {
+    environment: "preproduction",
+    eventKey: `fixture-event-${numeroInstalacion}`,
+    allocationKey: `fixture-allocation-${numeroInstalacion}`,
+    allocation: {} as FiscalAllocation,
+    approval: { version: 1 } as RecoveryApproval,
+    bases,
+    result: {} as ActivationResult,
+  };
 }
 
 /**
@@ -138,6 +156,7 @@ export async function registerSif(
       nif: params.nif,
       idSistemaInformatico: params.idSistemaInformatico,
       numeroInstalacion,
+      ...activationFields(params),
     })
     .returning({ id: verifactuIdentities.id, registradoEn: verifactuIdentities.registradoEn });
 
@@ -154,6 +173,7 @@ export async function registerSif(
     nif: params.nif,
     idSistemaInformatico: params.idSistemaInformatico,
     numeroInstalacion,
+    bases: params.bases === undefined ? null : JSON.stringify(params.bases),
     registradoEn: inserted.registradoEn,
     revocadoEn: null,
   };

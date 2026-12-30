@@ -1,6 +1,6 @@
 import type { FiscalContribution } from "@waitron/fiscal";
 import { selectFiscalModule, type ModuleConfig, type WaitronModule } from "@waitron/module";
-import { DEFAULT_SERIES_CODES } from "./default-series-codes.js";
+import { DEFAULT_SERIES_CODES } from "@waitron/shared";
 import { resolveFiscalModules } from "./fiscal-modules.js";
 import type { VenueRequest } from "./venue-plan.js";
 

@@ -142,6 +142,11 @@ are relative to this file.
   admitted duties while repair refused it. Guards: `packages/shared/src/time-zone.test.ts` and
   `apps/server/src/boot.zone-admission.test.ts` (the latter covers named duties only).
   [Receipt](../../docs/developers/conventions-data.md#saved-zone-validity-uses-the-stored-spelling).
+- **Code that files a box number takes it from `filedInstallation`, and code that shows one from the
+  record or a function in `packages/fiscal-verifactu/src/filed-installation.ts`, never from
+  `numero_instalacion` alone**, which lacks the venue's prefix. Guard: `packages/fiscal-verifactu/src/filed-installation.test.ts`, weaker than the rule:
+  named places only.
+  [Detail](../../docs/developers/conventions-data.md#restore-and-promotion-start-a-new-chain-under-a-new-installation-name).
 - **Default optional request fields only when absent, and check enum types before comparing values.**
   Explicit null and coerced arrays passed modifier validation. A field whose null is itself a value
   is deliberately outside the rule.

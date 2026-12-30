@@ -9,6 +9,7 @@ import { appendToChain } from "./chain.js";
 import { caseEventByActionKey, findFilingCase, recordCaseEvent } from "./filing-cases.js";
 import { admitRecordRemedy, isInHistory, type RemedyPolicy } from "./record-remedy.js";
 import type { RegistroRow } from "./registro-row.js";
+import { filedInstallation } from "./filed-installation.js";
 import { currentSif } from "./registro-sif.js";
 import { queueSubmission } from "./queue-submission.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
@@ -145,7 +146,7 @@ export async function applyAbsentOriginalCancellation(
           NombreSistemaInformatico: SOFTWARE_IDENTITY.name,
           IdSistemaInformatico: sif.idSistemaInformatico,
           Version: softwareVersion(),
-          NumeroInstalacion: String(sif.numeroInstalacion),
+          NumeroInstalacion: filedInstallation(sif),
           TipoUsoPosibleSoloVerifactu: SOFTWARE_IDENTITY.onlyVerifactu,
           TipoUsoPosibleMultiOT: SOFTWARE_IDENTITY.multipleTaxpayersPossible,
           IndicadorMultiplesOT: SOFTWARE_IDENTITY.multipleTaxpayersNow,
