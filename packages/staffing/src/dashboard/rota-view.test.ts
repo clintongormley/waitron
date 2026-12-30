@@ -314,25 +314,31 @@ describe("the Rota by area", () => {
       ["/management-api/roster/breaches?period=2026-11-30", "GET", undefined, { passive: true }],
     ]);
   });
-  it("shows published weeks without slot actions", async () => {
-    const el = await mount(
-      rotaApi(async (w) => {
-        const r = rotaWeek(w);
-        r.version = { id: "pub", status: "published", changedSincePublished: false };
-        return r;
-      }).api,
-    );
-    expect(area(el).shadowRoot!.querySelector("button[data-slot], a[data-slot]")).toBeNull();
-    expect(area(el).shadowRoot!.querySelector("[data-slot=empty]")!.textContent).toContain(
-      "Unfilled",
-    );
-    const card = area(el).shadowRoot!.querySelector("[data-slot=empty]")!;
-    const words = box(card.querySelector("strong")!);
-    expect(
-      Math.abs(words.top + words.height / 2 - box(card).top - box(card).height / 2),
-    ).toBeLessThanOrEqual(1);
-    expect(el.shadowRoot!.textContent).toContain("Published");
-  });
+  it.each(["900px", "1600px"])(
+    "shows published weeks without slot actions at %s",
+    async (width) => {
+      const el = await mount(
+        rotaApi(async (w) => {
+          const r = rotaWeek(w);
+          r.version = { id: "pub", status: "published", changedSincePublished: false };
+          return r;
+        }).api,
+        width,
+      );
+      expect(area(el).shadowRoot!.querySelector("button[data-slot], a[data-slot]")).toBeNull();
+      expect(area(el).shadowRoot!.querySelector("[data-slot=empty]")!.textContent).toContain(
+        "Unfilled",
+      );
+      const card = area(el).shadowRoot!.querySelector("[data-slot=empty]")!;
+      const range = document.createRange();
+      range.selectNodeContents(card);
+      const words = range.getBoundingClientRect();
+      expect(
+        Math.abs(words.top + words.height / 2 - box(card).top - box(card).height / 2),
+      ).toBeLessThanOrEqual(1);
+      expect(el.shadowRoot!.textContent).toContain("Published");
+    },
+  );
   it("keeps the new week's snapshot when an older read answers late", async () => {
     let old!: (r: RotaWeek) => void;
     const el = await (async () => {
