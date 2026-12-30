@@ -12,12 +12,15 @@ import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { addDish } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { inTx, send } from "./testing/bill-venue.js";
+import { fiscalRecordCount, inTx, send } from "./testing/bill-venue.js";
 import { bookedParty } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
+import { cancelBillRequest, closeWithoutPayingPath } from "./testing/cancel-bill.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { chooseFullInvoice, markDelivered } from "./testing/full-invoice-give-back.js";
+import { serveLine } from "./testing/serve-line.js";
+import { finishTable } from "./testing/split-after-print-fixture.js";
 import {
   answerNotPaid,
   comesBack,
@@ -431,3 +434,59 @@ it.each(["the old box, before the last copy,", SLOW, "this box"])(
     });
   },
 );
+
+/** Mia's served bill on the spare, whose 5.00 was paid before the old box's correction came back. */
+async function closedTooSoon(act: (at: Booked) => Promise<unknown>) {
+  const at = await miasTable();
+  const { old, billId, mia } = at;
+  const now = await takeOverOnCopy(old);
+  await act(at);
+  await answerNotPaid(now, billId);
+  await takeOff(now, billId, mia);
+  await on(now).settled.pay(billId, "cash", "5.00");
+  expect(await returnedTo(now, old)).not.toContain(false);
+  const { reopen, onAdvance, ok } = on(now);
+  const party = { partyId: on(now).partyOf(billId), tabId: billId };
+  const serve = async (...lines: number[]) => {
+    for (const no of lines) await inTx(now.venue, (tx) => serveLine(tx, now.venue.cfg, billId, no));
+  };
+  const reopenAndPrint = () => reopen(billId).then(async () => ok(await onAdvance.close(billId)));
+  const agency = standInAgency();
+  const filed = () => agency.file(now).then(() => agency.holds(now));
+  return { now, billId, party, serve, reopenAndPrint, filed };
+}
+const EARLY = OLD_BOX.filter(([how]) => /(gave|kept) it (back )?in Bookings/.test(how));
+
+it.each(EARLY)("frees the table by Finish table first when the old box %s", async (...[, act]) => {
+  const { now, party, serve, reopenAndPrint, filed } = await closedTooSoon(act);
+  await serve(1, 2, 3);
+  await finishTable(now.venue, party);
+  await reopenAndPrint();
+  expect(await filed()).toBe("15.00");
+});
+
+it.each(EARLY)("frees the table after Reopen and Print when the old box %s", async (...[, act]) => {
+  const { now, billId, serve, reopenAndPrint, filed } = await closedTooSoon(act);
+  const { app, cookie, db, adminId } = now.venue;
+  const path = closeWithoutPayingPath(billId);
+  const read = () => send(app, cookie, "GET", path);
+  const nothing = { status: 409, json: { code: "bill.nothing_outstanding" } };
+  await reopenAndPrint();
+  await serve(1);
+  expect(await read()).toMatchObject(nothing); // Two of its dishes are not served.
+  await serve(2, 3);
+  const records = fiscalRecordCount(now.venue);
+  const { json: view } = await read();
+  const money = { served: { total: "15.00" }, paid: "5.00", unpaid: "10.00", refusal: null };
+  expect(view).toMatchObject({ ...money, needs: ["sale.void"] });
+  const asked = { ...(await cancelBillRequest(db, billId, view.shown)), ending: "unpaid" };
+  const press = (by = {}) => send(app, cookie, "POST", path, { ...asked, ...by });
+  expect((await press()).json).toMatchObject({ params: { permission: "sale.void" } });
+  expect((await press({ override: { personId: adminId, pin: "1234" } })).json).toMatchObject({
+    state: "closed",
+    departures: [{ amount: "10.00" }],
+  });
+  expect(fiscalRecordCount(now.venue)).toBe(records);
+  expect(await read()).toMatchObject(nothing); // Left unpaid already.
+  expect(await filed()).toBe("15.00");
+});
