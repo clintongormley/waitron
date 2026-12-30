@@ -218,6 +218,23 @@ changes a figure or a sum, not what the screens are for.
 >
 > Si alguna respuesta no se puede calcular con los datos de Waitron, ¿cómo lo explicamos en pantalla? La pantalla
 > dirá «Estimación, según el salario del contrato».
+>
+> **(i)** Vacaciones no disfrutadas a 31 de diciembre. Entendemos que no se pueden pagar mientras el
+> contrato sigue (art. 38.1 ET) y que, según el Tribunal de Justicia de la UE (6/11/2018, asuntos C-619/16
+> y C-684/16), no se pierden de forma automática: la empresa debe probar que informó al trabajador y le dio
+> la oportunidad de disfrutarlas.
+>
+> 1. ¿Qué aviso basta, con cuánta antelación, y qué prueba hay que guardar? ¿Sirve que cada persona vea en
+>    Waitron sus días pendientes y la fecha límite?
+> 2. Sin ese aviso, ¿los días pasan al año siguiente, y hasta cuándo? ¿Se pagan al terminar el contrato
+>    también los de años anteriores?
+> 3. ¿Puede un convenio decir que se pierden a fin de año?
+
+Source for (i): the Court's press release 165/18 of 6 November 2018
+(<https://curia.europa.eu/jcms/upload/docs/application/pdf/2018-11/cp180165en.pdf>), read on 2026-12-30:
+"Those rights may lapse only if the employer actually gave the worker the opportunity, in particular through
+the provision of adequate information, to take the leave days at issue in good time, which the employer must
+prove he has done." Article 38 was read in the BOE's consolidated text the same day. The judgments were not read.
 
 ---
 
