@@ -1964,3 +1964,45 @@ it("closes direct Pay on waiting even without a new total", async () => {
     .toBeVisible();
   expect(page.getByRole("textbox").query()).toBeNull();
 });
+
+it("drops the sold-out refund promise when new food uses the booking and phone payments", async () => {
+  const { read, respond, show, order } = await payFirstBasket();
+  Object.assign(order, { owed: "20.00" });
+  let total = "0.00";
+  read.mockImplementation(async (url, init) => {
+    if (url === "/_order/api/payments")
+      return Response.json({ payment: { paymentId: "payment", state: "paid" } });
+    const response = await respond(url, init);
+    if (url !== "/_order/api/table/first") return response;
+    const table = await response.json();
+    const overpaid = total === "0.00" ? "20.00" : "6.00";
+    return Response.json({
+      ...table,
+      bill: { ...table.bill, total, paid: "30.00", overpaid, owed: "-" + overpaid },
+    });
+  });
+  await show(false, { total: "30.00", paid: "10.00", owed: "20.00" });
+  const pay = page.getByRole("button", { name: "Pay €20.00" });
+  await pay.click();
+  await page.getByRole("textbox").fill("a@example.org");
+  await pay.click();
+  await expect.poll(() => sessionStorage.getItem("guest-pay:signed")).toContain('"paid"');
+  Object.assign(order, {
+    state: "paid",
+    billId: "first",
+    changes: {
+      kept: [],
+      unavailable: [{ names: { en: "Roast pepper" }, quantity: 1 }],
+      held: "20.00",
+    },
+  });
+  document.dispatchEvent(new Event("visibilitychange"));
+  const promise = page.getByText("The restaurant will return €20.00.");
+  await expect.element(promise).toBeVisible();
+  total = "24.00";
+  document.dispatchEvent(new Event("visibilitychange"));
+  const host = document.querySelector("customer-menu-page")!;
+  await expect.poll(() => host.table?.bill?.total).toBe("24.00");
+  await host.updateComplete;
+  expect(promise.query()).toBeNull();
+});
