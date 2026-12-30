@@ -2565,6 +2565,9 @@ importers:
       '@waitron/module':
         specifier: workspace:*
         version: link:../module
+      '@waitron/server-kit':
+        specifier: workspace:*
+        version: link:../server-kit
       '@waitron/shared':
         specifier: workspace:*
         version: link:../shared
@@ -2583,6 +2586,9 @@ importers:
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@electric-sql/pglite@0.5.11)(@types/pg@8.23.1)(pg@8.23.1)
+      hono:
+        specifier: ^5.0.5
+        version: 5.0.5
       lit:
         specifier: ^3.2.0
         version: 3.3.3
