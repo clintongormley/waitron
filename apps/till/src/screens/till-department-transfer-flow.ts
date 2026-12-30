@@ -72,6 +72,7 @@ export class TillDepartmentTransferFlow {
   #read = 0;
   snapshot?: TransferSnapshot;
   #confirmation = "";
+  #jobsVisible = false;
   #queue: boolean | TransferEntry | TransferSource = false;
   readonly #copies: { label: string; department?: string; lines: OrderLine[] }[] = [];
   get hasCopies() {
@@ -79,7 +80,7 @@ export class TillDepartmentTransferFlow {
   }
   keepCopy(store: WorkingOrderStore, label: string, summary: DepartmentTransfer["summary"]) {
     this.#copies.push({
-      label: transferOrderName(summary) ?? label,
+      label: transferOrderName(summary && { ...summary, tableLabel: undefined }) ?? label,
       department: summary?.destinationDepartmentName,
       lines: store.lines.map((line) => structuredClone(line)),
     });
@@ -116,6 +117,7 @@ export class TillDepartmentTransferFlow {
           this.#confirmation &&
           next.notifications.some(
             (row) =>
+              !(this.#jobsVisible && row.status === "pending") &&
               !previous?.notifications.some(
                 (old) => old.id === row.id && old.status === row.status,
               ),
@@ -365,6 +367,7 @@ export class TillDepartmentTransferFlow {
     );
   }
   renderQueue(jobsVisible: boolean) {
+    this.#jobsVisible = jobsVisible;
     const source = typeof this.#queue === "object" ? this.#queue : undefined;
     const order = source && "tabId" in source ? source : undefined;
     const pending =

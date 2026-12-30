@@ -151,6 +151,11 @@ for (const locale of ["en-GB", "es-ES"]) {
               "Deli grill / Plancha",
             ),
           );
+          const note = el.shadowRoot!.querySelector("[data-current-lines] p")!;
+          expect(getComputedStyle(note).marginTop).toBe("0px");
+          expect(getComputedStyle(note).fontSize).toBe(
+            getComputedStyle(note.parentElement!).fontSize,
+          );
           expect(el.shadowRoot!.querySelector("[data-current-lines]")?.textContent).toContain(
             `Soup / Sopa (Half)\u00a0${locale === "es-ES" ? "0,5" : "0.5"}\u00a0l`,
           );

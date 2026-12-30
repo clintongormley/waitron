@@ -119,7 +119,7 @@ it("shows the transfer once above the narrow map or in the jobs list", async () 
   });
   Object.assign(el, { incomingTransfers: [pendingTransfer] });
   const root = el.shadowRoot!;
-  const job = page.getByRole("button", { name: "Incoming tab transfer · 2 min", exact: true });
+  const job = page.getByRole("button", { name: "Department transfers · 2 min", exact: true });
   await expect.element(job, { timeout: 2000 }).toBeVisible();
   const map = root.querySelector<HTMLElement>("[data-floor-map]")!;
   const row = job.element().closest("li")!;
@@ -479,7 +479,7 @@ it.each([true, false])(
     const opened: unknown[] = [];
     el.addEventListener("open-transfers", (event) => opened.push((event as CustomEvent).detail));
     expect(el.shadowRoot!.querySelector("[data-floor-calm]")).toBeNull();
-    await userEvent.click(page.getByRole("button", { name: "Incoming tab transfer" }));
+    await userEvent.click(page.getByRole("button", { name: "Department transfers" }));
     expect(opened).toEqual([{ requestId: pendingTransfer.id, zoneId: undefined }]);
   },
 );

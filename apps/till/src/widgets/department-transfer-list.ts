@@ -42,7 +42,7 @@ function pendingRow(
     chevron
     ?data-view=${incoming}
     ?data-review=${!incoming}
-    .label=${transferOrderName(summary) ?? row.localOrderLabel ?? t(incoming ? "department_transfer.incoming_notice" : "department_transfer.pending")}
+    .label=${transferOrderName(summary) ?? row.localOrderLabel ?? t(incoming ? "department_transfer.title" : "department_transfer.pending")}
     description=${[direction, items, orderAge(row.createdAt, Date.now())].filter(Boolean).join(" · ")}
     ?disabled=${disabled}
     @click=${open}
@@ -277,7 +277,7 @@ export function transferSummary(row: DepartmentTransfer, incoming: boolean) {
           counter: row.summary.counter,
         });
   return html`<div class="description">
-    <p>${incoming ? t("department_transfer.incoming_notice") : t(statusKeys[row.status])}</p>
+    <p>${incoming ? t("department_transfer.title") : t(statusKeys[row.status])}</p>
     ${
       row.summary === undefined
         ? nothing

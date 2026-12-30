@@ -423,7 +423,7 @@ const tillSharedTableKeys = new Set([
   "floor.destination_bill_search",
   "menu.clear_search",
   "department_transfer.accept_from",
-  "department_transfer.incoming_notice",
+  "department_transfer.title",
   "department_transfer.short",
   "department_transfer.tab",
   "expo.undo",

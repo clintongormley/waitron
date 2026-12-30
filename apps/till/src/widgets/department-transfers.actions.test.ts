@@ -1379,6 +1379,9 @@ it("a tab retry that succeeds moves keyboard focus to the tab", async () => {
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull(),
   );
+  expect(
+    getComputedStyle(el.shadowRoot!.querySelector("section > .first-read-notice")!).marginTop,
+  ).toBe("0px");
   el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
   await userEvent.keyboard("{Enter}");
   const heading = await vi.waitFor(() => {
@@ -1639,11 +1642,13 @@ it.each(["placed", "settled"] as const)(
 );
 
 it.each([
+  ["accept", "declined", undefined, "No.\u00a012 · Lunch was already declined."],
+  ["decline", "accepted", undefined, "No.\u00a012 · Lunch was already accepted."],
   ["accept", "accepted", undefined, "No.\u00a012 · Lunch was already accepted."],
   ["accept", "accepted", "Table 4", "No.\u00a012 · Lunch was already accepted: Table 4."],
   ["decline", "declined", undefined, "No.\u00a012 · Lunch was already declined."],
 ] as const)(
-  "rereads after server.internal on %s, keeps the choice and confirms %s (%s) on retry",
+  "rereads after server.internal on %s, keeps the choice and reports %s (%s) on retry",
   async (action, outcome, tableLabel, message) => {
     const { el } = await mount("department_transfer.not_pending", [], {
       requestId: request.id,
@@ -1675,6 +1680,13 @@ it.each([
     el.addEventListener("close-transfers", closed);
     el.addEventListener("transfer-changed", changed);
     click(el, "[data-save-transfer]");
+    if (!outcome.startsWith(action)) {
+      await expect
+        .poll(() => el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim())
+        .toBe(message);
+      expect(changed).not.toHaveBeenCalled();
+      return;
+    }
     await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
     expect(changed).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ detail: expect.objectContaining({ confirmation: message }) }),
@@ -1756,6 +1768,8 @@ it.each([false, true])(
         ...answer,
       });
       el.snapshot = { ...el.snapshot, incoming: [] };
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull();
     }
     await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
     expect(close.mock.calls[0]![0].detail).toMatchObject({

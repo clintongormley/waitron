@@ -418,8 +418,11 @@ export class TillDepartmentTransfers extends LitElement {
       const response = asRefusal(error);
       const code = response?.refused;
       if (this.action === "decline" && !definitelyRefused(error)) this.#unanswered = "decline";
-      if (detail && transferOutcome(error, detail.request.id)) {
-        const retry = this.#unanswered === this.action;
+      const answer = detail && transferOutcome(error, detail.request.id);
+      if (answer) {
+        const retry =
+          this.#unanswered === this.action &&
+          answer.outcome === (this.action === "accept" ? "accepted" : "declined");
         const table = retry && this.action === "accept" ? this.#chosenTable() : undefined;
         const message = endedMessage(detail, error, this.#source(), table);
         if (message && retry) return this.#complete(detail.request.id, message);
@@ -581,7 +584,12 @@ export class TillDepartmentTransfers extends LitElement {
       const detail = this.detail;
       const source = this.#source();
       const table = this.#unanswered === "accept" ? this.#chosenTable() : undefined;
-      this.#clearDetail();
+      if (this.entry?.requestId === id) {
+        this.#read?.abort();
+        this.allergy?.answer(null);
+        this.allergy = undefined;
+        this.busy = this.#saving = true;
+      } else this.#clearDetail();
       const read = (this.#read = new AbortController());
       void readTransfer(this.api, id, read.signal)
         .then(

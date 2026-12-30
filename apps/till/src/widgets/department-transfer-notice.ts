@@ -59,7 +59,7 @@ export function transferNotice(row: DepartmentTransfer) {
           department: summary.sourceDepartmentName,
           order,
         })
-      : t("department_transfer.incoming_notice");
+      : t("department_transfer.title");
   if (!summary) return [t(`department_transfer.${status}`), reason].filter(Boolean).join(": ");
   const more = status === "accepted" ? summary.tableLabel : reason;
   return fill(

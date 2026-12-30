@@ -83,7 +83,7 @@ export const departmentTransferStyles = css`
   }
   [data-current-lines] :is(p, [data-station]) {
     color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
+    margin: 0;
     overflow-wrap: anywhere;
   }
   [data-current-lines] li > div:last-child {
@@ -128,9 +128,6 @@ export const departmentTransferStyles = css`
   }
   section > [role="status"] {
     margin-block-end: var(--wt-space-3);
-  }
-  section > .first-read-notice {
-    margin-block-start: var(--wt-space-4);
   }
   .fields {
     display: grid;

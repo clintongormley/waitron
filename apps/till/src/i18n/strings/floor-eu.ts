@@ -55,7 +55,6 @@ export const basqueFloor = {
   "department_transfer.more_transfers": "Beste {n} eskualdaketa-eskaera",
   "department_transfer.sent_ago": "{order} · bidalita {ago}",
   "department_transfer.unanswered": "{department}: erantzunik ez",
-  "department_transfer.incoming_notice": "Jasotzeko kontu-eskualdaketa",
   "department_transfer.move": "Eraman beste sail batera",
   "department_transfer.waiting_for": "Erantzunaren zain: {department}",
   "department_transfer.tab": "Kontua: {number}",

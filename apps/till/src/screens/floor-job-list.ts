@@ -431,7 +431,7 @@ export function transferJobs(
         const since = Date.parse(createdAt);
         const name = transferOrderName(summary);
         const words = !summary
-          ? t(reminder ? "department_transfer.title" : "department_transfer.incoming_notice")
+          ? t("department_transfer.title")
           : reminder
             ? fill(t("department_transfer.unanswered"), {
                 department: summary.destinationDepartmentName,

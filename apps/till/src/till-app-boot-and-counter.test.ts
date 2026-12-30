@@ -5929,7 +5929,7 @@ describe("department transfers across operator lifetimes", () => {
     await vi.waitFor(() =>
       expect(transferToast(el)?.textContent).toContain(t("department_transfer.more_transfers_one")),
     );
-    expect(transferToast(el)?.message).toContain(t("department_transfer.incoming_notice"));
+    expect(transferToast(el)?.message).toContain(t("department_transfer.title"));
     dismissToast(el);
     await vi.waitFor(() => expect(transferToast(el)?.message).toContain("Closing"));
     expect(pendingCount(el)?.textContent).toContain("1");
@@ -5941,7 +5941,7 @@ describe("department transfers across operator lifetimes", () => {
     await signIn(el);
     counter(el)!.openBasket("basket");
     await vi.waitFor(() =>
-      expect(transferToast(el)?.message).toContain(t("department_transfer.incoming_notice")),
+      expect(transferToast(el)?.message).toContain(t("department_transfer.title")),
     );
   });
 
@@ -6277,7 +6277,7 @@ describe("department transfers across operator lifetimes", () => {
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
         "wt-toast[data-transfer-confirmation]",
       );
-    expect(confirmation()?.message).toBe(t("department_transfer.incoming_notice"));
+    expect(confirmation()?.message).toBe(t("department_transfer.title"));
     expect(
       transferRoot(el)?.querySelector<HTMLElementTagNameMap["wt-menu-row"]>("wt-menu-row[data-ask]")
         ?.busy,
@@ -6932,6 +6932,10 @@ describe("department transfers across operator lifetimes", () => {
         place: zones[0]!.name,
       }),
     );
+    requests.push({ ...request, id: "request-3", tabId: "tab-3" });
+    desk.refresh();
+    await vi.waitFor(async () => expect(await counterTransferRows(el)).toHaveLength(2));
+    expect(transferToast(el)?.message).toBe(toast.message);
     expect(transferPanel(el)).toHaveProperty("open", false);
   });
 
@@ -7149,7 +7153,7 @@ describe("department transfers across operator lifetimes", () => {
           requests: [
             {
               ...request,
-              summary: transferSummary,
+              summary: { ...transferSummary, tableLabel: accepted ? "Table 3" : undefined },
               tabId: "counter-tab",
               status: accepted ? "accepted" : "pending",
               revision: accepted ? 1 : 0,
