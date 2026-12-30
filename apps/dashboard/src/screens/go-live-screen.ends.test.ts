@@ -368,7 +368,8 @@ describe("a press whose answer is lost", () => {
     const m = await lost(before, after, shown === "live" ? { live: true } : goLivePage, press);
     const drawn = () => (m.progress() ? "steps" : (m.pack()?.opened ?? m.line()));
     await vi.waitFor(() => expect(drawn()).toBe(shown));
-    if (shown !== "steps") expect(m.api.getGoLivePage).toHaveBeenLastCalledWith(true);
+    if (shown === "live") expect(m.api.getGoLivePage).toHaveBeenLastCalledWith(true, true);
+    else if (shown !== "steps") expect(m.api.getGoLivePage).toHaveBeenLastCalledWith(true);
     if (shown === other) expect(m.main().href).toBe("/servers");
     expect(m.api.goLive).toHaveBeenCalledTimes(1);
   });

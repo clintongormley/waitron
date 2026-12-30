@@ -176,7 +176,7 @@ describe("the form", () => {
       expect(tick(m)).toBeNull();
       expect(button(m)).toBeNull();
       expect(words(inRow(m, ".value"))).toBe(line);
-      expect(inRow(m, "wt-button")).toBeNull();
+      expect(inRow(m, "[data-test=certificate-replace]")).toBeNull();
       expect([...m.find("wt-form-actions").children].map(words)).toEqual(["Cancel", label]);
       await userEvent.click(choice(m));
       await vi.waitFor(() => expect(taxWindow(m)?.startDetails).toBe(false));

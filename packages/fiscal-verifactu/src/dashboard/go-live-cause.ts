@@ -77,6 +77,13 @@ export const GO_LIVE_CAUSE_STRINGS = {
     "gl-ES": "se quitou o certificado.",
     "eu-ES": "ziurtagiria kendu [da|delako].",
   },
+  replaced: {
+    en: "somebody replaced the certificate.",
+    es: "alguien ha sustituido el certificado.",
+    "ca-ES": "algú ha substituït el certificat.",
+    "gl-ES": "alguén substituíu o certificado.",
+    "eu-ES": "norbaitek ziurtagiria ordeztu [du|duelako].",
+  },
 };
 
 type Words = keyof typeof GO_LIVE_CAUSE_STRINGS;
@@ -102,6 +109,8 @@ function wordsFor(code: string, params: Params, when: "before" | "failed"): Word
     return reason === "expired" || reason === "other_taxpayer" ? reason : "unusable";
   // Before the start there is no telling a certificate removed from one never given.
   if (code === "setup.provisioning_secret_required" && when === "failed") return "removed";
+  // The run tested the certificate it began with, and practice holds another by the end.
+  if (code === "setup.fiscal_test_required" && when === "failed") return "replaced";
   return undefined;
 }
 

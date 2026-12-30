@@ -85,6 +85,7 @@ go_live.refused {"reason":"person_not_allowed","person":"Ana Ruiz"} | only an ad
 authorization.not_permitted | only an administrator can go live. | solo un administrador puede pasar a En vivo. | sign_in_administrator -
 person.suspended | only an administrator can go live. | solo un administrador puede pasar a En vivo. | sign_in_administrator -
 setup.provisioning_secret_required {"module":"fiscal-verifactu"} | the certificate was removed. | se ha quitado el certificado. | * start_again
+setup.fiscal_test_required {"module":"fiscal-verifactu"} | somebody replaced the certificate. | alguien ha sustituido el certificado. | * start_again
 `;
 
 const BEFORE_ONLY = `

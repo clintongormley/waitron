@@ -113,7 +113,7 @@ async function draw(
     openFailed,
     needed: () => handle.needed(state),
     main: () => host.querySelector<HTMLElement>("#main")!,
-    replace: () => find<HTMLElementTagNameMap["wt-button"]>("wt-button"),
+    replace: () => find<HTMLElementTagNameMap["wt-button"]>("[data-test=certificate-replace]"),
     window: () =>
       find<HTMLElementTagNameMap["dashboard-aeat-certificate-dialog"]>(
         "dashboard-aeat-certificate-dialog",
