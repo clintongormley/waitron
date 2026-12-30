@@ -4,6 +4,13 @@ import type { RegionalStaffText } from "@waitron/shared";
 // Registers its catalogue and code messages at load, so importing `t` is enough to resolve them.
 
 const en = {
+  "staffing.rota.copy_previous": "Copy previous week",
+  "staffing.rota.not_copied_leave": "Not copied: {name}, {dates} (on\u00a0leave)",
+  "staffing.rota.not_copied_disabled": "Not copied: {name} (account\u00a0disabled)",
+  "staffing.rota.copy_error": "Could not copy the week: {reason}",
+  "staffing.rota.not_copied_pending": "Not copied: {name} (invitation\u00a0pending)",
+  "staffing.rota.not_copied_removed":
+    "Not copied: {name}, {dates} (area\u00a0or\u00a0staff\u00a0role\u00a0removed)",
   "staffing.rota.everyone": "Everyone",
   "staffing.rota.everyone_search": "Everyone",
   "staffing.shift.edit": "Edit shift",
@@ -275,6 +282,13 @@ const en = {
 };
 
 const es: Record<keyof typeof en, string> = {
+  "staffing.rota.copy_previous": "Copiar la semana anterior",
+  "staffing.rota.not_copied_leave": "Sin copiar: {name}, {dates} (de\u00a0permiso)",
+  "staffing.rota.not_copied_disabled": "Sin copiar: {name} (cuenta\u00a0deshabilitada)",
+  "staffing.rota.copy_error": "No se pudo copiar la semana: {reason}",
+  "staffing.rota.not_copied_pending": "Sin copiar: {name} (invitación\u00a0pendiente)",
+  "staffing.rota.not_copied_removed":
+    "Sin copiar: {name}, {dates} (área o rol de personal eliminado)",
   "staffing.rota.everyone": "Todo el equipo",
   "staffing.rota.everyone_search": "Turnos de todo el equipo",
   "staffing.shift.edit": "Editar turno",
@@ -551,6 +565,13 @@ const es: Record<keyof typeof en, string> = {
 };
 
 const eu: Record<keyof typeof en, string> = {
+  "staffing.rota.copy_previous": "Kopiatu aurreko astea",
+  "staffing.rota.not_copied_leave": "Kopiatu gabe: {name}, {dates} (baimenarekin)",
+  "staffing.rota.not_copied_disabled": "Kopiatu gabe: {name} (kontua\u00a0desgaituta)",
+  "staffing.rota.copy_error": "Ezin izan da astea kopiatu: {reason}",
+  "staffing.rota.not_copied_pending": "Kopiatu gabe: {name} (gonbidapena\u00a0zain)",
+  "staffing.rota.not_copied_removed":
+    "Kopiatu gabe: {name}, {dates} (eremua\u00a0edo\u00a0lan-rola\u00a0kenduta)",
   "staffing.rota.everyone": "Denak",
   "staffing.rota.everyone_search": "Denak",
   "staffing.shift.edit": "Editatu txanda",
@@ -826,6 +847,13 @@ const eu: Record<keyof typeof en, string> = {
 };
 
 const gl: Record<keyof typeof en, string> = {
+  "staffing.rota.copy_previous": "Copia a semana anterior",
+  "staffing.rota.not_copied_leave": "Sen copiar: {name}, {dates} (de\u00a0permiso)",
+  "staffing.rota.not_copied_disabled": "Sen copiar: {name} (conta\u00a0desactivada)",
+  "staffing.rota.copy_error": "Non se puido copiar a semana: {reason}",
+  "staffing.rota.not_copied_pending": "Sen copiar: {name} (invitación\u00a0pendente)",
+  "staffing.rota.not_copied_removed":
+    "Sen copiar: {name}, {dates} (zona ou rol do persoal eliminado)",
   "staffing.rota.everyone": "Todo o persoal",
   "staffing.rota.everyone_search": "Todo o persoal",
   "staffing.shift.edit": "Edita a quenda",
@@ -1099,6 +1127,13 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.painter.no_dates": "Este día especial aínda non ten datas.",
 };
 const ca: Record<keyof typeof en, string> = {
+  "staffing.rota.copy_previous": "Copia la setmana anterior",
+  "staffing.rota.not_copied_leave": "Sense copiar: {name}, {dates} (de\u00a0permís)",
+  "staffing.rota.not_copied_disabled": "Sense copiar: {name} (compte\u00a0desactivat)",
+  "staffing.rota.copy_error": "No s’ha pogut copiar la setmana: {reason}",
+  "staffing.rota.not_copied_pending": "Sense copiar: {name} (invitació\u00a0pendent)",
+  "staffing.rota.not_copied_removed":
+    "Sense copiar: {name}, {dates} (àrea o rol de personal eliminat)",
   "staffing.rota.everyone": "Tothom",
   "staffing.rota.everyone_search": "Tothom",
   "staffing.shift.edit": "Edita el torn",
@@ -1468,6 +1503,14 @@ export const STAFFING_CODE_MESSAGES: Record<
   string,
   { en: string; es: string } & RegionalStaffText
 > = {
+  "roster.week_not_empty": {
+    en: "That week already has shifts",
+    es: "Esa semana ya tiene turnos",
+    "ca-ES": "Aquella setmana ja té torns.",
+    "ca-ES-valencia": "Eixa setmana ja té torns.",
+    "gl-ES": "Esa semana xa ten quendas.",
+    "eu-ES": "Aste horrek baditu txandak dagoeneko.",
+  },
   "staff_role.places_required": {
     "eu-ES": "Aukeratu gutxienez leku bat.",
     en: "Choose at least one place",

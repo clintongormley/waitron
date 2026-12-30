@@ -1344,6 +1344,29 @@ describe("changing a week through the route", () => {
       refusal("management.request_invalid", { field: "body" }),
     );
   });
+  it("requires schedule.manage to copy, checks the Monday and rejects a filled week", async () => {
+    const r = await routed(),
+      endpoint = root + "/copy-previous-week",
+      body = { week: "2026-11-30" };
+    expect((await r.call("POST", endpoint, r.staff, body)).status).toBe(403);
+    expect((await r.call("POST", endpoint, r.manager, { week: "2026-12-01" })).status).toBe(400);
+    expect(await (await r.call("POST", endpoint, r.manager, body)).json()).toEqual({ leftOut: [] });
+    const role = await r.create("Waiter");
+    expect(
+      (
+        await r.call("POST", root + "/shifts", r.manager, {
+          ...body,
+          businessDay: body.week,
+          personId: r.ana,
+          area: { kind: "department", id: r.departmentId },
+          staffRoleId: role.id,
+          startsAt: "12:00",
+          endsAt: "15:00",
+        })
+      ).status,
+    ).toBe(201);
+    expect((await r.call("POST", endpoint, r.manager, body)).status).toBe(409);
+  });
   it("copies only the route's venue, returning the new version and pending swap list", async () => {
     const r = await routed(),
       role = await r.create("Waiter");

@@ -2360,3 +2360,99 @@ it("links a saved shift in station%3Akitchen and opens it once", async () => {
   card.click();
   expect(edits).toHaveBeenCalledTimes(1);
 });
+
+describe("Copy previous week", () => {
+  function emptyWeek() {
+    const week = noShifts();
+    week.version = null;
+    week.previousWeekHasShifts = true;
+    week.days[4]!.areas[0]!.match = rotaWeek().days[4]!.areas[0]!.match;
+    return week;
+  }
+  it.each(["1280px", "390px"])(
+    "copies once, groups omissions by name and reason and focuses the notice at %s",
+    async (width) => {
+      let read = emptyWeek();
+      const { api, request } = rotaApi(async () => read);
+      const el = await mount(api, width);
+      const button = q(
+        el,
+        width === "390px" ? ".foot [data-test=copy-week]" : ".end [data-test=copy-week]",
+      );
+      expect(button?.textContent?.trim()).toBe("Copy previous week");
+      const item = {
+        personId: "lucy",
+        name: "Lucy",
+        reason: "leave",
+        startsOn: "2026-12-01",
+        endsOn: "2026-12-03",
+      };
+      read = rotaWeek();
+      request.mockResolvedValueOnce({
+        leftOut: [item, item, { ...item, personId: "alex", name: "Alex", reason: "pending" }],
+      } as never);
+      button!.click();
+      await vi.waitFor(() => expect(q(el, "[data-test=copy-week]")).toBeNull());
+      expect(request).toHaveBeenCalledWith(
+        "/management-api/staffing/rota/copy-previous-week",
+        "POST",
+        { week: el.week },
+      );
+      const notice = q(el, "[data-test=copy-notice]");
+      expect(el.shadowRoot!.activeElement).toBe(notice);
+      expect(normal(notice!.textContent!)).toMatch(
+        /Not copied: Alex \(invitation pending\).*Not copied: Lucy, 1.*3 Dec 2026 \(on leave\)/,
+      );
+      expect(notice!.textContent!.split("Lucy")).toHaveLength(2);
+      await vi.waitFor(() =>
+        expect(q<Button>(el, "[data-test=publish-week]")!.disabled).toBe(false),
+      );
+    },
+  );
+  it("returns focus to the week when everyone was copied", async () => {
+    let read = emptyWeek();
+    const { api, request } = rotaApi(async () => read);
+    const el = await mount(api);
+    read = rotaWeek();
+    request.mockResolvedValueOnce({ leftOut: [] } as never);
+    q(el, "[data-test=copy-week]")!.click();
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=week]")));
+  });
+  it("hides copy for a viewer, a published week, a draft changing it, another area's shift or an empty source", async () => {
+    const read = emptyWeek();
+    const live = new LiveData();
+    const el = await mount(rotaApi(async () => ({ ...read }), live).api);
+    expect(q(el, "[data-test=copy-week]")).toBeTruthy();
+    el.canWrite = false;
+    await el.updateComplete;
+    expect(q(el, "[data-test=copy-week]")).toBeNull();
+    el.canWrite = true;
+    for (const patch of [
+      { version: { id: "old", status: "published", changedSincePublished: false } },
+      { version: rotaWeek().version },
+      {
+        version: null,
+        shifts: [{ ...rotaWeek().shifts[0]!, area: { kind: "department", id: "other" } }],
+      },
+      { shifts: [], previousWeekHasShifts: false },
+    ]) {
+      Object.assign(read, patch);
+      live.invalidate([{ type: "roster_versions" }]);
+      await vi.waitFor(() =>
+        expect((area(el) as LitElement & { week: RotaWeek }).week).toMatchObject(patch),
+      );
+      expect(q(el, "[data-test=copy-week]")).toBeNull();
+    }
+  });
+  it("refreshes a filled week on refusal and leaves the reason visible", async () => {
+    let read = emptyWeek();
+    const { api, request } = rotaApi(async () => read);
+    const el = await mount(api);
+    read = rotaWeek();
+    request.mockRejectedValueOnce({ code: "roster.week_not_empty", status: 409, params: {} });
+    expect(q(el, "[data-test=copy-week]")).toBeTruthy();
+    q(el, "[data-test=copy-week]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=copy-week]")).toBeNull());
+    expect(el.shadowRoot!.querySelector("wt-banner")?.message).toContain("Could not copy the week");
+  });
+});

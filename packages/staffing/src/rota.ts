@@ -1,4 +1,4 @@
-import { staffRoles } from "@waitron/db";
+import { recordActivity, staffRoles } from "@waitron/db";
 import { and, asc, eq, gte, lte, inArray, or, isNull, isNotNull } from "drizzle-orm";
 import { readVenueClock, type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
@@ -25,12 +25,13 @@ import {
   areaKey,
   blockSpan,
   matchAreaDay,
+  wall,
   placeShift,
   slotsForDay,
   type AreaRef,
 } from "./slots.js";
 import { listStaffRoles } from "./staff-roles.js";
-import type { RotaWeek, RotaShiftInput, RotaShiftPatch } from "./staffing-types.js";
+import type { OmittedShift, RotaWeek, RotaShiftInput, RotaShiftPatch } from "./staffing-types.js";
 import "./errors.js";
 
 const backend = new WorkforceBackend();
@@ -56,7 +57,8 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
   const weekSeasonIds = new Set(days.map((day) => plan.seasonIdOn.get(day)));
   const paint = await resolveStaffing(tx, days, { plan, areas, cutover: clock.dayCutover });
   const roles = await listStaffRoles(tx);
-  const data = await readRotaRows(tx, week, week);
+  const previous = addDays(week, -7);
+  const data = await readRotaRows(tx, previous, week, previous);
   const version = data.selected.get(week);
   const placed = (data.byWeek.get(week) ?? []).map((s) => placeShift(s, cutover));
   const usedRoleIds = [...new Set(placed.flatMap((s) => (s.staffRoleId ? [s.staffRoleId] : [])))];
@@ -105,6 +107,7 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
   const holds = (personId: string, staffRoleId: string) =>
     roles.some((r) => r.id === staffRoleId && r.holderIds.includes(personId));
   return {
+    previousWeekHasShifts: data.byWeek.has(previous),
     timeZone: clock.timeZone,
     week,
     version: version
@@ -112,7 +115,8 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
           id: version.id,
           status: version.status as "draft" | "published",
           changedSincePublished:
-            version.status === "draft" && data.versions.some((v) => v.status === "published"),
+            version.status === "draft" &&
+            data.versions.some((v) => v.periodStart === week && v.status === "published"),
         }
       : null,
     seasons: [...weekSeasonIds].flatMap((id) =>
@@ -323,15 +327,13 @@ export async function updateRotaShift(
     const placed = placeShift({ ...row, shiftId, area: null }, (d) =>
       cutoverForBusinessDay(clock, d),
     );
-    const wall = (at: string, offset: number) =>
-      new Date(Date.parse(at) + offset * 60000).toISOString().slice(11, 16);
     const interval =
       patch.startsAt !== undefined || patch.endsAt !== undefined
         ? await times(
             tx,
             placed.businessDay,
-            patch.startsAt ?? wall(row.startsAt, row.startsOffsetMinutes),
-            patch.endsAt ?? wall(row.endsAt, row.endsOffsetMinutes),
+            patch.startsAt ?? wall(row.startsAt, row.startsOffsetMinutes).time,
+            patch.endsAt ?? wall(row.endsAt, row.endsOffsetMinutes).time,
           )
         : {};
     await backend.updateShift(tx, {
@@ -353,4 +355,87 @@ export async function changeRotaWeek(tx: Transaction, week: string) {
   if (version.status === "draft") throw new AppError("roster.draft_exists", {});
   const copied = await backend.copyPublishedToDraft(tx, { versionId: version.id });
   return { versionId: copied.versionId, openSwaps: copied.openSwaps };
+}
+
+export async function copyPreviousWeek(tx: Transaction, week: string, actorId: string) {
+  const target = await readRotaWeek(tx, week);
+  if (target.version?.status === "published" || target.version?.changedSincePublished)
+    throw new AppError("roster.not_draft", { rosterVersionId: target.version.id });
+  if (target.shifts.length) throw new AppError("roster.week_not_empty", {});
+  const leftOut: OmittedShift[] = [];
+  if (!target.previousWeekHasShifts) return { leftOut };
+  const previous = addDays(week, -7);
+  const source = (await readRotaRows(tx, previous, previous, previous)).byWeek.get(previous)!;
+  const clock = await readVenueClock(tx);
+  const accounts = await tx
+    .select({ id: persons.id, name: persons.displayName, status: persons.status })
+    .from(persons)
+    .where(
+      inArray(
+        persons.id,
+        source.map((s) => s.personId),
+      ),
+    );
+  let count = 0;
+  for (const shift of source) {
+    const person = accounts.find((p) => p.id === shift.personId)!;
+    const { businessDay } = placeShift(shift, (d) => cutoverForBusinessDay(clock, d));
+    const day = target.days.find((d) => d.businessDay === addDays(businessDay, 7));
+    if (!day || day.closedAllDay) continue;
+    const date = day.businessDay;
+    const omit = (reason: OmittedShift["reason"], startsOn = date, endsOn = date) => {
+      leftOut.push({ personId: person.id, name: person.name, reason, startsOn, endsOn });
+    };
+    const { area, staffRoleId } = shift;
+    const match = area && day.areas.find((a) => areaKey(a.area) === areaKey(area));
+    if (match && !day.specialDay && !day.hasHours && !match.match.slots.length) continue;
+    if (person.status !== "active") {
+      omit(person.status === "pending" ? "pending" : "disabled");
+      continue;
+    }
+    const leave = target.absences.find(
+      (a) => a.personId === person.id && a.startsOn <= date && a.endsOn >= date,
+    );
+    if (leave) {
+      omit(
+        "leave",
+        leave.startsOn < week ? week : leave.startsOn,
+        leave.endsOn > target.days[6]!.businessDay ? target.days[6]!.businessDay : leave.endsOn,
+      );
+      continue;
+    }
+    if (
+      !area ||
+      !match ||
+      !staffRoleId ||
+      !target.staffRoles.some((r) => r.id === staffRoleId && !r.hidden)
+    ) {
+      omit("removed");
+      continue;
+    }
+    try {
+      await addRotaShift(tx, {
+        week,
+        businessDay: date,
+        personId: person.id,
+        area,
+        staffRoleId,
+        startsAt: wall(shift.startsAt, shift.startsOffsetMinutes).time,
+        endsAt: wall(shift.endsAt, shift.endsOffsetMinutes).time,
+      });
+      count++;
+    } catch (e) {
+      if (!(e instanceof AppError && e.code === "staffing.invalid")) throw e;
+    }
+  }
+  if (count) {
+    const { version } = await backend.getRoster(tx, { period: week });
+    await recordActivity(tx, {
+      kind: "roster.week_copied",
+      subjectId: version!.id,
+      personId: actorId,
+      data: { week, shifts: count },
+    });
+  }
+  return { leftOut };
 }

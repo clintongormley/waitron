@@ -3,6 +3,7 @@ import type { DashboardRequest, LiveData, QueryController } from "@waitron/dashb
 import type { AreaRef } from "../slots.js";
 import type {
   RotaWeek,
+  OmittedShift,
   RotaShiftInput,
   RotaShiftPatch,
   CalendarColour,
@@ -177,6 +178,9 @@ export class StaffingApi {
       },
       apply,
     );
+  }
+  copyPreviousWeek(week: string): Promise<{ leftOut: OmittedShift[] }> {
+    return this.request("/management-api/staffing/rota/copy-previous-week", "POST", { week });
   }
   changeRotaWeek(
     week: string,

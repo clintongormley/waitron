@@ -1,0 +1,67 @@
+import { html, nothing } from "lit";
+import { currentLocale } from "@waitron/dashboard-kit";
+import { compareLabels, conjunctionList, formatDateRange } from "@waitron/shared";
+import type { OmittedShift, RotaWeek } from "../staffing-types.js";
+import { rotaModel, type Show } from "./rota-model.js";
+import { countWords, t, tf } from "./strings.js";
+
+export function canCopy(read: RotaWeek) {
+  return (
+    read.previousWeekHasShifts &&
+    !read.shifts.length &&
+    read.version?.status !== "published" &&
+    !read.version?.changedSincePublished
+  );
+}
+export function copyNotice(items: OmittedShift[]) {
+  if (!items.length) return nothing;
+  const locale = currentLocale();
+  const groups = new Map<string, OmittedShift[]>();
+  for (const item of items) {
+    const key = item.personId + ":" + item.reason;
+    const group = groups.get(key) ?? [];
+    group.push(item);
+    groups.set(key, group);
+  }
+  const lines = [...groups.values()]
+    .sort((a, b) => compareLabels(a[0]!.name, b[0]!.name))
+    .map((group) => {
+      const { reason, name } = group[0]!;
+      const dates = [
+        ...new Set(group.map((item) => formatDateRange(item.startsOn, item.endsOn, locale))),
+      ];
+      return html`<div>
+        ${tf(`staffing.rota.not_copied_${reason}`, { name, dates: conjunctionList(dates, locale) })}
+      </div>`;
+    });
+  return html`<div class="swap" role="status" tabindex="-1" data-test="copy-notice">${lines}</div>`;
+}
+export function rotaAttention(
+  read: RotaWeek,
+  show: Show,
+  step: (kind: "unfilled" | "partly" | "over") => void,
+) {
+  const { summary: kind, counts } = rotaModel(read, show);
+  if (kind !== "counts") {
+    const words = t(`staffing.rota.${kind}`);
+    return {
+      words,
+      body: html`<span class="summary" data-test="summary" data-summary=${kind}>${words}</span>`,
+    };
+  }
+  const kinds = (["unfilled", "partly", "over"] as const).filter((k) => counts[k] > 0);
+  return {
+    words: kinds.map((k) => countWords(k, counts[k])).join(" · "),
+    body: kinds.map((k, i) => {
+      const button = html`<button
+        type="button"
+        class="count"
+        data-kind=${k}
+        @click=${() => step(k)}
+      >
+        ${countWords(k, counts[k])}
+      </button>`;
+      return i ? html`<span class="joined"> ·&nbsp;${button}</span>` : button;
+    }),
+  };
+}

@@ -112,7 +112,7 @@ export function slotsForDay(
 const wallMs = (instant: string, offsetMinutes: number) =>
   Date.parse(instant) + offsetMinutes * 60_000;
 
-function wall(instant: string, offsetMinutes: number): { date: string; time: string } {
+export function wall(instant: string, offsetMinutes: number): { date: string; time: string } {
   const iso = new Date(wallMs(instant, offsetMinutes)).toISOString();
   return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
 }
