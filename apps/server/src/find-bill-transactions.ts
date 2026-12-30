@@ -220,6 +220,7 @@ const columnsOf = {
     sql`(select display_name from persons where id = i.operator_id)`,
     sql`(select display_name from persons where id = r.requested_by)`,
   ],
+  original_total: [sql`i.original_total`, sql`null`],
   amount_cents: [sql`i.amount_cents`, sql`-(r.applied_amount + r.tip_amount)`],
   order_number: [sql`i.order_number`, sql`i.order_number`],
   zone_name: [sql`i.zone_name`, sql`i.zone_name`],
@@ -300,7 +301,8 @@ export function findTransactionsRelation(
           then case when ${leavesNothingOwing} then 'cancellation' else 'correction' end
         when s.counterparty_tax_id is not null then 'full-invoice' else 'sale' end as type,
       (select latest.counterparty_legal_name from sales latest
-        where latest.id = ${latestVersionIdSql(sql`s.id`)}) as customer_name, s.operator_id, coalesce(${reclosedTotal}, s.total) as amount_cents,
+        where latest.id = ${latestVersionIdSql(sql`s.id`)}) as customer_name, s.operator_id,
+      original.total as original_total, coalesce(${reclosedTotal}, s.total) as amount_cents,
       (select order_number from working_orders where id = ${own}) as order_number,
       (select name from floor_zones where id = ${VENUE_SERVICE.orderZoneIdSql(own)}) as zone_name,
       (select json_group_array(so.order_id) from
@@ -427,7 +429,8 @@ const amountMatchOf = (cents: number, overpaid: boolean) =>
         ? sql`exists(select 1 from bill_payments bp
       where bp.working_order_id = r.working_order_id and bp.state = 'received'
         and ${receivedBeforeTip(sql`bp`)} + bp.tip = ${cents})`
-        : sql`r.refund_id is null and exists(select 1 from tenders t
+        : sql`abs(r.original_total) = ${cents} then 'payment'
+      when r.refund_id is null and exists(select 1 from tenders t
       where t.sale_id = r.sale_id and t.amount = ${cents})`
     } then 'payment' end`;
 
@@ -490,7 +493,16 @@ async function newestFound(
         ...(query ? { place: query } : {}),
         saleIds: idSet(rows.map((row) => row.sale_id)),
         refunds: paid ? sql`0` : sql`r.id in ${idSet(rows.map((row) => row.id))}`,
-        columns: ["id", "sale_id", "refund_id", "amount_cents", "kind", "type", "operator_id"],
+        columns: [
+          "id",
+          "sale_id",
+          "refund_id",
+          "original_total",
+          "amount_cents",
+          "kind",
+          "type",
+          "operator_id",
+        ],
       })} select r.id from transactions r where ${listedFor(found, amountMatch)} and ${filter}`,
     );
     const listed = new Set(shown.map((row) => row.id));
@@ -647,7 +659,7 @@ export async function readMixedTransactions<
       with reopened as (
         select distinct original.id from bill_reopenings br
         join sales original on original.working_order_id = br.working_order_id
-        where br.closed_at is not null and ${reclosedTotal} = ${amount.cents}
+        where br.closed_at is not null and (original.total = ${amount.cents} or ${reclosedTotal} = ${amount.cents})
       )
       select value as id from ${found.all} union select id from reopened
       union select invoice_sale_id from sale_reissues where original_sale_id in reopened`);
@@ -757,6 +769,7 @@ export async function readMixedTransactions<
           "sale_id",
           "refund_id",
           "issued_at",
+          "original_total",
           "amount_cents",
           "operator_id",
           ...(query.type === undefined ? [] : (["type"] as const)),

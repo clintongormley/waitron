@@ -268,17 +268,23 @@ describe("a reopened bill closes once it is settled", () => {
     expect(paid.json.rows).toContainEqual(expect.objectContaining({ saleId, amount: "36.50" }));
   });
 
-  it.each(["receipt", "full invoice", "converted before", "converted after"])(
+  it.each(["receipt", "split", "tipped", "full invoice", "converted before", "converted after"])(
     "lists the final amount and both ways to pay after reopening (%s)",
     async (kind) => {
       const { tabId, partyId } = await seatedWith(venue(), "Octopus", "Croquettes");
-      if (kind !== "receipt") {
+      const receipt = ["receipt", "split", "tipped"].includes(kind);
+      if (!receipt) {
         await inTx(venue(), (tx) =>
           tx.update(taxpayer).set({ taxpayerDomicile: "8 Main Street, 28001 Madrid" }),
         );
         if (kind === "full invoice") await chooseFullInvoice(venue(), tabId);
       }
-      await pay(tabId, "card", "30.00");
+      if (kind === "split" || kind === "converted before") {
+        await pay(tabId, "card", "15.00");
+        await pay(tabId, "card", "15.00");
+      } else if (kind === "tipped") {
+        await takeContribution(venue(), tabId, "30.00", { method: "card", tip: "2.00" });
+      } else await pay(tabId, "card", "30.00");
       let saleId =
         kind === "converted before"
           ? await madeFullInvoiceOf(venue(), tabId)
@@ -287,11 +293,11 @@ describe("a reopened bill closes once it is settled", () => {
       await sendDish(partyId, tabId);
       await pay(tabId, "cash", "6.50");
       if (kind === "converted after") saleId = await madeFullInvoiceOf(venue(), tabId);
-      const types = kind !== "receipt" ? ["full-invoice"] : ["paid", "all", "bills"];
+      const types = !receipt ? ["full-invoice"] : ["paid", "all", "bills"];
       const held = await readyList(venue().db);
       const app = venue().appWith({ customerSearch: { find: held.hits } });
       for (const type of types)
-        for (const search of ["", "&q=36.50"]) {
+        for (const search of ["", "&q=36.50", "&q=30.00"]) {
           const url = `/api/transactions?type=${type}&preset=any${search}`;
           const result = await send(app, venue().cookie, "GET", url);
           expect(result.status).toBe(200);
