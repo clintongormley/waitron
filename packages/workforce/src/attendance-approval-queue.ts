@@ -1,4 +1,4 @@
-import { comparisonsForPerson, requestDay } from "./attendance-comparison.js";
+import { approvalTimes, comparisonsForPerson, requestDay } from "./attendance-comparison.js";
 import { publishedShifts } from "./schedule-reads.js";
 import { nextDate } from "./record-dates.js";
 import type { RotaShift } from "./attendance-contract.js";
@@ -122,12 +122,7 @@ export async function readAttendanceManagerQueue(
         date,
         digest: approval.digest,
         ...totals.get(date),
-        times: times.map((time) => ({
-          kind: time.entryKind,
-          at: time.eventAt,
-          offsetMinutes: time.offsetMinutes,
-          automatic: time.extension?.authorKind === "automatic",
-        })),
+        times: approvalTimes(times),
       });
     }
   }

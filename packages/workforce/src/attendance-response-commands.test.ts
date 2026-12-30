@@ -547,6 +547,27 @@ it.each(["pending", "rejected", "sending", "sent", "unknown", "cancelled"] as co
   },
 );
 
+it.each(["approve", "decline"] as const)(
+  "a second manager sees who decided first after a stale reply (%s)",
+  async (action) => {
+    await setBuiltInRoleForTest(suite.db, other, "manager");
+    const request = await command(pair());
+    await send(request);
+    const itemId = request.commandId;
+    const second = await command({ action: "approve", itemId });
+    await send(await command({ action, itemId }), personId, manager);
+    await refused(() => send(second, other), "attendance.state_changed");
+    const day = await managerDay();
+    expect(day.items.find((item) => item.id === itemId)).toMatchObject({
+      status: action === "approve" ? "approved" : "declined",
+      decidedBy: "Manager",
+    });
+    expect((await workDay()).items.find((item) => item.id === itemId)).not.toHaveProperty(
+      "decidedBy",
+    );
+  },
+);
+
 it("keeps the employee's request and the manager's decline reason separate on the day", async () => {
   const request = await command(pair());
   await send(request);
@@ -933,6 +954,9 @@ function clockEnd(at: string) {
 }
 function retime(entryId: string, at: string): AttendanceChange {
   return { target: { entryId }, at, offsetMinutes: 0 };
+}
+function managerDay() {
+  return run((tx) => api.readAttendanceDay(tx, { personId, date: "2026-01-05", manager: true }));
 }
 function workDay(date = "2026-01-05") {
   return run((tx) => api.readAttendanceDay(tx, { personId, date }));
@@ -1480,6 +1504,12 @@ it.each([false, true])(
     expect(day.record.sessions.map((shift) => shift.workedMinutes)).toEqual([480]);
     expect(day.approval?.status).toBe("approved");
     expect(day.items.find((item) => item.id === edit.commandId)?.status).toBe("settled");
+    const settled = (await managerDay()).items.find((item) => item.id === edit.commandId);
+    expect(settled?.decidedBy).toBe("Manager");
+    expect(settled?.decidedTimes?.map(({ kind, at }) => [kind, Date.parse(at)])).toEqual([
+      ["in", Date.parse("2026-01-05T09:00:00Z")],
+      ["out", Date.parse("2026-01-05T17:00:00Z")],
+    ]);
   },
 );
 
