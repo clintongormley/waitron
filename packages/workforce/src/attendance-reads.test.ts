@@ -1166,3 +1166,46 @@ it.each([true, false])(
     expect(comparison?.requested.times.map((t) => t.at.slice(11, 16))).toEqual(["09:00", "19:00"]);
   },
 );
+
+it.each([false, true])(
+  "includes later clocking in the disputed proposal (split shift: %s)",
+  async (split) => {
+    const input = { nodeId, personId, offsetMinutes: 0, origin };
+    await run((tx) => backend.clockIn(tx, { ...input, at: "2026-01-05T12:00:00Z" }));
+    if (split) await run((tx) => backend.clockOut(tx, { ...input, at: "2026-01-05T16:30:00Z" }));
+    const entryId = (await readRecordedEntries(suite.db, { personId })).find(
+      (entry) => entry.entryKind === (split ? "out" : "in"),
+    )!.entryId;
+    const proposal = await send(
+      {
+        action: "propose",
+        personId,
+        reason: "Changed by half an hour",
+        changes: [
+          {
+            target: { entryId },
+            at: split ? "2026-01-05T16:00:00Z" : "2026-01-05T11:30:00Z",
+            offsetMinutes: 0,
+          },
+        ],
+      },
+      manager,
+      manager,
+    );
+    if (split) await run((tx) => backend.clockIn(tx, { ...input, at: "2026-01-05T20:00:00Z" }));
+    await run((tx) =>
+      backend.clockOut(tx, {
+        ...input,
+        at: split ? "2026-01-05T23:30:00Z" : "2026-01-05T16:30:00Z",
+      }),
+    );
+    await send({
+      action: "disagree",
+      itemId: proposal.entryIds[0]!,
+      reason: "My times were right",
+    });
+    const comparison = (await queue()).items[0]?.comparison;
+    expect(comparison?.clocked.minutes).toEqual(split ? [270, 210] : [270]);
+    expect(comparison?.requested.minutes).toEqual(split ? [240, 210] : [300]);
+  },
+);

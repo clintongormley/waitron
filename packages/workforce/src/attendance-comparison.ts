@@ -46,7 +46,9 @@ export function comparisonsForPerson(entries: TimeEntryRecord[], policy: PaidBre
     function version(changes: AttendanceChange[], proposal?: TimeEntryRecord): ApprovalHours {
       // A later approval can also change times the manager left untouched.
       const { source, days } = proposal
-        ? indexedDays(entries.filter((entry) => compareRecording(entry, proposal) < 0))
+        ? indexedDays(
+            entries.filter((entry) => isClockEntry(entry) || compareRecording(entry, proposal) < 0),
+          )
         : current;
       const base = days.get(requestDay(item)) ?? [];
       const retimed = new Map(
