@@ -83,6 +83,7 @@ export interface PeerAnswer {
   counted: boolean;
   /** An F read from the peer's operation naming this box as its source, not from a chart. */
   byOperation: boolean;
+  plannedOperationId?: string;
   verifiedMain?: true;
   /** For an S only: why the answer counts as silent. */
   why?: SilentWhy;
@@ -240,7 +241,9 @@ export async function checkPeersAtStart(deps: CheckPeersDeps): Promise<StartChec
       operationFences(status.openOperation, nodeId) &&
       !(deps.watching && status.openOperation?.state === "emergency_declared")
     )
-      return of("F", true);
+      return status.openOperation?.scenario === "controlled"
+        ? { ...of("F", true), plannedOperationId: status.openOperation.operationId }
+        : of("F", true);
     const verdict = verdicts.get(index);
     const chart = status?.heldMembership ?? reply?.refusalChart;
     if (verdict !== undefined && chart != null && decides(verdict, chart) && fences(chart)) {

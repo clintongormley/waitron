@@ -783,7 +783,7 @@ describe("checkPeersAtStart — what each peer answered", () => {
     expect(await checkPeersAtStart(d)).toBe("superseded");
     expect(onAnswers).toHaveBeenCalledTimes(1);
     expect(onAnswers.mock.calls[0]![0]).toEqual([
-      { nodeId: SPARE, answer: "F", counted: true, byOperation: true },
+      { nodeId: SPARE, answer: "F", counted: true, byOperation: true, plannedOperationId: OP },
       { nodeId: OLD, answer: "=", counted: false, byOperation: false },
       { nodeId: "m3", answer: "S", counted: true, byOperation: false, why: "no_answer" },
     ]);

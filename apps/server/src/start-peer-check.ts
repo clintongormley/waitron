@@ -202,6 +202,7 @@ export interface StartPeerCheckOutcome {
   hasCountedPeer?: true;
   /** For `superseded`, the box the restriction names, or `null` (see `successorAfterCheck`). */
   successorNodeId: string | null;
+  plannedOperationId?: string;
   /** For `wait`, the joined boxes whose silence made this box wait. */
   waitingOn?: readonly string[];
 }
@@ -361,7 +362,9 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
   const reply: StartPeerCheckOutcome["reply"] = { urls };
   if (replying.length === 1 && replying[0]?.verifiedMain)
     reply.main = automatic ? "automatic" : "manual";
+  const planned = answers.find((a) => a.plannedOperationId !== undefined);
   const outcome: StartPeerCheckOutcome = {
+    ...(planned && { plannedOperationId: planned.plannedOperationId }),
     result,
     ...(result === "wait" && replying.length ? { peerAnswered: true as const, reply } : {}),
     ...(result === "wait" && answers.some((a) => a.answer === "pause")
@@ -396,12 +399,13 @@ export async function recordSupersededAtStart(
   deps: NodeDeps,
   successorNodeId: string,
   membershipTerm: number,
+  operationId: string | null = null,
 ): Promise<void> {
   await withNodeTransaction(deps.node, async (tx) => {
     if ((await readHandoverRestriction(tx, deps.nodeId)) !== null) return;
     await recordHandoverRestrictionTx(tx, {
       nodeId: deps.nodeId,
-      operationId: null,
+      operationId,
       kind: "superseded",
       successorNodeId,
       membershipTerm,

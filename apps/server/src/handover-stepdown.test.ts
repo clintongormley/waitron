@@ -647,6 +647,18 @@ describe("a stepdown", () => {
     await vi.waitFor(() => expect(r.restart).toHaveBeenCalledTimes(1));
   });
 
+  it("keeps the planned switch id when the running box learns of it from its peer", async () => {
+    const r = rig(suite.node);
+    await stepDown(r.deps, {
+      kind: "superseded",
+      successorNodeId: DESTINATION,
+      plannedOperationId: OP,
+      membershipTerm: 5,
+    });
+    await vi.waitFor(() => expect(r.restart).toHaveBeenCalledTimes(1));
+    expect(await readHandoverRestriction(suite.node, SOURCE)).toMatchObject({ operationId: OP });
+  });
+
   it("a supersession naming no successor writes no restriction, names no other box on the page, and still restarts", async () => {
     const r = rig(suite.node);
     r.app.post("/no-successor", async (c) =>

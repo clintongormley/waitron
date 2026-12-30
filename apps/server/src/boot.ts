@@ -1347,6 +1347,7 @@ async function bootServer(
         { node: store.node, nodeId: config.node.nodeId },
         outcome.successorNodeId,
         held?.body.term ?? 0,
+        outcome.plannedOperationId,
       );
       return restrictedStart();
     }
@@ -4461,6 +4462,7 @@ async function bootServer(
           await stepDownHere({
             kind: "superseded",
             successorNodeId: outcome.successorNodeId,
+            plannedOperationId: outcome.plannedOperationId,
             membershipTerm: (await readNodeMembership(db))?.body.term ?? 0,
           });
         }

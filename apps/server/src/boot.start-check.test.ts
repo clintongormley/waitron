@@ -650,7 +650,7 @@ describe("the start check on a real start", () => {
     expect(await readHandoverRestriction(suite.node, booted.nodeId)).toMatchObject({
       kind: "superseded",
       successorNodeId: SPARE.nodeId,
-      operationId: null,
+      operationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       membershipTerm: 1,
     });
     const health = await fetch(`http://127.0.0.1:${httpPort()}/health`);
