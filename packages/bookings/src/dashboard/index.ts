@@ -50,3 +50,5 @@ export const BOOKINGS_DASHBOARD: DashboardContribution & DashboardFurtherScreen 
     },
   },
 };
+
+export { BOOKINGS_PERMISSIONS } from "../permissions.js";

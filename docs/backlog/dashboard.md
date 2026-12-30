@@ -119,7 +119,6 @@ box at `https://waitron.local`. What is left needs an iPhone, a security key or 
 
 ## Bundle: Form implementation leftovers
 
-- **Bookings (#7749).** If someone loses booking rights while the page is open, **Keep** asks for an administrator. Ask for a manager instead, since a manager can sign in.
 - **Loose ends left by C47 (#838/#839/#840/#841).**
   [Detail](dashboard.md#loose-ends-left-by-c47-838839840841)
 
