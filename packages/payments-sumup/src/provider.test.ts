@@ -879,6 +879,7 @@ describe("SumUpCloudProvider.sendRefund and lookupRefund", () => {
     expect(await provider.lookupRefund(query(transactionId))).toEqual({
       kind: "match",
       providerRefundRef: "501",
+      at: new Date("2026-09-27T10:00:03.000Z"),
       outcome,
       providerStatus: status,
     });
@@ -903,6 +904,7 @@ describe("SumUpCloudProvider.sendRefund and lookupRefund", () => {
     expect(found).toEqual({
       kind: "match",
       providerRefundRef: "box-clock-ahead",
+      at: new Date("2026-09-27T09:58:30.000Z"),
       outcome: "completed",
       providerStatus: "REFUNDED",
     });
@@ -973,6 +975,7 @@ describe("SumUpCloudProvider.sendRefund and lookupRefund", () => {
       expect(await provider.lookupRefund(query("txn"))).toEqual({
         kind: "match",
         providerRefundRef: "501",
+        at: new Date("2026-09-27T10:00:03.000Z"),
         outcome: "completed",
         providerStatus: "REFUNDED",
       });
@@ -1073,6 +1076,9 @@ describe("SumUpCloudProvider.sendRefund and lookupRefund", () => {
 
   it("answers two candidate events as ambiguous, none as none, and SumUp unreachable as unreachable", async () => {
     const { fake, provider, transactionId } = await refundable();
+    expect(await provider.lookupRefund(query(transactionId))).toEqual({ kind: "unreachable" });
+    const payment = (await fake.findTransaction({ id: transactionId }))!;
+    vi.spyOn(fake, "findTransaction").mockResolvedValueOnce({ ...payment, refundEvents: [] });
     const none = await provider.lookupRefund(query(transactionId));
     for (const id of ["a", "b"]) {
       fake.addRefundEvent(transactionId, {
@@ -1087,7 +1093,11 @@ describe("SumUpCloudProvider.sendRefund and lookupRefund", () => {
     const unreachable = await provider.lookupRefund(query(transactionId));
 
     expect(none).toEqual({ kind: "none" });
-    expect(two).toEqual({ kind: "ambiguous", candidates: 2 });
+    expect(two).toMatchObject({
+      kind: "ambiguous",
+      candidates: 2,
+      matches: [{ providerRefundRef: "a" }, { providerRefundRef: "b" }],
+    });
     expect(unreachable).toEqual({ kind: "unreachable" });
   });
 

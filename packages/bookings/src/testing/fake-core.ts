@@ -174,6 +174,7 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
           emailed: false,
         }));
       },
+      async refuseLiveBookingRefund() {},
       async refuseWaitingAdvances(tx, saleIds) {
         if ((await describe(tx, saleIds)).some(({ waiting }) => waiting))
           throw new AppError("booking.payments_changed", {});

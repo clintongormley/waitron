@@ -203,6 +203,7 @@ día da devolución. Aínda non se probou este caso con SumUp.
 
 Se a comprobación de pagamentos de cada noite atopa unha devolución feita na aplicación do teu provedor de tarxetas que Waitron non tiña,
 **Avisos** do panel de control indica o provedor, o importe e o tícket ou a factura completa, por exemplo **SumUp devolveu 26,70 € do tícket A/118.**
+Tamén podes recibir este aviso se SumUp confirma unha devolución que rexistraches como errada. Comproba se o cliente recibiu os cartos dúas veces, por exemplo, unha na tarxeta e outra en efectivo.
 Se o cliente aínda debe ese diñeiro e a conta mostra **Cobra**, cóbrao aí: na mesa se segue aberta ou, se non, no tícket, en **Contas**.
 
 ## Escoller os documentos despois de cobrar {#settlement-document}
@@ -463,13 +464,27 @@ Preme a reserva para ver os seus datos.
 Tamén podes buscar as reservas de onte cun pagamento pendente ou xa engadido a unha conta.
 
 Escolle **Cambia a reserva** para cambiar os comensais, a data, a hora ou a mesa e despois **Garda**.
-Escolle **Cancela a reserva** para cancelala no momento. Se non tes **Xestiona reservas**, o punto de
+Escolle **Cancela a reserva** para cancelala. Se non tes **Xestiona reservas**, o punto de
 venda pide o PIN de alguén que teña ese permiso.
 Antes de gardar, revisa as outras reservas dese día que aparecen debaixo da mesa.
 
-Se **Cancela a reserva** está en gris, a reserva ten un pagamento pendente de usar. Cancélaa no panel de
-control, en **Reservas**, onde un responsable tamén pode decidir que facer cos cartos
+Para cobrar un pagamento a conta co datáfono, abre a reserva e preme **Cobra con tarxeta**.
+Introduce o importe. A caixa imprime o tícket. Para unha factura completa, escolle como entregala.
+Se non tes impresora, introduce o correo do cliente.
+
+Se un pagamento con tarxeta indica **Aínda sen resposta**, preme **Comproba de novo** antes de
+cancelar a reserva. Así consultas o pagamento orixinal sen volver cobralo.
+
+Se o cliente pagou por adiantado, **Cancela a reserva** amosa canto queda tras as devolucións.
+Escolle **Quedar con** para conservar ese importe ou **Devolver…** para devolvelo á tarxeta orixinal
+se un só pagamento no datáfono de Waitron cobre o importe e este dispositivo permite cobrar con tarxeta, en efectivo
+ou rexistrar unha devolución feita fóra de Waitron. Con **Atrás**, a reserva non cambia
 ([Rexistra o pagamento dunha reserva](modules.md#booking-payment-record)).
+
+Para conservar ou devolver un pagamento a conta, tamén precisas **Emite tíckets e facturas rectificativas**.
+Para devolvelo, precisas ademais **Fai devolucións en efectivo**.
+
+Se a devolución á tarxeta segue pendente, escolle **Comproba de novo** para ver se se fixo.
 
 ## Escoller un documento e unha impresora {#invoice-printer}
 

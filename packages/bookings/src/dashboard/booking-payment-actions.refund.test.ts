@@ -202,6 +202,17 @@ describe("Refund… on a booking's payment", () => {
 
 describe("the refund dialog", () => {
   const bar = { id: "bar", name: "Bar", opening: "done" as const };
+  it("does not choose a cash or outside refund for a card payment", async () => {
+    const el = await mount(
+      stubApi([{ ...ANA, payments: [{ ...S4, place: "card" }] }], {
+        readPaymentDelivery: async () => paymentWays({ drawers: [bar] }),
+      }),
+    );
+    await openRefund(el);
+    const choices = [...openDialog(el)!.querySelectorAll("wt-choice-tile")];
+    expect(choices.map((row) => row.selected)).toEqual([false, false]);
+  });
+
   it.each([
     [S4.place, "outside_waitron", "terrace"],
     [bar, "cash", "bar"],
@@ -554,4 +565,22 @@ describe("a refund's corrected receipt the dialog said is emailed", () => {
     await flush(el);
     expect(listRefusal(el)).toBeNull();
   });
+});
+
+it("shows a stored card return and the amount kept on separate lines", async () => {
+  const payment: BookingPayment = {
+    ...S4,
+    place: "card",
+    waiting: false,
+    left: null,
+    cardReturns: ["10.00"],
+    outcomeAmount: "30.00",
+    outcome: { kind: "kept", on: "2026-12-14" },
+  };
+  const el = await mount(stubApi([{ ...ANA, payments: [payment] }]));
+  expect(
+    [...el.shadowRoot!.querySelectorAll('[data-test="payment-state"]')].map(
+      (line) => line.textContent,
+    ),
+  ).toEqual(["€10.00 refunded on the card", "Kept by the restaurant · €30.00"]);
 });

@@ -1,3 +1,4 @@
+import { failedTillRead } from "../state/first-read.js";
 import { html, type LitElement } from "lit";
 import { cashFrom, readRefundDrawer } from "@waitron/ui";
 import type { TillApi } from "../api/client.js";
@@ -91,12 +92,17 @@ export class RefundDrawer {
   private read?: AbortController;
   private unavailable = false;
   private failed = false;
+  unreachable = false;
   private value = "";
 
   constructor(
     private host: LitElement,
     private changed?: () => void,
   ) {}
+
+  get choices() {
+    return this.drawers;
+  }
 
   get loading() {
     return this.drawers === undefined && !this.failed;
@@ -134,6 +140,7 @@ export class RefundDrawer {
     this.attempted = false;
     this.value = "";
     this.failed = false;
+    this.unreachable = false;
     this.unavailable = unavailable;
     this.drawers = api ? undefined : null;
     if (!api) return;
@@ -144,8 +151,9 @@ export class RefundDrawer {
       this.drawers = drawers;
       if (drawers && !unavailable)
         this.value = drawers.length === 1 ? drawers[0]!.id : (readRefundDrawer(drawers) ?? "");
-    } catch {
+    } catch (error) {
       if (read.signal.aborted) return;
+      this.unreachable = failedTillRead(error, "first_read.failed") === "box-unreachable";
       this.failed = true;
     }
     this.host.requestUpdate();

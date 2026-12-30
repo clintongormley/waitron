@@ -100,7 +100,9 @@ Choose **Email** to send the receipt or invoice to the address you enter. On a p
 document by number in the booking's row menu.
 If the contact email is missing, use **Go to Receipts** to add it if you can change venue settings.
 
-When a booking holds a payment no bill has used yet, **No-show** and **Cancel** each open a
+If the daily check found a card refund, the booking shows it separately. You can only keep or refund the balance. If the full amount went back, you can cancel or mark a no-show without choosing what to do with the payment.
+
+When a booking still has money to keep or refund, **No-show** and **Cancel** each open a
 dialog that says what the guest paid. Choose **Keep** to keep the money, or **Refund…** to
 choose where the money comes from. Either way, Waitron corrects the payment's receipt or invoice to zero
 straight away. **Back** in the dialog closes it and leaves the booking as it was. On a phone,

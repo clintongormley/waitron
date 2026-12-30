@@ -1,0 +1,926 @@
+import * as checks from "./counted-refunds.js";
+import { checkBeforeRefund } from "./counted-refunds.js";
+import { Hono } from "hono";
+import { startManagementSession } from "@waitron/identity";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { mountOrdersApi } from "./orders-api.js";
+import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
+import { sales } from "@waitron/db";
+import { inTx } from "./testing/bill-venue.js";
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import { payments } from "@waitron/payments";
+import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
+import { storeFoundRefunds } from "./found-refunds.js";
+import { send } from "./testing/bill-venue.js";
+import { expect, it, beforeEach, vi } from "vitest";
+import { refunds } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { captureAlerts } from "@waitron/payments/test/capture-alerts.js";
+import {
+  SumUpCloudProvider,
+  type SumUpClient,
+  type SumUpTransaction,
+} from "@waitron/payments-sumup";
+import { decimal } from "@waitron/shared";
+import { type AdvanceVenue } from "./testing/advance-bills.js";
+import {
+  provisionDayCloseVenue,
+  dayCloseReopenedSteps,
+} from "./testing/day-close-reopened-steps.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { attestBillCardRefund, attestTenderRefund } from "./tender-refund-sends.js";
+import { recoverTenderRefunds } from "./tender-refund-recovery.js";
+import { cancelItemHttp } from "./testing/cancel-line.js";
+import { seatedWith, takeContribution, refundAsManager } from "./testing/bill-venue.js";
+import {
+  balanceOf,
+  finishTable,
+  reopenInPlace,
+  serve,
+} from "./testing/split-after-print-fixture.js";
+
+let at: AdvanceVenue;
+const database = useVenueDb({
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60000,
+});
+beforeEach(async () => {
+  at = await provisionDayCloseVenue(database.db);
+});
+
+function provider() {
+  const v = at.venue;
+  const events: NonNullable<SumUpTransaction["refundEvents"]> = [];
+  const missing = new Set<string>();
+  const down = new Set<string>();
+  const reads: string[] = [];
+  const posts: string[] = [];
+  const sumup = new SumUpCloudProvider({
+    db: v.db,
+    captureAlerts,
+    incidents: async () => true,
+    client: {
+      async findTransaction({ id }: { id: string }) {
+        reads.push(id);
+        if (down.has(id)) throw new Error("offline");
+        return {
+          id,
+          status: "SUCCESSFUL",
+          currency: "EUR",
+          timestamp: v.clock.now().instant.toISOString(),
+          amount: decimal("20.00"),
+          refundEvents: missing.has(id) ? undefined : [...events],
+        };
+      },
+      async sendRefund({ amount }: { amount: string }) {
+        posts.push(amount);
+        return { httpStatus: 201 };
+      },
+    } as unknown as SumUpClient,
+  });
+  Object.assign(v.card, {
+    refundResendWindowMs: null,
+    existingRefundRefs: sumup.existingRefundRefs.bind(sumup),
+    lookupRefund: sumup.lookupRefund.bind(sumup),
+    sendRefund: sumup.sendRefund.bind(sumup),
+  });
+  const deps = {
+    admission: testTradingAdmission(),
+    db: v.db,
+    backend: v.backend,
+    clock: v.clock,
+    cfg: v.cfg,
+    refundProviderFor: async () => v.card,
+  };
+  async function count() {
+    const row = v.db.select().from(refunds).all().at(-1)!;
+    expect(row.state).toBe("pending");
+    await (row.billPaymentId ? attestBillCardRefund : attestTenderRefund)(deps, row.id, "failed", {
+      attestedBy: v.adminId,
+      note: "Not listed",
+    });
+    return row;
+  }
+  async function recover(ms = 120000) {
+    const now = v.clock.now();
+    await recoverTenderRefunds({
+      ...deps,
+      clock: { ...v.clock, now: () => ({ ...now, instant: new Date(now.instant.getTime() + ms) }) },
+    });
+  }
+  return { reads, events, down, missing, posts, count, recover };
+}
+
+async function partialRefund() {
+  const v = at.venue;
+  const { tabId, partyId } = await seatedWith(v, "Octopus", "Croquettes");
+  const payment = await takeContribution(v, tabId, "20.00", { method: "card" });
+  const s = provider();
+  const part = (cash = false) =>
+    refundAsManager(v, tabId, payment, "5.00", cash ? { cashInstead: true } : {});
+  expect((await part()).status).toBe(200);
+  const show = () =>
+    s.events.push({
+      id: "first",
+      status: "REFUNDED",
+      amount: decimal("5.00"),
+      timestamp: v.clock.now().instant.toISOString(),
+    });
+  return { ...s, part, show, tabId, partyId };
+}
+
+it("offers Pay on a finished table when a counted refund goes through late", async () => {
+  const v = at.venue;
+  const s = await partialRefund();
+  await s.count();
+  await takeContribution(v, s.tabId, "10.00");
+  await serve(v, s, s.tabId);
+  await finishTable(v, s);
+  s.show();
+  await s.recover();
+  expect((await balanceOf(v, s.tabId)).json).toMatchObject({
+    outstanding: "5.00",
+    payAgain: { edit: { billId: s.tabId } },
+  });
+  expect(alerts()).toEqual(["bill.refund_found"]);
+  await takeContribution(v, s.tabId, "5.00");
+  expect((await balanceOf(v, s.tabId)).json.outstanding).toBe("0.00");
+});
+
+it("counts a refund recorded outside Waitron just once when SumUp lists it", async () => {
+  const v = at.venue;
+  const s = await counted();
+  s.events.push({
+    id: "app",
+    status: "REFUNDED",
+    amount: decimal("10.00"),
+    timestamp: new Date(Date.parse(s.first.sentAt!) + 1000).toISOString(),
+  });
+  const result = await refundAsManager(v, s.id, s.payment, "10.00", {
+    overpaid: true,
+    outside: true,
+    outsideNote: "SumUp app",
+  });
+  expect(result.status).toBe(200);
+  expect((await dayCloseReopenedSteps(() => at).onAdvance.close(s.id)).status).toBe(200);
+  await s.recover();
+  expect((await balanceOf(v, s.id)).json.outstanding).toBe("0.00");
+  expect(alerts()).toEqual([]);
+});
+
+async function receiptRefund() {
+  const v = at.venue;
+  const on = dayCloseReopenedSteps(() => at).advances;
+  const { tabId } = await seatedWith(v, "Octopus", "Croquettes");
+  await takeContribution(v, tabId, "30.00", { method: "card" });
+  const sale = v.db.select().from(sales).where(eq(sales.workingOrderId, tabId)).get()!.id;
+  const tenderId = await on.tenderOf(sale);
+  const s = provider();
+  const body = () => on.pressBody(sale, "10.00", tenderId);
+  expect((await on.press(sale, await body())).status).toBe(200);
+  const first = await s.count();
+  const correction = (await on.correctionsOf(sale))[0]!.id;
+  const override = { personId: v.adminId, pin: "1234" };
+  const discard = async () => {
+    const open = (await on.correctionsOf(sale)).find((c) => c.state === "open")!;
+    const answer = await send(
+      v.app,
+      v.cookie,
+      "POST",
+      `/api/invoice-corrections/${open.id}/close`,
+      { override },
+    );
+    expect(answer.json).toMatchObject({ state: "discarded" });
+  };
+  const card = () =>
+    send(v.app, v.cookie, "POST", `/api/transactions/${sale}/refunds`, {
+      submissionId: randomUUID(),
+      tenderId,
+      appliedAmount: "10.00",
+      tipAmount: "0.00",
+      reason: "Cold",
+      override,
+      invoiceCorrectionId: correction,
+    });
+  const show = (id: string) =>
+    s.events.push({
+      id,
+      status: "REFUNDED",
+      amount: decimal("10.00"),
+      timestamp: first.sentAt!,
+    });
+  return { ...s, sale, tabId, on, body, discard, card, show, correction };
+}
+
+it("files only the correction amount when both card refunds arrive", async () => {
+  const s = await receiptRefund();
+  expect((await s.card()).status).toBe(200);
+  s.show("one");
+  s.show("two");
+  await s.recover(240000);
+  expect((await s.on.readCorrection(s.correction)).json).toMatchObject({
+    state: "filed",
+    gross: "10.00",
+  });
+  expect(
+    at.venue.db
+      .select()
+      .from(sales)
+      .all()
+      .map((row) => row.total),
+  ).toEqual([3000, -1000]);
+  expect((await balanceOf(at.venue, s.tabId)).json.outstanding).toBe("10.00");
+});
+
+it("shows the shortfall when a discarded correction's refund arrives", async () => {
+  const s = await receiptRefund();
+  await s.discard();
+  s.show("first");
+  await s.recover();
+  expect((await balanceOf(at.venue, s.tabId)).json.outstanding).toBe("10.00");
+});
+
+it.each(["receipt", "give back"])(
+  "rechecks the %s before sending after a manager counts a refund",
+  async (route) => {
+    const s = await receiptRefund();
+    const giveBack = route === "give back";
+    if (giveBack) await s.discard();
+    const body = giveBack ? await s.body() : undefined;
+    expect((await (giveBack ? s.on.press(s.sale, body!) : s.card())).status).toBe(200);
+    const next = {
+      ...body,
+      refundsSeen: (await s.on.viewOf(s.sale)).refundIds,
+      submissionIds: {
+        refund: randomUUID(),
+        extra: randomUUID(),
+        correction: randomUUID(),
+        leg: randomUUID(),
+      },
+    };
+    const check = checks.checkBeforeRefund;
+    const pause = vi.spyOn(checks, "checkBeforeRefund").mockImplementationOnce(async (...args) => {
+      const result = await check(...args);
+      await s.count();
+      if (giveBack) await s.discard();
+      return result;
+    });
+    try {
+      const answer = await (giveBack ? s.on.press(s.sale, next) : s.card());
+      expect(s.posts).toHaveLength(2);
+      expect(answer.status).toBe(409);
+      expect(answer.json).toMatchObject({ code: "give_back.changed" });
+    } finally {
+      pause.mockRestore();
+    }
+  },
+);
+
+it("stops a second card send if a manager counts the first after the check", async () => {
+  const s = await partialRefund();
+  const check = checks.checkBeforeRefund;
+  const pause = vi.spyOn(checks, "checkBeforeRefund").mockImplementationOnce(async (...args) => {
+    const result = await check(...args);
+    await s.count();
+    s.show();
+    return result;
+  });
+  try {
+    const again = await s.part();
+    expect(s.posts).toHaveLength(1);
+    expect(again.status).toBe(409);
+    expect(again.json).toEqual({ code: "bill.changed", params: { workingOrderId: s.tabId } });
+    expect(at.venue.db.select().from(refunds).all()).toHaveLength(1);
+  } finally {
+    pause.mockRestore();
+  }
+});
+
+it.each(["card", "cash"])(
+  "stops a %s part refund when the earlier one settles after the check",
+  async (method) => {
+    const s = await partialRefund();
+    await s.count();
+    const check = checks.checkBeforeRefund;
+    const pause = vi.spyOn(checks, "checkBeforeRefund").mockImplementationOnce(async (...args) => {
+      const result = await check(...args);
+      s.show();
+      await s.recover();
+      expect(at.venue.db.select().from(refunds).get()?.state).toBe("completed");
+      return result;
+    });
+    try {
+      const again = await s.part(method === "cash");
+      expect(s.posts).toHaveLength(1);
+      expect(again.status, JSON.stringify(again.json)).toBe(409);
+      expect(again.json).toEqual({ code: "bill.changed", params: { workingOrderId: s.tabId } });
+      expect(at.venue.db.select().from(refunds).all()).toHaveLength(1);
+    } finally {
+      pause.mockRestore();
+    }
+  },
+);
+
+it("allows another part refund after the first settled", async () => {
+  const s = await partialRefund();
+  s.show();
+  await s.recover();
+  expect(at.venue.db.select().from(refunds).get()?.state).toBe("completed");
+  expect((await s.part()).status).toBe(200);
+  expect(s.posts).toHaveLength(2);
+});
+
+it.each(["down", "missing"] as const)(
+  "does not send to the second card when the first card cannot be checked (%s)",
+  async (problem) => {
+    const v = at.venue;
+    const { tabId } = await seatedWith(v, "Octopus", "Croquettes");
+    const a = await takeContribution(v, tabId, "20.00", { method: "card" });
+    const b = await takeContribution(v, tabId, "10.00", { method: "card" });
+    expect((await reopenInPlace(v, tabId)).status).toBe(200);
+    expect((await cancelItemHttp(v.db, v.app, v.cookie, tabId, 2)).status).toBe(200);
+    const s = provider();
+    await refundAsManager(v, tabId, a, "10.00", { overpaid: true });
+    const first = await s.count();
+    s[problem].add(first.providerPaymentRef!);
+    const again = await refundAsManager(v, tabId, b, "10.00", { overpaid: true });
+    expect(s.posts).toHaveLength(1);
+    expect(again.json).toEqual({
+      code: "bill.refund_not_sent",
+      params: { provider: "fake" },
+    });
+    expect(again.status).toBe(409);
+  },
+);
+
+function alerts() {
+  return at.venue.db
+    .all<{ code: string }>(sql`select code from incidents where code like 'bill.%refund%'`)
+    .map((r) => r.code);
+}
+
+async function counted(full = false) {
+  const v = at.venue;
+  const { tabId: id } = await seatedWith(v, "Octopus", "Croquettes");
+  if (full) await takeContribution(v, id, "20.00");
+  const payment = await takeContribution(v, id, full ? "10.00" : "30.00", { method: "card" });
+  expect((await reopenInPlace(v, id)).status).toBe(200);
+  expect((await cancelItemHttp(v.db, v.app, v.cookie, id, 2)).status).toBe(200);
+  const s = provider();
+  const refund = (cashInstead = false, submissionId = randomUUID()) =>
+    refundAsManager(v, id, payment, "10.00", {
+      submissionId,
+      overpaid: true,
+      ...(cashInstead ? { cashInstead: true } : {}),
+    });
+  await refund();
+  const first = await s.count();
+  const show = (eventId = "first", status = "REFUNDED") =>
+    s.events.push({ id: eventId, status, amount: decimal("10.00"), timestamp: first.sentAt! });
+  const daily = (amount = "10.00", refs = ["first"]) =>
+    inTx(v, (tx) => {
+      const row = tx.select().from(payments).where(eq(payments.billPaymentId, payment)).get()!;
+      return storeFoundRefunds(
+        tx,
+        { nodeId: v.cfg.nodeId, now: v.clock.now().instant },
+        row.id,
+        refs.map((providerRefundRef) => ({
+          providerRefundRef,
+          amount: decimal(amount),
+          at: new Date(first.sentAt!),
+        })),
+      );
+    });
+  const keep = () =>
+    send(v.app, v.cookie, "POST", `/api/working-orders/${id}/overpaid/keep-as-tip`, {
+      submissionId: randomUUID(),
+      overpaid: "10.00",
+    });
+  return {
+    ...s,
+    id,
+    payment,
+    show,
+    refund,
+    daily,
+    first,
+    keep,
+    rows: () => v.db.select().from(refunds).all(),
+  };
+}
+
+it.each(["REFUNDED", "PENDING"])(
+  "refuses a second refund while SumUp lists the first as %s",
+  async (status) => {
+    const s = await counted();
+    s.show("first", status);
+    expect(await s.daily()).toEqual([]);
+    const attempt = await s.refund();
+    expect(attempt.status).toBe(409);
+    expect(attempt.json).toMatchObject(
+      status === "PENDING"
+        ? { code: "bill.refund_in_progress" }
+        : { code: "bill.refund_confirmed", params: { provider: "fake", money: "10.00" } },
+    );
+    expect(s.posts).toHaveLength(1);
+    expect(s.rows()).toHaveLength(1);
+  },
+);
+it.each(["cash", "tip"])("refuses %s if SumUp lists the refund", async (way) => {
+  const s = await counted();
+  s.show();
+  expect((await (way === "cash" ? s.refund(true) : s.keep())).status).toBe(409);
+  expect(s.rows().map((r) => r.state)).toEqual(["completed"]);
+  expect(alerts()).toEqual([]);
+});
+it("alerts managers when a refund arrives after the difference was kept as a tip", async () => {
+  const s = await counted();
+  expect((await s.keep()).status).toBe(200);
+  s.show();
+  await s.recover();
+  expect(alerts()).toEqual(["bill.refund_found"]);
+  expect((await balanceOf(at.venue, s.id)).json.outstanding).toBe("10.00");
+});
+it("permits cash during an outage and records the late refund only once", async () => {
+  const s = await counted();
+  s.down.add(s.first.providerPaymentRef!);
+  expect((await s.refund(true)).status).toBe(200);
+  s.down.clear();
+  s.show();
+  const returnedAt = new Date(Date.parse(s.first.sentAt!) + 30000).toISOString();
+  s.events[0]!.timestamp = returnedAt;
+  await s.recover();
+  expect(at.venue.db.select().from(paymentRefunds).all()).toMatchObject([
+    { providerRefundRef: "first", createdAt: returnedAt },
+  ]);
+  expect(await s.daily()).toEqual([]);
+  expect(s.rows().map((r) => r.state)).toEqual(["completed", "completed"]);
+  expect(alerts()).toEqual(["bill.refund_found"]);
+});
+it.each([true, false])("assigns each equal refund once, simultaneous %s", async (together) => {
+  const s = await counted();
+  expect((await s.refund()).status).toBe(200);
+  expect(s.posts).toHaveLength(2);
+  s.show();
+  if (!together) {
+    await s.recover();
+    expect(s.rows().map((r) => r.state)).toEqual(["failed", "completed"]);
+    expect(alerts()).toEqual([]);
+  }
+  s.show("second");
+  await s.recover(240000);
+  await s.recover(360000);
+  expect(
+    s
+      .rows()
+      .map((r) => r.providerRefundRef)
+      .sort(),
+  ).toEqual(["first", "second"]);
+  expect(alerts()).toEqual(["bill.refund_found"]);
+});
+it("stops automatic checks after a week", async () => {
+  const s = await counted();
+  s.reads.length = 0;
+  await s.recover(7 * 86400000 + 1);
+  expect(s.reads).toEqual([]);
+});
+
+it("checks before keeping the difference from the Dashboard", async () => {
+  const v = at.venue;
+  const s = await counted();
+  const app = new Hono();
+  mountOrdersApi(
+    app,
+    {
+      db: v.db,
+      backend: v.backend,
+      cfg: v.cfg,
+      tradingContext: v.cfg,
+      money: {
+        admission: testTradingAdmission(),
+        clock: v.clock,
+        refundProviderFor: async () => v.card,
+        invoiceEmailAvailable: async () => false,
+      },
+      invoiceEmailAvailable: async () => false,
+    },
+    () => {},
+  );
+  const session = await inTx(v, (tx) =>
+    startManagementSession(tx, { method: "password", personId: v.adminId }),
+  );
+  s.show();
+  const answer = await send(
+    app,
+    `${MANAGEMENT_COOKIE}=${session.token}`,
+    "POST",
+    `/management-api/orders/${s.id}/overpaid/keep-as-tip`,
+    { submissionId: randomUUID(), overpaid: "10.00" },
+  );
+  expect(answer.status).toBe(409);
+  expect(answer.json).toMatchObject({
+    code: "bill.refund_confirmed",
+    params: { provider: "fake", money: "10.00" },
+  });
+  expect(s.rows()[0]?.state).toBe("completed");
+});
+
+it.each(["receipt", "give back", "correction", "card retry", "cash retry"])(
+  "checks an earlier refund before paying on a %s",
+  async (way) => {
+    const v = at.venue;
+    const on = dayCloseReopenedSteps(() => at).advances;
+    const { tabId } = await seatedWith(v, "Octopus", "Croquettes");
+    await takeContribution(v, tabId, "30.00", { method: "card" });
+    const sale = v.db.select().from(sales).where(eq(sales.workingOrderId, tabId)).get()!.id;
+    const tenderId = await on.tenderOf(sale);
+    const override = { personId: v.adminId, pin: "1234" };
+    const s = provider();
+    const body = await on.pressBody(sale, "10.00", tenderId);
+    const correction = await openedCorrection(
+      v,
+      sale,
+      {
+        submissionId: randomUUID(),
+        gross: "10.00",
+        reasonId: body.reasonId,
+        note: "Cold",
+        expectedSplit: await previewedSplit(v, sale, { gross: "10.00" }),
+        override,
+      },
+      v.cookie,
+    );
+    const card = (submissionId = randomUUID()) =>
+      send(v.app, v.cookie, "POST", `/api/transactions/${sale}/refunds`, {
+        submissionId,
+        tenderId,
+        appliedAmount: "10.00",
+        tipAmount: "0.00",
+        reason: "Cold",
+        override,
+        invoiceCorrectionId: correction,
+      });
+    const press = randomUUID();
+    const cash = () =>
+      send(v.app, v.cookie, "POST", `/api/invoice-corrections/${correction}/cash`, {
+        submissionId: press,
+        amount: "10.00",
+        cashInstead: true,
+        override,
+      });
+    const start = await card(way === "card retry" ? press : randomUUID());
+    expect(start.status, JSON.stringify(start.json)).toBe(200);
+    const first = await s.count();
+    if (way === "cash retry") {
+      const paid = await cash();
+      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    }
+    s.events.push({
+      id: "seen",
+      amount: decimal("10.00"),
+      status: "REFUNDED",
+      timestamp: first.sentAt!,
+    });
+    if (way === "card retry" || way === "cash retry") {
+      s.reads.length = 0;
+      const repeat = await (way === "card retry" ? card(press) : cash());
+      expect(repeat.status, JSON.stringify(repeat.json)).toBe(200);
+      expect(s.reads).toEqual([]);
+      expect(s.posts).toHaveLength(1);
+      expect(v.db.select().from(refunds).all()).toHaveLength(way === "card retry" ? 1 : 2);
+      return;
+    }
+    const answer =
+      way === "correction"
+        ? await cash()
+        : way === "receipt"
+          ? await card()
+          : await on.press(sale, body);
+    expect(
+      v.db.select().from(refunds).where(eq(refunds.id, first.id)).get()?.state,
+      JSON.stringify(answer.json),
+    ).toBe("completed");
+    expect(answer.status, JSON.stringify(answer.json)).toBe(409);
+    expect(answer.json).toMatchObject({
+      code: "bill.refund_confirmed",
+      params: { provider: "fake", money: "10.00" },
+    });
+    expect(s.posts).toHaveLength(1);
+  },
+);
+
+it("does not revisit a refusal from SumUp", async () => {
+  const s = await counted();
+  s.show("no", "FAILED");
+  await s.recover();
+  expect(s.rows()[0]?.providerStatus).toBe("failed");
+  s.reads.length = 0;
+  await s.recover(3600000);
+  expect(s.reads).toEqual([]);
+});
+
+it("requires a provider number and preserves the person's decision", async () => {
+  const s = await counted();
+  const db = at.venue.db;
+  const change = (fields: Partial<typeof refunds.$inferInsert>) =>
+    db.update(refunds).set(fields).where(eq(refunds.id, s.first.id)).run();
+  const finished = {
+    state: "completed",
+    providerStatus: "completed",
+    completedAt: s.first.sentAt,
+  } as const;
+  expect(() => change(finished)).toThrow();
+  expect(() => change({ ...finished, providerRefundRef: "x", failedAt: null })).toThrow();
+  expect(() =>
+    change({ ...finished, providerRefundRef: "x", attestationNote: "changed" }),
+  ).toThrow();
+  s.show();
+  await s.recover();
+  expect(s.rows()[0]?.state).toBe("completed");
+  expect(() => change({ state: "failed", completedAt: null })).toThrow();
+});
+
+it("raises one alert even when the whole card payment went back twice", async () => {
+  const s = await counted(true);
+  expect((await s.refund(true)).status).toBe(200);
+  s.show();
+  await s.recover();
+  await s.recover(240000);
+  expect(alerts()).toEqual(["bill.refund_found"]);
+});
+
+it("stops a fresh refund of part of the payment even when the payment still has money", async () => {
+  const s = await counted();
+  s.show();
+  const result = await refundAsManager(at.venue, s.id, s.payment, "10.00");
+  expect(s.posts).toHaveLength(1);
+  expect(result.status).toBe(409);
+});
+
+it("does not forget an in-progress event when a later list is empty", async () => {
+  const s = await counted();
+  s.show("first", "PENDING");
+  await s.recover();
+  s.events.length = 0;
+  expect((await s.refund()).status).toBe(409);
+  expect(s.posts).toHaveLength(1);
+});
+
+it.each([true, false])("returns the original reply on a retry, cash %s", async (cash) => {
+  const s = await counted();
+  const submission = randomUUID();
+  expect((await s.refund(cash, submission)).status).toBe(200);
+  if (cash) s.show();
+  else s.down.add(s.first.providerPaymentRef!);
+  expect((await s.refund(cash, submission)).status).toBe(200);
+  expect(s.rows()).toHaveLength(2);
+  expect(s.posts).toHaveLength(cash ? 1 : 2);
+});
+
+it("keeps a refund identified by its own request on that request", async () => {
+  const s = await counted();
+  await s.refund();
+  const second = await s.count();
+  Object.assign(at.venue.card, {
+    existingRefundRefs: undefined,
+    lookupRefund: async ({ refundId }: { refundId: string }) =>
+      refundId === second.id
+        ? {
+            kind: "match",
+            providerRefundRef: "exact",
+            outcome: "completed",
+            providerStatus: "SUCCESSFUL",
+            at: new Date(second.sentAt!),
+          }
+        : { kind: "none" },
+  });
+  await s.recover();
+  expect(s.rows().map((r) => r.state)).toEqual(["failed", "completed"]);
+  expect((await s.refund()).status).toBe(409);
+  expect(s.posts).toHaveLength(2);
+});
+
+it("stores an unrelated refund in the daily check", async () => {
+  const s = await counted();
+  expect(await s.daily("4.00")).toHaveLength(1);
+});
+
+it.each(["REFUNDED", "PENDING"])(
+  "stops another send when a failed entry precedes an equal %s refund",
+  async (status) => {
+    const s = await counted();
+    s.show("failed", "FAILED");
+    s.show("later", status);
+    const result = await s.refund();
+    expect(s.posts).toHaveLength(1);
+    expect(result.status).toBe(409);
+    expect(s.rows()[0]?.providerRefundRef).toBe("later");
+  },
+);
+
+it("records one equal event and leaves the other to the daily check", async () => {
+  const s = await counted();
+  s.show("ours");
+  s.show();
+  await s.recover();
+  expect(s.rows()[0]?.providerRefundRef).toBe("ours");
+  expect(await s.daily("10.00", ["ours", "first"])).toHaveLength(1);
+});
+
+it("allows cash when a running recovery check cannot get an answer", async () => {
+  const s = await counted();
+  let start!: () => void;
+  const started = new Promise<void>((resolve) => {
+    start = resolve;
+  });
+  let finish!: () => void;
+  const result = new Promise<{ kind: "unreachable" }>((resolve) => {
+    finish = () => resolve({ kind: "unreachable" });
+  });
+  Object.assign(at.venue.card, {
+    lookupRefund: () => {
+      start();
+      return result;
+    },
+  });
+  const recovery = s.recover();
+  await started;
+  const cash = s.refund(true);
+  const timer = setTimeout(finish, 100);
+  try {
+    expect((await cash).status).toBe(200);
+  } finally {
+    clearTimeout(timer);
+    finish();
+    await recovery;
+  }
+});
+
+it("does not warn again for an unrelated later refund", async () => {
+  const s = await counted();
+  s.show();
+  expect((await s.refund()).status).toBe(409);
+  expect(alerts()).toEqual([]);
+  const v = at.venue;
+  expect((await refundAsManager(v, s.id, s.payment, "3.00")).status).toBe(200);
+  s.events.push({
+    id: "unrelated",
+    amount: decimal("3.00"),
+    status: "REFUNDED",
+    timestamp: v.clock.now().instant.toISOString(),
+  });
+  await s.recover();
+  expect(s.rows().at(-1)?.state).toBe("completed");
+  expect(alerts()).toEqual([]);
+});
+
+it("allows cash but stops another card send when the provider cannot open", async () => {
+  const v = at.venue;
+  const { tabId } = await seatedWith(v, "Octopus", "Croquettes");
+  const payment = await takeContribution(v, tabId, "10.00", { method: "card" });
+  const s = provider();
+  const answer = await refundAsManager(v, tabId, payment, "5.00");
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  expect((await s.count()).billPaymentId).toBe(payment);
+  const deps = {
+    admission: testTradingAdmission(),
+    db: v.db,
+    backend: v.backend,
+    clock: v.clock,
+    cfg: v.cfg,
+    refundProviderFor: async () => {
+      throw new Error("provider unavailable");
+    },
+  };
+  const checkCash = await checkBeforeRefund(deps, tabId, false);
+  await inTx(v, async (tx) => expect(checkCash!(tx)).toBeUndefined());
+  await expect(checkBeforeRefund(deps, tabId, true)).rejects.toMatchObject({
+    code: "bill.refund_not_sent",
+  });
+});
+
+it("replays a stored Give back press before asking about its counted refund", async () => {
+  const v = at.venue;
+  const on = dayCloseReopenedSteps(() => at).advances;
+  const { tabId } = await seatedWith(v, "Octopus", "Croquettes");
+  await takeContribution(v, tabId, "30.00", { method: "card" });
+  const sale = v.db.select().from(sales).where(eq(sales.workingOrderId, tabId)).get()!.id;
+  const body = await on.pressBody(sale, "10.00", await on.tenderOf(sale));
+  const s = provider();
+  const start = await on.press(sale, body);
+  expect(start.status, JSON.stringify(start.json)).toBe(200);
+  const first = await s.count();
+  s.events.push({
+    id: "late",
+    amount: decimal("10.00"),
+    status: "REFUNDED",
+    timestamp: first.sentAt!,
+  });
+  s.reads.length = 0;
+  const repeat = await on.press(sale, body);
+  expect(repeat.status, JSON.stringify(repeat.json)).toBe(200);
+  expect(s.reads).toEqual([]);
+  expect(s.posts).toHaveLength(1);
+});
+
+it("checks a numbered pending refund once a day after a week until it settles", async () => {
+  const s = await counted();
+  const day = 86400000;
+  s.show("first", "PENDING");
+  await s.recover();
+  expect(s.rows()[0]).toMatchObject({ providerRefundRef: "first", providerStatus: "pending" });
+  s.reads.length = 0;
+  await s.recover(8 * day);
+  await s.recover(8 * day + 3600000);
+  expect(s.reads).toHaveLength(1);
+  s.events.length = 0;
+  s.show();
+  await s.recover(9 * day);
+  await s.recover(10 * day);
+  expect(s.reads).toHaveLength(2);
+  expect(s.rows().map((r) => r.state)).toEqual(["completed"]);
+});
+
+it.each(["bill", "give back", "receipt"])(
+  "records a separate terminal refund on a %s while SumUp is silent",
+  async (route) => {
+    const v = at.venue;
+    const on = dayCloseReopenedSteps(() => at).advances;
+    const { tabId } = await seatedWith(v, "Octopus", "Croquettes");
+    const reader = await takeContribution(v, tabId, "20.00", { method: "card" });
+    const paid = await on.cash(tabId, "10.00", {
+      method: "card",
+      entry: "manual",
+      tendered: undefined,
+    });
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const s = provider();
+    const sale = v.db.select().from(sales).where(eq(sales.workingOrderId, tabId)).get()!.id;
+    const ways = (await on.viewOf(sale)).ways;
+    const manual = ways.find((way) => way.manual)!.way;
+    const connected = ways.find((way) => !way.manual && way.way !== "cash")!.way;
+    if (route === "bill") {
+      expect((await reopenInPlace(v, tabId)).status).toBe(200);
+      expect((await cancelItemHttp(v.db, v.app, v.cookie, tabId, 2)).status).toBe(200);
+      await refundAsManager(v, tabId, reader, "10.00", { overpaid: true });
+    } else {
+      const start = await on.press(sale, await on.pressBody(sale, "10.00", connected));
+      expect(start.status, JSON.stringify(start.json)).toBe(200);
+    }
+    const first = await s.count();
+    s.down.add(first.providerPaymentRef!);
+    const correction = (await on.correctionsOf(sale))[0]?.id;
+    if (route === "give back") {
+      const closed = await send(
+        v.app,
+        v.cookie,
+        "POST",
+        `/api/invoice-corrections/${correction}/close`,
+        {
+          override: { personId: v.adminId, pin: "1234" },
+        },
+      );
+      expect(closed.json).toMatchObject({ state: "discarded" });
+    }
+    const record = async (separate: boolean) => {
+      const tenderId = separate ? manual : connected;
+      return route === "bill"
+        ? await refundAsManager(
+            v,
+            tabId,
+            separate ? (paid.json.payment as { id: string }).id : reader,
+            "10.00",
+            {
+              overpaid: true,
+              manualConfirmed: true,
+            },
+          )
+        : route === "give back"
+          ? await on.press(sale, {
+              ...(await on.pressBody(sale, "10.00", tenderId)),
+              manualConfirmed: true,
+            })
+          : await send(v.app, v.cookie, "POST", `/api/transactions/${sale}/refunds`, {
+              invoiceCorrectionId: correction,
+              submissionId: randomUUID(),
+              tenderId,
+              appliedAmount: "10.00",
+              tipAmount: "0.00",
+              reason: "Cold",
+              manualConfirmed: true,
+              override: { personId: v.adminId, pin: "1234" },
+            });
+    };
+    expect((await record(false)).json).toMatchObject({ code: "bill.refund_not_sent" });
+    const answer = await record(true);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(v.db.select().from(refunds).all().at(-1)).toMatchObject({
+      state: "completed",
+      manual: true,
+      appliedAmount: 1000,
+    });
+    expect(s.posts).toHaveLength(1);
+  },
+);

@@ -349,3 +349,66 @@ it("puts just the waiting amounts on the chosen bill in one request", async () =
     ],
   });
 });
+
+it("cancels against only the confirmed balance after an earlier card refund", async () => {
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockImplementation(async () => new Response(null, { status: 204 }));
+  const api = new TillApi("", fetcher);
+  const payments = [
+    { saleId: "used", invoiceNumber: "S/1", waiting: false, left: null },
+    { saleId: "card", invoiceNumber: "S/2", waiting: true, left: "30.00" },
+  ];
+  const override = { personId: "manager", pin: "1234" };
+  await api.cancelBooking("b", undefined, { payments, deposit: "keep" });
+  await api.cancelBooking("b", override, {
+    payments,
+    deposit: "give_back",
+    place: "outside_waitron",
+    note: "Transfer",
+  });
+  const confirmed = [{ saleId: "card", invoiceNumber: "S/2", amount: "30.00" }];
+  expect(fetcher.mock.calls.map(([, init]) => JSON.parse(String(init!.body)))).toEqual([
+    { payments: confirmed, deposit: "keep" },
+    {
+      payments: confirmed,
+      deposit: "give_back",
+      place: "outside_waitron",
+      note: "Transfer",
+      override,
+    },
+  ]);
+});
+
+it("sends a booking advance to the selected reader and checks the pending attempt on its bill", async () => {
+  const pendingReaderPayment = { billId: "bill", submissionId: "attempt", amount: "40.00" };
+  const fetchStub = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(response({ outcome: "pending" }))
+    .mockResolvedValueOnce(response({ booking: { pendingReaderPayment } }))
+    .mockResolvedValueOnce(response({ outcome: "received", billId: "bill" }))
+    .mockResolvedValueOnce(
+      response({ payments: [{ submissionId: "attempt", state: "received" }] }),
+    );
+  const api = new TillApi("", fetchStub);
+  const request = {
+    submissionId: "attempt",
+    readerId: "bar",
+    amount: "40.00",
+    invoice: { kind: "ticket" as const },
+    delivery: { medium: "print" as const, printerId: "front" },
+    override: { personId: "manager", pin: "1234" },
+  };
+  expect((await api.takeBookingPayment("b 1", request)).outcome).toBe("pending");
+  const { booking } = await api.getBooking("b 1");
+  const { billId, submissionId } = booking.pendingReaderPayment!;
+  expect((await api.checkBillReaderPayment(billId, submissionId))?.outcome).toBe("received");
+  expect(
+    fetchStub.mock.calls
+      .filter(([, init]) => init?.method === "POST")
+      .map(([url, init]) => [url, init?.body && JSON.parse(String(init.body))]),
+  ).toEqual([
+    ["/api/bookings/b%201/payments", request],
+    ["/api/working-orders/bill/payments/attempt/check", undefined],
+  ]);
+});

@@ -1,4 +1,5 @@
 import { readBillBalance } from "./bill-balance.js";
+import { staffBill } from "./sale-originals.js";
 import { tableNames } from "./receipt-order.js";
 import {
   businessDayAt,
@@ -212,7 +213,8 @@ export async function openStuckBills(tx: Transaction, ids: readonly string[]) {
       from working_orders w
       left join bill_reopenings r on r.working_order_id = w.id and r.closed_at is null
       left join unpaid_departures u on u.working_order_id = w.id
-      where u.id is null and w.status in ('open', 'placed') and w.id in ${[...ids]}`,
+      where u.id is null and ${staffBill(sql`w.advance_booking_id`)}
+        and w.status in ('open', 'placed') and w.id in ${[...ids]}`,
   );
   return rows.filter(({ id }) => !issued.has(id));
 }

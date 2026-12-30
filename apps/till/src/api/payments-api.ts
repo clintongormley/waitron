@@ -36,6 +36,7 @@ export interface VatBreakdownEntry {
 }
 type ApproverRight =
   | "adjustment.approve"
+  | "booking.manage"
   | "payment.take"
   | "sale.refund"
   | "sale.rectify"
@@ -411,6 +412,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   by?: string;
   keptTip?: string;
   canChoose?: true;
+  replaceOnly?: true;
   readerChoice?: "count-paid" | "replace";
   readerCheckedAt?: string;
   externalRef?: string;

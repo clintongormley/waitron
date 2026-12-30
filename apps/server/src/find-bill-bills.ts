@@ -1,3 +1,4 @@
+import { staffBill } from "./sale-originals.js";
 import { tableBill } from "./working-order-edit-state.js";
 import { paymentDeadline } from "./collection-key.js";
 import { copiedCollection } from "./copied-bill-mark.js";
@@ -31,7 +32,13 @@ import { readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
 import { onOldReceipt } from "./bill-payment-rows.js";
 import { readReopenedInvoices } from "./reopened-choices.js";
 import { newestCustomerJoin } from "./newest-customer.js";
-import { deductedBySql, heldCentsSql, usedCentsSql, keptCentsSql } from "./closed-bill-money.js";
+import {
+  lateAdvanceSql,
+  deductedBySql,
+  heldCentsSql,
+  usedCentsSql,
+  keptCentsSql,
+} from "./closed-bill-money.js";
 import "./errors.js";
 
 type RawBill = {
@@ -73,7 +80,7 @@ type RawBill = {
 const paymentHolds = sql`case when a.id is null
           then bp.applied - coalesce((select sum(br.applied_amount) from refunds br
             where br.bill_payment_id = bp.id and br.state = 'completed'),0)
-          else a.total + coalesce((select sum(ac.total) from sales ac where ${correctivesOf(sql`ac`, sql`a.id`)}),0) end`;
+          else a.total - ${lateAdvanceSql(sql`a.id`)} + coalesce((select sum(ac.total) from sales ac where ${correctivesOf(sql`ac`, sql`a.id`)}),0) end`;
 
 function findBillsRelation(
   off: PendingOff,
@@ -96,7 +103,7 @@ function findBillsRelation(
   const live = sql`wo.status in ('open', 'placed')`;
   const eligible =
     workingOrderId === undefined
-      ? sql`wo.id in (
+      ? sql`${staffBill(sql`wo.advance_booking_id`)} and wo.id in (
           select wo.id from working_orders wo where ${live}
           union all
           select wo.id from working_orders wo indexed by working_orders_uncollected_idx

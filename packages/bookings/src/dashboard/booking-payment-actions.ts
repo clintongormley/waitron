@@ -1,12 +1,13 @@
+import {
+  bookingRefundDefaults,
+  bookingRefundMethods,
+  namedPayments,
+  bookingAdvance,
+} from "@waitron/ui/src/booking-refund.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import {
-  cashFrom,
-  readRefundDrawer,
-  rememberRefundDrawer,
-} from "@waitron/ui/src/bill-money/cash-from.js";
-import { outsideNote } from "@waitron/ui/src/bill-money/outside-note.js";
-import { wayLines, wayLinesStyles } from "@waitron/ui/src/bill-money/way-lines.js";
+import { rememberRefundDrawer } from "@waitron/ui/src/bill-money/cash-from.js";
+import { wayLinesStyles } from "@waitron/ui/src/bill-money/way-lines.js";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
@@ -16,15 +17,7 @@ import { baseStyles, submitOnEnter } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import {
-  capitaliseFirst,
-  compareDecimal,
-  conjunctionList,
-  decimal,
-  formatMoney,
-  sumDecimals,
-  type Decimal,
-} from "@waitron/shared";
+import { capitaliseFirst, conjunctionList } from "@waitron/shared";
 import {
   codeMessage,
   codeOf,
@@ -112,13 +105,6 @@ export async function closeBooking(
   await close(api, action, id, { payments: [] });
 }
 
-/** Each waiting payment the confirmation names, as the server checks it. */
-function namedPayments(booking: Booking): ConfirmedPayment[] {
-  return booking.payments.flatMap(({ saleId, waiting, left, invoiceNumber }) =>
-    waiting ? [{ saleId, amount: left!, invoiceNumber }] : [],
-  );
-}
-
 function sendChoice(
   api: BookingApi,
   closing: ClosingBooking,
@@ -152,28 +138,6 @@ interface CarriedChoice {
   note: string;
   drawer: string;
   drawers: PaymentDeliveryWays["drawers"] | null;
-}
-
-function sumOf(amounts: readonly string[]): Decimal {
-  return sumDecimals(amounts.map((a) => decimal(a)));
-}
-
-/** What the waiting payments still hold together, in the venue's money format. */
-function heldMoney(payments: readonly BookingPayment[]): string {
-  return formatMoney(sumOf(payments.map((p) => p.left!)), currentLocale());
-}
-
-function paidLine(payments: readonly BookingPayment[], name: string): string {
-  const left = sumOf(payments.map((p) => p.left!));
-  const paid = sumOf(payments.map((p) => p.total));
-  const locale = currentLocale();
-  if (compareDecimal(left, paid) < 0)
-    return tf("payment.paid_advance_left", {
-      name,
-      paid: formatMoney(paid, locale),
-      left: formatMoney(left, locale),
-    });
-  return tf("payment.paid_advance", { name, amount: formatMoney(left, locale) });
 }
 
 /** The correctives `answer` says could not be emailed, among those the confirmation showing
@@ -328,14 +292,9 @@ export class BookingPaymentActions extends LitElement {
       if (read !== this.#drawerRead || this.#active !== active || !this.refunding) return;
       this.drawers = drawers;
       const payments = this.#waiting(this.reread ?? active.booking, active);
-      const cash = new Set(
-        payments.flatMap(({ place }) => (place === "outside_waitron" ? [] : [place.id])),
-      );
-      const outside = payments.some(({ place }) => place === "outside_waitron");
-      this.method = !drawers.length || !cash.size ? "outside_waitron" : outside ? "" : "cash";
-      if (cash.size === 1) this.drawer = drawers.find(({ id }) => cash.has(id))?.id ?? "";
-      else if (!cash.size)
-        this.drawer = drawers.length === 1 ? drawers[0]!.id : (readRefundDrawer(drawers) ?? "");
+      const defaults = bookingRefundDefaults(payments, drawers);
+      this.method = defaults.method;
+      this.drawer = defaults.drawer;
       await this.updateComplete;
       this.#focusRefund();
     } catch (error) {
@@ -359,61 +318,24 @@ export class BookingPaymentActions extends LitElement {
   }
 
   #methods(drawers: PaymentDeliveryWays["drawers"]) {
-    const locale = currentLocale();
-    const words = billMoneyWords(locale);
-    const busy = !!(this.sending || this.signingIn);
-    const outside = {
-      id: "outside_waitron",
-      name: words["tender.outside_waitron"],
-      choose: () => {
-        this.method = "outside_waitron";
+    return bookingRefundMethods(
+      currentLocale(),
+      drawers,
+      {
+        method: this.method,
+        note: this.note,
+        drawer: this.drawer,
+        unavailable: this.unavailable,
+        attempted: this.attempted,
       },
-      field:
-        this.method === "outside_waitron"
-          ? outsideNote({
-              name: "note",
-              autocomplete: "",
-              locale,
-              busy,
-              value: this.note,
-              keydown: (event) =>
-                submitOnEnter(
-                  event,
-                  this.renderRoot.querySelector<HTMLElement>("wt-button[variant=primary]"),
-                ),
-              change: (value) => {
-                this.note = value;
-              },
-            })
-          : undefined,
-    };
-    const cash = {
-      id: "cash",
-      name: words["tender.cash"],
-      choose: () => {
-        this.method = "cash";
-      },
-      field:
-        this.method === "cash"
-          ? cashFrom({
-              locale,
-              drawers,
-              value: this.drawer,
-              drawerLabel: words["give_back.cash_from"],
-              busy,
-              attempted: this.attempted,
-              unavailable: this.unavailable,
-              choose: (id) => {
-                this.drawer = id;
-                this.unavailable = false;
-              },
-            })
-          : undefined,
-    };
-    return wayLines(drawers.length ? [cash, outside] : [outside], this.method, locale, {
-      busy,
-      invalid: this.attempted && !this.method,
-    });
+      !!(this.sending || this.signingIn),
+      (patch) => Object.assign(this, patch),
+      (event) =>
+        submitOnEnter(
+          event,
+          this.renderRoot.querySelector<HTMLElement>("wt-button[variant=primary]"),
+        ),
+    );
   }
 
   async #back() {
@@ -610,7 +532,7 @@ export class BookingPaymentActions extends LitElement {
     if (shown === null) return nothing;
     const name = shown.booking.contactName;
     const waiting = this.#waiting(this.reread ?? shown.booking, shown);
-    const amount = heldMoney(waiting);
+    const { amount, paidLine } = bookingAdvance(waiting, name, currentLocale());
     const refund = shown.action === "refund";
     const heading = refund
       ? t("payment.refund_heading_advance")
@@ -627,9 +549,7 @@ export class BookingPaymentActions extends LitElement {
         this.#stop();
       }}
     >
-      <p>
-        ${this.refunding ? tf("payment.refund_to", { left: amount, name }) : paidLine(waiting, name)}
-      </p>
+      <p>${this.refunding ? tf("payment.refund_to", { left: amount, name }) : paidLine}</p>
 
       ${
         this.refunding

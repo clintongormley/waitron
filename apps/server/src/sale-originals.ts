@@ -1,4 +1,4 @@
-import { type SQL, sql } from "drizzle-orm";
+import { type SQL, sql, isNull, type SQLWrapper } from "drizzle-orm";
 import { sales } from "@waitron/db";
 
 /** `with recursive originals(id)`: `saleId` and every sale it was made from, back through
@@ -14,10 +14,17 @@ export function originalsOf(saleId: string): SQL {
     )`;
 }
 
-/** Whether `sale`, an alias or table of `sales`, is listed on its own: it has no order, and is
- * neither a correction, a receipt's credit nor the full invoice a receipt was made. */
+export function staffBill(advanceBookingId: SQLWrapper): SQL {
+  return isNull(advanceBookingId);
+}
+
+// The booking's bill exists for reader recovery. Staff open its invoice by sale ID.
+export function bookingAdvanceOrder(orderId: SQL): SQL {
+  return sql`${orderId} in (select id from working_orders where advance_booking_id is not null)`;
+}
+
 export function listedWithoutOrder(sale: SQL): SQL {
-  return sql`${sale}.working_order_id is null and ${originalSale(sale)}`;
+  return sql`(${sale}.working_order_id is null or ${bookingAdvanceOrder(sql`${sale}.working_order_id`)}) and ${originalSale(sale)}`;
 }
 
 export function originalSale(sale: SQL): SQL {

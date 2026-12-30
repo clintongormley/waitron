@@ -2303,3 +2303,10 @@ it("checks a blank contribution on Pay before advancing and clears that check on
   await userEvent.fill(tip.shadowRoot!.querySelector("input")!, "0.001");
   expect(tip).toHaveProperty("error", "");
 });
+
+it("keeps an ordinary amount blocked until the meal balance arrives", async () => {
+  const el = await mount({ balance: null });
+  await openAmount(el);
+  await pressCashKeys(el, ["1", "0"]);
+  expect(find(el, "[data-amount-continue]")).toHaveProperty("disabled", true);
+});

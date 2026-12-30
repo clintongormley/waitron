@@ -389,6 +389,7 @@ export interface MenuPeriodUsageProvider {
 export interface DashboardBookingPayment {
   note?: string;
   place:
+    | "card"
     | "outside_waitron"
     | { id: string; name: string; opening: "waiting" | "failed" | "unknown" | "done" };
   saleId: string;
@@ -398,10 +399,15 @@ export interface DashboardBookingPayment {
   issuedOn: string;
   total: string;
   kind: "ticket" | "full";
-  /** No bill holds it and its correctives leave something. */
+  /** No bill holds it and there is still money to keep or refund. */
   waiting: boolean;
-  /** What its correctives leave, while it is waiting. */
+  /** The balance after corrections and completed card returns still awaiting correction. */
   left: string | null;
+  /** Stored card returns covering exactly the uncorrected balance, by venue date. */
+  correctionDue?: { amount: string; on: string }[];
+  originalCard?: { tenderId: string; last4: string | null };
+  cardReturns?: string[];
+  outcomeAmount?: string;
   /** What a No-show, Cancel or Refund… recorded for it; `on` is `YYYY-MM-DD`. */
   outcome:
     | { kind: "kept"; on: string; place?: never }
@@ -410,18 +416,21 @@ export interface DashboardBookingPayment {
         note?: string;
         on: string;
         place:
-          "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
+          | "card"
+          | "outside_waitron"
+          | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
       }
     | null;
   /** While it is waiting, whether its corrective would be emailed to the guest, printed on the
    * named venue printer, or go neither way (`none`); null when it is not waiting. */
   correctiveGoes: "email" | { kind: "print"; printer: string } | "none" | null;
   /** The bill that took it off, by its table's name (null when it names none), with what has gone
-   * back from it there: `refunded` in cash, `refundedOutside` outside Waitron. */
+   * back from it there: `refunded` in cash, `refundedCard` to the card, `refundedOutside` outside Waitron. */
   usedOn: {
-    table: string | null;
     countsOnOpenBill?: true;
+    table: string | null;
     refunded?: string;
+    refundedCard?: string;
     refundedOutside?: string;
   } | null;
 }

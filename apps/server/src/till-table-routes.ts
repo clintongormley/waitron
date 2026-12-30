@@ -1,3 +1,4 @@
+import { refuseLiveBookingRefund } from "./booking-advance.js";
 import { phonePaymentAvailable } from "./table-payment.js";
 import { bodyId } from "./menu-request-fields.js";
 import { allowTableOrders, floorGuestPayments, tableGuestOrders } from "./guest-approval.js";
@@ -77,7 +78,6 @@ import { overrideToCheck, withPinCheckAhead, withCheckUnder } from "./pin-check-
 import { requestCfg } from "./request-config.js";
 import { joinTables, moveGuests, splitTable } from "./table-actions.js";
 import { listZones } from "./tables.js";
-import { mountTillBookingApi } from "./till-booking-api.js";
 import { groupCommand } from "./till-order-commands.js";
 import {
   requireGuestCount,
@@ -174,7 +174,6 @@ export function mountTillTableRoutes(
   catchUpFloor: (tx: Transaction) => ReturnType<typeof ensureToday>,
 ): void {
   mountFloorBookingMoveApi(app, deps, log, pinThrottle, catchUpFloor);
-  mountTillBookingApi(app, deps, log, pinThrottle);
   const bookingSeating = deps.floorAnnotators?.find((annotator) => annotator.seating)?.seating;
 
   app.get("/api/tables/state", (c) =>
@@ -410,6 +409,7 @@ export function mountTillTableRoutes(
                 id.toLowerCase(),
                 bookingId,
                 async (booking, saleIds) => {
+                  await refuseLiveBookingRefund(tx, deps.db, bookingId);
                   const party = await open(booking.partySize, bookingPartyName(booking.name));
                   await applySeatedAdvances(tx, deps, cfg, party.tabId, personId, saleIds);
                   return { ...party, guestCount: booking.partySize };

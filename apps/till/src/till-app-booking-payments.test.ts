@@ -8,6 +8,7 @@ import { setLocale } from "./i18n/t.js";
 import type { BillPaymentView, WaitingBookingPayment } from "./api/payments-api.js";
 import {
   balanceOf,
+  cardPaymentOf,
   closeBillPay,
   emit,
   lock,
@@ -408,3 +409,82 @@ it.each([
     );
   },
 );
+
+it("returns to the seated bill for the full meal when Check again finds a declined booking charge", async () => {
+  const waiting = cardPaymentOf({ state: "pending", applied: "10.00", receivedAt: null });
+  const held = { total: "18.00", outstanding: "8.00", reserved: "10.00" };
+  const failed = { ...waiting, state: "failed" as const };
+  const checkBillReaderPayment = vi.fn().mockResolvedValue({
+    outcome: "failed",
+    payment: failed,
+    paidOn: "booking",
+    balance: balanceOf({
+      workingOrderId: "booking",
+      status: "abandoned",
+      total: "0.00",
+      outstanding: "0.00",
+      payments: [failed],
+    }),
+    sourceBalance: balanceOf({ total: "18.00", outstanding: "18.00" }),
+  });
+  const api = stubApi({
+    getTill: vi.fn().mockResolvedValue(readerTill),
+    getPartyBills: vi.fn().mockResolvedValue([billOf(held)]),
+    getBillBalance: vi.fn().mockResolvedValue(balanceOf({ ...held, payments: [waiting] })),
+    checkBillReaderPayment,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openTable(el);
+  await openDialog(el, "rest");
+  expect(dialog(el)?.balance?.outstanding).toBe("8.00");
+  await press(el, "[data-check-pending]");
+  expect(checkBillReaderPayment).toHaveBeenCalledWith("wo-4", "sub-1", expect.anything());
+  expect(dialog(el)?.balance).toMatchObject({ workingOrderId: "wo-4", outstanding: "18.00" });
+});
+
+it("offers replacement cash but never Count as paid for the unanswered booking card", async () => {
+  const waiting = cardPaymentOf({
+    state: "pending",
+    applied: "10.00",
+    receivedAt: null,
+    canChoose: true,
+    replaceOnly: true,
+  });
+  const held = { total: "18.00", received: "8.00", outstanding: "0.00", reserved: "10.00" };
+  const payment = cardPaymentOf({
+    state: "pending",
+    applied: "10.00",
+    receivedAt: null,
+    readerChoice: "replace",
+  });
+  const checkBillReaderPayment = vi.fn().mockResolvedValue({
+    outcome: "pending",
+    payment,
+    paidOn: "booking",
+    balance: balanceOf({ workingOrderId: "booking", payments: [payment] }),
+    sourceBalance: balanceOf({
+      ...held,
+      reserved: "0.00",
+      outstanding: "10.00",
+      payments: [payment],
+    }),
+  });
+  const api = stubApi({
+    getTill: vi.fn().mockResolvedValue(readerTill),
+    getPartyBills: vi.fn().mockResolvedValue([billOf(held)]),
+    getBillBalance: vi.fn().mockResolvedValue(balanceOf({ ...held, payments: [waiting] })),
+    checkBillReaderPayment,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openTable(el);
+  await openDialog(el, "rest");
+  expect(inDialog(el, "[data-check-pending]")).not.toBeNull();
+  expect.soft(inDialog(el, "[data-count-paid]")).toBeNull();
+  await press(el, "[data-quiet-pay-cash]");
+  expect(checkBillReaderPayment).toHaveBeenCalledWith(
+    "wo-4",
+    "sub-1",
+    expect.objectContaining({ choice: "replace" }),
+  );
+  expect(dialog(el)?.balance).toMatchObject({ workingOrderId: "wo-4", outstanding: "10.00" });
+});

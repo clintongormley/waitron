@@ -598,12 +598,27 @@ BEGIN
         AND new.refs_before_send IS old.refs_before_send
         AND new.provider_refund_ref IS old.provider_refund_ref
         AND new.provider_status IS old.provider_status
+        AND new.counted IS old.counted
+        AND new.last_lookup_answer IS old.last_lookup_answer
         AND new.last_lookup_at IS old.last_lookup_at
         AND new.next_retry_at IS old.next_retry_at
         AND new.attested_by IS old.attested_by
         AND new.attestation_note IS old.attestation_note
         AND new.completed_at IS old.completed_at
         AND new.failed_at IS old.failed_at)
+      OR (old.state = 'failed' AND old.attested_by IS NOT NULL AND old.sent_at IS NOT NULL
+        AND old.method = 'card' AND old.manual = 0
+        AND (old.provider_status IS NULL OR old.provider_status = 'pending')
+        AND new.attested_by IS old.attested_by AND new.attestation_note IS old.attestation_note
+        AND new.counted IS old.counted AND new.failed_at IS old.failed_at
+        AND new.sent_at IS old.sent_at AND new.send_count IS old.send_count
+        AND new.refs_before_send IS old.refs_before_send
+        AND (old.provider_refund_ref IS NULL OR new.provider_refund_ref IS old.provider_refund_ref)
+        AND ((new.state = 'failed' AND new.provider_status IS old.provider_status
+             AND new.provider_refund_ref IS old.provider_refund_ref)
+          OR (((new.provider_status IS new.state AND new.state IN ('failed', 'completed'))
+               OR (new.state = 'failed' AND new.provider_status IS 'pending'))
+             AND coalesce(length(trim(new.provider_refund_ref)), 0) > 0)))
       OR (old.state = 'pending'
         AND (old.sent_at IS NULL OR new.sent_at IS old.sent_at)
         AND (old.sent_at IS NULL OR new.refs_before_send IS old.refs_before_send)
@@ -1142,7 +1157,11 @@ BEFORE UPDATE ON working_orders
 FOR EACH ROW
 BEGIN
   SELECT raise(abort, 'working order cannot make that transition')
-  WHERE (old.copied_fingerprint IS NOT NULL
+  WHERE new.advance_booking_id IS NOT old.advance_booking_id
+    OR new.advance_booking_date IS NOT old.advance_booking_date
+    OR new.advance_party_size IS NOT old.advance_party_size
+    OR new.advance_table_id IS NOT old.advance_table_id
+    OR (old.copied_fingerprint IS NOT NULL
          AND new.copied_fingerprint IS NOT old.copied_fingerprint)
     OR (old.status <> 'open'
         AND (new.unplaced IS NOT old.unplaced

@@ -59,6 +59,7 @@ export type CorrectiveGoes = "email" | { kind: "print"; printer: string } | "non
 export interface DescribedAdvance {
   note?: string;
   place:
+    | "card"
     | "outside_waitron"
     | { id: string; name: string; opening: "waiting" | "failed" | "unknown" | "done" };
   saleId: string;
@@ -68,10 +69,16 @@ export interface DescribedAdvance {
   issuedOn: string;
   total: Decimal;
   kind: "ticket" | "full";
-  /** No bill holds it and its correctives leave something, whatever the booking's day or status. */
+  /** No bill holds it and there is still money to keep or refund. */
   waiting: boolean;
-  /** What its correctives leave, while it is waiting. */
+  /** The balance after corrections and completed card returns still awaiting correction. */
   left: Decimal | null;
+  /** Stored card returns covering exactly the uncorrected balance, by venue date. */
+  correctionDue?: { amount: Decimal; on: string }[];
+  pendingRefund?: { id: string; amount: Decimal };
+  originalCard?: { tenderId: string; last4: string | null };
+  cardReturns?: Decimal[];
+  outcomeAmount?: Decimal;
   /** What a No-show, Cancel or Refund… recorded for it, on the venue day its corrective was issued. */
   outcome:
     | { kind: "kept"; on: string; place?: never }
@@ -80,19 +87,22 @@ export interface DescribedAdvance {
         note?: string;
         on: string;
         place:
-          "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
+          | "card"
+          | "outside_waitron"
+          | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
       }
     | null;
   /** While it is waiting, how the corrective a No-show, Cancel or Refund… would file now goes,
    * decided as that filing decides; null when it is not waiting. */
   correctiveGoes: CorrectiveGoes | null;
   /** The bill that took it off, by its table's name as the bill's receipt names it (null when that
-   * names none); null when no bill took it. What has gone back from it there is `refunded` in cash and
+   * names none); null when no bill took it. What has gone back from it there is `refunded` in cash, `refundedCard` by card and
    * `refundedOutside` outside Waitron. */
   usedOn: {
-    table: string | null;
     countsOnOpenBill?: true;
+    table: string | null;
     refunded?: Decimal;
+    refundedCard?: Decimal;
     refundedOutside?: Decimal;
   } | null;
 }
@@ -168,13 +178,15 @@ export interface BookingAdvanceServices {
   describeAdvances(tx: Transaction, saleIds: readonly string[]): Promise<DescribedAdvance[]>;
   /**
    * Credits whole each of `saleIds` still waiting, recording `outcome`, once those are exactly
-   * `payments`; refuses `booking.payments_changed` otherwise.
+   * `payments`. An empty choice can close without credit when card refunds cover the balance.
+   * Other mismatches refuse `booking.payments_changed`.
    */
   creditBookingAdvances(
     tx: Transaction,
     req: CreditBookingAdvancesRequest,
   ): Promise<CreditedAdvance[]>;
-  /** Refuses `booking.payments_changed` while any of `saleIds` is waiting. */
+  refuseLiveBookingRefund(tx: Transaction, bookingId: string): Promise<void>;
+  /** Pending card refunds covering every balance can finish after the booking closes. */
   refuseWaitingAdvances(tx: Transaction, saleIds: readonly string[]): Promise<void>;
   /**
    * Gives back whole the payment `req.saleId` while it is waiting, once what is left of it is
@@ -248,6 +260,12 @@ export type CustomerBookingPayment = DescribedAdvance;
 
 export interface CustomerBookings {
   linkSeatedBooking(tx: Transaction, id: string, tableId: string, tabId: string): Promise<void>;
+  pendingReaderPayment(
+    tx: Transaction,
+    id: string,
+  ): Promise<
+    { billId: string; submissionId: string; amount: Decimal; createdAt: string } | undefined
+  >;
   /**
    * The bookings whose guests were seated on exactly these orders, the earliest first. It checks no
    * permission and follows no link between orders.
@@ -291,13 +309,13 @@ export interface CustomerBookings {
     checkLayout: BookingTableOffLayout,
   ): Promise<void>;
   /**
-   * Cancels a booking that is still booked, crediting nothing. Refuses `booking.invalid_transition`
-   * for any other, and `booking.payments_changed` while a payment of it waits. It checks no
-   * permission.
+   * Only a booked party can cancel here. Pending card refunds can finish after cancellation.
+   * The caller checks permission.
    */
   cancel(
     tx: Transaction,
     id: string,
     core: Pick<BookingAdvanceServices, "refuseWaitingAdvances">,
+    settle?: (saleIds: string[]) => Promise<void>,
   ): Promise<void>;
 }

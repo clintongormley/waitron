@@ -44,6 +44,7 @@ beforeEach(async () => {
 /** `email` answers each of the box's questions whether it can send, in turn; the last repeats. */
 function services(...email: boolean[]) {
   return bookingAdvanceServices(venue().cfg, {
+    db: venue().db,
     admission: testTradingAdmission(),
     backend: venue().backend,
     clock: venue().clock,

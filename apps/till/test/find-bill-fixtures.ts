@@ -116,7 +116,7 @@ export const foundBooking = (patch: Partial<FoundBooking> = {}): FoundBooking =>
   ...patch,
 });
 export const waitingDeposit = (patch: Partial<FoundBookingPayment> = {}): FoundBookingPayment => ({
-  saleId: "sale-4",
+  saleId: "advance-4",
   invoiceNumber: "S/4",
   issuedOn: "2026-12-07",
   total: "40.00",

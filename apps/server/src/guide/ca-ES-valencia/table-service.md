@@ -184,6 +184,7 @@ l’inclou el dia de la devolució. Eixe cas encara no s’ha provat amb SumUp.
 
 Si la comprovació de pagaments de cada nit troba una devolució feta en l’aplicació del teu proveïdor de targetes que Waitron no tenia,
 **Avisos** del tauler indica el proveïdor, l’import i el tiquet o la factura completa, per exemple **SumUp ha retornat 26,70 € del tiquet A/118.**
+També pots rebre este avís si SumUp confirma una devolució que vas registrar com a fallida. Comprova si el client ha rebut els diners dos vegades, per exemple, una en la targeta i una altra en efectiu.
 Si el client encara deu estos diners i el compte mostra **Cobra**, cobra’ls allí: en la taula si encara està oberta o, si no, en el tiquet, en **Comptes**.
 
 ## Tria els documents després de cobrar {#settlement-document}
@@ -415,13 +416,27 @@ Prem la reserva per a veure’n les dades.
 També pots buscar les reserves d’ahir amb un pagament pendent o ja afegit a un compte.
 
 Tria **Canvia la reserva** per a canviar els comensals, la data, l’hora o la taula i després **Guarda**.
-Tria **Cancel·la la reserva** per a cancel·lar-la al moment. Si no tens **Gestiona les reserves**, la
+Tria **Cancel·la la reserva** per a cancel·lar-la. Si no tens **Gestiona les reserves**, la
 caixa demana el PIN d’algú que tinga este permís.
 Abans de guardar, revisa les altres reserves del dia que apareixen davall de la taula.
 
-Si **Cancel·la la reserva** està en gris, la reserva té un pagament pendent d’utilitzar. Cancel·la-la
-en el tauler, en **Reserves**, on un encarregat també pot decidir què fer amb els diners
+Per a cobrar un pagament a compte amb el datàfon, obri la reserva i prem **Cobra amb targeta**.
+Introduïx l’import. La caixa imprimix el tiquet. Per a una factura completa, tria com lliurar-la.
+Si no tens impressora, introduïx el correu del client.
+
+Si un pagament amb targeta indica **Encara sense resposta**, prem **Comprova-ho de nou** abans
+de cancel·lar la reserva. Així consultes el pagament original sense tornar-lo a cobrar.
+
+Si el client ha pagat per avançat, **Cancel·la la reserva** mostra quant queda després de les devolucions.
+Tria **Quedar-se** per a conservar este import o **Retornar…** per a tornar-lo a la targeta original
+si un sol pagament al datàfon de Waitron cobreix l’import i este dispositiu permet cobrar amb targeta, en efectiu
+o registrar una devolució feta fora de Waitron. Amb **Arrere**, la reserva no canvia
 ([Registra el pagament d’una reserva](modules.md#booking-payment-record)).
+
+Per a conservar o retornar un pagament a compte, també necessites **Emet rebuts i factures rectificatius**.
+Per a retornar-lo, necessites a més **Fes devolucions en efectiu**.
+
+Si la devolució a la targeta continua pendent, tria **Comprova-ho de nou** per a vore si s’ha fet.
 
 ## Tria un document i una impressora {#invoice-printer}
 

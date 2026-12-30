@@ -192,6 +192,7 @@ devolución. Ese caso aún no se ha probado con SumUp.
 
 Si la comprobación de pagos de cada noche encuentra una devolución hecha en la aplicación de tu proveedor de tarjetas que Waitron no tenía,
 **Avisos** del panel indica el proveedor, el importe y el ticket o la factura completa, por ejemplo **SumUp devolvió 26,70 € del ticket A/118.**
+También puedes recibir este aviso si SumUp confirma una devolución que registraste como fallida. Comprueba si el cliente recibió el dinero dos veces, por ejemplo, una en la tarjeta y otra en efectivo.
 Si el cliente aún debe ese dinero y la cuenta muestra **Cobrar**, cóbralo ahí: en la mesa si sigue abierta o, si no, en el ticket, en **Cuentas**.
 
 ## Elegir documentos después de cobrar {#settlement-document}
@@ -437,13 +438,27 @@ Pulsa la reserva para ver sus datos.
 También puedes buscar las reservas de ayer con un pago pendiente o ya añadido a una cuenta.
 
 Elige **Cambiar reserva** para cambiar los comensales, la fecha, la hora o la mesa y después
-**Guardar**. Elige **Cancelar reserva** para cancelarla al momento. Si no tienes **Gestionar
+**Guardar**. Elige **Cancelar reserva** para cancelarla. Si no tienes **Gestionar
 reservas**, la caja pide el PIN de alguien que lo tenga.
 Antes de guardar, revisa las otras reservas de ese día que aparecen debajo de la mesa.
 
-Si **Cancelar reserva** está en gris, la reserva tiene un pago pendiente de usar. Cancélala en el panel,
-en **Reservas**, donde un encargado también puede decidir qué hacer con el dinero
+Para cobrar un pago a cuenta con el datáfono, abre la reserva y pulsa **Cobrar con tarjeta**.
+Introduce el importe. La caja imprime el ticket. Para una factura completa, elige cómo entregarla.
+Si no tienes impresora, introduce el correo del cliente.
+
+Si un pago con tarjeta indica **Sin respuesta aún**, pulsa **Comprobar de nuevo** antes de cancelar
+la reserva. Así consultas el pago original sin volver a cobrarlo.
+
+Si el cliente pagó por adelantado, **Cancelar reserva** muestra lo que queda tras las devoluciones.
+Elige **Quedarse con** para conservar ese importe o **Devolver…** para devolverlo a la tarjeta original
+si un solo pago en el datáfono de Waitron cubre el importe y este dispositivo permite cobrar con tarjeta, en efectivo
+o registrar una devolución hecha fuera de Waitron. **Atrás** deja la reserva como estaba
 ([Registrar el pago de una reserva](modules.md#booking-payment-record)).
+
+Para conservar o devolver un pago a cuenta, también necesitas **Emitir tickets y facturas rectificativos**.
+Para devolverlo, necesitas además **Dar devoluciones en efectivo**.
+
+Si la devolución a la tarjeta sigue pendiente, elige **Comprobar de nuevo** para ver si se ha realizado.
 
 ## Elegir un documento y una impresora {#invoice-printer}
 

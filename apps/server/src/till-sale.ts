@@ -3,6 +3,7 @@ import { leftUnpaidPartyClosed } from "./bill-reopen-state.js";
 import { partyOfOrder } from "./parties.js";
 import { releaseCollection } from "./collection-release.js";
 import { outsideCardDetails } from "./outside-card.js";
+import { seatedReservations } from "./bill-payment-rows.js";
 import type { TenderBlock, TillSaleResult } from "@waitron/orders-sales/receipt-sale-types.js";
 import { readReceiptPresentation } from "./receipt-presentation.js";
 import { readReceiptIssuer } from "./receipt-issuer.js";
@@ -249,9 +250,11 @@ export async function readSettledTicket(
       receiptDepartmentId: sales.receiptDepartmentId,
       receiptTradingName: sales.receiptTradingName,
       receiptPrintsTradingName: sales.receiptPrintsTradingName,
+      advanceBookingId: workingOrders.advanceBookingId,
       settlementId: saleSettlements.id,
     })
     .from(sales)
+    .innerJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
     .leftJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
     .where(eq(sales.workingOrderId, workingOrderId));
@@ -263,9 +266,10 @@ export async function readSettledTicket(
   }
   /* v8 ignore stop */
 
-  const ticketLines = (await wasReopened(tx, workingOrderId))
-    ? await readFiledReceiptLines(tx, issued.saleId)
-    : await billReceiptLines(tx, workingOrderId, issued.saleId);
+  const ticketLines =
+    issued.advanceBookingId !== null || (await wasReopened(tx, workingOrderId))
+      ? await readFiledReceiptLines(tx, issued.saleId)
+      : await billReceiptLines(tx, workingOrderId, issued.saleId);
 
   // Reads the already-filed record; never re-files.
   const filed = await backend.filedReceiptFor(tx, brandSaleId(issued.saleId));
@@ -415,6 +419,11 @@ export async function refusePlacedPaymentInFlight(
   }
 }
 
+export async function refusePendingBookingPayment(tx: Transaction, billId: string): Promise<void> {
+  if ((await seatedReservations(tx, [billId])).some(({ row }) => row.readerChoice !== "replace"))
+    throw new AppError("order.payment_in_flight", { workingOrderId: billId });
+}
+
 /** Refuse while a bill's payment or refund is still moving. */
 export async function refuseBillPaymentInFlight(
   tx: Transaction,
@@ -423,6 +432,7 @@ export async function refuseBillPaymentInFlight(
 ): Promise<void> {
   await refuseRefundInProgress(tx, [billId]);
   await refusePendingPartPayment(tx, [billId], "any");
+  await refusePendingBookingPayment(tx, billId);
   if (status !== "open") await refusePlacedPaymentInFlight(tx, [billId]);
 }
 

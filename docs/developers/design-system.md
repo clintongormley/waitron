@@ -803,6 +803,8 @@ payer’s receipt choice. The keypad matches the field’s width when it sits be
 notice about a reader taking less than requested is centred above the amount question. Keep
 the **Pay** review and Back actions in the caller. Use `partPaidScreen()` for the **Paid** screen
 that follows a part payment. It gives the Back label room to fit, with wrapping on narrow panels.
+For a booking advance, pass `booking: true` with the booking summary as `billName`. Pay asks only
+for the amount and Back returns to the booking. On an ordinary bill, a missing balance keeps Pay disabled.
 
 Pass `history: { payments, timeZone }` to [`refundChoices`](../../packages/ui/src/bill-money/way-lines.ts) to show each completed refund once under its choice. Include payments with nothing left to refund. Use `refundWayStyles` for the detail lines. When staff choose the payment separately, use `refundLines` under that payment instead.
 
@@ -3575,6 +3577,14 @@ value never pushes the page sideways. The value can be text or markup. Name a st
 
 ### A booking's payments
 
+Use `namedPayments({ payments })` from [booking-refund.ts](../../packages/ui/src/booking-refund.ts) when confirming a booking cancellation. It returns only the sale ID, document number and remaining amount for each payment still waiting. Use `bookingAdvance(waiting, name, locale)` for the original payment and remaining balance sentence (`paidLine`), formatted amount (`amount`) and decimal balance (`balance`). On the till and Dashboard, pass waiting payments and the available drawers to `bookingRefundDefaults`. Draw the Cash and Outside Waitron choices with `bookingRefundMethods`, passing the locale, drawers, draft, busy state and a callback to apply changes to the draft. For a single eligible payment on the till, pass its original card as `draft.card` and select `"card"`. Omit it for a combined refund.
+
+Use `advanceLabel(locale)` from `@waitron/ui/src/booking-payment-line.js` above the amount on Pay and Paid.
+
+While you wait for a card payment to be confirmed, use `pendingCardLine(amount, createdAt, locale, timeZone)`
+from the same module as `paymentLines`. Pass the time the payment started and the restaurant’s time zone
+so a late payment shows the right date. Show **No answer yet** and **Check again** below the line.
+
 Import `paymentLines(payments, locale, href?, showNotes?)` from `@waitron/ui/src/booking-payment-line.js`. It
 labels each payment **Advance payment** and shows, under it, what became of the payment once it is used, kept or
 refunded, in its own words for the locale. `href(payment)` returns the document's address and makes
@@ -3583,8 +3593,12 @@ the Dashboard to show `payment.note` and `payment.outcome.note` under their resp
 Leave it unset in the till’s booking window to hide both. Include `paymentLineStyles` in a
 shadow root that draws the lines itself; inside `wt-data-table`, style the parts
 `booking-payment-line` and `booking-payment-word`. `paymentLine` and `paymentState` give the two
-texts alone. Set the payment’s `place` to `"outside_waitron"` or `{ id, name, opening }` for a drawer.
-For a refund, set `outcome.place` to `"outside_waitron"` or `{ name, opening }` for a
+texts alone. For a card payment or refund, set `place` or `outcome.place` respectively to `"card"`.
+For a return found by the daily check, pass each amount in `cardReturns` and the amount you kept or
+refunded separately in `outcomeAmount`. Use `paymentStates(payment, locale)` to draw one line per result.
+After applying an advance to a bill, pass the amount refunded to the card in `usedOn.refundedCard`.
+For other payments, set `place` to `"outside_waitron"` or `{ id, name, opening }` for a drawer.
+For other refunds, set `outcome.place` to `"outside_waitron"` or `{ name, opening }` for a
 drawer. `opening` is `"waiting"`, `"failed"`, `"unknown"` or `"done"`. If you draw the two lines yourself,
 put `drawerWarning(payment.place, locale)` below the payment and
 `drawerWarning(payment.outcome?.place, locale)` below the refund. It appears only for a failed opening. Use `waitingForDrawer(payment)` to check whether either opening still needs a refresh.

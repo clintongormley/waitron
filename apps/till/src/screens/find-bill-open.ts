@@ -9,6 +9,7 @@ import type { TillLiveConnection } from "../api/live-connection.js";
 
 export interface BillSnapshot {
   zones?: readonly import("../api/floor-api.js").FloorZone[];
+  devices: import("../widgets/found-booking-dialog.js").TillFoundBookingDialog["devices"];
   tables: readonly TableState[];
   orders: (CounterWaitingOrder | HeldOrderSummary)[];
   live?: TillLiveConnection | undefined;
@@ -70,6 +71,16 @@ export function billSnapshot(
 ): BillSnapshot {
   return {
     zones: h.zones(),
+    devices: {
+      ...h.deviceSheet.devices(0),
+      active: h.bookingPayActive,
+      equipmentBusy: h.equipmentBusy(),
+      withBookingReader: h.withBookingReader,
+      canTake: h.permissions().includes("payment.take"),
+      canManage: h.permissions().includes("booking.manage"),
+      paymentSlip: h.paymentSlip,
+      fullInvoices: h.placement.fullInvoices(),
+    },
     tables: h.opening.tables(),
     orders: [...waiting, ...held],
     live,

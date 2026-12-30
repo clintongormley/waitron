@@ -743,15 +743,21 @@ it("keeps on abandon a request while it is being sent", async () => {
   expect(session.read("sale-1")).not.toBeNull();
 });
 
-it("forgets a first request refused because another refund on the payment waits", async () => {
+it.each([
+  "tender.refund_in_progress",
+  "bill.refund_in_progress",
+  "give_back.changed",
+  "bill.refund_confirmed",
+  "bill.refund_not_sent",
+])("forgets a first request refused with %s", async (code) => {
   const api = {
-    refundTransaction: vi.fn().mockRejectedValue({ code: "tender.refund_in_progress" }),
+    refundTransaction: vi.fn().mockRejectedValue({ code }),
     getTenderRefund: vi.fn(),
     retryTenderRefund: vi.fn(),
   };
   const session = new TenderRefundSession(scope, api);
   await expect(session.submit("sale-1", ask)).rejects.toEqual({
-    code: "tender.refund_in_progress",
+    code,
   });
   expect(session.read("sale-1")).toBeNull();
 });

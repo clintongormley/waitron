@@ -1,5 +1,5 @@
 import { reopenedBillMoney } from "./reopened-bill-money.js";
-import { listedWithoutOrder } from "./sale-originals.js";
+import { bookingAdvanceOrder, listedWithoutOrder, staffBill } from "./sale-originals.js";
 import { deductedBySql, handedBackCentsSql } from "./closed-bill-money.js";
 import type { BusinessDayClock } from "@waitron/shared";
 import { and, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
@@ -114,9 +114,10 @@ export interface OrderTableRequest {
 const ZERO = centsToDecimal(0);
 const OWING: readonly OrderStatus[] = ["open", "waiting_for_payment", "left_without_paying"];
 
+const STAFF_BILL = staffBill(sql`wo.advance_booking_id`);
 /** An abandoned bill with no lines and no entry in its order log leaves no order to show, unless
  * the box closed it at the end of the day. */
-const LISTED_BILL = sql`(wo.status <> 'abandoned'
+const LISTED_BILL = sql`${STAFF_BILL} and (wo.status <> 'abandoned'
   or exists (select 1 from order_events e where e.from_order_id = wo.id and e.kind = 'bill.closed')
   or exists (select 1 from order_amendments oa where oa.working_order_id = wo.id)
   or exists (select 1 from working_order_lines l where l.working_order_id = wo.id))`;
@@ -220,7 +221,7 @@ function rowsSql(filter: OrderListFilter, off?: PendingOff): SQL {
   left join sale_voids sv on sv.sale_id = s.id
   left join unpaid_departures ud on ud.working_order_id = wo.id
   left join deferred_closures tc on tc.working_order_id = wo.id
-  where ${filter.includeEmptyBills === true ? sql`1` : LISTED_BILL}${billScope(filter)}${amongIds(filter, sql`wo.id`)}
+  where ${filter.includeEmptyBills === true ? STAFF_BILL : LISTED_BILL}${billScope(filter)}${amongIds(filter, sql`wo.id`)}
   union all
   select 'sale', s.id, s.issued_at, null, null, null, null, null, s.id, sr.code, s.invoice_number,
          s.counterparty_tax_id,
@@ -709,7 +710,8 @@ export async function listOrderStaff(tx: Transaction): Promise<Person[]> {
     from (select credited_to as id from working_order_lines where credited_to is not null
           union
           select operator_id from sales
-          where working_order_id is null and corrects_sale_id is null and operator_id is not null) x
+          where (working_order_id is null or ${bookingAdvanceOrder(sql`sales.working_order_id`)})
+            and corrects_sale_id is null and operator_id is not null) x
     left join persons p on p.id = x.id
     order by p.display_name is null, p.display_name, x.id`);
   return rows;

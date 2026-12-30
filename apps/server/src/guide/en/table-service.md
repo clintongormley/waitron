@@ -184,6 +184,7 @@ lists it on the refund day. That path has not yet been tested with SumUp.
 
 If the payment check that runs each night finds a refund made in your card provider’s app that Waitron did not have, **Alerts**
 on the dashboard names the provider, the amount and the receipt or full invoice, for example **SumUp refunded €26.70 on receipt A/118.**
+If SumUp confirms a refund you recorded as unsuccessful, you may also see this alert. Check whether the guest got the money twice, for example once by card and once in cash.
 If the guest still owes that money and the bill shows **Pay**, take it there: at the table while it is open, otherwise on the receipt in **Bills**.
 
 ## Choose documents after paying {#settlement-document}
@@ -419,13 +420,27 @@ Press the booking to see its details.
 You can also find yesterday’s bookings with a waiting payment or one already on a bill.
 
 Choose **Change booking** to change the guests, date, time or table, then **Save**. Choose **Cancel
-booking** to cancel it at once. If you don't have **Manage bookings**, the till asks for the PIN of
+booking** to cancel it. If you don't have **Manage bookings**, the till asks for the PIN of
 someone who has it.
 Before you save, check the other bookings listed under the table for that day.
 
-If **Cancel booking** is grey, a payment is waiting on the booking. Cancel it on the dashboard, in
-**Bookings**, where a manager can also deal with the money
+To take an advance payment on the card reader, open the booking and choose **Take card payment**.
+Enter the amount. The till prints the receipt. For a full invoice, choose how to send it.
+If the till has no printer, enter the guest’s email address.
+
+If a card payment shows **No answer yet**, press **Check again** before you cancel the booking.
+This checks the original payment without charging the card again.
+
+If the guest paid in advance, **Cancel booking** shows what remains after any refunds.
+Choose **Keep** to keep that amount. With **Refund…**, you can return it to the original card
+if one payment on Waitron’s card reader covers it and this device accepts card payments,
+give it back in cash or record a refund made outside Waitron. **Back** leaves the booking unchanged
 ([Record a booking's payment](modules.md#booking-payment-record)).
+
+To keep or refund an advance payment, you also need **Issue corrective receipts and invoices**.
+For a refund, you need **Give cash refunds** too.
+
+If the card refund is still waiting, choose **Check again** to see whether it went through.
 
 ## Choose a document and printer {#invoice-printer}
 

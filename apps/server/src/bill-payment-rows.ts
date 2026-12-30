@@ -1,7 +1,14 @@
+import { bookings } from "@waitron/bookings";
 import type { BillPaymentAsk } from "./bill-payment-types.js";
 import type { InvoiceChoiceColumns } from "./working-order-invoice.js";
 import type { SettleSaleTender } from "@waitron/core";
-import { billPayments, refunds as refundRows, type Transaction, billAdvances } from "@waitron/db";
+import {
+  workingOrders,
+  billPayments,
+  refunds as refundRows,
+  type Transaction,
+  billAdvances,
+} from "@waitron/db";
 import { findPaymentsByBillPayments, associatePaymentWithSale } from "@waitron/payments";
 import {
   type Decimal,
@@ -71,6 +78,12 @@ export async function storeBillPayment(
   return payment!;
 }
 
+export function isBookingPayment(tx: Transaction, paymentId: string): boolean {
+  return !!tx.get(sql`select 1 from bill_payments p
+    join working_orders o on o.id = p.working_order_id
+    where p.id = ${paymentId} and o.advance_booking_id is not null`);
+}
+
 export function canChooseReaderPayment(
   payment: PaymentRow,
   card: { state: string; provider: string; readerDispatchedAt: string | null } | undefined,
@@ -131,6 +144,27 @@ export function moneyOf(
 export const onOldReceipt = (payment: SQL) => sql`exists (select 1 from tenders old_tender
   join returned_sale_bills old on old.sale_id = old_tender.sale_id
   where old_tender.bill_payment_id = ${payment}.id)`;
+// The reader still belongs to the booking bill. Only its reservation follows the guests.
+export async function seatedReservations(tx: Transaction, ids: readonly string[]) {
+  if (!tx.get(sql`select 1 from working_orders where advance_booking_id is not null limit 1`))
+    return [];
+  // Start with bookings so SQLite can look up payments by order instead of scanning them all.
+  return tx
+    .select({ row: billPayments, tabId: bookings.tabId })
+    .from(bookings)
+    .crossJoin(workingOrders)
+    .crossJoin(billPayments)
+    .where(
+      and(
+        eq(bookings.id, workingOrders.advanceBookingId),
+        eq(billPayments.workingOrderId, workingOrders.id),
+        eq(billPayments.state, "pending"),
+        eq(bookings.status, "seated"),
+        inArray(bookings.tabId, [...ids]),
+      ),
+    );
+}
+
 /** Keep payments on old receipts visible for retries, but their money belongs to that receipt. */
 export async function readPaymentRows(
   tx: Transaction,
@@ -150,11 +184,15 @@ export async function readPaymentRows(
     // Two payments can share a millisecond; a tie falls back to `rowid`, the order the rows were
     // written in.
     .orderBy(billPayments.createdAt, sql`${billPayments}.rowid`);
+  const reservations = await seatedReservations(tx, workingOrderIds);
   const returned = new Set(
     read.flatMap(({ row, returned }) => (returned && row.state === "received" ? [row.id] : [])),
   );
+  const rows = read.flatMap(({ row }) => (includeReturned || !returned.has(row.id) ? [row] : []));
+  for (const { row, tabId } of reservations) rows.push({ ...row, workingOrderId: tabId! });
+  if (reservations.length) rows.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   return {
-    rows: read.flatMap(({ row }) => (includeReturned || !returned.has(row.id) ? [row] : [])),
+    rows,
     returned,
     advanced: new Set(read.flatMap(({ row, advanceId }) => (advanceId === null ? [] : [row.id]))),
   };
@@ -241,8 +279,19 @@ export async function readPaymentsAndRefunds(
   return { rows, refunds, advanced };
 }
 /** A pending payment, one being replaced by another left out. */
-const isReserved = ({ row }: PaymentMoney) =>
+export const isReserved = ({ row }: PaymentMoney) =>
   row.state === "pending" && row.readerChoice !== "replace";
+// A booking reserves what staff can collect, but only money already received can be returned.
+export function billOutstanding(
+  tx: Transaction,
+  outstanding: Decimal,
+  payments: readonly PaymentMoney[],
+) {
+  if (compareDecimal(outstanding, ZERO) >= 0) return outstanding;
+  const waiting = payments.filter((p) => isReserved(p) && isBookingPayment(tx, p.row.id));
+  const booked = waiting.reduce((sum, { row }) => sum + row.applied, 0);
+  return centsToDecimal(Math.min(0, decimalToCents(outstanding) + booked));
+}
 export function fundsOf(
   workingOrderId: string,
   total: Decimal,
@@ -293,12 +342,16 @@ export async function readBillExcess(tx: Transaction, workingOrderId: string): P
     return { workingOrderId, held, advances, excess: undefined, total: undefined };
   const total = await billPaymentTotal(tx, workingOrderId, advances);
   const { received, reserved } = fundsOf(workingOrderId, total, held);
-  const excess = subtractDecimal(addDecimal(received, reserved), total);
+  const outstanding = billOutstanding(
+    tx,
+    subtractDecimal(total, addDecimal(received, reserved)),
+    held,
+  );
   return {
     workingOrderId,
     held,
     advances,
-    excess: compareDecimal(excess, ZERO) > 0 ? excess : undefined,
+    excess: compareDecimal(outstanding, ZERO) < 0 ? subtractDecimal(ZERO, outstanding) : undefined,
     total,
   };
 }
@@ -363,13 +416,12 @@ export async function refuseBillHoldingMoney(
  * The {@link HeldMoney} given may hold other bills' payments too; only `workingOrderId`'s count. */
 function keptByIssuedBill({ held, advances }: HeldMoney, workingOrderId: string): Decimal[] {
   return held
-    .filter(
-      ({ row }) =>
-        row.workingOrderId === workingOrderId &&
-        row.state === "received" &&
-        !advances.payments.has(row.id),
-    )
-    .map(({ netApplied }) => netApplied);
+    .filter(({ row }) => row.workingOrderId === workingOrderId && row.state === "received")
+    .flatMap(({ row, netApplied }) => {
+      const advance = advances.payments.get(row.id);
+      if (!advance) return [netApplied];
+      return advance.lateRefund ? [subtractDecimal(ZERO, advance.lateRefund)] : [];
+    });
 }
 /** What an issued bill's own payments have kept so far ({@link keptByIssuedBill}), tips aside. */
 export async function paidOnIssuedBill(tx: Transaction, workingOrderId: string): Promise<Decimal> {
@@ -428,7 +480,7 @@ export async function holdsPayment(tx: Transaction, workingOrderId: string): Pro
       ),
     )
     .limit(1);
-  return held !== undefined;
+  return held !== undefined || (await seatedReservations(tx, [workingOrderId])).length > 0;
 }
 /**
  * For these bills: the net applied money each has received (`received`, for those that have

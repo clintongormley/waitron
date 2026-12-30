@@ -15,12 +15,16 @@ import {
   equipmentItem,
   roleOf,
   BAR_PRINTER,
+  SECOND_READER,
+  THIRD_READER,
+  twoReaderEquipment,
   receiptPrinterEquipment,
 } from "../test/pay-equipment-fixtures.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import type { TillFindBillScreen } from "./screens/till-find-bill-screen.js";
 import {
   billOptions,
+  foundBooking,
   billRow,
   transactionRow,
   listPage,
@@ -128,6 +132,72 @@ describe("A737 Find a bill page", () => {
     );
     return { el, counter, view: pageOf(el)! };
   }
+  it("waits for the booking reader choice to save and keeps staff signed in until it answers", async () => {
+    const answer = deferred<{ outcome: "declined" }>();
+    const take = vi.fn(() => answer.promise);
+    const { el, view } = await open({
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        inactivityTimeoutSeconds: 30,
+        cardProvider: "sumup",
+        capabilities: ["integrated-card-payment", "print-receipt"],
+      }),
+      getBooking: vi
+        .fn()
+        .mockResolvedValue({ booking: foundBooking(), authorizers: [], emailAvailable: true }),
+      takeBookingPayment: take,
+    });
+    Object.assign(el, { deviceEquipment: twoReaderEquipment(SECOND_READER) });
+    Object.assign(view, { booking: "booking-1" });
+    await flush(el);
+    const dialog = view.shadowRoot!.querySelector("till-found-booking-dialog")!;
+    expect(dialog.shadowRoot!.querySelector("wt-menu-row")).toBeNull();
+    Object.assign(el, { permissions: ["payment.take"] });
+    await flush(el);
+    dialog.shadowRoot!.querySelector("wt-menu-row")!.shadowRoot!.querySelector("button")!.click();
+    await dialog.updateComplete;
+    emit(dialog.shadowRoot!.querySelector("till-numeric-pad")!, "wt-change", { value: "10" });
+    await dialog.updateComplete;
+    dialog
+      .shadowRoot!.querySelector("[data-amount-continue]")!
+      .shadowRoot!.querySelector("button")!
+      .click();
+    await dialog.updateComplete;
+    pastEarlyPress();
+    Object.assign(el, { equipmentBusy: true });
+    await flush(el);
+    const charge = () =>
+      dialog
+        .shadowRoot!.querySelector("wt-button[data-quiet-pay-card]")!
+        .shadowRoot!.querySelector("button")!;
+    charge().click();
+    await flush(el);
+    expect(take).not.toHaveBeenCalled();
+    Object.assign(el, { equipmentBusy: false, deviceEquipment: twoReaderEquipment(THIRD_READER) });
+    await flush(el);
+    charge().click();
+    await vi.waitFor(() =>
+      expect(take).toHaveBeenCalledWith(
+        "booking-1",
+        expect.objectContaining({ readerId: "r3" }),
+        expect.anything(),
+      ),
+    );
+    const operator = () => (el as unknown as { operatorName: string }).operatorName;
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    try {
+      emit(el, "pointerdown");
+      await vi.advanceTimersByTimeAsync(30_001);
+      expect(operator()).not.toBe("");
+      answer.resolve({ outcome: "declined" });
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(operator()).toBe("");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   async function chooseBill(view: TillFindBillScreen) {
     await userEvent.click(view.shadowRoot!.querySelector<HTMLElement>("[data-bill]")!);
   }

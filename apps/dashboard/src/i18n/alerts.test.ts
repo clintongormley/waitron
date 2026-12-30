@@ -2973,3 +2973,30 @@ it("describes the spare copy separately from the live backup in Galician", () =>
     "mentres a copia funcione con normalidade",
   );
 });
+
+it("names the booking advance still unused after the bill was issued", () => {
+  expect(alertMessage("bill.booking_refund_owed", { amount: "40.00" }, "en")).toBe(
+    "A booking's advance payment was not deducted from the bill. €40.00 of it is unused.",
+  );
+});
+
+it("distinguishes a failed booking refund from an unused payment on a bill", () => {
+  expect(
+    alertMessage("bill.booking_refund_owed", { amount: "40.00", refundFailed: true }, "en"),
+  ).toBe("The card refund of €40.00 for a booking did not go through.");
+});
+
+it("names the unanswered booking charge and amount", () => {
+  expect(alertMessage("payment.booking_unresolved", { amount: "10.00" }, "en")).toBe(
+    "The card payment of €10.00 for a booking is still unconfirmed.",
+  );
+});
+
+it("distinguishes a refused booking charge from one taken without an invoice", () => {
+  expect
+    .soft(alertMessage("payment.booking_failed", { amount: "10.00" }, "en"))
+    .toBe("A card payment of €10.00 for a booking failed. The card was not charged.");
+  expect(alertMessage("payment.booking_settle_failed", { amount: "10.00" }, "en")).toBe(
+    "A card payment of €10.00 for a booking was charged, but Waitron could not issue its receipt or invoice. Waitron tries again by itself.",
+  );
+});

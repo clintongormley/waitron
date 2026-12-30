@@ -1,3 +1,5 @@
+import { mountTillBookingApi } from "./till-booking-api.js";
+import { checkBeforeRefund } from "./counted-refunds.js";
 import { stopPhonePayment } from "./online-payment.js";
 import { closeMissingCharge } from "./missing-reader-charge.js";
 import { mountRestoredCard } from "./bill-payments-restored.js";
@@ -6,9 +8,13 @@ import { claimLive, perDatabase } from "./live-in-process.js";
 import { readOutsideCardDetails, type OutsideCardDetails } from "./outside-card.js";
 import { parseBillEditExpected, parseBillEditExpecteds } from "./bill-editing.js";
 import { eq } from "drizzle-orm";
-import { canChooseReaderPayment } from "./bill-payment-rows.js";
+import {
+  canChooseReaderPayment,
+  isBookingPayment,
+  seatedReservations,
+} from "./bill-payment-rows.js";
 import type { Context, Hono } from "hono";
-import { billPayments, withTransaction } from "@waitron/db";
+import { billPayments, type Transaction, withTransaction } from "@waitron/db";
 import { withIssuanceTransaction } from "@waitron/core";
 import { authorize, listActivePersonsWithPermission, type PinThrottle } from "@waitron/identity";
 import { findPaymentByBillPayment, type RequestReaderStop } from "@waitron/payments";
@@ -76,8 +82,7 @@ import {
   requireRevision,
   submissionIdOf,
 } from "./till-request-fields.js";
-import { runBodyIds } from "./till-api-errors.js";
-import type { Run } from "./till-api-errors.js";
+import { runBodyIds, type Run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { sendingCfg } from "./made-here.js";
 import { requestCfg } from "./request-config.js";
@@ -313,12 +318,20 @@ export function mountBillPaymentsApi(
   pinThrottle: PinThrottle,
 ): void {
   mountRestoredCard(app, deps, log, run, pinThrottle);
+  const simulation = (body: Record<string, unknown>) =>
+    readCardEntry(body, false, true).simulationOutcome;
+  mountTillBookingApi(app, deps, log, pinThrottle, readerDeps, simulation);
   const readerStops = new Map<
     string,
     { sessionId: string; deviceId: string; stop: RequestReaderStop }
   >();
   const runBodyLines = runBodyIds("tab.line_not_found");
   const runPayment = runBodyIds("tab.line_not_found", "course.not_found");
+  const refundProviders = () =>
+    refundProvidersOf({
+      simulator: deps.refundSimulator ?? deps.cardProvider,
+      pool: deps.pool,
+    });
   const fiscal = {
     db: deps.db,
     cfg: deps.cfg,
@@ -651,6 +664,11 @@ export function mountBillPaymentsApi(
     }),
   );
 
+  async function bookingReservation(tx: Transaction, id: string, submissionId: string) {
+    return (await seatedReservations(tx, [id])).find(({ row }) => row.submissionId === submissionId)
+      ?.row;
+  }
+
   const checkReader = (c: Context, choice?: "count-paid" | "replace") =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, choice ? { permission: "payment.take" } : {});
@@ -665,6 +683,8 @@ export function mountBillPaymentsApi(
       const result = await withTransaction(deps.db, async (tx) => {
         const direct = await findSubmission(tx, id, submissionId);
         if (direct.payment !== undefined) return { payment: direct.payment, sourceId: undefined };
+        const reservation = await bookingReservation(tx, id, submissionId);
+        if (reservation) return { payment: reservation, sourceId: id };
         const earlier = await earlierItemsBill(tx, id, submissionId);
         if (close && !direct.refund && !earlier) {
           deps.admission.require();
@@ -749,6 +769,7 @@ export function mountBillPaymentsApi(
               await assertStillSignedIn(tx, session);
               await authorize(tx, { sessionId: session.sessionId, permission: "payment.take" });
               if (
+                (choice === "count-paid" && isBookingPayment(tx, current.id)) ||
                 !canChooseReaderPayment(
                   current,
                   await findPaymentByBillPayment(tx, current.id),
@@ -809,7 +830,12 @@ export function mountBillPaymentsApi(
         return c.json({ outcome: await stopPhonePayment(deps, id, payment.id) });
       }
       assertTakesTender(session.device, "reader-card");
-      const active = readerStops.get(`${id}/${submissionId}`);
+      const reservation = payment
+        ? undefined
+        : await withTransaction(deps.db, (tx) => bookingReservation(tx, id, submissionId));
+      const billId = reservation?.workingOrderId ?? id;
+      if (billId !== id) await gateZones(deps, session, [{ orderId: billId }]);
+      const active = readerStops.get(`${billId}/${submissionId}`);
       if (active?.sessionId !== session.sessionId || active.deviceId !== session.deviceId)
         return c.json({ outcome: "unavailable" });
       return c.json({ outcome: await active.stop() });
@@ -828,6 +854,14 @@ export function mountBillPaymentsApi(
         overpaid: decimal(moneyField(body.overpaid, "overpaid")),
       };
       const saleCfg = sendingCfg(requestCfg(deps.cfg, session), c, session.device);
+      await checkBeforeRefund(
+        {
+          ...fiscal,
+          cfg: saleCfg,
+          refundProviderFor: refundProviders(),
+        },
+        id,
+      );
       return c.json(
         await withIssuanceTransaction(
           deps.db,
@@ -907,10 +941,7 @@ export function mountBillPaymentsApi(
           {
             ...fiscal,
             cfg: saleCfg,
-            refundProviderFor: refundProvidersOf({
-              simulator: deps.refundSimulator ?? deps.cardProvider,
-              pool: deps.pool,
-            }),
+            refundProviderFor: refundProviders(),
             clockUnconfirmed: deps.clockUnconfirmed,
           },
           saleCfg,

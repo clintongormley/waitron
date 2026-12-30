@@ -4,8 +4,7 @@ import { sales, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { listedWithoutOrder } from "./orders-list.js";
 
-/** The sale of Orders row `id`: the order's own, or `id` itself when Orders lists it as a sale with
- * no order. Any other id is refused, a sale's own id included when it belongs to an order. */
+/** Orders uses the sale ID when staff see the invoice on its own, including booking advances. */
 export async function saleOfOrder(
   tx: Transaction,
   id: string,

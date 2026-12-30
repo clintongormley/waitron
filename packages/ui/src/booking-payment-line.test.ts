@@ -4,6 +4,7 @@ import {
   waitingForDrawer,
   alsoBooked,
   paymentLines,
+  pendingCardLine,
   type BookingPaymentFacts,
 } from "./booking-payment-line.js";
 import { bookingPaymentWords } from "./i18n/booking-payment-strings.js";
@@ -192,4 +193,56 @@ it("puts a failed refund opening below the refund", () => {
   expect(
     drawn.querySelector('[part="booking-drawer-failed"]')?.previousElementSibling?.textContent,
   ).toContain("Refunded from Side drawer");
+});
+
+it("shows the card on the advance and its refund before or after use", () => {
+  const card = { ...advance, place: "card" as const };
+  expect
+    .soft(
+      lines(
+        {
+          ...card,
+          outcome: { kind: "given_back", on: "2026-12-14", place: "card" },
+        },
+        "en-GB",
+      ),
+    )
+    .toEqual([
+      "Advance payment: Receipt S/4 · €40.00 · card · 7 Dec 2026",
+      "Refunded to the card · 14 Dec 2026",
+    ]);
+  expect(lines({ ...card, usedOn: { table: null, refundedCard: "4.00" } }, "en-GB")[1]).toBe(
+    "Used on a bill · €4.00 refunded to the card",
+  );
+});
+
+it("keeps the unanswered amount and local date whole without naming a receipt", () => {
+  render(pendingCardLine("10.00", "2026-12-26T23:10:00Z", "en-GB", "Europe/Madrid"), drawn);
+  expect(
+    [...drawn.querySelectorAll('[part="booking-payment-word"]')].map((e) => e.textContent),
+  ).toEqual(["€10.00", "27 Dec 2026"]);
+  expect(drawn.textContent!.replace(/\s+/g, " ")).toBe(
+    "Advance payment: €10.00 · card · 27 Dec 2026",
+  );
+});
+
+it("lists the amount already back on the card separately from the balance kept or refunded", () => {
+  const payment = { ...advance, cardReturns: ["10.00"], place: "card" as const };
+  expect(lines(payment, "en-GB").slice(1)).toEqual(["€10.00 refunded on the card"]);
+  expect(
+    lines(
+      { ...payment, outcomeAmount: "30.00", outcome: { kind: "kept", on: "2026-12-14" } },
+      "en-GB",
+    ).slice(1),
+  ).toEqual(["€10.00 refunded on the card", "Kept by the restaurant · €30.00"]);
+  expect(
+    lines(
+      {
+        ...payment,
+        outcomeAmount: "30.00",
+        outcome: { kind: "given_back", on: "2026-12-14", place: "outside_waitron" },
+      },
+      "en-GB",
+    ).slice(1),
+  ).toEqual(["€10.00 refunded on the card", "Refunded outside Waitron · 14 Dec 2026 · €30.00"]);
 });

@@ -1,3 +1,4 @@
+import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { createHash, randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -27,10 +28,11 @@ import type { ModuleRouteContext } from "@waitron/module";
 import { MANAGEMENT_COOKIE, type Logger } from "@waitron/server-kit";
 import { AppError, decimal } from "@waitron/shared";
 import { createDepartment, createServiceZone } from "@waitron/venue-service";
+import { failBillPayment } from "./bill-payment-settlement.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
 import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
 import { moduleCoreServices } from "./parties.js";
-import { inTx, provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
+import { strandedPending, inTx, provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
 import {
   adminTillCookie,
   CUSTOMER_TAX_ID,
@@ -84,6 +86,7 @@ const bookingVenue: VenueDbOptions = {
         () => new Date(RECORDED_AT),
       ),
       bookingAdvances: bookingAdvanceServices(venue.cfg, {
+        db: venue.db,
         admission: testTradingAdmission(),
         backend: venue.backend,
         clock: clockAtIso(RECORDED_AT),
@@ -591,6 +594,50 @@ describe("a booking payment on a booking that is not booked", () => {
     });
     expect(written()).toEqual(before);
   });
+});
+
+describe("a booking awaiting a reader reply", () => {
+  useVenueDb(bookingVenue);
+  it("replays an earlier payment during the wait and accepts a new one after failure", async () => {
+    const id = await booking(await tableIn());
+    const body = payment({ kind: "ticket" });
+    const first = await record(id, body);
+    expect(first.status).toBe(201);
+    const order = await seedWorkingOrder(venue.db, { advanceBookingId: id });
+    const pending = await strandedPending(venue, order.id, 5000);
+    expect(await record(id, body)).toEqual(first);
+    await inTx(venue, (tx) =>
+      failBillPayment(
+        tx,
+        { ...venue, admission: testTradingAdmission() },
+        venue.cfg,
+        pending,
+        new Date(),
+      ),
+    );
+    expect((await record(id, payment({ kind: "ticket" }))).status).toBe(201);
+  });
+
+  it.each(["record", "cancel", "no-show", "complete"])(
+    "blocks %s but allows seating",
+    async (action) => {
+      const id = await booking(await tableIn());
+      const order = await seedWorkingOrder(venue.db, { advanceBookingId: id });
+      await strandedPending(venue, order.id, 5000);
+      const url = `/management-api/bookings/${id}`;
+      if (action === "complete") expect((await send("POST", url + "/seat")).status).toBe(200);
+      const before = written();
+      const res =
+        action === "record"
+          ? await record(id, payment({ kind: "ticket" }))
+          : await send("POST", url + "/" + action, { payments: [] });
+      expect(res).toMatchObject({
+        status: 409,
+        json: { error: { code: "booking.payments_changed" } },
+      });
+      expect(written()).toEqual(before);
+    },
+  );
 });
 
 describe("a retried booking payment", () => {

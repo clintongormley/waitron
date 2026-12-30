@@ -1,3 +1,4 @@
+import { refundCheckMessage } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { billSettlementMessages } from "@waitron/ui";
 import { basqueFloor } from "./strings/floor-eu.js";
 import { catalanOrderEntry } from "./strings/order.js";
@@ -3030,6 +3031,7 @@ export function codeMessage(
   code: string,
   locale: string = currentLocale(),
   params?: {
+    provider?: unknown;
     reason?: unknown;
     field?: unknown;
     dining?: unknown;
@@ -3049,6 +3051,8 @@ export function codeMessage(
     invoiceNumbers?: unknown;
   },
 ): string {
+  if (code === "bill.refund_confirmed" || code === "bill.refund_not_sent")
+    return refundCheckMessage(code, locale, params) ?? codeMessage("server.internal", locale);
   if (code === "override.not_permitted") return t(code, locale);
   if (
     code === "department_transfer.destination_invalid" &&

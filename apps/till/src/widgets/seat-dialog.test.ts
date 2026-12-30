@@ -352,7 +352,7 @@ async function paymentTable() {
   const { foundBooking, waitingDeposit } = await import("../../test/find-bill-fixtures.js");
   const booking = foundBooking({ id: "booking-8", payments: [waitingDeposit()] });
   const api = {
-    getBooking: vi.fn(async () => ({ booking, authorizers: [] })),
+    getBooking: vi.fn(async () => ({ booking, authorizers: [], emailAvailable: false })),
     readCurrentOrders: vi.fn(async () => sentCurrent()),
     getPartyBills: vi.fn(async () => [partyBillOf("v1", "wo-4")]),
     assignBookingPayments: vi.fn(async () => ({ workingOrderId: "wo-4" })),
@@ -405,6 +405,7 @@ it("stops before assignment when less is left than the button showed", async () 
   const { waitingDeposit } = await import("../../test/find-bill-fixtures.js");
   api.getBooking.mockResolvedValueOnce({
     booking: { ...booking, payments: [waitingDeposit({ left: "30.00" })] },
+    emailAvailable: false,
     authorizers: [],
   });
   await dining.click();
@@ -427,7 +428,11 @@ it("retries the same payment after a lost reply even if the bill has changed", a
     .element(page.getByRole("alert"), { timeout: 1500 })
     .toHaveTextContent("The box did not answer.");
   api.getPartyBills.mockResolvedValue([partyBillOf("v1", "wo-4", 1, { revision: 2 })]);
-  api.getBooking.mockResolvedValue({ booking: { ...booking, payments: [] }, authorizers: [] });
+  api.getBooking.mockResolvedValue({
+    booking: { ...booking, payments: [] },
+    emailAvailable: false,
+    authorizers: [],
+  });
   await dining.click();
   await expect
     .poll(() => opened, { timeout: 1500 })

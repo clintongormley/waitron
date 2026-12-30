@@ -100,7 +100,7 @@ export interface Sent {
  * rejects, so the caller shows its refusal rather than waiting for ever. */
 export async function readApprovers(
   api: Pick<TillApi, "listApprovers">,
-  rights: GiveBackRight | readonly GiveBackRight[],
+  rights: Parameters<TillApi["listApprovers"]>[0],
 ): Promise<StaffMember[]> {
   const limit = limited(TABLE_REQUEST_LIMIT_MS);
   try {

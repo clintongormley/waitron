@@ -362,6 +362,7 @@ describe("what Orders does not open stays refused", () => {
     async (invoice) => {
       const saleId = await bookingPayment(invoice);
       const core = bookingAdvanceServices(venue().cfg, {
+        db: venue().db,
         admission: testTradingAdmission(),
         backend: venue().backend,
         clock: venue().clock,

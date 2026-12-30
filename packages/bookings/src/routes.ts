@@ -58,6 +58,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "booking.invalid": 400,
   "booking.invalid_transition": 409,
   "booking.payments_changed": 409,
+  "tender.refund_in_progress": 409,
   "advance.not_waiting": 409,
   "drawer.assignment_changed": 409,
   "booking.table_required": 400,
@@ -157,6 +158,17 @@ function requireDelivery(v: unknown): BookingDocumentDelivery | null {
   return { medium, recipient: requireEmail(recipient, "delivery.recipient") };
 }
 
+export function readReaderRequest(body: Record<string, unknown>) {
+  const delivery = requireDelivery(body.delivery);
+  if (!delivery) throw new AppError("management.request_invalid", { field: "delivery" });
+  return {
+    amount: requireAmount(body.amount),
+    invoice: requireInvoice(body.invoice),
+    delivery,
+    submissionId: requireBodyUuid(body.submissionId, "submissionId").toLowerCase(),
+  };
+}
+
 function requireEmail(v: unknown, field: string): string {
   if (typeof v !== "string" || !isValidEmail(v)) {
     throw new AppError("management.request_invalid", { field });
@@ -172,7 +184,7 @@ function requireBodyObject(v: unknown): Record<string, unknown> {
 }
 
 /** The waiting payments the confirmation named; `[]` when it asked nothing. */
-function requirePayments(v: unknown): ConfirmedAdvance[] {
+export function requirePayments(v: unknown): ConfirmedAdvance[] {
   const invalid = () => new AppError("management.request_invalid", { field: "payments" });
   if (!Array.isArray(v)) throw invalid();
   return v.map((entry: unknown) => {
@@ -209,6 +221,12 @@ function paymentPlace(body: Record<string, unknown>): { place: string; note?: st
   const note = body.note === undefined ? "" : requireString(body.note, "note").trim();
   if (note.length > 200) throw new AppError("management.request_invalid", { field: "note" });
   return { place: body.place, ...(note && { note }) };
+}
+
+export function readBookingSettlement(body: Record<string, unknown>) {
+  const payments = requirePayments(body.payments);
+  const deposit = requireDeposit(body.deposit, payments.length > 0);
+  return { payments, deposit, ...(deposit === "give_back" ? paymentPlace(body) : {}) };
 }
 
 /** No-show's or Cancel's choice for the payments it names: required when it names any, refused
@@ -433,7 +451,8 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         const saleId = requireUuidParam(c.req.param("saleId"), "SaleId");
         const body = requireBodyObject(await readJsonBody<unknown>(c));
         const payment = requireGiveBack(saleId, body);
-        const refund = paymentPlace(body);
+        const refund =
+          body.place === "already_returned" ? { place: body.place } : paymentPlace(body);
         const correctives = await gated(
           sessionId,
           (tx, { authorizedBy }) =>
@@ -445,7 +464,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
               personId: authorizedBy,
             }),
           core.bookingAdvances.withIssuance,
-          "sale.refund",
+          refund.place === "already_returned" ? undefined : "sale.refund",
         );
         return c.json({ correctives });
       }),
@@ -463,9 +482,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
           const sessionId = requireManagementSession(c);
           const id = requireUuidParam(c.req.param("id"), "BookingId");
           const body = requireBodyObject(await readJsonBody<unknown>(c));
-          const payments = requirePayments(body.payments);
-          const deposit = requireDeposit(body.deposit, payments.length > 0);
-          const refund = deposit === "give_back" ? paymentPlace(body) : {};
+          const { payments, deposit, ...refund } = readBookingSettlement(body);
           const correctives = await gated(
             sessionId,
             (tx, { authorizedBy }) =>

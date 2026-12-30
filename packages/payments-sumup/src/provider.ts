@@ -751,6 +751,10 @@ export class SumUpCloudProvider implements PaymentProvider {
    * this reading, taken before the send. An unknown payment, no list of events, an event that cannot
    * be read or a refunded payment listing no event cannot say. */
   async existingRefundRefs(processorRef: string): Promise<string[]> {
+    return (await this.refundEvents(processorRef)).map((event) => event.id);
+  }
+
+  private async refundEvents(processorRef: string) {
     const t = await this.opts.client.findTransaction({ id: processorRef });
     if (
       t?.refundEvents === undefined ||
@@ -758,7 +762,7 @@ export class SumUpCloudProvider implements PaymentProvider {
       (t.status === "REFUNDED" && t.refundEvents.length === 0)
     )
       throw new Error("SumUp listed no readable events of the transaction");
-    return t.refundEvents.map((event) => event.id);
+    return t.refundEvents;
   }
 
   /** A `REFUND` event of the transaction for the same amount, not one of `excludeRefs` nor of
@@ -766,30 +770,34 @@ export class SumUpCloudProvider implements PaymentProvider {
    * `refsBeforeSend`, an event stamped before `sentAt` may be a refund made before the send, so it
    * is `ambiguous`, never a match. */
   async lookupRefund(query: RefundLookupQuery): Promise<RefundLookup> {
-    let t: SumUpTransaction | null;
+    let events: SumUpRefundEvent[];
     try {
-      t = await this.opts.client.findTransaction({ id: query.processorRef });
+      events = await this.refundEvents(query.processorRef);
     } catch {
       return { kind: "unreachable" };
     }
     const sentAt = query.sentAt.getTime();
-    const candidates = (t?.refundEvents ?? []).filter(
+    const candidates = events.filter(
       (event) =>
         Date.parse(event.timestamp) >= sentAt - CLOCK_ALLOWANCE_MS &&
         compareDecimal(event.amount, query.amount) === 0 &&
         !query.excludeRefs.includes(event.id) &&
         !(query.refsBeforeSend?.includes(event.id) ?? false),
     );
-    return refundLookupOf(
-      candidates,
-      (event) => ({
+    const matches = candidates
+      .map((event) => ({
+        kind: "match" as const,
         providerRefundRef: event.id,
+        at: new Date(event.timestamp),
         outcome: refundOutcomeOf(event.status),
         providerStatus: event.status,
-      }),
-      query.refsBeforeSend === undefined &&
-        candidates.some((event) => Date.parse(event.timestamp) < sentAt),
-    );
+      }))
+      .sort((a, b) => a.at.getTime() - b.at.getTime());
+    const uncertain =
+      query.refsBeforeSend === undefined && matches.some((m) => m.at.getTime() < sentAt);
+    if (!uncertain && matches.length > 1)
+      return { kind: "ambiguous", candidates: matches.length, matches };
+    return refundLookupOf(matches, (m) => m, uncertain);
   }
 
   /** void / refund / partialRefund all share one reversal path (`reverseViaSumUp`); a `void` is a

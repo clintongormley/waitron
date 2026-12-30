@@ -1,3 +1,4 @@
+import type { BookingBalance } from "@waitron/ui/src/booking-refund.js";
 import type { ServiceZoneSummary } from "./menu-api.js";
 import type { HardwareUnit } from "@waitron/shared";
 import type { RecipientIdentifierType } from "@waitron/country";
@@ -179,11 +180,12 @@ export interface UpcomingBooking {
   contactName: string;
   tableName: string | null;
 }
-export type FoundBookingPayment = BookingPaymentFacts & {
-  saleId: string;
-  waiting: boolean;
-  left: string | null;
-};
+export type FoundBookingPayment = BookingPaymentFacts &
+  BookingBalance & {
+    originalCard?: { tenderId: string; last4: string | null };
+    pendingRefund?: { id: string; amount: string };
+    correctionDue?: { amount: string; on: string }[];
+  };
 type BookingParty = { partyId: string; expectedPartyRevision: number };
 type BookingBill = { workingOrderId: string; revision: number };
 export type BookingDestination = BookingParty | (BookingParty & BookingBill);
@@ -194,6 +196,12 @@ export interface FoundBooking extends UpcomingBooking {
   tableId: string | null;
   status: string;
   payments: FoundBookingPayment[];
+  pendingReaderPayment?: {
+    createdAt: string;
+    billId: string;
+    submissionId: string;
+    amount: string;
+  };
 }
 /** `bookingTime` is `HH:MM`; a field left out stays as it is. The box refuses a date or a time
  * without the other. */

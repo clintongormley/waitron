@@ -1741,7 +1741,7 @@ it("clears a failed balance read when a kept tip arrives without a new order rea
   expect(failure()).toBeNull();
 });
 
-it.each(["allowed", "advance", "own part", "sign in", "remount", "stop", "changed"])(
+it.each(["allowed", "advance", "own part", "sign in", "remount", "stop", "changed", "confirmed"])(
   "keeps the displayed excess once with payment.take: %s",
   async (mode) => {
     setLocale("en");
@@ -1767,6 +1767,8 @@ it.each(["allowed", "advance", "own part", "sign in", "remount", "stop", "change
       keepAsTip: "0.00",
     };
     const keepOrderOverpayment = vi.fn(async () => {
+      if (mode === "confirmed")
+        throw { code: "bill.refund_confirmed", params: { provider: "sumup", money: "8.50" } };
       if (mode === "changed") throw Object.assign(new Error(), { code: "bill.overpaid_changed" });
       return settled;
     });
@@ -1821,6 +1823,12 @@ it.each(["allowed", "advance", "own part", "sign in", "remount", "stop", "change
     if (mode === "stop") {
       await expect.poll(() => button()?.hasAttribute("disabled")).toBe(false);
       expect(keepOrderOverpayment).not.toHaveBeenCalled();
+      return;
+    }
+    if (mode === "confirmed") {
+      await expect
+        .poll(() => el.shadowRoot!.querySelector("wt-form-actions")?.error)
+        .toContain("SumUp confirmed the refund of €8.50.");
       return;
     }
     if (mode === "changed") {
