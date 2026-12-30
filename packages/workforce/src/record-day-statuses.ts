@@ -48,7 +48,7 @@ export async function readRecordDayStatuses(
     );
     for (const [personId, entries] of history) {
       for (const item of projectCorrectionItems(entries, commands.get(personId) ?? [])) {
-        if (item.status !== "disputed") continue;
+        if (item.status !== "disputed" && !(item.status === "kept" && !item.workerAgreed)) continue;
         const first = item.changes[0]!;
         const date =
           item.date ?? entryDate({ eventAt: first.at, offsetMinutes: first.offsetMinutes });

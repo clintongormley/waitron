@@ -35,8 +35,9 @@ export type AttendanceCommandPayload =
       tipEdits?: TipEdit<string | number>[];
       replaces?: string;
     }
-  | { action: "approve" | "accept"; itemId: string }
+  | { action: "accept"; itemId: string }
   | { action: "decline"; itemId: string; reason?: string }
+  | { action: "approve"; itemId: string; keepAsClocked?: true }
   | { action: "disagree"; itemId: string; reason: string };
 export type AttendanceCommand = AttendanceCommandPayload & {
   commandId: string;
@@ -54,7 +55,11 @@ export interface AttendanceResponseReceipt {
   personId: string;
   questionId: string | null;
   action: AttendanceCommandPayload["action"];
-  input: AttendanceCommandPayload & { reviewedEntries?: string[] };
+  input: AttendanceCommandPayload & {
+    reviewedEntries?: string[];
+    workerAgreed?: boolean;
+    noHours?: boolean;
+  };
   entryIds: string[];
   createdAt: string;
 }
@@ -82,8 +87,12 @@ export interface CorrectionItem {
     | "approved"
     | "declined"
     | "disputed"
+    | "kept"
     | "settled"
     | "overtaken";
+  keptByPersonId?: string;
+  workerAgreed?: boolean;
+  noHours?: boolean;
   readyToApply: boolean;
   responseEntryIds: string[];
   changes: AttendanceChange[];

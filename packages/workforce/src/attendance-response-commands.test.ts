@@ -1979,3 +1979,105 @@ it("the clock-out alone answers a rota question whose clock-in request already w
   const entries = await suite.db.select().from(timeEntries);
   expect(entries.map(({ missingEntryKind }) => missingEntryKind).sort()).toEqual(["in", "out"]);
 });
+
+it("keeps the clocked finish instead of either proposal and exports the disagreement", async () => {
+  const { questionId, automaticEntryId } = await automaticQuestion();
+  const request = await send(
+    await command({
+      action: "request",
+      questionId,
+      reason: "I left at six",
+      changes: [retime(automaticEntryId, "2026-01-05T18:00:00Z")],
+    }),
+  );
+  const edit = await dayEdit(
+    [retime(automaticEntryId, "2026-01-05T19:00:00Z")],
+    "Till closed at seven",
+    {
+      replaces: request.entryIds[0]!,
+    },
+  );
+  await send(edit, manager);
+  const itemId = edit.commandId;
+  const refusal = await send(
+    await command({ action: "disagree", itemId, reason: "Six was right" }),
+  );
+  const keep = await command({ action: "approve", itemId, keepAsClocked: true });
+  const result = await send(keep, manager);
+  const day = await workDay();
+  expect(day.record.sessions.map((session) => session.endedAt)).toEqual([
+    "2026-01-05T17:00:00.000Z",
+  ]);
+  expect(day.approval?.status).toBe("approved");
+  expect(day.items.find((item) => item.id === itemId)).toMatchObject({
+    status: "kept",
+    keptByPersonId: manager,
+  });
+  expect(result.entryIds).toEqual(refusal.entryIds);
+  expect(await send(keep, manager)).toEqual({ ...result, replayed: true });
+  expect(await run((tx) => api.readAttendanceManagerQueue(tx))).toEqual({
+    items: [],
+    finishedDays: [],
+  });
+  const period = { start: "2026-01-05", end: "2026-01-06" };
+  const record = await run((tx) =>
+    api.readTimeRecordWithDayStatuses(tx, { personId, period }, null),
+  );
+  expect(record.dayStatuses).toEqual([{ personId, date: period.start, status: "disputed" }]);
+  await intact();
+});
+
+it("keeps a worker's own clocked hours without exporting a disagreement", async () => {
+  await clock("2026-01-05T09:00:00Z");
+  await clockEnd("2026-01-05T17:00:00Z");
+  const out = (await readRecordedEntries(suite.db, { personId })).find(
+    (entry) => entry.entryKind === "out",
+  )!;
+  const edit = await dayEdit([retime(out.entryId, "2026-01-05T18:00:00Z")], "Stayed later");
+  await send(edit, manager);
+  const itemId = edit.commandId;
+  const keep = () => command({ action: "approve", itemId, keepAsClocked: true });
+  await refused(async () => send(await keep(), manager), "correction.not_pending");
+  await send(await command({ action: "disagree", itemId, reason: "I left at five" }));
+  await refused(async () => send(await keep(), personId, manager), "correction.not_permitted");
+  await send(await keep(), manager);
+  const period = { start: "2026-01-05", end: "2026-01-06" };
+  const record = await run((tx) =>
+    api.readTimeRecordWithDayStatuses(tx, { personId, period }, null),
+  );
+  expect(record.dayStatuses).toEqual([{ personId, date: period.start, status: "approved" }]);
+});
+
+it("refuses to keep an unfinished shift even when the proposal supplies a finish", async () => {
+  await clock("2026-01-05T09:00:00Z");
+  const edit = await dayEdit(
+    [{ target: { missingKind: "out" }, at: "2026-01-05T18:00:00Z", offsetMinutes: 0 }],
+    "Closed at six",
+  );
+  await send(edit, manager);
+  const itemId = edit.commandId;
+  await send(await command({ action: "disagree", itemId, reason: "Still working" }));
+  const keep = await command({ action: "approve", itemId, keepAsClocked: true });
+  await refused(() => send(keep, manager), "correction.not_pending");
+});
+
+it("keeping an automatic finish closes only the question about that finish", async () => {
+  const { questionId, automaticEntryId } = await automaticQuestion();
+  const unrelated = await question();
+  const edit = await dayEdit([retime(automaticEntryId, "2026-01-05T18:00:00Z")], "Stayed later");
+  await send(edit, manager);
+  const itemId = edit.commandId;
+  await send(await command({ action: "disagree", itemId, reason: "I left earlier" }));
+  await send(await command({ action: "approve", itemId, keepAsClocked: true }), manager);
+  const questions = await suite.db.select().from(attendanceQuestions);
+  expect(questions.find((row) => row.id === questionId)).toMatchObject({
+    active: false,
+    inactiveReason: "manager_decided",
+  });
+  expect(questions.find((row) => row.id === unrelated)?.active).toBe(true);
+  const mail = await attendanceMailRows(suite.db);
+  expect(mail.find((row) => row.questionId === questionId)).toBeUndefined();
+  expect(mail.find((row) => row.questionId === unrelated)?.status).toBe("pending");
+  const inbox = await run((tx) => api.readAttendanceInbox(tx, personId));
+  expect(inbox.prompts.map((prompt) => prompt.questionId)).toEqual([unrelated]);
+});

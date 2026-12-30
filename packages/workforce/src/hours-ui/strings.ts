@@ -1146,6 +1146,7 @@ const attendanceStatuses = {
   approved: "attendance.approved",
   declined: "attendance.declined",
   disputed: "attendance.disputed",
+  kept: "attendance.approved",
   settled: "attendance.settled",
   overtaken: "attendance.overtaken",
 } as const satisfies Record<CorrectionItem["status"], keyof typeof hoursViewEnglish>;

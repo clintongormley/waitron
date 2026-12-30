@@ -109,6 +109,7 @@ export function answerForQuestion(
 export async function reconcileAttendanceResponses(
   tx: Transaction,
   personId: string,
+  kept?: CorrectionItem,
 ): Promise<void> {
   const entries = await readRecordedEntries(tx, { personId });
   const commands = await tx
@@ -127,6 +128,21 @@ export async function reconcileAttendanceResponses(
     );
   for (const question of questions) {
     const answer = answerForQuestion(question, entries, commands, items);
+    if (
+      question.active &&
+      answer.resolvedByEntryId === null &&
+      question.kind === "automatic-out" &&
+      kept?.changes.some(
+        ({ target }) => "entryId" in target && target.entryId === question.automaticEntryId,
+      )
+    ) {
+      await tx
+        .update(attendanceQuestions)
+        .set({ active: false, inactiveReason: "manager_decided" })
+        .where(eq(attendanceQuestions.id, question.id));
+      await cancelUnclaimedAttendanceMail(tx, question.id);
+      continue;
+    }
     if (answer.resolvedByEntryId !== question.resolvedByEntryId)
       await tx
         .update(attendanceQuestions)

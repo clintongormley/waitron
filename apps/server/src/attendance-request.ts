@@ -186,6 +186,7 @@ export function parseAttendanceCommand(
     action === "accept" ||
     action === "disagree"
   ) {
+    const keep = mode === "manager" && action === "approve" && body.keepAsClocked === true;
     keys(
       body,
       [
@@ -193,6 +194,7 @@ export function parseAttendanceCommand(
         "expectedRevision",
         "action",
         "itemId",
+        ...(keep ? ["keepAsClocked"] : []),
         ...(action === "disagree" || (action === "decline" && Object.hasOwn(body, "reason"))
           ? ["reason"]
           : []),
@@ -200,6 +202,7 @@ export function parseAttendanceCommand(
       "command",
     );
     const common = { ...base, itemId: uuid(body.itemId, "itemId") };
+    if (keep) return { ...common, action, keepAsClocked: true };
     if (action === "decline" && body.reason !== undefined) {
       const text = optionalDeclineReason(body.reason);
       return { ...common, action, ...(text && { reason: text }) };
