@@ -1450,6 +1450,7 @@ const encodeList = (value: unknown) => Buffer.from(JSON.stringify(value)).toStri
 it.each([
   ["startup", false],
   ["running", false],
+  ["safe mode", false],
   ["pending restore", false],
   ["startup", true],
   ["running", true],
@@ -1458,6 +1459,7 @@ it.each([
   "checks a solo Live box’s own newer Cloud list only after restore (%s, lost settings %s)",
   async (mode, lost) => {
     const { peer, next, held } = await liveBox();
+    const running = mode === "running" || mode === "safe mode";
     if (lost) await suite.node.delete(box).where(eq(box.nodeId, peer.nodeId));
     const client = vi.spyOn(replacement, "createCloudReplacement");
     onTestFinished(() => client.mockRestore());
@@ -1480,7 +1482,7 @@ it.each([
     });
     const write = atomic.writeFileDurable;
     let attempts = 0;
-    if (mode === "running") {
+    if (running) {
       const spy = vi.spyOn(atomic, "writeFileDurable").mockImplementation(async (...args) => {
         if (args[0].endsWith("/replaced.json") && ++attempts === 1) {
           await blocked;
@@ -1500,6 +1502,8 @@ it.each([
         httpPort,
         start: async (env) => {
           const dir = cloud.stateDir;
+          if (mode === "safe mode")
+            await writeFile(join(dir, "safe-mode.json"), JSON.stringify({ nodeId: peer.nodeId }));
           if (mode === "pending restore") {
             const certificate = vi.spyOn(secrets, "reissueBoxLeaf");
             if (lost) certificate.mockResolvedValue(undefined);
@@ -1519,17 +1523,16 @@ it.each([
           };
           return startServer(vars, vars, {
             restart,
-            previousStop: { restart: mode === "running", heartbeatAt },
+            previousStop: { restart: running, heartbeatAt },
             waitingStart: { bucketWaitMs: 1000 },
             boxHost: synchronisedBoxHost(),
           });
         },
       },
       async (base) => {
-        if (mode !== "startup")
-          expect(await client.mock.calls[0]![0].readMembership!()).toEqual(
-            mode === "running" ? held : null,
-          );
+        if (mode === "safe mode") expect.soft(client).not.toHaveBeenCalled();
+        else if (mode !== "startup")
+          expect(await client.mock.calls[0]![0].readMembership!()).toEqual(running ? held : null);
         if (mode === "pending restore") {
           await vi.waitFor(
             async () => {
@@ -1547,13 +1550,20 @@ it.each([
           });
           return;
         }
-        if (mode === "running") {
+        if (running) {
           try {
             await vi.waitFor(() => expect(attempts).toBe(1), { timeout: 3000 });
             const payment = await fetch(base + "/api/working-orders/order-1/payments", {
               method: "POST",
               body: JSON.stringify({ amount: 350 }),
             });
+            if (mode === "safe mode") {
+              expect(cloud.requests.map((request) => request[2])).toEqual(["renew"]);
+              expect(
+                JSON.parse(await readFile(join(cloud.stateDir, "cloud/connection.json"), "utf8"))
+                  .lifecycle?.pending,
+              ).toBeUndefined();
+            }
             expect(payment.status).toBe(503);
             expect(await payment.json()).toMatchObject({
               error: { code: "handover.stepping_down" },

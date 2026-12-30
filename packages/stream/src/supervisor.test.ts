@@ -128,8 +128,12 @@ async function harness(options: HarnessOptions = {}) {
   let walWaiting = false;
   const logs: { level: string; event: string; fields?: Record<string, unknown> }[] = [];
   const sentPointers = new SentPointers(options.persistPointers);
+  const onLiveCopy = vi
+    .fn<NonNullable<SupervisorDeps["onLiveCopy"]>>()
+    .mockResolvedValue(undefined);
   const onConfirmedUpload = vi.fn();
   const deps: SupervisorDeps = {
+    onLiveCopy,
     onConfirmedUpload,
     recovery: options.recovery,
     toSpare: options.toSpare,
@@ -192,6 +196,7 @@ async function harness(options: HarnessOptions = {}) {
     await rm(directory, { recursive: true, force: true });
   });
   return {
+    onLiveCopy,
     onConfirmedUpload,
     supervisor,
     /** The next supervisor on the same box and bucket, as a reload builds it. */
@@ -2766,6 +2771,7 @@ describe("freshness", () => {
     h.store.upload(l0(h.generation, 2));
     for (let tick = 0; tick < 16; tick++) await h.clock.next();
     await h.clock.asleep();
+    expect(h.onLiveCopy.mock.calls).toEqual([[first]]);
     expect.soft(h.supervisor.status().lastConfirmedUploadAt).toBe(first);
     expect(h.supervisor.status().lagMs).toBeGreaterThan(15 * MINUTE);
     position.uploaded = 3;

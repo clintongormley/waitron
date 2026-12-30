@@ -50,7 +50,7 @@ If you see **Waitron Cloud · weekly**, Waitron chooses the day for Cloud. Check
 
 Once backups are on, change what you need on the **Scheduled backup** page and choose **Save changes**, or choose **Cancel** to go back to the saved settings. The top of the page shows when each place last received a backup, with any failure and its reason underneath. On **Backups**, check the first line of each part and the time in each row, and act on any failure shown there.
 
-If Cloud becomes unavailable, open the **Scheduled backup** page in **Backups**, then choose **Remove Waitron Cloud**. Keep a folder or off-box storage selected and save your changes.
+If Cloud becomes unavailable and is not off in safe mode, open the **Scheduled backup** page in **Backups**, then choose **Remove Waitron Cloud**. Keep a folder or off-box storage selected and save your changes.
 
 ## Download a backup {#download}
 

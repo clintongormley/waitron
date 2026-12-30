@@ -53,10 +53,7 @@ Como administrador, elige **Desactivar** o **Activar** en el menú de la fila de
 cuando puedas pausar el servicio. Las cajas se reconectan; comprueba y repite cualquier envío a la estación interrumpido por el reinicio.
 Las reservas guardadas permanecen en este servidor cuando Reservas está desactivado.
 
-Si el servidor principal falla repetidamente al arrancar, su página puede ofrecer **Arrancar sin reservas**.
-Abre la página en la dirección segura, elígelo, introduce la contraseña de un administrador activo y elige
-**Desactivar Reservas y volver a arrancar**, o **Parar** para dejarlo sin cambios.
-Un administrador sin contraseña no puede usar esa acción de recuperación.
+El [modo seguro](servers.md#safe-mode) oculta tus reservas hasta que un administrador vuelva a activar las reservas con **Elegir qué activar**.
 
 ## Registrar el pago de una reserva {#booking-payment-record}
 

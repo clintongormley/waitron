@@ -107,6 +107,7 @@ export interface PartRow {
   equipment?: "printers" | "readers";
   unread?: boolean;
   backupRead?: boolean;
+  offInSafeMode?: boolean;
   told?: string[];
   target?: "disk" | "clock";
 }
@@ -187,7 +188,14 @@ export function partsOfNotice(code: string): readonly PartId[] {
 
 export function unmarkedRow(row: PartRow, health: BoxHealth, practice: boolean): boolean {
   if (row.state !== "ok") return false;
-  if (row.equipment || row.unread || row.id === "upgrade" || row.id === "system") return true;
+  if (
+    row.equipment ||
+    row.unread ||
+    row.offInSafeMode ||
+    row.id === "upgrade" ||
+    row.id === "system"
+  )
+    return true;
   if (row.id === "clock") return health.clock.sync.source === "unavailable";
   if (row.id === "sales") return health.sales.lastAt === null;
   if (row.id === "tax") return practice || !health.filing || health.sales.lastAt === null;
@@ -199,6 +207,7 @@ export function boxStatusRows(
   alerts: readonly AlertView[],
   intent?: "demo" | "prepare" | "live",
   scheduled?: BackupStatusView | null,
+  safeMode = false,
 ): { rows: PartRow[]; other: number; checksUnavailable: boolean } {
   const parts = PART_ORDER.filter(
     (id) =>
@@ -261,7 +270,7 @@ export function boxStatusRows(
     const rowAlerts = alertsOn.get(id)!;
     if (id === "bucket" && (scheduled !== undefined || stream !== health.stream)) {
       const summary = scheduled
-        ? boxBackupSummary(scheduled, stream, rowAlerts, intent === "demo")
+        ? boxBackupSummary(scheduled, stream, rowAlerts, intent === "demo", safeMode)
         : undefined;
       const extra = rowAlerts.find(
         (a) => !summary || !toldByBackups(a.code) || cloudConnectionEnded(a),
@@ -278,7 +287,16 @@ export function boxStatusRows(
         state: fault ? "attention" : "ok",
         unread: scheduled === null,
         backupRead: !!summary,
-        line: fault ?? t(scheduled === null ? "backup.status_load_error" : "box_status.bucket.ok"),
+        offInSafeMode: summary?.offInSafeMode ?? false,
+        line:
+          fault ??
+          t(
+            scheduled === null
+              ? "backup.status_load_error"
+              : summary?.offInSafeMode
+                ? "mode.safe.off"
+                : "box_status.bucket.ok",
+          ),
         details: [
           ...(summary?.details ?? []),
           ...(summary?.last

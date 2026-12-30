@@ -11,10 +11,11 @@ export interface StartAgainPageWords {
 }
 
 const startCa: StartAgainPageWords = {
-  interrupted: "Utilitza la contrasenya d’administrador de la configuració que no va acabar.",
+  interrupted:
+    "Fes servir el correu i la contrasenya d’administrador de la configuració que no ha acabat.",
   password: "Contrasenya de l’administrador",
-  throttled: (n) =>
-    `Massa contrasenyes incorrectes. Pots tornar-ho a provar d’aquí a ${n} ${n === 1 ? "minut" : "minuts"}.`,
+  throttled: (minutes) =>
+    `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’aquí a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
   filesChanged:
     "Els fitxers del servidor han canviat des que s’ha obert la pàgina. No s’ha canviat res.",
   notOffered: "Aquesta opció ja no està disponible. No s’ha canviat res.",
@@ -25,14 +26,18 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<WaitingUiLocale, StartAgain
   "ca-ES": startCa,
   "ca-ES-valencia": {
     ...startCa,
+    throttled: (minutes) =>
+      `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’ací a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
+    interrupted:
+      "Fes servir el correu i la contrasenya d’administrador de la configuració que no ha acabat.",
     notOffered: "Esta opció ja no està disponible. No s’ha canviat res.",
     notSaved: "El servidor no ha pogut guardar l’opció. No s’ha mogut res.",
   },
   "en-GB": {
-    interrupted: "Use the administrator password from the setup that did not finish.",
+    interrupted: "Use the administrator's email and password from the setup that did not finish.",
     password: "Administrator password",
-    throttled: (n) =>
-      `Too many wrong passwords. You can try again in ${n} ${n === 1 ? "minute" : "minutes"}.`,
+    throttled: (minutes) =>
+      `Too many incorrect attempts. The lockout ends in ${minutes === 1 ? "a minute" : `${minutes} minutes`}. Nothing was changed.`,
     filesChanged:
       "The files on the box have changed since this page was opened. Nothing was changed.",
     notOffered: "This choice is no longer offered. Nothing was changed.",
@@ -40,10 +45,11 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<WaitingUiLocale, StartAgain
     notSaved: "The box could not save the choice. Nothing was moved.",
   },
   "eu-ES": {
-    interrupted: "Erabili amaitu ez zen konfigurazioko administratzailearen pasahitza.",
+    interrupted:
+      "Erabili amaitu ez den konfigurazioko administratzailearen helbide elektronikoa eta pasahitza.",
     password: "Administratzailearen pasahitza",
-    throttled: (n) =>
-      `Pasahitz oker gehiegi. ${n === 1 ? "Minutu bat" : `${n} minutu`} barru saia zaitezke berriro.`,
+    throttled: (minutes) =>
+      `Okerreko saiakera gehiegi. Blokeoa ${minutes === 1 ? "minutu baten" : `${minutes} minuturen`} buruan amaituko da. Ez da ezer aldatu.`,
     filesChanged:
       "Orri hau ireki zenetik Waitron zerbitzariko fitxategiak aldatu egin dira. Ez da ezer aldatu.",
     notOffered: "Aukera hau jada ez dago erabilgarri. Ez da ezer aldatu.",
@@ -51,10 +57,12 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<WaitingUiLocale, StartAgain
     notSaved: "Waitron zerbitzariak ezin izan du aukera gorde. Ez da ezer mugitu.",
   },
   "gl-ES": {
-    interrupted: "Usa o contrasinal de administrador da configuración que non rematou.",
+    interrupted: "Usa o correo e o contrasinal de administrador da configuración que non rematou.",
     password: "Contrasinal de administrador",
-    throttled: (n) =>
-      `Demasiados contrasinais incorrectos. Podes volver intentalo en ${n} ${n === 1 ? "minuto" : "minutos"}.`,
+    throttled: (minutes) =>
+      "Demasiados intentos incorrectos. O bloqueo remata dentro " +
+      (minutes === 1 ? "dun minuto" : "de " + minutes + " minutos") +
+      ". Non se cambiou nada.",
     filesChanged:
       "Os ficheiros do servidor cambiaron desde que se abriu a páxina. Non se cambiou nada.",
     notOffered: "Esta opción xa non está dispoñible. Non se cambiou nada.",
@@ -62,10 +70,11 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<WaitingUiLocale, StartAgain
     notSaved: "O servidor non puido gardar a elección. Non se moveu nada.",
   },
   "es-ES": {
-    interrupted: "Usa la contraseña de administrador de la configuración que no terminó.",
+    interrupted:
+      "Usa el correo y la contraseña de administrador de la configuración que no terminó.",
     password: "Contraseña de administrador",
-    throttled: (n) =>
-      `Demasiadas contraseñas incorrectas. Puedes volver a intentarlo en ${n} ${n === 1 ? "minuto" : "minutos"}.`,
+    throttled: (minutes) =>
+      `Demasiados intentos incorrectos. El bloqueo termina en ${minutes === 1 ? "un minuto" : `${minutes} minutos`}. No se ha cambiado nada.`,
     filesChanged:
       "Los archivos del servidor han cambiado desde que se abrió esta página. No se ha cambiado nada.",
     notOffered: "Esta opción ya no está disponible. No se ha cambiado nada.",

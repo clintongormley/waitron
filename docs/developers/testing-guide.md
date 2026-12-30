@@ -1985,7 +1985,7 @@ the full-disk page's words quoted below are the ones that run asserted.
   temporary copies, old logs and crash reports it can make again, and the disk is still full." (the
   page's words at that run; since #3266 it says "The box has deleted the files it no longer needs,
   and the disk is still full.") and "Free space on the box's disk: 0 MB."
-  (since A2555 that line is in the report, `GET /recovery-api/report`, not on the page);
+  (see Technical details and `GET /recovery-api/report`);
   `recovery.json` was byte for byte what it was before, and both locks kept their inodes. After the
   filler is removed, the same folder boots.
 - A box whose first setup finished gets the full-disk page, not first-setup resolution

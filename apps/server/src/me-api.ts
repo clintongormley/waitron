@@ -65,6 +65,8 @@ export interface MeApiDeps {
   /** The language the dashboard defaults to before a signed-in person's own preference is known. */
   venueLocale: string;
   onboardingIntent?: OnboardingIntent;
+  safeModeFailure?: { parts: string[]; stopped: boolean };
+  paused?: (tx: Transaction) => Promise<string[]>;
   simulatedCardPayments?: boolean;
   changePosition?: () => string;
   /** The enabled module names, `core` included. */
@@ -364,13 +366,14 @@ export function mountMeApi(app: Hono, deps: MeApiDeps, log: Logger): void {
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const changePosition = deps.changePosition?.();
-      const { personId, authority, email, displayName, locale, venue, expiresAt } =
+      const { personId, authority, email, displayName, locale, venue, expiresAt, paused } =
         await deps.db.withWriteLock(async () => {
           const tx = deps.db;
           const session = await resolveManagementSession(tx, sessionId, { touch: false });
           return {
             ...session,
             venue: await readVenue(tx),
+            paused: await deps.paused?.(tx),
           };
         });
       // This body describes ONE person in ONE browser: it turns on the session cookie AND on
@@ -398,6 +401,17 @@ export function mountMeApi(app: Hono, deps: MeApiDeps, log: Logger): void {
         venueName: venue.legalName,
         venueCountry: venue.country,
         onboardingIntent: deps.onboardingIntent,
+        ...(paused?.length
+          ? {
+              safeMode: true,
+              safeModeParts: paused,
+              safeModeFailure: deps.safeModeFailure && {
+                ...deps.safeModeFailure,
+                parts: deps.safeModeFailure.parts.filter((part) => paused.includes(part)),
+              },
+              stoppedModules: paused.filter((p) => p === "payments" || p === "bookings"),
+            }
+          : {}),
         simulatedCardPayments: deps.simulatedCardPayments === true,
         permissions: [...authority.permissions],
         modules: deps.modules,

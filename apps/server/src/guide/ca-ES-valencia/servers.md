@@ -100,6 +100,25 @@ i afig-lo com a reserva nova. Si és el principal anterior, esborra’l des de l
 Si la llista no es torna a carregar després de **Trau del local** o **Trau de la llista**,
 tria **Torna-ho a provar** per veure-la actualitzada abans de fer cap altre canvi.
 
+## Inicia en mode segur {#safe-mode}
+
+Si el servidor principal falla diverses vegades en arrencar, obri l’adreça segura del servidor.
+Si hi apareix **Inicia en mode segur**, tria esta opció, introduïx el correu i la contrasenya d’un administrador o la clau mestra i confirma.
+
+Pots continuar prenent comandes, enviar-les a la cuina, imprimir i cobrar en efectiu. Per cobrar
+amb targeta, usa un datàfon independent. Les reserves es conserven, però no es veuen.
+Es desactiven les comandes en línia i els serveis de Waitron Cloud, incloses les còpies de
+seguretat i els correus.
+
+Si el Tauler indica **Desactivat en mode segur**, deixa els ajustos com estan. Pots continuar enviant correus amb el teu servidor de correu.
+
+Mentre les reserves estiguen desactivades, no pots descomptar el senyal d’una reserva del compte. El pots retornar després a **Reserves**.
+Si només guardes còpies de seguretat en Waitron Cloud, les versions noves no s’instal·len automàticament mentre Cloud estiga desactivat.
+
+El mode segur continua actiu encara que reinicies el servidor. Quan pugues interrompre el servei, prem **Tria què vols activar** al Tauler. Si t’ho demana, inicia la sessió com a administrador. Activa una o més opcions. En activar les comandes en línia també s’activa Waitron Cloud.
+
+Prem **Activa i reinicia**. Cap caixa no pot vendre mentre es reinicia Waitron. Si no s’inicia, Waitron ho torna a provar amb els ajustos anteriors. L’avís indica què continua desactivat. El mode segur s’acaba quan no queda res per activar.
+
 ## Restablix un servidor de demostració o de preparació {#reset-this-box}
 
 Obri **Servidors** a l’adreça pròpia del servidor. Al menú de la fila **Este servidor**,
@@ -119,6 +138,8 @@ demana. Es conserva el certificat. Espera que s’òbriga la
 configuració inicial i tria com vols configurar el servidor.
 
 ## Si falla el servidor principal, comença ací {#emergency}
+
+Si no tens servidor de reserva i el servidor no arranca, obri’n l’adreça HTTPS en un altre dispositiu. Si veus **Guarda una còpia de seguretat**, tria esta opció i introduïx la clau mestra. Deixa la pàgina oberta i comprova el fitxer en Baixades. Abans de restaurar-lo amb la clau mestra, apaga el servidor anterior i deixa’l apagat. El fitxer no inclourà les vendes posteriors. Si la pàgina avisa que un altre servidor no pot arrancar amb esta còpia, utilitza una còpia anterior.
 
 Fes servir un servidor de reserva que ja s’haja incorporat al local. Apaga el principal antic
 i deixa’l apagat. Dos servidors principals en marxa podrien cobrar i enviar registres a Hisenda

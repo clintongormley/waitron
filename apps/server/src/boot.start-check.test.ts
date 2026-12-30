@@ -1,3 +1,5 @@
+import { readNodeModeRow } from "@waitron/node-db";
+import { failedTradingPage, reportAndPage } from "./testing/start-failure-report.js";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { saveVenueFields } from "@waitron/db";
@@ -174,6 +176,7 @@ async function boot(
   options: {
     spareUrl: string;
     joined: boolean;
+    safeMode?: boolean;
     pinned?: boolean;
     enrolled?: boolean;
     beforeStart?: (nodeId: string) => Promise<void>;
@@ -275,6 +278,12 @@ async function boot(
     } finally {
       (ALL_MODULES as WaitronModule[]).splice(0, ALL_MODULES.length, ...original);
     }
+  }
+  if (options.safeMode) {
+    expect(await readNodeModeRow(suite.node, nodeId)).toBeNull();
+    const app = await failedTradingPage({ stateDir: dir, venueDir: env.WAITRON_VENUE_DIR! }, env);
+    expect((await reportAndPage(app)).page.body).toContain("&amp;safe=");
+    await writeFile(join(dir, "safe-mode.json"), JSON.stringify({ nodeId }));
   }
   await options.beforeStart?.(nodeId);
   const lines: Record<string, unknown>[] = [];
@@ -577,15 +586,20 @@ describe("the start check on a real start", () => {
     }
   }, 60_000);
 
-  it("control: with the spare's nodes row the box counts it; at this box's own address it is never asked, so it counts as silent", async () => {
-    const booted = await boot(suite, { spareUrl: OWN_URL, joined: true });
-    expect(startChecks(booted.lines)).toEqual([
-      {
-        result: "wait",
-        peers: [{ nodeId: SPARE.nodeId, answer: "S", counted: true, why: "own_address" }],
-      },
-    ]);
-  }, 60_000);
+  it.each([false, true])(
+    "control (safe mode %s): with the spare's nodes row the box counts it; at this box's own address it is never asked, so it counts as silent",
+    async (safeMode) => {
+      const booted = await boot(suite, { spareUrl: OWN_URL, joined: true, safeMode });
+      expect(booted.acceptingSales).toBe(false);
+      expect(startChecks(booted.lines)).toEqual([
+        {
+          result: "wait",
+          peers: [{ nodeId: SPARE.nodeId, answer: "S", counted: true, why: "own_address" }],
+        },
+      ]);
+    },
+    60_000,
+  );
 
   it("after Remove retires the silent joined spare, the next start sells without waiting for it", async () => {
     const booted = await boot(suite, { spareUrl: OWN_URL, joined: true });

@@ -1,4 +1,4 @@
-import { formatMoney } from "@waitron/shared";
+import { formatMoney, safeModeParts, partList } from "@waitron/shared";
 import { a4HoldCodes, type A4HoldCode } from "../api/invoice-delivery-api.js";
 import type { StaffNotice } from "../api/device-session-api.js";
 import { currentLocale, clockTime, countText, t } from "./t.js";
@@ -66,6 +66,20 @@ export function staffNoticeText(
       .replace("{difference}", () => formatMoney(difference, currentLocale()))
       .replace("{amount}", () => (valid(amount) ? formatMoney(amount, currentLocale()) : ""));
     return { main: bill + " · " + text, hint: "" };
+  }
+  if (notice.code === "box.safe_mode") {
+    const names = typeof params.parts === "string" ? params.parts.split(",") : [];
+    const off = safeModeParts.filter((part) => names.includes(part));
+    if (!off.length) return { main: t("staff_notice.box.safe_mode"), hint: "" };
+    const shown = off.filter((part) => part !== "cloud" || off.length === 1);
+    const list = partList(
+      shown.map((part) => t(`staff_notice.box.without.${part}`)),
+      t("staff_notice.box.join"),
+    );
+    return {
+      main: t("staff_notice.box.safe_mode"),
+      hint: t("staff_notice.box.safe_mode_hint").replace("{off}", list),
+    };
   }
   if (notice.code === "print_job.drawer_expired") {
     return { main: t("staff_notice.print_job.drawer_expired"), hint: "" };

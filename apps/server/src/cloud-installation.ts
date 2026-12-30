@@ -709,18 +709,24 @@ export function checkedCloudOptions(
 }
 
 // The regular worker owns the saved lease and pending operation. A startup probe writes neither.
-export async function startupReplacement(read: ReadConnection, signal: AbortSignal) {
+export async function startupReplacement(
+  read: ReadConnection,
+  signal: AbortSignal,
+  environment: "test" | "production",
+  wentLive?: () => void,
+) {
   const state = await read().catch((error: unknown) => {
     if (error instanceof AppError && error.code === "cloud.state_invalid") return undefined;
     throw error;
   });
-  if (state?.environment !== "production" || !state.view?.registration || state.lifecycle?.revoked)
+  if (state?.environment !== environment || !state.view?.registration || state.lifecycle?.revoked)
     return;
   const reply = await postCloudInstallation(state, "renew", pendingRequest("renew"), signal);
   if (reply.status === 408 || reply.status === 429 || reply.status >= 500) unavailable();
   const value = await readInstallationReply(reply);
   if (reply.status === 403 && object(value) && value.error === "revoked") {
     await checkCurrent(read, state);
-    return value.replacementChart;
+    if (environment === "test" && value.wentLive === true) wentLive?.();
+    return environment === "production" ? value.replacementChart : value.emergencyChart;
   }
 }

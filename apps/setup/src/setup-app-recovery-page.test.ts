@@ -213,7 +213,7 @@ it.each([false, true])(
       const rows = [...el.shadowRoot!.querySelectorAll("wt-choice-row")];
       expect(rows.map((row) => [row.getAttribute("heading"), row.textContent!.trim()])).toEqual([
         ["Recover from backup", "Sales made after the last backup may be lost."],
-        ["Set up again", "Only if there is no backup. All data will be lost."],
+        ["Set up again", "Only if there is no backup. The restaurant starts without its data."],
       ]);
     }
     expect(

@@ -11,7 +11,7 @@ import { foldedLoginEmail } from "./manager-login.js";
 import { hashPassword, verifyPassword } from "./verify-password.js";
 import { verifyTotp } from "./totp.js";
 import { recoveryHash } from "./mfa.js";
-import { holdsInCopy } from "./authority.js";
+import { holdsInCopy, listAdminHolders } from "./authority.js";
 import type { Permission } from "./permissions.js";
 
 const DUMMY_PASSWORD_HASH = hashPassword("locked-copy-timing-dummy");
@@ -63,16 +63,7 @@ export async function checkLockedCopyLogin(
   return { personId, recoveryCodeId };
 }
 
-/**
- * A password sign-in judged entirely by reading `query`: no session, no recovery code (using one
- * marks it), so a box that writes nothing to its database can still let someone in. Refusals answer
- * as `loginManager`'s do; the cause is only the log-only `reason`.
- */
-export async function checkPasswordInCopy(
-  query: BackupQuery,
-  input: { email: string; password: string; totp?: string },
-  options: { permission: Permission; totpKeyRing: KeyRing },
-): Promise<{ personId: string }> {
+async function verifiedPasswordRow(query: BackupQuery, input: { email: string; password: string }) {
   let person: BackupRow | undefined;
   for await (const row of query.rows(
     "select id, status, password_hash, totp_secret from persons where email_folded = ?",
@@ -91,6 +82,29 @@ export async function checkPasswordInCopy(
   }
   if (!(await verifyPassword(input.password, person.password_hash)))
     throw new AppError("password.invalid", {}, { reason: "wrong_password" });
+  return person;
+}
+
+export async function checkAdministratorInCopy(
+  query: BackupQuery,
+  input: { email: string; password: string },
+) {
+  const person = await verifiedPasswordRow(query, input);
+  const admins = await listAdminHolders(query, { status: "active" });
+  if (!admins.some(({ id }) => id === person.id)) throw new AppError("password.invalid", {});
+}
+
+/**
+ * A password sign-in judged entirely by reading `query`: no session, no recovery code (using one
+ * marks it), so a box that writes nothing to its database can still let someone in. Refusals answer
+ * as `loginManager`'s do; the cause is only the log-only `reason`.
+ */
+export async function checkPasswordInCopy(
+  query: BackupQuery,
+  input: { email: string; password: string; totp?: string },
+  options: { permission: Permission; totpKeyRing: KeyRing },
+): Promise<{ personId: string }> {
+  const person = await verifiedPasswordRow(query, input);
   if (typeof person.totp_secret === "string") {
     if (input.totp === undefined)
       throw new AppError("totp.required", {}, { reason: "missing_code" });

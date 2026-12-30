@@ -383,7 +383,11 @@ it("checks the password against the setup record's own verifier", async () => {
   const record = JSON.parse(
     await readFile(join(f.roots.stateDir, "flows/setup/record.json"), "utf8"),
   );
-  expect(verify).toHaveBeenCalledWith("typed", record.attempt.ownerVerifier);
+  expect(verify).toHaveBeenCalledWith(
+    "typed",
+    record.attempt.ownerVerifier,
+    START_AGAIN_ADMIN.email,
+  );
 });
 
 it("a box whose setup record changed refuses setup.not_ready", async () => {

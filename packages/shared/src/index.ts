@@ -215,7 +215,14 @@ export type {
 } from "./content-languages.js";
 export { capitaliseFirst } from "./capitalise.js";
 export { groupedJoinCode } from "./join-code.js";
-export { conjunctionList, conjunctionListParts, disjunctionList } from "./list.js";
+export {
+  conjunctionList,
+  conjunctionListParts,
+  disjunctionList,
+  partList,
+  safeModeParts,
+  type SafeModePart,
+} from "./list.js";
 export {
   BAND_RANK,
   DEFAULT_READY_WARNING_AFTER_MINUTES,

@@ -4058,7 +4058,8 @@ It also omits a list over 32,768 bytes. A later status check sends no list, so i
 for a replacement confirmed without one.
 Do not install the returned list. The startup renewal runs alongside the backup check within the
 same minute. Either source can stop the box. A planned restart skips the wait and the regular Cloud
-worker checks while serving. A box that has already saved a revocation stops asking.
+worker checks while serving. While safe mode holds Cloud off, the `cloud.takeover` job checks instead. A box that has
+already saved a revocation stops asking.
 See `cloud-installation.replaced.test.ts` and the solo Live cases in `boot.stop-mark.test.ts`.
 
 When there is no restart mark and the peer check counts no peer, `boot.ts` checks the configured
@@ -8093,7 +8094,7 @@ write that makes the box live. The next start moves the files, before the server
   does not say `live`, when a piece has not come in, or when live holds a sale, payment, refund or
   invoice record or cannot be read. The venue folder is held from the first of those questions to
   the write, and a start reads the file again once it holds that folder, so none opens live in
-  between. Unlike Bookings Off and Reset, it is also offered when the last failed start recorded
+  between. Unlike **Start in safe mode** and **Reset this box**, it is also offered when the last failed start recorded
   a full disk, but not on the page a start serves at once because the disk is full.
 - After the way back the start deletes live's disk key file, the swap file and `go-live/`; on an
   encrypted disk live's slot stays until the next Go live removes it, and its recovery pack still

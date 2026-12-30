@@ -38,6 +38,7 @@ import { createCloudConnection } from "./cloud-client.js";
 import type { CloudConnectionOptions } from "./cloud-client-types.js";
 import type { ServerConfig } from "./config.js";
 import { peerKeyOf } from "./handover-signing.js";
+import type { JobDefinition } from "./job-runner.js";
 import type { Logger } from "./logger.js";
 import { applyCloudEmergencyChart } from "./node-membership-api.js";
 import type { PeerStatusApiDeps } from "./peer-status-api.js";
@@ -251,5 +252,53 @@ export function preparationGoLive(
           );
         });
       }),
+  };
+}
+
+export function bootCloud(
+  safeMode: boolean,
+  ...args: Parameters<typeof createCloudBootConnection>
+) {
+  if (!safeMode) return { cloudConnection: createCloudBootConnection(...args) };
+  const [config, origin, venue, , , peer, membership, isPrimary, backup] = args;
+  const stop = backup?.stopReplaced;
+  if (!origin || !stop) return {};
+  const { log } = peer;
+  const environment = config.environment === "production" ? "production" : "test";
+  const connection = () =>
+    createCloudConnection({ ...venue, stateDir: config.stateDir, origin, environment });
+  let wentLive = false;
+  const takeover: JobDefinition = {
+    name: "cloud.takeover",
+    applies: isPrimary,
+    minSleepMs: 60_000,
+    maxSleepMs: 60_000,
+    backoff: { firstMs: 60_000, maxMs: 60_000 },
+    async pass({ signal }) {
+      try {
+        const chart = await connection().startupReplacement(signal, () => {
+          wentLive = true;
+        });
+        if (chart !== undefined && !signal.aborted && isPrimary()) {
+          if (environment === "test") await applyCloudEmergencyChart(membership, chart, log);
+          else {
+            const proof = await verifiedCloudReplacement(peer, chart);
+            if (proof && isPrimary()) await stop(proof);
+          }
+        }
+      } catch (error) {
+        if (!signal.aborted)
+          log("warn", "cloud.emergency_read_failed", { errorCode: codeOf(error) });
+      }
+      return { nextDueAt: null };
+    },
+  };
+  return {
+    takeover,
+    savedStatus:
+      environment === "test"
+        ? async () =>
+            wentLive ? { installation: { wentLive: true as const } } : connection().status()
+        : undefined,
   };
 }

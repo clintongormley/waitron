@@ -202,6 +202,10 @@ async function readStagedHex(stateDir: string): Promise<string> {
   }
 }
 
+export async function hasStagedNodeKey(stateDir: string) {
+  return Boolean(await readStagedHex(stateDir).catch(() => false));
+}
+
 async function readStagedNodeKey(stateDir: string): Promise<StagedAuthorityKey> {
   return stagedAuthorityKey(Buffer.from(await readStagedHex(stateDir), "hex"));
 }

@@ -1,3 +1,10 @@
+import { readNodeModeRow } from "@waitron/node-db";
+import { copyMigrationsRoot, tradingBootEnv } from "./testing/boot-trading-fixture.js";
+import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
+import { seedCounterTill, firstRowIn, readOutside } from "./testing/spare-join-scenario.js";
+import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
+import { confirmReset } from "./testing/recovery-reset.js";
+import { failedTradingPage, reportAndPage } from "./testing/start-failure-report.js";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { dirname, join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
@@ -10,6 +17,7 @@ import {
   deploymentTableExists,
   openVenueDatabase,
   readDeploymentEnvironment,
+  readNodeMembership,
   stampDeployment,
   type Database,
 } from "@waitron/db";
@@ -50,6 +58,10 @@ vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
   readHourRelease: () => ({ instantMs: Date.parse("2026-10-15T00:00:00Z") }),
 }));
 
+vi.mock("@hono/node-server", async () =>
+  (await import("./testing/ephemeral-listener.js")).ephemeralHttpMock(),
+);
+const { startServer, httpPort } = ephemeralServerFixture();
 const roots: string[] = [];
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date", "performance"] });
@@ -552,3 +564,61 @@ it.each(["activation-started", "uncertain"] as const)(
     expect((await done.store.read())!.status).toBe("complete");
   },
 );
+
+it("offers safe mode after first setup and takes a cash sale on that start", async () => {
+  const root = await mkdtemp(join(tmpdir(), "first-safe-"));
+  roots.push(root);
+  const folders = { stateDir: join(root, "state"), venueDir: join(root, "venue") };
+  await migratedVenue(root);
+  const setup = command(root, null);
+  expect(await runCli(setup.args, setup.deps), JSON.stringify(setup.output)).toBe(0);
+  const migrations = join(root, "migrations");
+  const env = await readOutside(folders.venueDir, async ({ venue, node }) => {
+    const nodeId = (await readNodeMembership(venue))!.body.nodes[0]!.nodeId;
+    expect(await readNodeModeRow(node, nodeId)).toBeNull();
+    return { ...tradingBootEnv(venue, folders.stateDir, nodeId, migrations), ...environment };
+  });
+  const app = await failedTradingPage(folders, env);
+  expect((await reportAndPage(app)).page.body).toContain("&amp;safe=");
+  const form = new URLSearchParams({
+    choice: "move",
+    email: request.admin.email,
+    password: PASSWORD,
+  });
+  const answer = await confirmReset(app, form, true, undefined, "safe-mode");
+  expect(answer.status).toBe(200);
+  const till = await seedCounterTill(folders.venueDir, { nodeId: env.WAITRON_NODE_ID });
+  await copyMigrationsRoot(migrations);
+  const server = await startServer(env, env, { boxHost: synchronisedBoxHost() });
+  try {
+    const base = "http://127.0.0.1:" + httpPort();
+    const headers = {
+      cookie: till.cookie,
+      "content-type": "application/json",
+    };
+    const device = await fetch(base + "/api/device/equipment", { headers });
+    expect(await device.json()).toMatchObject({
+      notices: expect.arrayContaining([expect.objectContaining({ code: "box.safe_mode" })]),
+    });
+    const id = randomUUID();
+    const sold = await fetch(base + "/api/working-orders/" + id + "/payments", {
+      headers,
+      method: "POST",
+      body: JSON.stringify({
+        dining: "eat_in",
+        submissionId: id,
+        kind: "share",
+        shareOf: 1,
+        method: "cash",
+        tendered: "5.00",
+        basket: { zoneId: till.zoneId, lines: [{ menuItemId: till.menuItemId, quantity: "1" }] },
+      }),
+    });
+    expect(sold.status, await sold.text()).toBe(200);
+    expect(
+      firstRowIn(folders.venueDir, "select 1 from sales where working_order_id = ?", id),
+    ).toBeDefined();
+  } finally {
+    await server.close();
+  }
+}, 60000);

@@ -57,11 +57,7 @@ en Sistema e escolle **Reinicia o servidor** cando poidas interromper o servizo.
 Os puntos de venda volven conectarse. Comproba e repite os envíos ás estacións que interrompese
 o reinicio. As reservas gardadas consérvanse neste servidor aínda que desactives Reservas.
 
-Se o servidor principal falla varias veces ao iniciar, a súa páxina pode ofrecer
-**Inicia sen reservas**. Abre a páxina no enderezo seguro, escolle esa opción, introduce o contrasinal
-dunha conta de administración activa e escolle **Desactiva Reservas e volve iniciar**, ou **Detén** para
-deixalo como está.
-Un administrador sen contrasinal non pode usar esta opción de recuperación.
+O [modo seguro](servers.md#safe-mode) agocha as túas reservas ata que un administrador volva activar as reservas con **Escolle que activar**.
 
 ## Rexistra o pagamento dunha reserva {#booking-payment-record}
 

@@ -126,7 +126,9 @@ it("shows only the lockout and retains Stop on a short administrator form", () =
     secure: true,
     message: { kind: "throttled", minutes: 2 },
   });
-  expect(section).toContain(formLine("Too many wrong passwords. You can try again in 2 minutes."));
+  expect(section).toContain(
+    formLine("Too many incorrect attempts. The lockout ends in 2 minutes. Nothing was changed."),
+  );
   expect(section).not.toContain("these files included");
   expect(section).toContain('value="keep" formnovalidate');
 });

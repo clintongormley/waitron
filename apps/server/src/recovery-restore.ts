@@ -18,7 +18,9 @@ import { ALL_MODULES } from "./modules.js";
 import { RECOVERY_FILES } from "./state-secrets.js";
 import { OPTIONAL_BACKUP_STATE } from "./backup-optional-state.js";
 import { PREVIOUS_SECRET_SUFFIX, STAGED_SECRET_SUFFIX } from "./restore-secrets.js";
+import { recoverySignInFields, SIGN_IN_STYLE } from "./recovery-sign-in.js";
 import { clearRestorePlacement, restorePreviousIdentity } from "./restore-request.js";
+import { hasStagedNodeKey, matchesStagedNodeKey } from "./restore-request.js";
 import { endRestoreFlow, restoreAdminVerifiers } from "./restore-flow.js";
 import { removeFileDurable, syncFolderHolding, stagedPath } from "./fs-atomic.js";
 import {
@@ -55,19 +57,22 @@ export async function discardOffered(
 export async function renderRestoreDiscard(
   view: AdministratorView,
   offered: () => Promise<DiscardOffer>,
+  stateDir: string,
 ): Promise<ChoiceDrawn> {
   const text = RESTORE_DISCARD_WORDS[view.locale];
   const { dataKept } = START_FAILURE_FRAME_WORDS[view.locale];
   const offer = view.stopped ? undefined : await offered();
   if (!(view.secure && offer)) return choiceClosed(view, text);
+  const query = (await hasStagedNodeKey(stateDir)) ? "discard" : undefined;
   const form = renderEnvironmentSection({
+    fields: (error) => recoverySignInFields(view, query, { backupPassword: text.password }, error),
     ...view,
     path: "/recovery-api/restore/discard",
     variant: "danger",
     text: { ...text, detail: offer === "before" ? dataKept : text.after },
     focusStop: true,
   });
-  return { form };
+  return { form, style: SIGN_IN_STYLE };
 }
 
 async function discard(deps: RestoreRecoveryDeps): Promise<void> {
@@ -134,6 +139,7 @@ export function mountRestoreDiscard(
     {
       path: "/recovery-api/restore/discard",
       stateDir: deps.roots.stateDir,
+      stagedKey: (key) => matchesStagedNodeKey(deps.roots.stateDir, key),
       throttleId: "2272eac2-2e3b-4472-a7a9-f01f0ba802ed",
       onFinished: deps.onFinished,
       eventPrefix: "recovery.restore_discard",

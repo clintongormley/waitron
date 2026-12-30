@@ -101,6 +101,7 @@ export class ModulesScreen extends LitElement {
   ];
   @property({ type: Boolean }) canManageProviders = false;
   @property({ type: Boolean }) canManageModules = false;
+  @property({ attribute: false }) stoppedModules: string[] = [];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) request!: DashboardRequest;
   @property({ attribute: false }) panels: readonly CardProviderPanel[] = CARD_PROVIDER_PANELS;
@@ -357,7 +358,10 @@ export class ModulesScreen extends LitElement {
           !row.enabled,
           current?.revision ?? row.revision ?? 0,
         );
-      if (row.category === "module") this.#filters(this.category, "all");
+      if (row.category === "module") {
+        this.#filters(this.category, "all");
+        this.dispatchEvent(new Event("paused-module-changed"));
+      }
       this.switching = undefined;
       void this.#load();
     } catch (error) {
@@ -385,6 +389,11 @@ export class ModulesScreen extends LitElement {
     return text(row.enabled ? "modules.enabled" : "modules.disabled");
   }
   #restartPending(row: ModuleRow) {
+    if (
+      row.enabled &&
+      this.stoppedModules.includes(row.category === "card-provider" ? "payments" : row.id)
+    )
+      return html`<span part="switch-reason">${t("mode.safe.off")}</span>`;
     return row.applied !== undefined && row.applied !== row.enabled
       ? html`<span part="switch-reason">${text("modules.restart_pending")}</span>`
       : nothing;
@@ -464,6 +473,7 @@ export class ModulesScreen extends LitElement {
   }
   #canSwitchProvider(row: ModuleRow): boolean {
     return (
+      !this.stoppedModules.includes("payments") &&
       this.#hasPanel(row) &&
       this.canManageProviders &&
       this.menu?.find((module) => module.id === "payments" && module.category === "module")

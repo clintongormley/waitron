@@ -224,6 +224,13 @@ export function createStartReports({
     if (await sendWaiting()) setTimeout(() => void keepSending(), 60_000).unref();
   };
 
+  const currentFault = async (code: string | null) => {
+    const { latest, faults } = held ?? (await readState());
+    if (latest?.code === code && latest.version === incidentRelease())
+      return faults.find((f) => f.code === latest.reported && f.version === latest.version);
+    return undefined;
+  };
+
   return {
     ...{ noteFailure, sendWaiting, keepSending },
     /** Counts unfinished starts only if another version ran them; the page counts the others. */
@@ -252,10 +259,16 @@ export function createStartReports({
      *  It takes no turn: a page must not wait for a send. */
     acceptedFor: async (code: string | null): Promise<boolean> => {
       if ((await readChoice())?.enabled !== true) return false;
-      const { latest, faults } = held ?? (await readState());
-      const fault = faults.find((f) => f.code === latest?.reported && f.version === latest.version);
-      const current = latest?.code === code && latest.version === incidentRelease();
-      return current && fault?.accepted === true;
+      return (await currentFault(code))?.accepted === true;
+    },
+    detailsFor: async (code: string | null) => {
+      const fault = await currentFault(code);
+      if (!fault)
+        return (await readChoice())?.enabled === false ? { code, unsent: true } : undefined;
+      return {
+        code: fault.code,
+        unsent: !fault.sending && fault.answeredAt === undefined && !fault.accepted,
+      };
     },
 
     ranProperly: () =>

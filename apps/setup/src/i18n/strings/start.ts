@@ -399,7 +399,7 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "successor.gone": "El servidor de sustitución{id} está apagado para siempre.",
   "old_box.wrote_at": "Un servidor de este restaurante seguía en marcha el {time}.",
   "old_box.still_running": "El otro servidor sigue en marcha.",
-  "old_box.consequence": "Si venden dos servidores, no se puede deshacer.",
+  "old_box.consequence": "Si dos servidores venden a la vez, no se puede deshacer.",
 
   "server_fields.legal_name":
     "Usa 120 caracteres como máximo y quita los caracteres ocultos que los registros de la Agencia Tributaria no admiten; suele bastar con escribir el nombre en lugar de pegarlo.",
@@ -615,7 +615,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "successor.gone": "El servidor de substitució{id} està apagat definitivament.",
   "old_box.wrote_at": "Un servidor d’aquest restaurant encara funcionava el {time}.",
   "old_box.still_running": "L’altre servidor continua en marxa.",
-  "old_box.consequence": "Si venen dos servidors, no es pot desfer.",
+  "old_box.consequence": "Si dos servidors registren vendes alhora, no es pot desfer.",
 
   "server_fields.legal_name":
     "El nom pot tenir com a màxim 120 caràcters. Elimina els caràcters ocults que els registres de l’Agència Tributària no admeten. Normalment n’hi ha prou d’escriure el nom en lloc d’enganxar-lo.",

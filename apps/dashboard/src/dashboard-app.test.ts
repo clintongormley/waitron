@@ -10788,6 +10788,471 @@ describe("dashboard-app: session signals", () => {
   });
 });
 
+describe("dashboard-app: optional pages", () => {
+  const pages =
+    "payments disabled cloud bookings box-status box-status/view/box modules backup backup/view/scheduled invalid email smtp";
+  it.each(pages.split(" "))("explains %s in safe mode", async (screen) => {
+    const { frontReads, scheduled, place, CLOUD_ENDED } =
+      await import("./testing/backup-answers-fixture.js");
+    const mode = screen === "smtp" ? "smtp" : "unconfigured";
+    const route =
+      screen === "disabled" ? "payments" : ["smtp", "invalid"].includes(screen) ? "email" : screen;
+    history.replaceState(null, "", "/" + route);
+    const settings = screen === "invalid" ? { server: "smtp.test" } : null;
+    const stopped = { category: "module", enabled: true, applied: false };
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+      api: stubApi({
+        ...frontReads({ status: scheduled([place("cloud", CLOUD_ENDED)], { cloud: true }) }),
+        getMe: async () => ({
+          ...meResponse,
+          sessionDefault: "en-GB",
+          safeMode: true,
+          safeModeParts:
+            screen === "disabled" ? ["cloud"] : ["payments", "bookings", "orders", "cloud"],
+          permissions: [...meResponse.permissions, "payments.providers.manage"],
+          stoppedModules: screen === "disabled" ? [] : ["bookings", "payments"],
+          modules: ["venue-service"],
+        }),
+        listModules: async () => [
+          ...["bookings", "payments"].map((id) => ({ id, ...stopped })),
+          { id: "stripe", category: "card-provider", enabled: true },
+        ],
+        getBoxHealth: async () =>
+          boxHealthSample({
+            readers: [],
+            ...(screen === "box-status/view/box" ? { stream: { state: "off" as const } } : {}),
+          }),
+        listReaders: async () => [],
+        listPaymentProviders: async () => [],
+        getEmailInbox: async () => ({ mode, count: 0, messages: [] }),
+        getEmailSettings: async () => ({ mode, editable: true, settings }),
+        getEmailFailures: async () => null,
+      }),
+      request: async () => new Promise<never>(() => {}),
+    });
+    await flush(el);
+    expect(navItem(el, route.split("/")[0]!)?.getAttribute("aria-current")).toBe("page");
+    const root = el.shadowRoot!;
+    if (screen === "disabled") {
+      expect(navItem(el, "bookings")).toBeNull();
+      expect(root.querySelector("dashboard-payments-screen")).not.toBeNull();
+      return;
+    }
+    if (screen.startsWith("box-status")) {
+      const box = root.querySelector("dashboard-box-status-screen")!.shadowRoot!;
+      const row = () => box.querySelector("[data-test=row-bucket]");
+      const paused = screen === "box-status/view/box";
+      await expect
+        .poll(() => row()?.textContent)
+        .toContain(paused ? "Off in safe mode." : "Up to date");
+      expect(!!row()?.querySelector(".dot")).toBe(!paused);
+      return;
+    }
+    const off = page.getByText("Off in safe mode.", { exact: true });
+    if (route === "email" && screen !== "email") {
+      const key = screen === "smtp" ? "email.smtp" : "email.settings.invalid_sender";
+      await expect.element(page.getByText(t(key))).toBeVisible();
+      expect(off.elements()).toHaveLength(0);
+      return;
+    }
+    await expect.element(off.first(), { timeout: 1500 }).toBeVisible();
+    if (screen === "backup") {
+      expect(page.getByText(t("backup.run_now")).elements()).toHaveLength(0);
+      const backup = root.querySelector("dashboard-backup-screen")!.shadowRoot!;
+      const front = backup.querySelector("dashboard-backup-front")!.shadowRoot!;
+      expect(front.querySelector("[data-test=backup-first-line]")?.textContent).toContain(
+        "Backups",
+      );
+      expect(
+        front.querySelector("[data-test=backup-first-line]")!.parentElement!.querySelector(".act"),
+      ).toBeNull();
+    }
+    if (screen === "email")
+      expect(off.first().element().parentElement?.textContent).toContain("Waitron Cloud");
+    if (["payments", "cloud", "bookings"].includes(screen)) {
+      const style = getComputedStyle(el.shadowRoot!.querySelector("main h1")!);
+      expect([style.marginTop, style.fontSize]).toEqual(["0px", "22px"]);
+    }
+    if (screen === "modules") {
+      expect(off.elements()).toHaveLength(3);
+      const modules = root.querySelector("dashboard-modules-screen")!.shadowRoot!;
+      const table = modules.querySelector("wt-data-table")!.shadowRoot!;
+      expect(table.querySelector("[data-test=switch-stripe]")).toBeNull();
+      expect(page.getByText("Waiting for restart").elements()).toHaveLength(0);
+    }
+    for (const key of ["backup.fault.cloud_disconnected.first", "email.unconfigured"] as const)
+      expect(page.getByText(t(key)).elements()).toHaveLength(0);
+  });
+});
+
+describe("dashboard-app: safe mode", () => {
+  const fullMessage = () =>
+    t("mode.safe.message").replace(
+      "{off}",
+      [
+        t("mode.safe.without.payments"),
+        t("mode.safe.without.bookings"),
+        t("mode.safe.without.orders"),
+      ].join(", ") +
+        " " +
+        t("mode.safe.join") +
+        " " +
+        "Waitron Cloud",
+    );
+  const all = ["payments", "bookings", "orders", "cloud"];
+  async function select(root: ShadowRoot, index = 0) {
+    root
+      .querySelectorAll("[data-test=box-restart-dialog] wt-switch")
+      [index]!.shadowRoot!.querySelector("input")!
+      .click();
+    await flush(root.host as DashboardApp);
+  }
+  async function mount(
+    admin: boolean,
+    safeMode = true,
+    safeModeParts = all,
+    safeModeFailure?: { parts: string[]; stopped: boolean },
+  ) {
+    const endSafeMode = vi.fn().mockResolvedValue(undefined);
+    const getMe = vi.fn();
+    const permissions = admin ? [...meResponse.permissions, "node.manage"] : meResponse.permissions;
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+      api: stubApi({
+        getMe: getMe.mockResolvedValue({
+          ...meResponse,
+          permissions,
+          safeMode,
+          safeModeParts: safeMode ? safeModeParts : undefined,
+          safeModeFailure,
+        }),
+        endSafeMode,
+      }),
+      request: stubRequest,
+    });
+    await flush(el);
+    const root = el.shadowRoot!;
+    const bar = root.querySelector("wt-banner[data-test=safe-mode]");
+    return { el, root, bar, endSafeMode, getMe };
+  }
+
+  it("drops the restart offer on a returning stream after another Dashboard finished", async () => {
+    const liveData = new LiveData();
+    const { streams, liveUpdates } = streamsOver(liveData);
+    const getMe = vi.fn().mockResolvedValue({
+      ...meResponse,
+      safeMode: true,
+      safeModeParts: all,
+      permissions: [...meResponse.permissions, "node.manage"],
+    });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+      api: stubApi({ liveData, getMe }),
+      liveUpdates,
+    });
+    await flush(el);
+    await flush(el);
+    const bar = () => el.shadowRoot!.querySelector("[data-test=safe-mode]");
+    expect(bar()).not.toBeNull();
+    const stream = streams.at(-1)!;
+    stream.dispatchEvent(new Event("error"));
+    await flush(el);
+    getMe.mockResolvedValue(meResponse);
+    stream.dispatchEvent(new Event("open"));
+    await expect.poll(bar).toBeNull();
+    const back = streams.at(-1)!;
+    back.dispatchEvent(new Event("error"));
+    await flush(el);
+    getMe.mockResolvedValue({ ...meResponse, safeMode: true, safeModeParts: ["bookings"] });
+    back.dispatchEvent(new Event("open"));
+    await expect
+      .poll(() => bar()?.getAttribute("message"))
+      .toContain(t("mode.safe.without.bookings"));
+  });
+
+  it.each([{ code: "connection.failed" }, { code: "server.internal", status: 404 }])(
+    "keeps the session and explains a failed read when choosing parts ($code)",
+    async (error) => {
+      const { el, root, bar, getMe } = await mount(true);
+      getMe.mockRejectedValueOnce(error);
+      bar!.shadowRoot!.querySelector("wt-button")!.click();
+      await flush(el);
+      expect(root.querySelector("[data-test=safe-mode]")).not.toBeNull();
+      const dialog = root.querySelector("[data-test=box-restart-dialog]");
+      expect(dialog).not.toBeNull();
+      expect(dialog!.querySelectorAll("wt-switch")).toHaveLength(4);
+      expect(dialog!.querySelector("[data-test=box-restart-confirm]")).toHaveProperty(
+        "disabled",
+        true,
+      );
+      const actions = dialog!.querySelector("wt-form-actions");
+      expect(actions).toHaveProperty("error", codeMessage("connection.failed"));
+      await select(root);
+      expect(actions).toHaveProperty("error", "");
+    },
+  );
+
+  it("accepts a changed list without waiting to see the box go away", async () => {
+    const { el, root, bar, getMe } = await mount(true);
+    bar!.shadowRoot!.querySelector("wt-button")!.click();
+    await flush(el);
+    await select(root);
+    root.querySelector<HTMLElement>("[data-test=box-restart-confirm]")!.click();
+    await flush(el);
+    getMe.mockResolvedValue({
+      ...meResponse,
+      permissions: [...meResponse.permissions, "node.manage"],
+      safeMode: true,
+      safeModeParts: all.slice(1),
+    });
+    await expect
+      .poll(() => bar!.getAttribute("message"), { timeout: 4000 })
+      .toContain(t("mode.safe.without.bookings"));
+  });
+
+  it("refreshes the held parts before opening the window after another restart", async () => {
+    const { el, root, bar, getMe } = await mount(true);
+    getMe.mockResolvedValue({
+      ...meResponse,
+      permissions: ["node.manage", ...meResponse.permissions],
+      safeMode: true,
+      safeModeParts: ["orders"],
+    });
+    bar!.shadowRoot!.querySelector("wt-button")!.click();
+    await flush(el);
+    const switches = root.querySelectorAll("[data-test=box-restart-dialog] wt-switch");
+    expect(switches).toHaveLength(1);
+    expect(switches[0]).toHaveProperty("description", "");
+  });
+
+  it("selects Cloud with orders, clears orders with Cloud and submits just the remaining choice", async () => {
+    const { el, root, bar, endSafeMode } = await mount(
+      true,
+      true,
+      ["bookings", "orders", "cloud"],
+      { parts: ["orders", "cloud"], stopped: false },
+    );
+    expect.soft(bar?.getAttribute("message")).toContain(t("mode.safe.uncertain"));
+    bar!.shadowRoot!.querySelector("wt-button")!.click();
+    await flush(el);
+    const switches = () =>
+      Array.from(
+        root.querySelectorAll("[data-test=box-restart-dialog] wt-switch"),
+        (item) => item.shadowRoot!.querySelector("input")!.checked,
+      );
+    const confirm = root.querySelector<HTMLElement>("[data-test=box-restart-confirm]")!;
+    expect(confirm).toHaveProperty("disabled", true);
+    expect.soft(confirm).toHaveProperty("variant", "secondary");
+    expect
+      .soft(root.querySelectorAll("wt-switch")[1])
+      .toHaveProperty("description", t("mode.safe.needs_cloud"));
+    expect(switches()).toEqual([false, false, false]);
+    await select(root, 1);
+    expect(confirm).toHaveProperty("variant", "primary");
+    expect(switches()).toEqual([false, true, true]);
+    await select(root);
+    expect(root.querySelector("[data-test=box-restart-what]")?.textContent).toBe(
+      t("mode.safe.all"),
+    );
+    await select(root, 2);
+    expect(switches()).toEqual([true, false, false]);
+    confirm.click();
+    await flush(el);
+    expect(endSafeMode).toHaveBeenCalledExactlyOnceWith(["bookings"]);
+  });
+
+  it("names the single part tried before an early stop", async () => {
+    const { bar } = await mount(true, true, ["bookings"], { parts: ["bookings"], stopped: true });
+    expect(bar?.getAttribute("message")).toBe(
+      t("mode.safe.stopped").replace("{on}", t("mode.safe.with.bookings")) +
+        " " +
+        t("mode.safe.return").replace("{off}", t("mode.safe.without.bookings")),
+    );
+  });
+
+  it("clears the banner when the administrator disables the last paused module", async () => {
+    history.replaceState(null, "", "/modules");
+    const me = {
+      ...meResponse,
+      permissions: [...meResponse.permissions, "person.admin", "payments.providers.manage"],
+      modules: ["venue-service", "payments"],
+    };
+    let enabled = true;
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+      api: stubApi({
+        getMe: async () =>
+          enabled
+            ? { ...me, safeMode: true, safeModeParts: ["bookings"], stoppedModules: ["bookings"] }
+            : me,
+        listModules: async () => [
+          { id: "bookings", category: "module", enabled, applied: false, revision: 1 },
+          { id: "payments", category: "module", enabled: true, applied: true, revision: 1 },
+          { id: "stripe", category: "card-provider", enabled: true },
+        ],
+        listPaymentProviders: async () => [],
+        listReaders: async () => [],
+        setModuleState: async () => {
+          enabled = !enabled;
+          return { enabled, applied: false, revision: 2 };
+        },
+      }),
+      request: stubRequest,
+    });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelector("[data-test=safe-mode]")).not.toBeNull();
+    const modules = root.querySelector("dashboard-modules-screen")!.shadowRoot!;
+    const table = modules.querySelector("wt-data-table")!.shadowRoot!;
+    expect(table.querySelector("[data-test=switch-stripe]")).not.toBeNull();
+    table.querySelector<HTMLElement>("[data-test=switch-bookings]")!.click();
+    await flush(el);
+    modules.querySelector<HTMLElement>("[data-test=confirm-provider-state]")!.click();
+    await expect.poll(() => root.querySelector("[data-test=safe-mode]")).toBeNull();
+    table.querySelector<HTMLElement>("[data-test=switch-bookings]")!.click();
+    await flush(el);
+    modules.querySelector<HTMLElement>("[data-test=confirm-provider-state]")!.click();
+    await expect.poll(() => root.querySelector("[data-test=safe-mode]")).not.toBeNull();
+  });
+
+  it("omits the warning on a normal start", async () => {
+    expect((await mount(true, false)).bar).toBeNull();
+  });
+
+  it("asks a manager for an administrator sign-in in place", async () => {
+    const { el, root, bar, endSafeMode, getMe } = await mount(false);
+    expect(bar).not.toBeNull();
+    bar!.shadowRoot!.querySelector("wt-button")!.click();
+    await flush(el);
+    expect(root.querySelector("wt-dialog[data-test=permission-sign-in]")).toHaveProperty(
+      "heading",
+      es["permission_sign_in.admin"].replace("{action}", es["mode.safe.end"].toLowerCase()),
+    );
+    expect(root.querySelector("[data-test=box-restart-dialog]")).toBeNull();
+    getMe.mockResolvedValue({
+      ...meResponse,
+      safeMode: true,
+      safeModeParts: all,
+      personId: "admin",
+      permissions: ["venue.view", "node.manage"],
+    });
+    emitLoggedIn(login(el)!);
+    await expect.poll(() => root.querySelector("[data-test=box-restart-dialog]")).not.toBeNull();
+    expect(endSafeMode).not.toHaveBeenCalled();
+  });
+
+  it("keeps checking after offering Reload", { timeout: 20000 }, async () => {
+    const { el, root, bar, getMe } = await mount(true);
+    el.reload = vi.fn();
+    bar!.shadowRoot!.querySelector("wt-button")!.click();
+    await flush(el);
+    await select(root);
+    root.querySelector<HTMLElement>("[data-test=box-restart-confirm]")!.click();
+    await flush(el);
+    getMe.mockRejectedValue({ code: "server.internal", status: 404 });
+    let recovery = false;
+    el.request = async (path, method) =>
+      path === "/recovery-api/status" && method === "GET"
+        ? ({ level: recovery ? "recovery" : "normal", failures: 1 } as never)
+        : stubRequest(path, method);
+    await expect.poll(() => getMe.mock.calls.length, { timeout: 3500 }).toBeGreaterThan(1);
+    expect(bar!.getAttribute("message")).toBe(t("box_status.restart.done"));
+    expect(bar!.shadowRoot!.querySelector("wt-button")).toBeNull();
+    recovery = true;
+    await expect
+      .poll(() => bar!.getAttribute("message"), { timeout: 3500 })
+      .toBe(t("mode.safe.failed"));
+    expect(overview(el)).not.toBeNull();
+    expect(el.reload).not.toHaveBeenCalled();
+    expect(bar!.getAttribute("action-label")).toBe(t("update.reload"));
+    const pending = deferred<never>();
+    const check = vi.fn(() => pending.promise);
+    el.request = check;
+    await expect.poll(() => check.mock.calls.length, { timeout: 3500 }).toBe(1);
+    el.requestUpdate();
+    await el.updateComplete;
+    const link = bar!.shadowRoot!.querySelector("wt-button")?.shadowRoot!.querySelector("a");
+    expect(link?.getAttribute("href")).toBe("/");
+    const navigate = vi.fn((event: Event) => event.preventDefault());
+    link!.addEventListener("click", navigate, { once: true });
+    link!.click();
+    expect(navigate).toHaveBeenCalledOnce();
+    pending.resolve({ level: "recovery" } as never);
+    getMe.mockRejectedValue({ code: "connection.failed" });
+    await expect
+      .poll(() => bar!.getAttribute("message"), { timeout: 3500 })
+      .toBe(t("box_status.restart.done"));
+    expect(bar!.shadowRoot!.querySelector("wt-button")).toBeNull();
+    getMe.mockResolvedValue(meResponse);
+    await expect.poll(() => bar!.isConnected, { timeout: 3500 }).toBe(false);
+  });
+
+  it("returns keyboard focus to the choice on Cancel", async () => {
+    const { el, root, bar } = await mount(true);
+    const button = bar!.shadowRoot!.querySelector("wt-button")!;
+    button.focus();
+    button.click();
+    await flush(el);
+    root.querySelector<HTMLElement>("[data-test=box-restart-stop]")!.click();
+    await flush(el);
+    expect(bar!.shadowRoot!.activeElement).toBe(button);
+  });
+
+  it.each([true, false])(
+    "lets an administrator stop, retry and see the box back (safe mode %s)",
+    async (safeMode) => {
+      const { el, root, bar, endSafeMode, getMe } = await mount(true);
+      expect(bar?.closest(".banner-row")).toBeTruthy();
+      expect(bar?.getAttribute("tone")).toBe("warning");
+      expect(bar?.getAttribute("message")).toBe(fullMessage());
+      const ask = async () => {
+        bar!.shadowRoot!.querySelector("wt-button")!.click();
+        await flush(el);
+        expect(root.querySelector("[data-test=box-restart-what]")?.textContent).toBe(
+          t("mode.safe.restart"),
+        );
+      };
+      await ask();
+      root.querySelector<HTMLElement>("[data-test=box-restart-stop]")!.click();
+      await flush(el);
+      expect(endSafeMode).not.toHaveBeenCalled();
+      await ask();
+      const confirm = () =>
+        root.querySelector<HTMLElement>("[data-test=box-restart-confirm]")!.click();
+      await select(root);
+      endSafeMode.mockRejectedValueOnce({ code: "node.read_only" });
+      confirm();
+      await flush(el);
+      expect(
+        root.querySelector("[data-test=box-restart-dialog]")?.shadowRoot?.textContent,
+      ).toContain(t("mode.safe.read_only"));
+      confirm();
+      await flush(el);
+      expect(endSafeMode).toHaveBeenCalledTimes(2);
+      expect(root.querySelector("[data-test=safe-mode]")?.getAttribute("message")).toBe(
+        t("box_status.restart.done"),
+      );
+      if (safeMode) getMe.mockRejectedValueOnce({ code: "server.internal", status: 404 });
+      else
+        getMe.mockResolvedValueOnce({
+          ...meResponse,
+          permissions: [...meResponse.permissions, "node.manage"],
+          safeMode: true,
+          safeModeParts: all,
+        });
+      getMe.mockRejectedValueOnce({ code: "connection.failed" }).mockResolvedValue({
+        ...meResponse,
+        permissions: [...meResponse.permissions, "node.manage"],
+        safeMode,
+        safeModeParts: safeMode ? all : undefined,
+      });
+      await expect
+        .poll(() => root.querySelector("[data-test=safe-mode]")?.getAttribute("message"), {
+          timeout: 9500,
+        })
+        .toBe(safeMode ? fullMessage() : undefined);
+      expect(overview(el)).not.toBeNull();
+    },
+  );
+});
+
 describe("dashboard-app: build updates", () => {
   type Banner = HTMLElement & { message: string; actionLabel: string };
   const bar = (el: DashboardApp) =>

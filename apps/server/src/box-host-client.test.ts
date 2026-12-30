@@ -147,7 +147,8 @@ describe("boxHostClient().upgradeStatus", () => {
     { ok: true, result: { ...result, attemptId: "" } },
   ])("omits an absent or invalid result %j", async (reply) => {
     const h = await host(answer(reply));
-    expect((await boxHostClient({ socketPath: h.path }).upgradeStatus()).result).toBeNull();
+    const read = await boxHostClient({ socketPath: h.path }).upgradeStatus();
+    expect(read).toEqual({ result: null, waiting: null, ...(!reply.ok && { unread: true }) });
   });
 
   const waiting = { version: "1.2.3", since: "2026-11-21T02:30:00.000Z", reason: "space" };

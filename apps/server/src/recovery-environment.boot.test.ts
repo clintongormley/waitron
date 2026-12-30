@@ -1,3 +1,4 @@
+import { mintMasterKey, WRONG_MASTER_KEY } from "./testing/master-key.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import * as filesystem from "node:fs/promises";
 import { mkdtemp, mkdir, rm, readFile, writeFile, readdir, stat } from "node:fs/promises";
@@ -90,7 +91,7 @@ it.each([
       [
         "set-up",
         "Set up again",
-        "Only if there is no backup. All data will be lost.",
+        "Only if there is no backup. The restaurant starts without its data.",
         "Set up again",
       ],
     ]) {
@@ -102,6 +103,13 @@ it.each([
       ).text();
       expect(form).toContain(`<h1>${name}</h1>`);
       expect(form).toContain(detail);
+      expect(form).toContain('name="email"');
+      expect(form).toContain(`&amp;${query}=&amp;key="`);
+      const key = await (
+        await surface.request("https://box.test/?" + query + "&key", {}, { incoming: { socket } })
+      ).text();
+      expect(key).toContain('name="masterKey"');
+      expect(key).not.toContain('name="email"');
       expect(form).toContain('action="/recovery-api/environment/start-again');
       expect(form).toContain('value="keep" formnovalidate autofocus>Stop</button>');
       expect(form).toContain(
@@ -114,6 +122,7 @@ it.each([
   expect((await readRecoveryState(f.stateDir)).failures).toBe(3);
 });
 
+const email = "robin@example.test";
 const PASSWORD = "the administrator password";
 async function recoveryFixture(
   role: "admin" | "manager" = "admin",
@@ -125,6 +134,7 @@ async function recoveryFixture(
   if (stamp) await stampDeployment(database, stamped);
   await seedPersons(database, {
     displayName: "Robin",
+    email,
     role,
     status,
     passwordHash: hashPassword(PASSWORD),
@@ -223,6 +233,22 @@ async function post(
   }
 }
 
+it("requires the matching administrator or the installed key before moving data", async () => {
+  const { secret } = await mintMasterKey(suite.db);
+  const f = await recoveryFixture();
+  const app = await f.boot();
+  const move = (fields: Record<string, string>) =>
+    post(app, { choice: "move", ...fields }, { recover: true });
+  expect((await move({ password: PASSWORD })).status).toBe(400);
+  expect((await move({ email: "other@example.test", password: PASSWORD })).status).toBe(403);
+  const denied = await move({ masterKey: WRONG_MASTER_KEY });
+  expect(denied.status).toBe(403);
+  expect(await denied.text()).toContain('name="masterKey"');
+  expect(await readFile(join(f.venueDir, "venue.db"))).toEqual(f.original);
+  expect((await move({ masterKey: secret })).status).toBe(200);
+  expect(f.exit).toHaveBeenCalledWith(0);
+});
+
 it("moves the installed database unchanged and requests a restart", async () => {
   const f = await recoveryFixture();
   await ensureBoxSecrets({
@@ -233,7 +259,7 @@ it("moves the installed database unchanged and requests a restart", async () => 
   });
   const oldSecrets = await readFile(join(f.stateDir, "secrets.env"), "utf8");
   const app = await f.boot();
-  const response = await post(app, { choice: "move", password: PASSWORD });
+  const response = await post(app, { choice: "move", email, password: PASSWORD });
   expect(response.status).toBe(200);
   const answer = await response.text();
   expect(answer).toContain("<h1>The box is restarting</h1>");
@@ -255,7 +281,7 @@ it("moves the installed database unchanged and requests a restart", async () => 
   expect(environment.WAITRON_ENV).toBe("production");
   expect(environment.WAITRON_CREDENTIALS_KEY).toBeUndefined();
   expect((await readRecoveryState(f.stateDir)).level).toBe("normal");
-  expect((await post(app, { choice: "move", password: PASSWORD })).status).toBe(409);
+  expect((await post(app, { choice: "move", email, password: PASSWORD })).status).toBe(409);
 });
 
 it("logs a Move whose restart fails, leaves nothing unhandled, and keeps serving the page", async () => {
@@ -264,7 +290,7 @@ it("logs a Move whose restart fails, leaves nothing unhandled, and keeps serving
   f.exit.mockImplementation(() => {
     throw new Error("exit failed");
   });
-  const answer = await post(app, { choice: "move", password: PASSWORD }, { recover: true });
+  const answer = await post(app, { choice: "move", email, password: PASSWORD }, { recover: true });
   expect(answer.status).toBe(200);
   expect(await answer.text()).toContain("/?recover=backup&box-language=en-GB");
   await vi.waitFor(() =>
@@ -305,10 +331,10 @@ it.each([
 ])("refuses $status $role without changing the database", async ({ role, status }) => {
   const f = await recoveryFixture(role, status);
   const app = await f.boot();
-  const response = await post(app, { choice: "move", password: PASSWORD });
+  const response = await post(app, { choice: "move", email, password: PASSWORD });
   expect(response.status).toBe(403);
   expect(await response.text()).toContain(
-    '<p id="environment-password-error">This is not an administrator&#39;s password.</p>',
+    formLine("That email and password are not an administrator's."),
   );
   expect(await readFile(join(f.venueDir, "venue.db"))).toEqual(f.original);
   expect(f.exit).not.toHaveBeenCalled();
@@ -319,7 +345,7 @@ it("gives a request refusal if the environment recovery cannot read the database
   const app = await f.boot();
   const saved = join(f.venueDir, "venue.saved");
   await filesystem.rename(join(f.venueDir, "venue.db"), saved);
-  const response = await post(app, { choice: "move", password: PASSWORD });
+  const response = await post(app, { choice: "move", email, password: PASSWORD });
   expect(response.status).toBe(409);
   expect(await response.text()).toContain(formLine("Request unsuccessful, please try again."));
   expect(await readFile(saved)).toEqual(f.original);
@@ -359,7 +385,7 @@ it("offers the password and safe Stop in English and Spanish only over HTTPS", a
     {
       method: "POST",
       headers: { Origin: "https://box.test" },
-      body: new URLSearchParams({ choice: "move", password: "wrong" }),
+      body: new URLSearchParams({ choice: "move", email, password: "wrong" }),
     },
     { incoming: { socket: new TLSSocket(new Socket()).destroy() } },
   );
@@ -368,7 +394,7 @@ it("offers the password and safe Stop in English and Spanish only over HTTPS", a
   expect(retry).toContain("<h1>Recover from backup</h1>");
   expect(retry).toContain("start-again?box-language=en-GB&amp;recover");
   expect(retry).toContain('aria-invalid="true"');
-  const empty = await post(app, { choice: "move", password: "" });
+  const empty = await post(app, { choice: "move", email, password: "" });
   expect(empty.status).toBe(400);
   expect(await empty.text()).toContain('aria-invalid="true"');
   const duplicate = await app.request(
@@ -415,10 +441,14 @@ describe("unsent invoices on the wrong box", () => {
   it("warns before either choice and logs when pending records cannot be counted", async () => {
     const { f, pages } = await openPages("production", 2);
     await filesystem.rename(join(f.venueDir, "venue.db"), join(f.venueDir, "venue.saved"));
-    for (const page of await pages())
-      expect(page).toContain(
-        "The box does not send invoice records to the tax agency from the data it sets aside.",
-      );
+    const html = await pages();
+    expect(html[0]).toContain(
+      "This data stays on the box, but only invoice records in the backup you recover can still be sent to the tax agency.",
+    );
+    expect(html[1]).toContain("This data stays on the box but is no longer used or sent.");
+    expect(html[2]).toContain(
+      "This data stays on the box, but only invoice records in the backup you recover can still be sent to the tax agency.",
+    );
     expect(f.log).toHaveBeenCalledWith("warn", "recovery.unsent_count_failed");
   });
   it.each([
@@ -433,6 +463,13 @@ describe("unsent invoices on the wrong box", () => {
       const html = await pages();
       expect(html[0]).toContain("This box cannot use this restaurant");
       expect(html[1]).toContain('name="password"');
+      if (line) {
+        expect(html[0]).toContain(
+          "This data stays on the box, but only records in the backup you recover can still be sent.",
+        );
+        expect(html[1]).toContain("This data stays on the box but is no longer used or sent.");
+        expect(html[2]).toContain("Only records in the backup can still be sent.");
+      } else for (const page of html) expect(page).not.toContain("This data stays");
       for (const page of html) {
         if (line) expect(page).toContain('<p class="line">' + line + "</p>");
         else expect(page).not.toContain("invoice record");
@@ -449,7 +486,7 @@ describe("unstamped non-production history", () => {
     const f = await recoveryFixture("admin", "active", history.db, false);
     const app = await f.boot();
     expect((await reportAndPage(app)).report).toContain("deployment.environment_mismatch");
-    expect((await post(app, { choice: "move", password: PASSWORD })).status).toBe(200);
+    expect((await post(app, { choice: "move", email, password: PASSWORD })).status).toBe(200);
     const [stem] = await readdir(join(f.stateDir, "records/set-aside"));
     expect(await readFile(join(f.stateDir, "records/set-aside", stem!, "venue/venue.db"))).toEqual(
       f.original,
@@ -470,7 +507,7 @@ it("boots real HTTPS first setup after Move and previews another backup", async 
   const ca = await readFile(join(f.stateDir, "tls/ca.crt"));
   await writeFile(join(f.stateDir, "trading.env"), "WAITRON_ENV=production\n");
   const app = await f.boot();
-  expect((await post(app, { choice: "move", password: PASSWORD })).status).toBe(200);
+  expect((await post(app, { choice: "move", email, password: PASSWORD })).status).toBe(200);
   const sourceNode = "ca278f55-6259-4658-a90c-faf628c0441b";
   await suite.db
     .insert(taxpayer)
@@ -612,7 +649,7 @@ it("explains and logs an unavailable Move without moving the database", async ()
   const f = await recoveryFixture();
   const app = await f.boot();
   await writeFile(join(f.stateDir, "records"), "retained non-folder");
-  const response = await post(app, { choice: "move", password: PASSWORD });
+  const response = await post(app, { choice: "move", email, password: PASSWORD });
   expect(response.status).toBe(409);
   const html = await response.text();
   expect(html).toContain("cannot be moved aside");
@@ -633,7 +670,7 @@ it("rechecks a corrected saved environment before moving the installed database"
   await writeFile(join(f.stateDir, "trading.env"), "WAITRON_ENV=production\n");
   const app = await f.boot();
   await writeFile(join(f.stateDir, "trading.env"), "WAITRON_ENV=preproduction\n");
-  const response = await post(app, { choice: "move", password: PASSWORD });
+  const response = await post(app, { choice: "move", email, password: PASSWORD });
   expect(response.status).toBe(409);
   expect(await response.text()).toContain("no longer offered");
   expect(await readFile(join(f.venueDir, "venue.db"))).toEqual(f.original);
@@ -675,6 +712,6 @@ it("authorizes Move using an administrator password committed only in a retained
     { roots: f, baseEnv: f.baseEnv, onFinished: async () => {} },
     async () => "<main></main>",
   );
-  expect((await post(app, { choice: "move", password: PASSWORD })).status).toBe(403);
-  expect((await post(app, { choice: "move", password })).status).toBe(200);
+  expect((await post(app, { choice: "move", email, password: PASSWORD })).status).toBe(403);
+  expect((await post(app, { choice: "move", email, password })).status).toBe(200);
 });

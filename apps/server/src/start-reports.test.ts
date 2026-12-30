@@ -150,6 +150,7 @@ it("notes nothing for a build not released, and deletes what waits once the choi
   expect(await send(b.reports)).toBe(false);
   await b.reports.noteFailure(full);
   await expect(readFile(b.at(START_REPORTS_FILE))).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await b.reports.detailsFor(full)).toEqual({ code: full, unsent: true });
   await b.choose({ enabled: true });
   expect(await send(b.reports)).toBe(false);
   expect(b.received).toEqual([]);
@@ -196,12 +197,19 @@ it("says a report was accepted only for the latest failure since the box ran pro
   const b = await box();
   Object.assign(b.reply, { status: 400, body: '{"error":"invalid_input"}' });
   await b.reports.noteFailure(full);
+  expect(await b.reports.detailsFor(full)).toEqual({ code: full, unsent: true });
   expect([await send(b.reports), await b.reports.acceptedFor(full)]).toEqual([false, false]);
+  expect(await b.reports.detailsFor(full)).toEqual({ code: full, unsent: false });
   b.reply.body = '{"accepted":true}';
   await b.reports.noteFailure("unknown", new Error("x"));
   b.reply.status = 503;
   await send(b.reports);
   expect(await b.reports.acceptedFor("unknown")).toBe(false);
+  expect(await b.reports.detailsFor("unknown")).toEqual({
+    code: "server.start_failed",
+    unsent: false,
+  });
+  expect(await b.reports.detailsFor(full)).toBeUndefined();
   b.reply.status = 200;
   await send(b.reports);
   expect(await b.restart().acceptedFor("unknown")).toBe(true);
@@ -313,6 +321,13 @@ describe("the program that starts Waitron", () => {
     await writeFile(join(b.venueDir, "venue.db"), "not a database".repeat(400));
     await expect(b.start(serves)).rejects.toThrow();
     expect(b.bodies()).toMatchObject([{ code: "provisioning.database_unreachable", count: 1 }]);
+    for (let i = 0; i < 2; i++) await expect(b.start(serves)).rejects.toThrow();
+    const page = await openPage(b);
+    for (const url of ["/?report", "/recovery-api/report"]) {
+      const output = await page("en", url);
+      expect(output).toContain("provisioning.database_unreachable");
+      expect(output).toContain("server.boot_failed");
+    }
   });
 
   it("sends three failures as one report from the page, once there is internet", async () => {
@@ -356,6 +371,10 @@ describe("the program that starts Waitron", () => {
     const crash = { code: "server.start_failed", count: 1 };
     await vi.waitFor(() => expect(b.bodies()).toMatchObject([crash, { code: hung, count: 2 }]));
     expect(await page()).toMatch(sentence);
+    expect((await page("en", "/?report")).replaceAll("<wbr>", "")).toContain("server.start_failed");
+    expect(await page("en", "/recovery-api/report")).toContain(
+      "Last error: server.start_failed at",
+    );
   });
 
   const noSpace = async () => ({ bavail: 0, frsize: 4096 });
@@ -368,8 +387,8 @@ describe("the program that starts Waitron", () => {
     onTestFinished(() => void vi.useRealTimers());
     let app!: Hono;
     await b.start(boom, { ...over, serveRecovery: async (served) => void (app = served) });
-    return async (language = "en") =>
-      (await app.request("/", { headers: { "accept-language": language } })).text();
+    return async (language = "en", url = "/") =>
+      (await app.request(url, { headers: { "accept-language": language } })).text();
   }
 
   it.each([

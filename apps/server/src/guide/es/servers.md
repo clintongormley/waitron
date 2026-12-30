@@ -101,6 +101,24 @@ reserva. El servidor principal anterior del que este tomó el relevo se borra de
 
 Si la lista no se carga después de **Retirar del local** o **Quitar de la lista**, elige **Reintentar** para ver la lista actual antes de hacer otro cambio.
 
+## Arrancar en modo seguro {#safe-mode}
+
+Si el servidor principal falla varias veces al arrancar, abre su dirección segura. Si aparece
+**Arrancar en modo seguro**, elige esa opción, introduce el correo y la contraseña de un administrador o la clave maestra y confirma.
+
+Puedes seguir tomando pedidos, enviarlos a cocina, imprimir y cobrar en efectivo. Para cobrar con
+tarjeta, usa un datáfono independiente. Las reservas se conservan, pero no se ven. Se desactivan
+los pedidos en línea y los servicios de Waitron Cloud, incluidas sus copias de seguridad y sus correos.
+
+Si el Panel indica **Desactivado en modo seguro**, deja los ajustes como están. Puedes seguir enviando correos con tu propio servidor de correo.
+
+Mientras las reservas estén desactivadas, no puedes descontar la señal de una reserva de la cuenta. Puedes devolverla después en **Reservas**.
+Si solo guardas copias de seguridad en Waitron Cloud, las nuevas versiones no se instalan automáticamente mientras Cloud esté desactivado.
+
+El modo seguro sigue activo aunque reinicies el servidor. Cuando puedas interrumpir el servicio, pulsa **Elegir qué activar** en el Panel. Si se te pide, inicia sesión como administrador. Activa una o varias opciones. Al activar los pedidos en línea también se activa Waitron Cloud.
+
+Pulsa **Activar y reiniciar**. Ninguna caja puede vender mientras se reinicia Waitron. Si no arranca, Waitron vuelve a intentarlo con los ajustes anteriores. El aviso indica qué sigue desactivado. El modo seguro termina cuando no queda nada por activar.
+
 ## Restablecer un servidor en modo Demostración o Preparación {#reset-this-box}
 
 Abre **Servidores** desde la dirección del propio servidor y elige **Restablecer este servidor** en el menú de la fila **Este servidor**. Necesitas el permiso **Gestionar servidores**. Si un servidor de reserva sigue formando parte del local, sigue los pasos de [Retirar un servidor de reserva](servers.md#remove-a-spare).
@@ -114,6 +132,8 @@ Para abrir el restaurante de verdad con la configuración con la que has practic
 Escribe la palabra que aparece, elige **Restablecer este servidor** y vuelve a iniciar sesión si se te pide. El servidor conserva su certificado. Espera a que se abra la configuración inicial y elige cómo quieres configurar el servidor.
 
 ## Iniciar aquí si ha fallado el servidor principal {#emergency}
+
+Si no tienes servidor de reserva y el servidor no arranca, abre su dirección HTTPS en otro dispositivo. Si aparece **Guardar una copia de seguridad**, elige esa opción e introduce la clave maestra. Deja la página abierta y comprueba el archivo en Descargas. Antes de restaurarlo con la clave maestra, apaga el servidor anterior y déjalo apagado. El archivo no incluirá las ventas posteriores. Si la página avisa de que otro servidor no puede arrancar con esta copia, usa una copia anterior.
 
 Usa un servidor de reserva que haya terminado de unirse a este local. Apaga el servidor principal
 anterior y mantenlo apagado, porque dos servidores principales encendidos podrían cobrar y enviar

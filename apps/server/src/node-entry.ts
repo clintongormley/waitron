@@ -1,3 +1,4 @@
+import { beginChoice } from "./safe-mode.js";
 import { endFinishedSetup, readGoLiveSwap } from "@waitron/provisioning";
 import { endFinishedTlsRepair } from "./box-tls-repair.js";
 import { LOGS_DIR, venueDirOf } from "@waitron/store";
@@ -394,6 +395,7 @@ async function startOrServePage(deps: EntryDeps, reports: StartReports): Promise
         state: reset
           ? { ...withFailureCode(current, reason, now()), level: "recovery" }
           : fullDiskAtStart(current, now()),
+        olderLog: true,
         ...(reset ? { refusedAtStart: true } : { uncounted: true }),
         logDir: deps.logDir ?? join(rooted.stateDir, LOGS_DIR),
         knownSecrets: await boxSecrets(deps.baseEnv, rooted.stateDir),
@@ -681,6 +683,7 @@ async function runAdmittedEntry(
     if (typeof error === "object" && error !== null) recordedCodes.set(error, kept);
   };
 
+  let trial: Exclude<Awaited<ReturnType<typeof beginChoice>>, string>;
   let server: StartedEntryServer;
   try {
     const migrationsRoot = deps.migrationsRoot ?? DEFAULT_MIGRATIONS_ROOT;
@@ -826,6 +829,14 @@ async function runAdmittedEntry(
       // query first touched the changed schema.
       await (deps.assertNotAhead ?? assertNotAhead)(deps.venueDir, migrationsRoot);
 
+      const choice = await beginChoice(deps.stateDir, readVariable(env, "WAITRON_NODE_ID"));
+      if (typeof choice === "string") {
+        attempt = await changeState(deps, (current) =>
+          current.refused
+            ? current
+            : afterFailure(retryStart(choice)(current), BOOT_INCOMPLETE, now()),
+        );
+      } else trial = choice;
       // Backup reloads need the unmerged base to distinguish file and process settings.
       server = await deps.startServer(env, deps.baseEnv, { previousStop });
     } finally {
@@ -846,9 +857,16 @@ async function runAdmittedEntry(
   deps.installShutdownHandlers({
     stateDir: deps.stateDir,
     markRestart: server.markRestart,
-    close: () => server.close(),
+    close: async () => {
+      await trial?.adopt().catch(() => deps.log("warn", "recovery.state_write_failed", {}));
+      return server.close();
+    },
     // A restart the server asked for itself is not a failed start.
-    beforeRestart: () => (void reports.takeBackStarting(), takeBackAttempt()),
+    beforeRestart: async () => {
+      void reports.takeBackStarting();
+      await trial?.adopt();
+      await takeBackAttempt();
+    },
   });
   // A box waiting for its peers has answered, but its start has not finished: a failure after the
   // wait is a failed start, and the wait alone is not staying up.
@@ -858,6 +876,7 @@ async function runAdmittedEntry(
     await failStart(error);
     throw error;
   }
+  await trial?.running().catch(() => deps.log("warn", "recovery.state_write_failed", {}));
   if (attempt.after.triedAgain) {
     await persistState(deps, (current) => {
       if (current.clears !== attempt.after.clears) return current;
@@ -867,6 +886,7 @@ async function runAdmittedEntry(
     });
   }
   deps.scheduleStayedUp(STAYED_UP_MS, () => {
+    void trial?.adopt().catch(() => deps.log("warn", "recovery.state_write_failed", {}));
     void persistState(deps, stayedUpClear);
     void reports.ranProperly().then(() => reports.keepSending());
     void endFinishedSetup(deps.stateDir).catch((error: unknown) => {

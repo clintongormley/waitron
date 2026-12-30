@@ -327,14 +327,15 @@ guides use this subset:
 - one level-1 heading, first, which is the page's title;
 - level-2 headings, each ending `{#id}`, where the id is a lower-case letter followed by lower-case
   letters, digits and hyphens, is not repeated on the page and does not end `-heading`;
-- paragraphs, and one level of `- ` bullet list whose continuation lines are indented two spaces;
+- paragraphs and one level of bullets (`- `) or numbered steps (`1. `), with two spaces
+  before a continuation line. The browser numbers the steps from one in source order;
 - `**bold**`, `_emphasis_`, `` `code` ``, and links to another guide, written
   `[text](modifiers.md)` or `[text](modifiers.md#lists)`.
 
 The characters `<`, `>`, `&` and the quotes are escaped wherever they appear, so a placeholder such
 as `**<department> receipt logo**` reads as text. The renderer also refuses the shapes it checks
 for, each a `fail(…)` or `failAt(…)` call in that file, throwing an error that names the line.
-Measured 2026-10-19 by calling `renderGuide` from `node`: a table row starting with `|`, `1. one`,
+Measured 2026-10-19 by calling `renderGuide` from `node`: a table row starting with `|`,
 `### Sub`, a link to `https://example.com` and an unclosed `**` were each refused with their line
 number; `<b>hi</b>` rendered as `&lt;b&gt;hi&lt;/b&gt;`; and `[m](modifiers.md#lists)` rendered as
 `<a href="modifiers#lists">m</a>`. A link is written relative, so it stays in the reader's
@@ -1515,14 +1516,14 @@ in A129; the receipts are in the profile's header.
 
 The title, the lines under it and whether **Try again** stands there are fixed, chosen by the error
 code from one table (`START_FAILURE_CAUSES`, `apps/server/src/start-failure-cause.ts`), in the
-page's language. The rows and forms for **Recover from backup**, **Set up again**, **Discard this recovery**,
+page's language. On a version that does not work, the lines also depend on which of the restaurant's boxes this is and, on a main box, on whether the host installs new versions by itself. Each request for the page asks the host at most once (`apps/server/src/start-failure-install.ts`). The rows and forms for **Recover from backup**, **Set up again**, **Discard this recovery**,
 **Reset this box** and **Go back to Preparation** warn about possible loss. A code the table does not hold gives "Waitron did not start".
 
-Each way out the box allows is a row that opens a page of its own (`/?bookings`, `/?go-back`,
+Each way out the box allows is a row that opens a page of its own (`/?safe`, `/?go-back`,
 `/?reset`, `/?discard`, `/?recover`, `/?set-up`, `/?setup`), over HTTPS only. For damaged data or settings, **Open setup**
 asks for the administrator password when the box can read it. A readable restaurant with no
 administrator password has no row. Only the last browser to open setup can use the two choices.
-**Back** ends that permission. The box checks its role again before moving files. **Start without bookings** stands only where the page names
+**Back** ends that permission. The box checks its role again before moving files. **Start in safe mode** stands only where the page names
 no cause. On the page for wrong data, a spare or replaced box, or a spare taking over, shows **Try again** and no form, and refuses that form posted directly: the restaurant sells, or may sell, on another box. On all but the spare taking over, the title says that this is not the main box. Below come the steps to the spare box, or to another box for a live restaurant, where the
 cause and the box's place in the pair call for them. The place is read once, from the closed databases
 and the marks beside them, when the page is built (`apps/server/src/start-failure-box.ts`); files that
@@ -1542,7 +1543,9 @@ tries again. A cause that waits for another version has no such five minutes
 ([which causes](../../deploy/README.md#when-the-app-will-not-boot)). Each served page names its start
 in `<meta name="waitron-start">`, and that address names
 the start that answers in `X-Waitron-Recovery`. When the two differ, or the header is missing, the page
-opens `/` in its own language, or `/box-screen` in the box's own browser. It asks again after a network
+opens `/` in its own language, keeping `&report` if another failed start answers while Technical details
+is open. Without that header it opens `/box-screen` if the box's screen answers, or keeps the restart
+page's `recover` address if present. It asks again after a network
 error or an answer of 500 or more that has no `X-Waitron-Waiting`. It stays while a password or the
 reset word is typed, and once a reset is accepted, which has its own wait
 (`apps/setup/src/screens/recovery-reset.ts`).
@@ -1551,9 +1554,9 @@ reset word is typed, and once a reset is accepted, which has its own wait
 **Try again** and a completed **Move** answer with a page titled
 "The box is restarting" with a spinner, and after a minute "Restarting is taking longer than expected."
 Until the program stops, `/` shows that page too. `POST /recovery-api/retry` answers `{"ok":true}` to a
-request that does not accept `text/html`, such as `curl`'s. The page shows no error code,
-failure time, free space, trigger name or log line: **Report a problem** in its header (hidden on the box's own screen) opens `/?report`, where
-**Download report** saves `waitron-report.txt` (`GET /recovery-api/report`,
+request that does not accept `text/html`, such as `curl`'s. Choose **Technical details** at the bottom to see the error code,
+failure time, free space, trigger names and up to 200 log lines, newest first. On another device
+**Download details** saves `waitron-report.txt` (`GET /recovery-api/report`,
 `apps/server/src/start-failure-report.ts`), in English only, with those, the version, why the last
 start failed and the tail of `waitron.log`. Owner decision 2026-09-26: a box that failed during a migration showed `unknown` above
 a tail from the previous, successful run, and the reason was only in `docker logs`, which the
@@ -1598,7 +1601,7 @@ The reports of two of the recovery pages `runEntry` serves, the one served at on
 free space just below the status line; the report of a start refused before it began has none,
 and the full-disk refusal mentions the disk. If the folders are on separate disks, the page says
 only that the box cannot move the files aside (`apps/server/src/recovery-start-again.test.ts`). The report reads the free space again
-on every download, from the lower of the state and
+on every download and visit to Technical details, from the lower of the state and
 venue folders, written by `formatBytes` (`packages/shared/src/bytes-format.ts`),
 and reads "unknown" when the filesystem cannot say; each such read logs
 `recovery.free_space_unreadable` to the process's standard output (`docker logs`; `bootThisProcess`,
@@ -1631,7 +1634,7 @@ can refuse the start four ways:
   `surveyReason` is null.
 
 For `setup.start_again_files_found`, **Recover from backup** and **Set up again** each open a
-confirmation over TLS. Both submit Move with the interrupted setup's administrator password.
+confirmation over TLS. Both submit Move with the interrupted setup administrator’s email and password.
 **Stop** is the first submit button. It returns to the choices without recording a Keep or a Move,
 even with a password filled in. The server still handles a submitted Keep. On HTTP the page offers
 neither choice. A full disk during Move leaves both choices available over HTTPS. The password field works without scripts.
@@ -1733,10 +1736,14 @@ not read, so not masked. It reads the files once before the page is built and ag
 report, and keeps every value it has read, so a key replaced after the page is built stays masked,
 even before the first request. In place of the log, and of the failed start's detail, the report
 says that they are hidden and that a settings file could not be read or a secret value is too short,
-when a box file exists but cannot be read (a missing one adds nothing; one unreadable as the page
+when a box file exists but cannot be read (one unreadable as the page
 is built keeps the log hidden until the next start, since what it held then is unknown), or when a
 set secret is shorter than eight characters, because masking every match of a four-digit PIN would
-show where it is. With no log file the tail still reads "(no log yet)". A secret outside the inventory (such as the
+show where it is. Once the reader sees a node ID in the environment or settings, it also checks
+the credential keys with `loadKeyRing` at that read and each later read. Nonempty environment
+settings take precedence. If the keys are missing or invalid, both the page and the download hide
+the log and the reason taken from it. The check cannot tell whether an absent optional `backup.env`
+ever existed. With no log file the tail still reads "(no log yet)". A secret outside the inventory (such as the
 credentials sealed in `venue_credentials`), one the box never loaded as a variable, a value replaced
 before the page was built, or a spelling other than those four, is still kept out of the report only
 by the convention that params never carry a secret (stated in the header of
@@ -1825,9 +1832,19 @@ registry entries and unreadable spreads. The test header defines its limits.
 - Computed property names, whole objects passed by reference, error subclasses and free text are
   outside the scan. The watchdog writes directly to the log.
 
-### Bookings recovery (A483, 14 November 2026)
+### Safe mode (A2555)
 
-After failed starts reach the existing recovery level, a page that names no cause offers **Start without bookings** when Bookings is effectively On, including an absent override. It opens a form of its own, whose button is **Switch Bookings off and start again**. HTTPS, a local primary role (including a sole box with no saved role row) and an active administrator password are required; Stop changes nothing. The action saves only Bookings Off under the venue lock, then clears failed starts and restarts after the response. It does not offer this action for full-disk, refused-before-start or stopped-while-running pages, and a spare or replaced box refuses it. `recovery-bookings.test.ts` covers saved settings and failed-save behavior; the shared administrator tests own origin, throttle and form parsing. Administrators without a password cannot use this action.
+The page omits **Start in safe mode** for a full disk, a refused start, a spare, a replaced box
+or when no configured part can be paused. Sign in over HTTPS with an administrator’s email and
+password or the master key. The box keeps the saved module settings.
+
+**Choose what to turn on** requires **Manage boxes**. Online orders also select Waitron Cloud.
+The Dashboard lists the paused parts. Tills name Cloud only when it is the only one paused.
+The box keeps the working choice in `safe-mode.json` while it tries the new one. After a failed
+trial it tries the previous choice once. A requested restart or another choice after startup
+accepts the running choice before the two-minute check.
+
+See `recovery-safe-mode.test.ts`, `boot.safe-mode.test.ts` and the trial cases in `node-entry.test.ts`.
 
 ### Wrong-environment recovery (A1501, 11 November 2026)
 
@@ -3018,8 +3035,8 @@ For the Move answer since 29 December 2026, see [the restart page](#the-unauthen
   goes through neither), and HTML-escaped** (owner decision 2026-09-26; the
   tail's span and the personal-data mask are A980 S10's defaults, open to the owner).
   `redactSecrets` masks only a password in a URL, which is why no code's
-  params and no logged message may carry a secret. Its one password form, for `setup.start_again_files_found`, takes
-  the administrator password over HTTPS only (cost if not: a password sent in plain text on the
+  params and no logged message may carry a secret. The form for `setup.start_again_files_found` takes
+  the administrator’s email and password over HTTPS only (cost if not: a password sent in plain text on the
   venue's network); its Move choice is the owner's one exception to never suggesting a removal
   (A1098). Guard: the never-delete cases in
   `apps/server/src/recovery-surface.test.ts`, weaker than their name: they read the text tables,
@@ -3035,6 +3052,10 @@ rule's current wording is in `.claude/rules/data.md`.
 2026-12-28 (A2555): the code, times, free space, trigger names, last failure and log tail are now in
 the text file the page's **Report a problem** saves, not on the page, and are not HTML-escaped there;
 the masks above apply to that file.
+
+2026-12-29 (A2594, owner 07:53) replaces the download-only decision for recovery. The box's own
+screen also opens `/?report`. The page escapes masked log text as HTML. The separate automatic
+start report includes the error code, version, time and count. Anyone who can reach the recovery page can read the masked log without signing in. The automatic report omits the log.
 
 ### Which drawer opens, and who may open it
 

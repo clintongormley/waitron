@@ -164,6 +164,7 @@ export class EmailScreen extends LitElement {
     `,
   ];
 
+  @property({ type: Boolean }) safeMode = false;
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canManage = false;
   @property({ type: Boolean }) canReadCaptured = false;
@@ -561,10 +562,9 @@ export class EmailScreen extends LitElement {
         ? this.#renderInboxPanel()
         : this.#firstRead.render("email-inbox-loading");
     const local = inbox.mode === "local_capture";
+    const paused = this.safeMode && !local && inbox.mode !== "smtp";
     return html`
-      <p class="status" data-test=${local ? "local-capture" : inbox.mode}>
-        ${t(`email.${inbox.mode}`)}
-      </p>
+      ${paused ? (this.canManage ? nothing : html`<p>Waitron Cloud · <span>${t("mode.safe.off")}</span></p>`) : html`<p class="status" data-test=${local ? "local-capture" : inbox.mode}>${t(`email.${inbox.mode}`)}</p>`}
       ${this.#renderInboxPanel()}
       ${
         local && this.canReadCaptured
@@ -750,7 +750,7 @@ export class EmailScreen extends LitElement {
       <h1>${t("email.title")}</h1>
       ${this.#connectionPanel()}
       ${this.canManage ? html`<p><a class="guide" href=${guideHref("email.set-up")}>${t("email.settings.guide")}</a></p>` : nothing}
-      ${this.canManage ? html`<dashboard-email-settings-panel .onConnectionFailure=${this.#settingsFailure} .onGuestFailure=${this.#guestFailure} .onReportFailure=${this.#reportFailure} .api=${this.api} .intent=${this.intent} .canConfigureDailyReport=${this.canConfigureDailyReport}></dashboard-email-settings-panel>` : nothing}
+      ${this.canManage ? html`<dashboard-email-settings-panel .safeMode=${this.safeMode} .onConnectionFailure=${this.#settingsFailure} .onGuestFailure=${this.#guestFailure} .onReportFailure=${this.#reportFailure} .api=${this.api} .intent=${this.intent} .canConfigureDailyReport=${this.canConfigureDailyReport}></dashboard-email-settings-panel>` : nothing}
       ${this.#renderInbox()} ${this.#renderFailures()}
     `;
   }

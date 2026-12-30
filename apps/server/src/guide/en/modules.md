@@ -52,10 +52,7 @@ As an administrator, choose **Turn off** or **Turn on** in the Bookings row menu
 when you can pause service. Tills reconnect; check and resend any station send interrupted by the restart.
 Your saved bookings stay on this box when Bookings is off.
 
-If the main box repeatedly fails to start, its page can offer **Start without bookings**.
-Open the page at the secure address, choose it, enter an active administrator's password and choose
-**Switch Bookings off and start again**, or **Stop** to leave it unchanged.
-An administrator without a password cannot use that recovery action.
+[Safe mode](servers.md#safe-mode) hides your bookings until an administrator turns Bookings back on with **Choose what to turn on**.
 
 ## Record a booking's payment {#booking-payment-record}
 

@@ -84,7 +84,7 @@ export const SERVER_BOOT_KEEPS = {
   },
   "apps/server/src/recovery-start-again.test.ts": {
     reason: "checks Spanish recovery choices, warnings and password lockout times",
-    findings: 6,
+    findings: 4,
   },
   "apps/server/src/recovery-surface.test.ts": {
     reason: "checks Spanish recovery controls, failure messages and forbidden wording",

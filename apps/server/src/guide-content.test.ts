@@ -150,6 +150,19 @@ describe("the user guides", () => {
     ]);
   });
 
+  it.each(GUIDE_LANGUAGES)("shows the steps for another box in %s", (language) => {
+    const guide = rendered(language, "another-box");
+    expect(guide?.sections.map(({ id }) => id)).toEqual([
+      "need",
+      "install",
+      "recover",
+      "open",
+      "restore",
+      "done",
+    ]);
+    expect(guide?.html.match(/<ol>/g)).toHaveLength(3);
+  });
+
   const linkCases: [Page, Language][] = [
     ["servers", "gl"],
     ["products", "gl"],
@@ -166,6 +179,7 @@ describe("the user guides", () => {
   for (const page of [
     "backups",
     "backup-recovery",
+    "another-box",
     "printers",
     "kitchen-service",
     "devices",
@@ -207,6 +221,7 @@ describe("the user guides", () => {
       "adding-a-spare",
       "switch-label",
       "remove-a-spare",
+      "safe-mode",
       "reset-this-box",
       "emergency",
       "old-box-returns",

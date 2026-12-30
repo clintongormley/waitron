@@ -1,5 +1,4 @@
 import { isDevMode } from "./config.js";
-import { mountSetup } from "./start-clock-waiting.js";
 import type { Hono } from "hono";
 import {
   deploymentEnvironmentFor,
@@ -17,7 +16,7 @@ import type { Logger } from "./logger.js";
 import { changeUnfinished, notServingPrimary, replacedOrHandedOver } from "./other-box-check.js";
 import type { ChoiceDrawn } from "./recovery-administrator.js";
 import { sentFromThisOrigin } from "./own-page.js";
-import { canChangeFailedStart, type FailedStartDeps } from "./recovery-bookings.js";
+import { canChangeFailedStart, type FailedStartDeps } from "./recovery-safe-mode.js";
 import { readRecoveryDatabase } from "./recovery-environment.js";
 import { withRecoveryLock } from "./recovery-lock.js";
 import { formBody } from "./recovery-start-again.js";
@@ -100,7 +99,12 @@ function savedMode(roots: FailedStartDeps["roots"]) {
   return readRecoveryDatabase(roots, readPracticeMode).catch(() => null);
 }
 
-export function mountRecoveryReset(app: Hono, deps: FailedStartDeps, log?: Logger) {
+export function mountRecoveryReset(
+  app: Hono,
+  deps: FailedStartDeps,
+  entry: string | undefined,
+  log?: Logger,
+) {
   app.post("/recovery-api/reset", async (c) => {
     c.header("Cache-Control", "no-store");
     if (!isSecure(c) || !c.req.header("Origin") || !sentFromThisOrigin(c))
@@ -140,8 +144,6 @@ export function mountRecoveryReset(app: Hono, deps: FailedStartDeps, log?: Logge
       hold.release();
     }
   });
-  const root = readVariable(deps.baseEnv, "WAITRON_SETUP_APP_DIR");
-  const entry = mountSetup(app, "/recovery-ui", root, log);
   return async () =>
     entry && (await recoveryResetStatus(deps).catch(() => null)) === "available"
       ? entry
