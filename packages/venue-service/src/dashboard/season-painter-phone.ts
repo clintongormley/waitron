@@ -169,23 +169,17 @@ export function phoneDay(
   };
 }
 
-export function phoneWeek(options: {
-  controls: TemplateResult;
-  help: TemplateResult | typeof nothing;
+interface PhoneArea {
   departments: readonly Department[];
   department: Department;
   zoneId: string | undefined;
   days: (department: Department, zone?: string) => ZoneDay[];
   pick: (value: string) => void;
-  selected: string;
-  chosen: string | null;
-  refused?: { column?: string; row?: number };
-  chooser: CopyChooser;
-  clear: () => void;
-  edit?: Edit;
-  select: (key: string) => void;
-}) {
-  const { department, zoneId, days, selected } = options;
+  disabled?: boolean;
+}
+
+export function phoneArea(options: PhoneArea) {
+  const { department, zoneId, days } = options;
   const areas = options.departments
     .filter((d) => d.active)
     .flatMap((d) => [
@@ -200,6 +194,37 @@ export function phoneWeek(options: {
         };
       }),
     ]);
+  return html`<wt-combobox
+    data-test="owner-picker"
+    name="department"
+    ?disabled=${options.disabled}
+    hide-label
+    search="never"
+    preserve-order
+    label=${t("painter.department")}
+    .options=${areas}
+    .value=${zoneId ? `zone:${zoneId}` : department.id}
+    @wt-change=${(event: CustomEvent<{ value: string }>) => {
+      event.stopPropagation();
+      options.pick(event.detail.value);
+    }}
+  ></wt-combobox>`;
+}
+
+export function phoneWeek(
+  options: PhoneArea & {
+    controls: TemplateResult;
+    help: TemplateResult | typeof nothing;
+    selected: string;
+    chosen: string | null;
+    refused?: { column?: string; row?: number };
+    chooser: CopyChooser;
+    clear: () => void;
+    edit?: Edit;
+    select: (key: string) => void;
+  },
+) {
+  const { department, zoneId, days, selected } = options;
   const schedule = days(department, zoneId);
   const week = schedule.map((day, i) => {
     const weekday = WEEK_DISPLAY_ORDER[i]!;
@@ -224,20 +249,7 @@ export function phoneWeek(options: {
   const day = week.find((d) => d.key === selected)!;
   return html`<div class="phone-week">
     <div class="day-choices">
-      ${options.controls}
-      <wt-combobox
-        name="department"
-        hide-label
-        search="never"
-        preserve-order
-        label=${t("painter.department")}
-        .options=${areas}
-        .value=${zoneId ? `zone:${zoneId}` : department.id}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          event.stopPropagation();
-          options.pick(event.detail.value);
-        }}
-      ></wt-combobox>
+      ${options.controls} ${phoneArea(options)}
       <div class="day-help">
         <painter-day-strip
           .days=${week}

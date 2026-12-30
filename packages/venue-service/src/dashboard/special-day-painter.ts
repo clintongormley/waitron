@@ -41,6 +41,7 @@ import {
   withoutPeriods,
 } from "../paint-model.js";
 import type { SpecialDayDetail, SpecialDayInput, SpecialDaySummary } from "../special-days.js";
+import { phoneArea } from "./season-painter-phone.js";
 import { phoneDates } from "./special-day-phone.js";
 import type { AddDates, RemoveDates } from "./add-dates-calendar.js";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
@@ -1403,8 +1404,6 @@ export class SpecialDayPainter extends LitElement {
     yearlyCutover: string | undefined;
     underlay: ReadonlyMap<string, Paint[]>;
   };
-  /** For a zone, each date not closed all day whose season day is known, mapped to its
-   *  department's open blocks that date: the season's hours with the draft's paint laid over. */
   private closedWithin(department: Department) {
     const yearlyCutover = this.yearlyCutover();
     const painted = this.draft.paint.get(departmentKey(department.id));
@@ -1470,19 +1469,21 @@ export class SpecialDayPainter extends LitElement {
     if (!department) return nothing;
     const ready =
       !this.loading && !this.seasonPending && !this.seasonFailed && this.draft.dates.length > 0;
-    return painterZonePicker({
+    const area = {
       departments: this.model.departments,
       department,
       zoneId: this.zone(department)?.id,
       disabled: this.saving,
+      pick: (value: string) => this.pick(value),
+    };
+    const days = (owner: Department, id?: string) =>
+      [...this.closedWithin(owner)].map(([date, ranges]) => this.areaDay(owner, id, date, ranges));
+    if (this.phone.matches)
+      return phoneArea({ ...area, days: (owner, id) => (ready ? days(owner, id) : []) });
+    return painterZonePicker({
+      ...area,
       readOnly: this.readOnly,
-      pick: (value) => this.pick(value),
-      zoneDays: (id) => {
-        if (!ready) return undefined;
-        return [...this.closedWithin(department)].map(([date, ranges]) =>
-          this.areaDay(department, id, date, ranges),
-        );
-      },
+      zoneDays: (id) => (ready ? days(department, id) : undefined),
     });
   }
   private areaDay(

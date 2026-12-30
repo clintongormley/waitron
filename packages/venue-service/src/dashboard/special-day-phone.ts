@@ -1,7 +1,7 @@
 import { html, nothing } from "lit";
 import type { LocalDate } from "../hours-types.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
-import { format, formatLongDate, formatMonthDay } from "./hours-view.js";
+import { format, formatShortDate } from "./hours-view.js";
 import type { ZoneDay } from "./painter-zone-picker.js";
 import { phoneDay } from "./season-painter-phone.js";
 import { t } from "./strings.js";
@@ -26,7 +26,7 @@ export function phoneDates(options: {
         : html`<painter-day-strip
             .selected=${chosen.date}
             .days=${dates.map(({ date, closedAllDay }) => {
-              const title = formatLongDate(date);
+              const title = formatShortDate(date, true);
               const day = options.day(date);
               const hours =
                 day && department
@@ -35,7 +35,7 @@ export function phoneDates(options: {
               return {
                 key: date,
                 invalid: options.invalid === date,
-                label: formatMonthDay(date.slice(5)),
+                label: formatShortDate(date, false),
                 name: hours?.name ?? (closedAllDay ? `${title}, ${t("hours.closed")}` : title),
                 blocks: hours?.blocks ?? [],
               };
@@ -50,6 +50,6 @@ export function phoneDates(options: {
         .checked=${chosen.closedAllDay}
         ?disabled=${options.locked}
         @change=${(event: Event) => options.close((event.target as HTMLInputElement).checked)}
-      />${format("hours.close_venue_date", { date: formatMonthDay(chosen.date.slice(5)) })}
+      />${format("hours.close_venue_date", { date: formatShortDate(chosen.date, false) })}
     </label>`;
 }

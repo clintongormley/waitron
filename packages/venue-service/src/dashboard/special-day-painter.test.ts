@@ -14,6 +14,7 @@ import {
   frame,
   grid,
   painterModel,
+  pick as pickArea,
   part,
   recurrenceSwitch,
   settle,
@@ -1481,6 +1482,34 @@ it("keeps the phone details open after removing a refused date", async () => {
     await removeRun(painter, "2026-12-25");
     expect(frame(painter).refusal).toBe("");
     expect(details.open).toBe(true);
+  } finally {
+    await page.viewport(...previous);
+  }
+});
+
+it("chooses a zone on the phone and shows its shorter hours on the same date", async () => {
+  const previous = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(360, 800);
+    const { painter } = await mount({
+      season: () => ({
+        ranges: [{ periodId: "p1", startsAt: "12:00", endsAt: "14:00" }],
+        zones: { z1: [{ startsAt: "13:00", endsAt: "14:00" }] },
+      }),
+    });
+    const root = painter.shadowRoot!;
+    const area = root.querySelector("wt-combobox")!;
+    expect(area?.value).toBe("d1");
+    expect(area.options.map(({ value }) => value)).toEqual(["d1", "zone:z1", "zone:z2"]);
+    expect(area.options[1]?.description).toContain("13:00");
+    expect(area.options[2]?.description).toBeUndefined();
+    const strip = root.querySelector("painter-day-strip")!;
+    strip.shadowRoot!.querySelectorAll("wt-choice-tile")[1]!.click();
+    await settle(painter);
+    await pickArea(painter, "zone:z1");
+    expect(area.value).toBe("zone:z1");
+    expect(strip.selected).toBe("2026-12-15");
+    expect(strip.days[1]!.blocks).toEqual([{ start: 360, end: 420, colour: "green" }]);
   } finally {
     await page.viewport(...previous);
   }
