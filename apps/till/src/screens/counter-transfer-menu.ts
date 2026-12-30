@@ -1,5 +1,27 @@
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { fill, t } from "../i18n/t.js";
+import { billActionRow } from "./order-bill-sheet.js";
+
+export interface TransferSource {
+  tabId: string;
+  label: string;
+}
+
+export function transferMenuRow(
+  host: HTMLElement,
+  detail: TransferSource,
+  label: string,
+  disabled = false,
+) {
+  return billActionRow(
+    "department_transfer.move",
+    () =>
+      host.dispatchEvent(
+        new CustomEvent("open-transfers", { bubbles: true, composed: true, detail }),
+      ),
+    { action: "transfers", label, disabled },
+  );
+}
 
 export function transferMenuLabel(
   tabId: string | undefined,

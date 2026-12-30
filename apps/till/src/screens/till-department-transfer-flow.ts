@@ -1,3 +1,4 @@
+import type { TransferSource } from "./counter-transfer-menu.js";
 import { html, nothing } from "lit";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { TillApi } from "../api/client.js";
@@ -22,8 +23,6 @@ function sourceRequests(snapshot?: TransferSnapshot) {
 }
 
 const REMINDER_MS = 3 * 60_000;
-
-type PaidSource = { paidId: string; label: string };
 
 interface Options {
   host: { api: TillApi; isConnected: boolean; requestUpdate(): void };
@@ -52,7 +51,7 @@ export class TillDepartmentTransferFlow {
   #api?: TillApi;
   #read = 0;
   snapshot?: TransferSnapshot;
-  #queue: boolean | TransferEntry | PaidSource = false;
+  #queue: boolean | TransferEntry | TransferSource = false;
   readonly #copies: { label: string; lines: OrderLine[] }[] = [];
   get hasCopies() {
     return this.#copies.length > 0;
@@ -100,8 +99,8 @@ export class TillDepartmentTransferFlow {
           this.#options.sourceTransferred(row.tabId);
           if (
             typeof this.#queue === "object" &&
-            "paidId" in this.#queue &&
-            this.#queue.paidId === row.tabId
+            "tabId" in this.#queue &&
+            this.#queue.tabId === row.tabId
           )
             this.#queue = false;
         }
@@ -178,7 +177,7 @@ export class TillDepartmentTransferFlow {
     this.#options.host.requestUpdate();
   }
 
-  readonly open = (event: CustomEvent<TransferEntry | PaidSource | null>) => {
+  readonly open = (event: CustomEvent<TransferEntry | TransferSource | null>) => {
     this.#queue = event.detail ?? true;
     this.#options.host.requestUpdate();
   };
@@ -193,12 +192,12 @@ export class TillDepartmentTransferFlow {
   }
   renderQueue() {
     const source = typeof this.#queue === "object" ? this.#queue : undefined;
-    const paid = source && "paidId" in source ? source : undefined;
+    const order = source && "tabId" in source ? source : undefined;
     return this.snapshot === undefined
       ? nothing
       : html`<till-department-transfers
-          .currentTabId=${paid?.paidId ?? this.currentTabId}
-          .currentTabLabel=${paid?.label ?? this.#options.counterBillName() ?? ""}
+          .currentTabId=${order?.tabId ?? this.currentTabId}
+          .currentTabLabel=${order?.label ?? this.#options.counterBillName() ?? ""}
           .serviceZones=${this.#options.serviceZones()}
           @transfer-changed=${() => this.#monitor?.refresh()}
           @refresh-transfers=${() => this.#monitor?.refresh()}

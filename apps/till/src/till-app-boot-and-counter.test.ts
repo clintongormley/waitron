@@ -6764,7 +6764,9 @@ describe("department transfers across operator lifetimes", () => {
     const c = await openNamedCounter(el);
     await openBillTransfers(c);
     await flush(el);
-    expect(transferRoot(el)?.textContent).toContain("Pablo's lunch");
+    expect(transferRoot(el)?.textContent).toContain(
+      t("find_page.order_number").replace("{number}", "12") + " · Pablo's lunch",
+    );
     const button = transferRoot(el)?.querySelector<HTMLElement>("[data-request-transfer]");
     expect(button).not.toBeNull();
     button!.click();

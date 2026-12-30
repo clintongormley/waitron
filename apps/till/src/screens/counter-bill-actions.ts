@@ -1,3 +1,4 @@
+import { transferMenuRow } from "./counter-transfer-menu.js";
 import { storedListing } from "../state/adjust-target.js";
 import { moveTitle } from "../widgets/held-orders.js";
 import { formatMoney } from "@waitron/shared";
@@ -72,6 +73,7 @@ export function counterTitles(screen: TillCounterScreen, amount: string | null) 
   return {
     title: namedOrderNumber(number, name, listing) ?? t("counter.floor_new"),
     label,
+    orderLabel: [label, name].filter(Boolean).join(" · "),
     heading: [label, name, amount === null ? null : formatMoney(amount, currentLocale())]
       .filter(Boolean)
       .join(" · "),
@@ -174,12 +176,8 @@ export function counterBillActions(
             disabled: busy,
           })
         : nothing,
-      basket.transferLabel
-        ? billActionRow("department_transfer.move", emit("open-transfers"), {
-            action: "transfers",
-            label: basket.transferLabel,
-            disabled: busy,
-          })
+      basket.transfer
+        ? transferMenuRow(basket, basket.transfer.source, basket.transfer.label, busy)
         : nothing,
       basket.canDefer
         ? billActionRow(
