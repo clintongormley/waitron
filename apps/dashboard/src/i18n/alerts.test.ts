@@ -327,6 +327,7 @@ const UNMARKED_SLOTS: readonly string[] = [
   "numbers",
   "numSerieFactura",
   "orderNumber",
+  "other",
   "paymentRef",
   "person",
   "printer",
@@ -2584,6 +2585,34 @@ it("names both papers two boxes issued for one sale", () => {
   const words = (locale: string) => alertMessage("bill.corrected_twice", params, locale);
   expect(words("en")).toBe("Two boxes issued A/1 and NS/1 for the same sale.");
   expect(words("es")).toBe("Dos servidores emitieron A/1 y NS/1 para la misma venta.");
+});
+
+it("names both bills that took off one booking payment", () => {
+  const params = { amount: "10.00", invoice: "N/3", other: "A/2" };
+  const words = (locale: string) => alertMessage("bill.advance_used_twice", params, locale);
+  expect(words("en")).toBe(
+    "The €10.00 booking payment on bill N/3 was also used on the old box, on bill A/2.",
+  );
+  expect(words("es").replace(/\s/g, " ")).toBe(
+    "El pago de la reserva de 10,00 € de la cuenta N/3 también se usó en el servidor anterior, en la cuenta A/2.",
+  );
+  for (const locale of ["ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"]) {
+    expect(words(locale)).not.toBe(words("en"));
+    for (const part of ["10,00", "N/3", "A/2"]) expect(words(locale)).toContain(part);
+  }
+});
+
+it("names the bill whose booking payment the old box refunded", () => {
+  const params = { amount: "10.00", invoice: "N/3" };
+  const words = (locale: string) => alertMessage("bill.advance_given_back", params, locale);
+  expect(words("en")).toBe("The old box refunded €10.00 of the booking payment on bill N/3.");
+  expect(words("es").replace(/\s/g, " ")).toBe(
+    "El servidor anterior devolvió 10,00 € del pago de la reserva de la cuenta N/3.",
+  );
+  for (const locale of ["ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"]) {
+    expect(words(locale)).not.toBe(words("en"));
+    for (const part of ["10,00", "N/3"]) expect(words(locale)).toContain(part);
+  }
 });
 
 it("names a station with no output", () => {

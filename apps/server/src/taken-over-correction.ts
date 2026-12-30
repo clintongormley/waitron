@@ -1,10 +1,15 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import {
+  advanceUsedElsewhereSql,
   cameBackSql,
   correctivesOf,
   documentCancelledBy,
   movedOn,
   newestVersionFirst,
+  refundedByReplacedBoxSql,
+  returnWholeSql,
+  standingDeduction,
+  standingDocumentId,
   type Transaction,
 } from "@waitron/db";
 import { listedWithoutOrder } from "./orders-list.js";
@@ -38,6 +43,53 @@ export const correctedByBothBoxes = (tx: Transaction) =>
       and not exists (select 1 from incidents a join sales x on x.id = a.sale_id
         where a.code = 'bill.corrected_twice' and ${correctivesOf(sql`x`, sql`s.id`)})
     group by s.id`);
+
+type AdvanceElsewhere = Record<"filed" | "orderId" | "code", string> &
+  Record<"amount" | "number", number> & { otherCode: string | null; otherNumber: number | null };
+const standing = (id: SQL) => sql`coalesce(${standingDocumentId(id, "invoice")}, ${id})`;
+
+/** Each bill here whose receipt takes off booking payments whose `amount` is below 0: `code` and `number` name
+ * this bill's document, `otherCode` and `otherNumber` the document `other`. */
+const advancesElsewhere = (tx: Transaction, amount: SQL, other: SQL) =>
+  tx.all<AdvanceElsewhere>(sql`
+    select own.id as filed, own.working_order_id as orderId, -sum(${amount}) as amount,
+      mi.code as code, mine.invoice_number as number,
+      ti.code as otherCode, theirs.invoice_number as otherNumber
+    from bill_advances a join bill_payments p on p.id = a.bill_payment_id
+    join sales own on own.working_order_id = p.working_order_id
+    join sales mine on mine.id = ${standing(sql`own.id`)}
+    join invoice_series mi on mi.id = mine.series_id
+    left join sales theirs on theirs.id = ${other}
+    left join invoice_series ti on ti.id = theirs.series_id
+    where ${amount} < 0
+    group by own.id`);
+
+const USED_ELSEWHERE = advanceUsedElsewhereSql(sql`a.advance_sale_id`, sql`p.working_order_id`);
+
+/** Each bill here whose booking payment {@link advanceUsedElsewhereSql} finds on another bill's receipt. */
+export const advancesUsedTwice = (tx: Transaction) =>
+  advancesElsewhere(
+    tx,
+    sql`iif(theirs.id is null, 0, ${standingDeduction(sql`own.id`, sql`a.advance_sale_id`)})`,
+    standing(USED_ELSEWHERE),
+  );
+
+/** Each bill here that takes more off for a booking payment than its receipt still stands at, by money
+ * a box replaced before the bill was sold gave back, where {@link advanceUsedElsewhereSql} finds no
+ * other bill. The refund is looked up first, as few payments have one. None while a box that refunded
+ * the payment may still send a receipt using it, nor for one corrected below zero, whose bill Reopen
+ * bill cannot put right. */
+export function advancesGivenBack(tx: Transaction) {
+  const advance = sql`a.advance_sale_id`;
+  const refunded = refundedByReplacedBoxSql(advance, sql`own.issued_at`);
+  const left = sql`((select total from sales where id = ${advance})
+    + (select coalesce(sum(st.total), 0) from sales st where ${correctivesOf(sql`st`, advance)}))`;
+  const amount = sql`iif(p.method = 'booking_advance' and ${refunded} > 0 and ${USED_ELSEWHERE} is null
+    and not exists (select 1 from refunds rw where rw.sale_id = ${advance}
+      and rw.state = 'completed' and not ${returnWholeSql(sql`rw.node_id`)}) and ${left} >= 0,
+    max(${standingDeduction(sql`own.id`, advance)} + ${left}, -${refunded}), 0)`;
+  return advancesElsewhere(tx, amount, sql`null`);
+}
 
 /** Two boxes' sales of one bill: `back` came back from another box, `own` is the one the bill holds.
  * A correction that came back is no sale. */

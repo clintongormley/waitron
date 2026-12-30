@@ -1,6 +1,7 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
+  advanceUsedElsewhereSql,
   billAdvances,
   invoiceSeries,
   standingDocumentId,
@@ -58,11 +59,38 @@ export async function currentDocuments(tx: Transaction, saleIds: readonly string
   );
 }
 
-/**
- * What is left of each of `saleIds` that is waiting: no bill holds it (`bill_advances`) and its
- * correctives leave something above zero. A payment that is not waiting has no entry.
- */
+/** Payments deducted on a standing receipt elsewhere. Without a bill id,
+ * the same-bill exception cannot apply. */
+export async function advancesUsedElsewhere(
+  tx: Transaction,
+  saleIds: readonly string[],
+  bill = "",
+): Promise<Set<string>> {
+  const used = advanceUsedElsewhereSql(sql`${sales}.id`, sql`${bill}`);
+  const rows = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(and(inArray(sales.id, [...saleIds]), sql`${used} is not null`));
+  return new Set(rows.map(({ id }) => id));
+}
+
+/** Unlike booking completion, Pay and Dashboard credits must account for returned receipts. */
 export async function advancesLeftWaiting(
+  tx: Transaction,
+  saleIds: readonly string[],
+  bill?: string,
+): Promise<Map<string, Decimal>> {
+  if (saleIds.length === 0) return new Map();
+  const elsewhere = await advancesUsedElsewhere(tx, saleIds, bill);
+  return advancesLeftHere(
+    tx,
+    saleIds.filter((id) => !elsewhere.has(id)),
+  );
+}
+
+/** A returned receipt can rule out a payment on one bill while another can still use it.
+ * Completing the booking would hide that payment from both. */
+export async function advancesLeftHere(
   tx: Transaction,
   saleIds: readonly string[],
 ): Promise<Map<string, Decimal>> {

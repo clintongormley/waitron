@@ -102,6 +102,7 @@ export async function guestHistory(
         method: p.method,
         applied: p.applied,
         ...(p.held && { held: p.held }),
+        ...(p.notCounted && { notCounted: p.notCounted }),
         tip,
         ...(visible && p.cardLast4 && { cardLast4: p.cardLast4 }),
         createdAt: p.createdAt,

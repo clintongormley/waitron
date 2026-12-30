@@ -1816,6 +1816,30 @@ export const ALERT_MESSAGES: Readonly<
       },
     },
   },
+  "bill.advance_used_twice": {
+    en: "The {amount:money} booking payment on bill {invoice} was also used on the old box, on bill {other}.",
+    es: "El pago de la reserva de {amount:money} de la cuenta {invoice} también se usó en el servidor anterior, en la cuenta {other}.",
+    "ca-ES":
+      "El pagament de la reserva de {amount:money} del compte {invoice} també es va fer servir al servidor anterior, al compte {other}.",
+    "ca-ES-valencia":
+      "El pagament de la reserva de {amount:money} del compte {invoice} també es va fer servir en el servidor anterior, en el compte {other}.",
+    "eu-ES":
+      "{invoice} kontuko erreserbaren ordainketa ({amount:money}) aurreko Waitron zerbitzarian ere erabili zen, {other} kontuan.",
+    "gl-ES":
+      "O pagamento da reserva de {amount:money} da conta {invoice} tamén se usou no servidor anterior, na conta {other}.",
+  },
+  "bill.advance_given_back": {
+    en: "The old box refunded {amount:money} of the booking payment on bill {invoice}.",
+    es: "El servidor anterior devolvió {amount:money} del pago de la reserva de la cuenta {invoice}.",
+    "ca-ES":
+      "El servidor anterior va retornar {amount:money} del pagament de la reserva del compte {invoice}.",
+    "ca-ES-valencia":
+      "El servidor anterior va retornar {amount:money} del pagament de la reserva del compte {invoice}.",
+    "eu-ES":
+      "Aurreko Waitron zerbitzariak {invoice} kontuko erreserbaren ordainketaren {amount:money} itzuli zituen.",
+    "gl-ES":
+      "O servidor anterior devolveu {amount:money} do pagamento da reserva da conta {invoice}.",
+  },
   "bill.returned_payment_conflict": {
     en: "Some money on {document:returned_document} is not recorded on this box. {old:returned_money}",
     es: "Hay dinero {document:returned_document} que no consta en este servidor. {old:returned_money}",

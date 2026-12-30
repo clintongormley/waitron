@@ -11,7 +11,7 @@ import { readTillBalance } from "./guest-split.js";
 import type { BillBalance } from "./bill-balance.js";
 import { readBillInvoices } from "./merge-invoice.js";
 import { identityOf, sameIdentity } from "./reopened-choices.js";
-import { advancesLeftWaiting, currentDocuments } from "./booking-advance-left.js";
+import { advancesLeftHere, advancesLeftWaiting, currentDocuments } from "./booking-advance-left.js";
 import { waitingBookingAdvances } from "./booking-advance-waiting.js";
 import { assertPaymentAllergyAnswered } from "./bill-payment-allergy.js";
 import { checkTradingFor, findSubmission } from "./bill-payments.js";
@@ -34,8 +34,9 @@ async function waitingLeft(
   seats: readonly BookingPayments[],
   advanceSaleId: string,
   now: Date,
+  bill: string,
 ): Promise<Decimal | undefined> {
-  return (await waitingBookingAdvances(tx, seats, now)).find(
+  return (await waitingBookingAdvances(tx, seats, now, bill)).find(
     ({ payment }) => payment.saleId === advanceSaleId,
   )?.left;
 }
@@ -75,7 +76,13 @@ export async function takeOffBookingAdvance(
   if (order?.status !== "open") throw new AppError("working_order.not_open", { workingOrderId });
   await refuseReopenedBills(tx, [workingOrderId]);
   await refusePendingPartPayment(tx, [workingOrderId], "any");
-  const left = await waitingLeft(tx, deps.bookingPayments, advanceSaleId, reading.instant);
+  const left = await waitingLeft(
+    tx,
+    deps.bookingPayments,
+    advanceSaleId,
+    reading.instant,
+    workingOrderId,
+  );
   if (left === undefined) throw new AppError("advance.not_waiting", { advanceSaleId });
   await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
   await assertPaymentAllergyAnswered(tx, workingOrderId, order.partyId);
@@ -83,7 +90,7 @@ export async function takeOffBookingAdvance(
   await receiveAdvance(tx, cfg, req, operator.personId, left, reading.instant.toISOString());
   for (const seat of deps.bookingPayments)
     await seat.usedOnBill(tx, advanceSaleId, (ids) =>
-      advancesLeftWaiting(tx, ids).then((left) => left.size > 0),
+      advancesLeftHere(tx, ids).then((left) => left.size > 0),
     );
   await releaseWhenNothingOwed(tx, deps, cfg, workingOrderId);
   return readTillBalance(tx, workingOrderId, {

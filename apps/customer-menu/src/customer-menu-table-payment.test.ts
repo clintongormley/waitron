@@ -1906,6 +1906,43 @@ it("shows a removed dish and the return still due on the selected bill", async (
   expect(root.querySelector('[data-history] wt-icon[name="clock"]')).not.toBeNull();
 });
 
+it.each([
+  {
+    owed: "10.00",
+    then: [],
+    shown: ["Total", "€15.00", "Paid", "€5.00", "Still to pay", "€10.00"],
+  },
+  { owed: "0.00", then: ["10.00"], shown: ["Total", "€15.00", "Paid", "€15.00"] },
+])(
+  "leaves a booking payment that no longer counts here out of Paid, $owed owed",
+  async ({ owed, then, shown }) => {
+    const at = "2026-07-03T19:20:00.000Z";
+    const received = (applied: string) => ({
+      ...{ state: "received", method: "cash", applied, tip: "0.00" },
+      ...{ createdAt: at, receivedAt: at, refunds: [] },
+    });
+    const { open } = sharedBill(
+      () => Response.json({ pass: "shared", table: { bill: { billId: "second" } } }),
+      {
+        ...{ total: "15.00", paid: owed === "0.00" ? "15.00" : "5.00", waiting: "0.00", owed },
+        history: {
+          ...{ timeZone: "Europe/Madrid", tips: "0.00" },
+          payments: [
+            { ...received("10.00"), method: "booking_advance", notCounted: "10.00" },
+            ...["5.00", ...then].map(received),
+          ],
+        },
+      },
+    );
+    open();
+    await page.getByRole("tab", { name: "Our order" }).click();
+    const root = page.getByText("Paid", { exact: true }).element().getRootNode() as ShadowRoot;
+    expect(
+      [...root.querySelectorAll(".balance dt, .balance dd")].map((d) => d.textContent),
+    ).toEqual(shown);
+  },
+);
+
 it("keeps a cancelled starter ahead of the remaining main on Our order", async () => {
   const portion = { quantity: 1, choices: [], setMenu: null };
   const soup = { ...portion, name: "Soup", price: "0.00" };

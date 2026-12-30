@@ -288,13 +288,24 @@ export async function leaveUnpaid(
     );
   await clearBillRequestIfPaid(tx, billId, deps.log);
   if (partyId === null) return { state: "closed", departures };
+  return { ...(await closePartyIfReady(tx, deps, partyId, operatorId, expectedEdits)), departures };
+}
+
+/** Closes the party a bill was just left unpaid at, unless something else keeps it open. */
+export async function closePartyIfReady(
+  tx: Transaction,
+  deps: Pick<UnpaidDepartureDeps, "attendance">,
+  partyId: string,
+  operatorId: string,
+  expectedEdits: BillEditExpected[],
+): Promise<{ state: "open" | "closed" }> {
   const readiness = await readPartyFinishReadiness(tx, {
     partyId,
     expectedPartyRevision: await partyRevision(tx, partyId),
     operatorId,
     expectedEdits,
   });
-  if (!readiness.ready) return { state: "open", departures };
+  if (!readiness.ready) return { state: "open" };
   // Read now: issuing may have closed an emptied reopened bill.
   const bills = (await readBillsOfParties(tx, [partyId])).get(partyId)!;
   const closed = await closeParty(
@@ -308,7 +319,7 @@ export async function leaveUnpaid(
     expectedEdits,
   );
   await handOverFinishedBills(tx, partyId);
-  return { ...closed, departures };
+  return closed;
 }
 
 /** Takes the bills' unserved dishes off service: those with a fired kitchen item not `madeHere`, or

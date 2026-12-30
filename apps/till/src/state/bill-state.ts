@@ -71,7 +71,8 @@ export function wholeOverpaidOf(bill: Pick<PartyBill, "overpaid" | "wholeOverpai
   return bill.wholeOverpaid ?? overpaidOf(bill);
 }
 
-/** The bill Finish table's refusal names: an open or placed one owing money or waiting for a card
+/** The bill Finish table's refusal names, which falls back to a closed one that still owes
+ * (`finishRefusal`) when this finds none: an open or placed one owing money or waiting for a card
  * first, then one paid over its total, closed or not, then an open bill
  * (or {@link awaitsReceipt}) with nothing left to pay: Finish does not wait for one with no dish
  * (`billOwes`, apps/server/src/party-close.ts); within each, a bill other than `shownId` first, as

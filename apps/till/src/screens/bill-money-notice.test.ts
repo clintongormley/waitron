@@ -156,6 +156,16 @@ describe("bill money notices", () => {
     );
   });
 
+  it("says €5.00 paid, €10.00 to pay, when a €10.00 booking payment no longer counts here", () => {
+    const booking = { ...paymentOf({ applied: "10.00" }), method: "booking_advance" as const };
+    const used = balance({
+      ...{ total: "15.00", received: "5.00", outstanding: "10.00", overpaid: "0.00" },
+      payments: [{ ...booking, notCounted: "10.00" }, paymentOf({ applied: "5.00" })],
+    });
+    overpaid({ balance: used });
+    expect(text(host.querySelector("dl"))).toBe("Total €15.00 Paid €5.00 Still to pay €10.00");
+  });
+
   it("names the bill the chosen items are being paid on", () => {
     render(beingPaidNotice(balance({ beingPaidOn: { billId: "wo-9", billNumber: 3 } })), host);
     expect(text(host.querySelector("[data-being-paid-on]"))).toBe("Being paid on Bill 3");

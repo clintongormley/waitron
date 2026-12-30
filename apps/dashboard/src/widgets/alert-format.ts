@@ -184,6 +184,8 @@ export function alertDestination(alert: AlertView, screen: string): AlertDestina
   return screen === "orders" &&
     (alert.area === "invoice_delivery" ||
       alert.code === "bill.excess_refund" ||
+      alert.code === "bill.advance_used_twice" ||
+      alert.code === "bill.advance_given_back" ||
       alert.code === "bill.day_close_stuck" ||
       alert.code === "bill.corrected_twice" ||
       alert.code === "bill.collection_refund_owed" ||

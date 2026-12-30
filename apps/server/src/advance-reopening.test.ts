@@ -11,6 +11,7 @@ import { AppError } from "@waitron/shared";
 import { approvalOfRefunds } from "./advance-reopening.js";
 import { readBillBalance } from "./bill-balance.js";
 import type { CloseDeferredRequest } from "./deferred-close-types.js";
+import { readFindBill } from "./find-bill-bills.js";
 import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
 import { readCorrectionRow } from "./invoice-correction-legs.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
@@ -779,6 +780,8 @@ describe("a refused filing of the ticket's correction", () => {
       const { billId: untouched } = await printedBill("table");
 
       expect((await ok(check(billId, share(1)))).json).toMatchObject({ applied: "54.50" });
+      const bill = await inTx(venue(), (tx) => readFindBill(tx, billId));
+      expect(bill).toMatchObject({ paid: "17.00", stillOwed: "54.50" });
       expect((await ok(check(untouched, share(1)))).json).toMatchObject({ applied: "49.50" });
     });
 

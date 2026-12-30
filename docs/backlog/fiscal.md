@@ -994,7 +994,8 @@ stands at._
     the route (2026-12-16)._
     _2026-12-14 (A1986 pull request 2a): `POST /api/parties/:id/unpaid-departure`, which the till no
     longer calls, also records unpaid a settled bill that a refund left owing (`leaveSettledUnpaid`,
-    `apps/server/src/settled-departure.ts`, #6076), which Close without paying refuses._
+    `apps/server/src/settled-departure.ts`, #6076). Close without paying does so too for a table's bill
+    once every dish is served._
   - **Done by B34 (#1077, 2026-10-03; owner, 2026-10-02): a counter order invoiced when it was placed and still
     unpaid can be cancelled with a credit note at the till.**
     _2026-12-16: the box cancels a Counter order through Close without paying
@@ -1296,6 +1297,46 @@ stays open:
   earlier emergency switch and this one, or if a restore had marked it and it was closed before the switch.
 - Of a full invoice corrected twice there, Print gives the latest correction. The earlier papers the guest
   never got are listed as not delivered.
+
+**A booking payment both boxes used on different bills (A2601).** Reopen bill on this box asks for it again once the
+old box's records are all back, unless they hold a receipt of that same bill, or this box charged the other bill too.
+The agency ends 15.00 too high when the old box had moved every dish of the bill to a new one. With the first bill
+left open there and the payment used on the other, it ends 10.00 too high when 10.00 of its dishes had moved to a new
+bill, and 5.00 too high when a 5.00 dish had moved to a bill this box also holds. It ends 5.00 too high when the old
+box had used only 5.00 of the 10.00 and nobody kept the rest. It stays 10.00 too low when the old box had closed the
+bill, given all its money back and used the payment on a separate table, and 5.00 too low when 5.00 of the payment had
+been given back on this box first. The amounts, and a case with two lost boxes, are in
+[conventions-data.md](../developers/conventions-data.md#a-reopened-bill-can-stop-taking-off-a-booking-payment-another-bill-used).
+
+**Close without paying can list as unpaid a booking payment the old box kept (A2614).** When a 15.00 bill
+on the spare still asks for the 10.00, 15.00 is filed, which is right, but Close without paying lists 10.00 as
+left unpaid. The cases are in
+[conventions-data.md](../developers/conventions-data.md#an-open-bill-does-not-count-a-booking-payment-the-old-box-gave-back).
+
+**Bills and Pay can still ask different amounts (A2614).** Found by comparing them across the server's tests; the
+causes were not looked into. A 5.00 dish that only the old box took off a paid bill, once the bill is reopened here
+and the 5.00 has been given back here: Pay 0.00, Bills 5.00 (`return-old-box-corrected`, `return-paid-twice`). A card
+payment still in progress: Bills still asks for its amount, Pay does not.
+
+**Paid still does not add up on three kinds of bill (A2614).** Only what the screen shows is wrong, not what is owed or
+filed. The old box kept the 10.00 of a 15.00 bill already closed here: Total 5.00 and Paid 15.00, until Reopen bill. The
+old box gave back the whole 10.00, of which this closed bill had used 5.00: Paid -5.00. Part of a payment on account with
+its own receipt is given back and its correction is not filed yet: Paid is 5.00 too low on a printed bill. View payments
+also lists a booking payment that no longer counts on the bill at its full 10.00, without saying so.
+
+**What the two alerts about such a payment leave out (A2601).** Once the old box's records are all back, Alerts says
+that the old box also used a booking payment on this box's bill, or that it refunded one, until Reopen bill has filed
+the money. The first follows Reopen bill's own rule, so it also speaks in the cases above where the agency then ends
+too high. For a 15.00 bill already closed here with a 10.00 booking payment, nobody is told of the 5.00 filed when
+the old box kept the 10.00, as a tip or otherwise. When the old box gave part back and its own bill still uses the
+rest, only the first alert speaks. When it used two payments on two bills, the alert names one of them. An amount that
+falls keeps the larger figure, and a number stays that of the receipt after a full invoice is made from it. Once a
+person has marked one handled, a later fault on the same bill of the same amount or less is not told. The second says
+nothing of a payment corrected below zero, as when both boxes refunded it, or one refunded it all and the other kept
+part as a tip: Reopen bill cannot put that bill right. `bill.corrected_twice` speaks, and `bill.excess_refund` too
+where more was refunded than was paid. With another refunded payment on that bill it still speaks of the other, and
+closing the reopened bill is refused. Both stay silent while a return is known to be partial, so for good when the old
+box began it on a box since lost and completed it on another.
 
 **The box issues a refused correction again by itself (owner, 2026-12-22, "By itself
 (Recommended)").** Once for each correction AEAT refused for a future date
