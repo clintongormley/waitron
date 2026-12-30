@@ -937,7 +937,9 @@ async function visitOrder(
     return { state: "withdrawn", submissionId } as const;
   }
   if (row.pending) return { state: "waiting", submissionId, ...revision() } as const;
-  const changes = row.acceptedBillId ? await checkoutChanges(tx, row.acceptedBillId) : undefined;
+  const changes = row.acceptedBillId
+    ? await checkoutChanges(tx, row.acceptedBillId, submissionId)
+    : undefined;
   if (row.sentAt || row.reason === "route.dish_not_sent" || changes)
     return {
       ...(changes && { changes }),

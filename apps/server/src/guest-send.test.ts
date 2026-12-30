@@ -107,6 +107,8 @@ import {
 import { eq, inArray, sql } from "drizzle-orm";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { readCurrentOrders } from "./order-group-reads.js";
+import { releaseWhenNothingOwed } from "./after-staff-change.js";
+import { placeGroups } from "./testing/group-submit-fixture.js";
 import { placeGuestGroups } from "./order-group-submission.js";
 import {
   ALEX,
@@ -2091,8 +2093,8 @@ async function approvedCheckout(
   };
   await inTx((tx) => paymentDeps.backend.registerNode(tx, deps.cfg.nodeId));
   const write = collectionPaymentWriter(paymentDeps, ring, provider);
-  const externalRef = randomUUID();
-  const recover = () =>
+  const firstRef = randomUUID();
+  const recover = (externalRef = firstRef) =>
     settlePendingBillPayments({
       ...paymentDeps,
       onlineProvider: async () => ({
@@ -4209,3 +4211,138 @@ it.each(["milk", "eggs"])("rechecks the guest's milk allergy when steak gains %s
     });
   }
 });
+
+it("keeps the booking credit after a phone sell-out before and after the card refund", async () => {
+  const { visit, deps, basket, billId, pay, recover, v, paymentDeps } = await prepaidCheckout();
+  await pay(visit.pass, "0.00", "20.00");
+  for (const dish of ["cold", "steak"] as const)
+    await inTx((tx) => updateProduct(tx, v.productId[dish], { available: false }));
+  expect(await recover()).toMatchObject({ received: 1, errors: [] });
+  await inTx((tx) => updateProduct(tx, v.productId.cold, { available: true }));
+  const order = {
+    ...basket,
+    table: { bill: { billId }, party: null },
+    submissionId: randomUUID(),
+    dishes: basket.dishes.slice(1),
+    expectedTotal: "8.00",
+  };
+  const quote = () => checkTableOrder(deps, visit.pass, order);
+  expect.soft(await quote()).toMatchObject({ paid: "10.00", owed: "0.00" });
+  await refundGuestHold(billId, "20.00", paymentDeps, v);
+  expect(await quote()).toMatchObject({ paid: "10.00", owed: "0.00" });
+  await placeTableOrder({ ...deps, serving: () => true }, visit.pass, order);
+  expect(await tableOrderStatus(deps, visit.pass, order.submissionId)).not.toHaveProperty(
+    "changes",
+  );
+});
+
+it("does not pay for extra dishes with money due back after a phone sell-out", async () => {
+  const { visit, v, billId, pay, recover, partyId, paymentDeps } = await prepaidCheckout();
+  await pay(visit.pass, "0.00", "20.00");
+  await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
+  expect(await recover()).toMatchObject({ received: 1, errors: [] });
+  await inTx(async (tx) => {
+    await placeGroups(tx, v.cfg, partyId, {
+      billId,
+      operatorId: ALEX,
+      intent: "pay-and-send",
+      groups: [{ release: "fire", lines: [line(v, "cold", "2")] }],
+    });
+    await releaseWhenNothingOwed(tx, paymentDeps, v.cfg, billId);
+  });
+  expect.soft(await inTx((tx) => readBillBalance(tx, billId, { now: at }))).toMatchObject({
+    total: "24.00",
+    outstanding: "14.00",
+    overpaid: "20.00",
+  });
+  await refundGuestHold(billId, "20.00", paymentDeps, v);
+  expect(await inTx((tx) => readBillBalance(tx, billId, { now: at }))).toMatchObject({
+    received: "10.00",
+    outstanding: "14.00",
+    overpaid: "0.00",
+  });
+  expect(await firedTicketLineIds(partyId)).toHaveLength(1);
+});
+
+it.each(["name", "draft", "unsent"])(
+  "cannot bypass a booking payment because of a bill %s",
+  async (state) => {
+    const { visit, deps, basket, billId, partyId, v, pay, initiate } = await prepaidCheckout();
+    if (state === "name") await inTx((tx) => VENUE_SERVICE.setBillName(tx, billId, "Mia"));
+    if (state === "draft")
+      await inTx((tx) =>
+        saveDraftForTest(tx, partyId, ALEX, {
+          billId,
+          draftId: null,
+          revision: 0,
+          lines: [line(v, "cold")],
+        }),
+      );
+    if (state === "unsent")
+      await inTx((tx) =>
+        placeGroups(tx, v.cfg, partyId, {
+          billId,
+          operatorId: ALEX,
+          intent: "pay-and-send",
+          groups: [{ release: "fire", lines: [line(v, "cold")] }],
+        }),
+      );
+    const order = {
+      ...basket,
+      submissionId: randomUUID(),
+      table: { bill: { billId }, party: null },
+    };
+    if (state === "name") {
+      expect(await checkTableOrder(deps, visit.pass, order)).toMatchObject({
+        paid: "10.00",
+        owed: "20.00",
+      });
+      expect(await pay(visit.pass, "0.00", "20.00")).toMatchObject({
+        payment: { amount: "20.00" },
+      });
+      return;
+    }
+    const busy = { status: 409, error: { code: "bill.payment_in_progress" } };
+    expect.soft(await checkTableOrder(deps, visit.pass, order)).toMatchObject(busy);
+    expect(await pay(visit.pass, "0.00", "30.00")).toMatchObject(busy);
+    expect(initiate).not.toHaveBeenCalled();
+  },
+);
+
+it.each([false, true])(
+  "charges 20 instead of 30 after the whole round sells out (refunded: %s)",
+  async (refunded) => {
+    const { visit, deps, id, basket, billId, pay, recover, v, paymentDeps, page } =
+      await prepaidCheckout();
+    await pay(visit.pass, "0.00", "20.00");
+    const offer = async (available: boolean) => {
+      for (const dish of ["cold", "steak"] as const)
+        await inTx((tx) => updateProduct(tx, v.productId[dish], { available }));
+    };
+    await offer(false);
+    expect(await recover()).toMatchObject({ received: 1, errors: [] });
+    if (refunded) await refundGuestHold(billId, "20.00", paymentDeps, v);
+    await offer(true);
+    const submissionId = randomUUID();
+    const next = { ...basket, submissionId, table: { bill: { billId }, party: null } };
+    Object.assign(page, { checkoutId: randomUUID() });
+    expect(await placeTableOrder({ ...deps, serving: () => true }, visit.pass, next)).toMatchObject(
+      { state: "pay", owed: "20.00" },
+    );
+    expect(await pay(visit.pass, "0.00", "30.00", submissionId)).toMatchObject({
+      status: 409,
+      error: { code: "payment.amount_changed" },
+    });
+    expect(await pay(visit.pass, "0.00", "20.00", submissionId)).toMatchObject({
+      payment: { amount: "20.00" },
+    });
+    await inTx((tx) => updateProduct(tx, v.productId.cold, { available: false }));
+    expect(await recover(randomUUID())).toMatchObject({ received: 1, errors: [] });
+    expect(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({
+      changes: { held: "20.00" },
+    });
+    expect(await tableOrderStatus(deps, visit.pass, submissionId)).toMatchObject({
+      changes: { held: "8.00" },
+    });
+  },
+);

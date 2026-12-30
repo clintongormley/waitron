@@ -894,6 +894,8 @@ For a sent Counter order you can edit, pass its balance as `sentBalance` to `bil
 This shows the payment breakdown without adding refund controls to the order.
 On tables and at the Counter, the last line uses the title size for both the label and the amount
 when the bill has money left to pay or an overpayment. Total and Paid stay at body size.
+If a phone payment is held for sold-out dishes and food is still due, show Still to pay
+and explain the phone payment separately above Refund.
 
 When an open bill has nothing left to pay, pass `closes` to draw **Print receipt** and **Email
 receipt** in place of **Pay** and **Send**. With neither `print` nor `email`, the foot draws **Close bill**

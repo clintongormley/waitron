@@ -86,8 +86,8 @@ export function overpaidRelation(open: string) {
     left join bill_reopenings br on br.working_order_id = wo.id and br.closed_at is null`;
 }
 
-export const guestHoldAt = sql`(select created_at from service_commands
-  where scope_kind = 'bill' and scope_id = wo.id and submission_id = 'guest-unavailable'
+export const guestHoldAt = sql`(select min(created_at) from service_commands
+  where scope_kind = 'bill' and scope_id = wo.id
   and kind = 'guest-unavailable')`;
 
 export { tableNames };

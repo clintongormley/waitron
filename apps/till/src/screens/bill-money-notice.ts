@@ -78,8 +78,8 @@ interface BillOrderTotals {
 
 function outstandingAt(balance: BillBalance, total: string): Decimal {
   return subtractDecimal(
-    subtractDecimal(decimal(total), decimal(balance.received)),
-    decimal(balance.reserved),
+    decimal(balance.outstanding),
+    subtractDecimal(decimal(balance.total), decimal(total)),
   );
 }
 
@@ -145,6 +145,11 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const back = pending ? null : refundableOverpaid(balance);
   const whole = balance.overpaidInAdvances && balance.overpaid;
   const shownExcess = pending ? null : (full ?? whole ?? excess);
+  const phoneRefund =
+    shownExcess !== null &&
+    difference > 0 &&
+    balance.status === "open" &&
+    balance.payments.some((p) => p.entry === "online" && p.held !== undefined);
   const refundPending = balance.payments.some(({ refunds }) =>
     refunds.some(({ state }) => state === "pending"),
   );
@@ -161,13 +166,14 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       ${paid ? html`<div data-bill-received>${billTotalPair(t("bill_pay.paid"), paidOnBill(balance))}</div>` : nothing}
       ${pending ? html`<div>${billTotalPair(t(countedPaid(balance) ? "bill_pay.counted_pending" : "bill_pay.reserved"), balance.reserved)}</div>` : nothing}
       ${
-        shownExcess !== null
+        shownExcess !== null && !phoneRefund
           ? html`<div data-last>${billTotalPair(t("bill_pay.overpaid"), shownExcess)}</div>`
           : difference > 0
             ? html`<div data-last>${billTotalPair(t("bill_pay.outstanding"), outstanding)}</div>`
             : nothing
       }
     </dl>
+    ${phoneRefund ? html`<p class="bill-money-notice">${t("table.sold_out_phone")}</p>` : nothing}
     ${outcome}
     ${
       notice.balance && !held && (back !== null || keep !== null) && draftTotal === undefined

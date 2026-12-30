@@ -1,3 +1,4 @@
+import { refuse } from "./collection-send.js";
 import { deleteDishes } from "./working-order-removal.js";
 import { regroupBills } from "./set-menu-regroup.js";
 import { readBillBalance } from "./bill-balance.js";
@@ -14,6 +15,7 @@ import {
 } from "@waitron/db";
 import {
   desc,
+  gt,
   exists,
   not,
   ne,
@@ -196,7 +198,7 @@ function roundSeatCriteria(
   return and(
     eq(bill.partyId, partyId),
     joinedBill ? eq(bill.id, joinedBill) : or(eq(bill.billNumber, 1), bookingPaid(tx)),
-    isNull(bill.billName),
+    or(isNull(bill.billName), bookingPaid(tx)),
     notExists(
       tx
         .select()
@@ -209,23 +211,7 @@ function roundSeatCriteria(
         ),
     ),
     eq(bill.status, "open"),
-    notExists(
-      tx
-        .select()
-        .from(workingOrderLines)
-        .where(
-          and(
-            eq(workingOrderLines.workingOrderId, bill.id),
-            or(isNull(workingOrderLines.sentAt), not(bookingPaid(tx))),
-          ),
-        ),
-    ),
-    notExists(
-      tx
-        .select()
-        .from(orderDrafts)
-        .where(and(eq(orderDrafts.billId, bill.id), eq(orderDrafts.state, "open"))),
-    ),
+    or(bookingPaid(tx), roundReady(tx)),
     notExists(
       tx
         .select()
@@ -236,7 +222,16 @@ function roundSeatCriteria(
             or(ne(billPayments.method, "booking_advance"), ne(billPayments.state, "received")),
             or(
               isNull(billPayments.phoneId),
-              ne(billPayments.state, "failed"),
+              not(
+                or(
+                  eq(billPayments.state, "failed"),
+                  and(
+                    eq(billPayments.state, "received"),
+                    eq(billPayments.applied, 0),
+                    gt(billPayments.held, 0),
+                  ),
+                )!,
+              ),
               not(bookingPaid(tx)),
             ),
           ),
@@ -251,14 +246,18 @@ export async function roundSeat(
   pending?: NonNullable<typeof guestTableOrders.$inferSelect.pending>,
 ) {
   const seats = await tx
-    .select({ id: workingOrders.id, prepaid: bookingPaid(tx) })
+    .select({ id: workingOrders.id, prepaid: bookingPaid(tx), ready: roundReady(tx) })
     .from(workingOrders)
     .where(roundSeatCriteria(tx, partyId, pending))
     .orderBy(desc(bookingPaid(tx)), workingOrders.billNumber);
-  for (const { id, prepaid } of seats) {
+  for (const { id, prepaid, ready } of seats) {
     if (!prepaid) return { id, credit: 0 };
     const { outstanding, total } = await readBillBalance(tx, id, { now: null });
     const credit = -decimalToCents(outstanding);
+    if (!ready) {
+      if (credit > 0) refuse(409, "bill.payment_in_progress", {});
+      continue;
+    }
     if (credit > 0 || !decimalToCents(total)) return { id, credit };
   }
 }
@@ -277,4 +276,27 @@ export async function prepaidRound(
     paid: centsToDecimal(seat.credit),
     owed: centsToDecimal(Math.max(0, decimalToCents(decimal(total)) - seat.credit)),
   };
+}
+
+function roundReady(tx: Transaction) {
+  const bill = workingOrders;
+  return and(
+    notExists(
+      tx
+        .select()
+        .from(workingOrderLines)
+        .where(
+          and(
+            eq(workingOrderLines.workingOrderId, bill.id),
+            or(isNull(workingOrderLines.sentAt), not(bookingPaid(tx))),
+          ),
+        ),
+    ),
+    notExists(
+      tx
+        .select()
+        .from(orderDrafts)
+        .where(and(eq(orderDrafts.billId, bill.id), eq(orderDrafts.state, "open"))),
+    ),
+  )!;
 }

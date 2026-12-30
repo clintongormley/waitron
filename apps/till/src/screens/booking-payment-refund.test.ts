@@ -578,6 +578,32 @@ describe("in the payments of an unpaid bill", () => {
     expect(refund).toBeNull();
   });
 
+  it("shows what the food still costs alongside the phone refund for sold-out dishes", async () => {
+    const { el } = await openPayments("10.00", {
+      total: "24.00",
+      received: "30.00",
+      outstanding: "14.00",
+      overpaid: "20.00",
+      refundDestinations: {
+        keptTip: [],
+        overpaid: [
+          { method: "card", paymentId: "phone", maximum: "20.00", available: true, reason: null },
+        ],
+      },
+      payments: [
+        booked({ refundableWithoutOwing: "0.00" }),
+        cardPaymentOf({ id: "phone", entry: "online", applied: "0.00", held: "20.00" }),
+      ],
+    });
+    const root = tableOrder(el).shadowRoot!;
+    expect(text(root.querySelector("[data-bill-totals]"))).toContain("Still to pay");
+    expect(text(root.querySelector("[data-bill-totals]"))).toContain("€14.00");
+    expect(text(root.querySelector(".bill-order-totals"))).toContain(
+      "Phone payment for sold-out dishes",
+    );
+    expect(text(root.querySelector("[data-give-back]"))).toContain("€20.00");
+  });
+
   it("opens Refund on its own receipt", async () => {
     const { el, api, refund } = await openPayments("10.00");
     refund!.click();

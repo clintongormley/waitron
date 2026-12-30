@@ -488,6 +488,7 @@ export const catalanOrderEntry = {
   "table.flag_kept": "Es queda a la comanda fins que es pugui enviar",
   "table.flag_sold_out": "{dish} s’ha exhaurit després d’afegir-lo.",
   "table.foot_send": "Envia {n}",
+  "table.sold_out_phone": "Pagament amb el mòbil de plats exhaurits",
   "table.give_back": "Retorna {amount}",
   "table.group_change_timing": "Canvia quan s’envien aquests plats",
   "table.group_earlier": "Avança",

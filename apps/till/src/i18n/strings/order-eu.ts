@@ -486,6 +486,7 @@ export const basqueOrderEntry = {
   "table.flag_kept": "Eskaeran geratuko da bidali ahal izan arte",
   "table.flag_sold_out": "{dish} gehitu ondoren agortu da.",
   "table.foot_send": "Bidali {n}",
+  "table.sold_out_phone": "Agortutako platerengatik mugikorrez egindako ordainketa",
   "table.give_back": "Itzuli {amount}",
   "table.group_change_timing": "Aldatu plater-talde hau bidaltzeko unea",
   "table.group_earlier": "Aurreratu",

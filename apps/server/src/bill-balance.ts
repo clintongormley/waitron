@@ -178,7 +178,7 @@ export interface BillBalance {
   received: Decimal;
   /** Pending amounts still held against the bill, including cards counted as paid. */
   reserved: Decimal;
-  /** The total less received and reserved, negative when overpaid; zero once the bill is
+  /** The total less applied and reserved money, excluding unissued phone holds; zero once the bill is
    * abandoned. */
   outstanding: Decimal;
   /** Money still undecided after day close plus any later excess, `overpaidInAdvances` included. */
@@ -681,7 +681,7 @@ export async function readBillBalance(
     appliedMoney,
     centsToDecimal(unissuedHold.reduce((sum, move) => sum + move.cents, 0)),
   );
-  const outstanding = subtractDecimal(subtractDecimal(funds.total, received), funds.reserved);
+  const outstanding = subtractDecimal(subtractDecimal(funds.total, appliedMoney), funds.reserved);
   // Until the first dish, the booking pays for the next order. Finish table handles a departure.
   const booking = current.filter(({ row }) => row.method === "booking_advance");
   const waitingForFood =
@@ -709,7 +709,7 @@ export async function readBillBalance(
           )
         : [];
   const heldTotal = undecided.reduce((sum, move) => sum + move.cents, 0);
-  const mealExtra = order.status === "settled" ? liveExcess : liveExcess - heldTotal;
+  const mealExtra = order.status === "settled" || !issued ? liveExcess : liveExcess - heldTotal;
   const overpaid = order.status === "abandoned" ? ZERO : centsToDecimal(heldTotal + mealExtra);
   const tendered = await tenderedPayments(
     tx,
