@@ -1,4 +1,4 @@
-import { rotaChoice } from "./rota-choice.js";
+import { rememberChoice, rotaChoice } from "./rota-choice.js";
 import { staffingLink } from "./staffing-link.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -196,6 +196,11 @@ export class RotaScreen extends LitElement {
         ? new URL(rotaPath("month", { month: this.shownMonth, ...this.linkParams }), current)
         : current;
     if (view === "rota" && this.canWeek) {
+      if (params.area && (params.by === "person" || params.by === "role")) {
+        // Back must resolve the old entry before a new preference changes its defaults.
+        if (!this.url.read("area") || !by) void this.url.write(this.choice, true);
+        rememberChoice({ area: params.area, by: params.by });
+      }
       this.write(
         rotaPath("week", {
           ...params,

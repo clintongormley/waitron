@@ -1462,7 +1462,11 @@ describe("the Rota's empty weeks", () => {
     expect(normal(everyoneButton.textContent!)).toBe("Everyone");
     expect(everyoneButton.variant).toBe("secondary");
     everyoneButton.click();
-    expect(el.open).toHaveBeenLastCalledWith("rota", { week: "2026-11-30", area: "everyone" });
+    expect(el.open).toHaveBeenLastCalledWith("rota", {
+      week: "2026-11-30",
+      area: "everyone",
+      by: "person",
+    });
     expect(normal(q(el, "[data-test=attention]")!.textContent!)).toBe("Nothing to fill");
     const publish = q<Button>(el, "[data-test=publish-week]")!;
     expect(publish.variant).toBe("secondary");
@@ -2632,4 +2636,32 @@ it("excludes other people's warnings from Show but keeps them for Publish", asyn
   await vi.waitFor(() =>
     expect(q(el, "rota-publish-dialog")).toMatchObject({ open: true, breaches: [rest] }),
   );
+});
+
+it("offers Everyone instead of pointing at a missing person row", async () => {
+  const el = await mount(
+    rotaApi(async (w) => noShifts(w)).api,
+    "1280px",
+    { area: "station:kitchen" },
+    "wt-combobox",
+  );
+  Object.assign(el, { layout: "person" });
+  await el.updateComplete;
+  expect(q(el, "[data-test=no-shifts-hint]")).toBeNull();
+  q<HTMLElement>(el, "[data-test=unpainted] [data-test=show-everyone]")!.click();
+  expect(el.open).toHaveBeenCalledWith("rota", {
+    week: "2026-11-30",
+    area: "everyone",
+    by: "person",
+  });
+});
+
+it("counts a warning for an inactive employee's shift in Everyone", async () => {
+  const client = withWarnings(async (w) => {
+    const read = rotaWeek(w);
+    read.people = read.people.filter((p) => p.personId !== "ana");
+    return read;
+  });
+  const el = await mount(client.api, "1280px", { area: "everyone" }, "rota-by-person");
+  expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 labour warning");
 });

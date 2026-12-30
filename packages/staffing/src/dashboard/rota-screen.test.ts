@@ -523,3 +523,26 @@ it("starts by Role for Everyone, remembers explicit choices and keeps links sepa
   await expect.poll(() => area()?.value).toBe("everyone");
   expect(by()?.value).toBe("person");
 });
+
+it.each(["area", "layout"])("Back restores the first view after choosing %s", async (control) => {
+  localStorage.clear();
+  onTestFinished(() => localStorage.clear());
+  const { screen } = await mount("/rota");
+  const area = () =>
+    week(screen)?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox");
+  const by = () =>
+    week(screen)?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      "[name=by]",
+    );
+  await expect.poll(() => area()?.value).toBe("everyone");
+  if (control === "area")
+    area()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "station:kitchen" } }));
+  else await page.elementLocator(by()!).getByRole("radio", { name: "Person" }).click();
+  await expect
+    .poll(() => location.pathname)
+    .toContain(control === "area" ? "station%3Akitchen" : "by/person");
+  history.back();
+  await expect.poll(() => location.pathname).toContain("/area/everyone/by/role");
+  expect(area()?.value).toBe("everyone");
+  expect(by()?.value).toBe("role");
+});

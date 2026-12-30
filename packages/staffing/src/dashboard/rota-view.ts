@@ -36,7 +36,7 @@ import {
 } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { rotaTitleCandidates, rotaWeekTitle } from "./rota-date-title.js";
-import { layoutSwitch, rememberChoice } from "./rota-choice.js";
+import { layoutSwitch } from "./rota-choice.js";
 import { areaOptions } from "./area-options.js";
 import { areaKey, type AreaRef, type Slot } from "../slots.js";
 import type { OmittedShift, RotaWeek } from "../staffing-types.js";
@@ -673,14 +673,12 @@ export class RotaView extends LitElement {
       shown.shadowRoot!.querySelector<HTMLElement>(selector)?.focus();
   }
   #choose(area: string, by: Layout) {
-    rememberChoice({ area, by });
     this.open("rota", { week: this.week, area, by });
   }
   #go(week: string, area = this.params.area) {
     this.open("rota", {
       week,
       ...(area ? { area } : {}),
-      ...(this.layout ? { by: this.layout } : {}),
     });
   }
   /** A week arrow: the phone keeps its weekday in the week it moves to. */
@@ -875,7 +873,10 @@ export class RotaView extends LitElement {
   #labour(read: RotaWeek, show: Show) {
     if (!this.warnings?.ruleset) return nothing;
     const ids = new Set(peopleShown(read, show).map((p) => p.personId));
-    const count = this.warnings.breaches.filter((b) => ids.has(b.personId)).length;
+    const count =
+      show.kind === "everyone"
+        ? this.warnings.breaches.length
+        : this.warnings.breaches.filter((b) => ids.has(b.personId)).length;
     return html`<span class="labour" role="status" data-test="labour-count"
       ><span aria-hidden="true">⚠</span>
       ${count === 1 ? t("staffing.rota.labour_one") : tf("staffing.rota.labour_count", { count: String(count) })}</span
@@ -1132,13 +1133,14 @@ export class RotaView extends LitElement {
                 (this.layout ?? layoutFor(show!)) === "person" &&
                 read.areas.length > 0 &&
                 this.canWrite &&
+                peopleShown(read, show!).length > 0 &&
                 rotaModel(read, show!).shiftCount === 0
                   ? html`<p data-test="no-shifts-hint">
                       ${t(this.narrow ? "staffing.rota.no_shifts_hint_phone" : "staffing.rota.no_shifts_hint")}
                     </p>`
                   : nothing
               }
-              ${(this.layout ?? layoutFor(show!)) === "role" && read.areas.length > 0 && !hasStaffing(read, show!) ? unpainted(read, show!, this.narrow ? this.day : undefined, this, () => this.#go(this.week, EVERYONE)) : nothing}
+              ${(show!.kind === "area" || (this.layout ?? layoutFor(show!)) === "role") && read.areas.length > 0 && !hasStaffing(read, show!) ? unpainted(read, show!, this.narrow ? this.day : undefined, this, () => this.#choose(EVERYONE, "person")) : nothing}
               ${this.#grid(read, show!)}
               <rota-popup
                 .heading=${this.picked ? slotHeading(read, this.picked) : this.openDay ? openHeading(read, this.openDay.personId, this.openDay.businessDay) : ""}

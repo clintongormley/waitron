@@ -689,3 +689,11 @@ it("links a saved shift in everyone and opens it once", async () => {
   card.click();
   expect(edits).toHaveBeenCalledTimes(1);
 });
+
+it("names an area only once when its staff role has the same name", async () => {
+  const { root } = await mount(false, "1280px", (week) => {
+    week.staffRoles.find((role) => role.id === "head")!.name = "Kitchen";
+    return week;
+  });
+  expect(root.querySelector("[data-shift=filled] small")!.textContent).toBe("Kitchen");
+});

@@ -612,7 +612,7 @@ const eu: Record<keyof typeof en, string> = {
     "Kopiatu gabe: {name}, {dates} (eremua\u00a0edo\u00a0lan-rola\u00a0kenduta)",
   "staffing.rota.by": "Multzokatu",
   "staffing.rota.role": "Rola",
-  "staffing.rota.not_working": "Lanik gabe",
+  "staffing.rota.not_working": "Ez daude lanean",
   "staffing.rota.this_week": "{hours} aste honetan",
   "staffing.rota.everyone": "Denak",
   "staffing.rota.everyone_search": "Denak",
@@ -1496,6 +1496,7 @@ const ca: Record<keyof typeof en, string> = {
 };
 
 const valencia: Partial<typeof ca> = {
+  "staffing.rota.this_week": "{hours} esta setmana",
   "staffing.rota.give": "Vols assignar este torn a {name}?",
   "staffing.grid.add": "Afig personal",
   "staffing.grid.add_day": "Afig personal el {day}",

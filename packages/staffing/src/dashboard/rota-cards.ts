@@ -219,7 +219,7 @@ export function notInSlotCard(host: CardHost, n: { shiftId: string; outsideWeek:
   );
 }
 
-/** A person's shift card in Everyone: the staff role's colour, time, "Area · Role" and warnings. */
+/** A shift card in Person: the staff role's colour, time, "Area · Role" and warnings. */
 export function personShiftCard(host: CardHost, shift: Shift): TemplateResult {
   const week = host.week;
   const area = week.areas.find((a) => shift.area && areaKey(a.area) === areaKey(shift.area));
@@ -231,7 +231,7 @@ export function personShiftCard(host: CardHost, shift: Shift): TemplateResult {
   const content = html`<span
       >${staffRole ? html`<span class="swatch" data-colour=${staffRole.colour}></span>` : nothing}${shiftTime(shift)}</span
     ><small
-      >${area?.name ?? t("staffing.rota.not_in_slot")}${staffRole ? ` · ${staffRole.name}` : ""}</small
+      >${area?.name ?? t("staffing.rota.not_in_slot")}${staffRole && staffRole.name !== area?.name ? ` · ${staffRole.name}` : ""}</small
     >
     ${overflow ? html`<small>${t(shift.businessDay < week.week ? "staffing.rota.previous_week" : "staffing.rota.next_week")}</small>` : nothing}
     ${over ? html`<small>${t("staffing.rota.over")}</small>` : nothing}
