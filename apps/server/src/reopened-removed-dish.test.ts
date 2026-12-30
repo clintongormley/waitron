@@ -217,14 +217,19 @@ describe("a dish taken off a paid bill reopened in place", () => {
   });
 
   it("gives the rest back as goodwill at the rate left once a free dish is taken off", async () => {
+    const original = B.mark();
     const { billId } = await burgerRemoved("22.00", async (billId) =>
       B.adjust(billId, (await B.dish(billId, "Burger")).id, comp),
     );
+    expect(B.filedSince(original)[0]).toEqual([
+      ["10.00", "9.43"],
+      ["21.00", "12.57"],
+    ]);
     const saleId = await B.restId(billId);
     const { lines } = await B.viewOf(saleId);
     expect(lines.map(({ gross, left }) => [gross, left])).toEqual([
       ["9.43", "0.00"],
-      ["12.57", "12.57"],
+      ["22.00", "22.00"],
     ]);
     const from = B.mark();
     await B.giveBack(saleId, "22.00");
