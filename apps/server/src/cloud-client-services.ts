@@ -6,6 +6,7 @@ import type { CloudConnectionOptions, SavedCloudState } from "./cloud-client-typ
 import {
   checkCloudMailRetry,
   fetchCloudEmailGrant,
+  fetchSameTaxId,
   rememberEmailGrant,
   fetchPaidMailFailures,
   resumePaidCloudMail,
@@ -207,6 +208,16 @@ export function createCloudClientServices({
     runSwitch,
     leaseState,
     recordRefusal,
+    async sameTaxId(taxId: string, letters?: string) {
+      const deadline = AbortSignal.timeout(3000);
+      try {
+        const state = await leaseState(deadline);
+        return await fetchSameTaxId(state, taxId, letters, deadline);
+      } catch {
+        // Older Clouds refuse this optional question as invalid proof. Keep the pass.
+        return undefined;
+      }
+    },
     addressLookup: registeredAddressLookup({ read, registrationOf, leaseState, recordRefusal }),
     async emailRelayEnabled(purpose?: "sign_in") {
       if (purpose === "sign_in")
