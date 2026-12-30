@@ -250,17 +250,17 @@ export async function roundSeat(
   partyId: string,
   pending?: NonNullable<typeof guestTableOrders.$inferSelect.pending>,
 ) {
-  const seat = await tx
+  const seats = await tx
     .select({ id: workingOrders.id, prepaid: bookingPaid(tx) })
     .from(workingOrders)
     .where(roundSeatCriteria(tx, partyId, pending))
-    .orderBy(desc(bookingPaid(tx)), workingOrders.billNumber)
-    .get();
-  if (!seat) return;
-  if (!seat.prepaid) return { id: seat.id, credit: 0 };
-  const balance = await readBillBalance(tx, seat.id, { now: null });
-  const credit = -decimalToCents(balance.outstanding);
-  if (credit > 0) return { id: seat.id, credit };
+    .orderBy(desc(bookingPaid(tx)), workingOrders.billNumber);
+  for (const { id, prepaid } of seats) {
+    if (!prepaid) return { id, credit: 0 };
+    const { outstanding, total } = await readBillBalance(tx, id, { now: null });
+    const credit = -decimalToCents(outstanding);
+    if (credit > 0 || !decimalToCents(total)) return { id, credit };
+  }
 }
 
 export async function prepaidRound(

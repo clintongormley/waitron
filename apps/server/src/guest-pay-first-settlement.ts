@@ -220,7 +220,7 @@ export async function holdGuestCharge(
     await tx
       .update(guestTableOrders)
       .set({ pending: null, reason: "order.changed" })
-      .where(eq(guestTableOrders.acceptedBillId, bill));
+      .where(and(eq(guestTableOrders.acceptedBillId, bill), isNotNull(guestTableOrders.pending)));
     if (!alreadyPaid) await settleEmptyBill(tx, bill, payment.receivedAt!, false, log);
   }
   return held!;
