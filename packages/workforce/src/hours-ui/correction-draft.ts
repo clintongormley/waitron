@@ -108,7 +108,7 @@ export function tipEdits(
     edits.length &&
     day &&
     times &&
-    (!managerDayEdits(day, times).length ||
+    ((!waiting && !managerDayEdits(day, times).length) ||
       (waiting &&
         baseline &&
         equalDrafts(draft, { ...draft, rows: baseline.rows }) &&

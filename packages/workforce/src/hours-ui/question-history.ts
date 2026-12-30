@@ -245,7 +245,9 @@ export function questionAttendanceProposal(
     return html`<li>
       ${dateSentence(day)}
       ${
-        original && (original.eventAt !== at || original.offsetMinutes !== offsetMinutes)
+        original &&
+        storedAttendanceTime(original.eventAt, original.offsetMinutes) !==
+          storedAttendanceTime(at, offsetMinutes)
           ? html`${withHourArticle("attendance.manager_proposed", at, offsetMinutes)} ${proposed}
             ${withHourArticle("attendance.instead_of", original.eventAt, original.offsetMinutes)}
             ${questionTime(locale, original.eventAt, original.offsetMinutes, day, timeZone, mixed)}`

@@ -159,8 +159,9 @@ export function managerDayEdits(day: ManagerDay, changes: AttendanceChange[]) {
   return changes.filter((change) => {
     const previous = recorded(view, change.target);
     return (
-      change.at !== previous?.eventAt ||
-      change.offsetMinutes !== previous.offsetMinutes ||
+      !previous ||
+      storedAttendanceTime(change.at, change.offsetMinutes) !==
+        storedAttendanceTime(previous.eventAt, previous.offsetMinutes) ||
       required.some(({ target }) => key(target) === key(change.target))
     );
   });

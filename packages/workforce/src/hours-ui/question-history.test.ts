@@ -219,7 +219,7 @@ it("labels a finish kept as recorded without comparing it to itself", () => {
   const at = "2026-10-13T16:00:00.000Z";
   const item = attendanceItem({
     changes: [{ target: { entryId: "end" }, at, offsetMinutes: 120 }],
-    history: [attendanceEntry({ entryId: "end", entryKind: "out", eventAt: at })],
+    history: [attendanceEntry({ entryId: "end", eventAt: "2026-10-13T16:00:37.000Z" })],
   });
   render(questionAttendanceProposal("en-GB", item, "Europe/Madrid"), host);
   expect(host.textContent!.replace(/\s+/g, " ")).toContain("Proposed time: 18:00 · Manager");

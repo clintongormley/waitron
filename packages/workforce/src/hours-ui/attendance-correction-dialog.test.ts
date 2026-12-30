@@ -28,11 +28,11 @@ async function mount(props: Partial<AttendanceCorrectionDialog> = {}) {
   return { el: await mountDialog({ initialChanges: [original], ...props }), host };
 }
 
-function dayWithShifts() {
+function dayWithShifts(seconds = "00") {
   const day = { ...hoursDay(), date: "2026-01-05" };
   const sample = hoursView().record.sessions[0]!;
   const row = day.record.entries[0]!;
-  const date = (time: string) => `2026-01-05T${time}:00.000Z`;
+  const date = (time: string) => `2026-01-05T${time}:${time === "17:00" ? seconds : "00"}.000Z`;
   const spans = [
     ["08:00", "11:00"],
     ["13:00", "17:00"],
@@ -1370,6 +1370,15 @@ it("opens a requested shift with the worker's department on the earlier trading 
   expect(sent[0]!.detail).not.toHaveProperty("tipEdits");
 });
 
+it("keeps Save off when a department changes and the only proposed time is put back", async () => {
+  const { el } = await departmentDialog(false, undefined, undefined, true);
+  await fill(el, "attendanceTime1", "12:00");
+  await userEvent.click(el.shadowRoot!.querySelectorAll("wt-combobox")[1]!);
+  await page.getByRole("option", { name: "Deli" }).click();
+  await userEvent.keyboard("{Escape}");
+  expect(save(el).disabled).toBe(true);
+});
+
 it.each(["waiting-worker", "disputed"] as const)(
   "keeps a requested finish answered at the recorded time when revising a %s proposal",
   async (state) => {
@@ -1387,7 +1396,7 @@ it.each(["waiting-worker", "disputed"] as const)(
         changes: [{ ...finish, at: "2026-01-05T18:00:00.000Z" }],
       },
     });
-    const { el } = await mount({ managerDay: { name: "Javier", view: dayWithShifts(), item } });
+    const { el } = await mount({ managerDay: { name: "Ana", view: dayWithShifts("37"), item } });
     const sent = watch(el);
     await fill(el, "attendanceTime2", "13:50");
     if (state === "disputed") await fill(el, "attendanceTime3", "18:00");
@@ -1479,7 +1488,7 @@ it("drops a manager’s reverted finish and sends only the revised start", async
     reason: "Late finish",
     changes: [{ target: { entryId: "time-3" }, at: "2026-01-05T18:00:00.000Z", offsetMinutes: 60 }],
   });
-  const { el } = await mount({ managerDay: { name: "Javier", view: dayWithShifts(), item } });
+  const { el } = await mount({ managerDay: { name: "Ana", view: dayWithShifts("37"), item } });
   const sent = watch(el);
   await fill(el, "attendanceTime3", "18:00");
   expect.soft(save(el).disabled).toBe(true);
