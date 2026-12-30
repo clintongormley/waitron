@@ -16,7 +16,7 @@ import type { AdjustDetail } from "./till-table-order-screen.js";
 import type { TillApp } from "../till-app.js";
 import { renderCloseEmailDialog } from "../widgets/invoice-email-dialog.js";
 import type { RefundDid } from "./refund-outcome.js";
-import { tablePaidBillTill } from "./table-paid-bill.js";
+import { changeBillCustomer, tablePaidBillTill } from "./table-paid-bill.js";
 import { reopenedBillName, reopenedBillPlace } from "./till-reopened-bill-screen.js";
 
 /** Where the corrected document goes. */
@@ -290,7 +290,28 @@ export class ReopenedBillNavigation {
         .stage=${session.stage}
         .timeZone=${session.timeZone}
         .closes=${this.#foot(session)}
-        .pay=${app.opening().payReopened(session)}
+        .customerBusy=${this.#close.busy(billId)}
+        .changeCustomer=${
+          session.bill &&
+          app.placement.fullInvoices() &&
+          app.bill.capabilities.includes("take-orders")
+            ? () =>
+                changeBillCustomer(
+                  app,
+                  this.#close,
+                  billId,
+                  () => this.session === session,
+                  () => session.read(),
+                  {
+                    backLabel: t("floor.bills"),
+                    billName: reopenedBillName(session.bill!, session.timeZone),
+                    panel: () => ({ panelInset: 0, overPay: false }),
+                  },
+                  () => app.app.renderRoot.querySelector("till-reopened-bill-screen"),
+                )
+            : undefined
+        }
+        .pay=${session.bill && app.opening().payReopened(session, reopenedBillName(session.bill, session.timeZone))}
         .moneyMoves=${session.bill !== undefined && moneyMoves(session.bill.balance)}
         .retry=${() => session.read()}
         .discount=${(detail: AdjustDetail) => void app.tillAdjustments().onAdjust(new CustomEvent("adjust", { detail }))}

@@ -195,7 +195,7 @@ export class TillInvoiceRecipient {
    * longer changes it, and the box refuses that. */
   async changeReopened(
     open: BillPaying,
-    bill: PartyBill,
+    billName: string,
     flows: Parameters<OpenBillCustomer>[0],
   ): Promise<void> {
     if (open.busy) return;
@@ -221,7 +221,7 @@ export class TillInvoiceRecipient {
     if (found === null) return this.options.focusPay();
     found(flows, {
       backLabel: t("bill_pay.title"),
-      billName: billLabel(bill),
+      billName,
       panel: () => ({
         panelInset: this.options.payPanelInset(this.options.billPaying()),
         overPay: true,

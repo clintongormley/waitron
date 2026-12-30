@@ -7,7 +7,7 @@ import type { BillBalance } from "../api/payments-api.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { InvoiceRecipientDetail } from "../widgets/invoice-details-screen.js";
 import type { PayInvoice, PayInvoiceDelivery } from "../widgets/pay-invoice-line.js";
-import type { storedInvoiceOf } from "./bill-state.js";
+import { billLabel, type storedInvoiceOf } from "./bill-state.js";
 import { heldInvoiceOf, shownInvoiceOf, type HeldInvoice } from "./held-invoice.js";
 import { ownInvoicePrinter, savedElsewhere } from "./invoice-printer-here.js";
 import type { PayingOrder } from "./table-pay-quote.js";
@@ -123,18 +123,24 @@ export interface PayInvoiceFacts {
 export function payInvoiceChoiceFor(
   open: PayingOrder & { balance: BillBalance | null },
   facts: PayInvoiceFacts,
-): { offered: boolean; invoice: PayInvoice | null; receiptSaleId?: string; reopened?: PartyBill } {
+): {
+  offered: boolean;
+  invoice: PayInvoice | null;
+  receiptSaleId?: string;
+  reopened?: string;
+} {
   const id = open.billId;
   const bill =
     open.surface === "table" ? facts.bills.find((row) => row.workingOrderId === id) : undefined;
   if (open.printed === true) {
-    const held = bill?.reopened ? payHeldInvoice(open, facts) : null;
+    const reopened = open.found?.reopenedName ?? (bill?.reopened ? billLabel(bill) : undefined);
+    const held = reopened !== undefined ? payHeldInvoice(open, facts) : null;
     // The box takes no receipt or printer from a reopened bill's own choice.
     if (held !== null)
       return {
-        offered: facts.fullInvoices && facts.partyOpen,
+        offered: facts.fullInvoices && (open.found?.reopenedName !== undefined || facts.partyOpen),
         invoice: { name: held.recipient.legalName, delivery: null, receiptAllowed: false },
-        reopened: bill!,
+        reopened: reopened!,
       };
     const saleId =
       open.balance?.reissued || open.found?.finished ? undefined : open.balance?.saleId;

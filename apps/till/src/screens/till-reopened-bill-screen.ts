@@ -150,6 +150,8 @@ export class TillReopenedBillScreen extends LitElement {
   @property({ type: Boolean }) moneyMoves = false;
   @property({ attribute: false }) retry!: () => unknown;
   @property({ attribute: false }) back!: () => void;
+  @property({ attribute: false }) changeCustomer?: () => void;
+  @property({ type: Boolean }) customerBusy = false;
   @property({ attribute: false }) pay?: () => void;
   @property({ attribute: false }) viewPayments!: () => void;
   /** Opens the discount of a dish or of the bill; without it neither is offered. */
@@ -334,8 +336,8 @@ export class TillReopenedBillScreen extends LitElement {
       onSend() {},
       message: html`${
         invoice &&
-        html`<div slot="message" data-closing-invoice>
-          ${renderPayInvoiceLine(false, false, invoice, null, true)}
+        html`<div slot="message" data-closing-invoice @pay-choose-invoice=${this.changeCustomer}>
+          ${renderPayInvoiceLine(!!this.changeCustomer, false, invoice, null, !this.changeCustomer, nothing, this.customerBusy)}
         </div>`
       }${this.#refusals.lines}`,
     };
@@ -379,6 +381,12 @@ export class TillReopenedBillScreen extends LitElement {
             ? orderBillSheet({
                 heading: reopenedBillName(bill, this.timeZone),
                 items: [
+                  this.changeCustomer
+                    ? billActionRow("invoice.full", this.changeCustomer, {
+                        hook: "invoice",
+                        disabled: this.customerBusy,
+                      })
+                    : nothing,
                   billActionRow("table.discount_bill", () => this.#discountBill(bill), {
                     hook: "discount",
                   }),

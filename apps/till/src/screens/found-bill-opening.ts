@@ -681,7 +681,7 @@ export class FoundBillOpening {
     }
   }
 
-  payReopened(reopened: ReopenedBillSession) {
+  payReopened(reopened: ReopenedBillSession, name: string) {
     const { billId } = reopened;
     const h = this.host;
     if (!collection.canPayFoundBill(h)) return undefined;
@@ -696,7 +696,7 @@ export class FoundBillOpening {
       if (stop.aborted || reopened.ended || session !== h.operatorSession()) return;
       if (!row || row.workingOrderId !== billId) return h.setErrorKey("held.open_failed");
       if (!row.offTable || Number(row.stillOwed) <= 0) return reopened.read();
-      await collection.openBillPay(h, row, session, true);
+      await collection.openBillPay(h, row, session, true, undefined, name);
     };
   }
 

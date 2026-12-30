@@ -143,6 +143,7 @@ export function openBillPay(
   session: number,
   panel = row.pendingReader || row.state === "unpaid",
   payInvoice?: NonNullable<BillPaying["found"]>["payInvoice"],
+  reopenedName?: string,
 ) {
   return h.paymentChecks().openBillPaying(panel ? "whole" : "contribution", [], undefined, {
     surface: "counter",
@@ -151,6 +152,7 @@ export function openBillPay(
     printed: row.invoiceNumber !== null,
     ...(panel ? { counterPayPanel: true } : { startAtAmount: true }),
     found: {
+      ...(reopenedName !== undefined && { reopenedName }),
       counter: row.partyId === null,
       expectedEdit: foundBillEdit(row),
       label: row.label ?? String(row.invoiceNumber ?? row.orderNumber),

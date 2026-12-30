@@ -1,3 +1,15 @@
+import {
+  fill as fillInvoice,
+  SPANISH_CUSTOMER,
+  useFullInvoice,
+} from "../test/invoice-choice-requests-app.js";
+import {
+  ACME,
+  OTHER_TAX_ID,
+  changeView,
+  confirmButton,
+  fill,
+} from "../test/customer-change-screen.js";
 import type { TillApp } from "./till-app.js";
 import { usePressClock } from "./widgets/early-press.test-helpers.js";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -27,6 +39,8 @@ import {
   balance,
   box,
   foot,
+  own,
+  inOwn,
   openFromBills,
   press,
   receipt,
@@ -230,3 +244,118 @@ it.each(["declined", "timeout", "lost reply"] as const)(
     expect(takeBillPayment).toHaveBeenCalledOnce();
   },
 );
+
+const invoiceTill = () =>
+  vi.fn().mockResolvedValue({
+    ...till,
+    fullInvoices: true,
+    capabilities: ["take-orders", "take-cash", "print-receipt"],
+  });
+const changeApi = () => ({
+  readCustomerChange: vi.fn(async () => changeView({ reopened: true })),
+  changeCustomer: vi.fn(async (_, { recipient }: { recipient: typeof ACME }) => {
+    box.listed = { ...box.listed, recipient };
+    box.bill = { ...box.bill, recipient, revision: 7 };
+    return { kind: "waiting" };
+  }),
+});
+async function changeToBeta(el: TillApp) {
+  const changes = () => el.shadowRoot!.querySelector("till-customer-change-screen");
+  await expect.poll(changes).toBeTruthy();
+  const screen = changes()!;
+  await fill(screen, "taxId", OTHER_TAX_ID);
+  await fill(screen, "legalName", "Beta SL");
+  confirmButton(screen).click();
+}
+
+it("changes the reopened Counter invoice's customer and closes with the saved tax number", async () => {
+  resetBox();
+  box.unchanged = false;
+  box.listed = { ...box.listed, partyId: null, saleId: "sale-41", orderNumber: 41 };
+  box.bill = { invoiceType: "F1", recipient: ACME };
+  const { el, api } = await openFromBills({
+    getTill: invoiceTill(),
+    ...changeApi(),
+  });
+  const line = () => own(el)!.shadowRoot!.querySelector("till-pay-invoice-line");
+  const button = line()?.shadowRoot!.querySelector<HTMLElement>("[data-change-invoice]");
+  expect(button).toBeTruthy();
+  button!.click();
+  await changeToBeta(el);
+  await expect.poll(() => line()?.invoice?.name).toBe("Beta SL");
+  expect(api.changeCustomer).toHaveBeenCalledWith(
+    "sale-41",
+    expect.objectContaining({ reopened: true }),
+    expect.anything(),
+  );
+  expect(api.closeZeroBill).not.toHaveBeenCalled();
+  press(el, '[data-foot="close-print"]');
+  await expect
+    .poll(() => api.closeZeroBill!.mock.calls[0]?.[1])
+    .toMatchObject({ revision: 7, shownInvoice: { taxId: OTHER_TAX_ID } });
+});
+
+it("uses Full invoice from the bill menu without issuing it before close", async () => {
+  resetBox();
+  box.listed = { ...box.listed, saleId: "sale-12" };
+  const { el, api } = await openFromBills({
+    getTill: invoiceTill(),
+    readCustomerChange: vi.fn(async () =>
+      changeView({ reopened: true, customer: null, offered: false }),
+    ),
+    previewFullInvoice: vi.fn(async () => ({ reopened: true })),
+    makeFullInvoice: vi.fn(async (_, { recipient }) => {
+      box.bill = { invoiceType: "F1", recipient, revision: 7 };
+      box.unchanged = false;
+      return { kind: "waiting" };
+    }),
+  });
+  const row = inOwn(el, "[data-choose-bill-invoice]");
+  expect(row).toBeTruthy();
+  row!.click();
+  const page = () => el.shadowRoot!.querySelector("till-invoice-details-screen");
+  await expect.poll(page).toBeTruthy();
+  await fillInvoice(page()!, { ...SPANISH_CUSTOMER, legalName: "Beta SL" });
+  await useFullInvoice(el, page()!);
+  await expect
+    .poll(() => own(el)?.shadowRoot!.querySelector("till-pay-invoice-line")?.invoice?.name)
+    .toBe("Beta SL");
+  expect(api.makeFullInvoice).toHaveBeenCalledWith(
+    "sale-12",
+    expect.objectContaining({ reopened: true }),
+    expect.anything(),
+  );
+  expect(api.closeZeroBill).not.toHaveBeenCalled();
+});
+
+it("changes the customer inside Pay and sends that customer's tax number with the payment", async () => {
+  const full = { invoiceType: "F1" as const, recipient: ACME };
+  box.listed = { ...box.listed, ...full, partyId: null, saleId: "sale-41" };
+  box.bill = { ...box.bill, ...full };
+  const { el, api } = await openFromBills({
+    getTill: invoiceTill(),
+    ...changeApi(),
+    takeBillPayment: vi.fn(async () =>
+      takenOf(
+        { id: "cash-2", applied: "9.00", tendered: "9.00", change: "0.00" },
+        { ...balance, status: "settled", outstanding: "0.00" },
+        invoiceOf("60.00"),
+      ),
+    ),
+    previewBillPayment: vi.fn().mockResolvedValue(cash("9.00", "0.00")),
+  });
+  press(el, '[data-foot="pay"]');
+  await expect.poll(() => dialog(el)?.busy).toBe(false);
+  const line = () => dialog(el)?.shadowRoot!.querySelector("till-pay-invoice-line");
+  expect(line()?.invoice?.name).toBe("Acme SL");
+  line()!.shadowRoot!.querySelector<HTMLElement>("[data-change-invoice]")!.click();
+  await changeToBeta(el);
+  await expect.poll(() => line()?.invoice?.name).toBe("Beta SL");
+  await choosePayWay(el, "whole");
+  await takeCash(el, { tendered: "9" });
+  expect(api.takeBillPayment!.mock.calls[0]).toMatchObject([
+    ID,
+    expect.objectContaining({ shownInvoice: { taxId: OTHER_TAX_ID } }),
+    expect.anything(),
+  ]);
+});
