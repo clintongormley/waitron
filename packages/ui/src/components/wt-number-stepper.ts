@@ -1,12 +1,13 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { EMPTY_REQUIRED, fieldLabel, fieldStyles } from "@waitron/ui-core/field-styles";
+import { formatDecimalInput, parseDecimalInput } from "@waitron/ui-core/decimal-input";
 import { baseStyles } from "../base-styles.js";
 import { delegatesFocusShadowRootOptions, dispatchWtChange, uniqueId } from "../interactive.js";
 import "./wt-icon.js";
 
 /**
- * A whole-number field with − and + buttons. `value` is text, and typing emits exactly what
+ * A number field with − and + buttons. `value` is text, and typing emits exactly what
  * was typed — never a clamped number — so the form's own validation sees a typed 0, a blank or a
  * non-number. The buttons draw the `minus` and `plus` icons, which the consuming app registers.
  */
@@ -96,7 +97,7 @@ export class WtNumberStepper extends LitElement {
       }
 
       .number-with-unit .field-control {
-        inline-size: var(--wt-space-6);
+        inline-size: max(4ch, var(--wt-space-6));
         min-inline-size: 1ch;
         max-inline-size: 100%;
         padding-inline: 0;
@@ -161,6 +162,8 @@ export class WtNumberStepper extends LitElement {
     `,
   ];
 
+  @property({ type: Number }) step: 1 | 0.5 = 1;
+  @property({ attribute: "decimal-locale" }) decimalLocale = "en";
   @property() value = "";
   @property() unit = "";
   @property() label = "";
@@ -188,16 +191,26 @@ export class WtNumberStepper extends LitElement {
   private readonly unitId = uniqueId("wt-number-stepper-unit");
 
   private current(): number | null {
+    if (this.step === 0.5) {
+      const decimal = parseDecimalInput(this.value);
+      return decimal !== null && Number.isFinite(Number(decimal)) ? Number(decimal) : null;
+    }
     const n = Number(this.value);
     return this.value.trim() === "" || !Number.isInteger(n) ? null : n;
   }
 
   private clears(): boolean {
-    const n = Number(this.value);
-    return this.clearable && this.value.trim() !== "" && Number.isFinite(n) && n <= this.min;
+    const n = this.step === 0.5 ? this.current() : Number(this.value);
+    return (
+      n !== null &&
+      this.clearable &&
+      this.value.trim() !== "" &&
+      Number.isFinite(n) &&
+      n <= this.min
+    );
   }
 
-  private step(delta: -1 | 1, event: Event): void {
+  private adjust(delta: -1 | 1, event: Event): void {
     // Stopped here as well as in dispatchWtChange: a press that changes nothing emits nothing, and
     // its click must not reach a click handler outside either.
     event.stopPropagation();
@@ -209,13 +222,16 @@ export class WtNumberStepper extends LitElement {
     }
     if (current === null && delta === -1) return;
     const max = this.max ?? Number.POSITIVE_INFINITY;
-    const next =
-      current === null
-        ? Math.min(Math.max(this.min, 1), max)
-        : Math.min(Math.max(current + delta, this.min), max);
+    const round = delta === 1 ? Math.floor : Math.ceil;
+    const target = current === null ? this.step : (round(current / this.step) + delta) * this.step;
+    const next = Math.min(Math.max(target, this.min), max);
     if (next === current) return;
-    this.value = String(next);
+    this.value = this.display(String(next));
     dispatchWtChange(this, event, { value: this.value });
+  }
+
+  private display(value: string): string {
+    return this.step === 0.5 ? formatDecimalInput(value, this.decimalLocale) : value;
   }
 
   private onInput(event: Event): void {
@@ -242,8 +258,9 @@ export class WtNumberStepper extends LitElement {
         class="field-control"
         id=${inputId}
         name=${this.name || nothing}
-        .value=${this.value}
-        inputmode="numeric"
+        .value=${this.shadowRoot?.activeElement?.matches("input") ? this.value : this.display(this.value)}
+        inputmode=${this.step === 0.5 ? "decimal" : "numeric"}
+        @blur=${() => this.requestUpdate()}
         placeholder=${this.placeholder || this.hint || nothing}
         ?required=${this.required}
         ?disabled=${this.disabled}
@@ -278,7 +295,7 @@ export class WtNumberStepper extends LitElement {
             data-step="-1"
             aria-label=${this.decreaseLabel(this.label)}
             ?disabled=${this.disabled || atMin}
-            @click=${(event: Event) => this.step(-1, event)}
+            @click=${(event: Event) => this.adjust(-1, event)}
           >
             <wt-icon name="minus"></wt-icon>
           </button>
@@ -287,7 +304,7 @@ export class WtNumberStepper extends LitElement {
             data-step="1"
             aria-label=${this.increaseLabel(this.label)}
             ?disabled=${this.disabled || atMax}
-            @click=${(event: Event) => this.step(1, event)}
+            @click=${(event: Event) => this.adjust(1, event)}
           >
             <wt-icon name="plus"></wt-icon>
           </button>

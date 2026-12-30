@@ -1276,6 +1276,9 @@ What each element sends, and what its code does not show at a glance:
   `min-width: min-content`. `wt-change` — `{ value }`; `wt-unit-click` — `{}`.
 - `wt-number-stepper`: set translated `decreaseLabel` and `increaseLabel`; the app registers `minus`
   and `plus`. Typing emits exactly what was typed, never a clamped number. `wt-change` — `{ value }`.
+  With `step="0.5"`, the buttons move to the next half in either direction. A typed 37.75
+  stays 37.75 until you leave the field. Set `decimalLocale` to show the local decimal mark
+  then and on button presses. The default step is 1.
 - `wt-stepper`: for the till, where a count is changed by tapping; inside a form, use
   `wt-number-stepper`. `wt-change` — `{ value }` (`null` when `clearable` empties it); `wt-remove` —
   `{ value }` (a bin press; the count is unchanged).
