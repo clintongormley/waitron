@@ -77,6 +77,7 @@ export function refundChoices(
   afterCash?: TemplateResult,
   history?: { payments: readonly BillPaymentView[]; timeZone?: string },
   afterOutside?: TemplateResult,
+  showBookingPayer = false,
 ) {
   const ways = sharedChoices(offers, payments, {
     locale: currentLocale(),
@@ -88,7 +89,7 @@ export function refundChoices(
     afterCash: chosen === "cash" ? afterCash : undefined,
     afterOutside: chosen === "outside_waitron" ? afterOutside : undefined,
     reason: (code) => cashPayoutRefusal(code) ?? codeMessage(code),
-    detail: whoseMoney(payments, currentLocale(), requested),
+    detail: whoseMoney(payments, currentLocale(), requested, showBookingPayer),
   });
   return noteWithWay(ways, chosen === "outside_waitron" && offers.length === 1);
 }
@@ -211,7 +212,7 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
     return { outside: true as const, ...split, ...this.outsideNote };
   }
 
-  render(most: string, afterCash?: TemplateResult) {
+  render(most: string, afterCash?: TemplateResult, showBookingPayer = false) {
     const { payment, overpaid, busy } = this.host;
     const note = outsideNote({
       locale: currentLocale(),
@@ -239,6 +240,7 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
         timeZone: this.host.timeZone,
       },
       note,
+      showBookingPayer,
     );
   }
 }

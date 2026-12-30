@@ -551,6 +551,7 @@ it.each([
         advanceSaleId,
       }),
     );
+    ok(await pressClose(old, old.cookie, billId));
     const steps = dayCloseReopenedSteps(() => at);
     await steps.reopen(billId);
     ok(await steps.settled.billDiscount(billId, "4.00"));

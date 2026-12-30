@@ -136,6 +136,10 @@ async function paidBooking({ invoice, guest = "cash" }: Paid = {}): Promise<Clos
     guest === "own receipt" && (await advances.cardDeposit(bill, "5.00", "reader", ownInvoice));
   await takeOff(bill, acme);
   if (guest === "cash") await settled.pay(bill, "cash", "5.00");
+  else {
+    expect(billOf(bill).status).toBe("open");
+    ok(await pressClose(venue(), venue().cookie, bill));
+  }
   return { bill, acme, ...(early && { guest: early }) };
 }
 
@@ -362,6 +366,29 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
     );
   });
 
+  it.each([false, true])(
+    "leaves no unfinished refund alert when only Close remains (partial first: %s)",
+    async (partial) => {
+      const { bill, acme } = await closedOver();
+      ok(await reopen(bill));
+      const unfinished = () => openAlert(venue().db, "invoice_correction.unfinished", acme);
+      if (partial) {
+        ok(await tillRefund(bill, acme, "1.00", { outside: true }));
+        at(13, "14:00");
+        await recover();
+        expect(await unfinished()).toHaveLength(1);
+      }
+      ok(await tillRefund(bill, acme, partial ? "7.00" : "8.00", { outside: true }));
+      at(13, "16:00");
+      await recover();
+      expect(await moneyOf(bill)).toMatchObject({ status: "open", overpaid: "0.00" });
+      expect(corrected(acme)).toEqual([]);
+      expect(await unfinished()).toEqual([]);
+      ok(await onAdvance.close(bill));
+      expect(corrected(acme)).toEqual([-800]);
+    },
+  );
+
   it("corrects as the till's refund on the reopened bill does, also two days later", async () => {
     const onTill = await closedOver();
     ok(await reopen(onTill.bill));
@@ -474,6 +501,8 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
       tips: "3.00",
       overpaid: "0.00",
     });
+    expect(billOf(bill).status).toBe("open");
+    ok(await pressClose(venue(), venue().cookie, bill));
     expect(billOf(bill).status).toBe("settled");
     expect(corrected(acme)).toEqual([-300]);
     expect(await figures({ bill, acme })).toEqual(settledAt(700));
@@ -491,6 +520,11 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
         .mockRejectedValueOnce(new AppError("clock.unconfirmed", {}));
       try {
         ok(await keepOnTill(bill, back === "2.00" ? "3.00" : "5.00"));
+        expect(billOf(bill).status).toBe("open");
+        expect(await pressClose(venue(), venue().cookie, bill)).toMatchObject({
+          status: 409,
+          json: { code: "clock.unconfirmed" },
+        });
         expect(
           await openAlert(venue().db, "invoice_correction.filing_refused", acme),
         ).toMatchObject([{ params: { moneyBack: back } }]);
@@ -704,6 +738,8 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
     ok(await reopen(bill));
     ok(await settled.billDiscount(bill, "3.00"));
     ok(await keepOnTill(bill, "3.00"));
+    expect(billOf(bill).status).toBe("open");
+    ok(await pressClose(venue(), venue().cookie, bill));
     ok(await reopen(bill));
     await receipts.draft(partyOf(bill), bill, advanceVenue.offerFor("Small plate"));
     ok(await settled.billDiscount(bill, "2.00"));
@@ -1132,7 +1168,7 @@ describe("the document that corrects a refund on a closed bill", () => {
     },
   );
 
-  it("a guest's full invoice prints on the till whose refund closes the reopened bill", async () => {
+  it("a guest's full invoice prints on the till that closes the reopened bill after Refund", async () => {
     await venuePrinters();
     const made = await closedOver({ invoice: "full", guest: "own receipt" });
     const release = holdCorrectionFiling(venue().db, await answeredLate(made, "5.00"));
@@ -1141,6 +1177,8 @@ describe("the document that corrects a refund on a closed bill", () => {
     ok(await reopen(made.bill));
     ok(await tillRefund(made.bill, made.acme, "3.00", { outside: true }));
 
+    expect(billOf(made.bill).status).toBe("open");
+    ok(await pressClose(venue(), venue().cookie, made.bill));
     expect(await figures(made)).toEqual(settledAt(700));
     expect(await wentOut(made.guest!)).toEqual({
       printed: [tillPrinter()],

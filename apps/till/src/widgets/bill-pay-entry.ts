@@ -230,8 +230,9 @@ export class BillPayEntry {
   }
 
   quietPay(): TemplateResult {
+    const busy = this.pay.busy || this.opts.takeOffAction().sending;
     const devices = () =>
-      payDeviceSheet(this.pay, this.pay.busy || this.pay.confirmationLocked, (open) =>
+      payDeviceSheet(this.pay, busy || this.pay.confirmationLocked, (open) =>
         this.opts.setRowOpen(open),
       );
     if (this.opts.askingSecondCard())
@@ -251,14 +252,6 @@ export class BillPayEntry {
       return quietZeroPay(this.pay, this.pay.zeroClose, this.opts.money("0.00"), () =>
         this.opts.requestClose(),
       );
-    if (this.opts.takeOffAction().shown)
-      return this.opts.takeOffAction().step({
-        balance: this.pay.balance,
-        billName: this.pay.billName,
-        takesCash: this.pay.takesCash,
-        take: this.pay.takeOff,
-        keep: this.pay.keep,
-      });
     if (this.opts.cashScreen()) return this.charge.cashPay();
     if (this.opts.beforeManual()) return this.charge.otherCardPay();
     if (this.opts.amountStep() === "amount") return this.#amountPay();
@@ -299,7 +292,7 @@ export class BillPayEntry {
             this.pay.balance !== balance ||
             !this.opts.owing() ||
             !this.opts.active() ||
-            this.pay.busy
+            busy
           )
             return;
           if (method !== "card") return this.opts.quietMethod(method);
@@ -359,7 +352,7 @@ export class BillPayEntry {
         actions: this.#footLine(feedback || t("deferred_close.payment_unconfirmed")),
       });
     const online = waiting?.entry === "online" ? waiting : undefined;
-    if (!online || this.pay.busy) this.#explained = undefined;
+    if (!online || busy) this.#explained = undefined;
     const chargeLabel = online ? this.opts.money(online.applied) : amount;
     const unavailable = online
       ? t("bill_pay.online_held")
@@ -383,7 +376,7 @@ export class BillPayEntry {
       held &&
       this.pay.equipment !== null &&
       !this.pay.equipmentBusy &&
-      !this.pay.busy &&
+      !busy &&
       !waiting &&
       !replacement &&
       checked != null
@@ -395,7 +388,7 @@ export class BillPayEntry {
       !this.opts.feedback().attempted &&
       this.pay.lines.some((line) => !owesNothing(line));
     const review = () => {
-      if (this.pay.busy) return;
+      if (busy) return;
       if (checkItems) {
         this.opts.feedback().press();
         void focusPaymentError(this.opts.feedback(), this.pay.shadowRoot!);
@@ -429,7 +422,7 @@ export class BillPayEntry {
         actions: itemsContinue(
           pickedCount,
           base,
-          this.pay.busy || (emptyItems ? !checkItems : !quoted),
+          busy || (emptyItems ? !checkItems : !quoted),
           review,
           line,
         ),
@@ -445,7 +438,7 @@ export class BillPayEntry {
       !reviewItems &&
       !emptyItems;
     const showTip = !waiting && this.charge.tipsOnCard && (base !== null || items || loadingAmount);
-    const tipBusy = loadingAmount || this.pay.busy || itemsUnpriced || own.has("cardTip");
+    const tipBusy = loadingAmount || busy || itemsUnpriced || own.has("cardTip");
     // Where guests are asked, their tip stands on their own row of the list.
     const guestAsked = sharePay && this.opts.tipByCard();
     const change = () => this.opts.askGuest("change");
@@ -483,7 +476,7 @@ export class BillPayEntry {
       above:
         sharePay || reviewItems || reviewingAmount
           ? nothing
-          : this.opts.takeOffAction().list(this.pay.balance, this.pay.busy),
+          : this.opts.takeOffAction().list(this.pay.balance, busy),
       amount:
         waiting && this.pay.balance
           ? this.opts.money(this.pay.balance.reserved)
@@ -534,7 +527,7 @@ export class BillPayEntry {
           : quietWays(
               this.opts.chosenWay(),
               this.pay.itemsBarred,
-              this.pay.busy,
+              busy,
               replacement
                 ? amount
                 : this.pay.balance === null
@@ -567,7 +560,7 @@ export class BillPayEntry {
       ${pendingFirst ? nothing : sharePay && !holdsOtherPayments(this.pay.balance, this.opts.run()) ? pendingRows(this.pay, waiting?.submissionId) : this.payments(waiting?.submissionId)}
       ${!this.pay.takesCash && (card || manual) ? html`<p class="muted cash-at-till">${t("tender.cash_at_till")}</p>` : nothing}
       ${card || manual || this.pay.takesCash ? nothing : html`<p role="status">${t("bill_pay.no_method")}</p>`}`,
-      actions: quietTenderActions(chargeLabel, this.pay.busy, this.opts.landscape().matches, {
+      actions: quietTenderActions(chargeLabel, busy, this.opts.landscape().matches, {
         offline:
           this.pay.boxOffline || (failedQuote !== null && quote?.refusal?.unreachable === true),
         message: line,

@@ -2390,45 +2390,39 @@ before sending, where they also send the dishes. Nor do you see them while a car
 under way. If the bill has no dishes after a full refund or a kept tip, **Close bill** closes it without a receipt.
 
 After a refund or **Keep as tip**, close the bill yourself if nothing is left to pay. Choose how to
-send the receipt or invoice when you close. If you took a booking’s payment off the bill, the bill
-still closes automatically when the refund or tip clears the extra.
+send the receipt or invoice when you close.
 
-## Take off a booking's payment {#booking-payment}
+## Use a booking payment on a bill {#booking-payment}
 
 A company sometimes pays for its booking before the day, by bank transfer. A manager records that
 payment against the booking ([Record a booking's payment](modules.md#booking-payment-record)), and
 Waitron issues the company its receipt or full invoice there and then. On the night the money is
-already in, so instead of charging it again you take the payment off the table's bill.
+already in, so instead of charging it again you add the payment to the table's bill.
 
-While a booking's payment is waiting, **Pay** shows **Booking payments** at the top. It lists the
-payments of today's and yesterday's bookings that are booked or seated and that no bill has taken
-off yet, those for this bill's tables first. Each shows its invoice number, who paid, the booking's
+While a booking's payment is waiting, **Pay** shows **Put a booking payment on this bill** at the top. It lists the
+payments of today's and yesterday's bookings that are booked or seated and that no bill has used
+yet, those for this bill's tables first. Each shows its invoice number, who paid, the booking's
 date and number of guests, and the amount. A cancelled booking's payment, or a no-show's, is not
 listed. The table's screen also says when a booking's payment is waiting for one of its tables.
 
-Choose the payment and check who paid and how much, then choose **Take off**, or **Stop** to leave
-the bill as it was. **Still to pay** drops by the payment, and you take the rest with **Pay** as
-usual. When the payment covers the whole bill, Waitron issues the bill's invoice at once, for
-€0.00, and the bill is paid. Either way, the bill's invoice lists the dishes, then the payment
-taken off by its invoice number, date and amount.
+Check the payer, date and amount before you choose a payment. One tap adds the full payment to
+this bill. You can’t move it to another bill. If dishes need to be paid for before they go to
+the kitchen, Waitron asks about allergies first unless you’ve already answered for this party.
 
-If dishes are waiting for payment before they go to the kitchen, Waitron asks about allergies
-before **Take off**, **Keep the difference** or **Refund the difference**, even when the payment covers only part of the
-bill. The dishes go to the kitchen once the bill is paid. If you’ve already answered for this
-party, you won’t be asked again.
+If the payment covers the bill, Waitron sends the dishes waiting for payment to the kitchen straight away. The bill stays open.
 
-Take off is final. The payment stays on this bill: no till can take it off again, and reopening the
-printed bill keeps it on the reopened bill. It moves no money on the night, so the day's cash-up
-leaves it out.
+Suppose the company paid €10.00 when it booked.
+
+- For a €14.00 meal, collect the remaining €4.00 in **Pay**.
+- For a €10.00 meal, the bill stays open. Close it yourself when the guests have finished.
+- For a €6.00 meal, choose **Refund €4.00** or **Keep €4.00 as tip**. Waitron corrects
+  the company’s receipt or invoice. Close the bill when you’re done.
+
+Adding the payment moves no cash, so it doesn’t count again in the day’s cash-up. If another
+till has already used it, Waitron refuses to add it again.
 
 When none of the booking's other payments is still waiting, the booking becomes **Completed** by
 itself ([Record a booking's payment](modules.md#booking-payment-record)).
-
-Take off is refused when the bill is no longer open, when a card payment on it has not finished,
-when the payment is no longer waiting, for example because another till has taken it off, when a correction of a payment already on the
-bill is still open, and when the payment, with what the bill has already received, comes to more
-than the bill. A bill paid in full without it keeps its invoice for the whole meal, and the
-payment can no longer be taken off that bill.
 
 **Refund part of the payment.** When the company paid for more than came to the table, you can
 refund the difference in cash, or choose **Outside Waitron** when you send it back yourself, for example
@@ -2444,25 +2438,6 @@ refunds, for example **Paid by Acme SL** or **Guests €5.00 · Acme SL €3.00*
 
 When several companies' payments are on the bill, Waitron chooses which to refund. To choose yourself,
 open **View payments** and choose **Refund** beside that company's payment.
-
-**Keep the difference.** When the booking's payment is more than the bill still owes, the venue may
-have agreed with the company to keep the whole payment. Choose **Keep the difference**. You need
-**Issue corrective receipts and invoices**; if you do not have it, choose someone who does and ask
-them to enter their PIN. Waitron takes off only what the bill still owes, issues the bill's invoice
-at once and closes the bill, even in the middle of the meal: anything ordered afterwards
-goes on a new bill. A bill that still holds dishes not yet sent to the kitchen stays open, and what
-is ordered afterwards goes on it. The difference stays on the company's own invoice, and Waitron does not refund
-it. You cannot keep the difference while another bill of the same party is open or printed, or
-when the money the bill has already received covers the meal.
-
-**Refund the difference.** Choose **Refund the difference** instead to give back what the bill does
-not need. Choose **Outside Waitron** if you send the money yourself, or **Cash**. With **Outside
-Waitron**, you can add a reference in **Note**. You need **Give cash refunds**; if you do not have it,
-choose someone who does and ask them to enter their PIN. Waitron corrects the payment's own receipt or
-invoice, issues the bill's invoice and closes the bill. A bill that still holds dishes not yet sent to
-the kitchen stays open. If you refund in cash, hand the money over. When you see **Cash from**, choose
-the drawer you’ll take the money from. What the guests paid themselves is not refunded. You can
-do this while another bill of the same party is open.
 
 ## Defer payment {#deferred-payment}
 

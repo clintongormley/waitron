@@ -84,11 +84,15 @@ const OPTIONS_LIMIT_MS = 5_000;
 export async function readInvoiceDeliveryOptions(
   api: TillApi,
   orderId: string,
+  bookingRefund = false,
 ): Promise<InvoiceDeliveryOptions | null> {
   const limit = limited(OPTIONS_LIMIT_MS);
   try {
     return await Promise.race([
-      api.getInvoiceDeliveryOptions(orderId, { signal: limit.signal }),
+      api.getInvoiceDeliveryOptions(orderId, {
+        signal: limit.signal,
+        ...(bookingRefund && { bookingRefund }),
+      }),
       pause(limit.signal).then(() => null),
     ]);
   } catch {

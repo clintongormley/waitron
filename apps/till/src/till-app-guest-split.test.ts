@@ -86,7 +86,7 @@ async function onGuest1(box: Box, options = {}): Promise<TillApp> {
 }
 
 async function reread(el: TillApp): Promise<void> {
-  await dialog(el)!.keep!.reread();
+  await dialog(el)!.rereadBalance!();
   await flush(el);
 }
 

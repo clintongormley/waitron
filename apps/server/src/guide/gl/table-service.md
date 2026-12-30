@@ -2585,49 +2585,42 @@ devolución en curso. Se a conta non ten pratos despois de devolver todos os car
 péchaa sen tícket.
 
 Se non queda nada por pagar despois de devolver os cartos de máis ou deixalos de propina, pecha a conta.
-Ao pechala, escolle como entregar o tícket ou a factura. Se descontaches o pagamento dunha reserva, a conta
-péchase soa ao devolver todo o exceso ou deixalo de propina.
+Ao pechala, escolle como entregar o tícket ou a factura.
 
-## Descontar o pagamento dunha reserva {#booking-payment}
+## Usa o pagamento dunha reserva nunha conta {#booking-payment}
 
 Ás veces unha empresa paga a reserva por transferencia bancaria antes do día da comida.
 Un responsable rexistra o pagamento na reserva
 ([Rexistrar o pagamento dunha reserva](modules.md#booking-payment-record)) e Waitron emítelle
 á empresa o tícket ou a factura completa nese momento. O día da comida, como os cartos xa se
-recibiron, descontas o pagamento da conta da mesa para non cobralo outra vez.
+recibiron, engades o pagamento á conta da mesa para non cobralo outra vez.
 
-Se hai algún pagamento de reserva pendente de descontar, na parte superior de **Cobra** verás
-**Pagamentos da reserva**. Aparecen os pagamentos aínda sen descontar de reservas de hoxe e de
+Se hai algún pagamento de reserva pendente de usar, na parte superior de **Cobra** verás
+**Poñer o pagamento dunha reserva nesta conta**. Aparecen os pagamentos aínda sen usar de reservas de hoxe e de
 onte que seguen reservadas ou cuxos comensais xa están sentados. Primeiro aparecen os das mesas
 desta conta. En cada pagamento verás o número de factura, quen pagou, a data e o número de
 comensais da reserva e o importe. Non aparecen os pagamentos de reservas canceladas nin de
 clientes que non se presentaron. A pantalla da mesa tamén avisa se hai algún pagamento de
-reserva pendente de descontar nunha das súas mesas.
+reserva pendente de usar nunha das súas mesas.
 
-Escolle o pagamento, comproba quen pagou e canto e escolle **Desconta** ou **Para** para deixar
-a conta como estaba. O importe **Por pagar** baixa na contía do pagamento. Cobra o resto con
-**Cobra** como de costume. Se o pagamento cobre a conta enteira, Waitron emite decontado a
-factura da conta por 0,00 € e a conta queda pagada. En ambos os casos, a factura da conta
-enumera os pratos e logo o pagamento descontado co seu número de factura, data e importe.
+Comproba quen pagou, a data e o importe antes de escoller o pagamento. Cun toque engades todo o
+pagamento a esta conta. Non podes pasalo a outra. Se hai que pagar os pratos antes de que vaian
+á cociña, Waitron pregúntache primeiro polas alerxias se aínda non respondiches por este grupo.
 
-Se hai pratos que agardan polo pagamento para ir á cociña, Waitron pregúntache polas alerxias
-antes de **Desconta**, **Conserva a diferenza** ou **Devolve a diferenza**, aínda que o pagamento só cubra unha parte da
-conta. Os pratos van á cociña cando a conta queda pagada. Se xa respondiches para este grupo,
-non cho volve preguntar.
+Se o pagamento cobre a conta, Waitron envía decontado á cociña os pratos pendentes de pagamento. A conta segue aberta.
 
-O desconto é definitivo. O pagamento queda nesta conta. Ningún punto de venda pode volver descontalo
-e, se reabres a conta impresa, o pagamento segue na conta reaberta. Como ese día non se move diñeiro
-por esta operación, non se inclúe no peche de caixa do día.
+Supoñamos que a empresa pagou 10,00 € ao reservar.
+
+- Se a comida custa 14,00 €, cobra os 4,00 € pendentes en **Cobra**.
+- Se custa 10,00 €, a conta segue aberta. Péchaa cando rematen os comensais.
+- Se custa 6,00 €, escolle **Devolve 4,00 €** ou **Deixa 4,00 € de propina**.
+  Waitron corrixe o tícket ou a factura da empresa. Pecha a conta cando remates.
+
+Engadir o pagamento non move efectivo e por iso non volve contar no peche de caixa do día.
+Se outro punto de venda xa usou o pagamento, Waitron rexeita o segundo intento.
 
 Se a reserva non ten ningún outro pagamento pendente, pasa automaticamente ao estado
 **Completada** ([Rexistrar o pagamento dunha reserva](modules.md#booking-payment-record)).
-
-Non podes descontar o pagamento se a conta xa non está aberta, se aínda hai un pagamento con
-tarxeta en curso, se o pagamento xa non está pendente de descontar (por exemplo, porque o
-descontaron noutro punto de venda), se segue aberta a rectificación dun pagamento que xa
-figura na conta ou se a suma deste pagamento e o que xa se cobrou supera o total da conta.
-Se a conta se pagou enteira sen descontalo, conserva a factura pola comida completa e xa non
-podes descontar ese pagamento nela.
 
 **Devolve parte do pagamento.** Se a empresa pagou máis do que chegou á mesa, podes devolver a
 diferenza en efectivo, ou escoller **Fóra de Waitron** se a envías ti, por exemplo por transferencia
@@ -2644,25 +2637,6 @@ SL** ou **Comensais 5,00 € · Acme SL 3,00 €**.
 
 Se na conta hai pagamentos de varias empresas, Waitron escolle cal devolver. Para escollelo ti, abre
 **Ver os pagamentos** e escolle **Devolve** a carón do pagamento desa empresa.
-
-**Conserva a diferenza.** Se o pagamento da reserva supera o que queda por pagar, pode que o
-local acordase coa empresa quedar co pagamento enteiro. Escolle **Conserva a diferenza**.
-Precisas o permiso **Emite tíckets e facturas rectificativas**. Se non o tes, escolle alguén
-que o teña e pídelle que introduza o PIN. Waitron desconta só o que queda por pagar, emite
-decontado a factura da conta e pecha a conta, aínda que esteades a media comida.
-O que se pida despois vai nunha conta nova. Se na conta aínda hai pratos sen enviar á cociña,
-segue aberta e o que se pida despois vai nela. A diferenza queda na factura da empresa e
-Waitron non a devolve. Non podes conservar a diferenza se hai outra conta aberta ou impresa do
-mesmo grupo ou se o que xa se cobrou na conta cobre a comida.
-
-**Devolve a diferenza.** Escolle **Devolve a diferenza** se prefires devolver o que a conta non
-precisa. Escolle **Fóra de Waitron** se envías ti os cartos, ou **Efectivo**. Con **Fóra de Waitron**,
-podes engadir unha referencia en **Nota**. Precisas o permiso **Fai devolucións en efectivo**. Se non o
-tes, escolle alguén que o teña e pídelle que introduza o PIN. Waitron corrixe o tícket ou a factura do
-pagamento, emite a factura da conta e pecha a conta. Se na conta aínda hai pratos sen enviar á cociña,
-segue aberta. Se devolves en efectivo, entrega os cartos. Se aparece **Orixe do efectivo**, escolle o
-caixón do que sacarás os cartos. O que pagaron os propios comensais non se devolve. Podes facelo aínda
-que haxa outra conta aberta do mesmo grupo.
 
 ## Adiar o pagamento {#deferred-payment}
 

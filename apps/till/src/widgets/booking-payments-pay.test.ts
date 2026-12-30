@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
@@ -72,16 +72,12 @@ const rows = (el: TillBillPayDialog) =>
     amount: string;
     opens: boolean;
   })[];
-const step = (el: TillBillPayDialog) => root(el).querySelector("[data-take-off]");
-const button = (el: TillBillPayDialog, name: string) =>
-  root(el).querySelector<HTMLElement>(`[data-take-off-${name}]`);
-
 describe("Pay's booking payments", () => {
   it("lists each waiting booking payment above what is to pay, this table's first, naming its kind, number, payer, booking day, guests and amount", async () => {
     const el = await mount();
 
     const section = root(el).querySelector("[data-booking-payments]")!;
-    expect(text(section.querySelector("h3"))).toBe("Booking payments");
+    expect(text(section.querySelector("h3"))).toBe("Put a booking payment on this bill");
     expect(
       section.compareDocumentPosition(root(el).querySelector("[data-quiet-pay-amount]")!) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -92,9 +88,14 @@ describe("Pay's booking payments", () => {
         "Full invoice F/3 · Acme\u00a0SL",
         `Booking for ${day} · 40\u00a0guests`,
         money("1000.00"),
-        true,
+        false,
       ],
-      ["Receipt S/9 · Marta\u00a0Ruiz", `Booking for ${day} · 1\u00a0guest`, money("300.00"), true],
+      [
+        "Receipt S/9 · Marta\u00a0Ruiz",
+        `Booking for ${day} · 1\u00a0guest`,
+        money("300.00"),
+        false,
+      ],
     ]);
   });
 
@@ -120,155 +121,58 @@ describe("Pay's booking payments", () => {
   });
 });
 
-describe("Take off", () => {
-  it("asks first, with the payment and what is still to pay after it, Take off over Stop, and sends nothing until Take off", async () => {
-    const takeOff = vi.fn().mockResolvedValue(undefined);
-    const el = await mount({ takeOff });
+it.each([
+  [{ code: "advance.not_waiting", status: 409 }, "This booking's payment is no longer waiting."],
+  [new Error("boom"), "Request unsuccessful, please try again."],
+] as const)("shows a refused booking payment beside the list", async (error, message) => {
+  const el = await mount({ takeOff: vi.fn().mockRejectedValue(error) });
+  await userEvent.click(rows(el)[0]!);
+  await expect
+    .poll(() => text(root(el).querySelector("[data-booking-payments] [role=alert]")))
+    .toBe(message);
+});
 
+it.each([false, true])(
+  "keeps the refusal under the used payment after refresh, another waiting %s",
+  async (another) => {
+    const refreshed = balanceOf({ bookingPaymentsWaiting: another ? [ruiz] : [] });
+    const el = await mount({
+      balance: balanceOf({ bookingPaymentsWaiting: another ? [acme, ruiz] : [acme] }),
+      takeOff: vi.fn().mockRejectedValueOnce({ code: "advance.not_waiting", status: 409 }),
+      rereadBalance: async () => {
+        el.balance = refreshed;
+        return refreshed;
+      },
+    });
     await userEvent.click(rows(el)[0]!);
-    await el.updateComplete;
-
-    expect(step(el)).not.toBeNull();
-    const bar = root(el).querySelector("wt-top-bar")!;
-    expect([bar.heading, bar.subtitle, bar.backLabel]).toEqual(["Take off", "Bill 1", "Pay"]);
-    expect(text(root(el).querySelector("[data-take-off-question]"))).toBe(
-      `Take off ${money("1000.00")} paid by Acme SL? This cannot be undone.`,
-    );
-    expect(
-      [...root(el).querySelectorAll("[data-take-off-facts] > div")].map((row) => text(row)),
-    ).toEqual([
-      `Full invoice F/3 · Acme SL ${money("1000.00")}`,
-      `Still to pay after it ${money("400.00")}`,
-    ]);
-    expect(button(el, "confirm")!.getAttribute("variant")).toBe("primary");
-    expect(button(el, "stop")!.getAttribute("variant")).toBe("secondary");
-    expect(
-      button(el, "confirm")!.compareDocumentPosition(button(el, "stop")!) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(takeOff).not.toHaveBeenCalled();
-
-    await userEvent.click(button(el, "confirm")!);
-    await vi.waitFor(() => expect(step(el)).toBeNull());
-    expect(takeOff).toHaveBeenCalledExactlyOnceWith("sale-f3");
-  });
-
-  it("words the question in Spanish, with Aplicar", async () => {
-    setLocale("es");
-    try {
-      const el = await mount({ takeOff: vi.fn() });
-      await userEvent.click(rows(el)[0]!);
-      await el.updateComplete;
-      expect(root(el).querySelector("wt-top-bar")!.heading).toBe("Aplicar");
-      expect(text(root(el).querySelector("[data-take-off-question]"))).toBe(
-        es["bill_pay.take_off_question"]
-          .replace("{amount}", money("1000.00"))
-          .replace("{payer}", "Acme SL")
-          .replace(/\s+/g, " "),
-      );
-      expect([text(button(el, "confirm")), text(button(el, "stop"))]).toEqual(["Aplicar", "Parar"]);
-    } finally {
-      setLocale("en");
+    await expect.poll(() => el.balance).toBe(refreshed);
+    const used = root(el).querySelector('[data-booking-payment="sale-f3"]');
+    expect(used).toHaveProperty("disabled", true);
+    expect(text(used!.nextElementSibling)).toBe("This booking's payment is no longer waiting.");
+    if (another) {
+      await userEvent.click(rows(el).find((row) => row.dataset.bookingPayment === ruiz.saleId)!);
+      await expect
+        .poll(() => rows(el).map((row) => row.dataset.bookingPayment))
+        .toEqual([ruiz.saleId]);
+      expect(root(el).querySelector("[role=alert]")).toBeNull();
     }
-  });
+  },
+);
 
-  it("Stop goes back to Pay and sends nothing", async () => {
-    const takeOff = vi.fn();
-    const el = await mount({ takeOff });
-    await userEvent.click(rows(el)[0]!);
-    await el.updateComplete;
-
-    await userEvent.click(button(el, "stop")!);
-    await el.updateComplete;
-
-    expect(step(el)).toBeNull();
-    expect(rows(el)).toHaveLength(2);
-    expect(takeOff).not.toHaveBeenCalled();
-  });
-
-  it("refused as no longer waiting: the question goes, the red line says so, and Stop is the one choice", async () => {
-    const el = await mount({
-      takeOff: vi.fn().mockRejectedValue({ code: "advance.not_waiting", status: 409 }),
-    });
-    await userEvent.click(rows(el)[0]!);
-    await el.updateComplete;
-    await userEvent.click(button(el, "confirm")!);
-
-    await vi.waitFor(() =>
-      expect(text(root(el).querySelector("[data-take-off-refusal]"))).toBe(
-        "This booking's payment is no longer waiting.",
-      ),
-    );
-    const action = button(el, "stop")!;
-    const line = root(el)
-      .querySelector("[data-take-off-refusal] [role=alert]")!
-      .getBoundingClientRect();
-    expect(line.top).toBeGreaterThan(
-      action.closest("wt-foot-button-bar")!.getBoundingClientRect().top,
-    );
-    expect(root(el).querySelector("[data-take-off-question]")).toBeNull();
-    expect(
-      [...root(el).querySelectorAll("[data-take-off-facts] > div")].map((row) => text(row)),
-    ).toEqual([`Full invoice F/3 · Acme SL ${money("1000.00")}`]);
-    expect(button(el, "confirm")).toBeNull();
-    expect(button(el, "stop")).not.toBeNull();
-  });
-
-  it("refused as more than the bill: the two amounts as rows and the red line naming both", async () => {
-    const el = await mount({
-      balance: balanceOf({ total: "800.00", outstanding: "800.00" }),
-      takeOff: vi.fn().mockRejectedValue({
-        code: "advance.exceeds_bill",
-        status: 409,
-        advances: "1000.00",
-        mealTotal: "800.00",
-      }),
-    });
-    await userEvent.click(rows(el)[0]!);
-    await el.updateComplete;
-    await userEvent.click(button(el, "confirm")!);
-
-    await vi.waitFor(() =>
-      expect(text(root(el).querySelector("[data-take-off-refusal]"))).toBe(
-        `The payment (${money("1000.00")}) is more than this bill (${money("800.00")}).`,
-      ),
-    );
-    expect(root(el).querySelector("[data-take-off-question]")).toBeNull();
-    expect(
-      [...root(el).querySelectorAll("[data-take-off-facts] > div")].map((row) => text(row)),
-    ).toEqual([`Full invoice F/3 · Acme SL ${money("1000.00")}`, `This bill ${money("800.00")}`]);
-    expect(button(el, "confirm")).toBeNull();
-  });
-
-  it("an unexplained failure keeps the question and Take off, under the generic line", async () => {
-    const el = await mount({ takeOff: vi.fn().mockRejectedValue(new Error("boom")) });
-    await userEvent.click(rows(el)[0]!);
-    await el.updateComplete;
-    await userEvent.click(button(el, "confirm")!);
-
-    await vi.waitFor(() =>
-      expect(text(root(el).querySelector("[data-take-off-refusal]"))).toBe(
-        "Request unsuccessful, please try again.",
-      ),
-    );
-    expect(root(el).querySelector("[data-take-off-question]")).not.toBeNull();
-    expect(button(el, "confirm")).not.toBeNull();
-  });
-
-  it("presses once: Take off is busy while it is sent", async () => {
-    let answer!: () => void;
-    const takeOff = vi.fn(() => new Promise<void>((resolve) => (answer = resolve)));
-    const el = await mount({ takeOff });
-    await userEvent.click(rows(el)[0]!);
-    await el.updateComplete;
-    button(el, "confirm")!.click();
-    button(el, "confirm")!.click();
-    await el.updateComplete;
-    expect(takeOff).toHaveBeenCalledTimes(1);
-    expect((button(el, "confirm") as HTMLElement & { loading: boolean }).loading).toBe(true);
-    answer();
-    await vi.waitFor(() => expect(step(el)).toBeNull());
-  });
+it("applies the selected payment only once while waiting for the box", async () => {
+  let answer!: () => void;
+  const takeOff = vi.fn(() => new Promise<void>((resolve) => (answer = resolve)));
+  const el = await mount({ takeOff });
+  rows(el)[0]!.click();
+  rows(el)[1]!.click();
+  await el.updateComplete;
+  expect(takeOff).toHaveBeenCalledExactlyOnceWith("sale-f3");
+  expect(rows(el)[0]).toHaveProperty("disabled", true);
+  expect(rows(el)[0]).toHaveProperty("busy", true);
+  expect(rows(el)[1]).toHaveProperty("busy", false);
+  expect(root(el).querySelector("[data-quiet-pay-card]")).toHaveProperty("disabled", true);
+  answer();
+  await expect.poll(() => rows(el)[0]).toHaveProperty("disabled", false);
 });
 
 describe("a booking payment in the payments list", () => {
@@ -327,14 +231,4 @@ describe("a booking payment in the payments list", () => {
       setLocale("en");
     }
   });
-});
-
-it("shows the step at phone width with Take off and Stop in view", async () => {
-  await page.viewport(390, 844);
-  const el = await mount({ takeOff: vi.fn() });
-  await userEvent.click(rows(el)[0]!);
-  await el.updateComplete;
-  const stop = button(el, "stop")!.getBoundingClientRect();
-  expect(stop.bottom).toBeLessThanOrEqual(844);
-  expect(stop.width).toBeGreaterThan(300);
 });

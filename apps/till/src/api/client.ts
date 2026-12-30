@@ -597,12 +597,12 @@ export class TillApi extends FindBillApi {
    * uses the zone saving the bill would open it in. */
   getInvoiceDeliveryOptions(
     orderId: string,
-    options: ReadOptions = {},
+    options: ReadOptions & { bookingRefund?: boolean } = {},
   ): Promise<InvoiceDeliveryOptions> {
     const zone =
       this.#serviceZoneId === undefined ? "" : `&zoneId=${encodeURIComponent(this.#serviceZoneId)}`;
     return this.#request<InvoiceDeliveryOptions>(
-      `/api/invoice-delivery-options?orderId=${encodeURIComponent(orderId)}${zone}`,
+      `/api/invoice-delivery-options?orderId=${encodeURIComponent(orderId)}${zone}${options.bookingRefund ? "&refund=booking" : ""}`,
       "GET",
       undefined,
       options.signal,

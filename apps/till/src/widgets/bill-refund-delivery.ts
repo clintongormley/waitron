@@ -5,6 +5,7 @@ import { css, html, nothing, type LitElement } from "lit";
 import { ref } from "lit/directives/ref.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
 import type { CorrectionDue } from "../api/invoice-delivery-api.js";
+import type { RepaidPart } from "./payment-taken.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
 import type { RefundReceiptAnswer } from "../state/bill-payment.js";
@@ -28,10 +29,30 @@ interface RefundReceiptAsk extends Pick<RefundReceiptOffer, "mayPrint" | "equipm
   invoices: Parameters<typeof payHeldInvoice>[1];
 }
 
-export function refundReceiptOffer(ask: RefundReceiptAsk): RefundReceiptOffer | null {
+export function refundReceiptOffer(
+  ask: RefundReceiptAsk,
+  parts: () => RepaidPart[],
+  amount: string,
+): RefundReceiptOffer | null {
   const { open, balance, mayPrint, equipment } = ask;
   if (!open.deliveryOptions) return null;
   const { emailAvailable, correctionDue } = open.deliveryOptions;
+  const { bookingCorrections } = open.deliveryOptions;
+  if (bookingCorrections) {
+    const bookings = parts().filter(({ payment }) => payment.method === "booking_advance");
+    if (bookings.length !== 1) return null;
+    const bookingId = bookings[0]!.payment.id;
+    const due = bookingCorrections[bookingId];
+    return due
+      ? {
+          mayPrint,
+          equipment,
+          extra: amount,
+          emailAvailable: due.emailAvailable,
+          correctionDue: due,
+        }
+      : null;
+  }
   const extra = overpaidOf(balance);
   if (extra === null) return null;
   const document = correctionDue ?? firstReceiptOf(ask);

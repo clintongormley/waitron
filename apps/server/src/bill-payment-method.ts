@@ -8,9 +8,3 @@ export function movesMoney(
 ): method is Exclude<BillPaymentMethod, "booking_advance"> {
   return method !== "booking_advance";
 }
-
-export function hasBookingPayment(
-  rows: readonly Pick<typeof billPayments.$inferSelect, "method" | "state">[],
-): boolean {
-  return rows.some((row) => row.method === "booking_advance" && row.state === "received");
-}

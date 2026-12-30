@@ -76,8 +76,15 @@ export function refundReceiptOf(open: BillPaying, payment: BillPaymentView): str
 }
 
 /** What the refund's request says of the choice: the box acts only on a correction it files. */
-export function refundReceiptRequest({ receipt, deliveryOptions }: BillRefunding) {
-  return deliveryOptions?.correctionDue && receipt && receipt !== "none" ? { receipt } : {};
+export function refundReceiptRequest(
+  { receipt, deliveryOptions }: BillRefunding,
+  paymentId: string,
+  split?: true,
+) {
+  if (!receipt || receipt === "none") return {};
+  if (deliveryOptions?.bookingCorrections)
+    return split || deliveryOptions.bookingCorrections[paymentId] ? { receipt } : {};
+  return deliveryOptions?.correctionDue ? { receipt } : {};
 }
 
 const printerFault = (equipment: DeviceEquipment | null, full: boolean) =>
@@ -179,7 +186,10 @@ export async function undeliveredDocument(
   const { api, operatorSession, mayPrintReceipt: mayPrint } = actions;
   const did = await delivered;
   if (did?.way !== "listed" || !tellsUndelivered(open, mayPrint)) return {};
-  const ticket = await readPendingTicket(api, open.billId);
+  const bookingSaleId = !prior?.saleId && did.saleId;
+  const ticket = bookingSaleId
+    ? await api.getTransactionReceipt(bookingSaleId).catch(() => null)
+    : await readPendingTicket(api, open.billId);
   if (api !== actions.api || operatorSession !== actions.operatorSession) return {};
   const why = undeliveredText(open, ticket, mayPrint, app.equipment());
   const moved = open.surface === "table" && !open.found && actions.activeTabId !== open.billId;
@@ -195,7 +205,7 @@ export async function undeliveredDocument(
       surface: open.surface,
       cashChange: null,
       returnTo: open.billId,
-      undelivered: { refunded, why, ...print },
+      undelivered: { refunded, why, ...print, ...(bookingSaleId && { bookingSaleId }) },
       ...(open.surface === "counter" && !startsSale && { keepsBasket: true as const }),
     });
   return { show };

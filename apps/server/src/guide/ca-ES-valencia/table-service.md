@@ -611,7 +611,7 @@ llavors, per exemple, **Registra 10,00 € retornats**. Waitron només registra 
 cap calaix. Pots afegir una referència a **Nota**. Necessites **Fes devolucions en efectiu** o el PIN
 d’algú que tinga este permís.
 
-Mentre el compte no té factura, o una vegada que la seua factura ha descomptat eixe pagament,
+Mentre el compte no té factura, o una vegada que la seua factura ha utilitzat eixe pagament,
 **Fes una devolució** al costat d’un pagament que té el seu propi tiquet o factura obri
 [Retorna diners des d’un tiquet](table-service.md#give-money-back) en eixe tiquet o factura.
 Si el compte ja s’havia pagat sencer i ara suma menys del que s’ha pagat, **Fes una devolució** retorna d’eixe pagament l’import de més.
@@ -2545,47 +2545,41 @@ devolució en curs. Si el compte no té plats després de tornar-ho tot o de dei
 el tanca sense tiquet.
 
 Si no queda res per pagar després de tornar els diners de més o deixar-los de propina, tanca el compte.
-En tancar-lo, tria com entregar el tiquet o la factura. Si has descomptat el pagament d’una reserva, el compte
-es tanca sol quan tornes tot l’excés o el deixes de propina.
+En tancar-lo, tria com entregar el tiquet o la factura.
 
-## Descompta el pagament d’una reserva {#booking-payment}
+## Aplica el pagament d’una reserva a un compte {#booking-payment}
 
 De vegades una empresa paga la reserva abans del dia, per transferència bancària. Un responsable
 registra eixe pagament en la reserva
 ([Registra el pagament d’una reserva](modules.md#booking-payment-record)), i Waitron emet en eixe
 moment el tiquet o la factura completa de l’empresa. La nit de la reserva els diners ja han entrat,
-així que, en compte de tornar a cobrar-los, descomptes el pagament del compte de la taula.
+així que, en compte de tornar a cobrar-los, afiges el pagament al compte de la taula.
 
-Mentre el pagament d’una reserva espera, **Cobra** mostra **Pagaments de la reserva** a la part de
+Mentre el pagament d’una reserva espera, **Cobra** mostra **Posa el pagament d’una reserva en este compte** a la part de
 dalt. Hi apareixen els pagaments de les reserves de hui i d’ahir que estan reservades o assegudes i
-que cap compte ha descomptat encara, primer els de les taules d’este compte. Cada un mostra el número
+que cap compte ha usat encara, primer els de les taules d’este compte. Cada un mostra el número
 de factura, qui ha pagat, la data i el nombre de comensals de la reserva, i l’import. No hi apareix el
 pagament d’una reserva cancel·lada ni el d’uns clients que no s’han presentat. La pantalla de la
 taula també indica quan hi ha el pagament d’una reserva esperant per a alguna de les seues taules.
 
-Tria el pagament i comprova qui ha pagat i quant, i després tria **Descompta**, o **Atura** per a
-deixar el compte com estava. **Pendent de pagar** baixa en l’import del pagament, i cobres la resta
-amb **Cobra** com sempre. Quan el pagament cobrix tot el compte, Waitron emet de seguida la factura
-del compte, per 0,00 €, i el compte queda pagat. En tots dos casos, la factura del compte mostra els
-plats i després el pagament descomptat, amb el seu número de factura, la data i l’import.
+Comprova qui ha pagat, la data i l’import abans de triar el pagament. Amb un toc afiges tot
+el pagament a este compte. No el pots passar a un altre. Si cal pagar els plats abans que vagen
+a la cuina, Waitron et pregunta primer per les al·lèrgies si encara no has respost per a este grup.
 
-Si hi ha plats que esperen el pagament per a anar a cuina, Waitron et pregunta per les
-al·lèrgies abans de **Descompta**, **Conserva la diferència** o **Retorna la diferència**, encara que el pagament només
-cobrisca una part del compte. Els plats van a cuina quan el compte queda pagat. Si ja has
-respost per a este grup, no t’ho torna a preguntar.
+Si el pagament cobrix el compte, Waitron envia de seguida a la cuina els plats pendents de pagament. El compte continua obert.
 
-Descomptar és definitiu. El pagament es queda en este compte: cap caixa no el pot tornar a
-descomptar, i si es reobri el compte imprés, el pagament es manté en el compte reobert. No mou
-diners eixa nit, així que el tancament de caixa del dia no l’inclou.
+Suposa que l’empresa ha pagat 10,00 € en reservar.
+
+- Si el menjar costa 14,00 €, cobra els 4,00 € pendents a **Cobra**.
+- Si costa 10,00 €, el compte continua obert. Tanca’l quan acaben els comensals.
+- Si costa 6,00 €, tria **Retorna 4,00 €** o **Conserva 4,00 € com a propina**.
+  Waitron corregix el tiquet o la factura de l’empresa. Tanca el compte quan acabes.
+
+Afegir el pagament no mou efectiu i per això no torna a comptar al tancament de caixa del dia.
+Si un altre terminal ja ha usat el pagament, Waitron rebutja el segon intent.
 
 Quan cap altre pagament de la reserva no està pendent, la reserva passa sola a **Completada**
 ([Registra el pagament d’una reserva](modules.md#booking-payment-record)).
-
-No es pot descomptar quan el compte ja no està obert, quan un pagament amb targeta del compte no ha
-acabat, quan el pagament ja no està esperant, per exemple perquè una altra caixa ja l’ha descomptat,
-quan encara està oberta una correcció d’un pagament que ja és en el compte, i quan el pagament, junt
-amb el que el compte ja ha rebut, supera l’import del compte. Un compte pagat sencer sense este
-pagament conserva la seua factura per tot l’àpat, i el pagament ja no es pot descomptar d’eixe compte.
 
 **Retorna una part del pagament.** Quan l’empresa ha pagat més del que ha arribat a la taula, pots
 retornar la diferència en efectiu, o triar **Fora de Waitron** si l’envies tu, per exemple per
@@ -2603,26 +2597,6 @@ diners dels comensals, cada opció diu de qui són, per exemple **Pagat per Acme
 
 Si en el compte hi ha pagaments de diverses empreses, Waitron tria quin es retorna. Per a triar-lo tu,
 obri **Mostra els pagaments** i tria **Fes una devolució** al costat del pagament d’eixa empresa.
-
-**Conserva la diferència.** Quan el pagament de la reserva és més del que encara es deu del compte, pot
-ser que el local haja acordat amb l’empresa quedar-se tot el pagament. Tria **Conserva la diferència**.
-Necessites **Emet rebuts i factures rectificatius**; si no el tens, tria algú que el tinga i demana-li
-que introduïsca el seu PIN. Waitron descompta només el que encara es deu del compte, emet de seguida la
-factura del compte i tanca el compte, encara que siga a mitjan àpat: tot el que es demane
-després va a un compte nou. Un compte que encara té plats que no s’han enviat a la cuina continua
-obert, i el que es demane després hi va. La diferència es queda en la factura pròpia de l’empresa, i
-Waitron no la retorna. No es pot conservar la diferència mentre hi ha un altre compte del mateix grup
-obert o imprés, ni quan els diners que el compte ja ha rebut cobrixen l’àpat.
-
-**Retorna la diferència.** Tria **Retorna la diferència** si preferixes tornar el que el compte no
-necessita. Tria **Fora de Waitron** si envies tu els diners, o **Efectiu**. Amb **Fora de Waitron**,
-pots afegir una referència a **Nota**. Necessites **Fes devolucions en efectiu**; si no el tens, tria
-algú que el tinga i demana-li que introduïsca el seu PIN. Waitron corregix el tiquet o la factura del
-pagament, emet la factura del compte i tanca el compte. Un compte que encara té plats que no s’han
-enviat a la cuina continua obert. Si tornes en efectiu, dona els diners.
-Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners.
-El que han pagat els mateixos comensals no es
-torna. Ho pots fer encara que hi haja un altre compte del mateix grup obert.
 
 ## Ajorna el pagament {#deferred-payment}
 

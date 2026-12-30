@@ -19,12 +19,14 @@ import {
   inTx,
   partyRevisionOf,
   provisionBillVenue,
+  refundAsManager,
   send,
   statusOf,
   strandedPending,
   tabWith,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { pressClose, storeCash } from "./testing/exactly-paid-fixture.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { tableSnapshot } from "./testing/table-snapshot.js";
@@ -166,6 +168,22 @@ describe("answerCopiedBill", () => {
       saleId: null,
     });
     expect(row!.answeredAt >= started).toBe(true);
+  });
+
+  it("Not paid after a switch leaves a refunded bill open until staff close it", async () => {
+    const billId = await copiedBill({ marked: false });
+    const payment = await storeCash(venue, billId, "40.00");
+    const refund = await refundAsManager(venue, billId, payment, "5.00", { overpaid: true });
+    expect(refund.status, JSON.stringify(refund.json)).toBe(200);
+    expect(await statusOf(venue, billId)).toBe("open");
+    await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
+
+    await ask(billId, { answer: "normal" });
+
+    expect(await bill(billId)).toMatchObject({ beforeRestore: false, status: "open" });
+    expect(await salesOf(billId)).toEqual([]);
+    expect((await pressClose(venue, venue.cookie, billId)).status).toBe(200);
+    expect(await salesOf(billId)).toHaveLength(1);
   });
 
   it("normal on a printed bill keeps its receipt, and Pay settles that receipt", async () => {

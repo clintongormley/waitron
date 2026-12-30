@@ -84,6 +84,7 @@ export async function bookedParty(
     daysAgo?: number;
     invoice?: "full" | "ticket";
     contactName?: string;
+    company?: typeof ACME;
     amount?: string;
   } = {},
 ): Promise<BookedParty> {
@@ -129,7 +130,13 @@ export async function bookedParty(
 export async function issueBookingPayment(
   at: { venue: Pick<AdvanceVenue["venue"], "cfg" | "db" | "backend" | "clock" | "adminId"> },
   booking: { bookingId: string; tableId: string; day: string },
-  opts: { place?: string; note?: string; invoice?: "full" | "ticket"; amount?: string } = {},
+  opts: {
+    company?: typeof ACME;
+    place?: string;
+    note?: string;
+    invoice?: "full" | "ticket";
+    amount?: string;
+  } = {},
 ): Promise<string> {
   const { venue } = at;
   const { bookingId, tableId, day } = booking;
@@ -152,7 +159,7 @@ export async function issueBookingPayment(
       partySize: 40,
       invoice:
         (opts.invoice ?? "full") === "full"
-          ? { kind: "full", recipient: ACME }
+          ? { kind: "full", recipient: opts.company ?? ACME }
           : { kind: "ticket" },
       delivery: printer === undefined ? null : { medium: "print", printerId: printer.id },
       operatorId: venue.adminId,

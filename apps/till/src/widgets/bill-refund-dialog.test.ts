@@ -2285,14 +2285,14 @@ describe("the corrected receipt's print or email choice", () => {
       takesCash: true,
       suggested: "10.00",
       overpaid: { excess: "10.00", bill: "Bill 1", payments, destinations },
-      receiptOffer: {
+      receiptFor: () => ({
         extra: "10.00",
         mayPrint: true,
         emailAvailable: true,
         equipment: { roles: [] },
         correctionDue: { fullInvoice: false, ...correctionDue },
         ...offer,
-      },
+      }),
       devices: devicesWith(offer.equipment ?? noPrinter),
     });
     return { el, sent: capture<{ receipt?: unknown }>(el, "bill-refund-continue") };
@@ -2367,7 +2367,8 @@ describe("the corrected receipt's print or email choice", () => {
       await type(el, "email", typed);
     }
     el.devices = devicesWith(printer);
-    el.receiptOffer = { ...el.receiptOffer!, equipment: printer };
+    const before = el.receiptOffer!;
+    el.receiptFor = () => ({ ...before, equipment: printer });
     await el.updateComplete;
     await hardware(el)!.updateComplete;
     expect(crossedOut(el)).toBe(false);

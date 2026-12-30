@@ -1,3 +1,4 @@
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { randomUUID } from "node:crypto";
 import { unzipSync } from "fflate";
 import { eq } from "drizzle-orm";
@@ -175,12 +176,14 @@ describe("the accountant workbook's booking payment columns", () => {
     const taken = await send(venue().app, venue().cookie, "POST", path, ask);
     expect(taken.status, JSON.stringify(taken.json)).toBe(200);
     const { id } = (taken.json as unknown as BillBalance).payments[0]!;
+    expect((await pressClose(venue(), venue().cookie, billId)).status).toBe(200);
     expect((await reopenInPlace(venue(), billId)).status).toBe(200);
     expect((await steps.billDiscount(billId, "8.00")).status).toBe(200);
 
     const refunded = await steps.refund(billId, id, "8.00", { overpaid: true });
 
     expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
+    await steps.closeReopenedByPrint(billId);
     const [corrective] = await venue()
       .db.select({ id: sales.id })
       .from(sales)

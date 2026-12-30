@@ -1224,6 +1224,14 @@ describe("TillApi", () => {
     );
   });
 
+  it("requests the booking documents separately from the meal at Refund", async () => {
+    const fetchStub = vi.fn().mockResolvedValue(jsonResponse({ bookingCorrections: {} }));
+    await new TillApi("", fetchStub).getInvoiceDeliveryOptions("wo 1", { bookingRefund: true });
+    expect(fetchStub.mock.calls[0]![0]).toBe(
+      "/api/invoice-delivery-options?orderId=wo%201&refund=booking",
+    );
+  });
+
   it("logout DELETEs the session", async () => {
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse({ ok: true }));
 

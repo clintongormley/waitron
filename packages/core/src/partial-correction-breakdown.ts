@@ -99,7 +99,7 @@ export function checkPartialCorrectionBreakdown(
     const deduction = id === null && line.advanceRole === "deduction";
     if (
       deduction &&
-      (!closesReopening || gross >= 0 || cents(line.unitPrice) !== base || quantity !== 1000)
+      (!closesReopening || gross === 0 || cents(line.unitPrice) !== base || quantity !== 1000)
     )
       refuse();
     const addition = raises && id === null;

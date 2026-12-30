@@ -29,7 +29,7 @@ import {
   owedOf,
 } from "./bill-payment-money.js";
 import type { IssuedSale } from "./sale-due.js";
-import { refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
+import { refuseDiscountsNotHolding, returnedOrKept } from "./bill-discounts-crystallise.js";
 import type { BillDiscounts } from "./bill-discounts-read.js";
 import { storedOrderFigures } from "./stored-order-lines.js";
 import { readOutstandingSaleForOrder } from "./till-sale.js";
@@ -95,6 +95,7 @@ export interface PaymentMoney {
   row: PaymentRow;
   netApplied: Decimal;
   netTip: Decimal;
+  ofAdvance: boolean;
 }
 /** Each payment with what its completed refunds leave of it; `refunds` may hold refunds of other
  * payments, and in other states. A payment that paid an advance (`advances`) holds what is left of
@@ -123,6 +124,7 @@ export function moneyOf(
       row,
       netApplied: advance?.left ?? centsToDecimal(net.applied),
       netTip: centsToDecimal(net.tip - tipBackFromTender),
+      ofAdvance: advance !== undefined,
     };
   });
 }
@@ -253,9 +255,11 @@ export function fundsOf(
     total,
     received: sumDecimals(
       money
-        // A refund of money the day close set aside leaves its payment below nothing.
+        // A refund of money the day close set aside leaves its payment below nothing. An advance two
+        // boxes gave back stands below nothing itself, and its bill owes that too.
         .filter(
-          ({ row, netApplied }) => row.state === "received" && compareDecimal(netApplied, ZERO) > 0,
+          ({ row, netApplied, ofAdvance }) =>
+            row.state === "received" && (ofAdvance || compareDecimal(netApplied, ZERO) > 0),
         )
         .map((payment) => payment.netApplied),
     ),
@@ -316,6 +320,12 @@ export function tipsHeld(held: readonly PaymentMoney[]): Decimal[] {
 export function settlingPayments({ held, advances }: HeldMoney): PaymentMoney[] {
   return held.filter(
     (payment) => !advances.payments.has(payment.row.id) && receivedHoldsMoney(payment),
+  );
+}
+
+export function heldBookingPayments(payments: PaymentMoney[]): PaymentMoney[] {
+  return payments.filter(
+    (payment) => payment.row.method === "booking_advance" && receivedHoldsMoney(payment),
   );
 }
 
@@ -585,4 +595,26 @@ export async function refuseCoveredWhileInvoiceRefused(
   if (advances.credits.has(workingOrderId))
     await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
   await refuseDiscountsNotHolding(tx, workingOrderId, figures.discounts);
+}
+
+export async function heldBillPayments(tx: Transaction, workingOrderId: string) {
+  const { rows, advanced } = await readPaymentRows(tx, [workingOrderId]);
+  // Rows come in creation order (createdAt, then rowid), so of two received in the same
+  // millisecond the later-created one wins.
+  const completing = rows
+    .filter((row) => row.state === "received" && !advanced.has(row.id))
+    .reduce<PaymentRow | undefined>(
+      (latest, row) =>
+        latest === undefined || row.receivedAt! >= latest.receivedAt! ? row : latest,
+      undefined,
+    );
+  const since = completing?.receivedAt ?? "";
+  const bookingLast = rows.some(
+    (row) =>
+      row.method === "booking_advance" && row.state === "received" && row.receivedAt! >= since,
+  );
+  return {
+    completing,
+    waitsForClose: () => bookingLast || returnedOrKept(tx, workingOrderId, since),
+  };
 }
