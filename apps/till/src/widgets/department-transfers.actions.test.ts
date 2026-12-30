@@ -552,7 +552,7 @@ it("acceptance sends a selected table in its chosen zone", async () => {
     )!.options,
   ).toEqual([
     { value: "", label: expect.any(String) },
-    { value: "table-one", label: "1" },
+    { value: "table-one", label: "1", trailing: t("floor.free"), disabled: false },
   ]);
   await change(el, "tableId", "table-one");
   click(el, "[data-save-transfer]");
@@ -683,7 +683,7 @@ it("offers real tables under their own ids as destination tables", async () => {
   ).toEqual(["", "c3", "c4", "c5", "long", "stool-2"]);
 });
 
-it("offers a table that needs moving as the destination table, as one that needs clearing", async () => {
+it("allows clearing but disables moving and keeps the selected condition visible", async () => {
   const floor = joinedFloor().map((row) =>
     row.id === "stool-2"
       ? { ...row, today: { ...row.today!, needsMoving: true } }
@@ -700,55 +700,61 @@ it("offers a table that needs moving as the destination table, as one that needs
     ).toBe(false),
   );
   await change(el, "zoneId", "terrace");
+  const picker =
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=tableId]")!;
+  expect(picker.options.map((option) => option.value)).toEqual([
+    "",
+    "c3",
+    "c4",
+    "c5",
+    "long",
+    "stool-2",
+  ]);
+  expect(picker.options.slice(-2)).toMatchObject([
+    { trailing: t("floor.needs_clearing"), disabled: false },
+    { trailing: t("floor.needs_moving"), disabled: true },
+  ]);
+  await change(el, "tableId", "long");
+  await picker.updateComplete;
+  expect(picker.shadowRoot!.querySelector(".trigger")!.textContent).toContain(
+    t("floor.needs_clearing"),
+  );
   expect(
-    el
-      .shadowRoot!.querySelector<HTMLElement & { options: { value: string }[] }>("[name=tableId]")!
-      .options.map((option) => option.value),
-  ).toEqual(["", "c3", "c4", "c5", "long", "stool-2"]);
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-save-transfer]")!
+      .disabled,
+  ).toBe(false);
 });
 
-it("refuses a retained selected table removed from the current table list", async () => {
-  const table: TableState = {
-    id: "table-one",
-    label: "1",
-    shortName: "1",
-    zoneId: "terrace",
-    state: "free",
-    hasOpenTab: false,
-    condition: "free",
-    pendingDeliveries: 0,
-    pendingToServe: 0,
-    readyToServe: 0,
-    timingBand: "fresh",
-    nextReservation: null,
-    today: null,
-    party: null,
-    signals: [],
-  };
-  const { el, writes } = await mount(undefined, [table]);
-  click(el, "[data-accept]");
-  await vi.waitFor(() =>
-    expect(
-      el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
-        ?.disabled,
-    ).toBe(false),
-  );
-  await change(el, "zoneId", "terrace");
+it.each(["removed", "moving"])("refuses a retained table now %s", async (state) => {
+  const { el, writes } = await acceptAtTable();
+  const preview = vi.spyOn(el.api, "previewTransferAllergy");
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { options: { value: string; label: string }[] }>(
       "[name=tableId]",
     )!.options,
   ).toEqual([
     { value: "", label: expect.any(String) },
-    { value: "table-one", label: "1" },
+    { value: "table-one", label: "1", trailing: t("floor.free"), disabled: false },
   ]);
   await change(el, "tableId", "table-one");
   const save = el.shadowRoot!.querySelector<HTMLElement>("[data-save-transfer]")!;
-  Object.assign(el, { tables: [] });
+  Object.assign(el, {
+    tables:
+      state === "removed"
+        ? []
+        : [
+            {
+              ...joinedFloor()[0]!,
+              id: "table-one",
+              today: { ...joinedFloor()[0]!.today!, needsMoving: true },
+            },
+          ],
+  });
   await el.updateComplete;
   save.click();
   await el.updateComplete;
   expect(writes).toEqual([]);
+  expect(preview).not.toHaveBeenCalled();
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { value: string; error: string }>("[name=tableId]")!
       .value,
@@ -821,8 +827,8 @@ it("offers a table renamed for today by its name, sorted by it", async () => {
     )!.options,
   ).toEqual([
     { value: "", label: expect.any(String) },
-    { value: "stool-2", label: "Stool 2" },
-    { value: "c4", label: "Window" },
+    { value: "stool-2", label: "Stool 2", trailing: t("floor.free"), disabled: false },
+    { value: "c4", label: "Window", trailing: t("floor.free"), disabled: false },
   ]);
 });
 
@@ -865,10 +871,10 @@ it("titles tables named by digits alone and keeps them in their own names' numbe
       )!
       .options.slice(1),
   ).toEqual([
-    { value: "t2", label: "2" },
-    { value: "t9", label: "9" },
-    { value: "t10", label: "10" },
-    { value: "t12a", label: "12A" },
+    { value: "t2", label: "2", trailing: t("floor.free"), disabled: false },
+    { value: "t9", label: "9", trailing: t("floor.free"), disabled: false },
+    { value: "t10", label: "10", trailing: t("floor.free"), disabled: false },
+    { value: "t12a", label: "12A", trailing: t("floor.free"), disabled: false },
   ]);
 });
 

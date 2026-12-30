@@ -82,6 +82,22 @@ export function tableChoice(
   ></wt-choice-tile>`;
 }
 
+export function tableTargetHint(
+  table: TableState,
+  ownPartyId?: string,
+  occupiedHint?: string,
+): string {
+  if (awaitingClearing(table)) return t("floor.needs_clearing");
+  if (needsMovingToday(table)) return t("floor.needs_moving");
+  const held = table.party;
+  if (held === null) return t("floor.free");
+  if (held.id === ownPartyId) return t("table.this_party");
+  return (
+    occupiedHint ??
+    (held.name === null ? t("floor.status_seated") : fill(t("table.held_by"), { party: held.name }))
+  );
+}
+
 /** One table a person may name, with its condition. A table that needs clearing or moving is
  * listed but cannot be chosen. `ownPartyId` names the acting party, whose tables read
  * as theirs. */
@@ -92,23 +108,8 @@ export function tableTarget(
   zoneClosed = false,
   occupiedHint?: string,
 ): TemplateResult {
-  const blocked = awaitingClearing(table)
-    ? ("needs_clearing" as const)
-    : needsMovingToday(table)
-      ? ("needs_moving" as const)
-      : null;
-  const held = table.party;
-  const condition =
-    blocked !== null
-      ? t(`floor.${blocked}`)
-      : held === null
-        ? t("floor.free")
-        : held.id === ownPartyId
-          ? t("table.this_party")
-          : (occupiedHint ??
-            (held.name === null
-              ? t("floor.status_seated")
-              : fill(t("table.held_by"), { party: held.name })));
+  const blocked = awaitingClearing(table) || needsMovingToday(table);
+  const condition = tableTargetHint(table, ownPartyId, occupiedHint);
   const state = zoneClosed ? `${condition} · ${t("floor.closed")}` : condition;
-  return tableChoice(table, state, () => pick(table), blocked !== null);
+  return tableChoice(table, state, () => pick(table), blocked);
 }

@@ -27,7 +27,6 @@ import {
   baseStyles,
   formMessage,
   formMessageStyles,
-  inNumberOrder,
   leaveCoordinatorFor,
   EMPTY_REQUIRED,
   focusFirstInvalid,
@@ -45,7 +44,8 @@ import { canRequestTransfer, type TransferSnapshot } from "../state/department-t
 import { definitelyRefused } from "../state/write-answer.js";
 import { limited, TABLE_REQUEST_LIMIT_MS, asRefusal } from "../state/draft-sync.js";
 import { writeWithClosedZone, type LateSendPrompt } from "./late-send-prompts.js";
-import { shownName } from "../state/floor-today.js";
+import { transferTables } from "./department-transfer-destination.js";
+import { needsMovingToday } from "../state/floor-today.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -323,7 +323,10 @@ export class TillDepartmentTransfers extends LitElement {
 
   #validTable(): boolean {
     if (!this.tableId) return !this.#tableRequired();
-    return this.tables.some((table) => table.id === this.tableId && table.zoneId === this.zoneId);
+    return this.tables.some(
+      (table) =>
+        table.id === this.tableId && table.zoneId === this.zoneId && !needsMovingToday(table),
+    );
   }
 
   #change(field: "zoneId" | "tableId" | "reason", event: CustomEvent<{ value: string }>): void {
@@ -779,10 +782,7 @@ export class TillDepartmentTransfers extends LitElement {
                 .value=${this.tableId}
                 .options=${[
                   ...(required ? [] : [{ value: "", label }]),
-                  ...this.tables
-                    .filter((table) => table.zoneId === this.zoneId)
-                    .sort((a, b) => inNumberOrder(shownName(a), shownName(b)))
-                    .map((table) => ({ value: table.id, label: shownName(table) })),
+                  ...transferTables(this.tables, this.zoneId),
                 ]}
                 .error=${tableError}
                 ?disabled=${this.busy || !this.#validZone()}
