@@ -289,3 +289,58 @@ it("shows the start of the walk-in guest tiles and scrolls to the name field on 
     await page.viewport(previous.width, previous.height);
   }
 });
+
+it("can choose a destination for a deposit without seating anyone", async () => {
+  const { el } = await mountWidget<TillSeatDialog>("till-seat-dialog", {
+    tableLabel: "8",
+    booking: {
+      id: "booking-8",
+      time: "21:30",
+      name: "Garcia",
+      partySize: 4,
+      note: null,
+      paid: "10.00",
+    },
+  });
+  const seen = details(el);
+  const put = page.getByRole("button", { name: "Put €10.00 on a bill" });
+  expect(put.elements()).toHaveLength(1);
+  await put.click();
+  await expect.element(page.getByRole("button", { name: "A table" })).toBeVisible();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Garcia has arrived · seat 4" }))
+    .toBeVisible();
+  expect(seen).toEqual([]);
+});
+
+it("searches only seated tables and follows changes while the payment choice stays open", async () => {
+  const { table, party } = await import("../../test/draft-app-fixture.js");
+  const free = table("t2", "Dining 2", null);
+  const { el } = await mountWidget<TillSeatDialog>("till-seat-dialog", {
+    tableLabel: "8",
+    booking: {
+      id: "booking-8",
+      time: "21:30",
+      name: "Garcia",
+      partySize: 4,
+      note: null,
+      paid: "10.00",
+    },
+    floor: { tables: [free, table("t4", "Dining 4", party())], zones: [] },
+  });
+  await page.getByRole("button", { name: "Put €10.00 on a bill" }).click();
+  await page.getByRole("button", { name: "A table" }).click();
+  const search = page.getByRole("searchbox", { name: "Find a table" });
+  expect(search.elements()).toHaveLength(1);
+  const dining = page.getByRole("button", { name: /Dining/ });
+  await expect.element(dining).toHaveAccessibleName(/Dining 4/);
+  await search.fill("2");
+  await expect.element(page.getByText("No results")).toBeVisible();
+  el.floor = { tables: [free], zones: [] };
+  await expect.element(page.getByText("There are no seated tables.")).toBeVisible();
+  el.floor = { tables: [table("t2", "Dining 2", party({ tableIds: ["t2"] }))], zones: [] };
+  await expect.element(dining).toHaveAccessibleName(/Dining 2/);
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Find a bill" })).toBeVisible();
+});

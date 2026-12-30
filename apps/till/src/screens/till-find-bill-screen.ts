@@ -231,7 +231,8 @@ export class TillFindBillScreen extends LitElement {
     const tick = () => {
       if (
         (!changed && live?.up) ||
-        (!this.#openOnly &&
+        (this.booking === undefined &&
+          !this.#openOnly &&
           this.kind !== "bills" &&
           this.kind !== "pending" &&
           (this.#shownPreset === "any" ||
@@ -981,6 +982,7 @@ export class TillFindBillScreen extends LitElement {
           ? nothing
           : html`<till-found-booking-dialog
               .api=${this.api}
+              .floor=${this.snapshot}
               .bookingId=${this.booking}
               @found-booking-close=${(event: CustomEvent<{ changed: boolean }>) => {
                 this.booking = undefined;
