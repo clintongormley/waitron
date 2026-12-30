@@ -246,10 +246,10 @@ export async function readPaymentsAndRefunds(
 const isReserved = ({ row }: PaymentMoney) =>
   row.state === "pending" && row.readerChoice !== "replace";
 
-// Refunding a hold cannot undo money applied to food. An advance given back
-// by two boxes can itself be negative, and its bill owes that too.
-function appliedToFood({ netApplied, ofAdvance }: PaymentMoney): Decimal {
-  return ofAdvance || compareDecimal(netApplied, ZERO) > 0 ? netApplied : ZERO;
+// A refund of a sold-out dish returns a hold, not money applied to food.
+// Two payouts against an ordinary payment can leave the bill owing more.
+function appliedToFood({ netApplied, row }: PaymentMoney): Decimal {
+  return row.held > 0 && compareDecimal(netApplied, ZERO) < 0 ? ZERO : netApplied;
 }
 
 export function fundsOf(
