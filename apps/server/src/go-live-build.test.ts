@@ -346,12 +346,16 @@ it("the disk host is asked for exactly one slot to be added, and for none to be 
 
 /** `practiceInUse` with a master key, its disk key file and a `backup.env` for it, changed by
  * `held`. `slots` is what the disk host is asked to add from the disk key file. */
-async function practiceWithKey(held: Partial<BackupKeyRecord> = {}) {
+async function practiceWithKey(
+  held: Partial<BackupKeyRecord> = {},
+  over: Partial<LiveBuildDeps> = {},
+) {
   const slots: unknown[] = [];
   const practice = await practiceInUse({
     writeDiskMasterSlot: async ({ boxId, masterKeyId, retire, currentMasterKeyId }) => {
       if (!retire) slots.push({ boxId, masterKeyId, current: currentMasterKeyId });
     },
+    ...over,
   });
   const bytes = makeMasterKey();
   const keyId = diskKeyId(bytes);
@@ -388,6 +392,47 @@ it.each<[string, Partial<BackupKeyRecord>]>([
     expect(doc.pending).toBe(true);
     expect(doc).not.toHaveProperty("carriedKey");
   });
+});
+
+it.each<[string, Partial<BackupKeyRecord>]>([
+  ["practice's master key", {}],
+  ["a new master key", { key: "short" }],
+])("live's slot for %s waits for the host to finish removing an old one", async (_key, held) => {
+  const host = diskHost();
+  let busy = false;
+  // The real host refuses a second request while it answers one.
+  const alone = async (answer: () => Promise<unknown>) => {
+    if (busy) throw new AppError("box_host.busy", {});
+    busy = true;
+    await answer().finally(() => (busy = false));
+  };
+  const queue = createTurns();
+  let endRemoval = () => {};
+  const practice = await practiceWithKey(held, {
+    writeDiskMasterKey: (...asked) => alone(() => host.writeDiskMasterKey(...asked)),
+    writeDiskMasterSlot: (slot) => alone(() => host.writeDiskMasterSlot(slot)),
+    turns: (body) => {
+      const turn = queue(body);
+      endRemoval();
+      return turn;
+    },
+  });
+  const { practiceNodeId: boxId } = practice.slotDeps;
+  const kept = `${boxId}/${practice.keyId}`;
+  host.slots.push(kept);
+  const prepared = await practice.prepare();
+  host.slots.push("old");
+  const ended = new Promise<void>((resolve) => (endRemoval = resolve));
+  const keep = { boxId, masterKeyId: practice.keyId, diskKey: null, currentMasterKeyId: null };
+  const removal = queue(() =>
+    alone(async () => {
+      await ended;
+      await host.writeDiskMasterSlot({ ...keep, retire: true });
+    }),
+  );
+  const live = await prepared.finish();
+  await removal;
+  expect(host.slots).toEqual([kept, expect.stringMatching(`^${live.nodeId}/`)]);
 });
 
 const refused = (reason: string) => ({ code: "go_live.refused", params: { reason } });

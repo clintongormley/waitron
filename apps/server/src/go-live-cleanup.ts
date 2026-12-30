@@ -36,8 +36,8 @@ const errorCode = (error: unknown) => errnoOf(error) ?? codeOf(error);
 
 /** Whether live runs under a key whose pack nobody is known to have saved, so that an older pack may
  * be the only one that opens the disk. A key's maker proves nothing: the box takes the key before
- * the page shows it. The key that came from practice does not count: practice's pack has it.
- * `pending` stands only until live's first new pack is used, so a later one's key is not covered. */
+ * the page shows it. The key that came from practice does not count: practice's pack has it, unless
+ * that key was made in Preparation and its pack never saved. */
 async function keyNotSaved(live: Database): Promise<boolean> {
   const { pending, carriedKey } = (await readSettings(live, RECOVERY_PACK_SETTINGS)).doc;
   const key = await readCurrentMasterKey(live);

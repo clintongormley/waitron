@@ -1,5 +1,7 @@
 # A1323 PR 8a · Unlock a main box with the venue master key
 
+> 2026-12-30: confirming a new master key on the Dashboard, first or repeated, no longer retires the older slots (A2610). When they go: the `pending` and clean-up entries in `docs/developers/conventions-data.md`.
+
 When the security chip (TPM) cannot open the disk, enter the venue master key on the attached keyboard. Setup, restore and key rotation enrol it. Earlier installations get a slot at their next key change or after reset and fresh setup. After a chip refusal, the box asks on every start. State both limits in the PR and backlog. Returning to unattended starts is a separate owner decision for 8b.
 
 The watcher cleared this split at 20:44 on 30 November and the restore and retry details at 21:11. Keep the installer slot and its host-only record. PR 8b owns their retirement, the shared disk root, the spare handoff and promotion. Before removing the installer slot, 8b needs to handle reset and prevent a promoted spare from relaying an older key. The owner accepted sharing the root in D17. Access to one unlocked box can then yield the other boxes’ disk keys.

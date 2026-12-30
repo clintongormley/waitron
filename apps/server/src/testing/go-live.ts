@@ -104,8 +104,8 @@ export function diskHost(...held: string[]): DiskHost & { slots: string[] } {
 
 type Confirming = Pick<LiveBuildDeps, "turns" | "practiceNodeId"> & { practice: Database };
 
-/** Confirms a new master key in a backup turn, as the Dashboard does, up to its removal of the
- * others. `during` runs between adding its slot and saving it. */
+/** Confirms a new master key in a backup turn, as the Dashboard does.
+ * `during` runs between adding its slot and saving it. */
 export async function confirmMasterKey(
   { turns, practice, practiceNodeId }: Confirming,
   host: DiskHost,

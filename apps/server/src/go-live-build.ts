@@ -207,7 +207,7 @@ function setupDeps(
       (async (boxId, key, retire, current) => {
         // Setup then removes every other master-key slot, and practice still opens the disk with
         // its own.
-        if (!retire) await writeDiskMasterKey(boxId, key, retire, current);
+        if (!retire) await deps.turns(() => writeDiskMasterKey(boxId, key, retire, current));
       }),
   } satisfies SetupDeps;
 }

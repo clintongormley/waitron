@@ -13,7 +13,15 @@ import {
   packetMasterKeyId,
   sealingPublicKey,
 } from "@waitron/credentials";
-import { masterKeys, readCurrentMasterKey, readPackRecord, withTransaction } from "@waitron/db";
+import {
+  masterKeys,
+  readCurrentMasterKey,
+  readPackRecord,
+  readSettings,
+  RECOVERY_PACK_SETTINGS,
+  savePackRecord,
+  withTransaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { openManagementSession } from "@waitron/identity/test/fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -28,7 +36,7 @@ import { keyFingerprint } from "./backup-key-fingerprint.js";
 import { mountBackupRecoveryPackMakeApi } from "./backup-recovery-pack-api.js";
 import { createTurns, type Turns } from "./backup-turns.js";
 import { loadBoxEnv } from "./box-env.js";
-import { currentDiskKeyId } from "./disk-root.js";
+import { currentDiskKeyId, saveDiskRoot } from "./disk-root.js";
 import { formatEnvFile, parseEnvFile } from "./env-file.js";
 import { loadRecoveryPackFonts } from "./invoice-font.js";
 import { ALL_MODULES } from "./modules.js";
@@ -158,6 +166,9 @@ function fixture(
     make: requests.make,
     received: requests.received,
     confirm: requests.confirm,
+    /** Says, signed out, that the pack showing this key was downloaded, printed or copied. */
+    used: (masterKey: string) =>
+      requests.post("/api/backup/recovery-pack/used", { masterKey }, { token: null }),
     status: async () => {
       const response = await requests.status();
       expect(response.status).toBe(200);
@@ -184,6 +195,173 @@ async function poll<T>(fn: () => Promise<T | undefined>, timeoutMs = 20_000): Pr
 }
 const keyFile = async (stateDir: string) =>
   parseEnvFile(await readFile(join(stateDir, "backup.env"), "utf8"));
+
+const idOf = (key: Uint8Array) => masterKeyId(sealingPublicKey(key)).toString("hex");
+const shownCode = (response: Response) => response.headers.get("x-waitron-master-key")!;
+const packPending = async () =>
+  (await readSettings(suite.db, RECOVERY_PACK_SETTINGS)).doc.pending === true;
+
+describe("the old master key's disk entry goes only once the new key's pack is used", () => {
+  /** A box whose encrypted disk opens with `OLD_MASTER`. `asked` holds each write to the disk. */
+  async function encryptedBox(onRetire = async () => {}) {
+    const stateDir = await stateFolder();
+    await saveDiskRoot(stateDir, OLD_MASTER);
+    const asked: string[] = [];
+    const keys: Uint8Array[] = [];
+    const queue = createTurns();
+    let handed = 0;
+    const turns: Turns = (body) => {
+      handed += 1;
+      return queue(body);
+    };
+    const f = fixture(stateDir, {
+      turns,
+      writeDiskMasterKey: async (_box, key, retire) => {
+        asked.push(`${retire ? "keep only" : "add"} ${idOf(key)}`);
+        keys.push(key);
+        if (retire) await onRetire();
+      },
+    });
+    const roots = join(stateDir, "disk-root");
+    return {
+      ...f,
+      asked,
+      keys,
+      roots,
+      files: async () => (await readdir(roots)).sort(),
+      /** Ends once every turn handed over so far has. */
+      settled: () => queue(async () => {}),
+      queue,
+      handed: () => handed,
+      newKey: async () => {
+        const made = await f.make(true);
+        expect((await f.confirm(made)).status).toBe(204);
+        return { made, code: shownCode(made), id: idOf(shownBytes(made)) };
+      },
+    };
+  }
+
+  it("a confirmation, first or repeated, removes nothing and marks the pack unsaved", async () => {
+    const box = await encryptedBox();
+    const saved = { number: 1, madeAt: MADE_AT, madeBy: null, cloudQr: false, masterKeyPack: 1 };
+    await withTransaction(suite.db, (tx) => savePackRecord(tx, saved));
+    expect(await packPending()).toBe(false);
+    const { made, id } = await box.newKey();
+    expect(await packPending()).toBe(true);
+    expect((await box.confirm(made)).status).toBe(204);
+    await box.settled();
+    expect(box.asked).toEqual([`add ${id}`]);
+    expect(await box.files()).toEqual([idOf(OLD_MASTER), id].sort());
+    expect(await packPending()).toBe(true);
+  });
+
+  it("the use that ends the mark asks the disk even with no old key file, a repeat only with one", async () => {
+    const box = await encryptedBox();
+    const { code, id } = await box.newKey();
+    await rm(join(box.roots, idOf(OLD_MASTER)));
+    const wanted = [`add ${id}`, `keep only ${id}`];
+    expect((await box.used(code)).status).toBe(204);
+    await box.settled();
+    expect(box.asked).toEqual(wanted);
+    expect(box.keys.at(-1)!.every((byte) => byte === 0)).toBe(true);
+    expect((await box.used(code)).status).toBe(204);
+    await box.settled();
+    expect(box.asked).toEqual(wanted);
+    await writeFile(join(box.roots, idOf(OLD_MASTER)), diskRoot(OLD_MASTER));
+    expect((await box.used(code)).status).toBe(204);
+    await box.settled();
+    expect(box.asked).toEqual([...wanted, `keep only ${id}`]);
+    expect(await box.files()).toEqual([id]);
+  });
+
+  it("with no old key file, the next use repeats a removal the disk refused, and none follows it", async () => {
+    let refuse = true;
+    const box = await encryptedBox(async () => {
+      if (refuse) throw new AppError("box_host.busy", {});
+    });
+    const { code, id } = await box.newKey();
+    await rm(join(box.roots, idOf(OLD_MASTER)));
+    const refused = [`add ${id}`, `keep only ${id}`];
+    expect((await box.used(code)).status).toBe(204);
+    await box.settled();
+    expect(await packPending()).toBe(false);
+    expect(box.asked).toEqual(refused);
+    refuse = false;
+    for (let use = 0; use < 2; use += 1) {
+      expect((await box.used(code)).status).toBe(204);
+      await box.settled();
+      expect(box.asked).toEqual([...refused, `keep only ${id}`]);
+    }
+  });
+
+  it("the use of the key brought from practice removes nothing while the mark stands", async () => {
+    const box = await encryptedBox();
+    const other = makeMasterKey();
+    await saveDiskRoot(dirname(box.roots), other);
+    await withTransaction(suite.db, (tx) => savePackRecord(tx, { pending: true, carriedKey: 1 }));
+    expect((await box.used(encodeMasterKeyCode(OLD_MASTER))).status).toBe(204);
+    await box.settled();
+    expect(await packPending()).toBe(true);
+    expect(box.asked).toEqual([]);
+    expect(await box.files()).toEqual([idOf(OLD_MASTER), idOf(other)].sort());
+  });
+
+  it("the use answers while the disk is still silent", async () => {
+    let answer!: () => void;
+    const silent = new Promise<void>((done) => (answer = done));
+    const box = await encryptedBox(() => silent);
+    const { code, id } = await box.newKey();
+    try {
+      expect((await box.used(code)).status).toBe(204);
+      await vi.waitFor(() => expect(box.asked).toContain(`keep only ${id}`));
+      expect(await box.files()).toHaveLength(2);
+    } finally {
+      answer();
+    }
+    await box.settled();
+    expect(await box.files()).toEqual([id]);
+  });
+
+  it("a newer key taken before the removal's turn is never removed by it", async () => {
+    const box = await encryptedBox();
+    const first = await box.newKey();
+    const made = await box.make(true);
+    const second = idOf(shownBytes(made));
+    let begin!: () => void;
+    const held = box.queue(() => new Promise<void>((done) => (begin = done)));
+    const before = box.handed();
+    const answers: Promise<Response>[] = [];
+    try {
+      const next = [
+        () => box.used(first.code),
+        () => box.confirm(made),
+        () => box.used(shownCode(made)),
+      ];
+      for (const ask of next) {
+        answers.push(Promise.resolve(ask()));
+        await vi.waitFor(() => expect(box.handed()).toBe(before + answers.length));
+      }
+    } finally {
+      begin();
+      await held;
+    }
+    expect((await Promise.all(answers)).map((answer) => answer.status)).toEqual([204, 204, 204]);
+    await box.settled();
+    expect(box.asked).toEqual([`add ${first.id}`, `add ${second}`, `keep only ${second}`]);
+    expect(await box.files()).toEqual([second]);
+  });
+
+  it("the use on a box whose disk is not encrypted logs nothing", async () => {
+    const turns = createTurns();
+    const f = fixture(await stateFolder(), { turns });
+    const made = await f.make(true);
+    expect((await f.confirm(made)).status).toBe(204);
+    logs = [];
+    expect((await f.used(shownCode(made))).status).toBe(204);
+    await turns(async () => {});
+    expect(logs).toEqual([]);
+  });
+});
 
 describe("Make a new master key moves the backup key to N+1 of the new master key", () => {
   it.each(["box_host.unavailable", "box_host.busy"] as const)(
@@ -234,9 +412,9 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
     expect(await currentDiskKeyId(suite.db)).toBe(oldId);
     expect(await readFile(join(roots, oldId))).toEqual(diskRoot(OLD_MASTER));
     expect((await f.confirm(made)).status).toBe(204);
-    expect(atWrite).toHaveLength(3);
+    expect(atWrite).toHaveLength(2);
     expect(await currentDiskKeyId(suite.db)).toBe(newId);
-    expect(await readdir(roots)).toEqual([newId]);
+    expect((await readdir(roots)).sort()).toEqual([oldId, newId].sort());
     expect(await readFile(join(roots, newId))).toEqual(diskRoot(shownBytes(made)));
   });
 
@@ -257,7 +435,7 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
     expect(seen).toEqual([[taken, "3"]]);
   });
 
-  it("rotates during venue writes and installs backup key N+1 even if old-slot cleanup fails", async () => {
+  it("rotates during venue writes and installs backup key N+1, and the pack's next use repeats a refused old-slot cleanup", async () => {
     const stateDir = await stateFolder(3);
     const oldId = masterKeyId(sealingPublicKey(OLD_MASTER)).toString("hex");
     const roots = join(stateDir, "disk-root");
@@ -266,7 +444,9 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
     let release!: () => void;
     const waitForDisk = new Promise<void>((done) => (release = done));
     const calls: boolean[] = [];
+    const turns = createTurns();
     const f = fixture(stateDir, {
+      turns,
       writeDiskMasterKey: async (_box, _key, retire) => {
         calls.push(retire);
         if (!retire) await waitForDisk;
@@ -316,6 +496,10 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
     expect((await readCurrentMasterKey(suite.db))?.publicKey).toEqual(
       new Uint8Array(sealingPublicKey(shownBytes(response))),
     );
+    expect(calls).toEqual([false]);
+    const shown = response.headers.get("x-waitron-master-key")!;
+    expect((await f.used(shown)).status).toBe(204);
+    await turns(async () => {});
     expect(logs).toContainEqual([
       "warn",
       "backup.disk_slot_retire_failed",
@@ -323,7 +507,8 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
     ]);
     expect(await readFile(join(roots, next.masterKeyId))).toEqual(diskRoot(shownBytes(response)));
     expect(await readFile(join(roots, oldId))).toEqual(diskRoot(OLD_MASTER));
-    expect((await f.confirm(response)).status).toBe(204);
+    expect((await f.used(shown)).status).toBe(204);
+    await turns(async () => {});
     expect(await readdir(roots)).toEqual([next.masterKeyId]);
     expect(calls).toEqual([false, true, true]);
   });
