@@ -15,6 +15,8 @@ import {
   dialog,
   billOf,
   flush,
+  floor,
+  heldTable,
   inDialog,
   money,
   openDialog,
@@ -191,6 +193,113 @@ it("taking a booking from the table leaves only the remaining €400 to charge i
   await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalled());
   expect(takeBillPayment.mock.calls[0]?.[1]).toMatchObject({ applied: "400.00" });
 });
+
+it.each(["working_order.out_of_date", "booking.payments_changed", "party.out_of_date"])(
+  "reloads both the booking choices and the bill after %s",
+  async (code) => {
+    let revision = 0;
+    const assignBookingPayments = vi
+      .fn()
+      .mockImplementationOnce(async () => {
+        revision = 7;
+        throw { code };
+      })
+      .mockResolvedValue({ workingOrderId: "wo-4" });
+    const api = stubApi({
+      getTablesState: async () => [heldTable({ revision: 3 + revision })],
+      getPartyBills: async () => [billOf({ revision })],
+      getSeatBooking: async () => {
+        const [choice] = (await getSeatBooking()).choices;
+        return { choices: [{ ...choice, name: revision ? "New guest" : "Acme SL" }] };
+      },
+      assignBookingPayments,
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openTable(el);
+    await pick(el);
+    await userEvent.click(page.getByText("New guest", { exact: true }), { timeout: 2000 });
+    await vi.waitFor(() =>
+      expect(assignBookingPayments).toHaveBeenLastCalledWith(
+        { id: "booking" },
+        expect.objectContaining({ revision: 7, expectedPartyRevision: 10 }),
+        expect.any(String),
+      ),
+    );
+  },
+);
+
+it("chooses the first open bill from Tables even when the first bill was printed to pay", async () => {
+  const assignBookingPayments = vi.fn().mockResolvedValue({ workingOrderId: "next" });
+  const api = stubApi({
+    getTill: async () => ({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
+    getTablesState: async () => [heldTable({ billCount: 3 })],
+    getPartyBills: async () => [
+      billOf({ status: "placed" }),
+      billOf({ workingOrderId: "next", billNumber: 2 }),
+      billOf({ workingOrderId: "last", billNumber: 3 }),
+    ],
+    getSeatBooking,
+    assignBookingPayments,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await flush(el);
+  emit(lock(el), "logged-in", {
+    personId: "p1",
+    displayName: "Ana",
+    permissions: ["payment.take"],
+  });
+  await flush(el);
+  emit(shell(el), "screen-select", { screen: "floor" });
+  await flush(el);
+  emit(floor(el), "open-table", {
+    tableId: "t4",
+    seated: true,
+    floorAction: { kind: "booking", partyId: "v1" },
+  });
+  await userEvent.click(page.getByText("Acme SL", { exact: true }), { timeout: 2000 });
+  await vi.waitFor(() =>
+    expect(assignBookingPayments).toHaveBeenCalledWith(
+      { id: "booking" },
+      expect.objectContaining({ workingOrderId: "next" }),
+      expect.any(String),
+    ),
+  );
+});
+
+it.each(["refund", "tip", "another booking"])(
+  "explains a refused No booking for %s",
+  async (reason) => {
+    const payment = { ...takenOff, keptTip: reason === "refund" ? undefined : "2.00" };
+    const api = stubApi({
+      getSeatBooking: async () => ({ choices: [] }),
+      getBooking: async () => ({
+        booking: {
+          id: "old",
+          contactName: "Alice",
+          tableId: "t4",
+          payments: [
+            {
+              saleId: reason === "another booking" ? "other" : acme.saleId,
+              total: "1000.00",
+              usedOn: reason === "refund" ? { refundedOutside: "2.00" } : { table: "4" },
+            },
+          ],
+        },
+      }),
+      getBillBalance: async () => balanceOf({ payments: [payment] }),
+      getPartyBills: async () => [billOf({ seatedBookingId: "old", hasPayments: true })],
+      assignBookingPayments: vi.fn().mockRejectedValue({ code: "booking.payments_changed" }),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openTable(el);
+    await pick(el, "No booking");
+    const message =
+      reason === "another booking"
+        ? "This booking can no longer be changed."
+        : `Part of Alice’s ${money("1000.00")} was refunded or kept as tip.`;
+    await expect.element(page.getByText(message), { timeout: 1500 }).toBeVisible();
+  },
+);
 
 it("returns the seated booking to the list from No booking even with no other choices", async () => {
   const assignBookingPayments = vi.fn(async () => ({ workingOrderId: "wo-4" }));

@@ -321,6 +321,7 @@ export const basqueFloor = {
   "seat.empty": "Gaur ez dago erreserbarik.",
   "seat.none": "Erreserbarik gabe",
   "seat.return": "{name} gaurko erreserbetara itzuliko da, mahairik gabe.",
+  "seat.refunded_or_tip": "{name}: {amount} horien zati bat itzuli da edo eskupeko gisa utzi da.",
   "seat.return_paid": "{name} eta bere {amount} gaurko erreserbetara itzuliko dira, mahairik gabe.",
   "seat.booking_arrived": "{name} iritsi da · eseri {n}",
   "seat.booking_guests_many": "{n} mahaikide",

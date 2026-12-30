@@ -5,7 +5,8 @@ import { codeMessage } from "../i18n/codes.js";
 import type { TillApp } from "../till-app.js";
 import { asRefusal } from "../state/draft-sync.js";
 import { payWholeAfterAnswer } from "../state/payment-allergy.js";
-import { fill, t } from "../i18n/t.js";
+import { formatMoney } from "@waitron/shared";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { waitingAmount } from "./booking-payment-choice.js";
 import type { FoundBooking } from "../api/find-bill-types.js";
 import { bookingPicker } from "./booking-picker.js";
@@ -26,6 +27,7 @@ export class TableBookingPicker {
       app.isConnected &&
       session === placement.operatorSession() &&
       bill.activeTabId === id &&
+      bill.orderParty?.id === party.id &&
       this.render === view;
     let query = "",
       refusal = "",
@@ -62,7 +64,7 @@ export class TableBookingPicker {
       update();
       const request = {
         partyId: party.id,
-        expectedPartyRevision: party.revision,
+        expectedPartyRevision: bill.orderParty!.revision,
         workingOrderId: id,
         revision: target.revision,
         previousBookingId: old?.id ?? null,
@@ -91,7 +93,37 @@ export class TableBookingPicker {
         retry = undefined;
         const code = asRefusal(error)?.refused ?? "server.internal";
         refusal = codeMessage(code);
-        if (code === "booking.payments_changed") await read();
+        if (
+          ["booking.payments_changed", "working_order.out_of_date", "party.out_of_date"].includes(
+            code,
+          )
+        ) {
+          await tableReads().retakePartyFromFloor();
+          if (!current()) return;
+          const refreshed = await tableReads().loadPartyBills();
+          if (!current()) return;
+          await read();
+          if (code !== "booking.payments_changed" || !current()) return;
+          refusal = t("found_booking.closed");
+          if (!old || old.id !== request.previousBookingId || old.move) return;
+          const linked = refreshed.bills?.find((b) => b.seatedBookingId === old?.id);
+          if (!linked?.hasPayments) return;
+          const balance =
+            linked.workingOrderId === id
+              ? (await refreshed.balance) && this.options.billBalance()
+              : await api.getBillBalance(linked.workingOrderId).catch(() => null);
+          const affected = old.payments.find(
+            (p) =>
+              p.usedOn?.refunded ||
+              p.usedOn?.refundedOutside ||
+              (balance && balance.payments.some((b) => b.saleId === p.saleId && b.keptTip)),
+          );
+          if (affected)
+            refusal = fill(t("seat.refunded_or_tip"), {
+              name: old.contactName,
+              amount: formatMoney(affected.total, currentLocale()),
+            });
+        }
         return;
       } finally {
         busy = false;

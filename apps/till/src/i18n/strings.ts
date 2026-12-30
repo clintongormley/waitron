@@ -1802,6 +1802,7 @@ export const en = {
   "seat.empty": "No bookings today.",
   "seat.none": "No booking",
   "seat.return": "{name} goes back to today’s bookings, with no table.",
+  "seat.refunded_or_tip": "Part of {name}’s {amount} was refunded or kept as tip.",
   "seat.return_paid": "{name} and their {amount} go back to today’s bookings, with no table.",
   "seat.booking_arrived": "{name} has arrived · seat {n}",
   "seat.or_walk_in": "or a walk-in",
@@ -4967,6 +4968,8 @@ export const es: Record<StringKey, string> = {
   "seat.empty": "No hay reservas hoy.",
   "seat.none": "Sin reserva",
   "seat.return": "{name} vuelve a las reservas de hoy, sin mesa.",
+  "seat.refunded_or_tip":
+    "Parte de los {amount} de {name} se ha devuelto o se ha dejado de propina.",
   "seat.return_paid": "{name} y sus {amount} vuelven a las reservas de hoy, sin mesa.",
   "seat.booking_arrived": "Ha llegado {name} · sentar a {n}",
   "seat.or_walk_in": "o sin reserva",

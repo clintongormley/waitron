@@ -3879,6 +3879,15 @@ export class TillApp extends TillStartup {
         this.#returnToFloor();
       return;
     }
+    if (action.kind === "booking") {
+      const first = this.partyBills.find((bill) => bill.status === "open");
+      if (
+        first &&
+        first.workingOrderId !== this.activeTabId &&
+        !(await this.#billNavigation.switchToBill(first.workingOrderId))
+      )
+        return;
+    }
     await this.updateComplete;
     if (!current()) return;
     const order = this.renderRoot.querySelector<TillTableOrderScreen>("till-table-order-screen");
