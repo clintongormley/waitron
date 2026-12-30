@@ -9,6 +9,8 @@ import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { createCloudConnection } from "./cloud-client.js";
+import { AppError } from "@waitron/shared";
+import { publishFreshKey } from "./testing/tunnel-program.js";
 
 async function pending(automatic = true) {
   const f = await installationFixture(undefined, { environment: "production", unpaired: true });
@@ -212,6 +214,22 @@ it("starts a browser import with a new key after a permanent refusal", async () 
   expect(f.pairingRequests.at(-1)?.[10]).toBe(key);
   await f.tick();
   expect(f.actions()).toEqual(["status", "complete", "status", "start"]);
+});
+
+it("saves and sends no new Go live request when rights end while the tunnel program makes a key", async () => {
+  const f = await pending();
+  f.conflict("placement_conflict");
+  await expect(f.tick()).rejects.toMatchObject({ code: "cloud.binding_conflict" });
+  const before = await readFile(f.file, "utf8");
+  const press = expect(
+    createCloudConnection(f.options).start(true, undefined, undefined, async () => {
+      throw new AppError("cloud.not_primary", {});
+    }),
+  ).rejects.toMatchObject({ code: "cloud.not_primary" });
+  await publishFreshKey(f.options.tunnelDir);
+  await press;
+  expect(await readFile(f.file, "utf8")).toBe(before);
+  expect(f.actions()).toEqual(["status", "complete", "status"]);
 });
 
 it("does not complete when the box stops being primary during status", async () => {

@@ -59,6 +59,8 @@ import {
   installationFixture,
   outsideInstallation,
 } from "../test/cloud-installation-fixture.js";
+import { restoredBox } from "../test/restored-cloud-box.js";
+import { publishFreshKey } from "./testing/tunnel-program.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -620,7 +622,7 @@ it.each(["prepare", "check", "reissue"] as const)(
           check: effect,
           reissue: effect,
           recordStop: vi.fn(),
-          retire: vi.fn(),
+          exclusive: vi.fn(),
         },
       },
       () => {},
@@ -660,7 +662,7 @@ it("refuses a replacement step with a body, and reports one taken on a box witho
         check: prepare,
         reissue: prepare,
         recordStop: vi.fn(),
-        retire: vi.fn(),
+        exclusive: vi.fn(),
       },
     },
     () => {},
@@ -793,7 +795,7 @@ it("rechecks confirmation inside Cloud start's Connect again before forgetting t
           check: vi.fn(),
           reissue: vi.fn(),
           recordStop: vi.fn(),
-          retire,
+          exclusive: (work) => work(retire),
         },
       },
       () => {},
@@ -845,7 +847,7 @@ it.each(["prepare", "check", "reissue"] as const)(
           check: change,
           reissue: change,
           recordStop: async () => {},
-          retire: async () => {},
+          exclusive: vi.fn(),
         },
       },
       () => {},
@@ -1287,6 +1289,92 @@ it("leaves a refused tunnel key alone when the box stops being primary during th
     await f.close();
   }
 }, 15_000);
+/** A restored box's Request reconnection and Connect to Cloud, wired to the real objects. */
+async function restoredRoutes() {
+  const box = await restoredBox();
+  const manager = await person("manager");
+  let primary = true;
+  const app = new Hono();
+  mountCloudApi(
+    app,
+    {
+      db: suite.db,
+      connection: box.connection,
+      replacement: box.replacement,
+      managementOrigin: "https://venue.test",
+      isPrimary: () => primary,
+    },
+    () => {},
+  );
+  const press = async (action: string, body: object = {}) => {
+    const response = await app.request(`/management-api/cloud/${action}`, {
+      method: "POST",
+      headers: {
+        cookie: manager.cookie,
+        origin: "https://venue.test",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+    const { error } = (await response.json()) as { error?: { code: string } };
+    return error?.code ?? response.status;
+  };
+  return {
+    ...box,
+    press,
+    keyAsked: () => vi.waitFor(() => stat(join(box.directory, "rotate-key"))),
+    setPrimary: (value: boolean) => void (primary = value),
+    setRole: (role: "manager" | "staff") => setBuiltInRoleForTest(suite.db, manager.id, role),
+  };
+}
+it.each([
+  ["rights", "authorization.not_permitted"],
+  ["primary role", "cloud.not_primary"],
+])(
+  "Connect to Cloud sends no pairing when the %s ended while the tunnel program made a key",
+  async (lost, code) => {
+    const f = await restoredRoutes();
+    const have = (held: boolean) =>
+      lost === "rights" ? f.setRole(held ? "manager" : "staff") : f.setPrimary(held);
+    const requested = f.press("replacement/prepare");
+    await publishFreshKey(f.directory);
+    expect(await requested).toBe(200);
+
+    const pressed = f.press("start");
+    await f.keyAsked();
+    await have(false);
+    await publishFreshKey(f.directory);
+    expect(await pressed).toBe(code);
+    expect(f.pairingStarts()).toBe(0);
+
+    await have(true);
+    expect(await f.press("start")).toBe(200);
+    expect(f.pairingStarts()).toBe(1);
+  },
+);
+it.each([
+  ["replacement/prepare", "start", {}],
+  ["replacement/prepare", "start", { reconnect: true }],
+  ["replacement/reissue", "start", {}],
+  ["start", "replacement/prepare", {}],
+])("while %s waits for a tunnel key, %s %j is refused as busy", async (first, second, body) => {
+  const f = await restoredRoutes();
+  if (first !== "replacement/prepare") {
+    const requested = f.press("replacement/prepare");
+    await publishFreshKey(f.directory);
+    expect(await requested).toBe(200);
+    if (first === "replacement/reissue") await writeFile(f.replacementFile, "unreadable");
+  }
+  const sent = () => f.replacements.length + f.pairingStarts();
+  const before = sent();
+
+  const pressed = f.press(first);
+  await f.keyAsked();
+  expect(await f.press(second, body)).toBe("cloud.busy");
+  await publishFreshKey(f.directory);
+  expect(await pressed).toBe(200);
+  expect(sent()).toBe(before + 1);
+});
 it("requires a live manager, correct Origin and serving primary; status reads are passive", async () => {
   const f = await cloudFixture();
   try {
@@ -1416,7 +1504,7 @@ it.each(["prepare", "reissue"] as const)(
       check: vi.fn(),
       reissue: vi.fn(),
       recordStop: vi.fn(),
-      retire: vi.fn(),
+      exclusive: vi.fn(),
     };
     replacement[action].mockImplementation(async (authorize?: () => Promise<void>) => {
       entered();
@@ -1477,7 +1565,7 @@ it("keeps Cloud status visible with a diagnostic when saved replacement state is
         check: vi.fn(),
         reissue: vi.fn(),
         recordStop: vi.fn(),
-        retire: vi.fn(),
+        exclusive: vi.fn(),
       },
     },
     () => {},
@@ -1794,7 +1882,7 @@ it("Stop access records the stop with the replacement after the permission reche
           recordStop: async () => {
             stops.push(f.requests.filter((v) => v[2] === "revoke").length);
           },
-          retire: vi.fn(),
+          exclusive: vi.fn(),
         },
       },
       () => {},
@@ -1887,9 +1975,10 @@ it("Connect again rechecks the manager and primary role inside the lock and sets
           check: vi.fn(),
           reissue: vi.fn(),
           recordStop: async () => {},
-          retire: async () => {
-            retired.push(await f.options.readVenueId());
-          },
+          exclusive: (work) =>
+            work(async () => {
+              retired.push(await f.options.readVenueId());
+            }),
         },
       },
       () => {},

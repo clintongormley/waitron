@@ -1165,9 +1165,8 @@ with `ignoreHTTPSErrors: false`; it did not install an authority in the operatin
   shutdown latency, real venue uplink budgets and spool disk use, and stream archive assembly
   beyond its current in-memory 512 MiB format limit. Cloud documentation:
   `docs/authenticated-captures.md` in waitron-cloud.
-- After a Cloud replacement (#638), installing the new tunnel and TLS certificate remains an
-  operator step. Continuous complete-server recovery, planned final-write handover and production
-  recovery remain open. Cloud owns route placement and fencing in its backlog.
+- Continuous complete-server recovery, planned final-write handover and production recovery remain
+  open. Cloud owns route placement and fencing in its backlog.
 - A1818 still needs the paired Test Cloud rehearsal before automatic address moves after a
   planned local handover can be enabled.
   [Plan](../superpowers/plans/2026-12-02-a1818-planned-cloud-handover.md#pr-3b--waitron-sender)

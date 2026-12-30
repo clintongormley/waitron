@@ -16,6 +16,7 @@ import type { DeploymentEnvironment } from "./config.js";
 import { createCloudRecoveryClient, reportSavedCloudRestore } from "./cloud-recovery.js";
 import type { CloudConnection } from "./cloud-client.js";
 import type { CloudRegistration } from "./cloud-client-types.js";
+import { freshHandoverTunnelKey } from "./cloud-tunnel.js";
 import "./errors.js";
 
 const uuid = (v: unknown): v is string =>
@@ -50,7 +51,6 @@ interface SavedReplacement {
   publicKey: string;
   privateKey: string;
   peerPublicKey: string;
-  peerPrivateKey: string;
   view?: ReplacementView;
   stopped?: true;
   /** Fresh keys Cloud has not yet answered must be sent as a reissue, not a status check. */
@@ -62,6 +62,7 @@ export interface ReplacementOptions {
   environment: DeploymentEnvironment;
   nodeId: string;
   connection: CloudConnection;
+  tunnelDir: string | undefined;
   readMembership?: () => Promise<SignedMembershipDocument | null>;
   fetch?: typeof fetch;
 }
@@ -70,6 +71,11 @@ function conflict(): never {
 }
 function unavailable(): never {
   throw new AppError("cloud.unavailable", {});
+}
+/** Cloud requires a key even from a box with no tunnel program to hold its private half. */
+function keyWithoutTunnel(): string {
+  const { publicKey } = generateKeyPairSync("x25519");
+  return publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("base64");
 }
 
 export function createCloudReplacement(options: ReplacementOptions) {
@@ -107,7 +113,6 @@ export function createCloudReplacement(options: ReplacementOptions) {
         (!uuid(value.pointId) && !isLiveCopyId(value.pointId)) ||
         typeof value.privateKey !== "string" ||
         typeof value.publicKey !== "string" ||
-        typeof value.peerPrivateKey !== "string" ||
         typeof value.peerPublicKey !== "string" ||
         (value.stopped !== undefined && value.stopped !== true) ||
         (value.reissued !== undefined && value.reissued !== true)
@@ -122,23 +127,7 @@ export function createCloudReplacement(options: ReplacementOptions) {
         key.asymmetricKeyType !== "ed25519" ||
         createPublicKey(key).export({ format: "der", type: "spki" }).toString("base64url") !==
           value.publicKey ||
-        Buffer.from(value.peerPrivateKey, "base64").length !== 32 ||
         Buffer.from(value.peerPublicKey, "base64").length !== 32
-      )
-        throw Error();
-      const peerKey = createPrivateKey({
-        key: Buffer.concat([
-          Buffer.from("302e020100300506032b656e04220420", "hex"),
-          Buffer.from(value.peerPrivateKey, "base64"),
-        ]),
-        format: "der",
-        type: "pkcs8",
-      });
-      if (
-        createPublicKey(peerKey)
-          .export({ format: "der", type: "spki" })
-          .subarray(-32)
-          .toString("base64") !== value.peerPublicKey
       )
         throw Error();
       const saved = value as unknown as SavedReplacement;
@@ -171,7 +160,11 @@ export function createCloudReplacement(options: ReplacementOptions) {
     if (value.phase !== "reported") conflict();
     return value;
   }
-  async function candidate(reissue: boolean, overUnreadable: boolean) {
+  async function candidate(
+    reissue: boolean,
+    overUnreadable: boolean,
+    authorize?: () => Promise<void>,
+  ) {
     const proof = await identity();
     if (proof.live && proof.live.sourceNodeId !== options.nodeId) conflict();
     let saved = overUnreadable ? undefined : await read();
@@ -186,10 +179,13 @@ export function createCloudReplacement(options: ReplacementOptions) {
     )
       conflict();
     if (!saved) {
+      const peerPublicKey = options.tunnelDir
+        ? await freshHandoverTunnelKey(options.tunnelDir, AbortSignal.timeout(8000))
+        : keyWithoutTunnel();
+      if (!peerPublicKey) throw new AppError("cloud.tunnel_unavailable", {});
+      // The wait can outlast the person's rights or this box's primary role.
+      await authorize?.();
       const installation = generateKeyPairSync("ed25519");
-      const peer = generateKeyPairSync("x25519");
-      const peerPrivate = peer.privateKey.export({ format: "der", type: "pkcs8" });
-      const peerPublic = peer.publicKey.export({ format: "der", type: "spki" });
       saved = {
         version: 2,
         origin: options.origin,
@@ -202,8 +198,7 @@ export function createCloudReplacement(options: ReplacementOptions) {
         publicKey: installation.publicKey
           .export({ format: "der", type: "spki" })
           .toString("base64url"),
-        peerPrivateKey: peerPrivate.subarray(-32).toString("base64"),
-        peerPublicKey: peerPublic.subarray(-32).toString("base64"),
+        peerPublicKey,
         ...(reissue ? { reissued: true as const } : {}),
       };
       await save(saved);
@@ -304,7 +299,7 @@ export function createCloudReplacement(options: ReplacementOptions) {
     authorize?: () => Promise<void>,
     overUnreadable = false,
   ) {
-    const { saved, proof } = await candidate(action === "reissue", overUnreadable);
+    const { saved, proof } = await candidate(action === "reissue", overUnreadable, authorize);
     const sent = saved.reissued && !saved.view ? "reissue" : action;
     const chart =
       environment === "production" && sent !== "status" ? await options.readMembership?.() : null;
@@ -368,6 +363,21 @@ export function createCloudReplacement(options: ReplacementOptions) {
       stopped: saved.stopped === true,
     });
   }
+  /** Connect again: a completed replacement left in place would be imported by a start's resume
+   * if the box stops before the new pairing is saved, bringing back the old connection.
+   * Resume imports neither an unfinished nor an unreadable one, so those stay. */
+  async function retire(): Promise<void> {
+    let saved: SavedReplacement | undefined;
+    try {
+      saved = await read();
+    } catch {
+      return;
+    }
+    if (saved?.view?.state !== "complete") return;
+    await linkAside();
+    await unlink(path);
+    await syncFolderHolding(path);
+  }
   return {
     async approval(): Promise<{ requestId: string; code: string; openCloudUrl: string } | null> {
       try {
@@ -404,23 +414,8 @@ export function createCloudReplacement(options: ReplacementOptions) {
         await importInto(saved, saved.view);
       });
     },
-    /** Connect again: a completed replacement left in place would be imported by a start's resume
-     * if the box stops before the new pairing is saved, bringing back the old connection.
-     * Resume imports neither an unfinished nor an unreadable one, so those stay. */
-    async retire(): Promise<void> {
-      await locked(async () => {
-        let saved: SavedReplacement | undefined;
-        try {
-          saved = await read();
-        } catch {
-          return;
-        }
-        if (saved?.view?.state !== "complete") return;
-        await linkAside();
-        await unlink(path);
-        await syncFolderHolding(path);
-      });
-    },
+    /** Keeps every reconnection request out while `work` runs. */
+    exclusive: <T>(work: (retire: () => Promise<void>) => Promise<T>) => locked(() => work(retire)),
     /** `cloud/connection.json` alone cannot keep the stop if it is deleted. */
     async recordStop(): Promise<void> {
       await locked(async () => {
