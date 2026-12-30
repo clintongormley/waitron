@@ -39,6 +39,14 @@ import { keptCancelledAmong, receiptDishesAmong } from "./kept-cancelled-dishes.
 import { readGivenDiscountDishIds } from "./set-menu-freeze.js";
 import { readBillDiscountLines, targetOf } from "./bill-discounts-read.js";
 import { keptOf, noteDiscountOrigin } from "./bill-discounts-moves.js";
+import {
+  keptRunOf,
+  openCancelRun,
+  restoreRun,
+  type BillMenus,
+  type CancelRun,
+} from "./set-menu-cancel-run.js";
+import { withWriteUndone } from "./undone-write.js";
 
 type Calculate = (input: SetMenuGroupingInput) => SetMenuGrouping;
 
@@ -320,9 +328,10 @@ async function writeBillGrouping(
   wasExact: boolean,
   copies: readonly GroupingCopy[],
   calculate?: Calculate,
+  alone?: readonly string[],
 ): Promise<{ changed: boolean; exact: boolean }> {
   const lines = await readGroupingLines(tx, billId);
-  const plan = await planGrouping(tx, lines, copies, calculate);
+  const plan = await planGrouping(tx, lines, copies, calculate, { alone });
 
   if (plan.inserts.length > 0) {
     const locales = await readInvoiceLocales(tx);
@@ -396,6 +405,41 @@ async function writeBillGrouping(
   };
 }
 
+async function menusOf(
+  tx: Transaction,
+  billId: string,
+  copies: readonly GroupingCopy[],
+): Promise<BillMenus> {
+  const lines = await readGroupingLines(tx, billId);
+  return { lines, copies, held: await linesLeftAlone(tx, lines) };
+}
+
+/** The run of cancels one about to be written on the bill belongs to; null when it belongs to none
+ * and sorts as any change does. */
+export async function runOfCancel(tx: Transaction, billId: string): Promise<CancelRun | null> {
+  const bill = await readOpenBill(tx, billId);
+  return bill && openCancelRun(tx, billId, () => menusOf(tx, billId, bill.copies));
+}
+
+/**
+ * Sorts the bill's set menus from where `run` found them, all its cancelled dishes gone at once,
+ * or, told to `keep` them, leaves that to a later cancel. Answers what the cancel's event keeps.
+ */
+export async function regroupRun(tx: Transaction, billId: string, run: CancelRun, keep = false) {
+  const { setMenusExact, copies } = (await readOpenBill(tx, billId))!;
+  if (!keep) {
+    const alone = await restoreRun(tx, billId, run, await readGroupingLines(tx, billId));
+    await writeBillGrouping(tx, billId, setMenusExact, copies, undefined, alone);
+  }
+  return keptRunOf(tx, billId, run, await menusOf(tx, billId, copies));
+}
+
+/** {@link regroupBills} for a bill part-way through one press's cancels. */
+export async function regroupAfterCancels(tx: Transaction, billId: string): Promise<void> {
+  const run = await runOfCancel(tx, billId);
+  await (run === null ? regroupBills(tx, [billId]) : regroupRun(tx, billId, run));
+}
+
 /**
  * Regroups each open bill among `billIds`, in turn, and answers the bills whose lines or `exact`
  * changed.
@@ -457,10 +501,19 @@ export async function regroupDropAfter(
   const gone = (line: GroupingLine) =>
     removal.deleted.has(line.id) ||
     (line.parentLineId !== null && removal.deleted.has(line.parentLineId));
-  const lines = (await readGroupingLines(tx, billId)).flatMap((line) =>
-    gone(line) ? [] : [{ ...line, ...removal.resized.get(line.id) }],
-  );
-  return planDrop(tx, lines, bill.copies);
+  const linesLeft = async () =>
+    (await readGroupingLines(tx, billId)).flatMap((line) =>
+      gone(line) ? [] : [{ ...line, ...removal.resized.get(line.id) }],
+    );
+  const lines = await linesLeft();
+  const run = await runOfCancel(tx, billId);
+  if (run === null) return planDrop(tx, lines, bill.copies);
+  return withWriteUndone(tx, async () => {
+    const alone = await restoreRun(tx, billId, run, lines);
+    const from = await linesLeft();
+    const rise = sum(from.map((l) => l.lineTotal)) - sum(lines.map((l) => l.lineTotal));
+    return (await planDrop(tx, from, bill.copies, alone)) - rise;
+  });
 }
 
 type Plan = Omit<GroupingPlan, "exact">;
@@ -477,9 +530,10 @@ async function planDrop(
   tx: Transaction,
   lines: readonly GroupingLine[],
   copies: readonly GroupingCopy[],
+  alone?: readonly string[],
 ): Promise<number> {
   if (groupsNothing(lines, copies)) return 0;
-  const plan = await planGrouping(tx, lines, copies, undefined, { discounted: false });
+  const plan = await planGrouping(tx, lines, copies, undefined, { discounted: false, alone });
   return dropOf(lines, plan);
 }
 

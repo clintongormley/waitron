@@ -8,6 +8,8 @@ import {
   nowIso,
   saleLineDishes,
   ticketItems,
+  insertInChunks,
+  orderEvents,
 } from "@waitron/db";
 import { deletePendingDiscounts, readPendingDiscounts } from "@waitron/adjustments";
 import { assertQuantityPrecision, MAX_UNIT_PRECISION } from "@waitron/menu";
@@ -57,9 +59,9 @@ import {
   extraQuantityFor,
   grossLineTotal,
 } from "./order-line-quantities.js";
-import { cancelPortions, refuseTooManyPortions } from "./order-portions.js";
+import { portionEvents, refuseTooManyPortions, type PortionEvent } from "./order-portions.js";
 import { partyOfOrder, bumpPartyRevision, canonicalJson } from "./parties.js";
-import { regroupBills, regroupDropAfter } from "./set-menu-regroup.js";
+import { regroupBills, regroupDropAfter, regroupRun, runOfCancel } from "./set-menu-regroup.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import type { TradingContext } from "./trading-context.js";
 import {
@@ -202,13 +204,9 @@ export async function removeFromLine(
     );
   }
   await bumpRevision(tx, [tabId], paymentMode);
-  const keepPrices = menuRegroup
-    ? !menuRegroup.last
-    : await preservesPaidMenus(tx, tabId, [target.id]);
-  await cancelPortions(
+  const regroupAfterRemoval = await recordRemoval(
     tx,
     tabId,
-    [target.id],
     operatorId ?? null,
     new Map([
       [
@@ -220,6 +218,7 @@ export async function removeFromLine(
         },
       ],
     ]),
+    menuRegroup,
   );
   if (removed === null) {
     if (target.parentLineId === null) {
@@ -229,7 +228,7 @@ export async function removeFromLine(
       await tellKitchenOfCancelledExtra(tx, cfg, tabId, extra);
       await refreshKitchenAllergyClashes(tx, cfg, tabId, [dishId]);
     }
-    const regrouped = keepPrices ? 0 : await regroupAfterRemoval(tx, tabId);
+    const regrouped = await regroupAfterRemoval();
     if (!allowBelowAdvances && menuRegroup?.last !== false)
       await refuseBelowAdvances(
         tx,
@@ -248,7 +247,7 @@ export async function removeFromLine(
   }
   const children = await readExtras(tx, target.id);
   await reduceLine(tx, target, removed, keptExtrasOf(children, target.quantity));
-  const regrouped = keepPrices ? 0 : await regroupAfterRemoval(tx, tabId);
+  const regrouped = await regroupAfterRemoval();
   if (!allowBelowAdvances && menuRegroup?.last !== false)
     await refuseBelowAdvances(
       tx,
@@ -410,21 +409,20 @@ export async function removePortions(
     });
   }
   await bumpRevision(tx, [tabId], paymentMode);
-  await cancelPortions(
+  const regroupAfterRemoval = await recordRemoval(
     tx,
     tabId,
-    ids,
     typeof operatorId === "string" ? operatorId : null,
     new Map(targets.map(({ id, quantity }) => [id, { voidedQuantity: quantity, ...recalled }])),
+    menuRegroup,
   );
-  const keepPrices = menuRegroup ? !menuRegroup.last : await preservesPaidMenus(tx, tabId, ids);
   await deleteDishes(
     tx,
     tabId,
     targets.map(({ id, state }) => ({ id, started: preparationStarted || isStarted(state) })),
     operatorId,
   );
-  const regrouped = keepPrices ? 0 : await regroupAfterRemoval(tx, tabId);
+  const regrouped = await regroupAfterRemoval();
   if (!allowBelowAdvances && menuRegroup?.last !== false)
     await refuseBelowAdvances(
       tx,
@@ -539,13 +537,35 @@ async function preservesPaidMenus(tx: Transaction, tabId: string, ids: string[])
 }
 
 /**
- * Works the bill's set menus out again after a removal's last line write, before its total checks
- * read the bill; answers, in cents, by how much that lowered the bill's total (D24).
+ * Asked before a removal's first line write. The answer, called after the last and before the total
+ * checks read the bill, works its set menus out again, records the removal, and answers, in cents,
+ * by how much the sort lowered the bill's total (D24).
  */
-async function regroupAfterRemoval(tx: Transaction, tabId: string): Promise<number> {
-  const before = await linesTotal(tx, tabId);
-  if (!(await regroupBills(tx, [tabId])).has(tabId)) return 0;
-  return before - (await linesTotal(tx, tabId));
+async function recordRemoval(
+  tx: Transaction,
+  tabId: string,
+  actorId: string | null,
+  voidedQuantities: Extract<PortionEvent, { kind: "dish.cancelled" }>["voidedQuantities"] & object,
+  menuRegroup: MenuRegroup | undefined,
+): Promise<() => Promise<number>> {
+  const ids = [...voidedQuantities.keys()];
+  const events = await portionEvents(tx, ids, {
+    kind: "dish.cancelled",
+    fromOrderId: tabId,
+    actorId,
+    voidedQuantities,
+  });
+  const run = await runOfCancel(tx, tabId);
+  const keep = menuRegroup ? !menuRegroup.last : await preservesPaidMenus(tx, tabId, ids);
+  return async () => {
+    const before = await linesTotal(tx, tabId);
+    if (run !== null) {
+      const kept = await regroupRun(tx, tabId, run, keep);
+      for (const { detail } of events.slice(-1)) Object.assign(detail, { run: kept });
+    } else if (!keep) await regroupBills(tx, [tabId]);
+    await insertInChunks(tx, orderEvents, events);
+    return before - (await linesTotal(tx, tabId));
+  };
 }
 async function linesTotal(tx: Transaction, tabId: string): Promise<number> {
   const [row] = await tx
