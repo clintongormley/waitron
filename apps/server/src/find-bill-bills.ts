@@ -34,7 +34,13 @@ import { readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
 import { onOldReceipt } from "./bill-payment-rows.js";
 import { readReopenedInvoices } from "./reopened-choices.js";
 import { newestCustomerJoin } from "./newest-customer.js";
-import { deductedBySql, heldCentsSql, usedCentsSql, keptCentsSql } from "./closed-bill-money.js";
+import {
+  deductedBySql,
+  handedBackCentsSql,
+  heldCentsSql,
+  usedCentsSql,
+  keptCentsSql,
+} from "./closed-bill-money.js";
 import "./errors.js";
 
 type RawBill = {
@@ -163,7 +169,7 @@ function findBillsRelation(
        left join line_service_cancellations cancelled on cancelled.line_id = l.id
        where l.working_order_id = wo.id and l.parent_line_id is null) as item_count,
       case when ${reopened} then ${liveTotal} else coalesce(s.total + ${takenOff}, ${liveTotal}) end as total_cents,
-      case when ${reopened} then 0 else coalesce((select sum(c.total + ${takenOffBy(sql`c.id`)}) from sales c where ${correctivesOf(sql`c`, sql`s.id`)}),0) end as corrections,
+      case when ${reopened} then -${handedBackCentsSql(sql`s.id`)} else coalesce((select sum(c.total + ${takenOffBy(sql`c.id`)}) from sales c where ${correctivesOf(sql`c`, sql`s.id`)}),0) end as corrections,
       case when exists(select 1 from sale_settlements settled where settled.sale_id = s.id) then
         ${keptCentsSql(sql`s.id`, sql`wo.id`)} + ${takenOff} + ${advanceChanges}
         + case when ${reopened} then ${heldCentsSql(sql`wo.id`)} - ${waitingAdvanceRefundSql(sql`wo.id`)} + ${givenUpAdvances} else ${usedCentsSql(sql`s.id`, sql`wo.id`)} end
