@@ -121,6 +121,17 @@ export type { RuleDifferences, RuleSource, RulesOn, WorkRulesData } from "./work
 export { readWorkRules, readCountryWork } from "./work-rules-read.js";
 export { contractHours, contractParts, plannedMinutes, stretchesOf } from "./contract-hours.js";
 export type { ContractHours, ContractPart } from "./contract-hours.js";
+export {
+  extraHour,
+  holidayDayPay,
+  hourCost,
+  hourlyWage,
+  hoursInYear,
+  ordinaryHour,
+  roundCents,
+  yearPay,
+} from "./work-cost.js";
+export type { CostLine, HourCost, PayRules, PayTerms } from "./work-cost.js";
 export { validateRoster } from "./roster-validation.js";
 export type {
   ExceedsDailyMaxBreach,
