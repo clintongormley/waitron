@@ -6,21 +6,18 @@ import {
   type SharedTaxId,
 } from "@waitron/ui/src/shared-tax-id-fields.js";
 import { currentLocale } from "../i18n/t.js";
+import { switchHintStyles, switchWithHint } from "../widgets/switch-hint.js";
 
 /** Whether another venue shares the tax ID, and what this one's invoice numbers start with, on the
  * Go live page. What is typed is kept while the switch is off. */
 export class GoLiveLetters {
   static readonly styles = css`
-    wt-switch.field {
-      display: flex;
+    ${switchHintStyles}
+    .switch-with-hint {
       margin-block: var(--wt-space-2);
     }
-    wt-switch.field.with-hint {
-      margin-block-end: 0;
-    }
-    .settings-card .field-hint {
+    .switch-with-hint:has(.switch-hint) {
       margin-block-end: var(--wt-space-3);
-      color: var(--wt-color-text-muted);
     }
     wt-input.field {
       margin-block-end: var(--wt-space-4);
@@ -95,6 +92,7 @@ export class GoLiveLetters {
         this.#changed();
       },
       onLeave: () => this.tidy(),
+      withLine: switchWithHint,
     });
   }
 }

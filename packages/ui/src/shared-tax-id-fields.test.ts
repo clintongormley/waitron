@@ -41,6 +41,9 @@ it("on, it says why, asks for the letters, shows the error, and disables both", 
   draw({ error: "Wrong", disabled: true });
   has(letters, "error=Wrong; invalid=; disabled=");
   has(shared, "disabled=");
+  const withLine = vi.fn();
+  for (const on of [false, true]) draw({ value: { on, letters: "" }, withLine });
+  expect(withLine.mock.calls.map(([, why]) => why)).toEqual([null, WHY]);
 });
 
 it("gives a change once, with the other half kept, and tells of leaving and of a key", () => {

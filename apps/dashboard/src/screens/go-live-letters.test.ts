@@ -4,13 +4,14 @@ import { EMPTY_REQUIRED, type WtButton, type WtInput, type WtSwitch } from "@wai
 import type { GoLiveCertificateRow, GoLiveCertificateRowState } from "@waitron/dashboard-kit";
 import type { GoLivePage, GoLiveView } from "../api/servers-api.js";
 import { setLocale } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, expectHintUnderLabel, mountWidget } from "../widgets/test-helpers.js";
 import type { GoLiveScreen } from "./go-live-screen.js";
 import * as support from "./go-live-screen.test-support.js";
 import "./go-live-screen.js";
 
 const { goLiveApi, goLiveCertificate, goLiveChecking, goLiveIdle, goLivePage } = support;
 const shown = { legalName: "Casa Delgado S.L.", taxId: "B12345674" };
+const WHY = "Each venue's invoices must start differently. Cannot be changed once live.";
 const B2 = { ...goLivePage, letters: "B2" };
 const failed: GoLiveView = {
   ...{ status: "failed", shutdown: { phase: "idle" }, pressed: shown },
@@ -18,10 +19,7 @@ const failed: GoLiveView = {
 };
 
 beforeEach(() => setLocale("en-GB"));
-afterEach(() => {
-  cleanupWidgets();
-  setLocale("es-ES");
-});
+afterEach(cleanupWidgets);
 
 /** What the box answers from now on: the page, a press, and where the run is. */
 async function open(page: GoLivePage = goLivePage) {
@@ -78,7 +76,8 @@ it("the switch is off and shows nothing more, and a press says there are no lett
 it("turned on, it says why and asks for the letters, which go with the press", async () => {
   const m = await open();
   await m.toggle();
-  expect(m.find(".field-hint").textContent).toMatch(/^Each venue's invoices must start/);
+  expect(m.root.activeElement).toBe(m.shared());
+  expectHintUnderLabel(m.root, WHY);
   await m.type(" bar 2 ");
   await userEvent.tab();
   await vi.waitFor(() => expect(m.letters().value).toBe("BAR2"));
@@ -160,10 +159,9 @@ it("a press shows the letters it sends, and they cannot be changed while it is o
   await m.type("c 3");
   m.button().click(); // Unlike a person's, it leaves the focus in the field.
   await vi.waitFor(() => expect(m.box.press).toHaveBeenCalledWith({ shown, letters: "C3" }));
-  await m.el.updateComplete;
-  expect(m.held()).toEqual([true, "C3"]);
   const disabled = () => [m.shared().disabled, m.letters().disabled];
-  expect(disabled()).toEqual([true, true]);
+  await vi.waitFor(() => expect(disabled()).toEqual([true, true]));
+  expect(m.held()).toEqual([true, "C3"]);
   refuse({ code: "cloud.unavailable", status: 409 });
   await vi.waitFor(() => expect(disabled()).toEqual([false, false]));
 });

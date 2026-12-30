@@ -1,4 +1,4 @@
-import { html, nothing } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import { lettersFault, tidyLetters } from "@waitron/shared";
 import { EMPTY_REQUIRED } from "@waitron/ui-core/field-styles";
 import { sharedTaxIdWord } from "./i18n/shared-tax-id.js";
@@ -20,7 +20,8 @@ export function lettersError(typed: string, locale: string): string {
   return sharedTaxIdWord(locale, "character").replace("{character}", fault.character);
 }
 
-/** The host styles `.field`, `.field.with-hint` and `.field-hint`. */
+/** The host styles `.field`, `.field.with-hint` and `.field-hint`, the last two unless `withLine`
+ * draws the switch with its line, which is `null` while the switch is off. */
 export function sharedTaxIdFields({
   value,
   error,
@@ -29,6 +30,8 @@ export function sharedTaxIdFields({
   change,
   onLeave,
   onKeydown,
+  withLine = (control, line) =>
+    html`${control}${line === null ? nothing : html`<p class="field-hint" aria-hidden="true">${line}</p>`}`,
 }: {
   value: SharedTaxId;
   error: string;
@@ -37,46 +40,47 @@ export function sharedTaxIdFields({
   change: (next: SharedTaxId) => void;
   onLeave: () => void;
   onKeydown?: (event: KeyboardEvent) => void;
+  withLine?: (control: TemplateResult, line: string | null) => TemplateResult;
 }) {
-  const why = value.on ? sharedTaxIdWord(locale, "why") : "";
-  return html`<wt-switch
-      class=${value.on ? "field with-hint" : "field"}
-      data-test="sharedTaxId"
-      name="sharedTaxId"
-      label=${sharedTaxIdWord(locale, "shared")}
-      description=${why}
-      .checked=${value.on}
-      ?disabled=${disabled}
-      @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
-        event.stopPropagation();
-        change({ ...value, on: event.detail.checked });
-      }}
-    ></wt-switch>
-    ${
-      value.on
-        ? html`<p class="field-hint" aria-hidden="true">${why}</p>
-            <wt-input
-              class="field"
-              data-test="invoiceNumberPrefix"
-              name="invoiceNumberPrefix"
-              autocomplete="off"
-              autocapitalize="characters"
-              autocorrect="off"
-              spellcheck="false"
-              label=${sharedTaxIdWord(locale, "letters")}
-              hint=${sharedTaxIdWord(locale, "example")}
-              required
-              ?disabled=${disabled}
-              ?invalid=${error !== ""}
-              error=${error}
-              .value=${value.letters}
-              @keydown=${onKeydown}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                event.stopPropagation();
-                change({ ...value, letters: event.detail.value });
-              }}
-              @focusout=${onLeave}
-            ></wt-input>`
-        : nothing
-    }`;
+  const why = value.on ? sharedTaxIdWord(locale, "why") : null;
+  const control = html`<wt-switch
+    class=${value.on ? "field with-hint" : "field"}
+    data-test="sharedTaxId"
+    name="sharedTaxId"
+    label=${sharedTaxIdWord(locale, "shared")}
+    description=${why ?? ""}
+    .checked=${value.on}
+    ?disabled=${disabled}
+    @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+      event.stopPropagation();
+      change({ ...value, on: event.detail.checked });
+    }}
+  ></wt-switch>`;
+  return html`${withLine(control, why)}
+  ${
+    value.on
+      ? html`<wt-input
+          class="field"
+          data-test="invoiceNumberPrefix"
+          name="invoiceNumberPrefix"
+          autocomplete="off"
+          autocapitalize="characters"
+          autocorrect="off"
+          spellcheck="false"
+          label=${sharedTaxIdWord(locale, "letters")}
+          hint=${sharedTaxIdWord(locale, "example")}
+          required
+          ?disabled=${disabled}
+          ?invalid=${error !== ""}
+          error=${error}
+          .value=${value.letters}
+          @keydown=${onKeydown}
+          @wt-change=${(event: CustomEvent<{ value: string }>) => {
+            event.stopPropagation();
+            change({ ...value, letters: event.detail.value });
+          }}
+          @focusout=${onLeave}
+        ></wt-input>`
+      : nothing
+  }`;
 }

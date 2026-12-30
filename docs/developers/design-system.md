@@ -1396,7 +1396,8 @@ What each element sends, and what its code does not show at a glance:
 - `sharedTaxIdFields` (`packages/ui/src/shared-tax-id-fields.ts`) draws the switch and field for a
   venue that shares its tax ID. Pass `value`, `locale`, `error` (from `lettersError`), `change` and
   `onLeave`; `disabled` and `onKeydown` are optional. The host styles `.field`, `.field.with-hint`
-  and `.field-hint`.
+  and `.field-hint`, or passes `withLine` to draw the switch with its line (a Dashboard page:
+  `switchWithHint`).
 - `wt-invoice-recipient-fields`: it draws in light DOM, so the host includes
   `invoiceRecipientFieldsStyles`. Pass `labels` and `locale` from the app's own strings. `check()`
   marks the fields and returns nothing, or returns the recipient and the send choice; `commit()`
