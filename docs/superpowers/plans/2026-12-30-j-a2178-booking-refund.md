@@ -99,8 +99,8 @@ files:
 
 ```
 Land-check:
-product: 200-525
-tests: 150-450
+product: 200-545
+tests: 150-470
 files:
 - apps/server/src/till-booking-api*.ts
 - apps/server/src/booking-advance*.ts

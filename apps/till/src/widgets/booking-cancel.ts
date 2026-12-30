@@ -1,4 +1,4 @@
-import { formatMoney } from "@waitron/shared";
+import { decimal, sumDecimals, formatMoney } from "@waitron/shared";
 import { failedReadPanel, fieldLoading, firstReadNotice } from "./first-read-notice.js";
 import type { FirstReadView } from "@waitron/ui/src/first-read.js";
 import type { LeaveReason } from "@waitron/ui";
@@ -78,9 +78,9 @@ export class BookingCancel {
   private step: "ask" | "refund" | "done" = "ask";
   refusal = "";
   private submissionId = crypto.randomUUID();
-  private checking?: string | undefined;
+  private checks: { id: string; amount: string; correction?: string | undefined }[];
   private failed = false;
-  private recorded = false;
+  private recorded = true;
   unanswered = false;
   private choices: { id: string; name: string }[] = [];
   private drawer: RefundDrawer;
@@ -90,9 +90,11 @@ export class BookingCancel {
     private host: TillFoundBookingDialog,
   ) {
     this.drawer = new RefundDrawer(host);
+    this.checks = booking.payments.flatMap((p) =>
+      p.pendingRefund ? [{ ...p.pendingRefund }] : [],
+    );
   }
   finish() {
-    this.checking = this.pending?.id;
     this.step = "done";
     this.host.requestUpdate();
   }
@@ -106,7 +108,7 @@ export class BookingCancel {
     return this.draft || this.booking.payments.some((p) => p.pendingRefund);
   }
   get heading() {
-    if (this.checking || this.pending) return t("give_back.result_waiting");
+    if (this.checks.length) return t("give_back.result_waiting");
     if (this.failed) return t("give_back.result_failed");
     return this.done
       ? t(this.hasRefund ? "give_back.refunded" : "found_booking.cancelled")
@@ -171,29 +173,46 @@ export class BookingCancel {
     );
   }
   get pending() {
-    return this.done
-      ? undefined
-      : this.booking.payments.find((p) => p.pendingRefund)?.pendingRefund;
+    return !this.done && this.booking.payments.some((p) => p.pendingRefund);
   }
   readonly send = async (override?: OverrideConfirmDetail) => {
-    this.refusal = "";
     const { id, payments } = this.booking;
-    const check = this.checking ?? this.pending?.id;
+    const { api, devices } = this.host;
+    const printer = receiptPrinterOf(
+      !!devices?.capabilities.includes("print-receipt"),
+      devices?.equipment ?? null,
+    );
     const reason = (why?: "provider_balance_unavailable") =>
       why ? " " + t("refund.provider_balance_unavailable") : "";
-    if (check) {
-      const answer = await this.host.api.retryTenderRefund(check, override);
-      this.unanswered = answer.state === "pending";
-      if (!this.unanswered) this.checking = undefined;
-      this.recorded = !!answer.filedCorrection;
-      this.failed = answer.state === "failed";
-      if (this.failed)
-        this.refusal = answer.returned
-          ? elsewhereText(answer.returned)
-          : codeMessage("give_back.refund_failed") + reason(answer.refusalReason);
+    if (this.checks.length) {
+      const open = this.checks.some((c) => !c.correction)
+        ? await api.listInvoiceCorrections().catch(() => undefined)
+        : undefined;
+      for (const check of this.checks) {
+        check.correction ??= open?.corrections?.find((c) =>
+          c.legs.some((l) => l.id === check.id),
+        )?.id;
+        const answer = await api.retryTenderRefund(check.id, override);
+        if (answer.state === "pending") continue;
+        this.checks = this.checks.filter((c) => c !== check);
+        if (answer.state === "failed") {
+          this.failed = true;
+          this.refusal = answer.returned
+            ? elsewhereText(answer.returned)
+            : codeMessage("give_back.refund_failed") + reason(answer.refusalReason);
+          continue;
+        }
+        const filed = check.correction
+          ? await api.getInvoiceCorrection(check.correction).catch(() => undefined)
+          : undefined;
+        this.recorded &&= !!answer.filedCorrection || filed?.state === "filed";
+        this.refusal ||= filingReceiptNote(filed?.receiptPrint, printer);
+      }
+      this.unanswered = !!this.checks.length;
       this.host.requestUpdate();
       return;
     }
+    this.refusal = "";
     if (this.step === "ask")
       return this.host.api.cancelBooking(id, override, { payments, deposit: "keep" });
     const { method, drawer, note } = this.draft!;
@@ -220,16 +239,15 @@ export class BookingCancel {
         return result;
       }
       const part = result.parts[0]!;
-      this.recorded = part.state === "completed";
-      const device = this.host.devices;
-      this.refusal = filingReceiptNote(
-        part.receiptPrint,
-        receiptPrinterOf(
-          !!device?.capabilities.includes("print-receipt"),
-          device?.equipment ?? null,
-        ),
-      );
-      this.checking = result.underWay?.legs.find((leg) => leg.state === "pending")?.id;
+      this.recorded = part.state === "completed" || part.state === "pending";
+      this.refusal = filingReceiptNote(part.receiptPrint, printer);
+      const leg = result.underWay?.legs.find((l) => l.state === "pending");
+      if (leg)
+        this.checks.push({
+          id: leg.id,
+          amount: payments.find((p) => p.waiting)!.left!,
+          correction: result.underWay!.id,
+        });
     }
     if (method === "cash") rememberRefundDrawer(drawer);
     this.step = "done";
@@ -274,8 +292,11 @@ export class BookingCancel {
     );
     const draft = this.draft;
     if (this.done || this.pending) {
-      const waiting = this.checking || this.pending;
-      const sum = this.pending ? formatMoney(this.pending.amount, currentLocale()) : amount;
+      const waiting = this.checks.length;
+      const sum = formatMoney(
+        sumDecimals(this.checks.map((c) => decimal(c.amount))),
+        currentLocale(),
+      );
       const way = draft?.method || "card";
       const check = t("give_back.check_again");
       const result = html`<div class="body">
@@ -295,7 +316,7 @@ export class BookingCancel {
                             card: refundCardDigits(draft?.card?.last4),
                           },
                         ]),
-                  mark: this.recorded || (!!draft && way !== "card"),
+                  mark: !waiting && !this.failed && this.recorded,
                   now: way === "cash" ? [cashToHandOver(balance)] : [],
                   details: [
                     waiting
