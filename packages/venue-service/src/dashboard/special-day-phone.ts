@@ -98,6 +98,9 @@ export const specialPhoneStyles = css`
       inline-size: auto;
       overflow-y: visible;
     }
+    .dates:has(painter-day-list) {
+      block-size: auto;
+    }
     .dates {
       flex: none;
       block-size: min(100cqb, var(--wt-space-6) * 16);

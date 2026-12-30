@@ -2976,7 +2976,8 @@ Set `selected` to the current key. When you receive `day-pick`, use `event.detai
 
 Import `PainterDayList` from the same package and pass `rows` in business-day order.
 Give each row a `name` and, for part of a day, `times`. Use `colour` for a period,
-`striped` for a zone closure and `muted` for background hours. Supply `open` only
+`striped` for a closure and `muted` for background hours. Set `inherited` to show
+the season’s hours in grey with ↳ on a special day. Supply `open` only
 when the person can change that row. It turns the whole row into a button with a chevron.
 If Save identifies a day or row, set `invalid` on that day or row to mark it in red.
 

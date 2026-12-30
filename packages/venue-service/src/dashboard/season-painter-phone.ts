@@ -13,8 +13,7 @@ import { placeOnDay, zoneOwnHours } from "../zone-own-hours.js";
 import { zoneCaption, type ZoneDay } from "./painter-zone-picker.js";
 import { weekdayLabel } from "./season-week-view.js";
 import { t } from "./strings.js";
-import type { PainterDayRow } from "./painter-day-list.js";
-import "./painter-day-list.js";
+import { closedGap, type PainterDayRow } from "./painter-day-list.js";
 import "./painter-day-strip.js";
 
 const A_SUNDAY = "2024-01-07";
@@ -99,12 +98,13 @@ export function phoneDay(
   for (const [index, hour] of hours.entries()) {
     const previous = hours[index - 1];
     if (previous && previous.end < hour.start) {
-      rows.push({
-        name: shut,
-        times: formatTimeRange(previous.endsAt, hour.startsAt),
-        open: !zone && edit ? () => edit(previous.endsAt, hour.startsAt) : undefined,
-        muted: true,
-      });
+      rows.push(
+        closedGap(
+          previous.endsAt,
+          hour.startsAt,
+          !zone && edit ? () => edit(previous.endsAt, hour.startsAt) : undefined,
+        ),
+      );
     }
     const times = formatTimeRange(hour.startsAt, hour.endsAt);
     const period = department.periods.find(({ id }) => "periodId" in hour && id === hour.periodId);

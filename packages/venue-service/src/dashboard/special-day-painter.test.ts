@@ -2386,3 +2386,61 @@ it("shows one fixed Closed row on the phone for a shut department and its zones"
     await page.viewport(...previous);
   }
 });
+
+it("shows inherited hours around a saved closure only on its date on a read-only phone", async () => {
+  const previous = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(390, 844);
+    const { painter } = await mount({
+      readOnly: true,
+      days: {
+        sd1: storedDay({
+          paint: [
+            {
+              departmentId: "d1",
+              date: "2026-12-14",
+              ranges: [{ periodId: null, startsAt: "13:00", endsAt: "14:00" }],
+            },
+          ],
+          zonePaint: [
+            {
+              zoneId: "z1",
+              date: "2026-12-15",
+              ranges: [{ kind: "open", startsAt: "14:30", endsAt: "15:00" }],
+            },
+          ],
+        }),
+      },
+      season: () => ({
+        ranges: [{ periodId: "p1", startsAt: "12:00", endsAt: "15:00" }],
+        zones: { z1: [{ startsAt: "14:00", endsAt: "15:00" }] },
+      }),
+    });
+    const root = painter.shadowRoot!;
+    const list = () => root.querySelector("painter-day-list")?.shadowRoot;
+    expect(root.querySelector("paint-grid")).toBeNull();
+    expect(list()?.querySelector("button")).toBeNull();
+    expect(Array.from(list()!.querySelectorAll("b"), (b) => b.textContent?.trim())).toEqual([
+      "↳ Lunch",
+      "Closed",
+      "↳ Lunch",
+    ]);
+    expect(list()!.querySelector(".striped")?.parentElement?.textContent).toContain("13:00");
+    root
+      .querySelector("painter-day-strip")!
+      .shadowRoot!.querySelectorAll("wt-choice-tile")[1]!
+      .click();
+    await settle(painter);
+    expect(list()!.querySelectorAll("b")).toHaveLength(1);
+    expect(list()!.textContent).toContain("15:00");
+    await pickArea(painter, "zone:z1");
+    expect(Array.from(list()!.querySelectorAll("b"), (b) => b.textContent?.trim())).toEqual([
+      "↳ Lunch",
+      "↳ Closed",
+      "Open",
+    ]);
+    expect(list()!.querySelector(".striped")?.parentElement?.textContent).toContain("14:30");
+  } finally {
+    await page.viewport(...previous);
+  }
+});

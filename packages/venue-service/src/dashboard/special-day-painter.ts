@@ -42,6 +42,7 @@ import {
 } from "../paint-model.js";
 import type { SpecialDayDetail, SpecialDayInput, SpecialDaySummary } from "../special-days.js";
 import { phoneArea } from "./season-painter-phone.js";
+import { byStart, specialRows } from "./special-day-hours.js";
 import { departmentTick, phoneDates, specialPhoneStyles } from "./special-day-phone.js";
 import type { AddDates, RemoveDates } from "./add-dates-calendar.js";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
@@ -243,8 +244,6 @@ function seasonSignature(model: Model): string {
     ]),
   ]);
 }
-const byStart = (cutover: string) => (a: Paint, b: Paint) =>
-  stepSpan(a, cutover)[0] - stepSpan(b, cutover)[0];
 const paintCrossesStart = (paint: readonly Paint[], cutover: string) =>
   paint.some((block) => {
     const [start, end] = stepSpan(block, cutover);
@@ -1581,6 +1580,16 @@ export class SpecialDayPainter extends LitElement {
           <painter-day-list
             .rows=${[{ name: t("hours.closed"), muted: true }]}
           ></painter-day-list>`;
+      if (this.readOnly) {
+        const rows = specialRows(
+          this.underlay(department, zone?.id).get(phoneDate) ?? [],
+          this.draft.paint.get(owner!)?.get(phoneDate) ?? [],
+          this.columnCutover(phoneDate),
+          zone ? this.zonePeriods(department) : department.periods,
+        );
+        return html`<strong>${columnLabel(phoneDate)}</strong>${tick(phoneDate)}
+          <painter-day-list .rows=${rows}></painter-day-list>`;
+      }
     }
     const ticks = phoneDate
       ? nothing

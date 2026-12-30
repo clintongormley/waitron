@@ -1,5 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { formatTimeRange } from "@waitron/shared";
+import { t } from "./strings.js";
 import { rowLinkChevron } from "@waitron/ui";
 import type { CalendarColour } from "../hours-types.js";
 import { closedHatch, periodColourStyles } from "./period-colour-styles.js";
@@ -10,9 +12,14 @@ export interface PainterDayRow {
   times?: string;
   startsAt?: string;
   colour?: CalendarColour;
+  inherited?: boolean;
   muted?: boolean;
   striped?: boolean;
   open?: () => void;
+}
+
+export function closedGap(start: string, end: string, open?: () => void): PainterDayRow {
+  return { name: t("hours.closed"), muted: true, times: formatTimeRange(start, end), open };
 }
 
 @customElement("painter-day-list")
@@ -90,29 +97,31 @@ export class PainterDayList extends LitElement {
   ];
 
   override render() {
-    return this.rows.map(({ name, times, startsAt, colour, muted, striped, open, invalid }) => {
-      const content = html`${
-        times
-          ? html`<i
-              aria-hidden="true"
-              data-colour=${colour ?? nothing}
-              class=${striped ? "striped" : nothing}
-            ></i>`
-          : nothing
-      }<b>${name}</b>${times}`;
-      const tone = muted ? "muted" : nothing;
-      return open
-        ? html`<button
-            type="button"
-            data-starts=${startsAt ?? nothing}
-            aria-invalid=${invalid ? "true" : nothing}
-            class=${tone}
-            @click=${open}
-          >
-            ${content}${rowLinkChevron()}
-          </button>`
-        : html`<div aria-invalid=${invalid ? "true" : nothing} class=${tone}>${content}</div>`;
-    });
+    return this.rows.map(
+      ({ name, times, startsAt, colour, muted, inherited, striped, open, invalid }) => {
+        const content = html`${
+          times
+            ? html`<i
+                aria-hidden="true"
+                data-colour=${colour ?? nothing}
+                class=${striped ? "striped" : nothing}
+              ></i>`
+            : nothing
+        }<b>${inherited ? html`<span aria-hidden="true">↳ </span>` : nothing}${name}</b>${times}`;
+        const tone = muted || inherited ? "muted" : nothing;
+        return open
+          ? html`<button
+              type="button"
+              data-starts=${startsAt ?? nothing}
+              aria-invalid=${invalid ? "true" : nothing}
+              class=${tone}
+              @click=${open}
+            >
+              ${content}${rowLinkChevron()}
+            </button>`
+          : html`<div aria-invalid=${invalid ? "true" : nothing} class=${tone}>${content}</div>`;
+      },
+    );
   }
 }
 
