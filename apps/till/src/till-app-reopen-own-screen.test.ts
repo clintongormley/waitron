@@ -1,3 +1,10 @@
+import {
+  CARD,
+  VIEW,
+  fakeGiveBackApi,
+  refundBackButton,
+  openRefundMethod,
+} from "./widgets/give-back-dialog.test-helpers.js";
 import { page } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
@@ -9,6 +16,7 @@ import {
   tableOrder,
   till,
 } from "../test/party-app-fixture.js";
+import { heldSummary } from "../test/till-app-shared.js";
 import { transactionRow } from "../test/find-bill-fixtures.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import type { BillRow } from "./api/find-bill-types.js";
@@ -96,6 +104,41 @@ it("opens from Bills on its own screen, before any pay window, and touches no ta
   expect(shell(el).shadowRoot!.querySelector("[data-bills]")!.getAttribute("aria-current")).toBe(
     "page",
   );
+});
+
+const counter = () =>
+  reopenedRow({
+    partyId: null,
+    tables: [],
+    orderNumber: 41,
+    offTable: { paidAt: "2026-10-16T20:41:00Z" },
+  });
+
+it("resumes yesterday’s reopened Counter order from Bills without closing it on Back", async () => {
+  box.listed = counter();
+  const { el, api } = await openFromBills();
+  expect(inOwn(el, "[data-title-name]")!.textContent).toBe("Order 41 · Yesterday");
+  back(el);
+  await expect.poll(() => billsShown(el)).toBe(true);
+  expect(api.closeReopenedUnchanged!).not.toHaveBeenCalled();
+});
+
+it("resumes the reopened bill even when the Counter list still offers the basket", async () => {
+  box.listed = counter();
+  const api = boxApi();
+  const { el } = await mountApp(api);
+  await openBills(el);
+  const view = bills(el)!;
+  view.snapshot = {
+    ...view.snapshot!,
+    canOpen: () => true,
+    orders: [{ ...heldSummary, id: ID, sentAt: PAID_AT }],
+  };
+  await view.updateComplete;
+  billRowOf(el)!.click();
+  await flush(el, 8);
+  expect(api.getFindBill!).toHaveBeenCalledWith(ID, expect.anything());
+  expect(own(el)).not.toBeNull();
 });
 
 it("has its own address, which opens the same bill after a reload", async () => {
@@ -510,7 +553,7 @@ it("View payments opens the bill's payments over its screen", async () => {
   expect(own(el)).not.toBeNull();
 });
 
-it("View payments only shows them: no press there can leave the bill owing", async () => {
+it("View payments dates each refund and opens Refund on the chosen payment", async () => {
   const paid = {
     ...card,
     method: "card",
@@ -518,19 +561,63 @@ it("View payments only shows them: no press there can leave the bill owing", asy
     applied: "30.00",
     amount: "30.00",
   } as const;
+  const refunds = ["10:11", "11:23"].map((time, index) => ({
+    id: "refund-" + index,
+    paymentId: paid.id,
+    submissionId: "submission-" + index,
+    appliedAmount: "5.00",
+    tipAmount: "0.00",
+    reason: "",
+    state: "completed" as const,
+    createdAt: "2026-10-16T09:00:00Z",
+    completedAt: "2026-10-16T" + time + ":00Z",
+  }));
   box.balance = {
-    outstanding: "-20.00",
-    overpaid: "20.00",
+    timeZone: "Europe/Madrid",
+    outstanding: "-10.00",
+    overpaid: "10.00",
+    received: "50.00",
     total: "40.00",
-    payments: [paid, { ...paid, id: "pay-2" }],
+    payments: [
+      { ...paid, refunds },
+      { ...paid, id: "pay-2" },
+    ],
   };
   const { el } = await openFromBills();
   press(el, "[data-view-payments]");
   const shown = () => el.shadowRoot!.querySelector("till-bill-pay-dialog")?.shadowRoot;
   await expect.poll(() => shown()?.querySelectorAll("[data-payment]").length).toBe(2);
-  expect(shown()!.querySelector("[data-payment-refund], [data-refund-limit]")).toBeNull();
-  const buttons = [...shown()!.querySelectorAll("wt-button")];
-  expect(buttons.map((button) => button.textContent.trim())).toEqual([t("bill_pay.close")]);
+  expect(shown()!.querySelector('wt-button[slot="cancel"]')?.textContent.trim()).toBe(
+    t("bill_pay.close"),
+  );
+  const rows = [...shown()!.querySelectorAll('[data-payment-refunded="pay-1"]')];
+  expect(rows.map((row) => row.querySelector("wt-menu-row")!.description)).toEqual([
+    expect.stringContaining("12:11"),
+    expect.stringContaining("13:23"),
+  ]);
+  const buttons = [...shown()!.querySelectorAll<HTMLElement>("[data-payment-refund]")];
+  expect(buttons.map((button) => button.dataset.paymentRefund)).toEqual(["pay-1", "pay-2"]);
+  buttons[1]!.click();
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("till-bill-refund-dialog")?.payment.id)
+    .toBe("pay-2");
+});
+
+it("announces another till's revision without moving focus", async () => {
+  const stream = liveReadFixture();
+  const { el } = await openFromBills({ readLiveEvents: stream.read });
+  const title = inOwn(el, '[slot="title"]')!;
+  const message = () => inOwn(el, "[data-bill-changed]")?.textContent.trim();
+  expect(message()).toBeFalsy();
+  box.balance = { total: "40.00", outstanding: "-20.00", overpaid: "20.00" };
+  box.bill = { revision: 7, ...box.balance };
+  box.unchanged = false;
+  stream.event("ready");
+  stream.event("change", '[{"type":"working_orders"}]');
+  await expect.poll(() => foot(el)).toEqual([["Refund €20.00", "primary"]]);
+  expect(message()).toBe("Changed on another device.");
+  expect(inOwn(el, "[data-bill-changed]")!.getAttribute("role")).toBe("status");
+  expect(own(el)!.shadowRoot!.activeElement).toBe(title);
 });
 
 it("puts the focus on its title, read out as one line, and back on the dish after its sheet", async () => {
@@ -640,6 +727,29 @@ describe("Reopen bill on a receipt opened from Bills", () => {
     expect(receipt(el)).toBeNull();
   });
 
+  it("keeps the Counter number through Reopen and Close, no changes", async () => {
+    box.listed = counter();
+    const { el } = await openReceipt({
+      reopenBill: vi.fn(async () => {
+        box.reopened = true;
+        return { id: ID, orderNumber: 41, atTable: false };
+      }),
+      getTransactionReceipt: vi.fn(async () => ({
+        ...saleResult,
+        issuedAt: box.listed.offTable!.paidAt,
+        issuedBy: "Marcos",
+      })),
+    });
+    await pressReopen(el);
+    await expect.poll(() => own(el) && inOwn(el, "[data-foot]")).toBeTruthy();
+    expect(inOwn(el, "[data-title-name]")!.textContent).toBe("Order 41 · Yesterday");
+    press(el, "[data-foot]");
+    await expect.poll(() => receipt(el)).not.toBeNull();
+    expect(receipt(el)!.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe(
+      "Order 41 · Yesterday · Marcos",
+    );
+  });
+
   it("asks about a correction by the bill it names", async () => {
     const { el, api } = await openReceipt(
       { getTransactionReceipt: vi.fn().mockResolvedValue({ ...saleResult, billId: ID }) },
@@ -689,6 +799,7 @@ describe("Reopen bill on a receipt opened from Bills", () => {
     box.mayReopen = false;
     stream.event("change", '[{"type":"refunds"}]');
     await expect.poll(() => reopenRow(el)).toBeNull();
+    expect(receipt(el)!.shadowRoot!.querySelector("[data-give-back]")).not.toBeNull();
   });
 
   it("asks for a PIN on an earlier day, and keeps asking after a wrong one", async () => {
@@ -908,7 +1019,20 @@ describe("the line above the receipt after this till closed the bill", () => {
     expect(line(el)!.getAttribute("role")).toBe("status");
   });
 
-  it("is not there when the bill was closed elsewhere", async () => {
+  it("shows the time a person closed the bill when this till has no close answer", async () => {
+    const stream = liveReadFixture();
+    const { el } = await openFromBills({ readLiveEvents: stream.read });
+    box.reopened = false;
+    box.closedAt = "2026-01-02T18:34:00.000Z";
+    box.correction = { saleId: box.receipt.saleId, fullInvoice: false, way: "printed" };
+    stream.event("ready");
+    stream.event("change", '[{"type":"working_orders"}]');
+    await expect.poll(() => receipt(el)).not.toBeNull();
+    await flush(el);
+    expect(said(el)).toBe("Closed at 19:34.");
+  });
+
+  it("is not there when the box reports no staff close time", async () => {
     const stream = liveReadFixture();
     const { el } = await openFromBills({ readLiveEvents: stream.read });
     box.reopened = false;
@@ -919,3 +1043,76 @@ describe("the line above the receipt after this till closed the bill", () => {
     expect(line(el)).toBeNull();
   });
 });
+
+it.each([false, true])(
+  "refunds only a card tip beside Reopen bill without opening the bill (card held %s)",
+  async (held) => {
+    const reason = { code: "tender.refund_in_progress" };
+    const tender = { ...cashPaid, method: "card", tipRemaining: "3.00" };
+    const cash = { way: "cash", maximum: "8.00", tipLeft: "3.00", available: true, reason: null };
+    const reader = { ...cash, way: CARD.way, available: !held, reason: held ? reason : null };
+    const view = {
+      ...VIEW,
+      extraPaid: "8.00",
+      refundDestinations: { dishes: [], goodwill: [], extra: held ? [reader, cash] : [reader] },
+      ways: [{ ...CARD, extraLeft: "8.00", tipLeft: "3.00" }],
+    };
+    const refund = fakeGiveBackApi(view);
+    const { el, api } = await openReceipt({
+      ...refund,
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        capabilities: ["print-receipt", "take-cash", "integrated-card-payment"],
+      }),
+      getRefundableTenders: vi
+        .fn()
+        .mockResolvedValueOnce([tender])
+        .mockResolvedValue([
+          { ...tender, tipRemaining: "0.00" },
+          { ...cashPaid, tipRemaining: "1.00" },
+        ]),
+    });
+    const action = () =>
+      receipt(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+        "[data-give-back]",
+      );
+    expect(reopenRow(el)).not.toBeNull();
+    expect(action()?.hint).toBe("Tip");
+    expect(action()?.label).toBe("Refund €3.00");
+    action()!.click();
+    await flush(el, 6);
+    const dialog = el.shadowRoot!.querySelector("till-give-back-dialog")!;
+    const root = dialog.shadowRoot!;
+    expect(root.querySelector("wt-top-bar")!.heading).toBe("Tip");
+    expect(root.querySelector("[data-choice]")).toBeNull();
+    expect(root.querySelector("wt-top-bar")!.backAccessibleLabel).toBe(dialog.invoiceNumber);
+    expect(refund.previewGiveBack.mock.calls[0]?.[1]).toMatchObject({
+      purpose: "extra",
+      amount: "3.00",
+      way: held ? "cash" : CARD.way,
+    });
+    if (held) {
+      emit(root.querySelector("wt-combobox[name=reason]")!, "wt-change", { value: "complaint" });
+      await flush(el, 4);
+      await openRefundMethod(dialog);
+      expect(root.querySelector('[data-way-reason="card-1"]')?.textContent?.trim()).toBe(
+        codeMessage(reason.code),
+      );
+      refund.readGiveBack.mockResolvedValue({ ...view, refundIds: ["other"] });
+      refund.giveBack.mockRejectedValueOnce({ code: "give_back.changed", status: 409 });
+      root.querySelector<HTMLElement>("[data-submit]")!.click();
+      const error = () => root.querySelector("wt-form-actions")?.error;
+      await expect
+        .poll(error)
+        .toContain("There is already another refund on this receipt. Yours was not made.");
+      expect(root.querySelector("wt-top-bar")!.heading).toBe("Refund method");
+      refundBackButton(dialog).click();
+      await flush(el, 4);
+      expect(root.querySelector("wt-combobox")!.value).toBe("complaint");
+      emit(dialog, "give-back-close");
+    } else refundBackButton(dialog).click();
+    expect(api.reopenBill!).not.toHaveBeenCalled();
+    await expect.poll(action).toBeNull();
+    expect(reopenRow(el)).not.toBeNull();
+  },
+);

@@ -788,9 +788,12 @@ sends the waiting dishes.
 
 ## Refund from a receipt {#give-money-back}
 
-On a past receipt, choose **Refund**. **What is the refund for?** offers three choices.
-A receipt that shows **Reopen bill** has no **Refund**: [reopen the bill](table-service.md#print-bill), take the
-dish off or give a discount, and refund the extra there.
+If the receipt offers **Reopen bill**, choose it, open **View payments** and choose **Refund**
+beside the payment. Otherwise, choose **Refund** on the receipt.
+
+To refund just a card tip, choose **Refund** with **Tip** beside it on the receipt. The bill stays closed.
+
+**What is the refund for?** offers three choices.
 
 - **Dishes**. Tick a served dish to discount it. Where **−** and **+** appear, use them to
   choose how many portions to base the discount on. **Refund** starts at their value, and you can
@@ -1579,30 +1582,31 @@ among the sent dishes at the top of the order and choose **Discount…**.
 If the money already paid is exactly the reopened bill's total, the new receipt is issued at once and
 the bill is paid.
 
-Once the table has finished, find the bill in [**Bills**](table-service.md#find-a-bill), open its receipt and
-choose **Reopen bill** there. You need the same permissions. The bill opens on a screen of its own, because its
-table is no longer open.
+For a finished table or a paid Counter order, find the bill in [**Bills**](table-service.md#find-a-bill).
+Open its receipt and choose **Reopen bill**. You need the same permissions. For a collection order,
+**Reopen bill** is available after handover.
 
-- **To take money off,** tap a dish and choose **Discount…**, or open **⋮** and choose **Discount the bill**.
-  The **×** beside a discount takes it off, until any money has been refunded or kept as a tip.
+- To take money off, tap a dish and choose **Discount…**, or choose **⋮** → **Discount the bill**.
+  Tap **×** beside a discount to remove it. If the guests now owe more, choose **Pay**.
+  The last payment closes the bill.
 - **To take a dish off,** tap it, choose **Take it off the bill** and say why. You may need the PIN of someone
   with **Approve discounts**.
 - **To undo either,** tap the **×** beside it. What was on the receipt stays in the list until the bill closes,
   crossed out and marked **Taken off** or **Discount removed**, and comes back exactly as it was. Where there is no
   **×**, you cannot put it back, for example once money has been refunded or kept as a tip. Putting back a
   discount, or a dish that had one, can need a PIN when another was given meanwhile.
-- **When the guests have paid too much,** the button at the bottom says **Refund** and the amount. Once the whole
-  amount has gone back, choose **Print corrected receipt** or **Email corrected receipt** to close the bill. A full
-  invoice's buttons say invoice. The correction is issued only then.
-- **If you changed nothing,** choose **Close, no changes**. Going back to **Bills** also closes a bill you have
+- For a full invoice, choose **⋮** → **Full invoice**. To change the customer, choose **Change**
+  beside their name before you take the last payment or close the bill.
+- If the guests paid too much, choose **Refund**. To refund a particular payment, open **View payments**
+  and choose **Refund** beside it. You can also see when each refund went through.
+- If the guests want to leave the rest as a tip, choose **Keep as tip**. Once the extra is settled,
+  choose **Print corrected receipt** or **Email corrected receipt** to close the bill. For a full invoice,
+  the buttons say invoice.
+- If you changed nothing, choose **Close, no changes**. Going back to **Bills** also closes a bill you
   just reopened from its receipt.
 
-To make the receipt a full invoice, or to change the customer, do it from the receipt in **Bills** before you
-reopen the bill. If the bill is already open and you have changed nothing, choose **Close, no changes** first.
-
-While a card payment or refund on the bill is under way, you cannot change or close it. Until it is closed, the
-bill says **Reopened** in the **Open** list in **Bills**: tap it to carry on. The receipt of a Counter order does
-not offer **Reopen bill**.
+While a card payment or refund is under way, you cannot change or close the bill. To carry on later,
+open **Bills** → **Open** and tap the bill marked **Reopened**.
 
 In **Bills**, **Corrected receipt to print** or **Corrected invoice to print** beside the bill means it only needs
 closing.
@@ -2535,7 +2539,6 @@ refunds, for example **Paid by Acme SL** or **Guests €5.00 · Acme SL €3.00*
 
 When several companies' payments are on the bill, Waitron chooses which to refund. To choose yourself,
 open **View payments** and choose **Refund** beside that company's payment.
-On a bill reopened after its table finished, **View payments** only shows the payments.
 
 ## Defer payment {#deferred-payment}
 

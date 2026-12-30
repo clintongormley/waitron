@@ -310,10 +310,17 @@ export interface ReopenAnswer {
 export type NewestReceipt = { saleId: string; workingOrderId: string | null };
 
 export type BillReopening =
-  | { reopened: false; revision: number; mayReopen: boolean; receipt?: NewestReceipt }
+  | {
+      reopened: false;
+      revision: number;
+      mayReopen: boolean;
+      closedAt?: string;
+      correction?: ClosingCorrection;
+      receipt?: NewestReceipt;
+    }
   | {
       reopened: true;
-      bill: PartyBill;
+      bill: PartyBill | (Omit<PartyBill, "partyId"> & { partyId: null; orderNumber: number });
       /** The names the table finished with; none while it is open. */
       place: string[];
       paidAt: string | null;
@@ -689,7 +696,7 @@ export class OrdersApi extends FloorApi {
     id: string,
     body: { expectedRevision: number; approver?: { personId: string; pin: string } },
     options: ReadOptions = {},
-  ): Promise<PartyBill & { atTable?: false }> {
+  ): Promise<(PartyBill & { atTable?: false }) | (HeldOrder & { atTable: false })> {
     return this.#request(`/api/working-orders/${id}/reopen`, "POST", body, options.signal);
   }
   /** Closes a reopened bill as it stands, also one that owes: the box files what changed, if anything,

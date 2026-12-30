@@ -1,7 +1,7 @@
 import type { TillApi } from "../api/client.js";
 import type { TabLines } from "../api/kitchen-api.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
-import type { BillReopening, NewestReceipt } from "../api/orders-api.js";
+import type { BillReopening } from "../api/orders-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { READ_LIMIT_MS } from "../api/till-request.js";
 import type { DiscountRemoval } from "./bill-discounts-controller.js";
@@ -17,6 +17,8 @@ export type OwnScreenBill = Extract<BillReopening, { reopened: true }> & {
 
 export class ReopenedBillSession {
   bill?: OwnScreenBill;
+  changedElsewhere = false;
+  paidHere = false;
   /** The first read's stage, until it has answered. */
   stage: FirstReadView = "quiet";
   /** The venue's, or this device's until the box has said. */
@@ -29,7 +31,7 @@ export class ReopenedBillSession {
     types: TILL_LIVE_TYPES.tableOrder!,
     intervalMs: 5000,
     quietWhileConnected: true,
-    run: () => void this.read(),
+    run: () => void this.read(true),
   };
 
   constructor(
@@ -38,8 +40,9 @@ export class ReopenedBillSession {
     live: TillLiveConnection | undefined,
     private readonly host: {
       changed(): void;
+      editing?(): boolean;
       /** The bill is closed, or is at a table: its own screen has nothing left to show. */
-      left(at: { partyId: string } | { receipt: NewestReceipt | undefined }): void;
+      left(at: { partyId: string } | Extract<BillReopening, { reopened: false }>): void;
     },
   ) {
     const stages = watchFirstRead((stage) => {
@@ -78,20 +81,24 @@ export class ReopenedBillSession {
   }
 
   /** Reads the bill again; resolves after a read that started after this call. */
-  read(): Promise<void> {
+  read(passive = false): Promise<void> {
+    this.#passive = passive && !this.host.editing?.();
+    if (!passive) this.changedElsewhere = false;
     this.#again = true;
     return (this.#reading ??= this.#run());
   }
 
+  #passive = false;
+
   async #run(): Promise<void> {
     while (this.#again && !this.ended) {
       this.#again = false;
-      await this.#once();
+      await this.#once(this.#passive);
     }
     this.#reading = undefined;
   }
 
-  async #once(): Promise<void> {
+  async #once(passive: boolean): Promise<void> {
     const { api, billId } = this;
     try {
       const read = await withinLimit(
@@ -102,8 +109,8 @@ export class ReopenedBillSession {
           ]);
           money.catch(() => undefined);
           const found = await api.getBillReopening(billId, { signal });
-          if (!found.reopened) return { receipt: found.receipt };
-          if (found.atTable) return { partyId: found.bill.partyId };
+          if (!found.reopened) return found;
+          if (found.atTable && found.bill.partyId !== null) return { partyId: found.bill.partyId };
           const [tab, balance] = await money;
           return { ...found, tab, balance };
         },
@@ -114,6 +121,8 @@ export class ReopenedBillSession {
       if (read === undefined) throw new TypeError("no answer");
       this.#polling.quietWhileConnected = true;
       if (!("tab" in read)) return this.host.left(read);
+      if (this.bill && this.bill.bill.revision !== read.bill.revision)
+        this.changedElsewhere = passive && this.#passive && !this.host.editing?.();
       this.bill = read;
     } catch (error) {
       if (this.ended) return;

@@ -92,7 +92,7 @@ export function offeredWays(
         manual: payment?.manual ?? false,
         pending: payment?.pending ?? false,
         moneyLeft: offer.maximum,
-        tipLeft: extra?.tipLeft,
+        tipLeft: purpose === "extra" ? offer.tipLeft : extra?.tipLeft,
         extraLeft: purpose === "extra" ? offer.maximum : (extra?.maximum ?? "0.00"),
         allowedHere: offer.available,
         reason: offer.reason,

@@ -74,9 +74,8 @@ interface BillOrderTotals {
   busy: boolean;
   onGiveBack: (excess: string | null) => void;
   onKeepAsTip: (excess: string) => void;
-  /** The screen settles what is overpaid itself: only View payments is offered, and a waiting card
-   * refund is still named. */
-  settledElsewhere?: boolean;
+  refundInFoot?: boolean;
+  keeping?: boolean;
 }
 
 function outstandingAt(balance: BillBalance, total: string): Decimal {
@@ -145,7 +144,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       : difference < 0
         ? subtractDecimal(decimal("0"), outstanding)
         : null;
-  const back = pending ? null : refundableOverpaid(balance);
+  const back = pending || notice.refundInFoot ? null : refundableOverpaid(balance);
   const whole = balance.overpaidInAdvances && balance.overpaid;
   const shownExcess = pending ? null : (full ?? whole ?? excess);
   const refundPending = balance.payments.some(({ refunds }) =>
@@ -173,23 +172,20 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
     </dl>
     ${outcome}
     ${
-      notice.balance &&
-      !notice.settledElsewhere &&
-      !held &&
-      (back !== null || keep !== null) &&
-      draftTotal === undefined
+      notice.balance && !held && (back !== null || keep !== null) && draftTotal === undefined
         ? html`${
             !keep && !first
               ? nothing
               : overpaidActions(keep ?? back!, {
                   displayAmount: full ?? back,
                   busy: notice.busy || refundPending,
+                  keeping: notice.keeping === true,
                   onGiveBack: first && back ? () => notice.onGiveBack(back) : undefined,
                   onKeepAsTip: keep ? notice.onKeepAsTip : undefined,
                 })
           }
           ${reason && !keep ? html`<p role="status">${reason}</p>` : nothing}`
-        : notice.settledElsewhere && refundPending
+        : notice.refundInFoot && refundPending
           ? html`<p role="status">${reason}</p>`
           : nothing
     }

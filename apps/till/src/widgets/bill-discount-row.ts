@@ -28,6 +28,7 @@ export interface BillDiscountsView {
   nameOf: (lineId: string) => string | undefined;
   /** The discount whose Remove is out, if any. */
   removing: string | null;
+  busy?: boolean;
   counter: boolean;
   readOnly?: boolean;
   /** The discounts drawn with ×, by id; absent, all of them. */
@@ -156,6 +157,7 @@ export function discountFoot(
             view.nameOf,
           )}
           .removing=${view.removing}
+          .busy=${view.busy === true}
           .counter=${view.counter}
           .readOnly=${fixed(view, discount, removed)}
           .unpriced=${view.unpriced === true}
@@ -228,6 +230,7 @@ export function discountsUnder(
       .dishName=${on}
       .wholeTakes=${wholeTakes}
       .removing=${view.removing}
+      .busy=${view.busy === true}
       .counter=${view.counter}
       .readOnly=${fixed(view, discount, removed)}
       .unpriced=${view.unpriced === true}
@@ -258,6 +261,7 @@ export function setMenuDiscountsUnder(
         .label=${discountWord(discount, removed)}
         .dishName=${menuName}
         .removing=${view.removing}
+        .busy=${view.busy === true}
         .counter=${view.counter}
         .readOnly=${fixed(view, discount, removed)}
         .unpriced=${view.unpriced === true}
@@ -360,6 +364,7 @@ export class TillBillDiscountRow extends LitElement {
   /** What the whole discount takes off, where the row shows only its share of it: Remove takes
    * the whole off, so its names say this. */
   @property({ attribute: false }) wholeTakes: string | null = null;
+  @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) removing: string | null = null;
   @property({ type: Boolean }) counter = false;
   @property({ type: Boolean }) readOnly = false;
@@ -386,7 +391,7 @@ export class TillBillDiscountRow extends LitElement {
   }
 
   #remove(): void {
-    if (this.removing !== null) return;
+    if (this.busy || this.removing !== null) return;
     const { takenOff } = this;
     if (takenOff) {
       const detail: PutBackDetail = { recordId: takenOff.recordId };
@@ -436,7 +441,7 @@ export class TillBillDiscountRow extends LitElement {
               {
                 [takenOff ? "putBack" : "discount"]: id,
                 loading: this.removing === id,
-                disabled: this.removing !== null,
+                disabled: this.busy || this.removing !== null,
               },
             )
       }`;

@@ -20,7 +20,12 @@ import { failedTillRead } from "../state/first-read.js";
 import { hasWholePortions } from "../state/adjust-target.js";
 import { isBillMoneyRefusal } from "../state/bill-payment.js";
 import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
-import type { Adjusting, BillComposition, CancellingItem } from "../state/bill-windows.js";
+import type {
+  Adjusting,
+  BillComposition,
+  CancellationBill,
+  CancellingItem,
+} from "../state/bill-windows.js";
 import { listedDiscountsOf } from "../state/cancel-below-paid.js";
 import type { CounterError } from "../state/counter-error.js";
 import { checkWording } from "../state/discount-check-words.js";
@@ -70,7 +75,7 @@ export interface ItemCancellationHost {
   readonly orderParty: Pick<TableParty, "id"> | null;
   readonly activeTabId: string | undefined;
   readonly tabLines: readonly TabLine[];
-  readonly partyBills: readonly PartyBill[];
+  readonly partyBills: readonly Pick<PartyBill, "workingOrderId" | "billNumber" | "billName">[];
   readonly currentOrders: CurrentOrders | null;
   readonly currentOrdersUnread: boolean;
   readonly adjusting: Adjusting | null;
@@ -82,9 +87,9 @@ export interface ItemCancellationHost {
   cancellingItem: CancellingItem | null;
   cancelItems: number;
   setResult(result: TillSaleResult): void;
-  billComposition(billIds: string[]): BillComposition | null;
-  billCompositionCurrent(composition: BillComposition): boolean;
-  billCompositionUnchanged(composition: BillComposition): boolean;
+  billComposition(billIds: string[]): CancellationBill | null;
+  billCompositionCurrent(composition: CancellationBill): boolean;
+  billCompositionUnchanged(composition: CancellationBill): boolean;
   hasLeftOrder(billId: string, visit: number): boolean;
   hasLeftCounterOrder(billId: string, session: number): boolean;
   counterStillAdjustable(open: Pick<Adjusting, "orderId" | "revision">): boolean;
@@ -125,7 +130,7 @@ export class ItemCancellation {
       : this.#sameSession(open) &&
           open.bill !== null &&
           this.host.billCompositionCurrent(open.bill) &&
-          this.host.orderParty?.id === open.partyId &&
+          (this.host.orderParty?.id ?? null) === open.partyId &&
           !this.host.hasLeftOrder(open.billId, open.visit);
   }
 
@@ -175,7 +180,7 @@ export class ItemCancellation {
       this.host.adjusting !== null ||
       this.host.adjustOpening ||
       this.host.groupCommandBusy ||
-      this.host.orderParty === null ||
+      (this.host.orderParty === null && !event.detail.offBill) ||
       this.host.activeTabId === undefined
     )
       return;
@@ -191,7 +196,7 @@ export class ItemCancellation {
     if (bill === null) return;
     const opening = {
       bill,
-      partyId: this.host.orderParty.id,
+      partyId: bill.partyId,
       billId: this.host.activeTabId,
       session: this.host.operatorSession,
       visit: this.host.orderVisit,
@@ -204,6 +209,7 @@ export class ItemCancellation {
     try {
       const selection = event.detail.selection;
       if (selection) {
+        if (bill.partyId === null) return;
         const result = await readSelected(selection, bill, opening.controller.signal);
         if (
           this.host.cancelItemRead !== opening ||
@@ -224,10 +230,14 @@ export class ItemCancellation {
         };
         return;
       }
-      const consent = await opening.api.getCancellation(opening.partyId, lineId, {
-        signal: opening.controller.signal,
-        ...lineIds,
-      });
+      const consent = await opening.api.getCancellation(
+        opening.partyId ?? { billId: opening.billId },
+        lineId,
+        {
+          signal: opening.controller.signal,
+          ...lineIds,
+        },
+      );
       if (this.host.cancelItemRead !== opening || !this.cancellationCurrent(opening)) return;
       if (!this.host.billCompositionUnchanged(opening.bill)) return;
       if (consent.billId !== opening.billId) {
@@ -499,7 +509,12 @@ export class ItemCancellation {
       if (open.counter === undefined) await this.host.rereadAmounts(open.billId, open.visit);
       else await this.#refreshCounterOrder(open, answer.invoice !== undefined, lastDishes);
       if (open.counter !== undefined) void this.host.returnCounterFocus(open);
-      if (choice.outcome === "remove_charge" && open.bill && this.cancellationCurrent(open))
+      if (
+        choice.outcome === "remove_charge" &&
+        open.bill &&
+        open.bill.partyId !== null &&
+        this.cancellationCurrent(open)
+      )
         await this.host.showChangedBill(open.bill, open.billId);
     } catch (error) {
       if (!this.itemCancellationShown(open)) return;

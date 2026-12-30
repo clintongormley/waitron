@@ -143,6 +143,7 @@ export function openBillPay(
   session: number,
   panel = row.pendingReader || row.state === "unpaid",
   payInvoice?: NonNullable<BillPaying["found"]>["payInvoice"],
+  reopenedName?: string,
 ) {
   return h.paymentChecks().openBillPaying(panel ? "whole" : "contribution", [], undefined, {
     surface: "counter",
@@ -151,16 +152,18 @@ export function openBillPay(
     printed: row.invoiceNumber !== null,
     ...(panel ? { counterPayPanel: true } : { startAtAmount: true }),
     found: {
+      ...(reopenedName !== undefined && { reopenedName }),
       counter: row.partyId === null,
       expectedEdit: foundBillEdit(row),
-      label: row.label ?? String(row.invoiceNumber ?? row.orderNumber),
+      label: reopenedName ?? row.label ?? String(row.invoiceNumber ?? row.orderNumber),
       invoice: row,
       ...(payInvoice && { payInvoice }),
     },
   });
 }
 
-function takesMoney(h: FoundBillOpeningHost): boolean {
+export function canPayFoundBill(h: FoundBillOpeningHost): boolean {
+  if (!h.permissions().includes("payment.take")) return false;
   return (
     h.takesCash() ||
     h.capabilities().includes("integrated-card-payment") ||
@@ -171,12 +174,7 @@ function takesMoney(h: FoundBillOpeningHost): boolean {
 /** Leaves a finished bill's receipt for Pay over Bills; undefined where this person or till takes no
  * payment, or the receipt was not opened from Bills. */
 export function payAgainFrom(h: FoundBillOpeningHost, opening: FoundBillOpening) {
-  if (
-    h.historicalReceipt?.returnTo !== "find-bill" ||
-    !h.permissions().includes("payment.take") ||
-    !takesMoney(h)
-  )
-    return;
+  if (h.historicalReceipt?.returnTo !== "find-bill" || !canPayFoundBill(h)) return;
   return ({ workingOrderId, payAgain }: BillBalance) => {
     const label = h.result()?.invoiceNumber;
     opening.backToFindBill(true);
@@ -209,8 +207,7 @@ async function readPayInvoice(
     row.stillOwed === "0.00" ||
     !h.placement.fullInvoices() ||
     !actions.includes("take-orders") ||
-    !h.permissions().includes("payment.take") ||
-    !takesMoney(h)
+    !canPayFoundBill(h)
   )
     return;
   const stop = signal ?? opening.startRead().signal;

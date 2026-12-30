@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { liveConnectionFixture } from "../../test/live-connection.js";
-import { ID, boxApi, resetBox } from "../till-app-reopen-own-screen.test-helpers.js";
+import { ID, box, boxApi, resetBox } from "../till-app-reopen-own-screen.test-helpers.js";
 import type { TillApi } from "../api/client.js";
 import { ReopenedBillSession } from "./reopened-bill-session.js";
 
@@ -17,6 +17,29 @@ afterEach(() => {
 });
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
+
+it("keeps live news of a local edit quiet, then notices another device's next edit", async () => {
+  const live = liveConnectionFixture();
+  connection = live.connection;
+  live.ready();
+  let editing = true;
+  session = new ReopenedBillSession(ID, boxApi() as unknown as TillApi, connection, {
+    changed() {},
+    left() {},
+    editing: () => editing,
+  });
+  await settle();
+  box.bill = { revision: 7 };
+  live.change("working_orders");
+  await settle();
+  expect(session.bill?.bill.revision).toBe(7);
+  expect(session.changedElsewhere).toBe(false);
+  editing = false;
+  box.bill = { revision: 8 };
+  live.change("working_orders");
+  await settle();
+  expect(session.changedElsewhere).toBe(true);
+});
 
 it("reads every 5 seconds after a failed read until one succeeds, while the box's news is connected", async () => {
   const api = boxApi();

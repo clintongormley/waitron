@@ -158,7 +158,6 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   duplicates when Waitron Cloud answers for the same account. First setup, different accounts
   and a missing answer still leave the check to the person.
 - **A2369. A change by staff never closes a bill; a button does** (fiscal, the owner lands each). Left:
-  the button and the customer box for a reopened Counter order, once a till can reopen one.
   At the Counter, an order list asked for before a save and arriving after it can briefly show the older amount
   on Pay, or the closing buttons, on a part-paid order (small).
   [Plan](superpowers/plans/2026-12-24-n-a2369-close-button.md)

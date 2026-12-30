@@ -60,7 +60,7 @@ export interface BillRow {
   countedPending?: true;
   state: BillState;
   earlierDay: boolean;
-  /** Reopened, and its table has finished. */
+  /** Reopened at the Counter or after its table finished. */
   offTable?: {
     /** When it was last paid; null when it closed but was never settled. */
     paidAt: string | null;

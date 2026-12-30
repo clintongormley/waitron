@@ -37,7 +37,9 @@ import {
 } from "./testing/bill-venue.js";
 import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
 import { chooseFullInvoice, madeFullInvoiceOf } from "./testing/full-invoice-give-back.js";
-import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
+import { setRoutingCell } from "@waitron/venue-service";
+import { handOverOrder } from "./working-order-counter.js";
+import { placedIssuedBill, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { priceSetMenuDish, setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import { CUSTOMER_TAX_ID } from "./testing/full-invoice-give-back.js";
@@ -47,6 +49,7 @@ import {
   dishesOf,
   finishTable,
   lastSaleRowid,
+  payInCash,
   reopenInPlace,
   revisionOf,
   serve,
@@ -330,6 +333,56 @@ describe("a dish taken off a reopened bill and put back", () => {
     ],
     ["one of two equal dishes", ["Croquettes", "Croquettes"], "Croquettes", {}],
   ];
+
+  it.each([false, true])(
+    "puts a Counter kitchen dish back only after handover (collected %s)",
+    async (collected) => {
+      const id = await placedIssuedBill(venue, TORTE, "Small beer");
+      await payInCash(venue, id, "21.00");
+      if (collected) await inVenue((tx) => handOverOrder(tx, venue.cfg, id));
+      ok(await reopenInPlace(venue, id));
+      await takeOff(id, TORTE);
+      const [dish] = await takenOff(id);
+      expect(dish).toMatchObject({ kind: "dish", canPutBack: collected });
+      const answer = await putBack(id, dish!.recordId);
+      if (!collected) {
+        expect(answer).toMatchObject({ status: 409, json: { code: "working_order.out_of_date" } });
+        return;
+      }
+      ok(answer);
+      expect(await takenOff(id)).toEqual([]);
+      ok(await closeUnchanged(id));
+    },
+  );
+
+  it("shows a dish taken off a reopened Counter order and restores its paid total", async () => {
+    await inVenue((tx) =>
+      setRoutingCell(
+        tx,
+        { row: { kind: "product", productId: beerId }, zoneId: venue.counterZone },
+        { kind: "no_preparation" },
+      ),
+    );
+    const id = await placedIssuedBill(venue, "Small beer", "Small beer");
+    await payInCash(venue, id, "6.00");
+    ok(await reopenInPlace(venue, id));
+    const { lineNo } = await lineOf(id, "Small beer");
+    const reasonId = await inVenue((tx) => reasonIdOf(tx, CANCEL_REASON));
+    const refused = await cancelItemHttp(venue.db, venue.app, venue.cookie, id, lineNo, undefined, {
+      reasonId,
+    });
+    expect(refused).toMatchObject({ status: 403, json: { code: "adjustment.approval_required" } });
+    await takeOff(id, "Small beer");
+    expect((await reopening(id)).bill).toMatchObject({
+      partyId: null,
+      total: "3.00",
+      overpaid: "3.00",
+      takenOff: [{ kind: "dish", canPutBack: true }],
+    });
+    await putBackAll(id);
+    expect((await reopening(id)).bill).toMatchObject({ total: "6.00", outstanding: "0.00" });
+    ok(await closeUnchanged(id));
+  });
 
   it.each(cases)("restores %s exactly, and the bill closes filing nothing", async (...row) => {
     const [, names, name, how] = row;
@@ -715,7 +768,7 @@ describe("a put-back is refused", () => {
     ok(await putBack(bill.tabId, bill.recordId));
   });
 
-  it("for a receipt's discount too, while a card refund waits and once it is made at a finished table", async () => {
+  it("for a receipt's discount while a card refund waits, then allows removal after the refund", async () => {
     const bill = await reopened([WINE, "Croquettes"], {
       before: ({ tabId }) => steps.discountDish(tabId, WINE, "4.00"),
     });
@@ -740,14 +793,28 @@ describe("a put-back is refused", () => {
 
     ok(await steps.refund(bill.tabId, bill.cardId, "2.00", { overpaid: true }));
 
+    expect((await reopening(bill.tabId)).removable).toEqual([discountId]);
+    ok(await removeOwn());
     expect((await reopening(bill.tabId)).removable).toEqual([]);
-    expect(await removeOwn()).toMatchObject({ json: { code: "working_order.out_of_date" } });
   });
 
   it("while a card payment waits", async () => {
     const bill = await wineOff({ finished: false });
     await strandedPending(venue, bill.tabId, 100);
     await expectRefused(bill, {}, "order.payment_in_flight");
+  });
+
+  it("once money went back on a collected Counter order", async () => {
+    const tabId = await placedIssuedBill(venue, TORTE, "Small beer");
+    const cardId = await steps.pay(tabId, "card", "21.00");
+    await inVenue((tx) => handOverOrder(tx, venue.cfg, tabId));
+    ok(await reopenInPlace(venue, tabId));
+    await takeOff(tabId, TORTE);
+    const [dish] = await takenOff(tabId);
+    expect(dish!.canPutBack).toBe(true);
+    ok(await steps.refund(tabId, cardId, "1.00", { overpaid: true }));
+    expect(await takenOff(tabId)).toMatchObject([{ canPutBack: false }]);
+    await expectRefused({ tabId, recordId: dish!.recordId }, {}, "working_order.out_of_date");
   });
 
   it("once money went back and the table has finished, but not at its table", async () => {

@@ -40,9 +40,12 @@ import { TakenOffFollow } from "./taken-off-follow.js";
 import type { AdjustDetail } from "./till-table-order-screen.js";
 import { tableOrderStyleSheets } from "./table-order-screen-styles.js";
 
-const nameParts = ({ place, paidAt }: OwnScreenBill, timeZone?: string) => [
-  place.join(", "),
-  ...(paidAt === null ? [] : [dayOrTime(paidAt, timeZone)]),
+export const reopenedBillPlace = ({ bill, place }: OwnScreenBill) =>
+  bill.partyId === null ? `${t("table.view_order")} ${bill.orderNumber}` : place.join(", ");
+
+const nameParts = (row: OwnScreenBill, timeZone?: string) => [
+  reopenedBillPlace(row),
+  ...(row.paidAt === null ? [] : [dayOrTime(row.paidAt, timeZone)]),
 ];
 
 /** "Table 12 · Yesterday": where the bill was, and when it was paid. */
@@ -92,8 +95,12 @@ export class TillReopenedBillScreen extends LitElement {
         opacity: 1;
         cursor: default;
       }
-      .foot-bar [data-foot="refund"] {
+      .foot-bar :is([data-foot="refund"], [data-foot="pay"]) {
         flex: 1 1 auto;
+      }
+      wt-top-bar[inert] [data-table-menu],
+      .dishes[inert] .served-mark {
+        opacity: var(--wt-opacity-disabled);
       }
       .served-mark {
         color: var(--wt-color-text-muted);
@@ -139,6 +146,7 @@ export class TillReopenedBillScreen extends LitElement {
   ];
 
   @property({ attribute: false }) billId = "";
+  @property({ type: Boolean }) changedElsewhere = false;
   @property({ attribute: false }) bill?: OwnScreenBill;
   @property({ attribute: false }) stage: FirstReadView = "quiet";
   @property({ attribute: false }) timeZone?: string;
@@ -147,6 +155,11 @@ export class TillReopenedBillScreen extends LitElement {
   @property({ type: Boolean }) moneyMoves = false;
   @property({ attribute: false }) retry!: () => unknown;
   @property({ attribute: false }) back!: () => void;
+  @property({ attribute: false }) changeCustomer?: () => void;
+  @property({ type: Boolean }) customerBusy = false;
+  @property({ attribute: false }) pay?: () => Promise<void>;
+  @property({ type: Boolean }) keeping = false;
+  @state() private loadingPay = false;
   @property({ attribute: false }) viewPayments!: () => void;
   /** Opens the discount of a dish or of the bill; without it neither is offered. */
   @property({ attribute: false }) discount?: (on: AdjustDetail) => void;
@@ -154,7 +167,7 @@ export class TillReopenedBillScreen extends LitElement {
   @property({ attribute: false }) takeOff?: (on: CancelItemDetail) => void;
   /** The discount being removed, or what is being put back. */
   @property({ attribute: false }) removing: string | null = null;
-  /** Opens the refund of what is overpaid; without it the foot offers none. */
+  @property({ attribute: false }) keep?: (excess: string) => void;
   @property({ attribute: false }) refund?: (excess: string) => void;
   @state() private opened: string | null = null;
 
@@ -199,6 +212,7 @@ export class TillReopenedBillScreen extends LitElement {
     };
     const view = {
       ...this.#discounts(bill.bill, lines, this.removing, undefined, this.moneyMoves),
+      busy: this.keeping || this.loadingPay,
       removable: change ? bill.removable : [],
     };
     const named = ({ name = "" }: TabLine) => name;
@@ -296,7 +310,7 @@ export class TillReopenedBillScreen extends LitElement {
       ...slices.flatMap(({ row }) => [row, ...row.extras]).map(({ lineId }) => lineId),
       ...off.flatMap(({ lineIds }) => lineIds),
     ]);
-    return html`<ul class="dishes">
+    return html`<ul class="dishes" ?inert=${this.keeping || this.loadingPay}>
         ${rows.map((row) => row.drawn)}
       </ul>
       ${discountFoot(view, [], drawn)}`;
@@ -330,20 +344,38 @@ export class TillReopenedBillScreen extends LitElement {
       sendCount: null,
       onSend() {},
       message: html`${
+        closes &&
         invoice &&
-        html`<div slot="message" data-closing-invoice>
-          ${renderPayInvoiceLine(false, false, invoice, null, true)}
+        html`<div slot="message" data-closing-invoice @pay-choose-invoice=${this.changeCustomer}>
+          ${renderPayInvoiceLine(!!this.changeCustomer, false, invoice, null, !this.changeCustomer, nothing, this.customerBusy)}
         </div>`
       }${this.#refusals.lines}`,
     };
     if (this.moneyMoves) return undefined;
     if (closes) return renderOrderFoot({ ...nobody, closes });
+    if (this.pay && Number(bill.balance.outstanding) > 0)
+      return renderOrderFoot({
+        ...nobody,
+        payAmount: bill.balance.outstanding,
+        payPrimary: true,
+        payLoading: this.loadingPay,
+        onPay: async () => {
+          if (this.loadingPay) return;
+          this.loadingPay = true;
+          try {
+            await this.pay!();
+          } finally {
+            this.loadingPay = false;
+          }
+        },
+      });
     const excess = refundableOverpaid(bill.balance);
     if (excess === null || !refund) return undefined;
     return renderOrderFoot({
       ...nobody,
       extraAction: html`<wt-button
         data-foot="refund"
+        ?disabled=${this.keeping}
         variant="primary"
         @click=${() => refund(excess)}
         >${t("table.give_back").replace("{amount}", formatMoney(excess, currentLocale()))}</wt-button
@@ -361,14 +393,20 @@ export class TillReopenedBillScreen extends LitElement {
       label: bill ? reopenedBillName(bill, this.timeZone) : nothing,
       orderId: this.billId,
       top: orderTopBar({
-        inert: false,
-        back: orderBack(t("floor.bills"), false, () => this.back()),
+        inert: this.keeping || this.loadingPay,
+        back: orderBack(t("floor.bills"), this.keeping || this.loadingPay, () => this.back()),
         title: bill ? this.#title(bill) : html``,
         actions:
           bill && discount
             ? orderBillSheet({
                 heading: reopenedBillName(bill, this.timeZone),
                 items: [
+                  this.changeCustomer
+                    ? billActionRow("invoice.full", this.changeCustomer, {
+                        hook: "invoice",
+                        disabled: this.customerBusy,
+                      })
+                    : nothing,
                   billActionRow("table.discount_bill", () => this.#discountBill(bill), {
                     hook: "discount",
                   }),
@@ -378,15 +416,23 @@ export class TillReopenedBillScreen extends LitElement {
             : nothing,
       }),
       rows: bill
-        ? html`${this.#follow.render()} ${this.#dishes(bill, discount, takeOff)}
-          ${billOrderTotals({
-            balance: bill.balance,
-            takesPayment: false,
-            busy: false,
-            settledElsewhere: true,
-            onGiveBack: () => this.viewPayments(),
-            onKeepAsTip() {},
-          })}`
+        ? html`<p
+              class=${this.changedElsewhere ? "bill-gone" : "visually-hidden"}
+              role="status"
+              data-bill-changed
+            >
+              ${this.changedElsewhere ? t("reopened.changed_bill") : nothing}
+            </p>
+            ${this.#follow.render()} ${this.#dishes(bill, discount, takeOff)}
+            ${billOrderTotals({
+              balance: bill.balance,
+              takesPayment: !!this.keep && !this.moneyMoves,
+              busy: this.keeping || this.loadingPay,
+              keeping: this.keeping,
+              refundInFoot: true,
+              onGiveBack: () => this.viewPayments(),
+              onKeepAsTip: (amount) => this.keep?.(amount),
+            })}`
         : firstReadFailed(this.stage)
           ? firstReadNotice(this.stage, this.retry, true)
           : firstOrderRead(this.stage),

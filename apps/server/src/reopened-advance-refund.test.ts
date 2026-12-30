@@ -232,7 +232,10 @@ describe("a second refund of the same advance on a reopened bill", () => {
         `/api/working-orders/${billId}/close-reopened`,
         { how: "print", expectedRevision: await billRevisionOf(venue(), billId) },
       ),
-    ).toMatchObject({ status: 409, json: { code: "invoice_correction.refund_pending" } });
+    ).toMatchObject({
+      status: 409,
+      json: { code: "bill.refund_in_progress", params: { workingOrderId: billId } },
+    });
     await sweep();
     expect(fiscalRecordCount(venue())).toBe(filed);
 

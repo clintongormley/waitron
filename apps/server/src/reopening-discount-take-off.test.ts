@@ -932,16 +932,14 @@ describe("part of a booking's payment given back at a finished table", () => {
     expect(await b.tryPutBack(dish)).toMatchObject({ json: { code: "working_order.out_of_date" } });
   });
 
-  it("leaves the receipt's own discount on", async () => {
+  it("allows removing the receipt's discount but bars putting it back", async () => {
     const b = await paidAndReopened(0, 700, "4.53", { booking: "15.00", onlyServed: "Water" });
     await b.cancelDish(b.water.id);
     const { id } = (await b.held())[0]!;
     expect((await b.reopening()).removable).toEqual([id]);
     await givenBack(b);
-    expect((await b.reopening()).removable).toEqual([]);
-    const path = `/api/working-orders/${b.tabId}/discounts/${id}`;
-    expect(await send(b.app, b.cookie, "DELETE", path, await b.editing())).toMatchObject({
-      json: { code: "working_order.out_of_date" },
-    });
+    expect((await b.reopening()).removable).toEqual([id]);
+    expect(await b.takeOff()).toMatchObject({ kind: "discount", canPutBack: false });
+    expect(await b.held()).toEqual([]);
   });
 });

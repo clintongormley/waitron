@@ -2154,7 +2154,7 @@ export class TillApp extends TillStartup {
       closeBillPaying: () => app.#closeBillPaying(),
       releaseCounterOrder: (id) => app.#releaseCounterOrder(id),
       releasePaidBill: (open) => app.#opening.releasePaidBill(open),
-      refreshCollection: (id) => app.#opening.refreshCollection(id),
+      refreshCollection: (id) => app.#refreshFoundPayment(id),
       refreshAfterWrite: (...args) => app.#refreshAfterWrite(...args),
       rendered: () => app.updateComplete,
       requestUpdate: () => app.requestUpdate(),
@@ -2680,7 +2680,12 @@ export class TillApp extends TillStartup {
       this.#opening.replaceApi();
     }
     if (changed.has("api")) this.#ownTime.stopHours();
-    if (changed.has("billRefunding")) this.#bodies.reopenedBill.refundChanged();
+    if (
+      changed.has("billRefunding") ||
+      changed.has("billPaying") ||
+      changed.has("settlementDocument")
+    )
+      this.#bodies.reopenedBill.moneyChanged();
     if (changed.has("drill")) {
       if (this.drill?.kind !== "ticket") {
         this.givingBack = null;
@@ -4213,7 +4218,7 @@ export class TillApp extends TillStartup {
       flushNote: () => app.#partyKitchenNote.flush(),
       splitOpen: () => app.#tableSplit.panel !== undefined,
       scheduleRefresh: () => app.#tableDraftFlow.scheduleRefresh(),
-      refreshCollection: (...args): Promise<void> => app.#opening.refreshCollection(...args),
+      refreshCollection: (id, invoice) => app.#refreshFoundPayment(id, invoice),
       sayBillPayments: (amount) => app.#sayBillPayments(amount),
       counterExpectedEdit: app.#counterExpectedEdit.bind(app),
       billRevisions: app.#tableChecks.billRevisions.bind(app.#tableChecks),
@@ -4950,8 +4955,16 @@ export class TillApp extends TillStartup {
     return this.#bodies.reopenedBill.session;
   }
 
+  #refreshFoundPayment(id: string, invoice?: number): Promise<void> {
+    if (invoice === undefined && this.#ownBill?.billId === id) return this.#ownBill.read();
+    return this.#opening.refreshCollection(id, invoice);
+  }
+
   #createTillAdjustments(app: TillApp): TillAdjustments {
     return new TillAdjustments({
+      get reopenedBillId() {
+        return app.#ownBill?.billId;
+      },
       get root() {
         return app.renderRoot;
       },
@@ -5169,9 +5182,10 @@ export class TillApp extends TillStartup {
         app.result = result;
       },
       billComposition: (billIds) => app.#tableChecks.billComposition(billIds),
-      billCompositionCurrent: (composition) => app.#tableChecks.billCompositionCurrent(composition),
+      billCompositionCurrent: (composition) =>
+        composition.partyId !== null && app.#tableChecks.billCompositionCurrent(composition),
       billCompositionUnchanged: (composition) =>
-        app.#tableChecks.billCompositionUnchanged(composition),
+        composition.partyId !== null && app.#tableChecks.billCompositionUnchanged(composition),
       hasLeftOrder: (billId, visit) => app.#tableChecks.hasLeftOrder(billId, visit),
       hasLeftCounterOrder: (billId, session) => app.#hasLeftCounterOrder(billId, session),
       counterStillAdjustable: (open) => app.#counterStillAdjustable(open, true),
@@ -5503,6 +5517,10 @@ export class TillApp extends TillStartup {
     this.#documentDelivery.showTicket(invoiceIssuedNow);
     if (settlement !== null) {
       this.settlementDocument = settlement;
+      if (settlement.found && workingOrderId && this.#ownBill?.billId === workingOrderId) {
+        this.#ownBill.paidHere = true;
+        void this.#ownBill.read();
+      }
       if (this.result?.invoiceType !== "F1")
         void this.#documentDelivery.readInvoicePrinters("receipt");
     } else {
@@ -5744,6 +5762,7 @@ export class TillApp extends TillStartup {
       allowsDestination: this.#allowsDestination.bind(this),
       basketFlow: this.#basketFlow.bind(this),
       basketPaidInPart: this.#basketPaidInPart.bind(this),
+      onLogout: () => this.#onLogout(),
       keepCounter: this.#onCounterKeepAsTip.bind(this),
       refundCounter: (excess: string | null) =>
         void this.#refunds.openRefund(excess, {

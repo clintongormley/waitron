@@ -111,6 +111,7 @@ export function refundChoices(
   view: GiveBackView,
   bill: GiveBackView["billExtra"],
   options: {
+    tipOnly: boolean;
     choose: (purpose: GiveBackPurpose) => void;
     refundBill: (id: string, excess: string) => void;
     waitText: (reason: GiveBackWaitReason) => string;
@@ -124,7 +125,11 @@ export function refundChoices(
 ): { body: TemplateResult; footer?: RefundFoot } {
   const { billStatus, sending } = options;
   const extra = bill || positive(view.extraPaid);
-  const shown = PURPOSES.filter((purpose) => purpose !== "extra" || extra);
+  const shown = PURPOSES.filter((purpose) => (purpose === "extra" ? extra : !options.tipOnly));
+  if (!shown.length)
+    return {
+      body: html`<wt-form-actions .error=${codeMessage("give_back.changed")}></wt-form-actions>`,
+    };
   const reasons = shown.map((purpose) => view.choices[purpose].reason);
   const tip = tippedExtra(view);
   const rows = shown.map((purpose) => {
@@ -421,6 +426,7 @@ export function refundPanelHeadings(
   underWay: boolean,
   ticket: {
     view?: GiveBackView | null;
+    tipOnly?: boolean;
     collection?: string;
     correction?: "invoice" | "receipt" | undefined;
     receipt: string;
@@ -451,11 +457,11 @@ export function refundPanelHeadings(
   if (!choosingWay)
     return {
       heading: details,
-      backLabel: ticket.collection || refund,
-      backName: null,
+      backLabel: ticket.tipOnly ? breakAfterSeries(receipt) : ticket.collection || refund,
+      backName: ticket.tipOnly ? receipt : null,
       subtitle:
         collection !== undefined ? withContext(collection, place) : withContext(refund, receipt),
-      wrapBack: false,
+      wrapBack: !!ticket.tipOnly,
     };
   const amount = typedMoney(ticket.amount);
   return {

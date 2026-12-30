@@ -794,7 +794,7 @@ describe("the money on a reopened bill", () => {
       expect(asked.json).toMatchObject({ refund: { state: "pending" } });
       expect(await printReopened(billId)).toMatchObject({
         status: 409,
-        json: { code: "invoice_correction.refund_pending" },
+        json: { code: "bill.refund_in_progress", params: { workingOrderId: billId } },
       });
       await sweep();
       expect(fiscalRecordCount(venue())).toBe(filed);

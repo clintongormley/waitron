@@ -84,6 +84,7 @@ export function takenOffRow(
         .label=${[t("taken_off.dish"), reasonName].filter(Boolean).join(" · ")}
         .dishName=${name}
         .removing=${view.removing}
+        .busy=${view.busy === true}
         .readOnly=${view.moneyMoves === true}
       ></till-bill-discount-row
       >${discountsUnder({ ...view, discounts: [] }, lineIds, true)}`,

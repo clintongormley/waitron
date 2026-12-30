@@ -1,3 +1,5 @@
+import { failedTillRead } from "../state/first-read.js";
+import type { ReopenedBillSession } from "../state/reopened-bill-session.js";
 import * as bills from "./find-bill-open.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { ReceiptReopen } from "./receipt-reopen.js";
@@ -340,7 +342,7 @@ export class FoundBillOpening {
     }
   }
 
-  openGiveBack(underWay = false, cancelCollectionId?: string): void {
+  openGiveBack(underWay = false, cancelCollectionId?: string, tipOnly = false): void {
     const receipt = this.host.historicalReceipt;
     const scope = this.#tenderRefundScope;
     const refunds = this.#tenderRefundSession;
@@ -357,6 +359,7 @@ export class FoundBillOpening {
     )
       return;
     this.host.givingBack = {
+      tipOnly,
       cancelCollectionId,
       saleId: receipt.saleId,
       session,
@@ -375,6 +378,7 @@ export class FoundBillOpening {
       .billStatus=${note}
       .api=${this.host.api()}
       .saleId=${open.saleId}
+      .tipOnly=${open.tipOnly}
       .cancelCollectionId=${open.cancelCollectionId}
       .invoiceNumber=${this.host.result()?.invoiceNumber ?? ""}
       .orderLabel=${this.host.result()?.orderLabel ?? ""}
@@ -679,6 +683,29 @@ export class FoundBillOpening {
       if (session === h.operatorSession() && visit === this.visit) h.setFindBillBusy(false);
     }
   }
+
+  payReopened(reopened: ReopenedBillSession, name: string) {
+    const { billId } = reopened;
+    const h = this.host;
+    if (!collection.canPayFoundBill(h)) return undefined;
+    return async () => {
+      const session = h.operatorSession();
+      const stop = this.startRead().signal;
+      h.setErrorKey(undefined);
+      const row = await withinLimit(
+        (signal) => collection.readFoundBill(h, billId, signal),
+        TABLE_REQUEST_LIMIT_MS,
+        stop,
+      ).catch((error: unknown) => failedTillRead(error, "first_read.failed"));
+      if (stop.aborted || reopened.ended || session !== h.operatorSession()) return;
+      if (!row || row === "box-unreachable") return h.setErrorKey("deferred_close.unanswered");
+      if ("failed" in row) return h.setErrorKey(row.failed);
+      if (row.workingOrderId !== billId) return reopened.read();
+      if (!row.offTable || Number(row.stillOwed) <= 0) return reopened.read();
+      await collection.openBillPay(h, row, session, true, undefined, name);
+    };
+  }
+
   async rereadFoundInvoice(billId: string): Promise<void> {
     const before = this.observation;
     if (before?.billId !== billId) return;
@@ -851,7 +878,7 @@ export class FoundBillOpening {
       .refundable=${h.giveBackOffered()}
       .refundableTenders=${h.refundableTenders()}
       .found=${h.historicalReceipt?.kind === "invoice" ? h.historicalReceipt.found : ""}
-      @give-back-open=${() => this.openGiveBack()}
+      @give-back-open=${() => this.openGiveBack(false, undefined, !!this.reopen.row())}
       .fullInvoiceApi=${h.capabilities().includes("take-orders") ? h.api() : undefined}
       .customerChangeApi=${h.capabilities().includes("take-orders") ? h.api() : undefined}
       @customer-change-open=${(event: CustomEvent<CustomerChangeOpen>) => h.customerChange().start(event.detail)}

@@ -27,7 +27,6 @@ import {
   wine,
 } from "./till-app-reopen-own-screen.test-helpers.js";
 import { codeMessage } from "./i18n/codes.js";
-import { t } from "./i18n/t.js";
 import { menuGone, sheet as checkSheet } from "./till-app-discounts.test-helpers.js";
 import { discountSheet, tapDiscountKind } from "./widgets/test-helpers.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
@@ -217,15 +216,26 @@ describe("Refund on a finished table's reopened bill", () => {
     expect(own(el)).toBeNull();
   });
 
-  it("only reads the bill again after a smaller refund, and offers the rest", async () => {
+  it("offers the rest after a smaller refund and stays open after Keep until staff print", async () => {
     overpaid();
     const { el, api } = await openFromBills({
+      keepOverpaidAsTip: vi.fn(async () => {
+        box.bill = { ...box.bill, outstanding: "0.00", overpaid: "0.00" };
+        box.balance = { ...box.balance, outstanding: "0.00", overpaid: "0.00", tips: "8.00" };
+        return { ...balance, ...box.balance };
+      }),
       refundBillPayment: vi.fn(async () => {
         overpaid("8.00", [refundOf({ appliedAmount: "12.00" })]);
         return answer(refundOf({ appliedAmount: "12.00" }));
       }),
     });
     await openRefund(el);
+    const input = inWindow(el, 'wt-price-input[name="amount"]')!.shadowRoot!.querySelector(
+      "input",
+    )!;
+    input.value = "12.00";
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await window(el)!.updateComplete;
     await sendRefund(el);
 
     await expect.poll(() => foot(el)).toEqual([["Refund €8.00", "primary"]]);
@@ -233,6 +243,90 @@ describe("Refund on a finished table's reopened bill", () => {
     expect(receipt(el)).toBeNull();
     expect(api.getTransactionReceipt!).not.toHaveBeenCalled();
     expect(banner(el)).toBeNull();
+    expect(api.refundBillPayment!.mock.lastCall).toMatchObject([
+      ID,
+      "pay-1",
+      { appliedAmount: "12.00" },
+      expect.anything(),
+    ]);
+    expect(inOwn(el, "[data-give-back]")).toBeNull();
+    expect(inOwn(el, "[data-keep-as-tip]")?.textContent?.trim()).toBe("Keep €8.00 as tip");
+    pastEarlyPress();
+    press(el, "[data-keep-as-tip]");
+    await expect.poll(() => foot(el)).toEqual(TO_CLOSE);
+    expect(api.keepOverpaidAsTip!).toHaveBeenCalledExactlyOnceWith(
+      ID,
+      expect.any(String),
+      { overpaid: "8.00" },
+      expect.anything(),
+    );
+    expect(api.closeZeroBill!).not.toHaveBeenCalled();
+    press(el, '[data-foot="close-print"]');
+    await expect.poll(() => said(el)).toBe("Bill closed. The corrected receipt is printing.");
+  });
+
+  it("keeps actions visible but disabled while saving a tip and explains a refused advance", async () => {
+    overpaidWithBooking();
+    box.balance.keepAsTip = "20.00";
+    box.bill.discounts = [heldOn({ kind: "bill" })];
+    box.removable = ["d-1"];
+    const sent = deferred<never>();
+    const { el, api } = await openFromBills({ keepOverpaidAsTip: vi.fn(() => sent.promise) });
+    pastEarlyPress();
+    press(el, "[data-keep-as-tip]");
+    await expect.poll(() => api.keepOverpaidAsTip!).toHaveBeenCalledOnce();
+    await flush(el);
+    expect.soft(inOwn(el, "[data-keep-as-tip]")?.hasAttribute("disabled")).toBe(true);
+    expect.soft(inOwn(el, '[data-foot="refund"]')?.hasAttribute("disabled")).toBe(true);
+    expect.soft(inOwn(el, "[data-table-menu]")).toBeTruthy();
+    expect.soft(removes(el)[0]?.[1].hasAttribute("disabled")).toBe(true);
+    sent.reject({ code: "bill.below_advances", status: 409 });
+    await expect
+      .poll(() => inOwn(el, "[data-order-foot-bar] > .form-message")?.textContent)
+      .toBe("Part of the overpayment has its own receipt and cannot be kept as a tip.");
+    expect(inOwn(el, "[data-keep-as-tip]")?.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("asks about the copied bill when Keep needs an answer", async () => {
+    overpaid();
+    const { el } = await openFromBills({
+      keepOverpaidAsTip: vi.fn().mockRejectedValue({ code: "copied_bill.unanswered", status: 409 }),
+      retrieveWorkingOrder: vi.fn().mockResolvedValue({
+        fromCopy: true,
+        revision: 6,
+        expectedEdit: null,
+        orderNumber: 42,
+        total: "40.00",
+      }),
+    });
+    pastEarlyPress();
+    press(el, "[data-keep-as-tip]");
+    await expect.poll(() => el.shadowRoot!.querySelector("till-copied-bill-dialog")).not.toBeNull();
+    expect(banner(el)).toBeNull();
+  });
+
+  it("prints what is owed when Keep closes a bill with a booking payment", async () => {
+    overpaidWithBooking();
+    box.balance.keepAsTip = "20.00";
+    const { el, api } = await openFromBills({
+      printReceipt: vi.fn().mockResolvedValue(undefined),
+      keepOverpaidAsTip: vi.fn(async () => {
+        closedByRefund();
+        return { ...balance, ...box.balance, tips: "20.00" };
+      }),
+    });
+    pastEarlyPress();
+    expect(inOwn(el, "[data-keep-as-tip]")).toBeTruthy();
+    press(el, "[data-keep-as-tip]");
+    await expect.poll(() => receiptsRead(api)).toEqual(["sale-r"]);
+    expect(api.printReceipt!).toHaveBeenCalledWith(ID, expect.objectContaining({ ifOwed: true }));
+  });
+
+  it("offers Refund alone without Take payments", async () => {
+    overpaid();
+    const { el } = await openFromBills({}, ["sale.refund"]);
+    expect(inOwn(el, "[data-keep-as-tip]")).toBeNull();
+    await openRefund(el);
   });
 
   it("names what the window can give back, not all the bill is overpaid", async () => {
@@ -488,6 +582,9 @@ describe("a discount on a finished table's reopened bill", () => {
     expect(api.applyAdjustment!.mock.lastCall![1]).not.toHaveProperty("replacesDiscountId");
     await expect.poll(() => foot(el)).toEqual([["Refund €20.00", "primary"]]);
     expect(removable(el)).toEqual(["d-1"]);
+    expect(
+      own(el)!.shadowRoot!.querySelector("[data-bill-changed]")?.textContent.trim(),
+    ).toBeFalsy();
 
     removes(el)[0]![1].click();
     await expect.poll(() => foot(el)).toEqual([["Close, no changes", "secondary"]]);
@@ -570,11 +667,16 @@ describe("a discount on a finished table's reopened bill, step by step", () => {
     await expect.poll(() => removable(el)).toEqual([]);
   });
 
-  it("counts what this bill was paid, and says the bill changed when it did meanwhile", async () => {
+  it.each([
+    [[steak, glass], "Changed on another device."],
+    [[steak, { ...glass, quantity: "2" }], "Red wine was changed on another device."],
+    [[steak], "Red wine was taken off on another device."],
+  ] as const)("counts what this bill was paid and reports the change #%#", async (lines, words) => {
     const { el, api } = await openFromBills({
       ...discounts(),
       applyAdjustment: vi.fn(async () => {
         box.bill = { revision: 9 };
+        box.lines = [...lines];
         throw { code: "working_order.out_of_date", status: 409 };
       }),
     });
@@ -584,10 +686,28 @@ describe("a discount on a finished table's reopened bill, step by step", () => {
     await expect.poll(() => sheet(el)).toBeNull();
 
     await giveFree(el, "Red wine");
+    await expect.poll(() => banner(el)?.textContent).toBe(words);
+    expect(api.applyAdjustment!).toHaveBeenCalledOnce();
+  });
+
+  it("compares the dish with the one opened even when live news beats the refusal", async () => {
+    const stream = liveReadFixture();
+    const sent = deferred<never>();
+    const { el, api } = await openFromBills({
+      ...discounts(),
+      readLiveEvents: stream.read,
+      applyAdjustment: vi.fn(() => sent.promise),
+    });
+    await askFree(el, "Red wine");
+    await expect.poll(() => api.applyAdjustment!).toHaveBeenCalledOnce();
+    box.bill = { revision: 9 };
+    box.lines = [steak, { ...glass, quantity: "2" }];
+    news(stream);
+    await expect.poll(() => own(el)?.bill?.bill.revision).toBe(9);
+    sent.reject({ code: "working_order.out_of_date", status: 409 });
     await expect
       .poll(() => banner(el)?.textContent)
-      .toContain(t("adjust.changed_bill").replace("{line}", "Red wine"));
-    expect(api.applyAdjustment!).toHaveBeenCalledOnce();
+      .toBe("Red wine was changed on another device.");
   });
 
   it("asks for a PIN where giving it needs one", async () => {
@@ -892,6 +1012,7 @@ describe("a card refund still waiting on a finished table's reopened bill", () =
     box.balance = { ...box.balance, payments: [paidCard([refundOf({ state: "pending" })])] };
     const { el } = await openFromBills();
     expect(offered(el)).toEqual(NOTHING);
+    expect(inOwn(el, "[data-keep-as-tip]")).toBeNull();
   });
 });
 
@@ -930,19 +1051,22 @@ describe("the customer of a finished table's reopened bill", () => {
     );
   });
 
-  it("stays after a discount, above Refund, and after another till changes the bill", async () => {
+  it("hides the customer above Refund and shows the same customer again at close", async () => {
     named("Acme SL");
     const stream = liveReadFixture();
     const { el } = await openFromBills({ ...discounts(), readLiveEvents: stream.read });
     expect(shown(el)).toEqual(ACME);
     await giveFree(el, "Red wine");
     await expect.poll(() => foot(el)).toEqual([["Refund €20.00", "primary"]]);
-    expect(shown(el)).toEqual(ACME);
+    expect(customer(el)).toBeNull();
 
     overpaid("16.00");
     news(stream);
     await expect.poll(() => foot(el)).toEqual([["Refund €16.00", "primary"]]);
-    expect(shown(el)).toEqual(ACME);
+    expect(customer(el)).toBeNull();
+    paidExactly();
+    news(stream);
+    await expect.poll(() => shown(el)).toEqual(ACME);
   });
 
   it("is not named on a receipt", async () => {

@@ -197,8 +197,13 @@ export async function readTakingOff(
   plan: Pick<Plan, "portions" | "line" | "removed" | "rows" | "reason">,
 ): Promise<TakingOff | null> {
   const [reopening] = await tx
-    .select({ id: billReopenings.id })
+    .select({
+      id: billReopenings.id,
+      partyId: workingOrders.partyId,
+      collectedAt: workingOrders.collectedAt,
+    })
     .from(billReopenings)
+    .innerJoin(workingOrders, eq(workingOrders.id, billReopenings.workingOrderId))
     .where(and(eq(billReopenings.workingOrderId, billId), isNull(billReopenings.closedAt)));
   if (reopening === undefined || plan.line === null || plan.line.parentLineId !== null) return null;
   const dishes = [...(plan.portions ?? [plan.line])].sort((a, b) => a.lineNo - b.lineNo);
@@ -216,7 +221,9 @@ export async function readTakingOff(
     canPutBack:
       plan.reason !== null &&
       onReceipt.size === ids.length &&
-      !ids.some((id) => waitsForKitchen(before, id)),
+      // Counter handover applies to the whole order and leaves each line’s served quantity alone.
+      ((reopening.partyId === null && reopening.collectedAt !== null) ||
+        !ids.some((id) => waitsForKitchen(before, id))),
   };
 }
 
@@ -338,7 +345,8 @@ export async function readTakeOffs(tx: Transaction, billId: string) {
       reasonName: adjustments.reasonName,
       policySnapshot: adjustments.policySnapshot,
       reopenedAt: billReopenings.reopenedAt,
-      barred: sql<number>`${parties.state} is 'closed' and ${refundedSinceReopening(billId)}`,
+      barred: sql<number>`(${workingOrders.partyId} is null or ${parties.state} is 'closed')
+        and ${refundedSinceReopening(billId)}`,
     })
     .from(reopeningTakeOffs)
     .innerJoin(billReopenings, eq(billReopenings.id, reopeningTakeOffs.reopeningId))

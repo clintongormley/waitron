@@ -99,7 +99,21 @@ function actionRow(test: string, icon: string, label: string, hint: string, pres
 export const reopenRow = (press: () => void) =>
   actionRow("reopen-bill", "undo", t("split.action"), "", press);
 
-export function refundRow(tenders: readonly RefundableTender[], press: () => void) {
+export function refundRow(
+  tenders: readonly RefundableTender[],
+  press: () => void,
+  tipOnly = false,
+) {
+  if (tipOnly) {
+    const cardTip = tenders.some(
+      (tender) =>
+        tender.method === "card" && compareDecimal(decimal(tender.tipRemaining), decimal("0")) > 0,
+    );
+    if (!cardTip) return nothing;
+    const tips = sumDecimals(tenders.map(({ tipRemaining }) => decimal(tipRemaining)));
+    const label = fill(t("table.give_back"), { amount: formatMoney(tips, currentLocale()) });
+    return actionRow("give-back", "undo", label, t("bill_pay.tip"), press);
+  }
   const left = refundLeft(tenders);
   return actionRow(
     "give-back",

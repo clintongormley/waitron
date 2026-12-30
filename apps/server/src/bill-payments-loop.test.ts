@@ -143,7 +143,12 @@ import {
   withTablePayFirst,
 } from "./testing/bill-venue.js";
 import "./errors.js";
-import { cancelItemHttp, GIVE_AWAY_REASON, reasonIdOf } from "./testing/cancel-line.js";
+import {
+  cancelItemHttp,
+  cancelReasonId,
+  GIVE_AWAY_REASON,
+  reasonIdOf,
+} from "./testing/cancel-line.js";
 import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { descendingIds } from "./testing/descending-ids.js";
 
@@ -1433,7 +1438,7 @@ it("keeps an unissued customer order off tills even when staff know its id", asy
   expect(await settle()).toMatchObject({ received: 1, errors: [] });
   const result = await reopenInPlace(venue, id);
   expect(result.status, JSON.stringify(result.json)).toBe(200);
-  expect((await listHeldOrders(deps)).map((order) => order.id)).toContain(id);
+  expect((await listHeldOrders(deps)).map((order) => order.id)).not.toContain(id);
   expect(await getHeldOrder(deps, id)).toMatchObject({ id });
 });
 
@@ -2684,9 +2689,13 @@ const takeDishOff = async (
   how: { outside?: true } = {},
 ) => {
   expect((await reopenInPlace(venue, id)).status).toBe(200);
-  expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, id, 1)).toMatchObject({
-    status: 200,
-  });
+  const why = {
+    reasonId: await inTx(venue, cancelReasonId),
+    approver: { personId: venue.adminId, pin: "1234" },
+  };
+  expect(
+    await cancelItemHttp(venue.db, venue.app, venue.cookie, id, 1, undefined, why),
+  ).toMatchObject({ status: 200 });
   expect(
     await refundAsManager(venue, id, paymentId, "25.00", { overpaid: true, ...how }),
   ).toMatchObject({ status: 200 });

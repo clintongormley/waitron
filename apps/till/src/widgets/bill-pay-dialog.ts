@@ -145,7 +145,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) refunded: RefundNotice | null = null;
   @property({ type: Boolean }) showsRefundAcknowledgment = false;
   @property({ type: Boolean }) paymentsOnly = false;
-  @property({ type: Boolean }) readOnly = false;
   @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) readerPaymentInFlight = false;
   @property({ type: Boolean }) sumUpConnected = false;

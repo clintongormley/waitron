@@ -46,7 +46,6 @@ export interface PaymentsListHost {
   readonly balance: BillBalance | null;
   readonly busy: boolean;
   readonly showHeading: boolean;
-  readonly readOnly?: boolean;
   readonly refunded: TillBillPayDialog["refunded"];
   readonly cancelOnline?: (id: string) => Promise<void>;
   readonly countPending?: (id: string) => Promise<void>;
@@ -540,7 +539,7 @@ export function paymentHistory(
               undefined,
               undefined,
               summary,
-              host.readOnly || bookingReceiptRefuses(payment, balance),
+              bookingReceiptRefuses(payment, balance),
               mostToRefund(payment, balance),
             ),
           refund: (payment, refund, summary) =>

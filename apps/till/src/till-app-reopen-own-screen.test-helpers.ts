@@ -92,6 +92,8 @@ export let box: {
   mayReopen: boolean;
   unchanged: boolean;
   listed: BillRow;
+  closedAt?: string;
+  correction?: ZeroCloseResult["correction"];
   receipt: NewestReceipt;
   lines: TabLine[];
   removable: string[];
@@ -113,32 +115,46 @@ export function resetBox() {
   };
 }
 
+const edit = {
+  billId: ID,
+  editorId: null,
+  editorName: null,
+  editorVersion: 2,
+  draftId: null,
+  draftRevision: null,
+};
+
 export const boxApi = (over: Record<string, unknown> = {}): Record<string, Mock> => ({
   findBillOptions: vi.fn().mockResolvedValue({ ...billOptions, timeZone: "Europe/Madrid" }),
   listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
   listTransactions: vi.fn(async () => openPage([box.listed])),
-  getFindBill: vi.fn(async () => ({ ...box.listed, edit: null, close: null })),
+  getFindBill: vi.fn(async () => ({ ...box.listed, edit, close: null })),
   getBillReopening: vi.fn(async () =>
     box.reopened
       ? {
           reopened: true,
-          bill: { ...row, ...box.bill },
-          place: ["Table 12"],
-          paidAt: PAID_AT,
+          bill: {
+            ...row,
+            partyId: box.listed.partyId,
+            orderNumber: box.listed.orderNumber,
+            ...box.bill,
+          },
+          place: box.listed.tables,
+          paidAt: box.listed.offTable?.paidAt ?? PAID_AT,
           atTable: box.atTable,
           receipt: box.receipt,
           dishes: billOrderRows(ID, box.lines),
-          edit: {
-            billId: ID,
-            editorId: null,
-            editorName: null,
-            editorVersion: 2,
-            draftId: null,
-            draftRevision: null,
-          },
+          edit,
           removable: box.removable,
         }
-      : { reopened: false, revision: 7, mayReopen: box.mayReopen, receipt: box.receipt },
+      : {
+          reopened: false,
+          ...(box.correction && { correction: box.correction }),
+          ...(box.closedAt && { closedAt: box.closedAt }),
+          revision: 7,
+          mayReopen: box.mayReopen,
+          receipt: box.receipt,
+        },
   ),
   getTabLines: vi.fn(async () => ({
     lines: box.lines,
@@ -183,14 +199,14 @@ export const line = (el: TillApp) =>
 export const said = (el: TillApp) => line(el)?.textContent.trim();
 export const foot = (el: TillApp) =>
   [...own(el)!.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-button"]>("[data-foot]")].map(
-    (button) => [button.textContent.trim(), button.variant],
+    (button) => [button.textContent.trim().replace(/\s+/g, " "), button.variant],
   );
 export const press = (el: TillApp, selector: string) => inOwn(el, selector)!.click();
 export const back = (el: TillApp) =>
   inOwn(el, "wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back", { bubbles: true }));
 
-export async function openBills(el: TillApp) {
-  await toFloor(el);
+export async function openBills(el: TillApp, permissions?: string[]) {
+  await toFloor(el, permissions);
   emit(shell(el), "find-bill");
   await expect.poll(() => billRowOf(el)).not.toBeNull();
 }
@@ -198,10 +214,10 @@ export const billRowOf = (el: TillApp) =>
   bills(el)?.shadowRoot!.querySelector<HTMLElement>(`[data-bill="${ID}"]`) ?? null;
 
 /** The bill on its own screen, opened from its row in Bills. */
-export async function openFromBills(over: Record<string, unknown> = {}) {
+export async function openFromBills(over: Record<string, unknown> = {}, permissions?: string[]) {
   const api = boxApi(over);
   const { el } = await mountApp(api);
-  await openBills(el);
+  await openBills(el, permissions);
   billRowOf(el)!.click();
   await expect.poll(() => own(el) && inOwn(el, "[data-title-reopened]")).toBeTruthy();
   await flush(el);

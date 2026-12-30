@@ -1,4 +1,4 @@
-import type { BillComposition } from "../state/bill-windows.js";
+import type { CancellationBill } from "../state/bill-windows.js";
 import type { ReopenedBillSession } from "../state/reopened-bill-session.js";
 import type { ItemCancellationHost } from "./item-cancellation.js";
 
@@ -14,7 +14,7 @@ export function withOwnBill(host: Host, session: () => ReopenedBillSession | und
       },
     },
   });
-  const shows = ({ expectedEdits: [asked] }: BillComposition) => {
+  const shows = ({ expectedEdits: [asked] }: CancellationBill) => {
     const now = session()?.change?.expectedEdit;
     return (
       asked !== undefined &&
@@ -38,7 +38,8 @@ export function withOwnBill(host: Host, session: () => ReopenedBillSession | und
     ...reading("billComposition", (on) => () => {
       const edit = on.change?.expectedEdit;
       const partyId = on.bill?.bill.partyId;
-      if (!edit || partyId == null) return null;
+      if (!edit || partyId === undefined) return null;
+      if (partyId === null) return { partyId, billId: on.billId, expectedEdits: [edit] };
       return {
         api: host.api,
         session: host.operatorSession,

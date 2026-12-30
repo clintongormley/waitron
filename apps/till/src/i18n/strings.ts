@@ -874,6 +874,7 @@ export const en = {
   "payment.receipt_no_way": "The receipt cannot be printed or emailed.",
   "payment.invoice_no_way": "The invoice cannot be printed or emailed.",
   "close_paid.closed": "Bill closed.",
+  "close_paid.closed_at": "Closed at {time}.",
   "close_paid.print_corrected_receipt": "Print corrected receipt",
   "close_paid.email_corrected_receipt": "Email corrected receipt",
   "close_paid.print_corrected_invoice": "Print corrected invoice",
@@ -2131,6 +2132,9 @@ export const en = {
     "The box did not answer, so the change may have been saved. The bill has been read again.",
   "adjust.unconfirmed_unread": "The box did not answer, so the change may have been saved.",
   "adjust.basket_changed": "The order changed while this was open, so nothing was sent.",
+  "reopened.changed_bill": "Changed on another device.",
+  "reopened.changed_line": "{line} was changed on another device.",
+  "reopened.changed_line_gone": "{line} was taken off on another device.",
   "adjust.changed_bill": "This bill was changed on another device. It has been read again.",
   "adjust.changed_line": "{line} was changed on another device. The bill has been read again.",
   "adjust.changed_line_gone":
@@ -4101,6 +4105,7 @@ export const es: Record<StringKey, string> = {
   "payment.receipt_no_way": "El ticket no se puede imprimir ni enviar por correo.",
   "payment.invoice_no_way": "La factura no se puede imprimir ni enviar por correo.",
   "close_paid.closed": "Cuenta cerrada.",
+  "close_paid.closed_at": "Cerrada a las {time}.",
   "close_paid.print_corrected_receipt": "Imprimir ticket corregido",
   "close_paid.email_corrected_receipt": "Enviar ticket corregido",
   "close_paid.print_corrected_invoice": "Imprimir factura corregida",
@@ -5333,6 +5338,9 @@ export const es: Record<StringKey, string> = {
     "El servidor no ha respondido, así que puede que el cambio se haya guardado.",
   "adjust.basket_changed":
     "El pedido cambió mientras esto estaba abierto, así que no se envió nada.",
+  "reopened.changed_bill": "Cambiada en otro dispositivo.",
+  "reopened.changed_line": "{line} se ha cambiado en otro dispositivo.",
+  "reopened.changed_line_gone": "{line} se ha quitado en otro dispositivo.",
   "adjust.changed_bill": "Esta cuenta se ha cambiado en otro dispositivo. Se ha vuelto a leer.",
   "adjust.changed_line":
     "{line} se ha cambiado en otro dispositivo. Se ha vuelto a leer la cuenta.",

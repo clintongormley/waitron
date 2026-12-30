@@ -4,7 +4,6 @@ import { withTransaction, type Transaction } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
 import { readRawJsonBody, requireBodyUuid, requireEnum } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
-import { refuseOtherEditor } from "./bill-editing.js";
 import { asObject } from "./bill-payments-api.js";
 import { reopenBill } from "./bill-reopen.js";
 import {
@@ -29,6 +28,7 @@ import { readClosingCorrection } from "./refund-receipt-way.js";
 import { requestCfg } from "./request-config.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import type { Run } from "./till-api-errors.js";
+import { readClosingCorrection } from "./refund-receipt-way.js";
 import { readBillReopening, readBillsOffTable } from "./reopened-bill-read.js";
 import { readTillPartyBills } from "./till-party-bills.js";
 import {
@@ -38,7 +38,12 @@ import {
   requireRevision,
   requireUuidId,
 } from "./till-request-fields.js";
-import { assertRequestDevice, requireSession, withSessionRead } from "./till-session.js";
+import {
+  assertRequestDevice,
+  maySeeCorrectionAddress,
+  requireSession,
+  withSessionRead,
+} from "./till-session.js";
 import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import { readClosedCounterOrder, readHeldOrder } from "./working-order-held-read.js";
 import { checkZones } from "./zone-access.js";
@@ -64,7 +69,17 @@ export function mountBillReopenApi(
         const cfg = requestCfg(deps.cfg, session);
         const id = requireUuidId(c.req.param("id"), "working_order.not_found").toLowerCase();
         await checkZones(tx, session, [{ orderId: id }]);
-        return readBillReopening(tx, deps, cfg, log, id);
+        const bill = await readBillReopening(tx, deps, cfg, log, id);
+        if (
+          !bill.reopened &&
+          bill.closedAt &&
+          bill.receipt &&
+          (await maySeeCorrectionAddress(deps, c, session))
+        ) {
+          const correction = await readClosingCorrection(tx, id);
+          if (correction?.saleId === bill.receipt.saleId) return { ...bill, correction };
+        }
+        return bill;
       });
       return c.json(answer);
     }),

@@ -66,6 +66,9 @@ export const catalanDiscounts = {
   "adjust.unconfirmed_unread": "El servidor no ha respost. Pot ser que el canvi s’hagi desat.",
   "adjust.basket_changed":
     "La comanda ha canviat mentre la finestra era oberta. No s’ha enviat res.",
+  "reopened.changed_bill": "Canviat en un altre dispositiu.",
+  "reopened.changed_line": "Un altre dispositiu ha modificat {line}.",
+  "reopened.changed_line_gone": "Un altre dispositiu ha tret {line} del compte.",
   "adjust.changed_bill": "El compte ha canviat en un altre dispositiu. S’ha tornat a llegir.",
   "adjust.changed_line": "Un altre dispositiu ha modificat {line}. S’ha tornat a llegir el compte.",
   "adjust.changed_line_gone":
@@ -301,6 +304,9 @@ export const galicianDiscounts = {
   "adjust.approval_served": "Fai falta o PIN de quen poida autorizar descontos.",
   "adjust.approval_any": "Fai falta o PIN de quen o poida autorizar.",
   "adjust.basket_changed": "O pedido cambiou mentres a xanela estaba aberta. Non se enviou nada.",
+  "reopened.changed_bill": "Cambiada noutro dispositivo.",
+  "reopened.changed_line": "Cambiouse {line} noutro dispositivo.",
+  "reopened.changed_line_gone": "Quitouse {line} noutro dispositivo.",
   "adjust.changed_bill": "A conta cambiou noutro dispositivo. Volveuse cargar.",
   "adjust.changed_line": "{line} cambiou noutro dispositivo. Volveuse cargar a conta.",
   "adjust.changed_line_gone":
@@ -569,6 +575,9 @@ export const basqueDiscounts = {
   "adjust.unconfirmed_unread":
     "Waitron zerbitzariak ez du erantzun. Baliteke aldaketa gorde izana.",
   "adjust.basket_changed": "Eskaera aldatu da leihoa irekita zegoela eta ez da ezer bidali.",
+  "reopened.changed_bill": "Beste gailu batean aldatu da.",
+  "reopened.changed_line": "«{line}» beste gailu batean aldatu da.",
+  "reopened.changed_line_gone": "«{line}» beste gailu batean kendu da.",
   "adjust.changed_bill": "Kontu hau beste gailu batean aldatu da. Berriro irakurri da.",
   "adjust.changed_line": "«{line}» beste gailu batean aldatu da. Kontua berriro irakurri da.",
   "adjust.changed_line_gone":
