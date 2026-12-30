@@ -39,11 +39,10 @@ import type { TillSaleDeps } from "./working-order-context.js";
 import type { OriginConfig } from "./trading-context.js";
 import { invalid } from "./bill-allocation.js";
 import { readBillFigures, refuseBillHoldingMoney } from "./bill-payment-rows.js";
-import { readBillAdvances, refuseBelowAdvances } from "./bill-advances.js";
+import { readBillAdvances } from "./bill-advances.js";
 import { reopenedMoneyAt } from "./reopened-bill-money.js";
 import type { OrderAttendance } from "./working-order-context.js";
 import { partyFamily, partyRevision, requireOpenParty, runServiceCommand } from "./parties.js";
-import { storedOrderTotal } from "./stored-order-lines.js";
 import { finishTable, readFamilyOwing, requirePartyClosingEdits } from "./party-close.js";
 import { hasBillSetMenuLines, notSetMenuLine } from "./set-menu-bill.js";
 import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
@@ -302,7 +301,6 @@ function deviceReopening(cfg: OriginConfig, args: FinishPartyArgs) {
 }
 
 export async function readFinishMoney(tx: Transaction, billId: string): Promise<number> {
-  await refuseBelowAdvances(tx, billId, () => storedOrderTotal(tx, billId), "adjustment");
   const { due } = await readBillFigures(tx, billId, await readBillAdvances(tx, [billId]));
   const money = (await reopenedMoneyAt(tx, billId, due))!;
   return -money.owed;
@@ -349,9 +347,6 @@ export async function needsFinishPreview(tx: Transaction, billId: string): Promi
     )
     .limit(1);
   if (discounted) return true;
-  // Only the box can price the selection against the part a booking must still cover.
-  const advances = await readBillAdvances(tx, [billId]);
-  if ([...advances.payments.values()].some((payment) => payment.keptPart)) return true;
   // A free dish's filed share reduces the paid dish's share, not its price on reopening.
   const { free } = await readShareHolders(tx, billId, sale.id);
   return free.length > 0;

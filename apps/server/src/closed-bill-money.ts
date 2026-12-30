@@ -287,16 +287,15 @@ export const spentOnReopeningSql = (advance: SQL, bill: SQL) =>
 
 /** What the advance `av`, paid by `ap`, is for in cents over what the settled bill's sale `sale` and
  * the corrections its reopenings filed take off for it; a deduction reversed outside a reopening
- * still counts, as in {@link owedCentsSql}. A booking's payment counts for no more than the bill took
- * of it, subject to `spentOnReopeningSql`. `less` is what the
- * advance no longer holds although its receipts still say it does. */
+ * still counts, as in {@link owedCentsSql}. A booking's payment counts for nothing where
+ * `spentOnReopeningSql` holds. `less` is what the advance no longer holds although its receipts
+ * still say it does. */
 function overBillSql(sale: SQL, less: SQL): SQL {
-  return sql`max(0, min(
-          av.total + coalesce((select sum(ac.total) from sales ac
-            where ${correctivesOf(sql`ac`, sql`av.id`)}), 0) - ${less},
-          case when ap.method <> 'booking_advance' then av.total
-            when ${spentOnReopeningSql(sql`av.id`, sql`ap.working_order_id`)} then 0
-            else ap.applied end)
+  return sql`max(0, case
+          when ap.method = 'booking_advance'
+            and ${spentOnReopeningSql(sql`av.id`, sql`ap.working_order_id`)} then 0
+          else av.total + coalesce((select sum(ac.total) from sales ac
+            where ${correctivesOf(sql`ac`, sql`av.id`)}), 0) - ${less} end
         + coalesce((select sum(dl.line_gross) from sale_lines dl
           cross join sales dc on dc.id = dl.sale_id
           left join returned_sale_bills db on db.sale_id = dc.id

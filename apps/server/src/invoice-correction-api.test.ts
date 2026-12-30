@@ -1,3 +1,4 @@
+import "./bill-balance.js";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";

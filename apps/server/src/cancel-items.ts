@@ -24,11 +24,7 @@ import {
 import type { TradingAdmission } from "./trading-admission.js";
 import { reopenBill } from "./bill-reopen.js";
 import { requireOrderBillEditor } from "./bill-editing.js";
-import {
-  pricedByFinishPreview,
-  readFinishMoney,
-  checkFreeItemPairing,
-} from "./finish-party-service.js";
+import { pricedByFinishPreview, checkFreeItemPairing } from "./finish-party-service.js";
 import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -301,7 +297,6 @@ export async function cancelItems(
             await cancelOne({ lineId: id }, context, i);
         }
       }
-      if (reopening) await readFinishMoney(tx, billId);
       const invoice = ask.outcome === "remove_charge" ? await policy.complete(billId) : null;
       return {
         revision: await partyRevision(tx, partyId),

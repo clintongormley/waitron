@@ -1,3 +1,4 @@
+import "./bill-balance.js";
 import { answerNotPaid } from "./testing/taken-over-box.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";

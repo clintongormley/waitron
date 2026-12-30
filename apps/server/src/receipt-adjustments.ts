@@ -237,8 +237,8 @@ type FiledLine = Awaited<ReturnType<typeof readFiledLines>>[number];
 /** A line taking an advance off, never merged with another; beneath it, when `groups` has the
  * line's rate, the advance's own figures at that rate, which can differ from the line's own base
  * where AEAT's sign rule moved what was left (`advance-deduction.ts`). A line taking off less than
- * the advance's gross at its rate (Keep the difference) shows the part it took, split as
- * `keptCredit` in `bill-advances.ts` split it when the invoice was issued. */
+ * the advance's gross at its rate, as when the day close files a bill below its advance, shows only
+ * the part it took. */
 function advanceLine(
   row: FiledLine,
   gross: Decimal,

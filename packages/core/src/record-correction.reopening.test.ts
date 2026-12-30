@@ -1223,8 +1223,6 @@ describe("what closing a reopened bill may file that no other correction may (A1
           ["11.00 of 10.00", { takes: [["10.00", "11.00"]] }],
           ["7.00 of the 6.00 left", { givenBack: ["3.64", "4.00"], takes: [["6.36", "7.00"]] }],
           ["once it went back whole", { givenBack: ["9.09", "10.00"] }],
-          ["3.01 of a booking's 3.00", { booked: 300, takes: [["2.74", "3.01"]] }],
-          ["6.00 of a booking's 3.00", { booked: 300 }],
         ])("is refused %s", async (_name, by) => {
           const { bill, change } = await asked(by);
           expect(await refusedAsReopening(bill, change)).toMatchObject(INVALID);
@@ -1253,8 +1251,8 @@ describe("what closing a reopened bill may file that no other correction may (A1
           return { bill, altered };
         }
 
-        it("is taken off again at 3.00", async () => {
-          const { bill, altered } = await takingOff("2.73", "3.00", "booking_advance");
+        it("is taken off again at the 10.00 its receipt stands at", async () => {
+          const { bill, altered } = await takingOff("9.09", "10.00", "booking_advance");
           expect(await filedAsReopening(bill, altered)).toMatchObject({ total: 200 });
         });
 
@@ -1262,7 +1260,7 @@ describe("what closing a reopened bill may file that no other correction may (A1
           ["6.00", "5.45"],
           ["3.01", "2.74"],
           ["2.99", "2.72"],
-          ["10.00", "9.09"],
+          ["3.00", "2.73"],
           ["3.00", "2.72"],
           ["3.00", "2.74"],
         ])("is refused at %s, its base %s", async (gross, base) => {

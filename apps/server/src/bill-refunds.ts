@@ -22,7 +22,7 @@ import {
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { and, eq } from "drizzle-orm";
-import { billAdvances, refunds, billPayments, sales, withTransaction } from "@waitron/db";
+import { billAdvances, refunds, billPayments, withTransaction } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { refuseAdvanceRefund } from "./advance-taken-off.js";
 import { readOutstandingSaleForOrder } from "./till-sale.js";
@@ -83,7 +83,6 @@ import { deviceDrawer, enqueueRefundDrawer } from "./receipt-print.js";
 import type { TenderKind } from "./device-session.js";
 import { isDeviceConfig, type TradingContext } from "./trading-context.js";
 import { fingerprint } from "./parties.js";
-import { keptOfPaymentSql, tookLessThanPaid } from "./bill-advances.js";
 import type { BillPaymentMethod } from "./bill-payment-method.js";
 import { OVERPAID_REFUND_REASON, overpaidRefundReason } from "./i18n/bill-refund.js";
 import {
@@ -233,12 +232,9 @@ export async function readRefundPayment(
     .select({
       payment: billPayments,
       advanceSaleId: billAdvances.advanceSaleId,
-      advanceTotal: sales.total,
-      kept: keptOfPaymentSql,
     })
     .from(billPayments)
     .leftJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
-    .leftJoin(sales, eq(sales.id, billAdvances.advanceSaleId))
     .where(and(eq(billPayments.id, paymentId), eq(billPayments.workingOrderId, workingOrderId)));
   const provided =
     found?.payment.method === "card" ? await findPaymentByBillPayment(tx, paymentId) : undefined;
@@ -250,9 +246,6 @@ export interface RefundPayment {
     | {
         payment: typeof billPayments.$inferSelect;
         advanceSaleId: string | null;
-        /** What the advance it paid was issued for, in cents. */
-        advanceTotal: number | null;
-        kept: number;
       }
     | undefined;
   provided: Awaited<ReturnType<typeof findPaymentByBillPayment>> | undefined;
@@ -406,7 +399,7 @@ export async function refundPayment(
           await readRefundSubject(tx, workingOrderId, paymentId, req, reading.instant, cfg.locale);
         if (found === undefined || permission === undefined)
           throw new AppError("bill.payment_not_found", { paymentId });
-        const { payment, advanceSaleId, advanceTotal, kept } = found;
+        const { payment, advanceSaleId } = found;
         if (dashboard) {
           requireDashboardPermission(dashboard, permission);
           const allowed = req.keptTip ? !req.overpaid && applied === 0 : req.overpaid && tip === 0;
@@ -427,8 +420,6 @@ export async function refundPayment(
                 { sessionId: operator.sessionId, permission, override },
                 operator.attempts,
               );
-        if (advanceTotal !== null && tookLessThanPaid({ ...payment, kept, total: advanceTotal }))
-          return refuseAdvanceRefund(tx, advanceSaleId!, "bill.refund_of_advance", { paymentId });
         const advanceExcess = advanceSaleId !== null && req.overpaid && !req.keptTip && tip === 0;
         const advanceBalance =
           advanceExcess && (await wasReopened(tx, workingOrderId))

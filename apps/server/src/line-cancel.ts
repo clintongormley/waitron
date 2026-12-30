@@ -142,9 +142,7 @@ export async function requireBlockedRemoval(
   } catch (error) {
     if (
       error instanceof AppError &&
-      (error.code === "bill.below_advances" ||
-        error.code === "advance.exceeds_bill" ||
-        error.code === "bill.dish_holds_goodwill")
+      (error.code === "bill.below_advances" || error.code === "bill.dish_holds_goodwill")
     )
       return;
     throw error;

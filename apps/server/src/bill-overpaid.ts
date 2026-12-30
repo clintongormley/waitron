@@ -127,7 +127,7 @@ export async function keepOverpaidAsTip(
   const mealExtra = Math.max(0, -((closedAgain && closed?.owed) ?? 0));
   const { excess: billExtra, held, advances } = await readBillExcess(tx, workingOrderId);
   const excesses = await advanceExcessesOnce(tx, workingOrderId, closed?.most);
-  const extra = advancesForTip(excesses, advances.payments);
+  const extra = advancesForTip(excesses);
   const settled = undecided.length > 0 || mealExtra > 0 || extra.length > 0;
   const own = undecided.reduce((sum, move) => sum + move.cents, mealExtra);
   if (dashboard && !settled)
@@ -286,9 +286,7 @@ export async function excessPayments(
   let left = decimalToCents(excess) - moves.reduce((sum, move) => sum + move.cents, 0);
   if (left > 0 && fromAdvances) {
     const { guests, booked } = byBooking(
-      held.filter(
-        ({ row }) => row.state === "received" && advances.payments.get(row.id)?.keptPart === false,
-      ),
+      held.filter(({ row }) => row.state === "received" && advances.payments.has(row.id)),
     );
     const back = await refundsOfPayments(
       tx,
