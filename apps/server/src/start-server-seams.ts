@@ -100,6 +100,8 @@ export interface StartServerSeams {
     silentAfterMs?: number;
     ask?: () => Promise<MainAskResult>;
   };
+  /** Where a spare answers the installer; unset, its fixed place, and only on an installed box. */
+  upgradeSpareSocket?: string;
   /** The folder the host mounts USB drives under; unset, `STORAGE_DRIVES_ROOT`. */
   drivesRoot?: string;
 }

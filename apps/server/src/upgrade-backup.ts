@@ -45,7 +45,15 @@ async function prepare(read: ReadTargets, signal: AbortSignal) {
   return "failed";
 }
 
-export async function listenForUpgradeBackup(path: string, read: ReadTargets) {
+export function listenForUpgradeBackup(path: string, read: ReadTargets) {
+  return listenForInstaller(path, (signal) => prepare(read, signal).catch(() => "failed"));
+}
+
+/** Sends each caller on the socket at `path` one answer; a rejected one closes it with none. */
+export async function listenForInstaller(
+  path: string,
+  answer: (signal: AbortSignal) => Promise<string>,
+) {
   const stopping = new AbortController();
   const server = createServer((client) => {
     const gone = new AbortController();
@@ -57,9 +65,9 @@ export async function listenForUpgradeBackup(path: string, read: ReadTargets) {
     client.on("error", () => client.destroy());
     client.once("close", () => gone.abort());
     signal.addEventListener("abort", () => client.destroy(), { once: true });
-    void prepare(read, signal).then(
+    void answer(signal).then(
       (result) => client.end(result),
-      () => client.end("failed"),
+      () => client.destroy(),
     );
   });
   if (lstatSync(path, { throwIfNoEntry: false })?.isSocket()) unlinkSync(path);
