@@ -7,6 +7,7 @@ import {
   baseStyles,
   draftScopeFor,
   leaveCoordinatorFor,
+  MediaQueryController,
   saveActionState,
   type DraftScope,
   type LeaveReason,
@@ -47,6 +48,7 @@ export function dishRefusal(
 
 @customElement("dashboard-set-menu-dish-choices")
 export class SetMenuDishChoices extends LitElement {
+  readonly #phone = new MediaQueryController(this, "(width < 48rem)");
   static override styles = [
     dashboardReadNoticeStyles,
     baseStyles,
@@ -428,7 +430,7 @@ export class SetMenuDishChoices extends LitElement {
     return html`<wt-modal
       .open=${this.open}
       size="standard"
-      height="medium"
+      .height=${!dish && this.#phone.matches ? undefined : "medium"}
       heading=${dish ? fill("menus.set_menu_variants_for", { name: dish.name }) : t("sections.add_products")}
       .beforeClose=${this.#beforeClose}
       @wt-close=${(event: Event) => {
