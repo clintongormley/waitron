@@ -1440,15 +1440,18 @@ counted it before the switch. Nor does one a correction filed here already count
 Limits, for a €15.00 bill on the spare with a €10.00 booking payment on it:
 
 - The old box kept the €10.00 and the bill is still open: €5.00 is asked, and the bill then stays
-  open with nothing to pay. Print files €15.00, which is right, but the bill never finishes: Pay and
-  Bills say €0.00 is owed, Finish table is refused (`party.bill_outstanding`), and Reopen bill makes
-  Pay ask €10.00 again while Bills still says €0.00. With €4.00 given back and €6.00 kept, €9.00 is
-  asked, and Reopen bill then asks €6.00.
+  open with nothing to pay. Print files €15.00, which is right, but Finish table is refused
+  (`party.bill_outstanding`). Reopen bill makes Pay and Bills ask €10.00 again, or €15.00 where the
+  €5.00 was not paid. With €4.00 given back and €6.00 kept, €9.00 is asked, and Reopen bill then asks
+  €6.00, or €15.00. Print, then Close without paying, ends it with €15.00 filed and the table free,
+  but records €10.00 (€6.00) as unpaid that the old box holds. Before Print, Close without paying is
+  refused (`bill.served_dishes_paid`); a reopened bill needs Print again first.
 - The old box kept the €10.00 and the bill was already closed: €5.00 stands filed for a €15.00 meal,
   and nobody is told.
 - The old box gave the €10.00 back and has not yet filed the correction, as with a reopened bill it
   has not closed: €5.00 is asked until the correction comes back. Where staff take the €5.00 first,
-  the bill closes, and €5.00 stays filed for the €15.00 meal.
+  the bill closes, and €5.00 stays filed for the €15.00 meal until Reopen bill, which asks the €10.00
+  in Pay while Bills says €0.00. Paying it files €15.00.
 - A card deposit paid on the bill itself, given back by the old box when the spare's bill is already
   closed: €5.00 stands filed for a €15.00 meal, and nobody is told.
 - The spare's payment check finds the €10.00 card refund at the provider before the old box's records
@@ -1458,7 +1461,7 @@ A planned switch back to the old box with the bill still open, and a later switc
 asking €15.00 (run with the switches added by hand).
 
 Guards: `packages/db/src/correctives-of.test.ts` and `apps/server/src/return-deposit-refund.test.ts`,
-weaker than the rule: named cases only, and of the limits only the first, up to Print.
+weaker than the rule: named cases only, and of the limits only the first, without its ways to end the bill.
 
 ## A quantity counts whole thousandths and a rate whole basis points, and neither is the money scale
 

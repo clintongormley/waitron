@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BOOKINGS_PERMISSIONS } from "@waitron/bookings";
 import { listOpenIncidents } from "@waitron/core";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -287,7 +287,7 @@ async function justBefore(act: () => Promise<unknown>) {
 }
 
 const givenBack = inBookings("given_back");
-it.each<[string, (at: Booked) => Promise<unknown>, asks: string, before?: true]>([
+const OLD_BOX: [string, (at: Booked) => Promise<unknown>, asks: string, before?: true][] = [
   ["gave it back in Bookings", givenBack, "15.00"],
   ["gave it back before the switch", (at) => justBefore(() => givenBack(at)), "15.00"],
   ["used it, then gave it back", usedElsewhere("10.00", "0.00"), "15.00"],
@@ -298,7 +298,8 @@ it.each<[string, (at: Booked) => Promise<unknown>, asks: string, before?: true]>
   ["used it, gave 4.00 back and kept a tip", usedElsewhere("4.00", "6.00"), "9.00"],
   ["used it and gave 4.00 back", discounted, "9.00"],
   ["used it", stillUsed, "5.00"],
-])(
+];
+it.each(OLD_BOX)(
   "asks, on an open bill, for what a booking's 10.00 no longer pays when the old box %s",
   async (how, act, asks, before) => {
     const { now, billId } = await backWhileOpen(act, before);
@@ -327,6 +328,32 @@ it.each<[string, (at: Booked) => Promise<unknown>, asks: string, before?: true]>
     expect(agency.holds(now)).toBe(elsewhere ? "20.00" : "15.00");
   },
 );
+
+describe.each(["paid, then printed", "printed, not paid"])("a bill %s and reopened", (first) => {
+  it.each(OLD_BOX)("says the same in Bills as in Pay when the old box %s", async (...row) => {
+    const [, act, asks, before] = row;
+    const { now, billId } = await backWhileOpen(act, before);
+    const { onAdvance, settled, reopen, billOf, ok } = on(now);
+    const seen: { when: string; pay: string; bills: string }[] = [];
+    const look = async (when: string) => {
+      const { outstanding: pay } = await onAdvance.balance(billId);
+      // Bills lists no settled bill.
+      const listed = billOf(billId).status !== "settled";
+      const bill = listed && (await inTx(now.venue, (tx) => readFindBill(tx, billId)));
+      seen.push({ when, pay, bills: bill ? bill.stillOwed : pay });
+    };
+    await look("open");
+    if (first !== "printed, not paid") await settled.pay(billId, "cash", asks);
+    await look("before Print");
+    if (billOf(billId).status === "open") await onAdvance.print(billId);
+    await look("printed");
+    await reopen(billId);
+    await look("reopened");
+    ok(await onAdvance.close(billId));
+    await look("printed again");
+    expect(seen).toEqual(seen.map((at) => ({ ...at, bills: at.pay })));
+  });
+});
 
 /** The old box asks for `back` of a card deposit and hears no answer, which goes through. Both boxes
  * then learn of it, the old one keeps the rest as a tip and closes, and its records are back. */
