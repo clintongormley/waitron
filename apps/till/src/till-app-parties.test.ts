@@ -1,3 +1,4 @@
+import { balanceOf } from "../test/bill-pay-app.js";
 import { sheetRefusal } from "./widgets/test-helpers.js";
 import { openTestTable, waitForTableExit } from "../test/open-test-table.js";
 import { shownView } from "./screens/till-table-order-screen.test-helpers.js";
@@ -628,6 +629,8 @@ describe("till-app: the party's bills and Finish table", () => {
 
   it("says a bill owing nothing still holds money when Finish is refused for it, in its own words", async () => {
     const { el } = await mountApp({
+      getBillBalance: async (workingOrderId: string) =>
+        balanceOf({ workingOrderId, total: "0.00", outstanding: "0.00" }),
       finishTable: vi.fn().mockRejectedValue({
         code: "bill.payments_received",
         status: 409,

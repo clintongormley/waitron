@@ -174,7 +174,7 @@ export class FinishTable {
     this.#undelivered.push(...undelivered);
     this.host.update();
     if (this.host.finishCurrent(asked) && isNetworkFailure(error))
-      await this.#readAfterFinishRefused(asked.visit, true);
+      await this.#readAfterFinishRefused(asked.visit);
     if (this.host.finishCurrent(asked)) await this.host.refreshBillDraft();
   }
 
@@ -264,15 +264,11 @@ export class FinishTable {
     );
     if (!this.#overpaidCurrent(open)) return;
     open.balances = balances;
-    if (holdsMoney && !opens) {
-      this.host.errorKey = "table.finish_bill_holds_money";
-      await this.#readAfterFinishRefused(asked.visit, rereadFloor);
-      return;
-    }
     if (!opens) {
-      this.host.finishRefused = true;
+      if (holdsMoney) this.host.errorKey = "table.finish_bill_holds_money";
+      else this.host.finishRefused = true;
       if (rereadFloor || this.host.settlementOnTable())
-        await this.#readAfterFinishRefused(asked.visit, true);
+        await this.#readAfterFinishRefused(asked.visit);
       return;
     }
     this.#overpaid = open;
@@ -470,8 +466,8 @@ export class FinishTable {
     await this.onFinishTable();
   }
 
-  async #readAfterFinishRefused(visit: number, rereadFloor = false): Promise<void> {
-    if ((rereadFloor || this.host.settlementOnTable()) && this.host.activeTabId !== undefined)
+  async #readAfterFinishRefused(visit: number): Promise<void> {
+    if (this.host.activeTabId !== undefined)
       await this.host.rereadAmounts(this.host.activeTabId, visit);
     else await this.host.loadPartyBills();
   }
