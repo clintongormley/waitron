@@ -332,8 +332,11 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 
 _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
-- **A running business changes its tax ID**, for example when a self-employed owner forms a company. Today
-  it needs a new venue on a fresh database. Not started until the owner asks (owner, 2026-12-29).
+- **A running business changes its tax ID.** You can correct a tax ID in Preparation.
+  Keep changes blocked in Live for now (owner, 2026-12-30). In future, replacing a temporary
+  tax ID should preserve the full transaction history. For invoices issued under the old ID,
+  decide whether to keep the old certificate to file corrections under that ID or block
+  corrections in Waitron and leave them to the accountant.
   [Detail](backlog/setup.md#a-running-business-changes-its-tax-id)
 - **Loose ends left by A496 (moving to a new tax ID).**
   [Detail](backlog/setup.md#loose-ends-left-by-a496-moving-to-a-new-tax-id)
