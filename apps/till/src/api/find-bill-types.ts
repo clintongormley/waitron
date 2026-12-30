@@ -178,7 +178,14 @@ export interface UpcomingBooking {
   contactName: string;
   tableName: string | null;
 }
-export type FoundBookingPayment = BookingPaymentFacts & { waiting: boolean; left: string | null };
+export type FoundBookingPayment = BookingPaymentFacts & {
+  saleId: string;
+  waiting: boolean;
+  left: string | null;
+};
+type BookingParty = { partyId: string; expectedPartyRevision: number };
+type BookingBill = { workingOrderId: string; revision: number };
+export type BookingDestination = BookingParty | BookingBill | (BookingParty & BookingBill);
 export interface FoundBooking extends UpcomingBooking {
   contactPhone: string | null;
   notes: string | null;

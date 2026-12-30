@@ -1,3 +1,4 @@
+import { foundBooking, waitingDeposit } from "../../test/find-bill-fixtures.js";
 import { describe, expect, it, vi } from "vitest";
 import { TillApi } from "./client.js";
 import type { BillRow, BillsQuery, TransactionsQuery } from "./find-bill-types.js";
@@ -315,4 +316,36 @@ it("reads, changes and cancels a booking, naming an approver only when there is 
     ["POST", "/api/bookings/b%201/cancel", {}],
     ["POST", "/api/bookings/b%201/cancel", { override }],
   ]);
+});
+
+it("puts just the waiting amounts on the chosen bill in one request", async () => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response({ workingOrderId: "bill" }));
+  const booking = foundBooking({
+    id: "b 1",
+    payments: [
+      waitingDeposit({ saleId: "first", left: "7.00" }),
+      waitingDeposit({ saleId: "spent", waiting: false, left: null, usedOn: { table: "Bar" } }),
+      waitingDeposit({ saleId: "second" }),
+    ],
+  });
+  const target = {
+    partyId: "party",
+    expectedPartyRevision: 4,
+    workingOrderId: "bill",
+    revision: 3,
+  };
+  expect(await new TillApi("", fetcher).assignBookingPayments(booking, target, "submit")).toEqual({
+    workingOrderId: "bill",
+  });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  const [url, init] = fetcher.mock.calls[0]!;
+  expect([url, init?.method]).toEqual(["/api/bookings/b%201/assign", "POST"]);
+  expect(JSON.parse(String(init?.body))).toEqual({
+    ...target,
+    submissionId: "submit",
+    payments: [
+      { saleId: "first", left: "7.00" },
+      { saleId: "second", left: "40.00" },
+    ],
+  });
 });
