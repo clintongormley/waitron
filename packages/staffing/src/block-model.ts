@@ -11,11 +11,19 @@ export const MAX_BLOCK_MINUTES = DAY_MINUTES - STEP_MINUTES;
  *  same bound. */
 export const MAX_HEADCOUNT = 50;
 
-/** A copy of each block; a null day, which follows the season, stays null. */
-export function copyBlocks(day: readonly StaffingBlock[]): StaffingBlock[];
+/** Only a first edit of inherited hours trims the season to the date’s changeover. */
+export function copyBlocks(day: readonly StaffingBlock[], cutover?: string): StaffingBlock[];
 export function copyBlocks(day: readonly StaffingBlock[] | null): StaffingBlock[] | null;
-export function copyBlocks(day: readonly StaffingBlock[] | null): StaffingBlock[] | null {
-  return day === null ? null : day.map((b) => ({ ...b }));
+export function copyBlocks(
+  day: readonly StaffingBlock[] | null,
+  cutover?: string,
+): StaffingBlock[] | null {
+  if (day === null) return null;
+  if (cutover === undefined) return day.map((b) => ({ ...b }));
+  return day.flatMap((block) => {
+    const { start, end } = resizeSpan(block, cutover);
+    return start < end ? [{ ...block, endsAt: clockAt(end, cutover) }] : [];
+  });
 }
 
 export function sameBlock(a: StaffingBlock | undefined, b: StaffingBlock | undefined): boolean {

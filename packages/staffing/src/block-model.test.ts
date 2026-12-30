@@ -273,6 +273,12 @@ it("moves just the chosen block to another area with both new times together", (
   expect(destination).toHaveLength(1);
 });
 
+it("copies inherited staffing up to the last full quarter before the date changes", () => {
+  const inherited = [block("cook", "06:00", "07:00"), block("sous", "04:30", "07:00", 2)];
+  expect(copyBlocks(inherited, "06:10")).toEqual([block("sous", "04:30", "06:00", 2)]);
+  expect(inherited[1]!.endsAt).toBe("07:00");
+});
+
 describe("copyDay", () => {
   it("copies one day onto others by value, leaving the source and the rest unchanged", () => {
     const days = new Map<number, StaffingBlock[] | null>([

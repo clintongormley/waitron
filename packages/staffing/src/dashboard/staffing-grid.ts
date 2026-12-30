@@ -28,6 +28,7 @@ import {
   addBlock,
   changeBlock,
   clockAt,
+  copyBlocks,
   copyDay,
   deleteBlock,
   laneLayout,
@@ -325,12 +326,7 @@ export class StaffingGrid extends LitElement {
       return resizeBlock(day, resizing.index, resizing.edge, clockAt(moved, cutover), cutover);
     }
     const blocks =
-      this.#value(stretch.key) === null
-        ? this.#shownBlocks(stretch.key).flatMap((block) => {
-            const { start, end } = resizeSpan(block, cutover);
-            return start < end ? [{ ...block, endsAt: clockAt(end, cutover) }] : [];
-          })
-        : day;
+      this.#value(stretch.key) === null ? copyBlocks(this.#shownBlocks(stretch.key), cutover) : day;
     return addBlock(blocks, {
       staffRoleId: this.chosen!,
       headcount: this.headcount,
