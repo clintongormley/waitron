@@ -89,6 +89,13 @@ describe("the page Close opens on a reopened bill", () => {
     expect(text(close(el))).toBe("Close");
   });
 
+  it("shows no amount when nothing is left to pay or give back", async () => {
+    const { el } = await open({ amount: "0.00" });
+    expect(root(el).querySelector("wt-amount-block")!.checkVisibility()).toBe(false);
+    expect(ways(el)).toEqual([["Print receipt", "Email receipt"], "print"]);
+    expect(text(close(el))).toBe("Close");
+  });
+
   it.each([
     ["is assigned", receiptPrinterEquipment()],
     ["is not assigned", noPrinter],

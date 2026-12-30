@@ -414,6 +414,7 @@ it.each([
     expect(billsShown(el)).toBe(true);
     const shown = el.shadowRoot!.querySelector("till-settlement-document-dialog")!.shadowRoot!;
     expect(shown.querySelector("[data-undelivered]")!.textContent).toBe(t("paid.receipt_not_sent"));
+    expect(shown.querySelector("[data-refund-outcome]")!.textContent!.trim()).toBe("Bill closed.");
     expect(receipt(el)).toBeNull();
   },
 );

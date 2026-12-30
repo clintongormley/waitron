@@ -195,7 +195,10 @@ export class TillCloseBillDialog extends LitElement {
         close: () =>
           void this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.requestClose("navigation"),
         amountLabel: t(step.overpaid ? "bill_pay.overpaid" : "bill_pay.outstanding"),
-        amount: formatMoney(decimal(step.amount), currentLocale()),
+        amount:
+          Number(step.amount) === 0
+            ? undefined
+            : formatMoney(decimal(step.amount), currentLocale()),
         body: html`${invoice === null ? delivery : nothing}${line}`,
         actions: html`<wt-foot-button-bar>
           ${footLine(step.refusal ?? "")}

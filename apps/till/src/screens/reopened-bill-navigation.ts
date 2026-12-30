@@ -312,7 +312,7 @@ export class ReopenedBillNavigation {
           surface: "counter",
           cashChange: null,
           keepsBasket: true,
-          undelivered,
+          undelivered: { ...undelivered, refunded: t("close_paid.closed") },
         });
       },
     };
@@ -341,10 +341,14 @@ export class ReopenedBillNavigation {
       {
         backLabel: reopenedBillPlace(bill!),
         billName: reopenedBillName(bill!, timeZone),
-        panelInset: () => 0,
+        panelInset: () => this.#pageInset(),
       },
       () => this.#screen(),
     );
+  }
+
+  #pageInset(): number {
+    return this.app.payOrderPanePlacement()("find-bill").start;
   }
 
   #screen() {
@@ -366,6 +370,7 @@ export class ReopenedBillNavigation {
       .timeZone=${session.timeZone}
       .close=${this.#foot(session)}
       .closeStep=${session.bill && closePageStep(this.#close, session.bill.bill as PartyBill, { billName: reopenedBillName(session.bill, session.timeZone), changeCustomer: () => this.#changeCustomer(session), reread: () => session.read(), screen: () => this.#screen() })}
+      .pageInset=${this.#pageInset()}
       .customerBusy=${this.#close.busy(billId)}
       .changeCustomer=${
         session.bill &&

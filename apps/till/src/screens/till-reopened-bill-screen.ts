@@ -153,6 +153,7 @@ export class TillReopenedBillScreen extends LitElement {
   @property({ attribute: false }) timeZone?: string;
   @property({ attribute: false }) close?: ReopenedFoot;
   @property({ attribute: false }) closeStep: CloseBillStep | null = null;
+  @property({ attribute: false }) pageInset = 0;
   /** A payment or a refund has no answer yet: the bill cannot be changed or closed. */
   @property({ type: Boolean }) moneyMoves = false;
   @property({ attribute: false }) retry!: () => unknown;
@@ -452,6 +453,7 @@ export class TillReopenedBillScreen extends LitElement {
           ? html`<till-close-bill-dialog
               .step=${this.closeStep}
               .tableName=${reopenedBillPlace(bill)}
+              .panelInset=${this.pageInset}
             ></till-close-bill-dialog>`
           : nothing
       }`,

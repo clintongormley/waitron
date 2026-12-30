@@ -15,7 +15,9 @@ import { banner, tableOrder } from "../test/party-app-fixture.js";
 import type { BillPaymentView } from "./api/payments-api.js";
 import type { TillApp } from "./till-app.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
-import { beforeEach, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { resetPage } from "./widgets/test-helpers.js";
 import { equipmentItem } from "../test/pay-equipment-fixtures.js";
 import { deferred } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
@@ -441,6 +443,46 @@ it("changes the reopened Counter invoice's customer and closes at the revision t
   await expect
     .poll(() => api.closeReopenedBill!.mock.calls[0]?.[1])
     .toEqual({ how: "print", expectedRevision: 7 });
+});
+
+it("keeps Close's page and its customer's page in the order column's place, as Pay does", async () => {
+  onTestFinished(resetPage);
+  resetBox();
+  box.unchanged = false;
+  box.listed = { ...box.listed, saleId: "sale-12" };
+  box.bill = { invoiceType: "F1", recipient: ACME };
+  const { el } = await openFromBills({ getTill: invoiceTill(), ...changeApi() });
+  await expect.poll(() => foot(el)).toEqual(CLOSE);
+  pressClose(el);
+  await expect.poll(() => closePage(el)?.step.waiting).toBe(false);
+  const follows = async (shown: () => Element) => {
+    for (const [width, height, left] of [
+      [1280, 800, 860],
+      [800, 1024, 400],
+      [390, 844, 0],
+      [844, 390, 0],
+      [1024, 768, 604],
+    ] as const) {
+      await page.viewport(width, height);
+      await expect
+        .poll(
+          () => {
+            const drawn = shown().shadowRoot!.querySelector("wt-dialog")!;
+            const box = drawn.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
+            return [box.left, box.right];
+          },
+          { message: `${width} by ${height}` },
+        )
+        .toEqual([left, width]);
+    }
+  };
+  await follows(() => closePage(el)!);
+  inPage(el, "till-pay-invoice-line")!
+    .shadowRoot!.querySelector<HTMLElement>("[data-change-invoice]")!
+    .click();
+  const customer = () => el.shadowRoot!.querySelector("till-customer-change-screen");
+  await expect.poll(customer).toBeTruthy();
+  await follows(() => customer()!);
 });
 
 it("uses Full invoice from the bill menu without issuing it before close", async () => {
