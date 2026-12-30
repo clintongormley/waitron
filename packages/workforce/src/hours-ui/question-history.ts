@@ -86,27 +86,35 @@ export function questionAttendanceHistory(
       hidden.add(entry.extension!.respondsToEntryId!);
     }
   }
-  const earlierDeclines = new Set(
-    items.flatMap((item) =>
-      item.responseEntryIds.filter((id) => declineLabels.has(id)).slice(0, -1),
-    ),
-  );
+  const earlierDeclines = new Set<string>();
+  const reasons = new Map<string, string>();
+  for (const { responseEntryIds, declineReason } of items) {
+    const labelled = responseEntryIds.filter((id) => declineLabels.has(id));
+    for (const id of labelled.slice(0, -1)) earlierDeclines.add(id);
+    const last = labelled.at(-1) ?? responseEntryIds.at(-1);
+    if (last && declineReason) reasons.set(last, declineReason);
+  }
+  const managerReason = (id: string) => {
+    const reason = reasons.get(id);
+    return reason
+      ? html`&nbsp;·
+          <span class="decline-reason"
+            >${hoursText(locale, "hours.quoted_reason", { reason })}</span
+          >`
+      : nothing;
+  };
   const lines = history.map((entry, index) => {
     if (hidden.has(entry.entryId) || (!clockTimes && isClockEntry(entry))) return nothing;
     const declineLabel = declineLabels.get(entry.entryId);
     if (declineLabel) {
-      const declineReason =
-        !earlierDeclines.has(entry.entryId) &&
-        items.find((item) => item.responseEntryIds.includes(entry.entryId))?.declineReason;
       const reason =
         entry.correctionReason && !earlierDeclines.has(entry.entryId)
           ? `: ${entry.correctionReason}`
           : "";
       return html`<li>
         ${withHourArticle(declineLabel, entry.eventAt, entry.offsetMinutes)}
-        ${show(entry)}${reason}<span class="muted">
-          ·
-          ${t("attendance.declined_by_manager")}${declineReason ? html` · <span class="decline-reason">${hoursText(locale, "hours.quoted_reason", { reason: declineReason })}</span>` : nothing}</span
+        ${show(entry)}${reason}<span class="muted"
+          >&nbsp;· ${t("attendance.declined_by_manager")}${managerReason(entry.entryId)}</span
         >
       </li>`;
     }
@@ -134,7 +142,9 @@ export function questionAttendanceHistory(
     }
     const status = entry.correctionStatus;
     if (entry.entryKind === "correction" && status && status !== "requested")
-      return html`<li>${t(attendanceStatusKey(status))} ${show(entry)}</li>`;
+      return html`<li>
+        ${t(attendanceStatusKey(status))} ${show(entry)}${managerReason(entry.entryId)}
+      </li>`;
     if (entry.entryKind === "confirmation" && author === "worker")
       return html`<li>
         ${withHourArticle("attendance.you_answered", entry.eventAt, entry.offsetMinutes)}

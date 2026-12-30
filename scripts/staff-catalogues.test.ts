@@ -658,19 +658,19 @@ const tillScheduleAndTransferCodes = Object.fromEntries(
 it.each([
   [
     "ca-ES",
-    "Canvis de torn que m’ofereixen",
+    "Els meus canvis de torn",
     "Motiu que veurà {department} (opcional)",
     "fins que l’altre l’accepti",
   ],
   [
     "ca-ES-valencia",
-    "Canvis de torn que m’oferixen",
+    "Els meus canvis de torn",
     "Motiu que veurà {department} (opcional)",
     "fins que l’altre l’accepte",
   ],
   [
     "gl-ES",
-    "Cambios de quenda que me ofrecen",
+    "Os meus cambios de quenda",
     "Motivo que verá {department} (opcional)",
     "ata que o outro o acepte",
   ],

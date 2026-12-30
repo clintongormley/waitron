@@ -161,3 +161,31 @@ it("shows the short time when the day's time zone cannot be read", () => {
   );
   expect(host.querySelector("time")!.textContent).toBe("12:00");
 });
+
+it("quotes the manager once on the last declined time for a break-only request", () => {
+  const history = (["break_start", "break_end"] as const).map((kind, index) =>
+    attendanceEntry({
+      entryId: kind,
+      entryKind: "correction",
+      eventAt: index ? "2026-10-13T10:30:00.000Z" : "2026-10-13T10:00:00.000Z",
+      correctionStatus: "declined",
+      extension: {
+        ...extension,
+        authorKind: "manager",
+        direction: "worker_request",
+        missingEntryKind: kind,
+        respondsToEntryId: "request-" + kind,
+      },
+    }),
+  );
+  const item = attendanceItem({
+    status: "declined",
+    responseEntryIds: history.map((entry) => entry.entryId),
+    declineReason: "Already recorded",
+  });
+  const host = document.createElement("ul");
+  render(questionAttendanceHistory("en-GB", attendancePrompt({ history }), [item]), host);
+  expect(
+    [...host.querySelectorAll("li")].map((li) => li.textContent!.replace(/\s+/g, " ").trim()),
+  ).toEqual(["Declined 12:00", "Declined 12:30 · “Already recorded”"]);
+});
