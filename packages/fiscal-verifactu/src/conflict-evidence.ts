@@ -2,8 +2,10 @@ import { and, asc, eq, inArray, isNotNull, isNull, not, or, sql } from "drizzle-
 import { alias } from "drizzle-orm/sqlite-core";
 import { invoiceSeries, type Transaction } from "@waitron/db";
 import { IssuanceRefusedError } from "@waitron/fiscal";
+import { nodeId as brandNodeId } from "@waitron/shared";
 import "./errors.js";
 import { appendHistory, historyNodeForRecord } from "./history.js";
+import { currentSif, filedInstallation } from "./registro-sif.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
 import { verifactuIdentities } from "./schema/verifactu-identities.js";
@@ -158,6 +160,18 @@ export async function readActiveConflicts(
       evidenceId: lookup.id,
     });
   return active;
+}
+
+/** {@link readActiveConflicts} for a person to read, naming the box as its records file it. */
+export async function readShownConflicts(
+  tx: Transaction,
+  nodeId: string,
+): Promise<readonly ActiveConflict[]> {
+  const active = await readActiveConflicts(tx, nodeId);
+  if (active.length === 0) return active;
+  // A conflict is active only on the node's open installation.
+  const installationIdentity = filedInstallation(await currentSif(tx, brandNodeId(nodeId)));
+  return active.map((conflict) => ({ ...conflict, installationIdentity }));
 }
 
 export async function recordConflictEvidence(

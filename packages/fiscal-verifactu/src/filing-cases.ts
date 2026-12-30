@@ -9,6 +9,7 @@ import { verifactuRecords } from "./schema/verifactu-records.js";
 import { verifactuIdentities } from "./schema/verifactu-identities.js";
 import type { FilingCaseCause } from "./filing-states.js";
 import { appendHistory, CASE_NOTE_PREFIX, historyNodeForRecord } from "./history.js";
+import { filedInstallation } from "./registro-sif.js";
 import { verifactuHistory } from "./schema/verifactu-history.js";
 
 export type { FilingCaseCause };
@@ -340,6 +341,7 @@ function openCaseList(tx: Transaction, limit: number | null) {
         fechaHoraHusoGenRegistro: verifactuRecords.fechaHoraHusoGenRegistro,
         numeroInstalacion: verifactuIdentities.numeroInstalacion,
       },
+      installationBases: verifactuIdentities.bases,
       submission: {
         estado: verifactuSubmissions.estado,
         codigoError: verifactuSubmissions.codigoError,
@@ -400,7 +402,18 @@ export async function openFilingCases(tx: Transaction, limit: number | null) {
   const [{ total }] = await tx.select({ total: count() }).from(cases).where(openCase);
   const inList = listed.as("listed");
   const recordIds = tx.select({ registroId: inList.registroId }).from(inList);
-  return { cases: rows.map((row) => ({ ...row, ...filingCase(row) })), total, recordIds };
+  const found = rows.map((row) => ({
+    ...row,
+    ...filingCase(row),
+    record: {
+      ...row.record,
+      numeroInstalacion: filedInstallation({
+        numeroInstalacion: row.record.numeroInstalacion,
+        bases: row.installationBases,
+      }),
+    },
+  }));
+  return { cases: found, total, recordIds };
 }
 
 export async function openFilingCasesSummary(tx: Transaction) {

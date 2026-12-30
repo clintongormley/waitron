@@ -6,7 +6,7 @@ import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { recordSale } from "@waitron/core";
-import { invoiceSeries, withTransaction, type Database } from "@waitron/db";
+import { invoiceSeries, stampDeployment, withTransaction, type Database } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -17,13 +17,25 @@ import { seedTaxpayerWithSif, type SeededNodeWithSif } from "../test/fixtures.js
 import { setFreshManagementSignIn } from "../test/fresh-management-sign-in.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { registerSif } from "../test/sif-fixture.js";
-import { refusedWithCaseOpen, saleInput, steadyClock } from "../test/write-path-fixtures.js";
+import {
+  refusedByAeat,
+  refusedWithCaseOpen,
+  saleInput,
+  steadyClock,
+} from "../test/write-path-fixtures.js";
 import { VerifactuBackend } from "./backend.js";
 import { verifyBackupFiscalChains } from "./backup-verification-chain.js";
 import { appendToChain } from "./chain.js";
+import { readActiveConflicts } from "./conflict-evidence.js";
+import { openFilingCase } from "./filing-cases.js";
+import { readFilingOverview } from "./filing-overview.js";
 import { checkFiscalChains } from "./handover-chain-check.js";
+import { fiscalHoldings } from "./handover-holdings.js";
+import { fiscalUnreturned } from "./handover-unreturned.js";
 import { FISCAL_PERMISSIONS } from "./permissions.js";
 import { mountRecordRemedies } from "./record-remedy-routes.js";
+import { markReturnedInvoices, returnedInvoices } from "./returned-invoices.js";
+import { verifactuSeriesConflicts } from "./schema/verifactu-series-conflicts.js";
 import { softwareVersion } from "./software-identity.js";
 import { altaFor, seedSale, TEST_NIF, TEST_SISTEMA } from "./testing/seed.js";
 
@@ -273,4 +285,127 @@ describe("checking the box number of stored records", () => {
       expect(await check(barB.db)).toEqual(["broken", false]);
     },
   );
+});
+
+describe("the box number a person sees", () => {
+  const at = new Date("2026-03-01T14:00:00Z");
+  const overview = (db: Database, nodeId: string) =>
+    withTransaction(db, (tx) => readFilingOverview(tx, { nodeId, limit: null }));
+
+  it("a case shows the number AEAT holds", async () => {
+    const db = barA.db;
+    const seeded = await seedVenue(db);
+    for (const [number, bases] of [
+      ["0FY3V", B2],
+      ["0FY9A", PLAIN],
+      ["0FY9B", undefined],
+    ] as const) {
+      const { saleId } = await sell(db, await install(db, seeded, number, bases));
+      await withTransaction(db, (tx) => refusedWithCaseOpen(tx, saleId, at, 1161));
+    }
+
+    const { cases } = await overview(db, seeded.nodeId);
+
+    const shown = cases.map(({ record }) => record.numeroInstalacion).reverse();
+    expect(shown).toEqual(["B2-0FY3V", "0FY9A", "0FY9B"]);
+    expect(shown).toEqual(filed(db).map(({ box }) => box));
+  });
+
+  // The screen says the box has stopped when a case and a conflict carry one invoice and one name.
+  it("a conflict on a prefixed box still says the box has stopped", async () => {
+    const db = barB.db;
+    const box = await install(db, await seedVenue(db), "0FY3V", B2);
+    const { saleId, fiscal } = await sell(db, box);
+    await withTransaction(db, async (tx) => {
+      await refusedByAeat(tx, saleId, "3000");
+      await openFilingCase(tx, {
+        registroId: fiscal.recordId,
+        cause: "fiscal.huella_divergente",
+        evidence: { codigo: 3000, mensaje: null, csv: null },
+        now: at,
+      });
+      await tx.insert(verifactuSeriesConflicts).values({
+        sifId: box.sifId,
+        seriesId: box.seriesId,
+        invoiceIdentity: "B2-S-0FY3V/99",
+        recordedAt: at,
+        evidence: {
+          source: "consulta",
+          invoice: {
+            IDEmisorFactura: TEST_NIF,
+            NumSerieFactura: "B2-S-0FY3V/99",
+            FechaExpedicionFactura: "01-03-2026",
+          },
+          reference: null,
+          state: "Correcto",
+          fingerprint: null,
+          system: null,
+        },
+      });
+    });
+
+    const { cases, activeConflicts } = await overview(db, box.nodeId);
+
+    expect(cases[0]!.record).toMatchObject({
+      numSerieFactura: "B2-S-0FY3V/1",
+      numeroInstalacion: "B2-0FY3V",
+    });
+    expect(
+      activeConflicts.map((each) => [each.source, each.invoiceNumber, each.installationName]),
+    ).toEqual([
+      ["record", "B2-S-0FY3V/1", "B2-0FY3V"],
+      ["series", "B2-S-0FY3V/99", "B2-0FY3V"],
+    ]);
+    const stored = await withTransaction(db, (tx) => readActiveConflicts(tx, box.nodeId));
+    expect(stored.map((each) => each.installationIdentity)).toEqual(["0FY3V", "0FY3V"]);
+  });
+
+  it("a change of installation names each one as its own records do", async () => {
+    const db = barA.db;
+    await stampDeployment(db, "preproduction");
+    const seeded = await seedVenue(db);
+    await install(db, seeded, "0FY3V", PLAIN);
+    await install(db, seeded, "0FY9A", B2);
+    await install(db, seeded, "0FY9B", PLAIN);
+
+    const { missingHistory } = await overview(db, seeded.nodeId);
+
+    expect(
+      missingHistory.identityChanges
+        .slice(-2)
+        .map((each) => [each.earlierInstallationName, each.installationName]),
+    ).toEqual([
+      ["0FY3V", "B2-0FY9A"],
+      ["B2-0FY9A", "0FY9B"],
+    ]);
+  });
+
+  it("a returned invoice is found by either form of the number and shows the filed one", async () => {
+    const db = barB.db;
+    const box = await install(db, await seedVenue(db), "0FY3V", B2);
+    await appendNaming(db, box, "B2-0FY3V");
+    const ids = db.all<{ id: string }>(sql`select id from verifactu_records`).map(({ id }) => id);
+    await withTransaction(db, (tx) => markReturnedInvoices(tx, ids, at));
+    const search = async (text: string) => {
+      const request = { search: text, page: 0, sortKey: "", sortDirection: "ascending" } as const;
+      const { rows } = await withTransaction(db, (tx) => returnedInvoices(tx, request));
+      return rows.map((row) => [row.invoiceNumber, row.installation]);
+    };
+
+    expect(await search("B2-0FY3V")).toEqual([["A/900", "B2-0FY3V"]]);
+    expect(await search("0FY3V")).toEqual([["A/900", "B2-0FY3V"]]);
+    expect(await search("B3-0FY3V")).toEqual([]);
+  });
+
+  it("the old box's data names a chain as its records do, and its summary keeps the stored name", async () => {
+    await sell(barB.db, await install(barB.db, await seedVenue(barB.db), "0FY3V", B2));
+
+    const [chains, holdings] = await withBackup(barB.db, async (one, other) => [
+      await fiscalUnreturned(one, undefined),
+      await fiscalHoldings(other),
+    ]);
+
+    expect(chains.map(({ ids }) => ids.numeroInstalacion)).toEqual(["B2-0FY3V"]);
+    expect(holdings.map(({ numeroInstalacion }) => numeroInstalacion)).toEqual(["0FY3V"]);
+  });
 });

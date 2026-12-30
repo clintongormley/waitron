@@ -1,12 +1,15 @@
 import type { CanonicalValue } from "@waitron/membership";
 import { MalformedHoldingsError } from "@waitron/module";
 import type { BackupQuery, BackupValue } from "@waitron/store";
+import { filedInstallationOfRow } from "./registro-sif.js";
 
 export type ChainHead = {
   readonly nodeId: string;
   readonly sifId: string;
   readonly idSistemaInformatico: string;
   readonly numeroInstalacion: string;
+  /** The number the chain's records file, with any prefix of the venue's. */
+  readonly filedInstallation: string;
   readonly count: number;
   readonly secuencia: number;
   readonly headRegistroId: string;
@@ -47,7 +50,7 @@ export function text(value: BackupValue | undefined): string {
 /** One entry per (node, SIF) pair that has a record, ordered by those two, with its last record. */
 export async function* chainHeads(query: BackupQuery): AsyncGenerator<ChainHead> {
   for await (const chain of query.rows(
-    `select r.node_id, r.sif_id, s.id_sistema_informatico, s.numero_instalacion,
+    `select r.node_id, r.sif_id, s.id_sistema_informatico, s.numero_instalacion, s.bases,
        count(*) as records, max(r.secuencia) as head
      from verifactu_records r join verifactu_identities s on s.id = r.sif_id
      group by r.node_id, r.sif_id order by r.node_id, r.sif_id`,
@@ -68,6 +71,10 @@ export async function* chainHeads(query: BackupQuery): AsyncGenerator<ChainHead>
       sifId: text(chain.sif_id),
       idSistemaInformatico: text(chain.id_sistema_informatico),
       numeroInstalacion: text(chain.numero_instalacion),
+      filedInstallation: filedInstallationOfRow(
+        text(chain.numero_instalacion),
+        chain.bases === null ? null : text(chain.bases),
+      ),
       count: Number(required(chain.records)),
       secuencia: Number(required(chain.head)),
       headRegistroId,

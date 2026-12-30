@@ -1,0 +1,47 @@
+import { prefixOf } from "@waitron/shared";
+
+export type KeptCodes = readonly { readonly code: string; readonly purpose: string }[];
+
+/**
+ * The installation number as records file it: behind the prefix the codes kept with THAT
+ * installation share, or alone when they share none.
+ */
+export function filedInstallation(sif: {
+  readonly numeroInstalacion: string;
+  readonly bases: KeptCodes | null;
+}): string {
+  const codes = new Map(sif.bases?.map(({ code, purpose }) => [purpose, code]));
+  const prefix =
+    sif.bases?.length === 4
+      ? prefixOf({
+          seriesCode: codes.get("standard") ?? "",
+          fullSeriesCode: codes.get("full") ?? "",
+          correctiveSeriesCode: codes.get("corrective") ?? "",
+          fullCorrectiveSeriesCode: codes.get("full_corrective") ?? "",
+        })
+      : "";
+  return prefix === "" ? sif.numeroInstalacion : `${prefix}-${sif.numeroInstalacion}`;
+}
+
+/** `filedInstallation` of a row read in plain SQL, where the kept codes are JSON text. */
+export function filedInstallationOfRow(numeroInstalacion: string, bases: string | null): string {
+  return filedInstallation({
+    numeroInstalacion,
+    bases: bases === null ? null : (JSON.parse(bases) as KeptCodes),
+  });
+}
+
+/** `filedInstallation` of an installation not opened yet, whose codes already end in its number. */
+export function filedInstallationOfAllocation(allocation: {
+  readonly installationIdentity: string;
+  readonly series: KeptCodes;
+}): string {
+  const { installationIdentity: number, series } = allocation;
+  return filedInstallation({
+    numeroInstalacion: number,
+    bases: series.map(({ code, purpose }) => ({
+      code: code.slice(0, -`-${number}`.length),
+      purpose,
+    })),
+  });
+}

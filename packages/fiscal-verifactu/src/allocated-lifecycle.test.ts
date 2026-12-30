@@ -59,6 +59,7 @@ function request(
   action: string,
   identity = action === "setup" ? "S000001" : "P000042",
   target = node,
+  codes: readonly { readonly code: string; readonly purpose: string }[] = bases,
 ) {
   const binding = {
     module: "fiscal-verifactu",
@@ -76,7 +77,7 @@ function request(
     softwareId: "W1",
     environment: "preproduction" as const,
     installationIdentity: identity,
-    series: bases.map(({ code, purpose }) => ({ code: `${code}-${identity}`, purpose })),
+    series: codes.map(({ code, purpose }) => ({ code: `${code}-${identity}`, purpose })),
     source: action === "setup" ? ("initial-paper" as const) : ("paper" as const),
     issuedAt: "2026-10-13T09:00:00.000Z",
   };
@@ -121,7 +122,7 @@ function request(
     allocationId: candidate.allocationId,
     priorActivation: "none",
     incidentEvidence: approval.incidentEvidence,
-    requiredBases: bases,
+    requiredBases: codes,
     authority: {
       kind: "paper",
       trust,
@@ -153,10 +154,11 @@ function attempt<T>(
     source?: AllocationEvidenceSource;
     target?: ProvisionedNode;
     priorActivation?: "none" | "committed";
+    codes?: Parameters<typeof request>[3];
   } = {},
 ) {
   const target = options.target ?? node;
-  const held = request(action, options.identity, target);
+  const held = request(action, options.identity, target, options.codes);
   const source: AllocationEvidenceSource =
     options.source ??
     (async () => ({
@@ -223,6 +225,19 @@ it("the setup seed creates exactly the supplied SIF and every purpose without sc
     { code: "RF-S000001", purpose: "full_corrective", nextNumber: 1 },
   ]);
   expect(await allocationRows(suite.db)).toHaveLength(1);
+});
+
+it("the set-up command prints the box number with its prefix", async () => {
+  const codes = [
+    { code: "B2-S", purpose: "standard" },
+    { code: "B2-F", purpose: "full" },
+    { code: "B2-SR", purpose: "corrective" },
+    { code: "B2-FR", purpose: "full_corrective" },
+  ];
+  const report = await attempt("setup", (tx, operation) => seed.run(tx, node, operation), {
+    codes,
+  });
+  expect(report).toMatch(/^SIF \S+ \(installation B2-S000001\)$/);
 });
 
 it.each(["restore"])(

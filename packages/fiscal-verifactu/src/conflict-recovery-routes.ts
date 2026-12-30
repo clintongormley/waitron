@@ -3,7 +3,7 @@ import type { Hono } from "hono";
 import type { LiveModuleOperationScope, ModuleRouteContext } from "@waitron/module";
 import { createErrorBoundary, readJsonBody, type Logger } from "@waitron/server-kit";
 import { AppError, hasCode, isAppError } from "@waitron/shared";
-import { readActiveConflicts } from "./conflict-evidence.js";
+import { readShownConflicts } from "./conflict-evidence.js";
 import type { RecoveryConflictRef as ConflictRef } from "./conflict-types.js";
 import {
   conflictSourceId,
@@ -58,7 +58,7 @@ async function execute(
             authority,
             request.command.kind === "activate" ? request.command.input : undefined,
           );
-    const active = await readActiveConflicts(tx, scope.node.nodeId);
+    const active = await readShownConflicts(tx, scope.node.nodeId);
     if (
       conflict !== undefined &&
       committed === null &&

@@ -1,10 +1,13 @@
 // Side-effect only: registers this package's error codes on the shared `ErrorParams` registry.
 import "./errors.js";
 import { and, eq, isNull } from "drizzle-orm";
-import { AppError, prefixOf } from "@waitron/shared";
+import { AppError } from "@waitron/shared";
 import type { NodeId } from "@waitron/shared";
 import type { Transaction } from "@waitron/db";
+import type { KeptCodes } from "./filed-installation.js";
 import { verifactuIdentities } from "./schema/verifactu-identities.js";
+
+export { filedInstallation, filedInstallationOfRow } from "./filed-installation.js";
 
 export interface SifRegistration {
   id: string;
@@ -13,29 +16,9 @@ export interface SifRegistration {
   idSistemaInformatico: string;
   numeroInstalacion: string;
   /** The series codes kept with this installation, without its number; null when none were kept. */
-  bases: readonly { readonly code: string; readonly purpose: string }[] | null;
+  bases: KeptCodes | null;
   registradoEn: Date;
   revocadoEn: Date | null;
-}
-
-/**
- * The installation number as records file it: behind the prefix the codes kept with THAT
- * installation share, or alone when they share none.
- */
-export function filedInstallation(
-  sif: Pick<SifRegistration, "numeroInstalacion" | "bases">,
-): string {
-  const codes = new Map(sif.bases?.map(({ code, purpose }) => [purpose, code]));
-  const prefix =
-    sif.bases?.length === 4
-      ? prefixOf({
-          seriesCode: codes.get("standard") ?? "",
-          fullSeriesCode: codes.get("full") ?? "",
-          correctiveSeriesCode: codes.get("corrective") ?? "",
-          fullCorrectiveSeriesCode: codes.get("full_corrective") ?? "",
-        })
-      : "";
-  return prefix === "" ? sif.numeroInstalacion : `${prefix}-${sif.numeroInstalacion}`;
 }
 
 /** The id of `nodeId`'s open installation, or `undefined` when it has none. */

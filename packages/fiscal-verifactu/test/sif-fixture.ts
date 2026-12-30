@@ -76,7 +76,7 @@ export interface RegisterSifParams {
   bases?: readonly { code: string; purpose: string }[];
 }
 
-/** The table takes an activation's seven fields together; only `bases` and the keys are real here. */
+/** The table takes an activation's seven fields together; only `bases`, the keys and `approval.version` are real here. */
 function activationFields({ bases, numeroInstalacion }: RegisterSifParams) {
   if (bases === undefined) return {};
   return {
@@ -84,7 +84,7 @@ function activationFields({ bases, numeroInstalacion }: RegisterSifParams) {
     eventKey: `fixture-event-${numeroInstalacion}`,
     allocationKey: `fixture-allocation-${numeroInstalacion}`,
     allocation: {} as FiscalAllocation,
-    approval: {} as RecoveryApproval,
+    approval: { version: 1 } as RecoveryApproval,
     bases,
     result: {} as ActivationResult,
   };

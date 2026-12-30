@@ -39,6 +39,8 @@ export async function hasReturnedInvoices(tx: Transaction, saleId?: string): Pro
   );
 }
 
+const FILED_INSTALLATION = sql`json_extract(r.sistema_informatico, '$.NumeroInstalacion')`;
+
 export async function returnedInvoices(
   tx: Transaction,
   request: ReturnedInvoicesQuery,
@@ -50,7 +52,7 @@ export async function returnedInvoices(
   const matches = searching
     ? sql`with ranked as materialized (
         select r.id, waitron_search_rank(${request.search}, r.num_serie_factura,
-          n.name, r.node_id, s.numero_instalacion, r.sif_id, r.id, r.sale_id,
+          n.name, r.node_id, ${FILED_INSTALLATION}, r.sif_id, r.id, r.sale_id,
           r.corrects_registro_id) as search_rank ${joins}
       ), matched as (select * from ranked where search_rank is not null)`
     : sql`with matched as (select r.id, 0 as search_rank ${joins})`;
@@ -67,7 +69,7 @@ export async function returnedInvoices(
   const rows = tx.all<ReturnedInvoiceRecord & { breakdown: string | null }>(sql`
     ${matches}
     select r.id as recordId, r.sale_id as saleId, r.node_id as sourceNodeId,
-      n.name as sourceName, r.sif_id as generationId, s.numero_instalacion as installation,
+      n.name as sourceName, r.sif_id as generationId, ${FILED_INSTALLATION} as installation,
       r.secuencia as sequence, r.num_serie_factura as invoiceNumber,
       r.fecha_expedicion_factura as issueDate,
       case when r.tipo_registro = 'anulacion' then 'cancellation' else r.tipo_factura end as kind,
