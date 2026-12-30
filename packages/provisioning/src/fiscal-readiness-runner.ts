@@ -4,7 +4,12 @@ import { sql } from "drizzle-orm";
 import { recordSale } from "@waitron/core";
 import { openVenueDatabase, readVenue, stampDeployment, type Database } from "@waitron/db";
 import type { KeyRing } from "@waitron/credentials";
-import { prepareIssueClock, type FiscalContribution, type TrustedClock } from "@waitron/fiscal";
+import {
+  prepareIssueClock,
+  type FiscalContribution,
+  type FiscalSampleFailure,
+  type TrustedClock,
+} from "@waitron/fiscal";
 import { applyMigrations, migrationOptionsFor } from "@waitron/migrations";
 import { orderedMigrationSets, type WaitronModule } from "@waitron/module";
 import { nodeId, seriesId, jobOrigin, AppError } from "@waitron/shared";
@@ -68,6 +73,9 @@ export async function submitFiscalReadiness(args: {
   secret: unknown;
   ring: KeyRing;
   captureReply?: boolean;
+  /** For the certificate check, with `captureReply`: keeps the venue's `seriesCode`, says in
+   * `failure` why no answer came, and gives up a send still waiting once `signal` aborts. */
+  check?: { signal: AbortSignal };
   readinessInput: FiscalReadinessInput;
   initialOperations?: InitialVenueInput;
   now?: () => Date;
@@ -112,7 +120,7 @@ export async function submitFiscalReadiness(args: {
     `);
     const now = args.now ?? (() => new Date());
     // Two different sample databases can start their counters in the same installation minute.
-    if (args.captureReply) request.seriesCode = `T${testIdentity.slice(0, 18)}`;
+    if (args.captureReply && !args.check) request.seriesCode = `T${testIdentity.slice(0, 18)}`;
     const venue = await testVenue(db, request, modules, initial);
     const secret = args.contribution.provisioningSecret;
     if (secret !== undefined && (args.secret !== undefined || secret.required("preproduction")))
@@ -169,8 +177,12 @@ export async function submitFiscalReadiness(args: {
     }
     let refusal: FiscalTestResult | undefined;
     let reply: FiscalTestResult["reply"];
-    const uncertain = (): FiscalTestResult =>
-      reply === undefined ? { status: "uncertain" } : { status: "uncertain", reply };
+    let why: Pick<FiscalTestResult, "failure"> = {};
+    const uncertain = (): FiscalTestResult => ({
+      status: "uncertain",
+      ...(reply && { reply }),
+      ...why,
+    });
     let result;
     try {
       result = await args.contribution.drain(
@@ -187,6 +199,12 @@ export async function submitFiscalReadiness(args: {
                 refused(code, message) {
                   refusal = { status: "rejected", rejections: [{ code, message }] };
                 },
+                ...(args.check && {
+                  signal: args.check.signal,
+                  failed(failure: FiscalSampleFailure) {
+                    why = { failure };
+                  },
+                }),
               }
             : undefined,
           observeTestReply: args.captureReply
@@ -201,7 +219,7 @@ export async function submitFiscalReadiness(args: {
       return uncertain();
     }
     if (result.recordsAccepted > 0) return { status: "accepted" };
-    if (refusal) return refusal;
+    if (refusal) return { ...refusal, ...why };
     const rejections = await args.contribution.readinessRejections?.(
       db,
       venue.nodeId,

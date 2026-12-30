@@ -17,7 +17,7 @@ import {
   readCertMaterial,
 } from "./aeat-transport.js";
 import type { CertKind, CertMaterial } from "./aeat-transport.js";
-import { makeAuthority } from "../test/certificate-fixtures.js";
+import { makeAuthority, startAnsweringServer } from "../test/certificate-fixtures.js";
 import { openCertificate } from "./certificate-open.js";
 import {
   mintMtlsMaterial,
@@ -54,14 +54,17 @@ afterAll(async () => {
   if (server !== undefined) await server.close();
 });
 
-async function provision(certKind: string): Promise<void> {
+async function provision(
+  certKind: string,
+  file = { pfx: material.clientPfx, passphrase: material.clientPassphrase },
+): Promise<void> {
   await withTransaction(suite.db, (tx) =>
     putCredential(tx, ring, {
       personId: null,
       purpose: "fiscal.aeat",
       value: {
-        pfxBase64: material.clientPfx.toString("base64"),
-        passphrase: material.clientPassphrase,
+        pfxBase64: file.pfx.toString("base64"),
+        passphrase: file.passphrase,
         certKind,
       },
     }),
@@ -194,6 +197,34 @@ describe("the resolved client over a real client-certificate handshake", () => {
     await captureError(() => client.submit(anyCabecera(), [anyRegistro()]));
     expect(server.sawClientCn()).toBe(material.clientCn);
     expect(seenCertKind).toBe("representante");
+  });
+
+  it("gives up on a server that never answers once the signal aborts, and still closes", async () => {
+    const authority = makeAuthority();
+    await provision("representante", authority.issue());
+    const time = new AbortController();
+    const silent = await startAnsweringServer(authority, {
+      status: 200,
+      body: "",
+      hold: new Promise(() => {}),
+      onRequest: () => time.abort(),
+    });
+    const resolver = aeatClientResolver({
+      db: suite.db,
+      ring,
+      signal: time.signal,
+      endpointFor: () => silent.origin,
+      fetchFor: (m) => mtlsFetch(m, authority.caPem),
+    });
+    try {
+      const client = await resolver.resolve();
+      const error = await captureError(() => client.submit(anyCabecera(), [anyRegistro()]));
+      expect(error).toMatchObject({ kind: "network", cause: { name: "AbortError" } });
+      expect(silent.requests()).toBe(1);
+    } finally {
+      await resolver.closeAll();
+      await silent.close();
+    }
   });
 
   it("still reaches the server when ca is omitted, because the vaulted PFX bundles its own issuing CA", async () => {

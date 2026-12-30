@@ -38,6 +38,10 @@ export interface FiscalDutyDeps {
   readonly setupSample?: {
     unavailable: () => void;
     refused: (code: string, message: string | null) => void;
+    /** Told why the send gave no answer about the invoice itself, also beside the two above. */
+    failed?: (failure: FiscalSampleFailure) => void;
+    /** Once aborted, a send still waiting for its answer is given up. */
+    signal?: AbortSignal;
   };
   readonly observeTestReply?: (reply: { status: number; receivedAt: string; body: string }) => void;
   readonly log?: FiscalDutyLog;
@@ -47,6 +51,8 @@ export interface FiscalDutyDeps {
   /** Once aborted, a running drain claims no further batch. */
   readonly signal?: AbortSignal;
 }
+
+export type FiscalSampleFailure = Pick<FiscalCertificateAnswer, "reason" | "details">;
 
 export interface FiscalCertificateAnswer {
   readonly outcome: "installed" | "refused";

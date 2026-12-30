@@ -136,6 +136,7 @@ export const FISCAL_SLOT: FiscalContribution = {
     },
     now,
   ) => {
+    const sample = environment === "preproduction" ? setupSample : undefined;
     const resolver = aeatClientResolver(
       {
         db,
@@ -143,8 +144,8 @@ export const FISCAL_SLOT: FiscalContribution = {
         endpointFor: aeatEndpointFor(environment),
         fetchFor: mtlsFetch,
         reportUnreadableReply,
-        observeTestReply:
-          environment === "preproduction" && setupSample ? observeTestReply : undefined,
+        observeTestReply: sample ? observeTestReply : undefined,
+        signal: sample?.signal,
       },
       log,
     );

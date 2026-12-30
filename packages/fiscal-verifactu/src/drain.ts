@@ -25,6 +25,7 @@ import {
   type DrainClient,
   type SendingRefusal,
 } from "./aeat-transport.js";
+import { classify } from "./certificate-check.js";
 import {
   certificateNotAccepted,
   clearCertificateRefusal,
@@ -386,6 +387,7 @@ async function drainDue(
       t = respuesta.TiempoEsperaEnvio;
       if (dueCount < maxPorEnvio) break;
     } catch (error) {
+      sample?.failed?.(classify(error, sample.signal?.aborted === true));
       // The claim is committed, so back the batch off rather than leave it stuck `enviando`, and
       // stop. The batch stays counted, so the next sending slot is still reported.
       if (certificateNotAccepted(error)) {

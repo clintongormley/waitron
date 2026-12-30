@@ -206,6 +206,22 @@ describe("FISCAL_SLOT.drain with a stop signal", () => {
     },
   );
 
+  it.each(["production", "preproduction"] as const)(
+    "a setup sample's time limit cuts its send, and never ordinary filing (%s)",
+    async (environment) => {
+      const { signal } = new AbortController();
+      const failed = vi.fn();
+      await drainDueRecord(undefined, environment, {
+        setupSample: { unavailable: vi.fn(), refused: vi.fn(), failed, signal },
+      });
+      const cut = environment === "preproduction";
+      expect(refusedFetch.mock.calls.map(([, init]) => init?.signal)).toEqual([
+        cut ? signal : undefined,
+      ]);
+      expect(failed.mock.calls).toEqual(cut ? [[{ reason: "unreachable" }]] : []);
+    },
+  );
+
   it("control: with no signal, the due record is sent", async () => {
     await drainDueRecord();
     expect(refusedFetch).toHaveBeenCalled();
