@@ -179,6 +179,10 @@ export const catalanCorrections = {
     "El proveïdor de la targeta no ha fet la primera devolució i no s’ha enviat la resta. No s’ha retornat res més.",
   "give_back.under_way": "Devolució en curs",
   "give_back.done": "Fet",
+  "give_back.correct_receipt": "Corregeix el tiquet",
+  "give_back.correct_invoice": "Corregeix la factura",
+  "give_back.receipt_corrected": "Tiquet corregit",
+  "give_back.invoice_corrected": "Factura corregida",
   "give_back.refunded": "Retornat",
   "give_back.result_waiting": "Devolució pendent",
   "give_back.result_failed": "Devolució fallida",
@@ -468,6 +472,8 @@ export const catalanCorrections = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCorrections = {
+  "give_back.correct_receipt": "Corregix el tiquet",
+  "give_back.correct_invoice": "Corregix la factura",
   "give_back.reopened_tip": "El compte continua obert. No s’ha emés la correcció.",
   "give_back.reopened_bill": "El compte continua obert. No s’ha emés el document de devolució.",
   "bill_pay.balance": billMoneyWords("ca-ES-valencia")["bill_pay.balance"],

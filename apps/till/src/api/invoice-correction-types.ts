@@ -31,6 +31,8 @@ export interface InvoiceCorrectionView {
   pending: string;
   left: string;
   returned?: string;
+  /** Provider money already deducted from left. */
+  covered?: string;
   collectionCancelled?: true;
   reason: string;
   openedAt: string;

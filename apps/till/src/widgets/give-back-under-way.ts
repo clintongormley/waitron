@@ -770,7 +770,6 @@ export class TillGiveBackUnderWay extends LitElement {
       correction.reopenedBill
         ? t(tipOnly ? "give_back.reopened_tip" : "give_back.reopened_bill")
         : "",
-      // The red line above the foot's buttons already says it.
       waits === this.message ? "" : waits,
       finishes && closes ? t("give_back.uw_finish_unrecorded") : "",
     ].filter((line) => line !== "");
@@ -914,8 +913,9 @@ export class TillGiveBackUnderWay extends LitElement {
               ${fill(t("give_back.uw_back"), { back: withEarlier(correction.moneyBack, this.earlier), gross: withEarlier(amounts.refund, this.earlier) })}
             </p>`
       }
+      ${correction.covered && !correction.returned ? html`<p role="status">${elsewhereText(correction.covered)}</p>` : nothing}
       ${positive(amounts.kept) ? html`<p role="status">${fill(t("table.kept_as_tip"), { amount: money(amounts.kept) })}</p>` : nothing}
-      ${this.earlier?.collectionCancelled ? cancellationLines(left, correction.returned, told).map((line) => html`<p role="status">${line}</p>`) : nothing}
+      ${this.earlier?.collectionCancelled ? cancellationLines(left, correction.returned, told, correction.covered).map((line) => html`<p role="status">${line}</p>`) : nothing}
       ${amounts.tipOnly || this.earlier?.collectionCancelled || told || !(said || payout.showLeft) ? nothing : html`<p data-left>${said || t("give_back.uw_left").replace("{amount}", () => money(left))}</p>`}
       ${
         this.cashGiven === null

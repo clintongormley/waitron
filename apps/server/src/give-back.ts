@@ -376,7 +376,7 @@ async function resendRights(
  * recorded completed and the correction is left for the caller to file after commit. A first press
  * asks the rights the preview works out (5.4, D9), and is refused `give_back.changed` when its parts
  * differ from `body.expected` or, except when recording a hand-keyed card's refund, the receipt has a
- * refund not in `body.refundsSeen`. A resend of the same ids asks the rights worked out from the rows
+ * refund or payout-free correction missing from `body.refundsSeen`. A resend of the same ids asks the rights worked out from the rows
  * the first press wrote, its refund's permission judged as of that press; the person who wrote every
  * one of those rows is let through while they hold that permission or `payment.take`. A resend writes
  * nothing here and answers what those rows say now, marked `replayed`; on a separate terminal a
@@ -408,7 +408,11 @@ export async function giveBack(
       ask.request.way === "cash" &&
       cashInstead &&
       rows.reduce((sum, row) => sum + row.appliedAmount + row.tipAmount, 0) !==
-        cents(ask.request.cashAmount ?? ask.request.amount) + cents(ask.request.extra)
+        Math.min(
+          cents(ask.request.cashAmount ?? ask.request.amount),
+          cents(ask.request.amount) - pressLegs.covered,
+        ) +
+          cents(ask.request.extra)
     )
       throw new AppError("submission.id_reused", { submissionId: ask.ids.refund });
     if (!(await matchesPayout(tx, saleId, ask.request, rows)))
@@ -481,7 +485,10 @@ export async function giveBack(
       throw new AppError("give_back.changed", { saleId });
     throw error;
   });
-  if (partsKey(comparablePartsOf(plan.parts)) !== partsKey(ask.expected))
+  if (
+    plan.returned !== ask.returned ||
+    partsKey(comparablePartsOf(plan.parts)) !== partsKey(ask.expected)
+  )
     throw new AppError("give_back.changed", { saleId });
   const canChoose =
     ask.request.way !== OUTSIDE_WAITRON &&
@@ -501,7 +508,10 @@ export async function giveBack(
   const granted = await authorizeRights(tx, who, rights, refundOf);
   const refundRight = refundPermission(refundOf);
   const correction = plan.parts.find((part) => part.kind === "correction");
-  const leg = correction === undefined ? 0 : cents(correction.amount) - cents(plan.leftUnderWay);
+  const leg =
+    correction === undefined
+      ? 0
+      : cents(correction.amount) - cents(plan.leftUnderWay) - cents(plan.returned ?? "0.00");
 
   const cancelling = ask.request.cancelCollectionId !== undefined;
   if (
@@ -562,7 +572,7 @@ export async function giveBack(
       authorization,
     });
 
-  if (!cashInstead && !plan.manual && isCardWay(ask.request.way))
+  if (!cashInstead && !plan.manual && isCardWay(ask.request.way) && (leg > 0 || writes.length > 0))
     return {
       onReader: (refundDeps) =>
         giveBackOnReader(refundDeps, cfg, saleId, ask, {
@@ -715,6 +725,7 @@ export async function giveBack(
           authorization: granted.refund!,
         },
       );
+    if (leg === 0) fileAfter = opened.correction.id;
     if (leg > 0 && manual !== null) {
       const { refund: reserved } = await reserveTenderRefund(
         tx,

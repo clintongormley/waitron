@@ -822,6 +822,8 @@ plats o un import quan el compte ja està pagat, fes servir **Devolució** al ti
 
 Tria un motiu a **Motiu**. Un motiu com **Altres** també et demana una nota. Tria **Següent**.
 
+Si SumUp indica que ja s’han retornat 5 € i descomptes 7 € del tiquet, retornes 2 €. Si descomptes 5 €, tria **Corregeix el tiquet** o **Corregeix la factura**. No es retornen més diners.
+
 A **Com retornar**, tria’n un. Cadascun indica quant pots retornar d’aquella manera.
 Amb **Plats** o **Un import**, activa l’interruptor per retornar també la propina, l’import pagat de més o tots dos, segons el que apareix al costat.
 

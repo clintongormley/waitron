@@ -215,6 +215,7 @@ export async function giveBackBody(
       correction: randomUUID(),
       leg: randomUUID(),
     },
+    returned: previewed.json.returned,
     expected: (previewed.json as unknown as GiveBackPlan).parts,
     refundsSeen: await refundsSeenOn(app, cookie, saleId),
   };

@@ -97,6 +97,7 @@ export interface GiveBackOutcome {
      * `amount` is what it did. On an extra's tip refund, the overpayment's refund a reader stopped
      * before sending: this press never gives it back. */
     left?: string;
+    returned?: string;
   }[];
   /** A later part refused after an earlier one moved money. */
   refusal: { code: string; params: object } | null;
@@ -167,7 +168,8 @@ export interface GiveBackWrite {
   outsideNote?: string;
   ids: GiveBackSubmissionIds;
   expected: ComparablePart[];
-  /** The refunds the press knows of: those its window had read (`GiveBackView.refundIds`) and, for a
+  returned?: string;
+  /** The ids the press knows of: those its window had read (`GiveBackView.refundIds`) and, for a
    * rest, those its first press made. */
   refundsSeen: string[];
   /** Staff have already refunded the money on the separate terminal. */
@@ -206,6 +208,9 @@ export function parseGiveBackWrite(body: Record<string, unknown>): GiveBackWrite
     ...parseOutsideNote(body, request.way === OUTSIDE_WAITRON),
     ids,
     expected: comparablePartsOf(body.expected),
+    ...(body.returned === undefined
+      ? {}
+      : { returned: centsToDecimal(moneyCents(body.returned, "returned")) }),
     refundsSeen: sortedIds(body.refundsSeen, "refundsSeen"),
   };
 }
@@ -278,14 +283,14 @@ export async function readStoredGiveBack(
   return { refund: of(ids.refund), extra: of(ids.extra), correction };
 }
 
-/** Refuses `give_back.changed` when the receipt or an advance it can draw on has a refund that is
- * not in `known`. */
+/** Refuses `give_back.changed` when the receipt or an advance it can draw on has a new refund
+ * or a newly filed correction without a payout. */
 export async function refuseUnseenRefunds(
   tx: Transaction,
   saleId: SaleId,
   known: readonly string[],
 ): Promise<void> {
-  const now = await refundIdsOn(tx, await correctionPaymentSales(tx, saleId));
+  const { refundIds: now } = await refundIdsOn(tx, await correctionPaymentSales(tx, saleId));
   if (now.some((id) => !known.includes(id))) throw new AppError("give_back.changed", { saleId });
 }
 
@@ -400,6 +405,7 @@ export async function outcomeOf(
         .filter((leg) => leg.method === "cash" && leg.state === "completed")
         .reduce((total, leg) => total + leg.appliedAmount, 0);
       const back = row.state === "open" ? part.amount : legs.back;
+      const left = part.amount - back - legs.covered;
       const receiptPrint = await readCorrectionReceiptPrint(tx, cfg, row);
       answer.push({
         kind: "correction",
@@ -410,7 +416,9 @@ export async function outcomeOf(
         ...(cancellation ? { cancellation: true as const } : {}),
         ...(receiptPrint === undefined ? {} : { receiptPrint }),
         ...(cash === 0 ? {} : { cashGiven: centsToDecimal(cash) }),
-        ...(back < part.amount && { left: centsToDecimal(part.amount - back) }),
+        ...(left > 0 && { left: centsToDecimal(left) }),
+        ...(row.state === "filed" &&
+          legs.covered > 0 && { returned: centsToDecimal(legs.covered) }),
       });
       continue;
     }
@@ -464,6 +472,7 @@ export async function outcomeOf(
 export interface PressLegs {
   own: RefundRow[];
   back: number;
+  covered: number;
 }
 
 export async function legsOf(
@@ -471,11 +480,12 @@ export async function legsOf(
   stored: StoredGiveBack,
   ask: GiveBackWrite,
 ): Promise<PressLegs> {
-  if (stored.correction === undefined) return { own: [], back: 0 };
+  if (stored.correction === undefined) return { own: [], back: 0, covered: 0 };
   const { refunds, requestIds, money } = await readCorrectionLegs(tx, stored.correction.id);
   return {
     own: refunds.filter((_, index) => requestIds[index] === ask.ids.leg),
     back: money.completed,
+    covered: money.covered,
   };
 }
 
