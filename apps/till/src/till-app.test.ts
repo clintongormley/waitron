@@ -5590,14 +5590,15 @@ describe("the main-server strip", () => {
     expect(`${opened.origin}${opened.pathname}`).toBe(`${SPARE}/handover/emergency`);
   });
 
-  it.each(["online", "silent recovery", "manual check"])(
+  it.each(["online", "silent recovery", "manual check", "short outage"])(
     "a kitchen display rereads its station as soon as the box answers after %s",
     async (recovery) => {
       const read = vi.fn().mockResolvedValue({ stations: [] });
-      const { el, router, fetchImpl } = await mount([], {
+      const servers = recovery === "silent recovery" ? [bothServers[1]!] : [];
+      const { el, router, fetchImpl } = await mount(servers, {
         getTill: vi
           .fn()
-          .mockResolvedValue({ ...till, servers: [], formFactor: kdsFormFactor, capabilities: [] }),
+          .mockResolvedValue({ ...till, servers, formFactor: kdsFormFactor, capabilities: [] }),
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "dev-1",
           formFactor: "kds",
@@ -5606,14 +5607,28 @@ describe("the main-server strip", () => {
         getDeviceStationScreen: read,
       });
       expect(read).toHaveBeenCalled();
+      if (recovery === "online") {
+        read.mockReturnValueOnce(new Promise(() => undefined));
+        station(el)!.live!.dispatchEvent(new Event("down"));
+        await settle(el);
+      }
+      if (recovery === "short outage")
+        vi.mocked(fetchImpl).mockImplementation(async () =>
+          Response.json({ acceptingSales: true }),
+        );
       router.start();
       onTestFinished(() => router.stop());
-      await vi.advanceTimersByTimeAsync(5000);
-      expect(router.refusesNewRequests).toBe(true);
+      await vi.advanceTimersByTimeAsync(recovery === "silent recovery" ? 16000 : 5000);
+      if (recovery === "silent recovery") expect(router.noBoxAnswering).toBe(false);
+      expect(router.refusesNewRequests).toBe(recovery !== "short outage");
       read.mockClear();
       vi.mocked(fetchImpl).mockImplementation(async () => Response.json({ acceptingSales: true }));
-      if (recovery === "online") window.dispatchEvent(new Event("online"));
-      else if (recovery === "silent recovery") await vi.advanceTimersByTimeAsync(5000);
+      if (recovery === "online" || recovery === "short outage") {
+        const fail = recovery === "online" ? holdNextFetch(fetchImpl) : undefined;
+        if (fail) void router.probeNow();
+        window.dispatchEvent(new Event("online"));
+        fail?.();
+      } else if (recovery === "silent recovery") await vi.advanceTimersByTimeAsync(5000);
       else await router.checkNow();
       await settle(el);
       expect(router.refusesNewRequests).toBe(false);

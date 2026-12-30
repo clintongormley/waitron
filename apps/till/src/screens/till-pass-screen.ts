@@ -255,6 +255,10 @@ export class TillPassScreen extends LitElement {
       if (board) this.#adoptBoard(board);
       else void this.#reload(undefined, true);
     } else void this.#loadChoice();
+    // A live read lost with the network may still be waiting for its deadline.
+    this.live?.addEventListener("kitchen-recovered", () => void this.#refresh(), {
+      signal: this.#refreshLifetime.signal,
+    });
     this.#liveRefresh = queuedLiveRefresh(this.live, {
       types: TILL_LIVE_TYPES.pass!,
       run: () => this.#refresh(),

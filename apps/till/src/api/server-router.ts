@@ -273,10 +273,16 @@ export class ServerRouter extends EventTarget {
     if (this.#chart === null || chart.body.term > this.#chart.body.term) this.#chart = chart;
   }
 
-  kitchenDisplay = false;
+  refreshKitchen?: () => void;
+  #onlineCheck = false;
 
   readonly #online = () => {
-    if (this.kitchenDisplay) void this.checkNow();
+    if (!this.refreshKitchen) return;
+    this.#onlineCheck = true;
+    const pending = this.#round;
+    void this.checkNow().then(() => {
+      if (pending && this.#started && this.refreshKitchen && this.#waiting) void this.checkNow();
+    });
   };
 
   start(): void {
@@ -320,6 +326,7 @@ export class ServerRouter extends EventTarget {
    * let an older round resolving last undo a newer round's move. */
   probeNow(): Promise<void> {
     if (this.#round === undefined) {
+      const wasWaiting = this.#waiting || this.refusesNewRequests;
       const hadSalesWait = this.salesWait !== undefined;
       const startedAt = Date.now();
       this.#clearTimer();
@@ -327,13 +334,17 @@ export class ServerRouter extends EventTarget {
         this.#round = undefined;
         if (this.#shouldPoll()) {
           // A lost route to the box need not cause a browser online event.
-          const step = this.kitchenDisplay && this.#noBoxAnswering ? 0 : this.#retryStep;
+          const step = this.refreshKitchen ? 0 : this.#retryStep;
           const delay = this.#waiting
             ? this.#intervalMs * Math.min(2 ** step, 6)
             : Math.max(0, this.#intervalMs - (Date.now() - startedAt));
           this.#nextCheckAt = performance.now() + delay;
           this.#timer = setTimeout(() => void this.probeNow(), delay);
         }
+        const online = this.#onlineCheck;
+        this.#onlineCheck = false;
+        if ((wasWaiting || online) && !this.#waiting && !this.refusesNewRequests)
+          this.refreshKitchen?.();
         if (hadSalesWait || this.salesWait !== undefined)
           this.dispatchEvent(new Event("sales-wait-changed"));
       });

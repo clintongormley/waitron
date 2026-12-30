@@ -182,15 +182,9 @@ export class TillBoxConnection {
     this.options.resetSession();
   };
 
-  #refused = false;
+  readonly #refreshKitchen = () => this.live?.dispatchEvent(new Event("kitchen-recovered"));
+
   readonly #onServerState = (): void => {
-    const refused = this.host.router?.refusesNewRequests ?? false;
-    if (this.#refused && !refused && this.#liveKind === "kds_station") {
-      this.live?.dispatchEvent(
-        new CustomEvent("change", { detail: { types: TILL_LIVE_TYPES.station } }),
-      );
-    }
-    this.#refused = refused;
     if (this.host.router?.noBoxAnswering) this.options.lostConnection();
     this.#watchMainSilence();
     if (this.mainServerStrip() === undefined) {
@@ -288,8 +282,9 @@ export class TillBoxConnection {
     this.host.router?.addEventListener("state-changed", this.#onServerState);
     this.host.router?.addEventListener("sales-wait-changed", this.options.onSalesWait);
     this.#subscribedRouter = this.host.router;
-    this.#refused = this.host.router?.refusesNewRequests ?? false;
-    if (this.host.router) this.host.router.kitchenDisplay = this.#liveKind === "kds_station";
+    if (this.host.router)
+      this.host.router.refreshKitchen =
+        this.#liveKind === "kds_station" ? this.#refreshKitchen : undefined;
     this.#watchMainSilence();
   }
 
@@ -301,7 +296,7 @@ export class TillBoxConnection {
     this.#subscribedRouter?.removeEventListener("server-changed", this.#onServerChanged);
     this.#subscribedRouter?.removeEventListener("state-changed", this.#onServerState);
     this.#subscribedRouter?.removeEventListener("sales-wait-changed", this.options.onSalesWait);
-    if (this.#subscribedRouter) this.#subscribedRouter.kitchenDisplay = false;
+    if (this.#subscribedRouter) this.#subscribedRouter.refreshKitchen = undefined;
     this.#subscribedRouter = undefined;
   }
 
@@ -328,7 +323,8 @@ export class TillBoxConnection {
     previousDeviceId: string | undefined,
     deviceId: string,
   ): void {
-    if (this.host.router) this.host.router.kitchenDisplay = kind === "kds_station";
+    if (this.host.router)
+      this.host.router.refreshKitchen = kind === "kds_station" ? this.#refreshKitchen : undefined;
     if (kind !== undefined && LIVE_STREAM_KINDS.includes(kind)) {
       if (
         this.live === undefined ||
@@ -393,7 +389,7 @@ export class TillBoxConnection {
   }
 
   clearLive(): void {
-    if (this.host.router) this.host.router.kitchenDisplay = false;
+    if (this.host.router) this.host.router.refreshKitchen = undefined;
     this.#liveKind = undefined;
     this.#pauseLive();
     this.live = undefined;
