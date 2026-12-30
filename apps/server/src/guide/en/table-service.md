@@ -1135,7 +1135,7 @@ new · +€36.50**: tap it to see the order and send it from there.
 
 On **Order**, the bottom of the screen keeps **Menu**, **Pay** with the bill's amount, and **Send**
 with the number of dishes it will send, such as **Send 5**. When an open bill has nothing left to pay, the
-[buttons that close it](table-service.md#close-paid-bill) take the place of **Pay** and **Send**. Once every bill with dishes is paid in
+[buttons that close it](table-service.md#close-paid-bill) take the place of **Pay** and **Send**. A [reopened bill](table-service.md#print-bill) can have another button in place of **Send**. Once every bill with dishes is paid in
 full and closed, and there are no dishes to send, it shows **Menu** and **Finish table**. Each course heading over your new dishes
 shows when they go to the kitchen. Dishes marked **sends now** go when you send. A held course waits until
 you fire it. On any round, send sharing plates and mains together to start the sharing plates and
@@ -1347,7 +1347,7 @@ When every bill with dishes is paid in full and closed, and there are no dishes 
 a wide till. The till opens an empty bill for the round.
 
 Otherwise, the foot keeps **Pay** and **Send**, or shows the
-[buttons that close the bill](table-service.md#close-paid-bill) when it has nothing left to pay. **Send** is grey when you have nothing to send.
+[buttons that close the bill](table-service.md#close-paid-bill) when it has nothing left to pay. A [reopened bill](table-service.md#print-bill) can have another button in place of **Send**. **Send** is grey when you have nothing to send.
 **Pay** shows what this bill still owes,
 including dishes not yet sent, less any card payment still waiting for an answer. Without **Take payments**, **To pay** shows that amount instead of
 **Pay**. When more than one bill still has an amount to pay, look for **Still to pay at this table**. It includes

@@ -839,6 +839,65 @@ describe("Email and Close, no changes on a reopened bill with money left to pay 
     expect(row(el)).not.toBeNull();
   });
 
+  it("keeps the refusal of Close, no changes on an overpaid bill whose foot then has no button", async () => {
+    const extra = { outstanding: "-9.50", overpaid: "9.50" };
+    const { el, api, box } = await openOwing(
+      {
+        prints: false,
+        bill: extra,
+        balance: { ...extra, received: "129.50", payments: [paymentOf({ applied: "129.50" })] },
+        api: same(),
+      },
+      [{ code: "bill.changed_since_last_close", status: 409 }],
+    );
+    box.revision = 9;
+    vi.mocked(api.getInvoiceDeliveryOptions).mockResolvedValue(
+      await due.getInvoiceDeliveryOptions(),
+    );
+    await pressRight(el, "close");
+    await expect.poll(() => right(el, "close")).toBeUndefined();
+    await expect.poll(() => row(el)?.disabled).toBe(false);
+    expect(words(el)).toEqual([]);
+    expect(redLine(el)).toBe(codeMessage("bill.changed_since_last_close"));
+    const line = tableOrder(el).shadowRoot!.querySelector("[data-order-foot-bar] [data-error]")!;
+    expect(line.checkVisibility()).toBe(true);
+  });
+
+  it.each([
+    ["Close, no changes", "close", true],
+    ["Print the bill", "print", true],
+    ["Close, no changes, pressed with the focus elsewhere", "close", false],
+    ["Print the bill, pressed with the focus elsewhere", "print", false],
+  ] as const)(
+    "puts the focus a closing button held on the order's menu: %s",
+    async (_, way, onButton) => {
+      const { el } = await openOwing(way === "close" ? { api: same() } : {});
+      await expect.poll(() => right(el, way)?.disabled).toBe(false);
+      pastEarlyPress();
+      if (onButton) {
+        right(el, way)!.focus();
+        await userEvent.keyboard("{Enter}");
+      } else right(el, way)!.click();
+      await expect.poll(() => tableOrder(el).bills[0]!.status).toBe("placed");
+      await expect.poll(() => right(el, way)).toBeUndefined();
+      await flush(el, 6);
+      expect(focused(el)?.hasAttribute("data-table-menu") ?? false).toBe(onButton);
+    },
+  );
+
+  it("leaves focus in the window that asks whether the table paid", async () => {
+    const { el } = await openOwing({ bill: { fromCopy: true }, api: same() }, [copied]);
+    await expect.poll(() => right(el, "close")?.disabled).toBe(false);
+    pastEarlyPress();
+    right(el, "close")!.focus();
+    await userEvent.keyboard("{Enter}");
+    const asks = () => el.shadowRoot!.querySelector("till-copied-bill-dialog");
+    await expect.poll(asks).not.toBeNull();
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(asks());
+    await flush(el, 6);
+    expect(el.shadowRoot!.activeElement).toBe(asks());
+  });
+
   it("asks whether the table paid when Close, no changes is refused on a copied bill", async () => {
     const { el } = await openOwing({ bill: { fromCopy: true }, api: same() }, [copied]);
     await pressRight(el, "close");

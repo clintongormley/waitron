@@ -19,6 +19,7 @@ import {
 } from "../state/bill-state.js";
 import "../widgets/bill-code-sheet.js";
 import { servableDishes, serveListed } from "../widgets/dish-format.js";
+import { focusIn } from "../widgets/focus-in.js";
 import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdjustTarget } from "../state/adjust-target.js";
@@ -409,6 +410,12 @@ export class TableOrderBillDocuments {
 
   refocusAfterChoice(): void {
     const root = this.options.host.renderRoot as ShadowRoot;
+    const closing = root.activeElement?.closest<HTMLElementTagNameMap["wt-button"]>(
+      '[data-foot^="reopened-"]',
+    );
+    // A greyed button loses the focus to the page once it has drawn itself.
+    if (closing?.disabled)
+      void focusIn(this.options.host, "[data-table-menu]", { preventScroll: true });
     if (root.querySelector("[data-bill-print-panel]")) {
       if (this.#printChoiceOpener === undefined)
         this.#printChoiceOpener =

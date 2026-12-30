@@ -1180,7 +1180,7 @@ nuevos · +36,50 €**: tócalo para ver el pedido y enviarlo desde allí.
 En **Pedido**, la parte de abajo de la pantalla mantiene **Carta**, **Cobrar** con el importe de la
 cuenta y **Enviar** con el número de platos que enviará, como **Enviar 5**. Cuando en una cuenta
 abierta no queda nada por pagar, en lugar de **Cobrar** y **Enviar** aparecen los
-[botones para cerrarla](table-service.md#close-paid-bill). Si todas las cuentas con platos están pagadas
+[botones para cerrarla](table-service.md#close-paid-bill). Una [cuenta reabierta](table-service.md#print-bill) puede tener otro botón en lugar de **Enviar**. Si todas las cuentas con platos están pagadas
 por completo y cerradas, y no quedan platos por enviar, aparecen **Carta** y **Cerrar mesa**. Cada título de orden del
 plato indica cuándo salen los platos nuevos. Si un orden está en espera, queda pendiente hasta que
 lo marches. En cualquier ronda, envía Pica pica y Platos principales juntos para
@@ -1405,7 +1405,7 @@ elige **Cerrar mesa** al pie del pedido cuando se vayan los clientes. Para otra 
 toca un plato en una pantalla ancha. Se abre una cuenta vacía para la ronda.
 
 En los demás casos, el pie mantiene **Cobrar** y **Enviar**, o muestra los
-[botones para cerrar la cuenta](table-service.md#close-paid-bill) si no queda nada por pagar. **Enviar** aparece en gris cuando no
+[botones para cerrar la cuenta](table-service.md#close-paid-bill) si no queda nada por pagar. Una [cuenta reabierta](table-service.md#print-bill) puede tener otro botón en lugar de **Enviar**. **Enviar** aparece en gris cuando no
 tienes nada que enviar. **Cobrar** muestra lo que aún debe esta cuenta, incluidos los platos sin enviar y descontados los pagos con tarjeta que aún esperan respuesta. Sin **Cobrar pagos**, **A pagar** muestra ese importe en
 lugar de **Cobrar**. Si más de una cuenta tiene aún un importe por pagar, consulta **Queda por pagar en la
 mesa**. Incluye los platos sin enviar de cualquiera de las cuentas de la mesa y descuenta los pagos

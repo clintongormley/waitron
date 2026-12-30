@@ -1235,7 +1235,7 @@ exemplo **Pedido 5 novos · +36,50 €**. Tócao para ver o pedido e envialo de
 
 En **Pedido**, ao pé da pantalla tes **Carta**, **Cobra** co importe da conta e **Envía** co
 número de pratos que vas enviar, por exemplo **Envía 5**. Cando nunha conta aberta non queda nada por
-pagar, en lugar de **Cobra** e **Envía** aparecen os [botóns para pechala](table-service.md#close-paid-bill). Unha vez pagadas e pechadas todas as
+pagar, en lugar de **Cobra** e **Envía** aparecen os [botóns para pechala](table-service.md#close-paid-bill). Unha [conta reaberta](table-service.md#print-bill) pode ter outro botón no lugar de **Envía**. Unha vez pagadas e pechadas todas as
 contas con pratos, e sen pratos por enviar, verás **Carta** e **Pecha a mesa**. A cabeceira de cada quenda de pratos novos
 indica cando van á cociña. Os pratos coa marca **envíase agora** van cando envías o pedido.
 Unha quenda en espera agarda ata que a mandes preparar. En calquera rolda, envía xuntos os pratos
@@ -1453,7 +1453,7 @@ cando marchen os comensais. Se piden outra rolda, no móbil toca **Carta** a car
 nunha pantalla ancha, toca un prato. Ábrese unha conta baleira para a rolda.
 
 Nos demais casos, ao pé do pedido verás **Cobra** e **Envía**, ou os
-[botóns para pechar a conta](table-service.md#close-paid-bill) se non queda nada por pagar. **Envía** aparece en gris se non
+[botóns para pechar a conta](table-service.md#close-paid-bill) se non queda nada por pagar. Unha [conta reaberta](table-service.md#print-bill) pode ter outro botón no lugar de **Envía**. **Envía** aparece en gris se non
 tes nada que enviar. **Cobra** indica canto queda por pagar nesta conta, incluídos os pratos sen
 enviar e descontando os pagamentos con tarxeta que aínda agardan resposta. Se non tes **Cobra pagamentos**, verás ese importe en **Por pagar**. Se máis dunha conta ten
 aínda un importe por pagar, mira **Queda por pagar nesta mesa**. Inclúe os pratos que aínda non

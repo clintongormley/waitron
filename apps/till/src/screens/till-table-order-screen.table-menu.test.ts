@@ -2515,7 +2515,7 @@ describe("Email in the menu, and Print the bill, Send or Close, no changes at th
     [
       "whose dishes are newer than its total",
       reopened,
-      { emails: { unchanged: true }, linesRead: { billId: "wo-1", settled: false }, revision: 99 },
+      { emails: { unchanged: true }, linesRead: { billId: "wo-1" }, revision: 99 },
       ["Email"],
       [PAY, "Send"],
     ],

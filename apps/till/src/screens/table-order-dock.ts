@@ -131,7 +131,9 @@ export class TableOrderDock {
                 ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
                 : draft !== null && this.options.selecting()
                   ? this.options.dishes().selectionFoot(draft, this.screen.footRefusals)
-                  : reopened === null && !this.options.pay().footPays()
+                  : reopened === null &&
+                      !this.options.pay().footPays() &&
+                      this.screen.footRefusals === nothing
                     ? nothing
                     : this.#foot(draft, sendHelp, paid, closes)
         }
