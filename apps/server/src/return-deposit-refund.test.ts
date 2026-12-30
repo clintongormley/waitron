@@ -7,7 +7,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { raiseAdvancesElsewhere } from "./bill-refund-alerts.js";
-import { readFindBill } from "./find-bill-bills.js";
+import { readFindBill, readFindBills } from "./find-bill-bills.js";
 import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { addDish } from "./testing/added-dish.js";
@@ -457,6 +457,45 @@ async function closedTooSoon(act: (at: Booked) => Promise<unknown>) {
 }
 const EARLY = OLD_BOX.filter(([how]) => /(gave|kept) it (back )?in Bookings/.test(how));
 
+it.each(OLD_BOX.filter(([, , , before]) => !before))(
+  "says the same in Bills as in Pay after Reopen bill when the 5.00 was paid before hearing the old box %s",
+  async (...[, act]) => {
+    const { now, billId } = await closedTooSoon(act);
+    await on(now).reopen(billId);
+    const { outstanding } = await on(now).onAdvance.balance(billId);
+    const [one, list] = await inTx(now.venue, async (tx) => [
+      await readFindBill(tx, billId),
+      await readFindBills(tx, {
+        q: "",
+        page: 0,
+        sort: { key: "openedAt", direction: "ascending" },
+      }),
+    ]);
+    const listed = list.rows.find((row) => row.workingOrderId === billId);
+    expect([one?.stillOwed, listed?.stillOwed]).toEqual([outstanding, outstanding]);
+  },
+);
+
+it("says the same in Bills as in Pay after Reopen bill when the bill took less than was booked", async () => {
+  const box = await provisionOldBox(main.db);
+  const { app, cookie, adminId } = box.venue;
+  const party = { dishes: ["Small plate"], amount: "10.00", invoice: "ticket" } as const;
+  const { billId, advanceSaleId } = await bookedParty(box, "Set dinner", party);
+  const path = `/api/working-orders/${billId}/booking-payments`;
+  const body = {
+    submissionId: randomUUID(),
+    advanceSaleId,
+    keepDifference: true,
+    expectedKept: "5.00",
+    override: { personId: adminId, pin: "1234" },
+  };
+  on(box).ok(await send(app, cookie, "POST", path, body));
+  await on(box).reopen(billId);
+  expect((await on(box).onAdvance.balance(billId)).outstanding).toBe("0.00");
+  const bill = await inTx(box.venue, (tx) => readFindBill(tx, billId));
+  expect(bill).toMatchObject({ total: "5.00", paid: "5.00", stillOwed: "0.00" });
+});
+
 it.each(EARLY)("frees the table by Finish table first when the old box %s", async (...[, act]) => {
   const { now, party, serve, reopenAndPrint, filed } = await closedTooSoon(act);
   await serve(1, 2, 3);
@@ -471,14 +510,24 @@ it.each(EARLY)("frees the table after Reopen and Print when the old box %s", asy
   const path = closeWithoutPayingPath(billId);
   const read = () => send(app, cookie, "GET", path);
   const nothing = { status: 409, json: { code: "bill.nothing_outstanding" } };
+  const unserved = (count: number) => ({
+    status: 409,
+    json: {
+      code: "bill.unserved_dishes",
+      params: { canStop: false, dishes: Array(count).fill({ released: expect.any(Boolean) }) },
+    },
+  });
+  expect(await read()).toMatchObject(nothing); // Closed, it owes nothing.
   await reopenAndPrint();
+  expect(await read()).toMatchObject(unserved(3));
   await serve(1);
-  expect(await read()).toMatchObject(nothing); // Two of its dishes are not served.
+  expect(await read()).toMatchObject(unserved(2));
   await serve(2, 3);
   const records = fiscalRecordCount(now.venue);
   const { json: view } = await read();
   const money = { served: { total: "15.00" }, paid: "5.00", unpaid: "10.00", refusal: null };
-  expect(view).toMatchObject({ ...money, needs: ["sale.void"] });
+  const payments = [{ method: "cash", amount: "5.00" }];
+  expect(view).toMatchObject({ ...money, payments, needs: ["sale.void"] });
   const asked = { ...(await cancelBillRequest(db, billId, view.shown)), ending: "unpaid" };
   const press = (by = {}) => send(app, cookie, "POST", path, { ...asked, ...by });
   expect((await press()).json).toMatchObject({ params: { permission: "sale.void" } });
@@ -490,3 +539,23 @@ it.each(EARLY)("frees the table after Reopen and Print when the old box %s", asy
   expect(await read()).toMatchObject(nothing); // Left unpaid already.
   expect(await filed()).toBe("15.00");
 });
+
+it.each([
+  ["2.00", { payments: ["3.00", "10.00"], paid: "13.00", unpaid: "2.00" }],
+  ["5.00", { payments: ["10.00"], paid: "10.00", unpaid: "5.00" }],
+])(
+  "adds up what a closed bill's payments still count for once %s went back",
+  async (back, money) => {
+    const box = await provisionOldBox(main.db);
+    const { app, cookie, cfg } = box.venue;
+    const { advances, settled, ok } = on(box);
+    const billId = await advances.seated("Small plate", "Small plate", "Small plate");
+    await advances.advance(billId, "10.00");
+    const cashId = await settled.pay(billId, "cash", "5.00");
+    for (const no of [1, 2, 3]) await inTx(box.venue, (tx) => serveLine(tx, cfg, billId, no));
+    ok(await settled.refund(billId, cashId, back));
+    const { json } = await send(app, cookie, "GET", closeWithoutPayingPath(billId));
+    const payments = money.payments.map((amount) => ({ method: "cash", amount }));
+    expect(json).toMatchObject({ ...money, payments });
+  },
+);

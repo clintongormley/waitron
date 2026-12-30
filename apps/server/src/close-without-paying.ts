@@ -258,7 +258,7 @@ export interface CloseWithoutPayingView {
   sent: CloseGroup & { cancelSlip: boolean };
   /** `cancelSlip`: some of it is on HOLD paper, so the close sends a Hold Cancelled slip. */
   held: CloseGroup & { cancelSlip: boolean };
-  /** What each payment has kept, tips aside; on a closed bill, before refunds made since it closed. */
+  /** What each payment has kept, tips aside; on a closed bill, its part of `paid`. */
   payments: { method: string; amount: Decimal }[];
   paid: Decimal;
   /** The tips the received payments still hold. */
@@ -322,7 +322,7 @@ async function readPaid(tx: Transaction, billId: string) {
   const onAccount = kept.some(({ row }) => money.advances.payments.has(row.id));
   return {
     money,
-    kept,
+    kept: kept.map(({ row, netApplied }) => ({ method: row.method, amount: netApplied })),
     onAccount,
     paid: centsOf(kept.map(({ netApplied }) => netApplied)),
     tips: centsOf(tipsHeld(money.held)),
@@ -364,7 +364,7 @@ export async function prepareCloseWithoutPaying(
       ? [await readCounterBill(tx, billId)]
       : (await readBillsOfParties(tx, [partyId])).get(partyId)!;
   const bill = bills.find((row) => row.workingOrderId === billId)!;
-  // One the day close left unpaid can still be cancelled, its table freed or not.
+  // A bill the day close left unpaid can still be cancelled, its table freed or not.
   const byDayClose = await leftUnservedByDayClose(tx, billId, cfg.nodeId);
   const owing = byDayClose ? { ...bill, leftUnpaid: false } : bill;
   const settled = partyId === null ? undefined : await settledCloseMoney(tx, bill);
@@ -409,7 +409,7 @@ export async function prepareCloseWithoutPaying(
   const figures = {
     ...worked.figures,
     held: { ...held, dishes: [...held.dishes, ...saved] },
-    payments: money.kept.map(({ row, netApplied }) => ({ method: row.method, amount: netApplied })),
+    payments: money.kept,
     paid: centsToDecimal(money.paid),
     tips: centsToDecimal(money.tips),
   } satisfies Omit<CloseWithoutPayingView, "needs" | "shown">;
@@ -795,10 +795,10 @@ export type CloseDeps = UnpaidDepartureDeps & Pick<InvoiceCorrectionDeps, "invoi
 
 /**
  * Closes the bill `billId` without payment, at most once per submission id: takes the dishes not
- * served off it, discards those not sent, and leaves the rest unpaid ({@link leaveUnpaid}). A bill
- * with a receipt files one corrective, only when the dishes coming off are worth more than 0.00; a
- * bill with none files one receipt, for the dishes left. With nothing served, the ending `cancel`
- * cancels the whole bill instead ({@link cancelBill}).
+ * served off it, discards those not sent, and leaves the rest unpaid ({@link leaveUnpaid}; for a table's
+ * closed bill {@link leaveSettledUnpaid}, which files nothing). A bill with a receipt files one corrective,
+ * only when the dishes coming off are worth more than 0.00; one with none files one receipt, for the
+ * dishes left. With nothing served, `cancel` cancels the whole bill instead ({@link cancelBill}).
  * `fallbackLocale` names the reason for an operator with no language of their own. The answer's
  * `state` is the party's, except that a cancel at a table answers `open` also when its table was freed;
  * a bill with no party answers `closed`, even one still waiting for a refund.
