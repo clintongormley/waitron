@@ -239,12 +239,12 @@ export class VenueRulesWindow extends LitElement {
           @click=${() => this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel")}
           >${hoursText(currentLocale(), "action.cancel")}</wt-button
         >
-        ${this.conflict ? html`<wt-button slot="cancel" data-reload ?disabled=${!!this.busy} ?loading=${this.busy === "reload"} variant="secondary" @click=${() => this.submit(true)}>${t("reload")}</wt-button>` : nothing}
+        ${this.conflict ? html`<wt-button slot="cancel" data-reload ?disabled=${this.busy === "save"} ?loading=${this.busy === "reload"} variant="secondary" @click=${() => this.submit(true)}>${t("reload")}</wt-button>` : nothing}
         <wt-button
           data-save
           variant=${s.variant}
           ?loading=${this.busy === "save"}
-          ?disabled=${s.unchanged || this.busy || !!minutes || !!hours}
+          ?disabled=${s.unchanged || this.busy === "reload" || !!minutes || !!hours}
           @click=${() => this.submit()}
           >${hoursText(currentLocale(), "attendance.save")}</wt-button
         >

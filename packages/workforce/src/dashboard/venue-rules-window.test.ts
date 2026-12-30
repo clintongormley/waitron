@@ -1,3 +1,4 @@
+import { frames } from "@waitron/ui/src/test-helpers.js";
 import { expect, it, vi } from "vitest";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { showVenue } from "../../test/venue-rules.js";
@@ -118,4 +119,32 @@ it("shows a minute threshold to two decimal places and keeps it through a later 
     revision: 5,
     break: { minutes: 10, overMinutes: 380, counts: false },
   });
+});
+
+it.each(["save", "reload"])("retains keyboard focus after a failed %s", async (action) => {
+  const { el, type, save, request } = await showVenue();
+  await type("minutes", "30");
+  if (action === "reload") {
+    request.mockRejectedValueOnce({ code: "rule_profile.changed" });
+    await save();
+    await type("minutes", "25");
+  }
+  const root = el.shadowRoot!;
+  const control = root.querySelector("[data-" + action + "]")!;
+  const button = control.shadowRoot!.querySelector("button")!;
+  button.focus();
+  expect(root.activeElement).toBe(control);
+  let fail!: () => void;
+  request.mockReturnValueOnce(
+    new Promise((_, reject) => {
+      fail = () => reject(new Error());
+    }),
+  );
+  button.click();
+  await expect.poll(() => button.getAttribute("aria-busy")).toBe("true");
+  await frames(2);
+  expect(button.matches(":focus")).toBe(true);
+  fail();
+  await expect.poll(() => button.getAttribute("aria-busy")).not.toBe("true");
+  expect(root.activeElement).toBe(control);
 });
