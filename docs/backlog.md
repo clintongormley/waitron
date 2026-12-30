@@ -704,6 +704,16 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 - **[A2676. Approvals](superpowers/plans/2026-12-30-a2676-approvals.md).** Show the pending count in Team. Let managers give a reason for declining and see who decided first. Flag days with zero hours or at least an hour off the rota for individual review, and let managers keep disputed hours as clocked.
 - **[A2677. Hours](superpowers/plans/2026-12-30-a2677-hours.md).** Show planned and worked hours together in Everyone. Let managers filter by differences and open a day to review it. Link reminders to the right month and retire Planned vs actual.
 
+**Contracts and rota rules** (owner approved the [design](superpowers/specs/2026-12-30-contracts-and-rota-rules-design.md) and its drawings, 30 December 2026). In this order; the first plan has the table of what each one needs. They replace A586, A587 and SP16 below, which A2697 deletes.
+
+- **[A2691. The tables, one lookup, the break and the monthly summary](superpowers/plans/2026-12-30-a2691-work-rules.md).** Contracts and rule profiles in the database; the Rota's checks read them.
+- **[A2692. The Contracts page and the Rota's two layouts](superpowers/plans/2026-12-30-a2692-contracts-page.md).** Give each person a contract and rules, and say whose rule a shift breaks.
+- **[A2693. What each person cannot do or prefers](superpowers/plans/2026-12-30-a2693-personal-limits.md).** Also for one week, from the Rota.
+- **[A2694. Days off, long stretches, nights, contract dates and notice](superpowers/plans/2026-12-30-a2694-rota-checks.md).**
+- **[A2695. Pay, the right to see it, and what the rota costs](superpowers/plans/2026-12-30-a2695-pay-and-cost.md).**
+- **[A2696. Hours owed, holidays left and the payroll download](superpowers/plans/2026-12-30-a2696-hours-owed.md).** Open to the owner: whether a leaver's last extra hours count as soon as the contract ends.
+- **[A2697. Add user leads to the contract; the guide and the demo](superpowers/plans/2026-12-30-a2697-add-user-guide-demo.md).**
+
 - **Wages / labour cost (SP16).** Gated on the labour advisor; not fiscal.
   [Detail](backlog/workforce.md#wages--labour-cost-sp16).
 

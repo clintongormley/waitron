@@ -156,6 +156,71 @@ build it this way and ask for confirmation.
 
 ---
 
+### L9. Hours owed, public holidays inside a holiday, and paying holiday days (added 2026-12-30)
+
+**Why it matters.** Waitron will work out, for each person and month, the hours over or under their
+contract, the time off they are owed and the holidays they have left, and put it all in the payroll
+file. The rules are in the
+[contracts and rota rules design](../superpowers/specs/2026-12-30-contracts-and-rota-rules-design.md)
+("Hours owed" and "Rule profiles"). The owner asked on 2026-12-30 for parts (f) and (h) to be recorded. An answer
+changes a figure or a sum, not what the screens are for.
+
+> **(a)** Contamos las horas adicionales por mes: una semana floja compensa una semana fuerte del mismo
+> mes. ¿Es correcto, o hay que contarlas por semana o por día?
+>
+> **(b)** Si en un mes la persona trabaja menos horas de las de su contrato, restamos la diferencia de
+> las horas que tiene pendientes de librar. ¿Es válido sin marcarlo expresamente como descanso
+> compensatorio?
+>
+> **(c)** A quien trabaja un festivo y no recibe otro día libre a cambio, ¿hay que pagarle al menos un
+> 75 % más por esas horas (art. 47 del RD 2001/1983 y sentencia del Tribunal Supremo de 18/12/2020)?
+>
+> **(d)** Si un festivo cae dentro de las vacaciones, contadas en días naturales, ¿cuenta como un día de
+> vacaciones? Así lo resolvió la Audiencia Nacional el 16/09/2026 para contact center, según un resumen;
+> no hemos leído la sentencia. ¿Qué dice nuestro convenio?
+>
+> **(e)** Las horas trabajadas de menos caducan a los doce meses (art. 34.2 ET) o al terminar el
+> contrato, y nunca las descontamos del salario. ¿Es correcto? ¿El límite del 10 % se mide sobre la
+> jornada anual del contrato?
+>
+> **(f)** Al terminar el contrato, valoramos cada día de vacaciones pendiente en el salario bruto anual,
+> con las pagas extraordinarias, dividido entre 365. ¿Es la forma correcta, o hay que dividir entre 360
+> u otra cifra?
+>
+> **(g)** El art. 12.5.i) del ET dice que las horas complementarias «se retribuirán como ordinarias». ¿Hay
+> que pagarlas siempre, o se pueden compensar con descanso si el trabajador a tiempo parcial está de
+> acuerdo o lo permite el convenio?
+>
+> **(h)** Precio de la hora. Lo calcularemos así:
+>
+> - Horas de un año = horas semanales × ((365 − 30 días de vacaciones) ÷ 7 − 14 festivos ÷ 6). Con 40
+>   horas semanales salen 1.821.
+> - Hora ordinaria = salario bruto del año, con las pagas extraordinarias, ÷ esas horas. Con 1.500 € al
+>   mes y 14 pagas: 21.000 ÷ 1.821 = 11,53 €. Es el precio de una hora adicional si el contrato no fija
+>   otro.
+> - Recargo de noche y de festivo = un porcentaje de otra cifra más baja, el salario del año ÷ (horas
+>   semanales × 365 ÷ 7), que con esos datos son 10,07 €.
+>
+> 1. ¿Es correcta la fórmula de la hora ordinaria? Según un resumen que hemos leído, el Tribunal Supremo
+>    (18/02/2026) divide el salario anual entre la jornada anual efectiva y rechaza dividir entre 360 días
+>    de 8 horas. Un caso práctico de Iberley (revisado el 16/06/2026) da la misma fórmula y cita las SSTS
+>    de 21/02/2007 y 10/11/2009. No hemos leído las sentencias.
+> 2. El perfil de reglas permite escribir la jornada anual del convenio (por ejemplo, 1.783 horas) para
+>    calcular la hora ordinaria; si está vacía, usamos nuestras 1.821. ¿Es correcto? Quien trabaja 40
+>    horas todas las semanas hace entonces unas 38 horas al año de más: ¿cómo hay que contarlas y
+>    compensarlas, y en qué momento del año?
+> 3. Según Iberley, en la hora ordinaria entran el salario base, la antigüedad, los pluses del puesto y
+>    las pagas extraordinarias, y no entran el transporte, el vestuario ni las dietas. ¿Es así también
+>    para el día de vacaciones? Waitron solo conoce el salario que se escribe en el contrato: ¿debe
+>    escribirse ahí la suma de todos esos conceptos?
+> 4. ¿Sobre qué base se aplican los recargos de noche y de festivo? El convenio del metal de Madrid,
+>    según Iberley, usa la hora ordinaria (11,53 € en nuestro ejemplo), no la cifra más baja.
+>
+> Si alguna respuesta no se puede calcular con los datos de Waitron, ¿cómo lo explicamos en pantalla? La pantalla
+> dirá «Estimación, según el salario del contrato».
+
+---
+
 ## BEFORE D3 (payroll export) — the one build dependency
 
 ### L4. Which payroll package does the gestoría use, and its import layout?
