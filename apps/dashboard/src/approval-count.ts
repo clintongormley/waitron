@@ -39,7 +39,14 @@ export class ApprovalCount {
     this.host.requestUpdate();
   }
 
-  watch(permitted: boolean): void {
+  watch(permitted: boolean, changedIdentity = false): void {
+    if (
+      permitted &&
+      this.#permitted &&
+      !changedIdentity &&
+      !this.#queries.failing("getApprovalCount")
+    )
+      return;
     this.#permitted = permitted;
     this.#observe(permitted && navigator.onLine);
   }

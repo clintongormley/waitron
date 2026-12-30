@@ -1260,3 +1260,37 @@ it("hides stale approvals offline, recovers on a fresh read and releases the cou
   expect(liveData.interests).not.toContainEqual({ type: "shift_swaps" });
   expect(read).toHaveBeenCalledTimes(6);
 });
+
+it("retries a failed approval count when returning to the tab", async () => {
+  const api = stubApi({ permissions: ["venue.view", "schedule.manage"] });
+  const read = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "connection.failed" })
+    .mockResolvedValue({ count: 7 });
+  Object.assign(api, { liveData: new LiveData(), background: { ...api, getApprovalCount: read } });
+  const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+  await expect.poll(() => read.mock.calls.length).toBe(1);
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(() => sidebar(el)?.querySelector("wt-count-badge")?.count).toBe(7);
+});
+
+it("starts counting after another tab repairs the venue time zone", async () => {
+  const me = {
+    permissions: ["venue.view", "schedule.manage"],
+    tradingAdmission: { state: "ready" },
+  };
+  const api = stubApi(me);
+  const read = vi.fn().mockResolvedValue({ count: 4 });
+  Object.assign(api, { liveData: new LiveData(), background: { ...api, getApprovalCount: read } });
+  const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+  await expect.poll(() => sidebar(el)?.querySelector("wt-count-badge")?.count).toBe(4);
+  me.tradingAdmission = { state: "invalid" };
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("dashboard-venue-zone-repair"))
+    .not.toBeNull();
+  read.mockResolvedValue({ count: 8 });
+  me.tradingAdmission = { state: "ready" };
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(() => sidebar(el)?.querySelector("wt-count-badge")?.count).toBe(8);
+});

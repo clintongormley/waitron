@@ -1365,6 +1365,7 @@ export class DashboardApp extends LitElement {
     const admission = me.tradingAdmission ?? { state: "ready" };
     if (admission.state !== this.tradingAdmission.state) this.tradingAdmission = admission;
     if (admission.state !== "ready") {
+      this.#approvals.watch(false);
       this.liveUpdates?.stop();
       this.#languageQueries.release("getContentLanguages");
       this.#pausedQueries.release("getMe");
@@ -1396,7 +1397,7 @@ export class DashboardApp extends LitElement {
     this.#writeCurrentUrl(true);
     this.#loadContentLanguages();
     this.#watchAlerts();
-    if (changedIdentity) this.#approvals.watch(this.#canOpenScreen("approvals"));
+    this.#approvals.watch(this.#canOpenScreen("approvals"), changedIdentity);
     this.#watchDiskStop();
     this.#monthNotice.watch(this.#sessionPermissions.includes("invoice.inspect"));
     this.#backupNotice.watch(this.#sessionPermissions.includes("node.manage"));
