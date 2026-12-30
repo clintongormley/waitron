@@ -433,11 +433,11 @@ the language it was issued in. For a paper copy, choose **Print again**. In the 
 **Printer**: the A4 printers, then the receipt printers, with this device's receipt printer first while it is switched on
 and the others this device can use by name. A4 printers, and receipt printers that print a full invoice whole, appear only
 for a full invoice. When
-more than one language is offered for a copy, **Language** starts on the receipt's language.
+more than one language is offered, **Language** starts on the receipt's language.
 Press **Print on {printer}**. Your browser's Back button or gesture closes the sheet
 and keeps the receipt open. Your choices apply to that print only: this device's
 printer stays the same. For a receipt, the original prints if
-no paper of it has printed in full and no email of it may have arrived; otherwise a marked copy prints. A
+the box has no record of a complete print of it and no email of it may have arrived; otherwise a marked copy prints. A
 marked copy can also print if the bill is still unpaid or the original is still waiting to print.
 A bill's original receipt normally prints only on this
 device's receipt printer. If **Bills** says **Not delivered.** or **Printing failed.** on a receipt,
@@ -538,7 +538,7 @@ both keep the recorded invoice and customer. A simplified invoice opens its rece
 Wait for any queued original on A4 or by email to finish before choosing Receipt for a full invoice.
 
 Choose your printer and press **Print on {printer}** or **Print a copy on {printer}**. For a receipt,
-the original prints if no paper of it has printed in full and no email of it may have arrived; otherwise a
+the original prints if the box has no record of a complete print of it and no email of it may have arrived; otherwise a
 marked copy prints. A marked copy can also print if the bill is still unpaid, or if the original has
 not been sent yet or is still waiting to print. **A4** marks an
 office printer. Before collecting a full invoice, check the notice at the bottom for the destination

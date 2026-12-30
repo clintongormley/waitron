@@ -1182,13 +1182,16 @@ Limits of which paper is the original (A2011):
 - While a print is still waiting or being tried, **Reprint** and **Orders** give a DUPLICADO and the original can still
   come out later; **Print again** in Bills moves it to another printer once it counts as stuck.
 - A print a printer took and never reported on stays "already waiting" until the box can hand it out again, when its
-  printer is back.
+  printer is back. A guest's own receipt (unless it was opened while its print was stuck), one listed as not
+  delivered and one whose email failed offer a DUPLICADO instead.
 - For a paid receipt that nothing has tried to print or email, and that is not yet listed as not delivered, **Reprint** and
   **Orders** give a DUPLICADO, and its original can still print by itself.
 - For an unpaid bill, **Reprint** and **Orders** print the original only once a print of it gave up, and
-  all three buttons give a DUPLICADO once staff recorded it as left without paying and its print gave up.
-- Once a DUPLICADO has printed, all three buttons give a DUPLICADO, even if the original's own print then gives up;
-  **Retry original** still prints the original.
+  all three buttons give a DUPLICADO once staff recorded it as left without paying and its print gave up. Once the guest
+  pays, they give the original.
+- Once a DUPLICADO has printed, or while one waits at a printer that is switched on, all three buttons give a DUPLICADO, even if the original's own print then gives up;
+  **Retry original** still prints the original. While that print still waits and is stuck, **Print again** moves it to
+  another printer as the original, though a DUPLICADO has printed.
 - An email that may have arrived makes a receipt's next paper a DUPLICADO; a full invoice still prints its original.
 - The receipt routes behind **Print again**, **Reprint** and **Orders** refuse a full invoice whose print gave up;
   **Retry original**, **Invoice printer** and **Print queue** print its original.

@@ -478,11 +478,11 @@ Na ficha que se abre, escolle unha **Impresora**. Primeiro aparecen as impresora
 de tíckets. Entre estas, a primeira é a deste dispositivo se está acesa. As demais que podes
 usar desde o dispositivo ordénanse polo nome. As impresoras A4 e as de tíckets que imprimen
 íntegra unha factura completa só aparecen para as facturas completas. Se podes escoller entre
-varios idiomas para a copia, en **Idioma** aparece de entrada o do tícket.
+varios idiomas, en **Idioma** aparece de entrada o do tícket.
 
 Preme **Imprime en {printer}**. Co botón ou xesto de retroceso do navegador pechas a ficha e
 deixas o tícket aberto. O que escollas só vale para esa impresión. A impresora do dispositivo
-segue a ser a mesma. No caso dun tícket, imprímese o orixinal se aínda non se imprimiu ningún enteiro e é
+segue a ser a mesma. No caso dun tícket, imprímese o orixinal se non consta que se imprimise ningún enteiro e é
 seguro que non chegou por correo; se non, sae unha copia marcada. Tamén pode saír unha copia marcada
 se a conta segue sen pagar ou o orixinal aínda está pendente de imprimir.
 O tícket orixinal dunha conta normalmente só se imprime na impresora de tíckets
@@ -602,7 +602,7 @@ de escoller Tícket para unha factura completa, agarda a que remate a impresión
 por correo do orixinal que estea na cola.
 
 Escolle a impresora e preme **Imprime en {printer}** ou **Imprime unha copia en {printer}**. No caso
-dun tícket, imprímese o orixinal se aínda non se imprimiu ningún enteiro e é seguro que non chegou por correo;
+dun tícket, imprímese o orixinal se non consta que se imprimise ningún enteiro e é seguro que non chegou por correo;
 se non, sae unha copia marcada. Tamén pode saír unha copia marcada se a conta segue sen pagar, ou se
 o orixinal aínda non se enviou ou está pendente de imprimir.
 A marca **A4** identifica as impresoras de oficina. Antes de ir recoller unha factura completa,

@@ -2724,11 +2724,10 @@ An active attempt blocks it (`invoice-delivery.ts`, `reserveInvoiceDelivery`).
 After successful delivery, Print queues a marked copy
 (`reopened-bill-money.test.ts`, “prints the full invoice after reopening”).
 When the receipt helper resolves no printer, it adds no job. Deleting an original's printer
-retains that original's history; an explicit reprint on its replacement prints the original if no
-receipt paper of the sale completed, else a marked copy.
+retains that original's history.
 `POST /api/transactions/:saleId/reprint` also prints the original of a receipt recorded as not
 delivered, whose original's email failed or whose print gave up, even after stopping halfway, while `owesFirstPaper`
-(`apps/server/src/owed-receipts.ts`) holds for it. The bill's Reprint and the dashboard's Orders do the
+(`apps/server/src/owed-receipts.ts`) holds for it, but not for an unpaid bill staff recorded as left whose print gave up. The bill's Reprint, `close-reopened`'s Print and the dashboard's Orders do the
 same through `reprintsAsOriginal`, but not for a full invoice, nor for an unpaid bill unless its print
 gave up and no staff recorded it as left unpaid. When an email of the original ended unknown, it
 prints a marked copy instead, except for a full invoice, and so does the till's own first print.

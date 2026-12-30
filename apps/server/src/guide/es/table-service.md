@@ -450,11 +450,11 @@ Abre una venta en **Cuentas** para revisar su ticket con el formato de papel de 
 El ticket se muestra en el idioma en que se emitió. Para una copia en papel, elige **Imprimir otra vez**. En la hoja que se abre, elige una
 **Impresora**: primero las impresoras A4 y después las de tickets, con la de este dispositivo primero, si está encendida,
 y las demás que puede usar por nombre. Las impresoras A4, y las de tickets que imprimen entera una factura completa, solo
-aparecen para una factura completa. Cuando se ofrece más de un idioma para una copia, **Idioma** empieza en el idioma
+aparecen para una factura completa. Cuando se ofrece más de un idioma, **Idioma** empieza en el idioma
 del ticket. Pulsa **Imprimir en {printer}**. El botón o el gesto Atrás del
 navegador cierra la hoja y deja el ticket abierto. Lo que eliges vale solo
 para esa impresión: la impresora de este dispositivo no cambia. En el caso de
-un ticket, se imprime el original si aún no se ha impreso ninguno entero y es seguro que no ha llegado por
+un ticket, se imprime el original si no consta que se haya impreso ninguno entero y es seguro que no ha llegado por
 correo; si no, sale una copia marcada. También puede salir una copia marcada si la cuenta sigue sin
 pagar o el original sigue pendiente de imprimirse.
 El ticket original de una cuenta normalmente solo se imprime en la impresora de tickets de este
@@ -564,7 +564,7 @@ simplificada abre directamente sus impresoras de tickets. Espera a que termine c
 en cola en A4 o por correo antes de elegir Ticket para una factura completa.
 
 Elige la impresora y pulsa **Imprimir en {printer}** o **Imprimir una copia en {printer}**. En el
-caso de un ticket, se imprime el original si aún no se ha impreso ninguno entero y es seguro que no ha
+caso de un ticket, se imprime el original si no consta que se haya impreso ninguno entero y es seguro que no ha
 llegado por correo; si no, sale una copia marcada. También puede salir una copia marcada si la cuenta
 sigue sin pagar, o si el original aún no se ha enviado o sigue pendiente de imprimirse. **A4**
 identifica una impresora de oficina. Antes de recoger una factura completa, comprueba la impresora de

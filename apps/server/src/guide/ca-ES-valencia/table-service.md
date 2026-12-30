@@ -429,10 +429,10 @@ l’idioma en què es va emetre. Per a una còpia en paper, tria **Torna a impri
 **Impressora**: les impressores A4 i després les de tiquets, amb la impressora de tiquets d’este dispositiu en primer lloc mentre estiga encesa,
 i les altres que pot usar este dispositiu pel seu nom. Les impressores A4, i les impressores de tiquets que imprimixen sencera una factura completa, només apareixen
 per a una factura completa. Quan
-s’oferix més d’un idioma per a una còpia, **Idioma** comença en l’idioma del tiquet.
+s’oferix més d’un idioma, **Idioma** comença en l’idioma del tiquet.
 Prem **Imprimix a {printer}**. El botó o el gest Enrere del navegador tanca el full
 i deixa el tiquet obert. Les teues tries valen només per a eixa impressió: la impressora d’este
-dispositiu no canvia. En el cas d’un tiquet, s’imprimix l’original si encara no se n’ha imprés cap de sencer i és
+dispositiu no canvia. En el cas d’un tiquet, s’imprimix l’original si no consta que se n’haja imprés cap de sencer i és
 segur que no ha arribat per correu; si no, ix una còpia marcada. També pot eixir una còpia marcada si
 el compte encara no s’ha pagat o l’original encara està pendent d’imprimir.
 El tiquet original d’un compte normalment només s’imprimix en la impressora
@@ -536,7 +536,7 @@ les dos opcions conserven la factura i el client registrats. Una factura simplif
 Espera que acabe qualsevol original en cua en A4 o per correu abans de triar Tiquet per a una factura completa.
 
 Tria la impressora i prem **Imprimix en {printer}** o **Imprimix una còpia en {printer}**. En el cas
-d’un tiquet, s’imprimix l’original si encara no se n’ha imprés cap de sencer i és segur que no ha arribat per
+d’un tiquet, s’imprimix l’original si no consta que se n’haja imprés cap de sencer i és segur que no ha arribat per
 correu; si no, ix una còpia marcada. També pot eixir una còpia marcada si el compte encara no s’ha
 pagat, o si l’original encara no s’ha enviat o està pendent d’imprimir. **A4** identifica una
 impressora d’oficina. Abans de recollir una factura completa, comprova en l’avís de la part de baix la impressora

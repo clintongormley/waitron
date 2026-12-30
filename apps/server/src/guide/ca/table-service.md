@@ -428,10 +428,10 @@ en la llengua en què es va emetre. Per obtenir-ne una còpia en paper, tria **T
 **Impressora**. Veuràs les impressores A4 i després les de tiquets. La de tiquets d’aquest dispositiu surt primer si està encesa
 i les altres que el dispositiu pot fer servir apareixen pel nom. Les impressores A4 i les de tiquets que poden imprimir una factura completa sencera només apareixen
 per a una factura completa. Quan
-hi ha més d’una llengua disponible per a la còpia, a **Idioma** hi ha seleccionada la del tiquet.
+hi ha més d’una llengua disponible, a **Idioma** hi ha seleccionada la del tiquet.
 Prem **Imprimeix a {printer}**. El botó o el gest de tornar enrere del navegador tanca la finestra
 i deixa el tiquet obert. Les opcions s’apliquen a aquesta impressió. La impressora del dispositiu
-es manté. En el cas d’un tiquet, s’imprimeix l’original si encara no se n’ha imprès cap de sencer i és
+es manté. En el cas d’un tiquet, s’imprimeix l’original si no consta que se n’hagi imprès cap de sencer i és
 segur que no ha arribat per correu; si no, surt una còpia marcada. També pot sortir una còpia marcada
 si el compte encara no s’ha pagat o l’original encara està pendent d’imprimir.
 El tiquet original d’un compte normalment només s’imprimeix a la impressora de
@@ -535,7 +535,7 @@ Totes dues opcions conserven la factura i el client registrats. Una factura simp
 Espera que s’enviï l’original si és a la cua per a A4 o correu abans de triar Tiquet per a una factura completa.
 
 Tria la impressora i prem **Imprimeix a {printer}** o **Imprimeix una còpia a {printer}**. En el cas
-d’un tiquet, s’imprimeix l’original si encara no se n’ha imprès cap de sencer i és segur que no ha arribat per
+d’un tiquet, s’imprimeix l’original si no consta que se n’hagi imprès cap de sencer i és segur que no ha arribat per
 correu; si no, surt una còpia marcada. També pot sortir una còpia marcada si el compte encara no s’ha
 pagat, o si l’original encara no s’ha enviat o està pendent d’imprimir. **A4** identifica una
 impressora d’oficina. Abans d’anar a buscar una factura completa, mira l’avís del peu de la pantalla per saber a quina impressora
