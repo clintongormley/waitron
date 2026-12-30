@@ -145,11 +145,11 @@ export const catalanUsersAndAccessRoles = {
   "staff.badge_password": "Contrasenya",
   "staff.badge_totp": "TOTP",
   "staff.invitation_sent": "El correu d’invitació està de camí.",
-  "staff.invitation_captured": "La invitació està de camí a la safata del servidor ({page}).",
+  "staff.invitation_captured": "La invitació està de camí a la safata del servidor.",
   "staff.invitation_unconfigured":
     "No s’ha enviat cap invitació perquè el correu no està configurat.",
   "staff.invitation_reset_throttled":
-    "S’ha restablert l’accés. Les invitacions ja rebudes han deixat de funcionar.",
+    "S’ha restablert l’accés. No s’ha enviat una altra invitació perquè ja se n’ha demanat una en l’últim minut.",
   "staff.invitation_throttled":
     "No s’ha enviat una altra invitació perquè ja se n’ha demanat una en l’últim minut.",
   "staff.data_copy_busy": "S’està preparant una còpia de les dades de {name}…",
@@ -188,8 +188,8 @@ export const catalanUsersAndAccessRoles = {
   "person.save_role": "Desa el rol",
   "staff.email_settings": "Configuració del correu",
   "person.question_disable": "Vols desactivar {name}?",
-  "person.question_reset-pin": "Vols restablir el PIN de {name}?",
-  "person.question_reset-login": "Vols restablir l’accés de {name}?",
+  "person.question_reset-pin": "Vols restablir el PIN per a {name}?",
+  "person.question_reset-login": "Vols restablir l’accés per a {name}?",
   "person.question_reactivate": "Vols activar {name} i enviar-li una invitació?",
   "person.question_resend-invitation": "Vols enviar una invitació nova a {name}?",
   "person.reset_pin": "Restableix el PIN",
@@ -200,8 +200,9 @@ export const catalanUsersAndAccessRoles = {
     "Se suprimiran tots els mètodes d’accés, es tancarà la sessió de l’usuari i se li enviarà una invitació nova.",
   "person.confirm_reset_pin":
     "Se suprimirà el PIN actual. L’usuari no podrà fer servir la caixa fins que en creï un de nou.",
+  "staff.disabled_email": "Aquest correu pertany a {name}, que té el compte desactivat.",
   "person.confirm_disable":
-    "Es tancarà la sessió de l’usuari i se suprimiran tots els seus mètodes d’accés.",
+    "Es tancarà la sessió de la persona, se suprimiran tots els seus mètodes d’accés i se la traurà de totes les llistes de propines.",
   "person.confirm_enable": "L’usuari passarà a Pendent i rebrà una invitació nova.",
   "person.password": "Contrasenya",
   "person.set_password": "Defineix la contrasenya",
@@ -284,11 +285,11 @@ export const valencianUsersAndAccessRoles = {
   "staff.filter_current_help":
     "Inclou tots els usuaris que no s’han desactivat: els actius i els pendents, que han rebut una invitació però encara no han acabat de configurar el compte.",
   "staff.invitation_sent": "El correu d’invitació està de camí.",
-  "staff.invitation_captured": "La invitació està de camí a la safata del servidor ({page}).",
+  "staff.invitation_captured": "La invitació està de camí a la safata del servidor.",
   "staff.invitation_unconfigured":
     "No s’ha enviat cap invitació perquè el correu no està configurat.",
   "staff.invitation_reset_throttled":
-    "S’ha restablit l’accés. Les invitacions ja rebudes han deixat de funcionar.",
+    "S’ha restablit l’accés. No s’ha enviat una altra invitació perquè ja se n’ha demanat una en l’últim minut.",
   "staff.data_copy_not_permitted":
     "Este compte ja no té permís d’administrador per a descarregar les dades de {name}. En iniciar la sessió com a administrador, primer es tancarà la sessió actual.",
   "staff.data_copy_not_found":

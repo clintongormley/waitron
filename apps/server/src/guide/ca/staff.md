@@ -215,8 +215,7 @@ qualsevol altra qüestió sobre les teves dades, pregunta al local.
 ## Descarrega les dades d’una altra persona {#person-data}
 
 Com a administrador, pots descarregar la còpia de les dades d’una altra persona, per exemple quan
-algú que ha deixat el local te la demana. A **Usuaris**, posa **Estat** a **Qualsevol estat** si la
-persona està desactivada, obre el menú de la seva fila i tria **Descarrega les seves dades**. Reps
+algú que ha deixat el local te la demana. A **Usuaris**, obre el menú de la seva fila i tria **Descarrega les seves dades**. Reps
 els mateixos fitxers que la persona obté amb **Còpia de les teves dades**, amb el `README.txt` en
 l’idioma que la persona va triar, o en l’idioma del local si no n’ha triat cap. Els responsables no
 veuen aquesta acció. Waitron no guarda cap llista d’aquestes sol·licituds, així que anota la

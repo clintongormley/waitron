@@ -58,7 +58,6 @@ export interface PersonEditDetails {
   lastNames: string;
   telephone: string | null;
   email: string;
-  status: "pending" | "active" | "suspended";
   locale: string | null;
 }
 // ── Shift-planning types ──────────────────────────────────────────────────────────────────────────

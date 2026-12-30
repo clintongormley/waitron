@@ -145,7 +145,6 @@ it("an edited person is ready and sends the stored details beside the edit", asy
     lastNames: "Lovelace",
     telephone: "+44 20 7946 0001",
     email: "ada@example.com",
-    status: "pending",
     locale: null,
   });
 });

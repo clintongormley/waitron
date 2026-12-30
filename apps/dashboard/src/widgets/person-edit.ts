@@ -27,7 +27,7 @@ import { accessRoleName } from "../i18n/domain.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { FirstListRead } from "./first-list-read.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { refusedField } from "./person-form.js";
 import { sameValue } from "./product-editor-model.js";
 
@@ -63,6 +63,13 @@ export class PersonEdit extends LitElement {
         align-self: end;
         height: var(--wt-field-height);
       }
+      wt-banner {
+        border-radius: var(--wt-radius-md);
+        overflow-wrap: anywhere;
+      }
+      wt-banner [slot="message"] {
+        font-weight: var(--wt-font-weight-normal);
+      }
       .fields {
         display: grid;
         gap: var(--wt-space-4);
@@ -86,6 +93,7 @@ export class PersonEdit extends LitElement {
   @property({ attribute: false }) venueCountry?: string;
   @property({ attribute: false }) person: PersonSummary | null = null;
   @property({ attribute: false }) opener: HTMLElement | null = null;
+  @property({ type: Boolean }) reusedEmail = false;
   @property({ attribute: false }) currentPersonId: string | null = null;
   @property({ type: Boolean }) canAdminister = false;
   @property({ attribute: false }) viewerPermissions: string[] = [];
@@ -123,7 +131,6 @@ export class PersonEdit extends LitElement {
     lastNames: "",
     telephone: null,
     email: "",
-    status: "pending",
     locale: null,
   };
   @state() private locales: Array<{ code: string; label: string }> = [];
@@ -335,7 +342,6 @@ export class PersonEdit extends LitElement {
       lastNames: person?.lastNames ?? "",
       telephone: person?.telephone ?? null,
       email: person?.email ?? "",
-      status: person?.status ?? "pending",
       locale: person?.locale ?? null,
     };
     this.#feedback.reset();
@@ -404,7 +410,6 @@ export class PersonEdit extends LitElement {
       lastNames: this.details.lastNames.trim(),
       telephone: this.details.telephone?.trim() || null,
       email: this.details.email.trim(),
-      status: this.details.status,
       locale: this.details.locale,
     };
   }
@@ -736,6 +741,7 @@ export class PersonEdit extends LitElement {
           person
             ? html`
                 <div class="fields">
+                  ${this.reusedEmail && person.status === "suspended" ? html`<wt-banner tone="warning"><span slot="message">${fill("staff.disabled_email", { name: person.displayName })}</span></wt-banner>` : nothing}
                   ${this.#input(
                     "edit-first-names",
                     "given-name",

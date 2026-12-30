@@ -2126,10 +2126,10 @@ export const en = {
   "profile.saved": "Your changes have been saved.",
   "profile.load_failed": "Your profile could not be loaded.",
   "profile.google_load_failed": "Google settings could not be loaded.",
-  "staff.invitation_captured": "The invitation is on its way to the box’s inbox ({page}).",
+  "staff.invitation_captured": "The invitation is on its way to the box’s inbox.",
   "staff.invitation_unconfigured": "No invitation was sent because email is not set up.",
   "staff.invitation_reset_throttled":
-    "The login was reset. Invitations already delivered no longer work.",
+    "The login was reset. Waitron could not send another invitation because one was requested in the last minute.",
   "staff.invitation_throttled":
     "Waitron could not send another invitation because one was requested in the last minute.",
   "profile.email_sent":
@@ -3479,7 +3479,9 @@ export const en = {
     "This removes all current login methods, signs the user out, and sends a new invitation.",
   "person.confirm_reset_pin":
     "This removes the current PIN. The user cannot use a till until they set a new one.",
-  "person.confirm_disable": "This signs the user out and removes all their login methods.",
+  "staff.disabled_email": "This email belongs to {name}, whose account is disabled.",
+  "person.confirm_disable":
+    "This signs the user out, removes all their login methods and ends their place in any tips list.",
   "person.confirm_enable": "This marks the user as Pending and sends a new invitation.",
   "profile.disable_authenticator": "Disable authenticator",
   "profile.disable_authenticator_button": "Disable",
@@ -7805,11 +7807,11 @@ export const es: Record<StringKey, string> = {
   "profile.saved": "Se han guardado tus cambios.",
   "profile.load_failed": "No se ha podido cargar tu perfil.",
   "profile.google_load_failed": "No se ha podido cargar la configuración de Google.",
-  "staff.invitation_captured": "La invitación va a la bandeja de correo del servidor ({page}).",
+  "staff.invitation_captured": "La invitación va a la bandeja de correo del servidor.",
   "staff.invitation_unconfigured":
     "No se ha enviado la invitación porque el correo no está configurado.",
   "staff.invitation_reset_throttled":
-    "Se ha restablecido el acceso. Las invitaciones ya recibidas dejan de funcionar.",
+    "Se ha restablecido el acceso. No se ha enviado otra invitación porque ya se solicitó una en el último minuto.",
   "staff.invitation_throttled":
     "No se ha enviado otra invitación porque ya se solicitó una en el último minuto.",
   "profile.email_sent":
@@ -9210,7 +9212,9 @@ export const es: Record<StringKey, string> = {
     "Esto elimina todos los métodos de acceso actuales, cierra la sesión y envía una invitación nueva.",
   "person.confirm_reset_pin":
     "Esto elimina el PIN actual. El usuario no puede usar una caja hasta que configure uno nuevo.",
-  "person.confirm_disable": "Esto cierra la sesión y elimina todos sus métodos de acceso.",
+  "staff.disabled_email": "Este correo pertenece a {name}, que tiene la cuenta deshabilitada.",
+  "person.confirm_disable":
+    "Esto cierra la sesión del usuario, elimina todos sus métodos de acceso y lo quita de todas las listas de propinas.",
   "person.confirm_enable": "Esto marca al usuario como pendiente y envía una invitación nueva.",
   "profile.disable_authenticator": "Desactivar autenticador",
   "profile.disable_authenticator_button": "Desactivar",

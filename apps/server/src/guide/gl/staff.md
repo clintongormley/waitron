@@ -125,7 +125,7 @@ O ficheiro `README.txt` explica o contido de cada ficheiro, quen máis recibe os
 
 ## Descarga os datos doutra persoa {#person-data}
 
-Como administrador podes descargar unha copia dos datos doutra persoa, por exemplo se cha pide alguén que xa deixou o traballo. En **Usuarios**, escolle **Calquera estado** en **Estado** se a conta está desactivada. Abre o menú da fila e escolle **Descarga os seus datos**. Recibirás os mesmos ficheiros que recibe a persoa en **Copia dos teus datos**, co `README.txt` no idioma que escolleu ou no do local se non escolleu ningún. Os responsables non ven esta acción. Waitron non garda unha lista destas solicitudes. Anota a solicitude e a resposta nos rexistros do local. Consulta o prazo dun mes para responder e as demais obrigas do local en [Protección de datos](data-protection.md#who-does-what).
+Como administrador podes descargar unha copia dos datos doutra persoa, por exemplo se cha pide alguén que xa deixou o traballo. En **Usuarios**, abre o menú da fila e escolle **Descarga os seus datos**. Recibirás os mesmos ficheiros que recibe a persoa en **Copia dos teus datos**, co `README.txt` no idioma que escolleu ou no do local se non escolleu ningún. Os responsables non ven esta acción. Waitron non garda unha lista destas solicitudes. Anota a solicitude e a resposta nos rexistros do local. Consulta o prazo dun mes para responder e as demais obrigas do local en [Protección de datos](data-protection.md#who-does-what).
 
 ## Copia os datos dun cliente {#invoice-customer-data}
 

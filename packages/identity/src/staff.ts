@@ -334,7 +334,7 @@ export async function updatePersonDetails(
     lastNames: string;
     telephone: string | null;
     email: string;
-    status: "pending" | "active" | "suspended";
+    status?: "pending" | "active" | "suspended";
     locale?: string | null;
   },
 ): Promise<void> {
@@ -347,10 +347,11 @@ export async function updatePersonDetails(
     .from(persons)
     .where(eq(persons.id, settleId(input.personId)));
   if (person === undefined) throw new AppError("person.not_found", { personId: input.personId });
-  if (input.status === "suspended" && authorizedBy === settleId(input.personId)) {
+  const status = input.status ?? person.status;
+  if (status === "suspended" && authorizedBy === settleId(input.personId)) {
     throw new AppError("person.self_deactivation", {});
   }
-  if (input.status !== person.status && input.status !== "suspended") {
+  if (status !== person.status && status !== "suspended") {
     throw new AppError("person.transition_invalid", {});
   }
   const displayName = requiredText(input.displayName, "displayName");
@@ -364,7 +365,7 @@ export async function updatePersonDetails(
       : input.locale === null
         ? null
         : assertSupportedLocale(input.locale);
-  if ((email !== person.email && authorizedBy !== person.id) || input.status !== person.status) {
+  if ((email !== person.email && authorizedBy !== person.id) || status !== person.status) {
     requireAdminAuthority(authority);
     if (authorizedBy !== person.id) {
       assertActorCovers(authority, await readPersonAuthority(tx, person.id));
@@ -372,13 +373,13 @@ export async function updatePersonDetails(
         throw new AppError("authorization.not_permitted", { permission: "person.email" });
     }
   }
-  if (email !== person.email || input.status !== person.status)
+  if (email !== person.email || status !== person.status)
     await requireFreshManagementSignIn(tx, input.managementSessionId, {
       loginCounts: authorizedBy !== person.id,
     });
   await assertDisplayNameAvailable(tx, displayName, person.id);
   await assertEmailAvailable(tx, email, person.id);
-  const becomesSuspended = input.status === "suspended" && person.status !== "suspended";
+  const becomesSuspended = status === "suspended" && person.status !== "suspended";
   try {
     await tx
       .update(persons)
@@ -392,7 +393,7 @@ export async function updatePersonDetails(
           email,
           emailFolded: foldForUniqueness(email),
           emailVerifiedAt: email === person.email ? person.emailVerifiedAt : null,
-          status: input.status,
+          status,
           locale,
           ...(becomesSuspended ? NO_SIGN_IN_SECRETS : {}),
         }),
@@ -402,7 +403,7 @@ export async function updatePersonDetails(
     asPersonUniqueViolation(error, { displayName, email });
   }
   if (becomesSuspended) await deleteSignInRows(tx, person.id);
-  if (email !== person.email || input.status !== person.status)
+  if (email !== person.email || status !== person.status)
     await revokePersonAccess(tx, person.id, authorizedBy);
   if (email !== person.email && authorizedBy !== person.id) {
     const activity = await recordActivity(tx, {

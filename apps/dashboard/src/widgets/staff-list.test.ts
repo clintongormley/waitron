@@ -95,8 +95,8 @@ describe("staff-list", () => {
         await table.updateComplete;
         const label = (test: string) =>
           table.shadowRoot!.querySelector<HTMLElement>(`[data-test=${test}]`)!.textContent!.trim();
-        expect(label("disable-p1")).toBe(disable);
-        expect(label("reactivate-p2")).toBe(enable);
+        expect(label("disable-p1")).toBe(disable + "…");
+        expect(label("reactivate-p2")).toBe(enable + "…");
         expect(table.shadowRoot!.querySelectorAll("tbody tr")[1]!.textContent).toContain(status);
       } finally {
         setLocale(before);
@@ -128,7 +128,7 @@ describe("staff-list", () => {
       el.requestUpdate();
       await el.updateComplete;
       await table.updateComplete;
-      expect(disable().textContent!.trim()).toBe("Deshabilitar");
+      expect(disable().textContent!.trim()).toBe("Deshabilitar…");
       expect(
         table.shadowRoot!.querySelector('thead th button[data-sort="displayName"]')!.textContent,
       ).toContain(t("staff.field_display_name"));

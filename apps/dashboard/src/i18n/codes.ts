@@ -1484,7 +1484,7 @@ export const CODE_MESSAGES: Readonly<
   "person.telephone_invalid": {
     "eu-ES":
       "Telefono-zenbakia ez da baliozkoa. Atzerriko zenbakiek + ikurra eta herrialdearen aurrezenbakia behar dituzte hasieran.",
-    en: "Enter a valid telephone number or leave it blank. Start foreign numbers with + and the country code.",
+    en: "Enter a valid phone number or leave it blank. Start foreign numbers with + and the country code.",
     es: "Introduce un teléfono válido o déjalo en blanco. Empieza los números extranjeros con + y el prefijo del país.",
     "ca-ES":
       "Introdueix un telèfon vàlid o deixa el camp en blanc. Per als números estrangers, comença amb + i el prefix del país.",

@@ -95,21 +95,26 @@ async function saveDisabled(el: PersonEdit): Promise<boolean> {
 }
 
 describe("person-edit", () => {
-  it("keeps the active status on a contact edit", async () => {
-    const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
-      canAdminister: true,
-      person,
-      open: true,
-    });
-    expect(el.shadowRoot!.querySelector("[name=status]")).toBeNull();
-    change(el, "edit-telephone", "+44 20 7946 0958");
-    await el.updateComplete;
-    const saved = new Promise<CustomEvent>((resolve) =>
-      el.addEventListener("save-person", (event) => resolve(event as CustomEvent), { once: true }),
-    );
-    saveOf(el).click();
-    expect((await saved).detail.status).toBe("active");
-  });
+  it.each(["suspended", "pending"] as const)(
+    "omits the old %s status on a phone edit",
+    async (status) => {
+      const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
+        canAdminister: true,
+        person: { ...person, status },
+        open: true,
+      });
+      expect(el.shadowRoot!.querySelector("[name=status]")).toBeNull();
+      change(el, "edit-telephone", "+44 20 7946 0958");
+      await el.updateComplete;
+      const saved = new Promise<CustomEvent>((resolve) =>
+        el.addEventListener("save-person", (event) => resolve(event as CustomEvent), {
+          once: true,
+        }),
+      );
+      saveOf(el).click();
+      expect((await saved).detail).not.toHaveProperty("status");
+    },
+  );
 
   it("keeps status out of the signed-in user’s editor", async () => {
     const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
@@ -162,7 +167,6 @@ describe("person-edit", () => {
       lastNames: "Lovelace",
       telephone: "+44 20 7946 0958",
       email: "ada@example.com",
-      status: "active",
       locale: null,
     });
   });
@@ -768,7 +772,6 @@ describe("person-edit validation and keyboard submit", () => {
         lastNames: "Lovelace",
         telephone: "+34 600 000 000",
         email: "ada@example.com",
-        status: "active",
         locale: null,
       },
     ]);

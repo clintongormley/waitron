@@ -209,7 +209,7 @@ export class StaffList extends LitElement {
       `${action}-${person.personId}`,
       action === "disable" && person.personId === this.currentPersonId,
       icon,
-      label,
+      `${label}…`,
       "person-action",
       { personId: person.personId, action },
     );

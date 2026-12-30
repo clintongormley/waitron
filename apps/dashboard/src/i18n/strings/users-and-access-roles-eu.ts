@@ -134,12 +134,11 @@ export const basqueUsersAndAccessRoles = {
   "permission.booking.manage": "Kudeatu erreserbak",
   "permission.system.manage": "Kudeatu sistema",
   "permission.node.manage": "Kudeatu Waitron zerbitzariak",
-  "staff.invitation_captured":
-    "Gonbidapena Waitron zerbitzariko sarrerako ontzira bidean da ({page}).",
+  "staff.invitation_captured": "Gonbidapena Waitron zerbitzariko sarrerako ontzira bidean da.",
   "staff.invitation_unconfigured":
     "Ez da gonbidapenik bidali, posta elektronikoa konfiguratu gabe dagoelako.",
   "staff.invitation_reset_throttled":
-    "Sarbidea berrezarri da. Aurretik jasotako gonbidapenek ez dute balio jada.",
+    "Sarbidea berrezarri da. Waitronek ezin izan du beste gonbidapenik bidali, azken minutuan bat eskatu delako.",
   "staff.invitation_throttled":
     "Waitronek ezin izan du beste gonbidapenik bidali, azken minutuan bat eskatu delako.",
   "staff.address_unavailable": "Pertsona hori ez dago erabilgarri jada.",
@@ -209,8 +208,9 @@ export const basqueUsersAndAccessRoles = {
     "Saioa hasteko uneko modu guztiak ezabatuko dira, erabiltzailearen saioa amaituko da eta beste gonbidapen bat bidaliko zaio.",
   "person.confirm_reset_pin":
     "Uneko PINa ezabatuko da. Erabiltzaileak ezingo du salmenta-puntuko terminala erabili beste PIN bat ezarri arte.",
+  "staff.disabled_email": "Helbide honen jabeak ({name}) kontua desgaituta dauka.",
   "person.confirm_disable":
-    "Erabiltzailearen saioa amaituko da eta saioa hasteko modu guztiak ezabatuko dira.",
+    "Erabiltzailearen saioa amaituko da, saioa hasteko modu guztiak ezabatuko dira eta eskupekoen zerrenda guztietatik kenduko da.",
   "person.confirm_enable": "Kontua zain geratuko da eta beste gonbidapen bat bidaliko zaio.",
   "person.password": basqueSignInAndShell["login.password"],
   "person.set_password": basqueSignInAndShell["action.set_password"],

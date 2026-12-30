@@ -11855,7 +11855,7 @@ describe("the nav search", () => {
     async (locale) => {
       const el = await mountSession(sessionIn(locale, { onboardingIntent: "prepare" }));
       const email = t("nav.email");
-      expect(fill("staff.invitation_captured", { page: email })).toContain(email);
+      expect(t("staff.invitation_captured")).not.toContain("{page}");
       for (const term of [email, t("nav.email_inbox")]) {
         await search(el, term);
         expect(shownItems(el)).toContain("nav-email");

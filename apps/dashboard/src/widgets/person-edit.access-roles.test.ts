@@ -231,7 +231,6 @@ it("a name-only save does not write access-role memberships", async () => {
     lastNames: "Lovelace",
     email: "ada@example.com",
     telephone: null,
-    status: "active",
     locale: null,
   });
   expect(calls).toEqual([]);

@@ -741,9 +741,7 @@ describe("staff-screen", () => {
     expect(api.createPerson).toHaveBeenCalledWith(createdThroughForm);
     expect(api.listStaff).toHaveBeenCalledTimes(2);
     expect(form(el).open).toBe(false);
-    expect(el.shadowRoot!.querySelector("[data-test=invitation-status]")?.textContent).toContain(
-      "invitación",
-    );
+    expect(el.shadowRoot!.querySelector("wt-toast")?.message).toContain("invitación");
   });
 
   it("reports when the person was created but email delivery was unavailable", async () => {
@@ -922,6 +920,9 @@ describe("staff-screen", () => {
     expect(form(el).open).toBe(false);
     expect(editForm(el).open).toBe(true);
     expect(editForm(el).person).toEqual(inactive);
+    expect(editForm(el).shadowRoot!.querySelector("wt-banner")?.textContent?.trim()).toBe(
+      fill("staff.disabled_email", { name: "Bea" }),
+    );
   });
 
   it("puts the first Users read refusal and retry inside the table", async () => {
@@ -1158,7 +1159,6 @@ describe("staff-screen — row edit", () => {
       lastNames: "King",
       telephone: "+44 21 7946 0000",
       email: "ada@example.com",
-      status: "active" as const,
       locale: "es-ES",
     };
     const locale = editForm(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
@@ -1250,9 +1250,7 @@ describe("staff-screen — row edit", () => {
 
     expect(api.resendInvitation).toHaveBeenCalledWith("p1");
     expect(editForm(el).open).toBe(false);
-    expect(el.shadowRoot!.querySelector("[data-test=invitation-status]")?.textContent).toContain(
-      "invitación",
-    );
+    expect(el.shadowRoot!.querySelector("wt-toast")?.message).toContain("invitación");
   });
 
   it("shows the thrown code and keeps the dialog open when an edit action is rejected", async () => {
@@ -1303,7 +1301,6 @@ describe("staff-screen — row edit", () => {
     lastNames: "Lovelace",
     telephone: null,
     email: "ada@x.com",
-    status: "active" as const,
     locale: null,
   };
   function dispatchSave(el: StaffScreen): void {
@@ -1542,20 +1539,29 @@ describe("staff-screen — row actions, filters and edit races", () => {
   const confirmRow = (el: StaffScreen) =>
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-row-action]")!.click();
 
-  it("names the person and the action before disabling", async () => {
+  it.each([
+    ["disable", "Disable Ada?", "Disable"],
+    ["reset-login", "Reset the login for Ada?", "Reset login"],
+    ["reset-pin", "Reset the PIN for Ada?", "Reset PIN"],
+    ["reactivate", "Enable Bea and send an invitation?", "Enable and send invitation"],
+    ["resend-invitation", "Send a new invitation to Ada?", "Send new invitation"],
+  ])("names the person and the action for %s", async (action, heading, label) => {
     setLocale("en-GB");
     const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
       canAdminister: true,
       api: stubApi(),
     });
     await flush(el);
-    rowAction(el, "p1", "disable");
+    rowAction(el, action === "reactivate" ? "p2" : "p1", action);
     await flush(el);
-    expect(rowDialog(el).heading).toBe("Disable Ada?");
+    expect(rowDialog(el).heading).toBe(heading);
     expect(rowDialog(el).querySelector("[data-test=confirm-row-action]")!.textContent!.trim()).toBe(
-      "Disable",
+      label,
     );
-    expect(rowDialog(el).querySelector("p")!.textContent!.trim()).toBe(t("person.confirm_disable"));
+    if (action === "disable")
+      expect(rowDialog(el).querySelector("p")!.textContent!.trim()).toBe(
+        "This signs the user out, removes all their login methods and ends their place in any tips list.",
+      );
   });
 
   it("ignores another row's action while a confirmed one is still in flight", async () => {
@@ -1787,15 +1793,14 @@ describe("staff-screen — row actions, filters and edit races", () => {
     await flush(el);
     rowAction(el, "p1", "resend-invitation");
     await flush(el);
-    expect(rowDialog(el).querySelector("p")!.textContent!.trim()).toBe(
+    expect(rowDialog(el).querySelector("p")).toBeNull();
+    expect(rowDialog(el).querySelector("[data-test=confirm-row-action]")!.textContent!.trim()).toBe(
       t("person.resend_invitation"),
     );
     confirmRow(el);
     await flush(el);
     expect(api.resendInvitation).toHaveBeenCalledExactlyOnceWith("p1");
-    expect(el.shadowRoot!.querySelector("[data-test=invitation-status]")!.textContent!.trim()).toBe(
-      t("staff.invitation_sent"),
-    );
+    expect(el.shadowRoot!.querySelector("wt-toast")!.message).toBe(t("staff.invitation_sent"));
   });
 
   it("cancels a row confirmation without calling the API", async () => {
@@ -2267,11 +2272,6 @@ describe("account email outcome messages", () => {
       { result: { invitationSent: true, delivery: "queued" }, key: "staff.invitation_sent" },
       { result: { invitationSent: true, delivery: "captured" }, key: "staff.invitation_captured" },
       {
-        result: { invitationSent: true, delivery: "captured" },
-        key: "staff.invitation_captured",
-        demo: true,
-      },
-      {
         result: { invitationSent: false, problem: "email.unconfigured", uncertain: false },
         key: "staff.invitation_unconfigured",
       },
@@ -2279,7 +2279,6 @@ describe("account email outcome messages", () => {
       `shows the actual account email outcome in ${locale}: $key (case %#)`,
       async (outcome) => {
         const { result, key } = outcome;
-        const demo = "demo" in outcome;
         const previous = currentLocale();
         setLocale(locale);
         try {
@@ -2287,26 +2286,31 @@ describe("account email outcome messages", () => {
           const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
             api,
             canAdminister: true,
-            demo,
           });
           await flush(el);
           el.shadowRoot!.querySelector<HTMLElement>("[data-test=add]")!.click();
           await flush(el);
+          const heading = el.shadowRoot!.querySelector("h1")!;
+          const scroll = vi.spyOn(heading, "scrollIntoView");
           await createThroughForm(el);
-          await vi.waitFor(() =>
-            expect(
-              el.shadowRoot!.querySelector("[data-test=invitation-status]")?.textContent?.trim(),
-            ).toBe(fill(key, { page: t(demo ? "nav.email_inbox" : "nav.email") })),
-          );
-          const banner = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-            "wt-banner[data-test=invitation-status]",
-          )!;
-          expect(banner).not.toBeNull();
-          expect(banner.nextElementSibling).toBe(list(el));
-          if (key !== "staff.invitation_sent") {
+          if (key === "staff.invitation_sent") {
+            const toast = el.shadowRoot!.querySelector("wt-toast")!;
+            await expect.poll(() => toast?.matches(":popover-open")).toBe(true);
+            expect(toast.message).toBe(t(key));
+            expect(scroll).not.toHaveBeenCalled();
+          } else {
+            const banner = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+              "wt-banner[data-test=invitation-status]",
+            )!;
+            expect(banner.nextElementSibling).toBe(list(el));
+            expect(banner.textContent?.trim()).toBe(t(key));
+            expect(banner.tone).toBe("warning");
             expect(banner.actionHref).toBe("/email");
-            expect(banner.actionLabel).toBe(t(demo ? "nav.email_inbox" : "staff.email_settings"));
-          } else expect(banner.actionLabel).toBe("");
+            expect(banner.actionLabel).toBe(
+              t(key === "staff.invitation_captured" ? "nav.email_inbox" : "staff.email_settings"),
+            );
+            expect(scroll).toHaveBeenCalled();
+          }
           expect(form(el).open).toBe(false);
         } finally {
           setLocale(previous);
@@ -2315,7 +2319,7 @@ describe("account email outcome messages", () => {
     );
   }
 
-  it("says a throttled reset revoked the login and the recent invitation", async () => {
+  it("says the login was reset but the new invitation was throttled", async () => {
     setLocale("en-GB");
     const api = stubApi({ resetLogin: vi.fn().mockResolvedValue({ invitationSent: false }) });
     const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
@@ -2335,8 +2339,11 @@ describe("account email outcome messages", () => {
     await vi.waitFor(() =>
       expect(
         el.shadowRoot!.querySelector("[data-test=invitation-status]")?.textContent?.trim(),
-      ).toBe("The login was reset. Invitations already delivered no longer work."),
+      ).toBe(
+        "The login was reset. Waitron could not send another invitation because one was requested in the last minute.",
+      ),
     );
+    expect(el.shadowRoot!.querySelector("wt-banner")!.actionLabel).toBe("");
   });
 
   it("distinguishes an immediate invitation retry from email not being configured", async () => {

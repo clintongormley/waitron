@@ -500,3 +500,31 @@ it("adds an invitee to chosen tip lists from today only with venue.configure", a
     vi.useRealTimers();
   }
 });
+
+it.each(["reactivate", "invitation"] as const)(
+  "a phone edit opened before %s completion keeps the newly active login",
+  async (operation) => {
+    const { target, send } = await fixture(operation, "waiter");
+    const telephone = "+34 600 000 000";
+    const details = {
+      displayName: target.displayName,
+      firstNames: "Target",
+      lastNames: "Person",
+      email: target.email,
+      telephone,
+    };
+    const login = {
+      status: "active" as const,
+      pinHash: fixturePinHash("4321"),
+      passwordHash: fixturePasswordHash("new login"),
+    };
+    await suite.db
+      .update(persons)
+      .set(withFoldedPersonChanges(login))
+      .where(eq(persons.id, target.id));
+    const reply = await send(`/management-api/staff/${target.id}`, "PUT", details);
+    expect(reply.status).toBe(204);
+    const [saved] = await suite.db.select().from(persons).where(eq(persons.id, target.id));
+    expect(saved).toMatchObject({ ...login, telephone });
+  },
+);

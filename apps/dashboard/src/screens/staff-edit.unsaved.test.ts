@@ -108,7 +108,6 @@ it("staff edit commits the submitted details before a failed list refresh", asyn
       displayName: "Ada",
       telephone: null,
       email: "new@example.com",
-      status: "pending",
       locale: undefined,
     },
   });
@@ -176,7 +175,7 @@ it("resending an invitation does not discard unsaved staff details", async () =>
   change(form, "email", "new@example.com");
   form.shadowRoot!.querySelector<HTMLElement>("[data-test=resend-invitation]")!.click();
   await expect
-    .poll(() => screen.shadowRoot!.querySelector("[data-test=invitation-status]")?.textContent)
+    .poll(() => screen.shadowRoot!.querySelector("wt-toast")?.message)
     .toContain(t("staff.invitation_sent"));
   expect(form.open).toBe(true);
   expect(

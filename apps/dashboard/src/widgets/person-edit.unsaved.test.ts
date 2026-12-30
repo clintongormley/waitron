@@ -288,7 +288,6 @@ it("a completed staff save invalidates a pending discard question and closes onc
     lastNames: "Lovelace",
     telephone: null,
     email: "new@example.com",
-    status: "active" as const,
     locale: null,
   };
   expect(form.closeSaved(submitted)).toBe(true);
@@ -406,7 +405,6 @@ it("warns about job-role edits even after the person's details were saved", asyn
       lastNames: "Lovelace",
       telephone: null,
       email: "ada@example.com",
-      status: "active",
       locale: null,
     }),
   ).toBe(false);
@@ -449,7 +447,6 @@ it("protects access-role changes independently of a saved details draft", async 
       lastNames: "Lovelace",
       telephone: null,
       email: "ada@example.com",
-      status: "active",
       locale: null,
     }),
   ).toBe(false);

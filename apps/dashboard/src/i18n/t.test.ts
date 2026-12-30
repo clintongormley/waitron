@@ -309,7 +309,11 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   (locale) => {
     const emailPage = t("nav.email", locale);
     expect(t("permission.node.manage.help", locale)).toContain(emailPage);
-    expect(t("staff.email_settings", locale)).toContain("correu");
+    expect(t("staff.email_settings", locale)).toBe("Configuració del correu");
+    setLocale(locale);
+    expect(fill("person.question_reset-pin", { name: "Ada" })).toBe(
+      "Vols restablir el PIN per a Ada?",
+    );
     expect(t("staff.invitation_reset_throttled", locale)).not.toContain(emailPage);
   },
 );
