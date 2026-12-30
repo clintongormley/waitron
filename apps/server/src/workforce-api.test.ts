@@ -618,7 +618,11 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
     for (let i = 0; i < 6; i++) await seedRequestedAbsence();
     const read = (cookie: string, enabled = true) =>
       send(mountApp(true, enabled), "GET", "/management-api/approvals/count", { cookie });
+    const write = vi.spyOn(suite.db, "withWriteLock");
     const combined = await read(both.cookie);
+    const writes = write.mock.calls.length;
+    write.mockRestore();
+    expect(writes).toBe(0);
     expect(combined.status).toBe(200);
     expect(await combined.json()).toEqual({ count: 11 });
     expect(await (await read(schedule.cookie)).json()).toEqual({ count: 6 });
@@ -1223,7 +1227,12 @@ it("uses the enabled provider for planned-versus-actual paid time", async () => 
   const app = new Hono();
   mountWorkforceApi(
     app,
-    { db: suite.db, cfg: { nodeId }, exporter: workforceEs.WORKFORCE_ES_RECORD_EXPORT },
+    {
+      db: suite.db,
+      attendanceEnabled: false,
+      cfg: { nodeId },
+      exporter: workforceEs.WORKFORCE_ES_RECORD_EXPORT,
+    },
     noopLog,
   );
   const response = await send(

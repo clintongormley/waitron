@@ -35,7 +35,7 @@ import type { Logger } from "./logger.js";
 import { markAttendanceSourceChanged } from "./attendance-source-changes.js";
 
 export interface WorkforceApiDeps {
-  attendanceEnabled?: boolean;
+  attendanceEnabled: boolean;
   exporter?: ModuleTimeRecordExport;
   resolveRules?: typeof resolveWorkTimeRuleset;
   db: Database;
@@ -322,7 +322,7 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
   app.get("/management-api/approvals/count", (c) =>
     run(c, log, async () => {
       const token = requireManagementSession(c);
-      const count = await withTransaction(deps.db, async (tx) => {
+      const count = await deps.db.withReadTransaction(async (tx) => {
         const { personId, authority } = await resolveManagementSession(tx, token, { touch: false });
         const schedule = holds(authority, SCHEDULE_PERMISSION);
         const hours = deps.attendanceEnabled && holds(authority, "workforce.correct");
@@ -335,9 +335,7 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
         }
         if (hours) {
           const viewer = { personId, canSelfApprove: await maySelfApproveAttendance(tx, personId) };
-          const queue = await readAttendanceManagerQueue(tx, {
-            paidBreakPolicy: (await deps.exporter?.paidBreakPolicy?.(tx)) ?? null,
-          });
+          const queue = await readAttendanceManagerQueue(tx);
           total += approvalCount(personId, { viewer }, queue);
         }
         return total;

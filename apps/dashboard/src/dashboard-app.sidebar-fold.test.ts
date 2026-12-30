@@ -1247,6 +1247,11 @@ it("hides stale approvals offline, recovers on a fresh read and releases the cou
   read.mockResolvedValue({ count: 3 });
   liveData.invalidate([{ type: "shift_swaps" }]);
   await expect.poll(count).toBe(3);
+  const profile = vi.spyOn(api, "getMe");
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(() => profile.mock.calls.length).toBe(1);
+  await el.updateComplete;
+  expect(read).toHaveBeenCalledTimes(6);
   me.permissions = ["venue.view"];
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.poll(count).toBeUndefined();

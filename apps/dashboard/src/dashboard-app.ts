@@ -1396,7 +1396,7 @@ export class DashboardApp extends LitElement {
     this.#writeCurrentUrl(true);
     this.#loadContentLanguages();
     this.#watchAlerts();
-    this.#approvals.watch(this.#canOpenScreen("approvals"));
+    if (changedIdentity) this.#approvals.watch(this.#canOpenScreen("approvals"));
     this.#watchDiskStop();
     this.#monthNotice.watch(this.#sessionPermissions.includes("invoice.inspect"));
     this.#backupNotice.watch(this.#sessionPermissions.includes("node.manage"));

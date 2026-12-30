@@ -485,7 +485,7 @@ Si només canvies els departaments, **Guarda** conserva els fitxatges i no envia
 els departaments s’actualitzen al moment i la persona rep les hores proposades.
 Torna a baixar el fitxer per a la gestoria si la correcció afecta un mes que ja has enviat.
 
-Al tauler, obri **Equip** i tria **Aprovacions**. Mira el número al costat d’**Equip** per saber quantes decisions tens pendents, incloses les jornades acabades. Quan òbrigues **Equip**, voràs el número al costat d’**Aprovacions**.
+Al tauler, obri **Equip** i tria **Aprovacions**. Mira el número al costat d’**Equip** per a saber quantes decisions tens pendents, incloses les jornades acabades. Quan òbrigues **Equip**, voràs el número al costat d’**Aprovacions**.
 Si també gestiones el quadrant, hi veuràs els canvis de torn i les absències.
 Tria **Aprova** o **Rebutja…** en una sol·licitud a **Hores**. Si hi veus **En desacord**, compara
 les hores proposades amb la resposta de la persona treballadora i després tria el botó amb el seu nom, com ara

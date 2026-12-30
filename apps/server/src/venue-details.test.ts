@@ -1422,7 +1422,7 @@ describe("workforce facts after venue corrections", () => {
       startManagementSession(tx, { method: "password", personId }),
     );
     const app = new Hono();
-    mountWorkforceApi(app, { db: suite.db, cfg: venue.cfg }, () => {});
+    mountWorkforceApi(app, { db: suite.db, attendanceEnabled: false, cfg: venue.cfg }, () => {});
     const get = async (path: string) => {
       const response = await app.request(`/management-api/${path}`, {
         headers: { cookie: `${MANAGEMENT_COOKIE}=${session.token}` },

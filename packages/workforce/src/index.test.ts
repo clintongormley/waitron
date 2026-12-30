@@ -96,6 +96,7 @@ describe("the public surface", () => {
         "projectWorkSessions",
         "projectCorrectionItems",
         "executeAttendanceCommand",
+        "approvalCount",
         "approveAttendanceDay",
         "approveAttendanceDays",
         "readAttendanceCommand",
