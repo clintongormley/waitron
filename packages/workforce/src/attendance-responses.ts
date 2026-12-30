@@ -115,7 +115,7 @@ export function projectCorrectionItems(
     if (isWorkerTime(time)) workerDays.add(`${time.personId}/${date}`);
     if (time.entryKind === "out") openDates.delete(time.personId);
   }
-  const withdrawn = new Set<string>();
+  const withdrawn = new Map<string, string>();
   const disputed = new Set<string>();
   const replacements = new Set<string>();
   const declines = new Map<string, string>();
@@ -123,13 +123,14 @@ export function projectCorrectionItems(
   const receipts = new Map(commands.map((command) => [command.id, command.input]));
   for (const command of commands) {
     const { input } = command;
-    if (input.action === "propose" && input.withdraw) withdrawn.add(input.replaces!);
+    if (input.action === "propose" && input.withdraw)
+      withdrawn.set(input.replaces!, command.createdAt);
     if (input.action === "disagree") disputed.add(input.itemId);
     if (input.action === "decline" && input.reason) declines.set(input.itemId, input.reason);
     if (input.action === "approve") approvals.set(input.itemId, command);
   }
   // Earlier manager edits stay replaced. Stop at the employee's last unanswered decision.
-  for (const id of withdrawn) {
+  for (const id of withdrawn.keys()) {
     let edit = receipts.get(id);
     while (edit?.action === "propose" && edit.replaces && !disputed.has(edit.replaces)) {
       const previous = receipts.get(edit.replaces);
@@ -140,7 +141,7 @@ export function projectCorrectionItems(
       edit = previous;
     }
   }
-  const retired = new Set([...withdrawn, ...replacements]);
+  const retired = new Set([...withdrawn.keys(), ...replacements]);
   for (const { id, input } of commands) {
     if (input.action === "propose" && input.replaces && !input.withdraw && !retired.has(id))
       replacements.add(input.replaces);
@@ -219,6 +220,7 @@ export function projectCorrectionItems(
       personId: first.personId,
       direction: first.extension!.direction!,
       status: withdrawn.has(group.id) ? "withdrawn" : status,
+      ...(withdrawn.has(group.id) && { withdrawnAt: withdrawn.get(group.id) }),
       readyToApply:
         !withdrawn.has(group.id) &&
         !lastAnswer &&

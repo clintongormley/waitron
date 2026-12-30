@@ -40,7 +40,7 @@ import {
 } from "./attendance-question-body.js";
 import { approvalLines, disputeReply, firstName } from "./correction-versions.js";
 import { placeDayQuestions, type DayQuestions } from "./hours-day-questions.js";
-import { workerDate } from "./hours-approval-queue.js";
+import { requestedTimes, workerDate } from "./hours-approval-queue.js";
 import { hoursAmountStyles } from "./hours-view.js";
 import { shortAttendanceTime, storedAttendanceTime } from "./time.js";
 import type { HoursComparison, HoursDifference } from "../hours-differences.js";
@@ -719,7 +719,15 @@ export class HoursDayDialog extends LitElement {
   }
 
   #outcome(item: CorrectionItem) {
-    if (item.status === "declined" || item.status === "withdrawn") {
+    if (item.status === "withdrawn") {
+      const manager = item.requestedByName
+        ? firstName(item.requestedByName)
+        : this.#t("attendance.author_manager");
+      return html`<small data-item=${item.id}
+        >${this.#t("hours.withdrew", { manager, time: requestedTimes(item) })}</small
+      >`;
+    }
+    if (item.status === "declined") {
       const quote = (reason: string) =>
         html`<span class="reason">${this.#t("hours.quoted_reason", { reason })}</span>`;
       return html`<small data-item=${item.id}>

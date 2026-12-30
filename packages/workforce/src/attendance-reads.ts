@@ -216,13 +216,19 @@ export async function readAttendanceDay(
     // shift's after-midnight times touches nothing shown here.
     (item) => item.date === scope.date || item.history.some((e) => shown.has(e.entryId)),
   );
-  const managers = items.flatMap((item) => item.keptByPersonId ?? []);
+  const managers = items.flatMap((item) =>
+    item.status === "withdrawn" ? item.requestedByPersonId : (item.keptByPersonId ?? []),
+  );
   if (managers.length) {
     const names = await tx
       .select({ id: persons.id, name: persons.displayName })
       .from(persons)
       .where(inArray(persons.id, managers));
     for (const item of items) {
+      if (item.status === "withdrawn") {
+        item.requestedByName = names.find(({ id }) => id === item.requestedByPersonId)?.name;
+        continue;
+      }
       const manager = names.find(({ id }) => id === item.keptByPersonId);
       if (manager) item.keptByName = manager.name;
     }

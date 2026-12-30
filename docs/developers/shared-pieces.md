@@ -441,7 +441,9 @@ On a phone, the visible title can wrap. Hidden dates used to measure the title s
 
 Both apps open a chosen day through `workforce-hours-day-dialog`. It shows recorded times, the rota
 and requests from the supplied day snapshot. In Hours, the manager who sent a pending change can
-choose **Withdraw change** under its reason. History keeps the reason and shows **Withdrawn**.
+choose **Withdraw change** under its reason. History shows **Withdrawn** under the reason,
+with the manager’s name and the time of withdrawal. The employee sees who withdrew the
+change and which times were proposed.
 If the change answered an employee’s request or disagreement, it awaits a decision again.
 For a declined request, the day shows the employee’s
 words first, then **Declined** and any reason the manager gave. A reopened question about a clock-out

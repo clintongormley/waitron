@@ -73,6 +73,7 @@ export function managerAttendanceHistory(
   periodStart: string | undefined,
   kind: string,
   row?: AttendanceDayView["record"]["entries"][number],
+  withdrawal?: CorrectionItem,
 ) {
   const author = entry.extension?.authorKind ?? "worker";
   const label =
@@ -93,6 +94,15 @@ export function managerAttendanceHistory(
       · ${t("attendance.recorded")}: <time datetime=${entry.recordedAt}>${recordedAt}</time>
     </p>
     ${entry.correctionReason ? html`<p>${entry.correctionReason}</p>` : nothing}
+    ${
+      withdrawal
+        ? html`<p>
+            ${attendanceStatus(withdrawal.status)} ·
+            ${withdrawal.requestedByName ?? person(withdrawal.requestedByPersonId)}
+            ${withdrawal.withdrawnAt ? html` · <time datetime=${withdrawal.withdrawnAt}>${formatRecentMinute(withdrawal.withdrawnAt, currentLocale(), { timeZone })}</time>` : nothing}
+          </p>`
+        : nothing
+    }
     ${row?.effective && row.author.kind === "automatic" ? html`<small>${t("attendance.automatic_counted")}</small>` : nothing}
     ${row?.confirmedByWorker ? html`<small>${t("attendance.confirmed_by_worker")}</small>` : nothing}
     ${row?.selfApproved || entry.extension?.selfApproved ? html`<small>${t("attendance.self_approved")}</small>` : nothing}
@@ -133,13 +143,17 @@ export function managerDayHistory(
       periodStart,
       corrected.extension?.missingEntryKind ?? corrected.entryKind,
       rows.get(entry.entryId),
+      request?.status === "withdrawn" && request.requestEntryIds[0] === entry.entryId
+        ? request
+        : undefined,
     );
   }
 
+  const decisions = view.items.filter((item) => item.status !== "withdrawn");
   const rows = new Map(view.record.entries.map((r) => [r.entry.entryId, r]));
   return html`<ul class="day-history">
     ${[...byId.values()].sort((a, b) => a.sequenceNo - b.sequenceNo).map(historyRow)}
-    ${view.items.map(
+    ${decisions.map(
       (item) =>
         html`<li>
           ${managerDecision(item)}${item.declineReason ? ` · ${item.declineReason}` : nothing}

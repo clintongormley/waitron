@@ -1187,7 +1187,16 @@ it("withdraws only my waiting change from the open day and keeps the reason in H
   expect(pressed.closest("article")?.textContent).toContain("Late finish");
   expect(pressed.textContent?.trim()).toBe("Withdraw change");
   expect(getComputedStyle(pressed.parentElement!).marginBlockStart).toBe("12px");
-  hours.pending.items[1] = { ...mine, status: "withdrawn" };
+  hours.pending.items[1] = {
+    ...mine,
+    status: "withdrawn",
+    requestedByName: "Marta Ruiz",
+    withdrawnAt: "2026-01-06T09:00:00Z",
+    requestEntryIds: ["edit"],
+    history: [
+      attendanceEntry({ entryId: "edit", entryKind: "correction", correctionReason: mine.reason }),
+    ],
+  };
   const save = deferred<void>();
   m.hold("POST", save.promise);
   pressed.focus();
@@ -1219,7 +1228,8 @@ it("withdraws only my waiting change from the open day and keeps the reason in H
   await expect
     .poll(() => view.shadowRoot!.activeElement)
     .toBe(view.shadowRoot!.querySelector('[data-day="2026-01-05"]'));
-  const history = (await openDay(m.root)).querySelector(".day-history")?.textContent;
-  expect(history).toContain("Late finish");
-  expect(history).toContain("Withdrawn");
+  const list = (await openDay(m.root)).querySelector(".day-history")!;
+  const row = [...list.querySelectorAll("li")].find((li) => li.textContent?.includes("Withdrawn"))!;
+  expect(row.textContent).toMatch(/Late finish\s*Withdrawn.*Marta Ruiz/s);
+  expect(row.querySelector('time[datetime="2026-01-06T09:00:00Z"]')).not.toBeNull();
 });

@@ -2373,6 +2373,10 @@ it("only the sender can withdraw a missing finish, with no change to the clock o
   ).toEqual([edit.commandId]);
   expect(await send(undo, manager)).toEqual({ ...result, replayed: true });
   const day = await workDay();
+  expect(day.items[0]).toMatchObject({
+    requestedByName: "Manager",
+    withdrawnAt: withdrawal.createdAt,
+  });
   expect(day.items.map((i) => [i.status, i.reason, i.readyToApply])).toEqual([
     ["withdrawn", "Stock count", false],
   ]);

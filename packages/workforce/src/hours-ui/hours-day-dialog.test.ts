@@ -1179,13 +1179,23 @@ describe("manager's day", () => {
   });
 });
 
-it("shows the worker the original reason before Withdrawn", async () => {
+it("names the manager and withdrawn times without showing the reason", async () => {
   const view = hoursDay();
   view.items = [
-    dayRequest({ direction: "manager_proposal", status: "withdrawn", reason: "Late finish" }),
+    dayRequest({
+      direction: "manager_proposal",
+      status: "withdrawn",
+      reason: "Late finish",
+      requestedByName: "Marta Ruiz",
+      date: "2026-10-13",
+      changes: [
+        { target: { missingKind: "in" }, at: "2026-10-13T08:00:00Z", offsetMinutes: 120 },
+        { target: { missingKind: "out" }, at: "2026-10-13T17:00:00Z", offsetMinutes: 120 },
+      ],
+    }),
   ];
   const { el } = await mount({ view });
-  expect(el.shadowRoot!.querySelector("[data-item]")?.textContent).toMatch(
-    /“Late finish”\s*Withdrawn/,
+  expect(el.shadowRoot!.querySelector("[data-item]")?.textContent?.trim()).toBe(
+    "Marta withdrew a change to 10:00–19:00.",
   );
 });

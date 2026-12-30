@@ -110,6 +110,8 @@ export interface CorrectionItem {
     | "overtaken";
   keptByPersonId?: string;
   keptByName?: string;
+  requestedByName?: string;
+  withdrawnAt?: string;
   workerAgreed?: boolean;
   noHours?: boolean;
   readyToApply: boolean;
