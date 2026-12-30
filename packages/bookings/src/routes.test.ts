@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import { diningTables, withTransaction, type Database } from "@waitron/db";
+import { departments, diningTables, withTransaction, type Database } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
@@ -1434,3 +1434,32 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
     });
   });
 });
+
+it.each(["create", "edit"])(
+  "refuses a table outside the requested department on %s",
+  async (action) => {
+    const { ctx, managerCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    const tableId = await seedTable();
+    const id = action === "edit" ? await createBooking(app, managerCookie, { tableId }) : null;
+    const [other] = await suite.db
+      .insert(departments)
+      .values({ name: "Roof", tradingName: "Roof" })
+      .returning();
+    const departmentId = other!.id;
+    const res = id
+      ? await send(app, "PATCH", `/management-api/bookings/${id}`, managerCookie, {
+          tableId,
+          departmentId,
+        })
+      : await send(
+          app,
+          "POST",
+          "/management-api/bookings",
+          managerCookie,
+          bookingBody({ tableId, departmentId }),
+        );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: { code: "table.not_found", params: { tableId } } });
+  },
+);

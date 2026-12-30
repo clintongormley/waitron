@@ -1,5 +1,6 @@
 // Booking operations run on the caller's transaction. Route handlers own authorization.
 import "./errors.js";
+import { usualStay } from "./stay.js";
 import { createHash } from "node:crypto";
 import {
   and,
@@ -19,6 +20,8 @@ import {
   billPayments,
   tableInService,
   diningTables,
+  departments,
+  floorZones,
   type Transaction,
 } from "@waitron/db";
 import {
@@ -49,6 +52,7 @@ export type BookingPayment = DescribedAdvance;
 export type ListedBooking = Booking & { tableName: string | null; payments: BookingPayment[] };
 
 export interface CreateBookingInput {
+  departmentId?: string;
   bookingDate: string;
   bookingTime: string;
   partySize: number;
@@ -61,6 +65,7 @@ export interface CreateBookingInput {
 
 /** A field left `undefined` is untouched; `null` clears a nullable one. */
 export interface UpdateBookingPatch {
+  departmentId?: string;
   bookingDate?: string;
   bookingTime?: string;
   partySize?: number;
@@ -79,14 +84,44 @@ function storedTime(value: string): string {
   return value.length === 5 ? `${value}:00` : value;
 }
 
-async function requireActiveTable(tx: Transaction, tableId: string): Promise<void> {
-  const [table] = await tx
-    .select({ id: diningTables.id })
-    .from(diningTables)
-    .where(and(eq(diningTables.id, tableId), tableInService(diningTables.id)));
-  if (table === undefined) {
-    throw new AppError("table.not_found", { tableId });
+export async function bookingDepartment(tx: Transaction, departmentId?: string, tableId?: string) {
+  const active = eq(departments.active, true);
+  if (tableId !== undefined || departmentId === undefined) {
+    const choices = await tx
+      .selectDistinct({ id: departments.id })
+      .from(diningTables)
+      .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
+      .innerJoin(departments, eq(departments.id, floorZones.departmentId))
+      .where(
+        and(
+          active,
+          tableInService(diningTables.id),
+          tableId === undefined ? undefined : eq(diningTables.id, tableId),
+        ),
+      )
+      .limit(2);
+    const chosen = choices[0]?.id;
+    if (
+      tableId !== undefined &&
+      (!chosen || (departmentId !== undefined && departmentId !== chosen))
+    )
+      throw new AppError("table.not_found", { tableId });
+    if (choices.length > 1) throw new AppError("booking.department_required", {});
+    if (chosen) return chosen;
   }
+  const [department] = await tx
+    .select({ id: departments.id })
+    .from(departments)
+    .where(
+      and(
+        active,
+        departmentId === undefined
+          ? eq(departments.isDefault, true)
+          : eq(departments.id, departmentId),
+      ),
+    );
+  if (!department) throw new AppError("booking.department_required", {});
+  return department.id;
 }
 
 function requireValidBooking(fields: { partySize?: number; contactName?: string }): void {
@@ -117,7 +152,7 @@ async function requireArrival(
 ) {
   const arrival = await room.arrival(tx, { date, time });
   if (!arrival) throw new AppError("booking.invalid", { field: "bookingTime" });
-  return arrival;
+  return { businessDay: arrival.businessDay, ...usualStay(arrival.instant) };
 }
 
 export async function createBooking(
@@ -130,7 +165,7 @@ export async function createBooking(
   const time = storedTime(input.bookingTime);
   if (room) await requireArrival(tx, room, input.bookingDate, time);
   if (input.tableId !== undefined) {
-    await requireActiveTable(tx, input.tableId);
+    await bookingDepartment(tx, input.departmentId, input.tableId);
     await requireTableOnLayout(tx, checkLayout, {
       tableId: input.tableId,
       date: input.bookingDate,
@@ -400,7 +435,12 @@ export async function updateBooking(
   requireValidBooking(patch);
   const time = patch.bookingTime === undefined ? undefined : storedTime(patch.bookingTime);
   let tableLabel: null | undefined;
-  if (patch.tableId !== undefined || patch.bookingDate !== undefined || time !== undefined) {
+  if (
+    patch.departmentId !== undefined ||
+    patch.tableId !== undefined ||
+    patch.bookingDate !== undefined ||
+    time !== undefined
+  ) {
     const [stored] = await tx
       .select({
         bookingDate: bookings.bookingDate,
@@ -414,8 +454,8 @@ export async function updateBooking(
     const tableChanges = patch.tableId !== undefined && patch.tableId !== (stored?.tableId ?? null);
     const dateChanges =
       patch.bookingDate !== undefined && patch.bookingDate !== stored?.bookingDate;
-    if (tableId !== null && (tableChanges || dateChanges)) {
-      await requireActiveTable(tx, tableId);
+    if (patch.departmentId !== undefined || (tableId !== null && (tableChanges || dateChanges))) {
+      await bookingDepartment(tx, patch.departmentId, tableId ?? undefined);
     }
     const timeChanges = time !== undefined && time !== stored?.bookingTime;
     if (room && stored?.status === "booked" && (dateChanges || timeChanges)) {

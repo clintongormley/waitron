@@ -12,7 +12,7 @@ declare module "@waitron/shared" {
     /** The waiting payments a No-show or Cancel credits, or the one Refund… gives back, are not as its
      * confirmation named them; or a payment waits when a till cancels the booking. */
     "booking.payments_changed": Record<string, never>;
-    /** Seating named no table and the booking has none assigned. */
+    "booking.department_required": Record<string, never>;
     "booking.table_required": Record<string, never>;
     "booking.table_off_layout": { field: "tableId"; layoutName: string };
     /** A table cannot be removed while a booking from the venue's today on is booked at it; `date`

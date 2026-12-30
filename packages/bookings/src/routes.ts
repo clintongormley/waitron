@@ -61,6 +61,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "tender.refund_in_progress": 409,
   "advance.not_waiting": 409,
   "drawer.assignment_changed": 409,
+  "booking.department_required": 400,
   "booking.table_required": 400,
   "table.not_found": 400,
   "table.inactive": 400,
@@ -251,6 +252,8 @@ function screenCreate(v: Record<string, unknown>): Omit<CreateBookingInput, "cre
   if (v.contactPhone !== undefined && v.contactPhone !== null)
     input.contactPhone = requireString(v.contactPhone, "contactPhone");
   if (v.notes !== undefined && v.notes !== null) input.notes = requireString(v.notes, "notes");
+  if (v.tableId != null && v.departmentId !== undefined)
+    input.departmentId = requireBodyUuid(v.departmentId, "departmentId").toLowerCase();
   if (v.tableId !== undefined && v.tableId !== null)
     input.tableId = requireBodyUuid(v.tableId, "tableId");
   return input;
@@ -268,6 +271,8 @@ function screenPatch(v: Record<string, unknown>): UpdateBookingPatch {
     patch.contactPhone = requireNullableString(v.contactPhone, "contactPhone");
   }
   if (v.notes !== undefined) patch.notes = requireNullableString(v.notes, "notes");
+  if (v.tableId != null && v.departmentId !== undefined)
+    patch.departmentId = requireBodyUuid(v.departmentId, "departmentId").toLowerCase();
   if (v.tableId !== undefined) patch.tableId = requireNullableBodyUuid(v.tableId, "tableId");
   if (Object.keys(patch).length === 0) {
     throw new AppError("management.request_invalid", { field: "patch" });
