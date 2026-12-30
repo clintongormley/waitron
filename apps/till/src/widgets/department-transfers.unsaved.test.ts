@@ -1,3 +1,4 @@
+import { slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
@@ -78,6 +79,7 @@ async function mount() {
   await vi.waitFor(() =>
     expect(form.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull(),
   );
+  await slidIn(slideOf(form).sheet);
   form.shadowRoot!.querySelector<HTMLElement>("[data-decline]")!.click();
   await form.updateComplete;
   const field = form.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
@@ -103,7 +105,8 @@ for (const action of ["Escape", "Close"]) {
   it(`${action} keeps a decline draft, then discards without writing`, async () => {
     const { app, form, input } = await mount();
     expect(unload()).toBe(true);
-    await userEvent.keyboard("{Escape}");
+    if (action === "Escape") await userEvent.keyboard("{Escape}");
+    else await form.shadowRoot!.querySelector("wt-step-sheet")!.requestClose("close");
     const q = await question(app);
     await expect.poll(() => q.open).toBe(true);
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
@@ -111,7 +114,8 @@ for (const action of ["Escape", "Close"]) {
     expect(input.value).toBe("Closing soon");
     expect(app.closes).toBe(0);
     expect(app.writes).toEqual([]);
-    await userEvent.keyboard("{Escape}");
+    if (action === "Escape") await userEvent.keyboard("{Escape}");
+    else await form.shadowRoot!.querySelector("wt-step-sheet")!.requestClose("close");
     await expect.poll(() => q.open).toBe(true);
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
     await expect.poll(() => form.shadowRoot!.querySelector("wt-textarea")).toBeNull();

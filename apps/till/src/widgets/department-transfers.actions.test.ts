@@ -93,25 +93,20 @@ it.each([
       expect(heading?.textContent ?? "").toContain("Dinner");
       return heading!;
     });
-    expect(heading.compareDocumentPosition(root.querySelector("[data-incoming]")!)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
+    expect(heading.textContent).toContain("Dinner");
+    expect(root.querySelector("[name=destination]")).not.toBeNull();
+    expect(root.querySelector("[data-incoming]")).toBeNull();
     sizeActionsAsTheTill(el);
-    const accept = root.querySelector("[data-accept]")!.getBoundingClientRect();
-    const decline = root.querySelector("[data-decline]")!.getBoundingClientRect();
-    expect([
-      accept.height,
-      decline.height,
-      root.querySelector("[data-refresh-detail]")!.getBoundingClientRect().height,
-    ]).toEqual([52, 52, 52]);
-    expect(accept.left).toBe(
-      root.querySelector("[data-refresh-detail]")!.getBoundingClientRect().left,
-    );
-    expect(
-      root.querySelector("[data-refresh-detail]")!.getBoundingClientRect().top,
-    ).toBeGreaterThan(decline.bottom);
-    expect(Math.max(decline.left - accept.right, decline.top - accept.bottom)).toBeGreaterThan(0);
-    click(el, "[data-accept]");
+    const accept = root.querySelector("[data-save-transfer]")!;
+    const decline = root.querySelector("[data-decline]")!;
+    expect(accept.textContent?.trim()).toBe("Accept");
+    expect(accept.getAttribute("variant")).toBe("primary");
+    expect(decline.textContent?.trim()).toBe("Decline");
+    const a = accept.getBoundingClientRect();
+    const d = decline.getBoundingClientRect();
+    expect([a.height, d.height]).toEqual([52, 52]);
+    expect(a.top).toBe(d.top);
+    expect(a.left).toBeGreaterThan(d.right);
     await el.updateComplete;
     expect(root.querySelector<HTMLElement & { value: string }>("[name=destination]")?.value).toBe(
       expectedZone,
@@ -119,7 +114,9 @@ it.each([
     const closed = new Promise<void>((resolve) =>
       el.addEventListener("close-transfers", () => resolve(), { once: true }),
     );
-    await userEvent.click(root.querySelector("[data-close-transfers]")!);
+    await userEvent.click(
+      root.querySelector("wt-step-sheet")!.shadowRoot!.querySelector("wt-icon-button")!,
+    );
     await closed;
     await el.updateComplete;
     expect(root.querySelector("[data-current-tab]")).toBeNull();
@@ -132,6 +129,7 @@ async function mount(
   refusalParams: Record<string, unknown> = { field: "zoneId" },
   lines = detail.lines,
   paid = false,
+  open = true,
 ) {
   const writes: { url: string; body: unknown }[] = [];
   const api = new TillApi("", async (url, init) => {
@@ -171,22 +169,22 @@ async function mount(
     },
     ...{ serviceZones: zones },
   });
+  if (!open) return { el, writes };
   el.shadowRoot!.querySelector<HTMLElement>("[data-view]")!.click();
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull());
   return { el, writes };
 }
-it("keeps the incoming request visible while the detail loads, then shows empty work and sent lists", async () => {
-  const { el } = await mount();
+it("shows a placeholder while the detail loads, then shows empty work and sent lists", async () => {
+  const { el } = await mount(undefined, [], undefined, [], false, false);
   const root = el.shadowRoot!;
   let answer!: (value: DepartmentTransferDetail) => void;
   const read = new Promise<DepartmentTransferDetail>((resolve) => (answer = resolve));
+  const tables = vi.spyOn(el.api, "getTablesState");
   vi.spyOn(el.api, "getDepartmentTransfer").mockReturnValueOnce(read);
   click(el, "[data-view]");
   await vi.waitFor(() => expect(root.querySelector("wt-placeholder")).not.toBeNull());
-  expect(root.querySelector("[data-incoming]")).not.toBeNull();
-  expect(root.querySelector("[data-refresh-detail]")!.getBoundingClientRect().top).toBeGreaterThan(
-    root.querySelector(".read-list-shapes")!.getBoundingClientRect().bottom,
-  );
+  expect(root.querySelector("[data-save-transfer]")).toBeNull();
+  expect(tables).toHaveBeenCalledOnce();
   answer(detail);
   await vi.waitFor(() => expect(root.querySelector("[data-current-tab]")).not.toBeNull());
   expect(root.querySelector("wt-placeholder")).toBeNull();
@@ -215,7 +213,6 @@ it.each([true, false])(
   async (pickup) => {
     const { el, writes } = await mount(undefined, [], undefined, [], true);
     if (pickup) el.serviceZones = [...zones, { ...zones[1]!, departmentId: "restaurant" }];
-    click(el, "[data-accept]");
     await el.updateComplete;
     const fields = el.shadowRoot!.querySelectorAll("wt-combobox");
     expect(fields).toHaveLength(1);
@@ -235,7 +232,6 @@ it("keeps a table required for this transfer when the box refuses counter pickup
   const code = "department_transfer.table_required";
   const { el } = await mount(code, [tableRow()], { field: "tableId" }, [], true);
   el.serviceZones = [...zones, { ...zones[1]!, departmentId: "restaurant" }];
-  click(el, "[data-accept]");
   const root = el.shadowRoot!;
   await vi.waitFor(() => expect(root.querySelector("[name=destination]")).toBeTruthy());
   await change(el, "destination", "zone:deli-counter");
@@ -254,9 +250,33 @@ it("keeps a table required for this transfer when the box refuses counter pickup
   expect(save.disabled).toBe(false);
 });
 
+it("opens on Destination and keeps the selected place on Back from Decline", async () => {
+  const { el, writes } = await mount();
+  el.snapshot = {
+    ...el.snapshot,
+    incoming: [{ ...request, counts: { ordered: 5, held: 3, ready: 2, unsent: 0, waiting: 0 } }],
+  };
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  const dialog = root.querySelector("wt-step-sheet")!;
+  expect(dialog.textContent).toContain("3 held · 2 ready");
+  expect(dialog.ariaLabel).toBe("Move request from Deli");
+  await change(el, "destination", "zone:terrace");
+  click(el, "[data-decline]");
+  await el.updateComplete;
+  expect(dialog.ariaLabel).toBe("Decline this order");
+  expect(dialog.querySelector("[data-save-transfer]")?.getAttribute("variant")).toBe("primary");
+  expect(dialog.querySelector("[slot=heading] [data-current-tab]")?.textContent).toContain(
+    "Lunch · unpaid",
+  );
+  expect(root.querySelector("wt-textarea")).not.toBeNull();
+  dialog.querySelector<HTMLElement>(".heading-back")!.click();
+  await vi.waitFor(() => expect(root.querySelector("wt-combobox")?.value).toBe("zone:terrace"));
+  expect(writes).toEqual([]);
+});
+
 it("acceptance requires an explicit receiving zone and submits the displayed tab revision", async () => {
   const { el, writes } = await mount();
-  click(el, "[data-accept]");
   await el.updateComplete;
   await vi.waitFor(() =>
     expect(
@@ -301,7 +321,7 @@ it.each([false, true])(
         { url: "/api/department-transfers/incoming-1/decline", body: { reason: "" } },
       ]),
     );
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).toBeNull());
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-save-transfer]")).toBeNull());
     expect(close).toHaveBeenCalledTimes(others ? 0 : 1);
     if (others) expect(el.shadowRoot!.querySelector("[data-incoming=second]")).not.toBeNull();
   },
@@ -334,7 +354,6 @@ it("preserves a decline reason after a refusal", async () => {
 });
 it("a destination refusal marks the named field without disabling a valid retry", async () => {
   const { el, writes } = await mount("department_transfer.destination_invalid");
-  click(el, "[data-accept]");
   await vi.waitFor(() =>
     expect(
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
@@ -375,7 +394,6 @@ it("keeps the acceptance visible while the receiving zone is being saved", async
   let answer!: (transfer: Transfer) => void;
   const pending = new Promise<Transfer>((resolve) => (answer = resolve));
   const accept = vi.spyOn(el.api, "acceptDepartmentTransfer").mockReturnValue(pending);
-  click(el, "[data-accept]");
   const root = el.shadowRoot!;
   await vi.waitFor(() =>
     expect(
@@ -386,7 +404,7 @@ it("keeps the acceptance visible while the receiving zone is being saved", async
   click(el, "[data-save-transfer]");
   await vi.waitFor(() => expect(accept).toHaveBeenCalledOnce());
 
-  const modal = root.querySelector("wt-dialog")!;
+  const modal = root.querySelector("wt-step-sheet")!;
   expect(await modal.requestClose("navigation")).toBe(false);
   expect(modal.open).toBe(true);
   expect(root.querySelector("[data-current-tab]")?.textContent).toContain("Lunch");
@@ -424,12 +442,12 @@ it("a never-answering table read is bounded and closing the dialog aborts it", a
       error: undefined,
     },
   });
-  click(el, "[data-view]");
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull());
   vi.useFakeTimers();
   try {
-    click(el, "[data-accept]");
+    click(el, "[data-view]");
+    await vi.advanceTimersByTimeAsync(1);
     await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-save-transfer]")).toBeNull();
     await vi.advanceTimersByTimeAsync(25_001);
     await el.updateComplete;
     expect(tableSignal?.aborted).toBe(true);
@@ -454,13 +472,7 @@ it("a never-answering table read is bounded and closing the dialog aborts it", a
     closes++;
     el.open = false;
   });
-  const closed = new Promise((resolve) =>
-    el
-      .shadowRoot!.querySelector("wt-dialog")!
-      .addEventListener("wt-close", resolve, { once: true }),
-  );
-  click(el, "[data-close-transfers]");
-  await closed;
+  await el.shadowRoot!.querySelector("wt-step-sheet")!.requestClose("navigation");
   await vi.waitFor(() => expect(closes).toBe(1));
   expect(retried.aborted).toBe(true);
 });
@@ -492,7 +504,6 @@ it.each(["success", "refusal"])(
     const accept = vi.spyOn(el.api, "acceptDepartmentTransfer").mockReturnValue(pending);
     const changed = vi.fn();
     el.addEventListener("transfer-changed", changed);
-    click(el, "[data-accept]");
     const root = el.shadowRoot!;
     await vi.waitFor(() =>
       expect(
@@ -519,7 +530,6 @@ it.each(["success", "refusal"])(
 
 it("a table outside the chosen zone is refused locally beside the table field", async () => {
   const { el, writes } = await mount();
-  click(el, "[data-accept]");
   await vi.waitFor(() =>
     expect(
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
@@ -543,7 +553,6 @@ it("a table outside the chosen zone is refused locally beside the table field", 
 async function acceptAtTable(label = "1") {
   const table = { ...tableRow(), id: "table-one", label, shortName: "1" };
   const { el, writes } = await mount(undefined, [table]);
-  click(el, "[data-accept]");
   await vi.waitFor(() =>
     expect(
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
@@ -650,7 +659,6 @@ it("offers the zone's tables in number order before no table", async () => {
     { id: "terrace", closed: true },
     { id: "hall", closed: false },
   ];
-  click(el, "[data-accept]");
   await vi.waitFor(() =>
     expect(
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
@@ -721,7 +729,6 @@ const joinedFloor = (): TableState[] => {
 
 it("offers real tables under their own ids as destination tables", async () => {
   const { el } = await mount(undefined, joinedFloor());
-  click(el, "[data-accept]");
   await vi.waitFor(() =>
     expect(
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
@@ -746,7 +753,6 @@ it("allows clearing but disables moving and keeps the selected condition visible
         : row,
   );
   const { el } = await mount(undefined, floor);
-  click(el, "[data-accept]");
   await vi.waitFor(() =>
     expect(
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
@@ -830,7 +836,6 @@ it.each(["removed", "moving"])("refuses a retained table now %s", async (state) 
 
 it("refuses a retained accept action after the receiving zone is deleted", async () => {
   const { el, writes } = await mount();
-  click(el, "[data-accept]");
   await vi.waitFor(() =>
     expect(
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
@@ -873,7 +878,6 @@ it("offers a table renamed for today by its name, sorted by it", async () => {
     today: { ...counter4!.today!, name: "Window" },
   };
   const { el } = await mount(undefined, [window, stool2!]);
-  click(el, "[data-accept]");
   await vi.waitFor(() =>
     expect(
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
@@ -922,7 +926,6 @@ it("titles tables named by digits alone and keeps them in their own names' numbe
     numbered("t9", "9"),
     numbered("t2", "2"),
   ]);
-  click(el, "[data-accept]");
   await vi.waitFor(() =>
     expect(
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
@@ -986,7 +989,6 @@ it("a failed table read shows the shared failed-load panel and its Retry reads t
   });
   click(el, "[data-view]");
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull());
-  click(el, "[data-accept]");
   await vi.waitFor(() =>
     expect(notice(el)?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
       t("floor.read_failed"),
@@ -1006,10 +1008,12 @@ it("a failed table read shows the shared failed-load panel and its Retry reads t
 
 it("a failed transfer detail read shows the shared failed-load panel and its Retry shows the tab", async () => {
   let reads = 0;
-  const api = new TillApi("", async () =>
-    ++reads === 1
-      ? json({ error: { code: "department_transfer.tab_unavailable", params: {} } }, 409)
-      : json(detail),
+  const api = new TillApi("", async (url) =>
+    String(url).endsWith("/tables/state")
+      ? json([])
+      : ++reads === 1
+        ? json({ error: { code: "department_transfer.tab_unavailable", params: {} } }, 409)
+        : json(detail),
   );
   const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
     api,
@@ -1029,7 +1033,7 @@ it("a failed transfer detail read shows the shared failed-load panel and its Ret
       t("department_transfer.tab_read_failed"),
     ),
   );
-  expect(el.shadowRoot!.querySelector("[data-refresh-detail]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-save-transfer]")).toBeNull();
   click(el, ".first-read-notice [data-first-read-retry]");
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-current-tab]")?.textContent).toContain("Lunch"),
@@ -1040,7 +1044,8 @@ it("a failed transfer detail read shows the shared failed-load panel and its Ret
 
 it("a transfer detail read that cannot reach the box shows the shared no-connection panel", async () => {
   let reads = 0;
-  const api = new TillApi("", async () => {
+  const api = new TillApi("", async (url) => {
+    if (String(url).endsWith("/tables/state")) return json([]);
     if (++reads === 1) throw new TypeError("offline");
     return json(detail);
   });
@@ -1129,7 +1134,8 @@ function listFailing(api: TillApi, error: unknown) {
 
 it("a tab read that cannot reach the box, under a list that cannot either, shares the list's one panel", async () => {
   let reads = 0;
-  const api = new TillApi("", async () => {
+  const api = new TillApi("", async (url) => {
+    if (String(url).endsWith("/tables/state")) return json([]);
     if (++reads === 1) throw new TypeError("offline");
     return json(detail);
   });
@@ -1165,9 +1171,6 @@ it("a choices read that cannot reach the box, under a list that cannot either, s
   const saveDisabled = () =>
     el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")!
       .disabled;
-  click(el, "[data-accept]");
-  await el.updateComplete;
-  expect(saveDisabled()).toBe(true);
   await vi.waitFor(() => expect(saveDisabled()).toBe(false));
   expect(tableReads).toBe(1);
   expect(el.shadowRoot!.querySelectorAll(".first-read-notice")).toHaveLength(1);
@@ -1213,7 +1216,8 @@ const retryLoading = (el: TillDepartmentTransfers) =>
 it("a tab panel uncovered while its read is still running shows its Try again as running", async () => {
   let reads = 0;
   let answer = (): void => {};
-  const api = new TillApi("", async () => {
+  const api = new TillApi("", async (url) => {
+    if (String(url).endsWith("/tables/state")) return json([]);
     if (++reads === 1) throw new TypeError("offline");
     await new Promise<void>((resolve) => (answer = resolve));
     return json(detail);
@@ -1237,7 +1241,8 @@ it("a tab panel uncovered while its read is still running shows its Try again as
 it("viewing an already failed tab again shows its Try again as running", async () => {
   let reads = 0;
   let answer = (): void => {};
-  const api = new TillApi("", async () => {
+  const api = new TillApi("", async (url) => {
+    if (String(url).endsWith("/tables/state")) return json([]);
     if (++reads === 1) throw new TypeError("offline");
     await new Promise<void>((resolve) => (answer = resolve));
     return json(detail);
@@ -1245,7 +1250,7 @@ it("viewing an already failed tab again shows its Try again as running", async (
   const { el } = await listFailing(api, undefined);
   click(el, "[data-view]");
   await vi.waitFor(() => expect(retryLoading(el)).toEqual([false]));
-  click(el, "[data-view]");
+  click(el, "[data-first-read-retry]");
   await vi.waitFor(() => expect(reads).toBe(2));
   await el.updateComplete;
   expect(retryLoading(el)).toEqual([true]);
@@ -1267,7 +1272,6 @@ it("a choices panel uncovered while its read is still running shows its Try agai
   const { el } = await listFailing(api, new TypeError("offline"));
   click(el, "[data-view]");
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull());
-  click(el, "[data-accept]");
   await el.updateComplete;
   await vi.waitFor(() =>
     expect(
@@ -1286,7 +1290,8 @@ it("a choices panel uncovered while its read is still running shows its Try agai
 
 it("a tab retry that succeeds moves keyboard focus to the tab", async () => {
   let reads = 0;
-  const api = new TillApi("", async () => {
+  const api = new TillApi("", async (url) => {
+    if (String(url).endsWith("/tables/state")) return json([]);
     if (++reads === 1) throw new TypeError("offline");
     return json(detail);
   });
@@ -1320,7 +1325,8 @@ it("a tab retry that succeeds moves keyboard focus to the tab", async () => {
 it("a tab retry that succeeds leaves focus the person moved while it waited", async () => {
   let reads = 0;
   let answer = (): void => {};
-  const api = new TillApi("", async () => {
+  const api = new TillApi("", async (url) => {
+    if (String(url).endsWith("/tables/state")) return json([]);
     if (++reads === 1) throw new TypeError("offline");
     await new Promise<void>((resolve) => (answer = resolve));
     return json(detail);
@@ -1344,11 +1350,14 @@ it("a tab retry that succeeds leaves focus the person moved while it waited", as
   el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(reads).toBe(2));
-  const close = el.shadowRoot!.querySelector<HTMLElement>("[data-close-transfers]")!;
+  const close = el
+    .shadowRoot!.querySelector("wt-step-sheet")!
+    .shadowRoot!.querySelector("wt-icon-button")!;
   close.focus();
   answer();
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull());
-  expect(el.shadowRoot!.activeElement).toBe(close);
+  expect(close.getRootNode()).toBe(el.shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot);
+  expect(composedContains(close, deepActiveElement())).toBe(true);
 });
 
 it("a choices retry that succeeds moves keyboard focus to the form's first field", async () => {
@@ -1374,7 +1383,6 @@ it("a choices retry that succeeds moves keyboard focus to the form's first field
   });
   click(el, "[data-view]");
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull());
-  click(el, "[data-accept]");
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull(),
   );
@@ -1455,7 +1463,6 @@ it("an acceptance keeps Save enabled after its tables failed to load, since the 
   const { el } = await listFailing(api, undefined);
   click(el, "[data-view]");
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull());
-  click(el, "[data-accept]");
   await vi.waitFor(() =>
     expect(notice(el)?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
       t("floor.read_failed"),
@@ -1520,7 +1527,7 @@ it("shows the receiving zone after accepting a long transfer", async () => {
   expect(dishes.querySelector(".empty-read-message")?.textContent).toContain(
     t("department_transfer.no_work"),
   );
-  await userEvent.click(root.querySelector("[data-accept]")!);
+  await userEvent.click(root.querySelector("[data-save-transfer]")!);
   await vi.waitFor(() => {
     const field = root.querySelector("[name=destination]")!.getBoundingClientRect();
     expect(field.top).toBeGreaterThanOrEqual(0);
@@ -1533,7 +1540,6 @@ it.each(["placed", "settled"] as const)(
   async (status) => {
     const { el, writes } = await mount();
     const root = el.shadowRoot!;
-    click(el, "[data-accept]");
     const save = () =>
       root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-save-transfer]");
     await vi.waitFor(() => expect(save()?.disabled).toBe(false));

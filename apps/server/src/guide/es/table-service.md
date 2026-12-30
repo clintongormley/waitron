@@ -1738,14 +1738,16 @@ y aún quedan platos de cocina por servir. La cuenta sigue pagada. Si dejas la m
 el pedido pasa al Mostrador del departamento de destino. Si no tiene mostrador, elige una mesa.
 
 Para revisar una solicitud de Bar, toca **Solicitud de traspaso de Bar** en **Mesas** o en la cola de
-**Mostrador**. También puedes abrir **Traspasos entre departamentos** y tocar la solicitud en **Por responder**. Revisa **Productos pedidos** y **Trabajo pendiente en la estación**, y elige
-**Aceptar traspaso**. Confirma o elige la **Zona de destino** y, si hace falta, una **Mesa de
-destino**, y toca **Guardar**. Si eliges una mesa, confirma las alergias si se te pregunta.
+**Mostrador**. También puedes abrir **Traspasos entre departamentos** y tocar la solicitud en **Por responder**.
+Toca el número de productos para revisar el pedido y el trabajo pendiente.
+En **Destino**, elige un mostrador o una mesa y toca **Aceptar**. Si el pedido está sin pagar,
+también puedes elegir una zona sin mesa.
+Si eliges una mesa, confirma las alergias si se te pregunta.
 El pedido pasa a ser una cuenta de esa mesa y conserva los pagos.
 Si la mesa ya tiene una cuenta, la nueva queda aparte.
 
-Para rechazar el traspaso, elige **Rechazar traspaso**. Puedes dejar un motivo para el departamento
-de origen antes de tocar **Guardar**.
+Para rechazar el traspaso, toca **Rechazar**. Puedes escribir un motivo para el departamento
+de origen antes de volver a tocar **Rechazar**. La flecha atrás conserva el destino elegido.
 
 Si **Traspasos entre departamentos** no puede cargar una lista, una cuenta o sus opciones, pulsa **Reintentar** en el panel.
 

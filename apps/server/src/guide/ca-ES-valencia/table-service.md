@@ -1747,14 +1747,15 @@ i encara queden plats de cuina per servir. El compte continua pagat. Si deixes l
 la comanda passa al Taulell del departament de destinació. Si no té taulell, tria una taula.
 
 Per a revisar una sol·licitud de Bar, toca **Sol·licitud de traspàs de Bar** en **Taules** o en la cua del
-**Taulell**. També pots obrir **Traspassos entre departaments** i tocar la sol·licitud en **Per respondre**. Comprova **Productes demanats** i **Feina pendent a l’estació** i
-després tria **Accepta el traspàs**. Confirma o tria la **Zona de destinació** i, si cal, una
-**Taula de destinació**, i després toca **Guarda**.
+**Taulell**. També pots obrir **Traspassos entre departaments** i tocar la sol·licitud en **Per respondre**.
+Toca el nombre de productes per a revisar la comanda i la faena pendent.
+En **Destinació**, tria un taulell o una taula i toca **Accepta**. Si la comanda està pendent
+de pagament, també pots triar una zona sense taula.
 Si tries una taula, confirma les al·lèrgies quan t’ho demane. La comanda passa a ser un compte d’eixa
 taula i conserva els pagaments. Si la taula ja té un compte, el compte nou queda a part.
 
-Per a rebutjar el traspàs, tria **Rebutja el traspàs**. Pots deixar un motiu per al departament
-d’origen abans de tocar **Guarda**.
+Per a rebutjar el traspàs, toca **Rebutja**. Pots escriure un motiu per al departament
+d’origen abans de tornar a tocar **Rebutja**. La fletxa arrere conserva la destinació triada.
 
 Si **Traspassos entre departaments** no pot carregar una llista, un compte o les seues opcions, tria
 **Torna-ho a provar** en el panell.

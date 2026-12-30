@@ -53,9 +53,9 @@ export const catalanScheduleAndTransfers = {
   "department_transfer.destinations_read_failed":
     "No s’han pogut carregar els departaments de destinació.",
   "department_transfer.tab_read_failed": "No s’ha pogut carregar aquest compte.",
-  "department_transfer.save": "Desa",
-  "department_transfer.accept": "Accepta el traspàs",
-  "department_transfer.decline": "Rebutja el traspàs",
+  "department_transfer.accept": "Accepta",
+  "department_transfer.decline": "Rebutja",
+  "department_transfer.decline_order": "Rebutja aquesta comanda",
   "department_transfer.destination": "Destinació",
   "department_transfer.zone_no_table": "{zone}, sense taula",
   "department_transfer.now_at": "{order} és a {place}",
@@ -84,12 +84,12 @@ export const catalanScheduleAndTransfers = {
   "department_transfer.no_work": "No hi ha feina pendent a l’estació.",
   "department_transfer.unrecorded_item": "Producte no registrat",
   "department_transfer.unrecorded_station": "Estació no registrada",
-  "department_transfer.refresh": "Actualitza el compte",
   "department_transfer.close": "Tanca",
   "department_transfer.read_failed": "No s’han pogut carregar les novetats dels traspassos.",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianScheduleAndTransfers = {
+  "department_transfer.decline_order": "Rebutja esta comanda",
   "department_transfer.not_accepted_changed":
     "No acceptada: una altra persona ha canviat esta comanda.",
   "department_transfer.cannot_receive": "{department} no pot acceptar esta comanda.",
@@ -101,7 +101,6 @@ export const valencianScheduleAndTransfers = {
   "department_transfer.local_copy_message":
     "S’ha traspassat el compte sense els teus canvis. Esta còpia només és de consulta. Revisa-la abans de descartar-la.",
   "department_transfer.tab_read_failed": "No s’ha pogut carregar este compte.",
-  "department_transfer.save": "Guarda",
 } satisfies Partial<Record<keyof typeof catalanScheduleAndTransfers, string>>;
 
 export const galicianScheduleAndTransfers = {
@@ -155,9 +154,9 @@ export const galicianScheduleAndTransfers = {
   "department_transfer.destinations_read_failed":
     "Non se puideron cargar os departamentos de destino.",
   "department_transfer.tab_read_failed": "Non se puido cargar esta conta.",
-  "department_transfer.save": "Garda",
-  "department_transfer.accept": "Acepta o traspaso",
-  "department_transfer.decline": "Rexeita o traspaso",
+  "department_transfer.accept": "Acepta",
+  "department_transfer.decline": "Rexeita",
+  "department_transfer.decline_order": "Rexeita este pedido",
   "department_transfer.destination": "Destino",
   "department_transfer.zone_no_table": "{zone}, sen mesa",
   "department_transfer.now_at": "{order} está en {place}",
@@ -186,7 +185,6 @@ export const galicianScheduleAndTransfers = {
   "department_transfer.no_work": "Non hai traballo pendente na estación.",
   "department_transfer.unrecorded_item": "Produto sen rexistrar",
   "department_transfer.unrecorded_station": "Estación sen rexistrar",
-  "department_transfer.refresh": "Actualiza a conta",
   "department_transfer.close": "Pecha",
   "department_transfer.read_failed": "Non se puideron cargar as novidades dos traspasos.",
 } satisfies Partial<Record<keyof typeof catalanScheduleAndTransfers, string>>;

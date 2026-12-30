@@ -5934,7 +5934,6 @@ describe("department transfers across operator lifetimes", () => {
     await vi.waitFor(() =>
       expect(transferRoot(el)?.querySelector("[data-current-tab]")).not.toBeNull(),
     );
-    transferRoot(el)!.querySelector<HTMLElement>("[data-accept]")!.click();
     await vi.waitFor(() =>
       expect(
         transferRoot(el)?.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
@@ -6315,14 +6314,8 @@ describe("department transfers across operator lifetimes", () => {
     await openTransfers(el);
     transferRoot(el)!.querySelector<HTMLElement>("[data-incoming=request-1] [data-view]")!.click();
     await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
-    const closed = new Promise((resolve) =>
-      transferRoot(el)!
-        .querySelector("wt-dialog")!
-        .addEventListener("wt-close", resolve, { once: true }),
-    );
-    transferRoot(el)!.querySelector<HTMLElement>("[data-close-transfers]")!.click();
-    await closed;
-    await vi.waitFor(() => expect(transferRoot(el)?.querySelector("wt-dialog")).toBeNull());
+    await transferRoot(el)!.querySelector("wt-step-sheet")!.requestClose("navigation");
+    await vi.waitFor(() => expect(transferRoot(el)?.querySelector("wt-step-sheet")).toBeNull());
     expect(read.mock.calls[0]![1].signal.aborted).toBe(true);
     await openTransfers(el);
     transferRoot(el)!.querySelector<HTMLElement>("[data-incoming=request-1] [data-view]")!.click();
@@ -6752,7 +6745,6 @@ describe("department transfers across operator lifetimes", () => {
       expect(transferRoot(el)?.querySelector("[data-current-tab]")).not.toBeNull(),
     );
     expect(read).toHaveBeenCalledExactlyOnceWith(second.id, { signal: expect.any(AbortSignal) });
-    transferRoot(el)!.querySelector<HTMLElement>("[data-accept]")!.click();
     await vi.waitFor(() =>
       expect(
         transferRoot(el)?.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
@@ -6760,9 +6752,8 @@ describe("department transfers across operator lifetimes", () => {
       ).toBe(false),
     );
     transferRoot(el)!.querySelector<HTMLElement>("[data-save-transfer]")!.click();
-    await vi.waitFor(() =>
-      expect(transferRoot(el)?.querySelector("[data-incoming=request-2]")).toBeNull(),
-    );
+    await vi.waitFor(() => expect(transferPanel(el)).toHaveProperty("open", false));
+    await vi.waitFor(async () => expect(await counterTransferRows(el)).toHaveLength(1));
     const [remaining] = await counterTransferRows(el);
     expect(remaining?.closest("[data-transfer-job]")?.getAttribute("data-transfer-job")).toBe(
       request.id,

@@ -7212,36 +7212,28 @@ describe("a handheld's zones", () => {
       const panel = () => el.shadowRoot!.querySelector("till-department-transfers")!.shadowRoot!;
       await vi.waitFor(() => expect(panel().querySelector("[data-view]")).not.toBeNull());
       panel().querySelector<HTMLElement>("[data-view]")!.click();
-      await vi.waitFor(() => expect(panel().querySelector("[data-accept]")).not.toBeNull());
-      panel().querySelector<HTMLElement>("[data-accept]")!.click();
       await vi.waitFor(() =>
         expect(
           panel().querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
             ?.disabled,
         ).toBe(false),
       );
-      const field = (name: string) =>
-        panel().querySelector<HTMLElement & { options: { value: string }[] }>(`[name=${name}]`)!;
-      const choose = async (name: string, value: string) => {
-        field(name).dispatchEvent(
-          new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
-        );
-        await el.updateComplete;
-      };
-      expect(field("zoneId").options.map((option) => option.value)).toEqual([
-        "bar",
-        "shop",
-        "room",
-        "garden",
+      const destination = panel().querySelector("wt-combobox")!;
+      expect(destination.options.map((option) => option.value)).toEqual([
+        "zone:bar",
+        "zone:shop",
+        "zone:room",
+        "table-garden",
+        "zone:garden",
       ]);
-      await choose("zoneId", "garden");
-      await vi.waitFor(() =>
-        expect(field("tableId").options.map((option) => option.value)).toEqual([
-          "",
-          "table-garden",
-        ]),
+      destination.dispatchEvent(
+        new CustomEvent("wt-change", {
+          detail: { value: "table-garden" },
+          bubbles: true,
+          composed: true,
+        }),
       );
-      await choose("tableId", "table-garden");
+      await el.updateComplete;
       panel().querySelector<HTMLElement>("[data-save-transfer]")!.click();
       const none = await vi.waitFor(() => {
         const dialog = panel().querySelector("till-party-allergy-dialog");

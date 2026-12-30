@@ -1,6 +1,12 @@
+import { slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
-import { cleanupWidgets, mountWidget, expectNoA11yViolations } from "./test-helpers.js";
+import {
+  sizeActionsAsTheTill,
+  cleanupWidgets,
+  mountWidget,
+  expectNoA11yViolations,
+} from "./test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { TillApi } from "../api/client.js";
 import type { DepartmentTransferDetail } from "../api/department-transfers-api.js";
@@ -19,6 +25,12 @@ const request = {
   createdAt: "2026-10-07T09:00:00Z",
   resolvedAt: null,
   revision: 0,
+  summary: {
+    orderNumber: 12,
+    tabLabel: "Lunch",
+    sourceDepartmentName: "Bar",
+    destinationDepartmentName: "Restaurant",
+  },
 };
 const detail: DepartmentTransferDetail = {
   request,
@@ -73,7 +85,7 @@ const table: TableState = {
   signals: [],
 };
 afterEach(cleanupWidgets);
-for (const locale of ["en-GB", "es-ES"])
+for (const locale of ["en-GB", "es-ES", "gl-ES"])
   for (const theme of ["light", "dark"] as const)
     for (const width of [390, 1280]) {
       it(`receiving forms render accessibly in ${locale} ${theme} at ${width}`, async () => {
@@ -129,11 +141,11 @@ for (const locale of ["en-GB", "es-ES"])
           );
           const click = (selector: string) =>
             el.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
+          sizeActionsAsTheTill(el);
           click("[data-view]");
           await vi.waitFor(() =>
             expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull(),
           );
-          click("[data-accept]");
           await vi.waitFor(() =>
             expect(
               el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
@@ -141,8 +153,12 @@ for (const locale of ["en-GB", "es-ES"])
               )?.disabled,
             ).toBe(false),
           );
+          await slidIn(slideOf(el).sheet);
           expect(window.innerWidth).toBe(width);
           await expectNoA11yViolations(host);
+          await page.screenshot({
+            path: `../../__screenshots__/w101-transfer-actions/${locale}-${theme}-${width}-request.png`,
+          });
           click("[data-save-transfer]");
           await el.updateComplete;
           await expectNoA11yViolations(host);
@@ -166,20 +182,21 @@ for (const locale of ["en-GB", "es-ES"])
             ).toBe(false),
           );
           await expectNoA11yViolations(host);
-          click("[data-cancel-transfer]");
           await vi.waitFor(() =>
             expect(el.shadowRoot!.querySelector("[data-decline]")).not.toBeNull(),
           );
           click("[data-decline]");
           await el.updateComplete;
           await expectNoA11yViolations(host);
-          click("[data-save-transfer]");
-          await el.updateComplete;
-          await expectNoA11yViolations(host);
           await page.screenshot({
             path: `../../__screenshots__/w101-transfer-actions/${locale}-${theme}-${width}-decline.png`,
           });
-          const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+          click("[data-save-transfer]");
+          await el.updateComplete;
+          await expectNoA11yViolations(host);
+          const dialog = el
+            .shadowRoot!.querySelector("wt-step-sheet")!
+            .shadowRoot!.querySelector("wt-dialog")!;
           expect(
             dialog.shadowRoot!.querySelector("dialog")!.getBoundingClientRect().width,
           ).toBeLessThanOrEqual(width);

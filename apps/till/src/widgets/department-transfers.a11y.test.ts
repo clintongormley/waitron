@@ -1,3 +1,4 @@
+import { slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
@@ -91,7 +92,11 @@ for (const locale of ["en-GB", "es-ES"]) {
             const { el, host } = await mountWidget<TillDepartmentTransfers>(
               "till-department-transfers",
               {
-                api: new TillApi("", fetchImpl),
+                api: new TillApi("", (url, init) =>
+                  String(url).endsWith("/tables/state")
+                    ? Promise.resolve(Response.json([]))
+                    : fetchImpl(url, init),
+                ),
                 snapshot,
               },
             );
@@ -103,9 +108,13 @@ for (const locale of ["en-GB", "es-ES"]) {
             });
             el.open = true;
             await el.updateComplete;
+            await el.shadowRoot!.querySelector("wt-step-sheet")!.updateComplete;
+            await slidIn(slideOf(el).sheet);
             await expectNoA11yViolations(host);
             el.shadowRoot!.querySelector<HTMLElement>("[data-view]")!.click();
             await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));
+            await el.shadowRoot!.querySelector("wt-step-sheet")!.updateComplete;
+            await slidIn(slideOf(el).sheet);
             await expectNoA11yViolations(host);
             respond(
               new Response(JSON.stringify(detail), {
@@ -117,11 +126,17 @@ for (const locale of ["en-GB", "es-ES"]) {
                 "Lunch",
               ),
             );
+            await el.shadowRoot!.querySelector("wt-step-sheet")!.updateComplete;
+            await slidIn(slideOf(el).sheet);
             await expectNoA11yViolations(host);
             await page.screenshot({
               path: `../../__screenshots__/w101-transfer-notices/${locale}-${theme}-${width}-detail.png`,
             });
-            el.shadowRoot!.querySelector<HTMLElement>("[data-refresh-detail]")!.click();
+            el.open = false;
+            await el.updateComplete;
+            el.open = true;
+            await el.updateComplete;
+            el.shadowRoot!.querySelector<HTMLElement>("[data-view]")!.click();
             await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(2));
             respond(
               new Response(
@@ -142,6 +157,8 @@ for (const locale of ["en-GB", "es-ES"]) {
                 ".first-read-notice [data-first-read-retry]",
               )!.disabled,
             ).toBe(false);
+            await el.shadowRoot!.querySelector("wt-step-sheet")!.updateComplete;
+            await slidIn(slideOf(el).sheet);
             await expectNoA11yViolations(host);
             el.snapshot = {
               ...snapshot,
@@ -151,12 +168,14 @@ for (const locale of ["en-GB", "es-ES"]) {
               error: undefined,
             };
             await el.updateComplete;
-            expect(el.shadowRoot!.querySelector("[data-refresh-detail]")).toBeNull();
+            expect(el.shadowRoot!.querySelector("[data-save-transfer]")).toBeNull();
             expect(el.shadowRoot!.querySelector(".first-read-notice")).toBeNull();
+            await el.shadowRoot!.querySelector("wt-step-sheet")!.updateComplete;
+            await slidIn(slideOf(el).sheet);
             await expectNoA11yViolations(host);
             el.open = false;
             await el.updateComplete;
-            expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
+            expect(el.shadowRoot!.querySelector("wt-step-sheet")).toBeNull();
           } finally {
             setLocale(previousLocale);
             await page.viewport(1280, 768);

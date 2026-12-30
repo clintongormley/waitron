@@ -82,6 +82,20 @@ export const departmentTransferStyles = css`
     font-size: var(--wt-font-size-md);
     margin: var(--wt-space-4) 0 var(--wt-space-2);
   }
+  [data-current-tab] {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-normal);
+    margin: 0;
+  }
+  section > wt-disclosure {
+    display: block;
+    margin-inline: calc(-1 * var(--wt-space-4));
+  }
+  section > small {
+    display: block;
+    margin-bottom: var(--wt-space-3);
+  }
   wt-step-sheet > h3 {
     margin: var(--wt-space-4) 0 0;
     color: var(--wt-color-text-muted);
@@ -110,14 +124,6 @@ export const departmentTransferStyles = css`
   }
   section > .first-read-notice {
     margin-block-start: var(--wt-space-4);
-  }
-  [data-refresh-detail] {
-    --wt-tap-min: var(--wt-form-actions-button-height, inherit);
-    --wt-action-font-size: var(--wt-form-actions-button-font-size, inherit);
-  }
-  .choices {
-    margin-block-end: var(--wt-space-2);
-    --wt-form-actions-in-place: true;
   }
   .fields {
     display: grid;

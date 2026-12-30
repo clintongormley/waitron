@@ -1668,14 +1668,15 @@ still has food for you to serve. The bill stays paid. If you leave the table bla
 goes to the receiving department’s Counter. If it has no counter, choose a table.
 
 To review a request from Bar, tap **Move request from Bar** on **Tables** or in the **Counter** queue. You can
-also open **Department transfers** and tap the request under **To answer**. Check
-**Ordered items** and **Outstanding station work**, then choose **Accept transfer**. Confirm or
-choose the **Destination zone** and, if needed, a **Destination table**, then tap **Save**.
+also open **Department transfers** and tap the request under **To answer**.
+Tap the item count to check the order and outstanding work.
+Choose a counter or table under **Destination**, then tap **Accept**. For an unpaid order,
+you can also choose a zone without a table.
 If you choose a table, confirm any allergies when asked. The order becomes a bill there
 and keeps any payments. If the table already has a bill, the new bill stays separate.
 
-To refuse the transfer, choose **Decline transfer**. You can leave a reason for the sending
-department before you tap **Save**.
+To decline, tap **Decline**. You can enter a reason for the sending department before you
+tap **Decline** again. The back arrow keeps the destination you chose.
 
 If **Department transfers** cannot load a list, a tab or its choices, choose **Try again** in the panel.
 

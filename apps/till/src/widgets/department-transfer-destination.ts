@@ -1,10 +1,15 @@
+import { html, nothing } from "lit";
+import { staffPresentationName } from "@waitron/shared";
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
+import { dishQuantityText } from "./dish-format.js";
+import type { OrderStateCounts } from "../api/orders-api.js";
 import type { DepartmentTransferDetail } from "../api/department-transfers-api.js";
 import { transferOrderName } from "../screens/counter-transfer-menu.js";
 import { inNumberOrder } from "@waitron/ui";
 import type { ComboboxOption } from "@waitron/ui/src/components/wt-combobox.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { ServiceZoneSummary } from "../api/menu-api.js";
-import { fill, t } from "../i18n/t.js";
+import { countText, fill, t } from "../i18n/t.js";
 import { needsMovingToday, shownName } from "../state/floor-today.js";
 import { tableTargetHint } from "./table-targets.js";
 
@@ -65,4 +70,51 @@ export function transferDestinations(
       });
   }
   return options;
+}
+
+export function transferSubtitle({ tab, request }: DepartmentTransferDetail) {
+  const order = transferOrderName(
+    request.summary ?? { orderNumber: tab.orderNumber, tabLabel: tab.label },
+  )!;
+  return html`<h3 data-current-tab>
+    ${fill(t(tab.status === "settled" ? "paid.counter_paid_order" : "department_transfer.unpaid_order"), { order })}
+  </h3>`;
+}
+
+export function transferDishes(detail: DepartmentTransferDetail, counts?: OrderStateCounts) {
+  const progress =
+    counts &&
+    [
+      counts.held && countText(counts.held, "order_counts.held", "order_counts.held_one"),
+      counts.ready && countText(counts.ready, "order_counts.ready", "order_counts.ready_one"),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  return html` <wt-disclosure
+      .heading=${countText(counts?.ordered ?? detail.lines.length, "order_counts.items", "order_counts.items_one")}
+    >
+      <ul data-current-lines>
+        ${detail.lines.map((line) => html`<li><div class="description">${dishQuantityText(staffPresentationName(line), line.quantity, line)}${line.note === null ? nothing : html`<p>${line.note}</p>`}</div></li>`)}
+      </ul>
+      <h3>${t("department_transfer.work")}</h3>
+      <ul data-current-work>
+        ${detail.outstandingWork.map(
+          (work) =>
+            html`<li>
+              <div class="description">
+                ${(() => {
+                  const line = detail.lines.find((line) => line.id === work.lineId);
+                  return line === undefined
+                    ? t("department_transfer.unrecorded_item")
+                    : staffPresentationName(line);
+                })()}
+                · ${work.stationName ?? t("department_transfer.unrecorded_station")} ·
+                ${work.firedAt === null ? t(work.requestedAt !== null ? "pass.waiting_for_pass" : "pass.column.held") : t(`station.state.${work.state}`)}${work.note === null ? nothing : html`<p>${work.note}</p>`}
+              </div>
+            </li>`,
+        )}
+      </ul>
+      ${detail.outstandingWork.length === 0 ? emptyReadMessage(t("department_transfer.no_work")) : nothing}
+    </wt-disclosure>
+    ${progress ? html`<small>${progress}</small>` : nothing}`;
 }

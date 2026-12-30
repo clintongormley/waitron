@@ -169,6 +169,7 @@ for (const locale of ["en-GB", "es-ES"]) {
           expect(el.shadowRoot!.querySelector("[data-current-work]")?.textContent).not.toContain(
             "kitchen-uuid",
           );
+          await slidIn(slideOf(el).sheet);
           await expectNoA11yViolations(host);
           expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
           await page.screenshot({

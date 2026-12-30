@@ -8,19 +8,16 @@ import {
   type TransferEntry,
 } from "./department-transfer-list.js";
 import { departmentTransferStyles } from "./department-transfer-styles.js";
-import { transferChoices } from "./transfer-choices.js";
+import { headingBack } from "@waitron/ui/src/components/dialog-heading-back.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
-import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { READ_LIMIT_MS } from "../api/till-request.js";
 import type { AllergyPatch } from "@waitron/module";
 import { type AllergyConfirmDetail } from "./party-allergy-dialog.js";
 import "./party-allergy-dialog.js";
 import type { OrderLine } from "../state/working-order.js";
-import { dishQuantityText, draftDishText, orderExtraLabel } from "./dish-format.js";
+import { draftDishText, orderExtraLabel } from "./dish-format.js";
 import { lineProductName } from "./product-name.js";
 import { optionAnswers } from "./option-snapshot.js";
-import { transferOrderName } from "../screens/counter-transfer-menu.js";
-import { staffPresentationName } from "@waitron/shared";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -32,7 +29,7 @@ import {
   focusFirstInvalid,
   submitOnEnter,
 } from "@waitron/ui";
-import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
+import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import type { TillApi } from "../api/client.js";
 import type {
   DepartmentTransfer,
@@ -44,9 +41,14 @@ import { canRequestTransfer, type TransferSnapshot } from "../state/department-t
 import { definitelyRefused } from "../state/write-answer.js";
 import { limited, TABLE_REQUEST_LIMIT_MS, asRefusal } from "../state/draft-sync.js";
 import { writeWithClosedZone, type LateSendPrompt } from "./late-send-prompts.js";
-import { acceptanceMessage, transferDestinations } from "./department-transfer-destination.js";
+import {
+  acceptanceMessage,
+  transferDestinations,
+  transferDishes,
+  transferSubtitle,
+} from "./department-transfer-destination.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { countText, currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
@@ -209,7 +211,7 @@ export class TillDepartmentTransfers extends LitElement {
     return canRequestTransfer(this.currentTabId, this.#senderRows());
   }
 
-  #begin(action: "accept" | "decline" | "request"): void {
+  #begin(action: "accept" | "request"): void {
     if (
       !this.isConnected ||
       this.busy ||
@@ -218,7 +220,6 @@ export class TillDepartmentTransfers extends LitElement {
     )
       return;
     if (action === "request") this.#clearDetail();
-    this.#resetAction();
     this.action = action;
     if (action === "accept" && this.entry && this.entry.requestId === this.selected) {
       const counter = this.#zones().find(
@@ -241,9 +242,6 @@ export class TillDepartmentTransfers extends LitElement {
       },
     });
     this.#scope?.commit(this.#draft());
-    if (action !== "decline") void this.#loadChoices();
-    if (action === "accept" && this.detail?.tab.status === "settled")
-      requestAnimationFrame(() => requestAnimationFrame(() => this.#showActions()));
   }
 
   #showActions() {
@@ -253,8 +251,7 @@ export class TillDepartmentTransfers extends LitElement {
   }
 
   async #loadChoices(): Promise<void> {
-    if (!this.isConnected || (this.action !== "accept" && this.action !== "request") || this.busy)
-      return;
+    if (!this.isConnected || (!this.selected && this.action !== "request") || this.busy) return;
     const identity = {};
     this.#write = identity;
     this.busy = true;
@@ -498,8 +495,27 @@ export class TillDepartmentTransfers extends LitElement {
     }
   }
 
-  async #cancelAction(): Promise<void> {
-    if (await this.#beforeClose("cancel")) this.#resetAction();
+  #switchStep(action: "accept" | "decline") {
+    this.action = action;
+    this.attempted = false;
+    this.fieldRefusal = undefined;
+    this.actionError = "";
+  }
+
+  async #dismiss(reason: string) {
+    if (this.#saving) return;
+    const leaveReason = reason === "escape" ? "escape" : "navigation";
+    if (this.action === "decline" && reason !== "close") {
+      const destination = this.destination;
+      if (this.reason.trim() && !(await this.#beforeClose(leaveReason))) return;
+      this.destination = destination;
+      this.reason = "";
+      this.#switchStep("accept");
+      this.#scope?.changed();
+    } else if (await this.#beforeClose(leaveReason)) {
+      this.#clearDetail();
+      this.#emit("close-transfers");
+    }
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -612,8 +628,14 @@ export class TillDepartmentTransfers extends LitElement {
     this.failure = undefined;
   }
 
-  #close(): void {
-    void this.shadowRoot!.querySelector<WtDialog>("wt-dialog")?.requestClose("navigation");
+  #source() {
+    const row =
+      this.detail?.request ?? this.snapshot.incoming.find((row) => row.id === this.selected);
+    return (
+      row?.summary?.sourceDepartmentName ??
+      this.serviceZones.find((zone) => zone.departmentId === row?.sourceDepartmentId)
+        ?.departmentName
+    );
   }
 
   async #view(requestId: string): Promise<void> {
@@ -639,13 +661,16 @@ export class TillDepartmentTransfers extends LitElement {
       limit.signal.addEventListener("abort", cancel, { once: true });
     });
     try {
+      const tables = this.action ? undefined : this.#loadChoices();
       const detail = await Promise.race([
         this.api.getDepartmentTransfer(requestId, { signal: limit.signal }),
         cancelled,
       ]);
+      await tables;
       if (this.#read === read) {
         this.detail = detail;
-        if (this.action === "accept" && this.#invalid()) this.destination = "";
+        if (!this.action) this.#begin("accept");
+        else if (this.action === "accept" && this.#invalid()) this.destination = "";
         this.failure = undefined;
       }
     } catch (error) {
@@ -692,8 +717,7 @@ export class TillDepartmentTransfers extends LitElement {
   #currentTab() {
     if (this.selected === undefined) return nothing;
     const detail = this.detail;
-    const summary = detail?.request.summary;
-    const count = this.snapshot.incoming.find((row) => row.id === this.selected)?.counts?.ordered;
+    const counts = this.snapshot.incoming.find((row) => row.id === this.selected)?.counts;
     return html`<section>
       ${this.loading && !this.failure ? html`<div role="status" aria-label=${t("login.loading")}>${this.#detailRead.render()}</div>` : nothing}
       ${
@@ -702,66 +726,11 @@ export class TillDepartmentTransfers extends LitElement {
           : nothing
       }
       ${
-        detail === undefined
+        detail === undefined || this.action === "decline"
           ? nothing
-          : html`
-              <h3 data-current-tab>
-                ${fill(
-                  t(
-                    detail.tab.status === "settled"
-                      ? "paid.counter_paid_order"
-                      : "department_transfer.unpaid_order",
-                  ),
-                  {
-                    order: transferOrderName(
-                      summary ?? {
-                        orderNumber: detail.tab.orderNumber,
-                        tabLabel: detail.tab.label,
-                      },
-                    )!,
-                  },
-                )}
-              </h3>
-              <wt-disclosure
-                .heading=${countText(count ?? detail.lines.length, "order_counts.items", "order_counts.items_one")}
-              >
-                <ul data-current-lines>
-                  ${detail.lines.map((line) => html`<li><div class="description">${dishQuantityText(staffPresentationName(line), line.quantity, line)}${line.note === null ? nothing : html`<p>${line.note}</p>`}</div></li>`)}
-                </ul>
-                <h3>${t("department_transfer.work")}</h3>
-                <ul data-current-work>
-                  ${detail.outstandingWork.map(
-                    (work) =>
-                      html`<li>
-                        <div class="description">
-                          ${(() => {
-                            const line = detail.lines.find((line) => line.id === work.lineId);
-                            return line === undefined
-                              ? t("department_transfer.unrecorded_item")
-                              : staffPresentationName(line);
-                          })()}
-                          · ${work.stationName ?? t("department_transfer.unrecorded_station")} ·
-                          ${work.firedAt === null ? t(work.requestedAt !== null ? "pass.waiting_for_pass" : "pass.column.held") : t(`station.state.${work.state}`)}${work.note === null ? nothing : html`<p>${work.note}</p>`}
-                        </div>
-                      </li>`,
-                  )}
-                </ul>
-                ${detail.outstandingWork.length === 0 ? emptyReadMessage(t("department_transfer.no_work")) : nothing}
-              </wt-disclosure>
-            `
+          : html` ${transferDishes(detail, counts)} `
       }
-      ${detail === undefined ? nothing : this.action ? this.#actionForm() : transferChoices((action) => this.#begin(action))}
-      ${
-        this.action || this.failure
-          ? nothing
-          : html`<wt-button
-              data-refresh-detail
-              variant="secondary"
-              ?disabled=${this.loading}
-              @click=${() => void this.#view(this.selected!)}
-              >${t("department_transfer.refresh")}</wt-button
-            >`
-      }
+      ${detail === undefined ? nothing : this.#actionForm()}
     </section>`;
   }
 
@@ -792,7 +761,7 @@ export class TillDepartmentTransfers extends LitElement {
             ></wt-combobox>`
           : html`<wt-textarea
               name="reason"
-              .label=${fill(t("department_transfer.reason_optional"), { department: this.detail!.request.summary?.sourceDepartmentName ?? this.serviceZones.find((zone) => zone.departmentId === this.detail!.request.sourceDepartmentId)?.departmentName ?? "" })}
+              .label=${fill(t("department_transfer.reason_optional"), { department: this.#source() ?? "" })}
               .value=${this.reason}
               .error=${refusal("reason")}
               ?disabled=${this.busy}
@@ -800,28 +769,28 @@ export class TillDepartmentTransfers extends LitElement {
             ></wt-textarea>`
       }
       ${
+        this.action === "accept" &&
         this.choicesFailure &&
         !(this.choicesFailure === "box-unreachable" && this.#listUnreachable())
           ? firstReadNotice(this.choicesFailure, () => this.#loadChoices(), true, this.busy)
           : nothing
       }
-      <wt-form-actions data-transfer-actions .error=${this.actionError}>
-        <wt-button
-          slot="cancel"
-          data-cancel-transfer
-          variant="secondary"
-          ?disabled=${this.#saving}
-          @click=${() => void this.#cancelAction()}
-          >${t("action.cancel")}</wt-button
-        >
-        <wt-button
-          data-save-transfer
-          ?disabled=${this.busy || (this.attempted && this.#invalid())}
-          @click=${() => void this.#save()}
-          >${t("department_transfer.save")}</wt-button
-        >
-      </wt-form-actions>
     </div>`;
+  }
+
+  #footer() {
+    const accepting = this.action === "accept";
+    return html`<wt-form-actions slot="footer" data-transfer-actions .error=${this.actionError}>
+      ${accepting ? html`<wt-button slot="cancel" data-decline variant="secondary" ?disabled=${this.busy} @click=${() => this.#switchStep("decline")}>${t("department_transfer.decline")}</wt-button>` : nothing}
+      <wt-button
+        data-save-transfer
+        variant="primary"
+        ?disabled=${this.busy || (this.attempted && this.#invalid())}
+        @click=${() => void this.#save()}
+      >
+        ${t(accepting ? "department_transfer.accept" : "department_transfer.decline")}
+      </wt-button>
+    </wt-form-actions>`;
   }
 
   override render() {
@@ -886,17 +855,27 @@ export class TillDepartmentTransfers extends LitElement {
                   true,
                 )
           }
-          ${departmentTransferList(snapshot, this.#senderRows(), {
-            view: (id) => void this.#view(id),
-            withdraw: (row) => {
-              this.actionError = "";
-              this.reviewing = row.id;
-            },
-            disabled: this.busy || this.action !== undefined,
-          })}
+          ${
+            this.selected !== undefined
+              ? nothing
+              : departmentTransferList(snapshot, this.#senderRows(), {
+                  view: (id) => void this.#view(id),
+                  withdraw: (row) => {
+                    this.actionError = "";
+                    this.reviewing = row.id;
+                  },
+                  disabled: this.busy || this.action !== undefined,
+                })
+          }
         `
       : nothing;
-    const fromJob = this.entry !== undefined && this.entry.requestId === this.selected;
+    const source = this.#source();
+    const declining = this.action === "decline";
+    const title = declining
+      ? t("department_transfer.decline_order")
+      : source
+        ? fill(t("department_transfer.move_request"), { department: source })
+        : t("department_transfer.title");
     return html`
       ${
         dialog
@@ -959,31 +938,26 @@ export class TillDepartmentTransfers extends LitElement {
                 <h2 slot="heading">${t("department_transfer.title")}</h2>
                 ${list} ${formMessage(this.actionError)}
               </wt-step-sheet>`
-            : html`<wt-dialog
+            : html`<wt-step-sheet
                 ${trackDialog()}
-                .open=${true}
-                .beforeClose=${this.#beforeClose}
-                .heading=${t("department_transfer.title")}
-                @wt-close=${(event: Event) => {
-                  event.stopPropagation();
-                  this.#clearDetail();
-                  this.#emit("close-transfers");
-                }}
+                open
+                modal
+                form-layout
+                focus-sheet
+                .ariaLabel=${title}
+                .busy=${this.#saving}
+                close-label=${t("department_transfer.close")}
+                @wt-step-sheet-dismiss=${(event: CustomEvent<{ reason: string }>) => void this.#dismiss(event.detail.reason)}
               >
-                ${fromJob ? this.#currentTab() : nothing} ${list}
-                ${fromJob ? nothing : this.#currentTab()}
-                <wt-form-actions
-                  slot="footer"
-                  .error=${this.action === undefined ? this.actionError : ""}
-                  ><wt-button
-                    slot="cancel"
-                    data-close-transfers
-                    variant="secondary"
-                    @click=${() => this.#close()}
-                    >${t("department_transfer.close")}</wt-button
-                  ></wt-form-actions
-                >
-              </wt-dialog>`
+                <div slot="heading">
+                  ${declining ? headingBack(t("action.back"), this.busy, () => void this.#dismiss("navigation")) : nothing}
+                  <div>
+                    <h2>${title}</h2>
+                    ${this.detail ? transferSubtitle(this.detail) : nothing}
+                  </div>
+                </div>
+                ${list} ${this.#currentTab()} ${this.detail ? this.#footer() : nothing}
+              </wt-step-sheet>`
       }
     `;
   }
