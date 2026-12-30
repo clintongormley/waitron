@@ -1,4 +1,6 @@
 import "./errors.js";
+import { payments } from "@waitron/payments";
+import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
 import { bookingAdvances, BOOKINGS_PAYMENTS, storeBookingAdvance } from "@waitron/bookings";
 import { readIssueZone } from "@waitron/fiscal";
 import { civilDateOf } from "@waitron/reporting";
@@ -39,6 +41,7 @@ import type { Logger } from "@waitron/server-kit";
 import {
   AppError,
   centsToDecimal,
+  decimalToCents,
   jobOrigin,
   localCalendarDate,
   saleId as brandSaleId,
@@ -435,7 +438,42 @@ export async function describeAdvances(
 ): Promise<DescribedAdvance[]> {
   if (saleIds.length === 0) return [];
   const byId = await currentDocuments(tx, saleIds);
-  const { left: waiting, found } = await bookingBalance(tx, saleIds);
+  const { left: waiting, found, uncorrected } = await bookingBalance(tx, saleIds);
+  const due = new Map<string, NonNullable<DescribedAdvance["correctionDue"]>>();
+  const ids = found.filter((row) => !waiting.has(row.saleId!)).map((row) => row.id);
+  if (ids.length) {
+    const zone = await readIssueZone(tx, cfg);
+    const dates = await tx
+      .select({
+        saleId: refunds.saleId,
+        amount: refunds.appliedAmount,
+        at: paymentRefunds.createdAt,
+      })
+      .from(refunds)
+      .innerJoin(
+        payments,
+        and(
+          eq(payments.provider, refunds.provider),
+          eq(payments.paymentRef, refunds.providerPaymentRef),
+        ),
+      )
+      .innerJoin(
+        paymentRefunds,
+        and(
+          eq(paymentRefunds.paymentId, payments.id),
+          eq(paymentRefunds.providerRefundRef, refunds.providerRefundRef),
+        ),
+      )
+      .where(and(inArray(refunds.id, ids), eq(paymentRefunds.state, "succeeded")))
+      .orderBy(paymentRefunds.createdAt, refunds.id);
+    for (const row of dates) {
+      const id = row.saleId!;
+      due.set(id, [
+        ...(due.get(id) ?? []),
+        { amount: centsToDecimal(row.amount), on: civilDateOf(new Date(row.at), zone) },
+      ]);
+    }
+  }
   const places = await advancePlacesOf(tx, saleIds, Date.now());
   const { outcomes, cardReturns, amounts } = await outcomesOf(tx, saleIds);
   for (const row of found) {
@@ -455,6 +493,7 @@ export async function describeAdvances(
     const left = waiting.get(saleId) ?? null;
     const target = targets.get(brandSaleId(saleId));
     const used = billTables.has(saleId);
+    const correctionDue = due.get(saleId);
     described.push({
       saleId,
       ...(places.get(saleId) ?? { place: "card" }),
@@ -464,6 +503,9 @@ export async function describeAdvances(
       total: centsToDecimal(row.total),
       kind: row.kind,
       waiting: left !== null,
+      ...(correctionDue &&
+        correctionDue.reduce((sum, item) => sum + decimalToCents(item.amount), 0) ===
+          decimalToCents(uncorrected.get(saleId)!) && { correctionDue }),
       left,
       ...(!used &&
         cardReturns.has(saleId) && {

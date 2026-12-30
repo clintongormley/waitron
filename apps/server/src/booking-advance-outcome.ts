@@ -83,7 +83,8 @@ export async function refuseWaitingAdvances(
 // A provider return reduces the choice on the Dashboard before its correction
 // exists. A bill still needs the uncorrected amount until that document is filed.
 export async function bookingBalance(tx: Transaction, saleIds: readonly string[]) {
-  const left = await advancesLeftWaiting(tx, saleIds);
+  const uncorrected = await advancesLeftWaiting(tx, saleIds);
+  const left = new Map(uncorrected);
   const found =
     left.size === 0
       ? []
@@ -118,7 +119,7 @@ export async function bookingBalance(tx: Transaction, saleIds: readonly string[]
     if (remaining <= 0) left.delete(id);
     else left.set(id, centsToDecimal(remaining));
   }
-  return { left, found };
+  return { left, found, uncorrected };
 }
 
 async function checkedAdvance(tx: Transaction, saleId: string) {
