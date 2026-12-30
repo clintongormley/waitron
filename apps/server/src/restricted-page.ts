@@ -35,6 +35,7 @@ import {
   RESTRICTED_MAIN_BOX_WORDS,
   type RestrictedDownloadWords,
 } from "./i18n/restricted-page.js";
+import { foldedDownload } from "./waiting-page.js";
 import type { WaitingUiLocale } from "./i18n/waiting-page.js";
 import { mainBoxToAsk } from "./main-box-answer.js";
 import type { ReplacedResetMarker } from "./replaced-reset.js";
@@ -444,7 +445,7 @@ ${passkeyLine === undefined ? "" : `${formLine(passkeyLine, "old-box-data-passke
 <script>${PASSKEY_SCRIPT}</script>
 `
     : "";
-  return `${heading}${intro}<form method="post" action="/old-box-data" class="box-form" novalidate>
+  const content = `${intro}<form method="post" action="/old-box-data" class="box-form" novalidate>
 ${returnField}<p><label for="old-box-data-email">${escapeHtml(words.email)} <span class="required">*</span></label></p>
 <p>${emailInput("old-box-data-email", download?.email ?? "", invalid("email"))}</p>
 <p><label for="old-box-data-password">${escapeHtml(words.password)} <span class="required">*</span></label></p>
@@ -452,6 +453,9 @@ ${returnField}<p><label for="old-box-data-email">${escapeHtml(words.email)} <spa
 ${code}${bottom}<p><button${action === "secondary" ? ' class="secondary"' : ""} type="submit">${escapeHtml(words.action)}</button></p>
 </form>
 ${passkeyForm}`;
+  return action === "secondary"
+    ? foldedDownload(words.heading, content, download !== undefined)
+    : heading + content;
 }
 
 /** The replaced box's page, its download section included. */

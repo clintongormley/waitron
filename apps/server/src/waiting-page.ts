@@ -1,3 +1,4 @@
+import { BOX_PAGE_DISCLOSURE_STYLE } from "./box-page-disclosure-style.js";
 import type { Context, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { FALLBACK_LOCALE, guideLanguage, isAppError, isDashboardPath } from "@waitron/shared";
@@ -100,6 +101,11 @@ ${form}${leaveWhenDone(pageReturnPath(destination))}`,
   );
 }
 
+export function foldedDownload(heading: string, content: string, open: boolean): string {
+  return `<details class="others"${open ? " open" : ""}><summary>${escapeHtml(heading)}</summary>
+${content}</details>\n`;
+}
+
 /** The waiting page, with `section` (escaped HTML, such as the carry-on form) below its body. */
 export function renderWaitingPage(
   other: string,
@@ -115,7 +121,12 @@ export function renderWaitingPage(
     `<h1>${escapeHtml(title)}</h1>
 <p>${escapeHtml(text.body[0])}<strong>${escapeHtml(other)}</strong>${escapeHtml(text.body[1])}</p>
 ${section === "" ? "" : `<section>\n${section}</section>\n`}${leaveWhenDone(pageReturnPath(destination))}`,
-    `${WAITING_FORM_STYLE}\nh1, h2 { overflow-wrap: anywhere; }\nsection > h2:not(:first-child) { margin-top: var(--wt-space-6); }`,
+    `${WAITING_FORM_STYLE}
+${BOX_PAGE_DISCLOSURE_STYLE}
+details.others { margin-top: var(--wt-space-6); }
+details.others > form:last-of-type { margin-block-end: var(--wt-space-4); }
+summary:focus-visible { outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }
+h1, h2 { overflow-wrap: anywhere; }\nsection > h2:not(:first-child) { margin-top: var(--wt-space-6); }`,
   );
 }
 

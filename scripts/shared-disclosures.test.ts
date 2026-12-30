@@ -7,6 +7,7 @@ const root = join(import.meta.dirname, "..");
 const withoutTheApp = new Set([
   "apps/server/src/connection-bootstrap-page.ts",
   "apps/server/src/trust-page.ts",
+  "apps/server/src/waiting-page.ts",
   // One string, shown when the app and its shared pieces cannot load.
   "apps/server/src/start-failure-page.ts",
 ]);

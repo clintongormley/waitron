@@ -1776,7 +1776,12 @@ describe("the waiting start", () => {
 
       it("the page offers the download below the carry-on form over HTTPS, and the https:// line over HTTP", async () => {
         const shown = await page();
-        expect(shown).toContain(`<h2>${escapeHtml(words.heading)}</h2>`);
+        expect(shown).toContain(
+          `<details class="others"><summary>${escapeHtml(words.heading)}</summary>`,
+        );
+        expect(shown.indexOf("</details>")).toBeGreaterThan(
+          shown.indexOf('id="old-box-data-password"'),
+        );
         expect(shown).toContain(
           "If another box took over running the venue while this box was off or out of reach, this box may hold data that box does not have. To keep it, download it here before this box is wiped.",
         );
@@ -1928,7 +1933,7 @@ describe("the waiting start", () => {
           const shown = await page(secure);
           expect(shown.match(/<section[\s>]/g), `${secure}`).toHaveLength(1);
           expect(shown.indexOf("</section>"), `${secure}`).toBeGreaterThan(
-            shown.indexOf(`<h2>${escapeHtml(words.heading)}</h2>`),
+            shown.indexOf(secure ? "</details>" : `<h2>${escapeHtml(words.heading)}</h2>`),
           );
         }
       });
@@ -1972,7 +1977,10 @@ describe("the waiting start", () => {
         const wrongPage = await wrong.text();
         expect(wrongPage).toContain("<h1>This box is waiting for Spare</h1>");
         expect(wrongPage).toContain('action="/carry-on"');
-        expect(wrongPage).toContain(escapeHtml(words.signInRefused));
+        expect(wrongPage).toContain('<details class="others" open>');
+        expect(
+          wrongPage.split('<details class="others" open>')[1]!.split("</details>")[0],
+        ).toContain(escapeHtml(words.signInRefused));
         expect(wrongPage).toContain('value="owner@example.test"');
 
         await seedPersons(suite.db, {
@@ -2086,6 +2094,7 @@ describe("the waiting start", () => {
         const unavailable = `<p>${escapeHtml(WAITING_PAGE_WORDS["en-GB"].carryOn.unavailable)}</p>`;
         const shown = await page();
         expect(shown).toContain(unavailable);
+        expect(shown).not.toContain("<details");
         expect(shown).toContain(`<button type="submit">${words.action}</button>`);
         expect(shown).not.toContain('action="/carry-on"');
         expect(shown).toContain('action="/old-box-data"');

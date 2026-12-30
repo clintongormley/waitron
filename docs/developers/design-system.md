@@ -1087,8 +1087,8 @@ Use `busy` for a spinner and `hollow` for an empty ring.
 `wt-disclosure`'s `whenSettled()` promise waits through retargeting and interrupted toggles; it also
 resolves when motion is reduced, an error exposes the body immediately, or the component is
 disconnected. Keep links and actions in the body. `scripts/shared-disclosures.test.ts` checks literal
-opening tags in app and package TypeScript source. The two box pages that work before the browser
-trusts the box keep native details.
+opening tags in app and package TypeScript source. The certificate pages and the waiting page’s download
+form use native details so you can open them before the app loads.
 
 What each element sends, and what its code does not show at a glance:
 
