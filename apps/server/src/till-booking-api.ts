@@ -1,4 +1,6 @@
 import { requireTaxpayerDomicile } from "@waitron/core";
+import { checkBeforeRefund } from "./counted-refunds.js";
+import { refundProvidersOf } from "./bill-refunds.js";
 import { creditBookingAdvances } from "./booking-advance-outcome.js";
 import { readBookingSettlement, readReaderRequest, bookingAdvances } from "@waitron/bookings";
 import { findPaymentByBillPayment } from "@waitron/payments";
@@ -124,6 +126,29 @@ export function mountTillBookingApi(
         ? readBookingSettlement(body)
         : undefined;
     if (settlement?.deposit) await assertRequestDevice(deps, c, session);
+    if (settlement?.deposit === "give_back") {
+      // Only check this booking's receipts. The provider wait is outside the write
+      // transaction, so recheck access when settling the confirmed amounts.
+      const receipts = await authorized(
+        session,
+        id,
+        body,
+        async (tx) =>
+          tx
+            .select({ saleId: bookingAdvances.advanceSaleId })
+            .from(bookingAdvances)
+            .where(eq(bookingAdvances.bookingId, id)),
+        settlement.deposit,
+      );
+      const refundProviderFor = refundProvidersOf({
+        simulator: deps.refundSimulator ?? deps.cardProvider,
+        pool: deps.pool,
+      });
+      for (const receipt of receipts) {
+        if (settlement.payments.some((p) => p.saleId === receipt.saleId))
+          await checkBeforeRefund({ ...deps, log, refundProviderFor }, receipt);
+      }
+    }
     await authorized(
       session,
       id,
