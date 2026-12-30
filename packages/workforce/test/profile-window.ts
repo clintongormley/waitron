@@ -5,7 +5,11 @@ import { currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { mountThemed } from "@waitron/ui/src/a11y-helpers.js";
 import { cleanup, slidIn } from "@waitron/ui/src/test-helpers.js";
 
-export async function show(theme: "light" | "dark" = "light", wrapper?: HTMLElement) {
+export async function show(
+  theme: "light" | "dark" = "light",
+  wrapper?: HTMLElement,
+  profile?: HTMLElementTagNameMap["wt-rule-profile-window"]["profile"],
+) {
   const original = currentLocale();
   onTestFinished(() => {
     cleanup();
@@ -17,6 +21,8 @@ export async function show(theme: "light" | "dark" = "light", wrapper?: HTMLElem
   const request = vi.fn<() => Promise<unknown>>().mockResolvedValue({ id: "new", revision: 1 });
   Object.assign(el, {
     request,
+    profile,
+    today: "2026-12-30",
     start: {
       ...NEUTRAL_WORK_RULES.profileStart,
       maxDayMinutes: 540,
@@ -29,7 +35,7 @@ export async function show(theme: "light" | "dark" = "light", wrapper?: HTMLElem
   (wrapper ?? parent).append(el);
   await el.updateComplete;
   const root = el.shadowRoot!;
-  expect(root?.querySelector("wt-modal")?.heading).toBe("Add profile");
+  expect(root?.querySelector("wt-modal")?.heading).toBe(profile ? "Edit profile" : "Add profile");
   await slidIn(root.querySelector("wt-modal")!.shadowRoot!.querySelector('[part="dialog"]')!);
   const type = async (field: string, value: string) => {
     const input = root
@@ -44,6 +50,11 @@ export async function show(theme: "light" | "dark" = "light", wrapper?: HTMLElem
     button.click();
     await el.updateComplete;
     await el.updateComplete;
+    const date = root.querySelectorAll("wt-modal")[1];
+    if (date) {
+      await date.updateComplete;
+      await slidIn(date.shadowRoot!.querySelector('[part="dialog"]')!);
+    }
   };
   return { el, root, request, type, save, button };
 }

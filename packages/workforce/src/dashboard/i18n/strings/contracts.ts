@@ -1,6 +1,13 @@
 import { pickLocale } from "@waitron/dashboard-kit";
 
 const words = {
+  editProfile: {
+    en: "Edit profile",
+    es: "Editar perfil",
+    "ca-ES": "Edita el perfil",
+    "gl-ES": "Editar perfil",
+    "eu-ES": "Editatu profila",
+  },
   saveChanges: {
     en: "Save changes",
     es: "Guardar cambios",
