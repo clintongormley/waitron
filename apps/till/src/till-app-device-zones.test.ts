@@ -7050,6 +7050,23 @@ describe("a handheld's zones", () => {
       expect(
         controls.getBoundingClientRect().top - confirmation()!.getBoundingClientRect().bottom,
       ).toBeGreaterThanOrEqual(8);
+      if (where === "elsewhere") {
+        const bottom = () => confirmation()!.getBoundingClientRect().bottom;
+        const resting = bottom();
+        Object.assign(el, { errorKey: "held.stale" });
+        await el.updateComplete;
+        await floor(el).updateComplete;
+        const box = floor(el).shadowRoot!.querySelector("[data-floor-refusal]")!;
+        expect(box).toBeVisible();
+        await new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done())),
+        );
+        expect(box.getBoundingClientRect().top - bottom()).toBeCloseTo(8, 0);
+        Object.assign(el, { errorKey: undefined });
+        await el.updateComplete;
+        await floor(el).updateComplete;
+        expect(bottom()).toBe(resting);
+      }
       if (where === "from More") {
         const more = confirmation()!.querySelector<HTMLElement>('wt-button[slot="action"]');
         expect(more?.textContent?.trim()).toBe("1 more transfer");

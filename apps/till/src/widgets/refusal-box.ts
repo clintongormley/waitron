@@ -258,7 +258,13 @@ export class RefusalBox implements ReactiveController {
     const foot = this.#foot;
     const { style } = this.#host;
     if (foot === undefined || this.#from?.inStack || this.#tabCovered) {
-      style.removeProperty("--till-foot-above");
+      const box = foot && !this.#tabCovered ? this.#from?.floatingBox : undefined;
+      if (box?.isConnected)
+        style.setProperty(
+          "--till-foot-above",
+          `${innerHeight - box.getBoundingClientRect().top + 8}px`,
+        );
+      else style.removeProperty("--till-foot-above");
       style.removeProperty("--till-foot-left");
       style.removeProperty("--till-foot-width");
     } else {
@@ -511,6 +517,13 @@ export class RefusalFoot implements ReactiveController {
     return [...this.#host.renderRoot.querySelectorAll<HTMLElement>(selector)].find(
       (each) => each.closest("[hidden], [inert]") === null,
     );
+  }
+
+  floatingBox?: HTMLElement | undefined;
+
+  placeAbove(box?: HTMLElement): void {
+    this.floatingBox = box;
+    this.#box?.place();
   }
 
   readonly #moved = (): void => this.#box?.place();
