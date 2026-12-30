@@ -1546,7 +1546,7 @@ mateixos permisos. En les comandes per recollir, l’opció apareix després del
   cap **×**, no ho pots tornar a posar.
 - Per fer una factura completa, tria **⋮** → **Factura completa**. Per canviar el client, tria **Canvia**
   al costat del nom abans de cobrar l’últim pagament o tancar el compte.
-- Si els clients han pagat de més, tria **Fes una devolució**. Per retornar un pagament concret, obre **Mostra els pagaments**
+- Si els clients han pagat de més, tria **Retorna**. Per retornar un pagament concret, obre **Mostra els pagaments**
   i tria **Fes una devolució** al costat del pagament. També hi pots veure l’hora de cada devolució.
 - Si els clients volen deixar la resta de propina, tria **Conserva com a propina**. Un cop resolt l’excés,
   tria **Imprimeix el tiquet corregit** o **Envia el tiquet corregit** per tancar el compte. Amb una factura

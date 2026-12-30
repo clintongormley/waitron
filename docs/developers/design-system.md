@@ -896,6 +896,8 @@ For a sent Counter order you can edit, pass its balance as `sentBalance` to `bil
 This shows the payment breakdown without adding refund controls to the order.
 On a reopened bill’s own screen, pass `refundInFoot: true` to `billOrderTotals` and supply `onKeepAsTip`.
 The foot offers **Refund** and the totals can still offer **Keep as tip**.
+While Pay opens or Keep as tip saves, set `BillDiscountsView.busy` and disable `orderBack`.
+Reserve `moneyMoves` for payment activity that hides the option to put an item back.
 On tables and at the Counter, the last line uses the title size for both the label and the amount
 when the bill has money left to pay or an overpayment. Total and Paid stay at body size.
 

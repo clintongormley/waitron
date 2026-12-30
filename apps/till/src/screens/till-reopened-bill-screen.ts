@@ -211,13 +211,8 @@ export class TillReopenedBillScreen extends LitElement {
       return (line && key(line)) ?? slice.row.lineId;
     };
     const view = {
-      ...this.#discounts(
-        bill.bill,
-        lines,
-        this.removing,
-        undefined,
-        this.moneyMoves || this.keeping || this.loadingPay,
-      ),
+      ...this.#discounts(bill.bill, lines, this.removing, undefined, this.moneyMoves),
+      busy: this.keeping || this.loadingPay,
       removable: change ? bill.removable : [],
     };
     const named = ({ name = "" }: TabLine) => name;
@@ -398,7 +393,7 @@ export class TillReopenedBillScreen extends LitElement {
       orderId: this.billId,
       top: orderTopBar({
         inert: this.keeping || this.loadingPay,
-        back: orderBack(t("floor.bills"), false, () => this.back()),
+        back: orderBack(t("floor.bills"), this.keeping || this.loadingPay, () => this.back()),
         title: bill ? this.#title(bill) : html``,
         actions:
           bill && discount

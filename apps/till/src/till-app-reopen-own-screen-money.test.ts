@@ -268,6 +268,8 @@ describe("Refund on a finished table's reopened bill", () => {
   it("keeps actions visible but disabled while saving a tip and explains a refused advance", async () => {
     overpaidWithBooking();
     box.balance.keepAsTip = "20.00";
+    box.bill.discounts = [heldOn({ kind: "bill" })];
+    box.removable = ["d-1"];
     const sent = deferred<never>();
     const { el, api } = await openFromBills({ keepOverpaidAsTip: vi.fn(() => sent.promise) });
     pastEarlyPress();
@@ -277,6 +279,7 @@ describe("Refund on a finished table's reopened bill", () => {
     expect.soft(inOwn(el, "[data-keep-as-tip]")?.hasAttribute("disabled")).toBe(true);
     expect.soft(inOwn(el, '[data-foot="refund"]')?.hasAttribute("disabled")).toBe(true);
     expect.soft(inOwn(el, "[data-table-menu]")).toBeTruthy();
+    expect.soft(removes(el)[0]?.[1].hasAttribute("disabled")).toBe(true);
     sent.reject({ code: "bill.below_advances", status: 409 });
     await expect
       .poll(() => inOwn(el, "[data-order-foot-bar] > .form-message")?.textContent)

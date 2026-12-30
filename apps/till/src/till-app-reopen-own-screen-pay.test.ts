@@ -1,3 +1,4 @@
+import { takenDiscount } from "../test/taken-off-fixtures.js";
 import {
   fill as fillInvoice,
   SPANISH_CUSTOMER,
@@ -78,16 +79,23 @@ it("distinguishes a failed Pay read from a box that did not answer", async () =>
 });
 
 it("shows Pay loading until the box fails to answer and leaves Pay available", async () => {
+  box.bill.takenOff = [takenDiscount({ kind: "bill" })];
   const { el, api } = await openFromBills(cashTill());
+  const restore = () =>
+    inOwn(el, "till-bill-discount-row")?.shadowRoot?.querySelector("[data-put-back]");
+  expect(restore()?.hasAttribute("disabled")).toBe(false);
   const read = deferred<never>();
   api.getFindBill!.mockImplementationOnce(() => read.promise);
   press(el, '[data-foot="pay"]');
   await flush(el);
   const pay = () => own(el)!.shadowRoot!.querySelector('wt-button[data-foot="pay"]');
   expect.soft(pay()?.hasAttribute("loading")).toBe(true);
+  expect.soft(restore()?.hasAttribute("disabled")).toBe(true);
+  expect.soft(inOwn(el, "wt-top-bar")?.hasAttribute("back-disabled")).toBe(true);
   read.reject(new TypeError("Failed to fetch"));
   await expect.poll(() => banner(el)?.textContent).toBe("The box did not answer.");
   expect(pay()?.hasAttribute("loading")).toBe(false);
+  expect(restore()?.hasAttribute("disabled")).toBe(false);
   expect(foot(el)).toEqual([["Pay €9.00", "primary"]]);
 });
 
