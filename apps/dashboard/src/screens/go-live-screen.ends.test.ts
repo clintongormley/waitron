@@ -706,3 +706,70 @@ it("tells somebody who lost the right during the run only that, for the run may 
   await userEvent.click(m.main());
   await vi.waitFor(() => expect(m.progress()).not.toBeNull());
 });
+
+describe("safe mode ends while the page is open", () => {
+  const never = () => new Promise<never>(() => {});
+  /** From here the box, which is restarting, answers nothing. */
+  async function ends(m: Awaited<ReturnType<typeof mount>>) {
+    m.api.getGoLive.mockImplementation(never);
+    m.api.getGoLivePage.mockImplementation(never);
+    m.el.safeMode = false;
+    await m.el.updateComplete;
+  }
+
+  it("keeps the form and its tick", async () => {
+    const m = await mount(goLiveIdle, { safeMode: true });
+    const tick = () => m.find<HTMLInputElement>("input[name=understand]");
+    await vi.waitFor(() => expect(tick()).not.toBeNull());
+    await userEvent.click(tick());
+    await ends(m);
+    expect(tick()?.checked).toBe(true);
+  });
+
+  it("keeps the run on the page", async () => {
+    const m = await mount(goLiveChecking, { safeMode: true });
+    await vi.waitFor(() => expect(m.progress()).not.toBeNull());
+    const shown = m.progress();
+    await ends(m);
+    expect(m.progress()).toBe(shown);
+  });
+
+  it("keeps the live restaurant's time on the page", async () => {
+    const api = goLiveApi({
+      getGoLivePage: async () => ({ live: true }),
+      getStillToDo: async () => ["pack"],
+      getBoxHealth: async () => ({ clock: { waiting: { cause: "start" } } }),
+      clockChallenge: async () => ({ challengeId: "1", boxAt: new Date().toISOString() }),
+    });
+    const m = await mount(goLiveIdle, { safeMode: true, api });
+    await vi.waitFor(() => expect(m.find("strong")).not.toBeNull());
+    await ends(m);
+    expect(m.find("h2").textContent).toBe("Check the time");
+    expect(m.find("strong")).not.toBeNull();
+  });
+
+  it("keeps a failure with another cause, and offers Start again", async () => {
+    const m = await mount(
+      failed(refused("details_changed", { field: "address" })),
+      { safeMode: true },
+      { refusal: refused("safe_mode") },
+    );
+    const line = "Going live failed because somebody changed the restaurant’s address.";
+    await vi.waitFor(() => expect(m.line()).toBe(line));
+    m.box.run = goLiveIdle;
+    m.box.page = goLivePage;
+    m.el.safeMode = false;
+    await vi.waitFor(() => expect(m.api.getGoLivePage).toHaveBeenCalledTimes(2));
+    await m.el.updateComplete;
+    expect(m.line()).toBe(line);
+    expect(m.buttons()).toEqual(["secondary Go back to Preparation", "primary Start again"]);
+  });
+
+  it("asks the box again while Preparation stays closed", async () => {
+    const m = await mount(full, { safeMode: true });
+    await vi.waitFor(() => expect(m.line()).toBe(FULL));
+    m.box.run = goLiveIdle;
+    m.el.safeMode = false;
+    await vi.waitFor(() => expect(m.buttons()).toEqual(["secondary Cancel", "primary Go live"]));
+  });
+});

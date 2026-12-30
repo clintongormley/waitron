@@ -469,10 +469,12 @@ it("turns everything on from the strip, and then offers Go live", async () => {
 });
 
 it("offers Start again once safe mode has ended after a refused press", async () => {
+  const refusedRun = { ...goLiveIdle, status: "failed", error: safeRefusal.refusal };
   let person: object = inSafeMode;
   const { find, goLive } = await mount("/go-live", inSafeMode, {
     getMe: async () => me(person),
-    getGoLive: async () => ({ ...goLiveIdle, status: "failed", error: safeRefusal.refusal }),
+    // The box forgets a failed run when it restarts.
+    getGoLive: async () => ("safeMode" in person ? refusedRun : goLiveIdle),
     getGoLivePage: async () => ("safeMode" in person ? safeRefusal : goLivePage),
     endSafeMode: async () => void (person = {}),
   });
@@ -485,6 +487,9 @@ it("offers Start again once safe mode has ended after a refused press", async ()
   await vi.waitFor(() => expect(buttons()).toEqual(["Go back to Preparation", "Start again"]), {
     timeout: 5000,
   });
+  expect(goLive()!.querySelector("wt-form-actions")!.error).toBe(
+    "Going live failed because Waitron is in safe mode.",
+  );
 });
 
 it("asks somebody without the right for an administrator's sign-in from the strip", async () => {

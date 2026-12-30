@@ -35,3 +35,5 @@ export async function focusMainButton(screen: LitElement): Promise<void> {
   await screen.updateComplete;
   screen.renderRoot.querySelector<HTMLElement>("wt-button[variant=primary]")?.focus();
 }
+
+export const beforeAskingAgain = () => new Promise((done) => setTimeout(done, 2_000));

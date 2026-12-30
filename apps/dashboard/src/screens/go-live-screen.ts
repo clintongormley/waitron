@@ -65,7 +65,7 @@ import {
   type GoLiveCause,
   type GoLiveError,
 } from "./go-live-causes.js";
-import { focusMainButton, mustStack, onceBack } from "./go-live-buttons.js";
+import { beforeAskingAgain, focusMainButton, mustStack, onceBack } from "./go-live-buttons.js";
 import "./go-live-pack.js";
 import { progressStepsStyles } from "@waitron/ui/src/progress-steps.js";
 import {
@@ -82,8 +82,6 @@ const contributed = DASHBOARD_MODULES.find((module) => module.goLiveCause)?.goLi
 /** What a sign-in for the way back hands over: whoever takes it goes back. */
 const GO_BACK = "go-live.back";
 type TimeAction = boolean | "set" | "after-set";
-const ASK_AGAIN_MS = 2_000;
-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** Going live on the same box, from the form to the recovery pack. Emits `go-live-cancelled` when the person goes back to Preparation, with the form empty, and
  * `go-live-done` when they go to the live Dashboard. From the pack page its detail is the report of
@@ -146,9 +144,6 @@ export class GoLiveScreen extends LitElement {
       .caption {
         color: var(--wt-color-text-muted);
       }
-      .value {
-        font-variant-numeric: tabular-nums;
-      }
       .kept {
         margin-block-start: var(--wt-space-3);
       }
@@ -165,6 +160,7 @@ export class GoLiveScreen extends LitElement {
       wt-button[variant="link"] {
         margin-block-start: calc(-1 * var(--wt-space-4));
       }
+      .value,
       strong {
         font-variant-numeric: tabular-nums;
       }
@@ -253,8 +249,7 @@ export class GoLiveScreen extends LitElement {
       },
     }).scope;
     // The first update starts the first read.
-    if (!this.hasUpdated) return;
-    void this.#load();
+    if (this.hasUpdated) void this.#load();
   }
 
   override disconnectedCallback(): void {
@@ -266,9 +261,17 @@ export class GoLiveScreen extends LitElement {
   }
 
   override willUpdate(was: PropertyValues): void {
-    if (!was.has("api") && !was.has("sessionKey") && (this.live || !was.get("safeMode"))) return;
-    this.#failure = undefined;
-    void this.#load();
+    if (was.has("api") || was.has("sessionKey")) {
+      this.#failure = undefined;
+      void this.#load();
+    } else if (was.get("safeMode")) void this.#safeModeEnded();
+  }
+
+  /** Only why going live cannot start is out of date. The restart made the box forget a failed run. */
+  async #safeModeEnded(): Promise<void> {
+    const { ended } = this;
+    if ([this.form, this.clocks, this.run, this.checkingLive, this.live].some(Boolean)) return;
+    await (ended && "failed" in ended && !ended.stopped ? this.#end(ended, true) : this.#load());
   }
 
   override updated(): void {
@@ -366,7 +369,7 @@ export class GoLiveScreen extends LitElement {
           this.#scope?.commit(true);
           return this.page.assign("/");
         }
-        await pause(ASK_AGAIN_MS);
+        await beforeAskingAgain();
         return generation === this.#generation ? this.#read(pressed) : undefined;
       }
       if (this.#cause(refused).action === "sign_in_administrator") {
@@ -405,8 +408,8 @@ export class GoLiveScreen extends LitElement {
     await this.#liveTime(pressed ? "live" : "again");
   }
 
-  async #end(ended: GoLiveEnded): Promise<void> {
-    if ("failed" in ended) await this.#fail(ended);
+  async #end(ended: GoLiveEnded, opened = false): Promise<void> {
+    if ("failed" in ended) await this.#fail(ended, opened);
     else if ("live" in ended) await this.#liveTime("live");
     else this.ended = ended;
     await this.#focusHeading();
@@ -817,14 +820,11 @@ export class GoLiveScreen extends LitElement {
     const way = helps ? this.#action(action, "primary", account) : nothing;
     const { refused } = this;
     const error = refused ? codeMessage(refused.code, currentLocale(), refused.params) : text;
-    const back = helps
-      ? { slot: "cancel", variant: "secondary" as const }
-      : { slot: nothing, variant: "primary" as const };
     return html`<wt-form-actions .error=${this.clockError?.() || error} .stacked=${this.stacked}
       ><wt-button
         data-test="back"
-        slot=${back.slot}
-        variant=${back.variant}
+        slot=${helps ? "cancel" : nothing}
+        variant=${helps ? "secondary" : "primary"}
         href=${stopped ? nothing : "/overview"}
         ?loading=${this.busy}
         @click=${() => stopped && void this.#goBack()}
