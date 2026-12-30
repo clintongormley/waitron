@@ -4,6 +4,7 @@ import {
   REMINDER_MS,
   transferSummary,
   withdrawalSheet,
+  transferMessage,
   type TransferEntry,
 } from "./department-transfer-list.js";
 import { departmentTransferStyles } from "./department-transfer-styles.js";
@@ -202,9 +203,7 @@ export class TillDepartmentTransfers extends LitElement {
 
   #senderRows(): DepartmentTransfer[] {
     const rows = this.snapshot.sent;
-    return this.requested && !rows.some((row) => row.id === this.requested!.id)
-      ? [this.requested, ...rows]
-      : rows;
+    return this.requested ? [this.requested, ...rows] : rows;
   }
 
   #canRequest(): boolean {
@@ -291,19 +290,6 @@ export class TillDepartmentTransfers extends LitElement {
       limit.done();
       if (this.#write === identity) this.busy = false;
     }
-  }
-
-  #message(error: unknown): string {
-    if (
-      error === null ||
-      typeof error !== "object" ||
-      !("code" in error) ||
-      typeof error.code !== "string"
-    )
-      return codeMessage("server.internal");
-    return codeMessage(error.code, undefined, {
-      field: "field" in error ? error.field : undefined,
-    });
   }
 
   #validZone(): boolean {
@@ -457,10 +443,14 @@ export class TillDepartmentTransfers extends LitElement {
       if (this.#write !== identity) return;
       this.#scope?.commit(this.#draft());
       this.#clearDetail();
-      this.#emit("transfer-changed", { requestId, sentTo });
+      this.#emit("transfer-changed", {
+        requestId,
+        sentTo,
+        result: sentTo === undefined ? undefined : this.requested,
+      });
     } catch (error) {
       if (this.#write !== identity) return;
-      const message = this.#message(error);
+      const message = transferMessage(error, this.destinations);
       const field =
         error !== null && typeof error === "object" && "field" in error ? error.field : undefined;
       if (
@@ -510,7 +500,9 @@ export class TillDepartmentTransfers extends LitElement {
           ? "[data-current-tab]"
           : "wt-step-sheet > h3"
       : undefined;
-    if (changed.has("api")) this.requested = undefined;
+    const id = this.requested?.id;
+    if (changed.has("api") || (id && this.snapshot?.sent.some((row) => row.id === id)))
+      this.requested = undefined;
     if (
       changed.has("api") ||
       (this.action === "request" &&
@@ -588,7 +580,7 @@ export class TillDepartmentTransfers extends LitElement {
 
   #emit(
     type: string,
-    detail?: { requestId: string; sentTo?: string; withdrawn?: DepartmentTransfer },
+    detail?: { requestId: string; sentTo?: string; result?: DepartmentTransfer },
   ): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
@@ -660,12 +652,12 @@ export class TillDepartmentTransfers extends LitElement {
       const result = await this.api.withdrawDepartmentTransfer(row.id);
       if (this.#write === identity) {
         if (this.requested?.id === row.id) this.requested = result;
-        this.#emit("transfer-changed", { requestId: row.id, withdrawn: result });
+        this.#emit("transfer-changed", { requestId: row.id, result });
         this.reviewing = undefined;
         if (this.entry?.reminder) this.#emit("close-transfers");
       }
     } catch (error) {
-      if (this.#write === identity) this.actionError = this.#message(error);
+      if (this.#write === identity) this.actionError = transferMessage(error, this.destinations);
     } finally {
       if (this.#write === identity) {
         this.busy = false;

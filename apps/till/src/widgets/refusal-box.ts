@@ -179,6 +179,7 @@ export class RefusalBox implements ReactiveController {
    * reaches the app before the screen that moves the foot on it. */
   readonly #placeNext = () => void requestAnimationFrame(this.place);
   readonly #resize = new ResizeObserver(this.#placeNext);
+  #tabCovered = false;
   #stack: HTMLElement | null = null;
   /** The stack's height and words when its foot's next step was last scrolled clear of it. */
   #revealed = "";
@@ -252,11 +253,16 @@ export class RefusalBox implements ReactiveController {
     const stack = this.#stack;
     const foot = this.#foot;
     const { style } = this.#host;
-    if (foot === undefined || this.#from?.inStack) {
+    if (foot === undefined || this.#from?.inStack || this.#tabCovered) {
+      style.removeProperty("--till-foot-above");
       style.removeProperty("--till-foot-left");
       style.removeProperty("--till-foot-width");
     } else {
-      const left = foot.getBoundingClientRect().left + foot.clientLeft;
+      const { left: edge, top } = foot.getBoundingClientRect();
+      const left = edge + foot.clientLeft;
+      const gap = foot.matches(".order-dock") ? 10 : 8;
+      const refusal = stack ? stack.offsetHeight + 8 : 0;
+      style.setProperty("--till-foot-above", `${innerHeight - top + gap + refusal}px`);
       style.setProperty("--till-foot-left", `${left}px`);
       style.setProperty("--till-foot-width", `${foot.clientWidth}px`);
     }
@@ -302,7 +308,8 @@ export class RefusalBox implements ReactiveController {
     ...additional: (Refusal | undefined)[]
   ) {
     // The shell keeps the tab mounted behind a drill-in. Its foot belongs to the hidden tab.
-    const foot = tabCovered && !this.#from?.inDrill ? undefined : this.#foot;
+    this.#tabCovered = tabCovered && !this.#from?.inDrill;
+    const foot = this.#tabCovered ? undefined : this.#foot;
     const unsent = !tabCovered && this.#from?.unsent === true ? billUnsentText() : undefined;
     const endUnsent = () => this.#from?.sayUnsent(false);
     const said = error && wordsOf(error);

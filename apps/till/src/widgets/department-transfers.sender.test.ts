@@ -4,7 +4,6 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { TillApi } from "../api/client.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { TillDepartmentTransfers } from "./department-transfers.js";
-import { CODE_TABLES } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 
@@ -97,6 +96,9 @@ it("ignores an opening tap then sends the selected order with one press", async 
     expect(el.shadowRoot!.querySelector("wt-menu-row")?.label).toBe("Ask Restaurant"),
   );
   expect(el.shadowRoot!.textContent).toContain("Tab 12 — Lunch");
+  expect(
+    el.shadowRoot!.querySelector("[data-ask] wt-icon[slot=leading]")?.getAttribute("name"),
+  ).toBe("menu-open");
   clock.mockReturnValue(399);
   click(el, ask);
   expect(calls.filter((c) => c.method === "POST")).toEqual([]);
@@ -211,6 +213,12 @@ it("a successful request stays pending locally while its durable queue refresh i
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector(ask)).toBeNull());
   expect(el.shadowRoot!.querySelector("wt-answer-row")?.label).toContain("Transfer pending");
   expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+  el.open = false;
+  el.snapshot = { ...el.snapshot, sent: [{ ...sent, status: "declined" }] };
+  await el.updateComplete;
+  el.snapshot = { ...el.snapshot, sent: [] };
+  el.open = true;
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector(ask)).not.toBeNull());
 });
 
 it("an earlier tab's late transfer leaves the next tab's request open", async () => {
@@ -293,13 +301,11 @@ it("a refused withdrawal keeps the pending request actionable and displays its r
   expect(el.shadowRoot!.querySelector("wt-answer-row")?.label).toContain("Transfer pending");
 });
 
-const transferCodeMessages = CODE_TABLES.CODE_MESSAGES as Record<string, Record<string, string>>;
-const missingReceivingDesk = transferCodeMessages["department_transfer.desk_unavailable"]!;
 it.each([
-  ["en", "restaurant", "That department has no usable receiving desk."],
+  ["en", "restaurant", "Restaurant cannot take this order."],
   ["en", "deli", "That department has no usable receiving desk."],
   ...["ca-ES", "ca-ES-valencia", "gl-ES"].map(
-    (locale) => [locale, "restaurant", missingReceivingDesk[locale]!] as const,
+    (locale) => [locale, "restaurant", undefined] as const,
   ),
 ] as const)("shows a desk refusal in %s for %s", async (locale, departmentId, message) => {
   const previous = currentLocale();
@@ -329,7 +335,7 @@ it.each([
   click(el, ask);
   await expect
     .poll(() => el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim())
-    .toBe(message);
+    .toBe(message ?? t("department_transfer.cannot_receive").replace("{department}", "Restaurant"));
   expect(el.shadowRoot!.querySelector("wt-menu-row")?.label).toContain("Restaurant");
 });
 it("disconnecting clears a local request acknowledgement before the widget is reused", async () => {

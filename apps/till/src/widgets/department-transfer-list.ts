@@ -1,3 +1,4 @@
+import { codeMessage } from "../i18n/codes.js";
 import { orderLabel } from "./order-label.js";
 import { formatRecentMinute } from "@waitron/shared";
 import { orderCounts } from "./order-counts.js";
@@ -189,6 +190,7 @@ export function askSheet(
                   @click=${(event: Event) => {
                     if ((event.currentTarget as HTMLElement).isConnected) ask(id);
                   }}
+                  ><wt-icon slot="leading" name="menu-open" aria-hidden="true"></wt-icon
                 ></wt-menu-row>`,
             )
     }
@@ -284,4 +286,14 @@ export function transferSummary(row: DepartmentTransfer, incoming: boolean) {
     <time datetime=${time}>${formatRecentMinute(time, currentLocale())}</time>
     ${row.reason === null ? nothing : html`<p>${row.reason}</p>`}
   </div>`;
+}
+
+export function transferMessage(error: unknown, destinations: { id: string; name: string }[]) {
+  if (!error || typeof error !== "object" || !("code" in error) || typeof error.code !== "string")
+    return codeMessage("server.internal");
+  if (error.code === "department_transfer.desk_unavailable" && "departmentId" in error) {
+    const department = destinations.find(({ id }) => id === error.departmentId)?.name;
+    if (department) return fill(t("department_transfer.cannot_receive"), { department });
+  }
+  return codeMessage(error.code, undefined, { field: "field" in error ? error.field : undefined });
 }

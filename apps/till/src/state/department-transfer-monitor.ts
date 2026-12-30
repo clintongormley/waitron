@@ -149,16 +149,21 @@ export class DepartmentTransferMonitor {
     this.#update({});
   }
 
-  refresh(withdrawn?: DepartmentTransfer): void {
-    if (withdrawn) {
-      // A read started before the withdrawal can still return the old reminder.
+  refresh(result?: DepartmentTransfer): void {
+    if (result) {
+      // A read started before the write can undo its result. A live answer can also beat the reply.
       this.#sourceFlight = undefined;
       this.#sourceDirty = false;
-      this.#update({
-        sent: this.#snapshot.sent.map((row) =>
-          row.id === withdrawn.id ? { ...row, ...withdrawn, summary: row.summary } : row,
-        ),
-      });
+      const { sent } = this.#snapshot;
+      if (result.status === "pending") {
+        if (!sent.some((row) => row.id === result.id)) this.#update({ sent: [...sent, result] });
+      } else {
+        this.#update({
+          sent: sent.map((row) =>
+            row.id === result.id ? { ...row, ...result, summary: row.summary } : row,
+          ),
+        });
+      }
     }
     void this.#readIncoming();
     this.#readSource();

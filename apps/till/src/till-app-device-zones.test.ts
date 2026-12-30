@@ -6828,6 +6828,29 @@ describe("a handheld's zones", () => {
   const acceptZones = (el: TillApp) =>
     el.shadowRoot!.querySelector("till-department-transfers")!.serviceZones.map((zone) => zone.id);
 
+  it("does not redraw continuously when the till clock is a month behind", async () => {
+    const future = {
+      ...pendingTransfer,
+      createdAt: new Date(Date.now() + 30 * 86400000).toISOString(),
+    };
+    const timeout = vi.spyOn(window, "setTimeout");
+    try {
+      const sent = vi.fn(async () => ({ requests: [future] }));
+      await mountHandheld(
+        selection(["garden"], "garden"),
+        "phone-portrait",
+        { ...transferApi, listDepartmentSentTransfers: sent },
+        ["payment.take"],
+      );
+      await vi.waitFor(() => expect(sent).toHaveBeenCalled());
+      expect(Math.max(...timeout.mock.calls.map(([, delay]) => delay ?? 0))).toBeLessThanOrEqual(
+        0x7fffffff,
+      );
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
   it.each(["here", "elsewhere"])(
     "counts a sent request after three minutes without another read and removes it on withdrawal %s",
     checkWithdrawal,

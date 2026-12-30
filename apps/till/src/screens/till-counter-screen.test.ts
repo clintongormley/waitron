@@ -1,3 +1,4 @@
+import { transferMenuLabel } from "./counter-transfer-menu.js";
 import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
 import { point, pointer } from "./till-table-order-screen.drag.test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -128,6 +129,20 @@ const waitingOrder = {
   serviceMode: null,
   movableDishes: [],
 };
+
+it("keeps a pending move available after the last dish is served", () => {
+  const row = {
+    ...pendingTransfer,
+    summary: {
+      orderNumber: 11,
+      tabLabel: "Marta",
+      sourceDepartmentName: "Bar",
+      destinationDepartmentName: "Restaurant",
+    },
+  };
+  expect(transferMenuLabel(row.tabId, [row], [], false)).toBe("Waiting for Restaurant");
+  expect(transferMenuLabel(row.tabId, [], [], false)).toBeUndefined();
+});
 
 it("shows three minutes on Counter when the reminder arrives between ticks", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });

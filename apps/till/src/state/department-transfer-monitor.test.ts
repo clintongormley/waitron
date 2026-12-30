@@ -765,3 +765,27 @@ it("drops deleted hierarchy requests on a snapshot while keeping unaffected inco
   expect(source.monitor.snapshot.notifications).toEqual([survivor]);
   expect(source.monitor.running).toBe(true);
 });
+
+it("ignores an older pending reply after withdrawal even if the new read fails", async () => {
+  let finish!: (response: Response) => void;
+  const late = new Promise<Response>((resolve) => (finish = resolve));
+  const reads = vi
+    .fn()
+    .mockResolvedValueOnce(json({ requests: [pending] }))
+    .mockReturnValueOnce(late)
+    .mockRejectedValue(new TypeError("Offline"));
+  const api = new client.TillApi("", async (url) =>
+    String(url).endsWith("/sent") ? reads() : json({ receiving: false, count: 0, requests: [] }),
+  );
+  const monitor = new DepartmentTransferMonitor({ api, changed() {} });
+  monitors.push(monitor);
+  monitor.watchDepartment();
+  monitor.start();
+  await expect.poll(() => monitor.snapshot.sent).toEqual([pending]);
+  monitor.refresh();
+  expect(reads).toHaveBeenCalledTimes(2);
+  monitor.refresh({ ...pending, status: "withdrawn" });
+  finish(json({ requests: [pending] }));
+  await expect.poll(() => monitor.snapshot.error).toBeDefined();
+  expect(monitor.snapshot.sent[0]?.status).toBe("withdrawn");
+});

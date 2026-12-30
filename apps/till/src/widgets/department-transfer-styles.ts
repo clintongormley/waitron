@@ -9,6 +9,11 @@ export const departmentTransferStyles = css`
     padding-inline: var(--wt-menu-row-padding-start)
       var(--wt-menu-row-padding-end, var(--wt-space-4));
   }
+  .bill-menu:not([modal]) .form-message {
+    padding-inline-start: calc(
+      var(--wt-menu-row-padding-start) + var(--wt-font-size-xl) + var(--wt-menu-row-leading-gap)
+    );
+  }
   .bill-menu[modal] {
     --wt-menu-row-padding-start: 0px;
   }
@@ -78,14 +83,13 @@ export const departmentTransferStyles = css`
     margin: var(--wt-space-4) 0 var(--wt-space-2);
   }
   wt-step-sheet > h3 {
-    margin: var(--wt-space-3) 0 0;
+    margin: var(--wt-space-4) 0 0;
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
-    letter-spacing: 0.04em;
     text-transform: uppercase;
   }
   wt-step-sheet > h3:first-child {
-    margin-top: 0;
+    margin-top: calc(-1 * var(--wt-space-2));
   }
   wt-step-sheet > wt-disclosure {
     margin: var(--wt-space-4) calc(-1 * var(--wt-space-4)) 0;

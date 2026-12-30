@@ -40,6 +40,7 @@ export const catalanScheduleAndTransfers = {
   "schedule.status.rejected": "Rebutjada",
 
   "department_transfer.title": "Traspassos entre departaments",
+  "department_transfer.cannot_receive": "{department} no pot acceptar aquesta comanda.",
   "department_transfer.ask": "Sol·licita a {department}",
   "department_transfer.no_departments": "Cap altre departament la pot rebre.",
   "department_transfer.local_copy": "Canvis sense enviar d’un compte traspassat",
@@ -89,6 +90,7 @@ export const catalanScheduleAndTransfers = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianScheduleAndTransfers = {
+  "department_transfer.cannot_receive": "{department} no pot acceptar esta comanda.",
   "schedule.absences_failed": "No s’han pogut carregar les teues absències",
   "schedule.swaps_title": "Canvis de torn que m’oferixen",
   "schedule.cover_title": "Oferix un torn a un company o companya",
@@ -139,6 +141,7 @@ export const galicianScheduleAndTransfers = {
   "schedule.status.rejected": "Rexeitada",
 
   "department_transfer.title": "Traspasos entre departamentos",
+  "department_transfer.cannot_receive": "{department} non pode aceptar este pedido.",
   "department_transfer.ask": "Solicita a {department}",
   "department_transfer.no_departments": "Ningún outro departamento pode recibilo.",
   "department_transfer.local_copy": "Cambios sen enviar dunha conta traspasada",

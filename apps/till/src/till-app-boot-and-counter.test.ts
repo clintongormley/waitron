@@ -1,3 +1,4 @@
+import { asPage } from "../test/page-layout.js";
 import { counterOrderAfterCard, parkedAtCounter } from "../test/till-app-shared.js";
 import { balanceOf } from "../test/bill-pay-app.js";
 import { deferred } from "../test/clock-app.js";
@@ -5990,19 +5991,20 @@ describe("department transfers across operator lifetimes", () => {
     "shows the waiting department only with payment permission (%s)",
     async (allowed) => {
       const desk = transfers();
+      let pending = !allowed;
+      const row = {
+        ...request,
+        id: "sent-1",
+        tabId: "counter-tab",
+        createdAt: new Date().toISOString(),
+        summary: transferSummary,
+      };
       const { el } = await mountApp({
         ...desk.calls,
-        listDepartmentSentTransfers: vi.fn(async () => ({
-          requests: [
-            {
-              ...request,
-              id: "sent-1",
-              tabId: "counter-tab",
-              createdAt: new Date().toISOString(),
-              summary: transferSummary,
-            },
-          ],
-        })),
+        listDepartmentTransferDestinations: async () => ({
+          destinations: [{ id: "restaurant", name: "Restaurant" }],
+        }),
+        listDepartmentSentTransfers: async () => ({ requests: pending ? [row] : [] }),
         retrieveWorkingOrder: namedCounterTab("Lunch"),
       });
       await signIn(el, allowed ? ["payment.take"] : []);
@@ -6010,6 +6012,15 @@ describe("department transfers across operator lifetimes", () => {
       await flush(el);
       if (!allowed) expect(transferAction(c)).toBeNull();
       else {
+        await openBillTransfers(c);
+        await vi.waitFor(() => expect(transferRoot(el)?.querySelector("[data-ask]")).toBeVisible());
+        pending = true;
+        desk.refresh();
+        await vi.waitFor(() =>
+          expect(transferRoot(el)?.querySelector("[data-withdraw-transfer]")).toBeVisible(),
+        );
+        transferRoot(el)!.querySelector<HTMLElement>("wt-button.heading-back")!.click();
+        await flush(el);
         const title = t("department_transfer.waiting_for").replace("{department}", "Restaurant");
         expect(transferAction(c)?.querySelector("wt-menu-row")?.label).toBe(title);
         await openBillTransfers(c);
@@ -6126,17 +6137,18 @@ describe("department transfers across operator lifetimes", () => {
   });
 
   it("requests the selected source tab from the actual shell and reloads its durable sender status", async () => {
+    await pageAt(1280, 800);
+    onTestFinished(resetPage);
     const desk = transfers();
-    let requested = false;
+    const row = { ...request, tabId: "selected-tab" };
+    const read = vi.fn().mockResolvedValue({ requests: [] });
     const send = vi.fn(async () => {
-      requested = true;
-      return { ...request, tabId: "selected-tab" };
+      read.mockRejectedValue(new TypeError("Offline"));
+      return row;
     });
     const { el } = await mountApp({
       ...desk.calls,
-      listDepartmentSentTransfers: vi.fn(async () => ({
-        requests: requested ? [{ ...request, tabId: "selected-tab" }] : [],
-      })),
+      listDepartmentSentTransfers: read,
       listDepartmentTransferDestinations: vi
         .fn()
         .mockResolvedValue({ destinations: [{ id: "restaurant", name: "Restaurant" }] }),
@@ -6154,9 +6166,27 @@ describe("department transfers across operator lifetimes", () => {
     expect(transferAction(c)?.querySelector("wt-icon")?.getAttribute("name")).toBe("menu-open");
     await openBillTransfers(c);
     await flush(el);
+    asPage(el.parentElement!, el);
     await askRestaurant(el);
     await vi.waitFor(() => expect(send).toHaveBeenCalledWith("selected-tab", "restaurant"));
     await vi.waitFor(() => expect(transferPanel(el)).toHaveProperty("open", false));
+    await vi.waitFor(() => {
+      const toast = el
+        .shadowRoot!.querySelector("[data-transfer-confirmation]")!
+        .getBoundingClientRect();
+      const dock = c.shadowRoot!.querySelector(".order-dock")!.getBoundingClientRect();
+      expect(toast.height).toBeGreaterThan(0);
+      expect(toast.bottom).toBeLessThanOrEqual(dock.top - 9);
+      expect(toast.left).toBeGreaterThan(dock.left);
+    });
+    await openBillTransfers(c);
+    await vi.waitFor(() =>
+      expect(transferRoot(el)?.querySelector("[data-withdraw-transfer]")).toBeVisible(),
+    );
+    transferRoot(el)!.querySelector<HTMLElement>("wt-button.heading-back")!.click();
+    read.mockResolvedValue({ requests: [row] });
+    desk.refresh();
+    await flush(el);
     await openTransfers(el);
     await vi.waitFor(() =>
       expect(transferRoot(el)?.querySelector("[data-sent=request-1]")).not.toBeNull(),

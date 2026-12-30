@@ -194,7 +194,9 @@ export class TillDepartmentTransferFlow {
       else if (due < next) next = due;
     }
     this.jobs = jobs.length || this.snapshot?.receivingAllowed ? jobs : undefined;
-    if (Number.isFinite(next)) this.#reminder = setTimeout(() => this.#updateJobs(), next - now);
+    // A clock far behind the box can overflow the browser timer and redraw in a loop.
+    if (Number.isFinite(next))
+      this.#reminder = setTimeout(() => this.#updateJobs(), Math.min(REMINDER_MS, next - now));
     this.#options.host.requestUpdate();
   }
 
@@ -221,7 +223,14 @@ export class TillDepartmentTransferFlow {
   renderQueue() {
     const source = typeof this.#queue === "object" ? this.#queue : undefined;
     const order = source && "tabId" in source ? source : undefined;
-    const entry = source && "requestId" in source ? source : undefined;
+    const pending =
+      order &&
+      this.snapshot?.sent.find((row) => row.tabId === order.tabId && row.status === "pending");
+    const entry = pending
+      ? { requestId: pending.id, reminder: true, orderInsets: this.#options.orderInsets }
+      : source && "requestId" in source
+        ? source
+        : undefined;
     return this.snapshot === undefined
       ? nothing
       : html`<wt-toast
@@ -241,9 +250,9 @@ export class TillDepartmentTransferFlow {
             .currentTabLabel=${order?.label ?? ""}
             .serviceZones=${this.#options.serviceZones()}
             @transfer-changed=${(
-              event: CustomEvent<{ withdrawn?: DepartmentTransfer; sentTo?: string }>,
+              event: CustomEvent<{ result?: DepartmentTransfer; sentTo?: string }>,
             ) => {
-              const { sentTo, withdrawn } = event.detail;
+              const { sentTo, result } = event.detail;
               if (sentTo !== undefined && order) {
                 this.#confirmation = fill(t("department_transfer.sent_to"), {
                   department: sentTo,
@@ -252,7 +261,7 @@ export class TillDepartmentTransferFlow {
                 this.#queue = false;
                 this.#options.host.requestUpdate();
               }
-              this.#monitor?.refresh(withdrawn);
+              this.#monitor?.refresh(result);
             }}
             @refresh-transfers=${() => this.#monitor?.refresh()}
             .api=${this.#options.host.api}

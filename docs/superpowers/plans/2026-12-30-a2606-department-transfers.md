@@ -26,19 +26,20 @@ After Claude’s read and watcher clearance, watch each test fail as expected be
 
 Keep the 1,000-line limit. Put the order label and waiting text for `till-counter-screen.ts` and `basket.ts` in a new `counter-transfer-menu.ts`. Move the queues and Earlier out of the till’s `department-transfers.ts` into a new `department-transfer-list.ts`.
 
-<details><summary>PR 1 · 994 product lines added, 450 removed · 772 test lines added, 483 removed</summary>
+<details><summary>PR 1 · 1,061 product lines added, 478 removed · 877 test lines added, 490 removed</summary>
 
 ```
 Land-check:
-product: 994-994
-tests: 772-772
+product: 1061-1061
+tests: 877-877
 files:
 - docs/superpowers/plans/2026-12-30-a2606-department-transfers.md
 - packages/venue-service/src/department-transfers*.ts
 - packages/module/src/module.ts
 - apps/server/src/department-transfer-api.ts
 - apps/server/src/department-transfer-api.test.ts
-- apps/till/src/widgets/page-toasts.ts
+- apps/till/src/widgets/refusal-box.ts
+- apps/till/src/i18n/help-strings.ts
 - apps/till/src/api/department-transfers*.ts
 - apps/till/src/state/department-transfer-monitor*.ts
 - apps/till/src/screens/till-department-transfer-flow.ts
@@ -85,6 +86,7 @@ files:
 
 ## PR 2 · Accept or decline (3 hours)
 
+- [ ] Watcher, 30 Dec 04:25 and 04:30: land parts 1 and 2 together. Remove the duplicate incoming notices with the old window. Index the current business day’s answers and measure the read before and after on the box’s SQLite (node:26-slim). Report both figures. Earlier keeps the current table so staff can find the order.
 - [ ] Schema and service `department-transfers.test.ts` — store missing or blank reasons as NULL, trim text and constrain stored reasons to NULL or nonblank. Retire `reason_required` throughout. Run `pnpm --filter @waitron/server migration-baseline rebuild --set core` and the five schema checks in `.claude/rules/data.md`. Lead the PR with the venue reset and loss of older backup compatibility.
 - [ ] `department-transfer-api.test.ts` — only transfer allergy preview and acceptance allow empty or occupied tables awaiting clearing. Allow clearing on joined members through seatMergeMembers too, preserving held and moving checks. Test ordinary moves still refuse. Preserve closed-area confirmation and refuse tables needing moving. `floor-jobs.test.ts` and `floor-today.test.ts` — use the clearing signal for map, details and disabled ordinary choices. Keep Cleared available under other jobs until pressed. Tapping opens occupied orders, including joined tables. Long press keeps Open primary.
 - [ ] `department-transfers.actions.test.ts` — replace `transfer-choices.ts` with “Move request from Bar”, folded dishes, required “Destination” and side-by-side Decline/Accept. Named counters first, tables by area, “no table” last for unpaid only. Only a counter’s list preselects it. Test fading destination confirmation, failed reads, revised table_required copy (codes.test.ts), changed orders, optional reason, Back preserving choice and return to remaining requests.
