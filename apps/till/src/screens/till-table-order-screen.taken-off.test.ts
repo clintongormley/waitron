@@ -205,6 +205,16 @@ describe("the focus", () => {
     expect(said(el)).toBe("Total €60.00");
   });
 
+  it("goes back to the × of a put-back that was refused, and says no totals", async () => {
+    const { el } = await table({});
+    x(el, "record-wine")!.focus();
+    el.discountRemoving = "record-wine";
+    await expect.poll(() => deepActiveElement()).toBe(document.body);
+    el.discountRemoving = null;
+    await expect.poll(() => focusHost()?.getAttribute("data-put-back")).toBe("record-wine");
+    expect(said(el)).toBe("");
+  });
+
   it("stays where it is when another till takes a dish off", async () => {
     const { el } = await table({ ...before, bills: [bill()] });
     const soupRow = sent(el).shadowRoot!.querySelector<HTMLElement>('[data-sent-row="soup"]')!;

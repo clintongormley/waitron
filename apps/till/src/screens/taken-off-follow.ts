@@ -60,6 +60,9 @@ export class TakenOffFollow implements ReactiveController {
       return;
     }
     const target = this.#asked && settled(this.#asked, off);
+    // Refused, its × was greyed out meanwhile and lost the focus.
+    if (!target && this.#asked?.id !== undefined)
+      this.#target = off.find(({ recordId }) => recordId === this.#asked!.id);
     if (target || this.#asked?.id !== undefined) this.#asked = undefined;
     if (target) {
       this.#target = target;
