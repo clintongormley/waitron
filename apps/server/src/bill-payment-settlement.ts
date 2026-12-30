@@ -791,7 +791,8 @@ export async function completeBillPayment(
       tip: change?.empty ? 0 : actual === undefined ? undefined : actual - applied!,
       state: "received",
       receivedAt: await reportedAt(tx, movedAt, deps.clock.now().instant),
-      receivedAfterRow: sql<number>`(select max(rowid) from ${billPayments})`,
+      receivedAfterRow: sql<number>`(select max(rowid) from ${billPayments}
+        where working_order_id = ${pending!.workingOrderId})`,
       ...attestationColumns(attestation),
     })
     .where(eq(billPayments.id, billPaymentId))
