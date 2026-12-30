@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { bookings } from "@waitron/bookings";
-import { billPayments, sales, workingOrders, type Transaction } from "@waitron/db";
+import { seedBusinessDay } from "@waitron/db/testing/seed.js";
+import { billPayments, parties, sales, workingOrders, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   createPinThrottle,
@@ -342,7 +343,26 @@ it.each(["kept", "given_back"] as const)(
   },
 );
 
+it("rejects payments outside this and the previous business day before cutover", async () => {
+  await seedBusinessDay(suite.db, { dayCutover: "15:00" });
+  const { partyId, revision, tabId } = await seatedWith(venue);
+  for (const offset of [0, -3, -2]) {
+    const id = await book({ bookingDate: addDay(venueToday(), offset) });
+    const answer = await send(venue.app, venue.cookie, "POST", `/api/bookings/${id}/assign`, {
+      submissionId: randomUUID(),
+      workingOrderId: tabId,
+      revision: await billRevisionOf(venue, tabId),
+      partyId,
+      expectedPartyRevision: revision,
+      payments: [{ saleId: await deposit(id), left: "40.00" }],
+    });
+    if (offset === -2) expect(answer.status).toBe(200);
+    else expect(answer).toEqual(refused(409, "booking.invalid_transition", { bookingId: id }));
+  }
+});
+
 it("completes each paying booking when its bill closes, even without its own tab", async () => {
+  const today = addDay(venueToday(), -1);
   const counter = await parked(venue, TORTE);
   const party = await seatedWith(venue, TORTE);
   const host = await book({ status: "seated", tableId: party.tableId, tabId: party.tabId });
@@ -350,8 +370,8 @@ it("completes each paying booking when its bill closes, even without its own tab
     ...venue,
     admission: testTradingAdmission(),
   });
-  async function assign(billId: string) {
-    const bookingId = await book({ bookingDate: venueToday() });
+  async function assign(billId: string, bookingDate = today) {
+    const bookingId = await book({ bookingDate });
     const sale = await issueBookingPayment(
       { venue },
       { bookingId, tableId: terrace, day: venueToday() },
@@ -363,11 +383,14 @@ it("completes each paying booking when its bill closes, even without its own tab
   }
   const guest = await assign(party.tabId);
   const walkIn = await assign(counter);
+  const future = await assign(counter, venueToday());
   async function settle(billId: string) {
     const answer = await cashPayment(venue, venue.cookie, billId, "20.00");
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
   }
+  await seedBusinessDay(suite.db, { dayCutover: "15:00" });
   await settle(counter);
+  expect.soft((await stored(future)).status).toBe("booked");
   expect.soft((await stored(walkIn)).status).toBe("completed");
   expect((await stored(guest)).status).toBe("booked");
   await settle(party.tabId);
@@ -444,6 +467,8 @@ it.each(["existing", "missing", "seated", "completed"] as const)(
   "applies the payment and links only an unseated booking (%s)",
   async (kind) => {
     const { partyId, tableId, tabId, revision } = await seatedWith(venue);
+    if (kind === "missing")
+      await suite.db.update(parties).set({ name: "Team dinner" }).where(eq(parties.id, partyId));
     const original = kind === "seated" || kind === "completed" ? await seatedWith(venue) : null;
     const id = await book(
       original
@@ -486,6 +511,8 @@ it.each(["existing", "missing", "seated", "completed"] as const)(
     });
     expect(await put(target)).toEqual(result);
     const assigned = result.json.workingOrderId as string;
+    const [party] = await suite.db.select().from(parties).where(eq(parties.id, partyId));
+    expect(party!.name).toBe(original ? null : kind === "missing" ? "Team dinner" : "Marta Ruiz");
     expect(await stored(id)).toMatchObject(
       original
         ? { status: kind, tableId: original.tableId, tabId: original.tabId }

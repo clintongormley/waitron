@@ -1,6 +1,7 @@
-import { workingOrders, type Transaction } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import { parties, readVenueClock, workingOrders, type Transaction } from "@waitron/db";
 import type { CustomerBooking, CustomerBookings, CustomerBookingPayment } from "@waitron/module";
-import { AppError } from "@waitron/shared";
+import { addDay, AppError, bookingPartyName, businessDayAt } from "@waitron/shared";
 import { requireBodyUuid } from "@waitron/server-kit";
 import { invalid } from "./bill-allocation.js";
 import { refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
@@ -15,6 +16,7 @@ import {
   notAbandonedInFamily,
   partyFamily,
   runServiceCommand,
+  setPartyName,
 } from "./parties.js";
 import { requestCfg } from "./request-config.js";
 import type { TillApiDeps } from "./till-api-deps.js";
@@ -68,6 +70,9 @@ export async function assignBookingPayments(
     "booking.assign",
     { bookingId, partyId, revision, expectedPartyRevision, payments },
     async () => {
+      const today = businessDayAt(await readVenueClock(tx), deps.clock.now().instant);
+      if (booking.bookingDate !== today && booking.bookingDate !== addDay(today, -1))
+        throw new AppError("booking.invalid_transition", { bookingId });
       const cfg = requestCfg(deps.cfg, session);
       const family = await tx
         .select({ id: workingOrders.id })
@@ -97,8 +102,17 @@ export async function assignBookingPayments(
       if (booking.status === "booked") {
         const [tableId] = await memberTables(tx, partyId);
         const ids = family.map(({ id }) => id);
-        if (tableId && !(await seat.read(tx, ids)).length)
+        if (tableId && !(await seat.read(tx, ids)).length) {
           await seat.linkSeatedBooking(tx, bookingId, tableId, workingOrderId);
+          const party = await tx
+            .select({ name: parties.name, revision: parties.revision })
+            .from(parties)
+            .where(eq(parties.id, partyId))
+            .get();
+          const name = bookingPartyName(booking.contactName);
+          if (party?.name === null && name)
+            await setPartyName(tx, { partyId, name, expectedPartyRevision: party.revision });
+        }
       }
       await applySeatedAdvances(
         tx,

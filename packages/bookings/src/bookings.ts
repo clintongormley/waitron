@@ -8,18 +8,26 @@ import {
   exists,
   getTableColumns,
   inArray,
+  lte,
   sql,
   type InferSelectModel,
   type SQL,
 } from "drizzle-orm";
 import {
   billAdvances,
+  readVenueClock,
   billPayments,
   tableInService,
   diningTables,
   type Transaction,
 } from "@waitron/db";
-import { AppError, bookingPartyName, isValidGuestCount, type Decimal } from "@waitron/shared";
+import {
+  AppError,
+  bookingPartyName,
+  businessDayAt,
+  isValidGuestCount,
+  type Decimal,
+} from "@waitron/shared";
 import type {
   BookingAdvanceServices,
   BookingDocumentDelivery,
@@ -498,6 +506,7 @@ export async function completeSeatedBill(
   billId: string,
   stillWaiting: (saleIds: readonly string[]) => Promise<boolean>,
 ): Promise<void> {
+  const today = businessDayAt(await readVenueClock(tx), new Date());
   const paying = await tx
     .selectDistinct({ id: bookingAdvances.bookingId })
     .from(billPayments)
@@ -505,7 +514,11 @@ export async function completeSeatedBill(
     .innerJoin(bookingAdvances, eq(bookingAdvances.advanceSaleId, billAdvances.advanceSaleId))
     .innerJoin(bookings, eq(bookings.id, bookingAdvances.bookingId))
     .where(
-      and(eq(billPayments.workingOrderId, billId), inArray(bookings.status, ["booked", "seated"])),
+      and(
+        eq(billPayments.workingOrderId, billId),
+        lte(bookings.bookingDate, today),
+        inArray(bookings.status, ["booked", "seated"]),
+      ),
     );
   for (const { id } of paying) {
     if (!(await stillWaiting(await bookingSaleIds(tx, id)))) await completeAfterUse(tx, id);
