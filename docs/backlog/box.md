@@ -95,8 +95,11 @@ installation to keep up with security updates."
   limits and the plug pulled twice, is needed before the first restaurant (on the list for the
   [next session at the real box](printers.md#bundle-one-session-at-the-real-box-printers-paper-tax-qr-the-drawer)),
   which also needs the installer for real machines (B3-REAL).
-- **Update a spare box's system too**, before the first restaurant with two boxes. Only the main box
-  offers an update.
+- **Before the first restaurant with two boxes, in this order** (watcher, 2026-12-30):
+  1. **Install a new Waitron version on two boxes** (A950, step 6). The upgrade tool refuses a venue
+     with a spare today (`assertSingleBox`, `scripts/box/upgrades/host.mjs`), and the day a box's
+     system updates to comes inside a Waitron version.
+  2. **Update a spare box's system too.** Only the main box offers an update.
 - **Do that by itself at night**, the spare box first, in the hours and with the switch that automatic
   upgrades already have.
 
