@@ -58,8 +58,9 @@ export async function openExcess(tx: Transaction, clock: BusinessDayClock, now: 
   const holds = await tx.execute<{ id: string }>(sql`
     select distinct wo.id from bill_payments bp
     join working_orders wo on wo.id = bp.working_order_id
-    where bp.held > 0 and bp.state = 'received' and wo.status = 'open' and wo.before_restore = 0
-      and not exists (select 1 from sales where working_order_id = wo.id)`);
+    where bp.held > 0 and bp.state = 'received' and wo.before_restore = 0
+      and (wo.status = 'placed' or (wo.status = 'open'
+        and not exists (select 1 from sales where working_order_id = wo.id)))`);
   const unissued = [];
   for (const { id } of holds.rows) {
     const { overpaid } = await readBillBalance(tx, id, { now });
@@ -67,7 +68,9 @@ export async function openExcess(tx: Transaction, clock: BusinessDayClock, now: 
   }
   return JSON.stringify([
     ...unissued,
-    ...[...money].map(([id, { owed }]) => ({ id, cents: -owed })),
+    ...[...money]
+      .filter(([id]) => !unissued.some((hold) => hold.id === id))
+      .map(([id, { owed }]) => ({ id, cents: -owed })),
     ...closedAgain,
     ...overAdvances,
   ]);

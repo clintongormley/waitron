@@ -156,7 +156,8 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const back = pending ? null : refundableOverpaid(balance);
   const whole = balance.overpaidInAdvances && balance.overpaid;
   const shownExcess = pending ? null : (full ?? whole ?? excess);
-  const savedRefund = balance.status === "open" ? phoneRefundDue(balance) : null;
+  const unpaid = balance.status === "open" || balance.status === "placed";
+  const savedRefund = unpaid ? phoneRefundDue(balance) : null;
   const draftRefund =
     balance.status === "open" && !savedRefund && draftTotal != null
       ? draftPhoneRefund(balance)

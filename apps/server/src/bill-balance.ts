@@ -673,8 +673,9 @@ export async function readBillBalance(
     owed === undefined ? funds.received : subtractDecimal(funds.total, centsToDecimal(owed));
   // An unissued bill has no tender for the phone charge held after a sell-out.
   // Show the unreturned hold as paid without applying it to any dishes.
+  const beforePayment = order.status === "placed" || (order.status === "open" && !issued);
   const unissuedHold =
-    order.status === "open" && !issued && current.some(({ row }) => row.held > 0)
+    beforePayment && current.some(({ row }) => row.held > 0)
       ? await undecidedPayments(tx, workingOrderId, Infinity)
       : [];
   const received = addDecimal(
@@ -697,19 +698,19 @@ export async function readBillBalance(
     0,
     -decimalToCents(outstanding) - (issued ? 0 : inReceipts) - waitingForFood,
   );
-  const undecided =
-    order.status === "open" && !issued
-      ? unissuedHold
-      : rows.some((row) => row.held > 0) && (order.status === "settled" || order.status === "open")
-        ? await undecidedPayments(
-            tx,
-            workingOrderId,
-            order.status === "open" ? liveExcess : undefined,
-            closed?.own,
-          )
-        : [];
+  const undecided = beforePayment
+    ? unissuedHold
+    : rows.some((row) => row.held > 0) && (order.status === "settled" || order.status === "open")
+      ? await undecidedPayments(
+          tx,
+          workingOrderId,
+          order.status === "open" ? liveExcess : undefined,
+          closed?.own,
+        )
+      : [];
   const heldTotal = undecided.reduce((sum, move) => sum + move.cents, 0);
-  const mealExtra = order.status === "settled" || !issued ? liveExcess : liveExcess - heldTotal;
+  const mealExtra =
+    order.status === "settled" || beforePayment ? liveExcess : liveExcess - heldTotal;
   const overpaid = order.status === "abandoned" ? ZERO : centsToDecimal(heldTotal + mealExtra);
   const tendered = await tenderedPayments(
     tx,

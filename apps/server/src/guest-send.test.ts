@@ -11,7 +11,9 @@ import { openTillSession } from "./testing/session-device.js";
 import { refundPayment, type BillRefundDeps } from "./bill-refunds.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
-import { overpaidReport } from "./overpaid-bills.js";
+import { createPinThrottle } from "@waitron/identity";
+import { recordUnpaidDeparture } from "./unpaid-departure.js";
+import { outstandingBills, overpaidReport } from "./overpaid-bills.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { readFindBill, restoredCardIds } from "./find-bill-bills.js";
 import { answerCopiedBill } from "./copied-bill-answer.js";
@@ -4249,7 +4251,7 @@ it("keeps the booking credit after a phone sell-out before and after the card re
   );
 });
 
-it("does not pay for extra dishes with money due back after a phone sell-out", async () => {
+async function foodBesidePhoneRefund() {
   const { visit, v, billId, pay, recover, partyId, paymentDeps } = await prepaidCheckout();
   await pay(visit.pass, "0.00", "20.00");
   await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
@@ -4272,20 +4274,15 @@ it("does not pay for extra dishes with money due back after a phone sell-out", a
     outstanding: "14.00",
     overpaid: "20.00",
   });
-  await refundGuestHold(billId, "20.00", paymentDeps, v);
-  expect(await inTx((tx) => readBillBalance(tx, billId, { now: at }))).toMatchObject({
-    received: "10.00",
-    outstanding: "14.00",
-    overpaid: "0.00",
-  });
-  expect(
-    await inTx((tx) => readTillPartyBills(tx, paymentDeps, v.cfg, vi.fn(), partyId)),
-  ).toMatchObject([{ workingOrderId: billId, outstanding: "14.00" }]);
-  expect(await firedTicketLineIds(partyId)).toHaveLength(1);
-  expect.soft(await inTx((tx) => readFindBill(tx, billId))).toMatchObject({
-    paid: "10.00",
-    stillOwed: "14.00",
-  });
+  return { billId, partyId, paymentDeps, v };
+}
+
+async function printWithBooking({
+  billId,
+  partyId,
+  paymentDeps,
+  v,
+}: Awaited<ReturnType<typeof foodBesidePhoneRefund>>) {
   const expectedPartyRevision = await revisionOf(partyId);
   await db
     .update(devices)
@@ -4309,7 +4306,69 @@ it("does not pay for extra dishes with money due back after a phone sell-out", a
     ),
   );
   expect(issued.owed).toBe("14.00");
+}
+
+it("does not pay for extra dishes with money due back after a phone sell-out", async () => {
+  const order = await foodBesidePhoneRefund();
+  const { billId, partyId, paymentDeps, v } = order;
+  await refundGuestHold(billId, "20.00", paymentDeps, v);
+  expect(await inTx((tx) => readBillBalance(tx, billId, { now: at }))).toMatchObject({
+    received: "10.00",
+    outstanding: "14.00",
+    overpaid: "0.00",
+  });
+  expect(
+    await inTx((tx) => readTillPartyBills(tx, paymentDeps, v.cfg, vi.fn(), partyId)),
+  ).toMatchObject([{ workingOrderId: billId, outstanding: "14.00" }]);
+  expect(await firedTicketLineIds(partyId)).toHaveLength(1);
+  expect.soft(await inTx((tx) => readFindBill(tx, billId))).toMatchObject({
+    paid: "10.00",
+    stillOwed: "14.00",
+  });
+  await printWithBooking(order);
 });
+
+it.each(["printed", "left unpaid"])(
+  "keeps the phone refund separate on a bill %s",
+  async (stage) => {
+    const order = await foodBesidePhoneRefund();
+    const { billId, partyId, paymentDeps, v } = order;
+    await printWithBooking(order);
+    if (stage === "left unpaid") {
+      const personId = await seedManager(db, { email: "shift@example.org", role: "admin" });
+      const sessionId = await openTillSession(db, { deviceId: v.cfg.origin.deviceId, personId });
+      const expectedPartyRevision = await revisionOf(partyId);
+      await inTx(async (tx) =>
+        recordUnpaidDeparture(
+          tx,
+          paymentDeps,
+          v.cfg,
+          partyId,
+          {
+            billId,
+            expectedPartyRevision,
+            expectedEdits: [await readBillEditState(tx, billId)],
+            reason: "Left before paying",
+          },
+          { personId, sessionId, attempts: { throttle: createPinThrottle(), slot: "departure" } },
+        ),
+      );
+    }
+    await inTx(async (tx) => {
+      expect
+        .soft(await readBillBalance(tx, billId, { now: at }))
+        .toMatchObject({ status: "placed", outstanding: "14.00", overpaid: "20.00" });
+      expect
+        .soft(await outstandingBills(tx, await readVenueClock(tx), at))
+        .toMatchObject([{ bill: billId, cents: 2000 }]);
+    });
+    await refundGuestHold(billId, "20.00", paymentDeps, v);
+    expect(await inTx((tx) => readBillBalance(tx, billId, { now: at }))).toMatchObject({
+      outstanding: "14.00",
+      overpaid: "0.00",
+    });
+  },
+);
 
 it.each(["name", "draft", "unsent"])(
   "cannot bypass a booking payment because of a bill %s",

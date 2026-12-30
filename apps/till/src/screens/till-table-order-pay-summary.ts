@@ -349,7 +349,8 @@ export class TableOrderPaySummary {
       return false;
     return (
       this.#overpaidHere() === null ||
-      (balance?.status === "open" && compareDecimal(decimal(balance.outstanding), decimal("0")) > 0)
+      ((balance?.status === "open" || balance?.status === "placed") &&
+        compareDecimal(decimal(balance.outstanding), decimal("0")) > 0)
     );
   }
 

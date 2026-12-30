@@ -577,8 +577,9 @@ describe("in the payments of an unpaid bill", () => {
     expect(refund).toBeNull();
   });
 
-  it("shows what the food still costs alongside the phone refund for sold-out dishes", async () => {
+  it.each(["open", "placed"] as const)("Pay and phone refund (%s)", async (state) => {
     const { el } = await openPayments("10.00", {
+      status: state,
       total: "24.00",
       received: "30.00",
       outstanding: "14.00",
