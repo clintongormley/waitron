@@ -1,3 +1,4 @@
+import { formatMoney } from "@waitron/shared";
 import { failedReadPanel, fieldLoading, firstReadNotice } from "./first-read-notice.js";
 import type { FirstReadView } from "@waitron/ui/src/first-read.js";
 import type { LeaveReason } from "@waitron/ui";
@@ -27,11 +28,45 @@ import {
 import { ignoreEarlyPress } from "./reason-steps.js";
 import type { OverrideConfirmDetail } from "./supervisor-override-dialog.js";
 
-export const correctionRights = ["booking.manage", "sale.rectify"] as const;
+const correctionRights = ["booking.manage", "sale.rectify"] as const;
 const refundRights = [...correctionRights, "sale.refund"] as const;
 
-export function correctionOnly({ payments }: FoundBooking) {
+function correctionOnly({ payments }: FoundBooking) {
   return payments.some((p) => p.correctionDue?.length) ? { payments } : undefined;
+}
+
+export function needsSettlement({ payments }: FoundBooking) {
+  return payments.some((p) => p.waiting && p.pendingRefund?.amount !== p.left);
+}
+
+export function cancelButton(
+  booking: FoundBooking,
+  busy: boolean,
+  choose: (
+    refusal: string,
+    close?: { settlement: ReturnType<typeof correctionOnly>; rights?: typeof correctionRights },
+  ) => void,
+) {
+  const waiting = booking.pendingReaderPayment;
+  return html`<wt-button
+    data-booking-cancel
+    variant="secondary"
+    .unavailable=${!!waiting}
+    ?disabled=${busy}
+    ${ignoreEarlyPress()}
+    @click=${() => {
+      if (waiting)
+        return choose(
+          fill(t("bill_pay.earlier_pending"), {
+            amount: formatMoney(waiting.amount, currentLocale()),
+          }),
+        );
+      if (needsSettlement(booking)) return choose("");
+      const settlement = correctionOnly(booking);
+      choose("", { settlement, rights: settlement && correctionRights });
+    }}
+    >${t("found_booking.cancel")}</wt-button
+  >`;
 }
 
 export class BookingCancel {
@@ -116,8 +151,15 @@ export class BookingCancel {
           : "wt-choice-tile",
     );
   }
+  get pending() {
+    return this.booking.payments.find((p) => p.pendingRefund)?.pendingRefund;
+  }
   readonly send = async (override?: OverrideConfirmDetail) => {
     const { id, payments } = this.booking;
+    if (this.pending) {
+      await this.host.api.retryTenderRefund(this.pending.id, override);
+      return;
+    }
     if (this.step === "ask")
       return this.host.api.cancelBooking(id, override, { payments, deposit: "keep" });
     const { method, drawer, note } = this.draft!;
@@ -158,6 +200,33 @@ export class BookingCancel {
       >
         ${contents}
       </wt-dialog>`;
+    if (this.pending) {
+      const check = t("give_back.check_again");
+      return windowFor(
+        html`<div class="body">
+            <p>
+              ${fill(t("give_back.pending"), { amount: formatMoney(this.pending.amount, currentLocale()) })}
+            </p>
+          </div>
+          <wt-form-actions slot="footer" .error=${error} ?stacked=${phone}>
+            <wt-button
+              slot="cancel"
+              variant="secondary"
+              data-booking-back
+              ?disabled=${busy}
+              @click=${back}
+              >${t("action.back")}</wt-button
+            >
+            <wt-button
+              data-booking-check
+              variant="primary"
+              ?loading=${busy}
+              @click=${() => send(check, refundRights)}
+              >${check}</wt-button
+            >
+          </wt-form-actions>`,
+      );
+    }
     const name = this.booking.contactName;
     const words = bookingWords(currentLocale());
     const { amount, balance, paidLine } = bookingAdvance(

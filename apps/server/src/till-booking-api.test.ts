@@ -1729,6 +1729,42 @@ async function countedBookingRefund(
   return { id, saleId, tenderId, refundId: first!.id };
 }
 
+it("Check again on a partial refund leaves only the confirmed balance to settle", async () => {
+  const { id, take } = await readerBooking();
+  expect((await take()).json.outcome).toBe("received");
+  const [sale] = await suite.db.select().from(sales);
+  const { pressBody, press, tenderOf } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+  const saleId = sale!.id;
+  const tenderId = await tenderOf(saleId);
+  venue.card.scriptNextRefund({ made: "pending", answer: "made" });
+  expect((await press(saleId, await pressBody(saleId, "10.00", tenderId))).status).toBe(200);
+  expect(await cancel(id)).toEqual(refused(409, "booking.payments_changed"));
+  const [row] = await suite.db.select().from(refunds);
+  vi.spyOn(venue.card, "lookupRefund").mockResolvedValue({
+    kind: "match",
+    providerRefundRef: row!.providerRefundRef!,
+    outcome: "completed",
+    providerStatus: "succeeded",
+  });
+  for (let check = 0; check < 2; check++) {
+    const reply = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/tender-refunds/${row!.id}/retry`,
+      approve(),
+    );
+    expect(reply).toMatchObject({ status: 200, json: { state: "completed" } });
+  }
+  expect((await read(id)).json.booking).toMatchObject({
+    payments: [{ left: "30.00", originalCard: { tenderId }, cardReturns: ["10.00"] }],
+  });
+  expect(await suite.db.select().from(advanceOutcomes)).toMatchObject([
+    { amount: 1000, outcome: "given_back" },
+  ]);
+  expect(venue.card.refundCalls).toHaveLength(1);
+});
+
 it("allows Keep for the full advance only after staff mark a silent partial refund Not refunded", async () => {
   const { shownFor } = bookingPaymentCredit(
     () => venue,

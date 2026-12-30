@@ -1,6 +1,6 @@
 import { readApprovers } from "./give-back-steps.js";
 import { bookingDialogStyles } from "./found-booking-dialog-styles.js";
-import { BookingCancel, correctionOnly, correctionRights } from "./booking-cancel.js";
+import { BookingCancel, cancelButton, needsSettlement } from "./booking-cancel.js";
 import { deliveryChoice } from "@waitron/ui/src/components/wt-delivery-choice.js";
 import { deliveryEmailError } from "./delivery-email-error.js";
 import { renderPayInvoiceLine } from "./pay-invoice-line.js";
@@ -75,7 +75,7 @@ import type { FoundBooking } from "../api/find-bill-types.js";
 import { refusalOf } from "../state/bill-payment.js";
 import { codeMessage } from "../i18n/codes.js";
 import { hoursText } from "@waitron/workforce/hours-strings";
-import { countText, currentLocale, fill, t } from "../i18n/t.js";
+import { countText, currentLocale, t } from "../i18n/t.js";
 import { asRefusal, limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
@@ -303,6 +303,14 @@ export class TillFoundBookingDialog extends LitElement {
       const result = await write(override);
       if (charging || !this.isConnected) return;
       this.#changed = true;
+      if (this.cancelStep?.pending) {
+        this.approval = undefined;
+        await this.#refresh();
+        const booking = this.found!.booking;
+        this.cancelStep =
+          !this.closed && needsSettlement(booking) ? new BookingCancel(booking, this) : undefined;
+        return;
+      }
       if (result?.receiptFailed) {
         (this.cancelStep ??= new BookingCancel(this.found!.booking, this)).receiptFailed();
         this.refusal = t("paid.receipt_failed");
@@ -830,7 +838,6 @@ export class TillFoundBookingDialog extends LitElement {
   }
 
   #factActions(booking: FoundBooking | undefined) {
-    const waiting = booking?.pendingReaderPayment;
     return html`<wt-form-actions
       slot="footer"
       ?stacked=${this.#phone.matches}
@@ -847,44 +854,30 @@ export class TillFoundBookingDialog extends LitElement {
       ${
         booking === undefined || this.closed
           ? nothing
-          : html`<wt-button
-                data-booking-cancel
-                variant="secondary"
-                .unavailable=${!!waiting}
-                ?disabled=${this.busy}
-                ${ignoreEarlyPress()}
-                @click=${() => {
-                  this.tableError = undefined;
-                  if (waiting)
-                    this.refusal = fill(t("bill_pay.earlier_pending"), {
-                      amount: formatMoney(waiting.amount, currentLocale()),
-                    });
-                  else if (booking.payments.some((p) => p.waiting)) {
-                    this.refusal = "";
-                    this.cancelStep = new BookingCancel(booking, this);
-                  } else {
-                    const correction = correctionOnly(booking);
-                    void this.#send(
-                      t("found_booking.cancel"),
-                      (override) => this.api.cancelBooking(booking.id, override, correction),
-                      undefined,
-                      correction && correctionRights,
-                    );
-                  }
-                }}
-                >${t("found_booking.cancel")}</wt-button
-              >${
-                this.tableError
-                  ? nothing
-                  : html`<wt-button
-                      data-booking-change
-                      variant="primary"
-                      ?disabled=${this.busy}
-                      ${ignoreEarlyPress()}
-                      @click=${() => void this.#startChange(booking)}
-                      >${t("found_booking.change")}</wt-button
-                    >`
-              }`
+          : html`${cancelButton(booking, this.busy, (refusal, close) => {
+              this.tableError = undefined;
+              this.refusal = refusal;
+              if (refusal) return;
+              if (close)
+                void this.#send(
+                  t("found_booking.cancel"),
+                  (override) => this.api.cancelBooking(booking.id, override, close.settlement),
+                  undefined,
+                  close.rights,
+                );
+              else this.cancelStep = new BookingCancel(booking, this);
+            })}${
+              this.tableError
+                ? nothing
+                : html`<wt-button
+                    data-booking-change
+                    variant="primary"
+                    ?disabled=${this.busy}
+                    ${ignoreEarlyPress()}
+                    @click=${() => void this.#startChange(booking)}
+                    >${t("found_booking.change")}</wt-button
+                  >`
+            }`
       }
     </wt-form-actions>`;
   }
