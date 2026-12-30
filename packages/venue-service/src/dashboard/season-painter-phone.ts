@@ -72,10 +72,10 @@ export const phoneStyles = css`
 `;
 
 type Edit = (startsAt: string, endsAt?: string) => void;
-function phoneDay(
+export function phoneDay(
   day: ZoneDay,
   department: Department,
-  weekday: number,
+  title: string,
   zone: boolean,
   other: ZoneDay["ranges"][number] | undefined,
   refusedRow?: number,
@@ -135,7 +135,6 @@ function phoneDay(
     }
   }
   if (!rows.length) rows.push({ name: shut, muted: true });
-  const title = weekdayLabel(weekday);
   const name = [title, ...rows.map((row) => [row.name, row.times].join(" ").trim())].join(", ");
   const last = ranges.at(-1) ?? day.ranges.map(place).at(-1);
   const add =
@@ -163,8 +162,6 @@ function phoneDay(
       : undefined;
   return {
     add,
-    key: String(weekday),
-    label: formatWeekday(addDays(A_SUNDAY, weekday), currentLocale(), "narrow"),
     name,
     blocks,
     rows,
@@ -209,10 +206,12 @@ export function phoneWeek(options: {
     const invalid = options.refused?.column === String(weekday);
     return {
       invalid,
+      key: String(weekday),
+      label: formatWeekday(addDays(A_SUNDAY, weekday), currentLocale(), "narrow"),
       ...phoneDay(
         day,
         department,
-        weekday,
+        weekdayLabel(weekday),
         zoneId !== undefined,
         schedule
           .flatMap((d) => (d === day ? [] : d.ranges))

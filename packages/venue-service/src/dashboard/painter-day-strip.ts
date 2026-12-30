@@ -25,15 +25,16 @@ export class PainterDayStrip extends LitElement {
       :host {
         display: flex;
         overflow-x: auto;
-        gap: var(--wt-space-1);
+        --day-gap: var(--wt-space-1);
+        gap: var(--day-gap);
       }
       @media (width < 375px) {
         :host {
-          gap: calc(var(--wt-space-1) * 0.75);
+          --day-gap: calc(var(--wt-space-1) * 0.75);
         }
       }
       wt-choice-tile {
-        flex: 1 0 var(--wt-tap-min);
+        flex: 1 0 max(var(--wt-tap-min), (100% - 6 * var(--day-gap)) / 7);
         min-inline-size: 0;
       }
       wt-choice-tile::part(button) {

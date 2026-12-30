@@ -1443,14 +1443,16 @@ it("starts a new dated day on the phone with its details open and no early error
     expect(getComputedStyle(heading).color).toBe(getComputedStyle(probe).color);
     probe.remove();
     expect(getComputedStyle(heading, "::before").content).toBe('"*" / ""');
+    expect(painter.shadowRoot!.querySelector("painter-day-strip")).toBeNull();
+    const gridBox = grid(painter).getBoundingClientRect();
+    const saveBox = saveButton(painter).getBoundingClientRect();
+    expect(saveBox.top - gridBox.top).toBeGreaterThan(100);
     tick(painter, "2026-12-14").click();
     await settle(painter);
     expect(details.open).toBe(false);
     expect(frame(painter).refusal).toBe("");
     expect(saveButton(painter).disabled).toBe(false);
-    const gridBox = grid(painter).getBoundingClientRect();
-    const saveBox = saveButton(painter).getBoundingClientRect();
-    expect(saveBox.top - gridBox.top).toBeGreaterThan(100);
+    expect(part(painter, "owner-picker")).toBeNull();
     saveButton(painter).click();
     await settle(painter);
     expect(details.open).toBe(true);
@@ -1479,6 +1481,67 @@ it("keeps the phone details open after removing a refused date", async () => {
     await removeRun(painter, "2026-12-25");
     expect(frame(painter).refusal).toBe("");
     expect(details.open).toBe(true);
+  } finally {
+    await page.viewport(...previous);
+  }
+});
+
+it("closes only the selected date from the phone strip and restores its area", async () => {
+  const previous = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(390, 844);
+    const { painter } = await mount({
+      season: () => ({ ranges: [{ periodId: "p1", startsAt: "12:00", endsAt: "14:00" }] }),
+    });
+    const root = painter.shadowRoot!;
+    const strip = root.querySelector("painter-day-strip")!;
+    expect(strip?.selected).toBe("2026-12-14");
+    const tiles = strip.shadowRoot!.querySelectorAll("wt-choice-tile");
+    expect(tiles).toHaveLength(3);
+    expect(strip.days[1]!.blocks).toEqual([{ start: 360, end: 480, colour: "green" }]);
+    expect(strip.days[1]!.name).toContain("Lunch");
+    tiles[1]!.click();
+    await settle(painter);
+    expect(tick(painter, "2026-12-14")).toBeNull();
+    const second = tick(painter, "2026-12-15");
+    expect(second.labels![0]!.textContent).toContain("Close the whole venue on 15 Dec");
+    expect(second.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      part(painter, "owner-picker")!.getBoundingClientRect().top,
+    );
+    second.click();
+    await settle(painter);
+    expect(part(painter, "owner-picker")).toBeNull();
+    expect(root.querySelector("paint-grid")).toBeNull();
+    expect(strip.days[1]!.blocks).toEqual([]);
+    tiles[0]!.click();
+    await settle(painter);
+    expect(tick(painter, "2026-12-14").checked).toBe(false);
+    tiles[1]!.click();
+    await settle(painter);
+    expect(tick(painter, "2026-12-15").checked).toBe(true);
+    tick(painter, "2026-12-15").click();
+    await settle(painter);
+    expect(part(painter, "owner-picker")).not.toBeNull();
+  } finally {
+    await page.viewport(...previous);
+  }
+});
+
+it("scrolls beyond seven dates and returns to the first after removing the selected date", async () => {
+  const previous = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(600, 844);
+    const dates = Array.from({ length: 8 }, (_, i) => `2026-12-${10 + 2 * i}`);
+    const { painter } = await mount({ days: { sd1: dated(...dates) } });
+    const strip = painter.shadowRoot!.querySelector("painter-day-strip")!;
+    expect(strip.scrollWidth).toBeGreaterThan(strip.clientWidth);
+    strip.shadowRoot!.querySelectorAll("wt-choice-tile")[7]!.click();
+    await settle(painter);
+    expect(strip.selected).toBe("2026-12-24");
+    expect(strip.scrollLeft).toBeGreaterThan(0);
+    await removeRun(painter, "2026-12-24");
+    expect(strip.selected).toBe("2026-12-10");
+    expect(strip.scrollLeft).toBe(0);
   } finally {
     await page.viewport(...previous);
   }
