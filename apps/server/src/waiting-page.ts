@@ -55,12 +55,18 @@ export function leaveWhenDone(destination: string, live = false): string {
   return `<script>
 (() => {
   const destination = ${JSON.stringify(destination).replaceAll("<", "\\u003c")};
+  document.addEventListener("formdata", ({target}) => {
+    if (target.getAttribute("action") !== "/old-box-data") return;
+    const form = document.getElementById("old-box-data-email").form;
+    for (const input of form.querySelectorAll('input:not([type="hidden"])'))
+      input.value = "";
+  });
   const ask = async () => {
     try {
       const response = await fetch(destination, { cache: "no-store", headers: { accept: "text/html" }, signal: AbortSignal.timeout(5000) });
       const waiting = response.headers.get("${WAITING_HEADER.toLowerCase()}");
       const changed = waiting && (waiting === "live") !== ${live};
-      const editing = changed && [...document.querySelectorAll('form input:not([type="hidden"])')].some(input =>
+      const editing = changed && [...document.querySelectorAll('form input:not([type="hidden"], details:not([open]) *)')].some(input =>
         input.type === "checkbox" ? input.checked : input.value !== "");
       if (response.ok && (!waiting || (changed && !editing))) {
         if (destination === "/" && location.pathname === "/" && location.hash === "#box-guides")
