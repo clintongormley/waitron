@@ -306,7 +306,7 @@ Se non se carga **Horas** ou **Aprobacións**, escolle **Téntao de novo**. Se a
 
 No panel, preme Ctrl e fai clic nunha fila de **Xornadas rematadas** (Cmd e un clic nun Mac) para abrir o día noutra lapela e conservar a posición na lista. O mesmo atallo funciona en **Edita** nunha solicitude ou nun desacordo e en **Abre o día para propoñer un cambio** tras escoller unha persoa e unha data. Na nova lapela, o editor ábrese sobre **Aprobacións**.
 
-Para cambiar un día polo que ninguén preguntou, escolle a **Persoa traballadora** e a **Data** enriba das listas e preme **Abre o día para propoñer un cambio**. Se unha quenda comezou ese día e non se fichou a saída, **Saída** aparece en branco. Énchea para pechar a quenda ou déixaa en branco para non enviar ningunha saída. Se escolles o teu nome, cambia as túas horas en **As miñas horas**.
+Para cambiar un día polo que ninguén preguntou, escolle a **Persoa traballadora** e a **Data** debaixo das listas e preme **Abre o día para propoñer un cambio**. Se unha quenda comezou ese día e non se fichou a saída, **Saída** aparece en branco. Énchea para pechar a quenda ou déixaa en branco para non enviar ningunha saída. Se escolles o teu nome, cambia as túas horas en **As miñas horas**.
 
 Revisa os totais traballados en **Xornadas rematadas** e escolle **Apróbaas todas**. Se a lista cambia durante a revisión, comproba as horas actualizadas antes de volver aprobar. Abre **Horas** para ver os cambios pendentes de resposta da persoa traballadora.
 

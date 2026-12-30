@@ -520,7 +520,7 @@ para abrir la jornada en otra pestaña y conservar tu posición en la lista. Pue
 **Editar** en una solicitud o un desacuerdo, y en **Abrir jornada para proponer un cambio** tras
 elegir un trabajador y una fecha. En la nueva pestaña, la jornada se abre sobre **Aprobaciones**.
 
-Para cambiar un día sin solicitud, elige el **Trabajador** y la **Fecha** encima de las listas y
+Para cambiar un día sin solicitud, elige el **Trabajador** y la **Fecha** debajo de las listas y
 pulsa **Abrir jornada para proponer un cambio**. Un turno que empezó ese día sin salida muestra la
 hora de **Salida** vacía. Rellénala para cerrar el turno o déjala vacía para no enviar ninguna
 salida. Si eliges tu propio nombre, corrige tus horas en **Mis horas**.

@@ -500,7 +500,7 @@ en una altra pestanya i no perdre el lloc a la llista. La mateixa drecera funcio
 o un desacord, i a **Obri la jornada per a proposar un canvi** després de triar una persona treballadora i una data. A la pestanya
 nova, l’editor s’obre sobre **Aprovacions**.
 
-Per a canviar un dia sobre el qual ningú no ha preguntat, tria la **Persona treballadora** i la **Data** sobre les llistes i després
+Per a canviar un dia sobre el qual ningú no ha preguntat, tria la **Persona treballadora** i la **Data** davall de les llistes i després
 **Obri la jornada per a proposar un canvi**. Un torn que va començar aquell dia sense eixida mostra buida
 l’hora de **Eixida**. Omple-la per a tancar el torn, o deixa-la buida per a no enviar cap eixida. Si
 tries el teu propi nom, canvia les teues hores a **Les meues hores**.

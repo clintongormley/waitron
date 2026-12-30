@@ -169,7 +169,7 @@
 
   /* Dashboard views. The menu list's is the room its name column leaves for Status. */
   --wt-settings-label-width: 260px;
-  --wt-approvals-queue-basis: 20rem;
+  --wt-approval-action-min-width: 8rem;
   --wt-overview-card-min-width: 14rem;
   --wt-menu-list-status-room: 8.5rem;
   --wt-pairing-request-details-basis: 5rem;

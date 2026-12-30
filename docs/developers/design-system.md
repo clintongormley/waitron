@@ -658,10 +658,10 @@ Pass `retryRead` to `workforce-hours-view`, `workforce-hours-day-dialog`,
 `workforce-attendance-questions` and `workforce-attendance-correction-dialog` to return the read
 promise for keyboard focus; their own Retry read buttons use it too. Without it, the hours view
 dispatches `hours-refresh` and the others dispatch `retry-attendance`. `ManagerDayEditor.dialog`
-takes a `retryRead` option for a page whose retry does more than the editor's, as To approve's
+takes a `retryRead` option for a page whose retry does more than the editor's, as the one on Approvals
 also clears its list refusal.
 
-On Dashboard **To approve**, pass the same day address as `openDayHref` to
+On Dashboard **Approvals**, pass the same day address as `openDayHref` to
 `ManagerDayEditor.picker` once the worker and date are available. Plain click and Enter use the
 picker’s `openDay` callback. The browser handles opening the link in another tab.
 On Dashboard **Hours**, `dashboard-hours-record` accepts `dayHref(date)` for the same inline

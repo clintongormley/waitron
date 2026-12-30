@@ -271,6 +271,68 @@ it.each([
   },
 );
 
+it("shows one loading notice while both lists are waiting", async () => {
+  const wait = deferred<unknown>();
+  const { el } = await mount(
+    ["workforce"],
+    ["schedule.manage", "workforce.correct"],
+    "staff",
+    "/approvals",
+    [],
+    undefined,
+    undefined,
+    {
+      listPendingAbsences: vi.fn().mockReturnValue(wait.promise),
+      own: (path) => (path.endsWith("/queue") ? wait.promise : undefined),
+    },
+  );
+  const queue = approvalScreen(el).querySelector("workforce-hours-approval-queue")!.shadowRoot!;
+  const schedule = el.shadowRoot!.querySelector("dashboard-approvals-screen")!.shadowRoot!;
+  await expect.poll(() => queue.querySelector(".first-content-read")).not.toBeNull();
+  expect(schedule.querySelector("[data-test=approvals-loading]")).toBeNull();
+});
+
+it("holds schedule decisions until a pending hours command finishes", async () => {
+  const wait = deferred<void>();
+  const { el, requests } = await mount(
+    ["workforce"],
+    ["schedule.manage", "workforce.correct"],
+    "staff",
+    "/approvals",
+    [],
+    undefined,
+    requestItem,
+    {
+      listPendingAbsences: vi.fn().mockResolvedValue([
+        {
+          id: "ab1",
+          displayName: "Ana",
+          kind: "holiday",
+          startsOn: "2026-03-02",
+          endsOn: "2026-03-04",
+          preview: { remove: [], keep: [] },
+        },
+      ]),
+      commandReply: wait.promise,
+    },
+  );
+  const queue = approvalScreen(el).querySelector("workforce-hours-approval-queue")!.shadowRoot!;
+  const schedule = el.shadowRoot!.querySelector("dashboard-approvals-screen")!.shadowRoot!;
+  await expect.poll(() => queue.querySelector("[data-approve-request]")).not.toBeNull();
+  await new Promise((resolve) => setTimeout(resolve, 850));
+  queue.querySelector<HTMLElement>("[data-approve-request]")!.click();
+  await expect.poll(() => requests.some((path) => path.endsWith("/commands"))).toBe(true);
+  const approve = schedule.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    "[data-test=approve-absence-ab1]",
+  )!;
+  try {
+    expect(approve.disabled).toBe(true);
+  } finally {
+    wait.resolve();
+  }
+  await expect.poll(() => approve.disabled).toBe(false);
+});
+
 it("shows one outage across hours and absences and one empty card after both recover", async () => {
   const listPendingAbsences = vi
     .fn()
@@ -1095,7 +1157,7 @@ it.each(["row", "picker", "request"])("guards the %s draft on Back", async (sour
     : source === "request"
       ? page
           .elementLocator(root.querySelector("workforce-hours-approval-queue")!)
-          .getByRole("link", { name: "Edit", exact: true })
+          .getByRole("link", { name: "Edit: Ana, Mon 5 Jan", exact: true })
       : await finishedLink(root);
   const address = source === "request" ? approvalRequestAddress : finishedDayAddress;
   await expect.element(link, { timeout: 2000 }).toHaveAttribute("href", address);

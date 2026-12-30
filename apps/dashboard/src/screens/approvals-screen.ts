@@ -146,6 +146,7 @@ export class ApprovalsScreen extends LitElement {
     this.errorKey = null;
   });
   readonly #cards = new ApprovalCards();
+  @property({ type: Boolean }) hoursLoading = false;
   @property({ type: Boolean }) hoursBusy = false;
   @state() deciding?: { id: string; decision: "approved" | "rejected" };
   get busy() {
@@ -196,6 +197,7 @@ export class ApprovalsScreen extends LitElement {
 
   async #decideSwap(s: PendingSwap, decision: "approved" | "rejected"): Promise<void> {
     if (this.busy) return;
+    this.#announce("");
     this.deciding = { decision, id: "swap-" + s.id };
     this.errorKey = null;
     try {
@@ -216,6 +218,7 @@ export class ApprovalsScreen extends LitElement {
 
   async #decideAbsence(a: PendingAbsence, decision: "approved" | "rejected"): Promise<void> {
     if (this.busy) return;
+    this.#announce("");
     this.deciding = { decision, id: "absence-" + a.id };
     this.errorKey = null;
     try {
@@ -306,7 +309,9 @@ export class ApprovalsScreen extends LitElement {
       ${this.embedded ? nothing : html`<h1 tabindex="-1">${t("approvals.title")}</h1>`}
       ${
         this.#waiting
-          ? this.#firstRead.render("approvals-loading")
+          ? this.hoursLoading
+            ? nothing
+            : this.#firstRead.render("approvals-loading")
           : html`${this.#renderPagePanel()}${this.#renderQueues()}`
       }
     `;
@@ -347,6 +352,8 @@ export class ApprovalsScreen extends LitElement {
   #swap(s: PendingSwap) {
     const name = fill("approvals.instead", { a: s.offeredTo, b: s.requester });
     const first = formatScheduledShift(s.fromShift, currentLocale());
+    const back = s.toShift && formatScheduledShift(s.toShift, currentLocale());
+    const returning = fill("approvals.instead", { a: s.requester, b: s.offeredTo });
     const part = (title: string, shift: typeof first) =>
       html`<div class="part">
         <header>
@@ -359,16 +366,13 @@ export class ApprovalsScreen extends LitElement {
       </div>`;
     return html`<li data-test=${"swap-" + s.id} data-approval=${"swap-" + s.id}>
       <article>
-        <div>
-          ${part(name, first)}
-          ${s.toShift ? part(fill("approvals.instead", { a: s.requester, b: s.offeredTo }), formatScheduledShift(s.toShift, currentLocale())) : nothing}
-        </div>
+        <div>${part(name, first)} ${back ? part(returning, back) : nothing}</div>
         ${
           s.paused
             ? html`<span class="muted">${codeMessage("swap.shift_unavailable")}</span>`
             : this.#actions(
                 "swap-" + s.id,
-                name + ", " + first.date,
+                name + ", " + first.date + (back ? " · " + returning + ", " + back.date : ""),
                 t("approvals.decline_swap"),
                 (decision) => this.#decideSwap(s, decision),
               )

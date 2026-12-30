@@ -58,7 +58,6 @@ export const catalanHours = {
   "attendance.corrected": "Corregit",
   "attendance.author_worker": "Persona treballadora",
   "attendance.author_manager": "Responsable",
-  "attendance.queue_heading": "Per aprovar",
   "attendance.approvals_load_failed": "No s’han pogut carregar les hores pendents d’aprovació.",
   "attendance.corrections_load_failed": "No s’han pogut carregar les hores.",
   "attendance.own_hours_load_failed": "No s’han pogut carregar les teves hores.",

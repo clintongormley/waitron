@@ -270,6 +270,7 @@ export class HoursApprovalScreen extends LitElement {
     const schedule = this.#schedule;
     if (schedule) schedule.hoursBusy = this.#commands.busy || this.#editor.open;
     const queue = this.renderRoot.querySelector("workforce-hours-approval-queue")!;
+    if (schedule) schedule.hoursLoading = queue.reading && !queue.queue;
     void queue.updateComplete.then(() => {
       if (this.isConnected)
         this.#cards.sync(
@@ -435,6 +436,7 @@ export class HoursApprovalScreen extends LitElement {
     }
     if (!read) return;
     if (source === "address") this.#linkedDay = day;
+    this.message = "";
     this.#pendingMessage = fill("approvals.change_sent", this.#dayWords(personId, date));
     this.#editor.show(
       {
@@ -452,6 +454,7 @@ export class HoursApprovalScreen extends LitElement {
   }
   async #decide(id: string, action: ApprovalDecision | "all", send: () => Promise<void>) {
     if (this.#blocked) return;
+    this.message = "";
     this.deciding = { id, action };
     try {
       await send();

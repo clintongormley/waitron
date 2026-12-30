@@ -230,6 +230,8 @@ it("shows the shared queue under Approvals, passively read as soon as lookups ar
   const m = await mount();
   expect(m.root.querySelector("h1")!.textContent).toBe("Approvals");
   expect(m.queue.dashboard).toBe(true);
+  for (const label of ["Approve", "Edit", "Decline…"])
+    expect(button(m.view, label)?.ariaLabel).toContain(label + ": Ana Worker, Wed 14 Oct");
   expect(
     m.queue.compareDocumentPosition(m.root.querySelector("[name=attendancePerson]")!) &
       Node.DOCUMENT_POSITION_FOLLOWING,

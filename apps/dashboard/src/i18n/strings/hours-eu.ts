@@ -58,7 +58,6 @@ export const basqueHours = {
   "attendance.corrected": hoursText("eu-ES", "attendance.corrected"),
   "attendance.author_worker": hoursText("eu-ES", "attendance.author_worker"),
   "attendance.author_manager": hoursText("eu-ES", "attendance.author_manager"),
-  "attendance.queue_heading": "Onartzeko",
   "attendance.approvals_load_failed": "Ezin izan dira onartzeko orduak kargatu.",
   "attendance.corrections_load_failed": "Ezin izan dira orduak kargatu.",
   "attendance.own_hours_load_failed": "Ezin izan dira zure orduak kargatu.",

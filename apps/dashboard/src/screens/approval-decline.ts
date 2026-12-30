@@ -35,7 +35,11 @@ export class ApprovalDecline {
       @wt-close=${close}
     >
       <wt-form-actions slot="footer">
-        <wt-button slot="cancel" data-cancel-decline variant="secondary" @click=${close}
+        <wt-button
+          slot="cancel"
+          data-cancel-decline
+          variant="secondary"
+          @click=${(event: Event) => void (event.currentTarget as HTMLElement).closest("wt-modal")!.requestClose("cancel")}
           >${t("action.cancel")}</wt-button
         >
         <wt-button

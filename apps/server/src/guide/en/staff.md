@@ -492,7 +492,7 @@ in another tab and keep your place in the list. The same shortcut works on **Edi
 or dispute, and on **Open day to propose a change** after you choose a worker and date. In the new
 tab, the editor opens over **Approvals**.
 
-To change a day nobody asked about, choose the **Worker** and the **Date** above the lists, then
+To change a day nobody asked about, choose the **Worker** and the **Date** below the lists, then
 **Open day to propose a change**. A shift that started that day with no clock-out shows an empty
 **Clocked out** time. Fill it to close the shift, or leave it empty to send no clock-out. If you
 choose your own name, change your hours in **My hours** instead.
