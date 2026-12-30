@@ -183,7 +183,7 @@ export function remainingDishes(
     group.length > 1 ? String(group.length) : group[0]!.quantity;
   const added = (group: readonly { lineId: string }[]) =>
     group.some(({ lineId }) => addedLines?.has(lineId) === true);
-  const view = { ...billDiscountsViews()(deductions?.discounts, lines, null), readOnly: true };
+  const view = { ...billDiscountsViews()(deductions, lines, null), readOnly: true };
   const under = (group: PayLine[]) => {
     const ids = group.map((item) => item.lineId);
     const extras = lines

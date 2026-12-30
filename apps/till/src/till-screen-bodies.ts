@@ -208,7 +208,7 @@ export class TillScreenBodies {
         @order-edit-refused=${() => this.options.editRefusal().raise()}
         .takeawayVatRates=${this.options.takeawayVatRates()}
         .orderInFlight=${this.options.counterOrderInFlight()}
-        .discounts=${this.options.counterDiscounts(this.options.placement.billDiscounts.counterFor(this.options.placement.store.id), this.options.placement.counterLines()?.lines, this.options.placement.billDiscounts.removing, true)}
+        .discounts=${this.options.counterDiscounts({ discounts: this.options.placement.billDiscounts.counterFor(this.options.placement.store.id) }, this.options.placement.counterLines()?.lines, this.options.placement.billDiscounts.removing, undefined, false, true)}
         >${counterPaid === undefined ? nothing : this.pay.renderSettlementDocument(counterPaid)}</till-counter-screen
       >`;
       const email = this.counterPaidBill.emailStep(this.options.placement.store.id);

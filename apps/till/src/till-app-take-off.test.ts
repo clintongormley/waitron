@@ -293,6 +293,33 @@ it.each(["working_order.out_of_date", "order.payment_in_flight", "bill.refund_in
   },
 );
 
+it.each([
+  [
+    { code: "sale.total_exceeds_simplified_limit", limit: "400.00" },
+    "This would raise the bill above the limit for a simplified invoice.",
+  ],
+  [
+    { code: "bill.below_advances", advances: "15.00", excess: "1.47" },
+    "Part of this bill was paid with its own receipt or invoice (€15.00), so it cannot come to less than that.",
+  ],
+])(
+  "a put-back the bill has no room for (%o) says so, and leaves the row and its ×",
+  async (refusal, said) => {
+    box.bill = { takenOff: [takenDiscount({ kind: "bill" })] };
+    const { el } = await openFromBills({
+      putBack: vi.fn(async () => {
+        throw { ...refusal, status: 409 };
+      }),
+    });
+    putBack(el)!.click();
+    await expect
+      .poll(() => own(el)!.shadowRoot!.textContent.replace(/\u2060/g, ""))
+      .toContain(said);
+    expect(putBack(el)).toBeTruthy();
+    expect(own(el)!.shadowRoot!.querySelector("[data-totals-said]")!.textContent).toBe("");
+  },
+);
+
 it("sends an unanswered put-back again under the same submission", async () => {
   wineOff();
   const { el, api } = await openFromBills({

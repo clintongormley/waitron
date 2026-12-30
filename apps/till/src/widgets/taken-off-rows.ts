@@ -1,30 +1,12 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import type { TabLine } from "../api/kitchen-api.js";
-import type { TakenOff, TakenOffDish } from "../api/take-offs-api.js";
+import type { TakenOffDish } from "../api/take-offs-api.js";
 import { t } from "../i18n/t.js";
 import { money } from "../state/discount-check-words.js";
 import { toRow, type SentRow, type SentSection } from "../state/sent-sections.js";
 import { discountsUnder, type BillDiscountsView } from "./bill-discount-row.js";
 import { optionNames } from "./option-snapshot.js";
 import { sentRow } from "./sent-row.js";
-
-/** `view` with what came off the bill, nothing of it to be put back while `still`. The answer is
- * kept while its inputs are, so a widget is not drawn again for nothing. */
-export function takenOffViews(): (
-  view: BillDiscountsView,
-  takenOff: readonly TakenOff[] | undefined,
-  still: boolean,
-) => BillDiscountsView {
-  let last: { inputs: unknown[]; view: BillDiscountsView } | undefined;
-  return (view, takenOff, still) => {
-    if (!takenOff) return view;
-    const inputs = [view, takenOff, still];
-    if (last?.inputs.every((input, at) => input === inputs[at])) return last.view;
-    const shown = still ? takenOff.map((each) => ({ ...each, canPutBack: false })) : takenOff;
-    last = { inputs, view: { ...view, takenOff: shown } };
-    return last.view;
-  };
-}
 
 export const takenOffDishes = (view: BillDiscountsView | null): TakenOffDish[] =>
   (view?.takenOff ?? []).filter((each) => each.kind === "dish");
@@ -51,13 +33,12 @@ export function takenOffRow(
   view: BillDiscountsView,
   line: TabLine | undefined,
 ): TemplateResult {
-  const { recordId, lineIds, amount, quantity, name, reasonName } = entry;
-  const target = { kind: "line" as const, lineId: lineIds[0]! };
+  const { lineIds, amount, quantity, name, reasonName } = entry;
   const row = toRow([
     {
       row: {
         ...entry,
-        lineId: target.lineId,
+        lineId: lineIds[0]!,
         billStatus: "open",
         workingOrderId: "",
         netAmount: amount,
@@ -96,24 +77,11 @@ export function takenOffRow(
     sheet: (opener) => opener,
     under: html`<till-bill-discount-row
         form="dish"
-        quiet
         .takenOff=${entry}
-        .discount=${{
-          id: recordId,
-          lines: [],
-          target,
-          action: "comp",
-          percentBp: null,
-          amount: null,
-          takes: amount,
-          holds: "yes",
-          origin: "given",
-          reasonName,
-        }}
         .label=${[t("taken_off.dish"), reasonName].filter(Boolean).join(" · ")}
         .dishName=${name}
         .removing=${view.removing}
-        .readOnly=${!entry.canPutBack}
+        .readOnly=${view.moneyMoves === true}
       ></till-bill-discount-row
       >${discountsUnder({ ...view, discounts: [] }, lineIds, true)}`,
     end: nothing,

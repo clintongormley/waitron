@@ -264,7 +264,7 @@ export function itemsField(field: ItemsField): TemplateResult {
                   : storedExtraLabel({ ...line, name }, dish.quantity);
               },
             )}
-            .discounts=${{ ...discountViews(bill.discounts, bill.lines, null), readOnly: true }}
+            .discounts=${{ ...discountViews(bill, bill.lines, null), readOnly: true }}
           ></till-set-menu-bill-view>`
     }
   </fieldset>`;

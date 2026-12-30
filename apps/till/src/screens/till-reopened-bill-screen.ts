@@ -29,7 +29,7 @@ import { orderRefusals } from "../widgets/refusal-box.js";
 import { sentDishSheet, sentFactsLines, type SentSheetChoice } from "../widgets/sent-dish-sheet.js";
 import { sentOrdersStyles } from "../widgets/sent-orders-styles.js";
 import { sentRow, sentRowDiscounts } from "../widgets/sent-row.js";
-import { takenOffDishes, takenOffRow, takenOffViews } from "../widgets/taken-off-rows.js";
+import { takenOffDishes, takenOffRow } from "../widgets/taken-off-rows.js";
 import { coursePriceText } from "../widgets/set-menu-presentation.js";
 import { billOrderTotals } from "./bill-money-notice.js";
 import { dayOrTime } from "./find-bill-row.js";
@@ -160,12 +160,10 @@ export class TillReopenedBillScreen extends LitElement {
 
   readonly #refusals = orderRefusals(this);
   readonly #discounts = billDiscountsViews();
-  readonly #withTakenOff = takenOffViews();
   readonly #follow = new TakenOffFollow(this, () => ({
     bill: this.bill?.bill,
     removing: this.removing,
     roots: [this.renderRoot],
-    otherwise: () => this.#focusTitle(),
   }));
   #focused?: string;
 
@@ -179,10 +177,6 @@ export class TillReopenedBillScreen extends LitElement {
       !this.#follow.moving;
     if (!this.bill || (this.#focused === this.billId && !lost)) return;
     this.#focused = this.billId;
-    this.#focusTitle();
-  }
-
-  #focusTitle(): void {
     this.renderRoot
       .querySelector<HTMLElement>(".order-table-title")
       ?.focus({ preventScroll: true });
@@ -204,11 +198,7 @@ export class TillReopenedBillScreen extends LitElement {
       return (line && key(line)) ?? slice.row.lineId;
     };
     const view = {
-      ...this.#withTakenOff(
-        this.#discounts(discounts, lines, this.removing),
-        bill.bill.takenOff,
-        this.moneyMoves,
-      ),
+      ...this.#discounts(bill.bill, lines, this.removing, undefined, this.moneyMoves),
       removable: change ? bill.removable : [],
     };
     const named = ({ name = "" }: TabLine) => name;

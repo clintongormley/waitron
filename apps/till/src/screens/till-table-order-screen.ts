@@ -20,8 +20,7 @@ import { TableOrderServiceDialogs, type ServePending } from "./till-table-order-
 import { TableOrderSentDishes, type SentLinePending } from "./till-table-order-sent-dishes.js";
 import type { OrderingCopy, OwnSetMenuOffers } from "../state/set-menus.js";
 import type { TillMenuOffers } from "../state/till-menu-offers.js";
-import { discountFoot, NO_DISCOUNTS } from "../widgets/bill-discount-row.js";
-import { tableDiscounts } from "./table-discounts.js";
+import { billDiscountsViews, discountFoot, NO_DISCOUNTS } from "../widgets/bill-discount-row.js";
 import type { PaidBillButtons } from "../state/close-paid-bill.js";
 import type { FirstReadView } from "../state/first-read.js";
 import { TableOrderRead, tableOrderLoading } from "./table-order-loading.js";
@@ -87,7 +86,7 @@ import "../widgets/modifier-picker.js";
 import type { ModifierChangeDetail, ModifierConfirmDetail } from "../widgets/modifier-picker.js";
 import { focusWithSent } from "./sent-change-flow.js";
 import { partyTitle, type SeatedRead } from "../widgets/table-targets.js";
-import { billLabel, shownBills, wholeOverpaidOf } from "../state/bill-state.js";
+import { billLabel, moneyMoves, shownBills, wholeOverpaidOf } from "../state/bill-state.js";
 import { kitchenFoodToCome } from "../state/sent-panel.js";
 import { lineAdjustTarget } from "../state/adjust-target.js";
 import { tableOrderStyleSheets } from "./table-order-screen-styles.js";
@@ -1461,13 +1460,14 @@ export class TillTableOrderScreen extends LitElement {
     `;
   }
 
-  readonly #discountsView = tableDiscounts();
+  readonly #discountsView = billDiscountsViews();
   #discounts() {
     return this.#discountsView(
       this.#shownBill,
-      this.#pay.balanceShown(),
-      this,
+      this.lines,
+      this.discountRemoving,
       this.#pay.payQuoteOut(this.#draftStore) ? null : this.#setMenu.quotedDiscounts,
+      moneyMoves(this.#pay.balanceShown()),
     );
   }
 

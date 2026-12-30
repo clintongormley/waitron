@@ -38,6 +38,12 @@ export function sentDishStep(
     anchor,
     floor: screen()?.footBar ?? null,
     clear: anchor?.closest("li")?.querySelector(":scope > [data-row-clear]") ?? null,
+    ...leaving(step, more),
+  };
+}
+
+function leaving(step: SentDishStepState, more: () => WtRowActions | null | undefined) {
+  return {
     back: () => {
       if (!step.showing() || step.busy) return;
       step.close();
@@ -58,26 +64,13 @@ export function ownScreenStep(
   lineId: string,
   step: SentDishStepState,
 ): SentDishStep {
-  const row = <T extends Element>(within: string) =>
+  const more = () =>
     root
       .querySelector("till-reopened-bill-screen")
-      ?.shadowRoot?.querySelector<T>(`[data-sent-lines~="${CSS.escape(lineId)}"] ${within}`);
-  return {
-    style: {},
-    anchor: null,
-    floor: null,
-    clear: null,
-    back: () => {
-      if (!step.showing() || step.busy) return;
-      step.close();
-      row<WtRowActions>("[data-sent-more]")?.show();
-    },
-    dismiss: () => {
-      if (!step.showing()) return;
-      step.close();
-      row<HTMLElement>("[data-sent-row]")?.focus();
-    },
-  };
+      ?.shadowRoot?.querySelector<WtRowActions>(
+        `[data-sent-lines~="${CSS.escape(lineId)}"] [data-sent-more]`,
+      );
+  return { style: {}, anchor: null, floor: null, clear: null, ...leaving(step, more) };
 }
 
 /** A step the Counter raises for a dish or an extra in its basket, or for its bill, with no Back on its answers,

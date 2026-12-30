@@ -6,31 +6,23 @@ import { fill, t } from "../i18n/t.js";
 import { money } from "../state/discount-check-words.js";
 import type { TillBillDiscountRow } from "../widgets/bill-discount-row.js";
 
-type FollowedBill = Pick<
-  PartyBill,
-  "workingOrderId" | "total" | "outstanding" | "overpaid" | "takenOff"
->;
-
 interface Followed {
-  bill: FollowedBill | undefined;
+  bill: PartyBill | undefined;
   /** The discount being removed or the entry being put back, if any. */
   removing: string | null;
   /** What holds the bill's dish and discount rows. */
   roots: readonly (ParentNode | null | undefined)[];
-  /** Where the focus goes when what it should go to cannot take it. */
-  otherwise?: () => void;
 }
 
-type Target = { off: string } | { back: TakenOff };
+/** The discount or entry (`id`), or the dish lines, asked about, and what was `off` by then. */
+type Asked = { id?: string; lineIds?: readonly string[]; off: readonly TakenOff[] };
 
 /** After this till takes something off a reopened bill, moves the focus to its ×, and after ×, to
  * the dish it went back on; and says the bill's new totals. What another till does moves nothing. */
 export class TakenOffFollow implements ReactiveController {
-  #billId?: string;
-  #before: readonly TakenOff[] = [];
-  #taking: readonly string[] = [];
-  #removing: string | null = null;
-  #target: Target | undefined;
+  #billId?: string | undefined;
+  #asked: Asked | undefined;
+  #target: TakenOff | undefined;
   #said = "";
 
   constructor(
@@ -42,7 +34,7 @@ export class TakenOffFollow implements ReactiveController {
 
   /** The person is asked about taking these dish lines off. */
   taking(lineIds: readonly string[]): void {
-    this.#taking = lineIds;
+    this.#asked = { lineIds, off: this.read().bill?.takenOff ?? [] };
   }
 
   /** The focus is about to move. */
@@ -58,53 +50,25 @@ export class TakenOffFollow implements ReactiveController {
     const { bill, removing } = this.read();
     if (bill?.workingOrderId !== this.#billId) {
       this.#billId = bill?.workingOrderId;
-      this.#before = bill?.takenOff ?? [];
-      this.#taking = [];
-      this.#removing = removing;
-      this.#target = undefined;
+      this.#asked = this.#target = undefined;
       this.#say("");
+    }
+    if (!bill) return;
+    const off = bill.takenOff ?? [];
+    if (removing !== null) {
+      if (this.#asked?.id !== removing) this.#asked = { id: removing, off };
       return;
     }
-    if (bill === undefined) return;
-    this.#removing = removing ?? this.#removing;
-    const target = this.#changed(bill.takenOff ?? []);
-    if (removing === null) this.#removing = null;
+    const target = this.#asked && settled(this.#asked, off);
+    if (target || this.#asked?.id !== undefined) this.#asked = undefined;
     if (target) {
       this.#target = target;
       this.#say(totalsText(bill));
     }
-    // A sheet still open keeps the focus until it closes.
-    if (this.#target && this.#free()) void this.#move(this.#target);
-  }
-
-  #free(): boolean {
+    // A window still open over the bill keeps the focus until it closes.
     const at = deepActiveElement();
-    if (!at || at.contains(this.host)) return true;
-    if (!composedContains(this.host, at)) return false;
-    let node: Node | null = at;
-    while (node && node !== this.host) {
-      if (node instanceof Element && node.matches(":popover-open")) return false;
-      node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null);
-    }
-    return true;
-  }
-
-  #changed(now: readonly TakenOff[]): Target | undefined {
-    const before = this.#before;
-    this.#before = now;
-    const has = (list: readonly TakenOff[], id: string) =>
-      list.some(({ recordId }) => recordId === id);
-    const back = before.find(({ recordId }) => recordId === this.#removing);
-    if (back) return has(now, back.recordId) ? undefined : { back };
-    const gained = now.filter(({ recordId }) => !has(before, recordId));
-    const off = gained.find((each) =>
-      each.kind === "dish"
-        ? each.lineIds.some((id) => this.#taking.includes(id))
-        : this.#removing !== null,
-    );
-    if (!off) return undefined;
-    this.#taking = [];
-    return { off: off.recordId };
+    if (this.#target && (!at || at.contains(this.host) || composedContains(this.host, at)))
+      requestAnimationFrame(() => this.#move());
   }
 
   #say(words: string): void {
@@ -113,46 +77,43 @@ export class TakenOffFollow implements ReactiveController {
     this.host.requestUpdate();
   }
 
-  async #move(target: Target): Promise<void> {
-    await this.host.updateComplete;
-    const { roots, otherwise } = this.read();
-    for (const root of roots)
-      await (root as Partial<ShadowRoot & { host: { updateComplete?: Promise<unknown> } }>)?.host
-        ?.updateComplete;
-    if (this.#target !== target || !this.host.isConnected) return;
+  #move(): void {
+    const target = this.#target;
+    if (!target) return;
+    this.#target = undefined;
+    const { roots } = this.read();
     const find = <T extends HTMLElement>(selector: string) =>
       roots.flatMap((root) => [...(root?.querySelectorAll<T>(selector) ?? [])]);
     const rows = find<TillBillDiscountRow>("till-bill-discount-row");
-    await Promise.all(rows.map((row) => row.updateComplete));
-    this.#target = undefined;
-    if (!this.#focus(target, rows, find)) otherwise?.();
-  }
-
-  #focus(
-    target: Target,
-    rows: readonly TillBillDiscountRow[],
-    find: (selector: string) => HTMLElement[],
-  ): boolean {
-    if ("off" in target)
-      return rows.find((row) => row.takenOff?.recordId === target.off)?.focusRemove() ?? false;
-    const { back } = target;
-    if (back.kind === "discount" && back.discount.target.kind !== "line")
-      return (
-        rows
-          .filter((row) => !row.takenOff && row.form === "foot")
-          .at(-1)
-          ?.focusRemove() ?? false
-      );
-    const lineId =
-      back.kind === "dish" ? back.lineIds[0]! : (back.discount.target as { lineId: string }).lineId;
-    const [dish] = find(`[data-sent-lines~="${CSS.escape(lineId)}"] [data-sent-row]:enabled`);
-    dish?.focus();
-    return dish !== undefined;
+    const taken = rows.find((row) => row.takenOff?.recordId === target.recordId);
+    const on = target.kind === "discount" ? target.discount.target : undefined;
+    const lineId = target.kind === "dish" ? target.lineIds[0]! : on?.kind === "line" && on.lineId;
+    const x = (row?: Element) => row?.shadowRoot!.querySelector<HTMLElement>(".remove");
+    const to =
+      taken || !lineId
+        ? x(taken ?? rows.filter((row) => row.form === "foot" && !row.takenOff).at(-1))
+        : find(`[data-sent-lines~="${CSS.escape(lineId)}"] [data-sent-row]:enabled`)[0];
+    // Drawn again, the screen puts a focus that has nowhere to go where it does any it loses.
+    if (to) to.focus();
+    else this.host.requestUpdate();
   }
 }
 
+/** What the bill lists off it because of `asked`, or no longer lists. */
+function settled({ id, lineIds, off }: Asked, now: readonly TakenOff[]): TakenOff | undefined {
+  const lists = (list: readonly TakenOff[], recordId: string | undefined) =>
+    list.find((each) => each.recordId === recordId);
+  const back = lists(off, id);
+  if (back) return lists(now, id) ? undefined : back;
+  return now.find(
+    (each) =>
+      !lists(off, each.recordId) &&
+      (each.kind === "dish" ? each.lineIds.some((line) => lineIds?.includes(line)) : id),
+  );
+}
+
 /** "Total €40.00. €20.00 overpaid" */
-function totalsText({ total, outstanding, overpaid }: FollowedBill): string {
+function totalsText({ total, outstanding, overpaid }: PartyBill): string {
   const part = (key: "table.bill_overpaid" | "table.bill_to_pay", amount: string | undefined) =>
     Number(amount) > 0 ? [fill(t(key), { amount: money(amount!) })] : [];
   return [

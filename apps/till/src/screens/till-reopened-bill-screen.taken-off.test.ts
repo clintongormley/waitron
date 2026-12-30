@@ -280,6 +280,138 @@ describe("focus", () => {
     await expect.poll(() => at(el)?.getAttribute("data-sent-row")).toBe("steak");
   });
 
+  it("goes to the title when what was taken off cannot be put back", async () => {
+    const { el, find } = await mount({ bill: whole() });
+    find('.sent-row:has([data-sent-row="wine"]) [data-sent-line-void]')!.click();
+    (document.activeElement as HTMLElement).blur();
+    el.bill = off({ canPutBack: false });
+    await expect.poll(() => at(el)).toBe(find(".order-table-title"));
+    expect(said(el)).toBe("Total €40.00. €20.00 overpaid");
+  });
+
+  it("a bill discount put back takes it to that discount's ×, not to one still off or on a dish", async () => {
+    const held = (id: string, target: Parameters<typeof takenDiscount>[0]) => ({
+      ...takenDiscount(target).discount,
+      id,
+    });
+    const back = takenDiscount({ kind: "bill" });
+    const still = takenDiscount({ kind: "bill" }, { recordId: "record-still" });
+    still.discount = { ...still.discount, id: "still-gone" };
+    const { el } = await mount({ bill: read([soup, steak], [back, still]) });
+    el.removing = "record-discount";
+    await el.updateComplete;
+    const now = read([soup, steak], [still]);
+    now.bill.discounts = [
+      held("d-bill", { kind: "bill" }),
+      held("d-dish", { kind: "line", lineId: "steak" }),
+    ];
+    now.removable = ["d-bill", "d-dish"];
+    el.bill = now;
+    el.removing = null;
+    await expect
+      .poll(() => at(el)?.shadowRoot?.activeElement?.getAttribute("data-discount-remove"))
+      .toBe("d-bill");
+  });
+
+  it("does not call at the title on its way back to the dish", async () => {
+    const { el, find } = await mount({ bill: off() });
+    x((await markers(el))[0]!)!.focus();
+    const title = vi.fn();
+    find(".order-table-title")!.addEventListener("focus", title);
+    el.removing = "record-wine";
+    await el.updateComplete;
+    el.bill = whole();
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(document.activeElement).toBe(document.body);
+    expect(title).not.toHaveBeenCalled();
+    el.removing = null;
+    await expect.poll(() => at(el)?.getAttribute("data-sent-row")).toBe("wine");
+    expect(title).not.toHaveBeenCalled();
+  });
+
+  it("goes to the title when the dish put back has nothing to press", async () => {
+    const { el, find } = await mount({ bill: off(), discount: undefined, takeOff: undefined });
+    x((await markers(el))[0]!)!.focus();
+    el.removing = "record-wine";
+    await el.updateComplete;
+    el.bill = whole();
+    el.removing = null;
+    await expect.poll(() => at(el)).toBe(find(".order-table-title"));
+  });
+
+  it("while this till asks about a dish, stays when another till takes something else off", async () => {
+    const { el, find } = await mount({ bill: whole() });
+    const menu = find('[data-sent-row="soup"]')!;
+    find('.sent-row:has([data-sent-row="wine"]) [data-sent-line-void]')!.click();
+    menu.focus();
+    el.bill = read(
+      [soup, wine, steak],
+      [
+        { ...takenWine, recordId: "record-steak", lineIds: ["steak"] },
+        takenDiscount({ kind: "line", lineId: "wine" }),
+      ],
+    );
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(at(el)).toBe(menu);
+    expect(said(el)).toBe("");
+  });
+
+  it("forgets the dish it asked about, and the totals it said, once another bill is shown", async () => {
+    const { el, find } = await mount({ bill: whole() });
+    const ask = () => find('.sent-row:has([data-sent-row="wine"]) [data-sent-line-void]')!.click();
+    const other = (from: OwnScreenBill): OwnScreenBill => ({
+      ...from,
+      bill: { ...from.bill, workingOrderId: "wo-other" },
+    });
+    ask();
+    el.bill = off();
+    await expect.poll(() => said(el)).not.toBe("");
+    el.bill = whole();
+    await el.updateComplete;
+    ask();
+    el.bill = other(whole());
+    await expect.poll(() => said(el)).toBe("");
+    const menu = find('[data-sent-row="soup"]')!;
+    menu.focus();
+    el.bill = other(off());
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(at(el)).toBe(menu);
+    expect(said(el)).toBe("");
+  });
+
+  it("does not go to a discount taken off before, when one given since goes with no entry", async () => {
+    const before = takenDiscount({ kind: "line", lineId: "steak" });
+    const { el, find } = await mount({ bill: read([soup, wine, steak], [before]) });
+    find('[data-sent-row="soup"]')!.focus();
+    el.removing = "d-since";
+    await el.updateComplete;
+    el.bill = read([soup, wine, steak], [before]);
+    el.removing = null;
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(at(el)).toBe(find('[data-sent-row="soup"]'));
+    expect(said(el)).toBe("");
+  });
+
+  it("stays with a window open over the bill, and moves once that has gone", async () => {
+    const { el, host, find } = await mount({ bill: whole() });
+    find('.sent-row:has([data-sent-row="wine"]) [data-sent-line-void]')!.click();
+    const window = host.appendChild(document.createElement("button"));
+    window.focus();
+    el.bill = off();
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(document.activeElement).toBe(window);
+    window.remove();
+    el.requestUpdate();
+    await expect
+      .poll(() => at(el)?.shadowRoot?.activeElement?.getAttribute("data-put-back"))
+      .toBe("record-wine");
+  });
+
   it("stays where it is when another till takes a dish off, and nothing is said", async () => {
     const { el, find } = await mount({ bill: whole() });
     const menu = find('[data-sent-row="soup"]')!;

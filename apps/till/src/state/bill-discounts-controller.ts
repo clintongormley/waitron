@@ -25,6 +25,7 @@ import {
   type CheckWording,
   type NoLongerApplies,
 } from "./discount-check-words.js";
+import { belowOwnReceipts } from "./refusal-errors.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
 import { APPROVER_REFUSALS } from "./late-send.js";
 import {
@@ -114,16 +115,16 @@ interface Check {
   focusReplace?: string | null;
 }
 
-type RemoveRefusal = "adjust.unconfirmed" | { code: string };
+type RemoveRefusal = "adjust.unconfirmed" | { code: string; advances?: string };
 
 const saidOf = (error: RemoveRefusal) =>
-  typeof error === "string" ? t(error) : codeMessage(error.code);
+  typeof error === "string" ? t(error) : codeMessage(error.code, undefined, error);
 
 const refusalOf = (error: unknown): RemoveRefusal => {
   const code = (error as { code?: string } | undefined)?.code;
   return code === undefined && isNetworkFailure(error)
     ? "adjust.unconfirmed"
-    : { code: code ?? "server.internal" };
+    : (belowOwnReceipts(error) ?? { code: code ?? "server.internal" });
 };
 
 /** The PIN step's words for a Remove (`removing`) and for a discount given (`giving`). */
@@ -193,7 +194,13 @@ export class BillDiscountsController implements ReactiveController {
     });
     host.addEventListener("put-back", (event) => {
       const { recordId } = (event as CustomEvent<PutBackDetail>).detail;
-      void this.#send({ discountId: recordId, counter: false, putBack: true });
+      void this.#send({ discountId: recordId, counter: false, putBack: true }, (error) =>
+        this.#ports.refused(
+          typeof error !== "string" && error.code === "sale.total_exceeds_simplified_limit"
+            ? "adjust.over_simplified_limit"
+            : error,
+        ),
+      );
     });
     const checked = (event: Event) => (event as CustomEvent<DiscountCheckDetail>).detail.discountId;
     host.addEventListener(

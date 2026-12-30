@@ -56,7 +56,8 @@ export function refundNeedsApproval(
 }
 
 /** A card payment or a refund of the bill has no answer yet. */
-export function moneyMoves(balance: BillBalance): boolean {
+export function moneyMoves(balance: BillBalance | null): boolean {
+  if (balance === null) return false;
   return (
     reservedOf(balance) !== null ||
     balance.payments.some(
