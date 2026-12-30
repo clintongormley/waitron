@@ -16,6 +16,7 @@ import {
   centsToDecimal,
   decimal,
   decimalToCents,
+  shareByWeight,
   isUuid,
   type SaleId,
 } from "@waitron/shared";
@@ -505,19 +506,36 @@ export async function openCorrectionPart(
   part: GiveBackPart,
   actor: { personId: string; authorization: Authorization },
 ) {
-  const lineIds = part.kind === "correction" && part.lineIds.length > 0 ? part.lineIds : null;
-  const allocation = part.kind === "correction" ? part.allocation : undefined;
+  let lineIds = part.kind === "correction" && part.lineIds.length > 0 ? part.lineIds : null;
+  let allocation = part.kind === "correction" ? part.allocation : undefined;
   if (allocation !== undefined) {
-    const { view } = await readFacts(tx, deps, cfg, reading, saleId, null, {
+    const { view, namedFor } = await readFacts(tx, deps, cfg, reading, saleId, null, {
       includeDishDetails: true,
       ...(ask.request.cashInstead ? { cashInstead: true } : {}),
     });
+    const rows: InvoiceCorrectionAllocation = {};
     for (const [id, { count, cents }] of Object.entries(allocation)) {
-      if (count === 0) continue;
       const line = view.lines.find((line) => line.id === id);
-      const value = line === undefined ? undefined : pickedValue(line, count);
+      const value =
+        line === undefined
+          ? undefined
+          : count === 0
+            ? decimalToCents(decimal(line.left))
+            : pickedValue(line, count);
       if (value === undefined || cents > value) throw new AppError("give_back.changed", { saleId });
+      const members = namedFor(id);
+      // The preview prices a dish once. Its increase and its original price have separate filing limits.
+      const amounts = shareByWeight(
+        centsToDecimal(cents),
+        members.map(({ left }) => left),
+      );
+      for (const [at, member] of members.entries()) {
+        const amount = decimalToCents(amounts[at]!);
+        if (amount > 0) rows[member.id] = { count: member.id === id ? count : 0, cents: amount };
+      }
     }
+    allocation = rows;
+    lineIds = Object.keys(rows);
   }
   const selection = correctionSelection(
     { lineIds, allocation: allocation ?? null },

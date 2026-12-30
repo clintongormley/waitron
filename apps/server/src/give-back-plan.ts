@@ -539,7 +539,7 @@ export async function planWithRights(
         lineIds:
           allocation === undefined
             ? linesHold
-              ? named.map((line) => line.id)
+              ? named.flatMap((line) => facts.namedFor(line.id).map((row) => row.id))
               : []
             : ticked.map((line) => line.id).filter((id) => allocation[id] !== undefined),
         ...(allocation === undefined ? {} : { allocation }),

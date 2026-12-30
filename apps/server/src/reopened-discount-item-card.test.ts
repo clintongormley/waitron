@@ -98,9 +98,12 @@ const print = async ({ tabId }: Bill) =>
 
 /** A Paella, a Torte and a Lemonade taken away, the Lemonade at 21% VAT, 10% off the bill, paid in
  * cash; reopened. */
-async function reopenedWithTenOff() {
+async function reopenedWithTenOff(drinks = "1") {
   const bill = await steps.bill(
-    ["Paella", TORTE, "Lemonade"].map((name) => ({ name, quantity: "1" })),
+    ["Paella", TORTE, "Lemonade"].map((name) => ({
+      name,
+      quantity: name === "Lemonade" ? drinks : "1",
+    })),
     "takeaway",
   );
   await discountSpecLine(corrected.spec, bill.tabId, null, 1000);
@@ -111,6 +114,55 @@ async function reopenedWithTenOff() {
   expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
   return bill;
 }
+
+it.each(["whole", "counted", "one of two", "added"])(
+  "refunds one dish at its restored price once (%s)",
+  async (choice) => {
+    const pair = choice === "one of two";
+    const cake = choice === "added";
+    const counted = choice === "counted" || pair;
+    const bill = await reopenedWithTenOff(pair ? "2" : "1");
+    await steps.removeDiscounts(bill);
+    if (cake) await steps.order(bill, [{ name: "Cake", quantity: "1" }]);
+    await steps.payRest(bill);
+    const { saleId } = await balanceOf(bill.tabId);
+    const route = `/api/transactions/${saleId}/give-back`;
+    const view = await send(corrected.app, corrected.cookie, "GET", route);
+    const lines = view.json.lines as { id: string; left: string }[];
+    const drinks = pair ? "7.00" : "3.50";
+    expect(lines.map((line) => line.left).sort()).toEqual(
+      cake ? ["15.00", "20.00", "3.50", "4.95"] : ["15.00", "20.00", drinks],
+    );
+    const dish = lines.find((line) => line.left === (cake ? "4.95" : drinks))!;
+    if (pair) expect(dish).toMatchObject({ portionAmounts: ["3.50", "3.50"] });
+    const body = await giveBackBody(
+      corrected,
+      corrected.cookie,
+      saleId!,
+      ask("dishes", cake ? "4.95" : "3.50", {
+        lineIds: [dish.id],
+        ...(counted && { portionCounts: { [dish.id]: 1 } }),
+      }),
+      corrected.reasonId,
+    );
+    if (counted)
+      expect(body.expected[0]).toMatchObject({
+        allocation: { [dish.id]: { count: 1, cents: 350 } },
+      });
+    for (const replayed of [false, true]) {
+      const answer = await send(corrected.app, corrected.cookie, "POST", route, {
+        ...body,
+        drawer: "none",
+      });
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      expect(answer.json.replayed).toBe(replayed);
+    }
+    expect(ledger().kept).toBe(pair || cake ? "38.50" : "35.00");
+    expect(ledger().bills[0]!.filed).toEqual(
+      pair || cake ? { 10: "35.00", 21: "3.50" } : { 10: "35.00" },
+    );
+  },
+);
 
 it.each(["cash", "card"])("offers the later %s payment for dishes and goodwill", async (method) => {
   const bill = await reopenedWithTenOff();
