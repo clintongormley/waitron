@@ -782,6 +782,7 @@ export async function completeBillPayment(
   }
   const checkout = await preparePaidGuestOrder(tx, cfg, billPaymentId, deps.clock.now().instant);
   const change = checkout?.change;
+  if (change && !change.kept.length && change.meal <= alreadyPaid) change.empty = true;
   let [payment] = await tx
     .update(billPayments)
     .set({
