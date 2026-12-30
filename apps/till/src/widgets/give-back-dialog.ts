@@ -268,6 +268,7 @@ export class TillGiveBackDialog extends LitElement {
       if (this.cancelCollectionId) this.#fillCollection(this.view);
       else if (
         this.tipOnly &&
+        this.purpose === null &&
         this.view.choices.extra.available &&
         this.#offered("extra").some(usable)
       )

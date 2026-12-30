@@ -1049,27 +1049,15 @@ it.each([false, true])(
   async (held) => {
     const reason = { code: "tender.refund_in_progress" };
     const tender = { ...cashPaid, method: "card", tipRemaining: "3.00" };
-    const refund = fakeGiveBackApi({
+    const cash = { way: "cash", maximum: "8.00", tipLeft: "3.00", available: true, reason: null };
+    const reader = { ...cash, way: CARD.way, available: !held, reason: held ? reason : null };
+    const view = {
       ...VIEW,
       extraPaid: "8.00",
-      refundDestinations: {
-        dishes: [],
-        goodwill: [],
-        extra: [
-          {
-            way: CARD.way,
-            maximum: "8.00",
-            tipLeft: "3.00",
-            available: !held,
-            reason: held ? reason : null,
-          },
-          ...(held
-            ? [{ way: "cash", maximum: "8.00", tipLeft: "3.00", available: true, reason: null }]
-            : []),
-        ],
-      },
+      refundDestinations: { dishes: [], goodwill: [], extra: held ? [reader, cash] : [reader] },
       ways: [{ ...CARD, extraLeft: "8.00", tipLeft: "3.00" }],
-    });
+    };
+    const refund = fakeGiveBackApi(view);
     const { el, api } = await openReceipt({
       ...refund,
       getTill: vi.fn().mockResolvedValue({
@@ -1110,6 +1098,17 @@ it.each([false, true])(
       expect(root.querySelector('[data-way-reason="card-1"]')?.textContent?.trim()).toBe(
         codeMessage(reason.code),
       );
+      refund.readGiveBack.mockResolvedValue({ ...view, refundIds: ["other"] });
+      refund.giveBack.mockRejectedValueOnce({ code: "give_back.changed", status: 409 });
+      root.querySelector<HTMLElement>("[data-submit]")!.click();
+      const error = () => root.querySelector("wt-form-actions")?.error;
+      await expect
+        .poll(error)
+        .toContain("There is already another refund on this receipt. Yours was not made.");
+      expect(root.querySelector("wt-top-bar")!.heading).toBe("Refund method");
+      refundBackButton(dialog).click();
+      await flush(el, 4);
+      expect(root.querySelector("wt-combobox")!.value).toBe("complaint");
       emit(dialog, "give-back-close");
     } else refundBackButton(dialog).click();
     expect(api.reopenBill!).not.toHaveBeenCalled();
