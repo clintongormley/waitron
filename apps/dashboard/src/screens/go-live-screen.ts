@@ -53,6 +53,7 @@ import { refusalActionStyles } from "../widgets/refusal-action.js";
 import { settingsCardStyles } from "../widgets/settings-card.js";
 import {
   DETAILS,
+  failureKey,
   goLiveAction,
   goLiveCause,
   lacksTheRight,
@@ -79,10 +80,6 @@ const GO_BACK = "go-live.back";
 type TimeAction = boolean | "set" | "after-set";
 const ASK_AGAIN_MS = 2_000;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
-/** The box fills in `freeable` only after it has said that the run failed. */
-const failureKey = (error?: object) =>
-  JSON.stringify(error, (key, value: unknown) => (key === "freeable" ? undefined : value));
 
 const asRefusal = (error: unknown): GoLiveError => ({
   code: codeOf(error),
@@ -333,7 +330,9 @@ export class GoLiveScreen extends LitElement {
       if (run.status === "running" || run.status === "saved") return this.#follow(run);
       const stopped = run.shutdown.goLive === true;
       const failed = run.error ?? UNKNOWN;
-      const told = failureKey(failed) === failureKey(this.#failure?.error);
+      const validSince =
+        !pressed && run.pressed?.certificateAccepted && contributed?.(failed, "failed");
+      const told = validSince || failureKey(failed) === failureKey(this.#failure?.error);
       if (told) this.#failure = { error: failed, pressed: run.pressed };
       if (stopped || (run.status === "failed" && !told)) {
         await this.#fail({ failed, stopped, pressed: run.pressed }, !pressed);

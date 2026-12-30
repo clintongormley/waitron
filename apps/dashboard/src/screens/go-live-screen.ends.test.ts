@@ -186,6 +186,29 @@ describe("a run that failed", () => {
     expect(m.buttons()).toEqual(["secondary Cancel", "primary Go live"]);
   });
 
+  const accepted = { ...pressed, certificateAccepted: true as const };
+  const unanswered = refused("fiscal_test", { status: "uncertain", rejectionCodes: [] });
+  it.each([
+    ["the certificate", agency],
+    ["the name", misspelt],
+    ["no answer", unanswered],
+  ])("opens on the form once a later Valid ended the refusal: %s", async (_what, error) => {
+    const m = await mount({ ...failed(error), pressed: accepted });
+    await vi.waitFor(() => expect(m.find("vf-go-live-certificate-row")).not.toBeNull());
+    expect(m.find("vf-go-live-certificate-row").shadowRoot!.querySelector(".bad")).toBeNull();
+    expect(m.line()).toBe("");
+    expect(m.buttons()).toEqual(["secondary Cancel", "primary Go live"]);
+  });
+
+  it.each([
+    ["for another reason", false, FULL],
+    ["with Preparation closed", true, TAX_ID],
+  ])("still opens on a failure %s after a later Valid", async (_what, closed, line) => {
+    const m = await mount({ ...failed(closed ? agency : noRoom, closed), pressed: accepted });
+    await vi.waitFor(() => expect(m.line()).toBe(line));
+    await m.headed();
+  });
+
   it.each([
     [{ code: "server.internal", status: 500 }, GENERAL],
     [NO_RIGHT, "You don't have permission to do that."],

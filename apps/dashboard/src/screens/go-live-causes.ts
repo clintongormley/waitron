@@ -40,6 +40,10 @@ export interface GoLiveError {
   params: object;
 }
 
+/** The box fills in `freeable` only after it has said that the run failed. */
+export const failureKey = (error?: object) =>
+  JSON.stringify(error, (key, value: unknown) => (key === "freeable" ? undefined : value));
+
 export interface GoLiveContext {
   /** `failed` once the run has begun its work; `before` when nothing has changed. */
   when: "before" | "failed";
