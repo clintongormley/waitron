@@ -61,6 +61,7 @@ const held = vi.hoisted(() => ({
   wait: undefined as ((ms: number) => Promise<void>) | undefined,
   timeAsked: undefined as (() => Promise<void>) | undefined,
   keep: undefined as GoLiveKeep | undefined,
+  beforeSave: undefined as (() => Promise<void>) | undefined,
   offline: false,
   onBox: false,
   bootId: "boot" as string | null,
@@ -115,7 +116,12 @@ vi.mock("./go-live.js", async (original) => {
 });
 vi.mock("./go-live-keep.js", async (original) => {
   const { createGoLiveKeep: real } = await original<typeof import("./go-live-keep.js")>();
-  return { createGoLiveKeep: ((...asked) => held.keep ?? real(...asked)) satisfies typeof real };
+  const createGoLiveKeep: typeof real = (...asked) => {
+    const keep = real(...asked);
+    const save: GoLiveKeep["save"] = async (built) => (await held.beforeSave?.(), keep.save(built));
+    return held.keep ?? { ...keep, save };
+  };
+  return { createGoLiveKeep };
 });
 vi.mock("./clock-correction.js", async (original) => {
   const actual = await original<typeof import("./clock-correction.js")>();
@@ -203,6 +209,7 @@ let [personId, owner, byCode, waiter, old, unproved] = ["", "", "", "", "", ""];
 const restart = vi.fn();
 beforeEach(async () => {
   Object.assign(held, { beforeWrite: undefined, timeAsked: undefined, keep: undefined });
+  held.beforeSave = undefined;
   Object.assign(held, { survey: undefined, unreadable: false });
   Object.assign(held, { offline: false, onBox: false, bootId: "boot", step: 0 });
   held.reachable = undefined;
@@ -786,6 +793,43 @@ const liveAlerts = async () => {
   const got = await live(() => box.read("/management-api/alerts", { headers: { cookie: owner } }));
   return (got as { alerts: { code: string }[] }).alerts.map(({ code }) => code);
 };
+
+it.each<["asks again" | "is closed" | "is not open", string]>([
+  ["asks again", "until it has been told"],
+  ["is closed", "for a few seconds"],
+  ["is not open", "for nothing"],
+])("live is saved while its page %s: the restart waits %s", LONG, async (page) => {
+  let [release, reached] = [() => {}, () => {}];
+  const released = new Promise<void>((done) => (release = done));
+  const saving = new Promise<void>((done) => (reached = done));
+  held.beforeSave = () => (reached(), released);
+  await served(async () => {
+    expect((await box.answer(PATH, pressed(owner))).status).toBe(202);
+    let running = true;
+    const asks = async () => {
+      while (running) {
+        await read(owner);
+        await new Promise((done) => setTimeout(done, 100));
+      }
+    };
+    // The page's last question comes while the save is held, so no answer says "saved" yet.
+    const open = page === "is not open" ? undefined : asks();
+    await saving;
+    running = false;
+    await open;
+    release();
+    await vi.waitFor(async () =>
+      expect(await readGoLiveSwap(box.stateDir)).toMatchObject({ to: "live" }),
+    );
+    const waited = (ms: number) => vi.waitFor(() => expect(restart).toHaveBeenCalledOnce(), ms);
+    if (page === "is not open") return waited(1_000);
+    await new Promise((done) => setTimeout(done, 2_000)); // As long as the page waits between questions.
+    expect(restart).not.toHaveBeenCalled();
+    if (page === "is closed") return waited(5_000);
+    expect((await read(owner)).body).toMatchObject({ status: "saved" });
+    await waited(500);
+  });
+});
 
 it("restarts as live as soon as it is saved, where nobody has saved its pack", LONG, async () => {
   const value = {

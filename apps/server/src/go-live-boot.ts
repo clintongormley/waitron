@@ -1,4 +1,5 @@
 import "./errors.js";
+import type { ServerResponse } from "node:http";
 import { createConnection } from "node:net";
 import { join } from "node:path";
 import { SETUP_CLOCK_STEP_FILE, GO_LIVE_DIR } from "@waitron/store";
@@ -79,6 +80,9 @@ interface Pressed {
   certificateRevision: string | null | undefined;
 }
 
+/** An open page asks every two seconds, and one that is not told in time never says "Restarting". */
+const TELL_PAGE_MS = 5_000;
+
 const NO_CLOUD: GoLiveDeps["cloud"] = {
   status: async () => ({ state: "not_connected", code: "" }),
 };
@@ -146,6 +150,15 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
   /** When the last run failed. */
   let failedAt = "";
   let closing = false;
+  let askedAt = -Infinity;
+  let told = () => {};
+  /** Until an open page has the answer that live is saved. */
+  const tellPage = () =>
+    new Promise<void>((resolve) => {
+      if (closing || steadyNow() - askedAt > TELL_PAGE_MS) return resolve();
+      const timer = setTimeout(resolve, TELL_PAGE_MS);
+      told = () => (clearTimeout(timer), resolve());
+    });
   const refuseWhileRunning = () => {
     if (closing) throw new AppError("box.shutdown_in_progress", {});
     if (setting || run.status === "running" || run.status === "saved") refuseGoLive("running");
@@ -262,9 +275,10 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
       const { legalName, taxId } = request.before.venue;
       const card = readCertificate().catch(() => undefined);
       void goLive.run(request, keep, clock.take(request.sessionId)).then(
-        () => {
+        async () => {
           run = { status: "saved" };
           log("info", "go_live.saved");
+          await tellPage();
           if (!closing) restartAfterResponse(undefined, deps.restart, log);
         },
         async (error: unknown) => {
@@ -295,8 +309,14 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
       ...progress(),
       shutdown: shutdown.status(),
     }),
+    /** A page follows the run, and `outgoing` carries `view` to it. */
+    asked(outgoing: ServerResponse | undefined): void {
+      askedAt = steadyNow();
+      if (run.status === "saved") restartAfterResponse(outgoing, told);
+    },
     close(): Promise<void> {
       closing = true;
+      told();
       return goLive.close();
     },
   };

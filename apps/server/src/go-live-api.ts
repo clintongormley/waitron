@@ -15,6 +15,7 @@ import { checkedForLive, refuseChanged } from "./go-live-refusals.js";
 import type { GoLiveRun } from "./go-live.js";
 import type { Logger } from "./logger.js";
 import { requireNodeOperationHttps } from "./node-operation-https.js";
+import { outgoingOf } from "./restart-after-response.js";
 import { readFirstFiscalBody } from "./setup-first-fiscal-api.js";
 import { asObject, asString } from "./setup-request-fields.js";
 
@@ -84,6 +85,7 @@ export function mountGoLiveApi(
     run(c, log, async () => {
       const { known } = await authorizeRead(c);
       const view = goLive.view();
+      goLive.asked(outgoingOf(c));
       if (!known) return c.json(view);
       const { status, step, shutdown } = view;
       const { phase, goLive: own } = shutdown;
