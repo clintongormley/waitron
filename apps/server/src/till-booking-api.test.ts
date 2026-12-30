@@ -1061,6 +1061,8 @@ it("allows a different refund after a late refusal on a cancelled booking", asyn
     (await press(saleId, await pressBody(saleId, "40.00", await tenderOf(saleId)))).status,
   ).toBe(200);
   expect((await cancel(id)).status).toBe(204);
+  const alerts = () => inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now: new Date() }));
+  expect(await alerts()).toEqual([]);
   const [row] = await suite.db.select().from(refunds);
   vi.spyOn(venue.card, "lookupRefund").mockResolvedValue({
     kind: "match",
@@ -1074,6 +1076,14 @@ it("allows a different refund after a late refusal on a cancelled booking", asyn
     refundProviderFor: async () => venue.card,
   };
   expect((await resumeTenderRefund(deps, row!.id, "retry")).state).toBe("failed");
+  expect(await alerts()).toMatchObject([
+    {
+      code: "bill.booking_refund_owed",
+      severity: "error",
+      screen: "orders",
+      params: { orderId: saleId, amount: "40.00", refundFailed: true },
+    },
+  ]);
   const { services, shownFor } = bookingPaymentCredit(
     () => venue,
     () => venue.adminDashboard.split("=")[1]!,
@@ -1089,6 +1099,7 @@ it("allows a different refund after a late refusal on a cancelled booking", asyn
   );
   expect(result.status, JSON.stringify(result.json)).toBe(200);
   expect((await stored(id)).status).toBe("cancelled");
+  expect(await alerts()).toEqual([]);
   expect(venue.card.refundCalls).toHaveLength(1);
   expect(await suite.db.select().from(advanceOutcomes)).toMatchObject([
     { amount: 4000, outcome: "given_back" },
