@@ -53,3 +53,34 @@ test("seven days fit in 332px, announce hours and pick a day by keyboard", async
   await strip.updateComplete;
   expect(strip.scrollLeft).toBe(0);
 });
+
+test("simultaneous roles share the bar and a later single block fills it", async () => {
+  const strip = (await mount(
+    "<painter-day-strip></painter-day-strip>",
+  )) as HTMLElementTagNameMap["painter-day-strip"];
+  strip.days = [
+    {
+      key: "1",
+      label: "M",
+      name: "Monday",
+      blocks: [
+        { start: 180, end: 360, colour: "green", lane: 0, lanes: 2 },
+        { start: 180, end: 360, colour: "blue", lane: 1, lanes: 2 },
+        { start: 360, end: 720, colour: "green" },
+      ],
+    },
+  ];
+  await strip.updateComplete;
+  const bar = strip.shadowRoot!.querySelector(".bar")!;
+  const { left, width } = bar.getBoundingClientRect();
+  expect(
+    [...bar.children].map((block) => {
+      const box = block.getBoundingClientRect();
+      return [box.left - left, box.width];
+    }),
+  ).toEqual([
+    [0, width / 2],
+    [width / 2, width / 2],
+    [0, width],
+  ]);
+});

@@ -2985,6 +2985,8 @@ directly before that line, or let the row take the full width while it has a mes
 For a row of day buttons, import `PainterDayStrip` from `@waitron/venue-service/painter`.
 Pass `days` with a key, a short label, a spoken name including the hours and a list of coloured
 blocks. Count each block’s start and end in minutes from the business day’s start.
+For overlapping blocks, pass each block’s zero-based `lane` and the number of `lanes` in its group.
+Omit both for a full-width block.
 Set `selected` to the current key. When you receive `day-pick`, use `event.detail` as the new key.
 
 Import `hoursFields` from the same package for From and To. Include `addHoursStyles` in your editor’s styles to put both fields on one line. Pass the draft times, the business day’s

@@ -11,7 +11,13 @@ export interface PainterDay {
   label: string;
   name: string;
   /** Minutes from the business day's start. */
-  blocks: readonly { start: number; end: number; colour: CalendarColour }[];
+  blocks: readonly {
+    start: number;
+    end: number;
+    colour: CalendarColour;
+    lane?: number;
+    lanes?: number;
+  }[];
 }
 
 @customElement("painter-day-strip")
@@ -79,7 +85,6 @@ export class PainterDayStrip extends LitElement {
       }
       .bar span {
         position: absolute;
-        inset-inline: 0;
         background: var(--period-fill);
       }
     `,
@@ -108,10 +113,12 @@ export class PainterDayStrip extends LitElement {
         >
           <span slot="detail" class="bar" aria-hidden="true"
             >${blocks.map(
-              ({ start, end, colour }) =>
+              ({ start, end, colour, lane = 0, lanes = 1 }) =>
                 html`<span
                   data-colour=${colour}
                   style=${styleMap({
+                    insetInlineStart: `${(100 * lane) / lanes}%`,
+                    inlineSize: `${100 / lanes}%`,
                     top: `${(100 * start) / 1440}%`,
                     height: `${(100 * (end - start)) / 1440}%`,
                   })}
