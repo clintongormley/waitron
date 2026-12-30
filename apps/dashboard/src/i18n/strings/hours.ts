@@ -105,6 +105,7 @@ export const catalanHours = {
   "approvals.remove_many": "Torns que es trauran:",
   "approvals.keep_one": "Ja començat, es manté:",
   "approvals.keep_many": "Ja començats, es mantenen:",
+  "approvals.instead": "{a} treballa en lloc de {b}",
   "approvals.return_shift": "Torn a canvi",
   "approvals.absences_title": "Absències",
   "approvals.empty": "No hi ha res per aprovar.",

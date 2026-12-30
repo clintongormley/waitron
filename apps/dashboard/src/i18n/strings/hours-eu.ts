@@ -113,6 +113,7 @@ export const basqueHours = {
   "approvals.remove_many": "Kenduko diren txandak:",
   "approvals.keep_one": "Hasita dago, mantendu egingo da:",
   "approvals.keep_many": "Hasita daude, mantendu egingo dira:",
+  "approvals.instead": "{a} arituko da lanean {b}(r)en ordez",
   "approvals.return_shift": basqueScheduleWords.return_shift,
   "approvals.absences_title": "Lanetik kanpoko egunak",
   "approvals.empty": "Ez dago ezer onartzeko.",

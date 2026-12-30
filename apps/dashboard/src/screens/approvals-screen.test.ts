@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget, streamsOver } from "../widgets/test-helpers.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import { t } from "../i18n/t.js";
+import { absenceKindName } from "../i18n/domain.js";
+import { fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PendingAbsence, PendingSwap } from "../api/staff-api.js";
@@ -157,15 +158,19 @@ describe("approvals-screen", () => {
       "2–4\u00a0mar\u00a02026",
     );
     const row = el.shadowRoot!.querySelector("[data-test=swap-sw1]")!;
-    expect(row.textContent).toContain("Ana Ruiz → Ben Carter");
+    expect(row.textContent).toContain(
+      fill("approvals.instead", { a: "Ben Carter", b: "Ana Ruiz" }),
+    );
     expect(row.textContent).not.toContain("Turno a cambio");
     const parts = [...row.querySelectorAll(".shift-part")];
     expect(parts.map((part) => part.textContent)).toEqual(["lun 7 dic", "22:00–02:00 (+1)"]);
     const [pausedDate, pausedHours] = el.shadowRoot!.querySelectorAll(
       "[data-test=swap-sw2] .shift-part",
     );
-    expect(pausedDate!.getBoundingClientRect().top).toBe(pausedHours!.getBoundingClientRect().top);
-    const namesSize = parseFloat(getComputedStyle(row.firstElementChild!).fontSize);
+    expect(pausedDate!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      pausedHours!.getBoundingClientRect().top,
+    );
+    const namesSize = parseFloat(getComputedStyle(row.querySelector("h3")!).fontSize);
     const gutter = parseFloat(getComputedStyle(host).paddingInlineEnd);
     for (const width of [390, 320]) {
       await page.viewport(width, 844);
@@ -180,6 +185,25 @@ describe("approvals-screen", () => {
         const rects = [...range.getClientRects()];
         expect(rects).toHaveLength(1);
         expect(rects[0]!.right).toBeLessThanOrEqual(right);
+      }
+    }
+  });
+
+  it("names the request on each decision button", async () => {
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", {
+      api: stubApi(),
+    });
+    await flush(el);
+    for (const [id, request] of [
+      ["swap-sw1", fill("approvals.instead", { a: "Ben Carter", b: "Ana Ruiz" }) + ", lun 7 dic"],
+      ["absence-ab1", "Ana Ruiz, " + absenceKindName("holiday") + ", 2–4\u00a0mar\u00a02026"],
+    ]) {
+      const buttons = find(el, '[data-test="' + id + '"]')!.querySelectorAll("wt-button");
+      expect(buttons).toHaveLength(2);
+      for (const button of buttons) {
+        expect(button.shadowRoot!.querySelector("button")!.ariaLabel).toBe(
+          `${button.textContent!.trim()}: ${request}`,
+        );
       }
     }
   });
@@ -200,7 +224,7 @@ describe("approvals-screen", () => {
     await flush(el);
     const row = el.shadowRoot!.querySelector("[data-test=swap-sw1]")!;
     expect(row.textContent?.replace(/\s+/g, " ")).toContain(
-      "Turno a cambio: mié 9 dic 00:00–13:15",
+      fill("approvals.instead", { a: "Ana Ruiz", b: "Ben Carter" }) + " mié 9 dic 00:00–13:15",
     );
   });
 

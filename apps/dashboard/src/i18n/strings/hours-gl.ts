@@ -114,6 +114,7 @@ export const galicianHours = {
   "approvals.remove_many": "Quendas que se quitarán:",
   "approvals.keep_one": "Xa comezada, mantense:",
   "approvals.keep_many": "Xa comezadas, mantéñense:",
+  "approvals.instead": "{a} traballa en lugar de {b}",
   "approvals.return_shift": "Quenda a cambio",
   "approvals.absences_title": "Ausencias",
   "approvals.empty": "Non hai nada que aprobar.",

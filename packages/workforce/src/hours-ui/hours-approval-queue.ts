@@ -42,7 +42,31 @@ import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-count-badge.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 
-export const approvalHeadingStyles = css`
+export const approvalStyles = css`
+  article {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--wt-space-3);
+    padding: var(--wt-space-4);
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-lg);
+    background: var(--wt-color-surface);
+  }
+  article header :is(strong, h3) {
+    font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+  }
+  article time {
+    font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wt-space-2);
+  }
+  .actions > * {
+    flex: 1;
+  }
+
   h2.approval-heading {
     display: flex;
     align-items: center;
@@ -291,7 +315,7 @@ export class HoursApprovalQueue extends LitElement {
   static override styles = [
     baseStyles,
     detailListStyles,
-    approvalHeadingStyles,
+    approvalStyles,
     firstReadNoticeStyles,
     emptyReadMessageStyles,
     css`
@@ -309,8 +333,7 @@ export class HoursApprovalQueue extends LitElement {
         max-inline-size: none;
         padding: 0;
       }
-      section,
-      article {
+      section {
         display: grid;
         gap: var(--wt-space-2);
         min-inline-size: 0;
@@ -350,12 +373,8 @@ export class HoursApprovalQueue extends LitElement {
         align-items: baseline;
         gap: var(--wt-space-2);
       }
-      article {
-        gap: var(--wt-space-3);
+      :host(:not([dashboard])) article {
         padding: calc((var(--wt-space-3) + var(--wt-space-4)) / 2);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-lg);
-        background: var(--wt-color-surface);
       }
       dl.details .hours-value {
         white-space: nowrap;
@@ -371,21 +390,6 @@ export class HoursApprovalQueue extends LitElement {
       }
       dl.details p {
         margin: 0;
-      }
-
-      article header strong {
-        font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
-      }
-      article time {
-        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
-      }
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-      }
-      .actions > * {
-        flex: 1;
       }
       .muted,
       article time {

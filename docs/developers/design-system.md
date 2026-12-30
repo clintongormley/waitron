@@ -634,8 +634,12 @@ that supplies the address opens the editor and handles its history. On the dashb
 queue’s `row-refusal` slot the result of `ListRefusalActions.render` to float a saved-link refusal
 above the first group’s rows. The dashboard queue’s `schedule` slot places shift swaps and absences between hour requests and finished days.
 Pass `dashboardHours` the translated **Hours** heading. Disputes appear in that list with an
-amber label. Use `approvalHeading(id, title, count)` with `approvalHeadingStyles` for the same
-count badge on each schedule list. Set `dashboardEmpty` to an empty string while a schedule list is loading, has requests or has
+amber label. Use `approvalHeading(id, title, count)` with `approvalStyles` for the same
+count badge on each schedule list. Wrap each request in an `article` with a `header` for the
+name and date and an `.actions` row for the decision buttons. Give each button an accessible
+name that includes its action, the person and the date.
+
+Set `dashboardEmpty` to an empty string while a schedule list is loading, has requests or has
 failed. Otherwise pass the translated empty message. The till supplies its own message.
 
 Pass the hours approval queue each request’s `comparison` from the box. Its `minutes` values

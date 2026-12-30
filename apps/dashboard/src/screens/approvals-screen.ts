@@ -1,4 +1,3 @@
-import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import { formatScheduledShift } from "@waitron/dashboard-modules";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -10,12 +9,8 @@ import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { formatDateRange } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
-import {
-  approvalHeading,
-  approvalHeadingStyles,
-  hoursText,
-} from "@waitron/dashboard-modules/hours-ui";
-import { currentLocale, t } from "../i18n/t.js";
+import { approvalHeading, approvalStyles, hoursText } from "@waitron/dashboard-modules/hours-ui";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { absenceKindName } from "../i18n/domain.js";
@@ -55,7 +50,7 @@ export class ApprovalsScreen extends LitElement {
     ListRefusalActions.styles,
     dashboardReadNoticeStyles,
     emptyReadMessageStyles,
-    approvalHeadingStyles,
+    approvalStyles,
     css`
       :host {
         display: block;
@@ -77,45 +72,63 @@ export class ApprovalsScreen extends LitElement {
         margin: 0;
         padding: 0;
       }
-      li {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
+      .queue,
+      .queue > ul {
+        display: grid;
+        min-inline-size: 0;
         gap: var(--wt-space-3);
-        padding: var(--wt-space-2) 0;
-        border-bottom: 1px solid var(--wt-color-border);
-        color: var(--wt-color-text);
       }
-      .actions {
-        display: flex;
-        gap: var(--wt-space-2);
+      .queues {
+        container: approvals / inline-size;
       }
-      .swap {
-        flex-wrap: wrap;
+      header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: baseline;
+        gap: var(--wt-space-3);
       }
-      .swap > :first-child {
-        flex: 1 1 min-content;
+      h3,
+      p {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      h3 {
+        text-wrap: pretty;
+      }
+      time,
+      .shift-part {
+        font-variant-numeric: tabular-nums;
       }
       .shift-part {
         white-space: nowrap;
       }
-      .muted {
-        color: var(--wt-color-text-muted);
+      .part + .part {
+        margin-block-start: var(--wt-space-2);
+        padding-block-start: var(--wt-space-3);
+        border-block-start: 1px solid var(--wt-color-border);
       }
-      .swap .muted {
-        font-size: var(--wt-font-size-sm);
-      }
-      .affected {
+      .when {
         margin-block-start: var(--wt-space-1);
       }
-      .affected li {
-        display: block;
-        padding: 0;
-        border: 0;
-        color: inherit;
+      .quote {
+        margin-block-start: calc(-1 * var(--wt-space-2));
       }
-      .swap-pause {
-        max-inline-size: 45%;
+      .muted,
+      time {
+        color: var(--wt-color-text-muted);
+      }
+      .affected,
+      .when {
+        font-size: var(--wt-font-size-sm);
+      }
+      .actions > * {
+        min-inline-size: 0;
+      }
+      @container approvals (min-width: 500px) {
+        .actions > * {
+          flex: 0 0 auto;
+          min-inline-size: 8rem;
+        }
       }
     `,
   ];
@@ -270,6 +283,76 @@ export class ApprovalsScreen extends LitElement {
     `;
   }
 
+  #actions(
+    id: string,
+    label: string,
+    decide: (decision: "approved" | "rejected") => Promise<void>,
+  ) {
+    return html`<div class="actions">
+      <wt-button
+        variant="primary"
+        data-test=${"approve-" + id}
+        aria-label=${t("approvals.approve") + ": " + label}
+        ?disabled=${this.busy}
+        @click=${() => void decide("approved")}
+        >${t("approvals.approve")}</wt-button
+      >
+      <wt-button
+        variant="secondary"
+        data-test=${"reject-" + id}
+        aria-label=${t("approvals.reject") + ": " + label}
+        ?disabled=${this.busy}
+        @click=${() => void decide("rejected")}
+        >${t("approvals.reject")}</wt-button
+      >
+    </div>`;
+  }
+
+  #swap(s: PendingSwap) {
+    const name = fill("approvals.instead", { a: s.offeredTo, b: s.requester });
+    const first = formatScheduledShift(s.fromShift, currentLocale());
+    const part = (title: string, shift: typeof first) =>
+      html`<div class="part">
+        <header>
+          <h3 tabindex=${shift === first ? "-1" : nothing}>${title}</h3>
+          <time class="shift-part">${shift.date}</time>
+        </header>
+        <p class="when shift-part">${shift.timeRange}</p>
+      </div>`;
+    return html`<li data-test=${"swap-" + s.id}>
+      <article>
+        <div>
+          ${part(name, first)}
+          ${s.toShift ? part(fill("approvals.instead", { a: s.requester, b: s.offeredTo }), formatScheduledShift(s.toShift, currentLocale())) : nothing}
+        </div>
+        ${
+          s.paused
+            ? html`<span class="muted">${codeMessage("swap.shift_unavailable")}</span>`
+            : this.#actions("swap-" + s.id, name + ", " + first.date, (decision) =>
+                this.#decideSwap(s.id, decision),
+              )
+        }
+      </article>
+    </li>`;
+  }
+
+  #absence(a: PendingAbsence) {
+    const range = formatDateRange(a.startsOn, a.endsOn, currentLocale());
+    const kind = absenceKindName(a.kind);
+    return html`<li data-test=${"absence-" + a.id}>
+      <article>
+        <header>
+          <h3 tabindex="-1">${a.displayName}</h3>
+          <time>${range}</time>
+        </header>
+        <p>${kind}</p>
+        ${a.note ? html`<p class="quote">${hoursText(currentLocale(), "hours.quoted_reason", { reason: a.note })}</p>` : nothing}
+        ${absenceShifts(a.preview, "remove")}${absenceShifts(a.preview, "keep")}
+        ${this.#actions("absence-" + a.id, [a.displayName, kind, range].join(", "), (decision) => this.#decideAbsence(a, decision))}
+      </article>
+    </li>`;
+  }
+
   #renderQueues(): TemplateResult {
     const swaps = [...(this.swaps ?? [])].sort(
       (a, b) => Date.parse(a.fromShift.startsAt) - Date.parse(b.fromShift.startsAt),
@@ -304,45 +387,7 @@ export class ApprovalsScreen extends LitElement {
                   swaps.length === 0
                     ? nothing
                     : html`<ul>
-                        ${swaps.map(
-                          (s) =>
-                            html`<li class="swap" data-test=${`swap-${s.id}`}>
-                              <span>
-                                ${s.requester} → ${s.offeredTo}
-                                <br />
-                                <span class="muted">${shiftLabel(s.fromShift)}</span>
-                                ${
-                                  s.toShift
-                                    ? html`<br /><span class="muted">
-                                          ${t("approvals.return_shift")}: ${shiftLabel(s.toShift)}
-                                        </span>`
-                                    : nothing
-                                }
-                              </span>
-                              ${
-                                s.paused
-                                  ? html`<span class="muted swap-pause"
-                                      >${codeMessage("swap.shift_unavailable")}</span
-                                    >`
-                                  : html`<span class="actions">
-                                      <wt-button
-                                        variant="primary"
-                                        data-test=${`approve-swap-${s.id}`}
-                                        ?disabled=${this.busy}
-                                        @click=${() => void this.#decideSwap(s.id, "approved")}
-                                        >${t("approvals.approve")}</wt-button
-                                      >
-                                      <wt-button
-                                        variant="secondary"
-                                        data-test=${`reject-swap-${s.id}`}
-                                        ?disabled=${this.busy}
-                                        @click=${() => void this.#decideSwap(s.id, "rejected")}
-                                        >${t("approvals.reject")}</wt-button
-                                      >
-                                    </span>`
-                              }
-                            </li>`,
-                        )}
+                        ${swaps.map((item) => this.#swap(item))}
                       </ul>`
                 }
               </section>`
@@ -360,41 +405,7 @@ export class ApprovalsScreen extends LitElement {
                   absences.length === 0
                     ? nothing
                     : html`<ul>
-                        ${absences.map(
-                          (a) =>
-                            html`<li class="swap" data-test=${`absence-${a.id}`}>
-                              <div>
-                                ${phoneRowJoined(
-                                  [
-                                    a.displayName,
-                                    absenceKindName(a.kind),
-                                    html`<span class="shift-part"
-                                      >${formatDateRange(a.startsOn, a.endsOn, currentLocale())}</span
-                                    >`,
-                                  ],
-                                  " · ",
-                                )}
-                                ${a.note ? html`<div>${hoursText(currentLocale(), "hours.quoted_reason", { reason: a.note })}</div>` : nothing}
-                                ${absenceShifts(a.preview, "remove")}${absenceShifts(a.preview, "keep")}
-                              </div>
-                              <span class="actions">
-                                <wt-button
-                                  variant="primary"
-                                  data-test=${`approve-absence-${a.id}`}
-                                  ?disabled=${this.busy}
-                                  @click=${() => void this.#decideAbsence(a, "approved")}
-                                  >${t("approvals.approve")}</wt-button
-                                >
-                                <wt-button
-                                  variant="secondary"
-                                  data-test=${`reject-absence-${a.id}`}
-                                  ?disabled=${this.busy}
-                                  @click=${() => void this.#decideAbsence(a, "rejected")}
-                                  >${t("approvals.reject")}</wt-button
-                                >
-                              </span>
-                            </li>`,
-                        )}
+                        ${absences.map((item) => this.#absence(item))}
                       </ul>`
                 }
               </section>`
