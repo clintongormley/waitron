@@ -296,7 +296,7 @@ contract details, rota and leave.
 - Purpose: manage contracts, plan the rota and record leave.
 - Whose data: staff, including former staff.
 - What data: contract type, weekly hours, start and end dates, pay rate, shifts, availability,
-  shift swaps, and absences with their kind and an optional note. An absence marked as sick leave
+  shift swaps, and absences with their kind and an optional note. If a manager gives a reason for declining a swap or absence, Waitron keeps it too. An absence marked as sick leave
   can be health data, so ask your adviser how to treat it.
 - Who receives it: _anyone you share it with, such as your payroll adviser_.
 - How long: _set with your adviser_.

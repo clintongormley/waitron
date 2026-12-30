@@ -317,7 +317,7 @@ contrato, los turnos y las ausencias de cada persona.
 - Finalidad: gestionar los contratos, planificar los turnos y registrar las ausencias.
 - Interesados: el personal, también el que ya no trabaja en el local.
 - Datos: tipo de contrato, horas semanales, fechas de inicio y fin, tarifa de pago, turnos,
-  disponibilidad, cambios de turno, y ausencias con su tipo y una nota opcional. Una ausencia
+  disponibilidad, cambios de turno, y ausencias con su tipo y una nota opcional. Si un responsable indica por qué rechaza un cambio de turno o una ausencia, Waitron también guarda el motivo. Una ausencia
   marcada como baja por enfermedad puede ser un dato relativo a la salud, así que pregunta a tu
   asesor cómo tratarla.
 - Destinatarios: _cualquiera con quien los compartas, como tu asesor laboral_.
