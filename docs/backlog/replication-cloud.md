@@ -907,8 +907,8 @@ the watcher on 2026-11-28 11:07; not an owner decision). This supersedes the
 18:59 records-only boundary; it does not replay drawer, printing, stock or other live effects.
 2026-12-26: each returned sale can also bring one `invoice_deliveries` row saying how its paper or
 email went (A2409; the watcher, 25 December 23:32; not an owner decision).
-2026-12-30: a receipt still printing there comes back as not delivered, not as perhaps delivered (A2011; the watcher,
-30 December 03:42; not an owner decision; [limits](fiscal.md#uncertain-receipt-delivery)).
+2026-12-30: a receipt still printing there comes back as not delivered, not as perhaps delivered, unless a DUPLICADO of
+it had printed or an email of it was sent or may have arrived (A2011; the watcher, 30 December 03:42; not an owner decision; [limits](fiscal.md#uncertain-receipt-delivery)).
 The watcher’s 2026-11-10 15:40 note records the owner’s “Approve all three (Recommended)” for
 bounded batches of at most 100 and exact-clash acceptance. The owner then said “Split it into two
 PRs” (watcher 19:30). The watcher cleared ordinary return/correction as PR1 at 19:45, with clashes

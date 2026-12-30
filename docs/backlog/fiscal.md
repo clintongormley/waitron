@@ -1175,8 +1175,8 @@ uncertain send is still the original". So a guest can hold two originals, one of
   **Orders**, **Retry original** and `close-reopened` on the new box can print a second one. Lane L ran it on 28 and 29
   December 2026, the second time by deleting the print's record, not with a real switch. The new box can also print it by itself;
 - when the old box was sending a receipt to its printer as it died, and that paper did come out. Once the old box's
-  records are back, the receipt is listed as not delivered and its next paper is the original, unless a full invoice has
-  replaced it, a DUPLICADO of it had printed, or an email of it may have arrived. An email that was being sent, or a full
+  records are back, a receipt made after the last copy is listed as not delivered and its next paper is the original,
+  unless a full invoice has replaced it, a DUPLICADO of it had printed, or an email of it was sent or may have arrived. An email that was being sent, or a full
   invoice's print, still comes back as perhaps delivered.
 
 The outbox's job count does not say how many papers came out.
@@ -1200,10 +1200,10 @@ Limits of which paper is the original (A2011):
 - An email that may have arrived makes a receipt's next paper a DUPLICADO; a full invoice still prints its original.
 - The receipt routes behind **Print again**, **Reprint** and **Orders** refuse a full invoice whose print gave up;
   **Retry original**, **Invoice printer** and **Print queue** print its original.
-- After an emergency switch, a receipt whose first print was still waiting or being printed on the old box when a
-  DUPLICADO of it had printed there gives only a DUPLICADO. When the old box made the receipt after the new box's last
-  copy, **Print again** prints it, and so does **Orders** from the receipt's own row; **Reprint** on the copied bill prints
-  nothing, and **Orders** refuses that bill.
+- After an emergency switch, for a receipt the old box made after the new box's last copy: **Print again** prints it, and
+  so does **Orders** from the receipt's own row; **Reprint** on the copied bill prints nothing, and **Orders** refuses that
+  bill. If its first print was still waiting or being printed there when a DUPLICADO of it had printed there, it gives
+  only a DUPLICADO. A receipt the copy already held keeps its waiting print, so its original still comes out.
 
 **Collection after a correction (C50).** The watcher ruled out a corrected-total line on 26 December
 2026. After a €2.42 credit, the original and copy showed €18 total and €15.58 cash or €20 cash with

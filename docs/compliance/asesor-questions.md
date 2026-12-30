@@ -2418,7 +2418,7 @@ the original"), so the 29 December rule for a try that may have left paper is go
 box has given up on the print, or a paid receipt is recorded as not delivered or its email failed, the next paper from **Find a bill**, the bill's own Reprint or the dashboard's Orders is the original (`owesFirstPaper`,
 `reprintsAsOriginal`, `apps/server/src/owed-receipts.ts`), unless a **DUPLICADO** has printed or is still waiting to, an email of it may have arrived, or staff recorded the bill as left without paying and it is still unpaid. While it is still being tried, Reprint and Orders print **DUPLICADO**.
 This replaces the 24 December sentence on the bill's own Reprint. The owner's words are about a second try after such a print; giving the original from Reprint and Orders too is Waitron's build, not a decision of his recorded here.
-After an emergency switch, a receipt the old box was still printing comes back recorded as not delivered, so its next paper is the original even if the first did come out (the watcher, 30 December 2026, not an owner decision).
+After an emergency switch, a receipt the old box made after the last copy and was still printing comes back recorded as not delivered, unless a DUPLICADO of it had printed or an email of it was sent or may have arrived. Its next paper is then the original even if the first did come out (the watcher, 30 December 2026, not an owner decision).
 
 > **(a)** En un establecimiento de hostelería que expide **facturas simplificadas**, cuando varios
 > clientes comparten mesa y desean cada uno su propio justificante, ¿es conforme a derecho expedir una
