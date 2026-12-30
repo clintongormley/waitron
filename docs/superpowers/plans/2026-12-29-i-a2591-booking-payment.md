@@ -7,13 +7,13 @@
 | Pull request | What changes for staff and guests | Product lines | Test lines |
 | --- | --- | ---: | ---: |
 | I1 · Pay the balance | Seat Mia from her booking and her €10.00 counts as Paid. Her phone shows €7.50 for a €17.50 first round and the server reserves that amount before the kitchen gets the order. Staff can finish an empty table. | 580–660 | 940–1,100 |
-| I2a · From the booking | Put the whole amount on an open bill, including at the Counter. | 440–580 | 470–650 |
+| I2a · From the booking | Put the whole amount on a seated table’s open bill. Find a bill and Counter follow separately. | 777–777 | 864–864 |
 | I3 · If L agrees to omit automatic release | Move unused money through the same picker. Staff use Reopen bill after a duplicate. | 280–380 | 340–480 |
 | I3 · Otherwise | Same move, plus the spare releasing its unused duplicate when the old receipt returns. | 360–490 | 450–630 |
 | I2b · From the table | Choose, replace or clear the booking. Retire the separate list in Pay. | 300–410 | 360–530 |
 | I2c · Closed bills | Reopen and apply together, then refund or keep the excess. | 290–420 | 410–580 |
 
-**Build order.** Keep #7776, lane F’s open-bill refund (3b) and A2395 PR 1 as prerequisites. Stack I2a on I1 and I3 on I2a for immediate undo, then I2b and I2c. Nothing in A2591 lands before #7871 (A2395 1b, watcher 01:43). Show the owner all of part 2 together once. Allow three hours per PR. Estimates include generated changes. Count only one I3 row. If I2a exceeds 580 product lines, split **Find a bill** (38–38b, including Counter) into its own PR within this set. See `questions.md` at 14:16, 14:24 and 30 Dec 00:33 for later I1 decisions.
+**Build order.** Keep #7776, lane F’s open-bill refund (3b) and A2395 PR 1 as prerequisites. Stack I2a on I1 and I3 on I2a for immediate undo, then I2b and I2c. Nothing in A2591 lands before #7871 (A2395 1b, watcher 01:43). Show the owner all of part 2 together once. Allow three hours per PR. Estimates include generated changes. Count only one I3 row. At the watcher’s direction on 30 December at 03:24, split **Find a bill** (38–38b, including Counter) into its own PR within this set. See `questions.md` at 14:16, 14:24 and 30 Dec 00:33 for later I1 decisions.
 
 <details><summary>Current design, evidence, dependencies and shared checks</summary>
 
@@ -128,11 +128,13 @@ files:
 - [ ] `till-app-booking-payments`. Keep the way back to ordinary **Bills**. For the same customer, open the waiting payment’s receipt by number, choose **Make it a full invoice** when offered, enter that customer and delivery, confirm and retry the booking. Test refusal then success with the same payment (`found-bill-opening.ts:842–849`, `till-receipt-full-invoice.ts:69–99`, `booking-advance-waiting.test.ts:161–204`). Otherwise staff can choose a compatible bill or return a waiting payment through Dashboard → **Bookings** → **Refund…** and settle the bill separately (`booking-payment-row.ts:43–59`, `booking-advance-outcome.ts:203–213`). Put these choices in the guide, keeping the refusal to P’s sentence.
 
 <details><summary>Files and estimates</summary>
+**I2a size, 30 December, before review.** `git diff --numstat 315afc23a2 32f71133a1` shows product +777/−97, tests +862/−14 and test support +2/−0. Expect the same 777 product and 864 test lines at submission. The business day limit, naming an unnamed party, retrying after a lost reply and refreshing changed payments and bills are included. Pictures and reviews remain. The ranges below exclude the separate **Find a bill** and Counter screen work.
+
 
 ```
 Land-check:
-product: 440-580
-tests: 470-650
+product: 777-777
+tests: 864-864
 files:
 - docs/developers/shared-pieces.md
 - docs/developers/design-system.md
