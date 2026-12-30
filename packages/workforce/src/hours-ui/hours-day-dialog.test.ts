@@ -1135,7 +1135,6 @@ describe("manager's day", () => {
       manager: {
         name: "Marta",
         shifts: [shift],
-        waiting: html`<article>Requested times</article>`,
         history: html`<wt-disclosure heading="History"></wt-disclosure>`,
         actions: html`<wt-button href="/time-corrections">Go to Approvals</wt-button>`,
       },
@@ -1146,7 +1145,7 @@ describe("manager's day", () => {
         (e) => e.localName,
       ),
     ).toEqual(["wt-amount-block", "article", "dl", "wt-disclosure"]);
-    expect(root.querySelector("article")?.textContent).toBe("Requested times");
+    expect(root.querySelector("article")?.textContent).toContain("Waiting for approval");
     expect(root.querySelector("wt-form-actions wt-button[href]")?.textContent).toBe(
       "Go to Approvals",
     );

@@ -104,6 +104,7 @@ export function managerDayHistory(
     );
     const repeated =
       request &&
+      request.requestEntryIds[0] !== entry.entryId &&
       (request.reason === entry.correctionReason ||
         request.declineReason === entry.correctionReason);
     return managerAttendanceHistory(
@@ -123,7 +124,11 @@ export function managerDayHistory(
       (item) =>
         html`<li>
           ${attendanceStatus(item.status)}${item.declineReason ? ` · ${item.declineReason}` : nothing}
-          <p>${item.reason}</p>
+          ${
+            byId.get(item.requestEntryIds[0]!)?.correctionReason === item.reason
+              ? nothing
+              : html`<p>${item.reason}</p>`
+          }
         </li>`,
     )}
   </ul>`;

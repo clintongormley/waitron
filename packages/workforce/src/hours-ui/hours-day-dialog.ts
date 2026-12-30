@@ -254,7 +254,6 @@ export class HoursDayDialog extends LitElement {
     dateLabel?: string;
     shifts: HoursComparison["shifts"];
     pendingLeave?: TemplateResult;
-    waiting?: TemplateResult;
     history?: TemplateResult;
     refusal?: string;
     actions?: TemplateResult;
@@ -770,7 +769,7 @@ export class HoursDayDialog extends LitElement {
       }
       ${
         view
-          ? html`${this.manager ? (this.manager.waiting ?? this.#versions(view)) : nothing}${this.manager?.pendingLeave}${this.#times(view, this.manager ? view.items : waiting, questions)}${this.manager?.history}`
+          ? html`${this.manager ? this.#versions(view) : nothing}${this.manager?.pendingLeave}${this.#times(view, this.manager ? view.items : waiting, questions)}${this.manager?.history}`
           : this.reading && !readFailure && this.firstRead !== "quiet"
             ? html`<div class="first-content-read">
                 ${

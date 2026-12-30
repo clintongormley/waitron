@@ -410,7 +410,7 @@ describe("dashboard attendance corrections", () => {
       [...history()!.querySelectorAll("li")].find((row) =>
         row.textContent?.includes("Closed the shop late"),
       )?.textContent,
-    ).toContain("Declined");
+    ).toContain("Proposed time");
   });
   it("a direct Edit on a chosen empty day sends one whole-day proposal, and closes the saved editor before a failed refresh", async () => {
     const m = await mount({ empty: true });
