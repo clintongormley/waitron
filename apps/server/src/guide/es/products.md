@@ -7,6 +7,10 @@ copiar su nombre de estación de preparación, sus declaraciones dietéticas ni 
 Puedes añadir productos antes de crear una carta. Abre **Productos** en el panel de gestión y elige
 **Añadir producto** en la parte superior de la página. Ponle un nombre al producto e introduce su precio.
 
+Cuando guardas un cambio de precio, la caja mantiene el precio publicado hasta que publiques la carta.
+Si **Productos** muestra una sola carta con cambios, pulsa **Revisar y publicar** para verlos.
+Si hay varias, abre **Cartas** y revisa cada una.
+
 Para comparar dos productos sin perder tu sitio en la lista, mantén pulsada la tecla Ctrl
 (Comando en Mac) al hacer clic en la fila de un producto o variante o en **Editar** en el menú de la fila. El editor se abre en una
 pestaña nueva. Si lo abres en la misma pestaña, usa el botón **Atrás** del navegador para volver a la lista. Si has hecho cambios, elige **Seguir editando** o **Descartar cambios**. Cuando
