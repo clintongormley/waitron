@@ -8,6 +8,7 @@ export async function returnedCollection(
   sourceNodeId: string,
   destinationNodeId: string,
   personId: string,
+  activatedAt = new Date().toISOString(),
 ) {
   const operationId = randomUUID();
   await db.insert(handoverActivations).values({
@@ -22,7 +23,7 @@ export async function returnedCollection(
       signature: "signature",
     },
     personId,
-    activatedAt: new Date().toISOString(),
+    activatedAt,
   });
   const finish = () =>
     withTransaction(db, (tx) =>

@@ -434,8 +434,10 @@ export async function closedBillMoney(
   );
 }
 
-// A controlled handover copies the final balance. After an emergency switch even a
-// failed copy can have completed on the sending box.
+// A controlled handover copies the final balance. After an emergency switch even a failed copy can
+// have completed on the sending box, so it blocks unless the provider's own record
+// (`provider_status`) says a refund sent before the switch failed, or a manager said it was not made
+// (`attested_by`). A cancelled collection keeps `canRetryCollection`'s rule.
 export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
   return new Set(
     tx
@@ -444,6 +446,11 @@ export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
     select r.tender_id as id from refunds r
     join handover_activations a on a.source_node_id = r.node_id
     where a.scenario = 'emergency' and r.sale_id in (select value from json_each(${JSON.stringify(saleIds)})) and r.tender_id is not null
+      and (r.state = 'failed'
+        and (r.provider_status = 'failed' and r.sent_at <= a.activated_at
+          or r.attested_by is not null and r.provider_status is not 'completed')
+        and not exists (select 1 from sales s join collection_schedule c on c.order_id = s.working_order_id
+          where s.id = r.sale_id and c.cancelled_at is not null)) is not true
   `,
       )
       .map(({ id }) => id),

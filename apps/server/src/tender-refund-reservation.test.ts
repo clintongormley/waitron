@@ -817,6 +817,137 @@ it.each([
   },
 );
 
+describe("a refund the old box recorded before an emergency switch", () => {
+  const SENT = "2026-10-16T08:00:01.000Z";
+  const IN_COPY = "2026-10-16T08:00:02.000Z";
+  const SWITCHED = "2026-10-16T09:00:00.000Z";
+  const LATER = "2026-10-16T10:00:00.000Z";
+  const MADE = { state: "completed", failedAt: null, completedAt: LATER } as const;
+  const DECLINED = {
+    state: "failed",
+    completedAt: null,
+    sentAt: SENT,
+    sendCount: 1,
+    failedAt: LATER,
+    providerStatus: "failed",
+  } as const;
+
+  // A manager's word of no, given here, with no answer from the card company.
+  const DENIED = {
+    providerStatus: null,
+    attestedBy: ACTOR.authorizedBy,
+    attestationNote: "By phone",
+  } as const;
+
+  const switchFrom = (source: string, at: string) =>
+    returnedCollection(store.db, source, cfg.nodeId, ACTOR.authorizedBy, at);
+
+  const ways: Partial<TenderRefundReservationRequest>[] = [
+    {},
+    { cashInstead: true },
+    { outside: true },
+  ];
+  it.each([LATER, IN_COPY].flatMap((failedAt) => ways.map((way) => ({ failedAt, ...way }))))(
+    "is no obstacle once the card company declines it: %j",
+    async ({ failedAt, ...way }) => {
+      const target = await paid("card");
+      const source = await seedNode(store.db);
+      await switchFrom(source, SWITCHED);
+      await prior(target, { nodeId: source, ...DECLINED, failedAt });
+      await expect(reserve(target.saleId, request(target.tenderId, way))).resolves.toMatchObject({
+        refund: { state: "pending", appliedAmount: 200 },
+      });
+    },
+  );
+
+  it.each([
+    ["no answer came", {}],
+    ["last heard as under way", { providerStatus: "pending" }],
+    ["unsent in the copy", { sentAt: null, sendCount: 0 }],
+    ["unsent in the copy, then sent here", { sentAt: LATER }],
+    ["said so on the old box", { failedAt: IN_COPY }],
+  ] as const)("is no obstacle once a manager says it was not made: %s", async (_name, patch) => {
+    const target = await paid("card");
+    const source = await seedNode(store.db);
+    await switchFrom(source, SWITCHED);
+    await prior(target, { nodeId: source, ...DECLINED, ...DENIED, ...patch });
+    await expect(
+      reserve(target.saleId, request(target.tenderId, { cashInstead: true })),
+    ).resolves.toMatchObject({ refund: { state: "pending", appliedAmount: 200 } });
+  });
+
+  it.each([
+    ["still waits", { state: "pending", failedAt: null, providerStatus: null }],
+    ["was completed", MADE],
+    ["ended with no answer", { providerStatus: null }],
+    ["was unsent in the copy", { sentAt: LATER }],
+    ["was never sent", { sentAt: null, sendCount: 0, providerStatus: null }],
+    ["is listed as returned", { providerStatus: "completed" }],
+    ["was made, a manager says", { ...DENIED, ...MADE }],
+    ["is listed as returned, whatever a manager says", { ...DENIED, providerStatus: "completed" }],
+  ] as const)("blocks another when it %s", async (_name, patch) => {
+    const target = await paid("card");
+    const source = await seedNode(store.db);
+    await switchFrom(source, SWITCHED);
+    await prior(target, { nodeId: source, ...DECLINED, ...patch });
+    for (const way of ways)
+      await expect(reserve(target.saleId, request(target.tenderId, way))).rejects.toMatchObject({
+        code: "tender.refunded_on_another_box",
+      });
+  });
+
+  it("blocks another when the old box also gave cash back in the copy", async () => {
+    const target = await paid("card");
+    const source = await seedNode(store.db);
+    await switchFrom(source, SWITCHED);
+    await prior(target, { nodeId: source, ...DECLINED });
+    await prior(target, {
+      nodeId: source,
+      method: "cash",
+      provider: null,
+      providerPaymentRef: null,
+      completedAt: SENT,
+    });
+    for (const way of ways)
+      await expect(reserve(target.saleId, request(target.tenderId, way))).rejects.toMatchObject({
+        code: "tender.refunded_on_another_box",
+      });
+  });
+
+  it("is no obstacle when a box since replaced heard the decline", async () => {
+    const target = await paid("card");
+    const source = await seedNode(store.db);
+    await switchFrom(source, SWITCHED);
+    await switchFrom(await seedNode(store.db), "2026-10-16T11:00:00.000Z");
+    await prior(target, { nodeId: source, ...DECLINED });
+    await expect(
+      reserve(target.saleId, request(target.tenderId, { cashInstead: true })),
+    ).resolves.toMatchObject({ refund: { state: "pending", appliedAmount: 200 } });
+  });
+
+  it.each([
+    ["the card company declined", {}],
+    ["a manager says was not made", DENIED],
+  ])("leaves a cancelled collection order's refund %s to its own rule", async (_by, patch) => {
+    const target = await paid("card", {
+      collection: true,
+      provider: "sumup",
+      netApplied: 2500,
+      captured: 2500,
+    });
+    const source = await seedNode(store.db);
+    await switchFrom(source, SWITCHED);
+    store.db
+      .run(sql`insert into collection_schedule(order_id,prepare_at,wanted_at,counted_at,cancelled_at,name,language,email)
+      values(${orderId},${AT},${AT},${AT},${AT},'Guest','en','guest@example.org')`);
+    await prior(target, { nodeId: source, ...DECLINED, ...patch, appliedAmount: 2500 });
+    for (const way of ways)
+      await expect(reserve(target.saleId, request(target.tenderId, way))).rejects.toMatchObject({
+        code: "tender.refunded_on_another_box",
+      });
+  });
+});
+
 describe("cash for a card payment the provider already lists as returned", () => {
   const FAILED = { state: "failed", failedAt: AT, completedAt: null } as const;
   const SEEN_RETURNED = { ...FAILED, providerStatus: "completed" } as const;
