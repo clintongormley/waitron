@@ -1,6 +1,8 @@
 import { compareBackupTables } from "@waitron/db";
 import type { BackupQuery, BackupRow, BackupValue } from "@waitron/store";
 import { validate, verifyHuella } from "@waitron/verifactu";
+import { bases, json } from "./backup-verification-history.js";
+import { filedInstallation } from "./registro-sif.js";
 import { decodeRegistroRow, fromRegistroRow, type RegistroRow } from "./registro-row.js";
 
 export const FISCAL_CHAIN_TABLES = ["verifactu_records", "verifactu_identities"];
@@ -74,6 +76,7 @@ async function walk(query: BackupQuery): Promise<boolean> {
       nodes.push(row.id);
     if (nodes.length !== 1) return false;
     const identities = new Map<string, BackupRow>();
+    const filedNumbers = new Map<string, string>();
     let current: string | null = null;
     for await (const sif of query.rows("select * from verifactu_identities where node_id = ?", [
       node.node_id,
@@ -90,6 +93,14 @@ async function walk(query: BackupQuery): Promise<boolean> {
       )
         return false;
       identities.set(sif.id, sif);
+      const kept = json(sif.bases);
+      filedNumbers.set(
+        sif.id,
+        filedInstallation({
+          numeroInstalacion: String(sif.numero_instalacion),
+          bases: bases(kept) ? kept : null,
+        }),
+      );
       if (sif.revocado_en === null) {
         if (current !== null) return false;
         current = sif.id;
@@ -114,7 +125,7 @@ async function walk(query: BackupQuery): Promise<boolean> {
         // The software block may name the producer; the issuer's NIF is what binds a record to its taxpayer.
         row.id_emisor_factura !== sif.nif ||
         row.sistema_informatico.IdSistemaInformatico !== sif.id_sistema_informatico ||
-        row.sistema_informatico.NumeroInstalacion !== sif.numero_instalacion
+        row.sistema_informatico.NumeroInstalacion !== filedNumbers.get(row.sif_id)
       )
         return false;
 

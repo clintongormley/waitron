@@ -55,7 +55,7 @@ import type {
   SistemaInformatico,
 } from "@waitron/verifactu";
 import { appendToChain, latestRecord, refuseUnlessServingPrimary } from "./chain.js";
-import { currentSif } from "./registro-sif.js";
+import { currentSif, filedInstallation } from "./registro-sif.js";
 import { assertNoActiveConflict } from "./conflict-evidence.js";
 import type { SifRegistration } from "./registro-sif.js";
 import { decodeRegistroRow, fromRegistroRow, toAeatDate } from "./registro-row.js";
@@ -952,7 +952,7 @@ export class VerifactuBackend implements FiscalBackend {
       NombreSistemaInformatico: this.identity.name,
       IdSistemaInformatico: sif.idSistemaInformatico,
       Version: softwareVersion(),
-      NumeroInstalacion: String(sif.numeroInstalacion),
+      NumeroInstalacion: filedInstallation(sif),
       TipoUsoPosibleSoloVerifactu: this.identity.onlyVerifactu,
       TipoUsoPosibleMultiOT: this.identity.multipleTaxpayersPossible,
       IndicadorMultiplesOT: this.identity.multipleTaxpayersNow,
