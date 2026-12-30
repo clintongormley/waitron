@@ -8,7 +8,14 @@ import {
   navigationGuardFor,
   UrlStateController,
 } from "@waitron/ui";
-import { formatRecentMinute, isCalendarDate, subscribeLocalDay } from "@waitron/shared";
+import {
+  calendarDateKey,
+  formatDayAndMonth,
+  formatClockTime,
+  formatAbsoluteDate,
+  isCalendarDate,
+  subscribeLocalDay,
+} from "@waitron/shared";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -83,6 +90,7 @@ import {
   settleCommand,
   type ApprovalDecision,
 } from "@waitron/dashboard-modules/hours-ui";
+import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-button.js";
 
 type Entry = AttendanceDayView["record"]["entries"][number]["entry"];
@@ -349,16 +357,21 @@ export class AttendanceCorrectionsScreen extends LitElement {
     const close = this.hours?.monthClose;
     if (!close) return nothing;
     const instant = close.closedAt ?? close.scheduledCloseAt;
-    if (instant === null && close.holidayCoverageComplete && !close.canEdit) return nothing;
-    const at =
-      instant && formatRecentMinute(instant, currentLocale(), { timeZone: close.timeZone });
-    return html`<section data-month-close aria-label=${t("hours.month_close")}>
+    if (!instant) return nothing;
+    const day = calendarDateKey(instant, close.timeZone);
+    const sameYear = day.slice(0, 4) === calendarDateKey(Date.now(), close.timeZone).slice(0, 4);
+    const date = sameYear
+      ? formatDayAndMonth(day, currentLocale())
+      : formatAbsoluteDate(day, currentLocale());
+    const at = `${date} ${formatClockTime(instant, close.timeZone)}`;
+    return html`<div data-month-close role="group" aria-label=${t("hours.month_close")}>
       <p>
-        ${at ? fill(close.closedAt ? "hours.closed_at" : "hours.closes_at", { at }) : nothing}
-        ${close.canEdit ? html`<a href="/venue-settings/view/venue" aria-label=${t("hours.change_close")}>${t("action.change")}</a>` : nothing}
+        ${close.closedAt ? html`<wt-icon name="padlock"></wt-icon>` : nothing}
+        ${fill(close.closedAt ? "hours.closed_at" : "hours.closes_at", { at })}
+        ${close.canEdit && !close.closedAt ? html`<wt-button variant="ghost" href="/venue-settings/view/venue" aria-label=${t("hours.change_close")}>${t("action.change")}</wt-button>` : nothing}
       </p>
       ${close.holidayCoverageComplete ? nothing : html`<p>${t("hours.close_holiday_coverage")}</p>`}
-    </section>`;
+    </div>`;
   }
   #periodControls(disabled: boolean) {
     const from = this.periodFrom;

@@ -1,3 +1,4 @@
+import { mayOpenRule } from "../access-rule.js";
 import { html, type TemplateResult } from "lit";
 import type { DashboardApi } from "../api/client.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -111,3 +112,34 @@ export const CORE_SETTINGS_PANELS: readonly CoreSettingsPanel[] = [
       ></dashboard-venue-languages-panel>`,
   },
 ];
+
+export function coreSettingsPanels(
+  api: DashboardApi,
+  request: DashboardRequest,
+  permissions: readonly string[],
+  modules: readonly string[],
+  lateRefusalFor: (key: StringKey) => () => void,
+  continuation: DashboardPermissionContinuation,
+  changeTaxDetails?: () => void,
+) {
+  return CORE_SETTINGS_PANELS.filter(
+    (panel) =>
+      mayOpenRule(permissions, panel) &&
+      (panel.key !== "staff-hours" || modules.includes("workforce")),
+  ).map((panel) => ({
+    key: panel.key,
+    tab: panel.tab,
+    order: 0,
+    render: (onConnectionFailure?: VenueConnectionFailure) =>
+      panel.render(
+        api,
+        permissions.includes("venue.configure"),
+        lateRefusalFor,
+        permissions.includes("menu.manage"),
+        request,
+        onConnectionFailure,
+        continuation,
+        changeTaxDetails,
+      ),
+  }));
+}

@@ -65,9 +65,10 @@ it("links the monthly close date to Venue settings for an editor", async () => {
   await record(m.root);
   expect(m.root.querySelector("[data-month-close]")?.textContent).toContain("5 Feb 05:00");
   expect(m.root.textContent).toContain("Month closes");
+  expect(getComputedStyle(m.root.querySelector("[data-month-close]")!).borderTopWidth).toBe("0px");
   expect(m.root.textContent).toContain("The holiday calendar is incomplete.");
   expect(m.root.querySelector("[name=closeGraceDays]")).toBeNull();
-  expect(m.root.querySelector("[data-month-close] a")?.getAttribute("href")).toBe(
+  expect(m.root.querySelector("[data-month-close] wt-button[href]")?.getAttribute("href")).toBe(
     "/venue-settings/view/venue",
   );
 });
@@ -178,16 +179,16 @@ it("keeps the existing unresolved hours view beside the read-only close date", a
   await record(m.root);
   expect(m.root.querySelector("[data-month-close]")?.textContent).toContain("5 Feb 05:00");
   expect(m.root.querySelector("[data-save-close-grace]")).toBeNull();
-  expect(m.root.querySelector("[data-month-close] a")).toBeNull();
+  expect(m.root.querySelector("[data-month-close] wt-button[href]")).toBeNull();
   expect(m.root.textContent).toContain("Old pending hours");
   expect(m.root.querySelector("[data-month-issues]")).toBeNull();
 });
 
-it("shows no closing panel to a supervisor when there is no closing date", async () => {
+it.each([true, false])("omits a closing line without a date, canEdit %s", async (canEdit) => {
   const m = await mountManagerHours({
     monthClose: {
       graceDays: 3,
-      canEdit: false,
+      canEdit,
       scheduledCloseAt: null,
       closedAt: null,
       holidayCoverageComplete: true,
@@ -749,4 +750,22 @@ it("keeps ‹, the pay period, › and Today on one row on a phone in Spanish", 
   } finally {
     await page.viewport(viewport.width, viewport.height);
   }
+});
+
+it("marks a closed month with its actual day even on closing day, without Change", async () => {
+  const m = await mountManagerHours({
+    monthClose: {
+      graceDays: 0,
+      canEdit: true,
+      scheduledCloseAt: "2026-02-01T04:00:00Z",
+      closedAt: "2026-02-01T05:30:00Z",
+      holidayCoverageComplete: true,
+      timeZone: "Europe/Madrid",
+    },
+  });
+  await record(m.root);
+  const line = m.root.querySelector("[data-month-close]")!;
+  expect(line.textContent).toContain("Month closed 1 Feb 06:30");
+  expect(line.querySelector('wt-icon[name="padlock"]')).toBeTruthy();
+  expect(line.querySelector("[href]")).toBeNull();
 });

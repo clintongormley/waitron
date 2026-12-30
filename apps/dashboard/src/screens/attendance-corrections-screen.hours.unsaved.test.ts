@@ -162,6 +162,9 @@ it("saves a changed whole number of working days in Venue settings", async () =>
   expect(field.error).not.toBe(EMPTY_REQUIRED);
   expect(save().closest("wt-form-actions")?.error).toBe("");
   expect(field.shadowRoot?.querySelector('[part="unit"]')?.textContent?.trim()).toBe("days");
+  await change(m.root, "closeGraceDays", "1");
+  await m.el.updateComplete;
+  expect(field.unit).toBe("day");
   await change(m.root, "closeGraceDays", "0");
   await m.el.updateComplete;
   expect(save()).toHaveProperty("disabled", false);

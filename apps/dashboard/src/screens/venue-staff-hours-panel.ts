@@ -104,8 +104,11 @@ export class VenueStaffHoursPanel extends LitElement {
       })
       .catch(() => {});
   }
+  get #sharedFailure() {
+    return this.onConnectionFailure !== undefined && isUnreachableReadError(this.readError);
+  }
   override updated() {
-    this.hidden = this.model === null && !this.readError;
+    this.hidden = this.model === null && (!this.readError || this.#sharedFailure);
   }
   #begin() {
     if (!this.model || this.#scope) return;
@@ -173,7 +176,7 @@ export class VenueStaffHoursPanel extends LitElement {
         name="closeGraceDays"
         min="0"
         max="10"
-        unit=${t("hours.close_grace_unit")}
+        unit=${t(grace === "1" ? "hours.close_grace_one" : "hours.close_grace_unit")}
         .decreaseLabel=${(label: string) => fill("action.decrease", { label })}
         .increaseLabel=${(label: string) => fill("action.increase", { label })}
         required
@@ -190,6 +193,7 @@ export class VenueStaffHoursPanel extends LitElement {
           this.#scope?.changed();
         }}
       ></wt-number-stepper>
+      ${this.#holidayNote()}
       <wt-form-actions .error=${this.actionError}>
         <wt-button
           slot="cancel"
@@ -208,10 +212,15 @@ export class VenueStaffHoursPanel extends LitElement {
       </wt-form-actions>
     </div>`;
   }
+  #holidayNote() {
+    return this.model?.holidayCoverageComplete
+      ? nothing
+      : html`<p class="settings-note">${t("hours.close_holiday_coverage")}</p>`;
+  }
   override render() {
     const model = this.model;
     const editing = this.draft !== undefined;
-    return html`${this.readError ? (this.onConnectionFailure && isUnreachableReadError(this.readError) ? nothing : dashboardReadNotice(this.readError, () => this.#load())) : model === undefined ? this.#firstRead.render() : nothing}
+    return html`${this.readError ? (this.#sharedFailure ? nothing : dashboardReadNotice(this.readError, () => this.#load())) : model === undefined ? this.#firstRead.render() : nothing}
     ${
       model
         ? settingsCard({
@@ -234,7 +243,7 @@ export class VenueStaffHoursPanel extends LitElement {
                     },
                   ])
             }
-            ${model.holidayCoverageComplete ? nothing : html`<p class="settings-note">${t("hours.close_holiday_coverage")}</p>`}`,
+            ${editing ? nothing : this.#holidayNote()}`,
           })
         : nothing
     }`;

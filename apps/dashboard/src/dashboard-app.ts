@@ -179,7 +179,7 @@ import "./screens/appearance-screen.js";
 import "./screens/content-languages-screen.js";
 import { VENUE_SETTINGS_TABS, TAB_LABELS } from "./screens/venue-settings-screen.js";
 import type { VenueSettingsPanel, VenueSettingsTab } from "./screens/venue-settings-screen.js";
-import { CORE_SETTINGS_PANELS } from "./screens/venue-settings-panels.js";
+import { CORE_SETTINGS_PANELS, coreSettingsPanels } from "./screens/venue-settings-panels.js";
 import "./screens/approvals-screen.js";
 import "./screens/planned-actual-screen.js";
 import "./screens/purchases-screen.js";
@@ -2830,28 +2830,17 @@ export class DashboardApp extends LitElement {
   }
 
   #settingsPanels(): (VenueSettingsPanel & { order: number })[] {
-    const core = CORE_SETTINGS_PANELS.filter(
-      (panel) =>
-        this.#mayOpen(panel) &&
-        (panel.key !== "staff-hours" || this.#enabledModules.includes("workforce")),
-    ).map((panel) => ({
-      key: panel.key,
-      tab: panel.tab,
-      order: 0,
-      render: (onConnectionFailure?: VenueConnectionFailure) =>
-        panel.render(
-          this.api,
-          this.#sessionPermissions.includes("venue.configure"),
-          this.#lateRefusalFor,
-          this.#sessionPermissions.includes("menu.manage"),
-          this.request,
-          onConnectionFailure,
-          this.#permissionContinuation,
-          this.#activePanels.find(
-            ({ panel, handle }) => this.#mayRead(panel) && handle.changeTaxDetails,
-          )?.handle.changeTaxDetails,
-        ),
-    }));
+    const core = coreSettingsPanels(
+      this.api,
+      this.request,
+      this.#sessionPermissions,
+      this.#enabledModules,
+      this.#lateRefusalFor,
+      this.#permissionContinuation,
+      this.#activePanels.find(
+        ({ panel, handle }) => this.#mayRead(panel) && handle.changeTaxDetails,
+      )?.handle.changeTaxDetails,
+    );
     const modules = this.#activePanels
       .filter(({ panel }) => this.#mayRead(panel))
       .map(({ panel, handle }) => ({

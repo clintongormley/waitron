@@ -40,9 +40,19 @@ export const attendanceCorrectionsStyles = css`
   .screen[hidden] {
     display: none;
   }
-  [data-month-close] a {
-    color: var(--wt-color-primary);
-    margin-inline-start: var(--wt-space-2);
+  [data-month-close] {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  [data-month-close] p {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wt-space-1);
+  }
+  [data-month-close] wt-button {
+    --wt-action-text: var(--wt-color-primary-text);
+    --wt-action-font-size: var(--wt-font-size-sm);
   }
   .actions {
     display: flex;

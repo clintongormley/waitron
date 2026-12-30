@@ -360,15 +360,15 @@ it("protects the export draft when an Hours link changes the selected worker", a
   expect(root.querySelector('[name="attendancePerson"]')).toHaveProperty("value", "retained");
 });
 
-it("keeps a month-close draft when opening an Hours day and protects an Edit draft on Back", async () => {
+it("keeps the Venue settings link when opening an Hours day and protects an Edit draft on Back", async () => {
   const { el } = await mount(["workforce"], ["workforce.correct"], "supervisor", "/hours");
   const root = hoursScreen(el);
-  await expect.poll(() => root.querySelector('[name="closeGraceDays"]')).not.toBeNull();
-  await change(root, "closeGraceDays", "5");
+  const link = () => root.querySelector("[data-month-close] wt-button")?.getAttribute("href");
+  await expect.poll(link).toBe("/venue-settings/view/venue");
   await change(root, "attendanceDay", "2026-01-05");
   await userEvent.click(root.querySelector("[data-open-day]")!);
   await expect.poll(() => location.pathname).toBe(hoursDayAddress);
-  expect(root.querySelector('[name="closeGraceDays"]')).toHaveProperty("value", "5");
+  expect(link()).toBe("/venue-settings/view/venue");
   await expect.poll(() => root.querySelector("[data-edit-day]")).not.toBeNull();
   const editButton = root.querySelector("[data-edit-day]")!;
   const edit = page.elementLocator(editButton).getByRole("link");
@@ -399,7 +399,7 @@ it("keeps a month-close draft when opening an Hours day and protects an Edit dra
   await expect.poll(() => editor.open).toBe(false);
   expect(root.querySelector("[data-day]")).not.toBeNull();
   await expect.poll(() => root.activeElement).toBe(root.querySelector("[data-edit-day]"));
-  expect(root.querySelector('[name="closeGraceDays"]')).toHaveProperty("value", "5");
+  expect(link()).toBe("/venue-settings/view/venue");
 });
 
 it("leaves a replaced Hours day closed when its held read returns after Back", async () => {
