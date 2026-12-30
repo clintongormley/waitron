@@ -483,15 +483,15 @@ async function mountFailingDestinations(failure: () => Response, listError?: unk
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[role=status][aria-label]")).toBeNull(),
   );
-  expect(el.shadowRoot!.querySelector(".empty-read-message")?.textContent).toBe(
-    t("department_transfer.no_sent"),
-  );
   return { el, button, reads: () => reads };
 }
 
 it("a request whose destinations failed to load keeps Save disabled until Try again loads them", async () => {
   const { el, button, reads } = await mountFailingDestinations(() =>
     json({ error: { code: "server.internal", params: {} } }, 500),
+  );
+  expect(el.shadowRoot!.querySelector(".empty-read-message")?.textContent).toBe(
+    t("department_transfer.none_waiting"),
   );
   await vi.waitFor(() =>
     expect(
@@ -510,6 +510,7 @@ it("a request whose destinations cannot reach the box, under a list that cannot 
     throw new TypeError("offline");
   }, new TypeError("offline"));
   await vi.waitFor(() => expect(button("[data-first-read-retry]").loading).toBe(false));
+  expect(el.shadowRoot!.querySelector(".empty-read-message")).toBeNull();
   expect(el.shadowRoot!.querySelectorAll(".first-read-notice")).toHaveLength(1);
   expect(button("[data-save-transfer]").disabled).toBe(true);
   expect(button("[data-cancel-transfer]").disabled).toBe(false);

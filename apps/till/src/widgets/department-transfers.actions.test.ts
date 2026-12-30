@@ -190,10 +190,10 @@ it("keeps the incoming request visible while the detail loads, then shows empty 
   expect(root.querySelector("wt-placeholder")).toBeNull();
   const messages = () =>
     [...root.querySelectorAll(".empty-read-message")].map((row) => row.textContent);
-  expect(messages()).toEqual([t("department_transfer.no_work"), t("department_transfer.no_sent")]);
+  expect(messages()).toEqual([t("department_transfer.no_work")]);
   el.snapshot = { ...el.snapshot, incoming: [] };
   await el.updateComplete;
-  expect(messages()).toContain(t("department_transfer.empty"));
+  expect(messages()).toContain(t("department_transfer.none_waiting"));
 });
 
 function click(el: TillDepartmentTransfers, selector: string) {
@@ -1318,7 +1318,7 @@ it("a list that recovers while its Try again has focus moves focus to the list's
   await el.updateComplete;
   expect(notice(el)).toBeNull();
   expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("wt-dialog > h3"));
-  expect(el.shadowRoot!.activeElement?.textContent).toBe(t("department_transfer.incoming"));
+  expect(el.shadowRoot!.activeElement?.textContent).toBe(t("department_transfer.to_answer"));
 });
 
 it("a heading that took focus after Try again stops being focusable once focus leaves it", async () => {

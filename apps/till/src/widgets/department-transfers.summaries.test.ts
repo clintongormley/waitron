@@ -288,3 +288,60 @@ for (const locale of ["en-GB", "es-ES"]) {
     }
   });
 }
+
+it("folds both directions of history by answer time and leaves pending requests outside", async () => {
+  const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
+    api: new TillApi("", async () => new Response("{}")),
+    open: true,
+    snapshot: {
+      incoming: [incoming],
+      sent: [
+        { ...sent, resolvedAt: "2026-10-07T09:05:00.000Z" },
+        { ...incoming, id: "waiting" },
+      ],
+      receivedHistory: [
+        {
+          ...incoming,
+          id: "withdrawn",
+          status: "withdrawn",
+          createdAt: "2026-10-07T08:30:00.000Z",
+          resolvedAt: "2026-10-07T09:10:00.000Z",
+        },
+        { ...incoming, id: "accepted", status: "accepted", resolvedAt: "2026-10-07T09:02:00.000Z" },
+      ],
+      receivingAllowed: true,
+      notifications: [],
+      error: undefined,
+    },
+  });
+  const root = el.shadowRoot!;
+  const headings = () =>
+    [...root.querySelectorAll("wt-dialog > h3")].map((heading) => heading.textContent);
+  expect(headings()).toEqual(["To answer", "Sent, not answered yet"]);
+  const earlier = () => root.querySelector("wt-disclosure");
+  expect(earlier()?.open).toBe(false);
+  expect(root.querySelector("[data-sent=waiting] [data-withdraw-transfer]")).not.toBeNull();
+  expect(root.querySelector("[data-incoming] [data-view]")).not.toBeNull();
+  earlier()!.shadowRoot!.querySelector("button")!.click();
+  await expect.poll(() => earlier()?.open).toBe(true);
+  expect([...earlier()!.querySelectorAll("time")].map((time) => time.dateTime)).toEqual([
+    "2026-10-07T09:10:00.000Z",
+    "2026-10-07T09:05:00.000Z",
+    "2026-10-07T09:02:00.000Z",
+  ]);
+  expect(earlier()!.textContent).toContain(sent.reason);
+  expect(earlier()!.querySelector("wt-button")).toBeNull();
+  el.open = false;
+  await el.updateComplete;
+  el.open = true;
+  await el.updateComplete;
+  expect(earlier()?.open).toBe(false);
+  el.snapshot = { ...el.snapshot, sent: [], receivedHistory: [] };
+  await el.updateComplete;
+  expect(earlier()).toBeNull();
+  expect(headings()).toEqual(["To answer"]);
+  el.snapshot = { ...el.snapshot, incoming: [] };
+  await el.updateComplete;
+  expect(headings()).toEqual([]);
+  expect(root.querySelector(".empty-read-message")?.textContent).toBe("No transfers waiting.");
+});

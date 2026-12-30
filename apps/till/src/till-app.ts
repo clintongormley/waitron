@@ -6621,7 +6621,6 @@ export class TillApp extends TillStartup {
                           .canCloseDrawer=${this.deviceEquipment?.drawerPrinterId != null}
                           .waiterFloat=${signingIn ? undefined : { api: this.api, session: this.#operatorSession, canMove: this.#mayOpenDrawer }}
                           .transferAvailable=${transfers !== undefined}
-                          .floorTransferActionable=${this.#transfers.actionable}
                           @open-transfers=${this.#transfers.open}
                           .transferCount=${this.#transfers.incoming?.length}
                           .loadLocales=${this.#languages.loadLocales}

@@ -227,7 +227,6 @@ export class TillShell extends LitElement {
   @state() clockMessageClosed = false;
   @property({ attribute: false }) transferCount?: number;
   @property({ type: Boolean }) transferAvailable = false;
-  @property({ attribute: false }) floorTransferActionable?: boolean;
   @property({ attribute: false }) affordances: ShellAffordance[] = [];
   @property({ attribute: false }) loadLocales?: () => Promise<{ code: string; label: string }[]>;
   /** Suppresses the whole operator `<header>`: a kitchen display shows its board, no operator

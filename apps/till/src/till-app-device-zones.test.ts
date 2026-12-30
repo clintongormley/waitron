@@ -6823,8 +6823,17 @@ describe("a handheld's zones", () => {
   const acceptZones = (el: TillApp) =>
     el.shadowRoot!.querySelector("till-department-transfers")!.serviceZones.map((zone) => zone.id);
 
-  it.each(["empty", "outgoing", "unread", "failed refresh", "saved bill", "answered"] as const)(
-    "shows the Floor transfer action for %s",
+  const transferStates = [
+    "empty",
+    "outgoing",
+    "unread",
+    "failed refresh",
+    "saved bill",
+    "answered",
+    "history",
+  ] as const;
+  it.each(transferStates)(
+    "keeps Department transfers available on the till even with no waiting requests (%s)",
     async (state) => {
       await pageAt(390, 844);
       try {
@@ -6844,6 +6853,20 @@ describe("a handheld's zones", () => {
         };
         const incoming = vi.fn(async () => {
           if (state === "unread") throw new Error("Server down");
+          if (state === "history")
+            return {
+              receiving: true,
+              count: 0,
+              requests: [],
+              receivedHistory: [
+                {
+                  ...request,
+                  status: "declined" as const,
+                  reason: "Too late",
+                  resolvedAt: "2026-10-07T09:10:00.000Z",
+                },
+              ],
+            };
           return { receiving: false, count: 0, requests: [] };
         });
         const sent = vi.fn(async () => ({
@@ -6868,7 +6891,7 @@ describe("a handheld's zones", () => {
           ["payment.take"],
         );
         if (state === "failed refresh") {
-          await expect.poll(() => shell(el).floorTransferActionable).toBe(false);
+          await expect.poll(() => incoming.mock.calls.length).toBe(1);
           incoming.mockRejectedValue(new Error("Server down"));
           await vi.waitFor(() => expect(stream.reads).not.toHaveLength(0));
           stream.event("ready");
@@ -6908,31 +6931,38 @@ describe("a handheld's zones", () => {
         await userEvent.click(menu.shadowRoot!.querySelector("button")!);
         await slidIn(actionSheetPart(menu.shadowRoot!));
         const entry = page.getByRole("button", { name: "Department transfers", exact: true });
+        await expect.poll(() => entry.query(), { timeout: 1_000 }).not.toBeNull();
+        await entry.click();
+        const transfers = el.shadowRoot!.querySelector("till-department-transfers")!;
+        await expect.poll(() => transfers.open).toBe(true);
         if (state === "empty") {
-          expect(menu.querySelector("[data-open-transfers]")).toBeNull();
-        } else {
-          await expect.poll(() => entry.query(), { timeout: 1_000 }).not.toBeNull();
+          expect(transfers.shadowRoot!.querySelector(".empty-read-message")?.textContent).toBe(
+            "No transfers waiting.",
+          );
+        }
+        if (state === "history") {
+          expect(shell(el).transferCount).toBe(0);
+          expect(floor(el)!.shadowRoot!.querySelector("[data-transfer-job]")).toBeNull();
+          expect(transfers.shadowRoot!.querySelector("wt-disclosure")?.textContent).toContain(
+            "Too late",
+          );
+        }
+        if (state === "answered") {
+          expect(transfers.shadowRoot!.querySelector("[data-sent=sent-1]")?.textContent).toContain(
+            "Closing",
+          );
+          await page
+            .elementLocator(transfers.shadowRoot!.querySelector("[data-close-transfers]")!)
+            .click();
+          await expect.poll(() => transfers.open).toBe(false);
+          await page.elementLocator(transfers.shadowRoot!.querySelector("[data-dismiss]")!).click();
+          await expect.poll(() => transfers.shadowRoot!.querySelector("[data-dismiss]")).toBeNull();
+          await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+          await slidIn(actionSheetPart(menu.shadowRoot!));
           await entry.click();
-          const transfers = el.shadowRoot!.querySelector("till-department-transfers")!;
-          await expect.poll(() => transfers.open).toBe(true);
-          if (state === "answered") {
-            expect(
-              transfers.shadowRoot!.querySelector("[data-sent=sent-1]")?.textContent,
-            ).toContain("Closing");
-            await page
-              .elementLocator(transfers.shadowRoot!.querySelector("[data-close-transfers]")!)
-              .click();
-            await expect.poll(() => transfers.open).toBe(false);
-            await page
-              .elementLocator(transfers.shadowRoot!.querySelector("[data-dismiss]")!)
-              .click();
-            await expect
-              .poll(() => shell(el).floorTransferActionable, { timeout: 1_000 })
-              .toBe(false);
-            await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-            await slidIn(actionSheetPart(menu.shadowRoot!));
-            expect(menu.querySelector("[data-open-transfers]")).toBeNull();
-          }
+          await expect
+            .poll(() => transfers.shadowRoot!.querySelector("wt-disclosure")?.textContent)
+            .toContain("Closing");
         }
       } finally {
         await resetPage();

@@ -1,3 +1,4 @@
+import { departmentTransferList } from "./department-transfer-list.js";
 import { departmentTransferStyles } from "./department-transfer-styles.js";
 import { transferChoices } from "./transfer-choices.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
@@ -665,6 +666,7 @@ export class TillDepartmentTransfers extends LitElement {
   }
 
   #summary(row: DepartmentTransfer, incoming: boolean) {
+    const time = row.resolvedAt ?? row.createdAt;
     const label =
       row.summary === undefined
         ? null
@@ -684,7 +686,7 @@ export class TillDepartmentTransfers extends LitElement {
               ${row.counts === undefined ? nothing : orderCounts(row.counts)}
               <p>${row.summary.sourceDepartmentName} → ${row.summary.destinationDepartmentName}</p>`
       }
-      <time datetime=${row.createdAt}>${formatRecentMinute(row.createdAt, currentLocale())}</time>
+      <time datetime=${time}>${formatRecentMinute(time, currentLocale())}</time>
       ${row.reason === null ? nothing : html`<p>${row.reason}</p>`}
     </div>`;
   }
@@ -942,15 +944,12 @@ export class TillDepartmentTransfers extends LitElement {
                     )
               }
               ${fromJob ? this.#currentTab() : nothing}
-              ${
-                snapshot.receivingAllowed !== true
-                  ? nothing
-                  : html`<h3>${t("department_transfer.incoming")}</h3>
-                      <ul>
-                        ${snapshot.incoming.map((row) => html`<li data-incoming=${row.id}>${this.#summary(row, true)}<wt-button data-view variant="secondary" @click=${() => void this.#view(row.id)}>${t("department_transfer.view")}</wt-button></li>`)}
-                      </ul>
-                      ${snapshot.incoming.length === 0 ? emptyReadMessage(t("department_transfer.empty")) : nothing}`
-              }
+              ${departmentTransferList(snapshot, this.#senderRows(), {
+                summary: (row, incoming) => this.#summary(row, incoming),
+                view: (id) => void this.#view(id),
+                withdraw: (row) => void this.#withdraw(row),
+                disabled: this.busy || this.action !== undefined,
+              })}
               ${fromJob ? nothing : this.#currentTab()}
               ${
                 this.action === "request"
@@ -965,11 +964,6 @@ export class TillDepartmentTransfers extends LitElement {
                         >`
                     : nothing
               }
-              <h3>${t("department_transfer.sent")}</h3>
-              <ul>
-                ${this.#senderRows().map((row) => html`<li data-sent=${row.id}>${this.#summary(row, false)}${row.status === "pending" ? html`<wt-button data-withdraw-transfer variant="secondary" ?disabled=${this.busy || this.action !== undefined} @click=${() => void this.#withdraw(row)}>${t("department_transfer.withdraw")}</wt-button>` : nothing}</li>`)}
-              </ul>
-              ${this.#senderRows().length === 0 ? emptyReadMessage(t("department_transfer.no_sent")) : nothing}
               <wt-form-actions
                 slot="footer"
                 .error=${this.action === undefined ? this.actionError : ""}

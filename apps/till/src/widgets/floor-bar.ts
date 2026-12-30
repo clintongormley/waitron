@@ -131,13 +131,8 @@ export function floorHoursRows(busy: boolean, count: number, press: () => void) 
   </button>`;
 }
 
-export function floorTransferRow(
-  shell: Pick<TillShell, "transferAvailable" | "transferCount" | "floorTransferActionable">,
-  open: () => void,
-) {
+export function floorTransferRow(shell: Pick<TillShell, "transferAvailable">, open: () => void) {
   if (!shell.transferAvailable) return nothing;
-  const available = shell.floorTransferActionable ?? shell.transferCount !== 0;
-  if (!available) return nothing;
   return floorMoreRow(t("department_transfer.title"), open, {
     help: "help.more.transfers",
     transfers: true,

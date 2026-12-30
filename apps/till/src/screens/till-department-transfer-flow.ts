@@ -155,18 +155,6 @@ export class TillDepartmentTransferFlow {
   get incoming() {
     return this.snapshot?.receivingAllowed === true ? this.snapshot.incoming : undefined;
   }
-  get actionable() {
-    const transfers = this.snapshot;
-    return (
-      transfers !== undefined &&
-      (transfers.receivingAllowed === undefined ||
-        transfers.error !== undefined ||
-        transfers.incoming.length > 0 ||
-        transfers.sent.some(({ status }) => status === "pending") ||
-        transfers.notifications.length > 0 ||
-        this.currentTabId !== undefined)
-    );
-  }
   readonly open = (event: CustomEvent<TransferEntry | PaidSource | null>) => {
     this.#queue = event.detail ?? true;
     this.#options.host.requestUpdate();
