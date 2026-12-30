@@ -596,6 +596,23 @@ it("View payments dates each refund and opens Refund on the chosen payment", asy
     .toBe("pay-2");
 });
 
+it("announces another till's revision without moving focus", async () => {
+  const stream = liveReadFixture();
+  const { el } = await openFromBills({ readLiveEvents: stream.read });
+  const title = inOwn(el, '[slot="title"]')!;
+  const message = () => inOwn(el, "[data-bill-changed]")?.textContent.trim();
+  expect(message()).toBeFalsy();
+  box.balance = { total: "40.00", outstanding: "-20.00", overpaid: "20.00" };
+  box.bill = { revision: 7, ...box.balance };
+  box.unchanged = false;
+  stream.event("ready");
+  stream.event("change", '[{"type":"working_orders"}]');
+  await expect.poll(() => foot(el)).toEqual([["Refund €20.00", "primary"]]);
+  expect(message()).toBe("Changed on another device.");
+  expect(inOwn(el, "[data-bill-changed]")!.getAttribute("role")).toBe("status");
+  expect(own(el)!.shadowRoot!.activeElement).toBe(title);
+});
+
 it("puts the focus on its title, read out as one line, and back on the dish after its sheet", async () => {
   const { el } = await openFromBills();
   const title = inOwn(el, '[slot="title"]')!;

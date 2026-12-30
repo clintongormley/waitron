@@ -17,6 +17,7 @@ export type OwnScreenBill = Extract<BillReopening, { reopened: true }> & {
 
 export class ReopenedBillSession {
   bill?: OwnScreenBill;
+  changedElsewhere = false;
   /** The first read's stage, until it has answered. */
   stage: FirstReadView = "quiet";
   /** The venue's, or this device's until the box has said. */
@@ -29,7 +30,7 @@ export class ReopenedBillSession {
     types: TILL_LIVE_TYPES.tableOrder!,
     intervalMs: 5000,
     quietWhileConnected: true,
-    run: () => void this.read(),
+    run: () => void this.read(true),
   };
 
   constructor(
@@ -38,6 +39,7 @@ export class ReopenedBillSession {
     live: TillLiveConnection | undefined,
     private readonly host: {
       changed(): void;
+      editing?(): boolean;
       /** The bill is closed, or is at a table: its own screen has nothing left to show. */
       left(at: { partyId: string } | { receipt: NewestReceipt | undefined }): void;
     },
@@ -78,20 +80,24 @@ export class ReopenedBillSession {
   }
 
   /** Reads the bill again; resolves after a read that started after this call. */
-  read(): Promise<void> {
+  read(passive = false): Promise<void> {
+    this.#passive = passive && !this.host.editing?.();
+    if (!passive) this.changedElsewhere = false;
     this.#again = true;
     return (this.#reading ??= this.#run());
   }
 
+  #passive = false;
+
   async #run(): Promise<void> {
     while (this.#again && !this.ended) {
       this.#again = false;
-      await this.#once();
+      await this.#once(this.#passive);
     }
     this.#reading = undefined;
   }
 
-  async #once(): Promise<void> {
+  async #once(passive: boolean): Promise<void> {
     const { api, billId } = this;
     try {
       const read = await withinLimit(
@@ -114,6 +120,8 @@ export class ReopenedBillSession {
       if (read === undefined) throw new TypeError("no answer");
       this.#polling.quietWhileConnected = true;
       if (!("tab" in read)) return this.host.left(read);
+      if (this.bill && this.bill.bill.revision !== read.bill.revision)
+        this.changedElsewhere = passive && this.#passive && !this.host.editing?.();
       this.bill = read;
     } catch (error) {
       if (this.ended) return;

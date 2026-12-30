@@ -94,6 +94,13 @@ export class ReopenedBillNavigation {
     if (this.#reopenedHere !== billId) this.#reopenedHere = undefined;
     const opened = new ReopenedBillSession(billId, app.app.api, app.box().live, {
       changed: () => app.app.requestUpdate(),
+      editing: () =>
+        app.tillAdjustments().sheetOpen() ||
+        app.placement.billDiscounts.removing !== null ||
+        this.#keeping === opened ||
+        this.#close.busy(billId) ||
+        app.billPaying?.billId === billId ||
+        app.refunds().app.billRefunding?.billId === billId,
       left: (at) => {
         if (this.session !== opened) return;
         if ("receipt" in at) {
@@ -308,6 +315,7 @@ export class ReopenedBillNavigation {
         slot="drill"
         .billId=${billId}
         .bill=${session.bill}
+        .changedElsewhere=${session.changedElsewhere}
         .stage=${session.stage}
         .timeZone=${session.timeZone}
         .closes=${this.#foot(session)}

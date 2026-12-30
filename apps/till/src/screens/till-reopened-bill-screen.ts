@@ -142,6 +142,7 @@ export class TillReopenedBillScreen extends LitElement {
   ];
 
   @property({ attribute: false }) billId = "";
+  @property({ type: Boolean }) changedElsewhere = false;
   @property({ attribute: false }) bill?: OwnScreenBill;
   @property({ attribute: false }) stage: FirstReadView = "quiet";
   @property({ attribute: false }) timeZone?: string;
@@ -396,15 +397,22 @@ export class TillReopenedBillScreen extends LitElement {
             : nothing,
       }),
       rows: bill
-        ? html`${this.#follow.render()} ${this.#dishes(bill, discount, takeOff)}
-          ${billOrderTotals({
-            balance: bill.balance,
-            takesPayment: !!this.keep && !this.moneyMoves,
-            busy: false,
-            refundInFoot: true,
-            onGiveBack: () => this.viewPayments(),
-            onKeepAsTip: (amount) => this.keep?.(amount),
-          })}`
+        ? html`<p
+              class=${this.changedElsewhere ? "bill-gone" : "visually-hidden"}
+              role="status"
+              data-bill-changed
+            >
+              ${this.changedElsewhere ? t("reopened.changed_bill") : nothing}
+            </p>
+            ${this.#follow.render()} ${this.#dishes(bill, discount, takeOff)}
+            ${billOrderTotals({
+              balance: bill.balance,
+              takesPayment: !!this.keep && !this.moneyMoves,
+              busy: false,
+              refundInFoot: true,
+              onGiveBack: () => this.viewPayments(),
+              onKeepAsTip: (amount) => this.keep?.(amount),
+            })}`
         : firstReadFailed(this.stage)
           ? firstReadNotice(this.stage, this.retry, true)
           : firstOrderRead(this.stage),

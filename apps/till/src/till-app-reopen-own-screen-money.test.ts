@@ -542,6 +542,9 @@ describe("a discount on a finished table's reopened bill", () => {
     expect(api.applyAdjustment!.mock.lastCall![1]).not.toHaveProperty("replacesDiscountId");
     await expect.poll(() => foot(el)).toEqual([["Refund €20.00", "primary"]]);
     expect(removable(el)).toEqual(["d-1"]);
+    expect(
+      own(el)!.shadowRoot!.querySelector("[data-bill-changed]")?.textContent.trim(),
+    ).toBeFalsy();
 
     removes(el)[0]![1].click();
     await expect.poll(() => foot(el)).toEqual([["Close, no changes", "secondary"]]);
