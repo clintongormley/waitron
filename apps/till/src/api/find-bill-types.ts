@@ -187,6 +187,7 @@ type BookingParty = { partyId: string; expectedPartyRevision: number };
 type BookingBill = { workingOrderId: string; revision: number };
 export type BookingDestination = BookingParty | (BookingParty & BookingBill);
 export interface FoundBooking extends UpcomingBooking {
+  paymentDay: boolean;
   contactPhone: string | null;
   notes: string | null;
   tableId: string | null;

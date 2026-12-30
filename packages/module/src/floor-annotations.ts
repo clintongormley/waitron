@@ -59,7 +59,10 @@ export interface FloorAnnotator {
       tx: Transaction,
       now: Date,
       tableId: string,
-      waitingTotal?: (saleIds: readonly string[]) => Promise<string | undefined>,
+      waitingTotal?: (
+        saleIds: readonly string[],
+        bookingDate: string,
+      ) => Promise<string | undefined>,
     ): Promise<FloorSeatBooking | null>;
     open<T extends { tabId: string }>(
       tx: Transaction,

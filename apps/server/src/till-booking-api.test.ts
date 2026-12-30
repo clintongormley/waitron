@@ -130,6 +130,7 @@ it("everybody reads name, phone and note, the payments, and who may approve a ch
     booking: {
       id,
       bookingDate: day,
+      paymentDay: false,
       bookingTime: "21:00:00",
       partySize: 4,
       contactName: "Marta Ruiz",
@@ -348,6 +349,7 @@ it("rejects payments outside this and the previous business day before cutover",
   const { partyId, revision, tabId } = await seatedWith(venue);
   for (const offset of [0, -3, -2]) {
     const id = await book({ bookingDate: addDay(venueToday(), offset) });
+    expect.soft((await read(id)).json).toMatchObject({ booking: { paymentDay: offset === -2 } });
     const answer = await send(venue.app, venue.cookie, "POST", `/api/bookings/${id}/assign`, {
       submissionId: randomUUID(),
       workingOrderId: tabId,

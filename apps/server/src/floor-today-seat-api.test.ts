@@ -63,10 +63,10 @@ useVenueDb({
   },
 });
 
-function mountedApi(floorAnnotators = enabledFloorAnnotators(ALL_MODULES)): Hono {
+function mountedApi(floorAnnotators = enabledFloorAnnotators(ALL_MODULES), now = NOW): Hono {
   // Fixed so a run across the venue's 05:00 day change keeps the room it read:
   // docs/developers/testing-guide.md#a-floor-test-pins-the-till-apis-clock-away-from-the-day-change
-  const clock: TrustedClock = { ...v.clock, now: () => ({ ...v.clock.now(), instant: NOW }) };
+  const clock: TrustedClock = { ...v.clock, now: () => ({ ...v.clock.now(), instant: now }) };
   const mounted = new Hono();
   mountTillApi(
     mounted,
@@ -639,9 +639,9 @@ it("reads private booking details only on opening a free table's seating screen"
   expect(booking).toMatchObject({ status: "booked", tabId: null, tableId: a });
 });
 
-async function prepaidTable() {
+async function prepaidTable(time?: string) {
   const { a } = await threeTables();
-  const bookingId = await book(a, "Mia");
+  const bookingId = await book(a, "Mia", time);
   const issue = (amount: string) =>
     issueBookingPayment(
       { venue: { ...v, adminId: OPERATOR } },
@@ -650,6 +650,15 @@ async function prepaidTable() {
     );
   return { a, bookingId, first: await issue("4.00"), second: await issue("6.00") };
 }
+
+it("shows the calendar day's booking before cutover without offering its payment", async () => {
+  const { a, bookingId } = await prepaidTable("02:45");
+  const early = mountedApi(undefined, new Date("2026-10-10T00:30:00Z"));
+  const answer = await early.request(`/api/tables/${a}/seat-booking`, { headers: { cookie } });
+  const { booking } = await answer.json();
+  expect(booking.id).toBe(bookingId);
+  expect(booking).not.toHaveProperty("paid");
+});
 
 it("seats a booking with both payments on its open bill exactly once", async () => {
   const { a, bookingId, first, second } = await prepaidTable();
