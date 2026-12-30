@@ -56,7 +56,7 @@ export class RotaDay extends LitElement {
       }
       .off {
         color: var(--wt-color-text-muted);
-        margin-block-start: var(--wt-space-2);
+        margin-block: var(--wt-space-3) 0;
       }
       .person {
         display: block;

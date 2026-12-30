@@ -182,6 +182,12 @@ export class RotaScreen extends LitElement {
     }
   }
 
+  private keepWeekForBack() {
+    // A later choice changes the defaults even for earlier history entries.
+    if (this.view === "week" && (!this.url.read("area") || !this.url.read("by")))
+      void this.url.write(this.choice, true);
+  }
+
   private readonly open = (
     view: string,
     params: Record<string, string>,
@@ -189,6 +195,7 @@ export class RotaScreen extends LitElement {
   ) => {
     const current = new URL(navigationGuardFor(window)?.href ?? location.href);
     const replace = options?.replace ?? false;
+    if (!replace) this.keepWeekForBack();
     const painterOpen = this.url.read("painter") !== null;
     const by = this.url.read("by");
     const origin =
@@ -197,8 +204,6 @@ export class RotaScreen extends LitElement {
         : current;
     if (view === "rota" && this.canWeek) {
       if (params.area && (params.by === "person" || params.by === "role")) {
-        // Back must resolve the old entry before a new preference changes its defaults.
-        if (!this.url.read("area") || !by) void this.url.write(this.choice, true);
         rememberChoice({ area: params.area, by: params.by });
       }
       this.write(
@@ -264,6 +269,7 @@ export class RotaScreen extends LitElement {
   }
 
   private switchView(view: RotaViewName, area: string | null) {
+    this.keepWeekForBack();
     this.picked = this.view === "month" ? this.picked : undefined;
     const chosen =
       view === "month" && area === "everyone"

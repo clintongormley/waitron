@@ -676,8 +676,7 @@ export class RotaView extends LitElement {
     this.open("rota", { week: this.week, area, by });
   }
   #go(week: string) {
-    const area = this.params.area;
-    this.open("rota", { week, ...(area ? { area } : {}) });
+    this.open("rota", { week, ...this.params });
   }
   /** A week arrow: the phone keeps its weekday in the week it moves to. */
   #stepWeek(days: number) {
@@ -1000,7 +999,9 @@ export class RotaView extends LitElement {
         @open-day=${this.#openDay}
         @pointerdown=${(e: PointerEvent) => this.#swipe.start(e)}
       ></rota-day>`;
-    if ((this.layout ?? layoutFor(show)) === "person")
+    if ((this.layout ?? layoutFor(show)) === "person") {
+      if (show.kind === "area" && !hasStaffing(read, show) && !peopleShown(read, show).length)
+        return nothing;
       return html`<rota-by-person
         .show=${show}
         .today=${this.today}
@@ -1012,6 +1013,7 @@ export class RotaView extends LitElement {
         @edit-shift=${this.#editShift}
         @open-day=${this.#openDay}
       ></rota-by-person>`;
+    }
     if (
       rotaModel(read, show, "role").roles.length === 0 &&
       !read.days.some((d) => d.notInSlot.length > 0)

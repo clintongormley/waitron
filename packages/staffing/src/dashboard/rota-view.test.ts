@@ -2648,6 +2648,7 @@ it("offers Everyone instead of pointing at a missing person row", async () => {
   Object.assign(el, { layout: "person" });
   await el.updateComplete;
   expect(q(el, "[data-test=no-shifts-hint]")).toBeNull();
+  expect(q(el, "rota-by-person")).toBeNull();
   q<HTMLElement>(el, "[data-test=unpainted] [data-test=show-everyone]")!.click();
   expect(el.open).toHaveBeenCalledWith("rota", {
     week: "2026-11-30",
