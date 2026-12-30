@@ -283,6 +283,19 @@ describe("POST /api/working-orders/:id/reopen", () => {
     expect(bill).toEqual({ status: "open", partyId: party.partyId, state: "closed" });
   });
 
+  it("says a bill whose table has finished is not at a table, and nothing of one that is", async () => {
+    const seated = await printedTableBill();
+    expect((await reopen(seated.tabId)).json).not.toHaveProperty("atTable");
+
+    const party = await printedTableBill();
+    await payInCash(venue, party.tabId, "18.00");
+    await finishTable(venue, party);
+    expect((await reopen(party.tabId)).json).toMatchObject({
+      workingOrderId: party.tabId,
+      atTable: false,
+    });
+  });
+
   it("reopens a bill again once its first reopening has closed", async () => {
     const party = await printedTableBill();
     const first = await reopen(party.tabId);

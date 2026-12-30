@@ -29,6 +29,7 @@ import { readClosingCorrection } from "./refund-receipt-way.js";
 import { requestCfg } from "./request-config.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import type { Run } from "./till-api-errors.js";
+import { readBillReopening, readBillsOffTable } from "./reopened-bill-read.js";
 import { readTillPartyBills } from "./till-party-bills.js";
 import {
   overridePinAttempts,
@@ -37,7 +38,7 @@ import {
   requireRevision,
   requireUuidId,
 } from "./till-request-fields.js";
-import { assertRequestDevice, requireSession } from "./till-session.js";
+import { assertRequestDevice, requireSession, withSessionRead } from "./till-session.js";
 import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import { readClosedCounterOrder, readHeldOrder } from "./working-order-held-read.js";
 import { checkZones } from "./zone-access.js";
@@ -54,6 +55,21 @@ export function mountBillReopenApi(
   run: Run,
   pinThrottle: PinThrottle,
 ): void {
+  app.get("/api/working-orders/:id/reopening", (c) =>
+    run(c, log, async () => {
+      const answer = await withSessionRead(deps, c, async (tx, session) => {
+        await authorize(tx, { sessionId: session.sessionId, permission: "payment.take" });
+        await assertRequestDevice(deps, c, session);
+        assertMayReopenPrinted(session.device, { stopsDishes: false });
+        const cfg = requestCfg(deps.cfg, session);
+        const id = requireUuidId(c.req.param("id"), "working_order.not_found").toLowerCase();
+        await checkZones(tx, session, [{ orderId: id }]);
+        return readBillReopening(tx, deps, cfg, log, id);
+      });
+      return c.json(answer);
+    }),
+  );
+
   app.post("/api/working-orders/:id/reopen", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, { permission: "payment.take" });
@@ -85,7 +101,8 @@ export function mountBillReopenApi(
           );
           await holdReceiptDiscountsAgain(tx, id);
           // Read before the commit, so an answer that cannot be read leaves the bill closed.
-          return readBill(tx, cfg, id, partyId);
+          const bill = await readBill(tx, cfg, id, partyId);
+          return (await readBillsOffTable(tx, [id])).has(id) ? { ...bill, atTable: false } : bill;
         }),
       );
       return c.json(answer);

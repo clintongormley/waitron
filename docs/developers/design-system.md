@@ -838,6 +838,8 @@ then takes at least the Back button's width, up to about a third of the bar, and
 trailing action wider than the Back label can pull a long title off centre.
 When the bar’s width is less than 18.7 times the title font size, the default title and subtitle
 wrap without moving the controls down. Set `single-line` on Order to prevent automatic wrapping.
+In a wider bar a long subtitle is cut at its end. Set `subtitle-end` to the last words of `subtitle` to
+cut what comes before them first.
 `focusHeading()` focuses the heading without making it a Tab stop.
 Style `::part(bar)` when the approved screen uses the Back control on a transparent surface.
 The till’s `renderDishOptionsPanel` uses `wt-top-bar`’s icon-only Back with the dialog’s leave
@@ -1725,10 +1727,11 @@ arrow the same way opens the page after the one being opened. The till calls `sl
 shown as a list, and `slideIn` on every other page that opens a map; a page to a counter's list calls neither, calls `slideBack` on a `slideAway` under way, and the room goes back to rest. All zones and a list do not slide
 themselves: the name on a blank plan does, and on the way in the page replaces that once it is in.
 
-`navigationBar(shell, order, more, emit, bills)` in `apps/till/src/widgets/floor-bar.ts` draws the till bar.
-Pass the More template and set `order` for Menu. Set `bills` to true for Bills, false for Tables or
-leave it unset on an order. Tables and Bills emit `screen-select` with `screen: "floor"` and the
-chosen `bills` flag. Menu calls `shell.openOrderMenu()`.
+`navigationBar(shell, order, more, emit, tables)` in `apps/till/src/widgets/floor-bar.ts` draws the till bar.
+Pass the More template, and set `order` for Menu and `tables` for Tables. Bills lights by itself on the
+Bills page, on a reopened bill's own screen, on a refund acknowledgment opened from
+Bills and on a receipt whose Back says **Bills**. Tables emits `screen-select` with `screen: "floor"`, Bills emits `find-bill`, and Menu calls
+`shell.openOrderMenu()`.
 From 800 px wide, the buttons line up with the order column at the right, 420 px across in landscape
 and 400 px in portrait. On smaller screens they
 share the whole bar. The strip spans the floor, Counter list and Bills at both sizes.

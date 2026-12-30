@@ -1202,7 +1202,7 @@ describe("A737 Find a bill page", () => {
       emit(view, "find-transaction-open", { row: transactionRow() });
       await expect.poll(() => ticket(el)).not.toBeNull();
       expect(view.hidden).toBe(true);
-      expect(selectedTab(el)).toBeNull();
+      expect(selectedTab(el)?.textContent?.trim()).toBe(t("floor.bills"));
       history.back();
       await expect.poll(() => ticket(el)).toBeNull();
       expect(location.pathname).toBe(findPath);

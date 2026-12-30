@@ -102,6 +102,16 @@ describe("the receipt screen's top bar", () => {
     );
   });
 
+  it.each([
+    ["Table 4 · 22:58 · Ana", " · 22:58 · Ana"],
+    ["Terrace · Order 14 · 22:58 · Ana", " · 22:58 · Ana"],
+    ["Table 4 · Yesterday", " · Yesterday"],
+    ["22:58", ""],
+  ])("cuts only the place when %s is too long", async (found, kept) => {
+    const { el } = await mountFound({ found });
+    expect(topBar(el).subtitleEnd).toBe(kept);
+  });
+
   it("has no line under the number when the receipt was opened some other way, and says Back when it goes back there", async () => {
     const { el } = await mountFound({ backKey: "action.back" });
     const bar = topBar(el);

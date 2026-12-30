@@ -24,6 +24,8 @@ export interface BillDiscountsView {
   removing: string | null;
   counter: boolean;
   readOnly?: boolean;
+  /** The discounts drawn with ×, by id; absent, all of them. */
+  removable?: readonly string[];
   /** The box has not said what the bill comes to with the dishes shown. */
   unpriced?: boolean;
 }
@@ -63,6 +65,9 @@ export function billDiscountsViews(): (
     return view;
   };
 }
+
+const fixed = ({ readOnly, removable }: BillDiscountsView, { id }: PendingDiscountView) =>
+  readOnly === true || removable?.includes(id) === false;
 
 /** The word a discount's row shows, never its percentage or its amount: "Free" for a dish, extra or
  * set menu given with Free, "Discount" for any other. Free on the whole bill is held as 100% off, so
@@ -122,7 +127,7 @@ export function discountFoot(
           )}
           .removing=${view.removing}
           .counter=${view.counter}
-          .readOnly=${view.readOnly === true}
+          .readOnly=${fixed(view, discount)}
           .unpriced=${view.unpriced === true}
         ></till-bill-discount-row>`,
     )}
@@ -193,7 +198,7 @@ export function discountsUnder(
       .wholeTakes=${wholeTakes}
       .removing=${view.removing}
       .counter=${view.counter}
-      .readOnly=${view.readOnly === true}
+      .readOnly=${fixed(view, discount)}
       .unpriced=${view.unpriced === true}
     ></till-bill-discount-row>`;
   })}`;
@@ -220,7 +225,7 @@ export function setMenuDiscountsUnder(
         .dishName=${menuName}
         .removing=${view.removing}
         .counter=${view.counter}
-        .readOnly=${view.readOnly === true}
+        .readOnly=${fixed(view, discount)}
         .unpriced=${view.unpriced === true}
       ></till-bill-discount-row>`,
   )}`;

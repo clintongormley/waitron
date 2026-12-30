@@ -615,6 +615,13 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
   },
   {
     proof: "matching request (source)",
+    actions: ["take-orders", "take-cash", "integrated-card-payment", "hand-keyed-card-payment"],
+    basis:
+      'Take-orders or any payment action, as Reopen. reopened-bill-read.test.ts: "is refused, as Reopen is, on a till that neither takes orders nor takes payment"',
+    routes: ["GET /api/working-orders/:id/reopening"],
+  },
+  {
+    proof: "matching request (source)",
     actions: [
       "take-orders",
       "take-cash",

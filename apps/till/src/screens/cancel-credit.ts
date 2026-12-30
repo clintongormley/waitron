@@ -5,7 +5,6 @@ import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { GroupCommand } from "../api/order-types.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { CapabilityFlag } from "../layout.js";
-import { t } from "../i18n/t.js";
 import { refusalOf } from "../state/bill-payment.js";
 import type { Sent } from "../state/bill-windows.js";
 import type { CounterError } from "../state/counter-error.js";
@@ -68,6 +67,7 @@ export class CancelCredit {
   constructor(
     private readonly host: CancelCreditHost,
     private readonly continuePayment: (billId: string, way: ReopenedPaymentWay) => Promise<void>,
+    private readonly openOwnScreen: (billId: string) => void,
   ) {}
 
   #cancelCreditings = 0;
@@ -124,11 +124,15 @@ export class CancelCredit {
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     let refused: unknown;
     try {
-      await this.host.api.reopenBill(
+      const { atTable } = await this.host.api.reopenBill(
         open.workingOrderId,
         { expectedRevision: revision, ...(approver === undefined ? {} : { approver }) },
         { signal: limit.signal },
       );
+      if (atTable === false && this.#cancelCreditingNow(open.id) !== null && !left()) {
+        this.close();
+        return this.openOwnScreen(open.workingOrderId);
+      }
     } catch (error) {
       refused = error;
     } finally {
@@ -142,19 +146,7 @@ export class CancelCredit {
         this.host.cancelCrediting = { ...open, paid: { revision, approvers, error } };
         return;
       }
-      if (wantsRight) {
-        try {
-          const people = await readApprovers(this.host.api, "sale.rectify");
-          if (this.#cancelCreditingNow(open.id) !== null)
-            this.host.cancelCrediting =
-              left() || otherBill()
-                ? null
-                : { ...open, paid: { revision, approvers: people, error: null } };
-          return;
-        } catch (error) {
-          refused = error;
-        }
-      }
+      refused = asked.refused;
     }
     if (!left()) await this.host.retakePartyFromFloor();
     if (!left()) {
@@ -359,24 +351,13 @@ export class CancelCredit {
     const open = this.host.cancelCrediting;
     if (open === null) return nothing;
     if (open.paid !== undefined)
-      return open.paid.approvers === undefined
-        ? nothing
-        : html`<till-supervisor-override-dialog
-            data-reopen-approval
-            .inOrderColumn=${true}
-            .reason=${t("split.action")}
-            .authorizers=${open.paid.approvers}
-            .error=${open.paid.error}
-            .busy=${open.busy}
-            @override-confirm=${(event: CustomEvent<OverrideConfirmDetail>) => {
-              event.stopPropagation();
-              if (!open.busy) void this.#reopenPaid(open, event.detail);
-            }}
-            @override-cancel=${(event: Event) => {
-              event.stopPropagation();
-              this.close();
-            }}
-          ></till-supervisor-override-dialog>`;
+      return reopenApprovalWindow(
+        open.paid,
+        open.busy,
+        (approver) => void this.#reopenPaid(open, approver),
+        () => this.close(),
+        true,
+      );
     return html`<till-cancel-credit-dialog
       .forPayment=${open.paymentWay !== undefined}
       .panelInset=${open.paymentWay === undefined ? 0 : this.host.payPanelInset({ billId: open.workingOrderId })}

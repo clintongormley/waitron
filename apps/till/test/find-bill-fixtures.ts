@@ -1,3 +1,5 @@
+import type { CurrentOrderRow, TabLine } from "../src/api/kitchen-api.js";
+import { billGross } from "../src/state/adjust-target.js";
 import type { BillBalance } from "../src/api/payments-api.js";
 import { vi } from "vitest";
 import { TillApi } from "../src/api/client.js";
@@ -177,3 +179,36 @@ export function openPage(bills: BillRow[], sales: TransactionRow[] = []) {
   ];
   return { ...listPage(rows, rows.length), rows, dates: null, pageSize: 50 as const };
 }
+
+/** `lines`' dishes as the box sends them with a reopened bill. */
+export const billOrderRows = (billId: string, lines: readonly TabLine[]): CurrentOrderRow[] =>
+  lines
+    .filter((dish) => dish.parentLineNo == null)
+    .map((dish) => {
+      const extras = lines.filter((line) => line.parentLineNo === dish.lineNo);
+      return {
+        ...dish,
+        lineId: dish.id,
+        workingOrderId: billId,
+        billStatus: "open",
+        name: dish.name!,
+        netAmount: billGross([dish, ...extras]),
+        readyAt: null,
+        requestedAt: null,
+        unitPrecision: dish.unitPrecision ?? null,
+        servedQuantity: dish.servedAt ? dish.quantity : "0",
+        released: true,
+        kitchen: null,
+        takenBy: "Marcos",
+        sentAt: "2026-10-15T19:41:00.000Z",
+        extras: extras.map((extra) => ({
+          lineId: extra.id,
+          name: extra.name!,
+          quantity: extra.quantity,
+          netAmount: billGross([extra]),
+          unitPriceGross: extra.unitPriceGross,
+          priceQuantity: extra.priceQuantity ?? "1",
+          perDish: 1,
+        })),
+      };
+    });

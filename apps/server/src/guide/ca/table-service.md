@@ -269,6 +269,8 @@ taula i tria **⋮** → **Factura completa**. Introdueix les dades i tria **Fes
 amb **Canvia**, damunt dels botons que tanquen el compte, o a **Cobra** mentre quedin diners per pagar. També surt a la pàgina que obre **Tanca** quan queden diners per pagar o per tornar. Fins que el compte no es tanqui, pots corregir les dades o indicar un
 altre client: tria **Canvia**, o un altre cop **⋮** → **Factura completa**. Si al final el tiquet ha de continuar
 sent un tiquet, obre les dades de la mateixa manera i tria **Fes un tiquet**. Només s’emet l’última tria.
+Si la seva taula ja ha acabat, [fes-ho des
+del tiquet](table-service.md#print-bill).
 
 Tot s’emet quan tanques el compte amb els seus botons o amb **Tanca la taula**, o quan un cobrament cobreix el saldo pendent
 ([Tanca un compte sense res per pagar](table-service.md#close-paid-bill)). Si ningú no el tanca, Waitron normalment ho
@@ -1578,6 +1580,26 @@ entre els plats enviats a dalt de la comanda i tria **Aplica un descompte…**.
 Si l’import que ja has cobrat coincideix exactament amb el total del compte reobert, el tiquet nou s’emet de seguida i
 el compte queda pagat.
 
+Quan la taula ja ha acabat, busca el compte a [**Comptes**](table-service.md#find-a-bill), obre’n el tiquet i
+tria-hi **Reobre el compte**. Et calen els mateixos permisos. El compte s’obre en una pantalla pròpia, perquè la
+seva taula ja no està oberta.
+
+- **Per descomptar diners,** toca un plat i tria **Aplica un descompte…**, o obre **⋮** i tria **Aplica un
+  descompte al compte**. La **×** del costat d’un descompte aplicat després de reobrir el compte el treu, fins que
+  es retornin diners.
+- **Si els clients han pagat de més,** el botó de baix diu **Retorna** i l’import. Quan s’ha retornat tot aquest
+  import, tria **Imprimeix el tiquet corregit** o **Envia el tiquet corregit** per tancar el compte. Amb una factura
+  completa, els botons diuen factura. La correcció no s’emet fins aleshores.
+- **Si no has canviat res,** tria **Tanca sense canvis**. Tornar a **Comptes** també tanca un compte que acabes de
+  reobrir des del tiquet.
+
+Per passar el tiquet a factura completa, o per canviar el client, fes-ho des del tiquet a **Comptes** abans de
+reobrir el compte. Si el compte ja és obert i no has canviat res, tria abans **Tanca sense canvis**.
+
+Mentre hi ha un pagament amb targeta o una devolució en curs, no pots canviar ni tancar el compte. Fins que no es
+tanca, el compte diu **Reobert** a la llista **Oberts** de **Comptes**: toca’l per continuar. El tiquet d’una
+comanda de taulell no ofereix **Reobre el compte**.
+
 ## Respon «Aquesta taula ha pagat?» {#copied-bill}
 
 Després d’un canvi d’emergència o d’una restauració, aquest servidor comença a partir d’una còpia de les dades de l’antic servidor. Un compte
@@ -2442,7 +2464,7 @@ Si aquest dispositiu no té cap impressora assignada per al document, el botó d
 després obre **Document per al client**. Tria-hi una altra impressora, o **Envia per correu electrònic**
 quan aparegui.
 
-En una taula, si un compte torna a estar obert i el seu tiquet o la seva factura continua vigent, els botons són
+Si el compte d’una taula torna a estar obert i el seu tiquet o la seva factura continua vigent, els botons són
 **Imprimeix el tiquet corregit** i **Envia el tiquet corregit**, o **Imprimeix la factura corregida** i
 **Envia la factura corregida**. Fes abans tots els canvis: un sol document corregit recull tots els
 canvis de plats i descomptes.
@@ -2509,6 +2531,7 @@ diners dels comensals, cada opció diu de qui són, per exemple **Pagat per Acme
 
 Si al compte hi ha pagaments de diverses empreses, Waitron tria quin es retorna. Per triar-lo tu, obre
 **Mostra els pagaments** i tria **Fes una devolució** al costat del pagament d’aquella empresa.
+En un compte reobert quan la seva taula ja ha acabat, **Mostra els pagaments** només mostra els pagaments.
 
 ## Ajorna el pagament {#deferred-payment}
 

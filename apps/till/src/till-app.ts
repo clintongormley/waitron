@@ -76,7 +76,7 @@ import "./screens/till-find-bill-screen.js";
 import { showSettledCounter } from "./screens/find-bill-open.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "./menu-filter.js";
 import { drillReachesEdges } from "./drill-edge.js";
-import { isTillDestination, type TillDestination } from "./navigation.js";
+import { isReopenedBillKind, isTillDestination, type TillDestination } from "./navigation.js";
 import { TillNavigation, type TablePane } from "./till-navigation.js";
 import { pageAddress } from "./till-history-steps.js";
 import "./till-app-icons.js";
@@ -920,20 +920,24 @@ export class TillApp extends TillStartup {
       this.#discountSettled(id, counter);
     },
     recover: async (id, counter, error, current) => {
+      if (!counter && this.#ownBill) return false;
       if (!(await this.#recoverSettlingEdit(id, error, counter ? "counter" : "table", current)))
         return false;
       this.#discountSettled(id, counter);
       return true;
     },
-    removal: (counter) => (counter ? this.#counterRemoval() : this.#tableRemoval()),
+    removal: (counter) =>
+      counter ? this.#counterRemoval() : (this.#ownBill?.change ?? this.#tableRemoval()),
     send: (write, signal, live) => this.#box.resend(write, signal, live),
     noteParty: (party) => this.#tableChecks.noteBillParty(party),
     refused: (error) => (this.errorKey = error),
-    held: (counter) => this.#discountsOn(counter ? this.#store.id : this.activeTabId, counter),
+    held: (counter) =>
+      (counter ? undefined : this.#ownBill?.bill?.bill.discounts) ??
+      this.#discountsOn(counter ? this.#store.id : this.activeTabId, counter),
     lines: (counter) => (counter ? (this.counterLines?.lines ?? []) : this.tabLines),
     openComp: (detail) =>
       void this.#tillAdjustments.onAdjust(new CustomEvent("adjust", { detail })),
-    canReplace: (counter) => !counter || this.#counterListing() !== null,
+    canReplace: (counter) => (counter ? this.#counterListing() !== null : !this.#ownBill),
     placed: (counter) => counter && this.stage === "collect",
   });
   readonly #counterDiscounts = billDiscountsViews();
@@ -2485,6 +2489,7 @@ export class TillApp extends TillStartup {
       return this.#allowsDestination("hours") && this.permissions.includes("workforce.correct");
     if (destination === "hours")
       return !this.deviceMode && this.operatorName !== "" && this.#ownTime.clockAvailable;
+    if (isReopenedBillKind(destination)) return this.#allowsDestination("find-bill");
     return !this.deviceMode && this.#affordances().includes(destination);
   }
 
@@ -2673,10 +2678,12 @@ export class TillApp extends TillStartup {
       this.#opening.replaceApi();
     }
     if (changed.has("api")) this.#ownTime.stopHours();
+    if (changed.has("billRefunding")) this.#bodies.reopenedBill.refundChanged();
     if (changed.has("drill")) {
       if (this.drill?.kind !== "ticket") {
         this.givingBack = null;
       }
+      this.#bodies.reopenedBill.drillChanged();
       if (this.drill?.kind !== "find-bill") this.#opening.cancelFindBillRead();
       if (this.drill?.kind !== "find-bill" && this.drill?.kind !== "ticket")
         this.historicalReceipt = null;
@@ -3153,6 +3160,9 @@ export class TillApp extends TillStartup {
   readonly #opening = this.#createOpening(this);
   #createOpening(app: TillApp) {
     return new FoundBillOpening({
+      openReopenedBill: (...args) => app.#bodies.reopenedBill.open(...args),
+      live: () => app.#box.live,
+      update: () => app.requestUpdate(),
       opening: app.#openingHost,
       placement: app.#placementOptions,
       unansweredWholePayments: app.#unansweredWholePayments,
@@ -4372,8 +4382,10 @@ export class TillApp extends TillStartup {
   readonly #closeWithoutPaying = new CloseWithoutPaying(this.#billActionHost, () =>
     this.requestUpdate(),
   );
-  readonly #cancelCredit = new CancelCredit(this.#billActionHost, (billId, way) =>
-    this.#payAfterReopen(billId, way),
+  readonly #cancelCredit = new CancelCredit(
+    this.#billActionHost,
+    (billId, way) => this.#payAfterReopen(billId, way),
+    (billId) => this.#bodies.reopenedBill.open(billId, true),
   );
   readonly #printBill = new PrintBill(this.#billActionHost);
 
@@ -4931,6 +4943,11 @@ export class TillApp extends TillStartup {
 
   readonly #tillAdjustments = this.#createTillAdjustments(this);
 
+  /** The bill on a reopened bill's own screen, which discounts then act on in the table's place. */
+  get #ownBill() {
+    return this.#bodies.reopenedBill.session;
+  }
+
   #createTillAdjustments(app: TillApp): TillAdjustments {
     return new TillAdjustments({
       get root() {
@@ -4943,7 +4960,7 @@ export class TillApp extends TillStartup {
         return app.updateComplete;
       },
       get partyBills() {
-        return app.partyBills;
+        return app.#ownBill?.bill ? [app.#ownBill.bill.bill] : app.partyBills;
       },
       get heldOrders() {
         return app.heldOrders;
@@ -4958,7 +4975,7 @@ export class TillApp extends TillStartup {
         return app.#orderVisit;
       },
       get activeTabId() {
-        return app.activeTabId;
+        return app.#ownBill?.billId ?? app.activeTabId;
       },
       get counterOrderId() {
         return app.#store.id;
@@ -4970,19 +4987,19 @@ export class TillApp extends TillStartup {
         return app.#store.loadGeneration;
       },
       get tabRevision() {
-        return app.tabRevision;
+        return app.#ownBill?.change?.revision ?? app.tabRevision;
       },
       get orderParty() {
-        return app.orderParty;
+        return app.#ownBill ? null : app.orderParty;
       },
       get tabLines() {
-        return app.tabLines;
+        return app.#ownBill?.bill?.tab.lines ?? app.tabLines;
       },
       get counterLines() {
         return app.counterLines;
       },
       get billStatus() {
-        return app.#draftSync?.billStatus;
+        return app.#ownBill ? "open" : app.#draftSync?.billStatus;
       },
       get cancellingItem() {
         return app.cancellingItem !== null;
@@ -5053,10 +5070,13 @@ export class TillApp extends TillStartup {
       billCompositionCurrent: (bill) => app.#tableChecks.billCompositionCurrent(bill),
       billCompositionUnchanged: (bill) => app.#tableChecks.billCompositionUnchanged(bill),
       hasLeftCounterOrder: (id, session) => app.#hasLeftCounterOrder(id, session),
-      hasLeftOrder: (id, visit) => app.#tableChecks.hasLeftOrder(id, visit),
+      hasLeftOrder: (id, visit) =>
+        app.#ownBill ? app.#ownBill.billId !== id : app.#tableChecks.hasLeftOrder(id, visit),
       reloadCounterOrder: (id, visit) => app.#loading.reloadCounterOrder(id, visit),
-      rereadAmounts: (id, visit) => app.#tableReads.rereadAmounts(id, visit),
-      counterExpectedEdit: (id) => app.#counterExpectedEdit(id),
+      rereadAmounts: (id, visit) =>
+        app.#ownBill?.read() ?? app.#tableReads.rereadAmounts(id, visit),
+      counterExpectedEdit: (id) =>
+        app.#ownBill?.change?.expectedEdit ?? app.#counterExpectedEdit(id),
       resend: (send, signal, live) => app.#box.resend(send, signal, live),
       noteBillParty: (party) => app.#tableChecks.noteBillParty(party),
       showTicket: (id, issued, settlement) => app.#showTicket(id, issued, settlement),
@@ -5791,6 +5811,7 @@ export class TillApp extends TillStartup {
       currentOrders: () => this.currentOrders,
       currentOrdersUnread: () => this.currentOrdersUnread,
       drill: () => this.drill,
+      navigation: () => this.#navigation,
       failedBillBalanceFor: () => this.failedBillBalanceFor,
       finishRefused: () => this.finishRefused,
       floorAllZones: () => this.floorAllZones,
@@ -6504,7 +6525,7 @@ export class TillApp extends TillStartup {
             ? nothing
             : this.#opening.renderGiveBack(this.#refundReceiptBill, this.receiptRefundStatus)
         }
-        ${this.#cancelCredit.render()}
+        ${this.#cancelCredit.render()} ${this.#opening.reopen.render()}
         ${this.#counterPaid.view() === undefined ? this.#payViews.renderSettlementDocument() : nothing}
         ${leavingSheet(this.#stationChoices.renderMoveStation())}
         ${this.#stationChoices.renderMakeAt()} ${this.#stationChoices.renderEditDeadEnds()}

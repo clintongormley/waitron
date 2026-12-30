@@ -383,6 +383,7 @@ export class TillPayViews {
         .refunded=${open.refunded}
         .showsRefundAcknowledgment=${this.options.billRefundAcknowledgment() !== null}
         .paymentsOnly=${open.paymentsOnly === true}
+        .readOnly=${open.found?.readOnly === true}
         .busy=${open.busy}
         .confirmationLocked=${this.options.paymentChecks().billPayLocked(open)}
         .sentMachineName=${this.options.paymentChecks().lockedMachineName(open)}

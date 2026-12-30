@@ -74,6 +74,9 @@ interface BillOrderTotals {
   busy: boolean;
   onGiveBack: (excess: string | null) => void;
   onKeepAsTip: (excess: string) => void;
+  /** The screen settles what is overpaid itself: only View payments is offered, and a waiting card
+   * refund is still named. */
+  settledElsewhere?: boolean;
 }
 
 function outstandingAt(balance: BillBalance, total: string): Decimal {
@@ -170,7 +173,11 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
     </dl>
     ${outcome}
     ${
-      notice.balance && !held && (back !== null || keep !== null) && draftTotal === undefined
+      notice.balance &&
+      !notice.settledElsewhere &&
+      !held &&
+      (back !== null || keep !== null) &&
+      draftTotal === undefined
         ? html`${
             !keep && !first
               ? nothing
@@ -182,7 +189,9 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
                 })
           }
           ${reason && !keep ? html`<p role="status">${reason}</p>` : nothing}`
-        : nothing
+        : notice.settledElsewhere && refundPending
+          ? html`<p role="status">${reason}</p>`
+          : nothing
     }
     ${history}
   </div>`;

@@ -146,6 +146,13 @@ export function receiptCreditSql(row: SQL): SQL {
       and credit.credits_sale_id is not null)))`;
 }
 
+/** The correction that closes a reopened bill is filed without its person: whoever closed the bill
+ * issued it. */
+export function issuedByIdSql(sale: SQL): SQL {
+  return sql`coalesce(${sale}.operator_id,
+    (select closed_by from bill_reopenings where corrective_sale_id = ${sale}.id))`;
+}
+
 /** For a refund a correction gave, the ticket corrected, where staff gave it, even from the payment
  * of an advance that ticket took off; otherwise null. */
 function givenThroughTicket(refund: SQL): SQL {
@@ -301,7 +308,7 @@ export function findTransactionsRelation(
           then case when ${leavesNothingOwing} then 'cancellation' else 'correction' end
         when s.counterparty_tax_id is not null then 'full-invoice' else 'sale' end as type,
       (select latest.counterparty_legal_name from sales latest
-        where latest.id = ${latestVersionIdSql(sql`s.id`)}) as customer_name, s.operator_id,
+        where latest.id = ${latestVersionIdSql(sql`s.id`)}) as customer_name, ${issuedByIdSql(sql`s`)} as operator_id,
       original.total as original_total, coalesce(${reclosedTotal}, s.total) as amount_cents,
       (select order_number from working_orders where id = ${own}) as order_number,
       (select name from floor_zones where id = ${VENUE_SERVICE.orderZoneIdSql(own)}) as zone_name,
@@ -471,7 +478,7 @@ async function newestFound(
       ${byPayment ? sql`coalesce(ss.settled_at,candidate.issued_at)` : sql`candidate.issued_at`} as at
     from sales candidate ${paid ? sql`join` : sql`left join`} sale_settlements ss on ss.sale_id=candidate.id
     where ${eligible} and ${matches}
-      ${staff ? sql`and candidate.operator_id = ${staff}` : sql.empty()}
+      ${staff ? sql`and ${issuedByIdSql(sql`candidate`)} = ${staff}` : sql.empty()}
     ${
       paid
         ? sql.empty()
