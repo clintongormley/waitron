@@ -49,7 +49,7 @@ export function attendanceStatus(status: CorrectionItem["status"]): string {
   return t(keys[status]);
 }
 
-export function managerDecision(item: CorrectionItem): string {
+function managerDecision(item: CorrectionItem): string {
   const label = attendanceStatus(item.status);
   if (item.status === "overtaken" && item.keptByName) {
     const kept = hoursText(
@@ -140,7 +140,7 @@ export function managerDayHistory(
     ${view.items.map(
       (item) =>
         html`<li>
-          ${attendanceStatus(item.status)}${item.declineReason ? ` · ${item.declineReason}` : nothing}
+          ${managerDecision(item)}${item.declineReason ? ` · ${item.declineReason}` : nothing}
           ${
             byId.get(item.requestEntryIds[0]!)?.correctionReason === item.reason
               ? nothing

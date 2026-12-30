@@ -73,12 +73,12 @@ it.each([true, false])(
     await record(m.root);
     const items = m.data.hours.people[0]!.hours.pending.items;
     items[0] = { ...items[0]!, direction: "manager_proposal", status: "kept", workerAgreed };
-    await openDay(m.root);
-    const day = m.root.querySelector("[data-day]")!;
-    expect(day.textContent).toContain("Approved");
-    expect(day.textContent!.includes("Disputed")).toBe(!workerAgreed);
+    const day = await openDay(m.root);
+    const history = day.querySelector(".day-history")!;
+    expect(history.textContent).toContain(workerAgreed ? "Approved" : "Approved · Disputed");
+    expect(history.textContent!.includes("Disputed")).toBe(!workerAgreed);
     expect(day.querySelector("[data-approve], [data-decline]")).toBeNull();
-    await click(m.root, "[data-edit-day]");
+    await click(day, "[data-edit-day]");
     expect(m.root.querySelector("workforce-attendance-correction-dialog")).toHaveProperty(
       "open",
       true,
@@ -1121,8 +1121,8 @@ it("keeps the manager's earlier decision in Hours after an agreement", async () 
     status: "overtaken",
     keptByName: "Marta Ruiz",
   };
-  await openDay(m.root);
-  expect(m.root.querySelector("[data-day]")?.textContent).toContain(
+  const day = await openDay(m.root);
+  expect(day.querySelector(".day-history")?.textContent).toContain(
     "Hours kept as clocked by Marta Ruiz. A newer change replaced this request.",
   );
 });

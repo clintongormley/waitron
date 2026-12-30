@@ -20,7 +20,6 @@ export function canSettle(
   lookups: Pick<AttendanceLookups, "viewer"> | null,
   item: CorrectionItem,
   action: ApprovalDecision,
-  surface: "queue" | "hours" = "queue",
 ): boolean {
   if (action === "keep")
     return (
@@ -38,7 +37,7 @@ export function canSettle(
       (!facts ||
         (!!facts.worker?.times.length &&
           canKeepHours(facts.worker) &&
-          (surface === "hours" || !matchesClocked(facts.clocked, facts.worker))))
+          !matchesClocked(facts.clocked, facts.worker)))
     );
   }
   if (item.status !== "waiting-manager") return false;
