@@ -5,7 +5,7 @@ import { startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { mountOrdersApi } from "./orders-api.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
-import { sales } from "@waitron/db";
+import { sales, workingOrders } from "@waitron/db";
 import { inTx } from "./testing/bill-venue.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -37,6 +37,7 @@ import { seatedWith, takeContribution, refundAsManager } from "./testing/bill-ve
 import {
   balanceOf,
   finishTable,
+  printBill,
   reopenInPlace,
   serve,
 } from "./testing/split-after-print-fixture.js";
@@ -935,5 +936,96 @@ it.each(["bill", "give back", "receipt"])(
       appliedAmount: 1000,
     });
     expect(s.posts).toHaveLength(1);
+  },
+);
+
+async function lateAdvance() {
+  const on = dayCloseReopenedSteps(() => at);
+  const id = await on.advances.seated("Small plate", "Small plate", "Small plate");
+  const sale = await on.advances.cardDeposit(id, "10.00", "reader");
+  await on.onAdvance.cancel(id, "Small plate");
+  await on.onAdvance.cancel(id, "Small plate");
+  const s = provider();
+  await on.onAdvance.refundAdvance(id, sale, "5.00");
+  const first = await s.count();
+  const show = () =>
+    s.events.push({
+      id: "late",
+      amount: decimal("5.00"),
+      status: "REFUNDED",
+      timestamp: first.sentAt!,
+    });
+  const balance = () => on.onAdvance.balance(id);
+  const cash = async () => {
+    const payment = (await balance()).payments.find((p) => p.saleId === sale)!;
+    return refundAsManager(at.venue, id, payment.id, "5.00", { overpaid: true, cashInstead: true });
+  };
+  const print = async () => {
+    const v = at.venue;
+    const party = {
+      partyId: v.db.select().from(workingOrders).where(eq(workingOrders.id, id)).get()!.partyId!,
+    };
+    await serve(v, party, id);
+    const result = await printBill(v, party, id);
+    expect(result.status, JSON.stringify(result.json)).toBe(200);
+  };
+  const totals = () =>
+    at.venue.db
+      .select()
+      .from(sales)
+      .orderBy(sql`rowid`)
+      .all()
+      .map((row) => row.total);
+  return { ...s, cash, show, balance, sale, id, print, totals };
+}
+
+it("does not give cash on a second press after the first finds the card refund of an advance", async () => {
+  const s = await lateAdvance();
+  s.show();
+  expect((await s.cash()).status).toBe(409);
+  expect((await s.cash()).status).toBe(409);
+  await s.recover();
+  expect((await s.balance()).overpaid).toBe("0.00");
+  expect(
+    at.venue.db
+      .select()
+      .from(refunds)
+      .all()
+      .map((r) => [r.method, r.state]),
+  ).toEqual([
+    ["card", "failed"],
+    ["card", "completed"],
+  ]);
+});
+
+it("corrects the advance once and prints when only the first refund went through", async () => {
+  const s = await lateAdvance();
+  s.show();
+  const event = s.events[0]!;
+  event.timestamp = new Date(Date.parse(event.timestamp!) + 30000).toISOString();
+  await s.recover();
+  await s.recover();
+  await s.print();
+  expect(s.totals()).toEqual([1000, -500, 0]);
+  expect(at.venue.db.select().from(paymentRefunds).all()).toMatchObject([
+    { providerRefundRef: "late", createdAt: event.timestamp },
+  ]);
+  expect(alerts()).toEqual([]);
+});
+
+it.each([true, false])(
+  "asks for the extra cash once when the advance refund arrives, printed %s",
+  async (printed) => {
+    const s = await lateAdvance();
+    expect((await s.cash()).status).toBe(200);
+    if (printed) await s.print();
+    s.show();
+    await s.recover();
+    await s.recover();
+    expect(s.totals()).toEqual(printed ? [1000, -500, 0] : [1000, -500, -500]);
+    expect((await s.balance()).outstanding).toBe("5.00");
+    expect(alerts()).toEqual(["bill.refund_found"]);
+    await takeContribution(at.venue, s.id, "5.00");
+    expect((await s.balance()).outstanding).toBe("0.00");
   },
 );

@@ -1,4 +1,4 @@
-import { countedOpen, week } from "./counted-refunds.js";
+import { arrivedLate, countedOpen, week } from "./counted-refunds.js";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { billPayments, receivedBeforeTip, refunds, type Transaction } from "@waitron/db";
@@ -55,7 +55,12 @@ export async function newProviderRefunds(
     .orderBy(refunds.sentAt);
   if (ours.some((refund) => refund.state === "pending" && refund.id !== unsentId)) return [];
   for (const row of ours) {
-    if (!countedOpen(row) || now.getTime() - Date.parse(row.sentAt!) >= week) continue;
+    if (
+      !countedOpen(row) ||
+      arrivedLate(ours, row) ||
+      now.getTime() - Date.parse(row.sentAt!) >= week
+    )
+      continue;
     for (const [id, event] of fresh)
       if (
         decimalToCents(event.amount) === row.appliedAmount + row.tipAmount &&

@@ -1,3 +1,4 @@
+import { storeLateDepositRefund } from "./late-deposit-refund.js";
 import { countedOpen, shareEqual, alertLateRefund } from "./counted-refunds.js";
 import { and, eq, isNotNull, ne } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
@@ -331,6 +332,17 @@ async function recordOutcomeIn(
   }
   if (outcome !== "pending" && (await clockStopsRefund(tx, deps, evidence, reading))) return refund;
   const now = reading.instant.toISOString();
+  if (late && outcome === "completed" && evidence.lookup.kind === "match") {
+    const answer = await storeLateDepositRefund(
+      tx,
+      deps,
+      refund,
+      providerRef!,
+      reading.instant,
+      evidence.lookup.at,
+    );
+    if (answer !== "ordinary") return refund;
+  }
   const [saved] = await tx
     .update(refunds)
     .set({

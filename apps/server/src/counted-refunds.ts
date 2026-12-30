@@ -15,8 +15,14 @@ export const countedOpen = (r: typeof refunds.$inferSelect) =>
   r.sentAt !== null &&
   (r.providerStatus === null || r.providerStatus === "pending");
 
+/** Whether a counted refund of a deposit came through and is stored as a refund of its own. */
+export const arrivedLate = (rows: readonly { fingerprint: string }[], counted: { id: string }) =>
+  rows.some((row) => row.fingerprint === `late:${counted.id}`);
+
 export const countedSql = sql`${refunds.state} = 'failed' and ${refunds.attestedBy} is not null
-  and ${refunds.sentAt} is not null and coalesce(${refunds.providerStatus},'pending') = 'pending'`;
+  and ${refunds.sentAt} is not null and coalesce(${refunds.providerStatus},'pending') = 'pending'
+  and not exists (select 1 from refunds arrived where arrived.sale_id = ${refunds.saleId}
+    and arrived.fingerprint = 'late:' || ${refunds.id})`;
 
 export async function checkBeforeRefund(
   deps: TenderRefundDeps,
@@ -42,7 +48,7 @@ export async function checkBeforeRefund(
             .where(and(eq(billPayments.id, toCard), eq(billPayments.workingOrderId, bill!)))
         )[0]?.method === "card";
   for (const row of prior) {
-    if (!countedOpen(row)) continue;
+    if (!countedOpen(row) || arrivedLate(prior, row)) continue;
     const checked = await checkCountedRefund(deps, row.id);
     const found = checked?.lookup;
     if (checked?.refund.state === "completed")
@@ -113,7 +119,7 @@ export async function shareEqual(
     (r) =>
       r.sentAt &&
       !r.providerRefundRef &&
-      (r.state === "pending" || countedOpen(r)) &&
+      (r.state === "pending" || (countedOpen(r) && !arrivedLate(rows, r))) &&
       r.tipAmount + r.appliedAmount === row.tipAmount + row.appliedAmount,
   );
   if (!equal.some(countedOpen)) return answer;
