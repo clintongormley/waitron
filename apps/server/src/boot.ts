@@ -842,7 +842,11 @@ async function bootServer(
     config.migrationsRoot,
   );
   const firstPassTables = firstPass.flatMap((set) => set.appendOnlyTables ?? []);
-  const firstPassRestored = await missingBeforeMigration(config.venueDir, firstPassTables);
+  const firstPassRestored = await missingBeforeMigration(
+    config.venueDir,
+    firstPassTables,
+    firstPass.flatMap((set) => set.expectedTriggers ?? []),
+  );
   if (firstPass.length > 0) {
     await withDevMigrationHint(log, config.devMode, () =>
       applyMigrations(config.venueDir, firstPass),

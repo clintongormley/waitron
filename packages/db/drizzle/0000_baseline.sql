@@ -3672,6 +3672,20 @@ BEGIN
       OR (new.invoice_type IS 'F2' AND new.recipient_tax_id IS NULL));
 END;
 --> statement-breakpoint
+CREATE TRIGGER bill_advances_no_update
+BEFORE UPDATE ON bill_advances
+FOR EACH ROW
+BEGIN
+  SELECT raise(abort, 'bill_advances is append-only');
+END;
+--> statement-breakpoint
+CREATE TRIGGER bill_advances_no_delete
+BEFORE DELETE ON bill_advances
+FOR EACH ROW
+BEGIN
+  SELECT raise(abort, 'bill_advances is append-only');
+END;
+--> statement-breakpoint
 CREATE TRIGGER bill_payments_no_delete
 BEFORE DELETE ON bill_payments
 FOR EACH ROW

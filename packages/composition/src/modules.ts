@@ -181,7 +181,16 @@ export const ALL_MODULES: readonly WaitronModule[] = [
     name: "core",
     version: "0.0.0",
     tier: "mandatory",
-    migrations: { name: "core", table: "__drizzle_migrations_db", from: "../db/drizzle" },
+    migrations: {
+      name: "core",
+      table: "__drizzle_migrations_db",
+      from: "../db/drizzle",
+      migrationTriggers: [
+        "bill_advances_no_update",
+        "bill_advances_no_delete",
+        "bill_payments_no_delete",
+      ],
+    },
     alerts: CORE_ALERTS,
     classification: CORE_CLASSIFICATION,
     changes: CORE_CHANGE_SOURCES,
