@@ -39,7 +39,6 @@ import {
   resolveInstalledStarterLanguages,
 } from "@waitron/country-packs";
 import {
-  DEFAULT_SERIES_CODES,
   DEMO_STARTER_STAFF_LANGUAGES,
   STARTER_STAFF_LANGUAGES,
   formatZoneName,
@@ -70,6 +69,14 @@ import { dispatchSetupAdvance, dispatchSetupGoto, dispatchSetupPatch } from "../
 import type { DeepPartial } from "../setup-app.js";
 import type { ProvisionBody } from "../api/client.js";
 import { VENUE_SERVER_FIELDS, type ServerField } from "../server-fields.js";
+import {
+  lettersError,
+  seriesCodesToSend,
+  sharedTaxIdFields,
+  sharedTaxIdFrom,
+  tidyLetters,
+  type SharedTaxId,
+} from "./shared-tax-id.js";
 
 /** The business's registered address, asked for in parts and sent as one line. */
 const REGISTERED_PART = {
@@ -119,12 +126,11 @@ const FIELD_AUTOCOMPLETE: Record<TextField, string> = {
 
 const INPUT_NAME: Readonly<Partial<Record<TextField, string>>> = { name: "venueName" };
 
-type FormField = TextField | "invoiceLocales";
+type FormField = TextField | "invoiceLocales" | "invoiceNumberPrefix";
 /** A value the server can refuse that this form does not hold as one field. `taxpayerDomicile`
  * is the registered address's joined line. */
 type FieldKey = FormField | "staffLanguage" | "taxpayerDomicile";
-type ComparableKey =
-  TextField | "invoiceLocales" | "demoVenueNameSource" | "staffLanguage" | "taxpayerDomicile";
+type ComparableKey = FormField | "demoVenueNameSource" | "staffLanguage" | "taxpayerDomicile";
 
 type AddressSearch = "address" | "domicile";
 type AddressLookupField = "name" | "addressLine1" | "registeredStreet";
@@ -146,6 +152,7 @@ interface VenueForm {
   staffLanguage?: StarterStaffLanguage;
   demoVenueNameSource: "automatic" | "custom";
   values: Record<TextField, string>;
+  sharedTaxId: SharedTaxId;
   sameAsVenue: boolean;
   invoiceLocales: string[];
   invoiceLocalesFollowAreaDefault: boolean;
@@ -154,6 +161,7 @@ interface VenueForm {
 /** Demo fills these itself, so its form does not show them. */
 const DEMO_HIDDEN: ReadonlySet<FieldKey> = new Set<FieldKey>([
   "taxId",
+  "invoiceNumberPrefix",
   "legalName",
   "taxpayerDomicile",
   ...REGISTERED_FIELDS,
@@ -427,6 +435,8 @@ export class SetupVenueScreen extends LitElement {
 
   @state() private invoiceLocales: string[] = ["es-ES"];
 
+  @state() private sharedTaxId: SharedTaxId = { on: false, letters: "" };
+
   /** While on, the registered address is the venue's own, and its parts are hidden. */
   @state() private sameAsVenue = true;
 
@@ -474,6 +484,7 @@ export class SetupVenueScreen extends LitElement {
       staffLanguage: this.staffLanguage,
       demoVenueNameSource: this.#demoVenueNameSource,
       values: this.values,
+      sharedTaxId: this.sharedTaxId,
       sameAsVenue: this.sameAsVenue,
       invoiceLocales: this.invoiceLocales,
       invoiceLocalesFollowAreaDefault: this.#invoiceLocalesFollowAreaDefault,
@@ -495,6 +506,7 @@ export class SetupVenueScreen extends LitElement {
       // The registered address counts as the line it sends, so the switch and the parts compare by it.
       ...Object.fromEntries(REGISTERED_FIELDS.map((key) => [key, null])),
       taxpayerDomicile: registeredLine(pack, form.values, form.sameAsVenue),
+      invoiceNumberPrefix: form.sharedTaxId.on ? tidyLetters(form.sharedTaxId.letters) : null,
       staffLanguage: form.staffLanguage ?? null,
       demoVenueNameSource: this.#demo ? form.demoVenueNameSource : null,
       taxId: tax?.valid ? tax.normalized : form.values.taxId,
@@ -527,6 +539,7 @@ export class SetupVenueScreen extends LitElement {
         this.staffLanguage = form.staffLanguage;
         this.#demoVenueNameSource = form.demoVenueNameSource;
         this.values = form.values;
+        this.sharedTaxId = form.sharedTaxId;
         this.sameAsVenue = form.sameAsVenue;
         this.invoiceLocales = form.invoiceLocales;
         this.#invoiceLocalesFollowAreaDefault = form.invoiceLocalesFollowAreaDefault;
@@ -590,6 +603,7 @@ export class SetupVenueScreen extends LitElement {
   #seedFromDraft(): void {
     const venue = this.draft.venue ?? {};
     this.staffLanguage = venue.staffLanguage;
+    this.sharedTaxId = sharedTaxIdFrom(venue);
     this.values = {
       ...this.values,
       country: venue.country ?? this.values.country,
@@ -879,6 +893,8 @@ export class SetupVenueScreen extends LitElement {
     for (const key of REQUIRED_TEXT_FIELDS) {
       if (this.values[key].trim() === "") invalid.add(key);
     }
+    if (this.sharedTaxId.on && lettersError(this.sharedTaxId.letters) !== "")
+      invalid.add("invoiceNumberPrefix");
     for (const key of this.#registeredErrors().keys()) invalid.add(key);
     const pack = this.#pack();
     const area = this.#area(pack);
@@ -982,6 +998,7 @@ export class SetupVenueScreen extends LitElement {
     if (identity !== undefined) {
       this.values = { ...this.values, taxId: identity.taxId, legalName: identity.legalName };
     }
+    this.#tidyLetters();
     this.#feedback.press("request");
     this.serverInvalid = undefined;
     if (this.#invalidFields().size > 0) {
@@ -1027,13 +1044,7 @@ export class SetupVenueScreen extends LitElement {
         province: area?.name ?? this.values.province,
         timeZone: resolveAreaTimeZone(selectedPack, area),
         dayCutover: this.values.dayCutover,
-        seriesCode: this.draft.venue?.seriesCode ?? DEFAULT_SERIES_CODES.seriesCode,
-        fullSeriesCode: this.draft.venue?.fullSeriesCode ?? DEFAULT_SERIES_CODES.fullSeriesCode,
-        correctiveSeriesCode:
-          this.draft.venue?.correctiveSeriesCode ?? DEFAULT_SERIES_CODES.correctiveSeriesCode,
-        fullCorrectiveSeriesCode:
-          this.draft.venue?.fullCorrectiveSeriesCode ??
-          DEFAULT_SERIES_CODES.fullCorrectiveSeriesCode,
+        ...seriesCodesToSend(this.draft.venue, this.sharedTaxId),
       },
     };
     dispatchSetupPatch(this, patch);
@@ -1057,6 +1068,7 @@ export class SetupVenueScreen extends LitElement {
   }
 
   #fieldMessage(key: FormField): string {
+    if (key === "invoiceNumberPrefix") return lettersError(this.sharedTaxId.letters);
     if (key === "invoiceLocales")
       return this.invoiceLocales.length ? t("venue.error.invoice_locales") : EMPTY_REQUIRED;
     if (this.values[key].trim() === "") return EMPTY_REQUIRED;
@@ -1149,6 +1161,26 @@ export class SetupVenueScreen extends LitElement {
         @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onField(key, e)}
         >${help}</wt-input
       >${locked ? html`<p class="field-hint" aria-hidden="true" data-test="certificate-tax-id-source">${source}</p>` : nothing}`;
+  }
+
+  /** Not a change to the draft: reporting one here would close the unsaved-changes question, whose
+   * opening takes the focus from the field. */
+  #tidyLetters(): void {
+    this.sharedTaxId = { ...this.sharedTaxId, letters: tidyLetters(this.sharedTaxId.letters) };
+  }
+
+  #sharedTaxId(): TemplateResult {
+    return sharedTaxIdFields(
+      this.sharedTaxId,
+      this.#errors.get("invoiceNumberPrefix") ?? "",
+      (next) => {
+        this.sharedTaxId = next;
+        this.#scope?.changed();
+      },
+      () => this.#tidyLetters(),
+      (event) =>
+        submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=next]")),
+    );
   }
 
   #registeredAddress(pack: CountryPack | undefined): TemplateResult {
@@ -1281,7 +1313,7 @@ export class SetupVenueScreen extends LitElement {
         @wt-change=${(event: CustomEvent<{ value: string }>) => this.#onCountry(event)}
         >${this.#help("country")}</wt-combobox
       >
-      ${this.#demo ? nothing : html`${this.#field(pack?.taxIdentifier?.label ?? t("venue.label.tax_id"), "taxId")}${this.#field(t("venue.label.legal_name"), "legalName")}${this.#registeredAddress(pack)}`}
+      ${this.#demo ? nothing : html`${this.#field(pack?.taxIdentifier?.label ?? t("venue.label.tax_id"), "taxId")}${this.#sharedTaxId()}${this.#field(t("venue.label.legal_name"), "legalName")}${this.#registeredAddress(pack)}`}
       ${this.#demo ? nothing : html`<h2>${t("venue.section.venue")}</h2>`}
       ${this.#demo ? this.#field(t("venue.label.venue_name"), "name") : this.#addressLookup("name", pack)}
       <wt-combobox

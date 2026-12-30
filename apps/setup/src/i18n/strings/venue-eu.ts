@@ -67,6 +67,14 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "venue.section.venue": "Lokala",
   "venue.label.country": "Herrialdea",
   "venue.label.tax_id": "IFZ",
+  "venue.label.shared_tax_id": "Beste lokal batek IFZ bera erabiltzen du",
+  "venue.hint.shared_tax_id":
+    "Lokal bakoitzaren fakturek hasiera desberdina behar dute. «Zerbitzuan» ezin da aldatu.",
+  "venue.label.invoice_prefix": "Zure fakturen hasiera",
+  "venue.hint.invoice_prefix": "Gehienez 6 letra edo zifra, adibidez, B2",
+  "venue.error.invoice_prefix_character":
+    "«{character}» ez da A-tik Z-rako letra bat, ezta zifra bat ere.",
+  "venue.error.invoice_prefix_long": "6 karaktere baino gehiago ditu.",
   "venue.label.legal_name": "Legezko izena",
   "venue.label.taxpayer_domicile": "Zerga-helbidea",
   "venue.label.registered_same": "Lokalaren helbide bera",
