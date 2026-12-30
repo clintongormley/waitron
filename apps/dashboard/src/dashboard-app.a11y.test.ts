@@ -55,6 +55,7 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
       permissions: [
         "venue.view",
         "purchase.manage",
+        "schedule.manage",
         "menu.manage",
         "hardware.manage",
         "system.manage",

@@ -24,7 +24,7 @@ const OTHER_EQUIPOS: Record<string, string[]> = {
     "roles de acceso del equipo",
     "**Equipo** →",
     "**Equipo**",
-    "abre **Equipo** y elige **Por aprobar**",
+    "abre **Equipo** y elige **Aprobaciones**",
   ],
 };
 

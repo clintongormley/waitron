@@ -93,20 +93,10 @@ describe("CARD_PROVIDER_PANELS honesty", () => {
   });
 });
 
-it("registers To approve in Team for workforce correction authority", () => {
+it("contributes only Hours to Team with current correction authority", () => {
   const workforce = DASHBOARD_MODULES.find((contribution) => contribution.module === "workforce");
+  expect(workforce?.moreScreens ?? []).toEqual([]);
   expect(workforce?.screen).toEqual({
-    id: "time-corrections",
-    navLabelKey: "nav.time_corrections",
-    group: "team",
-    order: 40,
-    requiresPermission: "workforce.correct",
-  });
-});
-
-it("registers workforce Hours beside To approve with current correction authority", () => {
-  const workforce = DASHBOARD_MODULES.find((contribution) => contribution.module === "workforce");
-  expect(workforce?.moreScreens?.find((entry) => entry.screen.id === "hours")?.screen).toEqual({
     id: "hours",
     navLabelKey: "nav.hours",
     group: "team",

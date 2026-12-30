@@ -262,7 +262,7 @@ export class HoursApprovalScreen extends LitElement {
   #atDay({ personId, date, requestId }: DayAddress): boolean {
     return (
       this.isConnected &&
-      this.#url.read("dashboard") === "time-corrections" &&
+      this.#url.read("dashboard") === "approvals" &&
       this.#url.read("dayPerson") === personId &&
       this.#url.read("day") === date &&
       this.#url.read("request") === requestId
@@ -277,7 +277,7 @@ export class HoursApprovalScreen extends LitElement {
     this.#clearDay(day);
   }
   async #restoreDay(): Promise<void> {
-    if (!this.lookups || this.#url.read("dashboard") !== "time-corrections") return;
+    if (!this.lookups || this.#url.read("dashboard") !== "approvals") return;
     const personId = this.#url.read("dayPerson");
     const date = this.#url.read("day");
     const requestId = this.#url.read("request");
@@ -468,7 +468,7 @@ export class HoursApprovalScreen extends LitElement {
       }),
     );
     const screen = html`<div class="screen" ?hidden=${editor.open}>
-      <h1>${t("attendance.queue_heading")}</h1>
+      <h1>${t("nav.approvals")}</h1>
       <div class="chooser">
         ${editor.picker({
           personId: this.personId,
@@ -477,7 +477,7 @@ export class HoursApprovalScreen extends LitElement {
           disabled,
           openDayHref:
             this.personId && isCalendarDate(this.date)
-              ? hoursDayAddress("time-corrections", this.personId, this.date)
+              ? hoursDayAddress("approvals", this.personId, this.date)
               : undefined,
           ownChoice: !!this.personId && this.personId === this.lookups?.viewer.personId,
           select: (field, value) => {
@@ -493,8 +493,8 @@ export class HoursApprovalScreen extends LitElement {
       <workforce-hours-approval-queue
         ?data-read-error=${!!failed}
         dashboard
-        .finishedDayHref=${({ personId, date }: FinishedAttendanceDay) => hoursDayAddress("time-corrections", personId, date)}
-        .requestEditHref=${(item: CorrectionItem, date: string) => hoursDayAddress("time-corrections", item.personId, date, item.id)}
+        .finishedDayHref=${({ personId, date }: FinishedAttendanceDay) => hoursDayAddress("approvals", personId, date)}
+        .requestEditHref=${(item: CorrectionItem, date: string) => hoursDayAddress("approvals", item.personId, date, item.id)}
         .locale=${currentLocale()}
         .personId=${this.lookups?.viewer.personId ?? ""}
         .lookups=${this.lookups}
@@ -506,11 +506,12 @@ export class HoursApprovalScreen extends LitElement {
         .readError=${failed?.message ?? ""}
         .readUnreachable=${failed?.unreachable ?? false}
       >
+        <slot slot="schedule"></slot>
         ${this.#listRefusals.render(this.addressRefusal || commands.actionError, t("action.close"), "row-refusal")}
       </workforce-hours-approval-queue>
     </div>`;
     return html`${screen}
-    ${editor.dialog(t("attendance.queue_heading"), { retryRead: () => this.#retryEditor() })}`;
+    ${editor.dialog(t("nav.approvals"), { retryRead: () => this.#retryEditor() })}`;
   }
 }
 declare global {

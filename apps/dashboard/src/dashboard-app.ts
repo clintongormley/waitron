@@ -180,7 +180,7 @@ import "./screens/content-languages-screen.js";
 import { VENUE_SETTINGS_TABS, TAB_LABELS } from "./screens/venue-settings-screen.js";
 import type { VenueSettingsPanel, VenueSettingsTab } from "./screens/venue-settings-screen.js";
 import { CORE_SETTINGS_PANELS, coreSettingsPanels } from "./screens/venue-settings-panels.js";
-import "./screens/approvals-screen.js";
+import { teamNav, renderApprovals, mayApproveHours } from "./dashboard-app-team.js";
 import "./screens/planned-actual-screen.js";
 import "./screens/purchases-screen.js";
 import "./screens/devices-screen.js";
@@ -237,7 +237,7 @@ const BOX_REPLACED_RELOAD_WINDOW_MS = 60_000;
 
 type ScreenRule = AccessRule & { screen: ScreenId };
 type NavItem = ScreenRule & { labelKey: StringKey; order: number; icon?: string };
-type NavGroup = {
+export type NavGroup = {
   id: NavGroupId;
   headerKey?: StringKey;
   icon: string;
@@ -283,22 +283,7 @@ const NAV_GROUPS: NavGroup[] = [
       },
     ],
   },
-  {
-    id: "team",
-    headerKey: "nav.group.team",
-    icon: "section-team",
-    items: [
-      { screen: "approvals", labelKey: "nav.approvals", order: 10 },
-      { screen: "planned-actual", labelKey: "nav.planned_actual", order: 50 },
-      { screen: "staff", labelKey: "nav.staff", order: 60 },
-      {
-        screen: "access-roles",
-        labelKey: "nav.access_roles",
-        order: 80,
-        requiresPermission: "person.admin",
-      },
-    ],
-  },
+  teamNav,
   {
     id: "menu",
     headerKey: "nav.group.menu",
@@ -2805,7 +2790,12 @@ export class DashboardApp extends LitElement {
     void this.#url.write({ dashboard: screen, view: null, product: event.detail.productId });
   }
 
-  #mayOpen(item: AccessRule): boolean {
+  #mayOpen(item: AccessRule & { screen?: ScreenId }): boolean {
+    if (
+      item.screen === "approvals" &&
+      mayApproveHours(this.#enabledModules, this.#sessionPermissions)
+    )
+      return true;
     if (item.everyone) return !this.#confinedToInvoices();
     return mayOpenRule(this.#sessionPermissions, item);
   }
@@ -3830,7 +3820,12 @@ export class DashboardApp extends LitElement {
           @venue-identity-stale=${() => void this.#rereadVenueName()}
         ></dashboard-venue-settings-screen>`;
       case "approvals":
-        return html`<dashboard-approvals-screen .api=${this.api}></dashboard-approvals-screen>`;
+        return renderApprovals(
+          this.api,
+          this.request,
+          this.#enabledModules,
+          this.#sessionPermissions,
+        );
       case "planned-actual":
         return html`<dashboard-planned-actual-screen
           .api=${this.api}

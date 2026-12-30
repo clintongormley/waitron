@@ -121,6 +121,7 @@ export class ApprovalsScreen extends LitElement {
     `,
   ];
 
+  @property({ type: Boolean }) embedded = false;
   @property({ attribute: false }) api!: DashboardApi;
   readonly #queries = new DashboardQueries(
     this,
@@ -248,7 +249,7 @@ export class ApprovalsScreen extends LitElement {
 
   override render(): TemplateResult {
     return html`
-      <h1>${t("approvals.title")}</h1>
+      ${this.embedded ? nothing : html`<h1>${t("approvals.title")}</h1>`}
       ${
         this.#waiting
           ? this.#firstRead.render("approvals-loading")

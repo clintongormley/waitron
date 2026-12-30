@@ -296,13 +296,13 @@ Se só cambias os departamentos, **Garda** conserva as fichaxes e non envía nad
 os departamentos actualízanse no momento e a persoa recibe as horas propostas.
 Volve descargar o ficheiro para a asesoría se a corrección afecta un mes que xa enviaches.
 
-No panel, abre **Equipo** e escolle **Por aprobar**. Verás as mesmas listas que no punto de venda. En **Cambios solicitados**, escolle **Aproba** ou **Rexeita** na solicitude. En **En desacordo**, compara as horas propostas coa resposta da persoa e escolle o botón co seu nome, por exemplo **Acepta a hora de Ana**, cando estea dispoñible.
+No panel, abre **Equipo** e escolle **Aprobacións**. Se tamén xestionas o cadro de quendas, verás os cambios de quenda e as ausencias. En **Cambios solicitados**, escolle **Aproba** ou **Rexeita** na solicitude. En **En desacordo**, compara as horas propostas coa resposta da persoa e escolle o botón co seu nome, por exemplo **Acepta a hora de Ana**, cando estea dispoñible.
 
 Para cambiar as horas, escolle **Edita** nunha solicitude ou nun desacordo ou abre unha fila en **Xornadas rematadas**. Ábrese o día enteiro. Cambia as horas, engade o motivo e revisa o novo total traballado. Escolle **Garda e envía a** seguido do nome da persoa. A persoa poderá aceptar ou expresar o seu desacordo a próxima vez que inicie sesión.
 
-Se non se carga **Horas** ou **Por aprobar**, escolle **Téntao de novo** baixo os filtros. Se aparece **Téntao de novo** nunha corrección despois de enviala, preme para comprobar se o servidor recibiu a proposta sen volver enviala.
+Se non se carga **Horas** ou **Aprobacións**, escolle **Téntao de novo** baixo os filtros. Se aparece **Téntao de novo** nunha corrección despois de enviala, preme para comprobar se o servidor recibiu a proposta sen volver enviala.
 
-No panel, preme Ctrl e fai clic nunha fila de **Xornadas rematadas** (Cmd e un clic nun Mac) para abrir o día noutra lapela e conservar a posición na lista. O mesmo atallo funciona en **Edita** nunha solicitude ou nun desacordo e en **Abre o día para propoñer un cambio** tras escoller unha persoa e unha data. Na nova lapela, o editor ábrese sobre **Por aprobar**.
+No panel, preme Ctrl e fai clic nunha fila de **Xornadas rematadas** (Cmd e un clic nun Mac) para abrir o día noutra lapela e conservar a posición na lista. O mesmo atallo funciona en **Edita** nunha solicitude ou nun desacordo e en **Abre o día para propoñer un cambio** tras escoller unha persoa e unha data. Na nova lapela, o editor ábrese sobre **Aprobacións**.
 
 Para cambiar un día polo que ninguén preguntou, escolle a **Persoa traballadora** e a **Data** enriba das listas e preme **Abre o día para propoñer un cambio**. Se unha quenda comezou ese día e non se fichou a saída, **Saída** aparece en branco. Énchea para pechar a quenda ou déixaa en branco para non enviar ningunha saída. Se escolles o teu nome, cambia as túas horas en **As miñas horas**.
 

@@ -163,6 +163,7 @@ const meResponse = {
   permissions: [
     "booking.manage",
     "purchase.manage",
+    "schedule.manage",
     "venue.view",
     "menu.manage",
     "hardware.manage",
@@ -1207,7 +1208,6 @@ describe("dashboard-app", () => {
         "units",
         "venue-settings",
         "staff",
-        "approvals",
         "planned-actual",
         "appearance",
         "devices",

@@ -462,7 +462,7 @@ For a rota question, read the date from `fixMyHoursDayToRead`. A shift starting 
 business day starts opens on its local calendar date. Pass `rotaShift` and `missingKinds` from
 `fixMyHoursOpening` so the Rota pill fills only times still needed.
 
-Both apps draw **To approve** with
+The till’s **To approve** and the dashboard’s **Approvals** share
 [`workforce-hours-approval-queue`](../../packages/workforce/src/hours-ui/hours-approval-queue.ts):
 the **Asked to change** and **Disputed** cards with their **Approve**, **Decline**, **Edit** and
 take-the-worker's-time buttons, and **Finished days** with each day's worked total and
@@ -470,9 +470,9 @@ take-the-worker's-time buttons, and **Finished days** with each day's worked tot
 the published rota. On disputes, the clocked hours come first, followed by the manager’s
 proposal, the worker’s reply and the rota. It reads nothing and sends events. Pass `readError` and set `readUnreachable` for a
 connection failure. The dashboard supplies `finishedDayHref` so eligible Finished days rows
-open the worker’s day over **To approve**, with the shared `rowLinkChevron`. The dashboard’s
+open the worker’s day over **Approvals**, with the shared `rowLinkChevron`. The dashboard’s
 `row-refusal` slot floats a saved-link refusal below the first list heading. Close returns focus
-to **To approve**. Pass the queue a `retryRead` that returns the read, as both apps do; the Dashboard also passes one
+to **Approvals**. Use the dashboard’s `schedule` slot for shift swaps and absences before **Finished days**. Pass the queue a `retryRead` that returns the read, as both apps do; the Dashboard also passes one
 to its correction dialog, and the till's full-screen manager window draws no **Retry read**. With
 it, the panel and the components' own **Retry read** buttons restore focus after the read. Without
 it, both send `retry-attendance`.

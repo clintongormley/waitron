@@ -632,7 +632,7 @@ an editable Finished days row as a link. Pass `requestEditHref(item, date)` to d
 an eligible request or dispute as a link. A plain click on either still emits `hours-approval-edit`. The app
 that supplies the address opens the editor and handles its history. On the dashboard, give the
 queue’s `row-refusal` slot the result of `ListRefusalActions.render` to float a saved-link refusal
-above the first group’s rows.
+above the first group’s rows. The dashboard queue’s `schedule` slot places shift swaps and absences between hour requests and finished days.
 
 Pass the hours approval queue each request’s `comparison` from the box. Its `minutes` values
 follow the completed shifts in time order and include the venue’s paid break allowance.

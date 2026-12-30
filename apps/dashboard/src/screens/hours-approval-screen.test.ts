@@ -207,7 +207,7 @@ function rowMessage(m: Mounted) {
 function atApprovalList() {
   const { href } = location;
   const state = history.state;
-  history.replaceState(null, "", "/time-corrections");
+  history.replaceState(null, "", "/approvals");
   onTestFinished(() => history.replaceState(state, "", href));
 }
 async function openEditor(m: Mounted, label = "Edit") {
@@ -227,9 +227,9 @@ async function openChosenDay(m: Mounted) {
   return editor;
 }
 
-it("shows the shared queue under To approve, passively read as soon as lookups arrive, with no export", async () => {
+it("shows the shared queue under Approvals, passively read as soon as lookups arrive, with no export", async () => {
   const m = await mount();
-  expect(m.root.querySelector("h1")!.textContent).toBe("To approve");
+  expect(m.root.querySelector("h1")!.textContent).toBe("Approvals");
   expect(m.queue.dashboard).toBe(true);
   expect(m.view.textContent).toContain("Asked to change");
   expect(m.view.textContent).toContain("Finished days");
@@ -427,7 +427,7 @@ it("starts with no worker chosen and opens a day only once a worker and a date a
   expect(openDay().querySelector("button")?.disabled).toBe(true);
   await change(m.root, "attendancePerson", "worker");
   expect(openDay().querySelector("a")?.getAttribute("href")).toBe(
-    "/time-corrections/person/worker/day/2026-10-14",
+    "/approvals/person/worker/day/2026-10-14",
   );
   await change(m.root, "attendanceDay", "");
   expect(openDay().querySelector("button")?.disabled).toBe(true);
@@ -564,12 +564,12 @@ it("retries a failed request link with the same request selected", async () => {
   atApprovalList();
   const m = await mount();
   m.failDay();
-  const address = "/time-corrections/person/worker/day/2026-10-14/request/request-1";
+  const address = "/approvals/person/worker/day/2026-10-14/request/request-1";
   history.pushState(null, "", address);
   window.dispatchEvent(new PopStateEvent("popstate"));
   const retry = () => m.root.querySelector<HTMLElement>("[data-first-read-retry]");
   await expect.poll(retry).not.toBeNull();
-  expect(location.pathname).toBe("/time-corrections");
+  expect(location.pathname).toBe("/approvals");
   m.failDay(false);
   await userEvent.click(retry()!);
   const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
@@ -581,14 +581,12 @@ it("opens the selected request at its own address after a day link failed", asyn
   atApprovalList();
   const m = await mount();
   m.failDay();
-  history.pushState(null, "", "/time-corrections/person/worker/day/2026-10-10");
+  history.pushState(null, "", "/approvals/person/worker/day/2026-10-10");
   window.dispatchEvent(new PopStateEvent("popstate"));
   await expect.poll(() => m.root.querySelector("[data-first-read-retry]")).not.toBeNull();
   m.failDay(false);
   await openEditor(m);
-  expect(location.pathname).toBe(
-    "/time-corrections/person/worker/day/2026-10-14/request/request-1",
-  );
+  expect(location.pathname).toBe("/approvals/person/worker/day/2026-10-14/request/request-1");
 });
 
 it("offers one retry when the queue also loses contact during Edit", async () => {
@@ -630,10 +628,10 @@ it("a day for the wrong person is refused without opening its editor", async () 
   expect(m.root.querySelector("[data-first-read-retry]")).not.toBeNull();
   expect(m.queue.readError).toBe("");
   expect(m.root.querySelector("workforce-attendance-correction-dialog")!.open).toBe(false);
-  expect(location.pathname).toBe("/time-corrections");
+  expect(location.pathname).toBe("/approvals");
 });
 
-it("Edit on a request answers it from the day's current times and names To approve on its back control", async () => {
+it("Edit on a request answers it from the day's current times and names Approvals on its back control", async () => {
   atApprovalList();
   const m = await mount();
   const out = m.data.day.record.entries[0]!;
@@ -643,12 +641,10 @@ it("Edit on a request answers it from the day's current times and names To appro
     entry: { ...out.entry, entryId: "in-1", entryKind: "in", eventAt: "2026-10-14T08:00:00.000Z" },
   });
   const editor = await openEditor(m);
-  expect(location.pathname).toBe(
-    "/time-corrections/person/worker/day/2026-10-14/request/request-1",
-  );
+  expect(location.pathname).toBe("/approvals/person/worker/day/2026-10-14/request/request-1");
   const form = editor.shadowRoot!;
   expect(form.querySelector("wt-top-bar")?.heading).toContain("Ana ·");
-  expect(form.querySelector("wt-top-bar")?.backLabel).toBe("To approve");
+  expect(form.querySelector("wt-top-bar")?.backLabel).toBe("Approvals");
   expect(form.querySelector("[name=attendanceTime1]")).toHaveProperty("value", "18:30");
   expect(form.textContent).toContain("Waitron: 18:00 · Ana asked for 18:30.");
   await change(form, "attendanceTime1", "19:00");
@@ -670,7 +666,7 @@ it("Edit on a request answers it from the day's current times and names To appro
 
 it("a finished day that gained a request since the list was read is refused and opens no editor", async () => {
   const previous = location.href;
-  history.replaceState(null, "", "/time-corrections");
+  history.replaceState(null, "", "/approvals");
   onTestFinished(() => history.replaceState(null, "", previous));
   const finished: FinishedAttendanceDay = {
     personId: "worker",
@@ -688,7 +684,7 @@ it("a finished day that gained a request since the list was read is refused and 
   await userEvent.click(m.view.querySelector<HTMLElement>("[data-edit-day]")!);
   await expect.poll(() => rowMessage(m)).toContain("The attendance record changed.");
   expect(m.root.querySelector("workforce-attendance-correction-dialog")!.open).toBe(false);
-  expect(location.pathname).toBe("/time-corrections");
+  expect(location.pathname).toBe("/approvals");
   await expect.poll(() => m.view.textContent).toContain(item.reason);
 });
 
@@ -749,11 +745,11 @@ it("Edit on a request the day no longer holds is refused and opens no editor", a
   expect(m.root.querySelector("workforce-attendance-correction-dialog")!.open).toBe(false);
 });
 
-it("names To approve on the editor's back control in Spanish", async () => {
+it("names Approvals on the editor's back control in Spanish", async () => {
   setLocale("es-ES");
   const m = await mount();
   const editor = await openEditor(m, "Editar");
-  expect(editor.shadowRoot!.querySelector("wt-top-bar")!.backLabel).toBe("Por aprobar");
+  expect(editor.shadowRoot!.querySelector("wt-top-bar")!.backLabel).toBe(es["nav.approvals"]);
   expect(editor.backLabel).toBe(m.root.querySelector("h1")!.textContent);
 });
 

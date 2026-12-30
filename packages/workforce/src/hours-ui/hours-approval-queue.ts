@@ -806,6 +806,7 @@ export class HoursApprovalQueue extends LitElement {
             </section>`
           : nothing
       }
+      ${this.dashboard ? html`<slot name="schedule"></slot>` : nothing}
       ${
         this.queue
           ? html`<section data-finished-days aria-labelledby="finished">

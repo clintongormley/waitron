@@ -16,7 +16,7 @@ till use outside your clocked hours that day gets a question of its own. For ano
 open **My hours**, select the day and choose **Fix my hours**. Enter the corrected times
 and the reason, then send the request.
 
-In the dashboard, open **Team** and choose **To approve** to review requests and approve finished
+In the dashboard, open **Team** and choose **Approvals** to review requests and approve finished
 days. If a manager proposes a change to your hours, review it in **Check your times** when you
 next clock in, in **My hours** on the till, or in the dashboard's **My hours**, and accept it or
 disagree. Sending a request and accepting a
@@ -38,7 +38,7 @@ a distinct choice; it does not give its reader access to other dashboard actions
 
 The [clock-in screen](../../apps/till/src/screens/till-clock-in-screen.ts),
 [working-time questions](../../packages/workforce/src/hours-ui/attendance-questions.ts),
-[To approve queue](../../packages/workforce/src/hours-ui/hours-approval-queue.ts) with its
+[hours approval queue](../../packages/workforce/src/hours-ui/hours-approval-queue.ts) with its
 [till](../../apps/till/src/screens/till-hours-approval-screen.ts) and
 [dashboard](../../apps/dashboard/src/screens/hours-approval-screen.ts) screens, the dashboard's
 [Hours page](../../apps/dashboard/src/screens/attendance-corrections-screen.ts) and
